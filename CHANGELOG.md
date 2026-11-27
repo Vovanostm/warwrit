@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-28 — Added the [project normalization plan](docs/engineering/LEGACY_INVENTORY.md#project-normalization-plan)
+  with the first documentation fix and checks for retiring evidence, assets, tooling and local output. LOCAL.
+
 - 2026-11-14, `claude/m1-quest-texts` — Added: eleven M1 quest texts in Russian,
   approved by the owner 2026-11-13 ([texts](docs/wiki/economy-quests/m1-quest-texts.md),
   [task](docs/work-packages/M1-QUESTS.md)); the `warwrit-writer` skill with quest

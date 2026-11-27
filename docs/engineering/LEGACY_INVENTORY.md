@@ -13,6 +13,75 @@ Registry links pin every path to that SHA. File/line pointers in the tables use
 that edition. Age, `lab` in a directory name, a v1 suffix, a successful build or
 an empty static reference list alone never makes a file safe to delete.
 
+## Project normalization plan
+
+**2026-11-28 · Plan prepared locally. Cleanup pending.** Start from verified
+`main` at `4a9c3af9`. A contributor should be able to find the current rule or
+task from the root README. Each removed file should have a named successor, a
+reproducible source, or evidence that its last consumer has retired. Use the
+WLC-01 inventory above and its dated amendments as leads. Keep its original
+registry intact.
+
+### What to tackle first
+
+| Observation | Proposed disposition |
+| --- | --- |
+| The root README still calls CURRENT_PLAN the live delivery plan. AGENTS assigns that role to ROADMAP. NEXT_SESSION_HANDOFF also points into an old absolute worktree. | Correct the root entry first. Replace current-tense instructions in the handoff with the owning task link. Retain dated results and the original source-archive limitation. |
+| Of 932 tracked files under `docs/` on main, 638 are under `docs/engineering/evidence/`. In `uix-w1-skill-reach/`, `baseline-day-overview.jpg` and `candidate-day-overview.jpg` have identical Git content. The M1 spec also cites the payroll evidence report. | Start with the identical pair. Point both observations at one image if the report can still identify the two runs. Keep separate paths if a comparison tool needs them. Follow the payroll citation before selecting any of its 53 files. |
+| Main tracks 435 files under `assets/` (about 596 MiB). WLC-02 already removed the executable PlayCanvas pilot and explicitly retained its public models, licenses and engine-neutral tooling. | Start the asset review with manifest paths, build inputs and approved art references. Preserve WLC-02’s retained material. On the sprite checkout, the two similarly named death-animation FBXs differ byte-for-byte and need individual source review. |
+| The working sprite checkout has about 1.5 GiB in `output/` and 1.3 GiB in `.tmp/`. The former includes logs and cited evidence, the latter a character handoff and a package store. | Review local disk use separately. Start with reproducible output from a finished run. The directory totals describe local footprint only. |
+
+### Execution order
+
+1. **Establish the working base.** Refresh the target ref and inspect registered
+   worktrees and staged, unstaged and untracked changes for the proposed paths.
+   The inspected sprite branch (`7841632a`) and main had 16 and 830 commits
+   unique to each. The sprite checkout already contains wiki deletions, selected
+   quest texts, Spec Kit records and ongoing combat work. Compare those changes
+   by path before proposing the same edit on main. Leave overlapping changes
+   with their writer and continue with independent candidates.
+2. **Consolidate live documentation.** Follow README → ROADMAP → owning task.
+   Check the docs index, wiki, work packages, prompts, skills and studio records
+   for competing versions of the same instruction. Move unique current facts
+   to their owner, update inbound links and keep a short pointer where the old
+   path still serves a reader. Remove superseded copies once the links resolve.
+   Preserve original decision dates, acceptance limits, ADRs and merge receipts.
+   Try the route from the root and resolve changed links and anchors.
+3. **Reduce evidence and content duplication.** Review one evidence directory
+   at a time, beginning with the pair above. Keep the minimum material needed
+   to interpret each cited result, including failures. For world CSVs, quest and
+   bestiary records, check stable IDs against accepted content, loaders, tests
+   and saved references before retiring a row or page. Read the revised report
+   or catalogue from its referring task and run the affected content or fixture
+   check. Keep accepted text and the sole regression for a known defect.
+4. **Retire unused assets, code and tools together with their consumers.**
+   For each candidate in assets, apps, packages, scripts and development tooling,
+   check imports, public URLs, dynamic IDs, workspace commands, CI, hooks, skill
+   discovery, editor and regeneration inputs. Keep provenance, license files,
+   versioned replay readers, released migrations and identity fixtures. Remove
+   a dependency and refresh the lockfile only after its final consumer retires.
+   Run the affected package check, `pnpm validate:content` for manifest changes,
+   and try the touched game or editor entry, including reload for saved data.
+5. **Reclaim local disk separately.** Use the existing `pnpm clean` for build
+   outputs and coverage when those checks have finished. For other paths, list
+   exact files and sizes, check citations, active processes and worktree
+   ownership, then remove only confirmed disposable copies. Keep unique untracked
+   sources, recovery files, worktrees, credentials, player databases and volumes.
+   Measure disk use again after that batch.
+
+**First implementation batch:** fix the README and the stale startup directions
+in NEXT_SESSION_HANDOFF. Keep subsequent batches independently revertible.
+Record each batch here with paths removed or consolidated, the retained source,
+checks performed and any held item with its specific consumer or open question.
+Close the roadmap item when each area above has a recorded disposition, affected
+entry points work, and every removal can be traced to its replacement or reason.
+Report tracked files/bytes removed and local disk reclaimed separately.
+
+**Planning checks:** compared the checkout and remote main, counted tracked
+files, inspected navigation, evidence references and the cleaner, compared the
+two named images and FBXs, and measured the local directories above. Game tests
+and cleanup commands: NOT_RUN. Reclaimed space: NOT_MEASURED.
+
 ## WLC-06 amendment — 2026-11-08
 
 [Combat Lab consolidation](COMBAT_LAB_CONSOLIDATION.md) supersedes the historical

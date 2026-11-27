@@ -12,3 +12,4 @@
   - [ ] [Full player journey, launch and acceptance](WLC_08_ACCEPTANCE.md)
   - [x] [N01 integrated candidate](../work-packages/m1-next/01-integration.md)
 - [ ] [Diagnostic battle and editor](COMBAT_LAB_CONSOLIDATION.md)
+- [ ] [Project normalization](LEGACY_INVENTORY.md#project-normalization-plan)
