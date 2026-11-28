@@ -2,14 +2,11 @@ import { useState } from 'react';
 import type { CombatLabBattleConfig, EncounterMotionCueDto } from '@warwrit/protocol';
 import { BattleView } from '../combat-lab/BattleView.js';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
-import type { FighterSkin } from '../combat-lab/fighter-loadouts.js';
+import { fighterSkinNames, type FighterSkin } from '../combat-lab/fighter-loadouts.js';
 
 type Weapon = NonNullable<Unit['weaponId']>;
-const names = {
-  W01: 'Боец в охристом кафтане',
-  W01F: 'Седая наёмница',
-  W01S: 'Боец в синем кафтане',
-} satisfies Record<FighterSkin, string>;
+const previewNames = { ...fighterSkinNames, W08: 'Арбалетчица с косой' } as const;
+type PreviewFighter = FighterSkin | 'W08';
 const weapons = {
   'sword-shield': 'Меч и щит',
   spear: 'Копьё',
@@ -21,6 +18,8 @@ const weapons = {
 const actions = {
   attack: 'Обычная атака',
   defend: 'Защита',
+  'take-hit': 'Попадание по бойцу',
+  evade: 'Уклонение от удара',
   'shield-brace': 'Упор щитом',
   'armor-pressure': 'Удар по броне',
   'reach-thrust': 'Дальний укол',
@@ -44,6 +43,9 @@ function cueFor(action: Action): EncounterMotionCueDto {
     case 'defend':
     case 'shield-brace':
       return { kind: 'gesture', unitId: fighter, targetId: fighter, action };
+    case 'take-hit':
+    case 'evade':
+      return { kind: 'attack', unitId: target, targetId: fighter, hit: action === 'take-hit' };
     case 'rally':
       return { kind: 'gesture', unitId: fighter, targetId: target, action };
     default:
@@ -58,7 +60,7 @@ function cueFor(action: Action): EncounterMotionCueDto {
 }
 
 export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattleConfig['map'] }) {
-  const [skin, setSkin] = useState<FighterSkin>('W01');
+  const [skin, setSkin] = useState<PreviewFighter>('W01');
   const [weapon, setWeapon] = useState<Weapon>('sword-shield');
   const [action, setAction] = useState<Action>('attack');
   const [playback, setPlayback] = useState<{
@@ -66,10 +68,18 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
     readonly cue?: EncounterMotionCueDto;
   }>({ revision: 0 });
   const [selected, setSelected] = useState<string | null>(null);
-  const distance = action === 'rally' || weapon === 'spear' ? 2 : weapon === 'bow' ? 3 : 1;
+  const crossbow = skin === 'W08';
+  const incoming = action === 'take-hit' || action === 'evade';
+  const distance = incoming
+    ? 1
+    : action === 'rally' || action === 'reach-thrust'
+      ? 2
+      : weapon === 'bow'
+        ? 3
+        : 1;
   const otherSkin = skin === 'W01S' ? 'W01F' : 'W01S';
   const view: BattlePresentationView = {
-    sceneKey: `animation-preview:${skin}:${weapon}:${action === 'rally'}`,
+    sceneKey: `animation-preview:${skin}:${weapon}:${distance}:${action === 'rally'}`,
     label: 'Просмотр анимации',
     sceneEnvironment: 'old-mill',
     frameAllUnits: true,
@@ -84,8 +94,8 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
     units: [
       {
         id: fighter,
-        name: names[skin],
-        fighterSkin: skin,
+        name: previewNames[skin],
+        ...(skin === 'W08' ? { profileId: 'W08' } : { fighterSkin: skin }),
         weaponId: weapon,
         sideId: 'human',
         visualKind: 'human',
@@ -95,7 +105,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
       },
       {
         id: target,
-        name: names[otherSkin],
+        name: fighterSkinNames[otherSkin],
         fighterSkin: otherSkin,
         weaponId: 'sword-shield',
         sideId: action === 'rally' ? 'human' : 'opponent',
@@ -120,11 +130,16 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           <select
             value={skin}
             onChange={(event) => {
-              setSkin(event.target.value as FighterSkin);
+              const next = event.target.value as PreviewFighter;
+              setSkin(next);
+              if (next === 'W08') {
+                setWeapon('bow');
+                setAction('attack');
+              }
               reset();
             }}
           >
-            {Object.entries(names).map(([id, label]) => (
+            {Object.entries(previewNames).map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
               </option>
@@ -135,6 +150,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           Оружие{' '}
           <select
             value={weapon}
+            disabled={crossbow}
             onChange={(event) => {
               setWeapon(event.target.value as Weapon);
               setAction('attack');
@@ -143,7 +159,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           >
             {Object.entries(weapons).map(([id, label]) => (
               <option key={id} value={id}>
-                {label}
+                {crossbow && id === 'bow' ? 'Арбалет' : label}
               </option>
             ))}
           </select>
@@ -161,7 +177,11 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
             }}
           >
             {Object.entries(actions).map(([id, label]) => (
-              <option key={id} value={id}>
+              <option
+                key={id}
+                value={id}
+                disabled={crossbow && equipment[id as Action]?.includes('bow') === false}
+              >
                 {label}
               </option>
             ))}

@@ -317,3 +317,30 @@ it('carries observed identity only for known members of the viewer’s company',
     toEncounterBattlePresentation(projection, undefined, label, [own]).units[0],
   ).not.toHaveProperty('sex');
 });
+
+it('keeps the second female fighter’s identity across equipment and projection order', () => {
+  const [first, enemy] = projection.units;
+  const scout = { ...first!, id: 'company.scout', weaponId: 'spear' } as const;
+  const ids = [scout.id, first!.id];
+  const sexes = { [scout.id]: 'female', [first!.id]: 'female' };
+  const before = toEncounterBattlePresentation(
+    { ...projection, units: [scout, enemy!, first!] },
+    undefined,
+    label,
+    ids,
+    sexes,
+  );
+  const after = toEncounterBattlePresentation(
+    { ...projection, units: [first!, { ...scout, weaponId: 'bow' }, enemy!] },
+    undefined,
+    label,
+    [...ids].reverse(),
+    sexes,
+  );
+  expect(before.units.find(({ id }) => id === scout.id)?.fighterSkin).toBe('W04F');
+  expect(after.units.find(({ id }) => id === scout.id)).toMatchObject({
+    fighterSkin: 'W04F',
+    weaponId: 'bow',
+  });
+  expect(after.units.find(({ id }) => id === enemy!.id)?.fighterSkin).toBeUndefined();
+});

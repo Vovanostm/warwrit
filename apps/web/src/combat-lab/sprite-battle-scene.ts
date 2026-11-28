@@ -38,7 +38,7 @@ import {
   spriteVisibleExtents,
   type StaticSpriteArt,
 } from './sprite-art.js';
-import { actionLoadoutArt, isFighterSkin, loadoutActionFrames } from './fighter-loadouts.js';
+import { actionLoadoutArt, isAnimatedFighter, loadoutActionFrames } from './fighter-loadouts.js';
 import {
   SPRITE_MASK_SIZE,
   SPRITE_VISUAL_SIZE,
@@ -185,7 +185,9 @@ export async function mountSpriteBattleScene(
     ...new Set(
       initialView.units.flatMap((unit, index) => {
         const id = initialSprites[index]!.id;
-        return isFighterSkin(id) ? loadoutActionFrames(id, unit.weaponId ?? 'sword-shield') : [];
+        return isAnimatedFighter(id)
+          ? loadoutActionFrames(id, unit.weaponId ?? 'sword-shield')
+          : [];
       }),
     ),
   ];
@@ -294,7 +296,9 @@ export async function mountSpriteBattleScene(
     },
     scene,
   );
-  arrow.color = new Color3(0.82, 0.68, 0.47);
+  const arrowColor = new Color3(0.82, 0.68, 0.47);
+  const boltColor = new Color3(1, 0.87, 0.65);
+  arrow.color.copyFrom(arrowColor);
   arrow.isPickable = false;
   arrow.renderingGroupId = 1;
   arrow.setEnabled(false);
@@ -671,7 +675,7 @@ export async function mountSpriteBattleScene(
     const material = unitMaterials.get(id)!;
     const { id: skin } = stance.art;
     const candidate =
-      isFighterSkin(skin) && pose?.drawing
+      isAnimatedFighter(skin) && pose?.drawing
         ? actionLoadoutArt(skin, stance.weapon, pose.drawing)
         : undefined;
     const action =
@@ -693,7 +697,8 @@ export async function mountSpriteBattleScene(
     const tilt = action ? 0 : (pose?.tilt ?? 0);
     const pivotX = -geometry.anchorX * mirror;
     const offsetX = pivotX * Math.cos(tilt) - geometry.footY * Math.sin(tilt);
-    const offsetUp = pivotX * Math.sin(tilt) + geometry.footY * Math.cos(tilt) + (pose?.lift ?? 0);
+    const lift = action ? 0 : (pose?.lift ?? 0);
+    const offsetUp = pivotX * Math.sin(tilt) + geometry.footY * Math.cos(tilt) + lift;
     mesh.rotation.set(CAMERA_ELEVATION, 0, tilt);
     mesh.scaling.set(
       (mirror * geometry.width) / stance.meshWidth,
@@ -745,9 +750,11 @@ export async function mountSpriteBattleScene(
       marker.setEnabled(!pose || pose.opacity === 0);
     }
     if (frame.arrow) {
-      const { point, angle } = frame.arrow;
+      const { point, angle, kind } = frame.arrow;
       arrow.position.set(point.x, point.y, point.z);
       arrow.rotation.y = angle;
+      arrow.scaling.x = kind === 'bolt' ? 0.56 : 1;
+      arrow.color.copyFrom(kind === 'bolt' ? boltColor : arrowColor);
     }
     arrow.setEnabled(frame.arrow !== undefined);
   };

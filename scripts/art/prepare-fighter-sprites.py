@@ -44,9 +44,22 @@ def prepare(sheet, region, pivot, body_height, foreground=None):
     return frame, geometry
 
 
+def matches_frame(expected, actual):
+    if expected.size != actual.size:
+        return False
+    alpha = expected.getchannel("A")
+    if ImageChops.difference(alpha, actual.getchannel("A")).getbbox():
+        return False
+    delta = ImageChops.difference(expected.convert("RGB"), actual.convert("RGB"))
+    transparent = alpha.point(lambda value: 255 if value == 0 else 0)
+    delta.paste(0, mask=transparent)
+    return delta.getbbox() is None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
+    parser.add_argument("--check", action="store_true", help="verify packed output without writing")
     options = parser.parse_args()
     manifest = options.manifest
     output = manifest.parent
@@ -70,12 +83,33 @@ def main():
             except ValueError as error:
                 raise ValueError(f"{name}: {error}") from error
 
+    geometry = {name: packed[name][1] for name in sorted(packed)}
+    geometry_path = output / "geometry.json"
+    if options.check:
+        if not geometry_path.is_file() or json.loads(geometry_path.read_text()) != geometry:
+            parser.exit(1, "Packed geometry is out of date. Run the packer without --check.\n")
+        expected = {f"{name}.webp" for name in packed}
+        actual = {path.name for path in frames_dir.glob("*.webp")}
+        if expected != actual:
+            parser.exit(1, f"Missing frames: {sorted(expected - actual)}. "
+                           f"Unexpected frames: {sorted(actual - expected)}.\n")
+        for name, (frame, _) in packed.items():
+            with Image.open(frames_dir / f"{name}.webp") as image:
+                if not matches_frame(frame, image.convert("RGBA")):
+                    parser.exit(1, f"{name}: packed frame is out of date.\n")
+        print(f"Checked {len(geometry)} frames from {len(definitions)} sheets.")
+        return
+
     frames_dir.mkdir(exist_ok=True)
-    geometry = {}
-    for name, (frame, measurements) in sorted(packed.items()):
+    for name, (frame, _) in packed.items():
         frame.save(frames_dir / f"{name}.webp", lossless=True, method=6)
-        geometry[name] = measurements
-    (output / "geometry.json").write_text(json.dumps(geometry, indent=2) + "\n")
+    entries = [
+        f"  {json.dumps(name)}: {{\n"
+        + ",\n".join(f"    {json.dumps(key)}: {json.dumps(value)}" for key, value in frame.items())
+        + "\n  }"
+        for name, frame in geometry.items()
+    ]
+    geometry_path.write_text("{\n" + ",\n".join(entries) + "\n}\n")
     print(f"Packed {len(geometry)} frames from {len(definitions)} sheets.")
 
 

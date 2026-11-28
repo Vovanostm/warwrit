@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { portraitForUnit, spriteForUnit, spriteGeometry, spriteScale } from './sprite-art.js';
-import { actionLoadoutArt, FIGHTER_SKINS } from './fighter-loadouts.js';
+import { actionLoadoutArt, fighterSkinNames, isFighterSkin } from './fighter-loadouts.js';
 
 it.each([
   ['W01', 'sword-shield', 'human', 1.4, 1096],
@@ -34,7 +34,7 @@ it.each([
   },
 );
 
-it.each(FIGHTER_SKINS)(
+it.each(Object.keys(fighterSkinNames).filter(isFighterSkin))(
   'keeps %s across every weapon and resolves the matching action art',
   (skin) => {
     const weapons = ['sword-shield', 'spear', 'bow', 'raider', 'great-weapon', 'fists'] as const;
@@ -72,4 +72,41 @@ it('selects the observed fighter and equipped weapon without inferring identity 
   );
   expect(spriteForUnit({ ...unit, visualKind: 'unknown' } as never).id).toBe('unknown-combatant');
   expect(spriteForUnit({ ...unit, weaponId: 'fists' } as never).id).toBe('unknown-combatant');
+});
+
+it('uses the spearfighter’s original portrait and only resolves poses for the equipped weapon', () => {
+  const unit = {
+    id: 'scout',
+    sideId: 'human',
+    status: 'active',
+    position: { q: 0, r: 0 },
+    pools: {},
+    profileId: 'W04',
+    visualKind: 'human',
+    sex: 'female',
+    weaponId: 'spear',
+  } as const;
+  expect(spriteForUnit(unit).id).toBe('W04F');
+  expect(portraitForUnit({ ...unit, weaponId: 'bow' }).url).toBe(portraitForUnit(unit).url);
+  expect(actionLoadoutArt('W04F', 'bow', 'release')?.id).toBe('W04F-bow-release');
+  expect(actionLoadoutArt('W04F', 'spear', 'recover')?.id).toBe('W04F-spear-recover');
+  expect(actionLoadoutArt('W04F', 'sword-shield', 'hit')?.id).toBe('W04F-sword-shield-hit');
+  expect(actionLoadoutArt('W04F', 'bow', 'brace')).toBeUndefined();
+});
+
+it('uses the approved crossbow fighter and authored aiming, release and recovery drawings', () => {
+  const unit = {
+    id: 'crossbow',
+    profileId: 'W08',
+    visualKind: 'human',
+    weaponId: 'bow',
+    sideId: 'human',
+    status: 'active',
+    position: { q: 0, r: 0 },
+    pools: {},
+  } as const;
+  expect(spriteForUnit(unit).url).toContain('/crossbow-braid.png');
+  for (const pose of ['draw', 'release', 'recover'] as const) {
+    expect(actionLoadoutArt('W08', 'bow', pose)?.id).toBe(`W08-bow-${pose}`);
+  }
 });

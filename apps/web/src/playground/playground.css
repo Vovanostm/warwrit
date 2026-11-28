@@ -155,6 +155,21 @@
   min-height: 0;
 }
 
+.playground--animation,
+.fighter-animation-preview {
+  display: flex;
+  flex-direction: column;
+}
+
+.playground--animation {
+  height: 100dvh;
+  padding-bottom: 0;
+}
+
+.fighter-animation-preview {
+  flex: 1;
+}
+
 .fighter-animation-controls {
   align-items: end;
   gap: 0.75rem;
@@ -166,8 +181,10 @@
 }
 
 .fighter-animation-preview .playground-scene {
-  height: calc(100dvh - 158px);
-  min-height: 470px;
+  flex: 1;
+  height: auto;
+  min-height: 420px;
+  margin-bottom: 0;
 }
 
 .playground-layout--fighting {

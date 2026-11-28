@@ -2,7 +2,7 @@ import type { CombatLabHex, EncounterMotionCueDto } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 
 type MotionView = Pick<BattlePresentationView, 'sceneKey' | 'viewRevision' | 'motion'> & {
-  readonly units: readonly Pick<Unit, 'id' | 'position' | 'status' | 'weaponId'>[];
+  readonly units: readonly Pick<Unit, 'id' | 'position' | 'status' | 'weaponId' | 'profileId'>[];
 };
 
 interface Point {
@@ -21,7 +21,7 @@ type AttackStyle = {
   readonly advance: number;
   readonly tilt: number;
   readonly rise?: number;
-  readonly arrow?: true;
+  readonly projectile?: 'arrow' | 'bolt';
 };
 const weapons: Readonly<Record<Weapon, AttackStyle>> = {
   'sword-shield': { duration: 380, windup: 0.34, impact: 0.56, advance: 0.41, tilt: 0.16 },
@@ -36,8 +36,18 @@ const weapons: Readonly<Record<Weapon, AttackStyle>> = {
     rise: 0.15,
   },
   fists: { duration: 290, windup: 0.32, impact: 0.52, advance: 0.31, tilt: 0.12 },
-  bow: { duration: 480, windup: 0.34, impact: 0.72, advance: 0.03, tilt: 0.02, arrow: true },
+  bow: {
+    duration: 480,
+    windup: 0.34,
+    impact: 0.72,
+    advance: 0.03,
+    tilt: 0.02,
+    projectile: 'arrow',
+  },
 };
+const crossbow: AttackStyle = { ...weapons.bow, duration: 530, windup: 0.48, projectile: 'bolt' };
+const aimedCrossbow: AttackStyle = { ...crossbow, duration: 700, windup: 0.64, impact: 0.81 };
+
 const attackTechniques: Readonly<
   Partial<
     Record<NonNullable<Extract<EncounterMotionCueDto, { kind: 'attack' }>['skillId']>, AttackStyle>
@@ -88,7 +98,8 @@ interface MotionClip {
   readonly duration: number;
 }
 
-export type DrawnPose = 'windup' | 'strike' | 'evade' | 'draw' | 'brace';
+export type DrawnPose =
+  'windup' | 'strike' | 'recover' | 'draw' | 'release' | 'hit' | 'evade' | 'brace' | 'rally';
 
 export interface MotionPose {
   readonly foot: Point;
@@ -103,7 +114,11 @@ export interface MotionPose {
 
 export interface MotionFrame {
   readonly poses: ReadonlyMap<string, MotionPose>;
-  readonly arrow?: { readonly point: Point; readonly angle: number };
+  readonly arrow?: {
+    readonly point: Point;
+    readonly angle: number;
+    readonly kind: 'arrow' | 'bolt';
+  };
 }
 
 /** Adapt the earlier COMBAT-FEEL prototype to committed campaign motion cues. */
@@ -144,7 +159,12 @@ export function planBattleMotion(
       const target = units.get(cue.targetId);
       if (!target || target.id === unit.id) continue;
       const style =
-        (cue.skillId && attackTechniques[cue.skillId]) || weapons[unit.weaponId ?? 'sword-shield'];
+        unit.profileId === 'W08' && unit.weaponId === 'bow'
+          ? cue.skillId === 'aimed-shot'
+            ? aimedCrossbow
+            : crossbow
+          : (cue.skillId && attackTechniques[cue.skillId]) ||
+            weapons[unit.weaponId ?? 'sword-shield'];
       step = {
         kind: 'attack',
         unitId: unit.id,
@@ -247,6 +267,7 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
           lift: 0.19 * effort,
           tilt: 0.11 * effort * (face ?? 1),
           rally: effort * 0.32,
+          ...(t > 0.16 && t < 0.84 && { drawing: 'rally' }),
           ...(face && { face }),
         });
         if (step.targetId !== step.unitId && t > 0.34) {
@@ -267,28 +288,21 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
     } else if (elapsed >= start && t < 1) {
       const aim = direction(step.from, step.to);
       const face = facing(aim.x);
-      const { impact, windup, arrow: ranged, advance: reach, tilt, rise = 0 } = step.style;
-      const drawing =
-        t < 0.12
-          ? undefined
-          : ranged
-            ? t < windup
-              ? 'draw'
-              : undefined
-            : t < 0.84
-              ? t < windup
-                ? 'windup'
-                : 'strike'
-              : undefined;
-      const pullback = ranged ? 0.035 : 0.13;
+      const { impact, windup, projectile, advance: reach, tilt, rise = 0 } = step.style;
+      const drawing = attackDrawing(t, windup, impact, projectile);
+      const pullback = projectile ? 0.035 : 0.13;
       const advance =
         t < windup
           ? -pullback * (t / windup)
           : t < impact
             ? -pullback + (reach + pullback) * ((t - windup) / (impact - windup))
             : reach * (1 - (t - impact) / (1 - impact));
+      const flight =
+        projectile && t >= windup && t < impact ? (t - windup) / (impact - windup) : undefined;
+      const kick =
+        projectile === 'bolt' && flight !== undefined ? 0.22 * Math.sin(Math.PI * flight) : 0;
       poses.set(step.unitId, {
-        foot: offset(step.from, aim, advance),
+        foot: offset(step.from, aim, advance - kick),
         tilt: -(advance / reach) * aim.x * tilt,
         ...(rise ? { lift: rise * Math.sin(Math.PI * t) } : {}),
         ...(face ? { face } : {}),
@@ -300,6 +314,7 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
           foot: offset(step.to, aim, recoil * 0.28),
           tilt: -recoil * aim.x * 0.19,
           tint: recoil * 0.58,
+          ...(recoil > 0.2 && { drawing: 'hit' }),
         });
       } else if (!step.hit && t >= windup) {
         const progress = t < impact ? (t - windup) / (impact - windup) : (1 - t) / (1 - impact);
@@ -313,15 +328,36 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
           ...(lean >= 0.36 ? { drawing: 'evade' } : {}),
         });
       }
-      if (ranged && t >= windup && t < impact) {
-        const flight = (t - windup) / (impact - windup);
+      if (projectile && flight !== undefined) {
         const point = between(step.from, step.to, flight);
+        const bolt = projectile === 'bolt';
         arrow = {
-          point: { ...point, y: point.y + 0.72 + 0.16 * Math.sin(Math.PI * flight) },
+          point: {
+            ...point,
+            y: point.y + 0.72 + (bolt ? 0.035 : 0.16) * Math.sin(Math.PI * flight),
+          },
           angle: Math.atan2(-aim.z, aim.x),
+          kind: projectile,
         };
       }
     }
   }
   return { poses, ...(arrow ? { arrow } : {}) };
+}
+
+function attackDrawing(
+  t: number,
+  windup: number,
+  impact: number,
+  projectile?: AttackStyle['projectile'],
+): DrawnPose | undefined {
+  if (t < 0.12 || t >= 0.94) return undefined;
+  if (projectile) {
+    if (t < windup) return 'draw';
+    if (t < impact) return 'release';
+    return projectile === 'bolt' ? 'recover' : undefined;
+  }
+  if (t < windup) return 'windup';
+  if (t < 0.78) return 'strike';
+  return 'recover';
 }

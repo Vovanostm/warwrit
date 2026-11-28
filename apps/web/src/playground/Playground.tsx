@@ -296,7 +296,7 @@ export function Playground() {
   const dirty = sandbox !== undefined && draft !== pretty(sandbox.scenario);
   if (animationMode) {
     return (
-      <main className="playground">
+      <main className="playground playground--animation">
         <header className="playground-banner">
           <strong>DEBUG · Developer Playground</strong>
           <a href="/dev/playground/combat">Вернуться в Combat Lab</a>

@@ -27,7 +27,7 @@ export function toEncounterBattlePresentation(
   const [ochre, slate] = ownIds.filter(
     (id) => Object.hasOwn(knownOwnUnitSexes, id) && knownOwnUnitSexes[id] === 'male',
   );
-  const grey = ownIds.find(
+  const [grey, blueScout] = ownIds.filter(
     (id) => Object.hasOwn(knownOwnUnitSexes, id) && knownOwnUnitSexes[id] === 'female',
   );
 
@@ -68,7 +68,9 @@ export function toEncounterBattlePresentation(
             ? 'W01S'
             : unit.id === grey
               ? 'W01F'
-              : undefined;
+              : unit.id === blueScout
+                ? 'W04F'
+                : undefined;
       const base = presentationUnit(
         unit,
         unitsById,

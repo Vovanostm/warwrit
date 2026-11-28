@@ -4,11 +4,18 @@ import type { Unit } from './battle-presentation.js';
 import type { StaticSpriteArt } from './sprite-art.js';
 import { ochreSwordActions } from './sword-action-art.js';
 
-export const FIGHTER_SKINS = ['W01', 'W01F', 'W01S'] as const;
-export type FighterSkin = (typeof FIGHTER_SKINS)[number];
-export const isFighterSkin = (id: string): id is FighterSkin =>
-  FIGHTER_SKINS.some((skin) => skin === id);
+export const fighterSkinNames = {
+  W01: 'Боец в охристом кафтане',
+  W01F: 'Седая наёмница',
+  W01S: 'Боец в синем кафтане',
+  W04F: 'Копейщица в синем кафтане',
+} as const;
+export type FighterSkin = keyof typeof fighterSkinNames;
+export const isFighterSkin = (id: string): id is FighterSkin => Object.hasOwn(fighterSkinNames, id);
 type Weapon = NonNullable<Unit['weaponId']>;
+type AnimatedFighter = FighterSkin | 'W08';
+export const isAnimatedFighter = (id: string): id is AnimatedFighter =>
+  id === 'W08' || isFighterSkin(id);
 const images = import.meta.glob<string>(
   '../../../../assets/art/combat/fighter-loadouts/frames/*.webp',
   { eager: true, query: '?url', import: 'default' },
@@ -30,7 +37,7 @@ export function readyLoadoutArt(skin: FighterSkin, weapon: Weapon) {
 }
 
 export function actionLoadoutArt(
-  skin: FighterSkin,
+  skin: AnimatedFighter,
   weapon: Weapon,
   pose: DrawnPose,
 ): StaticSpriteArt | undefined {
@@ -41,12 +48,22 @@ export function actionLoadoutArt(
   return art[`${skin}-${weapon}-${pose}`];
 }
 
-export function loadoutActionFrames(skin: FighterSkin, weapon: Weapon): StaticSpriteArt[] {
+export function loadoutActionFrames(skin: AnimatedFighter, weapon: Weapon): StaticSpriteArt[] {
   return [
     ...new Set(
-      (['windup', 'strike', 'evade', 'draw', 'brace'] as const).flatMap(
-        (pose) => actionLoadoutArt(skin, weapon, pose) ?? [],
-      ),
+      (
+        [
+          'windup',
+          'strike',
+          'recover',
+          'draw',
+          'release',
+          'hit',
+          'evade',
+          'brace',
+          'rally',
+        ] as const
+      ).flatMap((pose) => actionLoadoutArt(skin, weapon, pose) ?? []),
     ),
   ];
 }

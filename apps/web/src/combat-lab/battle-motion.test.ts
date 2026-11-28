@@ -69,7 +69,10 @@ it('shows impact recoil followed by a grounded fade on a fatal hit', () => {
     view(5, [actor, { ...target, status: 'dead' }], [attack, { kind: 'fall', unitId: target.id }]),
     foot,
   )!;
-  expect(battleMotionFrame(hit, 310).poses.get(target.id)?.tint).toBeGreaterThan(0);
+  const impact = battleMotionFrame(hit, 310);
+  expect(impact.poses.get(target.id)?.tint).toBeGreaterThan(0);
+  expect(impact.poses.get(target.id)?.drawing).toBe('hit');
+  expect(impact.poses.get(actor.id)?.drawing).toBe('recover');
   expect(battleMotionFrame(hit, 520).poses.get(target.id)?.tilt).toBeLessThan(0);
   expect(battleMotionFrame(hit, hit.duration).poses.get(target.id)?.opacity).toBe(0);
 });
@@ -84,7 +87,8 @@ it('renders a ranged projectile before a hit and omits it on duplicate revisions
   expect(battleMotionFrame(clip, 125).poses.get(actor.id)?.drawing).toBe('draw');
   expect(battleMotionFrame(clip, 125).arrow).toBeUndefined();
   expect(battleMotionFrame(clip, 250).arrow?.point.x).toBeGreaterThan(actor.position.q);
-  expect(battleMotionFrame(clip, 250).poses.get(actor.id)?.drawing).toBeUndefined();
+  expect(battleMotionFrame(clip, 250).arrow?.kind).toBe('arrow');
+  expect(battleMotionFrame(clip, 250).poses.get(actor.id)?.drawing).toBe('release');
   expect(battleMotionFrame(clip, 425).arrow).toBeUndefined();
   expect(battleMotionFrame(clip, 425).poses.get(target.id)?.tint).toBeGreaterThan(0);
   expect(planBattleMotion(next, next, foot)).toBeUndefined();
@@ -126,6 +130,28 @@ it('uses separate attack timing for each live technique and gives rally a target
     ),
     foot,
   )!;
+  expect(battleMotionFrame(rally, 360).poses.get(actor.id)?.drawing).toBe('rally');
   expect(battleMotionFrame(rally, 360).poses.get(target.id)?.rally).toBeGreaterThan(0);
   expect(battleMotionFrame(rally, 360).poses.get(target.id)?.tint).toBeUndefined();
+});
+
+it('aims, releases a shorter bolt and lowers the crossbow for both shot types', () => {
+  const crossbow = { ...actor, profileId: 'W08', weaponId: 'bow' } as const;
+  const units = [crossbow, target];
+  const cue = { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true } as const;
+  const clip = planBattleMotion(view(2, units), view(3, units, [cue]), foot)!;
+  expect(battleMotionFrame(clip, 170).poses.get(actor.id)?.drawing).toBe('draw');
+  expect(battleMotionFrame(clip, 170).arrow).toBeUndefined();
+  const release = battleMotionFrame(clip, 300);
+  expect(release.poses.get(actor.id)?.drawing).toBe('release');
+  expect(release.arrow?.kind).toBe('bolt');
+  expect(release.poses.get(actor.id)?.foot.x).toBeLessThan(actor.position.q - 0.1);
+  expect(battleMotionFrame(clip, 420).poses.get(actor.id)?.drawing).toBe('recover');
+  const aimed = planBattleMotion(
+    view(2, units),
+    view(3, units, [{ ...cue, skillId: 'aimed-shot' }]),
+    foot,
+  )!;
+  expect(battleMotionFrame(aimed, 350).poses.get(actor.id)?.drawing).toBe('draw');
+  expect(battleMotionFrame(aimed, 485).arrow?.kind).toBe('bolt');
 });
