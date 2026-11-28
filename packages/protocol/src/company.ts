@@ -104,6 +104,11 @@ export interface CompanySummaryDto {
   readonly companyPresentation: { readonly name: string; readonly bannerId: string } | null;
   readonly leaderId: string | null;
   readonly runStatus: 'ACTIVE' | 'GAME_OVER' | 'UNKNOWN';
+  /** Field party limits from the latest observation of the current leader. */
+  readonly fieldPartyCapacity?: {
+    readonly current: number;
+    readonly next?: { readonly leadershipLevel: number; readonly capacity: number };
+  };
   readonly characters: readonly {
     readonly characterId: string;
     readonly name: string;

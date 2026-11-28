@@ -25,6 +25,7 @@ export function CompanyPanel(props: {
   readonly onJoinFieldParty: (characterId: string) => void;
 }) {
   const { company, holdings } = props;
+  const capacity = company.fieldPartyCapacity;
   const supplies = holdings?.items.filter((item) => item.carrierCharacterId === null) ?? [];
   const battlePractice = company.characters.flatMap(
     ({ characterId, name, knownStatus, lastBattlePractice }) =>
@@ -47,32 +48,44 @@ export function CompanyPanel(props: {
           {props.equipMessage}
         </p>
       )}
-      {battlePractice.length > 0 && (
+      {(battlePractice.length > 0 || capacity) && (
         <section className="battle-practice-summary" aria-labelledby="battle-practice-heading">
-          <h3 id="battle-practice-heading">Практика за последний бой</h3>
-          <ul className="battle-practice-people">
-            {battlePractice.map(({ characterId, name, skills }) => (
-              <li key={characterId}>
-                <strong>{name}</strong>
-                {skills.length > 0 ? (
-                  <ul className="battle-practice-skills">
-                    {skills.map(({ skillId, levelBefore, levelAfter }) => (
-                      <li key={skillId}>
-                        <span>{skillLabel(skillId)}</span>
-                        <span>
-                          {levelBefore === levelAfter
-                            ? `Уровень ${levelAfter} · практика получена`
-                            : `Уровень ${levelBefore} → ${levelAfter}`}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>Практика не начислена.</p>
-                )}
-              </li>
-            ))}
-          </ul>
+          <h3 id="battle-practice-heading">
+            {battlePractice.length > 0 ? 'Практика за последний бой' : 'Лидерство главы'}
+          </h3>
+          {battlePractice.length > 0 && (
+            <ul className="battle-practice-people">
+              {battlePractice.map(({ characterId, name, skills }) => (
+                <li key={characterId}>
+                  <strong>{name}</strong>
+                  {skills.length > 0 ? (
+                    <ul className="battle-practice-skills">
+                      {skills.map(({ skillId, levelBefore, levelAfter }) => (
+                        <li key={skillId}>
+                          <span>{skillLabel(skillId)}</span>
+                          <span>
+                            {levelBefore === levelAfter
+                              ? `Уровень ${levelAfter} · практика получена`
+                              : `Уровень ${levelBefore} → ${levelAfter}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>Практика не начислена.</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {capacity && (
+            <p className="state-note">
+              По последним сведениям, в походном отряде может быть до {capacity.current} человек,
+              включая главу.
+              {capacity.next &&
+                ` На ${capacity.next.leadershipLevel}-м уровне лидерства откроется ${capacity.next.capacity}-е место.`}
+            </p>
+          )}
         </section>
       )}
       <div className="supply-summary">

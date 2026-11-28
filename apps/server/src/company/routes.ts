@@ -125,6 +125,8 @@ export function registerCompanyRoutes(
       // Lifecycle knowledge refreshes only through observations; the owner always knows its
       // own company's current leader and whether its run has ended.
       const own = state.economy.lifecycle.company;
+      const leaderId = own ? (own.actingLeaderId ?? own.currentLeaderId) : view.leaderId;
+      const runStatus = own?.runStatus ?? view.runStatus;
       const party =
         state.economy.lifecycle.parties.length === 1
           ? state.economy.lifecycle.parties[0]
@@ -148,9 +150,18 @@ export function registerCompanyRoutes(
           entry,
         ]),
       );
-      const fieldPartyFull =
-        view.commandCapacity === null ||
-        knownMembers.length >= Math.min(view.commandCapacity, COMPANY_RULES.partyHardMax);
+      const capacity =
+        view.commandCapacity === null
+          ? null
+          : Math.min(view.commandCapacity, COMPANY_RULES.partyHardMax);
+      const fieldPartyFull = capacity === null || knownMembers.length >= capacity;
+      const observedLeader =
+        leaderId === view.leaderId
+          ? view.characters.find((character) => character.characterId === leaderId)
+          : undefined;
+      const nextBand = COMPANY_RULES.leadershipBands.find(
+        (band) => band.level > (observedLeader?.skills['leadership'] ?? 0),
+      );
       const practice = await readLastBattlePractice(transaction, state);
       return {
         holdings,
@@ -158,8 +169,23 @@ export function registerCompanyRoutes(
           companyId: view.companyId,
           revision: view.revision,
           companyPresentation: view.companyPresentation,
-          leaderId: own ? (own.actingLeaderId ?? own.currentLeaderId) : view.leaderId,
-          runStatus: own?.runStatus ?? view.runStatus,
+          leaderId,
+          runStatus,
+          ...(runStatus === 'ACTIVE' &&
+            party &&
+            observedLeader &&
+            capacity !== null && {
+              fieldPartyCapacity: {
+                current: capacity,
+                ...(nextBand &&
+                  capacity < COMPANY_RULES.partyHardMax && {
+                    next: {
+                      leadershipLevel: nextBand.level,
+                      capacity: Math.min(nextBand.capacity, COMPANY_RULES.partyHardMax),
+                    },
+                  }),
+              },
+            }),
           characters: view.characters.map((character) => ({
             characterId: character.characterId,
             name: character.name,

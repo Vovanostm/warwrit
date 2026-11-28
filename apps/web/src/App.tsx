@@ -107,6 +107,26 @@ function readSession(value: unknown): PlayerSession | undefined {
   return { accountId: value['accountId'] };
 }
 
+function readFieldPartyCapacity(value: unknown): CompanySummaryDto['fieldPartyCapacity'] {
+  if (!isObject(value)) return undefined;
+  const { current, next } = value;
+  if (typeof current !== 'number' || !Number.isSafeInteger(current) || current <= 0)
+    return undefined;
+  if (next === undefined) return { current };
+  if (!isObject(next)) return undefined;
+  const { leadershipLevel, capacity } = next;
+  if (
+    typeof leadershipLevel !== 'number' ||
+    !Number.isSafeInteger(leadershipLevel) ||
+    leadershipLevel <= 0 ||
+    typeof capacity !== 'number' ||
+    !Number.isSafeInteger(capacity) ||
+    capacity <= current
+  )
+    return undefined;
+  return { current, next: { leadershipLevel, capacity } };
+}
+
 function readCompany(value: unknown): CompanySummaryDto | null | undefined {
   if (!isObject(value)) return undefined;
   if (value['schemaVersion'] !== 1) return undefined;
@@ -164,6 +184,7 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
       ),
   );
   if (safeCharacters.length !== characters.length) return undefined;
+  const fieldPartyCapacity = readFieldPartyCapacity(projection['fieldPartyCapacity']);
   return {
     companyId,
     revision,
@@ -171,6 +192,7 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
     leaderId,
     runStatus: runStatus as CompanySummaryDto['runStatus'],
     characters: safeCharacters,
+    ...(fieldPartyCapacity && { fieldPartyCapacity }),
   };
 }
 
