@@ -188,6 +188,7 @@ describe('authenticated company read (PostgreSQL)', () => {
             companyPresentation: view.companyPresentation,
             leaderId: view.leaderId,
             runStatus: view.runStatus,
+            fieldPartyCapacity: { current: 4, next: { leadershipLevel: 50, capacity: 5 } },
             characters: view.characters.map((character) => ({
               characterId: character.characterId,
               name: character.name,
@@ -262,12 +263,7 @@ describe('authenticated company read (PostgreSQL)', () => {
         expect(otherAccountRead.statusCode).toBe(200);
         expect(otherAccountRead.json()).toEqual({ schemaVersion: 1, company: null });
 
-        // Same campaign tick and bodies, with skill changes after the last character observation.
-        await database
-          .updateTable('world_campaign_clocks')
-          .set({ epoch_ms: String(Date.now()), starting_tick: lifecycle.campaignTick })
-          .where('world_id', '=', worldId)
-          .executeTakeFirstOrThrow();
+        // Same bodies, with skill changes after the last character observation.
         const changedSkills = {
           ...lifecycle,
           characters: lifecycle.characters.map((character) => {
@@ -276,6 +272,8 @@ describe('authenticated company read (PostgreSQL)', () => {
               (entry) => entry.identity.characterId === id,
             );
             const skills = { ...observed?.skills };
+            if (id === 'a-leader')
+              skills['leadership'] = initialSkillProgress(75, 'leader-practice');
             if (id === 'a-worker-0') skills['blades'] = initialSkillProgress(4, 'local-practice');
             if (id === 'a-provider') skills['blades'] = initialSkillProgress(5, 'other-practice');
             return { ...character, skills };
@@ -298,10 +296,22 @@ describe('authenticated company read (PostgreSQL)', () => {
             url: '/company',
             headers: { cookie: `warwrit_session=${sessionToken}` },
           });
+        // Before a lawful current-tick observation, the private threshold crossing stays hidden.
+        const beforeObservation = await reread();
+        expect(beforeObservation.statusCode).toBe(200);
+        expect(beforeObservation.json().company.fieldPartyCapacity).toEqual(
+          response.company.fieldPartyCapacity,
+        );
+        await database
+          .updateTable('world_campaign_clocks')
+          .set({ epoch_ms: String(Date.now()), starting_tick: lifecycle.campaignTick })
+          .where('world_id', '=', worldId)
+          .executeTakeFirstOrThrow();
         const afterPractice = await reread();
         expect(afterPractice.statusCode).toBe(200);
         const skillView = afterPractice.json().company;
         expect(skillView.revision).not.toBe(response.company.revision);
+        expect(skillView.fieldPartyCapacity).toEqual({ current: 6 });
         expect(skillView.characters).toContainEqual(
           expect.objectContaining({
             characterId: 'a-worker-0',
@@ -317,7 +327,7 @@ describe('authenticated company read (PostgreSQL)', () => {
           }),
         );
         expect(afterPractice.body).not.toMatch(
-          /milliXp|carryDenominator|local-practice|other-practice/u,
+          /milliXp|carryDenominator|local-practice|other-practice|leader-practice/u,
         );
         expect((await reread()).json().company).toEqual(skillView);
       } finally {
