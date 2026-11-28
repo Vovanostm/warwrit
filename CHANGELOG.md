@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-11-28, `codex/guard-course-campaign` — Added: completed and stopped courses show the earned skill levels beside the fee. Checking progress supplies a current revision for subsequent course commands. [Course result and checks](docs/work-packages/WP-02.2.md#skill-result-beside-the-course-fee). LOCAL (PR442).
+- 2026-11-28, `codex/guard-course-campaign` — Added: completed and stopped courses show the earned skill levels beside the fee. Checking progress supplies a current revision for subsequent course commands. [Course result and checks](docs/work-packages/WP-02.2.md#skill-result-beside-the-course-fee). PUBLISHED (PR442).
 
 - 2026-11-28, `codex/guard-course-campaign` — Added: enroll, stop and complete the guard's sword course in Kamenny Brod. [Course and verification](docs/work-packages/WP-02.2.md#guard-course-in-the-ordinary-campaign). PUBLISHED (PR442).
 
