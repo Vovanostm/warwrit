@@ -188,6 +188,8 @@ export interface CompanyHoldingsDto {
     /** Character carrying the item, or null for party supply / other containers. */
     readonly carrierCharacterId: string | null;
     readonly equippedBy: string | null;
+    /** Definition of a companion item required in the other hand. */
+    readonly requiresOffHand?: string;
     /** Body slot the item can occupy, or null for supplies. */
     readonly slot: 'HEAD' | 'BODY' | 'MAIN_HAND' | 'OFF_HAND' | 'BELT' | null;
   }[];

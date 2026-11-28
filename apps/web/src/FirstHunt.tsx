@@ -55,6 +55,8 @@ export function firstHuntCommandError(code: unknown): string {
       return 'Условия изменились; контракт не принят.';
     case 'INCOMPATIBLE_ACTIVITY':
       return 'Состав компании не может сейчас участвовать в этом действии.';
+    case 'INCOMPLETE_LOADOUT':
+      return 'Откройте «Отряд» и возьмите щит каждому бойцу с мечом. Если боец держит только щит, дайте ему меч. Затем снова вступите в бой.';
     case 'CAPACITY':
       return 'Для всех участников не хватает места в бою.';
     case 'INSUFFICIENT_FUNDS':

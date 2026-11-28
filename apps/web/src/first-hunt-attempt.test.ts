@@ -160,6 +160,15 @@ describe('FIRST HUNT browser command attempts', () => {
         'accept-once',
       ),
     ).toMatchObject({ ok: false, code: 'CAPACITY' });
+    const incomplete = {
+      schemaVersion: 1,
+      commandId: 'join-once',
+      ok: false,
+      code: 'INCOMPLETE_LOADOUT',
+      publicRevision: '4',
+    };
+    expect(readFirstHuntCommandResponse(incomplete, 'join-once')).toEqual(incomplete);
+    expect(firstHuntCommandError(incomplete.code)).toContain('щит каждому бойцу с мечом');
   });
 
   it('uses only a server-proposed local destination for proof pickup and retains it for retry', () => {

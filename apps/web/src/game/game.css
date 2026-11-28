@@ -792,10 +792,15 @@
 }
 
 .person-gear li {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
+}
+
+.person-warning.gear-requirement {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 .gear-carried {

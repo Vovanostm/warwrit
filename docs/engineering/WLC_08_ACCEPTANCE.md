@@ -43,6 +43,16 @@ retain server-owned results once. A defeat is a real outcome, not a passing proo
 payment journey. Missing wounds cannot be fabricated to claim treatment coverage.
 The full accepted M1 scope still includes the roadmap's company/content/co-op criteria.
 
+### Equipment before the Wolf Trail fight
+
+The player outfits the company, takes «Волчья тропа» at Bereznyak and selects «Вступить в бой» from the square. The roster shows which hand item belongs with an equipped or carried weapon. If a field fighter holds only part of a fighting loadout, the join response tells the player to open «Отряд» and finish equipping the fighter. A fighter with both hands empty can still fight unarmed under the existing tactical rules. After completing the kit, the player tries the same contract again and sees the agreed battle. Reload must restore the confirmed encounter.
+
+Derive the refusal from the same hand-slot rules the combat projection uses, for the requester’s own field party after the contract validates participation. Keep the failure atomic and preserve the accepted contract and equipment. Use the existing item catalogue for the roster hints. Check the normal path in Chrome with only swords equipped, then with their shields, and cover the refusal and successful retry at the authenticated command boundary.
+
+On main, an ordinary local company with two equipped swords and both shields stowed reached Bereznyak, accepted «Волчья тропа» and received a generic `NOT_AVAILABLE` at JOIN. The battle projection correctly refused the incomplete kits. The campaign now returns `INCOMPLETE_LOADOUT` for the joining company's own field fighters and explains how to finish the kit. The player critic could find the shield actions in the roster and asked which fighters needed them. The revised message directs the player to check every fighter holding a sword.
+
+In Chrome at 1280 × 720, a fresh local company saw the revised message, equipped both shields and opened the battle from the same contract. The admitted party used two sword-and-shield profiles and one unarmed profile. Reload opened the same encounter, and cash remained 800 crowns at admission. PostgreSQL verified that refusal preserved the company and contract rows and that re-equipping through the ordinary command allowed one admission. Both existing wolf battle and terminal runs passed, including the case with a QA time offset. All 81 focused tests, server and web types, scoped ESLint, formatting and the Russian wording checker passed. Browser verification stopped after confirmed battle entry and reload. The browser result and reward on this change and owner acceptance are NOT_RUN.
+
 Also check Combat Lab setup/activation/manual/autoplay/replay/cleanup and World/
 Battle Map drafts/validation/export/invalid-publication refusal. Developer scenarios
 are isolated in `playground`; their combat does not establish campaign acceptance.

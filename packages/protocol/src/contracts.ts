@@ -101,6 +101,7 @@ export interface FirstHuntCommandRejectedDto {
     | 'STALE_REVISION'
     | 'TERMS_CHANGED'
     | 'INCOMPATIBLE_ACTIVITY'
+    | 'INCOMPLETE_LOADOUT'
     | 'CAPACITY'
     | 'INSUFFICIENT_FUNDS';
 }

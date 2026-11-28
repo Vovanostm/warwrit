@@ -7,6 +7,7 @@ import {
   availableContainerG,
   campaignTick,
   canonicalRevision,
+  combatHandLoadout,
   COMPANY_CATALOGUE,
   canonicalJson,
   canPerform,
@@ -686,6 +687,22 @@ async function executeContractCommand(input: {
               },
       );
       if (participation.kind === 'REJECTED') return reject(participation.code, contract.revision);
+      if (commandType === 'JOIN') {
+        const { lifecycle, finance, physical } = state.economy;
+        const party = lifecycle.parties[0];
+        if (
+          party &&
+          physical &&
+          lifecycle.characters.some(
+            ({ identity, presence }) =>
+              presence.fieldPartyId === party.partyId &&
+              presence.availability === 'AVAILABLE' &&
+              combatHandLoadout({ lifecycle, finance, physical }, identity.characterId).kind ===
+                'incomplete',
+          )
+        )
+          return reject('INCOMPLETE_LOADOUT', contract.revision);
+      }
       const nextRevision = participation.next.revision;
       const values = {
         owner_company_id: participation.next.ownerCompanyId,
