@@ -100,6 +100,41 @@ it('uses the spearfighter’s original portrait and only resolves poses for the 
   expect(actionLoadoutArt('W04F', 'bow', 'brace')).toBeUndefined();
 });
 
+it('keeps the hooded fighter’s portrait and weapon when playing her techniques and reactions', () => {
+  const unit = {
+    id: 'hooded-archer',
+    profileId: 'W05',
+    visualKind: 'human',
+    sex: 'female',
+    weaponId: 'bow',
+    sideId: 'human',
+    status: 'active',
+    position: { q: 0, r: 0 },
+    pools: {},
+  } as const;
+  expect(spriteForUnit(unit).url).toContain('/bow-hood.png');
+  const sword = { ...unit, weaponId: 'sword-shield' } as const;
+  expect(spriteForUnit(sword).id).toBe('W05F');
+  expect(spriteForUnit(sword).url).not.toBe(spriteForUnit(unit).url);
+  expect(portraitForUnit(sword).url).toBe(portraitForUnit(unit).url);
+  for (const [weapon, technique, phases] of [
+    ['sword-shield', 'armor-pressure', ['windup', 'strike']],
+    ['spear', 'reach-thrust', ['windup', 'strike']],
+    ['bow', 'aimed-shot', ['draw', 'release']],
+  ] as const) {
+    const preloaded = loadoutActionFrames('W05F', weapon);
+    for (const phase of phases) {
+      const drawing = actionLoadoutArt('W05F', weapon, phase, technique);
+      expect(drawing?.id).toBe(`W05F-${weapon}-${technique}-${phase}`);
+      expect(preloaded).toContain(drawing);
+    }
+  }
+  for (const phase of ['brace', 'rally', 'hit', 'evade'] as const) {
+    expect(actionLoadoutArt('W05F', 'sword-shield', phase)?.id).toBe(`W05F-sword-shield-${phase}`);
+    expect(actionLoadoutArt('W05F', 'bow', phase)).toBeUndefined();
+  }
+});
+
 it.each([
   ['sword-shield', 'armor-pressure', 'windup', 'strike'],
   ['spear', 'reach-thrust', 'windup', 'strike'],

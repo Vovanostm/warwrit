@@ -145,6 +145,9 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
               if (fixed) {
                 setWeapon(fixed.weapon);
                 setAction('attack');
+              } else if (next === 'W05F') {
+                setWeapon('bow');
+                setAction('attack');
               }
               reset();
             }}

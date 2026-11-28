@@ -751,6 +751,22 @@
     "footY": 546,
     "visibleBounds": [4, 4, 391, 544]
   },
+  "W05F-bow-aimed-shot-draw": {
+    "width": 448,
+    "height": 465,
+    "bodyHeight": 452,
+    "footX": 150,
+    "footY": 459,
+    "visibleBounds": [4, 4, 440, 457]
+  },
+  "W05F-bow-aimed-shot-release": {
+    "width": 420,
+    "height": 452,
+    "bodyHeight": 452,
+    "footX": 161,
+    "footY": 447,
+    "visibleBounds": [4, 4, 412, 444]
+  },
   "W05F-bow-draw": {
     "width": 391,
     "height": 489,
@@ -774,6 +790,150 @@
     "footX": 154,
     "footY": 482,
     "visibleBounds": [4, 4, 357, 480]
+  },
+  "W05F-fists-ready": {
+    "width": 357,
+    "height": 495,
+    "bodyHeight": 485,
+    "footX": 176,
+    "footY": 490,
+    "visibleBounds": [4, 4, 349, 487]
+  },
+  "W05F-fists-strike": {
+    "width": 462,
+    "height": 493,
+    "bodyHeight": 485,
+    "footX": 212,
+    "footY": 488,
+    "visibleBounds": [4, 4, 454, 485]
+  },
+  "W05F-great-weapon-ready": {
+    "width": 449,
+    "height": 491,
+    "bodyHeight": 480,
+    "footX": 174,
+    "footY": 487,
+    "visibleBounds": [4, 4, 441, 483]
+  },
+  "W05F-great-weapon-strike": {
+    "width": 676,
+    "height": 476,
+    "bodyHeight": 480,
+    "footX": 215,
+    "footY": 472,
+    "visibleBounds": [4, 4, 668, 468]
+  },
+  "W05F-raider-ready": {
+    "width": 386,
+    "height": 495,
+    "bodyHeight": 480,
+    "footX": 217,
+    "footY": 491,
+    "visibleBounds": [4, 4, 378, 487]
+  },
+  "W05F-raider-strike": {
+    "width": 570,
+    "height": 485,
+    "bodyHeight": 480,
+    "footX": 221,
+    "footY": 481,
+    "visibleBounds": [4, 4, 562, 477]
+  },
+  "W05F-spear-reach-thrust-strike": {
+    "width": 639,
+    "height": 398,
+    "bodyHeight": 452,
+    "footX": 203,
+    "footY": 392,
+    "visibleBounds": [4, 4, 631, 390]
+  },
+  "W05F-spear-reach-thrust-windup": {
+    "width": 500,
+    "height": 389,
+    "bodyHeight": 452,
+    "footX": 192,
+    "footY": 383,
+    "visibleBounds": [4, 4, 492, 381]
+  },
+  "W05F-spear-ready": {
+    "width": 439,
+    "height": 495,
+    "bodyHeight": 485,
+    "footX": 180,
+    "footY": 490,
+    "visibleBounds": [4, 4, 431, 487]
+  },
+  "W05F-spear-strike": {
+    "width": 594,
+    "height": 477,
+    "bodyHeight": 485,
+    "footX": 220,
+    "footY": 472,
+    "visibleBounds": [4, 4, 586, 469]
+  },
+  "W05F-sword-shield-armor-pressure-strike": {
+    "width": 391,
+    "height": 437,
+    "bodyHeight": 452,
+    "footX": 149,
+    "footY": 432,
+    "visibleBounds": [4, 4, 383, 429]
+  },
+  "W05F-sword-shield-armor-pressure-windup": {
+    "width": 320,
+    "height": 514,
+    "bodyHeight": 452,
+    "footX": 159,
+    "footY": 509,
+    "visibleBounds": [4, 4, 312, 506]
+  },
+  "W05F-sword-shield-brace": {
+    "width": 320,
+    "height": 400,
+    "bodyHeight": 453,
+    "footX": 160,
+    "footY": 395,
+    "visibleBounds": [4, 4, 312, 392]
+  },
+  "W05F-sword-shield-evade": {
+    "width": 479,
+    "height": 399,
+    "bodyHeight": 453,
+    "footX": 313,
+    "footY": 394,
+    "visibleBounds": [4, 4, 471, 391]
+  },
+  "W05F-sword-shield-hit": {
+    "width": 358,
+    "height": 477,
+    "bodyHeight": 453,
+    "footX": 188,
+    "footY": 472,
+    "visibleBounds": [4, 4, 350, 469]
+  },
+  "W05F-sword-shield-rally": {
+    "width": 368,
+    "height": 502,
+    "bodyHeight": 453,
+    "footX": 126,
+    "footY": 496,
+    "visibleBounds": [4, 4, 360, 494]
+  },
+  "W05F-sword-shield-ready": {
+    "width": 388,
+    "height": 496,
+    "bodyHeight": 485,
+    "footX": 209,
+    "footY": 491,
+    "visibleBounds": [4, 4, 380, 488]
+  },
+  "W05F-sword-shield-strike": {
+    "width": 352,
+    "height": 500,
+    "bodyHeight": 485,
+    "footX": 149,
+    "footY": 495,
+    "visibleBounds": [4, 4, 344, 492]
   },
   "W06-raider-recover": {
     "width": 317,

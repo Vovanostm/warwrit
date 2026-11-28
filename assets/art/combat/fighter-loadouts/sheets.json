@@ -155,5 +155,33 @@
   },
   "beast-wolf-recoil.webp": {
     "B001-natural-hit": [[0, 0, 1536, 1024], [751, 858], 670]
+  },
+  "hooded-loadouts-light.webp": {
+    "W05F-sword-shield-ready": [[0, 0, 500, 512], [251, 496], 485],
+    "W05F-spear-ready": [[512, 0, 1024, 512], [748, 496], 485],
+    "W05F-fists-ready": [[1024, 0, 1536, 512], [1268, 496], 485],
+    "W05F-sword-shield-strike": [[0, 512, 480, 1024], [191, 1020], 485],
+    "W05F-spear-strike": [[470, 512, 1100, 1024], [705, 1014], 485, [700, 716]],
+    "W05F-fists-strike": [[1000, 512, 1536, 1024], [1260, 1014], 485, [1252, 714]]
+  },
+  "hooded-techniques.webp": {
+    "W05F-sword-shield-armor-pressure-windup": [[0, 0, 470, 533], [210, 517], 452],
+    "W05F-spear-reach-thrust-windup": [[470, 0, 1030, 533], [690, 509], 452],
+    "W05F-bow-aimed-shot-draw": [[1030, 0, 1536, 533], [1202, 503], 452],
+    "W05F-sword-shield-armor-pressure-strike": [[0, 533, 418, 1024], [168, 1008], 452],
+    "W05F-spear-reach-thrust-strike": [[418, 533, 1069, 1024], [627, 993], 452, [658, 751]],
+    "W05F-bow-aimed-shot-release": [[1056, 533, 1536, 1024], [1217, 989], 452, [1260, 771]]
+  },
+  "hooded-reactions.webp": {
+    "W05F-sword-shield-brace": [[0, 0, 768, 512], [430, 496], 453],
+    "W05F-sword-shield-rally": [[768, 0, 1536, 512], [1007, 501], 453],
+    "W05F-sword-shield-hit": [[0, 512, 768, 1024], [448, 1010], 453],
+    "W05F-sword-shield-evade": [[768, 512, 1536, 1024], [1142, 994], 453]
+  },
+  "hooded-loadouts-heavy.webp": {
+    "W05F-raider-ready": [[0, 0, 768, 512], [402, 505], 480],
+    "W05F-great-weapon-ready": [[768, 0, 1536, 512], [1057, 501], 480],
+    "W05F-raider-strike": [[0, 512, 768, 1024], [358, 1009], 480],
+    "W05F-great-weapon-strike": [[768, 512, 1536, 1024], [1015, 1008], 480]
   }
 }

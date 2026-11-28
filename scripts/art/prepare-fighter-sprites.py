@@ -9,11 +9,49 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 PADDING = 4
 
 
+def visible_mask(alpha):
+    return alpha.point(lambda value: 255 if value > 24 else 0)
+
+
+def grid_draft(sheet, columns, rows, body_height):
+    cells = {}
+    for row in range(rows):
+        for column in range(columns):
+            name = f"row-{row + 1}-column-{column + 1}"
+            region = (
+                column * sheet.width // columns, row * sheet.height // rows,
+                (column + 1) * sheet.width // columns, (row + 1) * sheet.height // rows,
+            )
+            x, y, _, _ = region
+            cell = sheet.crop(region)
+            mask = visible_mask(cell.getchannel("A"))
+            bounds = mask.getbbox()
+            if not bounds:
+                raise ValueError(f"{name}: expected one visible sprite")
+            _, top, _, bottom = bounds
+            boots = mask.crop((0, bottom - max(1, (bottom - top) // 8), cell.width, bottom))
+            boot_left, _, boot_right, _ = boots.getbbox()
+            pivot = (x + (boot_left + boot_right) // 2, y + bottom)
+            try:
+                prepare(sheet, region, pivot, body_height)
+            except ValueError as error:
+                raise ValueError(f"{name}: {error}; adjust its crop manually") from error
+            cells[name] = [region, pivot, body_height]
+    return cells
+
+
+def transparent_sheet(path):
+    with Image.open(path) as image:
+        if "A" not in image.getbands() or image.getchannel("A").getextrema()[0] != 0:
+            raise ValueError(f"{path.name}: source sheet needs transparent pixels")
+        return image.convert("RGBA")
+
+
 def prepare(sheet, region, pivot, body_height, foreground=None):
     cell = sheet.crop(region)
     alpha = cell.getchannel("A")
     if foreground:
-        mask = alpha.point(lambda value: 255 if value > 24 else 0)
+        mask = visible_mask(alpha)
         point = (foreground[0] - region[0], foreground[1] - region[1])
         if mask.getpixel(point) != 255:
             raise ValueError("foreground sample must be on the main figure")
@@ -21,7 +59,7 @@ def prepare(sheet, region, pivot, body_height, foreground=None):
         selected = mask.point(lambda value: 255 if value == 128 else 0)
         alpha = ImageChops.multiply(alpha, selected.filter(ImageFilter.MaxFilter(3)))
         cell.putalpha(alpha)
-    bounds = alpha.point(lambda value: 255 if value > 24 else 0).getbbox()
+    bounds = visible_mask(alpha).getbbox()
     if not bounds:
         raise ValueError("empty sprite cell")
     left, top, right, bottom = bounds
@@ -59,19 +97,32 @@ def matches_frame(expected, actual):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
-    parser.add_argument("--check", action="store_true", help="verify packed output without writing")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="verify packed output without writing")
+    mode.add_argument("--suggest-grid", nargs=4, metavar=("SHEET", "COLS", "ROWS", "BODY_HEIGHT"),
+                      help="print draft manifest geometry for a regular source sheet")
     options = parser.parse_args()
     manifest = options.manifest
     output = manifest.parent
     frames_dir = output / "frames"
+    if options.suggest_grid:
+        filename, columns, rows, body_height = options.suggest_grid
+        try:
+            columns, rows, body_height = map(int, (columns, rows, body_height))
+            sheet = transparent_sheet(output / "sources" / filename)
+            if not (0 < columns <= sheet.width and 0 < rows <= sheet.height):
+                raise ValueError("grid size must fit the source sheet")
+            draft = grid_draft(sheet, columns, rows, body_height)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        print(json.dumps({filename: draft}, indent=2))
+        return
+
     definitions = json.loads(manifest.read_text())
     packed = {}
 
     for filename, group in definitions.items():
-        with Image.open(output / "sources" / filename) as image:
-            if "A" not in image.getbands() or image.getchannel("A").getextrema()[0] != 0:
-                raise ValueError(f"{filename}: source sheet needs transparent pixels")
-            sheet = image.convert("RGBA")
+        sheet = transparent_sheet(output / "sources" / filename)
         for name, (region, pivot, body_height, *foreground) in group.items():
             if name in packed or not name.replace("-", "").isalnum():
                 raise ValueError(f"invalid or repeated frame name: {name}")
