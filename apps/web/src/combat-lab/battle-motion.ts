@@ -35,6 +35,8 @@ interface MotionClip {
   readonly duration: number;
 }
 
+export type DrawnPose = 'windup' | 'strike' | 'evade';
+
 export interface MotionPose {
   readonly foot: Point;
   readonly lift?: number;
@@ -42,6 +44,7 @@ export interface MotionPose {
   readonly tint?: number;
   readonly opacity?: number;
   readonly face?: -1 | 1;
+  readonly drawing?: DrawnPose;
 }
 
 export interface MotionFrame {
@@ -160,6 +163,8 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
       const face = facing(aim.x);
       const impact = step.ranged ? 0.72 : 0.56;
       const windup = step.ranged ? 0.29 : 0.34;
+      const drawing =
+        !step.ranged && t >= 0.12 && t < 0.82 ? (t < windup ? 'windup' : 'strike') : undefined;
       const advance =
         t < windup
           ? -0.13 * (t / windup)
@@ -170,6 +175,7 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
         foot: offset(step.from, aim, advance),
         tilt: -advance * aim.x * 0.34,
         ...(face ? { face } : {}),
+        ...(drawing ? { drawing } : {}),
       });
       if (step.hit && t >= impact) {
         const recoil = Math.sin((Math.PI * (t - impact)) / (1 - impact));
@@ -182,9 +188,12 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
         const progress = t < impact ? (t - windup) / (impact - windup) : (1 - t) / (1 - impact);
         const lean = Math.sin((Math.PI / 2) * progress);
         const side = { x: -aim.z, z: aim.x };
+        const towardAttack = facing(-aim.x);
         poses.set(step.targetId, {
           foot: offset(step.to, side, lean * 0.32),
           tilt: (side.x < 0 ? 1 : -1) * lean * 0.15,
+          ...(towardAttack ? { face: towardAttack } : {}),
+          ...(lean >= 0.36 ? { drawing: 'evade' } : {}),
         });
       }
       if (step.ranged && t >= windup && t < impact) {

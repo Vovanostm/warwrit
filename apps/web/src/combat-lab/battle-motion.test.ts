@@ -48,13 +48,17 @@ it('shows an unlit sidestep on a miss and returns the target to its confirmed ce
     foot,
   )!;
   expect(battleMotionFrame(miss, 100).poses.has(target.id)).toBe(false);
+  expect(battleMotionFrame(miss, 100).poses.get(actor.id)?.drawing).toBe('windup');
   const impact = battleMotionFrame(miss, 210).poses;
   const stance = foot(target.position);
   const sidestep = impact.get(target.id)!;
   expect(impact.get(actor.id)?.foot).not.toEqual(foot(actor.position));
+  expect(impact.get(actor.id)?.drawing).toBe('strike');
   expect(sidestep.foot).not.toEqual(stance);
   expect(sidestep.foot.y).toBe(stance.y);
   expect(sidestep.tint).toBeUndefined();
+  expect(sidestep.drawing).toBe('evade');
+  expect(sidestep.face).toBe(-1);
   expect(battleMotionFrame(miss, miss.duration).poses.has(target.id)).toBe(false);
 });
 
@@ -78,6 +82,7 @@ it('renders a ranged projectile before a hit and omits it on duplicate revisions
   ]);
   const clip = planBattleMotion(before, next, foot)!;
   expect(battleMotionFrame(clip, 250).arrow?.point.x).toBeGreaterThan(actor.position.q);
+  expect(battleMotionFrame(clip, 250).poses.get(actor.id)?.drawing).toBeUndefined();
   expect(battleMotionFrame(clip, 425).arrow).toBeUndefined();
   expect(battleMotionFrame(clip, 425).poses.get(target.id)?.tint).toBeGreaterThan(0);
   expect(planBattleMotion(next, next, foot)).toBeUndefined();
