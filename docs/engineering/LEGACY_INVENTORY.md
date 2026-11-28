@@ -13,6 +13,71 @@ Registry links pin every path to that SHA. File/line pointers in the tables use
 that edition. Age, `lab` in a directory name, a v1 suffix, a successful build or
 an empty static reference list alone never makes a file safe to delete.
 
+## Project normalization plan
+
+**2026-11-28.** [PR #434](https://github.com/Vovanostm/warwrit/pull/434)
+records integration of this cleanup from `main` at `4a9c3af9`. The owner
+authorized review, merge and updating local main for this PR. The author
+reviewed all 26 removed paths, checked the validator's callers and reran
+the workflow fixtures and content validation before publication.
+
+Open the [roadmap](ROADMAP.md) from the root README and choose the task for
+its status and next step. Commit `cbb65068` contains the original November 28
+plan. The WLC-01 registry retains its dated classifications.
+
+### Implementation record
+
+- Navigation now runs from the root README, docs map, wiki and agent entry
+  instructions to ROADMAP and the owning task. The c06 handoff and build prompt
+  link to their exact historical versions. Both original paths still resolve.
+
+- Six UI evidence reports now share byte-identical captures within each report:
+  skill reach (1), affordability (8), projection (10), hooks editor (2),
+  hooks session editor (2), and primary start (1). Removing 24 JPEG copies
+  saves 6,980,766 bytes per checkout. Each original label resolves to the exact
+  bytes recorded before cleanup. The payroll report keeps its fixture, failure
+  and recovery evidence. The quest catalogue, bestiary and world CSV revisions
+  already have a writer on the sprite checkout. Their accepted IDs and prose
+  are held for that integration.
+
+- The mill authoring brief and its prompt now use the selected graphic-novel
+  mill image directly. Both prompt inputs resolve and the retained mill PNG
+  matches the retired 2,570,710-byte kit copy exactly. The style study and
+  selected references retain their documented provenance paths. The mill
+  viewer loads the GLB and battlefield illustration through independent paths.
+
+- Retired `scripts/check-current-plan.sh` (1,533 bytes) together with the CI
+  step, local validation hook and fixture cases for that retired format. The
+  workflow fixture suite passed routing, failure diagnostics, scope checks,
+  CI selection and capture order. World-lab and Playground scripts still have
+  package or CI callers. Versioned replay, identity fixtures, migrations and
+  the renderer pilot’s retained assets keep their existing contracts.
+
+- On the sprite checkout, removed only the inactive September pnpm stores
+  (`.tmp/pnpm-store-agent-team-20260927` and
+  `.tmp/agent-readiness-20260927/pnpm-store`) and the Playwright npm cache's
+  `_cacache` and `_npx` directories under `output/playwright/npm-cache/`.
+  The configured npm and pnpm stores are elsewhere. The four paths were
+  ignored, untracked and had no open files. Measured with `du -sk`, the
+  combined footprint of `.tmp/` and `output/` fell by 141,560 KiB (138.2 MiB).
+  The 1.2 GiB character recovery archive contains work from four worktrees.
+  It stays with its readback, original evidence and the active sprite checkout.
+
+**Verification and limits.** The 26 removed tracked files total 9,553,009 bytes
+at the base revision. This is checkout content; Git retains historical objects.
+Roadmap targets and the two pinned historical documents resolved. Every changed
+screenshot link was checked against the bytes behind its original label. A scan
+of local Markdown and HTML links found no references to the removed paths.
+`pnpm validate:content` passed for 130 manifest assets. The workflow fixture
+suite, shell syntax, workflow YAML and scoped diff checks passed. The full
+game suite and live browser/DB checks were NOT_RUN. The changes affect developer
+navigation, authoring inputs, recorded evidence and repository tooling.
+
+**Next integration consideration.** The sprite checkout has separate edits to
+the wiki, world CSVs and startup instructions. Reconcile its accepted content
+and working navigation when integrating that branch. The local cleanup retained
+its unique evidence, recovery material, build outputs and sources.
+
 ## WLC-06 amendment — 2026-11-08
 
 [Combat Lab consolidation](COMBAT_LAB_CONSOLIDATION.md) supersedes the historical

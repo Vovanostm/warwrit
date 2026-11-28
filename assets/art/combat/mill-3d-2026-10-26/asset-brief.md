@@ -13,7 +13,7 @@
 в отдельный осмотр.
 
 - **ASSET:** `ENV_OldMillBattlefield`, статическое окружение.
-- **VIEWS:** [текущий референс мельницы](references/graphic-novel-mill.png)
+- **VIEWS:** [текущий референс мельницы](../../styles/references/graphic-novel/mill.png)
   задаёт палитру, материалы и формы; [проба B](references/hybrid-b.png) —
   пространственную идею двора и уступа, без персонажей и интерфейса.
   Историческая [иллюстрация места](../../m1/places/staraya-melnitsa.png)

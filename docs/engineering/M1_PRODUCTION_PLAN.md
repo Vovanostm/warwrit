@@ -1,5 +1,8 @@
 # Full persistent M1 alpha production plan
 
+For current assignments and checks, open the [roadmap](ROADMAP.md) and follow
+the assigned task. The dated sections below preserve earlier planning decisions.
+
 ## Current execution plan — 2026-11-05
 
 The owner requested a current assessment and an updated path to the intended

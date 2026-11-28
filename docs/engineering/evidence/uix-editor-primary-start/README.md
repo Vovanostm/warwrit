@@ -1,5 +1,7 @@
 # First-viewport combat Start — #271
 
+Capture labels that link to the same JPEG produced byte-identical display copies.
+
 Frozen source `f98040f96ea4330c1606aa91dcbc5461a2c6a864`, branch
 `Vovanostm/codex-uix-start-action-271`. One existing Start action and nearby
 ready/error feedback now precede the long editor; original launch/reset guards remain.
@@ -22,7 +24,7 @@ additional desktop fit check. Full scene/art, M1, balance and performance unclai
 | Default editor         | [1440 × 900](default-editor-1440.jpg), [1366 × 768](editor-1366.jpg)                                                                                 |
 | Validation and pending | [invalid](invalid-editor.jpg), [pending](pending-editor.jpg)                                                                                         |
 | Keyboard               | [visible focus](keyboard-focus.jpg)                                                                                                                  |
-| Preset and return      | [loaded](preset-editor.jpg), [mill return](mill-result-return.jpg), [preset return](preset-result-return.jpg), [1366 return](preset-return-1366.jpg) |
+| Preset and return      | [loaded](preset-editor.jpg), [mill return](default-editor-1440.jpg), [preset return](preset-result-return.jpg), [1366 return](preset-return-1366.jpg) |
 | Mill battle            | [day](day.jpg), [night](night.jpg), [victory](mill-result.jpg)                                                                                       |
 | Deserter battle        | [day](preset-day.jpg), [night](preset-night.jpg), [victory](preset-result.jpg)                                                                       |
 

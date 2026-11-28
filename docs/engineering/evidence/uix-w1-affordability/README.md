@@ -1,5 +1,7 @@
 # UIX-03a / #184 — affordability producer proof
 
+Capture labels that link to the same JPEG produced byte-identical display copies.
+
 2026-10-19; branch `Vovanostm/uix-w1-affordability`; gated source
 `c055e9a03e5ed8562a761162a0d86ee1a3e330fd`, source-before `1665527`.
 Producer-only local ACCEPT. Publication/CI/merge pending.
@@ -45,18 +47,18 @@ They are runtime proof of an unchanged scene, not acceptance of movement bands.
 - [before-sword-overview-1440x900-zoom100-night](before-sword-overview-1440x900-zoom100-night.jpg)
 - [before-sword-close-1440x900-zoom100-day](before-sword-close-1440x900-zoom100-day.jpg)
 - [before-sword-close-1440x900-zoom100-night](before-sword-close-1440x900-zoom100-night.jpg)
-- [candidate-bow-overview-1440x900-zoom100-day](candidate-bow-overview-1440x900-zoom100-day.jpg)
-- [candidate-bow-overview-1440x900-zoom100-night](candidate-bow-overview-1440x900-zoom100-night.jpg)
+- [candidate-bow-overview-1440x900-zoom100-day](before-bow-overview-1440x900-zoom100-day.jpg)
+- [candidate-bow-overview-1440x900-zoom100-night](before-bow-overview-1440x900-zoom100-night.jpg)
 - [candidate-bow-close-1440x900-zoom100-day](candidate-bow-close-1440x900-zoom100-day.jpg)
-- [candidate-bow-close-1440x900-zoom100-night](candidate-bow-close-1440x900-zoom100-night.jpg)
-- [candidate-sword-overview-1440x900-zoom100-day](candidate-sword-overview-1440x900-zoom100-day.jpg)
-- [candidate-sword-overview-1440x900-zoom100-night](candidate-sword-overview-1440x900-zoom100-night.jpg)
+- [candidate-bow-close-1440x900-zoom100-night](before-bow-close-1440x900-zoom100-night.jpg)
+- [candidate-sword-overview-1440x900-zoom100-day](before-sword-overview-1440x900-zoom100-day.jpg)
+- [candidate-sword-overview-1440x900-zoom100-night](before-sword-overview-1440x900-zoom100-night.jpg)
 - [candidate-sword-close-1440x900-zoom100-day](candidate-sword-close-1440x900-zoom100-day.jpg)
-- [candidate-sword-close-1440x900-zoom100-night](candidate-sword-close-1440x900-zoom100-night.jpg)
+- [candidate-sword-close-1440x900-zoom100-night](before-sword-close-1440x900-zoom100-night.jpg)
 - [before-sword-overview-1366x768-zoom125-day](before-sword-overview-1366x768-zoom125-day.jpg)
 - [before-sword-overview-1366x768-zoom125-night](before-sword-overview-1366x768-zoom125-night.jpg)
-- [candidate-sword-overview-1366x768-zoom125-day](candidate-sword-overview-1366x768-zoom125-day.jpg)
-- [candidate-sword-overview-1366x768-zoom125-night](candidate-sword-overview-1366x768-zoom125-night.jpg)
+- [candidate-sword-overview-1366x768-zoom125-day](before-sword-overview-1366x768-zoom125-day.jpg)
+- [candidate-sword-overview-1366x768-zoom125-night](before-sword-overview-1366x768-zoom125-night.jpg)
 - [candidate-terminal-day-1440](candidate-terminal-day-1440.jpg)
 - [candidate-terminal-night-1440](candidate-terminal-night-1440.jpg)
 - [native-zoom-125-control](native-zoom-125-control.jpg)

@@ -1,5 +1,7 @@
 # UIX-01a / #180 — ordinary attack refusal evidence
 
+Capture labels that link to the same JPEG produced byte-identical display copies.
+
 2026-10-19; branch `Vovanostm/uix-w1-projection`; source candidate
 `fa7f51662bd0fa0042467a77340171aa796aae71`, baseline
 `84861773b58548ae0817c1a2c322ae8d8d5a2a19`. Local evaluation **ACCEPT**;
@@ -113,12 +115,12 @@ DPR1.25; setting reset100% afterward. [Visible125%](eval2-native-settings125.jpg
 
 | Content viewport | Native zoom | Day before / after                                                                                | Night before / after                                                                                  |
 | ---------------- | ----------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 1366x768         | 100%        | [before](eval2-before-1366x768-zoom100-day.jpg) / [after](eval2-after-1366x768-zoom100-day.jpg)   | [before](eval2-before-1366x768-zoom100-night.jpg) / [after](eval2-after-1366x768-zoom100-night.jpg)   |
-| 1366x768         | 125%        | [before](eval2-before-1366x768-zoom125-day.jpg) / [after](eval2-after-1366x768-zoom125-day.jpg)   | [before](eval2-before-1366x768-zoom125-night.jpg) / [after](eval2-after-1366x768-zoom125-night.jpg)   |
-| 1440x900         | 100%        | [before](eval2-before-1440x900-zoom100-day.jpg) / [after](eval2-after-1440x900-zoom100-day.jpg)   | [before](eval2-before-1440x900-zoom100-night.jpg) / [after](eval2-after-1440x900-zoom100-night.jpg)   |
-| 1440x900         | 125%        | [before](eval2-before-1440x900-zoom125-day.jpg) / [after](eval2-after-1440x900-zoom125-day.jpg)   | [before](eval2-before-1440x900-zoom125-night.jpg) / [after](eval2-after-1440x900-zoom125-night.jpg)   |
+| 1366x768         | 100%        | [before](eval2-before-1366x768-zoom100-day.jpg) / [after](eval2-before-1366x768-zoom100-day.jpg)   | [before](eval2-before-1366x768-zoom100-night.jpg) / [after](eval2-before-1366x768-zoom100-night.jpg)   |
+| 1366x768         | 125%        | [before](eval2-before-1366x768-zoom125-day.jpg) / [after](eval2-before-1366x768-zoom125-day.jpg)   | [before](eval2-before-1366x768-zoom125-night.jpg) / [after](eval2-before-1366x768-zoom125-night.jpg)   |
+| 1440x900         | 100%        | [before](eval2-before-1440x900-zoom100-day.jpg) / [after](eval2-before-1440x900-zoom100-day.jpg)   | [before](eval2-before-1440x900-zoom100-night.jpg) / [after](eval2-before-1440x900-zoom100-night.jpg)   |
+| 1440x900         | 125%        | [before](eval2-before-1440x900-zoom125-day.jpg) / [after](eval2-before-1440x900-zoom125-day.jpg)   | [before](eval2-before-1440x900-zoom125-night.jpg) / [after](eval2-before-1440x900-zoom125-night.jpg)   |
 | 1920x1080        | 100%        | [before](eval2-before-1920x1080-zoom100-day.jpg) / [after](eval2-after-1920x1080-zoom100-day.jpg) | [before](eval2-before-1920x1080-zoom100-night.jpg) / [after](eval2-after-1920x1080-zoom100-night.jpg) |
-| 1920x1080        | 125%        | [before](eval2-before-1920x1080-zoom125-day.jpg) / [after](eval2-after-1920x1080-zoom125-day.jpg) | [before](eval2-before-1920x1080-zoom125-night.jpg) / [after](eval2-after-1920x1080-zoom125-night.jpg) |
+| 1920x1080        | 125%        | [before](eval2-before-1920x1080-zoom125-day.jpg) / [after](eval2-before-1920x1080-zoom125-day.jpg) | [before](eval2-before-1920x1080-zoom125-night.jpg) / [after](eval2-before-1920x1080-zoom125-night.jpg) |
 
 Close inspection: [day](eval2-after-close-day-1440.jpg),
 [night](eval2-after-close-night-1440.jpg).

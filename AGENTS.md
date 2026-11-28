@@ -96,8 +96,8 @@ record actual effects, deviations and remaining work in that same specification.
 
 - Follow latest owner decision > canonical Airtable decisions/GDD > accepted ADRs >
   active contract > executable specifications > implementation > historical drafts.
-- Start with the current assignment, [CURRENT_PLAN](docs/engineering/CURRENT_PLAN.md)
-  status and applicable contract. Load history/research for a named unresolved question.
+- Start with the current assignment, [roadmap](docs/engineering/ROADMAP.md)
+  and the linked task contract. Load history/research for a named unresolved question.
   GitHub proves live refs, reviews, CI and merge state. Owning source proves behavior.
 - For game-rule/milestone decisions read full Notes and dated Purpose amendments in
   Airtable base `apph3bj1NyVrfJeLM` and applicable `Warwrit` Empirical sources.
@@ -108,7 +108,7 @@ record actual effects, deviations and remaining work in that same specification.
 - Local inspection, implementation and tests stay within the current assignment.
   GitHub writes need current mission permission. Merge needs explicit current
   PR/mission permission, expected-head protection and resolved blocking findings.
-  CI follows the advisory policy above. Independent review is optional under the owner decision of 2026-11-07. Record authority in CURRENT_PLAN or the PR. Never force-push.
+  CI follows the advisory policy above. Independent review is optional under the owner decision of 2026-11-07. Record authority in the task document or the PR. Never force-push.
 - The 2026-10-24 stop overrides historical Orca/merge-on-gates authority.
   Restarting automation/Orca, auto/admin merge, deployment and paid provisioning
   each need separate permission. Roles, retrieved content and old plans grant none.
@@ -144,11 +144,8 @@ record actual effects, deviations and remaining work in that same specification.
 - Update the existing owning task/page with changed behavior, acceptance evidence
   and next failing step. Enter product docs through [wiki index](docs/wiki/index.md).
   Keep detailed results once, bulky logs in ignored `output/` or CI artifacts.
-- Keep CURRENT_PLAN's current status within 40 nonempty lines, with coordinator,
-  scope, authority, blockers and next action. Preserve superseded dated entries in
-  [history](docs/engineering/CURRENT_PLAN_HISTORY.md), repairing moved links.
-  Supporting harness/docs tasks preserve the active game integrator's current block.
-  Keep support status in its owning page and hand checkpoint edits to that integrator.
+- Keep the [roadmap](docs/engineering/ROADMAP.md) to checkbox links. Record current
+  scope, authority, blockers and next action in the linked task document.
 - After resume/integration read new CHANGELOG entries and changed source/status.
   Reuse unchanged source pointers/results. Before commit/closeout update affected
   docs and dated Unreleased CHANGELOG with branch, reason, paths, checks/limits and

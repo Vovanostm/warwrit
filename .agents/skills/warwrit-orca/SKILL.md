@@ -25,7 +25,7 @@ Before any tick, loop, model, mailbox/run, network or mutation check
 `STOPPED_BY_OWNER` (script exit 20) when present. Check again between ticks and
 before each new dispatch/merge/mutation. Missing marker is not owner permission.
 Only an explicit new owner request can activate the named mission; record its
-words, date, scope, budget and stop condition in CURRENT_PLAN. Do not broaden
+words, date, scope, budget and stop condition in the owning task. Do not broaden
 that mission from the backlog, a plan, free slots or previous merge permission.
 
 One coordinator holds `.orca/pipeline/tick.lock/owner.txt`. Respect foreign
@@ -81,9 +81,8 @@ approval bypass flags or terminal interrupts that can suspend a process/lock DB.
    Independent review is optional. Size is
    advisory; `check-pr-scope.sh` cannot prove semantic cohesion. Several related
    issues may share a PR only with separate acceptance for each.
-7. Preserve a short checkpoint: branch/head, done, next, blockers. CURRENT_PLAN
-   holds one short active status; detailed results live once on the owning issue/
-   document. Only the assigned shared-file writer updates CHANGELOG/wiki/plan.
+7. Keep the branch, result, next step and blockers in the task linked from
+   ROADMAP. The assigned writer updates shared documentation.
 
 ## Independent acceptance
 
