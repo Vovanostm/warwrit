@@ -28,6 +28,15 @@ registry intact.
   instructions to ROADMAP and the owning task. The c06 handoff and build prompt
   link to their exact historical versions. Both original paths still resolve.
 
+- Six UI evidence reports now share byte-identical captures within each report:
+  skill reach (1), affordability (8), projection (10), hooks editor (2),
+  hooks session editor (2), and primary start (1). Removing 24 JPEG copies
+  saves 6,980,766 bytes per checkout. Each original label resolves to the exact
+  bytes recorded before cleanup. The payroll report keeps its fixture, failure
+  and recovery evidence. The quest catalogue, bestiary and world CSV revisions
+  already have a writer on the sprite checkout. Their accepted IDs and prose
+  are held for that integration.
+
 ### Planning observations
 
 | Observation | Proposed disposition |

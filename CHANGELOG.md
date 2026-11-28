@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-28 — Removed 24 duplicate screenshots from six [UI evidence reports](docs/engineering/LEGACY_INVENTORY.md#implementation-record). Both observations retain their original labels. LOCAL.
+
 - 2026-11-28 — Changed the [project navigation](docs/engineering/LEGACY_INVENTORY.md#implementation-record)
   to open the owning task from the roadmap. Replaced the old c06 kickoff instructions with historical links. LOCAL.
 

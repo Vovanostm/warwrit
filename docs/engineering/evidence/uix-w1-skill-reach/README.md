@@ -1,5 +1,7 @@
 # UIX-05a / #187: authoritative learned-skill geometry
 
+Capture labels that link to the same JPEG produced byte-identical display copies.
+
 2026-10-19 · `Vovanostm/uix-w1-skill-reach` · local Tier L ACCEPT, publication/CI pending; NOT_MERGED.
 Gated code: `3ea21b060f5cfae16ad48835dbf93402c4e98721`, baseline main `0c4b98d57627146d436030ae2d8739db19b45baa`.
 Refs #187, producer subset only; #187 stays open for the scene consumer.
@@ -25,7 +27,7 @@ Eight evaluator captures,1440×900,DPR1,initial rev4, converted to JPEG without 
 
 | State          | Baseline                              | Candidate                             |
 | -------------- | ------------------------------------- | ------------------------------------- |
-| Day overview   | [before](baseline-day-overview.jpg)   | [after](candidate-day-overview.jpg)   |
+| Day overview   | [before](baseline-day-overview.jpg)   | [after](baseline-day-overview.jpg)   |
 | Night overview | [before](baseline-night-overview.jpg) | [after](candidate-night-overview.jpg) |
 | Day close      | [before](baseline-day-close.jpg)      | [after](candidate-day-close.jpg)      |
 | Night close    | [before](baseline-night-close.jpg)    | [after](candidate-night-close.jpg)    |

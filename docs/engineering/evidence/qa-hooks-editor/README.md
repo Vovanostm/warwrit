@@ -1,5 +1,7 @@
 # Editor extraction — #261 / R1 of #231
 
+Capture labels that link to the same JPEG produced byte-identical display copies.
+
 2026-10-21, branch `Vovanostm/qa-hooks-editor`.
 Gated code: `4523f609db8e4321ed088ba9043cee9fef6473e1`; main base: `b9dc49fccfd2`.
 
@@ -18,10 +20,10 @@ No credentials are included here. JPEGs are display copies of native captures.
 
 | View             | Baseline                | Candidate                                             |
 | ---------------- | ----------------------- | ----------------------------------------------------- |
-| Editor           | [Main](main-editor.jpg) | [Editor](editor.jpg)                                  |
+| Editor           | [Main](main-editor.jpg) | [Editor](main-editor.jpg)                                  |
 | Invalid controls | —                       | [Disabled Start and validation](invalid-controls.jpg) |
 | Day              | [Main](main-day.jpg)    | [Day](day.jpg)                                        |
-| Night            | [Main](main-night.jpg)  | [Night](night.jpg)                                    |
+| Night            | [Main](main-night.jpg)  | [Night](main-night.jpg)                                    |
 
 Coordinator validator: exit 0, 9/9 PASS, 64 related tests PASS, source scope 182.
 Independent evaluator: 42 focused tests PASS, pinned diff and diff check PASS.

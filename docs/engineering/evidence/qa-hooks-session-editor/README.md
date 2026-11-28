@@ -1,5 +1,7 @@
 # Session initialization and editor shell — #268
 
+Capture labels that link to the same JPEG produced byte-identical display copies.
+
 Independent Tier U ACCEPT at `46514ddb2a931beec1c513aa4dd815edda7f6e4c`; source `973e036a` frozen. One issue, source scope 256/300 additions plus removals. This is the owner-requested #262/#231 extraction with the issue-recorded pure autoplay-button/disabled-output allocation.
 
 Try `/combat-lab`, mill seed `20261009`, 1440 × 900: Start → select/move → menu/replay → step → autoplay/Stop → restart → editor → Start → result, day and night.
@@ -26,8 +28,8 @@ JPEG copies of 20 independent evaluator originals at 1440 × 900, compressed wit
 - [day-stopped](day-stopped.jpg)
 - [night-closed](night-closed.jpg)
 - [night-editor](night-editor.jpg)
-- [night-invalid](night-invalid.jpg)
-- [night-loading](night-loading.jpg)
+- [night-invalid](day-invalid.jpg)
+- [night-loading](day-loading.jpg)
 - [night-open](night-open.jpg)
 - [night-result](night-result.jpg)
 - [night-running](night-running.jpg)
