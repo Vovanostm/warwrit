@@ -60,6 +60,14 @@ function render(
 }
 
 describe('contract conversation and journal boundaries', () => {
+  it('explains why an available helper cannot take ownership of an active contract', () => {
+    const helperOffer = { ...herbs, yourRole: 'NONE' as const, canHelp: true };
+    const meeting = render(helperOffer, { siteId: 'bereznyak', building: 'herbalist' });
+    expect(meeting).toContain('Поручение уже взял другой отряд.');
+    expect(meeting).toContain('Предложить помощь');
+    expect(meeting).not.toContain('Договориться и взять поручение');
+  });
+
   it('shows a local lead outside a conversation and fixed terms only at its issuer', () => {
     const offered = {
       ...herbs,

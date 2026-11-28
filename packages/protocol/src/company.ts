@@ -61,6 +61,7 @@ export interface CompanyOpeningOptionsResponseDto {
       readonly name: string;
       readonly sex: string;
       readonly templateId: string;
+      readonly gearIds?: readonly string[];
     }[];
     readonly selection: { readonly minCount: 1; readonly maxCount: 2 };
     readonly availability: { readonly allCanonicalPlayerChoicesOpen: false };

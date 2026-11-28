@@ -210,8 +210,8 @@ function CurrentSupplies(props: { readonly supplies: CompanyHoldingsDto['supplie
   if (!props.supplies) return null;
   return (
     <p>
-      Сейчас: {props.supplies.rations} рационов · на{' '}
-      {props.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} игровых дней.
+      Целых пайков: {props.supplies.rations}. С учётом открытых еды примерно на{' '}
+      {props.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} дн.
     </p>
   );
 }

@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-28 — Changed: show companion roles and equipment before hiring, link to settlement offers from the map, and clarify provisions and contract ownership. [First-hour playtest](docs/engineering/WLC_08_ACCEPTANCE.md#first-contract-discovery-and-opening-choice--2026-11-28). LOCAL.
+
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
 - 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,

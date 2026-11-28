@@ -205,7 +205,10 @@ function readOpening(value: unknown): CompanyOpeningOptionsResponseDto['opening'
         typeof candidate['characterId'] !== 'string' ||
         typeof candidate['name'] !== 'string' ||
         typeof candidate['sex'] !== 'string' ||
-        typeof candidate['templateId'] !== 'string',
+        typeof candidate['templateId'] !== 'string' ||
+        (candidate['gearIds'] !== undefined &&
+          (!Array.isArray(candidate['gearIds']) ||
+            candidate['gearIds'].some((id) => typeof id !== 'string'))),
     ) ||
     !isObject(opening['selection']) ||
     opening['selection']['minCount'] !== 1 ||

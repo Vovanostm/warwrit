@@ -148,7 +148,7 @@ it('keeps Place at the actual settlement after a distant map selection', async (
   expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Путь');
   expect(ui.element.querySelector('[aria-label^="Локация:"]')).toBeNull();
   expect(ui.element.textContent).toContain('Выбрано на карте: Березняк');
-  await ui.click('Место');
+  await ui.click('Поручения и услуги');
   expect(ui.element.querySelector('[aria-label^="Локация:"]')?.getAttribute('aria-label')).toBe(
     'Локация: Северный Двор',
   );
@@ -162,6 +162,7 @@ it.each([
   movement.mode = mode;
   const ui = await mount();
   await ui.click('Выбрать Березняк на карте');
+  expect(ui.element.textContent).not.toContain('Поручения и услуги');
   await ui.click('Место');
   expect(ui.element.querySelector('[aria-label^="Локация:"]')).toBeNull();
   expect(ui.element.querySelector('.place-panel')?.textContent).toContain(message!);

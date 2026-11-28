@@ -43,14 +43,14 @@ export function CompanyPanel(props: {
         <h3>Припасы</h3>
         {holdings?.supplies && (
           <p>
-            {holdings.supplies.rations} рационов · на{' '}
-            {holdings.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} игровых
-            дней для {holdings.supplies.people} чел.
+            Целых пайков: {holdings.supplies.rations}. Еды хватит примерно на{' '}
+            {holdings.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} дн. для{' '}
+            {holdings.supplies.people} чел.
           </p>
         )}
         <p className="state-note">
-          Один рацион — еда для одного человека на один игровой день. День кампании длится 6 часов
-          реального времени.
+          Срок учитывает уже открытые пайки. Один паёк кормит одного человека один игровой день (6
+          часов реального времени).
         </p>
         <button
           type="button"

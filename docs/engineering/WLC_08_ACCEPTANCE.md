@@ -5,6 +5,18 @@ Owner assignment, 2026-11-08, P0; dependencies WLC-02–07. Writer/coordinator:
 isolated QA, documentation, GitHub PR and Airtable synchronization authorized.
 Merge, deployment, auto-merge and paid provisioning are not authorized.
 
+## First contract discovery and opening choice — 2026-11-28
+
+A player new to Warwrit signs in, compares the three available companions and chooses one or two. The opening shows their roles and equipment so the player can weigh the choice against the signing cost and food supply. On the world map, a player already at a settlement can open it directly from the travel panel and find local offers. They can also take the road, inspect the company or close the settlement. Away from a settlement the travel panel continues to show movement and arrival information.
+
+In the elder’s house, the player can read what happened before accepting the mill contract. Accepting saves the existing contract and unlocks its existing objectives. Reloading keeps the chosen company and contract. A failed request retains the ordinary retry path. The direct check starts with Dex and a new company, then follows the settlement button to the elder and finds the accepted contract after reloading.
+
+The baseline browser pass used two fresh companies on an isolated PostgreSQL and Dex stand. The independent first-time player selected companions by name alone and initially saw travel instructions with no prompt to visit the town. At the elder's house the player could offer help after the first company took the contract, with no explanation for the missing acceptance action. The appeal and its revision use the established mill-worker facts from [Porechye](../wiki/world/porechye.md#когда-молчит-мельница--cim1mill-worker01).
+
+The revised browser pass at 1440 × 900 signed in to a fresh company, displayed all three equipment lists, chose Mora and Kest, checked the 800-crown opening balance, and reached the elder via the travel panel. The second company saw who could still help and why it could not take the same contract. Another check bought ten rations for 40 crowns at the granary. The settled balance of 760 crowns and 37 full rations both survived reload. The market now withholds the quote until the price is available. The displayed duration accounts for food already opened today.
+
+Web and server type checks, 15 focused tests, and the text checker passed. The full quest, campaign performance, and release acceptance are NOT_RUN. The baseline tester's purchase check encountered a development server restart. The completed purchase and reload were verified separately on a stable server.
+
 ## N01 reconciliation — 2026-11-09
 
 [N01](../work-packages/m1-next/01-integration.md) records the separate local
