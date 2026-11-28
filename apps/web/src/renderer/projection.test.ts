@@ -436,3 +436,38 @@ it('accepts only account-owned activation previews and detaches their quoted pat
   ])
     expect(readEncounterControlGrant({ ...source, tactical }, 'encounter-1')).toBeUndefined();
 });
+
+it('copies the room motion batch without private fields and ignores malformed optional cues', () => {
+  const input = activeProjection();
+  const room = { ...input, units: new Map(input.units.map((unit) => [unit.id, unit])) };
+  const motion = [
+    {
+      kind: 'move',
+      unitId: input.units[0]!.id,
+      path: [
+        { q: 0, r: 0, private: 123 },
+        { q: 1, r: 0 },
+      ],
+    },
+  ];
+  const projection = readRoomProjection(
+    { ...room, motion: JSON.stringify(motion) },
+    input.encounterId,
+  );
+  expect(projection?.motion).toEqual([
+    {
+      kind: 'move',
+      unitId: input.units[0]!.id,
+      path: [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+      ],
+    },
+  ]);
+  expect(
+    readRoomProjection({ ...room, motion: '{broken' }, input.encounterId)?.motion,
+  ).toBeUndefined();
+  expect(
+    readEncounterProjection({ ...input, motion: [{ kind: 'fall', unitId: 'unknown' }] })?.motion,
+  ).toBeUndefined();
+});

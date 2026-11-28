@@ -1,4 +1,4 @@
-import type { CombatLabView } from '@warwrit/protocol';
+import type { CombatLabView, EncounterMotionCueDto } from '@warwrit/protocol';
 
 type CombatLabUnit = CombatLabView['units'][number];
 type MovementPreview = NonNullable<CombatLabView['movementPreview']>[number];
@@ -61,6 +61,7 @@ export type BattlePresentationView = Omit<
   readonly viewerSideKnown?: boolean;
   readonly controlledUnitIds: readonly string[];
   readonly viewRevision: number;
+  readonly motion?: readonly EncounterMotionCueDto[];
   readonly units: readonly BattlePresentationUnit[];
   readonly initiativeOrder?: CombatLabView['initiativeOrder'];
   readonly turnIndex?: CombatLabView['turnIndex'];

@@ -2,6 +2,7 @@ import { inkRoster, inkSpriteId } from './ink-roster.js';
 import type { Unit } from './battle-presentation.js';
 
 export interface StaticSpriteArt {
+  readonly facing?: 'LEFT' | 'RIGHT';
   readonly id: string;
   readonly url: string;
   /** Gallery measurements in source pixels. Body height excludes weapons and canvas margin. */
@@ -97,6 +98,7 @@ const art = {
     visibleBounds: [135, 152, 929, 1092],
   },
   B001: {
+    facing: 'LEFT',
     url: new URL('../../../../assets/art/m1/battle/unit-wolf.png', import.meta.url).href,
     width: 512,
     height: 512,

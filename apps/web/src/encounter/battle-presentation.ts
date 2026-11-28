@@ -39,6 +39,7 @@ export function toEncounterBattlePresentation(
     viewerSideKnown: controlledSideId !== '',
     controlledUnitIds,
     viewRevision: projection.revision,
+    ...(projection.motion ? { motion: projection.motion } : {}),
     status: projection.status === 'active' ? 'active' : 'resolved',
     round: projection.round,
     map: {

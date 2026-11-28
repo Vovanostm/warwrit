@@ -3259,6 +3259,7 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           'winnerSideId',
           'map',
           'units',
+          'motion',
         ];
         expect(Object.keys(roomProjection).sort()).toEqual(allowedPublicRoomFields.toSorted());
         for (const privateField of [
@@ -3321,6 +3322,16 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
         await revisionUpdated;
         expect(room.state.revision).toBe(1);
         expect(room.state.units.get('human-shield')).toMatchObject({ q: -1, r: 0 });
+        expect(JSON.parse(room.state.motion)).toEqual([
+          {
+            kind: 'move',
+            unitId: 'human-shield',
+            path: [
+              { q: -2, r: 0 },
+              { q: -1, r: 0 },
+            ],
+          },
+        ]);
         // Use only accepted commands on the freshly created fixture to reach damaged HP.
         let damaged: combat.BattleState | undefined;
         let damagedDeadline = 0;

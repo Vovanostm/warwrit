@@ -79,6 +79,31 @@ describe('public encounter projection', () => {
 
     const projection = toEncounterPublicProjection(encounter);
 
+    const attack = {
+      type: 'attack.resolved' as const,
+      battleId: setup.battleId,
+      revision: 1,
+      attackerId: setup.units[0]!.id,
+      targetId: setup.units[1]!.id,
+      hit: false,
+      roll: 99,
+      hitChance: 25,
+    };
+    expect(
+      toEncounterPublicProjection({ ...encounter, revision: 1 }, [
+        { ...attack, revision: 0 },
+        { ...attack, targetId: combat.unitId('invisible') },
+        attack,
+      ]).motion,
+    ).toEqual([
+      {
+        kind: 'attack',
+        unitId: attack.attackerId,
+        targetId: attack.targetId,
+        hit: false,
+      },
+    ]);
+
     expect(projection.map).toEqual({
       hexes: setup.map.hexes.toSorted(combat.compareHex),
       blocked: [...setup.map.blocked].toSorted(combat.compareHex),

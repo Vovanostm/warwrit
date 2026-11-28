@@ -1,3 +1,8 @@
+import {
+  ENCOUNTER_MOTION_CUE_LIMIT,
+  ENCOUNTER_MOTION_PATH_LIMIT,
+  type EncounterMotionCueDto,
+} from '@warwrit/protocol';
 import { isEncounterTacticalPreviewDto } from '@warwrit/protocol';
 import type {
   EncounterControlGrantDto,
@@ -215,12 +220,14 @@ const projectionKeys = [
   'turnIndex',
   'nextRoundInitiative',
   'outcome',
+  'motion',
 ] as const;
 const optionalProjectionKeys = new Set([
   'initiativeOrder',
   'turnIndex',
   'nextRoundInitiative',
   'outcome',
+  'motion',
 ]);
 
 function validProjectionShape(value: Record<string, unknown>): boolean {
@@ -347,6 +354,7 @@ export function readEncounterProjection(
   const units = copyProjectionUnits(value['units'] as readonly unknown[]);
   if (!units) return undefined;
   const outcomeValue = copyProjectionOutcome(outcome);
+  const motion = readMotion(value['motion'], units);
 
   return Object.freeze({
     version: 1,
@@ -372,7 +380,48 @@ export function readEncounterProjection(
     ...(outcomeValue === undefined ? {} : { outcome: outcomeValue }),
     units,
     ...(map ? { map } : {}),
+    ...(motion ? { motion } : {}),
   });
+}
+
+function readMotion(
+  value: unknown,
+  units: EncounterPublicProjectionDto['units'],
+): readonly EncounterMotionCueDto[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || value.length > ENCOUNTER_MOTION_CUE_LIMIT)
+    return undefined;
+  const visible = new Set(units.map(({ id }) => id));
+  const cues: EncounterMotionCueDto[] = [];
+  for (const cue of value) {
+    if (!isRecord(cue) || typeof cue['unitId'] !== 'string' || !visible.has(cue['unitId']))
+      return undefined;
+    const unitId = cue['unitId'];
+    const kind = cue['kind'];
+    if (kind === 'fall') {
+      cues.push(Object.freeze({ kind, unitId }));
+    } else if (
+      kind === 'attack' &&
+      typeof cue['targetId'] === 'string' &&
+      visible.has(cue['targetId']) &&
+      typeof cue['hit'] === 'boolean'
+    ) {
+      cues.push(Object.freeze({ kind, unitId, targetId: cue['targetId'], hit: cue['hit'] }));
+    } else if (
+      kind === 'move' &&
+      Array.isArray(cue['path']) &&
+      cue['path'].length >= 2 &&
+      cue['path'].length <= ENCOUNTER_MOTION_PATH_LIMIT
+    ) {
+      const path = [];
+      for (const point of cue['path']) {
+        if (!isRecord(point) || !isSafeInteger(point['q']) || !isSafeInteger(point['r']))
+          return undefined;
+        path.push(Object.freeze({ q: point['q'], r: point['r'] }));
+      }
+      cues.push(Object.freeze({ kind, unitId, path: Object.freeze(path) }));
+    } else return undefined;
+  }
+  return Object.freeze(cues);
 }
 
 function readPublicMap(value: unknown): EncounterPublicProjectionDto['map'] | undefined {
@@ -598,9 +647,19 @@ export function readRoomProjection(
         : {}),
       units,
       ...(map ? { map } : {}),
+      motion: decodeRoomMotion(value['motion']),
     },
     expectedEncounterId,
   );
+}
+
+function decodeRoomMotion(value: unknown): unknown {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 32768) return undefined;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return undefined;
+  }
 }
 
 function copyRoomStringArray(value: unknown): unknown {

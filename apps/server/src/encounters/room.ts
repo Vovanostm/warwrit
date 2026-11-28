@@ -247,6 +247,7 @@ export class EncounterRoom extends Room<{
     this.applyOutcome(projection);
     this.applyMap(projection);
     this.applyUnits(projection);
+    this.state.motion = projection.motion ? JSON.stringify(projection.motion) : '';
   }
 
   private applyInitiative(projection: EncounterPublicProjectionDto): void {

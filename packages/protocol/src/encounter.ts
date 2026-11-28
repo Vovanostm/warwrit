@@ -239,6 +239,24 @@ export interface EncounterPublicUnitDto {
   readonly status: 'active' | 'dead' | 'retreated' | 'surrendered';
 }
 
+export const ENCOUNTER_MOTION_CUE_LIMIT = 32;
+export const ENCOUNTER_MOTION_PATH_LIMIT = 17;
+
+/** Small, public playback cues from the projection's committed revision. */
+export type EncounterMotionCueDto =
+  | {
+      readonly kind: 'move';
+      readonly unitId: string;
+      readonly path: readonly Readonly<{ q: number; r: number }>[];
+    }
+  | {
+      readonly kind: 'attack';
+      readonly unitId: string;
+      readonly targetId: string;
+      readonly hit: boolean;
+    }
+  | { readonly kind: 'fall'; readonly unitId: string };
+
 export interface EncounterPublicProjectionDto {
   readonly version: typeof ENCOUNTER_PROTOCOL_VERSION;
   readonly encounterId: string;
@@ -253,6 +271,7 @@ export interface EncounterPublicProjectionDto {
   readonly nextRoundInitiative?: { readonly round: number; readonly unitIds: readonly string[] };
   readonly deadlineAt: string | null;
   readonly units: readonly EncounterPublicUnitDto[];
+  readonly motion?: readonly EncounterMotionCueDto[];
   /** Public board geometry. Optional only for compatibility with older responses. */
   readonly map?: {
     readonly hexes: readonly Readonly<{ q: number; r: number }>[];
