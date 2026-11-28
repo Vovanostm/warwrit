@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: distinct drawn attack phases for the remaining human weapon profiles, three sword fighter reactions, and grounded approaches to melee targets. [Weapon animations and checks](docs/wiki/battlefield-test-maps.md#фазы-атаки-для-профилей-оружия). PUBLISHED (PR445).
+
 - 2026-11-28, `codex/fighter-weapon-sprites` — Added: six illustrated loadouts for the blue scout, dedicated crossbow animation for the braided fighter and a read-only check for packed sprite frames. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#копейщица-и-арбалетчица). PUBLISHED (PR445).
 
 - 2026-11-28, `codex/fighter-weapon-sprites` — Added: three illustrated fighters keep their identities across six loadouts, with weapon-specific animation, five technique previews and repeatable sprite packing. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#оружие-стойки-и-приёмы). PUBLISHED (PR445).

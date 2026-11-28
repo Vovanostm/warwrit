@@ -2,11 +2,19 @@ import { useState } from 'react';
 import type { CombatLabBattleConfig, EncounterMotionCueDto } from '@warwrit/protocol';
 import { BattleView } from '../combat-lab/BattleView.js';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
-import { fighterSkinNames, type FighterSkin } from '../combat-lab/fighter-loadouts.js';
+import {
+  fighterSkinNames,
+  fixedFighter,
+  fixedFighters,
+  isLoadoutFighter,
+  type FighterSkin,
+} from '../combat-lab/fighter-loadouts.js';
 
 type Weapon = NonNullable<Unit['weaponId']>;
-const previewNames = { ...fighterSkinNames, W08: 'Арбалетчица с косой' } as const;
-type PreviewFighter = FighterSkin | 'W08';
+const fighters = [
+  ...Object.entries(fighterSkinNames),
+  ...Object.entries(fixedFighters).map(([id, details]) => [id, details.name] as const),
+];
 const weapons = {
   'sword-shield': 'Меч и щит',
   spear: 'Копьё',
@@ -60,7 +68,7 @@ function cueFor(action: Action): EncounterMotionCueDto {
 }
 
 export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattleConfig['map'] }) {
-  const [skin, setSkin] = useState<PreviewFighter>('W01');
+  const [skin, setSkin] = useState<FighterSkin>('W01');
   const [weapon, setWeapon] = useState<Weapon>('sword-shield');
   const [action, setAction] = useState<Action>('attack');
   const [playback, setPlayback] = useState<{
@@ -68,7 +76,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
     readonly cue?: EncounterMotionCueDto;
   }>({ revision: 0 });
   const [selected, setSelected] = useState<string | null>(null);
-  const crossbow = skin === 'W08';
+  const specialist = fixedFighter(skin);
   const incoming = action === 'take-hit' || action === 'evade';
   const distance = incoming
     ? 1
@@ -94,8 +102,9 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
     units: [
       {
         id: fighter,
-        name: previewNames[skin],
-        ...(skin === 'W08' ? { profileId: 'W08' } : { fighterSkin: skin }),
+        name: isLoadoutFighter(skin) ? fighterSkinNames[skin] : fixedFighters[skin].name,
+        fighterSkin: skin,
+        ...(specialist && { profileId: skin }),
         weaponId: weapon,
         sideId: 'human',
         visualKind: 'human',
@@ -130,16 +139,17 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           <select
             value={skin}
             onChange={(event) => {
-              const next = event.target.value as PreviewFighter;
+              const next = event.target.value as FighterSkin;
               setSkin(next);
-              if (next === 'W08') {
-                setWeapon('bow');
+              const fixed = fixedFighter(next);
+              if (fixed) {
+                setWeapon(fixed.weapon);
                 setAction('attack');
               }
               reset();
             }}
           >
-            {Object.entries(previewNames).map(([id, label]) => (
+            {fighters.map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
               </option>
@@ -150,16 +160,19 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           Оружие{' '}
           <select
             value={weapon}
-            disabled={crossbow}
+            disabled={specialist !== undefined}
             onChange={(event) => {
               setWeapon(event.target.value as Weapon);
               setAction('attack');
               reset();
             }}
           >
-            {Object.entries(weapons).map(([id, label]) => (
+            {(specialist
+              ? [[specialist.weapon, specialist.weaponName]]
+              : Object.entries(weapons)
+            ).map(([id, label]) => (
               <option key={id} value={id}>
-                {crossbow && id === 'bow' ? 'Арбалет' : label}
+                {label}
               </option>
             ))}
           </select>
@@ -180,7 +193,9 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
               <option
                 key={id}
                 value={id}
-                disabled={crossbow && equipment[id as Action]?.includes('bow') === false}
+                disabled={
+                  specialist && equipment[id as Action]?.includes(specialist.weapon) === false
+                }
               >
                 {label}
               </option>

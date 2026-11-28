@@ -38,7 +38,7 @@ import {
   spriteVisibleExtents,
   type StaticSpriteArt,
 } from './sprite-art.js';
-import { actionLoadoutArt, isAnimatedFighter, loadoutActionFrames } from './fighter-loadouts.js';
+import { actionLoadoutArt, loadoutActionFrames } from './fighter-loadouts.js';
 import {
   SPRITE_MASK_SIZE,
   SPRITE_VISUAL_SIZE,
@@ -183,12 +183,9 @@ export async function mountSpriteBattleScene(
   const spriteUrls = [...new Set(initialSprites.map(({ url }) => url))];
   const actionDrawings = [
     ...new Set(
-      initialView.units.flatMap((unit, index) => {
-        const id = initialSprites[index]!.id;
-        return isAnimatedFighter(id)
-          ? loadoutActionFrames(id, unit.weaponId ?? 'sword-shield')
-          : [];
-      }),
+      initialView.units.flatMap((unit, index) =>
+        loadoutActionFrames(initialSprites[index]!.id, unit.weaponId ?? 'sword-shield'),
+      ),
     ),
   ];
   const loadSpriteMask = async (url: string) => {
@@ -289,14 +286,18 @@ export async function mountSpriteBattleScene(
       }
     | undefined;
   let animatedPoses: ReadonlyMap<string, MotionPose> = new Map();
-  const arrow = MeshBuilder.CreateLines(
+  const projectileTip = new Vector3(0.09, 0, 0);
+  const arrow = MeshBuilder.CreateLineSystem(
     'battle-arrow',
     {
-      points: [new Vector3(-0.22, 0, 0), new Vector3(0.09, 0, 0)],
+      lines: [
+        [new Vector3(-0.22, 0, 0), projectileTip],
+        [new Vector3(0.02, 0, -0.034), projectileTip, new Vector3(0.02, 0, 0.034)],
+      ],
     },
     scene,
   );
-  const arrowColor = new Color3(0.82, 0.68, 0.47);
+  const arrowColor = new Color3(0.99, 0.84, 0.63);
   const boltColor = new Color3(1, 0.87, 0.65);
   arrow.color.copyFrom(arrowColor);
   arrow.isPickable = false;
@@ -674,10 +675,7 @@ export async function mountSpriteBattleScene(
     const shadow = contactShadows.get(id)!;
     const material = unitMaterials.get(id)!;
     const { id: skin } = stance.art;
-    const candidate =
-      isAnimatedFighter(skin) && pose?.drawing
-        ? actionLoadoutArt(skin, stance.weapon, pose.drawing)
-        : undefined;
+    const candidate = pose?.drawing && actionLoadoutArt(skin, stance.weapon, pose.drawing);
     const action =
       candidate && spriteSources.has(candidate.url) && texture(candidate.url, true).isReady()
         ? candidate

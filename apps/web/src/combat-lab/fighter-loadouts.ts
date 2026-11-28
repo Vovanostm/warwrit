@@ -10,12 +10,29 @@ export const fighterSkinNames = {
   W01S: 'Боец в синем кафтане',
   W04F: 'Копейщица в синем кафтане',
 } as const;
-export type FighterSkin = keyof typeof fighterSkinNames;
-export const isFighterSkin = (id: string): id is FighterSkin => Object.hasOwn(fighterSkinNames, id);
 type Weapon = NonNullable<Unit['weaponId']>;
-type AnimatedFighter = FighterSkin | 'W08';
-export const isAnimatedFighter = (id: string): id is AnimatedFighter =>
-  id === 'W08' || isFighterSkin(id);
+export const fixedFighters = {
+  W02: { name: 'Топорщик со щитом', weapon: 'raider', weaponName: 'Топор и щит' },
+  W03: { name: 'Боец с двуручным топором', weapon: 'great-weapon', weaponName: 'Двуручный топор' },
+  W04: { name: 'Седой копейщик', weapon: 'spear', weaponName: 'Копьё' },
+  W04P: { name: 'Копейщик в рыжем кафтане', weapon: 'spear', weaponName: 'Копьё' },
+  W05: { name: 'Рыжий лучник', weapon: 'bow', weaponName: 'Лук' },
+  W05F: { name: 'Лучница в капюшоне', weapon: 'bow', weaponName: 'Лук' },
+  W06: { name: 'Боец с ножом', weapon: 'raider', weaponName: 'Нож' },
+  W07: { name: 'Боец с молотом', weapon: 'great-weapon', weaponName: 'Молот' },
+  W08: { name: 'Арбалетчица с косой', weapon: 'bow', weaponName: 'Арбалет' },
+  W09: { name: 'Алебардщик в шлеме', weapon: 'spear', weaponName: 'Алебарда' },
+  W11: { name: 'Седой боец с булавой', weapon: 'sword-shield', weaponName: 'Булава и щит' },
+  W12: { name: 'Боец с фальшионом', weapon: 'raider', weaponName: 'Фальшион' },
+} as const satisfies Readonly<Record<string, { name: string; weapon: Weapon; weaponName: string }>>;
+export type LoadoutFighter = keyof typeof fighterSkinNames;
+export type FighterSkin = LoadoutFighter | keyof typeof fixedFighters;
+export const isLoadoutFighter = (id: string): id is LoadoutFighter =>
+  Object.hasOwn(fighterSkinNames, id);
+
+export function fixedFighter(id: FighterSkin) {
+  return isLoadoutFighter(id) ? undefined : fixedFighters[id];
+}
 const images = import.meta.glob<string>(
   '../../../../assets/art/combat/fighter-loadouts/frames/*.webp',
   { eager: true, query: '?url', import: 'default' },
@@ -37,18 +54,20 @@ export function readyLoadoutArt(skin: FighterSkin, weapon: Weapon) {
 }
 
 export function actionLoadoutArt(
-  skin: AnimatedFighter,
+  skin: string,
   weapon: Weapon,
   pose: DrawnPose,
 ): StaticSpriteArt | undefined {
+  const drawing = art[`${skin}-${weapon}-${pose}`];
+  if (drawing) return drawing;
   if (skin === 'W01' && weapon === 'sword-shield') {
     if (pose === 'brace') return ochreSwordActions.evade;
     if (pose === 'windup' || pose === 'strike' || pose === 'evade') return ochreSwordActions[pose];
   }
-  return art[`${skin}-${weapon}-${pose}`];
+  return undefined;
 }
 
-export function loadoutActionFrames(skin: AnimatedFighter, weapon: Weapon): StaticSpriteArt[] {
+export function loadoutActionFrames(skin: string, weapon: Weapon): StaticSpriteArt[] {
   return [
     ...new Set(
       (

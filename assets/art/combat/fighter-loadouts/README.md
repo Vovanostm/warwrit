@@ -2,7 +2,9 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Ten source sheets provide 55 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 new frames across all six loadouts. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has three dedicated crossbow poses. Their separate identity, weapon and pose names bind them to the battle animation player. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
+Sixteen source sheets provide 91 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 new frames across all six loadouts. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has three dedicated crossbow poses. Their separate identity, weapon and pose names bind them to the battle animation player. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
+
+Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
 
 ## Prepare the next sheet
 
@@ -34,3 +36,14 @@ All sheets were generated with ImageGen from the original Warwrit fighter drawin
 | `blue-scout-heavy.webp`     | `exec-22f98e9d-a20b-49a9-8b70-fecacf22d5e9.png` |
 | `blue-scout-reactions.webp` | `exec-3801a998-3466-4d0b-8b43-c4f3c7b3ec14.png` |
 | `braided-crossbow.webp`     | `exec-622d61a9-97dc-4ce8-849f-39173615d3f8.png` |
+
+## Specialist sheets
+
+| Sheet                     | Original ImageGen output                        | Warwrit references by row                                                                                           |
+| ------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `knife-hammer.webp`       | `exec-e8f1c6df-57f6-424d-8a2c-30547f702272.png` | [w06](../stage1-2026-10-09/roster/w06/sprite.png) · [w07](../stage1-2026-10-09/roster/w07/sprite.png)               |
+| `great-axe-halberd.webp`  | `exec-3f8a4e5b-2cbd-4e6c-bb7f-5bbeee59d2a3.png` | [w03](../stage1-2026-10-09/roster/w03/sprite.png) · [w09](../stage1-2026-10-09/roster/w09/sprite.png)               |
+| `shield-axe-mace.webp`    | `exec-11bf02e9-94ae-4fdf-ba82-67b44054db5e.png` | [axe-bald](../ink-roster-2026-10-27/axe-bald.png) · [mace-grey](../ink-roster-2026-10-27/mace-grey.png)             |
+| `falchion-bow.webp`       | `exec-28103588-0f05-43cd-ac6e-5801836caa9d.png` | [falchion-curly](../ink-roster-2026-10-27/falchion-curly.png) · [bow-youth](../ink-roster-2026-10-27/bow-youth.png) |
+| `spearmen.webp`           | `exec-8bf4ad25-bd8d-4f52-83c3-979300d71a01.png` | [spear-veteran](../ink-roster-2026-10-27/spear-veteran.png) · [pike-tall](../ink-roster-2026-10-27/pike-tall.png)   |
+| `hooded-bow-command.webp` | `exec-14d4d51a-fcbc-41df-abb4-da81da990016.png` | [bow-hood](../ink-roster-2026-10-27/bow-hood.png) · [sword](../ink-fighters-2026-10-27/sword.png)                   |

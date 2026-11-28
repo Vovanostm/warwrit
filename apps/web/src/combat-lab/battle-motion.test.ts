@@ -155,3 +155,36 @@ it('aims, releases a shorter bolt and lowers the crossbow for both shot types', 
   expect(battleMotionFrame(aimed, 350).poses.get(actor.id)?.drawing).toBe('draw');
   expect(battleMotionFrame(aimed, 485).arrow?.kind).toBe('bolt');
 });
+
+it('plays the knife beat faster than the axe and only uses the profile with compatible gear', () => {
+  const cue = { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true } as const;
+  const attack = (profileId: string, weaponId: 'raider' | 'spear') => {
+    const units = [{ ...actor, profileId, weaponId }, target];
+    return planBattleMotion(view(4, units), view(5, units, [cue]), foot)!;
+  };
+  const knife = attack('W06', 'raider');
+  expect(knife.duration).toBeLessThan(attack('W02', 'raider').duration);
+  expect(battleMotionFrame(knife, 260).poses.get(actor.id)?.drawing).toBe('recover');
+  expect(attack('W06', 'spear').duration).toBe(attack('W04', 'spear').duration);
+  expect(attack('W09', 'spear').duration).toBeGreaterThan(attack('W04', 'spear').duration);
+});
+
+it('draws a confirmed melee lunge close to the target and restores the original cells', () => {
+  const human = { ...actor, profileId: 'W06', visualKind: 'human', weaponId: 'raider' } as const;
+  const defender = { ...target, position: { q: 1, r: 0 } };
+  const units = [human, defender];
+  const ground = ({ q, r }: { q: number; r: number }) => ({ x: q * 2.6, y: 0, z: r });
+  const result = {
+    kind: 'attack',
+    unitId: human.id,
+    targetId: defender.id,
+    hit: true,
+  } as const;
+  const clip = planBattleMotion(view(3, units), view(4, units, [result]), ground)!;
+  const strike = battleMotionFrame(clip, 165).poses.get(human.id)!;
+  expect(strike.drawing).toBe('strike');
+  expect(strike.foot.x).toBeGreaterThan(1.6);
+  expect(strike.foot.x).toBeLessThan(2.6);
+  expect(battleMotionFrame(clip, clip.duration).poses.has(human.id)).toBe(false);
+  expect(units.map(({ position }) => position.q)).toEqual([0, 1]);
+});

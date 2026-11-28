@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import { portraitForUnit, spriteForUnit, spriteGeometry, spriteScale } from './sprite-art.js';
-import { actionLoadoutArt, fighterSkinNames, isFighterSkin } from './fighter-loadouts.js';
+import {
+  actionLoadoutArt,
+  fighterSkinNames,
+  fixedFighters,
+  isLoadoutFighter,
+  loadoutActionFrames,
+} from './fighter-loadouts.js';
 
 it.each([
   ['W01', 'sword-shield', 'human', 1.4, 1096],
@@ -34,7 +40,7 @@ it.each([
   },
 );
 
-it.each(Object.keys(fighterSkinNames).filter(isFighterSkin))(
+it.each(Object.keys(fighterSkinNames).filter(isLoadoutFighter))(
   'keeps %s across every weapon and resolves the matching action art',
   (skin) => {
     const weapons = ['sword-shield', 'spear', 'bow', 'raider', 'great-weapon', 'fists'] as const;
@@ -109,4 +115,26 @@ it('uses the approved crossbow fighter and authored aiming, release and recovery
   for (const pose of ['draw', 'release', 'recover'] as const) {
     expect(actionLoadoutArt('W08', 'bow', pose)?.id).toBe(`W08-bow-${pose}`);
   }
+});
+
+it.each(Object.entries(fixedFighters))(
+  'preloads the correct three attack drawings for %s',
+  (id, { weapon }) => {
+    const phase =
+      weapon === 'bow' ? ['draw', 'release', 'recover'] : ['windup', 'strike', 'recover'];
+    const frames = loadoutActionFrames(id, weapon);
+    for (const name of phase) {
+      expect(frames.some((frame) => frame.id === `${id}-${weapon}-${name}` && !!frame.url)).toBe(
+        true,
+      );
+    }
+    expect(loadoutActionFrames(id, 'fists')).toEqual([]);
+  },
+);
+
+it('uses the raised shield, rally and recoil drawings of the ochre sword fighter', () => {
+  for (const pose of ['brace', 'rally', 'hit'] as const) {
+    expect(actionLoadoutArt('W01', 'sword-shield', pose)?.id).toBe(`W01-sword-shield-${pose}`);
+  }
+  expect(actionLoadoutArt('W01', 'sword-shield', 'evade')?.id).not.toBe('W01-sword-shield-brace');
 });

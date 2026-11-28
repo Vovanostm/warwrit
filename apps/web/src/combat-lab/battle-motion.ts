@@ -2,7 +2,10 @@ import type { CombatLabHex, EncounterMotionCueDto } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 
 type MotionView = Pick<BattlePresentationView, 'sceneKey' | 'viewRevision' | 'motion'> & {
-  readonly units: readonly Pick<Unit, 'id' | 'position' | 'status' | 'weaponId' | 'profileId'>[];
+  readonly units: readonly Pick<
+    Unit,
+    'id' | 'position' | 'status' | 'weaponId' | 'profileId' | 'visualKind'
+  >[];
 };
 
 interface Point {
@@ -45,7 +48,28 @@ const weapons: Readonly<Record<Weapon, AttackStyle>> = {
     projectile: 'arrow',
   },
 };
+// Distance between grounded figure pivots when a drawn melee weapon makes contact.
+const contactDistance: Readonly<Partial<Record<Weapon, number>>> = {
+  fists: 0.68,
+  'sword-shield': 0.88,
+  raider: 0.87,
+  'great-weapon': 0.96,
+  spear: 1.25,
+};
 const crossbow: AttackStyle = { ...weapons.bow, duration: 530, windup: 0.48, projectile: 'bolt' };
+const profiledAttacks: Readonly<Partial<Record<string, readonly [Weapon, AttackStyle]>>> = {
+  W02: ['raider', { ...weapons.raider, advance: 0.34, tilt: 0.22 }],
+  W03: ['great-weapon', { ...weapons['great-weapon'], duration: 600, tilt: 0.34 }],
+  W06: ['raider', { ...weapons.fists, duration: 315, advance: 0.42 }],
+  W07: [
+    'great-weapon',
+    { ...weapons['great-weapon'], duration: 630, impact: 0.62, advance: 0.31, tilt: 0.36 },
+  ],
+  W08: ['bow', crossbow],
+  W09: ['spear', { ...weapons.spear, duration: 460, advance: 0.68 }],
+  W11: ['sword-shield', { ...weapons['sword-shield'], duration: 430, advance: 0.33 }],
+  W12: ['raider', { ...weapons.raider, duration: 440, advance: 0.43 }],
+};
 const aimedCrossbow: AttackStyle = { ...crossbow, duration: 700, windup: 0.64, impact: 0.81 };
 
 const attackTechniques: Readonly<
@@ -75,6 +99,7 @@ type Step =
       readonly to: Point;
       readonly hit: boolean;
       readonly style: AttackStyle;
+      readonly advance: number;
     }
   | { readonly kind: 'fall'; readonly unitId: string; readonly at: Point }
   | { readonly kind: 'leave'; readonly unitId: string; readonly at: Point; readonly action: Leave }
@@ -158,21 +183,31 @@ export function planBattleMotion(
     } else if (cue.kind === 'attack') {
       const target = units.get(cue.targetId);
       if (!target || target.id === unit.id) continue;
-      const style =
-        unit.profileId === 'W08' && unit.weaponId === 'bow'
-          ? cue.skillId === 'aimed-shot'
-            ? aimedCrossbow
-            : crossbow
-          : (cue.skillId && attackTechniques[cue.skillId]) ||
-            weapons[unit.weaponId ?? 'sword-shield'];
+      const weapon = unit.weaponId ?? 'sword-shield';
+      const profiled = unit.profileId ? profiledAttacks[unit.profileId] : undefined;
+      const base = profiled?.[0] === weapon ? profiled[1] : weapons[weapon];
+      const technique =
+        cue.skillId === 'aimed-shot' && base === crossbow
+          ? aimedCrossbow
+          : cue.skillId && attackTechniques[cue.skillId];
+      const style = technique || base;
+      const from = foot(unit.position);
+      const to = foot(target.position);
+      const distance = Math.hypot(to.x - from.x, to.z - from.z);
+      const contact = unit.visualKind === 'human' && contactDistance[weapon];
+      // Draw the lunge only. The occupied cells and the action result stay server-owned.
+      const advance = contact
+        ? Math.max(Math.min(style.advance, distance * 0.5), distance - contact)
+        : style.advance;
       step = {
         kind: 'attack',
         unitId: unit.id,
         targetId: target.id,
         hit: cue.hit,
-        from: foot(unit.position),
-        to: foot(target.position),
+        from,
+        to,
         style,
+        advance,
       };
       milliseconds = style.duration;
     } else if (cue.kind === 'gesture') {
@@ -288,14 +323,16 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
     } else if (elapsed >= start && t < 1) {
       const aim = direction(step.from, step.to);
       const face = facing(aim.x);
-      const { impact, windup, projectile, advance: reach, tilt, rise = 0 } = step.style;
+      const { impact, windup, projectile, tilt, rise = 0 } = step.style;
+      const reach = step.advance;
       const drawing = attackDrawing(t, windup, impact, projectile);
       const pullback = projectile ? 0.035 : 0.13;
+      const stepStart = reach > 0.9 ? windup * 0.4 : windup;
       const advance =
-        t < windup
-          ? -pullback * (t / windup)
+        t < stepStart
+          ? -pullback * (t / stepStart)
           : t < impact
-            ? -pullback + (reach + pullback) * ((t - windup) / (impact - windup))
+            ? -pullback + (reach + pullback) * ((t - stepStart) / (impact - stepStart))
             : reach * (1 - (t - impact) / (1 - impact));
       const flight =
         projectile && t >= windup && t < impact ? (t - windup) / (impact - windup) : undefined;
@@ -303,7 +340,7 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
         projectile === 'bolt' && flight !== undefined ? 0.22 * Math.sin(Math.PI * flight) : 0;
       poses.set(step.unitId, {
         foot: offset(step.from, aim, advance - kick),
-        tilt: -(advance / reach) * aim.x * tilt,
+        tilt: reach > 0 ? -(advance / reach) * aim.x * tilt : 0,
         ...(rise ? { lift: rise * Math.sin(Math.PI * t) } : {}),
         ...(face ? { face } : {}),
         ...(drawing ? { drawing } : {}),
@@ -355,7 +392,7 @@ function attackDrawing(
   if (projectile) {
     if (t < windup) return 'draw';
     if (t < impact) return 'release';
-    return projectile === 'bolt' ? 'recover' : undefined;
+    return 'recover';
   }
   if (t < windup) return 'windup';
   if (t < 0.78) return 'strike';
