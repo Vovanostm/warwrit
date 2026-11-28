@@ -35,7 +35,7 @@ import { randomUUID } from 'node:crypto';
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { findOwnedCompanyId, lockCompanyAggregate, saveCompanyAggregate } from './repository.js';
-import { observeLocalCompanyConditions } from './observation.js';
+import { observeLocalFieldParty } from './observation.js';
 import { createOpeningAggregate, issueOpeningOption, openingOptionView } from './opening.js';
 import type { IssuedOpeningOption } from './opening.js';
 import { readWorldClock } from '../world/clock.js';
@@ -118,7 +118,7 @@ export function registerCompanyRoutes(
       if (companyId === undefined) return null;
       const loaded = await lockCompanyAggregate(transaction, worldId, companyId);
       if (loaded === undefined) throw new Error('Owned company snapshot is unavailable');
-      const state = await observeLocalCompanyConditions(transaction, loaded, new Date());
+      const state = await observeLocalFieldParty(transaction, loaded, new Date());
       const view = projectCompanyLifecycle(state.economy.lifecycle, companyId);
       if (view === null) throw new Error('Owned company projection is unavailable');
       // Lifecycle knowledge refreshes only through observations; the owner always knows its
@@ -164,6 +164,10 @@ export function registerCompanyRoutes(
             sex: observedById.get(character.characterId)?.identity.sex,
             nicknameTextKey: character.nicknameTextKey,
             perkIds: [...character.perkIds],
+            skills: Object.entries(character.skills).map(([skillId, level]) => ({
+              skillId,
+              level,
+            })),
             knownStatus: character.knownStatus,
             inFieldParty:
               !fallen.has(character.characterId) && character.fieldPartyId === party?.partyId,

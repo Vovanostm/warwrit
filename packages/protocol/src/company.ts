@@ -88,6 +88,8 @@ export interface CompanySummaryDto {
     readonly sex?: string;
     readonly nicknameTextKey: string | null;
     readonly perkIds: readonly string[];
+    /** Last observed skill levels for this company member. */
+    readonly skills?: readonly { readonly skillId: string; readonly level: number }[];
     readonly knownStatus: 'AVAILABLE' | 'IN_ENCOUNTER' | 'OUT_OF_CONTACT' | 'CAPTIVE' | 'DEAD';
     /** The owner knows whether this character travels with the active field party. */
     readonly inFieldParty?: boolean;

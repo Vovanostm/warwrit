@@ -146,6 +146,15 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
       typeof character['characterId'] === 'string' &&
       typeof character['name'] === 'string' &&
       (character['nicknameTextKey'] === null || typeof character['nicknameTextKey'] === 'string') &&
+      (character['skills'] === undefined ||
+        (Array.isArray(character['skills']) &&
+          character['skills'].every(
+            (skill) =>
+              isObject(skill) &&
+              typeof skill['skillId'] === 'string' &&
+              Number.isSafeInteger(skill['level']) &&
+              Number(skill['level']) >= 0,
+          ))) &&
       ['AVAILABLE', 'IN_ENCOUNTER', 'OUT_OF_CONTACT', 'CAPTIVE', 'DEAD'].includes(
         String(character['knownStatus']),
       ),

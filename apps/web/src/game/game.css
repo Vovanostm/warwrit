@@ -782,6 +782,35 @@
   color: #e08a7a;
 }
 
+.person-skills {
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.person-skills summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+
+.person-skills ul {
+  list-style: none;
+  display: grid;
+  margin: 0.25rem 0 0;
+  gap: 0.2rem;
+  padding: 0;
+}
+
+.person-skills li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.person-skills p {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+}
+
 .person-gear {
   list-style: none;
   margin: 0.4rem 0 0;
