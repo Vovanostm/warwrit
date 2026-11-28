@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { EncounterControlGrantDto, EncounterPublicProjectionDto } from '@warwrit/protocol';
 import { toEncounterBattlePresentation } from './battle-presentation.js';
 import { fromCombatLabView } from '../combat-lab/battle-presentation.js';
+import { spriteForUnit } from '../combat-lab/sprite-art.js';
 import { BattleOutcome } from '../combat-lab/BattleOutcome.js';
 import { UnitVitals } from '../combat-lab/UnitVitals.js';
 
@@ -265,3 +266,41 @@ it('carries observed identity only for known members of the viewer’s company',
     toEncounterBattlePresentation(projection, undefined, label, [own]).units[0],
   ).not.toHaveProperty('sex');
 });
+
+it.each([
+  ['sword-shield', 'W01', 'W01S'],
+  ['fists', 'W01-unarmed', 'W01S-unarmed'],
+] as const)(
+  'keeps allied %s fighters distinct across order changes and casualties',
+  (weaponId, first, second) => {
+    const fighters = ['company.captain', 'company.rell', 'other.fighter'].map((id) => ({
+      ...projection.units[0]!,
+      id,
+      weaponId,
+    }));
+    const ownIds = ['company.captain', 'company.rell'];
+    const observedSexes = {
+      'company.captain': 'male',
+      'company.rell': 'male',
+      'other.fighter': 'male',
+    };
+    const lookByUnit = (units: EncounterPublicProjectionDto['units']) =>
+      Object.fromEntries(
+        toEncounterBattlePresentation(
+          { ...projection, units },
+          undefined,
+          label,
+          ownIds,
+          observedSexes,
+        ).units.map((unit) => [unit.id, spriteForUnit(unit).id]),
+      );
+
+    const looks = lookByUnit(fighters);
+    expect(looks['company.captain']).toBe(first);
+    expect(looks['company.rell']).toBe(second);
+    expect(looks['other.fighter']).not.toBe(second);
+    expect(lookByUnit([fighters[2]!, fighters[1]!, { ...fighters[0]!, status: 'dead' }])).toEqual(
+      looks,
+    );
+  },
+);
