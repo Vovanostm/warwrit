@@ -9,14 +9,8 @@ requests.
 
 ## Unreleased
 
-- 2026-11-28 — Removed the [retired CURRENT_PLAN format check](docs/engineering/LEGACY_INVENTORY.md#implementation-record) from CI and local validation. LOCAL.
-
-- 2026-11-28 — Removed the duplicate [mill authoring reference](assets/art/combat/mill-3d-2026-10-26/asset-brief.md). The brief and generation prompt use the selected style image directly. LOCAL.
-
-- 2026-11-28 — Removed 24 duplicate screenshots from six [UI evidence reports](docs/engineering/LEGACY_INVENTORY.md#implementation-record). Both observations retain their original labels. LOCAL.
-
-- 2026-11-28 — Changed the [project navigation](docs/engineering/LEGACY_INVENTORY.md#implementation-record)
-  to open the owning task from the roadmap. Replaced the old c06 kickoff instructions with historical links. LOCAL.
+- 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,
+  and routed contributors through the roadmap. [Cleanup results and retained items](docs/engineering/LEGACY_INVENTORY.md#implementation-record). LOCAL.
 
 - 2026-11-28 — Added the [project normalization plan](docs/engineering/LEGACY_INVENTORY.md#project-normalization-plan)
   with the first documentation fix and checks for retiring evidence, assets, tooling and local output. LOCAL.
