@@ -395,6 +395,7 @@ export interface LocalRecruitOffersResponseDto {
 
 export interface CompanyCourseResponseDto {
   readonly course: {
+    readonly publicRevision?: string;
     readonly courseId: string;
     readonly providerId: string;
     readonly skillId: string;
@@ -415,6 +416,8 @@ export interface CompanyCourseResponseDto {
       readonly acceptedTicks: string;
       readonly remainingTicks: string;
       readonly chargedQ: string;
+      /** Levels at admission and after the latest accepted course time. */
+      readonly skillLevels?: { readonly before: number; readonly after: number };
     };
   };
 }

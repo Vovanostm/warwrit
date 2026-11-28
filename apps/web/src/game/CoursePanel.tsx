@@ -196,7 +196,7 @@ export function CoursePanel(props: {
     void command({
       schemaVersion: 2,
       commandId: crypto.randomUUID(),
-      expectedPublicRevision: props.company.revision,
+      expectedPublicRevision: course.publicRevision ?? props.company.revision,
       type: 'StartLearning',
       payload: {
         courseId: course.courseId,
@@ -211,7 +211,7 @@ export function CoursePanel(props: {
     void command({
       schemaVersion: 2,
       commandId: crypto.randomUUID(),
-      expectedPublicRevision: props.company.revision,
+      expectedPublicRevision: course.publicRevision ?? props.company.revision,
       type: 'StopLearning',
       payload: { taskId: course.progress.taskId },
     });
@@ -219,6 +219,7 @@ export function CoursePanel(props: {
 
   const durationDays = course ? BigInt(course.durationTicks) / 1000n : 0n;
   const totalCostQ = course ? (BigInt(course.costQPerDay) * durationDays).toString() : '0';
+  const skillLevels = course?.progress?.skillLevels;
 
   return (
     <section className="panel course-panel" aria-label="Обучение в караульне">
@@ -265,6 +266,14 @@ export function CoursePanel(props: {
                 )}
                 Уплачено {formatCrowns(course.progress.chargedQ)} кр.
               </p>
+              {skillLevels && (
+                <p>
+                  {skillName(course.skillId)} ·{' '}
+                  {skillLevels.before === skillLevels.after
+                    ? `уровень ${skillLevels.after} без изменений.`
+                    : `уровень ${skillLevels.before} → ${skillLevels.after}.`}
+                </p>
+              )}
               {course.progress.outcome === 'STOPPED' && <p>Обучение остановлено.</p>}
               {course.progress.outcome === 'INTERRUPTED' && <p>Обучение прервано.</p>}
               {course.status === 'IN_PROGRESS' && (
@@ -423,12 +432,24 @@ function readCourseResponse(value: unknown): CourseView | undefined {
       !amount(value['chargedQ'])
     )
       return undefined;
+    const levels = value['skillLevels'];
+    const skillLevels =
+      record(levels) &&
+      typeof levels['before'] === 'number' &&
+      Number.isSafeInteger(levels['before']) &&
+      levels['before'] >= 0 &&
+      typeof levels['after'] === 'number' &&
+      Number.isSafeInteger(levels['after']) &&
+      levels['after'] >= levels['before']
+        ? { before: levels['before'], after: levels['after'] }
+        : undefined;
     progress = {
       taskId: value['taskId'],
       learnerId: value['learnerId'],
       acceptedTicks: value['acceptedTicks'],
       remainingTicks: value['remainingTicks'],
       chargedQ: value['chargedQ'],
+      ...(skillLevels && { skillLevels }),
       ...(value['outcome'] === 'ACTIVE' ||
       value['outcome'] === 'COMPLETE' ||
       value['outcome'] === 'STOPPED' ||
@@ -438,6 +459,7 @@ function readCourseResponse(value: unknown): CourseView | undefined {
     };
   }
   return {
+    ...(revision(course['publicRevision']) && { publicRevision: course['publicRevision'] }),
     courseId: course['courseId'],
     providerId: course['providerId'],
     skillId: course['skillId'],

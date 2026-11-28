@@ -140,6 +140,7 @@ it('shows course terms, starts with a selected offered learner and resource, the
         ? offer()
         : offer({
             status: 'IN_PROGRESS',
+            publicRevision: '20',
             learners: [],
             progress: {
               taskId: 'task-course-1',
@@ -147,6 +148,7 @@ it('shows course terms, starts with a selected offered learner and resource, the
               acceptedTicks: '1000',
               remainingTicks: '2000',
               chargedQ: '5000000',
+              skillLevels: { before: 1, after: 2 },
             },
           }),
     );
@@ -193,6 +195,7 @@ it('shows course terms, starts with a selected offered learner and resource, the
   expect(container?.textContent).toContain('Ученик: Борис');
   expect(container?.textContent).toContain('пройдено 1 из 3 игровых дней');
   expect(container?.textContent).toContain('Уплачено 5 кр.');
+  expect(container?.textContent).toContain('Клинки · уровень 1 → 2.');
   expect(button('Остановить обучение').disabled).toBe(false);
 
   await act(async () => button('Остановить обучение').click());
@@ -200,11 +203,37 @@ it('shows course terms, starts with a selected offered learner and resource, the
   const stopRequest = JSON.parse(String(commands[1]?.init?.body));
   expect(stopRequest).toMatchObject({
     type: 'StopLearning',
-    expectedPublicRevision: '18',
+    expectedPublicRevision: '20',
     payload: { taskId: 'task-course-1' },
   });
   expect(stopRequest.commandId).not.toBe(request.commandId);
   expect(refresh).toHaveBeenCalledTimes(3);
+});
+
+it.each([
+  [{ before: 6, after: 6 }, 'Клинки · уровень 6 без изменений.'],
+  [undefined, null],
+] as const)('shows the saved charge alongside optional skill levels', async (skillLevels, line) => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json(
+      offer({
+        status: 'COMPLETE',
+        progress: {
+          taskId: 'task-course-1',
+          learnerId: 'character-one',
+          acceptedTicks: '3000',
+          remainingTicks: '0',
+          chargedQ: '15000000',
+          outcome: 'COMPLETE',
+          skillLevels,
+        },
+      }),
+    ),
+  );
+  await mount();
+  expect(container?.textContent).toContain('Уплачено 15 кр.');
+  if (line) expect(container?.textContent).toContain(line);
+  else expect(container?.textContent).not.toContain('Клинки · уровень');
 });
 
 it('keeps and retries the exact pending command after an unknown server outcome and remount', async () => {

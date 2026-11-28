@@ -1,4 +1,5 @@
 import { parseCompanyCommand } from './commands.js';
+import { COMPANY_RULES } from './definitions.js';
 import { requireEconomy } from './economy-state.js';
 import {
   array,
@@ -76,6 +77,7 @@ const taskInput = object({
   schemaVersion: choice(1),
   start: startInput,
   completedTicks: unsigned,
+  courseLevelAfter: optional(natural(0, COMPANY_RULES.maxSkillLevel)),
   // Older snapshots may omit chronology. TIME can infer the start only for zero history.
   processedThroughTick: optional(unsigned),
   stop: optional(jsonObject),
@@ -144,6 +146,10 @@ export function readLearningTaskState(value: unknown): LearningTaskState {
           (previousEnd !== null && BigInt(command.campaignTick) >= BigInt(previousEnd))) &&
         start.quote.coefficients.holderId === command.payload.characterId &&
         BigInt(task.completedTicks) <= BigInt(start.quote.maxTicks) &&
+        (task.courseLevelAfter === undefined ||
+          (start.inputs?.kind === 'COURSE' &&
+            BigInt(task.completedTicks) > 0n &&
+            task.courseLevelAfter >= start.inputs.levelAtStart)) &&
         (task.processedThroughTick === undefined ||
           (BigInt(task.processedThroughTick) >= BigInt(command.campaignTick) &&
             BigInt(task.processedThroughTick) - BigInt(command.campaignTick) >=

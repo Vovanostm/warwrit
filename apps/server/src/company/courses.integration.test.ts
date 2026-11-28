@@ -8,12 +8,13 @@ import {
   initialSkillProgress,
   moneyQ,
   readCompanyCombatAggregateState,
+  skillLevel,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
+import { type CompanyCourseResponseDto, WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
 import { createDatabase } from '../db/database.js';
@@ -181,13 +182,8 @@ describe('local guard course (PostgreSQL)', () => {
         expect(inProgress.course.progress).toMatchObject({
           acceptedTicks: '1000',
           chargedQ: '5000000',
+          skillLevels: { before: firstLearner.currentLevel, after: expect.any(Number) },
         });
-        const readA = await app.inject({
-          method: 'GET',
-          url: '/company',
-          headers: { cookie: `warwrit_session=${sessionA}` },
-        });
-        const revisionA = readA.json().company.revision as string;
         const stopped = await app.inject({
           method: 'POST',
           url: '/company/commands',
@@ -199,7 +195,7 @@ describe('local guard course (PostgreSQL)', () => {
           payload: {
             schemaVersion: 2,
             commandId: randomUUID(),
-            expectedPublicRevision: revisionA,
+            expectedPublicRevision: inProgress.course.publicRevision,
             type: 'StopLearning',
             payload: { taskId: inProgress.course.progress!.taskId },
           },
@@ -209,6 +205,7 @@ describe('local guard course (PostgreSQL)', () => {
         expect(stoppedView.course.progress).toMatchObject({
           acceptedTicks: '1000',
           chargedQ: '5000000',
+          skillLevels: inProgress.course.progress?.skillLevels,
         });
 
         const revisionAfterStop = await app.inject({
@@ -275,6 +272,57 @@ describe('local guard course (PostgreSQL)', () => {
           chargedQ: '15000000',
           remainingTicks: '0',
         });
+        const stored = await database
+          .selectFrom('company_snapshots')
+          .select('state')
+          .where('world_id', '=', worldId)
+          .where('company_id', '=', companyB)
+          .executeTakeFirstOrThrow();
+        const settled = readCompanyCombatAggregateState(stored.state);
+        const { lifecycle } = settled.economy;
+        const learner = lifecycle.characters.find(
+          (person) => person.identity.characterId === completed.course.progress?.learnerId,
+        )!;
+        const after = skillLevel(learner.skills['blades']!);
+        expect(after).toBeGreaterThan(1);
+        expect(completed.course.progress?.skillLevels).toEqual({ before: 1, after });
+
+        // A later skill increase belongs to the roster, not this course.
+        await database
+          .updateTable('company_snapshots')
+          .set({
+            state: {
+              ...settled,
+              economy: {
+                ...settled.economy,
+                lifecycle: {
+                  ...lifecycle,
+                  characters: lifecycle.characters.map((person) =>
+                    person === learner
+                      ? {
+                          ...person,
+                          skills: {
+                            ...person.skills,
+                            blades: initialSkillProgress(after + 1, 'later-practice'),
+                          },
+                        }
+                      : person,
+                  ),
+                },
+              },
+            },
+          })
+          .where('world_id', '=', worldId)
+          .where('company_id', '=', companyB)
+          .executeTakeFirstOrThrow();
+        const reread = await courseOffer(app, sessionB, companyB);
+        expect(reread.course.learners).toContainEqual(
+          expect.objectContaining({
+            characterId: learner.identity.characterId,
+            currentLevel: after + 1,
+          }),
+        );
+        expect(reread.course.progress).toEqual(completed.course.progress);
       } finally {
         await app.close();
       }
@@ -346,21 +394,7 @@ async function courseOffer(app: ReturnType<typeof buildApp>, session: string, co
     },
   });
   expect(response.statusCode).toBe(200);
-  return response.json() as {
-    readonly course: {
-      readonly status: string;
-      readonly learners: readonly {
-        readonly characterId: string;
-        readonly resourceIds: readonly string[];
-      }[];
-      readonly progress?: {
-        readonly taskId: string;
-        readonly acceptedTicks: string;
-        readonly chargedQ: string;
-        readonly remainingTicks: string;
-      };
-    };
-  };
+  return response.json<CompanyCourseResponseDto>();
 }
 
 async function startCourse(

@@ -171,6 +171,7 @@ function courseView(
         });
   return {
     course: {
+      publicRevision: state.economy.lifecycle.knowledge.revision,
       courseId: KAMENNY_BROD_GUARD_COURSE.id,
       providerId: KAMENNY_BROD_GUARD_COURSE.providerId,
       skillId: KAMENNY_BROD_GUARD_COURSE.skillId,
@@ -216,6 +217,13 @@ function courseView(
                 .filter((effect) => effect.taskId === visibleTask.start.taskId)
                 .reduce((sum, effect) => sum + BigInt(effect.transferQ), 0n)
                 .toString(),
+              ...(visibleTask.start.inputs?.kind === 'COURSE' &&
+                visibleTask.courseLevelAfter !== undefined && {
+                  skillLevels: {
+                    before: visibleTask.start.inputs.levelAtStart,
+                    after: visibleTask.courseLevelAfter,
+                  },
+                }),
             },
           }
         : {}),
