@@ -43,7 +43,13 @@ const art = Object.fromEntries(
     const [left, top, width, height] = frame.visibleBounds;
     return [
       name,
-      { ...frame, id: name, url, facing: 'RIGHT', visibleBounds: [left!, top!, width!, height!] },
+      {
+        ...frame,
+        id: name,
+        url,
+        facing: name.startsWith('B001-') ? 'LEFT' : 'RIGHT',
+        visibleBounds: [left!, top!, width!, height!],
+      },
     ];
   }),
 ) as Readonly<Partial<Record<string, StaticSpriteArt>>>;
@@ -58,7 +64,7 @@ export function actionLoadoutArt(
   weapon: Weapon,
   pose: DrawnPose,
 ): StaticSpriteArt | undefined {
-  const drawing = art[`${skin}-${weapon}-${pose}`];
+  const drawing = art[`${skin}-${skin.startsWith('B') ? 'natural' : weapon}-${pose}`];
   if (drawing) return drawing;
   if (skin === 'W01' && weapon === 'sword-shield') {
     if (pose === 'brace') return ochreSwordActions.evade;
@@ -81,6 +87,9 @@ export function loadoutActionFrames(skin: string, weapon: Weapon): StaticSpriteA
           'evade',
           'brace',
           'rally',
+          'stride-a',
+          'stride-b',
+          'fall',
         ] as const
       ).flatMap((pose) => actionLoadoutArt(skin, weapon, pose) ?? []),
     ),

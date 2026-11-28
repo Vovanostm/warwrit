@@ -50,7 +50,7 @@ import { createBattleBackdropMaterial } from './battle-backdrop.js';
 import { mountBattleTerrain } from './battle-terrain.js';
 import { mountBattleScenery } from './battle-scenery.js';
 import { projectCameraPoint } from '../renderer/camera-projection.js';
-import { battleFrameBounds, battleCameraLimits } from './battle-framing.js';
+import { battleFrameBounds, battleCameraLimits, motionFrameSubjects } from './battle-framing.js';
 import { mountBattleFieldVitals } from './battle-field-vitals.js';
 import { createBattleCellGrid, type BattleCellStyle } from '../renderer/battle-cell-grid.js';
 
@@ -691,7 +691,7 @@ export async function mountSpriteBattleScene(
     const visible = stance.standing || (pose !== undefined && pose.opacity !== 0);
     if (pose?.face) unitFacings.set(id, pose.face);
     const face = unitFacings.get(id) ?? stance.nativeFace;
-    const mirror = face * stance.nativeFace;
+    const mirror = face * (art.facing === 'LEFT' ? -1 : 1);
     const tilt = action ? 0 : (pose?.tilt ?? 0);
     const pivotX = -geometry.anchorX * mirror;
     const offsetX = pivotX * Math.cos(tilt) - geometry.footY * Math.sin(tilt);
@@ -1030,12 +1030,12 @@ export async function mountSpriteBattleScene(
       .map((unit) => {
         const art = spriteForUnit(unit);
         const scale = spriteScale(art);
-        const point = AXIAL_TO_WORLD(unit.position);
+        const foot = animatedPoses.get(unit.id)?.foot ?? motionFoot(unit.position);
         const [left, top, right, lower] = spriteVisibleExtents(art);
         const center = new Vector3(
-          point.x + ((left + right) / 2 - art.footX) * scale,
-          groundYFor(unit.position),
-          point.z,
+          foot.x + ((left + right) / 2 - art.footX) * scale,
+          foot.y,
+          foot.z,
         ).add(upAxis.scale((art.footY - (top + lower) / 2) * scale));
         return inActorPlane(center, ((right - left) * scale) / 2, ((lower - top) * scale) / 2);
       });
@@ -1125,8 +1125,9 @@ export async function mountSpriteBattleScene(
     const unit = currentView.units.find(({ id }) => id === descriptor.id)!;
     const art = spriteForUnit(unit);
     const scale = spriteScale(art);
-    const point = AXIAL_TO_WORLD(unit.position);
-    const foot = new Vector3(point.x, groundYFor(unit.position), point.z);
+    const occupied = motionFoot(unit.position);
+    const activeFoot = animatedPoses.get(unit.id)?.foot;
+    const foot = activeFoot ? new Vector3(activeFoot.x, activeFoot.y, activeFoot.z) : occupied;
     const pixelsPerWorld = labelPixelScale(foot);
     badge.scaling.set(width / pixelsPerWorld, 34 / pixelsPerWorld, 1);
     const footUp = Vector3.Dot(foot, upAxis);
@@ -1137,6 +1138,9 @@ export async function mountSpriteBattleScene(
       scene.activeCamera.getProjectionMatrix().updateFlag,
       canvas.clientWidth,
       canvas.clientHeight,
+      foot.x,
+      foot.y,
+      foot.z,
       reserved,
     ]);
     if (actorPlacementKey === placementKey) return;
@@ -1153,7 +1157,7 @@ export async function mountSpriteBattleScene(
       labelOpening(foot, pixelsPerWorld),
       minimumUp,
     );
-    ring.position.copyFrom(foot);
+    ring.position.copyFrom(occupied);
     ring.position.y += 0.13;
     applyActorBadgePlacement(badge, placement, foot, upAxis);
   };
@@ -1511,16 +1515,10 @@ export async function mountSpriteBattleScene(
     else frameBattle();
   };
   let cameraMoved = false;
-  const frameAttackIfNeeded = () => {
+  const frameMotionIfNeeded = () => {
     if (cameraMoved) return;
-    const ids = new Set<string>();
-    for (const cue of currentView.motion ?? []) {
-      if (cue.kind !== 'attack') continue;
-      ids.add(cue.unitId);
-      ids.add(cue.targetId);
-    }
-    if (!ids.size) return;
-    const units = currentView.units.filter(({ id }) => ids.has(id));
+    const subjects = motionFrameSubjects(currentView);
+    if (!subjects.length) return;
     const { viewport, safeTop, safeBottom } = cameraOpening();
     const renderWidth = engine.getRenderWidth();
     const renderHeight = engine.getRenderHeight();
@@ -1538,7 +1536,7 @@ export async function mountSpriteBattleScene(
         y: (pixel.y * viewport.height) / renderHeight,
       };
     };
-    const allVisible = units.every((unit) => {
+    const allVisible = subjects.every((unit) => {
       const foot = motionFoot(unit.position);
       const art = spriteForUnit(unit);
       const head = foot.add(upAxis.scale((art.footY - art.visibleBounds[1]) * spriteScale(art)));
@@ -1552,7 +1550,7 @@ export async function mountSpriteBattleScene(
       );
     });
     if (allVisible) return;
-    const bounds = overviewBounds(units, false, true);
+    const bounds = overviewBounds(subjects, false, true);
     if (bounds) camera.fit(bounds, 0);
   };
   const markWheel = (event: WheelEvent) => {
@@ -1712,7 +1710,7 @@ export async function mountSpriteBattleScene(
       unitMeshesForView(view);
       if (changedRevision) clearHover();
       else updateMarkers();
-      if (changedRevision && motion) frameAttackIfNeeded();
+      if (changedRevision && motion) frameMotionIfNeeded();
       if (motion) playMotionFrame();
       else {
         followActivation(previousActor);

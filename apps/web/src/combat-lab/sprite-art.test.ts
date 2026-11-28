@@ -138,3 +138,32 @@ it('uses the raised shield, rally and recoil drawings of the ochre sword fighter
   }
   expect(actionLoadoutArt('W01', 'sword-shield', 'evade')?.id).not.toBe('W01-sword-shield-brace');
 });
+
+it.each([
+  ['B001', 'LEFT'],
+  ['B002', 'RIGHT'],
+  ['B003', 'RIGHT'],
+] as const)(
+  'keeps %s oriented and scaled in its natural poses without needing a public weapon',
+  (profileId, facing) => {
+    const unit = {
+      id: profileId,
+      profileId,
+      sideId: 'opponent',
+      status: 'active',
+      visualKind: 'creature',
+      position: { q: 0, r: 0 },
+      pools: {},
+    } as const;
+    const base = spriteForUnit(unit);
+    const phases = ['stride-a', 'stride-b', 'windup', 'strike', 'hit', 'fall'] as const;
+    for (const phase of phases) {
+      const drawing = actionLoadoutArt(profileId, 'sword-shield', phase);
+      expect(drawing?.url).toBeTruthy();
+      expect(drawing?.facing).toBe(facing);
+      expect(spriteScale(drawing!) * drawing!.bodyHeight).toBeCloseTo(
+        spriteScale(base) * base.bodyHeight,
+      );
+    }
+  },
+);

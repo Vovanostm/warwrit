@@ -344,3 +344,11 @@ it('keeps the second female fighter’s identity across equipment and projection
   });
   expect(after.units.find(({ id }) => id === enemy!.id)?.fighterSkin).toBeUndefined();
 });
+
+it('uses the wolf art for the public world wolf identity regardless of its label', () => {
+  const view = toEncounterBattlePresentation(projection, grant(), () => 'След в лесу');
+  expect(view.units.find((unit) => unit.id.startsWith('world.wolf.'))).toMatchObject({
+    profileId: 'B001',
+    visualKind: 'creature',
+  });
+});

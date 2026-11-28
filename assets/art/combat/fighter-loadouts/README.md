@@ -2,7 +2,7 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Sixteen source sheets provide 91 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 new frames across all six loadouts. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has three dedicated crossbow poses. Their separate identity, weapon and pose names bind them to the battle animation player. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
+Twenty source sheets provide 109 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 new frames across all six loadouts. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has three dedicated crossbow poses. Their separate identity, weapon and pose names bind them to the battle animation player. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
 
@@ -47,3 +47,14 @@ All sheets were generated with ImageGen from the original Warwrit fighter drawin
 | `falchion-bow.webp`       | `exec-28103588-0f05-43cd-ac6e-5801836caa9d.png` | [falchion-curly](../ink-roster-2026-10-27/falchion-curly.png) · [bow-youth](../ink-roster-2026-10-27/bow-youth.png) |
 | `spearmen.webp`           | `exec-8bf4ad25-bd8d-4f52-83c3-979300d71a01.png` | [spear-veteran](../ink-roster-2026-10-27/spear-veteran.png) · [pike-tall](../ink-roster-2026-10-27/pike-tall.png)   |
 | `hooded-bow-command.webp` | `exec-14d4d51a-fcbc-41df-abb4-da81da990016.png` | [bow-hood](../ink-roster-2026-10-27/bow-hood.png) · [sword](../ink-fighters-2026-10-27/sword.png)                   |
+
+## Beast sheets
+
+The three large sheets supply two stride frames, anticipation, attack, hit reaction and fall. The wolf uses a clearer recoil drawing from its single-frame sheet. The packed names use `<skin>-natural-<pose>` and load without a displayed weapon. The wolf faces left, as in the campaign stance. The other beasts face right. Each source preserves the same ground anchor and standing body scale across its six cells.
+
+| Sheet                    | Stance reference                                                 | Original ImageGen output                        |
+| ------------------------ | ---------------------------------------------------------------- | ----------------------------------------------- |
+| `beast-wolf.webp`        | B001 · [Wolf](../../m1/battle/unit-wolf.png)                     | `exec-724bd42c-b488-4833-9326-f9367145bc7f.png` |
+| `beast-bear.webp`        | B002 · [Brown bear](../stage1-2026-10-09/roster/b002/sprite.png) | `exec-3b3a8f13-926b-4829-b672-ec0e6ed4df72.png` |
+| `beast-boar.webp`        | B003 · [Wild boar](../stage1-2026-10-09/roster/b003/sprite.png)  | `exec-01c5bb86-530e-403b-a791-a3a058b4b4d7.png` |
+| `beast-wolf-recoil.webp` | B001 · [Wolf](../../m1/battle/unit-wolf.png)                     | `exec-2ddec578-29ef-4b19-843b-a6ddb860f5a9.png` |

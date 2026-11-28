@@ -1,4 +1,148 @@
 {
+  "B001-natural-fall": {
+    "width": 473,
+    "height": 153,
+    "bodyHeight": 270,
+    "footX": 229,
+    "footY": 147,
+    "visibleBounds": [4, 4, 465, 145]
+  },
+  "B001-natural-hit": {
+    "width": 1072,
+    "height": 582,
+    "bodyHeight": 670,
+    "footX": 477,
+    "footY": 576,
+    "visibleBounds": [4, 4, 1064, 574]
+  },
+  "B001-natural-stride-a": {
+    "width": 440,
+    "height": 278,
+    "bodyHeight": 270,
+    "footX": 220,
+    "footY": 272,
+    "visibleBounds": [4, 4, 432, 270]
+  },
+  "B001-natural-stride-b": {
+    "width": 437,
+    "height": 278,
+    "bodyHeight": 270,
+    "footX": 209,
+    "footY": 272,
+    "visibleBounds": [4, 4, 429, 270]
+  },
+  "B001-natural-strike": {
+    "width": 485,
+    "height": 239,
+    "bodyHeight": 270,
+    "footX": 265,
+    "footY": 233,
+    "visibleBounds": [4, 4, 477, 231]
+  },
+  "B001-natural-windup": {
+    "width": 419,
+    "height": 235,
+    "bodyHeight": 270,
+    "footX": 204,
+    "footY": 229,
+    "visibleBounds": [4, 4, 411, 227]
+  },
+  "B002-natural-fall": {
+    "width": 553,
+    "height": 231,
+    "bodyHeight": 377,
+    "footX": 256,
+    "footY": 225,
+    "visibleBounds": [4, 4, 545, 223]
+  },
+  "B002-natural-hit": {
+    "width": 433,
+    "height": 347,
+    "bodyHeight": 377,
+    "footX": 230,
+    "footY": 341,
+    "visibleBounds": [4, 4, 425, 339]
+  },
+  "B002-natural-stride-a": {
+    "width": 481,
+    "height": 386,
+    "bodyHeight": 377,
+    "footX": 248,
+    "footY": 380,
+    "visibleBounds": [4, 4, 473, 378]
+  },
+  "B002-natural-stride-b": {
+    "width": 449,
+    "height": 383,
+    "bodyHeight": 377,
+    "footX": 228,
+    "footY": 377,
+    "visibleBounds": [4, 4, 441, 375]
+  },
+  "B002-natural-strike": {
+    "width": 485,
+    "height": 343,
+    "bodyHeight": 377,
+    "footX": 238,
+    "footY": 337,
+    "visibleBounds": [4, 4, 477, 335]
+  },
+  "B002-natural-windup": {
+    "width": 467,
+    "height": 375,
+    "bodyHeight": 377,
+    "footX": 232,
+    "footY": 369,
+    "visibleBounds": [4, 4, 459, 367]
+  },
+  "B003-natural-fall": {
+    "width": 496,
+    "height": 212,
+    "bodyHeight": 352,
+    "footX": 239,
+    "footY": 206,
+    "visibleBounds": [4, 4, 488, 204]
+  },
+  "B003-natural-hit": {
+    "width": 413,
+    "height": 363,
+    "bodyHeight": 352,
+    "footX": 201,
+    "footY": 357,
+    "visibleBounds": [4, 4, 405, 355]
+  },
+  "B003-natural-stride-a": {
+    "width": 459,
+    "height": 365,
+    "bodyHeight": 352,
+    "footX": 218,
+    "footY": 359,
+    "visibleBounds": [4, 4, 451, 357]
+  },
+  "B003-natural-stride-b": {
+    "width": 457,
+    "height": 358,
+    "bodyHeight": 352,
+    "footX": 216,
+    "footY": 352,
+    "visibleBounds": [4, 4, 449, 350]
+  },
+  "B003-natural-strike": {
+    "width": 527,
+    "height": 290,
+    "bodyHeight": 352,
+    "footX": 231,
+    "footY": 284,
+    "visibleBounds": [4, 4, 519, 282]
+  },
+  "B003-natural-windup": {
+    "width": 484,
+    "height": 300,
+    "bodyHeight": 352,
+    "footX": 238,
+    "footY": 294,
+    "visibleBounds": [4, 4, 476, 292]
+  },
   "W01-bow-draw": {
     "width": 383,
     "height": 493,

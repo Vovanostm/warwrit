@@ -196,6 +196,7 @@ function presentationUnit(
     position: { q: unit.q, r: unit.r },
     status: unit.status,
     visualKind: visualKind(unit, controlledIds),
+    ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),
     ...(sex === undefined ? {} : { sex }),
     ...(unit.weaponId !== undefined ? { weaponId: unit.weaponId } : {}),
     ...(unit.weaponReach ? { weaponReach: unit.weaponReach } : {}),

@@ -1,4 +1,5 @@
 import { CAMERA_ELEVATION, type GroundBounds } from '../renderer/three-quarter-camera.js';
+import type { BattlePresentationView, Unit } from './battle-presentation.js';
 
 type FigureBounds = { minX: number; maxX: number; bottom: number; top: number };
 
@@ -6,6 +7,33 @@ type FigureBounds = { minX: number; maxX: number; bottom: number; top: number };
 export function battleUnitMarker(units: readonly { id: string }[], id: string) {
   const index = units.findIndex((unit) => unit.id === id);
   return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[index] ?? String(index + 1);
+}
+
+/** Include the figures along the confirmed action, even before they reach their saved cells. */
+export function motionFrameSubjects(
+  view: Pick<BattlePresentationView, 'motion' | 'units'>,
+): Unit[] {
+  const units = new Map(view.units.map((unit) => [unit.id, unit]));
+  const subjects = new Map<string, Unit>();
+  const add = (unit: Unit, position = unit.position) => {
+    subjects.set(`${unit.id}:${position.q}:${position.r}`, { ...unit, position });
+  };
+  for (const cue of view.motion ?? []) {
+    const actor = units.get(cue.unitId);
+    if (!actor) continue;
+    if (cue.kind === 'move') {
+      for (const position of cue.path) add(actor, position);
+    } else if (cue.kind === 'attack') {
+      const target = units.get(cue.targetId);
+      if (target) {
+        add(actor);
+        add(target);
+      }
+    } else if (cue.kind === 'fall') {
+      add(actor);
+    }
+  }
+  return [...subjects.values()];
 }
 
 /** Fit the full reference-image field and silhouettes into the measured HUD opening. */

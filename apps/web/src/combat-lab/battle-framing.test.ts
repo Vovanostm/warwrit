@@ -1,6 +1,6 @@
 import { Matrix, NullEngine, Scene, Vector3, VertexBuffer } from '@babylonjs/core';
 import { expect, it, vi } from 'vitest';
-import { battleCameraLimits, battleFrameBounds } from './battle-framing.js';
+import { battleCameraLimits, battleFrameBounds, motionFrameSubjects } from './battle-framing.js';
 import { CAMERA_ELEVATION, mountThreeQuarterCamera } from '../renderer/three-quarter-camera.js';
 import { projectCameraPoint } from '../renderer/camera-projection.js';
 import { createBattleTerrain, createBattleSurface } from '../renderer/battle-terrain.js';
@@ -174,3 +174,28 @@ it.each([
     ).toBeNull();
   },
 );
+
+it('frames a confirmed creature path and both strike subjects without duplicate positions', () => {
+  const wolf = {
+    id: 'wolf',
+    position: { q: 2, r: 0 },
+    sideId: 'enemy',
+    status: 'active',
+    pools: {},
+  } as const;
+  const defender = { ...wolf, id: 'defender', position: { q: 1, r: 1 } };
+  const frames = motionFrameSubjects({
+    units: [wolf, defender],
+    motion: [
+      { kind: 'move', unitId: wolf.id, path: [{ q: 4, r: 0 }, { q: 3, r: 0 }, wolf.position] },
+      { kind: 'attack', unitId: wolf.id, targetId: defender.id, hit: true },
+    ],
+  });
+  expect(frames.map(({ id, position }) => [id, position])).toEqual([
+    ['wolf', { q: 4, r: 0 }],
+    ['wolf', { q: 3, r: 0 }],
+    ['wolf', wolf.position],
+    ['defender', defender.position],
+  ]);
+  expect(wolf.position).toEqual({ q: 2, r: 0 });
+});

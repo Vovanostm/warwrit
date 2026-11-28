@@ -188,3 +188,60 @@ it('draws a confirmed melee lunge close to the target and restores the original 
   expect(battleMotionFrame(clip, clip.duration).poses.has(human.id)).toBe(false);
   expect(units.map(({ position }) => position.q)).toEqual([0, 1]);
 });
+
+it('animates a public wolf walking, lunging and falling without advancing the saved cells', () => {
+  const wolf = {
+    id: 'wolf',
+    profileId: 'B001',
+    visualKind: 'creature',
+    status: 'active',
+    position: { q: 1, r: 0 },
+  } as const;
+  const moved = { ...wolf, position: { q: 2, r: 0 } };
+  const dead = { ...moved, status: 'dead' } as const;
+  const ground = ({ q, r }: { q: number; r: number }) => ({ x: q * 2.5, y: 0, z: r });
+  const walk = planBattleMotion(
+    view(8, [actor, wolf]),
+    view(
+      9,
+      [actor, moved],
+      [{ kind: 'move', unitId: wolf.id, path: [wolf.position, moved.position] }],
+    ),
+    ground,
+  )!;
+  expect(battleMotionFrame(walk, 35).poses.get(wolf.id)?.drawing).toBe('stride-a');
+  expect(battleMotionFrame(walk, 119).poses.get(wolf.id)?.drawing).toBe('stride-b');
+  expect(battleMotionFrame(walk, walk.duration).poses.get(wolf.id)).toMatchObject({
+    foot: ground(moved.position),
+  });
+
+  const bite = planBattleMotion(
+    view(9, [actor, moved]),
+    view(10, [actor, moved], [{ kind: 'attack', unitId: wolf.id, targetId: actor.id, hit: true }]),
+    ground,
+  )!;
+  expect(battleMotionFrame(bite, 120).poses.get(wolf.id)?.drawing).toBe('windup');
+  const strike = battleMotionFrame(bite, 250).poses.get(wolf.id);
+  expect(strike?.drawing).toBe('strike');
+  expect(strike?.foot.x).toBeCloseTo(0.69, 1);
+  expect(battleMotionFrame(bite, bite.duration).poses.has(wolf.id)).toBe(false);
+
+  const defeat = planBattleMotion(
+    view(10, [actor, moved]),
+    view(
+      11,
+      [actor, dead],
+      [
+        { kind: 'attack', unitId: actor.id, targetId: wolf.id, hit: true },
+        { kind: 'fall', unitId: wolf.id },
+      ],
+    ),
+    ground,
+  )!;
+  expect(battleMotionFrame(defeat, 290).poses.get(wolf.id)?.drawing).toBe('hit');
+  expect(battleMotionFrame(defeat, 580).poses.get(wolf.id)).toMatchObject({
+    drawing: 'fall',
+    foot: ground(moved.position),
+  });
+  expect(battleMotionFrame(defeat, defeat.duration).poses.get(wolf.id)?.opacity).toBe(0);
+});

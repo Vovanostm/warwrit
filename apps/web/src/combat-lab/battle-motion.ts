@@ -56,6 +56,34 @@ const contactDistance: Readonly<Partial<Record<Weapon, number>>> = {
   'great-weapon': 0.96,
   spear: 1.25,
 };
+const beasts: Readonly<
+  Partial<
+    Record<
+      string,
+      {
+        readonly stepMs: number;
+        readonly contact: number;
+        readonly attack: AttackStyle;
+      }
+    >
+  >
+> = {
+  B001: {
+    stepMs: 168,
+    contact: 0.69,
+    attack: { duration: 440, windup: 0.39, impact: 0.57, advance: 0.32, tilt: 0.1 },
+  },
+  B002: {
+    stepMs: 205,
+    contact: 1.02,
+    attack: { duration: 650, windup: 0.47, impact: 0.64, advance: 0.47, tilt: 0.12 },
+  },
+  B003: {
+    stepMs: 181,
+    contact: 0.88,
+    attack: { duration: 520, windup: 0.41, impact: 0.6, advance: 0.58, tilt: 0.08 },
+  },
+};
 const crossbow: AttackStyle = { ...weapons.bow, duration: 530, windup: 0.48, projectile: 'bolt' };
 const profiledAttacks: Readonly<Partial<Record<string, readonly [Weapon, AttackStyle]>>> = {
   W02: ['raider', { ...weapons.raider, advance: 0.34, tilt: 0.22 }],
@@ -90,7 +118,12 @@ const attackTechniques: Readonly<
 };
 
 type Step =
-  | { readonly kind: 'move'; readonly unitId: string; readonly path: readonly Point[] }
+  | {
+      readonly kind: 'move';
+      readonly unitId: string;
+      readonly path: readonly Point[];
+      readonly strides: boolean;
+    }
   | {
       readonly kind: 'attack';
       readonly unitId: string;
@@ -101,7 +134,7 @@ type Step =
       readonly style: AttackStyle;
       readonly advance: number;
     }
-  | { readonly kind: 'fall'; readonly unitId: string; readonly at: Point }
+  | { readonly kind: 'fall'; readonly unitId: string; readonly at: Point; readonly drawn: boolean }
   | { readonly kind: 'leave'; readonly unitId: string; readonly at: Point; readonly action: Leave }
   | {
       readonly kind: 'gesture';
@@ -124,7 +157,18 @@ interface MotionClip {
 }
 
 export type DrawnPose =
-  'windup' | 'strike' | 'recover' | 'draw' | 'release' | 'hit' | 'evade' | 'brace' | 'rally';
+  | 'windup'
+  | 'strike'
+  | 'recover'
+  | 'draw'
+  | 'release'
+  | 'hit'
+  | 'evade'
+  | 'brace'
+  | 'rally'
+  | 'stride-a'
+  | 'stride-b'
+  | 'fall';
 
 export interface MotionPose {
   readonly foot: Point;
@@ -162,6 +206,8 @@ export function planBattleMotion(
     const unit = units.get(cue.unitId);
     const prior = before.get(cue.unitId);
     if (!unit || prior?.status !== 'active') continue;
+    const beast =
+      unit.visualKind === 'creature' && unit.profileId ? beasts[unit.profileId] : undefined;
     let step: Step;
     let milliseconds: number;
     if (cue.kind === 'move') {
@@ -178,8 +224,8 @@ export function planBattleMotion(
         !cue.path.slice(1).every((point, index) => adjacent(cue.path[index]!, point))
       )
         continue;
-      step = { kind: 'move', unitId: unit.id, path: cue.path.map(foot) };
-      milliseconds = Math.min(560, 145 * (cue.path.length - 1));
+      step = { kind: 'move', unitId: unit.id, path: cue.path.map(foot), strides: !!beast };
+      milliseconds = Math.min(560, (beast?.stepMs ?? 145) * (cue.path.length - 1));
     } else if (cue.kind === 'attack') {
       const target = units.get(cue.targetId);
       if (!target || target.id === unit.id) continue;
@@ -190,11 +236,11 @@ export function planBattleMotion(
         cue.skillId === 'aimed-shot' && base === crossbow
           ? aimedCrossbow
           : cue.skillId && attackTechniques[cue.skillId];
-      const style = technique || base;
+      const style = beast?.attack ?? (technique || base);
       const from = foot(unit.position);
       const to = foot(target.position);
       const distance = Math.hypot(to.x - from.x, to.z - from.z);
-      const contact = unit.visualKind === 'human' && contactDistance[weapon];
+      const contact = beast?.contact ?? (unit.visualKind === 'human' && contactDistance[weapon]);
       // Draw the lunge only. The occupied cells and the action result stay server-owned.
       const advance = contact
         ? Math.max(Math.min(style.advance, distance * 0.5), distance - contact)
@@ -224,8 +270,8 @@ export function planBattleMotion(
       milliseconds = cue.action === 'rally' ? 640 : cue.action === 'shield-brace' ? 420 : 320;
     } else if (cue.kind === 'fall') {
       if (unit.status !== 'dead') continue;
-      step = { kind: 'fall', unitId: unit.id, at: foot(unit.position) };
-      milliseconds = 300;
+      step = { kind: 'fall', unitId: unit.id, at: foot(unit.position), drawn: !!beast };
+      milliseconds = beast ? 380 : 300;
     } else {
       if (unit.status !== (cue.action === 'retreat' ? 'retreated' : 'surrendered')) continue;
       step = { kind: 'leave', unitId: unit.id, at: foot(unit.position), action: cue.action };
@@ -277,13 +323,23 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
       poses.set(step.unitId, {
         foot: between(from, to, progress),
         lift: 0.06 * Math.sin(Math.PI * progress),
+        ...(step.strides &&
+          elapsed >= start &&
+          t < 1 && {
+            drawing: progress < 0.5 ? 'stride-a' : 'stride-b',
+          }),
         ...(face ? { face } : {}),
       });
     } else if (step.kind === 'fall') {
       if (elapsed < start && poses.has(step.unitId)) continue;
       const tilt = t * -1.28;
       const opacity = 1 - t * t;
-      poses.set(step.unitId, { foot: step.at, tilt, opacity });
+      poses.set(step.unitId, {
+        foot: step.at,
+        tilt,
+        opacity,
+        ...(step.drawn && t >= 0.2 && { drawing: 'fall' }),
+      });
     } else if (step.kind === 'leave') {
       if (elapsed < start && poses.has(step.unitId)) continue;
       poses.set(step.unitId, {
