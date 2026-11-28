@@ -1,5 +1,8 @@
 # M1 task queue — AI-sized tasks, 2026-11-05
 
+For current assignments and checks, open the [roadmap](ROADMAP.md) and follow
+the assigned task. The dated sections below preserve earlier planning decisions.
+
 [Roadmap](ROADMAP.md) owns scope, [production plan](M1_PRODUCTION_PLAN.md#current-execution-plan--2026-11-05)
 owns playable milestones, and [CURRENT_PLAN](CURRENT_PLAN.md) owns the active
 coordinator. The owner's follow-up asks for small AI development tasks. This

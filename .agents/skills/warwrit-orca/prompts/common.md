@@ -8,7 +8,7 @@
   inside the contract belong to the author.
 - The brief names one mode: delegated editor leaves changes for the parent;
   branch owner commits finished steps. Default to delegated editor. Shared
-  CHANGELOG/CURRENT_PLAN/wiki writes belong only to their assigned writer.
+  changelog, roadmap and wiki writes belong only to their assigned writer.
 - Rules live in server/game-core; web never owns range, LOS, cost or legality.
   Keep core pure and migrations append-only. Trace affected producers/consumers.
 - Do not run setup, services, databases or cleanup without assigned resources and

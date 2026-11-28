@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-28 — Removed the [retired CURRENT_PLAN format check](docs/engineering/LEGACY_INVENTORY.md#implementation-record) from CI and local validation. LOCAL.
+
 - 2026-11-28 — Removed the duplicate [mill authoring reference](assets/art/combat/mill-3d-2026-10-26/asset-brief.md). The brief and generation prompt use the selected style image directly. LOCAL.
 
 - 2026-11-28 — Removed 24 duplicate screenshots from six [UI evidence reports](docs/engineering/LEGACY_INVENTORY.md#implementation-record). Both observations retain their original labels. LOCAL.

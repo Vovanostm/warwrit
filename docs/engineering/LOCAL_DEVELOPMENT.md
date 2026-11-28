@@ -487,9 +487,7 @@ Failed checks print a diagnostic tail (up to 8192 bytes) and the exact rerun com
 while retaining `.orca/validate-<step>.log` and a nonzero overall result.
 The script uses local refs (no implicit fetch), requires a valid merge base and
 checks integration/clean tree and scope before format/product commands, stopping
-on any failure. A committed CURRENT_PLAN edit or deletion also runs its existing
-plan checker before those commands.
-Clean CI runs that same checker before toolchain setup/bootstrap. PR scope retains
+on any failure. PR scope retains
 task linkage and size reporting. Refresh live refs when integration
 requires it; the script does not claim its local origin/main is live.
 

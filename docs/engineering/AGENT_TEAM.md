@@ -168,7 +168,7 @@ Prefer a scoped brief over copying the full conversation when it contains enough
 context. Preserve authority, ownership and acceptance; a summary never replaces
 mandatory source reading. Do not assign the same broad audit to multiple agents.
 
-Current ownership is in CURRENT_PLAN and its linked ACKs, not reusable profiles.
+The owning task records current writers and their acknowledgements.
 Missing activity is not an ownership release. A changed shared API, missing source,
 overlapping writer or unknown DB owner returns to the parent. Roles grant no merge,
 deployment, paid-service or external-message authority. Reuse

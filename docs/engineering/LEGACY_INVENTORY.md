@@ -43,6 +43,13 @@ registry intact.
   selected references retain their documented provenance paths. The mill
   viewer loads the GLB and battlefield illustration through independent paths.
 
+- Retired `scripts/check-current-plan.sh` (1,533 bytes) together with the CI
+  step, local validation hook and fixture cases for that retired format. The
+  workflow fixture suite passed routing, failure diagnostics, scope checks,
+  CI selection and capture order. World-lab and Playground scripts still have
+  package or CI callers. Versioned replay, identity fixtures, migrations and
+  the renderer pilot’s retained assets keep their existing contracts.
+
 ### Planning observations
 
 | Observation | Proposed disposition |
