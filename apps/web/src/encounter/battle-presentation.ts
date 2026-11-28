@@ -11,6 +11,7 @@ export function toEncounterBattlePresentation(
   grant: EncounterControlGrantDto | undefined,
   labelForUnit: (unit: EncounterPublicProjectionDto['units'][number]) => string,
   knownOwnUnitIds: readonly string[] = [],
+  knownOwnUnitSexes: Readonly<Record<string, string>> = {},
 ): BattlePresentationView {
   const matchingGrant = matchingEncounterGrant(projection, grant);
   const visibleIds = new Set(projection.units.map(({ id }) => id));
@@ -50,7 +51,15 @@ export function toEncounterBattlePresentation(
     ...(projection.turnIndex !== undefined ? { turnIndex: projection.turnIndex } : {}),
     ...(projection.outcome !== undefined ? { outcome: projection.outcome } : {}),
     units: projection.units.map((unit) =>
-      presentationUnit(unit, unitsById, labelForUnit, controlledIds),
+      presentationUnit(
+        unit,
+        unitsById,
+        labelForUnit,
+        controlledIds,
+        knownOwnUnitIds.includes(unit.id) && Object.hasOwn(knownOwnUnitSexes, unit.id)
+          ? knownOwnUnitSexes[unit.id]
+          : undefined,
+      ),
     ),
     sides: [...new Set(projection.units.map(({ sideId }) => sideId))].map((id) => ({ id })),
     activation:
@@ -139,6 +148,7 @@ function presentationUnit(
   unitsById: ReadonlyMap<string, EncounterPublicProjectionDto['units'][number]>,
   labelForUnit: (unit: EncounterPublicProjectionDto['units'][number]) => string,
   controlledIds: ReadonlySet<string>,
+  sex: string | undefined,
 ): Unit {
   const target = unit.threat ? unitsById.get(unit.threat.targetId) : undefined;
   return {
@@ -148,6 +158,7 @@ function presentationUnit(
     position: { q: unit.q, r: unit.r },
     status: unit.status,
     visualKind: visualKind(unit, controlledIds),
+    ...(sex === undefined ? {} : { sex }),
     ...(unit.weaponId !== undefined ? { weaponId: unit.weaponId } : {}),
     ...(unit.weaponReach ? { weaponReach: unit.weaponReach } : {}),
     ...(unit.guarding !== undefined ? { guarding: unit.guarding } : {}),

@@ -141,6 +141,12 @@ export function registerCompanyRoutes(
         (character) =>
           character.fieldPartyId === party?.partyId && !fallen.has(character.characterId),
       );
+      const observedById = new Map(
+        state.economy.lifecycle.knowledge.characters.map((entry) => [
+          entry.identity.characterId,
+          entry,
+        ]),
+      );
       const fieldPartyFull =
         view.commandCapacity === null ||
         knownMembers.length >= Math.min(view.commandCapacity, COMPANY_RULES.partyHardMax);
@@ -155,15 +161,14 @@ export function registerCompanyRoutes(
           characters: view.characters.map((character) => ({
             characterId: character.characterId,
             name: character.name,
+            sex: observedById.get(character.characterId)?.identity.sex,
             nicknameTextKey: character.nicknameTextKey,
             perkIds: [...character.perkIds],
             knownStatus: character.knownStatus,
             inFieldParty:
               !fallen.has(character.characterId) && character.fieldPartyId === party?.partyId,
             canJoinFieldParty: (() => {
-              const known = state.economy.lifecycle.knowledge.characters.find(
-                (entry) => entry.identity.characterId === character.characterId,
-              );
+              const known = observedById.get(character.characterId);
               return Boolean(
                 party?.location.kind === 'AT' &&
                 !fallen.has(character.characterId) &&

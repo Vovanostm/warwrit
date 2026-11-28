@@ -191,6 +191,9 @@ describe('authenticated company read (PostgreSQL)', () => {
             characters: view.characters.map((character) => ({
               characterId: character.characterId,
               name: character.name,
+              sex: lifecycle.knowledge.characters.find(
+                (entry) => entry.identity.characterId === character.characterId,
+              )?.identity.sex,
               nicknameTextKey: character.nicknameTextKey,
               perkIds: character.perkIds,
               knownStatus: character.knownStatus,
