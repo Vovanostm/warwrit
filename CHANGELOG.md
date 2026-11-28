@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-11-28, `codex/battlefield-atlas-editor` — Added: the protected map editor and Combat Lab share an illustrated atlas of 240 fields in 12 places, with named retreat gates, seeded generation and PNG, JSON and filtered ZIP export. [Atlas and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#illustrated-battlefield-atlas). LOCAL.
+- 2026-11-28, `codex/battlefield-atlas-editor` — Added: the protected map editor and Combat Lab share an illustrated atlas of 240 fields in 12 places, with named retreat gates, seeded generation and PNG, JSON and filtered ZIP export. [Atlas and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#illustrated-battlefield-atlas). PUBLISHED (PR444).
 
 - 2026-11-28, `codex/painted-campaign-motion` — Fixed: the campaign battle log shows confirmed attacks, damage and losses during battle and at the result screen. Long lists show a scrollbar and accept keyboard navigation. [Battle log and checks](docs/wiki/battlefield-test-maps.md#журнал-боя-в-кампании). PUBLISHED (PR441).
 

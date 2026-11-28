@@ -45,6 +45,8 @@ In Combat Lab, an out-of-range seed was refused, seed 731 opened as a candidate,
 
 The ordinary-player critic found that creation was hard to discover below the gallery and that early battle images made fighters and gate ownership hard to distinguish. «Создать поле» now appears with the filters. Gates name their companies and the ink fighters have side-colored outlines on atlas maps. All 240 catalogue recipes are checked for distinct elevation layouts and deterministic results. Visual checks covered Tikhaya Gat. Full visual acceptance for the 12 locations is NOT_RUN.
 
+Published as [PR #444](https://github.com/Vovanostm/warwrit/pull/444) on the campaign motion branch. The campaign and both editors share the painted battle HUD restored in [PR #440](https://github.com/Vovanostm/warwrit/pull/440).
+
 Extend the existing protected Playground scope, not its combat scenario schema.
 Dedicated `playground.map_documents` and `map_receipts` persist authoring work;
 no canonical world tables are writable. Migration 0023 avoids WLC-06's in-flight 0022. Commands serialize revision changes and exact receipts atomically.
