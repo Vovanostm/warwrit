@@ -146,7 +146,7 @@
   margin-top: 18px;
 }
 .playground-scene {
-  height: 740px;
+  height: 100dvh;
   position: relative;
   margin: 12px 0;
 }

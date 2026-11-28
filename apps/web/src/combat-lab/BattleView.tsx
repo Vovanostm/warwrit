@@ -15,6 +15,7 @@ import { fromCombatLabView, isBattlePresentationView } from './battle-presentati
 import { Icon, UnitCard } from './BattleUnitCard.js';
 import './battle-view.css';
 import './battle-controls.css';
+import './battle-hud-painted.css';
 
 export function BattleView(props: BattleViewProps) {
   const view = isBattlePresentationView(props.view) ? props.view : fromCombatLabView(props.view);
@@ -169,18 +170,6 @@ export function BattleView(props: BattleViewProps) {
           />
         </div>
       )}
-      <BattleForecast
-        view={view}
-        blockedCell={blockedCell}
-        selectedSkillId={selectedSkillId}
-        forecastSkill={forecastSkill}
-        forecastAttack={forecastAttack}
-        forecastMove={forecastMove}
-        target={target}
-        attackId={attackId}
-        remainingAP={remainingAP}
-        activeActor={activeActor}
-      />
       {view.status === 'active' && (
         <section className="battle-action-dock" aria-label="Приказы действующему бойцу">
           <UnitCard unit={activeActor} actor view={view} />
@@ -208,9 +197,32 @@ export function BattleView(props: BattleViewProps) {
               skillDisabledReason={skillDisabledReason}
             />
           </div>
-          {inspected && inspected.id !== activeActor?.id && (
-            <UnitCard unit={inspected} view={view} />
-          )}
+          <section
+            className="battle-information-surface"
+            aria-label="Прогноз и осмотр"
+            tabIndex={0}
+          >
+            <BattleForecast
+              view={view}
+              blockedCell={blockedCell}
+              selectedSkillId={selectedSkillId}
+              forecastSkill={forecastSkill}
+              forecastAttack={forecastAttack}
+              forecastMove={forecastMove}
+              target={target}
+              attackId={attackId}
+              remainingAP={remainingAP}
+              activeActor={activeActor}
+            />
+            {inspected && inspected.id !== activeActor?.id && (
+              <UnitCard unit={inspected} view={view} />
+            )}
+            <p className="battle-empty-inspection">
+              Наведите на противника для прогноза удара.
+              <br />
+              ЛКМ закрепляет осмотр.
+            </p>
+          </section>
         </section>
       )}
       <BattleLog

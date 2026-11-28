@@ -10,19 +10,32 @@ import {
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { CAMERA_ELEVATION as DEFAULT_ELEVATION } from '../renderer/three-quarter-camera.js';
 import { battleUnitMarker } from './battle-framing.js';
+import { spriteForUnit, spriteScale } from './sprite-art.js';
 import { unitVitalPools } from './unit-vitals.js';
 import './battle-field-vitals.css';
 
-const COLORS = ['#e29c8e', '#b5d7e5', '#e6cf8f'] as const;
-const WIDTH = 32;
+const COLORS = ['#a7b98a', '#abc2ca'] as const;
+const WIDTH = 56;
 const HEIGHT = 16;
 
-function drawPools(texture: DynamicTexture, unit: Unit, element: HTMLElement) {
+function drawPools(texture: DynamicTexture, unit: Unit, element: HTMLElement, ally: boolean) {
   const context = texture.getContext() as unknown as CanvasRenderingContext2D;
-  context.clearRect(0, 0, 96, 48);
+  context.clearRect(0, 0, 112, 32);
+  context.fillStyle = ally ? '#6c98ad' : '#ab6448';
+  context.strokeStyle = '#251e17';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(3, 3);
+  context.lineTo(19, 3);
+  context.lineTo(19, 20);
+  context.lineTo(11, 28);
+  context.lineTo(3, 20);
+  context.closePath();
+  context.fill();
+  context.stroke();
   element.replaceChildren();
   for (const [index, pool] of unitVitalPools(unit).entries()) {
-    drawPoolBar(context, pool.percent, index);
+    if (index < COLORS.length) drawPoolBar(context, pool.percent, index);
     element.append(poolLabel(pool));
   }
   texture.update();
@@ -33,14 +46,13 @@ function drawPoolBar(
   percent: number | undefined,
   index: number,
 ) {
-  const y = index * 16;
-  context.fillStyle = '#0d1717';
-  context.fillRect(0, y, 96, 14);
+  const y = index * 13 + 3;
+  context.fillStyle = '#16150f';
+  context.fillRect(25, y, 86, 13);
   context.fillStyle = COLORS[index]!;
-  if (percent !== undefined) context.fillRect(2, y + 2, Math.round((92 * percent) / 100), 10);
-  // Fixed order plus distinct track patterns preserve identity without colour alone.
-  context.fillStyle = '#101b1b99';
-  if (index > 0) for (let x = 8; x < 94; x += 12) context.fillRect(x, y + 2, index, 10);
+  if (percent !== undefined) context.fillRect(27, y + 2, Math.round((82 * percent) / 100), 9);
+  context.fillStyle = '#16150fa0';
+  if (index === 0) for (let x = 37; x < 109; x += 10) context.fillRect(x, y + 2, 1, 9);
 }
 
 function poolLabel(pool: ReturnType<typeof unitVitalPools>[number]) {
@@ -58,7 +70,7 @@ function poolReading(pool: ReturnType<typeof unitVitalPools>[number]) {
   return `${pool.label}: ${pool.current}/${pool.maximum}`;
 }
 
-/** Foot-sorted world strips: directly under their owner, behind foreground figures. */
+/** Track public health and armor above each figure and keep overview markers at its feet. */
 export function mountBattleFieldVitals(
   canvas: HTMLCanvasElement,
   scene: Scene,
@@ -86,7 +98,7 @@ export function mountBattleFieldVitals(
     layer.append(element);
     const texture = new DynamicTexture(
       `vital-pools:${unit.id}`,
-      { width: 96, height: 48 },
+      { width: 112, height: 32 },
       scene,
       false,
     );
@@ -108,7 +120,9 @@ export function mountBattleFieldVitals(
     mesh.isPickable = false;
     // The scene creates unit meshes before updating their field readouts.
     const source = scene.getMeshByName(`unit:${unit.id}`)!;
-    return { element, texture, mesh, source, portrait };
+    const art = spriteForUnit(unit);
+    const headHeight = (art.footY - art.visibleBounds[1]) * spriteScale(art);
+    return { element, texture, mesh, source, portrait, headHeight };
   };
   const strips = new Map<string, ReturnType<typeof makeStrip>>();
   const observer = scene.onBeforeCameraRenderObservable.add((camera) => {
@@ -127,7 +141,7 @@ export function mountBattleFieldVitals(
       UP,
     );
     canvas.closest('.battle-view')?.classList.toggle('battle-overview', overview);
-    for (const [id, { mesh, source, portrait }] of entries) {
+    for (const [id, { mesh, source, portrait, headHeight }] of entries) {
       const foot = source.metadata.combatFoot as Vector3;
       const screen = (point: Vector3) =>
         Vector3.Project(point, Matrix.Identity(), scene.getTransformMatrix(), viewport);
@@ -142,7 +156,7 @@ export function mountBattleFieldVitals(
       // Anchor centre is the actual projected foot. Never displace it into another cell.
       portrait.style.left = `${(base.x * canvas.clientWidth) / scene.getEngine().getRenderWidth()}px`;
       portrait.style.top = `${(base.y * canvas.clientHeight) / scene.getEngine().getRenderHeight()}px`;
-      mesh.position.copyFrom(foot.subtract(UP.scale((HEIGHT / 2 + 4) * worldPerPixel)));
+      mesh.position.copyFrom(foot.add(UP.scale(headHeight + (HEIGHT / 2 + 4) * worldPerPixel)));
       mesh.scaling.set(WIDTH * worldPerPixel, HEIGHT * worldPerPixel, 1);
       mesh.metadata = { combatUnitId: id, combatFoot: foot };
     }
@@ -169,7 +183,7 @@ export function mountBattleFieldVitals(
         }
         updatePortraitState(strip.portrait, unit, view);
         strip.mesh.setEnabled(view.status === 'active');
-        drawPools(strip.texture, unit, strip.element);
+        drawPools(strip.texture, unit, strip.element, unit.sideId === view.controlledSideId);
       }
     },
     destroy() {
