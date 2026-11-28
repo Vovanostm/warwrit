@@ -37,6 +37,12 @@ registry intact.
   already have a writer on the sprite checkout. Their accepted IDs and prose
   are held for that integration.
 
+- The mill authoring brief and its prompt now use the selected graphic-novel
+  mill image directly. Both prompt inputs resolve and the retained mill PNG
+  matches the retired 2,570,710-byte kit copy exactly. The style study and
+  selected references retain their documented provenance paths. The mill
+  viewer loads the GLB and battlefield illustration through independent paths.
+
 ### Planning observations
 
 | Observation | Proposed disposition |
