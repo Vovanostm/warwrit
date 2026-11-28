@@ -2,16 +2,20 @@ import * as combat from '@warwrit/game-core';
 import type {
   EncounterActiveDto,
   EncounterControlGrantDto,
+  EncounterEventLogDto,
   EncounterMotionCueDto,
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
 import {
+  ENCOUNTER_EVENT_LOG_LIMIT,
+  ENCOUNTER_EVENT_LOG_TYPES,
   ENCOUNTER_MOTION_CUE_LIMIT,
   ENCOUNTER_MOTION_PATH_LIMIT,
   isEncounterId,
 } from '@warwrit/protocol';
 import { sql, type Kysely, type Transaction } from 'kysely';
 
+import { projectBattleEvent } from '../battle-event.js';
 import { loadCompanyAggregate } from '../company/repository.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { readVerifiedEncounterEvents, type EncounterStoredRow } from './executor.js';
@@ -60,11 +64,13 @@ export function toEncounterPublicProjection(
   const nextRoundInitiative = nextRound
     ? { round: nextRound.round, unitIds: [...nextRound.unitIds] }
     : undefined;
-  const motion = latestMotionCues(encounter, events);
+  const visible = new Set(state.units.map(({ id }) => id));
+  const motion = latestMotionCues(encounter, events, visible);
   return {
     version: 1,
     encounterId: encounter.id,
     ...(motion.length ? { motion } : {}),
+    ...(events.length ? { eventLog: projectEventLog(events, visible) } : {}),
     revision: encounter.revision,
     status: encounter.status,
     round: encounter.state.round,
@@ -144,11 +150,38 @@ export function toEncounterPublicProjection(
   };
 }
 
+const eventLogTypes = new Set<string>(ENCOUNTER_EVENT_LOG_TYPES);
+
+function projectEventLog(
+  events: readonly combat.CombatEvent[],
+  visible: ReadonlySet<string>,
+): EncounterEventLogDto {
+  const recent: EncounterEventLogDto['events'][number][] = [];
+  let count = 0;
+  let revision = -1;
+  let ordinal = -1;
+  for (const event of events) {
+    ordinal = event.revision === revision ? ordinal + 1 : 0;
+    revision = event.revision;
+    if (!eventLogTypes.has(event.type)) continue;
+    const entry = projectBattleEvent(event, ordinal);
+    if (
+      (entry.unitId !== null && !visible.has(entry.unitId)) ||
+      (entry.targetId !== null && !visible.has(entry.targetId))
+    )
+      continue;
+    if (recent.length === ENCOUNTER_EVENT_LOG_LIMIT) recent.shift();
+    recent.push(entry);
+    count++;
+  }
+  return { events: recent, omittedEventPrefix: count - recent.length };
+}
+
 function latestMotionCues(
   encounter: EncounterStoredRow,
   events: readonly combat.CombatEvent[],
+  visible: ReadonlySet<string>,
 ): EncounterMotionCueDto[] {
-  const visible = new Set(encounter.state.units.map(({ id }) => id));
   const cues: EncounterMotionCueDto[] = [];
   const earlier = events.findLastIndex((event) => event.revision < encounter.revision);
   for (const event of events.slice(earlier + 1)) {

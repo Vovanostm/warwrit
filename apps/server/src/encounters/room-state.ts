@@ -75,6 +75,7 @@ export const EncounterRoomState = schema(
     units: t.map(EncounterUnitStateSchema),
     /** Bounded optional DTO encoded as one field so each patch replaces the whole batch. */
     motion: t.string(),
+    eventLog: t.string(),
   },
   'EncounterRoomState',
 );

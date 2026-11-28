@@ -22,6 +22,7 @@ export function toEncounterBattlePresentation(
   const controlledSideId = controlledSide(projection, controlledIds, knownOwnUnitIds);
   const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
+  const unitNames = numberedUnitNames(projection.units, labelForUnit);
 
   return {
     sceneKey: `encounter:${projection.encounterId}`,
@@ -40,6 +41,7 @@ export function toEncounterBattlePresentation(
     controlledUnitIds,
     viewRevision: projection.revision,
     ...(projection.motion ? { motion: projection.motion } : {}),
+    ...(projection.eventLog ? { eventLog: projection.eventLog } : {}),
     status: projection.status === 'active' ? 'active' : 'resolved',
     round: projection.round,
     map: {
@@ -55,7 +57,7 @@ export function toEncounterBattlePresentation(
       presentationUnit(
         unit,
         unitsById,
-        labelForUnit,
+        unitNames.get(unit.id)!,
         controlledIds,
         knownOwnUnitIds.includes(unit.id) && Object.hasOwn(knownOwnUnitSexes, unit.id)
           ? knownOwnUnitSexes[unit.id]
@@ -91,6 +93,23 @@ export function toEncounterBattlePresentation(
         }
       : {}),
   };
+}
+
+function numberedUnitNames(
+  units: EncounterPublicProjectionDto['units'],
+  labelForUnit: (unit: EncounterPublicProjectionDto['units'][number]) => string,
+): ReadonlyMap<string, string> {
+  const names = new Map(units.map((unit) => [unit.id, labelForUnit(unit)]));
+  const totals = new Map<string, number>();
+  const positions = new Map<string, number>();
+  for (const name of names.values()) totals.set(name, (totals.get(name) ?? 0) + 1);
+  for (const [id, name] of names) {
+    if (totals.get(name) === 1) continue;
+    const number = (positions.get(name) ?? 0) + 1;
+    positions.set(name, number);
+    names.set(id, `${name} ${number}`);
+  }
+  return names;
 }
 
 function matchingEncounterGrant(
@@ -147,14 +166,14 @@ function presentationMap(projection: EncounterPublicProjectionDto) {
 function presentationUnit(
   unit: EncounterPublicProjectionDto['units'][number],
   unitsById: ReadonlyMap<string, EncounterPublicProjectionDto['units'][number]>,
-  labelForUnit: (unit: EncounterPublicProjectionDto['units'][number]) => string,
+  name: string,
   controlledIds: ReadonlySet<string>,
   sex: string | undefined,
 ): Unit {
   const target = unit.threat ? unitsById.get(unit.threat.targetId) : undefined;
   return {
     id: unit.id,
-    name: labelForUnit(unit),
+    name,
     sideId: unit.sideId,
     position: { q: unit.q, r: unit.r },
     status: unit.status,

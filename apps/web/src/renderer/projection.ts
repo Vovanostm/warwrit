@@ -1,13 +1,17 @@
 import {
+  ENCOUNTER_EVENT_LOG_LIMIT,
+  ENCOUNTER_EVENT_LOG_TYPES,
   ENCOUNTER_MOTION_CUE_LIMIT,
   ENCOUNTER_MOTION_PATH_LIMIT,
   type EncounterMotionCueDto,
 } from '@warwrit/protocol';
 import { isEncounterTacticalPreviewDto } from '@warwrit/protocol';
 import type {
+  CombatLabEvent,
   EncounterControlGrantDto,
   EncounterCommandDto,
   EncounterCommandResponse,
+  EncounterEventLogDto,
   EncounterPublicProjectionDto,
   EncounterPublicUnitDto,
 } from '@warwrit/protocol';
@@ -221,6 +225,7 @@ const projectionKeys = [
   'nextRoundInitiative',
   'outcome',
   'motion',
+  'eventLog',
 ] as const;
 const optionalProjectionKeys = new Set([
   'initiativeOrder',
@@ -228,6 +233,7 @@ const optionalProjectionKeys = new Set([
   'nextRoundInitiative',
   'outcome',
   'motion',
+  'eventLog',
 ]);
 
 function validProjectionShape(value: Record<string, unknown>): boolean {
@@ -355,11 +361,13 @@ export function readEncounterProjection(
   if (!units) return undefined;
   const outcomeValue = copyProjectionOutcome(outcome);
   const motion = readMotion(value['motion'], units);
+  const revision = value['revision'] as number;
+  const eventLog = readEventLog(value['eventLog'], units, revision);
 
   return Object.freeze({
     version: 1,
     encounterId: value['encounterId'] as string,
-    revision: value['revision'] as number,
+    revision,
     status: value['status'] as EncounterPublicProjectionDto['status'],
     round: value['round'] as number,
     activationId: value['activationId'] as string | null,
@@ -381,6 +389,95 @@ export function readEncounterProjection(
     units,
     ...(map ? { map } : {}),
     ...(motion ? { motion } : {}),
+    ...(eventLog ? { eventLog } : {}),
+  });
+}
+
+const logTypes: ReadonlySet<unknown> = new Set(ENCOUNTER_EVENT_LOG_TYPES);
+const logSkills: ReadonlySet<unknown> = new Set([
+  'shield-brace',
+  'armor-pressure',
+  'reach-thrust',
+  'aimed-shot',
+  'rally',
+]);
+
+function readEventLog(
+  value: unknown,
+  units: EncounterPublicProjectionDto['units'],
+  currentRevision: number,
+): EncounterEventLogDto | undefined {
+  if (!isRecord(value)) return undefined;
+  const { events, omittedEventPrefix } = value;
+  if (
+    !Array.isArray(events) ||
+    events.length > ENCOUNTER_EVENT_LOG_LIMIT ||
+    !isSafeInteger(omittedEventPrefix) ||
+    omittedEventPrefix < 0
+  )
+    return undefined;
+  const visible = new Set(units.map(({ id }) => id));
+  const entries: CombatLabEvent[] = [];
+  for (const event of events) {
+    const entry = readLogEntry(event, visible, currentRevision);
+    const previous = entries.at(-1);
+    if (
+      !entry ||
+      (previous &&
+        (entry.revision < previous.revision ||
+          (entry.revision === previous.revision && entry.ordinal <= previous.ordinal)))
+    )
+      return undefined;
+    entries.push(entry);
+  }
+  return Object.freeze({ events: Object.freeze(entries), omittedEventPrefix });
+}
+
+function readLogEntry(
+  value: unknown,
+  visible: ReadonlySet<string>,
+  maximumRevision: number,
+): CombatLabEvent | undefined {
+  if (!isRecord(value)) return undefined;
+  const {
+    type,
+    revision,
+    ordinal,
+    unitId,
+    targetId,
+    hit,
+    healthDamage,
+    armorDamage,
+    skillId,
+    rank,
+  } = value;
+  if (
+    !logTypes.has(type) ||
+    !isSafeInteger(revision) ||
+    revision < 0 ||
+    revision > maximumRevision ||
+    !isSafeInteger(ordinal) ||
+    ordinal < 0 ||
+    (unitId !== null && (typeof unitId !== 'string' || !visible.has(unitId))) ||
+    (targetId !== null && (typeof targetId !== 'string' || !visible.has(targetId))) ||
+    (hit !== null && typeof hit !== 'boolean') ||
+    (healthDamage !== null && (!isSafeInteger(healthDamage) || healthDamage < 0)) ||
+    (armorDamage !== null && (!isSafeInteger(armorDamage) || armorDamage < 0))
+  )
+    return undefined;
+  return Object.freeze({
+    id: `${revision}:${ordinal}`,
+    type: type as CombatLabEvent['type'],
+    revision,
+    ordinal,
+    unitId,
+    targetId,
+    hit,
+    healthDamage,
+    armorDamage,
+    ...(logSkills.has(skillId) && (rank === 1 || rank === 2 || rank === 3)
+      ? { skillId: skillId as NonNullable<CombatLabEvent['skillId']>, rank }
+      : {}),
   });
 }
 
@@ -647,14 +744,15 @@ export function readRoomProjection(
         : {}),
       units,
       ...(map ? { map } : {}),
-      motion: decodeRoomMotion(value['motion']),
+      motion: decodeRoomJson(value['motion'], 32768),
+      eventLog: decodeRoomJson(value['eventLog'], 65536),
     },
     expectedEncounterId,
   );
 }
 
-function decodeRoomMotion(value: unknown): unknown {
-  if (typeof value !== 'string' || value.length === 0 || value.length > 32768) return undefined;
+function decodeRoomJson(value: unknown, limit: number): unknown {
+  if (typeof value !== 'string' || value.length === 0 || value.length > limit) return undefined;
   try {
     return JSON.parse(value) as unknown;
   } catch {

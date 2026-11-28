@@ -27,6 +27,42 @@ const activeProjection = (revision = 4) => ({
 });
 
 describe('encounter projection boundary', () => {
+  it('retains a detached journal from HTTP and room state without hidden or future entries', () => {
+    const source = activeProjection();
+    const event = {
+      type: 'attack.resolved',
+      revision: 3,
+      ordinal: 0,
+      unitId: 'unit-a',
+      targetId: 'unit-b',
+      hit: false,
+      armorDamage: null,
+      healthDamage: null,
+      roll: 93,
+    };
+    const eventLog = { events: [event], omittedEventPrefix: 0 };
+    const http = readEncounterProjection({ ...source, eventLog })?.eventLog;
+    expect(http?.events[0]).toMatchObject({ id: '3:0', hit: false, unitId: 'unit-a' });
+    expect(http?.events[0]).not.toHaveProperty('roll');
+    expect(Object.isFrozen(http?.events[0])).toBe(true);
+    const room = { ...source, units: new Map(source.units.map((unit) => [unit.id, unit])) };
+    expect(
+      readRoomProjection({ ...room, eventLog: JSON.stringify(eventLog) }, source.encounterId)
+        ?.eventLog,
+    ).toEqual(http);
+    for (const invalid of [
+      { ...event, targetId: 'hidden' },
+      { ...event, revision: 5 },
+    ]) {
+      const projection = readEncounterProjection({
+        ...source,
+        eventLog: { ...eventLog, events: [invalid] },
+      });
+      expect(projection?.revision).toBe(4);
+      expect(projection?.eventLog).toBeUndefined();
+    }
+  });
+
   it('copies only public facts into detached immutable values', () => {
     const source = activeProjection();
     const projection = readEncounterProjection(source, 'encounter-1');

@@ -11,15 +11,20 @@ export function BattleLog({
   selectedUnitId: string | null;
   onSelectUnit: (id: string) => void;
 }) {
+  const events =
+    view.eventLog?.events.toSorted((a, b) => b.revision - a.revision || a.ordinal - b.ordinal) ??
+    view.events ??
+    [];
+  const omitted = view.eventLog?.omittedEventPrefix ?? view.omittedEventPrefix ?? 0;
   return (
     <details className="battle-log">
-      <summary>События боя ({view.events?.length ?? 0})</summary>
+      <summary>События боя ({events.length})</summary>
       <div className="battle-log-content">
         <p className="battle-status-line">{status}</p>
         <p>{view.sourceNote ?? view.label}</p>
-        {(view.omittedEventPrefix ?? 0) > 0 && <p>Ранние события: {view.omittedEventPrefix}</p>}
+        {omitted > 0 && <p>Ранние события: {omitted}</p>}
         <ol>
-          {(view.events ?? []).map((event) => (
+          {events.map((event) => (
             <li key={event.id}>{eventText(view, event)}</li>
           ))}
         </ol>

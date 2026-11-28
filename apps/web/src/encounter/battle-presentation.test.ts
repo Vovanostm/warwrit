@@ -5,6 +5,7 @@ import type { EncounterControlGrantDto, EncounterPublicProjectionDto } from '@wa
 import { toEncounterBattlePresentation } from './battle-presentation.js';
 import { fromCombatLabView } from '../combat-lab/battle-presentation.js';
 import { BattleOutcome } from '../combat-lab/BattleOutcome.js';
+import { BattleLog } from '../combat-lab/BattleLog.js';
 import { UnitVitals } from '../combat-lab/UnitVitals.js';
 
 const projection: EncounterPublicProjectionDto = {
@@ -102,6 +103,57 @@ function grant(revision = projection.revision): EncounterControlGrantDto {
     },
   };
 }
+
+it('renders a combatant, target and both losses in the same action order', () => {
+  const [actor, target] = projection.units;
+  const otherWolf = { ...target!, id: 'world.wolf.other' };
+  const attack = {
+    id: '8:0',
+    revision: 8,
+    ordinal: 0,
+    type: 'attack.resolved',
+    unitId: actor!.id,
+    targetId: target!.id,
+    hit: true,
+    armorDamage: null,
+    healthDamage: null,
+  } as const;
+  const view = toEncounterBattlePresentation(
+    {
+      ...projection,
+      units: [...projection.units, otherWolf],
+      eventLog: {
+        events: [
+          attack,
+          {
+            id: '8:1',
+            revision: 8,
+            ordinal: 1,
+            type: 'unit.damaged',
+            unitId: target!.id,
+            targetId: null,
+            hit: null,
+            armorDamage: 4,
+            healthDamage: 7,
+          },
+        ],
+        omittedEventPrefix: 9,
+      },
+    },
+    undefined,
+    (unit) => (unit.id === actor!.id ? 'Релл' : 'Волк'),
+  );
+  expect(view.units.map(({ name }) => name)).toEqual(['Релл', 'Волк 1', 'Волк 2']);
+  const html = renderToStaticMarkup(
+    createElement(BattleLog, { view, status: '', selectedUnitId: null, onSelectUnit: () => {} }),
+  );
+  expect(html).toContain('События боя (2)');
+  const attackText = 'Атака · Релл → Волк 1 · попадание';
+  const damageText = 'Получен урон · Волк 1 · здоровье −7 · броня −4';
+  expect(html).toContain(attackText);
+  expect(html).toContain(damageText);
+  expect(html.indexOf(attackText)).toBeLessThan(html.indexOf(damageText));
+});
 
 const label = (unit: EncounterPublicProjectionDto['units'][number]) => unit.id;
 
