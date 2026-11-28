@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-28 — Changed the [project navigation](docs/engineering/LEGACY_INVENTORY.md#implementation-record)
+  to open the owning task from the roadmap. Replaced the old c06 kickoff instructions with historical links. LOCAL.
+
 - 2026-11-28 — Added the [project normalization plan](docs/engineering/LEGACY_INVENTORY.md#project-normalization-plan)
   with the first documentation fix and checks for retiring evidence, assets, tooling and local output. LOCAL.
 

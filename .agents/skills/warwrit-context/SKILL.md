@@ -8,8 +8,8 @@ description: Restore current Warwrit task, authority, source scope and repositor
 ## Inputs
 
 The owner request and repository access. Start with [AGENTS.md](../../../AGENTS.md)
-and the status block in [CURRENT_PLAN.md](../../../docs/engineering/CURRENT_PLAN.md).
-Read its linked history only for a named unresolved question. Do not use a
+and the assigned task in the [roadmap](../../../docs/engineering/ROADMAP.md).
+Read the task history only for a named unresolved question. Do not use a
 remembered PR, old attachment or cache as the current head.
 
 ## Procedure
@@ -51,8 +51,7 @@ remembered PR, old attachment or cache as the current head.
 
 ## Working checkpoint
 
-Keep this in working context. The game integrator updates CURRENT_PLAN for a
-changed result, blocker or next action. Supporting tasks update their owning page.
+Keep this in working context. Record a changed result, blocker or next action in the owning task document.
 Reuse the last checkpoint after compaction and read only
 the changed sources. Do not repeat a broad readiness audit without relevant changes.
 

@@ -15,14 +15,20 @@ an empty static reference list alone never makes a file safe to delete.
 
 ## Project normalization plan
 
-**2026-11-28 · Plan prepared locally. Cleanup pending.** Start from verified
+**2026-11-28 · Implementation in progress locally.** Start from verified
 `main` at `4a9c3af9`. A contributor should be able to find the current rule or
 task from the root README. Each removed file should have a named successor, a
 reproducible source, or evidence that its last consumer has retired. Use the
 WLC-01 inventory above and its dated amendments as leads. Keep its original
 registry intact.
 
-### What to tackle first
+### Implementation record
+
+- Navigation now runs from the root README, docs map, wiki and agent entry
+  instructions to ROADMAP and the owning task. The c06 handoff and build prompt
+  link to their exact historical versions. Both original paths still resolve.
+
+### Planning observations
 
 | Observation | Proposed disposition |
 | --- | --- |

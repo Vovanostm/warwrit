@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Live, derived repository status for agent start/resume. Read-only: git + gh.
 # It replaces hand-written "observed main/PR" prose; decisions and ownership
-# stay in CURRENT_PLAN. A missing tool prints NOT_AVAILABLE, never a guess.
+# stay in the owning task document. A missing tool prints NOT_AVAILABLE, never a guess.
 set -euo pipefail
 
 base="${1:-main}"

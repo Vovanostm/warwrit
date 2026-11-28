@@ -8,9 +8,8 @@ bounded journeys do not establish complete M1 acceptance.
 
 ## Current development
 
-- [Current delivery plan](docs/engineering/CURRENT_PLAN.md) — live integration status and ownership.
+- [Development roadmap](docs/engineering/ROADMAP.md) — select a task for its current status, owner and next step.
 - [WLC-08 acceptance](docs/engineering/WLC_08_ACCEPTANCE.md) — exact candidate, fresh results and remaining M1 criteria.
-- [Development roadmap](docs/engineering/ROADMAP.md) — full M1 scope and next playable steps.
 - [Documentation map](docs/README.md) — authority, architecture and owning contracts.
 
 Babylon.js is the supported renderer under [ADR-0006](docs/architecture/0006-m1-renderer-babylon.md).
@@ -87,7 +86,7 @@ The kernel still may not import filesystem, network, clock, process, ambient ran
 
 ## Project authority
 
-The source-of-truth hierarchy is defined in [`docs/authority/PROJECT_AUTHORITY.md`](docs/authority/PROJECT_AUTHORITY.md). Engineering agents must also follow [`AGENTS.md`](AGENTS.md), the live [delivery plan](docs/engineering/CURRENT_PLAN.md), and the [development roadmap](docs/engineering/ROADMAP.md).
+The source-of-truth hierarchy is defined in [`docs/authority/PROJECT_AUTHORITY.md`](docs/authority/PROJECT_AUTHORITY.md). Engineering agents follow [the repository contract](AGENTS.md).
 
 ## Licensing
 
