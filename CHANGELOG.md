@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-11-28, `codex/fighter-weapon-sprites` — Added: drawn movement, attacks and reactions for the wolf, brown bear and wild boar. The automatic battle camera keeps the confirmed movement path in view. [Beast animations and checks](docs/wiki/battlefield-test-maps.md#движения-зверей). LOCAL (PR445).
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: drawn movement, attacks and reactions for the wolf, brown bear and wild boar. The automatic battle camera keeps the confirmed movement path in view. [Beast animations and checks](docs/wiki/battlefield-test-maps.md#движения-зверей). PUBLISHED (PR445).
 
 - 2026-11-28, `codex/fighter-weapon-sprites` — Added: distinct drawn attack phases for the remaining human weapon profiles, three sword fighter reactions, and grounded approaches to melee targets. [Weapon animations and checks](docs/wiki/battlefield-test-maps.md#фазы-атаки-для-профилей-оружия). PUBLISHED (PR445).
 
