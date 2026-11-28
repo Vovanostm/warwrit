@@ -221,25 +221,11 @@ type SpriteId = keyof typeof art;
 const weaponProfiles: Readonly<
   Record<Exclude<NonNullable<Unit['weaponId']>, 'fists'>, readonly string[]>
 > = {
-  'sword-shield': ['W01', 'W10', 'W11'],
+  'sword-shield': ['W01', 'W10', 'W11', 'W01S'],
   raider: ['W02', 'W06', 'W12'],
   'great-weapon': ['W03', 'W07'],
   spear: ['W04', 'W09'],
   bow: ['W05', 'W08'],
-};
-
-const UNARMED_W01: StaticSpriteArt = {
-  id: 'W01-unarmed',
-  url: new URL(
-    '../../../../assets/art/combat/stage1-2026-10-09/roster/w01-unarmed/sprite.png',
-    import.meta.url,
-  ).href,
-  width: 1240,
-  height: 1269,
-  bodyHeight: 1241,
-  footX: 639,
-  footY: 1207.5,
-  visibleBounds: [284, 14, 685, 1249],
 };
 
 const creatureNames: ReadonlyArray<readonly [RegExp, SpriteId]> = [
@@ -280,7 +266,11 @@ export function spriteForUnit(unit: Unit): StaticSpriteArt {
   }
   if (unit.sex !== undefined && unit.sex !== 'male' && unit.sex !== 'female')
     return UNKNOWN_COMBATANT;
-  if (unit.weaponId === 'fists') return unit.sex === 'female' ? UNKNOWN_COMBATANT : UNARMED_W01;
+  if (unit.weaponId === 'fists') {
+    const id =
+      unit.sex === 'female' ? 'W04F-unarmed' : profile === 'W01S' ? 'W01S-unarmed' : 'W01-unarmed';
+    return { id, ...inkRoster[id] };
+  }
   const compatible = unit.weaponId && weaponProfiles[unit.weaponId];
   const equipment =
     compatible && (!profile || !compatible.includes(profile)) ? compatible[0] : profile;

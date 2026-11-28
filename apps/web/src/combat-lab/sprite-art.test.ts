@@ -5,7 +5,7 @@ it.each([
   ['W01', 'sword-shield', 'human', 1.4, 1096],
   ['B002', undefined, 'creature', 1.62, 951],
   ['B053', undefined, 'creature', 1.62, 1206],
-  ['W01', 'fists', 'human', 1.4, 1241],
+  ['W01', 'fists', 'human', 1.4, 1102],
   ['unknown', undefined, 'human', 1.23, 418],
 ] as const)(
   'preserves dimensions, pivot and padded corners for %s/%s',
@@ -47,14 +47,14 @@ it('uses the measured unarmed W01 derivative for a public fists weapon', () => {
 
   expect(sprite).toMatchObject({
     id: 'W01-unarmed',
-    width: 1240,
-    height: 1269,
-    bodyHeight: 1241,
-    footX: 639,
-    footY: 1207.5,
-    visibleBounds: [284, 14, 685, 1249],
+    width: 1330,
+    height: 1183,
+    bodyHeight: 1102,
+    footX: 658,
+    footY: 1146,
+    visibleBounds: [257, 38, 836, 1114],
   });
-  expect(sprite.url).toContain('/roster/w01-unarmed/sprite.png');
+  expect(sprite.url).toContain('/ink-roster-2026-10-27/unarmed-ochre.png');
 });
 
 it('selects the observed fighter and equipped weapon without inferring identity from a name', () => {
@@ -71,5 +71,5 @@ it('selects the observed fighter and equipped weapon without inferring identity 
     /(pike-tall|spear-veteran)\.png/,
   );
   expect(spriteForUnit({ ...unit, visualKind: 'unknown' } as never).id).toBe('unknown-combatant');
-  expect(spriteForUnit({ ...unit, weaponId: 'fists' } as never).id).toBe('unknown-combatant');
+  expect(spriteForUnit({ ...unit, weaponId: 'fists' } as never).id).toBe('W04F-unarmed');
 });

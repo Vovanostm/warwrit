@@ -26,6 +26,48 @@ export const inkRoster = {
     portraitBounds: [403, 21, 577, 577],
     facing: 'RIGHT',
   },
+  W01S: {
+    url: new URL(
+      '../../../../assets/art/combat/ink-roster-2026-10-27/sword-shield-slate.png',
+      import.meta.url,
+    ).href,
+    width: 1330,
+    height: 1183,
+    bodyHeight: 1085,
+    footX: 711,
+    footY: 1147,
+    visibleBounds: [299, 56, 824, 1097],
+    portraitBounds: [572, 21, 499, 499],
+    facing: 'RIGHT',
+  },
+  'W01-unarmed': {
+    url: new URL(
+      '../../../../assets/art/combat/ink-roster-2026-10-27/unarmed-ochre.png',
+      import.meta.url,
+    ).href,
+    width: 1330,
+    height: 1183,
+    bodyHeight: 1102,
+    footX: 658,
+    footY: 1146,
+    visibleBounds: [257, 38, 836, 1114],
+    portraitBounds: [486, 6, 504, 504],
+    facing: 'RIGHT',
+  },
+  'W01S-unarmed': {
+    url: new URL(
+      '../../../../assets/art/combat/ink-roster-2026-10-27/unarmed-slate.png',
+      import.meta.url,
+    ).href,
+    width: 1330,
+    height: 1183,
+    bodyHeight: 1088,
+    footX: 706,
+    footY: 1149,
+    visibleBounds: [299, 55, 814, 1100],
+    portraitBounds: [572, 21, 499, 499],
+    facing: 'RIGHT',
+  },
   W02: {
     url: new URL(
       '../../../../assets/art/combat/ink-roster-2026-10-27/axe-bald.png',
@@ -79,6 +121,20 @@ export const inkRoster = {
     footX: 581,
     footY: 1107,
     visibleBounds: [57, 84, 1303, 1030],
+    portraitBounds: [395, 58, 466, 466],
+    facing: 'RIGHT',
+  },
+  'W04F-unarmed': {
+    url: new URL(
+      '../../../../assets/art/combat/ink-roster-2026-10-27/unarmed-scarf.png',
+      import.meta.url,
+    ).href,
+    width: 1375,
+    height: 1144,
+    bodyHeight: 1017,
+    footX: 581,
+    footY: 1110,
+    visibleBounds: [151, 87, 877, 1029],
     portraitBounds: [395, 58, 466, 466],
     facing: 'RIGHT',
   },
@@ -169,6 +225,8 @@ export function inkSpriteId(
     case 'W01':
     case 'W10':
       return sex === 'female' || (!sex && alternate) ? 'W01F' : 'W01';
+    case 'W01S':
+      return sex === 'male' ? 'W01S' : undefined;
     case 'W04':
       return sex === 'female' ? 'W04F' : alternate ? 'W04P' : 'W04';
     case 'W05':
