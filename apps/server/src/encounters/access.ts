@@ -3,19 +3,17 @@ import type {
   EncounterActiveDto,
   EncounterControlGrantDto,
   EncounterEventLogDto,
-  EncounterMotionCueDto,
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
 import {
   ENCOUNTER_EVENT_LOG_LIMIT,
   ENCOUNTER_EVENT_LOG_TYPES,
-  ENCOUNTER_MOTION_CUE_LIMIT,
-  ENCOUNTER_MOTION_PATH_LIMIT,
   isEncounterId,
 } from '@warwrit/protocol';
 import { sql, type Kysely, type Transaction } from 'kysely';
 
 import { projectBattleEvent } from '../battle-event.js';
+import { projectBattleMotion } from '../battle-motion.js';
 import { loadCompanyAggregate } from '../company/repository.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { readVerifiedEncounterEvents, type EncounterStoredRow } from './executor.js';
@@ -65,7 +63,7 @@ export function toEncounterPublicProjection(
     ? { round: nextRound.round, unitIds: [...nextRound.unitIds] }
     : undefined;
   const visible = new Set(state.units.map(({ id }) => id));
-  const motion = latestMotionCues(encounter, events, visible);
+  const motion = projectBattleMotion(encounter.revision, events, visible);
   return {
     version: 1,
     encounterId: encounter.id,
@@ -175,45 +173,6 @@ function projectEventLog(
     count++;
   }
   return { events: recent, omittedEventPrefix: count - recent.length };
-}
-
-function latestMotionCues(
-  encounter: EncounterStoredRow,
-  events: readonly combat.CombatEvent[],
-  visible: ReadonlySet<string>,
-): EncounterMotionCueDto[] {
-  const cues: EncounterMotionCueDto[] = [];
-  const earlier = events.findLastIndex((event) => event.revision < encounter.revision);
-  for (const event of events.slice(earlier + 1)) {
-    if (event.revision !== encounter.revision) continue;
-    if (
-      event.type === 'unit.moved' &&
-      visible.has(event.unitId) &&
-      event.path.length > 0 &&
-      event.path.length < ENCOUNTER_MOTION_PATH_LIMIT
-    ) {
-      cues.push({
-        kind: 'move',
-        unitId: event.unitId,
-        path: [event.from, ...event.path].map(({ q, r }) => ({ q, r })),
-      });
-    } else if (
-      event.type === 'attack.resolved' &&
-      visible.has(event.attackerId) &&
-      visible.has(event.targetId)
-    ) {
-      cues.push({
-        kind: 'attack',
-        unitId: event.attackerId,
-        targetId: event.targetId,
-        hit: event.hit,
-      });
-    } else if (event.type === 'unit.died' && visible.has(event.unitId)) {
-      cues.push({ kind: 'fall', unitId: event.unitId });
-    }
-    if (cues.length > ENCOUNTER_MOTION_CUE_LIMIT) return [];
-  }
-  return cues;
 }
 
 export function toEncounterControlGrant(

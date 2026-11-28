@@ -1,4 +1,5 @@
 import type { CombatLabView, EncounterEventLogDto, EncounterMotionCueDto } from '@warwrit/protocol';
+import type { FighterSkin } from './fighter-loadouts.js';
 
 type CombatLabUnit = CombatLabView['units'][number];
 type MovementPreview = NonNullable<CombatLabView['movementPreview']>[number];
@@ -17,6 +18,7 @@ export type BattlePresentationUnit = Omit<
   'weaponId' | 'pools' | 'initiative' | 'wounds' | 'profileId' | 'threat' | 'guarding'
 > & {
   readonly profileId?: string;
+  readonly fighterSkin?: FighterSkin;
   readonly weaponId?: CombatLabUnit['weaponId'] | 'fists';
   readonly sex?: string;
   readonly visualKind?: 'human' | 'creature' | 'unknown';
@@ -57,6 +59,7 @@ export type BattlePresentationView = Omit<
   readonly sourceNote?: string;
   readonly outcomeNote?: string;
   readonly sceneEnvironment?: 'old-mill' | 'open-field';
+  readonly frameAllUnits?: boolean;
   readonly controlledSideId: string;
   readonly viewerSideKnown?: boolean;
   readonly controlledUnitIds: readonly string[];

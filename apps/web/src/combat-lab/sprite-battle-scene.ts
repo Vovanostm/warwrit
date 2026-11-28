@@ -38,7 +38,7 @@ import {
   spriteVisibleExtents,
   type StaticSpriteArt,
 } from './sprite-art.js';
-import { ochreSwordActions } from './sword-action-art.js';
+import { actionLoadoutArt, isFighterSkin, loadoutActionFrames } from './fighter-loadouts.js';
 import {
   SPRITE_MASK_SIZE,
   SPRITE_VISUAL_SIZE,
@@ -181,9 +181,14 @@ export async function mountSpriteBattleScene(
   const spriteSources = new Map<string, HTMLImageElement>();
   const initialSprites = initialView.units.map(spriteForUnit);
   const spriteUrls = [...new Set(initialSprites.map(({ url }) => url))];
-  const actionDrawings = initialSprites.some(({ id }) => id === 'W01')
-    ? Object.values(ochreSwordActions)
-    : [];
+  const actionDrawings = [
+    ...new Set(
+      initialView.units.flatMap((unit, index) => {
+        const id = initialSprites[index]!.id;
+        return isFighterSkin(id) ? loadoutActionFrames(id, unit.weaponId ?? 'sword-shield') : [];
+      }),
+    ),
+  ];
   const loadSpriteMask = async (url: string) => {
     const source = new Image();
     await new Promise<void>((resolve, reject) => {
@@ -263,6 +268,7 @@ export async function mountSpriteBattleScene(
     {
       foot: Vector3;
       art: StaticSpriteArt;
+      weapon: NonNullable<BattleUnit['weaponId']>;
       geometry: ReturnType<typeof spriteGeometry>;
       meshWidth: number;
       meshHeight: number;
@@ -293,6 +299,7 @@ export async function mountSpriteBattleScene(
   arrow.renderingGroupId = 1;
   arrow.setEnabled(false);
   const impactColor = new Color3(1, 0.39, 0.31);
+  const rallyColor = new Color3(1, 0.83, 0.44);
   const contactMaterial = new StandardMaterial('unit-ground-contact', scene);
   contactMaterial.diffuseColor = Color3.Black();
   contactMaterial.specularColor = Color3.Black();
@@ -315,8 +322,12 @@ export async function mountSpriteBattleScene(
       const art = material.diffuseTexture as Texture;
       if (art.samplingMode !== presentation.sampling) art.updateSamplingMode(presentation.sampling);
       const lighting = presentation.colors[Number(isNight)]!;
-      const tint = animatedPoses.get(id)?.tint;
-      material.emissiveColor = tint ? Color3.Lerp(lighting, impactColor, tint) : lighting;
+      const pose = animatedPoses.get(id);
+      material.emissiveColor = pose?.tint
+        ? Color3.Lerp(lighting, impactColor, pose.tint)
+        : pose?.rally
+          ? Color3.Lerp(lighting, rallyColor, pose.rally)
+          : lighting;
       const far = Number(pixelsPerWorld < 64);
       const edge = unitEdges.get(id)!;
       (edge.material as StandardMaterial).diffuseTexture = unitOutlineTextures.get(id)![far]!;
@@ -627,6 +638,7 @@ export async function mountSpriteBattleScene(
     unitStance.set(unit.id, {
       foot,
       art: sprite,
+      weapon: unit.weaponId ?? 'sword-shield',
       geometry,
       meshWidth: prior?.meshWidth ?? width,
       meshHeight: prior?.meshHeight ?? height,
@@ -657,8 +669,11 @@ export async function mountSpriteBattleScene(
     const edge = unitEdges.get(id)!;
     const shadow = contactShadows.get(id)!;
     const material = unitMaterials.get(id)!;
+    const { id: skin } = stance.art;
     const candidate =
-      stance.art.id === 'W01' && pose?.drawing ? ochreSwordActions[pose.drawing] : undefined;
+      isFighterSkin(skin) && pose?.drawing
+        ? actionLoadoutArt(skin, stance.weapon, pose.drawing)
+        : undefined;
     const action =
       candidate && spriteSources.has(candidate.url) && texture(candidate.url, true).isReady()
         ? candidate
@@ -1464,11 +1479,11 @@ export async function mountSpriteBattleScene(
   let overview = false;
   const frameBattle = () => {
     const bounds = overviewBounds(
-      overview ? currentView.units : initialFrameUnits(currentView),
+      overview || currentView.frameAllUnits ? currentView.units : initialFrameUnits(currentView),
       overview,
     );
     if (!bounds) return;
-    if (overview) {
+    if (overview || currentView.frameAllUnits) {
       camera.fit(bounds, 0);
       return;
     }

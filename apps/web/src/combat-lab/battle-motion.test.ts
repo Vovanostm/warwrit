@@ -81,9 +81,51 @@ it('renders a ranged projectile before a hit and omits it on duplicate revisions
     { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true },
   ]);
   const clip = planBattleMotion(before, next, foot)!;
+  expect(battleMotionFrame(clip, 125).poses.get(actor.id)?.drawing).toBe('draw');
+  expect(battleMotionFrame(clip, 125).arrow).toBeUndefined();
   expect(battleMotionFrame(clip, 250).arrow?.point.x).toBeGreaterThan(actor.position.q);
   expect(battleMotionFrame(clip, 250).poses.get(actor.id)?.drawing).toBeUndefined();
   expect(battleMotionFrame(clip, 425).arrow).toBeUndefined();
   expect(battleMotionFrame(clip, 425).poses.get(target.id)?.tint).toBeGreaterThan(0);
   expect(planBattleMotion(next, next, foot)).toBeUndefined();
+});
+
+it('uses separate attack timing for each live technique and gives rally a target response', () => {
+  const weaponFor = {
+    'aimed-shot': 'bow',
+    'reach-thrust': 'spear',
+    'armor-pressure': 'sword-shield',
+  } as const;
+  for (const skillId of Object.keys(weaponFor) as (keyof typeof weaponFor)[]) {
+    const units = [{ ...actor, weaponId: weaponFor[skillId] }, target];
+    const base = { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true } as const;
+    const standard = planBattleMotion(view(4, units), view(5, units, [base]), foot)!;
+    const technique = planBattleMotion(
+      view(4, units),
+      view(5, units, [{ ...base, skillId }]),
+      foot,
+    )!;
+    expect(technique.duration).toBeGreaterThan(standard.duration);
+  }
+  const brace = planBattleMotion(
+    view(4),
+    view(
+      5,
+      [actor, target],
+      [{ kind: 'gesture', action: 'shield-brace', unitId: actor.id, targetId: actor.id }],
+    ),
+    foot,
+  )!;
+  expect(battleMotionFrame(brace, 200).poses.get(actor.id)?.drawing).toBe('brace');
+  const rally = planBattleMotion(
+    view(4),
+    view(
+      5,
+      [actor, target],
+      [{ kind: 'gesture', action: 'rally', unitId: actor.id, targetId: target.id }],
+    ),
+    foot,
+  )!;
+  expect(battleMotionFrame(rally, 360).poses.get(target.id)?.rally).toBeGreaterThan(0);
+  expect(battleMotionFrame(rally, 360).poses.get(target.id)?.tint).toBeUndefined();
 });

@@ -23,6 +23,13 @@ export function toEncounterBattlePresentation(
   const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
   const unitNames = numberedUnitNames(projection.units, labelForUnit);
+  const ownIds = [...knownOwnUnitIds].sort();
+  const [ochre, slate] = ownIds.filter(
+    (id) => Object.hasOwn(knownOwnUnitSexes, id) && knownOwnUnitSexes[id] === 'male',
+  );
+  const grey = ownIds.find(
+    (id) => Object.hasOwn(knownOwnUnitSexes, id) && knownOwnUnitSexes[id] === 'female',
+  );
 
   return {
     sceneKey: `encounter:${projection.encounterId}`,
@@ -53,8 +60,16 @@ export function toEncounterBattlePresentation(
     ...(projection.initiativeOrder ? { initiativeOrder: projection.initiativeOrder } : {}),
     ...(projection.turnIndex !== undefined ? { turnIndex: projection.turnIndex } : {}),
     ...(projection.outcome !== undefined ? { outcome: projection.outcome } : {}),
-    units: projection.units.map((unit) =>
-      presentationUnit(
+    units: projection.units.map((unit) => {
+      const fighterSkin =
+        unit.id === ochre
+          ? 'W01'
+          : unit.id === slate
+            ? 'W01S'
+            : unit.id === grey
+              ? 'W01F'
+              : undefined;
+      const base = presentationUnit(
         unit,
         unitsById,
         unitNames.get(unit.id)!,
@@ -62,8 +77,9 @@ export function toEncounterBattlePresentation(
         knownOwnUnitIds.includes(unit.id) && Object.hasOwn(knownOwnUnitSexes, unit.id)
           ? knownOwnUnitSexes[unit.id]
           : undefined,
-      ),
-    ),
+      );
+      return { ...base, ...(fighterSkin && { fighterSkin }) };
+    }),
     sides: [...new Set(projection.units.map(({ sideId }) => sideId))].map((id) => ({ id })),
     activation:
       projection.activationId !== null && projection.actorUnitId !== null

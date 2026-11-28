@@ -1,5 +1,6 @@
 import { inkRoster, inkSpriteId } from './ink-roster.js';
 import type { Unit } from './battle-presentation.js';
+import { readyLoadoutArt, type FighterSkin } from './fighter-loadouts.js';
 
 export interface StaticSpriteArt {
   readonly facing?: 'LEFT' | 'RIGHT';
@@ -268,6 +269,19 @@ const UNKNOWN_COMBATANT: StaticSpriteArt = {
   visibleBounds: [16, 16, 240, 496],
 };
 
+export function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
+  if (unit.visualKind === 'unknown' || unit.visualKind === 'creature') return undefined;
+  if (unit.fighterSkin) return unit.fighterSkin;
+  if (unit.profileId !== 'W01' && unit.profileId !== 'W10') return undefined;
+  const id = inkSpriteId(unit.profileId, unit.id, unit.sex);
+  return id === 'W01' || id === 'W01F' ? id : undefined;
+}
+
+export function portraitForUnit(unit: Unit): StaticSpriteArt {
+  const skin = fighterSkinForUnit(unit);
+  return skin ? { id: skin, ...inkRoster[skin] } : spriteForUnit(unit);
+}
+
 export function spriteForUnit(unit: Unit): StaticSpriteArt {
   const profile = unit.profileId;
   if (unit.visualKind === 'unknown') return UNKNOWN_COMBATANT;
@@ -282,6 +296,11 @@ export function spriteForUnit(unit: Unit): StaticSpriteArt {
   }
   if (unit.sex !== undefined && unit.sex !== 'male' && unit.sex !== 'female')
     return UNKNOWN_COMBATANT;
+  const skin = fighterSkinForUnit(unit);
+  if (skin && (!unit.weaponId || unit.weaponId === 'sword-shield'))
+    return { id: skin, ...inkRoster[skin] };
+  const equipped = skin && unit.weaponId && readyLoadoutArt(skin, unit.weaponId);
+  if (equipped) return equipped;
   if (unit.weaponId === 'fists') return unit.sex === 'female' ? UNKNOWN_COMBATANT : UNARMED_W01;
   const compatible = unit.weaponId && weaponProfiles[unit.weaponId];
   const equipment =

@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest';
-import { spriteForUnit, spriteGeometry, spriteScale } from './sprite-art.js';
+import { portraitForUnit, spriteForUnit, spriteGeometry, spriteScale } from './sprite-art.js';
+import { actionLoadoutArt, FIGHTER_SKINS } from './fighter-loadouts.js';
 
 it.each([
   ['W01', 'sword-shield', 'human', 1.4, 1096],
   ['B002', undefined, 'creature', 1.62, 951],
   ['B053', undefined, 'creature', 1.62, 1206],
-  ['W01', 'fists', 'human', 1.4, 1241],
+  ['W01', 'fists', 'human', 1.4, 572],
   ['unknown', undefined, 'human', 1.23, 418],
 ] as const)(
   'preserves dimensions, pivot and padded corners for %s/%s',
@@ -33,29 +34,28 @@ it.each([
   },
 );
 
-it('uses the measured unarmed W01 derivative for a public fists weapon', () => {
-  const sprite = spriteForUnit({
-    id: 'company.fighter.01',
-    name: 'Unarmed fighter',
-    profileId: 'W01',
-    sideId: 'companies',
-    position: { q: 0, r: 0 },
-    status: 'active',
-    weaponId: 'fists',
-    visualKind: 'human',
-  } as never);
-
-  expect(sprite).toMatchObject({
-    id: 'W01-unarmed',
-    width: 1240,
-    height: 1269,
-    bodyHeight: 1241,
-    footX: 639,
-    footY: 1207.5,
-    visibleBounds: [284, 14, 685, 1249],
-  });
-  expect(sprite.url).toContain('/roster/w01-unarmed/sprite.png');
-});
+it.each(FIGHTER_SKINS)(
+  'keeps %s across every weapon and resolves the matching action art',
+  (skin) => {
+    const weapons = ['sword-shield', 'spear', 'bow', 'raider', 'great-weapon', 'fists'] as const;
+    const urls = new Set<string>();
+    const portraits = new Set<string>();
+    for (const weaponId of weapons) {
+      const unit = { id: 'fighter', fighterSkin: skin, visualKind: 'human', weaponId } as never;
+      const ready = spriteForUnit(unit);
+      const action = actionLoadoutArt(skin, weaponId, weaponId === 'bow' ? 'draw' : 'strike');
+      expect(ready.id).toBe(skin);
+      expect(ready.url).toBeTruthy();
+      expect(action?.url).toBeTruthy();
+      expect(action?.url).not.toBe(ready.url);
+      expect(action?.footY).toBeLessThanOrEqual(action?.height ?? 0);
+      urls.add(ready.url);
+      portraits.add(portraitForUnit(unit).url);
+    }
+    expect(urls.size).toBe(weapons.length);
+    expect(portraits.size).toBe(1);
+  },
+);
 
 it('selects the observed fighter and equipped weapon without inferring identity from a name', () => {
   const unit = {

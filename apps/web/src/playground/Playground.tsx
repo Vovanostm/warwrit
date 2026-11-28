@@ -10,6 +10,7 @@ import type {
   PlaygroundFieldError,
 } from '@warwrit/protocol';
 import { SandboxSetup, isEditableScenario } from './SandboxSetup.js';
+import { FighterAnimationPreview } from './FighterAnimationPreview.js';
 import { SandboxCombat } from './SandboxCombat.js';
 import './playground.css';
 
@@ -60,12 +61,14 @@ export function Playground() {
   const controller = useRef<AbortController | null>(null);
   const locked = useRef(false);
   const mapMode = window.location.pathname.replace(/\/$/u, '').endsWith('/maps');
+  const animationMode = new URLSearchParams(window.location.search).get('animations') === '1';
   const sandbox = inspection?.sandbox;
 
   async function refresh(signal: AbortSignal, id?: string) {
     const next = await getJson<PlaygroundBootstrap>('', signal);
     if (signal.aborted) return;
     setBootstrap(next);
+    if (animationMode) return;
     const selected =
       id ?? new URLSearchParams(window.location.search).get('sandbox') ?? next.sandboxes[0]?.id;
     const current = selected && next.sandboxes.find((item) => item.id === selected);
@@ -291,6 +294,22 @@ export function Playground() {
     /* JSON editor retains invalid text. */
   }
   const dirty = sandbox !== undefined && draft !== pretty(sandbox.scenario);
+  if (animationMode) {
+    return (
+      <main className="playground">
+        <header className="playground-banner">
+          <strong>DEBUG · Developer Playground</strong>
+          <a href="/dev/playground/combat">Вернуться в Combat Lab</a>
+        </header>
+        <h1>Просмотр анимаций бойцов</h1>
+        {bootstrap ? (
+          <FighterAnimationPreview map={bootstrap.catalog.defaultBattle.map} />
+        ) : (
+          <p role="status">{message || 'Проверка доступа…'}</p>
+        )}
+      </main>
+    );
+  }
   return (
     <main className="playground">
       <header className="playground-banner">
@@ -309,6 +328,7 @@ export function Playground() {
           <a aria-current={mapMode ? 'page' : undefined} href={`/dev/playground/maps${query}`}>
             Map Editor
           </a>
+          <a href="/dev/playground/combat?animations=1">Анимации бойцов</a>
         </nav>
       </div>
       <p className="playground-environment">
