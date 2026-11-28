@@ -328,8 +328,11 @@ export async function mountSpriteBattleScene(
       if (art.samplingMode !== presentation.sampling) art.updateSamplingMode(presentation.sampling);
       const lighting = presentation.colors[Number(isNight)]!;
       const pose = animatedPoses.get(id);
+      const body = unitMeshes.get(id)!;
+      const drawnRecoil =
+        pose?.drawing === 'hit' && body.metadata.combatSpriteUrl !== unitStance.get(id)?.art.url;
       material.emissiveColor = pose?.tint
-        ? Color3.Lerp(lighting, impactColor, pose.tint)
+        ? Color3.Lerp(lighting, impactColor, pose.tint * (drawnRecoil ? 0.45 : 1))
         : pose?.rally
           ? Color3.Lerp(lighting, rallyColor, pose.rally)
           : lighting;
@@ -342,7 +345,6 @@ export async function mountSpriteBattleScene(
           SPRITE_MASK_SIZE /
           (SPRITE_VISUAL_OUTLINE_SIZE / SPRITE_VISUAL_SIZE)
         : 1;
-      const body = unitMeshes.get(id)!;
       edge.scaling.set(body.scaling.x * outlineScale, body.scaling.y * outlineScale, 1);
     }
   });
