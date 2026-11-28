@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-28 — Added: the missing scout contract shows the next destination, lets the company depart from the journal, and reveals the rescue and handover scenes after their confirmed steps. [Quest and checks](docs/work-packages/M1-QUESTS.md#the-missing-scout-in-the-ordinary-campaign). LOCAL.
+
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
 - 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,

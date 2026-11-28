@@ -26,6 +26,16 @@ Eight contracts exist (m1-spec §9) and one approved story mission
 ([M1-STORY-MISSIONS](M1-STORY-MISSIONS.md)). The remaining quests start
 from the draft catalogues and follow the writing rules. Repeatable contracts and missions without combat stay after M1.
 
+### The Missing Scout in the ordinary campaign
+
+Visit Gordey in the Каменный Брод guardhouse, accept «Пропавший разведчик» and choose «Выступить» on the current journal step. The order uses ordinary travel to Тихая Гать. Search the bank after arrival, then use the next step to travel back and hand the scout to Gordey. The visible result is the rescue at the guardhouse and the confirmed 80-crown payment. The player can take their own route on the map. If a movement order fails, the existing travel view explains the failure and the journal still names the destination. Incomplete steps cannot claim evidence or pay.
+
+The quest uses the established custody, issuer and reward. A step can open a movement order when the location is the only visible blocker and the destination appears on the map. The journal shows the scout's account and the handover scene after their respective steps are accepted. Reload restores the saved facts, custody and payment. [Rescue facts](../wiki/world/porechye.md#пропавший-разведчик--cim1lost-scout01).
+
+In Chrome at 1280 × 720, an ordinary starting company accepted the contract at the guardhouse and used the journal to attempt departure. The server refused the route through unknown terrain. The map kept Тихая Гать highlighted. The player critic could follow the rescue and identify the reward but needed a concrete action after the route refusal. The updated alert tells the player to right-click closer known ground and retry after stopping. A fresh starting company reproduced the refusal with the new message and the correct map marker.
+
+An isolated test company with its local exploration set to known reached Тихая Гать, found the scout, and returned via the journal to the guardhouse. After reloading, the journal showed the named wounded scout before handover and the completed rescue after it. Cash increased from 800 to 880 crowns and custody cleared. A complete journey through fog from an unmodified starting company and owner acceptance remain NOT_RUN. Fourteen focused tests passed before the movement wording update. Ten contract and game shell tests, the web typecheck, scoped ESLint and the Russian text checker passed for the closeout. Implementation is LOCAL.
+
 ## Selected twenty — owner decision 2026-11-13
 
 Studioigor decisions #11–#12. Status: list and dilemma frames approved; player

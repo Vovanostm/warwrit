@@ -1,5 +1,6 @@
 import { en } from './en.js';
 import { ru, type MessageKey } from './ru.js';
+import { contractScenesRu } from './contracts.ru.js';
 
 type Locale = 'ru' | 'en';
 
@@ -36,5 +37,8 @@ function isMessageKey(key: string): key is MessageKey {
 export function lookup(key: MessageKey): string;
 export function lookup(key: string): string | undefined;
 export function lookup(key: string): string | undefined {
-  return isMessageKey(key) ? CATALOGUES[locale][key] : undefined;
+  if (isMessageKey(key)) return CATALOGUES[locale][key];
+  return locale === 'ru' && Object.hasOwn(contractScenesRu, key)
+    ? contractScenesRu[key]
+    : undefined;
 }
