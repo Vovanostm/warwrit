@@ -13,6 +13,8 @@ const profileRows = [
   ['W08', 'Арбалет', 'bow', 70, 22, 13, 52],
   ['W09', 'Алебарда', 'spear', 85, 28, 14, 50],
   ['W10', 'Командир', 'sword-shield', 90, 34, 22, 62],
+  ['W11', 'Булава и щит', 'sword-shield', 80, 36, 24, 55],
+  ['W12', 'Фальшион', 'raider', 85, 30, 20, 53],
   ['B001', 'Волк', 'raider', 50, 0, 15, 67],
   ['B002', 'Бурый медведь', 'great-weapon', 145, 18, 8, 37],
   ['B003', 'Дикий вепрь', 'raider', 105, 20, 12, 54],
@@ -85,6 +87,32 @@ export function defaultSpriteBattle(): CombatLabBattleConfig {
   };
 }
 
+function inkRosterBattle(): CombatLabBattleConfig {
+  const mill = defaultSpriteBattle();
+  const ranks = [
+    ['W01', 'sword-1'],
+    ['W04', 'spear-1'],
+    ['W05', 'bow-1'],
+    ['W02', 'axe'],
+    ['W11', 'mace'],
+    ['W01', 'sword-2'],
+    ['W04', 'spear-2'],
+    ['W05', 'bow-2'],
+    ['W08', 'crossbow'],
+    ['W12', 'falchion'],
+  ] as const;
+  return {
+    ...mill,
+    name: 'Два отряда у мельницы',
+    units: ranks.map(([profileId, id], index) => ({
+      profileId,
+      id,
+      sideId: index < 5 ? 'human' : 'opponent',
+      position: { q: index < 5 ? 3 : 11, r: 1 + 2 * (index % 5) },
+    })),
+  };
+}
+
 export function combatLabCatalog(): CombatLabCatalog {
   const deserters = defaultSpriteBattle();
   const opponentProfiles = ['W01', 'W04', 'W05', 'W01', 'W04'];
@@ -110,6 +138,7 @@ export function combatLabCatalog(): CombatLabCatalog {
     presets: [
       { id: 'ruined-mill', battle: defaultSpriteBattle() },
       { id: 'deserter-band', battle: deserterBattle },
+      { id: 'ink-roster', battle: inkRosterBattle() },
     ],
   };
 }

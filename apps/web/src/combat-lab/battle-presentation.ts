@@ -18,6 +18,7 @@ export type BattlePresentationUnit = Omit<
 > & {
   readonly profileId?: string;
   readonly weaponId?: CombatLabUnit['weaponId'] | 'fists';
+  readonly sex?: string;
   readonly visualKind?: 'human' | 'creature' | 'unknown';
   readonly pools: ResourcePools;
   readonly initiative?: number;
@@ -100,10 +101,22 @@ export function fromCombatLabView(view: CombatLabView): BattlePresentationView {
       .filter((unit) => unit.sideId === view.controlledSideId)
       .map((unit) => unit.id),
     viewerSideKnown: true,
-    units: view.units.map((unit) => ({
-      ...unit,
-      visualKind:
-        unit.sideId === 'human' ? 'human' : unit.sideId === 'opponent' ? 'creature' : 'unknown',
-    })),
+    units: view.units.map((unit) => {
+      // Older lab fixtures carried the profile token only in the label or unit ID.
+      const profileId =
+        unit.profileId ??
+        `${unit.name ?? ''} ${unit.id}`.toUpperCase().match(/\b(?:W\d{2}|B\d{3})\b/)?.[0];
+      const kindBySide =
+        unit.sideId === 'human' ? 'human' : unit.sideId === 'opponent' ? 'creature' : 'unknown';
+      return {
+        ...unit,
+        ...(profileId ? { profileId } : {}),
+        visualKind: profileId?.startsWith('W')
+          ? 'human'
+          : profileId?.startsWith('B')
+            ? 'creature'
+            : kindBySide,
+      };
+    }),
   };
 }

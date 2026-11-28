@@ -251,3 +251,17 @@ it('shows escaped living objectives in the persistent battle result without clai
     ).outcomeNote,
   ).toBeUndefined();
 });
+
+it('carries observed identity only for known members of the viewer’s company', () => {
+  const own = projection.units[0]!.id;
+  const other = projection.units[1]!.id;
+  const view = toEncounterBattlePresentation(projection, grant(), label, [own], {
+    [own]: 'female',
+    [other]: 'male',
+  });
+  expect(view.units[0]?.sex).toBe('female');
+  expect(view.units[1]).not.toHaveProperty('sex');
+  expect(
+    toEncounterBattlePresentation(projection, undefined, label, [own]).units[0],
+  ).not.toHaveProperty('sex');
+});

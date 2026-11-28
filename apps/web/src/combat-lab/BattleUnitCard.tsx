@@ -25,7 +25,10 @@ export function Portrait({ unit }: { unit: Unit }) {
   return (
     <span className="battle-portrait" data-art={art.id}>
       <span className="battle-portrait-art" aria-hidden="true">
-        <svg viewBox={art.visibleBounds.join(' ')} preserveAspectRatio="xMidYMid meet">
+        <svg
+          viewBox={(art.portraitBounds ?? art.visibleBounds).join(' ')}
+          preserveAspectRatio="xMidYMid meet"
+        >
           <image href={art.url} width={art.width} height={art.height} />
         </svg>
       </span>

@@ -30,7 +30,7 @@ import {
 import { actorMarkerKey, markerPlan, unitEdgeTone } from './sprite-scene-markers.js';
 import { createReachContour } from './sprite-reach-contour.js';
 import { eventFeedback } from './sprite-scene-feedback.js';
-import { spriteForUnit, spriteGeometry, spriteScale } from './sprite-art.js';
+import { spriteForUnit, spriteGeometry, spriteScale, spriteVisibleExtents } from './sprite-art.js';
 import {
   SPRITE_MASK_SIZE,
   SPRITE_VISUAL_SIZE,
@@ -854,7 +854,7 @@ export async function mountSpriteBattleScene(
         const art = spriteForUnit(unit);
         const scale = spriteScale(art);
         const point = AXIAL_TO_WORLD(unit.position);
-        const [left, top, right, lower] = art.visibleBounds;
+        const [left, top, right, lower] = spriteVisibleExtents(art);
         const center = new Vector3(
           point.x + ((left + right) / 2 - art.footX) * scale,
           groundYFor(unit.position),

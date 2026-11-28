@@ -1693,6 +1693,11 @@ export function App() {
           >
             <EncounterPanel
               hideWhenIdle
+              unitSexes={Object.fromEntries(
+                journey.company.characters.flatMap((character) =>
+                  character.sex ? [[character.characterId, character.sex]] : [],
+                ),
+              )}
               unitNames={Object.fromEntries(
                 journey.company.characters.map((character) => [
                   character.characterId,

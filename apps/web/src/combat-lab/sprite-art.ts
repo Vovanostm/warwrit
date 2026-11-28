@@ -1,3 +1,4 @@
+import { inkRoster, inkSpriteId } from './ink-roster.js';
 import type { Unit } from './battle-presentation.js';
 
 export interface StaticSpriteArt {
@@ -7,6 +8,7 @@ export interface StaticSpriteArt {
   readonly width: number;
   readonly height: number;
   readonly bodyHeight: number;
+  readonly portraitBounds?: readonly [number, number, number, number];
   readonly footX: number;
   readonly footY: number;
   /** Opaque art bounds plus a small source-pixel safety margin; UI never crops anatomy. */
@@ -19,16 +21,22 @@ export function spriteScale(art: StaticSpriteArt): number {
   return (body * 0.82) / art.bodyHeight;
 }
 
+export function spriteVisibleExtents(art: StaticSpriteArt) {
+  const [left, top, width, height] = art.visibleBounds;
+  return [left, top, left + width, top + height] as const;
+}
+
 export function spriteGeometry(art: StaticSpriteArt) {
   const factor = spriteScale(art);
   const width = art.width * factor;
+  const [left, top, right, bottom] = spriteVisibleExtents(art);
   return {
     width,
     height: art.height * factor,
     anchorX: (art.footX / art.width - 0.5) * width,
     footY: (art.footY - art.height / 2) * factor,
-    corners: [art.visibleBounds[0], art.visibleBounds[2]].flatMap((x) =>
-      [art.visibleBounds[1], art.visibleBounds[3], art.footY].map((y) => ({
+    corners: [left, right].flatMap((x) =>
+      [top, bottom, art.footY].map((y) => ({
         x: (x - art.footX) * factor,
         up: (art.footY - y) * factor,
       })),
@@ -39,30 +47,7 @@ export function spriteGeometry(art: StaticSpriteArt) {
 // For unanchored creatures, alpha bounds at >=25% opacity provide a provisional
 // comparative body height and foot baseline; in-game creature scale remains unmeasured.
 const art = {
-  W01: {
-    url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w01/sprite.png',
-      import.meta.url,
-    ).href,
-    width: 1240,
-    height: 1269,
-    bodyHeight: 1236,
-    footX: 641.75,
-    footY: 1207.5,
-    visibleBounds: [234, 14, 759, 1251],
-  },
-  W02: {
-    url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w02/sprite.png',
-      import.meta.url,
-    ).href,
-    width: 1254,
-    height: 1254,
-    bodyHeight: 1196,
-    footX: 642,
-    footY: 1163,
-    visibleBounds: [256, 22, 749, 1210],
-  },
+  ...inkRoster,
   W03: {
     url: new URL(
       '../../../../assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png',
@@ -74,30 +59,6 @@ const art = {
     footX: 642.75,
     footY: 1153.5,
     visibleBounds: [297, 43, 931, 1185],
-  },
-  W04: {
-    url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w04/sprite.png',
-      import.meta.url,
-    ).href,
-    width: 1254,
-    height: 1254,
-    bodyHeight: 825,
-    footX: 526,
-    footY: 1044.5,
-    visibleBounds: [122, 164, 1034, 928],
-  },
-  W05: {
-    url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w05/sprite.png',
-      import.meta.url,
-    ).href,
-    width: 1254,
-    height: 1254,
-    bodyHeight: 1177,
-    footX: 660.75,
-    footY: 1162.5,
-    visibleBounds: [233, 32, 708, 1191],
   },
   W06: {
     url: new URL(
@@ -123,18 +84,6 @@ const art = {
     footY: 1155,
     visibleBounds: [320, 50, 650, 1170],
   },
-  W08: {
-    url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w08/sprite.png',
-      import.meta.url,
-    ).href,
-    width: 1254,
-    height: 1254,
-    bodyHeight: 1115,
-    footX: 617,
-    footY: 1140.5,
-    visibleBounds: [297, 81, 889, 1128],
-  },
   W09: {
     url: new URL(
       '../../../../assets/art/combat/stage1-2026-10-09/roster/w09/sprite.png',
@@ -146,18 +95,6 @@ const art = {
     footX: 556.75,
     footY: 1190.5,
     visibleBounds: [135, 152, 929, 1092],
-  },
-  W10: {
-    url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w10/sprite.png',
-      import.meta.url,
-    ).href,
-    width: 1254,
-    height: 1254,
-    bodyHeight: 1161,
-    footX: 641,
-    footY: 1163.5,
-    visibleBounds: [287, 49, 819, 1174],
   },
   B001: {
     url: new URL('../../../../assets/art/m1/battle/unit-wolf.png', import.meta.url).href,
@@ -280,12 +217,15 @@ const art = {
 
 type SpriteId = keyof typeof art;
 
-const byWeapon: Readonly<Record<string, SpriteId>> = {
-  'sword-shield': 'W01',
-  raider: 'W02',
-  'great-weapon': 'W03',
-  spear: 'W04',
-  bow: 'W05',
+// First entry is the ordinary campaign weapon. Lab profiles can refine its silhouette.
+const weaponProfiles: Readonly<
+  Record<Exclude<NonNullable<Unit['weaponId']>, 'fists'>, readonly string[]>
+> = {
+  'sword-shield': ['W01', 'W10', 'W11'],
+  raider: ['W02', 'W06', 'W12'],
+  'great-weapon': ['W03', 'W07'],
+  spear: ['W04', 'W09'],
+  bow: ['W05', 'W08'],
 };
 
 const UNARMED_W01: StaticSpriteArt = {
@@ -327,18 +267,28 @@ const UNKNOWN_COMBATANT: StaticSpriteArt = {
 };
 
 export function spriteForUnit(unit: Unit): StaticSpriteArt {
-  const identity = `${unit.profileId ?? ''} ${unit.name ?? ''} ${unit.id}`;
-  if (unit.weaponId === 'fists') return UNARMED_W01;
-  const token = identity.toUpperCase().match(/\b(?:W\d{2}|B\d{3})\b/)?.[0] as SpriteId | undefined;
-  if (token && token in art) return { id: token, ...art[token] };
-  if (unit.visualKind === 'human') {
-    if (!unit.weaponId) return UNKNOWN_COMBATANT;
-    const id = byWeapon[unit.weaponId];
-    return id ? { id, ...art[id] } : UNKNOWN_COMBATANT;
-  }
-  if (unit.visualKind === 'creature') {
-    const id = creatureNames.find(([pattern]) => pattern.test(identity))?.[1] ?? 'B001';
+  const profile = unit.profileId;
+  if (unit.visualKind === 'unknown') return UNKNOWN_COMBATANT;
+  if (unit.visualKind === 'creature' || profile?.startsWith('B')) {
+    const identity = `${unit.name ?? ''} ${unit.id}`;
+    const creature = profile ?? identity.toUpperCase().match(/\bB\d{3}\b/)?.[0];
+    const id =
+      creature && Object.hasOwn(art, creature) && creature.startsWith('B')
+        ? (creature as SpriteId)
+        : (creatureNames.find(([pattern]) => pattern.test(identity))?.[1] ?? 'B001');
     return { id, ...art[id] };
+  }
+  if (unit.sex !== undefined && unit.sex !== 'male' && unit.sex !== 'female')
+    return UNKNOWN_COMBATANT;
+  if (unit.weaponId === 'fists') return unit.sex === 'female' ? UNKNOWN_COMBATANT : UNARMED_W01;
+  const compatible = unit.weaponId && weaponProfiles[unit.weaponId];
+  const equipment =
+    compatible && (!profile || !compatible.includes(profile)) ? compatible[0] : profile;
+  if (!equipment) return UNKNOWN_COMBATANT;
+  const id = inkSpriteId(equipment, unit.id, unit.sex);
+  if (id) return { id, ...inkRoster[id] };
+  if (unit.sex !== 'female' && ['W03', 'W06', 'W07', 'W09'].includes(equipment)) {
+    return { id: equipment, ...art[equipment as SpriteId] };
   }
   return UNKNOWN_COMBATANT;
 }

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { spriteForUnit, spriteGeometry, spriteScale } from './sprite-art.js';
 
 it.each([
-  ['W01', 'sword-shield', 'human', 1.4, 1236],
+  ['W01', 'sword-shield', 'human', 1.4, 1096],
   ['B002', undefined, 'creature', 1.62, 951],
   ['B053', undefined, 'creature', 1.62, 1206],
   ['W01', 'fists', 'human', 1.4, 1241],
@@ -19,7 +19,9 @@ it.each([
     expect(geometry.anchorX).toBe((art.footX / art.width - 0.5) * (art.width * scale));
     expect(geometry.footY).toBe((art.footY - art.height / 2) * scale);
     expect(geometry.corners).toHaveLength(6);
-    const [left, top, right, bottom] = art.visibleBounds;
+    const [left, top, w, h] = art.visibleBounds;
+    const right = left + w;
+    const bottom = top + h;
     expect(geometry.corners).toEqual([
       { x: (left - art.footX) * scale, up: (art.footY - top) * scale },
       { x: (left - art.footX) * scale, up: (art.footY - bottom) * scale },
@@ -53,4 +55,21 @@ it('uses the measured unarmed W01 derivative for a public fists weapon', () => {
     visibleBounds: [284, 14, 685, 1249],
   });
   expect(sprite.url).toContain('/roster/w01-unarmed/sprite.png');
+});
+
+it('selects the observed fighter and equipped weapon without inferring identity from a name', () => {
+  const unit = {
+    id: 'company-2',
+    name: 'W01',
+    visualKind: 'human',
+    sex: 'female',
+    weaponId: 'spear',
+  } as const;
+  expect(spriteForUnit(unit as never).url).toContain('/female-spear-v1.png');
+  expect(spriteForUnit({ ...unit, weaponId: 'bow' } as never).url).toContain('/bow-hood.png');
+  expect(spriteForUnit({ ...unit, sex: 'male', profileId: 'W02' } as never).url).toMatch(
+    /(pike-tall|spear-veteran)\.png/,
+  );
+  expect(spriteForUnit({ ...unit, visualKind: 'unknown' } as never).id).toBe('unknown-combatant');
+  expect(spriteForUnit({ ...unit, weaponId: 'fists' } as never).id).toBe('unknown-combatant');
 });
