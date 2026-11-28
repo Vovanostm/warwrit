@@ -36,6 +36,7 @@ import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { findOwnedCompanyId, lockCompanyAggregate, saveCompanyAggregate } from './repository.js';
 import { observeLocalFieldParty } from './observation.js';
+import { readLastBattlePractice } from './battle-practice.js';
 import { createOpeningAggregate, issueOpeningOption, openingOptionView } from './opening.js';
 import type { IssuedOpeningOption } from './opening.js';
 import { readWorldClock } from '../world/clock.js';
@@ -150,6 +151,7 @@ export function registerCompanyRoutes(
       const fieldPartyFull =
         view.commandCapacity === null ||
         knownMembers.length >= Math.min(view.commandCapacity, COMPANY_RULES.partyHardMax);
+      const practice = await readLastBattlePractice(transaction, state);
       return {
         holdings,
         summary: {
@@ -168,6 +170,7 @@ export function registerCompanyRoutes(
               skillId,
               level,
             })),
+            lastBattlePractice: practice.get(character.characterId),
             knownStatus: character.knownStatus,
             inFieldParty:
               !fallen.has(character.characterId) && character.fieldPartyId === party?.partyId,

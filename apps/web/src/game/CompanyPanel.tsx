@@ -26,6 +26,14 @@ export function CompanyPanel(props: {
 }) {
   const { company, holdings } = props;
   const supplies = holdings?.items.filter((item) => item.carrierCharacterId === null) ?? [];
+  const battlePractice = company.characters.flatMap(
+    ({ characterId, name, knownStatus, lastBattlePractice }) =>
+      knownStatus !== 'DEAD' &&
+      lastBattlePractice !== undefined &&
+      !holdings?.people.some((person) => person.characterId === characterId && person.fallen)
+        ? [{ characterId, name, skills: lastBattlePractice }]
+        : [],
+  );
   return (
     <section className="panel company-panel" aria-label="Компания">
       <h2 className="panel-title">Отряд</h2>
@@ -38,6 +46,34 @@ export function CompanyPanel(props: {
         <p className="travel-error" role="alert">
           {props.equipMessage}
         </p>
+      )}
+      {battlePractice.length > 0 && (
+        <section className="battle-practice-summary" aria-labelledby="battle-practice-heading">
+          <h3 id="battle-practice-heading">Практика за последний бой</h3>
+          <ul className="battle-practice-people">
+            {battlePractice.map(({ characterId, name, skills }) => (
+              <li key={characterId}>
+                <strong>{name}</strong>
+                {skills.length > 0 ? (
+                  <ul className="battle-practice-skills">
+                    {skills.map(({ skillId, levelBefore, levelAfter }) => (
+                      <li key={skillId}>
+                        <span>{skillLabel(skillId)}</span>
+                        <span>
+                          {levelBefore === levelAfter
+                            ? `Уровень ${levelAfter} · практика получена`
+                            : `Уровень ${levelBefore} → ${levelAfter}`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>Практика не начислена.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <div className="supply-summary">
         <h3>Припасы</h3>

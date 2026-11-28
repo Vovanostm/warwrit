@@ -7,6 +7,7 @@ import {
   type CreateCompanyRequestDto,
   type WorldPartyReadResponseDto,
   type WorldFreeMovementResponseDto,
+  isBattlePracticeSkill,
   WORLD_EXPECTED_COMPANY_ID_HEADER,
 } from '@warwrit/protocol';
 import { CompanyOpening } from './CompanyOpening.js';
@@ -155,6 +156,9 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
               Number.isSafeInteger(skill['level']) &&
               Number(skill['level']) >= 0,
           ))) &&
+      (character['lastBattlePractice'] === undefined ||
+        (Array.isArray(character['lastBattlePractice']) &&
+          character['lastBattlePractice'].every(isBattlePracticeSkill))) &&
       ['AVAILABLE', 'IN_ENCOUNTER', 'OUT_OF_CONTACT', 'CAPTIVE', 'DEAD'].includes(
         String(character['knownStatus']),
       ),

@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-11-28 — Added: show observed skill levels in the company roster and update local observations when a fighter gains a level. [Player path and checks](docs/work-packages/WP-02.2.md#campaign-skills-readback--2026-11-28). LOCAL.
+- 2026-11-28 — Added: show observed skill levels and practice earned in the last battle in the company roster. [Player path and checks](docs/work-packages/WP-02.2.md#campaign-skills-readback--2026-11-28). PUBLISHED (PR438).
 
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
