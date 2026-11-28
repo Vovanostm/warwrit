@@ -1549,8 +1549,10 @@ export async function mountSpriteBattleScene(
   };
   const onOverviewKey = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null;
-    const editable = target?.closest('input, textarea, select, [contenteditable="true"]');
-    if ([modifiedKey(event), editable, event.code !== 'Home'].some(Boolean)) return;
+    const control = target?.closest(
+      'input, textarea, select, [contenteditable="true"], .battle-log-content',
+    );
+    if (modifiedKey(event) || control || event.code !== 'Home') return;
     event.preventDefault();
     showOverview();
   };

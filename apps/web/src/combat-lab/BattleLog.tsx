@@ -19,7 +19,7 @@ export function BattleLog({
   return (
     <details className="battle-log">
       <summary>События боя ({events.length})</summary>
-      <div className="battle-log-content">
+      <div className="battle-log-content" role="region" aria-label="Записи боя" tabIndex={0}>
         <p className="battle-status-line">{status}</p>
         <p>{view.sourceNote ?? view.label}</p>
         {omitted > 0 && <p>Ранние события: {omitted}</p>}

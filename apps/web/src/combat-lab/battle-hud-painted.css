@@ -522,6 +522,21 @@
   background: var(--battle-panel);
   border-color: var(--hud-edge);
 }
+.battle-view .battle-log-content:focus-visible {
+  outline: 1px solid var(--hud-cream);
+  outline-offset: 2px;
+}
+.battle-view .battle-log-content::-webkit-scrollbar {
+  width: 8px;
+}
+.battle-view .battle-log-content::-webkit-scrollbar-track {
+  background: #18140f;
+}
+.battle-view .battle-log-content::-webkit-scrollbar-thumb {
+  background: #88795d;
+  border: 1px solid #18140f;
+  border-radius: 4px;
+}
 .battle-view:not(:has(.battle-action-dock)) {
   --hud-dock-height: 0px;
 }
