@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-11-28 — Fixed: restored Concept A in the shared campaign and editor battle HUD. [Battle UI and checks](docs/wiki/battlefield-test-maps.md#согласованный-интерфейс-боя--28-ноября-2026). LOCAL.
+- 2026-11-28 — Fixed: restored Concept A in the shared campaign and editor battle HUD. [Battle UI and checks](docs/wiki/battlefield-test-maps.md#согласованный-интерфейс-боя--28-ноября-2026). PUBLISHED (PR440).
 
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
