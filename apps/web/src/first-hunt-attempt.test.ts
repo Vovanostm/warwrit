@@ -403,7 +403,7 @@ describe('FIRST HUNT browser command attempts', () => {
     expect(firstHuntRoleLabel('OWNER')).toContain('владелец контракта');
     expect(firstHuntStateLabel(heldByOther)).toBe('трофей удерживается участником');
     expect(firstHuntGuidance(heldByOther, 'kamenny-brod')).toContain(
-      'не можете предъявить его от имени другой компании',
+      'Трофей забрал другой участник охоты',
     );
     expect(availableFirstHuntActions(heldByOther, 'kamenny-brod', true)).not.toContain('PRESENT');
   });
@@ -579,7 +579,10 @@ it('guides a fresh hunt by location and participation before terminal feedback t
     const settled = { ...active, yourRole, knownState: 'SETTLED' as const };
     expect(firstHuntStateLabel(settled)).toBe('поручение выполнено');
     expect(firstHuntGuidance(settled, 'kamenny-brod')).toBe(
-      'Носитель трофея получил награду. Трофей отмечен как погашенный.',
+      'Заказчик уже заплатил за этот трофей.',
+    );
+    expect(firstHuntGuidance({ ...settled, rewardReceived: true }, 'kamenny-brod')).toContain(
+      'Ваш отряд получил',
     );
   }
 });

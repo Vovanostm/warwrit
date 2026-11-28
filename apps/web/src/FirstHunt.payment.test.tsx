@@ -44,6 +44,7 @@ it.each([false, true])(
         encounterId: 'saved-battle',
         terminal: { effects: 'APPLIED', hostileRetreated: false },
         pickupTargets: [],
+        ...(paid ? { rewardReceived: true as const } : {}),
         yourProof: {
           itemId: 'proof',
           containerId: 'carried',
@@ -96,16 +97,15 @@ it.each([false, true])(
       expect(button).toBeDefined();
       await act(async () => button!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     };
-    await click('Предъявить трофей заказчику');
+    await click('Предъявить шкуру вожака');
     if (loseReply) {
       expect(onRewardPaid).not.toHaveBeenCalled();
       await click('Повторить сохранённый запрос');
       expect(bodies[1]).toBe(bodies[0]);
     }
     expect(onRewardPaid).toHaveBeenCalledOnce();
-    expect(host.textContent).toContain(
-      'Носитель трофея получил награду. Трофей отмечен как погашенный.',
-    );
+    expect(host.textContent).toContain('Ваш отряд получил 80 крон за трофей.');
+    expect(document.activeElement?.textContent).toBe('Ваш отряд получил 80 крон за трофей.');
     expect(host.textContent).not.toContain('REDEEMED');
   },
 );
