@@ -1,4 +1,5 @@
 import { isRecord, isTransportId as isId } from './value-guards.js';
+import type { CombatLabEvent } from './combat-lab.js';
 
 export const ENCOUNTER_PROTOCOL_VERSION = 1 as const;
 
@@ -239,6 +240,50 @@ export interface EncounterPublicUnitDto {
   readonly status: 'active' | 'dead' | 'retreated' | 'surrendered';
 }
 
+export const ENCOUNTER_MOTION_CUE_LIMIT = 32;
+export const ENCOUNTER_MOTION_PATH_LIMIT = 17;
+export const ENCOUNTER_EVENT_LOG_LIMIT = 64;
+
+export const ENCOUNTER_EVENT_LOG_TYPES = [
+  'battle.started',
+  'round.started',
+  'unit.moved',
+  'attack.resolved',
+  'unit.damaged',
+  'unit.fire-damaged',
+  'unit.wounded',
+  'unit.died',
+  'unit.defended',
+  'skill.used',
+  'unit.retreated',
+  'unit.surrendered',
+  'threat.prepared',
+  'threat.retargeted',
+  'threat.cancelled',
+  'threat.executed',
+  'battle.resolved',
+] as const satisfies readonly CombatLabEvent['type'][];
+
+export interface EncounterEventLogDto {
+  readonly events: readonly CombatLabEvent[];
+  readonly omittedEventPrefix: number;
+}
+
+/** Small, public playback cues from the projection's committed revision. */
+export type EncounterMotionCueDto =
+  | {
+      readonly kind: 'move';
+      readonly unitId: string;
+      readonly path: readonly Readonly<{ q: number; r: number }>[];
+    }
+  | {
+      readonly kind: 'attack';
+      readonly unitId: string;
+      readonly targetId: string;
+      readonly hit: boolean;
+    }
+  | { readonly kind: 'fall'; readonly unitId: string };
+
 export interface EncounterPublicProjectionDto {
   readonly version: typeof ENCOUNTER_PROTOCOL_VERSION;
   readonly encounterId: string;
@@ -253,6 +298,8 @@ export interface EncounterPublicProjectionDto {
   readonly nextRoundInitiative?: { readonly round: number; readonly unitIds: readonly string[] };
   readonly deadlineAt: string | null;
   readonly units: readonly EncounterPublicUnitDto[];
+  readonly motion?: readonly EncounterMotionCueDto[];
+  readonly eventLog?: EncounterEventLogDto;
   /** Public board geometry. Optional only for compatibility with older responses. */
   readonly map?: {
     readonly hexes: readonly Readonly<{ q: number; r: number }>[];

@@ -166,7 +166,9 @@ function registerAuthenticatedRoutes(app: FastifyInstance, options: EncounterRou
       );
       if (access === undefined) return reply.code(404).send({ error: 'encounter unavailable' });
       reply.header('cache-control', 'no-store');
-      return access.projection;
+      // An initial HTTP snapshot has no immediately preceding frame to animate.
+      const { motion: _motion, ...snapshot } = access.projection;
+      return snapshot;
     },
   );
 

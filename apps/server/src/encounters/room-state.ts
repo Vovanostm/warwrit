@@ -73,6 +73,9 @@ export const EncounterRoomState = schema(
     winnerSideId: t.string(),
     map: EncounterMapStateSchema,
     units: t.map(EncounterUnitStateSchema),
+    /** Bounded optional DTO encoded as one field so each patch replaces the whole batch. */
+    motion: t.string(),
+    eventLog: t.string(),
   },
   'EncounterRoomState',
 );

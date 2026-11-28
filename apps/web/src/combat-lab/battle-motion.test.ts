@@ -1,0 +1,89 @@
+import { expect, it } from 'vitest';
+import type { EncounterMotionCueDto } from '@warwrit/protocol';
+import { battleMotionFrame, planBattleMotion } from './battle-motion.js';
+
+const foot = ({ q, r }: { q: number; r: number }) => ({ x: q, y: r, z: r * 2 });
+const actor = {
+  id: 'actor',
+  position: { q: 0, r: 0 },
+  status: 'active',
+  weaponId: 'spear',
+} as const;
+const target = { id: 'target', position: { q: 3, r: 1 }, status: 'active' } as const;
+
+function view(
+  revision: number,
+  units: Parameters<typeof planBattleMotion>[0]['units'] = [actor, target],
+  motion?: readonly EncounterMotionCueDto[],
+) {
+  return { sceneKey: 'campaign', viewRevision: revision, units, ...(motion ? { motion } : {}) };
+}
+
+it('starts at the previous foot, follows each committed cell and snaps after a missed revision', () => {
+  const path = [
+    { q: 0, r: 0 },
+    { q: 1, r: 0 },
+    { q: 1, r: 1 },
+  ];
+  const next = view(
+    5,
+    [{ ...actor, position: path[2]! }, target],
+    [{ kind: 'move', unitId: actor.id, path }],
+  );
+  expect(planBattleMotion(view(3), next, foot)).toBeUndefined();
+  expect(planBattleMotion(next, next, foot)).toBeUndefined();
+  const clip = planBattleMotion(view(4), next, foot)!;
+  expect(battleMotionFrame(clip, 0).poses.get(actor.id)?.foot).toEqual(foot(path[0]!));
+  expect(battleMotionFrame(clip, clip.duration / 2).poses.get(actor.id)?.foot).toEqual(
+    foot(path[1]!),
+  );
+  expect(battleMotionFrame(clip, clip.duration).poses.get(actor.id)?.foot).toEqual(foot(path[2]!));
+});
+
+it('shows an unlit sidestep on a miss and returns the target to its confirmed cell', () => {
+  const attack = { kind: 'attack', unitId: actor.id, targetId: target.id } as const;
+  const miss = planBattleMotion(
+    view(4),
+    view(5, [actor, target], [{ ...attack, hit: false }]),
+    foot,
+  )!;
+  expect(battleMotionFrame(miss, 100).poses.has(target.id)).toBe(false);
+  expect(battleMotionFrame(miss, 100).poses.get(actor.id)?.drawing).toBe('windup');
+  const impact = battleMotionFrame(miss, 210).poses;
+  const stance = foot(target.position);
+  const sidestep = impact.get(target.id)!;
+  expect(impact.get(actor.id)?.foot).not.toEqual(foot(actor.position));
+  expect(impact.get(actor.id)?.drawing).toBe('strike');
+  expect(sidestep.foot).not.toEqual(stance);
+  expect(sidestep.foot.y).toBe(stance.y);
+  expect(sidestep.tint).toBeUndefined();
+  expect(sidestep.drawing).toBe('evade');
+  expect(sidestep.face).toBe(-1);
+  expect(battleMotionFrame(miss, miss.duration).poses.has(target.id)).toBe(false);
+});
+
+it('shows impact recoil followed by a grounded fade on a fatal hit', () => {
+  const attack = { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true } as const;
+  const hit = planBattleMotion(
+    view(4),
+    view(5, [actor, { ...target, status: 'dead' }], [attack, { kind: 'fall', unitId: target.id }]),
+    foot,
+  )!;
+  expect(battleMotionFrame(hit, 310).poses.get(target.id)?.tint).toBeGreaterThan(0);
+  expect(battleMotionFrame(hit, 520).poses.get(target.id)?.tilt).toBeLessThan(0);
+  expect(battleMotionFrame(hit, hit.duration).poses.get(target.id)?.opacity).toBe(0);
+});
+
+it('renders a ranged projectile before a hit and omits it on duplicate revisions', () => {
+  const units = [{ ...actor, weaponId: 'bow' as const }, target];
+  const before = view(7, units);
+  const next = view(8, units, [
+    { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true },
+  ]);
+  const clip = planBattleMotion(before, next, foot)!;
+  expect(battleMotionFrame(clip, 250).arrow?.point.x).toBeGreaterThan(actor.position.q);
+  expect(battleMotionFrame(clip, 250).poses.get(actor.id)?.drawing).toBeUndefined();
+  expect(battleMotionFrame(clip, 425).arrow).toBeUndefined();
+  expect(battleMotionFrame(clip, 425).poses.get(target.id)?.tint).toBeGreaterThan(0);
+  expect(planBattleMotion(next, next, foot)).toBeUndefined();
+});

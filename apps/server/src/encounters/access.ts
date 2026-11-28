@@ -2,14 +2,23 @@ import * as combat from '@warwrit/game-core';
 import type {
   EncounterActiveDto,
   EncounterControlGrantDto,
+  EncounterEventLogDto,
+  EncounterMotionCueDto,
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
-import { isEncounterId } from '@warwrit/protocol';
+import {
+  ENCOUNTER_EVENT_LOG_LIMIT,
+  ENCOUNTER_EVENT_LOG_TYPES,
+  ENCOUNTER_MOTION_CUE_LIMIT,
+  ENCOUNTER_MOTION_PATH_LIMIT,
+  isEncounterId,
+} from '@warwrit/protocol';
 import { sql, type Kysely, type Transaction } from 'kysely';
 
+import { projectBattleEvent } from '../battle-event.js';
 import { loadCompanyAggregate } from '../company/repository.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { verifyEncounterReplayRow, type EncounterStoredRow } from './executor.js';
+import { readVerifiedEncounterEvents, type EncounterStoredRow } from './executor.js';
 
 interface OwnedCompany {
   readonly worldId: string;
@@ -44,6 +53,7 @@ interface BoundParticipant {
 
 export function toEncounterPublicProjection(
   encounter: EncounterStoredRow,
+  events: readonly combat.CombatEvent[] = [],
 ): EncounterPublicProjectionDto {
   const activation = encounter.state.activation;
   const state = encounter.state as combat.BattleState;
@@ -54,9 +64,13 @@ export function toEncounterPublicProjection(
   const nextRoundInitiative = nextRound
     ? { round: nextRound.round, unitIds: [...nextRound.unitIds] }
     : undefined;
+  const visible = new Set(state.units.map(({ id }) => id));
+  const motion = latestMotionCues(encounter, events, visible);
   return {
     version: 1,
     encounterId: encounter.id,
+    ...(motion.length ? { motion } : {}),
+    ...(events.length ? { eventLog: projectEventLog(events, visible) } : {}),
     revision: encounter.revision,
     status: encounter.status,
     round: encounter.state.round,
@@ -134,6 +148,72 @@ export function toEncounterPublicProjection(
       };
     }),
   };
+}
+
+const eventLogTypes = new Set<string>(ENCOUNTER_EVENT_LOG_TYPES);
+
+function projectEventLog(
+  events: readonly combat.CombatEvent[],
+  visible: ReadonlySet<string>,
+): EncounterEventLogDto {
+  const recent: EncounterEventLogDto['events'][number][] = [];
+  let count = 0;
+  let revision = -1;
+  let ordinal = -1;
+  for (const event of events) {
+    ordinal = event.revision === revision ? ordinal + 1 : 0;
+    revision = event.revision;
+    if (!eventLogTypes.has(event.type)) continue;
+    const entry = projectBattleEvent(event, ordinal);
+    if (
+      (entry.unitId !== null && !visible.has(entry.unitId)) ||
+      (entry.targetId !== null && !visible.has(entry.targetId))
+    )
+      continue;
+    if (recent.length === ENCOUNTER_EVENT_LOG_LIMIT) recent.shift();
+    recent.push(entry);
+    count++;
+  }
+  return { events: recent, omittedEventPrefix: count - recent.length };
+}
+
+function latestMotionCues(
+  encounter: EncounterStoredRow,
+  events: readonly combat.CombatEvent[],
+  visible: ReadonlySet<string>,
+): EncounterMotionCueDto[] {
+  const cues: EncounterMotionCueDto[] = [];
+  const earlier = events.findLastIndex((event) => event.revision < encounter.revision);
+  for (const event of events.slice(earlier + 1)) {
+    if (event.revision !== encounter.revision) continue;
+    if (
+      event.type === 'unit.moved' &&
+      visible.has(event.unitId) &&
+      event.path.length > 0 &&
+      event.path.length < ENCOUNTER_MOTION_PATH_LIMIT
+    ) {
+      cues.push({
+        kind: 'move',
+        unitId: event.unitId,
+        path: [event.from, ...event.path].map(({ q, r }) => ({ q, r })),
+      });
+    } else if (
+      event.type === 'attack.resolved' &&
+      visible.has(event.attackerId) &&
+      visible.has(event.targetId)
+    ) {
+      cues.push({
+        kind: 'attack',
+        unitId: event.attackerId,
+        targetId: event.targetId,
+        hit: event.hit,
+      });
+    } else if (event.type === 'unit.died' && visible.has(event.unitId)) {
+      cues.push({ kind: 'fall', unitId: event.unitId });
+    }
+    if (cues.length > ENCOUNTER_MOTION_CUE_LIMIT) return [];
+  }
+  return cues;
 }
 
 export function toEncounterControlGrant(
@@ -323,14 +403,15 @@ async function fixtureAccess(
           (unit) => unit.id === unitId && unit.sideId === participant.side_id,
         ),
     ) ||
-    new Set(participant.unit_ids).size !== participant.unit_ids.length ||
-    !(await verifyEncounterReplayRow(transaction, encounter))
+    new Set(participant.unit_ids).size !== participant.unit_ids.length
   )
     return undefined;
+  const events = await readVerifiedEncounterEvents(transaction, encounter);
+  if (events === false) return undefined;
   const grant = toEncounterControlGrant(encounter, participant);
   return grant === undefined
     ? undefined
-    : { projection: toEncounterPublicProjection(encounter), controlGrant: grant };
+    : { projection: toEncounterPublicProjection(encounter, events), controlGrant: grant };
 }
 
 async function companyBindingAccess(
@@ -351,10 +432,12 @@ async function companyBindingAccess(
   const expectedParticipants = bindingParticipants(binding);
   if (
     expectedParticipants === undefined ||
-    !expectedParticipants.some((entry) => entry.companyId === companyId) ||
-    !(await verifyEncounterReplayRow(transaction, encounter))
+    !expectedParticipants.some((entry) => entry.companyId === companyId)
   )
     return undefined;
+
+  const events = await readVerifiedEncounterEvents(transaction, encounter);
+  if (events === false) return undefined;
 
   const storedResult = await sql<ParticipantRow>`
     select account_id, side_id, unit_ids, admission_source, afk,
@@ -407,7 +490,10 @@ async function companyBindingAccess(
     }
   }
   if (requestedGrant === undefined) return undefined;
-  return { projection: toEncounterPublicProjection(encounter), controlGrant: requestedGrant };
+  return {
+    projection: toEncounterPublicProjection(encounter, events),
+    controlGrant: requestedGrant,
+  };
 }
 
 async function accessInTransaction(

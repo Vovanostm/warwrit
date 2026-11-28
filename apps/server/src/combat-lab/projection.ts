@@ -10,6 +10,7 @@ import {
   type CombatLabReplayPresentation,
   type CombatLabView,
 } from '@warwrit/protocol';
+import { projectBattleEvent } from '../battle-event.js';
 import { createCombatLabPresentation } from './presentation.js';
 
 const copyHex = ({ q, r }: CombatLabHex): CombatLabHex => ({ q, r });
@@ -83,26 +84,7 @@ export function projectCombatLabView(
     );
     ordinal = event.revision === revision ? ordinal + 1 : 0;
     revision = event.revision;
-    let unitId = 'unitId' in event ? event.unitId : null;
-    if (event.type === 'attack.resolved') unitId = event.attackerId;
-    return {
-      id: JSON.stringify([state.battleId, revision, ordinal]),
-      revision,
-      ordinal,
-      type: event.type,
-      unitId,
-      targetId: 'targetId' in event ? event.targetId : null,
-      hit: event.type === 'attack.resolved' ? event.hit : null,
-      healthDamage:
-        event.type === 'unit.damaged' || event.type === 'unit.fire-damaged'
-          ? event.healthDamage
-          : null,
-      armorDamage: event.type === 'unit.damaged' ? event.armorDamage : null,
-      ...(event.type === 'unit.moved'
-        ? { actionPointCost: event.actionPointCost, staminaCost: event.staminaCost }
-        : {}),
-      ...(event.type === 'skill.used' ? { skillId: event.skillId, rank: event.rank } : {}),
-    };
+    return projectBattleEvent(event, ordinal);
   });
   return {
     version: COMBAT_LAB_VERSION,

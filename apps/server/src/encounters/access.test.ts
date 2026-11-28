@@ -79,6 +79,55 @@ describe('public encounter projection', () => {
 
     const projection = toEncounterPublicProjection(encounter);
 
+    const attack = {
+      type: 'attack.resolved' as const,
+      battleId: setup.battleId,
+      revision: 1,
+      attackerId: setup.units[0]!.id,
+      targetId: setup.units[1]!.id,
+      hit: false,
+      roll: 99,
+      hitChance: 25,
+    };
+    const afterAttack = toEncounterPublicProjection({ ...encounter, revision: 1 }, [
+      { ...attack, revision: 0 },
+      { ...attack, targetId: combat.unitId('invisible') },
+      attack,
+    ]);
+    expect(afterAttack.motion).toEqual([
+      {
+        kind: 'attack',
+        unitId: attack.attackerId,
+        targetId: attack.targetId,
+        hit: false,
+      },
+    ]);
+    const log = afterAttack.eventLog!;
+    expect(log.events.map(({ revision, ordinal }) => [revision, ordinal])).toEqual([
+      [0, 0],
+      [1, 1],
+    ]);
+    expect(log.events[1]).toMatchObject({
+      unitId: attack.attackerId,
+      targetId: attack.targetId,
+      hit: false,
+    });
+    expect(log.events[1]).not.toHaveProperty('roll');
+    expect(log.events[1]).not.toHaveProperty('hitChance');
+    expect(JSON.stringify(log)).not.toContain('invisible');
+    const rounds: combat.CombatEvent[] = Array.from({ length: 70 }, (_, revision) => ({
+      type: 'round.started',
+      battleId: setup.battleId,
+      revision,
+      round: revision + 1,
+      initiativeOrder: [attack.attackerId, attack.targetId],
+    }));
+    const bounded = toEncounterPublicProjection({ ...encounter, revision: 69 }, rounds).eventLog!;
+    expect(bounded.omittedEventPrefix).toBe(6);
+    expect(bounded.events).toHaveLength(64);
+    expect(bounded.events[0]?.revision).toBe(6);
+    expect(bounded.events.at(-1)?.revision).toBe(69);
+
     expect(projection.map).toEqual({
       hexes: setup.map.hexes.toSorted(combat.compareHex),
       blocked: [...setup.map.blocked].toSorted(combat.compareHex),
