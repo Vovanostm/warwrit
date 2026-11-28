@@ -50,6 +50,10 @@ export interface ContractVisitProps {
   readonly canVisit: boolean;
   readonly onVisitIssuer: (siteId: string, building: BuildingType) => void;
   readonly onJournal: () => void;
+  readonly objectiveTravel?: {
+    readonly sites: ReadonlySet<string>;
+    readonly start: (siteId: string) => void;
+  };
 }
 
 export function issuerBuilding(instanceId: string): BuildingType | undefined {

@@ -55,13 +55,13 @@ export const contractsRu = {
   'contract.ci.m1.cellar-rescue.01.done': 'Демьян вернулся в Тихую Гать.',
 
   'contract.ci.m1.lost-scout.01.title': 'Пропавший разведчик',
-  'contract.ci.m1.lost-scout.01.issuer': 'Гордей Лапа, десятник стражи',
+  'contract.ci.m1.lost-scout.01.issuer': 'Гордей Лапа из городской стражи',
   'contract.ci.m1.lost-scout.01.brief':
-    'Ивашка Рябой ушёл смотреть броды у Тихой Гати. Третий день нет. Он не сбежит, у него тут мать. Значит, лежит где-то. Найдите.',
+    'Ивашка Рябой не вернулся с бродов у Тихой Гати. Третий день жду. Обыщите берег и верните его в Каменный Брод.',
   'contract.ci.m1.lost-scout.01.step.search': 'Обыскать берег у Тихой Гати',
   'contract.ci.m1.lost-scout.01.step.deliver': 'Привести Ивашку в Каменный Брод',
   'contract.ci.m1.lost-scout.01.finding.search':
-    'Ивашка в камышах, нога перебита. Говорит, били свои — в житных куртках.',
+    'В камышах лежит Ивашка. Он пробует подтянуть перебитую ногу и хватается за стебли. — Свои били. Куртки Житного герцогства я узнал.',
   'contract.ci.m1.lost-scout.01.done': 'Ивашку принесли в Каменный Брод.',
 
   'contract.ci.m1.mill-worker.01.title': 'Когда молчит мельница',
@@ -99,3 +99,13 @@ export const contractsRu = {
   'person.lost-scout.01': 'Ивашка Рябой, ранен',
   'person.mill-worker.01': 'Сенька',
 } as const;
+
+/** Additional scenes authored in Russian for the campaign. */
+export const contractScenesRu: Readonly<Partial<Record<string, string>>> = {
+  'contract.ci.m1.lost-scout.01.scene':
+    'Гордей расправляет карту и прижимает край ладонью.\n— Вот броды. Ивашка бы сам вернулся. У него здесь мать.\n— Почему берег не обыскали?\n— С ворот людей не сниму. Дойдёте до воды, загляните в камыши.',
+  'contract.ci.m1.lost-scout.01.terms': 'Принесите Ивашку живым в караульню Каменного Брода.',
+  'contract.ci.m1.lost-scout.01.action.deliver': 'Передать Ивашку Гордею',
+  'contract.ci.m1.lost-scout.01.finding.deliver':
+    'Гордей подхватывает Ивашку под плечи. — Ногу придержите. Ивашка, это я. Дальше свои донесут.',
+};

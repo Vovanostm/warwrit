@@ -97,6 +97,14 @@
   fill: #5f4b2d;
 }
 
+.painted-site .site-focus-ring {
+  fill: none;
+  stroke: #f4d88c;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 .painted-site .site-label {
   fill: #f0e4cc;
   paint-order: stroke;
