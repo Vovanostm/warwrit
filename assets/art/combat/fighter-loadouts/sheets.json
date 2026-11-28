@@ -69,6 +69,14 @@
     "W04F-bow-release": [[467, 512, 928, 1024], [664, 996], 438],
     "W04F-spear-recover": [[928, 512, 1536, 1024], [1168, 995], 438]
   },
+  "blue-scout-techniques.webp": {
+    "W04F-sword-shield-armor-pressure-windup": [[0, 0, 460, 512], [228, 499], 444],
+    "W04F-sword-shield-armor-pressure-strike": [[0, 512, 443, 1024], [197, 1007], 444],
+    "W04F-spear-reach-thrust-windup": [[460, 0, 1050, 512], [732, 493], 444],
+    "W04F-spear-reach-thrust-strike": [[438, 512, 1070, 1024], [653, 994], 444, [700, 770]],
+    "W04F-bow-aimed-shot-draw": [[1050, 0, 1536, 512], [1257, 491], 444],
+    "W04F-bow-aimed-shot-release": [[1028, 512, 1536, 1024], [1254, 1007], 444, [1230, 770]]
+  },
   "braided-crossbow.webp": {
     "W08-bow-draw": [[0, 0, 724, 724], [281, 707], 691],
     "W08-bow-release": [[724, 0, 1448, 724], [1007, 707], 691],

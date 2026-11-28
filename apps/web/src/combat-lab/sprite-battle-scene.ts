@@ -14,6 +14,7 @@ import {
   Vector3,
   Vector4,
   VertexBuffer,
+  VertexData,
   type AbstractMesh,
 } from '@babylonjs/core';
 import type { CombatLabAction, CombatLabHex, CombatLabSkillId } from '@warwrit/protocol';
@@ -286,20 +287,22 @@ export async function mountSpriteBattleScene(
       }
     | undefined;
   let animatedPoses: ReadonlyMap<string, MotionPose> = new Map();
-  const projectileTip = new Vector3(0.09, 0, 0);
-  const arrow = MeshBuilder.CreateLineSystem(
-    'battle-arrow',
-    {
-      lines: [
-        [new Vector3(-0.22, 0, 0), projectileTip],
-        [new Vector3(0.02, 0, -0.034), projectileTip, new Vector3(0.02, 0, 0.034)],
-      ],
-    },
-    scene,
-  );
+  // A filled silhouette stays legible against the ground when a one-pixel line disappears.
+  const arrow = new Mesh('battle-arrow', scene);
+  const projectile = new VertexData();
+  projectile.positions = [
+    -0.24, 0, -0.016, 0.025, 0, -0.016, 0.025, 0, 0.016, -0.24, 0, 0.016, 0.02, 0, -0.055, 0.12, 0,
+    0, 0.02, 0, 0.055,
+  ];
+  projectile.indices = [0, 1, 2, 0, 2, 3, 4, 5, 6];
+  projectile.applyToMesh(arrow);
+  const projectileMaterial = new StandardMaterial('battle-arrow-material', scene);
+  projectileMaterial.disableLighting = true;
+  projectileMaterial.backFaceCulling = false;
+  arrow.material = projectileMaterial;
   const arrowColor = new Color3(0.99, 0.84, 0.63);
   const boltColor = new Color3(1, 0.87, 0.65);
-  arrow.color.copyFrom(arrowColor);
+  projectileMaterial.emissiveColor.copyFrom(arrowColor);
   arrow.isPickable = false;
   arrow.renderingGroupId = 1;
   arrow.setEnabled(false);
@@ -677,11 +680,14 @@ export async function mountSpriteBattleScene(
     const shadow = contactShadows.get(id)!;
     const material = unitMaterials.get(id)!;
     const { id: skin } = stance.art;
-    const candidate = pose?.drawing && actionLoadoutArt(skin, stance.weapon, pose.drawing);
-    const action =
+    const readyAction = (candidate: StaticSpriteArt | undefined) =>
       candidate && spriteSources.has(candidate.url) && texture(candidate.url, true).isReady()
         ? candidate
         : undefined;
+    const action = pose?.drawing
+      ? (readyAction(actionLoadoutArt(skin, stance.weapon, pose.drawing, pose.technique)) ??
+        (pose.technique && readyAction(actionLoadoutArt(skin, stance.weapon, pose.drawing))))
+      : undefined;
     const art = action ?? stance.art;
     const geometry = action ? spriteGeometry(action) : stance.geometry;
     if (mesh.metadata.combatSpriteUrl !== art.url) {
@@ -754,7 +760,7 @@ export async function mountSpriteBattleScene(
       arrow.position.set(point.x, point.y, point.z);
       arrow.rotation.y = angle;
       arrow.scaling.x = kind === 'bolt' ? 0.56 : 1;
-      arrow.color.copyFrom(kind === 'bolt' ? boltColor : arrowColor);
+      projectileMaterial.emissiveColor.copyFrom(kind === 'bolt' ? boltColor : arrowColor);
     }
     arrow.setEnabled(frame.arrow !== undefined);
   };

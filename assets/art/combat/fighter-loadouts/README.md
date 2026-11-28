@@ -2,7 +2,7 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Twenty source sheets provide 109 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 new frames across all six loadouts. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has three dedicated crossbow poses. Their separate identity, weapon and pose names bind them to the battle animation player. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
+Twenty-one source sheets provide 115 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has three dedicated crossbow poses. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
 
@@ -20,22 +20,25 @@ The packer validates transparency, crop clearance and pivots, then creates lossl
 
 Append `--check` to verify every stored frame and its geometry against the source sheets without writing output. It reports missing, extra or outdated frames.
 
+For a dedicated offensive technique use `<skin>-<weapon>-<skill>-<pose>`. The shared battle renderer looks for the technique phase when the cue includes its skill ID. An unavailable phase falls back to the normal drawing for that weapon and pose. Combat Lab → «Анимации бойцов» can play each technique and the ordinary attack with the same equipment.
+
 ## Source sheets
 
 All sheets were generated with ImageGen from the original Warwrit fighter drawings on 2026-11-28. The source WebPs preserve the visible pixels and generated alpha. [Original prompts](prompts.md).
 
-| Sheet                       | Original ImageGen output                        |
-| --------------------------- | ----------------------------------------------- |
-| `ochre-light.webp`          | `exec-3b93d517-b341-4132-a3b7-88bbd7d29aa9.png` |
-| `ochre-heavy.webp`          | `exec-e754c54c-c0e0-455d-9a0b-6e201d739bf8.png` |
-| `grey-light.webp`           | `exec-4ddb25a8-7c02-46c8-82dc-6eacc46d44b0.png` |
-| `grey-heavy.webp`           | `exec-24ba9803-1ad3-48c2-b5bc-b4433f116aec.png` |
-| `slate-light.webp`          | `exec-df8ddda0-5c61-4963-a3b8-d727a22bdf88.png` |
-| `slate-heavy.webp`          | `exec-29971734-2d92-41e9-909f-4fc342823f81.png` |
-| `blue-scout-light.webp`     | `exec-fbb9f1fc-15d0-4e51-a6dd-55cf26ba7b5f.png` |
-| `blue-scout-heavy.webp`     | `exec-22f98e9d-a20b-49a9-8b70-fecacf22d5e9.png` |
-| `blue-scout-reactions.webp` | `exec-3801a998-3466-4d0b-8b43-c4f3c7b3ec14.png` |
-| `braided-crossbow.webp`     | `exec-622d61a9-97dc-4ce8-849f-39173615d3f8.png` |
+| Sheet                        | Original ImageGen output                        |
+| ---------------------------- | ----------------------------------------------- |
+| `ochre-light.webp`           | `exec-3b93d517-b341-4132-a3b7-88bbd7d29aa9.png` |
+| `ochre-heavy.webp`           | `exec-e754c54c-c0e0-455d-9a0b-6e201d739bf8.png` |
+| `grey-light.webp`            | `exec-4ddb25a8-7c02-46c8-82dc-6eacc46d44b0.png` |
+| `grey-heavy.webp`            | `exec-24ba9803-1ad3-48c2-b5bc-b4433f116aec.png` |
+| `slate-light.webp`           | `exec-df8ddda0-5c61-4963-a3b8-d727a22bdf88.png` |
+| `slate-heavy.webp`           | `exec-29971734-2d92-41e9-909f-4fc342823f81.png` |
+| `blue-scout-light.webp`      | `exec-fbb9f1fc-15d0-4e51-a6dd-55cf26ba7b5f.png` |
+| `blue-scout-heavy.webp`      | `exec-22f98e9d-a20b-49a9-8b70-fecacf22d5e9.png` |
+| `blue-scout-reactions.webp`  | `exec-3801a998-3466-4d0b-8b43-c4f3c7b3ec14.png` |
+| `blue-scout-techniques.webp` | `exec-318d9390-2f0d-4e97-869c-637261451c65.png` |
+| `braided-crossbow.webp`      | `exec-622d61a9-97dc-4ce8-849f-39173615d3f8.png` |
 
 ## Specialist sheets
 

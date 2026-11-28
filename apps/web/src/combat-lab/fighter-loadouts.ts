@@ -1,5 +1,5 @@
 import geometry from '../../../../assets/art/combat/fighter-loadouts/geometry.json';
-import type { DrawnPose } from './battle-motion.js';
+import type { AttackTechnique, DrawnPose } from './battle-motion.js';
 import type { Unit } from './battle-presentation.js';
 import type { StaticSpriteArt } from './sprite-art.js';
 import { ochreSwordActions } from './sword-action-art.js';
@@ -59,12 +59,20 @@ export function readyLoadoutArt(skin: FighterSkin, weapon: Weapon) {
   return ready && { ...ready, id: skin };
 }
 
+function actionPrefix(skin: string, weapon: Weapon) {
+  return `${skin}-${skin.startsWith('B') ? 'natural' : weapon}-`;
+}
+
 export function actionLoadoutArt(
   skin: string,
   weapon: Weapon,
   pose: DrawnPose,
+  technique?: AttackTechnique,
 ): StaticSpriteArt | undefined {
-  const drawing = art[`${skin}-${skin.startsWith('B') ? 'natural' : weapon}-${pose}`];
+  const prefix = actionPrefix(skin, weapon);
+  const techniqueDrawing = technique && art[`${prefix}${technique}-${pose}`];
+  if (techniqueDrawing) return techniqueDrawing;
+  const drawing = art[`${prefix}${pose}`];
   if (drawing) return drawing;
   if (skin === 'W01' && weapon === 'sword-shield') {
     if (pose === 'brace') return ochreSwordActions.evade;
@@ -74,24 +82,11 @@ export function actionLoadoutArt(
 }
 
 export function loadoutActionFrames(skin: string, weapon: Weapon): StaticSpriteArt[] {
-  return [
-    ...new Set(
-      (
-        [
-          'windup',
-          'strike',
-          'recover',
-          'draw',
-          'release',
-          'hit',
-          'evade',
-          'brace',
-          'rally',
-          'stride-a',
-          'stride-b',
-          'fall',
-        ] as const
-      ).flatMap((pose) => actionLoadoutArt(skin, weapon, pose) ?? []),
-    ),
-  ];
+  const prefix = actionPrefix(skin, weapon);
+  const frames = Object.values(art).filter(
+    (drawing): drawing is StaticSpriteArt =>
+      !!drawing && drawing.id.startsWith(prefix) && drawing.id !== `${prefix}ready`,
+  );
+  if (skin === 'W01' && weapon === 'sword-shield') frames.push(...Object.values(ochreSwordActions));
+  return frames;
 }

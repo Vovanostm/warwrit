@@ -17,6 +17,8 @@ interface Point {
 type Weapon = NonNullable<Unit['weaponId']>;
 type Gesture = Extract<EncounterMotionCueDto, { kind: 'gesture' }>['action'];
 type Leave = Extract<EncounterMotionCueDto, { kind: 'leave' }>['action'];
+type AttackCue = Extract<EncounterMotionCueDto, { kind: 'attack' }>;
+export type AttackTechnique = Exclude<NonNullable<AttackCue['skillId']>, Gesture>;
 type AttackStyle = {
   readonly duration: number;
   readonly windup: number;
@@ -100,11 +102,7 @@ const profiledAttacks: Readonly<Partial<Record<string, readonly [Weapon, AttackS
 };
 const aimedCrossbow: AttackStyle = { ...crossbow, duration: 700, windup: 0.64, impact: 0.81 };
 
-const attackTechniques: Readonly<
-  Partial<
-    Record<NonNullable<Extract<EncounterMotionCueDto, { kind: 'attack' }>['skillId']>, AttackStyle>
-  >
-> = {
+const attackTechniques: Readonly<Record<AttackTechnique, AttackStyle>> = {
   'armor-pressure': {
     duration: 560,
     windup: 0.42,
@@ -131,6 +129,7 @@ type Step =
       readonly from: Point;
       readonly to: Point;
       readonly hit: boolean;
+      readonly technique?: AttackTechnique;
       readonly style: AttackStyle;
       readonly advance: number;
     }
@@ -179,6 +178,7 @@ export interface MotionPose {
   readonly opacity?: number;
   readonly face?: -1 | 1;
   readonly drawing?: DrawnPose;
+  readonly technique?: AttackTechnique;
 }
 
 export interface MotionFrame {
@@ -233,10 +233,14 @@ export function planBattleMotion(
       const profiled = unit.profileId ? profiledAttacks[unit.profileId] : undefined;
       const base = profiled?.[0] === weapon ? profiled[1] : weapons[weapon];
       const technique =
-        cue.skillId === 'aimed-shot' && base === crossbow
+        cue.skillId && cue.skillId !== 'shield-brace' && cue.skillId !== 'rally'
+          ? cue.skillId
+          : undefined;
+      const techniqueStyle =
+        technique === 'aimed-shot' && base === crossbow
           ? aimedCrossbow
-          : cue.skillId && attackTechniques[cue.skillId];
-      const style = beast?.attack ?? (technique || base);
+          : technique && attackTechniques[technique];
+      const style = beast?.attack ?? techniqueStyle ?? base;
       const from = foot(unit.position);
       const to = foot(target.position);
       const distance = Math.hypot(to.x - from.x, to.z - from.z);
@@ -250,6 +254,7 @@ export function planBattleMotion(
         unitId: unit.id,
         targetId: target.id,
         hit: cue.hit,
+        ...(technique && !beast && { technique }),
         from,
         to,
         style,
@@ -399,7 +404,7 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
         tilt: reach > 0 ? -(advance / reach) * aim.x * tilt : 0,
         ...(rise ? { lift: rise * Math.sin(Math.PI * t) } : {}),
         ...(face ? { face } : {}),
-        ...(drawing ? { drawing } : {}),
+        ...(drawing && { drawing, ...(step.technique && { technique: step.technique }) }),
       });
       if (step.hit && t >= impact) {
         const recoil = Math.sin((Math.PI * (t - impact)) / (1 - impact));

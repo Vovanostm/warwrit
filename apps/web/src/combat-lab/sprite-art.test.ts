@@ -100,6 +100,28 @@ it('uses the spearfighter’s original portrait and only resolves poses for the 
   expect(actionLoadoutArt('W04F', 'bow', 'brace')).toBeUndefined();
 });
 
+it.each([
+  ['sword-shield', 'armor-pressure', 'windup', 'strike'],
+  ['spear', 'reach-thrust', 'windup', 'strike'],
+  ['bow', 'aimed-shot', 'draw', 'release'],
+] as const)(
+  'loads the scout’s %s %s art and retains ordinary attack art',
+  (weapon, skill, start, end) => {
+    const preloaded = loadoutActionFrames('W04F', weapon);
+    for (const pose of [start, end]) {
+      const ordinary = actionLoadoutArt('W04F', weapon, pose);
+      const special = actionLoadoutArt('W04F', weapon, pose, skill);
+      expect(ordinary?.url).toBeTruthy();
+      expect(special?.url).toBeTruthy();
+      expect(special?.url).not.toBe(ordinary?.url);
+      expect(preloaded).toContain(special);
+    }
+    expect(
+      actionLoadoutArt('W04F', weapon, end, skill === 'aimed-shot' ? 'reach-thrust' : 'aimed-shot'),
+    ).toBe(actionLoadoutArt('W04F', weapon, end));
+  },
+);
+
 it('uses the approved crossbow fighter and authored aiming, release and recovery drawings', () => {
   const unit = {
     id: 'crossbow',

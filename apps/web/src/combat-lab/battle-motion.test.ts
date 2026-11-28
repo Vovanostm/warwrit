@@ -110,6 +110,8 @@ it('uses separate attack timing for each live technique and gives rally a target
       foot,
     )!;
     expect(technique.duration).toBeGreaterThan(standard.duration);
+    expect(battleMotionFrame(technique, 120).poses.get(actor.id)?.technique).toBe(skillId);
+    expect(battleMotionFrame(standard, 120).poses.get(actor.id)?.technique).toBeUndefined();
   }
   const brace = planBattleMotion(
     view(4),

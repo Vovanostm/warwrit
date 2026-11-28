@@ -511,6 +511,22 @@
     "footY": 455,
     "visibleBounds": [4, 4, 425, 453]
   },
+  "W04F-bow-aimed-shot-draw": {
+    "width": 465,
+    "height": 488,
+    "bodyHeight": 444,
+    "footX": 198,
+    "footY": 483,
+    "visibleBounds": [4, 4, 457, 480]
+  },
+  "W04F-bow-aimed-shot-release": {
+    "width": 405,
+    "height": 488,
+    "bodyHeight": 444,
+    "footX": 194,
+    "footY": 483,
+    "visibleBounds": [4, 4, 397, 480]
+  },
   "W04F-bow-draw": {
     "width": 398,
     "height": 515,
@@ -583,6 +599,22 @@
     "footY": 451,
     "visibleBounds": [4, 4, 463, 449]
   },
+  "W04F-spear-reach-thrust-strike": {
+    "width": 624,
+    "height": 386,
+    "bodyHeight": 444,
+    "footX": 209,
+    "footY": 380,
+    "visibleBounds": [4, 4, 616, 378]
+  },
+  "W04F-spear-reach-thrust-windup": {
+    "width": 542,
+    "height": 449,
+    "bodyHeight": 444,
+    "footX": 235,
+    "footY": 443,
+    "visibleBounds": [4, 4, 534, 441]
+  },
   "W04F-spear-recover": {
     "width": 529,
     "height": 439,
@@ -606,6 +638,22 @@
     "footX": 184,
     "footY": 444,
     "visibleBounds": [4, 4, 496, 442]
+  },
+  "W04F-sword-shield-armor-pressure-strike": {
+    "width": 431,
+    "height": 453,
+    "bodyHeight": 444,
+    "footX": 190,
+    "footY": 447,
+    "visibleBounds": [4, 4, 423, 445]
+  },
+  "W04F-sword-shield-armor-pressure-windup": {
+    "width": 383,
+    "height": 499,
+    "bodyHeight": 444,
+    "footX": 186,
+    "footY": 494,
+    "visibleBounds": [4, 4, 375, 491]
   },
   "W04F-sword-shield-brace": {
     "width": 399,
