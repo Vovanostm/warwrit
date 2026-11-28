@@ -2,7 +2,7 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Twenty-five source sheets provide 135 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has three dedicated crossbow poses. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
+Twenty-eight source sheets provide 141 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has three dedicated crossbow poses. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
 
@@ -23,6 +23,8 @@ python3 scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadout
 ```
 
 The command prints JSON. Rename the cell keys and inspect the proposed boot pivots before adding the entries to `sheets.json`. If a figure crosses a grid line, use a custom rectangle and a foreground sample for that cell.
+
+Use `stride-a`, `stride-b` and `fall` for movement and collapse. Assign a standing scale to a crouched or downed pose from a comparable upright drawing. Place its pivot on the ground beneath the body. The same fighter and equipment must appear in every pose.
 
 The packer validates transparency, crop clearance and pivots, then creates lossless WebP frames and the geometry consumed by the game. Asset names use `<skin>-<weapon>-<pose>`. Use the weapon ID from the combat profile. The crossbow profile uses the `bow` ID and gets its own poses through `W08`. The weapon IDs are `sword-shield`, `spear`, `bow`, `raider`, `great-weapon` and `fists`. Use `ready` for the standing figure. The animation can use `windup`, `strike`, `recover`, `draw`, `release`, `hit`, `evade`, `brace` or `rally` when the matching drawing exists. Check a frame and its motion at game scale in Combat Lab → «Анимации бойцов». Check that equipment changes preserve the portrait and that the boots stay on the same ground point.
 
@@ -51,6 +53,16 @@ All sheets were generated with ImageGen from the original Warwrit fighter drawin
 | `hooded-loadouts-heavy.webp` | `exec-ccb1808f-52e3-4ce8-af88-73cb91c59d42.png` |
 | `hooded-techniques.webp`     | `exec-864a2d15-1116-42b6-b72e-3598a4d582fb.png` |
 | `hooded-reactions.webp`      | `exec-cd8adbe0-3c9d-4edb-a244-1ba7aefef6a2.png` |
+
+## Human movement sheets
+
+The ochre swordsman carries his sword and shield through the walk and fall. The blue scout retains her spear. The first ochre sheet supplies the extended stride and fall. A separate close-legged pose supplies the passing stride. The scout sheet supplies all three poses. [Original prompts](prompts.md).
+
+| Sheet                       | Warwrit identity                                             | Original ImageGen output                        |
+| --------------------------- | ------------------------------------------------------------ | ----------------------------------------------- |
+| `ochre-walk-fall.webp`      | [Ochre swordsman](../ink-fighters-2026-10-27/sword.png)      | `exec-57210ef7-9977-4c47-b741-022e4b81c3a6.png` |
+| `ochre-walk-passing.webp`   | [Ochre swordsman](../ink-fighters-2026-10-27/sword.png)      | `exec-d6ac4ac7-43b4-4ead-bc51-c99cf58abae5.png` |
+| `blue-scout-walk-fall.webp` | [Blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) | `exec-03024edc-1623-4614-a5d4-76ecf02801ad.png` |
 
 ## Specialist sheets
 

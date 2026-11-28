@@ -197,6 +197,36 @@ it('uses the raised shield, rally and recoil drawings of the ochre sword fighter
 });
 
 it.each([
+  ['W01', 'sword-shield', 'bow'],
+  ['W04F', 'spear', 'sword-shield'],
+] as const)(
+  'preloads the drawn steps and fall for %s with its matching weapon',
+  (skin, weapon, other) => {
+    const frames = loadoutActionFrames(skin, weapon);
+    for (const phase of ['stride-a', 'stride-b', 'fall'] as const) {
+      const drawing = actionLoadoutArt(skin, weapon, phase);
+      expect(drawing?.id).toBe(`${skin}-${weapon}-${phase}`);
+      expect(frames).toContain(drawing);
+      expect(actionLoadoutArt(skin, other, phase)).toBeUndefined();
+    }
+  },
+);
+
+it.each([
+  ['W04F', 'spear', 'female-spear-v1.png'],
+  ['W05F', 'bow', 'bow-hood.png'],
+] as const)(
+  'keeps the editor profile %s explicit regardless of the unit ID',
+  (profileId, weaponId, source) => {
+    for (const id of ['fighter', 'another-fighter']) {
+      const unit = { id, profileId, weaponId, visualKind: 'human' } as never;
+      expect(spriteForUnit(unit).id).toBe(profileId);
+      expect(portraitForUnit(unit).url).toContain(source);
+    }
+  },
+);
+
+it.each([
   ['B001', 'LEFT'],
   ['B002', 'RIGHT'],
   ['B003', 'RIGHT'],

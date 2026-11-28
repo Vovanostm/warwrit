@@ -224,8 +224,16 @@ export function planBattleMotion(
         !cue.path.slice(1).every((point, index) => adjacent(cue.path[index]!, point))
       )
         continue;
-      step = { kind: 'move', unitId: unit.id, path: cue.path.map(foot), strides: !!beast };
-      milliseconds = Math.min(560, (beast?.stepMs ?? 145) * (cue.path.length - 1));
+      step = {
+        kind: 'move',
+        unitId: unit.id,
+        path: cue.path.map(foot),
+        strides: unit.visualKind === 'human' || !!beast,
+      };
+      milliseconds = Math.min(
+        560,
+        (beast?.stepMs ?? (unit.visualKind === 'human' ? 190 : 145)) * (cue.path.length - 1),
+      );
     } else if (cue.kind === 'attack') {
       const target = units.get(cue.targetId);
       if (!target || target.id === unit.id) continue;
@@ -275,7 +283,12 @@ export function planBattleMotion(
       milliseconds = cue.action === 'rally' ? 640 : cue.action === 'shield-brace' ? 420 : 320;
     } else if (cue.kind === 'fall') {
       if (unit.status !== 'dead') continue;
-      step = { kind: 'fall', unitId: unit.id, at: foot(unit.position), drawn: !!beast };
+      step = {
+        kind: 'fall',
+        unitId: unit.id,
+        at: foot(unit.position),
+        drawn: unit.visualKind === 'human' || !!beast,
+      };
       milliseconds = beast ? 380 : 300;
     } else {
       if (unit.status !== (cue.action === 'retreat' ? 'retreated' : 'surrendered')) continue;

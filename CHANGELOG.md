@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-28 — Added: drawn steps and falls for the ochre swordsman and blue scout. The battle editor can save the scout and hooded archer as distinct profiles. [Human animations and checks](docs/wiki/battlefield-test-maps.md#шаг-и-падение-бойцов). LOCAL.
+
 - 2026-11-28, `codex/fighter-weapon-sprites` — Added: the hooded archer keeps her portrait across six loadouts and gains drawn techniques and reactions. The sprite packer drafts crop and boot positions for regular source grids. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#сменное-оружие-лучницы-в-капюшоне). PUBLISHED (PR445).
 
 - 2026-11-28, `codex/fighter-weapon-sprites` — Added: six dedicated scout frames distinguish armor strikes, long thrusts and aimed shots from ordinary attacks. Arrows and bolts stay visible against the terrain. [Technique animations and checks](docs/wiki/battlefield-test-maps.md#отдельные-рисунки-для-боевых-приёмов). PUBLISHED (PR445).

@@ -247,3 +247,32 @@ it('animates a public wolf walking, lunging and falling without advancing the sa
   });
   expect(battleMotionFrame(defeat, defeat.duration).poses.get(wolf.id)?.opacity).toBe(0);
 });
+
+it('plays the two human steps and a fatal fall only on their confirmed cells', () => {
+  const human = { ...actor, visualKind: 'human' } as const;
+  const moved = { ...human, position: { q: 1, r: 0 } };
+  const walk = planBattleMotion(
+    view(8, [human]),
+    view(9, [moved], [{ kind: 'move', unitId: human.id, path: [human.position, moved.position] }]),
+    foot,
+  )!;
+  expect(battleMotionFrame(walk, 45).poses.get(human.id)?.drawing).toBe('stride-a');
+  expect(battleMotionFrame(walk, 140).poses.get(human.id)?.drawing).toBe('stride-b');
+  const landed = battleMotionFrame(walk, walk.duration).poses.get(human.id);
+  expect(landed?.drawing).toBeUndefined();
+  expect(landed?.foot).toEqual(foot(moved.position));
+
+  const fallCue = { kind: 'fall', unitId: human.id } as const;
+  expect(planBattleMotion(view(9, [moved]), view(10, [moved], [fallCue]), foot)).toBeUndefined();
+  const fall = planBattleMotion(
+    view(9, [moved]),
+    view(10, [{ ...moved, status: 'dead' }], [fallCue]),
+    foot,
+  )!;
+  expect(battleMotionFrame(fall, 10).poses.get(human.id)?.drawing).toBeUndefined();
+  expect(battleMotionFrame(fall, 120).poses.get(human.id)).toMatchObject({
+    drawing: 'fall',
+    foot: foot(moved.position),
+  });
+  expect(battleMotionFrame(fall, fall.duration).poses.get(human.id)?.opacity).toBe(0);
+});

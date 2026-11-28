@@ -61,6 +61,22 @@ it('serves canonical technique metadata and isolated profile defaults without ch
   );
 });
 
+it.each([
+  ['W04F', 'W04'],
+  ['W05F', 'W05'],
+])('saves %s as a separate fighter with the mechanics of %s', (illustrated, original) => {
+  const template = skillDuel();
+  const withProfile = (profileId: string) => ({
+    ...template,
+    units: [{ ...template.units[0]!, profileId, skillRanks: {} }, template.units[1]!],
+  });
+  const illustratedFixture = createCustomBattleFixture('variant', withProfile(illustrated));
+  expect(illustratedFixture.battle.units[0]?.profileId).toBe(illustrated);
+  expect(illustratedFixture.originalSetup()).toEqual(
+    createCustomBattleFixture('variant', withProfile(original)).originalSetup(),
+  );
+});
+
 function expectReadOnlySkillReach(replay: combat.VersionedCombatReplay) {
   const saved = JSON.stringify(replay);
   const reconstructed = combat.replayCombat(JSON.parse(saved) as combat.VersionedCombatReplay);

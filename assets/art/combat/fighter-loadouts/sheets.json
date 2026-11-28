@@ -183,5 +183,17 @@
     "W05F-great-weapon-ready": [[768, 0, 1536, 512], [1057, 501], 480],
     "W05F-raider-strike": [[0, 512, 768, 1024], [358, 1009], 480],
     "W05F-great-weapon-strike": [[768, 512, 1536, 1024], [1015, 1008], 480]
+  },
+  "ochre-walk-fall.webp": {
+    "W01-sword-shield-stride-a": [[30, 0, 757, 710], [460, 701], 685],
+    "W01-sword-shield-fall": [[0, 710, 1536, 1024], [699, 1010], 685]
+  },
+  "ochre-walk-passing.webp": {
+    "W01-sword-shield-stride-b": [[0, 0, 1254, 1254], [582, 1197], 1176]
+  },
+  "blue-scout-walk-fall.webp": {
+    "W04F-spear-stride-a": [[0, 0, 806, 710], [437, 683], 665],
+    "W04F-spear-stride-b": [[805, 0, 1536, 710], [1025, 686], 665],
+    "W04F-spear-fall": [[0, 710, 1536, 1024], [723, 987], 665]
   }
 }

@@ -2,12 +2,16 @@ import * as combat from '@warwrit/game-core';
 import type { CombatLabBattleConfig, CombatLabCatalog } from '@warwrit/protocol';
 
 // Provisional lab equipment/stat presets. These are not bestiary abilities or campaign balance.
+const spearProfile = ['spear', 75, 20, 18, 60] as const;
+const bowProfile = ['bow', 65, 12, 12, 65] as const;
 const profileRows = [
   ['W01', 'Меч + щит', 'sword-shield', 80, 36, 24, 55],
   ['W02', 'Топор + щит', 'raider', 85, 30, 20, 53],
   ['W03', 'Двуручный топор', 'great-weapon', 100, 28, 10, 45],
-  ['W04', 'Копьё', 'spear', 75, 20, 18, 60],
-  ['W05', 'Лук', 'bow', 65, 12, 12, 65],
+  ['W04', 'Копьё', ...spearProfile],
+  ['W04F', 'Копейщица', ...spearProfile],
+  ['W05', 'Лук', ...bowProfile],
+  ['W05F', 'Лучница в капюшоне', ...bowProfile],
   ['W06', 'Нож', 'raider', 60, 8, 25, 78],
   ['W07', 'Молот', 'great-weapon', 95, 42, 12, 43],
   ['W08', 'Арбалет', 'bow', 70, 22, 13, 52],
@@ -32,7 +36,9 @@ const defaultSkillRanks: Readonly<Record<string, combat.CombatSkillRanks>> = {
   W02: { 'armor-pressure': 1 },
   W03: { 'armor-pressure': 1 },
   W04: { 'reach-thrust': 1 },
+  W04F: { 'reach-thrust': 1 },
   W05: { 'aimed-shot': 1 },
+  W05F: { 'aimed-shot': 1 },
   W06: { 'armor-pressure': 1 },
   W07: { 'armor-pressure': 1 },
   W08: { 'aimed-shot': 1 },
@@ -329,7 +335,7 @@ export function createCustomBattleFixture(id: string, config: CombatLabBattleCon
           armor: pools.armor,
           defense: row[5],
           initiative: row[6],
-          accuracy: unit.profileId === 'W08' ? 38 : unit.profileId === 'W05' ? 30 : 25,
+          accuracy: unit.profileId === 'W08' ? 38 : row[2] === 'bow' ? 30 : 25,
           stamina: pools.stamina,
           morale: pools.morale,
         },
