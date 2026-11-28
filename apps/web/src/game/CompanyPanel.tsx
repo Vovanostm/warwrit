@@ -1,6 +1,6 @@
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
 
-import { conditionLabel, formatCrowns, itemLabel, statusLabel } from './format.js';
+import { conditionLabel, formatCrowns, itemLabel, skillLabel, statusLabel } from './format.js';
 import { ItemTransferPanel } from './ItemTransferPanel.js';
 import { PayrollPanel } from './PayrollPanel.js';
 import { CompanyCarePanel } from './CompanyCarePanel.js';
@@ -25,7 +25,16 @@ export function CompanyPanel(props: {
   readonly onJoinFieldParty: (characterId: string) => void;
 }) {
   const { company, holdings } = props;
+  const capacity = company.fieldPartyCapacity;
   const supplies = holdings?.items.filter((item) => item.carrierCharacterId === null) ?? [];
+  const battlePractice = company.characters.flatMap(
+    ({ characterId, name, knownStatus, lastBattlePractice }) =>
+      knownStatus !== 'DEAD' &&
+      lastBattlePractice !== undefined &&
+      !holdings?.people.some((person) => person.characterId === characterId && person.fallen)
+        ? [{ characterId, name, skills: lastBattlePractice }]
+        : [],
+  );
   return (
     <section className="panel company-panel" aria-label="Компания">
       <h2 className="panel-title">Отряд</h2>
@@ -38,6 +47,46 @@ export function CompanyPanel(props: {
         <p className="travel-error" role="alert">
           {props.equipMessage}
         </p>
+      )}
+      {(battlePractice.length > 0 || capacity) && (
+        <section className="battle-practice-summary" aria-labelledby="battle-practice-heading">
+          <h3 id="battle-practice-heading">
+            {battlePractice.length > 0 ? 'Практика за последний бой' : 'Лидерство главы'}
+          </h3>
+          {battlePractice.length > 0 && (
+            <ul className="battle-practice-people">
+              {battlePractice.map(({ characterId, name, skills }) => (
+                <li key={characterId}>
+                  <strong>{name}</strong>
+                  {skills.length > 0 ? (
+                    <ul className="battle-practice-skills">
+                      {skills.map(({ skillId, levelBefore, levelAfter }) => (
+                        <li key={skillId}>
+                          <span>{skillLabel(skillId)}</span>
+                          <span>
+                            {levelBefore === levelAfter
+                              ? `Уровень ${levelAfter} · практика получена`
+                              : `Уровень ${levelBefore} → ${levelAfter}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>Практика не начислена.</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {capacity && (
+            <p className="state-note">
+              По последним сведениям, в походном отряде может быть до {capacity.current} человек,
+              включая главу.
+              {capacity.next &&
+                ` На ${capacity.next.leadershipLevel}-м уровне лидерства откроется ${capacity.next.capacity}-е место.`}
+            </p>
+          )}
+        </section>
       )}
       <div className="supply-summary">
         <h3>Припасы</h3>
@@ -145,6 +194,26 @@ export function CompanyPanel(props: {
                     Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.
                   </p>
                 )}
+              {character.skills && character.skills.length > 0 && (
+                <details className="person-skills">
+                  <summary>Навыки {character.name}</summary>
+                  <p>Последние известные уровни</p>
+                  <ul>
+                    {character.skills.map(({ skillId, level }) => (
+                      <li key={skillId}>
+                        <span>{skillLabel(skillId)}</span>
+                        <span>Уровень {level}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {status === 'AVAILABLE' && (
+                    <p>
+                      Оружейный навык растёт, когда боец атакует врага этим оружием. Попадание даёт
+                      больше практики, чем промах.
+                    </p>
+                  )}
+                </details>
+              )}
             </li>
           );
         })}

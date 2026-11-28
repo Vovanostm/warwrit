@@ -35,7 +35,8 @@ import { randomUUID } from 'node:crypto';
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { findOwnedCompanyId, lockCompanyAggregate, saveCompanyAggregate } from './repository.js';
-import { observeLocalCompanyConditions } from './observation.js';
+import { observeLocalFieldParty } from './observation.js';
+import { readLastBattlePractice } from './battle-practice.js';
 import { createOpeningAggregate, issueOpeningOption, openingOptionView } from './opening.js';
 import type { IssuedOpeningOption } from './opening.js';
 import { readWorldClock } from '../world/clock.js';
@@ -118,12 +119,14 @@ export function registerCompanyRoutes(
       if (companyId === undefined) return null;
       const loaded = await lockCompanyAggregate(transaction, worldId, companyId);
       if (loaded === undefined) throw new Error('Owned company snapshot is unavailable');
-      const state = await observeLocalCompanyConditions(transaction, loaded, new Date());
+      const state = await observeLocalFieldParty(transaction, loaded, new Date());
       const view = projectCompanyLifecycle(state.economy.lifecycle, companyId);
       if (view === null) throw new Error('Owned company projection is unavailable');
       // Lifecycle knowledge refreshes only through observations; the owner always knows its
       // own company's current leader and whether its run has ended.
       const own = state.economy.lifecycle.company;
+      const leaderId = own ? (own.actingLeaderId ?? own.currentLeaderId) : view.leaderId;
+      const runStatus = own?.runStatus ?? view.runStatus;
       const party =
         state.economy.lifecycle.parties.length === 1
           ? state.economy.lifecycle.parties[0]
@@ -147,23 +150,53 @@ export function registerCompanyRoutes(
           entry,
         ]),
       );
-      const fieldPartyFull =
-        view.commandCapacity === null ||
-        knownMembers.length >= Math.min(view.commandCapacity, COMPANY_RULES.partyHardMax);
+      const capacity =
+        view.commandCapacity === null
+          ? null
+          : Math.min(view.commandCapacity, COMPANY_RULES.partyHardMax);
+      const fieldPartyFull = capacity === null || knownMembers.length >= capacity;
+      const observedLeader =
+        leaderId === view.leaderId
+          ? view.characters.find((character) => character.characterId === leaderId)
+          : undefined;
+      const nextBand = COMPANY_RULES.leadershipBands.find(
+        (band) => band.level > (observedLeader?.skills['leadership'] ?? 0),
+      );
+      const practice = await readLastBattlePractice(transaction, state);
       return {
         holdings,
         summary: {
           companyId: view.companyId,
           revision: view.revision,
           companyPresentation: view.companyPresentation,
-          leaderId: own ? (own.actingLeaderId ?? own.currentLeaderId) : view.leaderId,
-          runStatus: own?.runStatus ?? view.runStatus,
+          leaderId,
+          runStatus,
+          ...(runStatus === 'ACTIVE' &&
+            party &&
+            observedLeader &&
+            capacity !== null && {
+              fieldPartyCapacity: {
+                current: capacity,
+                ...(nextBand &&
+                  capacity < COMPANY_RULES.partyHardMax && {
+                    next: {
+                      leadershipLevel: nextBand.level,
+                      capacity: Math.min(nextBand.capacity, COMPANY_RULES.partyHardMax),
+                    },
+                  }),
+              },
+            }),
           characters: view.characters.map((character) => ({
             characterId: character.characterId,
             name: character.name,
             sex: observedById.get(character.characterId)?.identity.sex,
             nicknameTextKey: character.nicknameTextKey,
             perkIds: [...character.perkIds],
+            skills: Object.entries(character.skills).map(([skillId, level]) => ({
+              skillId,
+              level,
+            })),
+            lastBattlePractice: practice.get(character.characterId),
             knownStatus: character.knownStatus,
             inFieldParty:
               !fallen.has(character.characterId) && character.fieldPartyId === party?.partyId,

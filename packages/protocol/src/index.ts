@@ -20,6 +20,7 @@ export function envelope<Data>(data: Data): ApiEnvelope<Data> {
 }
 
 export type {
+  BattlePracticeSkillDto,
   CompanyOpeningOptionsResponseDto,
   LocalRecruitOfferDto,
   LocalRecruitOffersResponseDto,
@@ -37,7 +38,7 @@ export type {
   OrdinaryPlayerCompanyPayloads,
   PlayerCompanyCommandDto,
 } from './company.js';
-export { ORDINARY_PLAYER_COMPANY_COMMAND_TYPES } from './company.js';
+export { isBattlePracticeSkill, ORDINARY_PLAYER_COMPANY_COMMAND_TYPES } from './company.js';
 export type {
   WorldFreeMovementRequestDto,
   WorldFreeMovementRejectionDto,
