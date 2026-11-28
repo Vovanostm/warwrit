@@ -1,8 +1,8 @@
 export const journeyRu = {
   'journey.hunt.settled': 'поручение выполнено',
-  'journey.hunt.settled-guidance':
-    'Носитель трофея получил награду. Трофей отмечен как погашенный.',
-  'journey.hunt.redeemed': 'погашен',
+  'journey.hunt.settled-guidance': 'Заказчик уже заплатил за этот трофей.',
+  'journey.hunt.reward-received': 'Ваш отряд получил {amount} за трофей.',
+  'journey.hunt.redeemed': 'уже предъявлен',
   'journey.encounter.retry': 'Повторить проверку боя',
   'journey.encounter.network-error': 'Не удалось связаться с сервером боя. Повторите проверку.',
   'journey.payroll.allocate': 'Распределить по очереди · {amount} кр.',

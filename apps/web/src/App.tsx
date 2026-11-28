@@ -84,6 +84,7 @@ type JourneyState =
     }
   | {
       readonly status: 'company-ready';
+      readonly initialTab?: 'place';
       readonly session: PlayerSession;
       readonly company: CompanySummaryDto;
       readonly holdings: CompanyHoldingsDto | undefined;
@@ -326,7 +327,7 @@ export function App() {
   }, []);
 
   const restoreJourney = useCallback(
-    async (signal?: AbortSignal, retryCompanyMismatch = true) => {
+    async (signal?: AbortSignal, retryCompanyMismatch = true, initialTab?: 'place') => {
       if (signingOut.current) return;
       journeyController.current?.abort();
       const controller = new AbortController();
@@ -450,7 +451,7 @@ export function App() {
           }
           if (worldResponse.status === 403) {
             if (retryCompanyMismatch) {
-              await restoreJourney(signal, false);
+              await restoreJourney(signal, false, initialTab);
               return;
             }
             throw new Error('Сеанс или выбранная компания изменились. Повторите загрузку записи.');
@@ -496,7 +497,7 @@ export function App() {
             if (movementResponse.status !== 409) {
               if (movementResponse.status === 403) {
                 if (retryCompanyMismatch) {
-                  await restoreJourney(signal, false);
+                  await restoreJourney(signal, false, initialTab);
                   return;
                 }
                 throw new Error(
@@ -532,6 +533,7 @@ export function App() {
             : false;
           publish({
             status: 'company-ready',
+            ...(initialTab ? { initialTab } : {}),
             session,
             company,
             holdings,
@@ -584,7 +586,11 @@ export function App() {
       } catch (error) {
         if (controller.signal.aborted) return;
         const message = error instanceof Error ? error.message : 'Не удалось связаться с сервером.';
-        publish({ status: 'error', message, retry: () => void restoreJourney() });
+        publish({
+          status: 'error',
+          message,
+          retry: () => void restoreJourney(undefined, true, initialTab),
+        });
       } finally {
         signal?.removeEventListener('abort', abortFromCaller);
         if (journeyController.current === controller) journeyController.current = undefined;
@@ -1385,6 +1391,10 @@ export function App() {
     const [accountId, companyId] = readyScope.split('\u0000') as [string, string];
     void refreshWorldParty({ accountId, companyId });
   }, [readyScope, refreshWorldParty]);
+  const refreshAfterContractReward = useCallback(() => {
+    refreshCompanyForShell();
+    refreshWorldForShell();
+  }, [refreshCompanyForShell, refreshWorldForShell]);
   const refreshFreeMovementForShell = useCallback(() => {
     if (!readyScope) return;
     const [accountId, companyId] = readyScope.split('\u0000') as [string, string];
@@ -1588,6 +1598,7 @@ export function App() {
     return (
       <GameShell
         company={journey.company}
+        {...(journey.initialTab ? { initialTab: journey.initialTab } : {})}
         holdings={journey.holdings}
         world={journey.world}
         freeMovement={journey.freeMovement}
@@ -1664,7 +1675,7 @@ export function App() {
               siteId={journey.world.party?.location ?? null}
               refreshKey={contractRefreshGeneration}
               onUnauthorized={onContractUnauthorized}
-              onRewardPaid={refreshWorldForShell}
+              onRewardPaid={refreshAfterContractReward}
             />
             <FirstHunt
               {...contractVisit}
@@ -1672,7 +1683,7 @@ export function App() {
               location={journey.world.party?.location ?? null}
               onUnauthorized={onContractUnauthorized}
               refreshKey={contractRefreshGeneration}
-              onRewardPaid={refreshWorldForShell}
+              onRewardPaid={refreshAfterContractReward}
               onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
             />
             <HuntList
@@ -1681,7 +1692,7 @@ export function App() {
               location={journey.world.party?.location ?? null}
               refreshKey={contractRefreshGeneration}
               onUnauthorized={onContractUnauthorized}
-              onRewardPaid={refreshWorldForShell}
+              onRewardPaid={refreshAfterContractReward}
               onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
             />
           </>
@@ -1707,7 +1718,9 @@ export function App() {
               scope={scope}
               onUnauthorized={() => void restoreJourney()}
               onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
-              onReturn={() => void restoreJourney()}
+              onReturn={(returnToHunt) =>
+                void restoreJourney(undefined, true, returnToHunt ? 'place' : undefined)
+              }
             />
           </Suspense>
         }

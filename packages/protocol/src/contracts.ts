@@ -45,6 +45,8 @@ export interface FirstHuntContractViewDto {
     readonly hostileRetreated: boolean;
   };
   readonly pickupTargets: readonly FirstHuntPickupTargetDto[];
+  /** Issued only to the company credited by the stored redemption. */
+  readonly rewardReceived?: true;
   readonly yourProof: null | {
     readonly itemId: string;
     readonly containerId: string;
@@ -220,6 +222,7 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
       'encounterId',
       'pickupTargets',
       'yourProof',
+      ...(Object.hasOwn(contract, 'rewardReceived') ? ['rewardReceived'] : []),
       ...(Object.hasOwn(contract, 'repeatAvailable') ? ['repeatAvailable'] : []),
       ...(Object.hasOwn(contract, 'terminal') ? ['terminal'] : []),
     ]) ||
@@ -248,6 +251,8 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
       String(contract['knownState']),
     ) ||
     typeof contract['yourJoinIntent'] !== 'boolean' ||
+    (Object.hasOwn(contract, 'rewardReceived') &&
+      (contract['rewardReceived'] !== true || contract['knownState'] !== 'SETTLED')) ||
     (Object.hasOwn(contract, 'repeatAvailable') &&
       typeof contract['repeatAvailable'] !== 'boolean') ||
     !['AVAILABLE', 'OCCUPIED'].includes(String(contract['helperSlot'])) ||

@@ -40,6 +40,7 @@ const TRANSIT_REFRESH_MS = 15_000;
 
 export function GameShell(props: {
   readonly company: CompanySummaryDto;
+  readonly initialTab?: 'place';
   readonly holdings: CompanyHoldingsDto | undefined;
   readonly world: WorldPartyReadResponseDto;
   readonly freeMovement: WorldFreeMovementResponseDto | null;
@@ -93,7 +94,7 @@ export function GameShell(props: {
   const party = props.world.party;
   const now = useNow(1000);
   const soundPoint = useRef<{ xFp: number; zFp: number } | null>(null);
-  const [tab, setTab] = useState<Tab>('travel');
+  const [tab, setTab] = useState<Tab>(props.initialTab ?? 'travel');
   const [selected, setSelected] = useState<WorldAvailableDepartureDto | null>(null);
   const [selectedHex, setSelectedHex] = useState<{ readonly q: number; readonly r: number } | null>(
     null,

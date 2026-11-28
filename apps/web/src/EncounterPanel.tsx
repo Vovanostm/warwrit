@@ -87,7 +87,7 @@ export function EncounterPanel(props: {
   readonly scope: EncounterScope;
   readonly onUnauthorized: () => void;
   readonly onTerminal?: () => void;
-  readonly onReturn?: () => void;
+  readonly onReturn?: (returnToHunt: boolean) => void;
 }) {
   const [state, setState] = useState<EncounterPanelState>(initialState);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
@@ -433,7 +433,9 @@ export function EncounterPanel(props: {
             <BattleView
               view={presentation}
               terminalNotice={leadershipChoice}
-              {...(props.onReturn ? { onContinue: props.onReturn } : {})}
+              {...(props.onReturn
+                ? { onContinue: () => props.onReturn?.(presentation.returnToHunt === true) }
+                : {})}
               selectedUnitId={
                 presentation.units.some((unit) => unit.id === inspectedUnitId)
                   ? inspectedUnitId
