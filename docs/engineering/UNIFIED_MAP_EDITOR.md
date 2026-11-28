@@ -33,6 +33,18 @@ are not current editable rules. Scene metadata stays in the existing battle map.
 
 ## Persistence and delivery
 
+### Illustrated battlefield atlas
+
+In Battle Map, open «Атлас полей» to search the 240 existing fields by name, number, location, relief or retreat gate. Preview a candidate or set a location, relief and seed for a new field. «Применить к черновику» explicitly replaces the map and keeps the placed fighters. The author can cancel a preview and keep working on the existing draft. The draft then uses the existing save, validation, preview and export commands. The same picker in Combat Lab applies a field to its scenario draft before Start.
+
+The stored field includes heights, obstacles and gates for both sides. Generated objects avoid deployment cells and gates. Older maps keep their existing retreat rules. The preview can show elevations and exports PNG or map JSON. The atlas also exports the filtered collection as a ZIP of editable map JSONs. A saved sandbox names its active map on Start. In battle, the location art, obstacles and two labeled gates appear with the shared painted battle HUD.
+
+Chrome at 1280 × 720 on the isolated local OIDC/PostgreSQL stand verified search by «Мостки перевозчика», applying field 121, saving, reloading, validating and opening its live preview. The filtered ZIP contained 15 distinct Tikhaya Gat maps, and field 121 matched its individual JSON export. Its PNG measured 1672 × 941. The unfiltered ZIP contained all 240 numbered maps in 12 locations. Field 129 imported from that JSON format and the author could undo the import.
+
+In Combat Lab, an out-of-range seed was refused, seed 731 opened as a candidate, and Start continued to name the saved map until the candidate was applied and saved. Validate and Start opened 731. After reload the server returned that seed and only the two cells of each named gate. A command test covered retreat at the gate, rejection on the adjacent open edge and rejection of a blocked gate. The 58 focused tests, client and server type checks, and scoped ESLint passed.
+
+The ordinary-player critic found that creation was hard to discover below the gallery and that early battle images made fighters and gate ownership hard to distinguish. «Создать поле» now appears with the filters. Gates name their companies and the ink fighters have side-colored outlines on atlas maps. All 240 catalogue recipes are checked for distinct elevation layouts and deterministic results. Visual checks covered Tikhaya Gat. Full visual acceptance for the 12 locations is NOT_RUN.
+
 Extend the existing protected Playground scope, not its combat scenario schema.
 Dedicated `playground.map_documents` and `map_receipts` persist authoring work;
 no canonical world tables are writable. Migration 0023 avoids WLC-06's in-flight 0022. Commands serialize revision changes and exact receipts atomically.

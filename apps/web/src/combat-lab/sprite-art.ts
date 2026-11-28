@@ -27,8 +27,8 @@ export function spriteVisibleExtents(art: StaticSpriteArt) {
   return [left, top, left + width, top + height] as const;
 }
 
-export function spriteGeometry(art: StaticSpriteArt) {
-  const factor = spriteScale(art);
+export function spriteGeometry(art: StaticSpriteArt, scale = 1) {
+  const factor = spriteScale(art) * scale;
   const width = art.width * factor;
   const [left, top, right, bottom] = spriteVisibleExtents(art);
   return {

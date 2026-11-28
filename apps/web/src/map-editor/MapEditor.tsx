@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   MapArtifact,
   MapContent,
@@ -11,7 +11,9 @@ import type {
   MapPreview,
 } from '@warwrit/protocol';
 import { BattleEditor } from '../combat-lab/BattleEditor.js';
+import { BattlefieldAtlas } from '../combat-lab/BattlefieldAtlas.js';
 import { BattleView } from '../combat-lab/BattleView.js';
+import { prepareBattleImport } from '../combat-lab/editor-actions.js';
 import { WorldEditor } from './WorldEditor.js';
 import '../playground/playground.css';
 import './map-editor.css';
@@ -65,6 +67,15 @@ function MapAuthoring() {
   const blocked = busy || !!pending || storageFailed;
   const frozen = doc?.status === 'Published';
   const issues = dirty ? [] : (preview?.issues ?? doc?.issues ?? []);
+  const units = content?.kind === 'battle' ? content.battle.units : undefined;
+  const zones = content?.kind === 'battle' ? content.deployment : undefined;
+  const reserved = useMemo(
+    () => [
+      ...(units?.map((unit) => unit.position) ?? []),
+      ...(zones?.flatMap((zone) => zone.hexes) ?? []),
+    ],
+    [units, zones],
+  );
   function select(d: MapDocument | null) {
     setDoc(d);
     setContent(d?.content ?? null);
@@ -355,7 +366,7 @@ function MapAuthoring() {
           Клонировать
         </button>
         <button disabled={!boot || blocked || dirty} onClick={() => importFile.current?.click()}>
-          Импорт artifact v1
+          Импорт JSON
         </button>
         <button
           disabled={blocked || dirty}
@@ -384,10 +395,27 @@ function MapAuthoring() {
             void f
               .text()
               .then((t) => {
-                const artifact = JSON.parse(t) as MapArtifact;
-                return mutate('/import', { commandId: crypto.randomUUID(), artifact });
+                const value: unknown = JSON.parse(t);
+                if (value && typeof value === 'object' && 'tiles' in value) {
+                  if (content?.kind !== 'battle' || frozen || !boot) {
+                    setMessage('Откройте редактируемый черновик боя и повторите импорт карты.');
+                    return;
+                  }
+                  const result = prepareBattleImport(value, 'map', content.battle, boot.catalog);
+                  if (result.status === 'accepted') change({ ...content, battle: result.battle });
+                  setMessage(
+                    result.status === 'accepted'
+                      ? result.notice
+                      : [result.notice, ...result.errors].join(' '),
+                  );
+                  return;
+                }
+                return mutate('/import', {
+                  commandId: crypto.randomUUID(),
+                  artifact: value as MapArtifact,
+                });
               })
-              .catch(() => setMessage('Некорректный JSON artifact.'));
+              .catch(() => setMessage('Не удалось прочитать JSON.'));
           }}
         />
       </div>
@@ -475,6 +503,13 @@ function MapAuthoring() {
             />
           ) : (
             <>
+              <BattlefieldAtlas
+                key={doc.id}
+                map={content.battle.map}
+                reserved={reserved}
+                disabled={blocked || frozen}
+                onApply={(map) => change({ ...content, battle: { ...content.battle, map } })}
+              />
               {boot && (
                 <BattleEditor
                   managed

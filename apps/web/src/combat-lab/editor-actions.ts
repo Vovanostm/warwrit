@@ -124,8 +124,9 @@ export function prepareBattleImport(
     const battle = data as CombatLabBattleConfig;
     return { status: 'accepted', battle, notice: `Бой «${battle.name}» загружен из JSON.` };
   }
-  const map = data as { name: string; tiles: readonly CombatLabTile[] };
-  const next = { ...current, map: { name: map.name, tiles: map.tiles } };
+  const { name, tiles, recipe, exits } = data as CombatLabBattleConfig['map'];
+  const map = { name, tiles, ...(recipe && { recipe }), ...(exits && { exits }) };
+  const next = { ...current, map };
   const battleErrors = validateBattleDraft(next, catalog);
   if (battleErrors.length > 0)
     return {

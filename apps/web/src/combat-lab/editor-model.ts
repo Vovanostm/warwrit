@@ -1,8 +1,11 @@
-import type {
-  CombatLabCatalog,
-  CombatLabHex,
-  CombatLabTile,
-  CombatLabCustomUnit,
+import {
+  isCombatLabExits,
+  isCombatLabFieldRecipe,
+  isCombatLabObstacle,
+  type CombatLabCatalog,
+  type CombatLabHex,
+  type CombatLabTile,
+  type CombatLabCustomUnit,
 } from '@warwrit/protocol';
 
 const EDITOR_MAP_WIDTH = 15;
@@ -43,7 +46,11 @@ export function paintBattleTile(
   patch: TilePatch,
 ): CombatLabTile[] {
   if (!isEditorHex(hex)) return [...tiles];
-  return tiles.map((tile) => (tile.q === hex.q && tile.r === hex.r ? { ...tile, ...patch } : tile));
+  return tiles.map((tile) => {
+    if (tile.q !== hex.q || tile.r !== hex.r) return tile;
+    const { object, ...next } = { ...tile, ...patch };
+    return next.blocked && object ? { ...next, object } : next;
+  });
 }
 
 export function placeBattleUnit(
@@ -89,6 +96,11 @@ function validateTileSurface(rawTile: Record<string, unknown>, tileKey: string):
   }
   if (typeof rawTile['blocked'] !== 'boolean')
     errors.push(`Препятствие ${tileKey}: требуется true или false.`);
+  if (
+    Object.hasOwn(rawTile, 'object') &&
+    (rawTile['blocked'] !== true || !isCombatLabObstacle(rawTile['object']))
+  )
+    errors.push(`Предмет ${tileKey} должен быть известным препятствием.`);
   return errors;
 }
 
@@ -104,8 +116,18 @@ function validateMapContents(name: unknown, tiles: unknown): string[] {
 
   const seen = new Set<string>();
   for (const tile of tiles) {
-    if (!isObject(tile) || !hasExactKeys(tile, ['q', 'r', 'height', 'terrain', 'blocked'])) {
-      errors.push('Каждая клетка должна содержать только q, r, height, terrain и blocked.');
+    if (
+      !isObject(tile) ||
+      !hasExactKeys(tile, [
+        'q',
+        'r',
+        'height',
+        'terrain',
+        'blocked',
+        ...(Object.hasOwn(tile, 'object') ? ['object'] : []),
+      ])
+    ) {
+      errors.push('Проверьте поля клетки: q, r, height, terrain, blocked и необязательный object.');
       continue;
     }
     if (!isEditorHex(tile)) {
@@ -126,10 +148,25 @@ function validateMapContents(name: unknown, tiles: unknown): string[] {
 
 export function validateMapDraft(value: unknown): string[] {
   if (!isObject(value)) return ['Карта должна быть JSON-объектом.'];
-  const errors = hasExactKeys(value, ['version', 'name', 'tiles'])
+  const { version, ...map } = value;
+  const errors = validateMapProperties(map);
+  if (version !== 1) errors.push('Версия карты должна быть 1.');
+  return errors;
+}
+
+function validateMapProperties(value: Record<string, unknown>): string[] {
+  const errors = hasExactKeys(value, [
+    'name',
+    'tiles',
+    ...(Object.hasOwn(value, 'recipe') ? ['recipe'] : []),
+    ...(Object.hasOwn(value, 'exits') ? ['exits'] : []),
+  ])
     ? []
-    : ['Файл карты должен содержать только version, name и tiles.'];
-  if (value['version'] !== 1) errors.push('Версия карты должна быть 1.');
+    : ['Проверьте поля карты: name, tiles и необязательные recipe и exits.'];
+  if (Object.hasOwn(value, 'recipe') && !isCombatLabFieldRecipe(value['recipe']))
+    errors.push('Проверьте место, рельеф и номер карты.');
+  if (Object.hasOwn(value, 'exits') && !isCombatLabExits(value['exits']))
+    errors.push('Выходы должны быть подписаны и находиться на краях своих сторон.');
   return [...errors, ...validateMapContents(value['name'], value['tiles'])];
 }
 
@@ -203,6 +240,14 @@ function validateUnitPosition(
 
 function validateRetreatEdges(rawMap: Record<string, unknown> | null): string[] {
   if (rawMap === null || !Array.isArray(rawMap['tiles'])) return [];
+  if (isCombatLabExits(rawMap['exits'])) {
+    const blocked = blockedMapCells(rawMap);
+    return Object.values(rawMap['exits']).flatMap((gate) =>
+      gate.hexes.some((hex) => blocked.has(key(hex)))
+        ? [`Освободите клетки выхода «${gate.name}».`]
+        : [],
+    );
+  }
   const openEdges = new Set(rawMap['tiles'].filter(isOpenRetreatTile).map((tile) => tile.q));
   return [0, EDITOR_MAP_WIDTH - 1].flatMap((q) =>
     openEdges.has(q) ? [] : [`На краю q=${q} нужна хотя бы одна свободная клетка для отхода.`],
@@ -305,12 +350,7 @@ export function validateBattleDraft(value: unknown, catalog: CombatLabCatalog): 
   }
   const rawMap = isObject(value['map']) ? value['map'] : null;
   if (rawMap === null) errors.push('Не задана карта боя.');
-  else {
-    if (!hasExactKeys(rawMap, ['name', 'tiles'])) {
-      errors.push('Карта боя должна содержать только name и tiles.');
-    }
-    errors.push(...validateMapContents(rawMap['name'], rawMap['tiles']));
-  }
+  else errors.push(...validateMapProperties(rawMap));
 
   if (!Array.isArray(value['units'])) {
     errors.push('Состав боя должен быть списком бойцов.');
