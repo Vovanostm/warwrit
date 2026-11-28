@@ -15,10 +15,15 @@ an empty static reference list alone never makes a file safe to delete.
 
 ## Project normalization plan
 
-**2026-11-28 · Implemented locally** on `codex/project-normalization-plan`
-from `main` at `4a9c3af9`. Open the [roadmap](ROADMAP.md) from the root README,
-then choose the task for its status and next step. The original November 28 plan is recorded in local commit
-`cbb65068`; the WLC-01 registry retains its original classifications and edition.
+**2026-11-28.** [PR #434](https://github.com/Vovanostm/warwrit/pull/434)
+records integration of this cleanup from `main` at `4a9c3af9`. The owner
+authorized review, merge and updating local main for this PR. The author
+reviewed all 26 removed paths, checked the validator's callers and reran
+the workflow fixtures and content validation before publication.
+
+Open the [roadmap](ROADMAP.md) from the root README and choose the task for
+its status and next step. Commit `cbb65068` contains the original November 28
+plan. The WLC-01 registry retains its dated classifications.
 
 ### Implementation record
 

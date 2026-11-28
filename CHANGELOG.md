@@ -10,10 +10,7 @@ requests.
 ## Unreleased
 
 - 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,
-  and routed contributors through the roadmap. [Cleanup results and retained items](docs/engineering/LEGACY_INVENTORY.md#implementation-record). LOCAL.
-
-- 2026-11-28 — Added the [project normalization plan](docs/engineering/LEGACY_INVENTORY.md#project-normalization-plan)
-  with the first documentation fix and checks for retiring evidence, assets, tooling and local output. LOCAL.
+  and routed contributors through the roadmap. [Cleanup results](docs/engineering/LEGACY_INVENTORY.md#implementation-record) · [PR #434](https://github.com/Vovanostm/warwrit/pull/434).
 
 - 2026-11-14, `claude/m1-quest-texts` — Added: eleven M1 quest texts in Russian,
   approved by the owner 2026-11-13 ([texts](docs/wiki/economy-quests/m1-quest-texts.md),
