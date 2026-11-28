@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-11-28 — Fixed: allied swordsmen and unarmed fighters get matching, distinct figures and portraits in the opening campaign battle. [Fighter roster](docs/wiki/battlefield-test-maps.md#разные-портреты-союзников--28-ноября-2026). LOCAL.
+- 2026-11-28 — Fixed: allied swordsmen and unarmed fighters get matching, distinct figures and portraits in the opening campaign battle. [Fighter roster](docs/wiki/battlefield-test-maps.md#разные-портреты-союзников--28-ноября-2026). PUBLISHED (PR439).
 
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
