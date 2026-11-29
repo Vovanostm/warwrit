@@ -13,11 +13,13 @@ def visible_mask(alpha):
     return alpha.point(lambda value: 255 if value > 24 else 0)
 
 
-def grid_draft(sheet, columns, rows, body_height):
+def grid_draft(sheet, columns, rows, body_height, names=None):
     cells = {}
     for row in range(rows):
         for column in range(columns):
-            name = f"row-{row + 1}-column-{column + 1}"
+            name = names[row * columns + column] if names else f"row-{row + 1}-column-{column + 1}"
+            if name == "-":
+                continue
             region = (
                 column * sheet.width // columns, row * sheet.height // rows,
                 (column + 1) * sheet.width // columns, (row + 1) * sheet.height // rows,
@@ -101,7 +103,11 @@ def main():
     mode.add_argument("--check", action="store_true", help="verify packed output without writing")
     mode.add_argument("--suggest-grid", nargs=4, metavar=("SHEET", "COLS", "ROWS", "BODY_HEIGHT"),
                       help="print draft manifest geometry for a regular source sheet")
+    parser.add_argument("--names", nargs="+", metavar="FRAME",
+                        help="name grid cells in row order; use - to skip a cell")
     options = parser.parse_args()
+    if options.names and not options.suggest_grid:
+        parser.error("--names requires --suggest-grid")
     manifest = options.manifest
     output = manifest.parent
     frames_dir = output / "frames"
@@ -112,7 +118,16 @@ def main():
             sheet = transparent_sheet(output / "sources" / filename)
             if not (0 < columns <= sheet.width and 0 < rows <= sheet.height):
                 raise ValueError("grid size must fit the source sheet")
-            draft = grid_draft(sheet, columns, rows, body_height)
+            names = options.names
+            if names:
+                if len(names) != columns * rows:
+                    raise ValueError("--names needs one entry per cell")
+                frames = [name for name in names if name != "-"]
+                if not frames or len(frames) != len(set(frames)):
+                    raise ValueError("--names needs distinct frame names and at least one frame")
+                if not all(name.replace("-", "").isalnum() for name in frames):
+                    raise ValueError("--names accepts only letters, digits and hyphens")
+            draft = grid_draft(sheet, columns, rows, body_height, names)
         except (ValueError, OSError) as error:
             parser.error(str(error))
         print(json.dumps({filename: draft}, indent=2))
@@ -153,7 +168,16 @@ def main():
 
     frames_dir.mkdir(exist_ok=True)
     for name, (frame, _) in packed.items():
-        frame.save(frames_dir / f"{name}.webp", lossless=True, method=6)
+        path = frames_dir / f"{name}.webp"
+        if path.is_file():
+            try:
+                with Image.open(path) as image:
+                    if matches_frame(frame, image.convert("RGBA")):
+                        continue
+            except OSError:
+                # Rebuild a damaged output from the validated source.
+                pass
+        frame.save(path, lossless=True, method=6)
     entries = [
         f"  {json.dumps(name)}: {{\n"
         + ",\n".join(f"    {json.dumps(key)}: {json.dumps(value)}" for key, value in frame.items())

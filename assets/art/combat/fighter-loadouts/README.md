@@ -2,7 +2,7 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Twenty-eight source sheets provide 141 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has three dedicated crossbow poses. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
+Thirty source sheets provide 148 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, hit and dodge reactions, and a fall. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
 
@@ -22,13 +22,21 @@ For a regularly spaced sheet, draft the entries before packing. Supply the filen
 python3 scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadouts/sheets.json --suggest-grid hooded-loadouts-heavy.webp 2 2 480
 ```
 
-The command prints JSON. Rename the cell keys and inspect the proposed boot pivots before adding the entries to `sheets.json`. If a figure crosses a grid line, use a custom rectangle and a foreground sample for that cell.
+The command prints JSON. Pass `--names` to give the cells their runtime frame names in row order. Use `-` for a cell that should stay out of the pack.
+
+```sh
+python3 scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadouts/sheets.json \
+  --suggest-grid braided-crossbow-aim-walk.webp 3 2 492 \
+  --names W08-bow-stride-a W08-bow-stride-b W08-bow-aimed-shot-draw W08-bow-aimed-shot-release - -
+```
+
+Inspect the proposed boot pivots before adding the entries to `sheets.json`. If a figure crosses a grid line, use a custom rectangle and a foreground sample for that cell.
 
 Use `stride-a`, `stride-b` and `fall` for movement and collapse. Assign a standing scale to a crouched or downed pose from a comparable upright drawing. Place its pivot on the ground beneath the body. The same fighter and equipment must appear in every pose.
 
 The packer validates transparency, crop clearance and pivots, then creates lossless WebP frames and the geometry consumed by the game. Asset names use `<skin>-<weapon>-<pose>`. Use the weapon ID from the combat profile. The crossbow profile uses the `bow` ID and gets its own poses through `W08`. The weapon IDs are `sword-shield`, `spear`, `bow`, `raider`, `great-weapon` and `fists`. Use `ready` for the standing figure. The animation can use `windup`, `strike`, `recover`, `draw`, `release`, `hit`, `evade`, `brace` or `rally` when the matching drawing exists. Check a frame and its motion at game scale in Combat Lab → «Анимации бойцов». Check that equipment changes preserve the portrait and that the boots stay on the same ground point.
 
-Append `--check` to verify every stored frame and its geometry against the source sheets without writing output. It reports missing, extra or outdated frames.
+Repacking preserves existing frame files when their visible pixels and alpha match. Append `--check` to verify every stored frame and its geometry against the source sheets without writing output. It reports missing, extra or outdated frames.
 
 For a dedicated offensive technique use `<skin>-<weapon>-<skill>-<pose>`. The shared battle renderer looks for the technique phase when the cue includes its skill ID. An unavailable phase falls back to the normal drawing for that weapon and pose. Combat Lab → «Анимации бойцов» can play each technique and the ordinary attack with the same equipment.
 
@@ -58,11 +66,13 @@ All sheets were generated with ImageGen from the original Warwrit fighter drawin
 
 The ochre swordsman carries his sword and shield through the walk and fall. The blue scout retains her spear. The first ochre sheet supplies the extended stride and fall. A separate close-legged pose supplies the passing stride. The scout sheet supplies all three poses. [Original prompts](prompts.md).
 
-| Sheet                       | Warwrit identity                                             | Original ImageGen output                        |
-| --------------------------- | ------------------------------------------------------------ | ----------------------------------------------- |
-| `ochre-walk-fall.webp`      | [Ochre swordsman](../ink-fighters-2026-10-27/sword.png)      | `exec-57210ef7-9977-4c47-b741-022e4b81c3a6.png` |
-| `ochre-walk-passing.webp`   | [Ochre swordsman](../ink-fighters-2026-10-27/sword.png)      | `exec-d6ac4ac7-43b4-4ead-bc51-c99cf58abae5.png` |
-| `blue-scout-walk-fall.webp` | [Blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) | `exec-03024edc-1623-4614-a5d4-76ecf02801ad.png` |
+| Sheet                             | Warwrit identity                                                        | Original ImageGen output                        |
+| --------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
+| `ochre-walk-fall.webp`            | [Ochre swordsman](../ink-fighters-2026-10-27/sword.png)                 | `exec-57210ef7-9977-4c47-b741-022e4b81c3a6.png` |
+| `ochre-walk-passing.webp`         | [Ochre swordsman](../ink-fighters-2026-10-27/sword.png)                 | `exec-d6ac4ac7-43b4-4ead-bc51-c99cf58abae5.png` |
+| `blue-scout-walk-fall.webp`       | [Blue scout](../ink-fighters-2026-10-29/female-spear-v1.png)            | `exec-03024edc-1623-4614-a5d4-76ecf02801ad.png` |
+| `braided-crossbow-aim-walk.webp`  | [Braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) | `exec-8ddab5a8-0330-4543-8312-e5dee8f57887.png` |
+| `braided-crossbow-reactions.webp` | [Braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) | `exec-44253c08-fee7-48b6-aa24-e03140c92f41.png` |
 
 ## Specialist sheets
 

@@ -1031,6 +1031,22 @@
     "footY": 509,
     "visibleBounds": [4, 4, 411, 507]
   },
+  "W08-bow-aimed-shot-draw": {
+    "width": 422,
+    "height": 412,
+    "bodyHeight": 492,
+    "footX": 171,
+    "footY": 408,
+    "visibleBounds": [4, 4, 414, 404]
+  },
+  "W08-bow-aimed-shot-release": {
+    "width": 393,
+    "height": 399,
+    "bodyHeight": 492,
+    "footX": 167,
+    "footY": 395,
+    "visibleBounds": [4, 4, 385, 391]
+  },
   "W08-bow-draw": {
     "width": 567,
     "height": 700,
@@ -1038,6 +1054,30 @@
     "footX": 198,
     "footY": 694,
     "visibleBounds": [4, 4, 559, 692]
+  },
+  "W08-bow-evade": {
+    "width": 519,
+    "height": 494,
+    "bodyHeight": 610,
+    "footX": 211,
+    "footY": 483,
+    "visibleBounds": [4, 4, 511, 486]
+  },
+  "W08-bow-fall": {
+    "width": 764,
+    "height": 244,
+    "bodyHeight": 610,
+    "footX": 461,
+    "footY": 226,
+    "visibleBounds": [4, 4, 756, 236]
+  },
+  "W08-bow-hit": {
+    "width": 478,
+    "height": 620,
+    "bodyHeight": 610,
+    "footX": 194,
+    "footY": 614,
+    "visibleBounds": [4, 4, 470, 612]
   },
   "W08-bow-recover": {
     "width": 486,
@@ -1054,6 +1094,22 @@
     "footX": 199,
     "footY": 690,
     "visibleBounds": [4, 4, 533, 688]
+  },
+  "W08-bow-stride-a": {
+    "width": 389,
+    "height": 498,
+    "bodyHeight": 492,
+    "footX": 204,
+    "footY": 494,
+    "visibleBounds": [4, 4, 381, 490]
+  },
+  "W08-bow-stride-b": {
+    "width": 282,
+    "height": 506,
+    "bodyHeight": 492,
+    "footX": 104,
+    "footY": 502,
+    "visibleBounds": [4, 4, 274, 498]
   },
   "W09-spear-recover": {
     "width": 391,

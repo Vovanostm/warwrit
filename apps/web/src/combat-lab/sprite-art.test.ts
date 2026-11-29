@@ -199,6 +199,7 @@ it('uses the raised shield, rally and recoil drawings of the ochre sword fighter
 it.each([
   ['W01', 'sword-shield', 'bow'],
   ['W04F', 'spear', 'sword-shield'],
+  ['W08', 'bow', 'spear'],
 ] as const)(
   'preloads the drawn steps and fall for %s with its matching weapon',
   (skin, weapon, other) => {
@@ -211,6 +212,16 @@ it.each([
     }
   },
 );
+
+it('uses the kneeling crossbow drawings for the aimed shot and preloads both phases', () => {
+  const frames = loadoutActionFrames('W08', 'bow');
+  for (const phase of ['draw', 'release'] as const) {
+    const aimed = actionLoadoutArt('W08', 'bow', phase, 'aimed-shot');
+    expect(aimed?.id).toBe(`W08-bow-aimed-shot-${phase}`);
+    expect(frames).toContain(aimed);
+    expect(actionLoadoutArt('W08', 'bow', phase)?.id).toBe(`W08-bow-${phase}`);
+  }
+});
 
 it.each([
   ['W04F', 'spear', 'female-spear-v1.png'],
