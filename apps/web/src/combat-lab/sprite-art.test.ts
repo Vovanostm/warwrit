@@ -317,8 +317,11 @@ it.each([
   expect(actionLoadoutArt(sprite.id, weaponId, 'rally')?.id).toBe(`W08-${weaponId}-rally`);
 });
 
-it('uses the kneeling crossbow drawings for the aimed shot and preloads both phases', () => {
+it('preloads the crossbow guard and both kneeling aimed shot phases', () => {
   const frames = loadoutActionFrames('W08', 'bow');
+  const guard = actionLoadoutArt('W08', 'bow', 'guard');
+  expect(guard?.id).toBe('W08-bow-guard');
+  expect(frames).toContain(guard);
   for (const phase of ['draw', 'release'] as const) {
     const aimed = actionLoadoutArt('W08', 'bow', phase, 'aimed-shot');
     expect(aimed?.id).toBe(`W08-bow-aimed-shot-${phase}`);

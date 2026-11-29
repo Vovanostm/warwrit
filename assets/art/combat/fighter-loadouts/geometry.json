@@ -1295,6 +1295,14 @@
     "footY": 226,
     "visibleBounds": [4, 4, 756, 236]
   },
+  "W08-bow-guard": {
+    "width": 484,
+    "height": 749,
+    "bodyHeight": 741,
+    "footX": 245,
+    "footY": 745,
+    "visibleBounds": [4, 4, 476, 741]
+  },
   "W08-bow-hit": {
     "width": 478,
     "height": 620,
@@ -1976,12 +1984,12 @@
     "visibleBounds": [4, 4, 394, 391]
   },
   "W14-raider-fall": {
-    "width": 640,
-    "height": 319,
-    "bodyHeight": 645,
-    "footX": 374,
-    "footY": 309,
-    "visibleBounds": [4, 4, 632, 311]
+    "width": 742,
+    "height": 314,
+    "bodyHeight": 633,
+    "footX": 446,
+    "footY": 303,
+    "visibleBounds": [4, 4, 734, 306]
   },
   "W14-raider-guard": {
     "width": 358,

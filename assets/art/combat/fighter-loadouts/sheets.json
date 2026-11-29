@@ -358,6 +358,9 @@
     "W14-raider-armor-pressure-strike": [[971, 535, 1536, 1024], [1244, 1007], 480]
   },
   "veteran-axe-fall.webp": {
-    "W14-raider-fall": [[0, 0, 760, 380], [444, 363], 645]
+    "W14-raider-fall": [[0, 0, 760, 380], [455, 360], 633]
+  },
+  "braided-crossbow-guard.webp": {
+    "W08-bow-guard": [[0, 0, 695, 760], [347, 748], 741]
   }
 }

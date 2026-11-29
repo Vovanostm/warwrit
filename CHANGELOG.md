@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-11-29, `codex/fighter-weapon-sprites` — Added: the ginger archer has drawn reactions with bow and spear, the axe-and-shield veteran joins the Combat Lab roster, and the sprite packer drafts named frames from mixed action rows. [Animations and checks](docs/wiki/battlefield-test-maps.md#рыжий-лучник-и-наёмница-с-топором-и-щитом). LOCAL.
+- 2026-11-29, `codex/fighter-weapon-sprites` — Added: the ginger archer has drawn reactions with bow and spear, the crossbow fighter gains a guard stance, the axe-and-shield veteran joins Combat Lab, and the packer drafts named frames from mixed action rows. [Animations and checks](docs/wiki/battlefield-test-maps.md#рыжий-лучник-и-наёмница-с-топором-и-щитом). PUBLISHED (PR445).
 
 - 2026-11-29 — Added: the green-coat mercenary has drawn movement, guard and reactions with both weapons, and dedicated preparation for her sword and spear techniques. [Fighter animations](docs/wiki/battlefield-test-maps.md#шаг-защита-и-реакции-наёмницы). PUBLISHED (PR445).
 

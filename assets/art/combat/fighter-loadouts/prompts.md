@@ -264,8 +264,8 @@ ImageGen, transparent output, 2026-11-29. The archer sheets follow the
 [graphic-novel character reference](../../styles/references/graphic-novel/character.png)
 for linework and matte washes and the [roster axe fighter](../ink-roster-2026-10-27/axe-bald.png)
 for camera and equipment scale. Her face, braid and coat are original to this sheet.
-The attack sheet is the identity reference for her subsequent poses. Only the
-large fall sheet was resampled for the pack.
+The attack sheet is the identity reference for her subsequent poses. The large
+fall and crossbow guard sources were resampled for the pack.
 
 | Source sheet                        | Original output                                 |
 | ----------------------------------- | ----------------------------------------------- |
@@ -273,7 +273,8 @@ large fall sheet was resampled for the pack.
 | `ginger-spear-reactions.webp`       | `exec-8dc4f36b-01d5-48c2-a6fb-3f1e35024c0d.png` |
 | `veteran-axe.webp`                  | `exec-9a0b8f85-b69b-428b-a6d4-51373d9ce590.png` |
 | `veteran-axe-movement.webp`         | `exec-085b5124-c3c0-4f32-9507-f3d22e7480d1.png` |
-| `veteran-axe-fall.webp`             | `exec-dce1c396-c47a-4572-8755-a08311ce5f47.png` |
+| `braided-crossbow-guard.webp`       | `exec-f60bc0ba-a251-41b7-96b0-4db298551865.png` |
+| `veteran-axe-fall.webp`             | `exec-1c3143dd-71ba-48ca-8111-ca392a927f00.png` |
 
 ### Archer defense and spear strides
 
@@ -302,5 +303,14 @@ Use case identity-preserve. Complementary Warwrit video game sprite sheet for th
 ### Axe veteran, fall
 
 ```text
-Use case identity-preserve. One isolated transparent Warwrit video game collapse sprite of the same adult middle-aged female axe fighter with a wrinkled square face and long grey-brown braid in reference. Same deep umber quilted coat with muted brick-red trim, ochre leather shoulder cape, dark trousers, brown boots. A full-length prone body lying on her back slightly turned to side, leaning diagonally across the frame, head toward screen left, boots to the right. She has closed eyes and relaxed limbs. The same readable iron axe rests by her right hand and the same round dark wooden shield is still on the left forearm tipped at a natural low angle against the body, neither hides the head. Preserve the upright model's proportions and clothing, view from the same gently raised elevation as reference. Grounded illustrated medieval graphic novel, dark ink contours with warm matte flat washes and restrained texture. Real alpha transparency across the entire background, one sprite, no floor or shadow, all body parts and gear fully visible, no effects, text, blood, labels, multiple figures or border. Landscape canvas. Generous transparent margins around the figure.
+Use case identity-preserve. One game-scale Warwrit fallen sprite, the exact same middle-aged woman, lined square face, one grey-brown braid, deep umber quilted coat with brick-red cuffs and brown shoulder cape, charcoal trousers and brown boots from the reference. Full figure on her back, nearly horizontal across the frame, head on left and boots right, eyes closed. Mildly elevated three-quarter game camera, restrained ink/flat-wash graphic novel. The same round wooden shield on her left forearm lies tilted along her chest, edge visible, face unobscured. CRITICAL silhouette: her other arm is relaxed but outstretched into the clear foreground left, elbow off the coat, and still holds the wooden haft of the same one-handed bearded axe. Show the entire haft and large distinct steel head beside her left shoulder without overlap with the body, axe head aiming out left and down, its flat broad face exposed to camera, light desaturated iron against a dark thick outline, clear even at 120 pixels across the whole figure. Do not draw the axe tucked under hand or on top of a cuff. The axe, shield, hair and coat belong to the same connected alpha cutout. One isolated landscape transparent sprite, grounded pose, full boots and gear with margins. No background, floor, ground shadow, blood, lines, labels, text or effects. Preserve her proportions, face and clothes exactly.
+```
+
+### Braided crossbow fighter, guard
+
+References are the [original crossbow figure](../ink-roster-2026-10-27/crossbow-braid.png)
+and the [current shooting poses](sources/braided-crossbow.webp).
+
+```text
+Use case identity-preserve. Draw ONE isolated Warwrit game sprite of the exact same adult dark-haired crossbow woman in the references. Exact brown face, single thick black braid, blue-grey quilted sleeveless gambeson over cream rolled sleeves, two bronze clasps, plain leather forearm guards and belt, charcoal trousers, worn brown boots, bolt quiver. Exact same medieval crossbow with one wooden stock and transverse dark steel prod, right facing three-quarter game camera and raised view, matte mature graphic-novel style with same hand-inked contours and soft light. New defensive guard stance intentionally distinct from her ordinary shooting stance and evade: both boots planted wider than shoulders, body upright but knees flexed, torso turned a little toward the camera, elbows tucked in and both hands hold the lowered crossbow diagonally tight across the upper chest with the stock by the left hip and the steel prod at shoulder height. Face uncovered, shoulders braced, eyes looking right. She is NOT firing or ducking; no shield, no other weapons. Crossbow physically faithful to reference, with a single stock clearly visible and transverse limbs; retain simple real wood and matte forged metal. Full figure and complete equipment comfortably inside the canvas with transparent clear edges, one sprite on real alpha background. No background, floor, ground shadow, effects, text, guides or additional figures.
 ```
