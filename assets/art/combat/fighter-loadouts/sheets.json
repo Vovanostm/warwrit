@@ -1,4 +1,14 @@
 {
+  "hooded-bow-and-shield-movement.webp": {
+    "W05F-bow-stride-a": [[0, 0, 512, 512], [255, 494], 477],
+    "W05F-bow-stride-b": [[512, 0, 955, 512], [703, 494], 477],
+    "W05F-sword-shield-stride-a": [[0, 512, 512, 1024], [275, 1008], 477],
+    "W05F-sword-shield-stride-b": [[512, 512, 955, 1024], [714, 1012], 477],
+    "W05F-sword-shield-fall": [[955, 512, 1536, 1024], [1240, 958], 477]
+  },
+  "hooded-bow-fall.webp": {
+    "W05F-bow-fall": [[0, 0, 1774, 887], [867, 773], 1580]
+  },
   "commander-sword.webp": {
     "W10-sword-shield-ready": [[0, 0, 512, 490], [274, 485], 474],
     "W10-sword-shield-windup": [[512, 0, 1024, 520], [736, 480], 474, [765, 235]],

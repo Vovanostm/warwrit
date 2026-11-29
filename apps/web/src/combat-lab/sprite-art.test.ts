@@ -135,6 +135,19 @@ it('keeps the hooded fighter’s portrait and weapon when playing her techniques
   }
 });
 
+it.each(['bow', 'sword-shield'] as const)(
+  'preloads both grounded strides and the fall with the hooded fighter’s %s',
+  (weapon) => {
+    const frames = loadoutActionFrames('W05F', weapon);
+    for (const pose of ['stride-a', 'stride-b', 'fall'] as const) {
+      const drawing = actionLoadoutArt('W05F', weapon, pose);
+      expect(drawing?.id).toBe(`W05F-${weapon}-${pose}`);
+      expect(frames).toContain(drawing);
+    }
+    expect(actionLoadoutArt('W05F', 'spear', 'stride-a')).toBeUndefined();
+  },
+);
+
 it.each([
   ['sword-shield', 'armor-pressure', 'windup', 'strike'],
   ['spear', 'reach-thrust', 'windup', 'strike'],

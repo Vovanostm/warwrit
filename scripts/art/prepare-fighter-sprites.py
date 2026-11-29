@@ -72,7 +72,8 @@ def prepare(sheet, region, pivot, body_height, foreground=None):
     width, height = right - left, bottom - top
     if not (0 <= foot_x <= width and height * 0.85 <= foot_y <= height + 2):
         raise ValueError("boot pivot must lie near the bottom of the sprite")
-    if not (0 < body_height <= sheet.height):
+    # A landscape cutout of a fallen fighter can be shorter than its upright reference.
+    if not (0 < body_height <= max(sheet.size)):
         raise ValueError("standing body height must be measured in source pixels")
     frame = Image.new("RGBA", (width + PADDING * 2, height + PADDING * 2))
     frame.paste(cell.crop(bounds), (PADDING, PADDING))

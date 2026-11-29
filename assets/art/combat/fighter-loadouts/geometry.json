@@ -823,6 +823,14 @@
     "footY": 483,
     "visibleBounds": [4, 4, 383, 481]
   },
+  "W05F-bow-fall": {
+    "width": 1739,
+    "height": 708,
+    "bodyHeight": 1580,
+    "footX": 853,
+    "footY": 663,
+    "visibleBounds": [4, 4, 1731, 700]
+  },
   "W05F-bow-recover": {
     "width": 375,
     "height": 443,
@@ -838,6 +846,22 @@
     "footX": 154,
     "footY": 482,
     "visibleBounds": [4, 4, 357, 480]
+  },
+  "W05F-bow-stride-a": {
+    "width": 418,
+    "height": 485,
+    "bodyHeight": 477,
+    "footX": 209,
+    "footY": 481,
+    "visibleBounds": [4, 4, 410, 477]
+  },
+  "W05F-bow-stride-b": {
+    "width": 271,
+    "height": 485,
+    "bodyHeight": 477,
+    "footX": 104,
+    "footY": 481,
+    "visibleBounds": [4, 4, 263, 477]
   },
   "W05F-fists-ready": {
     "width": 357,
@@ -951,6 +975,14 @@
     "footY": 394,
     "visibleBounds": [4, 4, 471, 391]
   },
+  "W05F-sword-shield-fall": {
+    "width": 532,
+    "height": 290,
+    "bodyHeight": 477,
+    "footX": 259,
+    "footY": 286,
+    "visibleBounds": [4, 4, 524, 282]
+  },
   "W05F-sword-shield-hit": {
     "width": 358,
     "height": 477,
@@ -974,6 +1006,22 @@
     "footX": 209,
     "footY": 491,
     "visibleBounds": [4, 4, 380, 488]
+  },
+  "W05F-sword-shield-stride-a": {
+    "width": 460,
+    "height": 488,
+    "bodyHeight": 477,
+    "footX": 240,
+    "footY": 484,
+    "visibleBounds": [4, 4, 452, 480]
+  },
+  "W05F-sword-shield-stride-b": {
+    "width": 290,
+    "height": 492,
+    "bodyHeight": 477,
+    "footX": 159,
+    "footY": 488,
+    "visibleBounds": [4, 4, 282, 484]
   },
   "W05F-sword-shield-strike": {
     "width": 352,

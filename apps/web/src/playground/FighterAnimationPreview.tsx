@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CombatLabBattleConfig, EncounterMotionCueDto } from '@warwrit/protocol';
 import { BattleView } from '../combat-lab/BattleView.js';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
 import {
+  actionLoadoutArt,
   fighterSkinNames,
   fixedFighter,
   fixedFighters,
@@ -25,6 +26,8 @@ const weapons = {
 } satisfies Record<Weapon, string>;
 const actions = {
   attack: 'Обычная атака',
+  walk: 'Шаг',
+  fall: 'Падение',
   defend: 'Защита',
   'take-hit': 'Попадание по бойцу',
   evade: 'Уклонение от удара',
@@ -45,9 +48,15 @@ const equipment: Partial<Record<Action, readonly Weapon[]>> = {
 const fighter = 'preview-fighter';
 const target = 'preview-target';
 const pool = { current: 80, maximum: 80 };
+const start = { q: 3, r: 5 };
+const destination = { q: start.q + 1, r: start.r };
 
 function cueFor(action: Action): EncounterMotionCueDto {
   switch (action) {
+    case 'walk':
+      return { kind: 'move', unitId: fighter, path: [start, destination] };
+    case 'fall':
+      return { kind: 'fall', unitId: fighter };
     case 'defend':
     case 'shield-brace':
       return { kind: 'gesture', unitId: fighter, targetId: fighter, action };
@@ -73,19 +82,33 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
   const [action, setAction] = useState<Action>('attack');
   const [playback, setPlayback] = useState<{
     readonly revision: number;
-    readonly cue?: EncounterMotionCueDto;
-  }>({ revision: 0 });
+    readonly phase: 'ready' | 'resetting' | 'played';
+  }>({ revision: 0, phase: 'ready' });
   const [selected, setSelected] = useState<string | null>(null);
+  useEffect(() => {
+    if (playback.phase !== 'resetting') return;
+    const frame = requestAnimationFrame(() =>
+      setPlayback({ revision: playback.revision + 1, phase: 'played' }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [playback]);
+
   const specialist = fixedFighter(skin);
-  const incoming = action === 'take-hit' || action === 'evade';
-  const distance = incoming
+  const close = action === 'take-hit' || action === 'evade' || action === 'fall';
+  const distance = close
     ? 1
-    : action === 'rally' || action === 'reach-thrust'
+    : action === 'rally' || action === 'reach-thrust' || action === 'walk'
       ? 2
       : weapon === 'bow'
         ? 3
         : 1;
   const otherSkin = skin === 'W01S' ? 'W01F' : 'W01S';
+  const played = playback.phase === 'played';
+  const fallen = played && action === 'fall';
+  const hasDrawnMotion =
+    action === 'walk'
+      ? !!actionLoadoutArt(skin, weapon, 'stride-a') && !!actionLoadoutArt(skin, weapon, 'stride-b')
+      : !!actionLoadoutArt(skin, weapon, 'fall');
   const view: BattlePresentationView = {
     sceneKey: `animation-preview:${skin}:${weapon}:${distance}:${action === 'rally'}`,
     label: 'Просмотр анимации',
@@ -95,7 +118,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
     controlledUnitIds: [fighter],
     viewerSideKnown: true,
     viewRevision: playback.revision,
-    ...(playback.cue && { motion: [playback.cue] }),
+    ...(played && { motion: [cueFor(action)] }),
     status: 'active',
     round: 1,
     map: { tiles: map.tiles, hexes: map.tiles, blocked: map.tiles.filter((tile) => tile.blocked) },
@@ -108,9 +131,9 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
         weaponId: weapon,
         sideId: 'human',
         visualKind: 'human',
-        status: 'active',
-        position: { q: 3, r: 5 },
-        pools: { health: pool },
+        status: fallen ? 'dead' : 'active',
+        position: played && action === 'walk' ? destination : start,
+        pools: { health: action === 'fall' ? { ...pool, current: fallen ? 0 : 1 } : pool },
       },
       {
         id: target,
@@ -120,7 +143,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
         sideId: action === 'rally' ? 'human' : 'opponent',
         visualKind: 'human',
         status: 'active',
-        position: { q: 3 + distance, r: 5 },
+        position: { q: start.q + distance, r: start.r },
         pools: { health: pool },
       },
     ],
@@ -128,7 +151,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
     activation: { id: 'preview-activation', actorId: fighter },
   };
   const reset = () => {
-    setPlayback({ revision: 0 });
+    setPlayback({ revision: 0, phase: 'ready' });
     setSelected(null);
   };
   return (
@@ -207,12 +230,14 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
         </label>
         <button
           type="button"
-          onClick={() =>
+          disabled={playback.phase === 'resetting'}
+          onClick={() => {
+            const needsReset = played && (action === 'walk' || action === 'fall');
             setPlayback(({ revision }) => ({
               revision: revision + 1,
-              cue: cueFor(action),
-            }))
-          }
+              phase: needsReset ? 'resetting' : 'played',
+            }));
+          }}
         >
           Проиграть анимацию
         </button>
@@ -225,7 +250,13 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           onSelectUnit={setSelected}
           onSelectHex={() => {}}
         >
-          <p>Выберите бойца, оружие и движение для просмотра.</p>
+          <p>
+            {action === 'walk' || action === 'fall'
+              ? hasDrawnMotion
+                ? 'Есть отдельные рисунки для этого движения.'
+                : 'Для этого движения используется обычная стойка бойца.'
+              : 'Выберите бойца, оружие и движение для просмотра.'}
+          </p>
         </BattleView>
       </div>
     </section>
