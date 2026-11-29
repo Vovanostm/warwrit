@@ -174,6 +174,32 @@ it('uses the approved crossbow fighter and authored aiming, release and recovery
   }
 });
 
+it('keeps the commander distinct in a live battle profile and its animation preview', () => {
+  const commander = {
+    id: 'human-6',
+    sideId: 'human',
+    status: 'active',
+    position: { q: 4, r: 8 },
+    pools: {},
+    profileId: 'W10',
+    visualKind: 'human',
+    weaponId: 'sword-shield',
+  } as const;
+  const sprite = spriteForUnit(commander);
+  expect(sprite.id).toBe('W10');
+  expect(sprite.url).toContain('W10-sword-shield-ready.webp');
+  expect(spriteForUnit({ ...commander, fighterSkin: 'W10' })).toEqual(sprite);
+  expect(portraitForUnit(commander).id).toBe('W10');
+  expect(spriteForUnit({ ...commander, weaponId: 'spear' }).id).toMatch(/^W04/);
+  const drawings = loadoutActionFrames(sprite.id, commander.weaponId);
+  for (const pose of ['brace', 'rally', 'hit', 'evade', 'stride-a', 'stride-b', 'fall'] as const) {
+    expect(drawings).toContain(actionLoadoutArt(sprite.id, commander.weaponId, pose));
+  }
+  expect(actionLoadoutArt(sprite.id, commander.weaponId, 'strike', 'armor-pressure')?.url).not.toBe(
+    actionLoadoutArt(sprite.id, commander.weaponId, 'strike')?.url,
+  );
+});
+
 it.each(Object.entries(fixedFighters))(
   'preloads the correct three attack drawings for %s',
   (id, { weapon }) => {

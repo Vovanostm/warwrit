@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-29 — Added: the commander has his own sword-and-shield stance, attack, technique, step, reaction and fall drawings in Combat Lab. [Commander animations and checks](docs/wiki/battlefield-test-maps.md#командир-с-мечом-и-щитом). PUBLISHED (PR445).
+
 - 2026-11-29 — Changed: the campaign HUD distinguishes a partner company’s turn and labels combined allied losses. [Shared hunt and checks](docs/wiki/battlefield-test-maps.md#ход-союзного-отряда). PUBLISHED (PR445).
 
 - 2026-11-29 — Added: the braided crossbow fighter takes drawn steps, falls, recoils, dodges and kneels for an aimed shot. The sprite packer drafts named cells and preserves matching frames. [Crossbow animations and checks](docs/wiki/battlefield-test-maps.md#движения-арбалетчицы). PUBLISHED (PR445).

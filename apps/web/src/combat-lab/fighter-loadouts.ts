@@ -22,6 +22,7 @@ export const fixedFighters = {
   W07: { name: 'Боец с молотом', weapon: 'great-weapon', weaponName: 'Молот' },
   W08: { name: 'Арбалетчица с косой', weapon: 'bow', weaponName: 'Арбалет' },
   W09: { name: 'Алебардщик в шлеме', weapon: 'spear', weaponName: 'Алебарда' },
+  W10: { name: 'Командир в стёганом кафтане', weapon: 'sword-shield', weaponName: 'Меч и щит' },
   W11: { name: 'Седой боец с булавой', weapon: 'sword-shield', weaponName: 'Булава и щит' },
   W12: { name: 'Боец с фальшионом', weapon: 'raider', weaponName: 'Фальшион' },
 } as const satisfies Readonly<Record<string, { name: string; weapon: Weapon; weaponName: string }>>;

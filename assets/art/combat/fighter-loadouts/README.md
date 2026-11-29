@@ -2,7 +2,7 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Thirty source sheets provide 148 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, hit and dodge reactions, and a fall. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
+Thirty-three source sheets provide 160 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, hit and dodge reactions, and a fall. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
 
@@ -42,7 +42,7 @@ For a dedicated offensive technique use `<skin>-<weapon>-<skill>-<pose>`. The sh
 
 ## Source sheets
 
-All sheets were generated with ImageGen from the original Warwrit fighter drawings on 2026-11-28. The source WebPs preserve the visible pixels and generated alpha. [Original prompts](prompts.md).
+The sheets were generated with ImageGen from the original Warwrit fighter drawings on 2026-11-28–29. The source WebPs preserve the visible pixels and generated alpha. [Original prompts](prompts.md).
 
 | Sheet                        | Original ImageGen output                        |
 | ---------------------------- | ----------------------------------------------- |
@@ -61,6 +61,8 @@ All sheets were generated with ImageGen from the original Warwrit fighter drawin
 | `hooded-loadouts-heavy.webp` | `exec-ccb1808f-52e3-4ce8-af88-73cb91c59d42.png` |
 | `hooded-techniques.webp`     | `exec-864a2d15-1116-42b6-b72e-3598a4d582fb.png` |
 | `hooded-reactions.webp`      | `exec-cd8adbe0-3c9d-4edb-a244-1ba7aefef6a2.png` |
+
+The [commander](../stage1-2026-10-09/roster/w10/sprite.png) keeps his grey-streaked hair, quilted coat and original portrait. The new battle stance and action frames add a round shield to match the existing sword-and-shield profile. `commander-sword.webp` covers stance, anticipation, strike, brace, rally and hit. `commander-movement.webp` covers recovery, two strides, fall and evasion. `commander-armored-strike.webp` provides the heavy armor strike. [Commander references and prompts](prompts.md#commander-sword-and-shield).
 
 ## Human movement sheets
 

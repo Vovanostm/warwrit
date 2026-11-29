@@ -1135,6 +1135,102 @@
     "footY": 438,
     "visibleBounds": [4, 4, 444, 436]
   },
+  "W10-sword-shield-armor-pressure-strike": {
+    "width": 1111,
+    "height": 941,
+    "bodyHeight": 990,
+    "footX": 372,
+    "footY": 937,
+    "visibleBounds": [4, 4, 1103, 933]
+  },
+  "W10-sword-shield-brace": {
+    "width": 338,
+    "height": 431,
+    "bodyHeight": 474,
+    "footX": 176,
+    "footY": 427,
+    "visibleBounds": [4, 4, 330, 423]
+  },
+  "W10-sword-shield-evade": {
+    "width": 353,
+    "height": 436,
+    "bodyHeight": 454,
+    "footX": 176,
+    "footY": 432,
+    "visibleBounds": [4, 4, 345, 428]
+  },
+  "W10-sword-shield-fall": {
+    "width": 449,
+    "height": 245,
+    "bodyHeight": 454,
+    "footX": 191,
+    "footY": 241,
+    "visibleBounds": [4, 4, 441, 237]
+  },
+  "W10-sword-shield-hit": {
+    "width": 293,
+    "height": 460,
+    "bodyHeight": 474,
+    "footX": 147,
+    "footY": 456,
+    "visibleBounds": [4, 4, 285, 452]
+  },
+  "W10-sword-shield-rally": {
+    "width": 419,
+    "height": 516,
+    "bodyHeight": 474,
+    "footX": 169,
+    "footY": 512,
+    "visibleBounds": [4, 4, 411, 508]
+  },
+  "W10-sword-shield-ready": {
+    "width": 242,
+    "height": 482,
+    "bodyHeight": 474,
+    "footX": 119,
+    "footY": 478,
+    "visibleBounds": [4, 4, 234, 474]
+  },
+  "W10-sword-shield-recover": {
+    "width": 335,
+    "height": 450,
+    "bodyHeight": 454,
+    "footX": 195,
+    "footY": 446,
+    "visibleBounds": [4, 4, 327, 442]
+  },
+  "W10-sword-shield-stride-a": {
+    "width": 362,
+    "height": 450,
+    "bodyHeight": 454,
+    "footX": 181,
+    "footY": 446,
+    "visibleBounds": [4, 4, 354, 442]
+  },
+  "W10-sword-shield-stride-b": {
+    "width": 200,
+    "height": 460,
+    "bodyHeight": 454,
+    "footX": 84,
+    "footY": 456,
+    "visibleBounds": [4, 4, 192, 452]
+  },
+  "W10-sword-shield-strike": {
+    "width": 443,
+    "height": 445,
+    "bodyHeight": 474,
+    "footX": 159,
+    "footY": 441,
+    "visibleBounds": [4, 4, 435, 437]
+  },
+  "W10-sword-shield-windup": {
+    "width": 312,
+    "height": 464,
+    "bodyHeight": 474,
+    "footX": 152,
+    "footY": 460,
+    "visibleBounds": [4, 4, 304, 456]
+  },
   "W11-sword-shield-recover": {
     "width": 373,
     "height": 470,

@@ -1,4 +1,22 @@
 {
+  "commander-sword.webp": {
+    "W10-sword-shield-ready": [[0, 0, 512, 490], [274, 485], 474],
+    "W10-sword-shield-windup": [[512, 0, 1024, 520], [736, 480], 474, [765, 235]],
+    "W10-sword-shield-strike": [[1024, 0, 1536, 490], [1228, 480], 474],
+    "W10-sword-shield-brace": [[0, 490, 512, 1024], [273, 1006], 474],
+    "W10-sword-shield-rally": [[512, 490, 1024, 1024], [731, 1009], 474],
+    "W10-sword-shield-hit": [[1024, 490, 1536, 1024], [1258, 1002], 474]
+  },
+  "commander-movement.webp": {
+    "W10-sword-shield-recover": [[0, 0, 512, 512], [255, 488], 454],
+    "W10-sword-shield-stride-a": [[512, 0, 1024, 512], [768, 476], 454],
+    "W10-sword-shield-stride-b": [[1024, 0, 1536, 512], [1254, 490], 454],
+    "W10-sword-shield-fall": [[0, 512, 512, 1024], [236, 940], 454],
+    "W10-sword-shield-evade": [[512, 512, 1024, 1024], [760, 984], 454]
+  },
+  "commander-armored-strike.webp": {
+    "W10-sword-shield-armor-pressure-strike": [[0, 0, 1147, 1371], [390, 1164], 990]
+  },
   "ochre-light.webp": {
     "W01-bow-ready": [[0, 0, 502, 495], [234, 474], 458],
     "W01-bow-draw": [[0, 495, 502, 1024], [216, 986], 458],

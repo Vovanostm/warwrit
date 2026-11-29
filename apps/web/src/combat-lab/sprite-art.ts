@@ -99,6 +99,18 @@ const art = {
     footY: 1190.5,
     visibleBounds: [135, 152, 929, 1092],
   },
+  W10: {
+    url: new URL(
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/w10/sprite.png',
+      import.meta.url,
+    ).href,
+    width: 1254,
+    height: 1254,
+    bodyHeight: 904,
+    footX: 614,
+    footY: 955,
+    visibleBounds: [289, 51, 816, 911],
+  },
   B001: {
     facing: 'LEFT',
     url: new URL('../../../../assets/art/m1/battle/unit-wolf.png', import.meta.url).href,
@@ -273,6 +285,10 @@ const UNKNOWN_COMBATANT: StaticSpriteArt = {
 export function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
   if (unit.visualKind === 'unknown' || unit.visualKind === 'creature') return undefined;
   if (unit.fighterSkin) return unit.fighterSkin;
+  if (unit.profileId === 'W10')
+    return unit.sex !== 'female' && (!unit.weaponId || unit.weaponId === 'sword-shield')
+      ? 'W10'
+      : undefined;
   const id = unit.profileId && inkSpriteId(unit.profileId, unit.id, unit.sex);
   return id && isLoadoutFighter(id) ? id : undefined;
 }
@@ -298,7 +314,8 @@ export function spriteForUnit(unit: Unit): StaticSpriteArt {
     return UNKNOWN_COMBATANT;
   const skin = fighterSkinForUnit(unit);
   if (skin) {
-    const equipped = unit.weaponId && readyLoadoutArt(skin, unit.weaponId);
+    const weapon = unit.weaponId ?? (skin === 'W10' ? 'sword-shield' : undefined);
+    const equipped = weapon && readyLoadoutArt(skin, weapon);
     return equipped ?? { id: skin, ...art[skin] };
   }
   if (unit.weaponId === 'fists') return unit.sex === 'female' ? UNKNOWN_COMBATANT : UNARMED_W01;
