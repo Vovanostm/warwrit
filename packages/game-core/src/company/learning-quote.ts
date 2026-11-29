@@ -44,6 +44,27 @@ function ratio(value: ExactBps) {
   return { numerator, denominator };
 }
 
+/** The maximum whole lesson ticks covered by the accessible budget. */
+export function quoteCourseTime(input: {
+  readonly maxTicks: bigint;
+  readonly budgetLimitQ: bigint;
+  readonly spendableCashQ: bigint;
+  readonly baseCostQPerDay: bigint;
+  readonly trainingCostBps: ExactBps;
+}) {
+  const authorizedBudgetQ = min(input.budgetLimitQ, input.spendableCashQ);
+  const rate = ratio(input.trainingCostBps);
+  const numerator = input.baseCostQPerDay * rate.numerator;
+  const denominator = rate.denominator * BigInt(COMPANY_RULES.ticksPerDay);
+  const maxTicks = min(input.maxTicks, (authorizedBudgetQ * denominator) / numerator);
+  return {
+    authorizedBudgetQ: moneyQ(authorizedBudgetQ.toString()),
+    maxTicks,
+    maximumChargeQ: moneyQ(ceilDiv(maxTicks * numerator, denominator).toString()),
+    costQPerDay: { numerator: numerator.toString(), denominator: rate.denominator.toString() },
+  };
+}
+
 /** C03 only: detached finite quote; no interval, debit, task state or StartLearning activation. */
 export function quoteLearningTask(
   root: MaterializedCompanyState,
@@ -113,19 +134,21 @@ export function quoteLearningTask(
         sameLocation(recipient.location, source.location),
       'CONTACT_OR_ACCESS_REQUIRED',
     );
-    const authorized = min(BigInt(p.maxBudgetQ), spendableQ(root.finance, payer.walletId));
-    requireEconomy(BigInt(p.maxBudgetQ) > 0n && authorized > 0n, 'UNPAID_OBLIGATIONS');
-    const cost = ratio(coefficients.task.trainingCostBps);
-    const rate = BigInt(source.costQPerDay) * cost.numerator;
-    const affordable = (authorized * BigInt(COMPANY_RULES.ticksPerDay) * cost.denominator) / rate;
-    maxTicks = min(requested, BigInt(source.maxTicks), affordable);
+    const priced = quoteCourseTime({
+      maxTicks: min(requested, BigInt(source.maxTicks)),
+      budgetLimitQ: BigInt(p.maxBudgetQ),
+      spendableCashQ: spendableQ(root.finance, payer.walletId),
+      baseCostQPerDay: BigInt(source.costQPerDay),
+      trainingCostBps: coefficients.task.trainingCostBps,
+    });
+    maxTicks = priced.maxTicks;
     requireEconomy(maxTicks > 0n, 'UNPAID_OBLIGATIONS');
     funding = {
       poolId: source.poolId,
       walletId: payer.walletId,
       providerWalletId: source.providerWalletId,
-      authorizedBudgetQ: moneyQ(authorized.toString()),
-      costQPerDay: { numerator: rate.toString(), denominator: cost.denominator.toString() },
+      authorizedBudgetQ: priced.authorizedBudgetQ,
+      costQPerDay: priced.costQPerDay,
     };
   } else {
     requireEconomy(

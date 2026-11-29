@@ -236,6 +236,55 @@ it.each([
   else expect(container?.textContent).not.toContain('Клинки · уровень');
 });
 
+it('shows a shorter affordable course before enrollment and its budget-limited result', async () => {
+  const learner = (ticks: string, maximumChargeQ: string) => ({
+    characterId: 'character-one',
+    currentLevel: 1,
+    resourceIds: ['blade-one'],
+    tuition: { ticks, maximumChargeQ },
+  });
+  let finished = false;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/company/commands')) {
+      finished = true;
+      return Response.json({
+        commandId: JSON.parse(String(init?.body)).commandId,
+        ok: true,
+        publicRevision: '19',
+      });
+    }
+    return Response.json(
+      finished
+        ? offer({
+            availableCashQ: '0',
+            learners: [learner('0', '0')],
+            progress: {
+              taskId: 'task-course-budget',
+              learnerId: 'character-one',
+              outcome: 'BUDGET_LIMIT',
+              acceptedTicks: '1600',
+              plannedTicks: '1600',
+              remainingTicks: '0',
+              chargedQ: '8000000',
+              skillLevels: { before: 1, after: 2 },
+            },
+          })
+        : offer({ availableCashQ: '8000000', learners: [learner('1600', '8000000')] }),
+    );
+  });
+  await mount();
+  expect(container?.textContent).toContain('В походной казне доступно 8 кр.');
+  expect(container?.textContent).toContain('Доступно 1,6 игрового дня · до 8 кр.');
+  expect(button('Начать обучение').disabled).toBe(false);
+
+  await act(async () => button('Начать обучение').click());
+  expect(container?.textContent).toContain('пройдено 1,6 из 1,6 игрового дня');
+  expect(container?.textContent).toContain('Уплачено 8 кр.');
+  expect(container?.textContent).toContain('Гордей провёл все занятия, на которые хватило денег.');
+  expect(button('Начать обучение').disabled).toBe(true);
+  expect(button('Обновить условия').disabled).toBe(false);
+});
+
 it('keeps and retries the exact pending command after an unknown server outcome and remount', async () => {
   const bodies: string[] = [];
   let commands = 0;

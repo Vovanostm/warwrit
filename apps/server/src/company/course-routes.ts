@@ -3,8 +3,11 @@ import {
   canonicalJson,
   canPerform,
   companySourceKey,
+  evaluatePerkEffects,
+  quoteCourseTime,
   readSkillProgress,
   skillLevel,
+  spendableQ,
 } from '@warwrit/game-core';
 import type { CompanyCourseResponseDto } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
@@ -23,9 +26,11 @@ import {
   KAMENNY_BROD_GUARD_COURSE,
   prepareCourseAdvance,
   courseAdvanceCommand,
+  coursePayer,
   courseResourceIds,
 } from './courses.js';
 import { localCompanyContacts } from './recruitment.js';
+import { locateCarriedCompanyPurse, readCarriedSupplyPurse } from './supplies.js';
 
 export function registerCompanyCourseRoutes(
   app: FastifyInstance,
@@ -61,7 +66,14 @@ export function registerCompanyCourseRoutes(
           const advanced = await advanceCourseToClock(transaction, state, clock.tick);
           if (advanced) state = advanced;
         }
-        return courseView(state, companyId, local);
+        if (!local) return courseView(state, companyId, false);
+        const carriedPurse = await readCarriedSupplyPurse(
+          transaction,
+          worldId,
+          companyId,
+          accountId,
+        );
+        return courseView(locateCarriedCompanyPurse(state, carriedPurse), companyId, true);
       });
       return result === null ? reply.code(403).send({ error: 'company required' }) : result;
     },
@@ -143,8 +155,11 @@ function courseView(
       : undefined;
   const visibleTask = active ?? lastTask;
   const resources = courseResourceIds(state);
+  const payer = local ? coursePayer(state, companyId) : undefined;
+  const availableCashQ = payer && spendableQ(state.economy.finance, payer.wallet.walletId);
+  const physical = state.economy.physical;
   const learners =
-    !local || active || otherLearning || resources.length === 0
+    !local || active || otherLearning || !physical || resources.length === 0
       ? []
       : state.economy.lifecycle.characters.flatMap((character) => {
           const characterId = character.identity.characterId;
@@ -167,7 +182,36 @@ function courseView(
           const currentProgress = skill === undefined ? 0 : readSkillProgress(skill);
           const currentLevel =
             typeof currentProgress === 'number' ? currentProgress : skillLevel(currentProgress);
-          return [{ characterId, currentLevel, resourceIds: resources }];
+          const priced =
+            availableCashQ === undefined
+              ? undefined
+              : quoteCourseTime({
+                  maxTicks: BigInt(KAMENNY_BROD_GUARD_COURSE.durationTicks),
+                  budgetLimitQ: BigInt(KAMENNY_BROD_GUARD_COURSE.maxBudgetQ),
+                  spendableCashQ: availableCashQ,
+                  baseCostQPerDay: BigInt(KAMENNY_BROD_GUARD_COURSE.costQPerDay),
+                  trainingCostBps: evaluatePerkEffects(
+                    { ...state.economy, physical },
+                    {
+                      kind: 'CHARACTER',
+                      characterId,
+                      task: 'TRAINING',
+                    },
+                  ).task.trainingCostBps,
+                });
+          return [
+            {
+              characterId,
+              currentLevel,
+              resourceIds: resources,
+              ...(priced && {
+                tuition: {
+                  ticks: priced.maxTicks.toString(),
+                  maximumChargeQ: priced.maximumChargeQ,
+                },
+              }),
+            },
+          ];
         });
   return {
     course: {
@@ -177,6 +221,7 @@ function courseView(
       skillId: KAMENNY_BROD_GUARD_COURSE.skillId,
       durationTicks: KAMENNY_BROD_GUARD_COURSE.durationTicks,
       costQPerDay: KAMENNY_BROD_GUARD_COURSE.costQPerDay,
+      ...(availableCashQ !== undefined && { availableCashQ: availableCashQ.toString() }),
       status: active
         ? 'IN_PROGRESS'
         : completed
@@ -206,12 +251,16 @@ function courseView(
                   ? 'ACTIVE'
                   : visibleTask === completed
                     ? 'COMPLETE'
-                    : visibleTask.stop?.payload.reason === 'PLAYER'
-                      ? 'STOPPED'
-                      : 'INTERRUPTED',
+                    : visibleTask.terminal?.kind === 'QUOTE_LIMIT' ||
+                        visibleTask.terminal?.kind === 'FUNDING_SHORTFALL'
+                      ? 'BUDGET_LIMIT'
+                      : visibleTask.stop?.payload.reason === 'PLAYER'
+                        ? 'STOPPED'
+                        : 'INTERRUPTED',
               acceptedTicks: visibleTask.completedTicks,
+              plannedTicks: visibleTask.start.quote.maxTicks,
               remainingTicks: (
-                BigInt(KAMENNY_BROD_GUARD_COURSE.durationTicks) - BigInt(visibleTask.completedTicks)
+                BigInt(visibleTask.start.quote.maxTicks) - BigInt(visibleTask.completedTicks)
               ).toString(),
               chargedQ: (state.economy.finance.learningEffects ?? [])
                 .filter((effect) => effect.taskId === visibleTask.start.taskId)

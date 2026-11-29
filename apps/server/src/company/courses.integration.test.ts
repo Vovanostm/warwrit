@@ -37,13 +37,17 @@ describe('local guard course (PostgreSQL)', () => {
       const worldId = randomUUID();
       const companyA = randomUUID();
       const companyB = randomUUID();
+      const companyC = randomUUID();
       const accountA = randomUUID();
       const accountB = randomUUID();
+      const accountC = randomUUID();
       const sessionA = randomUUID();
       const sessionB = randomUUID();
+      const sessionC = randomUUID();
       const issuer = `course-test-${randomUUID()}`;
       const seededA = courseCompanyState(worldId, companyA);
       const seededB = courseCompanyState(worldId, companyB, 1);
+      const seededC = courseCompanyState(worldId, companyC, 1, '8000000');
       const config = loadServerConfig({
         DATABASE_URL: connectionString,
         OIDC_ISSUER: 'http://127.0.0.1:5557/dex',
@@ -65,6 +69,7 @@ describe('local guard course (PostgreSQL)', () => {
         .values([
           { id: accountA, issuer, subject: 'course-a' },
           { id: accountB, issuer, subject: 'course-b' },
+          { id: accountC, issuer, subject: 'course-c' },
         ])
         .execute();
       await database
@@ -78,6 +83,11 @@ describe('local guard course (PostgreSQL)', () => {
           {
             token_digest: createHash('sha256').update(sessionB).digest(),
             account_id: accountB,
+            expires_at: new Date(Date.now() + 60_000),
+          },
+          {
+            token_digest: createHash('sha256').update(sessionC).digest(),
+            account_id: accountC,
             expires_at: new Date(Date.now() + 60_000),
           },
         ])
@@ -94,6 +104,7 @@ describe('local guard course (PostgreSQL)', () => {
       for (const [companyId, accountId, state] of [
         [companyA, accountA, seededA],
         [companyB, accountB, seededB],
+        [companyC, accountC, seededC],
       ] as const) {
         const lifecycle = state.economy.lifecycle;
         await database
@@ -131,6 +142,7 @@ describe('local guard course (PostgreSQL)', () => {
         expect(offerA.course.status).toBe('AVAILABLE');
         expect(offerA.course.learners).not.toHaveLength(0);
         const firstLearner = offerA.course.learners[0]!;
+        expect(firstLearner.tuition).toEqual({ ticks: '3000', maximumChargeQ: '15000000' });
         const startA = await startCourse(app, sessionA, companyA, seededA, firstLearner);
         expect(startA.statusCode, startA.body).toBe(200);
 
@@ -149,6 +161,16 @@ describe('local guard course (PostgreSQL)', () => {
         expect(startB.statusCode, startB.body).toBe(200);
         const activeB = await courseOffer(app, sessionB, companyB);
         expect(activeB.course.status).toBe('IN_PROGRESS');
+        const offerC = await courseOffer(app, sessionC, companyC);
+        expect(offerC.course.availableCashQ).toBe('8000000');
+        const learnerC = offerC.course.learners[0]!;
+        expect(learnerC.tuition).toEqual({ ticks: '1600', maximumChargeQ: '8000000' });
+        const startC = await startCourse(app, sessionC, companyC, seededC, learnerC);
+        expect(startC.statusCode, startC.body).toBe(200);
+        expect((await courseOffer(app, sessionC, companyC)).course.progress).toMatchObject({
+          plannedTicks: '1600',
+          remainingTicks: '1600',
+        });
 
         await database
           .updateTable('world_campaign_clocks')
@@ -286,6 +308,17 @@ describe('local guard course (PostgreSQL)', () => {
         const after = skillLevel(learner.skills['blades']!);
         expect(after).toBeGreaterThan(1);
         expect(completed.course.progress?.skillLevels).toEqual({ before: 1, after });
+        const funded = await courseOffer(app, sessionC, companyC);
+        expect(funded.course.availableCashQ).toBe('0');
+        expect(funded.course.progress).toMatchObject({
+          outcome: 'BUDGET_LIMIT',
+          plannedTicks: '1600',
+          acceptedTicks: '1600',
+          remainingTicks: '0',
+          chargedQ: '8000000',
+        });
+        expect(funded.course.learners[0]?.tuition).toEqual({ ticks: '0', maximumChargeQ: '0' });
+        expect((await courseOffer(app, sessionC, companyC)).course).toEqual(funded.course);
 
         // A later skill increase belongs to the roster, not this course.
         await database
@@ -334,6 +367,7 @@ function courseCompanyState(
   worldId: string,
   companyId: string,
   leaderBladesLevel = 0,
+  cashQ = '20000000',
 ): CompanyCombatAggregateState {
   const fixture = createCompanyCombatAggregateFixture().state;
   const idsReplaced = JSON.parse(
@@ -369,7 +403,7 @@ function courseCompanyState(
         wallets: idsReplaced.economy.finance.wallets.map((wallet) => ({
           ...wallet,
           location,
-          ...(wallet.walletId === 'purse' ? { cashQ: moneyQ('20000000') } : {}),
+          ...(wallet.walletId === 'purse' ? { cashQ: moneyQ(cashQ) } : {}),
         })),
       },
       physical: {

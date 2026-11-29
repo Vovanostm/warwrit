@@ -119,7 +119,7 @@ export function ordinaryCommandIntent(
           },
           resourceIds: [...request.payload.resourceIds],
           budgetPoolId: 'local',
-          maxBudgetQ: '15000000',
+          maxBudgetQ: KAMENNY_BROD_GUARD_COURSE.maxBudgetQ,
         },
       };
     case 'StopLearning':

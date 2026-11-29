@@ -138,6 +138,8 @@ export function CoursePanel(props: {
   const activeLearnerId = learnerId || course?.learners[0]?.characterId || '';
   const activeLearner = course?.learners.find((entry) => entry.characterId === activeLearnerId);
   const resources = activeLearner?.resourceIds ?? [];
+  const tuition = activeLearner?.tuition;
+  const cannotAfford = tuition?.ticks === '0';
 
   async function command(request?: CourseCommand) {
     if (lock.current) return;
@@ -192,7 +194,8 @@ export function CoursePanel(props: {
   }
 
   function start() {
-    if (!course || !activeLearner || selectedResources.length === 0 || pending) return;
+    if (!course || !activeLearner || selectedResources.length === 0 || pending || cannotAfford)
+      return;
     void command({
       schemaVersion: 2,
       commandId: crypto.randomUUID(),
@@ -220,6 +223,7 @@ export function CoursePanel(props: {
   const durationDays = course ? BigInt(course.durationTicks) / 1000n : 0n;
   const totalCostQ = course ? (BigInt(course.costQPerDay) * durationDays).toString() : '0';
   const skillLevels = course?.progress?.skillLevels;
+  const plannedTicks = course?.progress?.plannedTicks ?? course?.durationTicks ?? '0';
 
   return (
     <section className="panel course-panel" aria-label="Обучение в караульне">
@@ -254,8 +258,8 @@ export function CoursePanel(props: {
             <div className="course-panel-progress">
               <p>
                 Ученик: {characterName(props.company, course.progress.learnerId)} · пройдено{' '}
-                {formatGameDays(course.progress.acceptedTicks)} из{' '}
-                {formatGameDays(course.durationTicks)} игровых дней.
+                {formatGameDays(course.progress.acceptedTicks)} из {formatGameDays(plannedTicks)}{' '}
+                {gameDayUnit(plannedTicks, true)}.
               </p>
               <p>
                 {course.status === 'IN_PROGRESS' && (
@@ -276,6 +280,9 @@ export function CoursePanel(props: {
               )}
               {course.progress.outcome === 'STOPPED' && <p>Обучение остановлено.</p>}
               {course.progress.outcome === 'INTERRUPTED' && <p>Обучение прервано.</p>}
+              {course.progress.outcome === 'BUDGET_LIMIT' && (
+                <p>Гордей провёл все занятия, на которые хватило денег.</p>
+              )}
               {course.status === 'IN_PROGRESS' && (
                 <>
                   <button
@@ -330,6 +337,20 @@ export function CoursePanel(props: {
                       ))}
                     </select>
                   </label>
+                  {course.availableCashQ !== undefined && (
+                    <p className="course-panel-terms">
+                      В походной казне доступно {formatCrowns(course.availableCashQ)} кр.
+                    </p>
+                  )}
+                  {tuition &&
+                    (tuition.ticks !== course.durationTicks ||
+                      tuition.maximumChargeQ !== totalCostQ) && (
+                      <p className="course-panel-terms">
+                        {cannotAfford
+                          ? 'На занятия пока не хватает денег.'
+                          : `Доступно ${formatGameDays(tuition.ticks)} ${gameDayUnit(tuition.ticks)} · до ${formatCrowns(tuition.maximumChargeQ)} кр.`}
+                      </p>
+                    )}
                   <fieldset disabled={busy || Boolean(pending) || !activeLearner}>
                     <legend>Предметы для занятий</legend>
                     {resources.map((resourceId) => (
@@ -353,12 +374,26 @@ export function CoursePanel(props: {
                     type="button"
                     className="action"
                     disabled={
-                      busy || Boolean(pending) || !activeLearner || selectedResources.length === 0
+                      busy ||
+                      Boolean(pending) ||
+                      !activeLearner ||
+                      selectedResources.length === 0 ||
+                      cannotAfford
                     }
                     onClick={start}
                   >
                     {busy ? 'Отправляем приказ…' : 'Начать обучение'}
                   </button>
+                  {cannotAfford && (
+                    <button
+                      type="button"
+                      className="action action-quiet"
+                      disabled={busy || Boolean(pending)}
+                      onClick={() => setQuoteRetry((value) => value + 1)}
+                    >
+                      Обновить условия
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -408,10 +443,16 @@ function readCourseResponse(value: unknown): CourseView | undefined {
       !learner['resourceIds'].every(isCompanyEntityId)
     )
       return undefined;
+    const tuition = learner['tuition'];
+    const validTuition =
+      record(tuition) && revision(tuition['ticks']) && amount(tuition['maximumChargeQ'])
+        ? { ticks: tuition['ticks'], maximumChargeQ: tuition['maximumChargeQ'] }
+        : undefined;
     learners.push({
       characterId: learner['characterId'],
       currentLevel: learner['currentLevel'] as number,
       resourceIds: learner['resourceIds'],
+      ...(validTuition && { tuition: validTuition }),
     });
   }
   const reason = course['unavailableReason'];
@@ -447,11 +488,13 @@ function readCourseResponse(value: unknown): CourseView | undefined {
       taskId: value['taskId'],
       learnerId: value['learnerId'],
       acceptedTicks: value['acceptedTicks'],
+      ...(revision(value['plannedTicks']) && { plannedTicks: value['plannedTicks'] }),
       remainingTicks: value['remainingTicks'],
       chargedQ: value['chargedQ'],
       ...(skillLevels && { skillLevels }),
       ...(value['outcome'] === 'ACTIVE' ||
       value['outcome'] === 'COMPLETE' ||
+      value['outcome'] === 'BUDGET_LIMIT' ||
       value['outcome'] === 'STOPPED' ||
       value['outcome'] === 'INTERRUPTED'
         ? { outcome: value['outcome'] }
@@ -465,6 +508,7 @@ function readCourseResponse(value: unknown): CourseView | undefined {
     skillId: course['skillId'],
     durationTicks: course['durationTicks'],
     costQPerDay: course['costQPerDay'],
+    ...(amount(course['availableCashQ']) && { availableCashQ: course['availableCashQ'] }),
     status: course['status'] as CourseView['status'],
     ...(reason === undefined
       ? {}
@@ -557,15 +601,16 @@ function skillName(skillId: string): string {
   return skillId === 'blades' ? 'Клинки' : skillId;
 }
 function formatGameDays(ticks: string): string {
-  const scaled = (BigInt(ticks) * 100n) / 1000n;
-  const whole = scaled / 100n;
-  const fraction = (scaled % 100n).toString().padStart(2, '0').replace(/0+$/u, '');
+  const elapsedTicks = BigInt(ticks);
+  const whole = elapsedTicks / 1000n;
+  const fraction = (elapsedTicks % 1000n).toString().padStart(3, '0').replace(/0+$/u, '');
   return `${whole}${fraction ? `,${fraction}` : ''}`;
 }
-function gameDayUnit(ticks: string): string {
-  const hundredths = (BigInt(ticks) * 100n) / 1000n;
-  if (hundredths % 100n !== 0n) return 'игрового дня';
-  const days = Number(hundredths / 100n);
+function gameDayUnit(ticks: string, afterOf = false): string {
+  const elapsedTicks = BigInt(ticks);
+  if (elapsedTicks % 1000n !== 0n) return 'игрового дня';
+  if (afterOf) return 'игровых дней';
+  const days = Number((elapsedTicks / 1000n) % 100n);
   const lastTwo = days % 100;
   const last = days % 10;
   if (lastTwo >= 11 && lastTwo <= 14) return 'игровых дней';

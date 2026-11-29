@@ -401,6 +401,8 @@ export interface CompanyCourseResponseDto {
     readonly skillId: string;
     readonly durationTicks: string;
     readonly costQPerDay: string;
+    /** Cash currently available to spend from the local course purse. */
+    readonly availableCashQ?: string;
     readonly status: 'AVAILABLE' | 'IN_PROGRESS' | 'COMPLETE' | 'UNAVAILABLE';
     readonly unavailableReason?:
       'NOT_LOCAL' | 'NO_RESOURCE' | 'NO_ELIGIBLE_LEARNER' | 'OTHER_LEARNING';
@@ -408,12 +410,14 @@ export interface CompanyCourseResponseDto {
       readonly characterId: string;
       readonly currentLevel: number;
       readonly resourceIds: readonly string[];
+      readonly tuition?: { readonly ticks: string; readonly maximumChargeQ: string };
     }[];
     readonly progress?: {
       readonly taskId: string;
       readonly learnerId: string;
-      readonly outcome?: 'ACTIVE' | 'COMPLETE' | 'STOPPED' | 'INTERRUPTED';
+      readonly outcome?: 'ACTIVE' | 'COMPLETE' | 'BUDGET_LIMIT' | 'STOPPED' | 'INTERRUPTED';
       readonly acceptedTicks: string;
+      readonly plannedTicks?: string;
       readonly remainingTicks: string;
       readonly chargedQ: string;
       /** Levels at admission and after the latest accepted course time. */

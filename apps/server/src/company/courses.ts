@@ -40,6 +40,7 @@ export const KAMENNY_BROD_GUARD_COURSE = Object.freeze({
   challengeLevel: 1,
   durationTicks: '3000',
   costQPerDay: moneyQ('5000000'),
+  maxBudgetQ: moneyQ('15000000'),
   sourceVersion: 'guard-blades-course-playtest-2026-11-15-v1',
 });
 
@@ -234,17 +235,10 @@ export function courseSourceForStart(input: {
   };
 }
 
-export function courseMoneyAccess(input: {
-  readonly state: CompanyCombatAggregateState;
-  readonly worldId: string;
-  readonly companyId: string;
-  readonly atTick: string;
-  readonly evidenceId: string;
-  readonly recipientWalletIds: readonly string[];
-}): LocalMoneyAccess | undefined {
-  const { lifecycle, finance } = input.state.economy;
+export function coursePayer(state: CompanyCombatAggregateState, companyId: string) {
+  const { finance } = state.economy;
   const location = KAMENNY_BROD_GUARD_COURSE.location;
-  const operatorId = localCompanyContacts(input.state, input.companyId, location)[0];
+  const operatorId = localCompanyContacts(state, companyId, location)[0];
   const pool = finance.pools.find((entry) => entry.poolId === 'local');
   const wallet = finance.wallets.find((entry) => entry.walletId === pool?.walletId);
   if (
@@ -255,16 +249,29 @@ export function courseMoneyAccess(input: {
     wallet.location.areaId !== location.areaId
   )
     return undefined;
+  return { operatorId, wallet };
+}
+
+export function courseMoneyAccess(input: {
+  readonly state: CompanyCombatAggregateState;
+  readonly worldId: string;
+  readonly companyId: string;
+  readonly atTick: string;
+  readonly evidenceId: string;
+  readonly recipientWalletIds: readonly string[];
+}): LocalMoneyAccess | undefined {
+  const payer = coursePayer(input.state, input.companyId);
+  if (!payer) return undefined;
   return {
     id: input.evidenceId,
     sourceEventId: input.evidenceId,
     worldId: input.worldId,
     companyId: input.companyId,
-    revision: lifecycle.revision,
+    revision: input.state.economy.lifecycle.revision,
     atTick: campaignTick(input.atTick),
     kind: 'LOCAL_MONEY_ACCESS',
-    operatorId,
-    location,
+    operatorId: payer.operatorId,
+    location: KAMENNY_BROD_GUARD_COURSE.location,
     poolIds: ['local'],
     recipientWalletIds: [...input.recipientWalletIds],
   };
