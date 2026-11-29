@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-29 — Changed: the campaign HUD distinguishes a partner company’s turn and labels combined allied losses. [Shared hunt and checks](docs/wiki/battlefield-test-maps.md#ход-союзного-отряда). PUBLISHED (PR445).
+
 - 2026-11-29 — Added: the braided crossbow fighter takes drawn steps, falls, recoils, dodges and kneels for an aimed shot. The sprite packer drafts named cells and preserves matching frames. [Crossbow animations and checks](docs/wiki/battlefield-test-maps.md#движения-арбалетчицы). PUBLISHED (PR445).
 
 - 2026-11-29 — Fixed: the campaign camera keeps the company and the relevant opponent in view. During an opposing turn the order panel explains when commands will be available. [Campaign camera and checks](docs/wiki/battlefield-test-maps.md#ракурс-на-первом-ходу-боя). PUBLISHED (PR445).

@@ -20,6 +20,17 @@ export function toEncounterBattlePresentation(
   );
   const controlledIds = new Set(controlledUnitIds);
   const controlledSideId = controlledSide(projection, controlledIds, knownOwnUnitIds);
+  const otherCompanyUnitIds =
+    controlledSideId === 'first-hunt-companies'
+      ? projection.units
+          .filter(
+            ({ id, sideId }) =>
+              sideId === controlledSideId &&
+              !controlledIds.has(id) &&
+              !knownOwnUnitIds.includes(id),
+          )
+          .map(({ id }) => id)
+      : undefined;
   const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
   const unitNames = numberedUnitNames(projection.units, labelForUnit);
@@ -46,6 +57,7 @@ export function toEncounterBattlePresentation(
     controlledSideId,
     viewerSideKnown: controlledSideId !== '',
     controlledUnitIds,
+    ...(otherCompanyUnitIds ? { otherCompanyUnitIds } : {}),
     viewRevision: projection.revision,
     ...(projection.motion ? { motion: projection.motion } : {}),
     ...(projection.eventLog ? { eventLog: projection.eventLog } : {}),

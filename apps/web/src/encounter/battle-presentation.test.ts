@@ -5,6 +5,7 @@ import type { EncounterControlGrantDto, EncounterPublicProjectionDto } from '@wa
 import { toEncounterBattlePresentation } from './battle-presentation.js';
 import { fromCombatLabView } from '../combat-lab/battle-presentation.js';
 import { BattleOutcome } from '../combat-lab/BattleOutcome.js';
+import { UnitCard } from '../combat-lab/BattleUnitCard.js';
 import { BattleLog } from '../combat-lab/BattleLog.js';
 import { UnitVitals } from '../combat-lab/UnitVitals.js';
 
@@ -61,6 +62,62 @@ const projection: EncounterPublicProjectionDto = {
     },
   ],
 };
+
+it('distinguishes the allied company, an own turn without a grant, and all allied losses', () => {
+  const [ours, wolf] = projection.units;
+  const sideId = 'first-hunt-companies';
+  const ally = { ...ours!, id: 'company.partner', sideId, r: 1 };
+  const joint = {
+    ...projection,
+    units: [{ ...ours!, sideId }, ally, wolf!],
+  };
+  const present = (actorUnitId: string) =>
+    toEncounterBattlePresentation({ ...joint, actorUnitId }, undefined, (unit) => unit.id, [
+      'company.fists',
+    ]);
+  for (const [actorUnitId, label] of [
+    ['company.partner', 'Ход союзного отряда'],
+    ['company.fists', 'Ход вашего отряда'],
+    [wolf!.id, 'Ход противника'],
+  ] as const) {
+    const view = present(actorUnitId);
+    expect(view.controlledUnitIds).toEqual([]);
+    expect(
+      renderToStaticMarkup(
+        createElement(UnitCard, {
+          view,
+          unit: view.units.find(({ id }) => id === actorUnitId),
+          actor: true,
+        }),
+      ),
+    ).toContain(label);
+  }
+
+  const view = toEncounterBattlePresentation(
+    {
+      ...joint,
+      status: 'resolved',
+      units: joint.units.map((unit) =>
+        unit.sideId === sideId ? { ...unit, status: 'dead' } : unit,
+      ),
+      outcome: { reason: 'last-side-standing', winnerSideId: wolf!.sideId },
+    },
+    undefined,
+    (unit) => unit.id,
+    ['company.fists'],
+  );
+  const result = renderToStaticMarkup(
+    createElement(BattleOutcome, {
+      view,
+      busy: false,
+      onRestart: undefined,
+      onEditor: undefined,
+      onContinue: undefined,
+    }),
+  );
+  expect(result).toContain('Ваш отряд и союзники');
+  expect(result).toContain('В вашей роте и у союзников не осталось бойцов в строю.');
+});
 
 function grant(revision = projection.revision): EncounterControlGrantDto {
   return {
