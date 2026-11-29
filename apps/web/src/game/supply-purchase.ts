@@ -59,7 +59,9 @@ export function supplyPurchaseQuote(
   const { valid, costQ, affordable, days } = supplyQuantityQuote(shop, holdings, quantity);
   const canPurchase =
     Boolean(pending) || Boolean(active && shop && valid && quantity <= shop.rations && affordable);
-  let buttonText = `Купить ${valid ? quantity : ''} рационов · ${formatCrowns(costQ)} кр.`;
+  let buttonText = 'Выберите количество пайков';
+  if (!shop) buttonText = 'Цена пока недоступна';
+  else if (valid) buttonText = `Купить ${quantity} рационов · ${formatCrowns(costQ)} кр.`;
   if (pending) buttonText = 'Повторить эту же покупку';
   if (!active && !pending) buttonText = 'Компания завершила свой путь';
   if (busy) buttonText = 'Покупаем…';

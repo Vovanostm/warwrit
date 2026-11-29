@@ -91,3 +91,10 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
     buttonText: 'Покупаем…',
   });
 });
+
+it('does not quote zero crowns before the shop responds', () => {
+  expect(supplyPurchaseQuote(undefined, undefined, 10, undefined, false, true)).toMatchObject({
+    buttonText: 'Цена пока недоступна',
+    disabled: true,
+  });
+});

@@ -187,6 +187,9 @@ export function ContractConversation(props: ConversationProps) {
       ) : (
         <p className="contract-brief">{brief}</p>
       )}
+      {atIssuer && contract.yourRole === 'NONE' && contract.canHelp && !contract.canAccept && (
+        <p className="state-note">Поручение уже взял другой отряд.</p>
+      )}
       {atIssuer && (contract.canAccept || contract.canHelp) && (
         <button
           type="button"
