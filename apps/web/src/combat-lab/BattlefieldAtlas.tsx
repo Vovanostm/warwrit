@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { CombatLabBattleConfig, CombatLabFieldRecipe, CombatLabHex } from '@warwrit/protocol';
-import { downloadFile, downloadMapJson, FieldPicture } from './FieldPicture.js';
+import { FieldCollectionExport } from './FieldCollectionExport.js';
+import { FieldPicture } from './FieldPicture.js';
+import { downloadMapJson, fieldNumber } from './field-downloads.js';
 import { fieldObjectNames, retreatPathColors } from './battlefield-art.js';
 import { planRetreatRoutes, retreatSides, type FieldDeployment } from './field-retreat.js';
 import { fieldExits, isNewLocation, sitePlans } from './field-sites.js';
@@ -24,7 +26,6 @@ type Props = {
 };
 
 const pageSize = 6;
-const folio = (seed: number) => String(seed).padStart(3, '0');
 const makeMap = ({ seed, location, relief }: Recipe, reserved: readonly CombatLabHex[]) =>
   generateBattlefield(seed, reserved, location, relief);
 const selectionKey = ({ location, relief, seed }: Recipe) => `${location}/${relief}/${seed}`;
@@ -35,7 +36,7 @@ const catalogue = fieldLibrary.map((recipe) => {
     recipe,
     key: selectionKey(recipe),
     search: searchText(
-      `${folio(recipe.seed)} ${fieldTitle(recipe)} ${fieldLocations[recipe.location]} ${fieldReliefs[recipe.relief]} ${human.name} ${opponent.name}`,
+      `${fieldNumber(recipe.seed)} ${fieldTitle(recipe)} ${fieldLocations[recipe.location]} ${fieldReliefs[recipe.relief]} ${human.name} ${opponent.name}`,
     ),
   };
 });
@@ -60,8 +61,6 @@ function AtlasPicker({ map, reserved, units, disabled, onApply }: Props) {
   const [seed, setSeed] = useState(String(selected.seed));
   const [seedError, setSeedError] = useState('');
   const [notice, setNotice] = useState('');
-  const [packing, setPacking] = useState(false);
-  const [packError, setPackError] = useState('');
   const [cells, setCells] = useState(false);
   const [showRoutes, setShowRoutes] = useState(false);
   const [showDraft, setShowDraft] = useState(false);
@@ -114,29 +113,6 @@ function AtlasPicker({ map, reserved, units, disabled, onApply }: Props) {
       return;
     }
     choose({ ...generator, seed: number });
-  }
-
-  async function exportSelection() {
-    setPacking(true);
-    setPackError('');
-    try {
-      const { strToU8, zipSync } = await import('fflate');
-      const files = Object.fromEntries(
-        matching.map(({ recipe }) => [
-          folio(recipe.seed) + '.json',
-          strToU8(JSON.stringify({ version: 1, ...makeMap(recipe, reserved) })),
-        ]),
-      );
-      const data = zipSync(files, { level: 1 });
-      downloadFile(
-        new Blob([new Uint8Array(data)], { type: 'application/zip' }),
-        `warwrit-maps-${matching.length}.zip`,
-      );
-    } catch {
-      setPackError('Архив не собрался. Попробуйте ещё раз.');
-    } finally {
-      setPacking(false);
-    }
   }
 
   return (
@@ -248,7 +224,7 @@ function AtlasPicker({ map, reserved, units, disabled, onApply }: Props) {
               <FieldPicture map={map} thumbnail />
               <strong>{fieldTitle(recipe)}</strong>
               <span>
-                {fieldLocations[recipe.location]} · № {folio(recipe.seed)}
+                {fieldLocations[recipe.location]} · № {fieldNumber(recipe.seed)}
               </span>
             </button>
           ))}
@@ -264,15 +240,8 @@ function AtlasPicker({ map, reserved, units, disabled, onApply }: Props) {
           <button type="button" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>
             Далее
           </button>
-          <button
-            type="button"
-            disabled={packing || !matching.length}
-            onClick={() => void exportSelection()}
-          >
-            {packing ? 'Собираем архив…' : 'Скачать подборку ZIP'}
-          </button>
         </div>
-        {packError && <p role="alert">{packError}</p>}
+        <FieldCollectionExport recipes={matching.map(({ recipe }) => recipe)} reserved={reserved} />
       </div>
       <section className="battlefield-atlas-preview" aria-label="Предпросмотр поля">
         <h3>{showDraft ? previewMap.name : fieldTitle(selected)}</h3>
@@ -281,7 +250,7 @@ function AtlasPicker({ map, reserved, units, disabled, onApply }: Props) {
         ) : (
           <p>
             {fieldLocations[selected.location]} · {fieldReliefs[selected.relief]} · №{' '}
-            {folio(selected.seed)}
+            {fieldNumber(selected.seed)}
           </p>
         )}
         {previewMap.exits && (

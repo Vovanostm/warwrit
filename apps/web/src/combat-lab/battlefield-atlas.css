@@ -114,3 +114,25 @@
   gap: 0.4rem;
   margin-block-start: 0.4rem;
 }
+
+.battlefield-atlas-export {
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #706043;
+}
+
+.battlefield-atlas-export p {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.battlefield-atlas-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.battlefield-atlas-progress progress {
+  accent-color: #dfba76;
+}

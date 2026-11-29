@@ -8,24 +8,10 @@ import {
   paintFieldSurvey,
   paintRetreatRoutes,
 } from './battlefield-art.js';
+import { downloadFile } from './field-downloads.js';
 import type { FieldRetreatRoutes } from './field-retreat.js';
 
 type FieldMap = CombatLabBattleConfig['map'];
-
-export function downloadMapJson(map: FieldMap) {
-  const blob = new Blob([JSON.stringify({ version: 1, ...map }, null, 2) + '\n'], {
-    type: 'application/json',
-  });
-  downloadFile(blob, map.name + '.json');
-}
-export function downloadFile(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
 
 /** Thumbnails, the full illustration and the survey share the atlas projection. */
 export function FieldPicture({

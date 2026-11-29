@@ -55,6 +55,20 @@ In Chrome at 1280 × 720, field 121 showed routes for 6 of 6 fighters on each si
 
 The generator now retries obstacle placement when a candidate cuts off ground. A focused regression reserves all cells except the six around (2,2) at the sheepfold and confirms it leaves an opening. All 240 numbered maps matched their preceding versions with the default deployment. Fifteen focused tests, web types and scoped ESLint passed. Subjective visual acceptance across all locations remains NOT_RUN.
 
+#### Export the filtered maps with illustrations
+
+In either editor, open «Атлас полей», set filters, and download a ZIP with maps or with maps and illustrations. The collection covers every match at the time the author starts the export, including matches on other pages. Every numbered JSON in the illustrated ZIP has a WebP with the same number. The export keeps the same map schema as the individual download. In the illustrated ZIP, the author can include a layer with heights and cells. The image shows terrain, objects and gates. Routes from the currently placed fighters remain available in the individual PNG. The batch images use 960 × 540 pixels, and the individual PNG keeps its full size.
+
+The editor shows how many maps have been prepared. The author can cancel a running export or close the atlas. A failed export shows a message and can be retried with the same filters. No partial ZIP is downloaded. Export and cancellation leave the saved map and draft as they were. If no maps match, both export buttons are unavailable.
+
+The browser uses the existing map generator and canvas painter with one canvas for the whole batch. Each generated map is the source of both files. JSON uses the existing ZIP compression and WebP is stored as encoded. Direct verification covers a filtered location, a collection of at least 100 maps, both image layer choices, cancellation, retry and import of an exported map in Battle Map.
+
+Chrome at 1280 × 720 exported 15 matched fields from Tikhaya Gat across three pages. The progress meter kept the total at 15. The JSON-only archive and the outlined-height archive contained identical map data. A stopped export and an injected canvas encoding failure produced no ZIP. Closing the atlas ended an active export. Retrying after the encoding failure succeeded. Changing the filter during the next export kept the original 240-map selection and left the draft and selected field intact.
+
+The full Chrome download took 11.6 seconds and measured 34.9 MB on the local stand. All 240 numbered pairs covered the 12 locations. All images decoded as WebP at 960 × 540, and all map files retained the 165 tiles, elevations, props and both exits. Field 121 matched the standalone JSON and the standalone PNG's composition. Import, save, validation and reload preserved the exact map. Combat Lab exported the same 121 pair. The ordinary-player critic understood which action to use, which files to expect and how to include heights or cancel.
+
+Web types, scoped ESLint and formatting passed. The generator and editor-import tests passed (12 tests). Visual acceptance for every location and performance on other devices are NOT_RUN. Published in [PR #444](https://github.com/Vovanostm/warwrit/pull/444).
+
 Published as [PR #444](https://github.com/Vovanostm/warwrit/pull/444) on the campaign motion branch. The campaign and both editors share the painted battle HUD restored in [PR #440](https://github.com/Vovanostm/warwrit/pull/440).
 
 Extend the existing protected Playground scope, not its combat scenario schema.
