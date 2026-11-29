@@ -16,6 +16,7 @@ export function CompanyPanel(props: {
   readonly company: CompanySummaryDto;
   readonly holdings: CompanyHoldingsDto | undefined;
   readonly ticksPerDay: number;
+  readonly msPerTick: number;
   readonly supplyVenueName: string;
   readonly canBuySupplies: boolean;
   readonly onBuySupplies: () => void;
@@ -169,6 +170,7 @@ export function CompanyPanel(props: {
             company={company}
             holdings={holdings}
             onRefresh={props.onRefreshItems}
+            msPerTick={props.msPerTick}
             refreshBusy={props.refreshBusy ?? false}
             {...(props.refreshMessage === undefined
               ? {}

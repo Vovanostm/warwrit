@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-29 — Added: recovery shows the remaining rest time and the whole party’s need for new rations. [Forecast and campaign checks](docs/work-packages/WP-02.4.md#time-and-provisions-for-recovery). PUBLISHED (PR449).
+
+- 2026-11-29 — Added: the roster explains what each observed wound needs and shows where to return when the recovery assignment needs its funding wallet. [Care and recovery checks](docs/work-packages/WP-02.4.md#wound-care-in-the-company-roster--2026-11-29). PUBLISHED (PR449).
+
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
 - 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,

@@ -23,6 +23,7 @@ import type {
   ItemInstance,
   PhysicalContainer,
 } from '@warwrit/game-core';
+import { recoveryFoodForecast } from './recovery-forecast.js';
 import { prepareEncounterFoodFacts, prepareTravelFoodFacts } from './travel-food.js';
 
 function encounterState(): CompanyCombatAggregateState {
@@ -568,6 +569,36 @@ describe('departure food preparation', () => {
         settledThroughTick: '2001',
       }),
     ).toEqual({ kind: 'REJECTED', reason: 'INSUFFICIENT_ITEMS' });
+  });
+
+  it('forecasts new recovery rations from opened portions and reports actual stock shortfalls', () => {
+    const initial = withoutFoodStock(departureState());
+    const party = initial.economy.lifecycle.parties[0]!;
+    const carrier = initial.economy.lifecycle.characters.find(
+      (character) => character.presence.fieldPartyId === party.partyId,
+    )!;
+    const state = appendStock(initial, departureCarried(initial, carrier.identity.characterId), 20);
+    const before = canonicalJson(state);
+    expect(recoveryFoodForecast(state, 57)).toEqual({ newRations: 3, sufficient: true });
+    expect(canonicalJson(state)).toBe(before);
+    expect(recoveryFoodForecast(initial, 57)).toEqual({ newRations: 3, sufficient: false });
+
+    const physical = initial.economy.physical!;
+    const opened = {
+      ...initial,
+      economy: {
+        ...initial.economy,
+        physical: {
+          ...physical,
+          foodCarry: initial.economy.lifecycle.memberships.map((member) => ({
+            membershipId: member.membershipId,
+            tickUnits: '950',
+          })),
+        },
+      },
+    };
+    expect(recoveryFoodForecast(opened, 50)).toEqual({ newRations: 0, sufficient: true });
+    expect(recoveryFoodForecast(opened, 51)).toEqual({ newRations: 3, sufficient: false });
   });
 
   it('lets one co-located current party carrier feed the entire party', () => {
