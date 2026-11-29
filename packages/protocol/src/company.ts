@@ -219,6 +219,13 @@ export interface CompanyHoldingsDto {
       readonly canRest: boolean;
       readonly canReturnToField: boolean;
       readonly requiredWalletSiteId?: string;
+      readonly forecast?: {
+        readonly ticks: number;
+        readonly food?: {
+          readonly newRations: number;
+          readonly sufficient: boolean;
+        };
+      };
     };
   }[];
   /** The company's party is in a field camp that covers its current food. */

@@ -46,6 +46,7 @@ export {
 export { createCompanyPhysicalState, validatePhysicalState } from './physical-state.js';
 export { availableContainerG } from './physical-state.js';
 export { assessPhysicalFoodStock } from './physical-food.js';
+export { remainingRecoveryTicks } from './physical-recovery.js';
 export { materializeCompanyPhysicalState } from './physical-load.js';
 export { projectCompanyPhysical } from './physical.js';
 export * from './combat-projection.js';

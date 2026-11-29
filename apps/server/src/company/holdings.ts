@@ -1,10 +1,11 @@
-import { COMPANY_CATALOGUE, COMPANY_RULES } from '@warwrit/game-core';
+import { COMPANY_CATALOGUE, COMPANY_RULES, remainingRecoveryTicks } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { CompanyHoldingsDto } from '@warwrit/protocol';
 import { projectPayroll } from './payroll-view.js';
 import { itemTransferOptions } from './item-transfer.js';
 import { companyCareOptions } from './care.js';
 import { assignmentFunding } from './assignment-funding.js';
+import { recoveryFoodForecast } from './recovery-forecast.js';
 
 /** Owner-private read model of money, carried items and bodily state; never sent to other accounts. */
 export function projectCompanyHoldings(
@@ -62,13 +63,36 @@ export function projectCompanyHoldings(
         .map((disposition) => disposition.characterId as string),
     ),
   );
+  const party = state.economy.lifecycle.parties[0];
+  const site = party?.location;
+  const knownPeople = new Map(
+    state.economy.lifecycle.knowledge.characters.map(
+      (person) => [person.identity.characterId as string, person] as const,
+    ),
+  );
+  const locallyObserved = (characterId: string) => {
+    const presence = knownPeople.get(characterId)?.presence;
+    return (
+      site?.kind === 'AT' &&
+      presence?.location.kind === 'AT' &&
+      presence.fieldPartyId === party?.partyId &&
+      presence.location.siteId === site.siteId &&
+      presence.location.areaId === site.areaId &&
+      presence.availability === 'AVAILABLE' &&
+      presence.encounterBindingId === null
+    );
+  };
+  const allHere = memberIds.every(
+    (id) =>
+      fallen.has(id) ||
+      knownPeople.get(id)?.presence.availability === 'DEAD' ||
+      locallyObserved(id),
+  );
   const people = [...characterIds].map((characterId) => {
     const vitals = physical?.knowledge.vitalSnapshots.find(
       (entry) => entry.characterId === characterId,
     );
-    const known = state.economy.lifecycle.knowledge.characters.find(
-      (entry) => entry.identity.characterId === characterId,
-    );
+    const known = knownPeople.get(characterId);
     const knownAssignment = known?.presence.assignment;
     const knownLocalAvailability =
       !fallen.has(characterId) &&
@@ -83,6 +107,21 @@ export function projectCompanyHoldings(
         : undefined;
     const recoveryAssignment: 'FIELD' | 'RECOVERY' | 'OTHER' =
       knownAssignment === 'FIELD' || knownAssignment === 'RECOVERY' ? knownAssignment : 'OTHER';
+    const conditions = (physical?.knowledge.conditionSnapshots ?? []).filter(
+      (condition) => condition.characterId === characterId && condition.resolvedAt === null,
+    );
+    const remaining =
+      vitals &&
+      recoveryAssignment !== 'OTHER' &&
+      locallyObserved(characterId) &&
+      !state.encounter.active &&
+      !fallen.has(characterId)
+        ? remainingRecoveryTicks(vitals, conditions)
+        : undefined;
+    const restTicks = Number(remaining ?? 0n);
+    const forecast = Number.isSafeInteger(restTicks) && restTicks > 0;
+    const food =
+      forecast && allHere && funding?.local ? recoveryFoodForecast(state, restTicks) : undefined;
     return {
       characterId,
       fallen: fallen.has(characterId),
@@ -90,15 +129,12 @@ export function projectCompanyHoldings(
       maximumHealth: vitals?.maximumHealth ?? null,
       currentStamina: vitals?.currentStamina ?? null,
       maximumStamina: vitals?.maximumStamina ?? null,
-      conditions: (physical?.knowledge.conditionSnapshots ?? [])
-        .filter(
-          (condition) => condition.characterId === characterId && condition.resolvedAt === null,
-        )
-        .map((condition) => condition.definitionId),
+      conditions: conditions.map((condition) => condition.definitionId),
       recovery: {
         assignment: recoveryAssignment,
         canRest: funding?.local === true && knownAssignment === 'FIELD',
         canReturnToField: funding?.local === true && knownAssignment === 'RECOVERY',
+        ...(forecast ? { forecast: { ticks: restTicks, ...(food && { food }) } } : {}),
         ...(funding &&
         !funding.local &&
         recoveryAssignment !== 'OTHER' &&
@@ -112,7 +148,6 @@ export function projectCompanyHoldings(
   const fieldCamp = state.economy.finance.maintenance.some(
     (mode) => mode.kind === 'FIELD_CAMP' && mode.endedAt === null,
   );
-  const party = state.economy.lifecycle.parties[0];
   const partyMembers = state.economy.lifecycle.characters.filter(
     (person) =>
       person.presence.fieldPartyId === party?.partyId && person.presence.availability !== 'DEAD',
