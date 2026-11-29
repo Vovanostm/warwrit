@@ -497,7 +497,10 @@ export function EncounterPanel(props: {
                 <EncounterCommandDesk
                   targetId={selectedTarget?.id ?? ''}
                   targetLabel={
-                    selectedTarget ? encounterUnitLabel(selectedTarget, ourNames) : 'Выберите цель'
+                    selectedTarget
+                      ? (presentation.units.find(({ id }) => id === selectedTarget.id)?.name ??
+                        encounterUnitLabel(selectedTarget, ourNames))
+                      : 'Выберите цель'
                   }
                   destination={destination}
                   destinationLabel={
@@ -541,6 +544,12 @@ export function EncounterPanel(props: {
                   onAct={(intent) => void submitIntent(intent)}
                 />
               )}
+              {projection.status === 'active' &&
+                presentation.viewerSideKnown &&
+                actorUnit &&
+                actorUnit.sideId !== presentation.controlledSideId && (
+                  <p>Приказы появятся, когда начнётся ход вашего бойца.</p>
+                )}
             </BattleView>
           )}
           <ul className="encounter-roster" aria-label="Открытая сводка участников">

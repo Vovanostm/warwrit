@@ -51,7 +51,12 @@ import { createBattleBackdropMaterial } from './battle-backdrop.js';
 import { mountBattleTerrain } from './battle-terrain.js';
 import { mountBattleScenery } from './battle-scenery.js';
 import { projectCameraPoint } from '../renderer/camera-projection.js';
-import { battleFrameBounds, battleCameraLimits, motionFrameSubjects } from './battle-framing.js';
+import {
+  battleFrameBounds,
+  battleCameraLimits,
+  campaignActivationFrameSubjects,
+  motionFrameSubjects,
+} from './battle-framing.js';
 import { mountBattleFieldVitals } from './battle-field-vitals.js';
 import { createBattleCellGrid, type BattleCellStyle } from '../renderer/battle-cell-grid.js';
 
@@ -1523,9 +1528,7 @@ export async function mountSpriteBattleScene(
     else frameBattle();
   };
   let cameraMoved = false;
-  const frameMotionIfNeeded = () => {
-    if (cameraMoved) return;
-    const subjects = motionFrameSubjects(currentView);
+  const keepSubjectsInFrame = (subjects: readonly BattleUnit[]) => {
     if (!subjects.length) return;
     const { viewport, safeTop, safeBottom } = cameraOpening();
     const renderWidth = engine.getRenderWidth();
@@ -1547,15 +1550,19 @@ export async function mountSpriteBattleScene(
     const allVisible = subjects.every((unit) => {
       const foot = motionFoot(unit.position);
       const art = spriteForUnit(unit);
-      const head = foot.add(upAxis.scale((art.footY - art.visibleBounds[1]) * spriteScale(art)));
-      const base = projectToCanvas(foot);
-      const top = projectToCanvas(head);
-      return (
-        base.x >= 48 &&
-        base.x <= viewport.width - 48 &&
-        top.y >= safeTop + 26 &&
-        base.y <= safeBottom
-      );
+      const face = unitFacings.get(unit.id) ?? (art.facing === 'LEFT' ? -1 : 1);
+      const mirror = face * (art.facing === 'LEFT' ? -1 : 1);
+      return spriteGeometry(art).corners.every(({ x, up }) => {
+        const point = foot.add(upAxis.scale(up));
+        point.x += x * mirror;
+        const pixel = projectToCanvas(point);
+        return (
+          pixel.x >= 24 &&
+          pixel.x <= viewport.width - 24 &&
+          pixel.y >= safeTop + 18 &&
+          pixel.y <= safeBottom
+        );
+      });
     });
     if (allVisible) return;
     const bounds = overviewBounds(subjects, false, true);
@@ -1681,7 +1688,13 @@ export async function mountSpriteBattleScene(
   };
   const followActivation = (previousActor: string | undefined) => {
     const actorId = currentView.activation?.actorId;
-    if (actorId && actorId !== previousActor && !cameraMoved) focusUnit(actorId);
+    if (!actorId || actorId === previousActor || cameraMoved) return;
+    if (currentView.sceneEnvironment === 'open-field' && currentView.viewerSideKnown) {
+      focusedId = null;
+      keepSubjectsInFrame(campaignActivationFrameSubjects(currentView));
+    } else {
+      focusUnit(actorId);
+    }
   };
   return {
     focusUnit,
@@ -1718,7 +1731,8 @@ export async function mountSpriteBattleScene(
       unitMeshesForView(view);
       if (changedRevision) clearHover();
       else updateMarkers();
-      if (changedRevision && motion) frameMotionIfNeeded();
+      if (changedRevision && motion && !cameraMoved)
+        keepSubjectsInFrame(motionFrameSubjects(currentView));
       if (motion) playMotionFrame();
       else {
         followActivation(previousActor);

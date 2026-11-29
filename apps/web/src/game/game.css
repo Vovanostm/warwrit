@@ -696,14 +696,6 @@
   background: var(--panel);
 }
 
-.encounter-panel--fullscreen .encounter-live-lane > .state-note {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: 0.78rem;
-  line-height: 1.35;
-}
-
 .encounter-panel--fullscreen .encounter-live-lane .encounter-afk {
   pointer-events: auto;
 }
