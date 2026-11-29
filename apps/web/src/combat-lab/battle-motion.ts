@@ -289,7 +289,7 @@ export function planBattleMotion(
         at: foot(unit.position),
         drawn: unit.visualKind === 'human' || !!beast,
       };
-      milliseconds = beast ? 380 : 300;
+      milliseconds = beast ? 380 : unit.visualKind === 'human' ? 420 : 300;
     } else {
       if (unit.status !== (cue.action === 'retreat' ? 'retreated' : 'surrendered')) continue;
       step = { kind: 'leave', unitId: unit.id, at: foot(unit.position), action: cue.action };
@@ -351,7 +351,8 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
     } else if (step.kind === 'fall') {
       if (elapsed < start && poses.has(step.unitId)) continue;
       const tilt = t * -1.28;
-      const opacity = 1 - t * t;
+      const fade = step.drawn ? Math.max(0, (t - 0.65) / 0.35) : t;
+      const opacity = 1 - fade * fade;
       poses.set(step.unitId, {
         foot: step.at,
         tilt,

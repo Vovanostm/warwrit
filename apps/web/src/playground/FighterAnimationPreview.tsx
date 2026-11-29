@@ -5,18 +5,15 @@ import { BattleView } from '../combat-lab/BattleView.js';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
 import {
   actionLoadoutArt,
-  fighterSkinNames,
-  fixedFighter,
+  fighterWeapons,
   fixedFighters,
   isLoadoutFighter,
+  loadoutFighters,
   type FighterSkin,
 } from '../combat-lab/fighter-loadouts.js';
 
 type Weapon = NonNullable<Unit['weaponId']>;
-const fighters = [
-  ...Object.entries(fighterSkinNames),
-  ...Object.entries(fixedFighters).map(([id, details]) => [id, details.name] as const),
-];
+const fighters = [...Object.entries(loadoutFighters), ...Object.entries(fixedFighters)];
 const weapons = {
   'sword-shield': 'Меч и щит',
   spear: 'Копьё',
@@ -46,31 +43,49 @@ const equipment: Partial<Record<Action, readonly Weapon[]>> = {
   'aimed-shot': ['bow'],
   rally: ['sword-shield', 'spear', 'bow', 'raider', 'great-weapon'],
 };
-function hasAuthoredMotion(skin: FighterSkin, weapon: Weapon, action: Action): boolean {
-  const has = (pose: DrawnPose) => !!actionLoadoutArt(skin, weapon, pose);
-  switch (action) {
-    case 'attack':
-      return weapon === 'bow' ? has('draw') && has('release') : has('windup') && has('strike');
-    case 'walk':
-      return has('stride-a') && has('stride-b');
-    case 'fall':
-    case 'evade':
-    case 'rally':
-      return has(action);
-    case 'take-hit':
-      return has('hit');
-    case 'shield-brace':
-      return has('brace');
-    case 'armor-pressure':
-    case 'reach-thrust':
-    case 'aimed-shot': {
-      const pose = action === 'aimed-shot' ? 'release' : 'strike';
-      const dedicated = actionLoadoutArt(skin, weapon, pose, action);
-      return !!dedicated && dedicated !== actionLoadoutArt(skin, weapon, pose);
-    }
-    case 'defend':
-      return false;
-  }
+const poses = {
+  attack: ['windup', 'strike', 'recover'],
+  walk: ['stride-a', 'stride-b'],
+  fall: ['fall'],
+  defend: [],
+  'take-hit': ['hit'],
+  evade: ['evade'],
+  'shield-brace': ['brace'],
+  'armor-pressure': ['windup', 'strike'],
+  'reach-thrust': ['windup', 'strike'],
+  'aimed-shot': ['draw', 'release'],
+  rally: ['rally'],
+} as const satisfies Record<Action, readonly DrawnPose[]>;
+
+const phaseNames = {
+  windup: 'подготовка удара',
+  strike: 'удар',
+  recover: 'возврат в стойку',
+  draw: 'натяжение тетивы',
+  release: 'выстрел',
+  hit: 'реакция на попадание',
+  evade: 'уклонение',
+  brace: 'упор щитом',
+  rally: 'призыв к соратнику',
+  'stride-a': 'шаг с опорой на переднюю ногу',
+  'stride-b': 'перенос задней ноги',
+  fall: 'падение',
+} satisfies Record<DrawnPose, string>;
+
+function framesFor(skin: FighterSkin, weapon: Weapon, action: Action) {
+  const phases =
+    action === 'attack' && weapon === 'bow'
+      ? (['draw', 'release', 'recover'] as const)
+      : poses[action];
+  const technique =
+    action === 'armor-pressure' || action === 'reach-thrust' || action === 'aimed-shot'
+      ? action
+      : undefined;
+  return phases.map((pose) => {
+    const basic = actionLoadoutArt(skin, weapon, pose);
+    const drawing = technique ? actionLoadoutArt(skin, weapon, pose, technique) : basic;
+    return { pose, dedicated: !!drawing && (!technique || drawing !== basic) };
+  });
 }
 
 const fighter = 'preview-fighter';
@@ -121,7 +136,11 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
     return () => cancelAnimationFrame(frame);
   }, [playback]);
 
-  const specialist = fixedFighter(skin);
+  const details = isLoadoutFighter(skin) ? loadoutFighters[skin] : fixedFighters[skin];
+  const gear = fighterWeapons(skin);
+  const movements = (Object.keys(actions) as Action[]).filter(
+    (id) => equipment[id]?.includes(weapon) ?? true,
+  );
   const close =
     action === 'take-hit' || action === 'evade' || action === 'fall' || action === 'rally';
   const distance = close
@@ -134,7 +153,6 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
   const otherSkin = skin === 'W01S' ? 'W01F' : 'W01S';
   const played = playback.phase === 'played';
   const fallen = played && action === 'fall';
-  const hasDrawnMotion = hasAuthoredMotion(skin, weapon, action);
   const view: BattlePresentationView = {
     sceneKey: `animation-preview:${skin}:${weapon}:${distance}:${action === 'rally'}`,
     label: 'Просмотр анимации',
@@ -151,9 +169,9 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
     units: [
       {
         id: fighter,
-        name: isLoadoutFighter(skin) ? fighterSkinNames[skin] : fixedFighters[skin].name,
+        name: details.name,
         fighterSkin: skin,
-        ...((specialist || skin === 'W08') && { profileId: skin }),
+        profileId: skin,
         weaponId: weapon,
         sideId: 'human',
         visualKind: 'human',
@@ -163,7 +181,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
       },
       {
         id: target,
-        name: fighterSkinNames[otherSkin],
+        name: loadoutFighters[otherSkin].name,
         fighterSkin: otherSkin,
         weaponId: 'sword-shield',
         sideId: action === 'rally' ? 'human' : 'opponent',
@@ -190,20 +208,16 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
             onChange={(event) => {
               const next = event.target.value as FighterSkin;
               setSkin(next);
-              const fixed = fixedFighter(next);
-              if (fixed) {
-                setWeapon(fixed.weapon);
-                setAction('attack');
-              } else if (next === 'W05F' || next === 'W08') {
-                setWeapon('bow');
-                setAction('attack');
-              }
+              setWeapon(
+                (isLoadoutFighter(next) ? loadoutFighters[next] : fixedFighters[next]).weapon,
+              );
+              setAction('attack');
               reset();
             }}
           >
-            {fighters.map(([id, label]) => (
+            {fighters.map(([id, fighter]) => (
               <option key={id} value={id}>
-                {label}
+                {fighter.name}
               </option>
             ))}
           </select>
@@ -212,19 +226,20 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           Оружие{' '}
           <select
             value={weapon}
-            disabled={specialist !== undefined}
+            disabled={gear.length === 1}
             onChange={(event) => {
               setWeapon(event.target.value as Weapon);
               setAction('attack');
               reset();
             }}
           >
-            {(specialist
-              ? [[specialist.weapon, specialist.weaponName]]
-              : Object.entries(weapons)
-            ).map(([id, label]) => (
+            {gear.map((id) => (
               <option key={id} value={id}>
-                {skin === 'W08' && id === 'bow' ? 'Арбалет' : label}
+                {'weaponName' in details
+                  ? details.weaponName
+                  : skin === 'W08' && id === 'bow'
+                    ? 'Арбалет'
+                    : weapons[id]}
               </option>
             ))}
           </select>
@@ -234,22 +249,13 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           <select
             value={action}
             onChange={(event) => {
-              const next = event.target.value as Action;
-              setAction(next);
-              const allowed = equipment[next];
-              if (allowed && !allowed.includes(weapon)) setWeapon(allowed[0]!);
+              setAction(event.target.value as Action);
               reset();
             }}
           >
-            {Object.entries(actions).map(([id, label]) => (
-              <option
-                key={id}
-                value={id}
-                disabled={
-                  specialist && equipment[id as Action]?.includes(specialist.weapon) === false
-                }
-              >
-                {label}
+            {movements.map((id) => (
+              <option key={id} value={id}>
+                {actions[id]}
               </option>
             ))}
           </select>
@@ -267,6 +273,27 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
         >
           Проиграть анимацию
         </button>
+        <details className="fighter-animation-coverage">
+          <summary>Кадры для выбранного оружия</summary>
+          <dl>
+            {movements.map((id) => {
+              const frames = framesFor(skin, weapon, id);
+              const missing = frames.filter(({ dedicated }) => !dedicated);
+              return (
+                <div key={id}>
+                  <dt>{actions[id]}</dt>
+                  <dd>
+                    {frames.length === 0
+                      ? 'Общее движение'
+                      : missing.length === 0
+                        ? 'Все фазы нарисованы'
+                        : `Дорисовать — ${missing.map(({ pose }) => phaseNames[pose]).join(', ')}`}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </details>
       </div>
       <div className="playground-scene combat-lab">
         <BattleView
@@ -275,13 +302,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           selectedHex={null}
           onSelectUnit={setSelected}
           onSelectHex={() => {}}
-        >
-          <p>
-            {hasDrawnMotion
-              ? 'Есть отдельные рисунки для этого движения.'
-              : 'Движение пока использует общие рисунки бойца.'}
-          </p>
-        </BattleView>
+        />
       </div>
     </section>
   );

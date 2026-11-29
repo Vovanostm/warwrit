@@ -270,9 +270,10 @@ it('plays the two human steps and a fatal fall only on their confirmed cells', (
     foot,
   )!;
   expect(battleMotionFrame(fall, 10).poses.get(human.id)?.drawing).toBeUndefined();
-  expect(battleMotionFrame(fall, 120).poses.get(human.id)).toMatchObject({
+  expect(battleMotionFrame(fall, 255).poses.get(human.id)).toMatchObject({
     drawing: 'fall',
     foot: foot(moved.position),
+    opacity: 1,
   });
   expect(battleMotionFrame(fall, fall.duration).poses.get(human.id)?.opacity).toBe(0);
 });

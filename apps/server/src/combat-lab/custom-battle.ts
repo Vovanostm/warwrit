@@ -14,7 +14,7 @@ const profileRows = [
   ['W04', 'Копьё', ...spearProfile],
   ['W04F', 'Копейщица', ...spearProfile],
   ['W04P', 'Копейщик в рыжем кафтане', ...spearProfile],
-  ['W05', 'Лук', ...bowProfile],
+  ['W05', 'Рыжий лучник', ...bowProfile],
   ['W05F', 'Лучница в капюшоне', ...bowProfile],
   ['W06', 'Нож', 'raider', 60, 8, 25, 78],
   ['W07', 'Молот', 'great-weapon', 95, 42, 12, 43],
@@ -23,6 +23,7 @@ const profileRows = [
   ['W10', 'Командир', 'sword-shield', 90, 34, 22, 62],
   ['W11', 'Булава и щит', 'sword-shield', 80, 36, 24, 55],
   ['W12', 'Фальшион', 'raider', 85, 30, 20, 53],
+  ['W13', 'Наёмница в зелёном кафтане', ...swordProfile],
   ['B001', 'Волк', 'raider', 50, 0, 15, 67],
   ['B002', 'Бурый медведь', 'great-weapon', 145, 18, 8, 37],
   ['B003', 'Дикий вепрь', 'raider', 105, 20, 12, 54],
@@ -51,6 +52,7 @@ const defaultSkillRanks: Readonly<Record<string, combat.CombatSkillRanks>> = {
   W08: { 'aimed-shot': 1 },
   W09: { 'reach-thrust': 1 },
   W10: { 'shield-brace': 1, rally: 1 },
+  W13: { 'shield-brace': 1, 'armor-pressure': 1, 'reach-thrust': 1, rally: 1 },
 };
 
 export const combatLabProfiles = profileRows.map(([id, name, weaponId, health, armor]) => ({

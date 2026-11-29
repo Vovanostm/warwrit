@@ -117,6 +117,7 @@ export function fromCombatLabView(view: CombatLabView): BattlePresentationView {
       return {
         ...unit,
         ...(profileId ? { profileId } : {}),
+        ...(unit.profileId === 'W05' && { fighterSkin: 'W05' as const }),
         visualKind: profileId?.startsWith('W')
           ? 'human'
           : profileId?.startsWith('B')

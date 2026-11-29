@@ -171,6 +171,7 @@
 }
 
 .fighter-animation-controls {
+  position: relative;
   align-items: end;
   gap: 0.75rem;
 }
@@ -185,6 +186,37 @@
   height: auto;
   min-height: 420px;
   margin-bottom: 0;
+}
+
+.playground .fighter-animation-coverage {
+  z-index: 2;
+  margin: 0 0 0.6rem;
+}
+
+.fighter-animation-coverage summary {
+  cursor: pointer;
+}
+
+.fighter-animation-coverage dl {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(240px, 40vw);
+  max-height: 52dvh;
+  overflow: auto;
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.65rem 1rem;
+  padding: 0.75rem;
+  background: #252b30;
+  border: 1px solid #726147;
+  border-radius: 4px;
+}
+
+.fighter-animation-coverage dd {
+  margin: 0.2rem 0 0;
+  color: #b8bec3;
+  font-size: 0.875rem;
 }
 
 .playground-layout--fighting {

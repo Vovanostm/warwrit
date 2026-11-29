@@ -1,6 +1,11 @@
 import { inkRoster, inkSpriteId } from './ink-roster.js';
 import type { Unit } from './battle-presentation.js';
-import { isLoadoutFighter, readyLoadoutArt, type FighterSkin } from './fighter-loadouts.js';
+import {
+  isLoadoutFighter,
+  loadoutFighters,
+  readyLoadoutArt,
+  type FighterSkin,
+} from './fighter-loadouts.js';
 
 export interface StaticSpriteArt {
   readonly facing?: 'LEFT' | 'RIGHT';
@@ -51,6 +56,10 @@ export function spriteGeometry(art: StaticSpriteArt) {
 // comparative body height and foot baseline; in-game creature scale remains unmeasured.
 const art = {
   ...inkRoster,
+  W13: {
+    ...readyLoadoutArt('W13', 'sword-shield')!,
+    portraitBounds: [65, -2, 140, 140],
+  },
   W03: {
     url: new URL(
       '../../../../assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png',
@@ -285,6 +294,7 @@ const UNKNOWN_COMBATANT: StaticSpriteArt = {
 export function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
   if (unit.visualKind === 'unknown' || unit.visualKind === 'creature') return undefined;
   if (unit.fighterSkin) return unit.fighterSkin;
+  if (unit.profileId === 'W13') return 'W13';
   if (unit.profileId === 'W10')
     return unit.sex !== 'female' && (!unit.weaponId || unit.weaponId === 'sword-shield')
       ? 'W10'
@@ -295,7 +305,7 @@ export function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
 
 export function portraitForUnit(unit: Unit): StaticSpriteArt {
   const skin = fighterSkinForUnit(unit);
-  return skin ? { id: skin, ...art[skin] } : spriteForUnit(unit);
+  return skin ? { ...art[skin], id: skin } : spriteForUnit(unit);
 }
 
 export function spriteForUnit(unit: Unit): StaticSpriteArt {
@@ -316,7 +326,10 @@ export function spriteForUnit(unit: Unit): StaticSpriteArt {
   if (skin) {
     const weapon = unit.weaponId ?? (skin === 'W10' ? 'sword-shield' : undefined);
     const equipped = weapon && readyLoadoutArt(skin, weapon);
-    return equipped ?? { id: skin, ...art[skin] };
+    if (equipped) return equipped;
+    // Legacy scenario JSON can equip a loadout before a matching drawing exists.
+    if ((skin !== 'W05' && skin !== 'W13') || !weapon || weapon === loadoutFighters[skin].weapon)
+      return { ...art[skin], id: skin };
   }
   if (unit.weaponId === 'fists') return unit.sex === 'female' ? UNKNOWN_COMBATANT : UNARMED_W01;
   const compatible = unit.weaponId && weaponProfiles[unit.weaponId];

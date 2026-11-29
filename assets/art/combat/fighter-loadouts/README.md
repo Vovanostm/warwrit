@@ -2,9 +2,11 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Thirty-nine source sheets provide 195 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. She has drawn strides and falls with both the bow and the sword and shield. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, hit and dodge reactions, and a fall. She keeps her portrait with a sword and shield, spear, hand axe, greatsword, or bare fists. The additional sheets include armor strikes with all three compatible kits, a long thrust, a shield brace and rally poses with each armed kit. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
+Forty-three source sheets provide 219 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. She has drawn strides and falls with both the bow and the sword and shield. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, hit and dodge reactions, and a fall. She keeps her portrait with a sword and shield, spear, hand axe, greatsword, or bare fists. The additional sheets include armor strikes with all three compatible kits, a long thrust, a shield brace and rally poses with each armed kit. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
+
+The [ginger archer](../ink-roster-2026-10-27/bow-youth.png) has a second loadout, with a spear stance, a short thrust, a separate long thrust and a rally pose. The bow keeps its original portrait and gains aimed-shot, rally, stride and fall frames. The green-coat mercenary uses the sword-and-shield stance for her portrait with both loadouts. Her sword has separate brace, armor strike and rally poses. The spear has its own long thrust and rally poses.
 
 ## Prepare the next sheet
 
@@ -38,6 +40,14 @@ python3 scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadout
   --loadout-rows W08 sword-shield spear raider --y-lines 412 825
 ```
 
+Use `--row-x-lines ROW X ...` for an uneven row. The row number starts at 1. The mercenary's wider spear thrust needs different gutters from the sword and shield.
+
+```sh
+python3 scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadouts/sheets.json \
+  --suggest-grid green-mercenary.webp 3 2 484 --y-lines 510 \
+  --row-x-lines 1 490 920 --row-x-lines 2 480 945 --loadout-rows W13 sword-shield spear
+```
+
 Inspect the proposed boot pivots before adding the entries to `sheets.json`. If a figure crosses a grid line, use a custom rectangle and a foreground sample for that cell.
 
 Use `stride-a`, `stride-b` and `fall` for movement and collapse. Assign a standing scale to a crouched or downed pose from a comparable upright drawing. A landscape fall drawing can use a standing height larger than the canvas height. Place its pivot on the ground beneath the body. The same fighter and equipment must appear in every pose. Select «Шаг» and «Падение» in the animation preview to replay the two movements and check whether the current loadout has drawn frames.
@@ -45,6 +55,8 @@ Use `stride-a`, `stride-b` and `fall` for movement and collapse. Assign a standi
 The packer validates transparency, crop clearance and pivots, then creates lossless WebP frames and the geometry consumed by the game. Asset names use `<skin>-<weapon>-<pose>`. Use the weapon ID from the combat profile. The crossbow profile uses the `bow` ID and gets its own poses through `W08`. The weapon IDs are `sword-shield`, `spear`, `bow`, `raider`, `great-weapon` and `fists`. Use `ready` for the standing figure. The animation can use `windup`, `strike`, `recover`, `draw`, `release`, `hit`, `evade`, `brace` or `rally` when the matching drawing exists. Check a frame and its motion at game scale in Combat Lab → «Анимации бойцов». Check that equipment changes preserve the portrait and that the boots stay on the same ground point.
 
 Repacking preserves existing frame files when their visible pixels and alpha match. Append `--check` to verify every stored frame and its geometry against the source sheets without writing output. It reports missing, extra or outdated frames.
+
+Combat Lab → «Анимации бойцов» discovers alternate weapons from the packed ready drawings. Open «Кадры для выбранного оружия» to see any missing motion phases. A technique phase counts as complete when it has its own drawing. The preview plays the ordinary pose or shared motion for missing phases.
 
 For a dedicated offensive technique use `<skin>-<weapon>-<skill>-<pose>`. The shared battle renderer looks for the technique phase when the cue includes its skill ID. An unavailable phase falls back to the normal drawing for that weapon and pose. Combat Lab → «Анимации бойцов» can play each technique and the ordinary attack with the same equipment.
 
@@ -107,3 +119,14 @@ The three large sheets supply two stride frames, anticipation, attack, hit react
 | `beast-bear.webp`        | B002 · [Brown bear](../stage1-2026-10-09/roster/b002/sprite.png) | `exec-3b3a8f13-926b-4829-b672-ec0e6ed4df72.png` |
 | `beast-boar.webp`        | B003 · [Wild boar](../stage1-2026-10-09/roster/b003/sprite.png)  | `exec-01c5bb86-530e-403b-a791-a3a058b4b4d7.png` |
 | `beast-wolf-recoil.webp` | B001 · [Wolf](../../m1/battle/unit-wolf.png)                     | `exec-2ddec578-29ef-4b19-843b-a6ddb860f5a9.png` |
+
+## Ginger archer and green-coat mercenary sheets
+
+| Sheet                   | Original ImageGen output                        |
+| ----------------------- | ----------------------------------------------- |
+| `ginger-spear.webp`     | `exec-5210f33f-6da5-4b68-8dc9-ecf7fd434962.png` |
+| `ginger-bow.webp`       | `exec-4054692c-06f2-434b-8e02-24bdf2e72e84.png` |
+| `green-mercenary.webp`  | `exec-8daf66b0-8299-430f-a232-1b2f62321d1d.png` |
+| `green-techniques.webp` | `exec-cdc53c9e-9971-47ad-aeb3-edb0135f73f4.png` |
+
+See the [ginger archer prompts](prompts.md#ginger-archer-bow-and-spear) and [mercenary prompts](prompts.md#green-coat-mercenary).

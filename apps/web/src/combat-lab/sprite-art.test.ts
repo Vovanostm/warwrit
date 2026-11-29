@@ -2,9 +2,10 @@ import { expect, it } from 'vitest';
 import { portraitForUnit, spriteForUnit, spriteGeometry, spriteScale } from './sprite-art.js';
 import {
   actionLoadoutArt,
-  fighterSkinNames,
+  fighterWeapons,
   fixedFighters,
   isLoadoutFighter,
+  loadoutFighters,
   loadoutActionFrames,
 } from './fighter-loadouts.js';
 
@@ -40,10 +41,11 @@ it.each([
   },
 );
 
-it.each(Object.keys(fighterSkinNames).filter(isLoadoutFighter))(
-  'keeps %s across every weapon and resolves the matching action art',
+it.each(Object.keys(loadoutFighters).filter(isLoadoutFighter))(
+  'keeps %s across the available weapons and resolves the matching action art',
   (skin) => {
-    const weapons = ['sword-shield', 'spear', 'bow', 'raider', 'great-weapon', 'fists'] as const;
+    const weapons = fighterWeapons(skin);
+    expect(weapons).toHaveLength(skin === 'W05' || skin === 'W13' ? 2 : 6);
     const urls = new Set<string>();
     const portraits = new Set<string>();
     for (const weaponId of weapons) {
@@ -62,6 +64,18 @@ it.each(Object.keys(fighterSkinNames).filter(isLoadoutFighter))(
     expect(portraits.size).toBe(1);
   },
 );
+
+it.each([
+  ['W05', 'bow', 'aimed-shot', 'release'],
+  ['W05', 'spear', 'reach-thrust', 'strike'],
+  ['W13', 'sword-shield', 'armor-pressure', 'strike'],
+  ['W13', 'spear', 'reach-thrust', 'strike'],
+] as const)('uses a dedicated drawing for %s with %s and %s', (skin, weapon, technique, pose) => {
+  const drawing = actionLoadoutArt(skin, weapon, pose, technique);
+  expect(drawing?.id).toBe(`${skin}-${weapon}-${technique}-${pose}`);
+  expect(drawing).not.toBe(actionLoadoutArt(skin, weapon, pose));
+  expect(loadoutActionFrames(skin, weapon)).toContain(drawing);
+});
 
 it('selects the observed fighter and equipped weapon without inferring identity from a name', () => {
   const unit = {
@@ -216,10 +230,8 @@ it('keeps the commander distinct in a live battle profile and its animation prev
 it.each(Object.entries(fixedFighters))(
   'preloads the correct three attack drawings for %s',
   (id, { weapon }) => {
-    const phase =
-      weapon === 'bow' ? ['draw', 'release', 'recover'] : ['windup', 'strike', 'recover'];
     const frames = loadoutActionFrames(id, weapon);
-    for (const name of phase) {
+    for (const name of ['windup', 'strike', 'recover']) {
       expect(frames.some((frame) => frame.id === `${id}-${weapon}-${name}` && !!frame.url)).toBe(
         true,
       );
@@ -294,6 +306,7 @@ it.each([
   ['W04F', 'spear', 'female-spear-v1.png'],
   ['W04P', 'spear', 'pike-tall.png'],
   ['W05F', 'bow', 'bow-hood.png'],
+  ['W13', 'sword-shield', 'W13-sword-shield-ready.webp'],
 ] as const)(
   'keeps the editor profile %s explicit regardless of the unit ID',
   (profileId, weaponId, source) => {

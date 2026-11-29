@@ -33,9 +33,10 @@ def grid_lines(size, count, interior):
 
 def grid_draft(sheet, x_lines, y_lines, body_height, names=None):
     cells = {}
-    columns = len(x_lines) - 1
+    columns = len(x_lines[0]) - 1
     for row, (top, bottom) in enumerate(zip(y_lines, y_lines[1:])):
-        for column, (left, right) in enumerate(zip(x_lines, x_lines[1:])):
+        row_lines = x_lines[row]
+        for column, (left, right) in enumerate(zip(row_lines, row_lines[1:])):
             name = names[row * columns + column] if names else f"row-{row + 1}-column-{column + 1}"
             if name == "-":
                 continue
@@ -129,10 +130,13 @@ def main():
                         help="supply a skin ID, then one weapon per three-column attack row")
     parser.add_argument("--x-lines", nargs="+", type=int, metavar="X",
                         help="interior column boundaries in source pixels")
+    parser.add_argument("--row-x-lines", nargs="+", action="append", type=int,
+                        metavar="N", help="row number (starting at 1), then its column boundaries")
     parser.add_argument("--y-lines", nargs="+", type=int, metavar="Y",
                         help="interior row boundaries in source pixels")
     options = parser.parse_args()
-    if (options.names or options.loadout_rows or options.x_lines or options.y_lines) and not options.suggest_grid:
+    if (options.names or options.loadout_rows or options.x_lines
+            or options.row_x_lines or options.y_lines) and not options.suggest_grid:
         parser.error("grid naming and boundary options require --suggest-grid")
     manifest = options.manifest
     output = manifest.parent
@@ -164,9 +168,15 @@ def main():
                     raise ValueError("--names needs distinct frame names and at least one frame")
                 if not all(name.replace("-", "").isalnum() for name in frames):
                     raise ValueError("--names accepts only letters, digits and hyphens")
+            default_x_lines = grid_lines(sheet.width, columns, options.x_lines)
+            row_x_lines = {}
+            for row, *boundaries in options.row_x_lines or []:
+                if not 1 <= row <= rows or row in row_x_lines:
+                    raise ValueError("--row-x-lines needs distinct row numbers within the sheet")
+                row_x_lines[row] = grid_lines(sheet.width, columns, boundaries)
             draft = grid_draft(
                 sheet,
-                grid_lines(sheet.width, columns, options.x_lines),
+                [row_x_lines.get(row, default_x_lines) for row in range(1, rows + 1)],
                 grid_lines(sheet.height, rows, options.y_lines),
                 body_height,
                 names,
