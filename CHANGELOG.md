@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-11-29 — Added: the green-coat mercenary has drawn movement, guard and reactions with both weapons, and dedicated preparation for her sword and spear techniques. [Fighter animations](docs/wiki/battlefield-test-maps.md#шаг-защита-и-реакции-наёмницы). LOCAL.
+- 2026-11-29 — Added: the green-coat mercenary has drawn movement, guard and reactions with both weapons, and dedicated preparation for her sword and spear techniques. [Fighter animations](docs/wiki/battlefield-test-maps.md#шаг-защита-и-реакции-наёмницы). PUBLISHED (PR445).
 
 - 2026-11-29 — Added: a green-coat mercenary and a spear loadout for the ginger archer, with illustrated techniques. Combat Lab shows missing phases for each weapon. [Fighter workshop](docs/wiki/battlefield-test-maps.md#сменное-оружие-и-проверка-кадров). PUBLISHED (PR445).
 
