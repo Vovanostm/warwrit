@@ -160,6 +160,15 @@ describe('FIRST HUNT browser command attempts', () => {
         'accept-once',
       ),
     ).toMatchObject({ ok: false, code: 'CAPACITY' });
+    const incomplete = {
+      schemaVersion: 1,
+      commandId: 'join-once',
+      ok: false,
+      code: 'INCOMPLETE_LOADOUT',
+      publicRevision: '4',
+    };
+    expect(readFirstHuntCommandResponse(incomplete, 'join-once')).toEqual(incomplete);
+    expect(firstHuntCommandError(incomplete.code)).toContain('щит каждому бойцу с мечом');
   });
 
   it('uses only a server-proposed local destination for proof pickup and retains it for retry', () => {
@@ -627,6 +636,10 @@ it('offers a saved hunt repeat, polls fresh consent and discovers only the new b
   expect(shouldPollForFirstHuntActivation(waiting)).toBe(true);
   expect(availableFirstHuntActions(waiting, 'staraya-melnitsa', false)).toEqual([]);
   expect(firstHuntGuidance(waiting, 'staraya-melnitsa')).toContain('Ожидаем подтверждения');
+  const expired = { ...saved, joinConfirmationExpired: true as const };
+  expect(shouldPollForFirstHuntActivation(expired)).toBe(false);
+  expect(availableFirstHuntActions(expired, 'staraya-melnitsa', false)).toEqual(['JOIN']);
+  expect(firstHuntGuidance(expired, 'staraya-melnitsa')).toContain('снова подтвердите готовность');
   vi.useFakeTimers();
   try {
     const discovered = vi.fn();

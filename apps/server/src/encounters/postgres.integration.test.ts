@@ -8,6 +8,7 @@ import {
   FIRST_HUNT_ALLIED_SLOTS,
   FIRST_HUNT_COMBAT_MAP,
   FIRST_HUNT_HOSTILE_GENESIS,
+  FIRST_HUNT_INSTANCE_ID,
   FIRST_HUNT_PROOF_ID,
   FIRST_HUNT_RETREAT_HEXES,
   M1_DOMAIN_BRIDGE_V2_RULESET_ID,
@@ -1845,7 +1846,7 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           payload: helperJoin,
         });
         expect(rejected.statusCode).toBe(409);
-        expect(rejected.json()).toMatchObject({ ok: false, code: 'NOT_AVAILABLE' });
+        expect(rejected.json()).toMatchObject({ ok: false, code: 'JOIN_CONFIRMATION_EXPIRED' });
         expect(
           await database.transaction().execute(async (transaction) => ({
             contract: await transaction
@@ -1874,6 +1875,10 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           method: 'GET',
           url: '/contracts/first-hunt',
           headers: owner.headers,
+        });
+        expect(ownerRefresh.json().contract).toMatchObject({
+          yourJoinIntent: false,
+          joinConfirmationExpired: true,
         });
         const ownerRejoin = await app.inject({
           method: 'POST',
@@ -3941,6 +3946,113 @@ it.skipIf(connectionString === undefined)(
     }
   },
   15000,
+);
+
+it.skipIf(connectionString === undefined)(
+  'refuses an incomplete hand loadout without committing JOIN, then admits the equipped company',
+  async () => {
+    const database = databases[0]!;
+    const { owner, helper, worldId, app } = await seedFirstHuntJoinScenario(
+      database,
+      false,
+      randomUUID(),
+      true,
+    );
+    const restoreClock = freezeCampaignClock();
+    try {
+      const contract = database
+        .selectFrom('contract_instances')
+        .selectAll()
+        .where('world_id', '=', worldId)
+        .where('instance_id', '=', FIRST_HUNT_INSTANCE_ID);
+      await database
+        .updateTable('contract_instances')
+        .set({ helper_company_id: null })
+        .where('world_id', '=', worldId)
+        .where('instance_id', '=', FIRST_HUNT_INSTANCE_ID)
+        .executeTakeFirstOrThrow();
+      const root = owner.initial.economy;
+      const leaderId = root.lifecycle.company!.currentLeaderId!;
+      const physical = root.physical!;
+      const shield = physical.items.find(
+        (item) => item.definitionId === 'shield' && item.equipped?.characterId === leaderId,
+      )!;
+      const stowShield = (items: typeof physical.items) =>
+        items.map((item) => (item.itemId === shield.itemId ? { ...item, equipped: null } : item));
+      const incomplete = combat.readCompanyCombatAggregateState({
+        ...owner.initial,
+        economy: {
+          ...root,
+          physical: {
+            ...physical,
+            items: stowShield(physical.items),
+            knowledge: {
+              ...physical.knowledge,
+              itemSnapshots: stowShield(physical.knowledge.itemSnapshots),
+            },
+          },
+        },
+      });
+      const ownerSnapshot = database
+        .selectFrom('company_snapshots')
+        .selectAll()
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', owner.companyId);
+      await database
+        .updateTable('company_snapshots')
+        .set({ state: incomplete })
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', owner.companyId)
+        .executeTakeFirstOrThrow();
+      const before = await ownerSnapshot.executeTakeFirstOrThrow();
+      const acceptedContract = await contract.executeTakeFirstOrThrow();
+      const join = () =>
+        app.inject({
+          method: 'POST',
+          url: '/contracts/commands',
+          headers: owner.headers,
+          payload: {
+            schemaVersion: 1,
+            commandId: randomUUID(),
+            expectedPublicRevision: acceptedContract.revision,
+            type: 'JOIN',
+            payload: { instanceId: FIRST_HUNT_INSTANCE_ID },
+          },
+        });
+      const refused = await join();
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(refused.json()).toMatchObject({ ok: false, code: 'INCOMPLETE_LOADOUT' });
+      expect(await ownerSnapshot.executeTakeFirstOrThrow()).toEqual(before);
+      expect(await contract.executeTakeFirstOrThrow()).toEqual(acceptedContract);
+
+      const equipped = await app.inject({
+        method: 'POST',
+        url: '/company/commands',
+        headers: owner.headers,
+        payload: {
+          schemaVersion: 2,
+          commandId: randomUUID(),
+          expectedPublicRevision: before.public_revision,
+          type: 'EquipItem',
+          payload: { characterId: leaderId, itemId: shield.itemId, slotId: 'OFF_HAND' },
+        },
+      });
+      expect(equipped.statusCode, equipped.body).toBe(200);
+      const retry = await join();
+      expect(retry.statusCode, retry.body).toBe(200);
+      expect(retry.json()).toMatchObject({ ok: true });
+      expect(
+        await database
+          .selectFrom('encounter_admissions')
+          .select('encounter_id')
+          .where('world_id', '=', worldId)
+          .execute(),
+      ).toHaveLength(1);
+    } finally {
+      restoreClock();
+      await cleanupFirstHuntJoinScenario(database, worldId, [owner, helper]);
+    }
+  },
 );
 
 it.skipIf(connectionString === undefined).each([0, 2160000])(

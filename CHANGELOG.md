@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-29 — Fixed: a hunt shows when a waiting company must renew its readiness and lets its commander confirm again. [Shared hunt admission](docs/engineering/WLC_08_ACCEPTANCE.md#renewing-hunt-readiness). PUBLISHED (PR447).
+
+- 2026-11-29 — Fixed: a hunt explains how to finish an incomplete hand loadout, and the roster shows which item belongs with the weapon. [Battle entry and checks](docs/engineering/WLC_08_ACCEPTANCE.md#equipment-before-the-wolf-trail-fight). PUBLISHED (PR447).
+
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
 - 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,

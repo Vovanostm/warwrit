@@ -36,6 +36,7 @@ export interface FirstHuntContractViewDto {
   readonly knownState:
     'OFFERED' | 'ACTIVE' | 'ENCOUNTER_ACTIVE' | 'PROOF_AVAILABLE' | 'PROOF_HELD' | 'SETTLED';
   readonly yourJoinIntent: boolean;
+  readonly joinConfirmationExpired?: true;
   readonly repeatAvailable?: boolean;
   readonly helperSlot: 'AVAILABLE' | 'OCCUPIED';
   readonly encounterId: string | null;
@@ -101,6 +102,8 @@ export interface FirstHuntCommandRejectedDto {
     | 'STALE_REVISION'
     | 'TERMS_CHANGED'
     | 'INCOMPATIBLE_ACTIVITY'
+    | 'INCOMPLETE_LOADOUT'
+    | 'JOIN_CONFIRMATION_EXPIRED'
     | 'CAPACITY'
     | 'INSUFFICIENT_FUNDS';
 }
@@ -216,6 +219,7 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
       'yourRole',
       'knownState',
       'yourJoinIntent',
+      ...(Object.hasOwn(contract, 'joinConfirmationExpired') ? ['joinConfirmationExpired'] : []),
       'helperSlot',
       'encounterId',
       'pickupTargets',
@@ -248,6 +252,11 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
       String(contract['knownState']),
     ) ||
     typeof contract['yourJoinIntent'] !== 'boolean' ||
+    (Object.hasOwn(contract, 'joinConfirmationExpired') &&
+      (contract['joinConfirmationExpired'] !== true ||
+        contract['yourJoinIntent'] ||
+        contract['knownState'] !== 'ACTIVE' ||
+        contract['yourRole'] === 'NONE')) ||
     (Object.hasOwn(contract, 'repeatAvailable') &&
       typeof contract['repeatAvailable'] !== 'boolean') ||
     !['AVAILABLE', 'OCCUPIED'].includes(String(contract['helperSlot'])) ||
