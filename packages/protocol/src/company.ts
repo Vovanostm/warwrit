@@ -364,6 +364,14 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly characterId: string;
     readonly assignment: 'FIELD' | 'RECOVERY';
   };
+  /** Start the one currently offered local course; the server supplies all teaching terms. */
+  readonly StartLearning: {
+    readonly courseId: string;
+    readonly characterId: string;
+    readonly resourceIds: readonly string[];
+  };
+  /** Stop the caller's active course; settlement uses server-observed elapsed time. */
+  readonly StopLearning: { readonly taskId: string };
 }
 
 export interface LocalRecruitOfferDto {
@@ -383,6 +391,39 @@ export interface LocalRecruitOfferDto {
 
 export interface LocalRecruitOffersResponseDto {
   readonly offers: readonly LocalRecruitOfferDto[];
+}
+
+export interface CompanyCourseResponseDto {
+  readonly course: {
+    readonly publicRevision?: string;
+    readonly courseId: string;
+    readonly providerId: string;
+    readonly skillId: string;
+    readonly durationTicks: string;
+    readonly costQPerDay: string;
+    /** Cash currently available to spend from the local course purse. */
+    readonly availableCashQ?: string;
+    readonly status: 'AVAILABLE' | 'IN_PROGRESS' | 'COMPLETE' | 'UNAVAILABLE';
+    readonly unavailableReason?:
+      'NOT_LOCAL' | 'NO_RESOURCE' | 'NO_ELIGIBLE_LEARNER' | 'OTHER_LEARNING';
+    readonly learners: readonly {
+      readonly characterId: string;
+      readonly currentLevel: number;
+      readonly resourceIds: readonly string[];
+      readonly tuition?: { readonly ticks: string; readonly maximumChargeQ: string };
+    }[];
+    readonly progress?: {
+      readonly taskId: string;
+      readonly learnerId: string;
+      readonly outcome?: 'ACTIVE' | 'COMPLETE' | 'BUDGET_LIMIT' | 'STOPPED' | 'INTERRUPTED';
+      readonly acceptedTicks: string;
+      readonly plannedTicks?: string;
+      readonly remainingTicks: string;
+      readonly chargedQ: string;
+      /** Levels at admission and after the latest accepted course time. */
+      readonly skillLevels?: { readonly before: number; readonly after: number };
+    };
+  };
 }
 
 export type EnabledOrdinaryPlayerCompanyCommandType = keyof OrdinaryPlayerCompanyPayloads;

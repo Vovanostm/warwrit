@@ -335,6 +335,7 @@ function PlaceVisit(
 ) {
   const selected = props.layout.ruined ? RUIN_VISIT : BUILDINGS[props.building.type];
   const supplies = props.siteId === 'severny-dvor' && props.building.type === 'granary';
+  const guardCourse = props.siteId === 'kamenny-brod' && props.building.type === 'watch';
   return (
     <div className="place-interior" aria-label={selected.interior}>
       <PlaceDetail building={props.building} layout={props.layout} />
@@ -347,7 +348,9 @@ function PlaceVisit(
         <p className="place-service">
           {supplies
             ? 'Здесь можно купить походные рационы. Выберите количество в окне припасов.'
-            : selected.service}
+            : guardCourse
+              ? 'Гордей Лапа проводит здесь занятия с мечом.'
+              : selected.service}
         </p>
         <VisitAction
           type={props.building.type}

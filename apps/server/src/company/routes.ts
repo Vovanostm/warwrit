@@ -557,6 +557,25 @@ function parseOrdinaryCompanyCommandV2(
       (payload['assignment'] !== 'FIELD' && payload['assignment'] !== 'RECOVERY')
     )
       return undefined;
+  } else if (value['type'] === 'StartLearning') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['characterId', 'courseId', 'resourceIds']) ||
+      !isEntityId(payload['characterId']) ||
+      !isEntityId(payload['courseId']) ||
+      !Array.isArray(payload['resourceIds']) ||
+      payload['resourceIds'].length === 0 ||
+      payload['resourceIds'].length > 1000 ||
+      !payload['resourceIds'].every(isEntityId) ||
+      new Set(payload['resourceIds']).size !== payload['resourceIds'].length
+    )
+      return undefined;
+  } else if (value['type'] === 'StopLearning') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['taskId']) ||
+      !isEntityId(payload['taskId'])
+    )
+      return undefined;
   }
 
   return value as unknown as OrdinaryPlayerCompanyCommandV2Dto;
@@ -570,7 +589,7 @@ function readCompanyCommandId(value: unknown): string | null {
   return isRecord(value) && typeof value['commandId'] === 'string' ? value['commandId'] : null;
 }
 
-function readExpectedCompanyId(rawHeaders: readonly string[]): string | undefined {
+export function readExpectedCompanyId(rawHeaders: readonly string[]): string | undefined {
   let expectedCompanyId: string | undefined;
   for (let index = 0; index < rawHeaders.length; index += 2) {
     if (rawHeaders[index]?.toLowerCase() !== WORLD_EXPECTED_COMPANY_ID_HEADER) continue;
