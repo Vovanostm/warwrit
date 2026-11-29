@@ -308,6 +308,12 @@ export function EncounterPanel(props: {
   }, [isFullscreen, scopedState?.status]);
 
   const pendingCommand = scopedState?.pendingCommand;
+  const waitingForOwnControl =
+    projection?.status === 'active' &&
+    actorUnitId !== null &&
+    (actorIsOurs || Object.hasOwn(ourNames, actorUnitId)) &&
+    pendingCommand === undefined &&
+    (scopedState?.status === 'connecting' || scopedState?.status === 'reconnecting');
   const tactical =
     projection !== undefined &&
     projection.actorUnitId !== null &&
@@ -550,6 +556,9 @@ export function EncounterPanel(props: {
                 actorUnit.sideId !== presentation.controlledSideId && (
                   <p>Приказы появятся, когда начнётся ход вашего бойца.</p>
                 )}
+              {waitingForOwnControl && (
+                <p role="status">Ждём подтверждения управления. Приказы пока недоступны.</p>
+              )}
             </BattleView>
           )}
           <ul className="encounter-roster" aria-label="Открытая сводка участников">

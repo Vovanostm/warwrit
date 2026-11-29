@@ -46,7 +46,7 @@ import {
   verifyEncounterReplay,
   prepareCompanyTerminalEvidence,
 } from './executor.js';
-import { readEncounterAccess } from './access.js';
+import { readEncounterAccess, readEncounterProjection } from './access.js';
 import { firstHuntTimeoutCommandId } from './admission.js';
 import { startEncounterAiWorker } from './ai-worker.js';
 import { applyPendingFirstHuntTerminalEffects } from './effects.js';
@@ -1182,7 +1182,25 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
                 (receipt.response as { readonly type?: string }).type === 'FIRST_HUNT_TERMINAL',
             ),
           ).toHaveLength(1);
+          expect(await readEncounterAccess(database, actor.accountId, encounterId)).toBeUndefined();
+          const outcome = await app.inject({
+            method: 'GET',
+            url: `/encounters/${encounterId}/projection`,
+            headers: actor.headers,
+          });
+          expect(outcome.statusCode, outcome.body).toBe(200);
+          expect(outcome.json()).toMatchObject({
+            encounterId,
+            status: 'resolved',
+            outcome: { winnerSideId: 'first-hunt-companies' },
+            eventLog: {
+              events: expect.arrayContaining([
+                expect.objectContaining({ type: 'battle.resolved' }),
+              ]),
+            },
+          });
         }
+        expect(await readEncounterProjection(database, randomUUID(), encounterId)).toBeUndefined();
 
         await setFirstHuntWorldTick(
           database,

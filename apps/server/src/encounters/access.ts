@@ -523,6 +523,55 @@ export function readEncounterAccess(
     );
 }
 
+/** A settled participant can still receive the public outcome after its live binding is released. */
+export function readEncounterProjection(
+  database: Kysely<DatabaseSchema>,
+  accountId: string,
+  encounterId: string,
+  fixtureAdmission = false,
+): Promise<EncounterPublicProjectionDto | undefined> {
+  return database
+    .transaction()
+    .setIsolationLevel('repeatable read')
+    .execute(async (transaction) => {
+      const access = await accessInTransaction(
+        transaction,
+        accountId,
+        encounterId,
+        fixtureAdmission,
+      );
+      if (access) return access.projection;
+
+      const encounter = await encounterRow(transaction, encounterId);
+      if (encounter?.status !== 'resolved') return undefined;
+      const participant = await transaction
+        .selectFrom('encounter_participants')
+        .select('account_id')
+        .where('encounter_id', '=', encounterId)
+        .where('account_id', '=', accountId)
+        .where('admission_source', '=', 'company_binding')
+        .executeTakeFirst();
+      if (!participant) return undefined;
+
+      let root: combat.CompanyCombatAggregateState | undefined;
+      try {
+        const owner = await ownedCompany(transaction, accountId);
+        if (!owner) return undefined;
+        root = await loadCompanyAggregate(transaction, owner.worldId, owner.companyId);
+      } catch {
+        return undefined;
+      }
+      const completed = root?.encounter.completed.some(
+        (entry) =>
+          entry.terminalRevision === encounter.revision &&
+          entry.terminalSourceEventId === `encounter:${encounterId}:terminal`,
+      );
+      if (!completed) return undefined;
+      const events = await readVerifiedEncounterEvents(transaction, encounter);
+      return events === false ? undefined : toEncounterPublicProjection(encounter, events);
+    });
+}
+
 export function readActiveEncounter(
   database: Kysely<DatabaseSchema>,
   accountId: string,
