@@ -6,7 +6,9 @@ import {
   loadFieldImages,
   paintBattlefield,
   paintFieldSurvey,
+  paintRetreatRoutes,
 } from './battlefield-art.js';
+import type { FieldRetreatRoutes } from './field-retreat.js';
 
 type FieldMap = CombatLabBattleConfig['map'];
 
@@ -30,17 +32,23 @@ export function FieldPicture({
   map,
   thumbnail = false,
   cells = false,
+  routes,
   controls,
 }: {
   map: FieldMap;
   thumbnail?: boolean;
   cells?: boolean;
+  routes?: FieldRetreatRoutes | undefined;
   controls?: ReactNode;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [painted, setPainted] = useState<{ map: FieldMap; cells: boolean } | null>(null);
+  const [painted, setPainted] = useState<{
+    map: FieldMap;
+    cells: boolean;
+    routes: FieldRetreatRoutes | undefined;
+  } | null>(null);
   const width = thumbnail ? 320 : FIELD_WIDTH;
   useEffect(() => {
     let current = true;
@@ -52,7 +60,8 @@ export function FieldPicture({
         if (!ctx) throw new Error('Canvas unavailable');
         paintBattlefield(ctx, map.tiles, images, true, thumbnail ? undefined : map.exits);
         if (cells) paintFieldSurvey(ctx, map.tiles);
-        setPainted({ map, cells });
+        if (routes) paintRetreatRoutes(ctx, routes, map.tiles);
+        setPainted({ map, cells, routes });
       })
       .catch(() => {
         if (current) setFailed(true);
@@ -60,8 +69,9 @@ export function FieldPicture({
     return () => {
       current = false;
     };
-  }, [map, cells, attempt, thumbnail]);
-  const ready = painted?.map === map && painted.cells === cells && !failed;
+  }, [map, cells, routes, attempt, thumbnail]);
+  const ready =
+    painted?.map === map && painted.cells === cells && painted.routes === routes && !failed;
   return (
     <div
       className={'battlefield-editor-picture' + (thumbnail ? ' field-thumbnail' : '')}
@@ -83,7 +93,11 @@ export function FieldPicture({
             disabled={!ready}
             onClick={() =>
               canvas.current?.toBlob((blob) => {
-                if (blob) downloadFile(blob, map.name + (cells ? ' — высоты' : '') + '.png');
+                if (blob)
+                  downloadFile(
+                    blob,
+                    map.name + (cells ? ' — высоты' : '') + (routes ? ' — выходы' : '') + '.png',
+                  );
                 else setFailed(true);
               }, 'image/png')
             }

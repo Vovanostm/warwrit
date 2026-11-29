@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { CombatLabBattleConfig, CombatLabFieldRecipe, CombatLabHex } from '@warwrit/protocol';
 import { downloadFile, downloadMapJson, FieldPicture } from './FieldPicture.js';
-import { fieldObjectNames } from './battlefield-art.js';
+import { fieldObjectNames, retreatPathColors } from './battlefield-art.js';
+import { planRetreatRoutes, retreatSides, type FieldDeployment } from './field-retreat.js';
 import { fieldExits, isNewLocation, sitePlans } from './field-sites.js';
 import {
   fieldLibrary,
@@ -17,6 +18,7 @@ type Recipe = CombatLabFieldRecipe;
 type Props = {
   readonly map: FieldMap;
   readonly reserved: readonly CombatLabHex[];
+  readonly units: readonly FieldDeployment[];
   readonly disabled: boolean;
   readonly onApply: (map: FieldMap) => void;
 };
@@ -48,7 +50,7 @@ export function BattlefieldAtlas(props: Props) {
   );
 }
 
-function AtlasPicker({ map, reserved, disabled, onApply }: Props) {
+function AtlasPicker({ map, reserved, units, disabled, onApply }: Props) {
   const [query, setQuery] = useState('');
   const [location, setLocation] = useState<Recipe['location'] | ''>('');
   const [relief, setRelief] = useState<Recipe['relief'] | ''>('');
@@ -61,6 +63,8 @@ function AtlasPicker({ map, reserved, disabled, onApply }: Props) {
   const [packing, setPacking] = useState(false);
   const [packError, setPackError] = useState('');
   const [cells, setCells] = useState(false);
+  const [showRoutes, setShowRoutes] = useState(false);
+  const [showDraft, setShowDraft] = useState(false);
   const matching = useMemo(() => {
     const words = searchText(query).trim().split(/\s+/);
     return catalogue.filter(
@@ -79,13 +83,24 @@ function AtlasPicker({ map, reserved, disabled, onApply }: Props) {
     [matching, page, reserved],
   );
   const candidate = useMemo(() => makeMap(selected, reserved), [selected, reserved]);
+  const previewMap = showDraft ? map : candidate;
+  const routes = useMemo(
+    () =>
+      showRoutes && previewMap.exits
+        ? planRetreatRoutes(previewMap.tiles, previewMap.exits, units)
+        : undefined,
+    [showRoutes, previewMap, units],
+  );
   const selectedKey = selectionKey(selected);
   const objects = [
-    ...new Set(candidate.tiles.flatMap(({ object }) => (object ? [fieldObjectNames[object]] : []))),
+    ...new Set(
+      previewMap.tiles.flatMap(({ object }) => (object ? [fieldObjectNames[object]] : [])),
+    ),
   ];
 
   function choose(recipe: Recipe) {
     setSelected(recipe);
+    setShowDraft(false);
     setGenerator(recipe);
     setSeed(String(recipe.seed));
     setSeedError('');
@@ -260,41 +275,94 @@ function AtlasPicker({ map, reserved, disabled, onApply }: Props) {
         {packError && <p role="alert">{packError}</p>}
       </div>
       <section className="battlefield-atlas-preview" aria-label="Предпросмотр поля">
-        <h3>{fieldTitle(selected)}</h3>
-        <p>
-          {fieldLocations[selected.location]} · {fieldReliefs[selected.relief]} · №{' '}
-          {folio(selected.seed)}
-        </p>
+        <h3>{showDraft ? previewMap.name : fieldTitle(selected)}</h3>
+        {showDraft ? (
+          <p>Текущий черновик</p>
+        ) : (
+          <p>
+            {fieldLocations[selected.location]} · {fieldReliefs[selected.relief]} · №{' '}
+            {folio(selected.seed)}
+          </p>
+        )}
+        {previewMap.exits && (
+          <dl className="battlefield-atlas-exits">
+            {retreatSides.map((side) => {
+              const route = routes?.[side];
+              const count = route ? route.paths.length + route.unreachable.length : 0;
+              return (
+                <div key={side}>
+                  <dt style={{ color: retreatPathColors[side] }}>
+                    {side === 'human' ? 'Ваш выход' : 'Выход противника'}
+                  </dt>
+                  <dd>
+                    {previewMap.exits![side].name}
+                    {route && (
+                      <small>
+                        {count
+                          ? `Путь есть у ${route.paths.length} из ${count}`
+                          : 'Бойцы не расставлены'}
+                        {route.unreachable.length > 0 &&
+                          ` · нет пути из ${route.unreachable.length === 1 ? 'клетки' : 'клеток'} ${route.unreachable.map(({ q, r }) => `${q},${r}`).join(' · ')}`}
+                      </small>
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        )}
         <FieldPicture
-          map={candidate}
+          map={previewMap}
           cells={cells}
+          routes={routes}
           controls={
             <>
               <button type="button" aria-pressed={cells} onClick={() => setCells(!cells)}>
                 Высоты и клетки
               </button>
-              <button type="button" onClick={() => downloadMapJson(candidate)}>
+              {previewMap.exits && (
+                <button
+                  type="button"
+                  aria-pressed={showRoutes}
+                  onClick={() => setShowRoutes(!showRoutes)}
+                >
+                  Пути к выходам
+                </button>
+              )}
+              <button type="button" onClick={() => downloadMapJson(previewMap)}>
                 Скачать JSON
               </button>
             </>
           }
         />
-        {isNewLocation(selected.location) && <p>{sitePlans[selected.location].route}</p>}
-        <p>
-          Выходы: {candidate.exits?.human.name} и {candidate.exits?.opponent.name}
-        </p>
-        <p>Препятствия: {objects.join(', ')}</p>
-        <p>В черновике: {map.name}</p>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => {
-            onApply(candidate);
-            setNotice(`Поле «${candidate.name}» применено к черновику.`);
-          }}
-        >
-          Применить к черновику
-        </button>
+        {routes && (
+          <p>
+            Кратчайшие пути по клеткам в обход огня и препятствий. Крест отмечает бойца без выхода.
+            Грязь и подъёмы требуют больше очков действия, а бойцы могут перекрыть путь.
+          </p>
+        )}
+        {!showDraft && isNewLocation(selected.location) && (
+          <p>{sitePlans[selected.location].route}</p>
+        )}
+        {objects.length > 0 && <p>Препятствия: {objects.join(', ')}</p>}
+        <div className="battlefield-atlas-tools">
+          <button type="button" onClick={() => setShowDraft(!showDraft)}>
+            {showDraft ? 'К выбранной карте' : 'Показать черновик'}
+          </button>
+        </div>
+        {!showDraft && <p>В черновике: {map.name}</p>}
+        {!showDraft && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              onApply(candidate);
+              setNotice(`Поле «${candidate.name}» применено к черновику.`);
+            }}
+          >
+            Применить к черновику
+          </button>
+        )}
         <p role="status">{notice}</p>
       </section>
     </div>

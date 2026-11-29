@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { hexDistance } from '@warwrit/game-core';
+import { planRetreatRoutes } from './field-retreat.js';
 import { fieldCatalogue, generateBattlefield } from './generate-battlefield.js';
-import { paintBattleTile, validateMapDraft } from './editor-model.js';
+import { createEmptyTiles, paintBattleTile, validateMapDraft } from './editor-model.js';
 import { sitePlans, type NewLocation } from './field-sites.js';
 
 describe('battlefield generation', () => {
@@ -66,11 +68,12 @@ describe('battlefield generation', () => {
   it('gives every catalogue entry distinct playable ground and retains its recipe on export', () => {
     const elevations = new Set<string>();
     const deployment = [
-      { q: 3, r: 5 },
-      { q: 11, r: 7 },
-    ];
+      { sideId: 'human', position: { q: 3, r: 5 } },
+      { sideId: 'opponent', position: { q: 11, r: 7 } },
+    ] as const;
+    const reserved = deployment.map(({ position }) => position);
     for (const { seed, location, relief } of fieldCatalogue) {
-      const map = generateBattlefield(seed, deployment, location, relief);
+      const map = generateBattlefield(seed, reserved, location, relief);
       elevations.add(map.tiles.map((tile) => tile.height).join(''));
       expect(map.tiles).toHaveLength(165);
       expect(new Set(map.tiles.map((tile) => tile.height))).toEqual(new Set([0, 1, 2]));
@@ -78,14 +81,69 @@ describe('battlefield generation', () => {
         map.tiles
           .filter((tile) => tile.blocked || tile.terrain === 'fire')
           .every(
-            (t) => t.q !== 0 && t.q !== 14 && deployment.every((p) => p.q !== t.q || p.r !== t.r),
+            (t) => t.q !== 0 && t.q !== 14 && reserved.every((p) => p.q !== t.q || p.r !== t.r),
           ),
       ).toBe(true);
       expect(validateMapDraft({ version: 1, ...map })).toEqual([]);
-      expect(generateBattlefield(seed, deployment, location, relief)).toEqual(map);
+      expect(generateBattlefield(seed, reserved, location, relief)).toEqual(map);
+      const routes = planRetreatRoutes(map.tiles, map.exits!, deployment);
+      for (const { sideId, position } of deployment) {
+        const { paths, unreachable } = routes[sideId];
+        expect(unreachable).toEqual([]);
+        const path = paths[0]!;
+        expect(path[0]).toMatchObject(position);
+        expect(map.exits![sideId].hexes).toContainEqual({
+          q: path.at(-1)!.q,
+          r: path.at(-1)!.r,
+        });
+        expect(
+          path.every(
+            (tile, i) =>
+              !tile.blocked &&
+              tile.terrain !== 'fire' &&
+              (!i || hexDistance(tile, path[i - 1]!) === 1),
+          ),
+        ).toBe(true);
+      }
     }
     expect(elevations.size).toBe(fieldCatalogue.length);
     expect(elevations.size).toBeGreaterThanOrEqual(100);
+  });
+
+  it('reports a fighter with no path around fire and obstacles in the edited draft', () => {
+    const deployment = [
+      { sideId: 'human', position: { q: 3, r: 5 } },
+      { sideId: 'opponent', position: { q: 14, r: 5 } },
+    ] as const;
+    const map = generateBattlefield(
+      121,
+      deployment.map(({ position }) => position),
+      'gat',
+    );
+    const edited = map.tiles.map((tile) =>
+      hexDistance(tile, deployment[0].position) === 1
+        ? tile.q === 2
+          ? { ...tile, terrain: 'fire' as const }
+          : { ...tile, blocked: true }
+        : tile,
+    );
+    const routes = planRetreatRoutes(edited, map.exits!, deployment);
+    expect(routes.human).toEqual({ paths: [], unreachable: [deployment[0].position] });
+    expect(routes.opponent.unreachable).toEqual([]);
+    expect(routes.opponent.paths).toEqual([[expect.objectContaining(deployment[1].position)]]);
+  });
+
+  it('leaves an escape when the only open obstacle sites surround a deployment cell', () => {
+    const position = { q: 2, r: 2 };
+    const reserved = createEmptyTiles().filter((tile) => hexDistance(tile, position) !== 1);
+    const map = generateBattlefield(222, reserved, 'fold');
+    expect(map.tiles.filter((tile) => tile.object === 'hurdle')).toHaveLength(5);
+    const routes = planRetreatRoutes(map.tiles, map.exits!, [{ sideId: 'human', position }]);
+    expect(routes.human.unreachable).toEqual([]);
+    expect(routes.human.paths[0]?.[0]).toMatchObject(position);
+    expect(map.tiles.every((tile) => !tile.blocked || hexDistance(tile, position) === 1)).toBe(
+      true,
+    );
   });
 
   it('removes the object when its hex is cleared and rejects inconsistent imported objects', () => {

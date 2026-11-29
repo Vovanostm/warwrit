@@ -45,6 +45,16 @@ In Combat Lab, an out-of-range seed was refused, seed 731 opened as a candidate,
 
 The ordinary-player critic found that creation was hard to discover below the gallery and that early battle images made fighters and gate ownership hard to distinguish. «Создать поле» now appears with the filters. Gates name their companies and the ink fighters have side-colored outlines on atlas maps. All 240 catalogue recipes are checked for distinct elevation layouts and deterministic results. Visual checks covered Tikhaya Gat. Full visual acceptance for the 12 locations is NOT_RUN.
 
+#### Routes to retreat gates
+
+Open the atlas in Battle Map or Combat Lab and select a field. The preview lists both named gates with their sides. «Пути к выходам» draws the shortest paths by hex count from the draft's placed fighters to their own gates, around terrain obstacles and fire. The legend counts how many fighters on each side have a route. Mud and climbs still affect the cost of a move in battle. Position and movement of other fighters are left to the actual battle.
+
+Use «Показать черновик» to check a saved or edited field as it currently stands, or return to the candidate to apply it. Both previews use existing deployment positions. If a side has no fighters, place them in the draft before checking its routes. If an edit cuts off a fighter, a cross on the illustration and the coordinates in the legend identify the starting cell. Older maps without named gates keep their existing rules. Route display does not save or change the draft. PNG can include the visible routes. JSON stores the field and gate cells.
+
+In Chrome at 1280 × 720, field 121 showed routes for 6 of 6 fighters on each side in Battle Map and Combat Lab. Painting six obstacles around (2,2) in Battle Map reduced the draft count to 5 of 6 on that side and marked the isolated cell. The opponent and untouched candidate kept 6 of 6 routes. PNG and JSON exports succeeded. The ordinary-player critic found the count easy to compare and asked for a direct marker on the illustration.
+
+The generator now retries obstacle placement when a candidate cuts off ground. A focused regression reserves all cells except the six around (2,2) at the sheepfold and confirms it leaves an opening. All 240 numbered maps matched their preceding versions with the default deployment. Fifteen focused tests, web types and scoped ESLint passed. Subjective visual acceptance across all locations remains NOT_RUN.
+
 Published as [PR #444](https://github.com/Vovanostm/warwrit/pull/444) on the campaign motion branch. The campaign and both editors share the painted battle HUD restored in [PR #440](https://github.com/Vovanostm/warwrit/pull/440).
 
 Extend the existing protected Playground scope, not its combat scenario schema.

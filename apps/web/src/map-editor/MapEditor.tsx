@@ -507,6 +507,7 @@ function MapAuthoring() {
                 key={doc.id}
                 map={content.battle.map}
                 reserved={reserved}
+                units={content.battle.units}
                 disabled={blocked || frozen}
                 onApply={(map) => change({ ...content, battle: { ...content.battle, map } })}
               />

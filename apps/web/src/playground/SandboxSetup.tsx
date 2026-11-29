@@ -89,6 +89,7 @@ export function SandboxSetup({
       <BattlefieldAtlas
         map={scenario.initial.map}
         reserved={reserved}
+        units={scenario.initial.units}
         disabled={disabled}
         onApply={(map) => changeInitial({ ...scenario.initial, map })}
       />

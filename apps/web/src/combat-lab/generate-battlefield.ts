@@ -8,6 +8,7 @@ import {
   type CombatLabTile,
 } from '@warwrit/protocol';
 import { createEmptyTiles } from './editor-model.js';
+import { hasConnectedGround } from './field-retreat.js';
 import {
   fieldExits,
   isNewLocation,
@@ -96,6 +97,9 @@ export function fieldTitle(recipe: CombatLabFieldRecipe) {
 const distance = (a: CombatLabHex, b: CombatLabHex) =>
   Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 
+type Site = { tile: CombatLabTile; index: number; order: number };
+type Obstacle = CombatLabObstacle | 'fire';
+
 /** A separate random stream keeps terrain generation independent of combat rolls. */
 export function generateBattlefield(
   seed: number,
@@ -153,6 +157,7 @@ export function generateBattlefield(
     return { ...tile, height, terrain: muddy ? 'mud' : 'plain' };
   });
 
+  const reserved = new Set(deployment.map(({ q, r }) => `${q},${r}`));
   const sites = tiles
     .map((tile, index) => ({ tile, index, order: random() }))
     .filter(
@@ -162,47 +167,46 @@ export function generateBattlefield(
         tile.r > 0 &&
         tile.r < 10 &&
         (isNewLocation(location) ? !onSitePath(location, tile, phase) : tile.terrain === 'plain') &&
-        !deployment.some((unit) => distance(unit, tile) === 0),
+        !reserved.has(`${tile.q},${tile.r}`),
     )
     .sort((a, b) => a.order - b.order);
   const recipe = { location, relief, seed };
+  const exits = fieldExits(location);
+  function tryPlace({ tile, index }: Site, kind: Obstacle) {
+    tiles[index] =
+      kind === 'fire' ? { ...tile, terrain: 'fire' } : { ...tile, blocked: true, object: kind };
+    // All gate cells lie on the unobstructed perimeter.
+    if (hasConnectedGround(tiles, exits.human.hexes[0]!)) return true;
+    tiles[index] = tile;
+    return false;
+  }
   if (isNewLocation(location)) {
-    placeLandmarks(location, tiles, sites);
-    return { name: fieldTitle(recipe) + ' · ' + seed, recipe, tiles, exits: fieldExits(location) };
+    placeLandmarks(location, sites, tryPlace);
+    return { name: fieldTitle(recipe) + ' · ' + seed, recipe, tiles, exits };
   }
   const placed: CombatLabHex[] = [];
-  const kinds: (CombatLabObstacle | 'fire')[] = [...objects[location], 'fire'];
+  const kinds: Obstacle[] = [...objects[location], 'fire'];
   for (const [i, kind] of kinds.entries()) {
     const open = sites.filter(({ tile }) => placed.every((used) => distance(used, tile) >= 2));
     const preferred = [0, 1, 0, 2, 1][i % 5];
-    const site = open.find(({ tile }) => tile.height === preferred) ?? open[0];
-    if (!site) break;
-    placed.push(site.tile);
-    tiles[site.index] =
-      kind === 'fire'
-        ? { ...site.tile, terrain: 'fire' }
-        : { ...site.tile, blocked: true, object: kind };
+    const candidates = open.sort(
+      (a, b) => Number(b.tile.height === preferred) - Number(a.tile.height === preferred),
+    );
+    const site = candidates.find((candidate) => tryPlace(candidate, kind));
+    if (site) placed.push(site.tile);
   }
-  return { name: fieldTitle(recipe) + ' · ' + seed, recipe, tiles, exits: fieldExits(location) };
+  return { name: fieldTitle(recipe) + ' · ' + seed, recipe, tiles, exits };
 }
 
 function placeLandmarks(
   location: NewLocation,
-  tiles: CombatLabTile[],
-  sites: { tile: CombatLabTile; index: number; order: number }[],
+  sites: Site[],
+  tryPlace: (site: Site, kind: Obstacle) => boolean,
 ) {
   for (const [object, q, r] of sitePlans[location].landmarks) {
-    let best = -1;
-    let cost = Infinity;
-    for (const [i, site] of sites.entries()) {
-      const score = distance(site.tile, { q, r }) + site.order * 1.55;
-      if (score < cost) {
-        best = i;
-        cost = score;
-      }
-    }
-    if (best < 0) break;
-    const site = sites.splice(best, 1)[0]!;
-    tiles[site.index] = { ...site.tile, blocked: true, object };
+    const score = (site: Site) => distance(site.tile, { q, r }) + site.order * 1.55;
+    const candidates = [...sites].sort((a, b) => score(a) - score(b));
+    const site = candidates.find((candidate) => tryPlace(candidate, object));
+    if (site) sites.splice(sites.indexOf(site), 1);
   }
 }

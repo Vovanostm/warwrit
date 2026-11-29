@@ -31,8 +31,9 @@ import fence from '../../../../assets/art/combat/mill-generator/fence.webp';
 import stump from '../../../../assets/art/combat/mill-generator/stump.webp';
 import fire from '../../../../assets/art/combat/mill-generator/fire.webp';
 import rubble from '../../../../assets/art/m1/battle/obstacle-rubble.png';
-import { HEX_RADIUS, hexToWorld } from '../renderer/hex-projection.js';
+import { HEX_NEIGHBOURS, HEX_RADIUS, hexToWorld } from '../renderer/hex-projection.js';
 import { CAMERA_ELEVATION } from '../renderer/three-quarter-camera.js';
+import { retreatSides, type FieldRetreatRoutes } from './field-retreat.js';
 
 // The published illustration uses half-unit terraces in its own projection.
 const LEVEL_HEIGHT = 0.5;
@@ -133,14 +134,6 @@ export function fieldProps(tile: CombatLabTile) {
   return keys.map((key) => ({ key, ...props[key] }));
 }
 
-export const FIELD_NEIGHBOURS = [
-  [0, 1],
-  [-1, 1],
-  [-1, 0],
-  [0, -1],
-  [1, -1],
-  [1, 0],
-] as const;
 const corners = Array.from({ length: 6 }, (_, i) => {
   const angle = Math.PI / 6 + (i * Math.PI) / 3;
   return { x: HEX_RADIUS * Math.cos(angle), z: HEX_RADIUS * Math.sin(angle) };
@@ -158,7 +151,7 @@ function contours(tiles: readonly CombatLabTile[], level: number): Point[][] {
   const edges = new Map<string, { a: Point; b: Point }>();
   for (const t of tiles) {
     const w = hexToWorld(t.q, t.r);
-    for (const [i, [dq, dr]] of FIELD_NEIGHBOURS.entries()) {
+    for (const [i, [dq, dr]] of HEX_NEIGHBOURS.entries()) {
       if (occupied.has((t.r + dr) * 32 + t.q + dq)) continue;
       const p = corners[i]!,
         n = corners[(i + 1) % 6]!;
@@ -370,7 +363,7 @@ export function paintBattlefield(
     }
   }
   if (exits) {
-    for (const side of ['human', 'opponent'] as const) {
+    for (const side of retreatSides) {
       const left = side === 'human';
       for (const { q, r } of exits[side].hexes) {
         const tile = tiles.find((t) => t.q === q && t.r === r);
@@ -396,6 +389,78 @@ export function paintBattlefield(
         ctx.stroke();
         ctx.restore();
       }
+    }
+  }
+  ctx.restore();
+}
+
+export const retreatPathColors = { human: '#91e0d9', opponent: '#ffc59d' } as const;
+
+export function paintRetreatRoutes(
+  ctx: CanvasRenderingContext2D,
+  routes: FieldRetreatRoutes,
+  tiles: readonly CombatLabTile[],
+) {
+  ctx.save();
+  ctx.scale(ctx.canvas.width / FIELD_WIDTH, ctx.canvas.height / FIELD_HEIGHT);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const side of retreatSides) {
+    const color = retreatPathColors[side];
+    for (const path of routes[side].paths) {
+      const points = path.map(({ q, r, height }) => {
+        const { x, z } = hexToWorld(q, r);
+        return fieldPixel(x, height * LEVEL_HEIGHT, z);
+      });
+      const start = points[0]!;
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      // Stop short of the gate chevron so it remains visible.
+      for (const [index, point] of points.slice(1).entries()) {
+        if (index === points.length - 2) {
+          const before = points[index]!;
+          const ratio = Math.max(0, 1 - 20 / Math.hypot(point.x - before.x, point.y - before.y));
+          ctx.lineTo(
+            before.x + ratio * (point.x - before.x),
+            before.y + ratio * (point.y - before.y),
+          );
+        } else ctx.lineTo(point.x, point.y);
+      }
+      ctx.setLineDash([]);
+      ctx.lineWidth = 13;
+      ctx.strokeStyle = '#1c1612';
+      ctx.stroke();
+      ctx.setLineDash(side === 'opponent' ? [12, 10] : []);
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(start.x, start.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = '#1c1612';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  }
+  for (const side of retreatSides) {
+    for (const { q, r } of routes[side].unreachable) {
+      const tile = tiles.find((candidate) => candidate.q === q && candidate.r === r);
+      if (!tile) continue;
+      const { x, z } = hexToWorld(q, r);
+      const point = fieldPixel(x, tile.height * LEVEL_HEIGHT, z);
+      ctx.beginPath();
+      ctx.moveTo(point.x - 9, point.y - 9);
+      ctx.lineTo(point.x + 9, point.y + 9);
+      ctx.moveTo(point.x + 9, point.y - 9);
+      ctx.lineTo(point.x - 9, point.y + 9);
+      ctx.lineWidth = 11;
+      ctx.strokeStyle = '#1c1612';
+      ctx.stroke();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = retreatPathColors[side];
+      ctx.stroke();
     }
   }
   ctx.restore();
