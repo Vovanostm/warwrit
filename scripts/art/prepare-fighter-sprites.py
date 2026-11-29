@@ -128,6 +128,8 @@ def main():
                         help="name grid cells in row order; use - to skip a cell")
     naming.add_argument("--loadout-rows", nargs="+", metavar="ID",
                         help="supply a skin ID, then one weapon per three-column attack row")
+    naming.add_argument("--pose-row", nargs="+", action="append", metavar="ID",
+                        help="repeat for each row: skin, weapon, then one pose or - per column")
     parser.add_argument("--x-lines", nargs="+", type=int, metavar="X",
                         help="interior column boundaries in source pixels")
     parser.add_argument("--row-x-lines", nargs="+", action="append", type=int,
@@ -135,7 +137,7 @@ def main():
     parser.add_argument("--y-lines", nargs="+", type=int, metavar="Y",
                         help="interior row boundaries in source pixels")
     options = parser.parse_args()
-    if (options.names or options.loadout_rows or options.x_lines
+    if (options.names or options.loadout_rows or options.pose_row or options.x_lines
             or options.row_x_lines or options.y_lines) and not options.suggest_grid:
         parser.error("grid naming and boundary options require --suggest-grid")
     manifest = options.manifest
@@ -160,14 +162,25 @@ def main():
                     for weapon in weapons
                     for pose in ATTACK_COLUMNS[weapon]
                 ]
+            if options.pose_row:
+                if len(options.pose_row) != rows or any(
+                    len(row) != columns + 2 or row[1] not in ATTACK_COLUMNS
+                    for row in options.pose_row
+                ):
+                    raise ValueError("--pose-row needs a skin, a known weapon and one pose per column, for every row")
+                names = [
+                    f"{skin}-{weapon}-{pose}" if pose != "-" else "-"
+                    for skin, weapon, *poses in options.pose_row
+                    for pose in poses
+                ]
             if names:
                 if len(names) != columns * rows:
                     raise ValueError("--names needs one entry per cell")
                 frames = [name for name in names if name != "-"]
                 if not frames or len(frames) != len(set(frames)):
-                    raise ValueError("--names needs distinct frame names and at least one frame")
+                    raise ValueError("grid names must be distinct and include at least one frame")
                 if not all(name.replace("-", "").isalnum() for name in frames):
-                    raise ValueError("--names accepts only letters, digits and hyphens")
+                    raise ValueError("grid names accept only letters, digits and hyphens")
             default_x_lines = grid_lines(sheet.width, columns, options.x_lines)
             row_x_lines = {}
             for row, *boundaries in options.row_x_lines or []:

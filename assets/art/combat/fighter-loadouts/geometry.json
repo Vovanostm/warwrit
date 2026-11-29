@@ -799,6 +799,14 @@
     "footY": 539,
     "visibleBounds": [4, 4, 404, 537]
   },
+  "W05-bow-evade": {
+    "width": 315,
+    "height": 399,
+    "bodyHeight": 470,
+    "footX": 152,
+    "footY": 395,
+    "visibleBounds": [4, 4, 307, 391]
+  },
   "W05-bow-fall": {
     "width": 543,
     "height": 246,
@@ -806,6 +814,22 @@
     "footX": 262,
     "footY": 242,
     "visibleBounds": [4, 4, 535, 238]
+  },
+  "W05-bow-guard": {
+    "width": 280,
+    "height": 472,
+    "bodyHeight": 470,
+    "footX": 140,
+    "footY": 468,
+    "visibleBounds": [4, 4, 272, 464]
+  },
+  "W05-bow-hit": {
+    "width": 308,
+    "height": 449,
+    "bodyHeight": 470,
+    "footX": 121,
+    "footY": 445,
+    "visibleBounds": [4, 4, 300, 441]
   },
   "W05-bow-rally": {
     "width": 320,
@@ -847,6 +871,38 @@
     "footY": 492,
     "visibleBounds": [4, 4, 265, 488]
   },
+  "W05-spear-evade": {
+    "width": 516,
+    "height": 398,
+    "bodyHeight": 487,
+    "footX": 222,
+    "footY": 394,
+    "visibleBounds": [4, 4, 508, 390]
+  },
+  "W05-spear-fall": {
+    "width": 672,
+    "height": 205,
+    "bodyHeight": 640,
+    "footX": 339,
+    "footY": 195,
+    "visibleBounds": [4, 4, 664, 197]
+  },
+  "W05-spear-guard": {
+    "width": 399,
+    "height": 475,
+    "bodyHeight": 470,
+    "footX": 177,
+    "footY": 471,
+    "visibleBounds": [4, 4, 391, 467]
+  },
+  "W05-spear-hit": {
+    "width": 388,
+    "height": 538,
+    "bodyHeight": 487,
+    "footX": 194,
+    "footY": 534,
+    "visibleBounds": [4, 4, 380, 530]
+  },
   "W05-spear-rally": {
     "width": 336,
     "height": 513,
@@ -863,6 +919,14 @@
     "footY": 400,
     "visibleBounds": [4, 4, 580, 396]
   },
+  "W05-spear-reach-thrust-windup": {
+    "width": 668,
+    "height": 434,
+    "bodyHeight": 487,
+    "footX": 260,
+    "footY": 430,
+    "visibleBounds": [4, 4, 660, 426]
+  },
   "W05-spear-ready": {
     "width": 335,
     "height": 478,
@@ -878,6 +942,22 @@
     "footX": 157,
     "footY": 472,
     "visibleBounds": [4, 4, 357, 468]
+  },
+  "W05-spear-stride-a": {
+    "width": 435,
+    "height": 446,
+    "bodyHeight": 470,
+    "footX": 206,
+    "footY": 442,
+    "visibleBounds": [4, 4, 427, 438]
+  },
+  "W05-spear-stride-b": {
+    "width": 311,
+    "height": 480,
+    "bodyHeight": 470,
+    "footX": 83,
+    "footY": 476,
+    "visibleBounds": [4, 4, 303, 472]
   },
   "W05-spear-strike": {
     "width": 462,
@@ -1870,5 +1950,109 @@
     "footX": 158,
     "footY": 470,
     "visibleBounds": [4, 4, 300, 466]
+  },
+  "W14-raider-armor-pressure-strike": {
+    "width": 511,
+    "height": 405,
+    "bodyHeight": 480,
+    "footX": 250,
+    "footY": 401,
+    "visibleBounds": [4, 4, 503, 397]
+  },
+  "W14-raider-armor-pressure-windup": {
+    "width": 464,
+    "height": 440,
+    "bodyHeight": 480,
+    "footX": 235,
+    "footY": 436,
+    "visibleBounds": [4, 4, 456, 432]
+  },
+  "W14-raider-evade": {
+    "width": 402,
+    "height": 399,
+    "bodyHeight": 480,
+    "footX": 172,
+    "footY": 395,
+    "visibleBounds": [4, 4, 394, 391]
+  },
+  "W14-raider-fall": {
+    "width": 640,
+    "height": 319,
+    "bodyHeight": 645,
+    "footX": 374,
+    "footY": 309,
+    "visibleBounds": [4, 4, 632, 311]
+  },
+  "W14-raider-guard": {
+    "width": 358,
+    "height": 456,
+    "bodyHeight": 472,
+    "footX": 179,
+    "footY": 452,
+    "visibleBounds": [4, 4, 350, 448]
+  },
+  "W14-raider-hit": {
+    "width": 341,
+    "height": 484,
+    "bodyHeight": 480,
+    "footX": 155,
+    "footY": 480,
+    "visibleBounds": [4, 4, 333, 476]
+  },
+  "W14-raider-rally": {
+    "width": 319,
+    "height": 550,
+    "bodyHeight": 472,
+    "footX": 155,
+    "footY": 545,
+    "visibleBounds": [4, 4, 311, 542]
+  },
+  "W14-raider-ready": {
+    "width": 267,
+    "height": 483,
+    "bodyHeight": 472,
+    "footX": 135,
+    "footY": 479,
+    "visibleBounds": [4, 4, 259, 475]
+  },
+  "W14-raider-recover": {
+    "width": 311,
+    "height": 481,
+    "bodyHeight": 472,
+    "footX": 154,
+    "footY": 477,
+    "visibleBounds": [4, 4, 303, 473]
+  },
+  "W14-raider-stride-a": {
+    "width": 480,
+    "height": 487,
+    "bodyHeight": 480,
+    "footX": 240,
+    "footY": 483,
+    "visibleBounds": [4, 4, 472, 479]
+  },
+  "W14-raider-stride-b": {
+    "width": 259,
+    "height": 492,
+    "bodyHeight": 480,
+    "footX": 138,
+    "footY": 488,
+    "visibleBounds": [4, 4, 251, 484]
+  },
+  "W14-raider-strike": {
+    "width": 437,
+    "height": 414,
+    "bodyHeight": 472,
+    "footX": 168,
+    "footY": 409,
+    "visibleBounds": [4, 4, 429, 406]
+  },
+  "W14-raider-windup": {
+    "width": 348,
+    "height": 486,
+    "bodyHeight": 472,
+    "footX": 154,
+    "footY": 482,
+    "visibleBounds": [4, 4, 340, 478]
   }
 }

@@ -60,6 +60,10 @@ const art = {
     ...readyLoadoutArt('W13', 'sword-shield')!,
     portraitBounds: [65, -2, 140, 140],
   },
+  W14: {
+    ...readyLoadoutArt('W14', 'raider')!,
+    portraitBounds: [77, -11, 119, 119],
+  },
   W03: {
     url: new URL(
       '../../../../assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png',
@@ -295,6 +299,7 @@ export function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
   if (unit.visualKind === 'unknown' || unit.visualKind === 'creature') return undefined;
   if (unit.fighterSkin) return unit.fighterSkin;
   if (unit.profileId === 'W13') return 'W13';
+  if (unit.profileId === 'W14' && (!unit.weaponId || unit.weaponId === 'raider')) return 'W14';
   if (unit.profileId === 'W10')
     return unit.sex !== 'female' && (!unit.weaponId || unit.weaponId === 'sword-shield')
       ? 'W10'

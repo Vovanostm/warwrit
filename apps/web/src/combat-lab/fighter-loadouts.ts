@@ -26,6 +26,7 @@ export const fixedFighters = {
   W10: { name: 'Командир в стёганом кафтане', weapon: 'sword-shield', weaponName: 'Меч и щит' },
   W11: { name: 'Седой боец с булавой', weapon: 'sword-shield', weaponName: 'Булава и щит' },
   W12: { name: 'Боец с фальшионом', weapon: 'raider', weaponName: 'Фальшион' },
+  W14: { name: 'Наёмница с топором и щитом', weapon: 'raider', weaponName: 'Топор и щит' },
 } as const satisfies Readonly<Record<string, { name: string; weapon: Weapon; weaponName: string }>>;
 export type LoadoutFighter = keyof typeof loadoutFighters;
 export type FighterSkin = LoadoutFighter | keyof typeof fixedFighters;

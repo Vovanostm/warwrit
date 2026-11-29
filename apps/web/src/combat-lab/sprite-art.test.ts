@@ -68,6 +68,9 @@ it.each(Object.keys(loadoutFighters).filter(isLoadoutFighter))(
 it.each([
   ['W05', 'bow', 'aimed-shot', 'release'],
   ['W05', 'spear', 'reach-thrust', 'strike'],
+  ['W05', 'spear', 'reach-thrust', 'windup'],
+  ['W14', 'raider', 'armor-pressure', 'windup'],
+  ['W14', 'raider', 'armor-pressure', 'strike'],
   ['W13', 'sword-shield', 'armor-pressure', 'strike'],
   ['W13', 'spear', 'reach-thrust', 'strike'],
 ] as const)('uses a dedicated drawing for %s with %s and %s', (skin, weapon, technique, pose) => {
@@ -331,6 +334,7 @@ it.each([
   ['W04P', 'spear', 'pike-tall.png'],
   ['W05F', 'bow', 'bow-hood.png'],
   ['W13', 'sword-shield', 'W13-sword-shield-ready.webp'],
+  ['W14', 'raider', 'W14-raider-ready.webp'],
 ] as const)(
   'keeps the editor profile %s explicit regardless of the unit ID',
   (profileId, weaponId, source) => {
