@@ -604,3 +604,5 @@ Twenty-two focused web tests, web types, ESLint and formatting passed.
 The old ford remains an approximate marker. Travel through it and owner
 acceptance are NOT_RUN. This check covers the Empty Watch pair on the quest
 candidate, with the other moral choices and the full M1 matrix still open.
+Published as draft [PR 448](https://github.com/Vovanostm/warwrit/pull/448)
+against the existing quest candidate.

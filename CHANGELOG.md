@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-11-29 — Fixed: «Обход, которого не было» names the correct meeting points and presents the two endings with their payment terms. Both endings and delayed consequences passed in the ordinary game. [Playthrough](docs/work-packages/M1-QUESTS.md#playing-both-empty-watch-endings--2026-11-29). `codex/moral-quest-native-20261129`.
+- 2026-11-29 — Fixed: «Обход, которого не было» names the correct meeting points and presents the two endings with their payment terms. Both endings and delayed consequences passed in the ordinary game. [Playthrough](docs/work-packages/M1-QUESTS.md#playing-both-empty-watch-endings--2026-11-29). Draft [PR 448](https://github.com/Vovanostm/warwrit/pull/448).
 
 - 2026-11-16 — Fixed: show pending battle readiness only for current company
   consent, restoring the JOIN control after equipment or other company changes.
