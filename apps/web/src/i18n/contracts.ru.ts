@@ -1,3 +1,6 @@
+const lukaDeathObserved =
+  'В кустах у дороги к броду вы находите Луку мёртвым. Меч он так и не выпустил.';
+
 /**
  * Russian source strings for places, contracts and hunts. Keys come from stable game IDs; style and voices:
  * docs/wiki/world/writing.md and docs/wiki/world/literary-style.md.
@@ -201,7 +204,7 @@ export const contractsRu = {
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.city-marked-sack':
     'У шалашей лежит пустой мешок с городским клеймом.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.prokop-confession':
-    'Прокоп признаётся: «Три ночи носил им рожь. Четыре мешка. Обход не ходил — не успевал».',
+    'Прокоп признаётся: «Три ночи носил им рожь. Четыре мешка. Обход не ходил — не успевал. Скажете Евсею — меня посадят под замок, а их выгонят за реку. Решайте сами».',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.sack-handed-over':
     'Евсей кладёт мешок на стол, разглаживает клеймо ладонью и долго, красиво выводит в книге имя Прокопа. — Распишитесь вот тут.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.proof-destroyed-immediate':
@@ -250,7 +253,7 @@ export const contractsRu = {
     'Волки опять ходят к моему пастбищу. Это не та стая, что у Тихона: у вожака рваное ухо. Убейте их.',
 
   'contract.ci.m1.foul-well.01.title': 'Грязный колодец',
-  'contract.ci.m1.foul-well.01.issuer': 'Отец Никон, священник часовни в Каменном Броде',
+  'contract.ci.m1.foul-well.01.issuer': 'Отец Никон, священник часовни',
   'contract.ci.m1.foul-well.01.brief':
     'В Березняке трое заболели после воды из колодца. Травница что-то шепчет над водой. Узнайте, что она туда подсыпает.\n\n— Шепчет над ведром и крестится не по-нашему. Я сам видел.\n— Думаете, яд?\n— Не знаю, как это у них называется. Узнайте.',
   'contract.ci.m1.foul-well.01.step.inspect-well': 'Осмотреть колодец и воду',
@@ -261,9 +264,9 @@ export const contractsRu = {
   'contract.ci.m1.foul-well.01.step.name-aghafya': 'Назвать Никону Агафью',
   'contract.ci.m1.foul-well.01.done': 'Никон знает, кого вы сочли виновным в болезни людей.',
   'contract.ci.m1.foul-well.01.result.foul-well.well':
-    'У воды сладковатый запах. Сверху, у родника, просела земля.',
+    'У воды сладковатый запах. Выше родника, в овраге, просела земля.',
   'contract.ci.m1.foul-well.01.result.foul-well.aghafya':
-    '«Шепчу, да. Так бабушка шептала. От шёпота вода не портится». «У воды сладковатый запах. Выше родника, в овраге, просела земля».',
+    '«Шепчу, да. Так бабушка шептала. От шёпота вода не портится».',
   'contract.ci.m1.foul-well.01.result.foul-well.graves':
     'В овраге кости и обрывки солдатских курток. Закопаны неглубоко.',
   'contract.ci.m1.foul-well.01.result.foul-well.frol':
@@ -271,12 +274,13 @@ export const contractsRu = {
   'contract.ci.m1.foul-well.01.result.foul-well.truth-ending':
     'Отец Никон выслушивает вас до конца и только потом снимает ладонь с книги.\n\n— Вы на мёртвых наговариваете. Платить не за что.\n\nС тех пор в часовне за перевязку ваших людей просят вдвое. Агафья уже договаривается с мужиками: новый колодец будут копать у её огорода.\n\n— Подальше от святой земли, — говорит она.',
   'contract.ci.m1.foul-well.01.result.foul-well.accusation-ending':
-    'Никон отсчитывает деньги медленно, по одной монете.\n\n— Так я и думал. Ступайте с богом.\n\nЧерез неделю дверь сарая, где Агафья сушила травы, заколочена крест-накрест. Пучки тысячелистника так и висят под крышей.',
+    'Никон отсчитывает деньги медленно, по одной монете.\n\n— Так я и думал. Ступайте с богом.',
   'contract.ci.m1.foul-well.01.report.truth': 'Вы рассказали Никону об овраге. Выплаты нет.',
   'contract.ci.m1.foul-well.01.report.accusation':
     'Никон заплатил за имя Агафьи; травница изгнана.',
   'contract.ci.m1.foul-well.01.world.herbalist-stays': 'Агафья Сушина остаётся в Березняке.',
-  'contract.ci.m1.foul-well.01.world.herbalist-exiled': 'Агафью Сушину изгнали из Березняка.',
+  'contract.ci.m1.foul-well.01.world.herbalist-exiled':
+    'Дверь сарая, где Агафья сушила травы, заколочена крест-накрест. Пучки тысячелистника так и висят под крышей.',
   'contract.ci.m1.foul-well.01.world.care-price-doubled':
     'В часовне за перевязку теперь просят вдвое.',
   'contract.ci.m1.foul-well.01.world.care-price-normal': 'Цена перевязки в часовне не изменилась.',
@@ -319,9 +323,9 @@ export const contractsRu = {
     'Вы знаете: Ерёма заснул на телеге. Лошадь сама довезла его домой.',
   'contract.ci.m1.dragged-sack.01.cargo.dragged-sack.01': 'мешок с мукой',
   'contract.ci.m1.stretcher-and-sword.01.title': 'Девочка в синем платке',
-  'contract.ci.m1.stretcher-and-sword.01.issuer': 'Пелагея, работница Северного Двора',
+  'contract.ci.m1.stretcher-and-sword.01.issuer': 'Пелагея',
   'contract.ci.m1.stretcher-and-sword.01.brief':
-    'Настя, ей семь лет, ушла за хворостом к броду и третий день не возвращается. Найдите её. — Мы звали её до темноты. Никто не ответил. — Как её узнать? — На ней мой синий платок. Такого больше ни у кого нет. Кондрат: — Верните девочку. Заплачу я и запишу Пелагее в долг.',
+    'Настя, ей семь лет, ушла за хворостом к броду и третий день не возвращается. Найдите её.\n\n— Мы звали её до темноты. Никто не ответил.\n— Как её узнать?\n— На ней мой синий платок. Такого больше ни у кого нет.\n\nКондрат: — Верните девочку. Заплачу я и запишу Пелагее в долг.',
   'contract.ci.m1.stretcher-and-sword.01.step.search-road': 'Обыскать дорогу к броду',
   'contract.ci.m1.stretcher-and-sword.01.step.carry-both': 'Нести обоих',
   'contract.ci.m1.stretcher-and-sword.01.step.pick-up-nastya': 'Поднять Настю на носилки',
@@ -333,29 +337,28 @@ export const contractsRu = {
   'contract.ci.m1.stretcher-and-sword.01.step.inspect-luka-at-camp': 'Оглядеться у костра',
   'contract.ci.m1.stretcher-and-sword.01.done': 'Пелагея забрала Настю и записала помощь в долг.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.child-and-luka-found':
-    'На дороге к броду раненый ополченец из Полесского герцогства несёт девочку в синем платке. У Насти жар, она почти не открывает глаза.',
+    'На дороге к броду раненый ополченец из Полесского герцогства несёт девочку в синем платке. У Насти жар, она почти не открывает глаза. Раненый называет себя Лукой.\n\n— Я нёс её к людям. Дальше идти не могу.\n— В деревню мне нельзя, там повесят. Возьмите её.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.carry-both':
-    '— Я нёс её к людям. Дальше идти не могу. — В деревню мне нельзя, там повесят. Возьмите её. Несли обоих. Дорога заняла больше времени, пайков ушло больше.',
+    'Вы укладываете Луку на носилки.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.nastya-recovered':
-    'У Насти жар, она почти не открывает глаза.',
+    'Настя теперь на носилках. Отнесите обоих в Северный Двор.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.take-only-nastya':
-    'Взяли только Настю.',
+    'Вы берёте Настю на руки. Лука остаётся у брода.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.nastya-delivered':
     'Пелагея забирает Настю и только потом замечает чужака на носилках. — А это кто?',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.both-delivered':
-    'К воротам Северного Двора вы подходите в темноте. Пелагея забирает Настю и только потом замечает чужака на носилках. — А это кто?',
+    'Кондрат отсчитывает вам деньги и записывает выплату в долг Пелагее.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.luka-recruit-offer':
     'Через несколько дней Лука садится к вашему костру, не спрашивая, и кладёт меч на землю рукоятью к вам. — Домой мне дороги нет. А вам, я смотрю, люди нужны. Ест он молча и быстро, как едят в отряде.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.only-nastya-delivered':
-    'Успели до ночи. Пелагея прижимает дочь к себе и никак не может развязать на ней свой синий платок. — Живая, — повторяет она. — Живая.',
+    'Пелагея прижимает дочь к себе и никак не может развязать на ней свой синий платок. — Живая, — повторяет она. — Живая.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.luka-death-observed':
-    'Когда вы снова идёте к броду, в кустах у дороги лежит тот ополченец. Меч он так и не выпустил.',
+    lukaDeathObserved,
   'contract.ci.m1.stretcher-and-sword.01.report.luka-rescued':
     'Пелагея забирает Настю и замечает чужака на носилках.',
   'contract.ci.m1.stretcher-and-sword.01.report.nastya-only':
     'Пелагея прижимает дочь к себе и никак не может развязать на ней синий платок. — Живая, — повторяет она. — Живая.',
-  'contract.ci.m1.stretcher-and-sword.01.report.luka-death-observed':
-    'Когда вы снова идёте к броду, в кустах у дороги лежит тот ополченец. Меч он так и не выпустил.',
+  'contract.ci.m1.stretcher-and-sword.01.report.luka-death-observed': lukaDeathObserved,
   'contract.ci.m1.stretcher-and-sword.01.report.luka-recruit-offer':
     'Через несколько дней Лука садится к вашему костру, не спрашивая, и кладёт меч на землю рукоятью к вам. — Домой мне дороги нет. А вам, я смотрю, люди нужны.',
 
@@ -385,6 +388,8 @@ export const contractsRu = {
 
   'person.cellar-captive.01': 'Демьян Перевозчик',
   'person.sidor': 'Сидор',
+  'person.luka.01': 'Лука',
+  'person.nastya.01': 'Настя',
   'person.lost-scout.01': 'Ивашка Рябой, ранен',
   'person.mill-worker.01': 'Сенька',
   'person.ostap': 'Остап',

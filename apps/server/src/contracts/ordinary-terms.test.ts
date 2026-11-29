@@ -44,6 +44,43 @@ function acceptedState() {
 }
 
 describe('ordinary accepted term projection', () => {
+  it('shows only the rescue actions taken when both branches record Nastya’s arrival', () => {
+    const rescue = ordinaryContractProfile('ci.m1.stretcher-and-sword.01')!;
+    let state = ordinaryContractGenesis(rescue);
+    function advance(stepId: string | null, sourceEventId: string, atVillage = false) {
+      const result = prepareOrdinaryContractCommand(
+        rescue,
+        state,
+        stepId ? { type: 'STEP', stepId } : { type: 'ACCEPT' },
+        {
+          companyId: 'company-a',
+          standingAt: atVillage ? rescue.issuerPlace : issuer,
+          atTick: '100',
+          expectedRevision: state.revision,
+          sourceEventId,
+          gates,
+          battleStarted: false,
+        },
+      );
+      if (result.kind !== 'PREPARED') throw new Error(`Cannot prepare ${stepId ?? 'accept'}`);
+      state = result.next;
+    }
+    advance(null, 'accept', true);
+    advance('search-road', 'find');
+    advance('take-only-nastya', 'child');
+    advance('deliver-only-nastya', 'delivery', true);
+    const view = contractView(rescue, state, 'company-a', rescue.issuerPlace, gates, false, '100');
+
+    expect(view.steps.find(({ stepId }) => stepId === 'deliver-only-nastya')).toMatchObject({
+      doneByYou: true,
+    });
+    for (const id of ['pick-up-nastya', 'deliver-nastya', 'deliver-luka']) {
+      const step = view.steps.find(({ stepId }) => stepId === id);
+      expect(step?.doneByYou).toBe(false);
+      expect(step?.findingTextKey).toBeUndefined();
+    }
+  });
+
   it('keeps the mowers-or-bandits truth hidden in both sealed tracks editions', () => {
     for (const definitionId of [
       'ct.m1.tracks-over-tracks.kosars.v1',
@@ -762,8 +799,7 @@ describe('ordinary accepted term projection', () => {
       'CONDITION_NOT_MET',
     );
     expect(
-      activeAfterExile.steps.find((step) => step.stepId === 'deliver-on-foot-after-exile')
-        ?.blocker,
+      activeAfterExile.steps.find((step) => step.stepId === 'deliver-on-foot-after-exile')?.blocker,
     ).toBeNull();
   });
 });

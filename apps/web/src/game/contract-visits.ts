@@ -18,6 +18,7 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.not-one-pack.01': 'elder',
   'ci.m1.tracks-over-tracks.01': 'watch',
   'ci.m1.foul-well.01': 'chapel',
+  'ci.m1.stretcher-and-sword.01': 'elder',
   'ci.m1.voice-under-boards.01': 'elder',
   'ci.m1.man-by-road.01': 'herbalist',
   'ci.m1.whose-wolves.01': 'elder',
@@ -32,6 +33,7 @@ export interface ContractPlaceFact {
   readonly instanceId: string;
   readonly siteId: string;
   readonly text: string;
+  readonly closedBuilding?: BuildingType;
 }
 
 export interface ContractTerrainTargetMarker {
@@ -130,8 +132,9 @@ export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): C
         if (text !== undefined)
           facts.push({
             instanceId: `${contract.instanceId}:${suffix}`,
-            siteId: 'bereznyak',
+            siteId: suffix === 'chapel-care' ? contract.issuerLocation.siteId : 'bereznyak',
             text,
+            ...(textKey === 'herbalist-exiled' && { closedBuilding: 'herbalist' as const }),
           });
       }
     }
@@ -176,11 +179,11 @@ export function issuerBuilding(instanceId: string): BuildingType | undefined {
 
 export function issuerVenue(instanceId: string): string {
   const building = issuerBuilding(instanceId);
-  return building === 'market'
-    ? 'Доска заказов на базаре'
-    : building
-      ? BUILDINGS[building].name
-      : 'Заказчик';
+  return building ? meetingVenue(building) : 'Заказчик';
+}
+
+export function meetingVenue(building: BuildingType): string {
+  return building === 'market' ? 'Доска заказов на базаре' : BUILDINGS[building].name;
 }
 
 export function visitingIssuer(visit: ContractVisit | null, instanceId: string, siteId: string) {
@@ -197,6 +200,7 @@ export function ordinaryStepVenue(instanceId: string, action: string, stepId: st
   if (stepId === 'ask-keeper') return 'inn';
   if (instanceId === 'ci.m1.foul-well.01' && stepId === 'ask-aghafya') return 'herbalist';
   if (instanceId === 'ci.m1.foul-well.01' && stepId === 'ask-frol') return 'elder';
+  if (instanceId === 'ci.m1.empty-watch-record.01' && stepId === 'read-watch-log') return 'market';
   if (
     instanceId === 'ci.m1.foul-well.01' &&
     ['tell-nikon-about-ravine', 'name-aghafya'].includes(stepId)

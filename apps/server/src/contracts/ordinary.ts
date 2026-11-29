@@ -6,10 +6,12 @@ import {
   canonicalJson,
   canonicalStateJson,
   canPerform,
+  companyHoldsSlot,
   continuousLocationPoint,
   CONTINUOUS_WORLD_REGION,
   huntProfile,
   ORDINARY_CONTRACT_PROFILES,
+  FIRST_HUNT_INSTANCE_ID,
   FIRST_HUNT_PROOF_ID,
   ordinaryContractGenesis,
   ordinaryContractProfile,
@@ -33,6 +35,7 @@ import {
   WHOSE_WOLVES_INSTANCE_ID,
   type CompanyCombatAggregateState,
   type ContractPlace,
+  type HuntProfile,
   type OrdinaryContractContext,
   type OrdinaryContractProfile,
   type OrdinaryContractState,
@@ -60,7 +63,7 @@ import {
   lockCompanyAggregate,
 } from '../company/repository.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { readWorldClock, readWorldLight } from '../world/clock.js';
+import { readWorldClock, readWorldLight, type WorldClockReading } from '../world/clock.js';
 import {
   EMPTY_WATCH_CAMP_DELAY_TICKS,
   canObserveEmptyWatchFordAt,
@@ -68,14 +71,13 @@ import {
   emptyWatchTerminalFact,
 } from './empty-watch.js';
 import {
-  ensureFirstHuntGenesisInTransaction,
   ensureHuntGenesisInTransaction,
   selectHuntWorldRow,
   readHuntWorldState,
   updateHuntWorldRow,
-  type FirstHuntHostileState,
 } from './first-hunt-runtime.js';
 
+const RAIDERS = huntProfile(FIRST_HUNT_INSTANCE_ID)!;
 const MILL_BEAST = huntProfile('ci.m1.mill-beast.01')!;
 const VOICE_UNDER_BOARDS = 'ci.m1.voice-under-boards.01';
 
@@ -317,18 +319,29 @@ async function ensureOrdinaryGenesis(
 async function readGates(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
+  clock: WorldClockReading,
+  mode: 'board' | 'command',
 ): Promise<Readonly<Record<OrdinaryStepGate, boolean>>> {
-  const clock = await readWorldClock(transaction, worldId);
   const foulWellOutcome = await readFoulWellOutcome(transaction, worldId);
   const herbalistExiled = foulWellHerbalistRemoved(foulWellOutcome, clock.tick);
-  const allDead = (state: { readonly hostiles: readonly FirstHuntHostileState[] }) =>
-    state.hostiles.every((hostile) => hostile.currentPools['health'] === 0);
-  const raiders = await ensureFirstHuntGenesisInTransaction(transaction, worldId);
-  const beast = await ensureHuntGenesisInTransaction(transaction, worldId, MILL_BEAST);
+  const defeated = async (profile: HuntProfile) => {
+    if (mode === 'command') {
+      const state = await ensureHuntGenesisInTransaction(transaction, worldId, profile);
+      return state.hostiles.every((hostile) => hostile.currentPools['health'] === 0);
+    }
+    // Hunt commands acquire company and clock locks first. Board gates use committed evidence.
+    const row = await selectHuntWorldRow(transaction, worldId, profile, false);
+    return (
+      row !== undefined &&
+      readHuntWorldState(worldId, profile, row).hostiles.every(
+        (hostile) => hostile.currentPools['health'] === 0,
+      )
+    );
+  };
   return {
     DAYLIGHT: readWorldLight(clock).phase === 'DAY',
-    RAIDERS_DEFEATED: allDead(raiders),
-    BEAST_DEFEATED: allDead(beast),
+    RAIDERS_DEFEATED: await defeated(RAIDERS),
+    BEAST_DEFEATED: await defeated(MILL_BEAST),
     HERBALIST_PRESENT: !herbalistExiled,
     HERBALIST_EXILED: herbalistExiled,
   };
@@ -593,8 +606,8 @@ export function contractView(
       .map((step) => {
         const doneByYou =
           companyId !== undefined &&
-          step.produces.every((slotId) =>
-            state.facts.some((fact) => fact.companyId === companyId && fact.slotId === slotId),
+          [...step.requires, ...step.produces].every((slotId) =>
+            companyHoldsSlot(state, companyId, slotId),
           );
         return {
           stepId: step.stepId,
@@ -774,7 +787,7 @@ async function executeOrdinaryCommand(
   if (!company) return reject('NOT_AUTHORIZED');
   const clock = await readWorldClock(transaction, worldId, new Date(), true);
   company = await settleDueContinuousMovementInTransaction(transaction, company, accountId, clock);
-  const gates = await readGates(transaction, worldId);
+  const gates = await readGates(transaction, worldId, clock, 'command');
   const state = readOrdinaryContractState(profile, row.state, row.profile_id);
   if (row.wallet_id !== (state.acceptedTerms?.walletId ?? profile.walletId))
     throw new TypeError('Ordinary contract issuer wallet does not match its accepted terms');
@@ -1067,7 +1080,7 @@ export function registerOrdinaryContractRoutes(
         ? await loadCompanyAggregate(transaction, worldId, companyId)
         : undefined;
       const clock = await readWorldClock(transaction, worldId);
-      const gates = await readGates(transaction, worldId);
+      const gates = await readGates(transaction, worldId, clock, 'board');
       const kitStockRow = await transaction
         .selectFrom('mill_descent_kit_stock')
         .selectAll()
@@ -1101,8 +1114,18 @@ export function registerOrdinaryContractRoutes(
           continue;
         let row = rows.find((entry) => entry.instance_id === profile.instanceId);
         if (!row) continue;
+        const profileVersion = ordinaryContractProfileVersion(profile.instanceId, row.profile_id);
+        if (!profileVersion)
+          throw new TypeError('Ordinary contract row has no retained immutable profile version');
+        let state = readOrdinaryContractState(profileVersion, row.state, row.profile_id);
         let projectedCompany = company;
-        if (profile.instanceId === 'ci.m1.empty-watch-record.01' && companyId) {
+        if (
+          profile.instanceId === 'ci.m1.empty-watch-record.01' &&
+          companyId &&
+          company &&
+          canObserveEmptyWatchFordAt(state, companyId, standingPlace(company), clock.tick) &&
+          !emptyWatchFordFact(state, companyId)
+        ) {
           row = await transaction
             .selectFrom('ordinary_contracts')
             .select(['instance_id', 'profile_id', 'wallet_id', 'state'])
@@ -1111,11 +1134,17 @@ export function registerOrdinaryContractRoutes(
             .forUpdate()
             .executeTakeFirstOrThrow();
           projectedCompany = await lockCompanyAggregate(transaction, worldId, companyId);
+          state = await observeEmptyWatchFordAtKamennyBrod(
+            transaction,
+            worldId,
+            companyId,
+            projectedCompany ? standingPlace(projectedCompany) : null,
+            clock.tick,
+            clock.nowMs,
+            profileVersion,
+            readOrdinaryContractState(profileVersion, row.state, row.profile_id),
+          );
         }
-        const profileVersion = ordinaryContractProfileVersion(profile.instanceId, row.profile_id);
-        if (!profileVersion)
-          throw new TypeError('Ordinary contract row has no retained immutable profile version');
-        let state = readOrdinaryContractState(profileVersion, row.state, row.profile_id);
         let prerequisiteMet = true;
         if (profile.instanceId === 'ci.m1.foul-well.01') {
           const priorProfile = ordinaryContractProfile('ci.m1.missing-herbs.01');
@@ -1127,25 +1156,14 @@ export function registerOrdinaryContractRoutes(
           );
         }
         if (
-          profile.instanceId === 'ci.m1.man-by-road.01' &&
-          !gates.HERBALIST_PRESENT &&
           state.ownerCompanyId === null &&
-          state.outcome === null
+          state.outcome === null &&
+          (!prerequisiteMet ||
+            (profile.instanceId === 'ci.m1.man-by-road.01' && !gates.HERBALIST_PRESENT))
         )
           continue;
         if (row.wallet_id !== (state.acceptedTerms?.walletId ?? profileVersion.walletId))
           throw new TypeError('Ordinary contract issuer wallet does not match its accepted terms');
-        if (companyId)
-          state = await observeEmptyWatchFordAtKamennyBrod(
-            transaction,
-            worldId,
-            companyId,
-            projectedCompany ? standingPlace(projectedCompany) : null,
-            clock.tick,
-            clock.nowMs,
-            profileVersion,
-            state,
-          );
         contracts.push(
           contractView(
             profileVersion,

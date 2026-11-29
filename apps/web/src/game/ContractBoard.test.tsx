@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { OrdinaryContractDto } from '@warwrit/protocol';
@@ -47,11 +48,15 @@ function render(
   contract: OrdinaryContractDto,
   visit: ContractVisit | null,
   currentSiteId = 'bereznyak',
+  rations?: number,
+  campRecruitment?: ReactNode,
 ) {
   return renderToStaticMarkup(
     <ContractConversation
       contract={contract}
       currentSiteId={currentSiteId}
+      {...(rations === undefined ? {} : { rations })}
+      campRecruitment={campRecruitment}
       visit={visit}
       canVisit
       busy={false}
@@ -180,9 +185,258 @@ describe('contract conversation and journal boundaries', () => {
     );
   });
 
+  it('opens Pelageya’s offer and shows rescue travel costs once both people are found', () => {
+    const ford = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
+    const village = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
+    const rescue: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.stretcher-and-sword.01',
+      issuerLocation: village,
+      template: 'RESCUE',
+      rewardQ: '90000000',
+      steps: [
+        {
+          stepId: 'carry-both',
+          action: 'SEARCH',
+          location: ford,
+          doneByYou: false,
+          blocker: null,
+          completes: false,
+        },
+        {
+          stepId: 'take-only-nastya',
+          action: 'SEARCH',
+          location: ford,
+          doneByYou: false,
+          blocker: null,
+          completes: false,
+        },
+      ],
+    };
+    const offered: OrdinaryContractDto = {
+      ...rescue,
+      state: 'OFFERED',
+      yourRole: 'NONE',
+      canAccept: true,
+    };
+    expect(render(offered, null, village.siteId)).toContain('Дом старейшины');
+    expect(
+      render(offered, { siteId: village.siteId, building: 'elder' }, village.siteId),
+    ).toContain('Договориться и взять поручение');
+
+    const found = render(rescue, null, ford.siteId, 27);
+    expect(found).toContain('>Нести обоих</button>');
+    expect(found).toContain('>Взять только Настю</button>');
+    expect(found).toContain('два рациона');
+    expect(found).toContain('Раненый Лука тогда останется у брода.');
+    expect(found).toContain('В обозе 27 рационов.');
+
+    const left = render(
+      {
+        ...rescue,
+        steps: rescue.steps.map((step) => ({
+          ...step,
+          doneByYou: step.stepId === 'take-only-nastya',
+          blocker: 'NOT_AVAILABLE',
+        })),
+        yourCustody: ['person.nastya.01'],
+      },
+      null,
+      ford.siteId,
+    );
+    expect(left).toContain('С отрядом: Настя');
+    expect(left).not.toContain('Нести обоих');
+  });
+
+  it('has a camp hiring entry only after the rescued Luka has been observed', () => {
+    const village = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
+    const campStep = {
+      stepId: 'inspect-luka-at-camp',
+      action: 'INSPECT',
+      location: village,
+      doneByYou: false,
+      blocker: null,
+      completes: false,
+    } as const;
+    const rescued: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.stretcher-and-sword.01',
+      issuerLocation: village,
+      template: 'RESCUE',
+      state: 'COMPLETED',
+      steps: [campStep],
+    };
+    const hiring = <h3>Найм у костра</h3>;
+    expect(render(rescued, null, village.siteId, undefined, hiring)).not.toContain('Найм у костра');
+    expect(
+      render(
+        { ...rescued, steps: [{ ...campStep, doneByYou: true }] },
+        null,
+        village.siteId,
+        undefined,
+        hiring,
+      ),
+    ).toContain('Найм у костра');
+  });
+
   it('shows the accepted pre-battle withdrawal choice', () => {
     const html = render(herbs, null);
     expect(html).toContain('Отказаться от поручения');
+  });
+
+  it('names the watchhouse and distinguishes the two Empty Watch choices', () => {
+    const siteId = 'kamenny-brod';
+    const location = { siteId, areaId: 'kamenny-brod-market' };
+    const emptyWatch: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.empty-watch-record.01',
+      issuerLocation: location,
+      rewardQ: '65000000',
+      steps: [
+        {
+          stepId: 'read-watch-log',
+          action: 'INSPECT',
+          location,
+          blocker: null,
+          doneByYou: false,
+          completes: false,
+        },
+        {
+          stepId: 'ask-prokop',
+          action: 'ASK',
+          location,
+          blocker: null,
+          doneByYou: true,
+          completes: false,
+          findingTextKey:
+            'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.prokop-confession',
+        },
+        ...['hand-sack-to-evsey', 'throw-sack-in-river'].map((stepId) => ({
+          stepId,
+          action: 'REPORT' as const,
+          location,
+          blocker: null,
+          doneByYou: false,
+          completes: true,
+        })),
+      ],
+    };
+    const market = render(emptyWatch, { siteId, building: 'market' }, siteId);
+    const watchhouse = render(emptyWatch, { siteId, building: 'watch' }, siteId);
+    expect(market).toContain('>Сверить журнал караула</button>');
+    expect(market).toMatch(/Встретиться · .*Караульня/);
+    expect(market).toContain('>Отдать мешок Евсею</button>');
+    expect(watchhouse).toContain('>Бросить мешок в реку</button>');
+    expect(watchhouse).toContain('меня посадят под замок, а их выгонят за реку');
+    expect(watchhouse).toMatch(
+      /<ol[^>]*>[\s\S]*Прокоп признаётся[\s\S]*<\/ol><section[^>]*>[^]*Как поступить\?/,
+    );
+    expect(watchhouse).toMatch(/Евсей заплатит .*65.* кр\./);
+    expect(watchhouse).not.toContain('Передать результат заказчику');
+    const withoutProof = {
+      ...emptyWatch,
+      steps: emptyWatch.steps.map((step) => ({
+        ...step,
+        ...(step.completes ? { blocker: 'MISSING_EVIDENCE' as const } : {}),
+      })),
+    };
+    expect(render(withoutProof, { siteId, building: 'watch' }, siteId)).not.toContain(
+      'Бросить мешок в реку',
+    );
+  });
+
+  it('offers only the evidenced Foul Well replies and explains both payment terms', () => {
+    const chapel = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
+    const truth = {
+      stepId: 'tell-nikon-about-ravine',
+      action: 'REPORT',
+      location: chapel,
+      doneByYou: false,
+      blocker: null,
+      completes: true,
+    } as const;
+    const well: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.foul-well.01',
+      issuerLocation: chapel,
+      rewardQ: '120000000',
+      steps: [truth, { ...truth, stepId: 'name-aghafya' }],
+    };
+    const visit = { siteId: chapel.siteId, building: 'chapel' } as const;
+    const early = render(
+      { ...well, steps: [{ ...truth, blocker: 'MISSING_EVIDENCE' }, well.steps[1]!] },
+      visit,
+      chapel.siteId,
+    );
+    expect(early).toContain('Можно вернуться в Березняк и осмотреть овраг.');
+    expect(early).not.toContain('Рассказать Никону про овраг');
+
+    const choice = render(well, visit, chapel.siteId);
+    expect(choice).toContain('Если обвините Агафью, Никон заплатит 120 кр.');
+    expect(choice).toContain('За рассказ про овраг выплаты не будет.');
+    expect(choice).toContain('>Рассказать Никону про овраг</button>');
+    expect(choice).toContain('>Назвать Никону Агафью</button>');
+  });
+
+  it('keeps the boarded drying shed out of the immediate scene and places the chapel price at its issuer', () => {
+    const chapel = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
+    const well: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.foul-well.01',
+      issuerLocation: chapel,
+      state: 'COMPLETED',
+      steps: [
+        {
+          stepId: 'name-aghafya',
+          action: 'REPORT',
+          location: chapel,
+          doneByYou: true,
+          blocker: 'ALREADY_DONE',
+          completes: true,
+          findingTextKey: 'contract.ci.m1.foul-well.01.result.foul-well.accusation-ending',
+        },
+      ],
+      publicConsequences: {
+        kind: 'FOUL_WELL',
+        herbalist: 'IN_VILLAGE',
+        herbsAtTrader: 'AVAILABLE',
+      },
+    };
+    const immediate = render(well, { siteId: chapel.siteId, building: 'chapel' }, chapel.siteId);
+    expect(immediate).toContain('Никон отсчитывает деньги');
+    expect(immediate).not.toContain('заколочена');
+    expect(contractPlaceFacts([well]).some((fact) => fact.closedBuilding)).toBe(false);
+
+    const delayed = contractPlaceFacts([
+      {
+        ...well,
+        publicConsequences: { kind: 'FOUL_WELL', herbalist: 'EXILED', herbsAtTrader: 'REMOVED' },
+      },
+    ]);
+    expect(delayed).toContainEqual(
+      expect.objectContaining({
+        siteId: 'bereznyak',
+        closedBuilding: 'herbalist',
+        text: expect.stringContaining('заколочена крест-накрест'),
+      }),
+    );
+    const localPrice = contractPlaceFacts([
+      {
+        ...well,
+        publicConsequences: {
+          kind: 'FOUL_WELL',
+          herbalist: 'IN_VILLAGE',
+          herbsAtTrader: 'AVAILABLE',
+          chapelCarePriceMultiplier: 2,
+        },
+      },
+    ]);
+    expect(localPrice).toContainEqual(
+      expect.objectContaining({
+        siteId: 'kamenny-brod',
+        text: 'В часовне за перевязку теперь просят вдвое.',
+      }),
+    );
   });
 
   it('keeps green inspection out of village mills and issuer meetings, while allowing real mill field work', () => {

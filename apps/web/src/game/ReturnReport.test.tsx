@@ -130,7 +130,7 @@ it.each([
   {
     instanceId: 'ci.m1.stretcher-and-sword.01',
     outcome: 'LUKA_DEATH_OBSERVED',
-    text: 'Меч он так и не выпустил.',
+    text: 'В кустах у дороги к броду вы находите Луку мёртвым. Меч он так и не выпустил.',
   },
   {
     instanceId: 'ci.m1.stretcher-and-sword.01',

@@ -35,6 +35,9 @@ export function PlaceScene(props: PlaceProps) {
   const inside = props.inside;
   const layout = placeBuildings(props.siteId, props.kind);
   const activeVisit = visitedBuilding(layout, inside, props.canEnter);
+  const closure = activeVisit
+    ? props.facts?.find((fact) => fact.closedBuilding === activeVisit.type)
+    : undefined;
   function leaveBuilding() {
     const type = inside;
     props.onInside(null);
@@ -52,7 +55,9 @@ export function PlaceScene(props: PlaceProps) {
       aria-label={`Локация: ${props.name}`}
     >
       <PlaceHeader name={props.name} night={props.night} onMap={props.onMap} />
-      <PlaceMemory facts={props.facts} />
+      <PlaceMemory
+        facts={closure ? props.facts?.filter((fact) => fact !== closure) : props.facts}
+      />
       <div
         ref={scene}
         className="place-diorama"
@@ -76,6 +81,7 @@ export function PlaceScene(props: PlaceProps) {
             name={props.name}
             siteId={props.siteId}
             building={activeVisit}
+            closedDetail={closure?.text}
             layout={layout}
             onContracts={props.onContracts}
             onEquipment={props.onEquipment}
@@ -328,6 +334,7 @@ const RUIN_VISIT = {
 function PlaceVisit(
   props: Pick<PlaceProps, 'name' | 'siteId' | 'onContracts' | 'onEquipment'> & {
     readonly building: PaintedBuilding;
+    readonly closedDetail: string | undefined;
     readonly layout: PlaceLayout;
     readonly onLeave: () => void;
     readonly returnRef: Ref<HTMLButtonElement>;
@@ -343,19 +350,23 @@ function PlaceVisit(
           {props.name} · {selected.interior}
         </span>
         <h3>{selected.name}</h3>
-        <p>{selected.detail}</p>
-        <p className="place-service">
-          {supplies
-            ? 'Здесь можно купить походные рационы. Выберите количество в окне припасов.'
-            : selected.service}
-        </p>
-        <VisitAction
-          type={props.building.type}
-          ruined={props.layout.ruined}
-          supplies={supplies}
-          onContracts={props.onContracts}
-          onEquipment={props.onEquipment}
-        />
+        <p>{props.closedDetail ?? selected.detail}</p>
+        {props.closedDetail === undefined && (
+          <>
+            <p className="place-service">
+              {supplies
+                ? 'Здесь можно купить походные рационы. Выберите количество в окне припасов.'
+                : selected.service}
+            </p>
+            <VisitAction
+              type={props.building.type}
+              ruined={props.layout.ruined}
+              supplies={supplies}
+              onContracts={props.onContracts}
+              onEquipment={props.onEquipment}
+            />
+          </>
+        )}
         <button
           ref={props.returnRef}
           className="action action-quiet"

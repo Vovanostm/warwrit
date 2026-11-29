@@ -1040,6 +1040,21 @@ and API restart retain the same company, path/position and consequences.
 The result must be playable in the existing Babylon/React shell, not a separate
 renderer demo, local animation, fake endpoint or road-only selection renamed free.
 
+### Guard service and atlas arrival — 2026-11-29
+
+A guard-service read can be the first request to settle a company whose travel
+time has elapsed. During the Foul Well playthrough that read returned HTTP 500
+because it attempted to settle a painted-atlas route using the legacy map.
+The shared settlement adapter now uses the saved route's map edition for the
+arrival and its receipt.
+
+On the disposable painted campaign, the company left Березняк by the ordinary
+map control. After the QA clock advanced, the guard service read returned HTTP
+200 while the map's background position read was held back. The company was
+then stationary in Каменный Брод. Server types and touched-file ESLint passed.
+Full movement suite and restart checks are NOT_RUN for this fix.
+[Quest verification](M1-QUESTS.md#playing-both-foul-well-endings--2026-11-29).
+
 ## Authority and required reading
 
 Latest direct owner decisions in wiki §18 override earlier route-only proposals:
