@@ -567,7 +567,8 @@ charged 50 crowns, displayed 10 crowns per day and put Лука in the roster.
 The other company could not see the offer.
 
 Passed 70 focused tests, server and web typechecks, scoped ESLint, formatting
-and the Russian text checker. Owner acceptance is NOT_RUN. LOCAL.
+and the Russian text checker. Owner acceptance is NOT_RUN. Published in draft
+[PR 448](https://github.com/Vovanostm/warwrit/pull/448).
 
 ### Legacy movement-plan compatibility — 2026-11-16
 

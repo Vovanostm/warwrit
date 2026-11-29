@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-11-29 — Fixed: «Девочка в синем платке» shows travel costs before the choice, restores loaded routes after reload and reports Luka’s fate after the company witnesses it. [Both endings](docs/work-packages/M1-QUESTS.md#playing-both-blue-kerchief-endings--2026-11-29). LOCAL.
+- 2026-11-29 — Fixed: «Девочка в синем платке» shows travel costs before the choice, restores loaded routes after reload and reports Luka’s fate after the company witnesses it. [Both endings](docs/work-packages/M1-QUESTS.md#playing-both-blue-kerchief-endings--2026-11-29). Draft [PR 448](https://github.com/Vovanostm/warwrit/pull/448).
 
 - 2026-11-29 — Fixed: guard service settles a due arrival using the saved atlas map edition. [Arrival verification](docs/work-packages/M1-FREE-MOVEMENT.md#guard-service-and-atlas-arrival--2026-11-29). Draft [PR 448](https://github.com/Vovanostm/warwrit/pull/448).
 
