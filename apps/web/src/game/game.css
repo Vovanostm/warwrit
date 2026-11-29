@@ -992,6 +992,24 @@
   margin-right: 0.5rem;
 }
 
+.contract-choices {
+  margin: 0.8rem 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  background: #b6955b14;
+}
+
+.contract-choices h5 {
+  margin: 0 0 0.35rem;
+  font: inherit;
+  font-weight: 700;
+}
+
+.contract-choices .contract-steps {
+  list-style: none;
+  padding: 0;
+}
+
 .contract-step-done > span:first-child {
   text-decoration: line-through;
   color: var(--muted);

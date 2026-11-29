@@ -176,11 +176,11 @@ export function issuerBuilding(instanceId: string): BuildingType | undefined {
 
 export function issuerVenue(instanceId: string): string {
   const building = issuerBuilding(instanceId);
-  return building === 'market'
-    ? 'Доска заказов на базаре'
-    : building
-      ? BUILDINGS[building].name
-      : 'Заказчик';
+  return building ? meetingVenue(building) : 'Заказчик';
+}
+
+export function meetingVenue(building: BuildingType): string {
+  return building === 'market' ? 'Доска заказов на базаре' : BUILDINGS[building].name;
 }
 
 export function visitingIssuer(visit: ContractVisit | null, instanceId: string, siteId: string) {
@@ -197,6 +197,7 @@ export function ordinaryStepVenue(instanceId: string, action: string, stepId: st
   if (stepId === 'ask-keeper') return 'inn';
   if (instanceId === 'ci.m1.foul-well.01' && stepId === 'ask-aghafya') return 'herbalist';
   if (instanceId === 'ci.m1.foul-well.01' && stepId === 'ask-frol') return 'elder';
+  if (instanceId === 'ci.m1.empty-watch-record.01' && stepId === 'read-watch-log') return 'market';
   if (
     instanceId === 'ci.m1.foul-well.01' &&
     ['tell-nikon-about-ravine', 'name-aghafya'].includes(stepId)

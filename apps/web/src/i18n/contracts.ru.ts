@@ -201,7 +201,7 @@ export const contractsRu = {
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.city-marked-sack':
     'У шалашей лежит пустой мешок с городским клеймом.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.prokop-confession':
-    'Прокоп признаётся: «Три ночи носил им рожь. Четыре мешка. Обход не ходил — не успевал».',
+    'Прокоп признаётся: «Три ночи носил им рожь. Четыре мешка. Обход не ходил — не успевал. Скажете Евсею — меня посадят под замок, а их выгонят за реку. Решайте сами».',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.sack-handed-over':
     'Евсей кладёт мешок на стол, разглаживает клеймо ладонью и долго, красиво выводит в книге имя Прокопа. — Распишитесь вот тут.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.proof-destroyed-immediate':

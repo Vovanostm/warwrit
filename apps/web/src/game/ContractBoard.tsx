@@ -7,6 +7,7 @@ import { formatCrowns } from './format.js';
 import {
   issuerBuilding,
   issuerVenue,
+  meetingVenue,
   ordinaryStepVenue,
   oldMillVisit,
   visitingIssuer,
@@ -160,6 +161,19 @@ export function ContractConversation(props: ConversationProps) {
   const brief = contractText(contract.instanceId, 'brief');
   const atIssuer = visitingIssuer(props.visit, contract.instanceId, contract.issuerLocation.siteId);
   if (contract.yourRole === 'NONE' && !atIssuer) return <ContractLead {...props} />;
+  const emptyWatch = contract.instanceId === 'ci.m1.empty-watch-record.01';
+  const objectives = emptyWatch
+    ? contract.steps.filter((step) => !step.completes || step.doneByYou)
+    : contract.steps;
+  const choices =
+    emptyWatch && contract.state === 'ACTIVE'
+      ? contract.steps.filter(
+          (step) =>
+            step.completes &&
+            !step.doneByYou &&
+            (step.blocker === null || step.blocker === 'WRONG_PLACE'),
+        )
+      : [];
   return (
     <article key={contract.instanceId} className="contract-card">
       <header>
@@ -237,11 +251,27 @@ export function ContractConversation(props: ConversationProps) {
         </button>
       )}
       {(contract.yourRole !== 'NONE' || contract.yourCustody.length > 0) && (
-        <ol className="contract-steps">
-          {contract.steps.map((step) => (
-            <ContractStep key={step.stepId} {...props} step={step} />
-          ))}
-        </ol>
+        <>
+          <ol className="contract-steps">
+            {objectives.map((step) => (
+              <ContractStep key={step.stepId} {...props} step={step} />
+            ))}
+          </ol>
+          {choices.length > 0 && (
+            <section className="contract-choices" aria-label="Выбор">
+              <h5>Как поступить?</h5>
+              <p>
+                За мешок с клеймом Евсей заплатит {formatCrowns(contract.rewardQ)} кр. Если бросить
+                мешок в реку, поручение завершится без выплаты.
+              </p>
+              <ul className="contract-steps">
+                {choices.map((step) => (
+                  <ContractStep key={step.stepId} {...props} step={step} />
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
       {contract.canWithdraw && (
         <button
@@ -313,6 +343,10 @@ function ContractStepAction(
   const inMeeting = venue
     ? visit?.siteId === step.location.siteId && visit.building === venue
     : visit === null || oldMillVisit(visit, step.location.siteId);
+  const alternativeEnding =
+    step.completes &&
+    contract.steps.some((candidate) => candidate.completes && candidate.stepId !== step.stepId);
+  const actionText = stepText(contract.instanceId, step.stepId);
   if (inMeeting)
     return (
       <button
@@ -326,8 +360,8 @@ function ContractStepAction(
             contract.template === 'RESCUE' &&
             step.action === 'DELIVER'
             ? 'Отвести человека заказчику без выплаты'
-            : 'Передать результат заказчику'
-          : (stepText(contract.instanceId, step.stepId) ?? 'Продолжить')}
+            : ((alternativeEnding ? actionText : undefined) ?? 'Передать результат заказчику')
+          : (actionText ?? 'Продолжить')}
       </button>
     );
   if (venue && step.location.siteId === props.currentSiteId)
@@ -338,7 +372,7 @@ function ContractStepAction(
         disabled={!props.canVisit}
         onClick={() => props.onVisitIssuer(step.location.siteId, venue)}
       >
-        Встретиться · {venue === 'inn' ? 'Трактир' : issuerVenue(contract.instanceId)} →
+        Встретиться · {meetingVenue(venue)} →
       </button>
     );
   if (!venue)

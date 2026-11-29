@@ -185,6 +185,67 @@ describe('contract conversation and journal boundaries', () => {
     expect(html).toContain('Отказаться от поручения');
   });
 
+  it('names the watchhouse and distinguishes the two Empty Watch choices', () => {
+    const siteId = 'kamenny-brod';
+    const location = { siteId, areaId: 'kamenny-brod-market' };
+    const emptyWatch: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.empty-watch-record.01',
+      issuerLocation: location,
+      rewardQ: '65000000',
+      steps: [
+        {
+          stepId: 'read-watch-log',
+          action: 'INSPECT',
+          location,
+          blocker: null,
+          doneByYou: false,
+          completes: false,
+        },
+        {
+          stepId: 'ask-prokop',
+          action: 'ASK',
+          location,
+          blocker: null,
+          doneByYou: true,
+          completes: false,
+          findingTextKey:
+            'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.prokop-confession',
+        },
+        ...['hand-sack-to-evsey', 'throw-sack-in-river'].map((stepId) => ({
+          stepId,
+          action: 'REPORT' as const,
+          location,
+          blocker: null,
+          doneByYou: false,
+          completes: true,
+        })),
+      ],
+    };
+    const market = render(emptyWatch, { siteId, building: 'market' }, siteId);
+    const watchhouse = render(emptyWatch, { siteId, building: 'watch' }, siteId);
+    expect(market).toContain('>Сверить журнал караула</button>');
+    expect(market).toMatch(/Встретиться · .*Караульня/);
+    expect(market).toContain('>Отдать мешок Евсею</button>');
+    expect(watchhouse).toContain('>Бросить мешок в реку</button>');
+    expect(watchhouse).toContain('меня посадят под замок, а их выгонят за реку');
+    expect(watchhouse).toMatch(
+      /<ol[^>]*>[\s\S]*Прокоп признаётся[\s\S]*<\/ol><section[^>]*>[^]*Как поступить\?/,
+    );
+    expect(watchhouse).toMatch(/Евсей заплатит .*65.* кр\./);
+    expect(watchhouse).not.toContain('Передать результат заказчику');
+    const withoutProof = {
+      ...emptyWatch,
+      steps: emptyWatch.steps.map((step) => ({
+        ...step,
+        ...(step.completes ? { blocker: 'MISSING_EVIDENCE' as const } : {}),
+      })),
+    };
+    expect(render(withoutProof, { siteId, building: 'watch' }, siteId)).not.toContain(
+      'Бросить мешок в реку',
+    );
+  });
+
   it('keeps green inspection out of village mills and issuer meetings, while allowing real mill field work', () => {
     expect(render(herbs, null)).toContain('class="gear-action"');
     for (const building of ['mill', 'herbalist'] as const) {

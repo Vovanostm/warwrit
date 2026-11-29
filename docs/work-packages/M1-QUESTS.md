@@ -8,6 +8,8 @@ the four moral pairs has domain/report evidence; isolated PostgreSQL checks
 cover selected consumers and branches, while ordinary combined re-entry remains
 pending.
 Draft rewards retain their balance status.
+Native follow-up, 2026-11-29: both Empty Watch endings and their delayed
+observations passed in separate worlds. See [the playthrough](#playing-both-empty-watch-endings--2026-11-29).
 Rules: [m1-spec §11](M1-QUESTS.md#selected-twenty--owner-decision-2026-11-13),
 [quest rules](../wiki/economy-quests/quest-rules.md),
 [writing](../wiki/world/writing.md).
@@ -562,3 +564,43 @@ states; they check board/report consumers at their due ticks and execute the two
 post-completion Stretcher observation commands. They do not exercise the full
 search, rescue, handover, reward or travel journeys in native play. T035’s other
 twenty-quest consequences, art and native acceptance remain open.
+
+### Playing both Empty Watch endings — 2026-11-29
+
+From the ordinary board in Каменный Брод, accept «Обход, которого не было»
+from Евсей. He shows the guard's record at the market. The watchhouse is the
+next meeting point. Follow the available leads, read Прокоп's warning after
+his confession, then either give the sack to Евсей at the market or throw it
+into the river from the watchhouse visit. Each action names its destination
+and the two final buttons use the approved choice wording.
+Once the evidence is complete, the alternatives appear together after the
+clues. The board states the payment consequences beside the choices.
+
+The paid ending puts Прокоп in custody and removes the camp after 2,000
+ticks. The unpaid ending leaves both in place. After 3,000 ticks the acting
+company can learn about the ford locally. Check both in separate disposable
+worlds, including the delayed observation and exact payment retry. Reopening
+the board should preserve the last established clue or outcome.
+
+Chrome at 1440 × 900 exercised the ordinary company login, travel to
+Каменный Брод, offer, five clues, both final commands, then reload and later
+observation on two disposable PostgreSQL worlds. QA time commands advanced
+travel and the consequence delays. The first pass exposed a wrong destination
+label and a generic completion button that could throw the sack into the
+river. The ordinary-player critic also read the two numbered endings as
+successive objectives. The corrected choice shows the payment terms beside
+the two actions, after the approved warning by Прокоп.
+
+The paid branch raised the company's treasury from 800 to 865 crowns. The
+issuer's reserve fell from 130 to 65. Прокоп stayed in custody and the return
+report recorded the camp's removal after two days. The unpaid branch kept
+the treasury at 800, Прокоп on duty and the camp present. After three days the
+return report and local board showed Прокоп's disclosure. The company saw an
+approximate ford marker on its atlas. A second company at Каменный Брод saw
+the public camp outcome and had neither the testimony nor the marker.
+Exact retries returned the same response and kept both balances unchanged.
+
+Twenty-two focused web tests, web types, ESLint and formatting passed.
+The old ford remains an approximate marker. Travel through it and owner
+acceptance are NOT_RUN. This check covers the Empty Watch pair on the quest
+candidate, with the other moral choices and the full M1 matrix still open.
