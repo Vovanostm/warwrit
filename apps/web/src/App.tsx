@@ -1373,13 +1373,24 @@ export function App() {
     journey.status === 'company-ready'
       ? `${journey.session.accountId}\u0000${journey.company.companyId}`
       : undefined;
+  // Food, equipment and casualties can change with a new world snapshot.
+  const worldRevision =
+    journey.status === 'company-ready' ? journey.world.publicRevision : undefined;
   const [companyRefresh, setCompanyRefresh] = useState(0);
   const [companyRead, setCompanyRead] = useState<{
     readonly scope: string;
+    readonly refresh: number;
+    readonly worldRevision: string;
     readonly busy: boolean;
     readonly message: string;
   }>();
-  const activeCompanyRead = companyRead?.scope === readyScope ? companyRead : undefined;
+  const activeCompanyRead =
+    companyRead?.scope === readyScope &&
+    companyRead?.refresh === companyRefresh &&
+    companyRead.worldRevision === worldRevision
+      ? companyRead
+      : undefined;
+  const companyReadBusy = readyScope !== undefined && (activeCompanyRead?.busy ?? true);
   const refreshCompanyForShell = useCallback(() => {
     setCompanyRefresh((revision) => revision + 1);
   }, []);
@@ -1394,14 +1405,12 @@ export function App() {
     void refreshFreeMovement({ accountId, companyId });
   }, [readyScope, refreshFreeMovement]);
 
-  // Money, items and bodies change with world events (food on the road, battle, payout).
-  const worldRevision =
-    journey.status === 'company-ready' ? journey.world.publicRevision : undefined;
   useEffect(() => {
     if (!readyScope || worldRevision === undefined) return;
     const [accountId, companyId] = readyScope.split('\u0000') as [string, string];
     const controller = new AbortController();
-    setCompanyRead({ scope: readyScope, busy: true, message: 'Обновляем сведения об отряде…' });
+    const read = { scope: readyScope, refresh: companyRefresh, worldRevision };
+    setCompanyRead({ ...read, busy: true, message: 'Обновляем сведения об отряде…' });
     void (async () => {
       try {
         const response = await fetch(`${apiBaseUrl}/company`, {
@@ -1426,11 +1435,11 @@ export function App() {
             ? { ...state, company, holdings }
             : state,
         );
-        setCompanyRead({ scope: readyScope, busy: false, message: 'Состояние отряда обновлено.' });
+        setCompanyRead({ ...read, busy: false, message: 'Состояние отряда обновлено.' });
       } catch {
         if (!controller.signal.aborted)
           setCompanyRead({
-            scope: readyScope,
+            ...read,
             busy: false,
             message:
               'Не удалось обновить состояние. Показаны последние сведения; проверьте связь и повторите обновление.',
@@ -1607,13 +1616,13 @@ export function App() {
         onRetryTravel={() => retryWorldTravel(journey.world, scope)}
         onRefreshWorld={refreshWorldForShell}
         onRefreshCompany={refreshCompanyForShell}
-        companyReadBusy={activeCompanyRead?.busy ?? false}
+        companyReadBusy={companyReadBusy}
         {...(activeCompanyRead ? { companyReadMessage: activeCompanyRead.message } : {})}
         onRefreshFreeMovement={refreshFreeMovementForShell}
         onFreeMovement={(action) => startFreeMovement(action, journey.freeMovement, scope)}
         onRetryFreeMovement={() => retryFreeMovement(scope)}
         onSignOut={() => void signOut()}
-        equipBusy={equipBusy || companyAction.busy || companyAction.pending}
+        equipBusy={equipBusy || companyAction.busy || companyAction.pending || companyReadBusy}
         companyActionPending={companyAction.pending}
         companyActionBusy={companyAction.busy}
         {...(companyAction.message === undefined

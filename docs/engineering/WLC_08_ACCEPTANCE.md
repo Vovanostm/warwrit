@@ -42,6 +42,14 @@ approved fallback; full M1 remains unaccepted. Detailed commands,
 actual probe failures, remaining limits and reproduction are recorded once in N01.
 All previous WLC08 evidence below remains historical and unmodified.
 
+### Successive equipment orders
+
+In the ordinary company roster, equip a sword and then take its shield. After the first receipt, the roster waits for the updated company snapshot before enabling the next equipment or camp order. The player can then take the shield or choose other gear from the updated list. If the snapshot cannot be loaded, the roster keeps the last known equipment and shows its existing refresh action. Commands and retries retain their existing receipt rules. The new loadout persists after reload.
+
+Check by delaying only the company read after the sword command. The shield button should wait for that read, then its command should use the new revision and survive reload.
+
+Chrome at 1280 × 720 reproduced stale equipment requests during preparation for the Wolf Trail. On the fixed build, holding the ordinary company GET after the accepted sword order kept the shield control disabled. Releasing the GET enabled the shield order with the sword receipt's revision 2. The shield receipt advanced to revision 3. Reload retained the sword and shield. The UI waits for the read belonging to the current refresh and world snapshot. Fifteen focused web tests, web typecheck, scoped ESLint and formatting passed. Owner acceptance and a full equipment and camp replay are NOT_RUN.
+
 ## Scope and player result
 
 Prove the ordinary persistent company loop on the integrated candidate, without
