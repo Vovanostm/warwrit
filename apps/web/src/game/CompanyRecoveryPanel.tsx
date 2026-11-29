@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
+import { lookup } from '../i18n/index.js';
 import { conditionLabel } from './format.js';
 import './company-recovery.css';
 import {
@@ -128,6 +129,14 @@ export function CompanyRecoveryPanel(props: {
                       ? person.conditions.map(conditionLabel).join(', ')
                       : 'Известных ран и болезней нет.'}
                   </p>
+                  {recovery.requiredWalletSiteId && (
+                    <p className="state-note">
+                      Для смены назначения нужен кошелёк отряда. Место кошелька —{' '}
+                      {lookup(`place.${recovery.requiredWalletSiteId}.name`) ??
+                        recovery.requiredWalletSiteId}
+                      .
+                    </p>
+                  )}
                 </div>
                 {(recovery.canRest || recovery.canReturnToField) && (
                   <button

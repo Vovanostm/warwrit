@@ -137,6 +137,12 @@ export interface CompanyPayrollDto {
   readonly payableQ: string;
   readonly duePayableQ: string;
 }
+interface CompanyCareWoundDto {
+  readonly characterId: string;
+  readonly conditionId: string;
+  readonly definitionId: string;
+}
+
 /** Owner-private physical and money view; only the owning account receives it. */
 export interface CompanyHoldingsDto {
   /** Accessible owner-private containers; absent on older servers. Moving items preserves ownership. */
@@ -154,10 +160,16 @@ export interface CompanyHoldingsDto {
   };
   /** Owner-known wound instances and locally available material-care choices. */
   readonly care?: {
-    readonly treatments: readonly {
-      readonly characterId: string;
-      readonly conditionId: string;
-      readonly definitionId: string;
+    /** Observed field-party wounds and local prerequisites, absent on older servers. */
+    readonly readiness?: {
+      readonly inBattle: boolean;
+      readonly waiting: readonly (CompanyCareWoundDto & {
+        readonly needs: readonly ('STOP' | 'PHYSICIAN' | 'KIT')[];
+      })[];
+      readonly recovering: readonly CompanyCareWoundDto[];
+      readonly restOnly: readonly CompanyCareWoundDto[];
+    };
+    readonly treatments: readonly (CompanyCareWoundDto & {
       readonly careDefinitionId: string;
       readonly providers: readonly { readonly characterId: string }[];
       readonly materials: readonly {
@@ -165,7 +177,7 @@ export interface CompanyHoldingsDto {
         readonly definitionId: string;
         readonly quantity: number;
       }[];
-    }[];
+    })[];
   };
   readonly supplies?: { readonly rations: number; readonly people: number; readonly days: number };
   /** Optional for old response compatibility; missing means no payroll snapshot is available. */
@@ -206,6 +218,7 @@ export interface CompanyHoldingsDto {
       readonly assignment: 'FIELD' | 'RECOVERY' | 'OTHER';
       readonly canRest: boolean;
       readonly canReturnToField: boolean;
+      readonly requiredWalletSiteId?: string;
     };
   }[];
   /** The company's party is in a field camp that covers its current food. */

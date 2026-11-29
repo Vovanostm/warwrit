@@ -12,6 +12,7 @@ import { payrollCommandIntent } from './payroll-intent.js';
 import type { PayrollRequest } from './payroll-intent.js';
 import { itemTransferAccess } from './item-transfer.js';
 import { prepareCompanyCareFulfillment } from './care.js';
+import { assignmentFunding } from './assignment-funding.js';
 import { observeLocalRecruit } from './observation.js';
 import {
   RECRUIT_DAILY_WAGE_MILLI,
@@ -1032,28 +1033,8 @@ function prepareLocalAssignmentEvidence(
     return undefined;
   const contactIds = localCompanyContacts(state, companyId, party.location);
   if (!contactIds.includes(characterId)) return undefined;
-  const membership = lifecycle.memberships.find(
-    (member) =>
-      member.companyId === companyId &&
-      member.characterId === characterId &&
-      member.endedAt === null,
-  );
-  const account = membership
-    ? state.economy.finance.accounts.find((entry) => entry.membershipId === membership.membershipId)
-    : undefined;
-  const localPool = account
-    ? state.economy.finance.pools.find((pool) => pool.poolId === account.poolId)
-    : undefined;
-  const localWallet = localPool
-    ? state.economy.finance.wallets.find((wallet) => wallet.walletId === localPool.walletId)
-    : undefined;
-  if (
-    !localPool ||
-    !localWallet ||
-    localWallet.location.siteId !== party.location.siteId ||
-    localWallet.location.areaId !== party.location.areaId
-  )
-    return undefined;
+  const funding = assignmentFunding(state, companyId, characterId, party.location);
+  if (!funding?.local) return undefined;
   const scope = {
     id: randomUUID(),
     sourceEventId: randomUUID(),
@@ -1069,7 +1050,7 @@ function prepareLocalAssignmentEvidence(
       characterId,
       assignment,
       location: { ...party.location },
-      fundingPoolId: localPool.poolId,
+      fundingPoolId: funding.poolId,
       handoverToId: null,
       partyId: party.partyId,
     },
@@ -1079,7 +1060,7 @@ function prepareLocalAssignmentEvidence(
       kind: 'LOCAL_MONEY_ACCESS' as const,
       operatorId: contactIds[0]!,
       location: { ...party.location },
-      poolIds: [localPool.poolId],
+      poolIds: [funding.poolId],
       recipientWalletIds: [],
     },
     contactIds,

@@ -29,6 +29,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { createDatabase } from '../db/database.js';
 import { buildApp } from '../app.js';
+import { companyCareOptions } from './care.js';
 import { loadServerConfig } from '../config.js';
 import type { DatabaseSchema } from '../db/database.js';
 import {
@@ -739,6 +740,44 @@ describe('ordinary company command executor (PostgreSQL)', () => {
             expect(await readOrdinaryPersistence(scenario)).toEqual(observed);
             const treatment = repeated.json().holdings.care.treatments[0];
             expect(treatment.conditionId).toBe('care-instance');
+            expect(repeated.json().holdings.care.readiness).toEqual({
+              inBattle: false,
+              waiting: [],
+              recovering: [],
+              restOnly: [],
+            });
+            const lifecycle = observed.state.economy.lifecycle;
+            const withoutHelp = companyCareOptions({
+              ...observed.state,
+              economy: {
+                ...observed.state.economy,
+                lifecycle: {
+                  ...lifecycle,
+                  characters: lifecycle.characters.map((person) => ({
+                    ...person,
+                    skills: { ...person.skills, medicine: initialSkillProgress(0, 'no-care') },
+                  })),
+                },
+                physical: {
+                  ...physical,
+                  items: physical.items.filter((item) => item.itemId !== 'care-medical-unit'),
+                },
+              },
+            });
+            const wound = {
+              characterId: treatment.characterId,
+              conditionId: 'care-instance',
+              definitionId: 'severe-stable-wound',
+            };
+            expect(withoutHelp).toEqual({
+              treatments: [],
+              readiness: {
+                inBattle: false,
+                waiting: [{ ...wound, needs: ['PHYSICIAN', 'KIT'] }],
+                recovering: [],
+                restOnly: [],
+              },
+            });
             const request = ordinaryRequest(
               scenario,
               {
@@ -774,6 +813,23 @@ describe('ordinary company command executor (PostgreSQL)', () => {
               await executeOrdinary(scenario, request, scenario.ownerAccountId, new Date()),
             ).toEqual(treated);
             expect(await readOrdinaryPersistence(scenario)).toEqual(saved);
+            const reloaded = await app.inject({
+              method: 'GET',
+              url: '/company',
+              headers: { cookie: `warwrit_session=${sessionToken}` },
+            });
+            expect(reloaded.json().holdings.care).toEqual({
+              treatments: [],
+              readiness: { inBattle: false, waiting: [], recovering: [wound], restOnly: [] },
+            });
+            expect(reloaded.json().holdings.items).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  itemId: 'care-medical-unit',
+                  quantity: 1,
+                }),
+              ]),
+            );
           } finally {
             await app.close();
             await database

@@ -4,6 +4,7 @@ import type { CompanyHoldingsDto } from '@warwrit/protocol';
 import { projectPayroll } from './payroll-view.js';
 import { itemTransferOptions } from './item-transfer.js';
 import { companyCareOptions } from './care.js';
+import { assignmentFunding } from './assignment-funding.js';
 
 /** Owner-private read model of money, carried items and bodily state; never sent to other accounts. */
 export function projectCompanyHoldings(
@@ -75,6 +76,11 @@ export function projectCompanyHoldings(
       known.presence.encounterBindingId === null &&
       known.presence.fieldPartyId !== null &&
       known.presence.location.kind === 'AT';
+    const knownLocation = known?.presence.location;
+    const funding =
+      knownLocalAvailability && knownLocation?.kind === 'AT'
+        ? assignmentFunding(state, companyId, characterId, knownLocation)
+        : undefined;
     const recoveryAssignment: 'FIELD' | 'RECOVERY' | 'OTHER' =
       knownAssignment === 'FIELD' || knownAssignment === 'RECOVERY' ? knownAssignment : 'OTHER';
     return {
@@ -91,8 +97,14 @@ export function projectCompanyHoldings(
         .map((condition) => condition.definitionId),
       recovery: {
         assignment: recoveryAssignment,
-        canRest: knownLocalAvailability && knownAssignment === 'FIELD',
-        canReturnToField: knownLocalAvailability && knownAssignment === 'RECOVERY',
+        canRest: funding?.local === true && knownAssignment === 'FIELD',
+        canReturnToField: funding?.local === true && knownAssignment === 'RECOVERY',
+        ...(funding &&
+        !funding.local &&
+        recoveryAssignment !== 'OTHER' &&
+        wallets.some((wallet) => wallet.walletId === funding.walletId)
+          ? { requiredWalletSiteId: funding.walletSiteId }
+          : {}),
       },
     };
   });
