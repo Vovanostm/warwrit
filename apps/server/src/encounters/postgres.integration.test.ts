@@ -1846,7 +1846,7 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           payload: helperJoin,
         });
         expect(rejected.statusCode).toBe(409);
-        expect(rejected.json()).toMatchObject({ ok: false, code: 'NOT_AVAILABLE' });
+        expect(rejected.json()).toMatchObject({ ok: false, code: 'JOIN_CONFIRMATION_EXPIRED' });
         expect(
           await database.transaction().execute(async (transaction) => ({
             contract: await transaction
@@ -1875,6 +1875,10 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           method: 'GET',
           url: '/contracts/first-hunt',
           headers: owner.headers,
+        });
+        expect(ownerRefresh.json().contract).toMatchObject({
+          yourJoinIntent: false,
+          joinConfirmationExpired: true,
         });
         const ownerRejoin = await app.inject({
           method: 'POST',

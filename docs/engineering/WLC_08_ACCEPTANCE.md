@@ -30,6 +30,16 @@ approved fallback; full M1 remains unaccepted. Detailed commands,
 actual probe failures, remaining limits and reproduction are recorded once in N01.
 All previous WLC08 evidence below remains historical and unmodified.
 
+### Renewing hunt readiness
+
+At the hunt site, one company confirms it is ready while the other prepares. If the waiting company's saved state changes, its contract shows that its readiness needs confirmation and offers «Подтвердить готовность». If the partner tries to enter first, the refusal points to the other commander. Each company can refresh and confirm through the contract card. Admission still checks the current companies, their location, loadout and fresh consent. A refused activation retains the existing consent and starts no battle.
+
+Check with two ordinary accounts. Register one company's readiness, change that company through an ordinary command, and try to start with the other company. Verify the explanation and confirmation action, then confirm again and check that both parties enter the same fight.
+
+On the combined campaign build in Chrome at 1440 × 900, two local companies accepted and offered help through the ordinary contract. The QA clock accelerated their travel only. The helper's stored consent used revision 25 while its saved company had reached revision 29. Before the fix the owner received a generic refusal and the helper's card hid JOIN. After the fix the owner saw who needed to confirm, the helper used «Подтвердить готовность», and the owner's next JOIN opened the same encounter for both accounts. The subsequent battle passed through AFK turns and ended in defeat. Victory, payout and skill progression on this combination remain NOT_RUN.
+
+Four targeted PostgreSQL tests passed, covering revised consent, current consent at separate campaign ticks, departure from the objective, and the incomplete loadout refusal. The revised-consent test confirms no partial state change on refusal and successful admission after a fresh consent. Twenty-three focused protocol and web tests, both app typechecks, scoped ESLint, formatting and the Russian wording checker passed.
+
 ## Scope and player result
 
 Prove the ordinary persistent company loop on the integrated candidate, without

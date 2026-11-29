@@ -636,6 +636,10 @@ it('offers a saved hunt repeat, polls fresh consent and discovers only the new b
   expect(shouldPollForFirstHuntActivation(waiting)).toBe(true);
   expect(availableFirstHuntActions(waiting, 'staraya-melnitsa', false)).toEqual([]);
   expect(firstHuntGuidance(waiting, 'staraya-melnitsa')).toContain('Ожидаем подтверждения');
+  const expired = { ...saved, joinConfirmationExpired: true as const };
+  expect(shouldPollForFirstHuntActivation(expired)).toBe(false);
+  expect(availableFirstHuntActions(expired, 'staraya-melnitsa', false)).toEqual(['JOIN']);
+  expect(firstHuntGuidance(expired, 'staraya-melnitsa')).toContain('снова подтвердите готовность');
   vi.useFakeTimers();
   try {
     const discovered = vi.fn();

@@ -681,7 +681,7 @@ async function executeContractCommand(input: {
                 companyId,
                 accountId,
                 expectedRevision: request.expectedPublicRevision,
-                publicRevision: snapshot.public_revision,
+                publicRevision: state.economy.lifecycle.knowledge.revision,
                 campaignTick: clock.tick,
                 atObjective,
               },
@@ -718,6 +718,16 @@ async function executeContractCommand(input: {
         commandType === 'JOIN' &&
         proposedContract.owner_join !== null &&
         (proposedContract.helper_company_id === null || proposedContract.helper_join !== null);
+      const partnerJoin = role === 'OWNER' ? helperJoin : ownerJoin;
+      if (shouldActivate && partnerJoin) {
+        const partner = companyStates.get(partnerJoin.companyId);
+        if (
+          partner &&
+          partnerJoin.publicRevision !== partner.economy.lifecycle.knowledge.revision &&
+          isAtArea(partner, terms.objectiveLocation.siteId, terms.objectiveLocation.areaId, true)
+        )
+          return reject('JOIN_CONFIRMATION_EXPIRED', contract.revision);
+      }
       const activeEncounterId = shouldActivate
         ? await admitFirstHuntInTransaction({
             transaction,
@@ -855,6 +865,17 @@ async function readHuntView(
       ? huntTerminalSummary(encounter, admission.effects_applied_at, currentAggregate)
       : undefined;
   const joinAttemptNo = attempt?.joinAttemptNo ?? attempt?.admission?.attempt_no ?? 1;
+  const ownJoin =
+    role === 'OWNER' && contract.owner_join_attempt_no === joinAttemptNo
+      ? readJoinIntent(contract.owner_join, contract.owner_company_id)
+      : role === 'HELPER' && contract.helper_join_attempt_no === joinAttemptNo
+        ? readJoinIntent(contract.helper_join, contract.helper_company_id)
+        : undefined;
+  const joinConfirmationExpired =
+    state === 'ACTIVE' &&
+    attempt?.joinAttemptNo !== undefined &&
+    ownJoin !== undefined &&
+    ownJoin.publicRevision !== currentAggregate?.economy.lifecycle.knowledge.revision;
   const body: FirstHuntReadResponseDto = {
     schemaVersion: 1,
     publicRevision: contract.revision,
@@ -866,12 +887,8 @@ async function readHuntView(
           terms: huntTerms(profile),
           yourRole: role,
           knownState: state,
-          yourJoinIntent:
-            role === 'OWNER'
-              ? contract.owner_join !== null && contract.owner_join_attempt_no === joinAttemptNo
-              : role === 'HELPER' &&
-                contract.helper_join !== null &&
-                contract.helper_join_attempt_no === joinAttemptNo,
+          yourJoinIntent: ownJoin !== undefined && !joinConfirmationExpired,
+          ...(joinConfirmationExpired ? { joinConfirmationExpired: true } : {}),
           helperSlot: contract.helper_company_id ? 'OCCUPIED' : 'AVAILABLE',
           encounterId: admission?.encounter_id ?? null,
           ...(terminal ? { terminal } : {}),
