@@ -1,9 +1,9 @@
 import type { OrdinaryContractCommandDto, OrdinaryContractDto } from '@warwrit/protocol';
 import type { OrdinaryContractAttemptScope } from './ordinary-contract-attempt-storage.js';
 
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { lookup } from '../i18n/index.js';
-import { formatCrowns } from './format.js';
+import { formatCrowns, formatRations } from './format.js';
 import {
   issuerBuilding,
   issuerVenue,
@@ -26,7 +26,8 @@ const findingText = (instanceId: string, stepId: string) =>
   lookup(`contract.${instanceId}.finding.${stepId}`);
 const conditionText = (instanceId: string, stepId: string) =>
   lookup(`contract.${instanceId}.condition.${stepId}`);
-const personName = (personId: string) => lookup(`person.${personId}`) ?? personId;
+const personName = (personId: string) =>
+  lookup(personId.startsWith('person.') ? personId : `person.${personId}`) ?? personId;
 
 function stepBlockerText(
   contract: OrdinaryContractDto,
@@ -57,6 +58,8 @@ export function ContractBoard(
   props: ContractVisitProps & {
     readonly scope: OrdinaryContractAttemptScope;
     readonly siteId: string | null;
+    readonly rations?: number;
+    readonly campRecruitment?: ReactNode;
     readonly refreshKey: number;
     readonly onUnauthorized: () => void;
     readonly onRewardPaid: () => void;
@@ -134,6 +137,8 @@ export function ContractBoard(
           contract={contract}
           currentSiteId={props.siteId}
           visit={props.visit}
+          {...(props.rations === undefined ? {} : { rations: props.rations })}
+          campRecruitment={props.campRecruitment}
           canVisit={props.canVisit}
           onVisitIssuer={props.onVisitIssuer}
           onJournal={props.onJournal}
@@ -149,6 +154,8 @@ export function ContractBoard(
 type ConversationProps = ContractVisitProps & {
   readonly contract: OrdinaryContractDto;
   readonly currentSiteId: string | null;
+  readonly rations?: number;
+  readonly campRecruitment?: ReactNode;
   readonly busy: boolean;
   readonly onCommand: (type: OrdinaryContractCommandDto['type'], stepId: string | null) => void;
 };
@@ -163,18 +170,19 @@ export function ContractConversation(props: ConversationProps) {
   if (contract.yourRole === 'NONE' && !atIssuer) return <ContractLead {...props} />;
   const emptyWatch = contract.instanceId === 'ci.m1.empty-watch-record.01';
   const foulWell = contract.instanceId === 'ci.m1.foul-well.01';
-  const hasChoicePanel = emptyWatch || foulWell;
-  const objectives = hasChoicePanel
-    ? contract.steps.filter((step) => !step.completes || step.doneByYou)
-    : contract.steps;
+  const blueKerchief = contract.instanceId === 'ci.m1.stretcher-and-sword.01';
+  const isChoice = (step: OrdinaryContractDto['steps'][number]) =>
+    blueKerchief
+      ? step.stepId === 'carry-both' || step.stepId === 'take-only-nastya'
+      : (emptyWatch || foulWell) && step.completes;
+  const hasLead = (step: OrdinaryContractDto['steps'][number]) =>
+    step.blocker === null || step.blocker === 'WRONG_PLACE';
+  const objectives = contract.steps.filter(
+    (step) => step.doneByYou || (!isChoice(step) && (!blueKerchief || hasLead(step))),
+  );
   const choices =
-    hasChoicePanel && contract.state === 'ACTIVE'
-      ? contract.steps.filter(
-          (step) =>
-            step.completes &&
-            !step.doneByYou &&
-            (step.blocker === null || step.blocker === 'WRONG_PLACE'),
-        )
+    contract.state === 'ACTIVE'
+      ? contract.steps.filter((step) => isChoice(step) && !step.doneByYou && hasLead(step))
       : [];
   return (
     <article key={contract.instanceId} className="contract-card">
@@ -228,7 +236,12 @@ export function ContractConversation(props: ConversationProps) {
           </details>
           <details className="contract-conversation">
             <summary>Что нужно для оплаты?</summary>
-            {foulWell ? (
+            {blueKerchief ? (
+              <p>
+                Верните Настю Пелагее. Кондрат заплатит {formatCrowns(contract.rewardQ)} кр. и
+                запишет их Пелагее в долг.
+              </p>
+            ) : foulWell ? (
               <p>Никон заплатит {formatCrowns(contract.rewardQ)} кр., если вы обвините травницу.</p>
             ) : (
               <>
@@ -268,7 +281,16 @@ export function ContractConversation(props: ConversationProps) {
           {choices.length > 0 && (
             <section className="contract-choices" aria-label="Выбор">
               <h5>Как поступить?</h5>
-              {foulWell ? (
+              {blueKerchief ? (
+                <>
+                  <p>
+                    С носилками дорога займёт больше времени. На Настю и Луку уйдёт два рациона за
+                    день пути. С одной Настей можно идти обычным шагом и тратить на неё один рацион
+                    в день. Раненый Лука тогда останется у брода.
+                  </p>
+                  {props.rations !== undefined && <p>В обозе {formatRations(props.rations)}.</p>}
+                </>
+              ) : foulWell ? (
                 <p>
                   Если обвините Агафью, Никон заплатит {formatCrowns(contract.rewardQ)} кр.{' '}
                   {choices.length > 1
@@ -292,6 +314,11 @@ export function ContractConversation(props: ConversationProps) {
           )}
         </>
       )}
+      {blueKerchief &&
+        contract.steps.some(
+          ({ stepId, doneByYou }) => stepId === 'inspect-luka-at-camp' && doneByYou,
+        ) &&
+        props.campRecruitment}
       {contract.canWithdraw && (
         <button
           type="button"

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { OrdinaryContractDto } from '@warwrit/protocol';
@@ -47,11 +48,15 @@ function render(
   contract: OrdinaryContractDto,
   visit: ContractVisit | null,
   currentSiteId = 'bereznyak',
+  rations?: number,
+  campRecruitment?: ReactNode,
 ) {
   return renderToStaticMarkup(
     <ContractConversation
       contract={contract}
       currentSiteId={currentSiteId}
+      {...(rations === undefined ? {} : { rations })}
+      campRecruitment={campRecruitment}
       visit={visit}
       canVisit
       busy={false}
@@ -178,6 +183,100 @@ describe('contract conversation and journal boundaries', () => {
     expect(render(ready, { siteId: 'bereznyak', building: 'herbalist' })).toContain(
       'Передать результат заказчику',
     );
+  });
+
+  it('opens Pelageya’s offer and shows rescue travel costs once both people are found', () => {
+    const ford = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
+    const village = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
+    const rescue: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.stretcher-and-sword.01',
+      issuerLocation: village,
+      template: 'RESCUE',
+      rewardQ: '90000000',
+      steps: [
+        {
+          stepId: 'carry-both',
+          action: 'SEARCH',
+          location: ford,
+          doneByYou: false,
+          blocker: null,
+          completes: false,
+        },
+        {
+          stepId: 'take-only-nastya',
+          action: 'SEARCH',
+          location: ford,
+          doneByYou: false,
+          blocker: null,
+          completes: false,
+        },
+      ],
+    };
+    const offered: OrdinaryContractDto = {
+      ...rescue,
+      state: 'OFFERED',
+      yourRole: 'NONE',
+      canAccept: true,
+    };
+    expect(render(offered, null, village.siteId)).toContain('Дом старейшины');
+    expect(
+      render(offered, { siteId: village.siteId, building: 'elder' }, village.siteId),
+    ).toContain('Договориться и взять поручение');
+
+    const found = render(rescue, null, ford.siteId, 27);
+    expect(found).toContain('>Нести обоих</button>');
+    expect(found).toContain('>Взять только Настю</button>');
+    expect(found).toContain('два рациона');
+    expect(found).toContain('Раненый Лука тогда останется у брода.');
+    expect(found).toContain('В обозе 27 рационов.');
+
+    const left = render(
+      {
+        ...rescue,
+        steps: rescue.steps.map((step) => ({
+          ...step,
+          doneByYou: step.stepId === 'take-only-nastya',
+          blocker: 'NOT_AVAILABLE',
+        })),
+        yourCustody: ['person.nastya.01'],
+      },
+      null,
+      ford.siteId,
+    );
+    expect(left).toContain('С отрядом: Настя');
+    expect(left).not.toContain('Нести обоих');
+  });
+
+  it('has a camp hiring entry only after the rescued Luka has been observed', () => {
+    const village = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
+    const campStep = {
+      stepId: 'inspect-luka-at-camp',
+      action: 'INSPECT',
+      location: village,
+      doneByYou: false,
+      blocker: null,
+      completes: false,
+    } as const;
+    const rescued: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.stretcher-and-sword.01',
+      issuerLocation: village,
+      template: 'RESCUE',
+      state: 'COMPLETED',
+      steps: [campStep],
+    };
+    const hiring = <h3>Найм у костра</h3>;
+    expect(render(rescued, null, village.siteId, undefined, hiring)).not.toContain('Найм у костра');
+    expect(
+      render(
+        { ...rescued, steps: [{ ...campStep, doneByYou: true }] },
+        null,
+        village.siteId,
+        undefined,
+        hiring,
+      ),
+    ).toContain('Найм у костра');
   });
 
   it('shows the accepted pre-battle withdrawal choice', () => {

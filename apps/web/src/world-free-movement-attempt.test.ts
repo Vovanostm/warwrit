@@ -30,7 +30,7 @@ const current = {
 };
 
 describe('free movement command attempts', () => {
-  it('accepts a painted-atlas polygon V3 movement response without relaxing shape checks', () => {
+  it('accepts V3 and loaded V4 movement responses while preserving plan shape checks', () => {
     const from = { xMicroFp: '0', zMicroFp: '0' };
     const goal = { xMicroFp: '65536', zMicroFp: '65536' };
     const response = {
@@ -75,6 +75,38 @@ describe('free movement command attempts', () => {
       },
     } as const;
 
+    const travelModifiers = {
+      custodyModes: ['STRETCHER', 'STRETCHER'],
+      additionalFoodPersons: 2,
+    } as const;
+    const polygonV4 = { ...response, plan: { ...response.plan, planVersion: 4, travelModifiers } };
+    const { geometry: _geometry, ...legacySpan } = response.plan.speedSpans[0];
+    const legacyV4 = {
+      ...polygonV4,
+      plan: {
+        ...polygonV4.plan,
+        navigationVersion: undefined,
+        mapEdition: 'seroe-porechye-continuous-v4',
+        speedSpans: [legacySpan],
+      },
+    };
+    expect(readContinuousMovement(polygonV4)).toEqual(polygonV4);
+    expect(readContinuousMovement(legacyV4)).toEqual(legacyV4);
+    expect(
+      readContinuousMovement({ ...polygonV4, plan: { ...polygonV4.plan, travelModifiers: {} } }),
+    ).toBeUndefined();
+    expect(
+      readContinuousMovement({
+        ...polygonV4,
+        plan: { ...polygonV4.plan, travelModifiers: { additionalFoodPersons: 9 } },
+      }),
+    ).toBeUndefined();
+    expect(
+      readContinuousMovement({
+        ...polygonV4,
+        plan: { ...polygonV4.plan, speedSpans: [legacySpan] },
+      }),
+    ).toBeUndefined();
     expect(readContinuousMovement(response)).toEqual(response);
     expect(
       readContinuousMovement({

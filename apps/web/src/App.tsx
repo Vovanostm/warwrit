@@ -1588,6 +1588,18 @@ export function App() {
 
   if (journey.status === 'company-ready') {
     const scope = { accountId: journey.session.accountId, companyId: journey.company.companyId };
+    const recruitmentPanel = (siteId: string, atCamp = false) => (
+      <RecruitmentPanel
+        apiBaseUrl={apiBaseUrl}
+        accountId={scope.accountId}
+        companyId={journey.company.companyId}
+        expectedPublicRevision={journey.company.revision}
+        siteId={siteId}
+        atCamp={atCamp}
+        onRefresh={refreshWorldForShell}
+        onUnauthorized={onContractUnauthorized}
+      />
+    );
     return (
       <GameShell
         company={journey.company}
@@ -1651,21 +1663,20 @@ export function App() {
         }
         placeSlot={(contractVisit) => (
           <>
-            {contractVisit.visit?.building === 'inn' && contractVisit.visit.siteId && (
-              <RecruitmentPanel
-                apiBaseUrl={apiBaseUrl}
-                accountId={scope.accountId}
-                companyId={journey.company.companyId}
-                expectedPublicRevision={journey.company.revision}
-                siteId={contractVisit.visit.siteId}
-                onRefresh={refreshWorldForShell}
-                onUnauthorized={onContractUnauthorized}
-              />
-            )}
+            {contractVisit.visit?.building === 'inn' &&
+              recruitmentPanel(contractVisit.visit.siteId)}
             <ContractBoard
               {...contractVisit}
               scope={scope}
               siteId={journey.world.party?.location ?? null}
+              {...(journey.holdings?.supplies
+                ? { rations: journey.holdings.supplies.rations }
+                : {})}
+              campRecruitment={
+                contractVisit.visit === null && journey.world.party?.location === 'severny-dvor'
+                  ? recruitmentPanel('severny-dvor', true)
+                  : null
+              }
               refreshKey={contractRefreshGeneration}
               onUnauthorized={onContractUnauthorized}
               onRewardPaid={refreshWorldForShell}

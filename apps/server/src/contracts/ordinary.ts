@@ -6,6 +6,7 @@ import {
   canonicalJson,
   canonicalStateJson,
   canPerform,
+  companyHoldsSlot,
   continuousLocationPoint,
   CONTINUOUS_WORLD_REGION,
   huntProfile,
@@ -605,8 +606,8 @@ export function contractView(
       .map((step) => {
         const doneByYou =
           companyId !== undefined &&
-          step.produces.every((slotId) =>
-            state.facts.some((fact) => fact.companyId === companyId && fact.slotId === slotId),
+          [...step.requires, ...step.produces].every((slotId) =>
+            companyHoldsSlot(state, companyId, slotId),
           );
         return {
           stepId: step.stepId,

@@ -1019,6 +1019,11 @@
   color: var(--muted);
 }
 
+.contract-brief,
+.contract-finding {
+  white-space: pre-line;
+}
+
 .contract-finding {
   display: block;
   color: #e3d3ad;

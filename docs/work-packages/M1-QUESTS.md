@@ -532,6 +532,43 @@ board tests passed (60 tests across six files). Browser playthrough, PostgreSQL 
 native player acceptance are NOT_RUN; enjoyment is NOT_MEASURED. This slice is
 LOCAL; publication and merge are NOT_RUN.
 
+### Playing both Blue Kerchief endings — 2026-11-29
+
+Speak with Пелагея in Северный Двор, take her request and search the road
+from Каменный Брод. Hear Лука before deciding whom to take. If carrying
+both, place Настя on the stretcher as well. Return to Северный Двор and
+hand over everyone taken into custody. Each ending pays 90 crowns for
+returning Настя alive. An unavailable step keeps the accepted evidence
+and can be retried at the correct place. Reopening the journal should
+show the saved custody or completed delivery. Compare travel time and
+food on the same journey, then look for Лука at the camp after three days
+or inspect the return road, depending on the decision.
+
+Chrome at 1440 × 900 covered both choices in separate disposable PostgreSQL
+worlds. The contract names both travellers and shows their daily food cost and
+the company’s stock before the decision. The player critic recognised the
+delayed finding as Luka's death and asked for stronger stakes at the choice.
+The choice now says that the wounded Luka will stay at the ford if the company
+takes only Настя. A saved painted-atlas journey stays
+visible after reloading in transit and opens the destination when the company
+arrives. On identical endpoints the saved route lasted 508.211 seconds with
+Настя alone and 1,143.474 seconds with both on stretchers. The plan adds one or
+two guests to travel food accounting. This run did not cross a whole-ration
+boundary on that leg.
+
+Both endings paid 90 crowns once. When carrying both, handing over Настя kept
+Лука in custody and payment followed his delivery. Exact retries returned the
+same result without another payment. With Настя alone, the completed journal
+omits the unused stretcher steps. The company first sees that Лука died when it
+inspects the return road. The finding and return report both name him and state
+what the company found. In the other ending Лука's private offer became visible
+at the camp only after the three-day delay and a visit to the campfire. Hiring
+charged 50 crowns, displayed 10 crowns per day and put Лука in the roster.
+The other company could not see the offer.
+
+Passed 70 focused tests, server and web typechecks, scoped ESLint, formatting
+and the Russian text checker. Owner acceptance is NOT_RUN. LOCAL.
+
 ### Legacy movement-plan compatibility — 2026-11-16
 
 Fixed persisted plan dispatch so version 4 uses `navigationVersion` to select
