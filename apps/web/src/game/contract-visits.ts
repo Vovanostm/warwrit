@@ -32,6 +32,7 @@ export interface ContractPlaceFact {
   readonly instanceId: string;
   readonly siteId: string;
   readonly text: string;
+  readonly closedBuilding?: BuildingType;
 }
 
 export interface ContractTerrainTargetMarker {
@@ -130,8 +131,9 @@ export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): C
         if (text !== undefined)
           facts.push({
             instanceId: `${contract.instanceId}:${suffix}`,
-            siteId: 'bereznyak',
+            siteId: suffix === 'chapel-care' ? contract.issuerLocation.siteId : 'bereznyak',
             text,
+            ...(textKey === 'herbalist-exiled' && { closedBuilding: 'herbalist' as const }),
           });
       }
     }

@@ -1010,6 +1010,10 @@
   padding: 0;
 }
 
+.contract-choices li:has(> .gear-action) > span:first-child {
+  display: none;
+}
+
 .contract-step-done > span:first-child {
   text-decoration: line-through;
   color: var(--muted);

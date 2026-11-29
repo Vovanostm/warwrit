@@ -246,6 +246,100 @@ describe('contract conversation and journal boundaries', () => {
     );
   });
 
+  it('offers only the evidenced Foul Well replies and explains both payment terms', () => {
+    const chapel = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
+    const truth = {
+      stepId: 'tell-nikon-about-ravine',
+      action: 'REPORT',
+      location: chapel,
+      doneByYou: false,
+      blocker: null,
+      completes: true,
+    } as const;
+    const well: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.foul-well.01',
+      issuerLocation: chapel,
+      rewardQ: '120000000',
+      steps: [truth, { ...truth, stepId: 'name-aghafya' }],
+    };
+    const visit = { siteId: chapel.siteId, building: 'chapel' } as const;
+    const early = render(
+      { ...well, steps: [{ ...truth, blocker: 'MISSING_EVIDENCE' }, well.steps[1]!] },
+      visit,
+      chapel.siteId,
+    );
+    expect(early).toContain('Можно вернуться в Березняк и осмотреть овраг.');
+    expect(early).not.toContain('Рассказать Никону про овраг');
+
+    const choice = render(well, visit, chapel.siteId);
+    expect(choice).toContain('Если обвините Агафью, Никон заплатит 120 кр.');
+    expect(choice).toContain('За рассказ про овраг выплаты не будет.');
+    expect(choice).toContain('>Рассказать Никону про овраг</button>');
+    expect(choice).toContain('>Назвать Никону Агафью</button>');
+  });
+
+  it('keeps the boarded drying shed out of the immediate scene and places the chapel price at its issuer', () => {
+    const chapel = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
+    const well: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.foul-well.01',
+      issuerLocation: chapel,
+      state: 'COMPLETED',
+      steps: [
+        {
+          stepId: 'name-aghafya',
+          action: 'REPORT',
+          location: chapel,
+          doneByYou: true,
+          blocker: 'ALREADY_DONE',
+          completes: true,
+          findingTextKey: 'contract.ci.m1.foul-well.01.result.foul-well.accusation-ending',
+        },
+      ],
+      publicConsequences: {
+        kind: 'FOUL_WELL',
+        herbalist: 'IN_VILLAGE',
+        herbsAtTrader: 'AVAILABLE',
+      },
+    };
+    const immediate = render(well, { siteId: chapel.siteId, building: 'chapel' }, chapel.siteId);
+    expect(immediate).toContain('Никон отсчитывает деньги');
+    expect(immediate).not.toContain('заколочена');
+    expect(contractPlaceFacts([well]).some((fact) => fact.closedBuilding)).toBe(false);
+
+    const delayed = contractPlaceFacts([
+      {
+        ...well,
+        publicConsequences: { kind: 'FOUL_WELL', herbalist: 'EXILED', herbsAtTrader: 'REMOVED' },
+      },
+    ]);
+    expect(delayed).toContainEqual(
+      expect.objectContaining({
+        siteId: 'bereznyak',
+        closedBuilding: 'herbalist',
+        text: expect.stringContaining('заколочена крест-накрест'),
+      }),
+    );
+    const localPrice = contractPlaceFacts([
+      {
+        ...well,
+        publicConsequences: {
+          kind: 'FOUL_WELL',
+          herbalist: 'IN_VILLAGE',
+          herbsAtTrader: 'AVAILABLE',
+          chapelCarePriceMultiplier: 2,
+        },
+      },
+    ]);
+    expect(localPrice).toContainEqual(
+      expect.objectContaining({
+        siteId: 'kamenny-brod',
+        text: 'В часовне за перевязку теперь просят вдвое.',
+      }),
+    );
+  });
+
   it('keeps green inspection out of village mills and issuer meetings, while allowing real mill field work', () => {
     expect(render(herbs, null)).toContain('class="gear-action"');
     for (const building of ['mill', 'herbalist'] as const) {

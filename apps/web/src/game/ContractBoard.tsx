@@ -162,11 +162,13 @@ export function ContractConversation(props: ConversationProps) {
   const atIssuer = visitingIssuer(props.visit, contract.instanceId, contract.issuerLocation.siteId);
   if (contract.yourRole === 'NONE' && !atIssuer) return <ContractLead {...props} />;
   const emptyWatch = contract.instanceId === 'ci.m1.empty-watch-record.01';
-  const objectives = emptyWatch
+  const foulWell = contract.instanceId === 'ci.m1.foul-well.01';
+  const hasChoicePanel = emptyWatch || foulWell;
+  const objectives = hasChoicePanel
     ? contract.steps.filter((step) => !step.completes || step.doneByYou)
     : contract.steps;
   const choices =
-    emptyWatch && contract.state === 'ACTIVE'
+    hasChoicePanel && contract.state === 'ACTIVE'
       ? contract.steps.filter(
           (step) =>
             step.completes &&
@@ -226,15 +228,21 @@ export function ContractConversation(props: ConversationProps) {
           </details>
           <details className="contract-conversation">
             <summary>Что нужно для оплаты?</summary>
-            <p>
-              {contract.template === 'RESCUE'
-                ? 'Верните живого человека заказчику. Победа в бою сама по себе не завершает спасение.'
-                : 'Соберите сведения и лично доложите заказчику. Принятые условия и награда фиксированы.'}
-            </p>
-            <p>
-              Награда — {formatCrowns(contract.rewardQ)} кр. тому, кто сдаст результат.
-              Автоматической доли помощнику нет.
-            </p>
+            {foulWell ? (
+              <p>Никон заплатит {formatCrowns(contract.rewardQ)} кр., если вы обвините травницу.</p>
+            ) : (
+              <>
+                <p>
+                  {contract.template === 'RESCUE'
+                    ? 'Верните живого человека заказчику. Победа в бою сама по себе не завершает спасение.'
+                    : 'Соберите сведения и лично доложите заказчику. Принятые условия и награда фиксированы.'}
+                </p>
+                <p>
+                  Награда — {formatCrowns(contract.rewardQ)} кр. тому, кто сдаст результат.
+                  Автоматической доли помощнику нет.
+                </p>
+              </>
+            )}
           </details>
         </>
       ) : (
@@ -260,10 +268,21 @@ export function ContractConversation(props: ConversationProps) {
           {choices.length > 0 && (
             <section className="contract-choices" aria-label="Выбор">
               <h5>Как поступить?</h5>
-              <p>
-                За мешок с клеймом Евсей заплатит {formatCrowns(contract.rewardQ)} кр. Если бросить
-                мешок в реку, поручение завершится без выплаты.
-              </p>
+              {foulWell ? (
+                <p>
+                  Если обвините Агафью, Никон заплатит {formatCrowns(contract.rewardQ)} кр.{' '}
+                  {choices.length > 1
+                    ? 'За рассказ про овраг выплаты не будет.'
+                    : props.currentSiteId === 'bereznyak'
+                      ? 'Можно сперва осмотреть овраг.'
+                      : 'Можно вернуться в Березняк и осмотреть овраг.'}
+                </p>
+              ) : (
+                <p>
+                  За мешок с клеймом Евсей заплатит {formatCrowns(contract.rewardQ)} кр. Если
+                  бросить мешок в реку, поручение завершится без выплаты.
+                </p>
+              )}
               <ul className="contract-steps">
                 {choices.map((step) => (
                   <ContractStep key={step.stepId} {...props} step={step} />

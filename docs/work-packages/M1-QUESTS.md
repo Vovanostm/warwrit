@@ -8,8 +8,9 @@ the four moral pairs has domain/report evidence; isolated PostgreSQL checks
 cover selected consumers and branches, while ordinary combined re-entry remains
 pending.
 Draft rewards retain their balance status.
-Native follow-up, 2026-11-29: both Empty Watch endings and their delayed
-observations passed in separate worlds. See [the playthrough](#playing-both-empty-watch-endings--2026-11-29).
+Native follow-up, 2026-11-29: both Empty Watch and Foul Well endings and their
+delayed observations passed in separate worlds. See [Empty Watch](#playing-both-empty-watch-endings--2026-11-29)
+and [Foul Well](#playing-both-foul-well-endings--2026-11-29).
 Rules: [m1-spec §11](M1-QUESTS.md#selected-twenty--owner-decision-2026-11-13),
 [quest rules](../wiki/economy-quests/quest-rules.md),
 [writing](../wiki/world/writing.md).
@@ -207,6 +208,60 @@ purchase debits the purse, adds units to party inventory and reduces shared
 stock. At accusation tick + 7000, the herbalist leaves and the remaining stock
 becomes unavailable. The board reports current herbalist, chapel-price and
 trader-stock consequences.
+
+### Playing both Foul Well endings — 2026-11-29
+
+Complete «Пропавшие травы» in Березняк. Accept the new job at the chapel in
+Каменный Брод, then inspect the well and speak to Агафья. The company can
+name her immediately or follow the ravine lead and ask Фрол before reporting
+what happened. The two replies state their payment terms. A refused report
+leaves the evidence and choice in place. Reloading shows the saved result.
+Check that telling the truth changes only the acting company's chapel price
+and that accusing Агафья pays once while leaving her stock available until
+the exile delay expires.
+
+An ordinary-player critic read both chapel replies correctly after the full
+investigation. At the earlier decision, naming Агафья could be read as a
+neutral answer. The revised panel identifies the accusation and points back
+to the ravine in Березняк. The boarded shed appears when the village observes
+the exile. Opening its door entry shows the closure in place of the usual
+service controls. Chapel price information appears at Каменный Брод.
+
+Two browser runs at 1440 × 900 completed «Пропавшие травы», earning 40 crowns
+before opening this quest. A fresh truth run with the revised panel confirmed
+the locked offer, the early direction to the ravine and both labelled replies.
+The truth run found four clues. Its funds stayed at
+840 crowns, and the return report showed the double price. A second company
+saw that Агафья stayed and received neither the private clues nor the price
+change. The truth company bought one medical kit for 5 crowns. Its purse fell
+to 835, stock fell from 12 to 11, and the purchased kit appeared in party
+holdings. The accusation run reported after two clues and increased its purse
+from 840 to 960. Both exact retries preserved the original receipts and balances.
+
+In the accusation world, 12 kits were still on offer before the one-week
+boundary. After the delay and reload, the stock was zero, the market option
+was disabled, the return report recorded the exile, and the unaccepted
+«Человек на обочине» offer was gone. The village scene showed the boarded
+shed. The browser runs used QA time controls for travel, daylight and delay.
+
+The first browser runs logged PostgreSQL deadlocks when a board read held
+hunt locks and tried to lock the company while movement or hunt transactions
+were active. Board gates now read committed hunt data. The board still locks
+the company and contract when due to record a private ford observation and
+checks eligibility again before writing. The PostgreSQL regression held the
+hunt and company rows in an independent transaction while the authenticated
+board returned its offers. The fresh browser pass logged no repeat of this
+deadlock. It exposed a separate [atlas arrival through guard service](M1-FREE-MOVEMENT.md#guard-service-and-atlas-arrival--2026-11-29),
+which was fixed and verified on the same stand.
+
+Four focused PostgreSQL cases passed, including the board under locks,
+the accepted roadside rescue after exile, the 5/10-crown chapel transaction
+with exact retry and rollback, and finite medical stock. The actual chapel
+purchase was verified through the PostgreSQL integration, not in the browser:
+the playthrough company had no eligible treatment at the chapel. Sixty-two
+focused unit and web tests, both typechecks, ESLint on touched modules and
+formatting passed. Full suite and owner acceptance are NOT_RUN. Draft
+[PR 448](https://github.com/Vovanostm/warwrit/pull/448) tracks publication.
 
 ## Verification update — 2026-11-16
 

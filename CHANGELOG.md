@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-29 — Fixed: guard service settles a due arrival using the saved atlas map edition. [Arrival verification](docs/work-packages/M1-FREE-MOVEMENT.md#guard-service-and-atlas-arrival--2026-11-29). LOCAL.
+
+- 2026-11-29 — Fixed: «Грязный колодец» unlocks after «Пропавшие травы», explains the two replies and shows the herbalist closure after the delay. Board reads avoid waiting on hunt locks. [Playthrough and transaction checks](docs/work-packages/M1-QUESTS.md#playing-both-foul-well-endings--2026-11-29). LOCAL.
+
 - 2026-11-29 — Fixed: «Обход, которого не было» names the correct meeting points and presents the two endings with their payment terms. Both endings and delayed consequences passed in the ordinary game. [Playthrough](docs/work-packages/M1-QUESTS.md#playing-both-empty-watch-endings--2026-11-29). Draft [PR 448](https://github.com/Vovanostm/warwrit/pull/448).
 
 - 2026-11-16 — Fixed: show pending battle readiness only for current company
