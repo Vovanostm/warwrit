@@ -87,7 +87,7 @@ export function SandboxSetup({
         onChange={changeInitial}
       />
       <details>
-        <summary>Экипировка и начальные ресурсы</summary>
+        <summary>Оружие и начальные ресурсы</summary>
         <p>По умолчанию — максимум шаблона. Сервер проверяет каждый предел до Start.</p>
         {scenario.initial.units.map((unit) => (
           <fieldset key={unit.id} disabled={disabled}>
@@ -121,9 +121,9 @@ export function SandboxSetup({
                 {Object.entries({
                   'sword-shield': 'Меч и щит',
                   spear: 'Копьё',
-                  bow: 'Лук',
-                  raider: 'Топор/нож',
-                  'great-weapon': 'Двуручное',
+                  bow: unit.profileId === 'W08' ? 'Арбалет' : 'Лук',
+                  raider: unit.profileId === 'W08' ? 'Одноручный топор' : 'Топор или нож',
+                  'great-weapon': unit.profileId === 'W08' ? 'Двуручный меч' : 'Двуручное оружие',
                 }).map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}

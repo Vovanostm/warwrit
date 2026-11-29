@@ -2,19 +2,23 @@ import * as combat from '@warwrit/game-core';
 import type { CombatLabBattleConfig, CombatLabCatalog } from '@warwrit/protocol';
 
 // Provisional lab equipment/stat presets. These are not bestiary abilities or campaign balance.
+const swordProfile = ['sword-shield', 80, 36, 24, 55] as const;
 const spearProfile = ['spear', 75, 20, 18, 60] as const;
 const bowProfile = ['bow', 65, 12, 12, 65] as const;
 const profileRows = [
-  ['W01', 'Меч + щит', 'sword-shield', 80, 36, 24, 55],
+  ['W01', 'Меч + щит', ...swordProfile],
+  ['W01F', 'Седая наёмница', ...swordProfile],
+  ['W01S', 'Боец в синем кафтане', ...swordProfile],
   ['W02', 'Топор + щит', 'raider', 85, 30, 20, 53],
   ['W03', 'Двуручный топор', 'great-weapon', 100, 28, 10, 45],
   ['W04', 'Копьё', ...spearProfile],
   ['W04F', 'Копейщица', ...spearProfile],
+  ['W04P', 'Копейщик в рыжем кафтане', ...spearProfile],
   ['W05', 'Лук', ...bowProfile],
   ['W05F', 'Лучница в капюшоне', ...bowProfile],
   ['W06', 'Нож', 'raider', 60, 8, 25, 78],
   ['W07', 'Молот', 'great-weapon', 95, 42, 12, 43],
-  ['W08', 'Арбалет', 'bow', 70, 22, 13, 52],
+  ['W08', 'Арбалетчица с косой', 'bow', 70, 22, 13, 52],
   ['W09', 'Алебарда', 'spear', 85, 28, 14, 50],
   ['W10', 'Командир', 'sword-shield', 90, 34, 22, 62],
   ['W11', 'Булава и щит', 'sword-shield', 80, 36, 24, 55],
@@ -33,10 +37,13 @@ const profileRows = [
 
 const defaultSkillRanks: Readonly<Record<string, combat.CombatSkillRanks>> = {
   W01: { 'shield-brace': 1 },
+  W01F: { 'shield-brace': 1 },
+  W01S: { 'shield-brace': 1 },
   W02: { 'armor-pressure': 1 },
   W03: { 'armor-pressure': 1 },
   W04: { 'reach-thrust': 1 },
   W04F: { 'reach-thrust': 1 },
+  W04P: { 'reach-thrust': 1 },
   W05: { 'aimed-shot': 1 },
   W05F: { 'aimed-shot': 1 },
   W06: { 'armor-pressure': 1 },

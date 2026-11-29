@@ -240,7 +240,7 @@ const weaponProfiles: Readonly<
   'sword-shield': ['W01', 'W10', 'W11'],
   raider: ['W02', 'W06', 'W12'],
   'great-weapon': ['W03', 'W07'],
-  spear: ['W04', 'W09'],
+  spear: ['W04', 'W04P', 'W09'],
   bow: ['W05', 'W08'],
 };
 

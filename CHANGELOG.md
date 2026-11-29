@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-29 — Added: the braided crossbow fighter keeps her portrait across six loadouts and has dedicated technique frames. Combat Lab exposes three more fighters and the packer names attack cells by weapon. [Fighter loadouts and checks](docs/wiki/battlefield-test-maps.md#сменное-оружие-арбалетчицы). LOCAL (PR445).
+
 - 2026-11-29 — Fixed: a reloaded hunt explains the wait for commands and shows the final result after combat control ends. The open log keeps the active fighter’s card readable. [Hunt recovery and payout checks](docs/wiki/battlefield-test-maps.md#возврат-в-бой-и-итог-охоты). PUBLISHED (PR445).
 
 - 2026-11-29 — Added: the hooded archer takes drawn steps and falls with either the bow or sword and shield. Combat Lab can replay both motions for every fighter. [Movement and checks](docs/wiki/battlefield-test-maps.md#шаг-и-падение-лучницы). PUBLISHED (PR445).

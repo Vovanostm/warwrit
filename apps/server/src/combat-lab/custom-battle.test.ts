@@ -62,7 +62,10 @@ it('serves canonical technique metadata and isolated profile defaults without ch
 });
 
 it.each([
+  ['W01F', 'W01'],
+  ['W01S', 'W01'],
   ['W04F', 'W04'],
+  ['W04P', 'W04'],
   ['W05F', 'W05'],
 ])('saves %s as a separate fighter with the mechanics of %s', (illustrated, original) => {
   const template = skillDuel();

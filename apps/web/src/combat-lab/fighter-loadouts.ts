@@ -10,6 +10,7 @@ export const fighterSkinNames = {
   W01S: 'Боец в синем кафтане',
   W04F: 'Копейщица в синем кафтане',
   W05F: 'Лучница в капюшоне',
+  W08: 'Арбалетчица с косой',
 } as const;
 type Weapon = NonNullable<Unit['weaponId']>;
 export const fixedFighters = {
@@ -20,7 +21,6 @@ export const fixedFighters = {
   W05: { name: 'Рыжий лучник', weapon: 'bow', weaponName: 'Лук' },
   W06: { name: 'Боец с ножом', weapon: 'raider', weaponName: 'Нож' },
   W07: { name: 'Боец с молотом', weapon: 'great-weapon', weaponName: 'Молот' },
-  W08: { name: 'Арбалетчица с косой', weapon: 'bow', weaponName: 'Арбалет' },
   W09: { name: 'Алебардщик в шлеме', weapon: 'spear', weaponName: 'Алебарда' },
   W10: { name: 'Командир в стёганом кафтане', weapon: 'sword-shield', weaponName: 'Меч и щит' },
   W11: { name: 'Седой боец с булавой', weapon: 'sword-shield', weaponName: 'Булава и щит' },

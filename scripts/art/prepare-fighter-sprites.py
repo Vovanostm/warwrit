@@ -7,33 +7,51 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 PADDING = 4
+ATTACK_COLUMNS = {
+    "sword-shield": ("ready", "windup", "strike"),
+    "spear": ("ready", "windup", "strike"),
+    "bow": ("ready", "draw", "release"),
+    "raider": ("ready", "windup", "strike"),
+    "great-weapon": ("ready", "windup", "strike"),
+    "fists": ("ready", "windup", "strike"),
+}
 
 
 def visible_mask(alpha):
     return alpha.point(lambda value: 255 if value > 24 else 0)
 
 
-def grid_draft(sheet, columns, rows, body_height, names=None):
+def grid_lines(size, count, interior):
+    if interior is None:
+        return [index * size // count for index in range(count + 1)]
+    if len(interior) != count - 1 or sorted(set(interior)) != interior or not all(
+        0 < line < size for line in interior
+    ):
+        raise ValueError("interior grid lines must be distinct, sorted, and inside the sheet")
+    return [0, *interior, size]
+
+
+def grid_draft(sheet, x_lines, y_lines, body_height, names=None):
     cells = {}
-    for row in range(rows):
-        for column in range(columns):
+    columns = len(x_lines) - 1
+    for row, (top, bottom) in enumerate(zip(y_lines, y_lines[1:])):
+        for column, (left, right) in enumerate(zip(x_lines, x_lines[1:])):
             name = names[row * columns + column] if names else f"row-{row + 1}-column-{column + 1}"
             if name == "-":
                 continue
-            region = (
-                column * sheet.width // columns, row * sheet.height // rows,
-                (column + 1) * sheet.width // columns, (row + 1) * sheet.height // rows,
-            )
+            region = (left, top, right, bottom)
             x, y, _, _ = region
             cell = sheet.crop(region)
             mask = visible_mask(cell.getchannel("A"))
             bounds = mask.getbbox()
             if not bounds:
                 raise ValueError(f"{name}: expected one visible sprite")
-            _, top, _, bottom = bounds
-            boots = mask.crop((0, bottom - max(1, (bottom - top) // 8), cell.width, bottom))
+            _, body_top, _, body_bottom = bounds
+            boots = mask.crop((
+                0, body_bottom - max(1, (body_bottom - body_top) // 8), cell.width, body_bottom,
+            ))
             boot_left, _, boot_right, _ = boots.getbbox()
-            pivot = (x + (boot_left + boot_right) // 2, y + bottom)
+            pivot = (x + (boot_left + boot_right) // 2, y + body_bottom)
             try:
                 prepare(sheet, region, pivot, body_height)
             except ValueError as error:
@@ -104,11 +122,18 @@ def main():
     mode.add_argument("--check", action="store_true", help="verify packed output without writing")
     mode.add_argument("--suggest-grid", nargs=4, metavar=("SHEET", "COLS", "ROWS", "BODY_HEIGHT"),
                       help="print draft manifest geometry for a regular source sheet")
-    parser.add_argument("--names", nargs="+", metavar="FRAME",
+    naming = parser.add_mutually_exclusive_group()
+    naming.add_argument("--names", nargs="+", metavar="FRAME",
                         help="name grid cells in row order; use - to skip a cell")
+    naming.add_argument("--loadout-rows", nargs="+", metavar="ID",
+                        help="supply a skin ID, then one weapon per three-column attack row")
+    parser.add_argument("--x-lines", nargs="+", type=int, metavar="X",
+                        help="interior column boundaries in source pixels")
+    parser.add_argument("--y-lines", nargs="+", type=int, metavar="Y",
+                        help="interior row boundaries in source pixels")
     options = parser.parse_args()
-    if options.names and not options.suggest_grid:
-        parser.error("--names requires --suggest-grid")
+    if (options.names or options.loadout_rows or options.x_lines or options.y_lines) and not options.suggest_grid:
+        parser.error("grid naming and boundary options require --suggest-grid")
     manifest = options.manifest
     output = manifest.parent
     frames_dir = output / "frames"
@@ -120,6 +145,17 @@ def main():
             if not (0 < columns <= sheet.width and 0 < rows <= sheet.height):
                 raise ValueError("grid size must fit the source sheet")
             names = options.names
+            if options.loadout_rows:
+                skin, *weapons = options.loadout_rows
+                if columns != 3 or len(weapons) != rows or any(
+                    weapon not in ATTACK_COLUMNS for weapon in weapons
+                ):
+                    raise ValueError("--loadout-rows needs a skin and one known weapon per three-column row")
+                names = [
+                    f"{skin}-{weapon}-{pose}"
+                    for weapon in weapons
+                    for pose in ATTACK_COLUMNS[weapon]
+                ]
             if names:
                 if len(names) != columns * rows:
                     raise ValueError("--names needs one entry per cell")
@@ -128,7 +164,13 @@ def main():
                     raise ValueError("--names needs distinct frame names and at least one frame")
                 if not all(name.replace("-", "").isalnum() for name in frames):
                     raise ValueError("--names accepts only letters, digits and hyphens")
-            draft = grid_draft(sheet, columns, rows, body_height, names)
+            draft = grid_draft(
+                sheet,
+                grid_lines(sheet.width, columns, options.x_lines),
+                grid_lines(sheet.height, rows, options.y_lines),
+                body_height,
+                names,
+            )
         except (ValueError, OSError) as error:
             parser.error(str(error))
         print(json.dumps({filename: draft}, indent=2))

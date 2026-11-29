@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CombatLabBattleConfig, EncounterMotionCueDto } from '@warwrit/protocol';
+import type { DrawnPose } from '../combat-lab/battle-motion.js';
 import { BattleView } from '../combat-lab/BattleView.js';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
 import {
@@ -45,6 +46,33 @@ const equipment: Partial<Record<Action, readonly Weapon[]>> = {
   'aimed-shot': ['bow'],
   rally: ['sword-shield', 'spear', 'bow', 'raider', 'great-weapon'],
 };
+function hasAuthoredMotion(skin: FighterSkin, weapon: Weapon, action: Action): boolean {
+  const has = (pose: DrawnPose) => !!actionLoadoutArt(skin, weapon, pose);
+  switch (action) {
+    case 'attack':
+      return weapon === 'bow' ? has('draw') && has('release') : has('windup') && has('strike');
+    case 'walk':
+      return has('stride-a') && has('stride-b');
+    case 'fall':
+    case 'evade':
+    case 'rally':
+      return has(action);
+    case 'take-hit':
+      return has('hit');
+    case 'shield-brace':
+      return has('brace');
+    case 'armor-pressure':
+    case 'reach-thrust':
+    case 'aimed-shot': {
+      const pose = action === 'aimed-shot' ? 'release' : 'strike';
+      const dedicated = actionLoadoutArt(skin, weapon, pose, action);
+      return !!dedicated && dedicated !== actionLoadoutArt(skin, weapon, pose);
+    }
+    case 'defend':
+      return false;
+  }
+}
+
 const fighter = 'preview-fighter';
 const target = 'preview-target';
 const pool = { current: 80, maximum: 80 };
@@ -94,10 +122,11 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
   }, [playback]);
 
   const specialist = fixedFighter(skin);
-  const close = action === 'take-hit' || action === 'evade' || action === 'fall';
+  const close =
+    action === 'take-hit' || action === 'evade' || action === 'fall' || action === 'rally';
   const distance = close
     ? 1
-    : action === 'rally' || action === 'reach-thrust' || action === 'walk'
+    : action === 'aimed-shot' || action === 'reach-thrust' || action === 'walk'
       ? 2
       : weapon === 'bow'
         ? 3
@@ -105,10 +134,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
   const otherSkin = skin === 'W01S' ? 'W01F' : 'W01S';
   const played = playback.phase === 'played';
   const fallen = played && action === 'fall';
-  const hasDrawnMotion =
-    action === 'walk'
-      ? !!actionLoadoutArt(skin, weapon, 'stride-a') && !!actionLoadoutArt(skin, weapon, 'stride-b')
-      : !!actionLoadoutArt(skin, weapon, 'fall');
+  const hasDrawnMotion = hasAuthoredMotion(skin, weapon, action);
   const view: BattlePresentationView = {
     sceneKey: `animation-preview:${skin}:${weapon}:${distance}:${action === 'rally'}`,
     label: 'Просмотр анимации',
@@ -127,7 +153,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
         id: fighter,
         name: isLoadoutFighter(skin) ? fighterSkinNames[skin] : fixedFighters[skin].name,
         fighterSkin: skin,
-        ...(specialist && { profileId: skin }),
+        ...((specialist || skin === 'W08') && { profileId: skin }),
         weaponId: weapon,
         sideId: 'human',
         visualKind: 'human',
@@ -168,7 +194,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
               if (fixed) {
                 setWeapon(fixed.weapon);
                 setAction('attack');
-              } else if (next === 'W05F') {
+              } else if (next === 'W05F' || next === 'W08') {
                 setWeapon('bow');
                 setAction('attack');
               }
@@ -198,7 +224,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
               : Object.entries(weapons)
             ).map(([id, label]) => (
               <option key={id} value={id}>
-                {label}
+                {skin === 'W08' && id === 'bow' ? 'Арбалет' : label}
               </option>
             ))}
           </select>
@@ -251,11 +277,9 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           onSelectHex={() => {}}
         >
           <p>
-            {action === 'walk' || action === 'fall'
-              ? hasDrawnMotion
-                ? 'Есть отдельные рисунки для этого движения.'
-                : 'Для этого движения используется обычная стойка бойца.'
-              : 'Выберите бойца, оружие и движение для просмотра.'}
+            {hasDrawnMotion
+              ? 'Есть отдельные рисунки для этого движения.'
+              : 'Движение пока использует общие рисунки бойца.'}
           </p>
         </BattleView>
       </div>

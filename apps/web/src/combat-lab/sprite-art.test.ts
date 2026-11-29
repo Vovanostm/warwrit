@@ -252,6 +252,32 @@ it.each([
   },
 );
 
+it.each([
+  ['sword-shield', 'armor-pressure'],
+  ['great-weapon', 'armor-pressure'],
+  ['raider', 'armor-pressure'],
+  ['spear', 'reach-thrust'],
+] as const)('keeps the braided fighter with %s and draws a distinct %s', (weaponId, skill) => {
+  const unit = {
+    id: 'braided',
+    profileId: 'W08',
+    sideId: 'human',
+    status: 'active',
+    visualKind: 'human',
+    position: { q: 3, r: 5 },
+    pools: {},
+    weaponId,
+  } as const;
+  const sprite = spriteForUnit(unit);
+  expect(sprite.id).toBe('W08');
+  expect(sprite.url).toContain(`W08-${weaponId}-ready.webp`);
+  expect(portraitForUnit(unit).url).toContain('/crossbow-braid.png');
+  const special = actionLoadoutArt(sprite.id, weaponId, 'strike', skill);
+  expect(special?.id).toBe(`W08-${weaponId}-${skill}-strike`);
+  expect(loadoutActionFrames(sprite.id, weaponId)).toContain(special);
+  expect(actionLoadoutArt(sprite.id, weaponId, 'rally')?.id).toBe(`W08-${weaponId}-rally`);
+});
+
 it('uses the kneeling crossbow drawings for the aimed shot and preloads both phases', () => {
   const frames = loadoutActionFrames('W08', 'bow');
   for (const phase of ['draw', 'release'] as const) {
@@ -263,7 +289,10 @@ it('uses the kneeling crossbow drawings for the aimed shot and preloads both pha
 });
 
 it.each([
+  ['W01F', 'sword-shield', 'sword-grey-bob.png'],
+  ['W01S', 'sword-shield', 'slate.png'],
   ['W04F', 'spear', 'female-spear-v1.png'],
+  ['W04P', 'spear', 'pike-tall.png'],
   ['W05F', 'bow', 'bow-hood.png'],
 ] as const)(
   'keeps the editor profile %s explicit regardless of the unit ID',

@@ -89,6 +89,8 @@ export function eventFeedback(
   if (previousRevision !== null && view.viewRevision === previousRevision + 1) {
     for (const cue of view.motion ?? []) {
       if (cue.kind === 'attack') labels.set(cue.targetId, cue.hit ? 'ПОПАДАНИЕ' : 'ПРОМАХ');
+      if (cue.kind === 'gesture' && cue.action === 'rally' && !labels.has(cue.targetId))
+        labels.set(cue.targetId, 'ПОДДЕРЖКА');
     }
   }
   return labels;

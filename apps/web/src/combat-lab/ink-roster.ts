@@ -185,12 +185,15 @@ export function inkSpriteId(
       return sex === 'female' || (!sex && alternate) ? 'W01F' : 'W01';
     case 'W04':
       return sex === 'female' ? 'W04F' : alternate ? 'W04P' : 'W04';
+    case 'W01F':
     case 'W04F':
     case 'W05F':
       return sex === 'male' ? undefined : profile;
     case 'W05':
       return sex === 'female' || (!sex && alternate) ? 'W05F' : 'W05';
+    case 'W01S':
     case 'W02':
+    case 'W04P':
     case 'W11':
     case 'W12':
       return sex === 'female' ? undefined : profile;
