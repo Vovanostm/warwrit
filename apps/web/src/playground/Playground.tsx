@@ -417,7 +417,7 @@ export function Playground() {
                   disabled={blocked || dirty || sandbox.status !== 'validated'}
                   onClick={() => void send('activate')}
                 >
-                  Start · создать encounter
+                  Start · {sandbox.scenario.initial.map.name}
                 </button>
                 <button disabled={blocked} onClick={() => void send('clone')}>
                   Клонировать

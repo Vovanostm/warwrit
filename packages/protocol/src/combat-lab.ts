@@ -36,10 +36,65 @@ export interface CombatLabSkillPreview extends CombatLabSkill {
   readonly damageReductionPercent?: number;
 }
 
+export const COMBAT_LAB_OBSTACLES = [
+  'cart',
+  'millstone',
+  'timber',
+  'boulder',
+  'birch',
+  'fence',
+  'stump',
+  'skiff',
+  'sacks',
+  'hurdle',
+  'shelter',
+] as const;
+export type CombatLabObstacle = (typeof COMBAT_LAB_OBSTACLES)[number];
+
+export function isCombatLabObstacle(value: unknown): value is CombatLabObstacle {
+  return COMBAT_LAB_OBSTACLES.some((object) => object === value);
+}
+
+export const COMBAT_LAB_LOCATIONS = [
+  'mill',
+  'wood',
+  'ford',
+  'field',
+  'gat',
+  'chapel',
+  'bridge',
+  'willows',
+  'spring',
+  'granary',
+  'fold',
+  'camp',
+] as const;
+export const COMBAT_LAB_RELIEFS = ['ridge', 'hollow', 'knolls'] as const;
+export interface CombatLabFieldRecipe {
+  readonly location: (typeof COMBAT_LAB_LOCATIONS)[number];
+  readonly relief: (typeof COMBAT_LAB_RELIEFS)[number];
+  readonly seed: number;
+}
+
+export function isCombatLabFieldRecipe(value: unknown): value is CombatLabFieldRecipe {
+  if (value === null || typeof value !== 'object') return false;
+  const recipe = value as Partial<CombatLabFieldRecipe>;
+  return (
+    Object.keys(value).length === 3 &&
+    COMBAT_LAB_LOCATIONS.some((id) => recipe.location === id) &&
+    COMBAT_LAB_RELIEFS.some((id) => recipe.relief === id) &&
+    typeof recipe.seed === 'number' &&
+    Number.isInteger(recipe.seed) &&
+    recipe.seed >= 0 &&
+    recipe.seed <= 0xffff_ffff
+  );
+}
+
 export interface CombatLabTile extends CombatLabHex {
   readonly height: 0 | 1 | 2;
   readonly terrain: 'plain' | 'mud' | 'fire';
   readonly blocked: boolean;
+  readonly object?: CombatLabObstacle;
 }
 export interface CombatLabCustomUnit {
   readonly id: string;
@@ -48,11 +103,63 @@ export interface CombatLabCustomUnit {
   readonly position: CombatLabHex;
   readonly skillRanks?: CombatLabSkillRanks;
 }
+export const COMBAT_LAB_EXIT_EDGES = { human: 0, opponent: 14 } as const;
+export type CombatLabExits = Readonly<
+  Record<
+    keyof typeof COMBAT_LAB_EXIT_EDGES,
+    {
+      readonly name: string;
+      readonly hexes: readonly CombatLabHex[];
+    }
+  >
+>;
+
+/** A named gate occupies one or more distinct cells on its company's flank. */
+export function isCombatLabExits(value: unknown): value is CombatLabExits {
+  if (value === null || typeof value !== 'object' || Object.keys(value).length !== 2) return false;
+  return (['human', 'opponent'] as const).every((side) => {
+    const exit = (value as Partial<CombatLabExits>)[side];
+    if (
+      !exit ||
+      typeof exit !== 'object' ||
+      Object.keys(exit).length !== 2 ||
+      typeof exit.name !== 'string' ||
+      !exit.name.trim() ||
+      exit.name.length > 48 ||
+      !Array.isArray(exit.hexes) ||
+      !exit.hexes.length ||
+      exit.hexes.length > 11
+    )
+      return false;
+    const rows = new Set<number>();
+    return exit.hexes.every((cell: CombatLabHex) => {
+      if (
+        !cell ||
+        typeof cell !== 'object' ||
+        Object.keys(cell).length !== 2 ||
+        cell.q !== COMBAT_LAB_EXIT_EDGES[side] ||
+        !Number.isInteger(cell.r) ||
+        cell.r < 0 ||
+        cell.r > 10 ||
+        rows.has(cell.r)
+      )
+        return false;
+      rows.add(cell.r);
+      return true;
+    });
+  });
+}
+
 export interface CombatLabBattleConfig {
   readonly version: 1;
   readonly name: string;
   readonly seed: number;
-  readonly map: { readonly name: string; readonly tiles: readonly CombatLabTile[] };
+  readonly map: {
+    readonly name: string;
+    readonly tiles: readonly CombatLabTile[];
+    readonly recipe?: CombatLabFieldRecipe;
+    readonly exits?: CombatLabExits;
+  };
   readonly units: readonly CombatLabCustomUnit[];
 }
 /** Optional lab-only export metadata; canonical replay schemas remain unchanged. */
