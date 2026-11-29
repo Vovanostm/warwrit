@@ -163,6 +163,7 @@ export type DrawnPose =
   | 'release'
   | 'hit'
   | 'evade'
+  | 'guard'
   | 'brace'
   | 'rally'
   | 'stride-a'
@@ -392,7 +393,7 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
           foot: step.from,
           lift: (brace ? -0.18 : -0.08) * effort,
           tilt: (brace ? -0.2 : -0.12) * effort,
-          ...(brace && { drawing: 'brace' }),
+          ...(brace ? { drawing: 'brace' } : t > 0.12 && t < 0.9 && { drawing: 'guard' }),
         });
       }
     } else if (elapsed >= start && t < 1) {

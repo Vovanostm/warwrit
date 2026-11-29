@@ -123,6 +123,20 @@ it('uses separate attack timing for each live technique and gives rally a target
     foot,
   )!;
   expect(battleMotionFrame(brace, 200).poses.get(actor.id)?.drawing).toBe('brace');
+  const defend = planBattleMotion(
+    view(4),
+    view(
+      5,
+      [actor, target],
+      [{ kind: 'gesture', action: 'defend', unitId: actor.id, targetId: actor.id }],
+    ),
+    foot,
+  )!;
+  expect(battleMotionFrame(defend, 160).poses.get(actor.id)).toMatchObject({
+    drawing: 'guard',
+    foot: foot(actor.position),
+  });
+  expect(battleMotionFrame(defend, defend.duration).poses.has(actor.id)).toBe(false);
   const rally = planBattleMotion(
     view(4),
     view(

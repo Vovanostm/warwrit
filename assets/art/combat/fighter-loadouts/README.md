@@ -2,11 +2,11 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Forty-three source sheets provide 219 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. She has drawn strides and falls with both the bow and the sword and shield. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, hit and dodge reactions, and a fall. She keeps her portrait with a sword and shield, spear, hand axe, greatsword, or bare fists. The additional sheets include armor strikes with all three compatible kits, a long thrust, a shield brace and rally poses with each armed kit. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
+Forty-seven source sheets provide 234 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. She has drawn strides and falls with both the bow and the sword and shield. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, hit and dodge reactions, and a fall. She keeps her portrait with a sword and shield, spear, hand axe, greatsword, or bare fists. The additional sheets include armor strikes with all three compatible kits, a long thrust, a shield brace and rally poses with each armed kit. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
 
-The [ginger archer](../ink-roster-2026-10-27/bow-youth.png) has a second loadout, with a spear stance, a short thrust, a separate long thrust and a rally pose. The bow keeps its original portrait and gains aimed-shot, rally, stride and fall frames. The green-coat mercenary uses the sword-and-shield stance for her portrait with both loadouts. Her sword has separate brace, armor strike and rally poses. The spear has its own long thrust and rally poses.
+The [ginger archer](../ink-roster-2026-10-27/bow-youth.png) has a second loadout, with a spear stance, a short thrust, a separate long thrust and a rally pose. The bow keeps its original portrait and gains aimed-shot, rally, stride and fall frames. The green-coat mercenary uses the sword-and-shield stance for her portrait with both loadouts. Her sword has separate brace, armor strike and rally poses. The spear has its own long thrust and rally poses. Both weapons have drawn movement, guard, hit and dodge reactions and a fall. Normal defense uses the `guard` pose. Shield Brace still uses `brace`.
 
 ## Prepare the next sheet
 
@@ -122,11 +122,15 @@ The three large sheets supply two stride frames, anticipation, attack, hit react
 
 ## Ginger archer and green-coat mercenary sheets
 
-| Sheet                   | Original ImageGen output                        |
-| ----------------------- | ----------------------------------------------- |
-| `ginger-spear.webp`     | `exec-5210f33f-6da5-4b68-8dc9-ecf7fd434962.png` |
-| `ginger-bow.webp`       | `exec-4054692c-06f2-434b-8e02-24bdf2e72e84.png` |
-| `green-mercenary.webp`  | `exec-8daf66b0-8299-430f-a232-1b2f62321d1d.png` |
-| `green-techniques.webp` | `exec-cdc53c9e-9971-47ad-aeb3-edb0135f73f4.png` |
+| Sheet                       | Original ImageGen output                        |
+| --------------------------- | ----------------------------------------------- |
+| `ginger-spear.webp`         | `exec-5210f33f-6da5-4b68-8dc9-ecf7fd434962.png` |
+| `ginger-bow.webp`           | `exec-4054692c-06f2-434b-8e02-24bdf2e72e84.png` |
+| `green-mercenary.webp`      | `exec-8daf66b0-8299-430f-a232-1b2f62321d1d.png` |
+| `green-techniques.webp`     | `exec-cdc53c9e-9971-47ad-aeb3-edb0135f73f4.png` |
+| `green-sword-movement.webp` | `exec-cb604166-6c4c-41f3-8595-3e7837a76c59.png` |
+| `green-spear-movement.webp` | `exec-a9de1733-84b3-4ad3-89f2-0d444c23e101.png` |
+| `green-sword-recovery.webp` | `exec-611a580a-13d8-4938-9240-dd54e162f3b0.png` |
+| `green-guard.webp`          | `exec-8367c373-70eb-4b1e-89cb-fa2bcf85cc12.png` |
 
 See the [ginger archer prompts](prompts.md#ginger-archer-bow-and-spear) and [mercenary prompts](prompts.md#green-coat-mercenary).

@@ -77,6 +77,30 @@ it.each([
   expect(loadoutActionFrames(skin, weapon)).toContain(drawing);
 });
 
+it.each([
+  ['sword-shield', 'armor-pressure'],
+  ['spear', 'reach-thrust'],
+] as const)('preloads the mercenary movement and technique frames with %s', (weapon, technique) => {
+  const frames = loadoutActionFrames('W13', weapon);
+  for (const phase of [
+    'stride-a',
+    'stride-b',
+    'hit',
+    'evade',
+    'fall',
+    'recover',
+    'guard',
+  ] as const) {
+    const drawing = actionLoadoutArt('W13', weapon, phase);
+    expect(drawing?.id).toBe(`W13-${weapon}-${phase}`);
+    expect(frames).toContain(drawing);
+  }
+  const windup = actionLoadoutArt('W13', weapon, 'windup', technique);
+  expect(windup?.id).toBe(`W13-${weapon}-${technique}-windup`);
+  expect(windup).not.toBe(actionLoadoutArt('W13', weapon, 'windup'));
+  expect(frames).toContain(windup);
+});
+
 it('selects the observed fighter and equipped weapon without inferring identity from a name', () => {
   const unit = {
     id: 'company-2',

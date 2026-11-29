@@ -47,7 +47,7 @@ const poses = {
   attack: ['windup', 'strike', 'recover'],
   walk: ['stride-a', 'stride-b'],
   fall: ['fall'],
-  defend: [],
+  defend: ['guard'],
   'take-hit': ['hit'],
   evade: ['evade'],
   'shield-brace': ['brace'],
@@ -65,6 +65,7 @@ const phaseNames = {
   release: 'выстрел',
   hit: 'реакция на попадание',
   evade: 'уклонение',
+  guard: 'стойка в защите',
   brace: 'упор щитом',
   rally: 'призыв к соратнику',
   'stride-a': 'шаг с опорой на переднюю ногу',
@@ -283,11 +284,9 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
                 <div key={id}>
                   <dt>{actions[id]}</dt>
                   <dd>
-                    {frames.length === 0
-                      ? 'Общее движение'
-                      : missing.length === 0
-                        ? 'Все фазы нарисованы'
-                        : `Дорисовать — ${missing.map(({ pose }) => phaseNames[pose]).join(', ')}`}
+                    {missing.length === 0
+                      ? 'Все фазы нарисованы'
+                      : `Дорисовать — ${missing.map(({ pose }) => phaseNames[pose]).join(', ')}`}
                   </dd>
                 </div>
               );

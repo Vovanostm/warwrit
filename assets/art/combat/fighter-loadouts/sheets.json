@@ -303,5 +303,28 @@
     "W13-spear-reach-thrust-strike": [[0, 510, 635, 1024], [221, 996], 484],
     "W13-spear-recover": [[1024, 510, 1536, 1024], [1226, 997], 484],
     "W13-spear-rally": [[635, 509, 1024, 1024], [761, 999], 484]
+  },
+  "green-sword-movement.webp": {
+    "W13-sword-shield-stride-a": [[0, 0, 512, 512], [259, 494], 482],
+    "W13-sword-shield-stride-b": [[512, 0, 960, 512], [721, 496], 482],
+    "W13-sword-shield-hit": [[0, 512, 512, 1024], [260, 1011], 482],
+    "W13-sword-shield-evade": [[512, 512, 960, 1024], [684, 1011], 482],
+    "W13-sword-shield-fall": [[960, 0, 1536, 428], [1241, 418], 482],
+    "W13-sword-shield-armor-pressure-windup": [[960, 428, 1536, 1024], [1207, 1011], 482]
+  },
+  "green-spear-movement.webp": {
+    "W13-spear-stride-a": [[0, 0, 512, 512], [248, 488], 478],
+    "W13-spear-stride-b": [[512, 0, 1024, 512], [723, 489], 478],
+    "W13-spear-fall": [[1024, 0, 1536, 512], [1280, 462], 478],
+    "W13-spear-hit": [[0, 512, 512, 1024], [234, 1007], 478],
+    "W13-spear-evade": [[512, 512, 1024, 1024], [712, 1007], 478],
+    "W13-spear-reach-thrust-windup": [[1024, 512, 1536, 1024], [1319, 960], 478]
+  },
+  "green-sword-recovery.webp": {
+    "W13-sword-shield-recover": [[724, 0, 1448, 724], [1042, 702], 667]
+  },
+  "green-guard.webp": {
+    "W13-sword-shield-guard": [[0, 0, 1086, 724], [432, 718], 681],
+    "W13-spear-guard": [[1086, 0, 2172, 724], [1434, 712], 681]
   }
 }
