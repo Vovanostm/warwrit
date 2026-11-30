@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { EncounterControlGrantDto, EncounterPublicProjectionDto } from '@warwrit/protocol';
@@ -9,6 +9,7 @@ import { BattleOutcome } from '../combat-lab/BattleOutcome.js';
 import { UnitCard } from '../combat-lab/BattleUnitCard.js';
 import { BattleLog } from '../combat-lab/BattleLog.js';
 import { UnitVitals } from '../combat-lab/UnitVitals.js';
+import * as loadoutArt from '../combat-lab/fighter-loadouts.js';
 import { actionLoadoutArt, loadoutFighters } from '../combat-lab/fighter-loadouts.js';
 import { portraitForUnit, spriteForUnit } from '../combat-lab/sprite-art.js';
 
@@ -469,20 +470,30 @@ it('chooses W15 only for the named raider with a public weapon supported by its 
     .units[0]!;
   expect(spriteForUnit(knownBow).url).toContain('W15-bow-ready.webp');
 
-  for (const unit of [
-    redacted,
-    { ...redacted, weaponId: 'great-weapon' },
-    { ...millRaider, id: 'world.raider.another.01' },
-    { ...bow, id: 'world.raider.old-mill.bow.01' },
-    wolf,
-  ] as const) {
-    const presented = toEncounterBattlePresentation(
-      { ...projection, units: [unit] },
-      undefined,
-      label,
-    ).units[0]!;
-    expect(presented).not.toHaveProperty('fighterSkin');
-    if (unit === redacted) expect(presented).not.toHaveProperty('weaponId');
+  const resolveReady = loadoutArt.readyLoadoutArt;
+  const missingReady = vi
+    .spyOn(loadoutArt, 'readyLoadoutArt')
+    .mockImplementation((skin, weapon) =>
+      skin === 'W15' && weapon === 'great-weapon' ? undefined : resolveReady(skin, weapon),
+    );
+  try {
+    for (const unit of [
+      redacted,
+      { ...redacted, weaponId: 'great-weapon' },
+      { ...millRaider, id: 'world.raider.another.01' },
+      { ...bow, id: 'world.raider.old-mill.bow.01' },
+      wolf,
+    ] as const) {
+      const presented = toEncounterBattlePresentation(
+        { ...projection, units: [unit] },
+        undefined,
+        label,
+      ).units[0]!;
+      expect(presented).not.toHaveProperty('fighterSkin');
+      if (unit === redacted) expect(presented).not.toHaveProperty('weaponId');
+    }
+  } finally {
+    missingReady.mockRestore();
   }
 });
 

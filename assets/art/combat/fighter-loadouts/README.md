@@ -2,8 +2,8 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-One hundred four source sheets provide 355 ready and action frames. The packer's
-`--check` passed for all 355 frames, and every source file is referenced by the
+One hundred six source sheets provide 363 ready and action frames. The packer's
+`--check` passed for all 363 frames, and every source file is referenced by the
 manifest. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. She has drawn strides and falls with both the bow and the sword and shield. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, a defensive stance, hit and dodge reactions, and a fall. She keeps her portrait with a sword and shield, spear, hand axe, greatsword, or bare fists. The additional sheets include armor strikes with all three compatible kits, a long thrust, a shield brace and rally poses with each armed kit. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
@@ -36,10 +36,21 @@ The new kits use the shared motion for their equipped weapon. Bow and spear
 have their own action drawings.
 
 The four new poses share a 588 px source body height. At 192 px body scale,
-their lower boot soles are within 1 px of the pivot baseline. The gallery's
-artist export now lists 40 incomplete kits and 374 missing frame IDs. The four
-newly selectable W05 kits account for the 46 added requests.
+their lower boot soles are within 1 px of the pivot baseline. The four W05 kits
+added 46 requests to the action queue when they became available.
 [Source references and exact prompt](prompts.md#w05-ginger-archer-ready-stances).
+
+## Ready stances for W13 and W15
+
+The green-coat mercenary W13 gains bow, hand axe, greatsword and fist stances.
+The grey-coat mercenary W15 gains sword and shield, spear, greatsword and fist
+stances. Each sheet uses a shared source body height, 594 px for W13 and
+632 px for W15. At the 192 px comparison scale the boot pivots align with the
+lower soles within 1 px. Both fighters retain their original portraits.
+
+All nine multi-weapon fighters have six available base stances, for 54 kits.
+The gallery plays its shared weapon motion with the selected stance whenever
+the movement needs a dedicated drawing. [References and exact prompts](prompts.md#w13-and-w15-ready-stances).
 
 ## W09 halberd and W10 commander
 

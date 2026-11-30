@@ -639,3 +639,56 @@ Cell 4 — W05-fists-ready: the W05 fighter carries no weapon or shield. Both em
 Remove bow, arrows and quiver from all four new loadouts. Do not add unrelated gear, bags, daggers, extra weapons, shield symbols or heraldry.
 Background: genuine transparent alpha outside all four sprites. No scenery, ground, cast shadow, floor, text, labels, watermark, border, glow, duplicates, stray limbs, cropped boots or clipped weapon/shield parts.
 ```
+
+## W13 and W15 ready stances
+
+The gallery's ready export and `--plan-poses` resolved W13's spear stance and
+W15's bow stance as identity references for all four new kits per fighter.
+Built-in ImageGen used transparent-background mode for both sheets.
+
+### W13 green-coat mercenary
+
+- Output `exec-741cabd4-17b3-4629-9687-2a0db2c7e6e4.png`, 1254 × 1254.
+  Packed source `sources/green-mercenary-four-ready-kits.webp` is a lossless conversion.
+- Identity, costume and projection come from the [sword-and-shield stance](frames/W13-sword-shield-ready.webp)
+  and [spear stance](frames/W13-spear-ready.webp).
+- The equipment board used W01F's [bow](frames/W01F-bow-ready.webp),
+  [hand axe](frames/W01F-raider-ready.webp), [greatsword](frames/W01F-great-weapon-ready.webp)
+  and [fists](frames/W01F-fists-ready.webp) in reading order. It supplied equipment and grip.
+
+```text
+Use case: stylized-concept.
+Asset type: one production source sheet of four missing neutral-ready sprites for W13, the green-coat mercenary woman.
+Input image roles: Image 1 `W13-sword-shield-ready.webp` is the W13 face, costume and canonical equipment reference. Image 2 `W13-spear-ready.webp` is the same W13 fighter's identity, standing scale, projection, lighting and body-pose reference. Image 3 `equipment-reference-board.png` is a 2×2 board of approved ready poses for equipment morphology only, in order: top-left longbow and one arrow from `W01F-bow-ready.webp`, top-right one-handed axe from `W01F-raider-ready.webp`, bottom-left greatsword from `W01F-great-weapon-ready.webp`, bottom-right empty fists from `W01F-fists-ready.webp`. Do not copy Image 3's white-haired woman's identity, hair, clothing, palette or body into W13; keep it as equipment guidance only.
+Canvas and layout: one square PNG with genuine transparent alpha, exactly four equal cells in a clean 2×2 grid and in this order: top-left W13-bow-ready, top-right W13-raider-ready, bottom-left W13-great-weapon-ready, bottom-right W13-fists-ready. Each cell contains one complete isolated W13 woman, both boots visible, with clear transparent spacing between all figures. No grid lines or cell backgrounds. No equipment may cross a cell boundary. Keep all four body heights and pivots on a common standing scale.
+Shared identity and costume: the same adult dark-skinned woman in every cell, matching the actual W13 face in Images 1–2: short tightly curled black hair, angular natural face and focused expression, lean adult build. Preserve her knee-length muted olive-green quilted coat with clear diamond stitching, simple brown belt, pale collar and sleeve cuffs, muted brown-grey trousers, and worn dark leather boots. Preserve face shape, skin tone, hairline, costume cut, body proportions and quiet worn material treatment. Do not turn her into the white-haired reference fighter or alter her coat color or length.
+Projection and rendering: match W13-spear-ready's elevated three-quarter tactical camera, face and torso directed screen-right/upper-right, neutral standing combat stance, shared body scale and soft upper-left light. Use the established Warwrit serious graphic-novel ink contours, muted flat washes, broad coherent shadows and matte worn materials. Keep details and silhouettes readable at 192 px body height. No photorealism, glossy 3D, toy proportions, excessive microtexture or decorative hatching.
+Cell 1 — W13-bow-ready: she holds one practical wooden longbow in the non-dominant hand and one loose arrow in the other, matching the ready grip and proportions in Image 3 top-left. Bow lowered in a calm ready pose; arrow tip points safely down and forward. No sword or shield. Do not add a quiver.
+Cell 2 — W13-raider-ready: she holds one compact practical single-handed battle axe in her RIGHT hand, with the LEFT hand empty and relaxed but ready, matching the handle, head size and grip in Image 3 top-right. No shield, bow, arrow, quiver or sword. This is not a polearm or two-handed greataxe.
+Cell 3 — W13-great-weapon-ready: she grips one broad straight two-handed greatsword with both hands, blade angled up toward screen-right, matching Image 3 bottom-left's equipment proportions and grip. No shield and no second weapon.
+Cell 4 — W13-fists-ready: she carries no weapon, shield, bow, quiver or arrow. Both empty hands form a compact ready guard with separated forearms; retain only her existing clothing and cuffs.
+Do not mix equipment between cells. Preserve clean negative space around each head, hands, feet and weapon; do not crop the bow tips, arrow, axe head, full greatsword, boots or limbs.
+```
+
+### W15 grey-coat mercenary
+
+- Output `exec-2c5e244b-5565-42c9-8bf9-d81c78221e1f.png`, 1184 × 1328.
+  Packed source `sources/grey-coat-four-ready-kits.webp` is a lossless conversion.
+- Identity, costume and projection come from the [hand-axe stance](frames/W15-raider-ready.webp)
+  and [bow stance](frames/W15-bow-ready.webp).
+- The equipment board used W05's [sword and shield](frames/W05-sword-shield-ready.webp),
+  [spear](frames/W05-spear-ready.webp), [greatsword](frames/W05-great-weapon-ready.webp)
+  and [fists](frames/W05-fists-ready.webp) in reading order. It supplied equipment and grip.
+
+```text
+Use case: stylized-concept
+Asset type: one transparent 2×2 character-ready-pose sprite sheet for an existing Warwrit battle fighter
+Input images: Image 1 is the approved W15 identity reference, the hand-axe ready pose. Image 2 is the same W15 mercenary in his packed bow-ready pose and is a second identity, costume, camera and handedness reference. Image 3 is an equipment-pose-only board of four approved W05 ready stances arranged TL sword-and-shield, TR spear, BL great weapon, BR fists; use only broad weapon handling, grounded stance and readable silhouette, not the younger fighter's identity, hair, face or costume.
+Primary request: create one clean 2×2 sheet containing exactly four separate full-body neutral ready poses of the same W15 fighter, in this fixed order: top-left sword and shield, top-right spear, bottom-left great weapon, bottom-right fists.
+Subject: same adult, weathered, short dark-grey-haired and close-bearded male mercenary in every cell. Preserve the recognizable face, sturdy adult build, slate-grey quilted long coat, plain brown leather belt, rust-red scarf, dark trousers, wrapped knee-high boots, and grounded Warwrit appearance from Images 1–2. No helmet, heraldry or armor upgrade.
+Style/medium: restrained Warwrit graphic-novel sprite art, confident irregular ink contours, matte flat washes, selective worn fabric, leather, wood and steel marks, clear shadow masses, muted slate, soot, umber and restrained rust with warm natural skin; match Images 1–2 closely.
+Projection and light: preserve the exact three-quarter sprite camera, facing direction, body proportions, handedness and upper-left light of Images 1–2.
+Composition/framing: true transparent 2×2 atlas with equal sized cells, no gutters, grid lines or dividers. Each pose centered in its own cell at the same apparent body height and common foot baseline; full head, hands, boots, weapons and shield visible with safe margins. Upright calm readied postures, feet planted and slight natural knee bend. Distinct loadout poses, not attacks: sword and shield held low in a practical guard; spear held diagonally with both hands; great weapon held diagonally in a settled two-handed guard; empty hands raised in a balanced boxing guard. Anatomically sound hands and believable grips.
+Scene/backdrop: none. Genuine alpha transparency in all empty areas, clean cutout edges; no floor, ground shadow, halo, checkerboard or background.
+Constraints: keep one W15 identity and wardrobe across every cell; same camera, light, scale, handedness and ground pivots. Adapt the equipment poses from Image 3 to W15's body and coat. No clipping, duplicate limbs, stray props, extra poses, labels, text, watermarks or decorative marks.
+```

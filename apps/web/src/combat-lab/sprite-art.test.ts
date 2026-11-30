@@ -1,11 +1,13 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { portraitForUnit, spriteForUnit, spriteGeometry, spriteScale } from './sprite-art.js';
+import * as loadoutArt from './fighter-loadouts.js';
 import {
   actionLoadoutArt,
   fighterWeapons,
   fixedFighters,
   isLoadoutFighter,
   loadoutFighters,
+  loadoutWeapons,
   loadoutActionFrames,
 } from './fighter-loadouts.js';
 
@@ -45,9 +47,7 @@ it.each(Object.keys(loadoutFighters).filter(isLoadoutFighter))(
   'keeps %s across the available weapons and resolves the matching action art',
   (skin) => {
     const weapons = fighterWeapons(skin);
-    expect(weapons).toContain(loadoutFighters[skin].weapon);
-    if (skin === 'W05')
-      expect(weapons).toEqual(['sword-shield', 'spear', 'bow', 'raider', 'great-weapon', 'fists']);
+    expect(weapons).toEqual(loadoutWeapons);
     const urls = new Set<string>();
     const portraits = new Set<string>();
     for (const weaponId of weapons) {
@@ -56,13 +56,17 @@ it.each(Object.keys(loadoutFighters).filter(isLoadoutFighter))(
       const action = actionLoadoutArt(skin, weaponId, weaponId === 'bow' ? 'draw' : 'strike');
       expect(ready.id).toBe(skin);
       expect(ready.url).toBeTruthy();
-      const usesNewW05Stance = skin === 'W05' && weaponId !== 'bow' && weaponId !== 'spear';
-      if (usesNewW05Stance) {
-        expect(ready.url).toContain(`W05-${weaponId}-ready.webp`);
-        const legacy = { id: 'legacy-W05', profileId: skin, sex: 'male', weaponId } as never;
+      const usesW05ReadyStance = skin === 'W05' && weaponId !== 'bow' && weaponId !== 'spear';
+      const usesW13ReadyStance =
+        skin === 'W13' && weaponId !== 'sword-shield' && weaponId !== 'spear';
+      const usesW15ReadyStance = skin === 'W15' && weaponId !== 'bow' && weaponId !== 'raider';
+      const hasReadyStanceOnly = usesW05ReadyStance || usesW13ReadyStance || usesW15ReadyStance;
+      if (hasReadyStanceOnly) {
+        expect(ready.url).toContain(`${skin}-${weaponId}-ready.webp`);
+        const legacy = { id: 'legacy-fighter', profileId: skin, sex: 'male', weaponId } as never;
         expect(spriteForUnit(legacy)).toEqual(ready);
       }
-      if (action || !usesNewW05Stance) {
+      if (action || !hasReadyStanceOnly) {
         expect(action?.url).toBeTruthy();
         expect(action?.url).not.toBe(ready.url);
         expect(action?.footY).toBeLessThanOrEqual(action?.height ?? 0);
@@ -170,13 +174,19 @@ it.each([
     sex: 'male',
     weaponId,
   } as const;
-  const equipped = spriteForUnit(unit as never);
-  expect(equipped.url).toMatch(url);
-  const defaultUnit = {
-    ...unit,
-    weaponId: loadoutFighters[profileId as keyof typeof loadoutFighters]?.weapon,
-  };
-  expect(portraitForUnit(unit as never)).toEqual(portraitForUnit(defaultUnit as never));
+  const resolveReady = loadoutArt.readyLoadoutArt;
+  const missingReady = vi
+    .spyOn(loadoutArt, 'readyLoadoutArt')
+    .mockImplementation((skin, weapon) =>
+      skin === profileId && weapon === weaponId ? undefined : resolveReady(skin, weapon),
+    );
+  try {
+    expect(spriteForUnit(unit as never).url).toMatch(url);
+    const defaultUnit = { ...unit, weaponId: loadoutFighters[profileId].weapon };
+    expect(portraitForUnit(unit as never)).toEqual(portraitForUnit(defaultUnit as never));
+  } finally {
+    missingReady.mockRestore();
+  }
 });
 
 it.each([
