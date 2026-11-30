@@ -129,6 +129,13 @@ async function applyOne(
     terminalRevision: terminal.terminalRevision,
     prepareCompanyTerminalEvidence,
   });
+  // Another worker may have settled this encounter after the pending batch was read.
+  if (
+    ![...beforeByCompany.values()].some(
+      (state) => state.encounter.active?.binding.setup.battleId === terminal.encounterId,
+    )
+  )
+    return false;
   const encounter = await transaction
     .selectFrom('encounters')
     .select(['state', 'status', 'revision'])
