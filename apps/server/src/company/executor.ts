@@ -144,6 +144,7 @@ export interface TrustedCompanyCommandInput {
   readonly context: EconomyContext & Pick<PracticeContext, 'practiceFacts'>;
   readonly travelMode?: TrustedCompanyTravelEffect['kind'];
   readonly travelFoodRouteBoundary?: TravelFoodRouteBoundary;
+  readonly allowStationaryFoodShortfall?: true;
 }
 
 interface PreparedTrustedCompanyCommand {
@@ -1673,12 +1674,16 @@ export async function prepareTrustedCompanyCommand(
   if (guarded !== undefined)
     return rejected(command.commandId, guarded, lifecycle.knowledge.revision);
 
-  const food = prepareTravelFoodFacts(
-    previous,
-    command.payload.toTick,
-    command.commandId,
-    input.travelFoodRouteBoundary,
-  );
+  const food = input.allowStationaryFoodShortfall
+    ? prepareStationaryFoodFacts(previous, command.payload.toTick, command.commandId, {
+        allowShortfall: true,
+      })
+    : prepareTravelFoodFacts(
+        previous,
+        command.payload.toTick,
+        command.commandId,
+        input.travelFoodRouteBoundary,
+      );
   if (food.kind !== 'PREPARED')
     return rejected(
       command.commandId,
@@ -2210,7 +2215,9 @@ export async function catchUpStationaryCompany(input: {
   readonly state: CompanyCombatAggregateState;
   readonly atTick: string;
   readonly requestKind: string;
+  readonly allowFoodShortfall?: true;
 }): Promise<CompanyCombatAggregateState | undefined> {
+  if (input.state.encounter.active !== null) return undefined;
   const clock = await readWorldClock(
     input.transaction,
     input.state.economy.lifecycle.worldId,
@@ -2261,6 +2268,7 @@ export async function catchUpStationaryCompany(input: {
     }),
     expectedPublicRevision: lifecycle.knowledge.revision,
     travelMode: 'DEPARTURE',
+    ...(input.allowFoodShortfall ? { allowStationaryFoodShortfall: true } : {}),
     travelFoodRouteBoundary: {
       kind: 'DEPARTURE',
       partyId: party.partyId,

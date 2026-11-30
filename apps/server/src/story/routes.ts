@@ -316,6 +316,7 @@ async function executeStoryCommand(
       state: current.companyRoot,
       atTick,
       requestKind: 'STORY_E01_PAYOUT_CATCH_UP',
+      allowFoodShortfall: true,
     });
     if (!caughtUp) return rejection(request.commandId, 'NOT_AVAILABLE', currentProjection);
     await persistContractRewardPayment(transaction, {
