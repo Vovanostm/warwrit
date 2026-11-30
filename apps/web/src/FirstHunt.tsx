@@ -7,6 +7,8 @@ import {
   type ContractVisitProps,
 } from './game/contract-visits.js';
 import { lookup } from './i18n/index.js';
+import { NpcPortrait } from './game/NpcPortrait.js';
+import { TrophyArt } from './game/TrophyArt.js';
 
 import {
   isFirstHuntReadResponse,
@@ -91,6 +93,16 @@ const HUNT_CODES: Readonly<Record<string, string>> = {
   'ci.m1.not-one-pack.01': 'HUNT-04',
   'ci.m1.mill-beast.01': 'HUNT-01',
   [WHOSE_WOLVES_INSTANCE_ID]: 'HUNT-04',
+};
+
+const HUNT_ISSUER_PORTRAITS: Readonly<Record<string, string>> = {
+  'ci.m1.raider-standard.01': 'npc.city-watch-contact.kamenny-brod.01',
+  'ci.m1.wolf-trail.01': 'npc.woodland-village-caller.bereznyak.01',
+  'ci.m1.mill-beast.01': 'npc.local-warning-keeper.tikhaya-gat.01',
+};
+const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
+  'ci.m1.raider-standard.01': 'raider-standard-trophy',
+  'ci.m1.mill-beast.01': 'beast-claw-trophy',
 };
 
 const HUNT_TROPHIES = {
@@ -344,6 +356,12 @@ export function FirstHunt(
     title: lookup(`contract.${huntId}.title`) ?? 'Охота',
     brief: lookup(`contract.${huntId}.brief`),
   };
+  const expectedIssuerPortrait = HUNT_ISSUER_PORTRAITS[contract?.instanceId ?? ''];
+  const issuerPortraitActorId =
+    expectedIssuerPortrait && expectedIssuerPortrait === contract?.terms.issuerId
+      ? expectedIssuerPortrait
+      : undefined;
+  const proofDefinition = HUNT_PROOF_DEFINITIONS[contract?.instanceId ?? ''];
   const atIssuer = contract
     ? visitingIssuer(props.visit, contract.instanceId, contract.terms.issuerLocation.siteId)
     : false;
@@ -370,6 +388,8 @@ export function FirstHunt(
     (contract?.knownState === 'OFFERED' ||
       contract?.knownState === 'ACTIVE' ||
       contract?.knownState === 'ENCOUNTER_ACTIVE');
+  const publicProofDefinition =
+    beforeProof && contract?.yourRole !== 'NONE' ? proofDefinition : undefined;
   if (contract && !view.attempt) {
     if (
       contract.yourRole === 'NONE' &&
@@ -425,11 +445,14 @@ export function FirstHunt(
       )}
       {contract && (
         <>
-          <p>
-            Заказчик: {issuerLabel(contract.terms.issuerId)} ·{' '}
-            {locationLabel(contract.terms.issuerLocation.siteId)},{' '}
-            {areaLabel(contract.terms.issuerLocation.areaId)}.
-          </p>
+          <div className="first-hunt-issuer">
+            {issuerPortraitActorId && <NpcPortrait actorId={issuerPortraitActorId} size="issuer" />}
+            <p>
+              Заказчик: {issuerLabel(contract.terms.issuerId)} ·{' '}
+              {locationLabel(contract.terms.issuerLocation.siteId)},{' '}
+              {areaLabel(contract.terms.issuerLocation.areaId)}.
+            </p>
+          </div>
           {contract.issuerRefusedOffer && (
             <p className="state-note">
               Кондрат отворачивается к амбару: «Работу ищите в другом месте».
@@ -455,7 +478,10 @@ export function FirstHunt(
           {beforeProof && !contract.issuerRefusedOffer && !whoseWolvesSpared && (
             <details className="contract-conversation">
               <summary>Как получить награду?</summary>
-              <p>После победы заберите {trophy} и покажите добычу заказчику.</p>
+              <p className={publicProofDefinition ? 'trophy-proof-target' : undefined}>
+                {publicProofDefinition && <TrophyArt definitionId={publicProofDefinition} />}
+                <span>После победы заберите {trophy} и покажите добычу заказчику.</span>
+              </p>
               <p>Всю награду получит тот, кто предъявит трофей.</p>
             </details>
           )}
@@ -521,6 +547,7 @@ export function FirstHunt(
           {!settled && guidance}
           {contract.yourProof && (
             <div className="trophy-proof-target state-note">
+              {proofDefinition && <TrophyArt definitionId={proofDefinition} />}
               <span>
                 Трофей находится {containerLabel(contract.yourProof.containerId)} ·{' '}
                 {contract.yourProof.redemption === 'REDEEMED'
