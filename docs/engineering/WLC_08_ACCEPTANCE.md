@@ -125,23 +125,36 @@ The traced encounter and art requests returned HTTP 200. One company request
 was canceled. The release worktree retains the trace and summary in
 `output/m1-final-performance/painted-appearance-20261130-native/`.
 
-- World atlas. The trace contained 2,320 unique sequence IDs across 30 bins.
+- World atlas. An earlier trace contained 2,320 unique sequence IDs across 30 bins.
   The first ten bins showed 6–7 each. Later counts reached 23 and 113–120
   while the map was being panned. During the low-count interval, the
   `requestAnimationFrame` probe and `BeginFrame` still ran at about 120 per
   second. The capture lacks a timed input start and root-renderer binding.
-  Atlas FPS and any draw-rate change attributable to panning are NOT_MEASURED.
+  A separate 1200 × 757 CSS-pixel capture at DPR 2 bound the root renderer
+  and layer for a complete window. During its 13.01-second pan it recorded 61
+  trusted pointer moves, approximately 4.7 per second. Draw counts were
+  approximately 9–12 per second during that pan and 5–7 at idle. A second
+  bound capture recorded 475 trusted moves over 14.01 seconds, approximately
+  33.9 per second. Its complete active bins recorded 36–41 draws each, with
+  5–8 at idle. The atlas updates its SVG view box on matching pointer moves
+  after a 4px drag threshold. These counts describe the sampled input
+  workloads. Displayed atlas FPS remains NOT_MEASURED. The bound captures
+  are in `output/m1-final-performance/painted-appearance-20261130-pan/`.
 - Night settlement. The capture contains zero `DrawFrame` events. Renderer
   FPS is NOT_MEASURED.
-- Protected development editor, three parties of twelve. The main-thread
-  probe reported 68–91 `requestAnimationFrame` callbacks per second and a
-  maximum gap of 223.8 ms. The trace identifies the root renderer and layer
-  tree. Its start marker is missing, so a complete window cannot be calculated.
-  Editor renderer FPS is NOT_MEASURED.
+- Protected development editor, three parties of twelve. The existing V6
+  preset validated and started, and Home showed all 36 fighters. Chrome 158
+  on the M3 Pro with ANGLE Metal ran at 1200 × 757 CSS pixels and DPR 2.
+  The scene moved during the pan, with 59.4 trusted pointer moves per second
+  over 14.007 seconds. The same-trace root renderer and layer binding found
+  3,601 distinct draws, with 120 in every complete one-second bin across
+  the 30-second window. An earlier editor trace lacked its start marker and
+  yielded only callback cadence. The valid renderer sample is retained in
+  `output/m1-final-performance/painted-appearance-20261130-editor/`.
 
-Sustained production combat, the result screen and game re-entry FPS remain
-NOT_MEASURED. The whole-route 60 FPS requirement remains open. The release
-worktree retains the earlier trace summaries and captures in
+Production 36-unit combat, sustained ordinary combat, the result screen and
+game re-entry FPS remain NOT_MEASURED. The whole-route 60 FPS requirement
+remains open. The release worktree retains the earlier trace summaries in
 `output/m1-final-performance/painted-release-20261130-new-world/`. The owned
 measurement listeners and containers were stopped after the run.
 
@@ -187,22 +200,38 @@ and the campaign HUD. The three company figures measured 142–159 px high
 and stayed visible with the moving wolf after it advanced and retained its
 activation. The capture is
 `output/campaign-camera/1280-wolf-trail-opening-after-move-fixture.png` in
-the camera worktree. A live replay of the correction is NOT_RUN.
+the camera worktree. Native verification of the corrected enemy-turn view
+remains open.
 [Camera behavior and checks](../work-packages/M1-CAMPAIGN-BATTLE.md#company-camera-during-enemy-turns--2026-11-30)
 
 ### Transport recovery and retreat
 
 The authenticated PostgreSQL and Colyseus SDK case in `720871d8`
 exercised the M0 diagnostic transport. After a 4010 disconnect it restored
-the socket and accepted an owned move from `(-2, 0)` to `(-1, 0)` at revision 1 in both
-rooms. The exact authenticated HTTP retry returned the original receipt.
+the socket and accepted an owned move from `(-2, 0)` to `(-1, 0)` at revision 1
+in both rooms. The exact authenticated HTTP retry returned the original receipt.
 The later replay and reopen still read revision 9.
 [Reconnect test and evidence](../work-packages/M1-CAMPAIGN-BATTLE.md#owned-battle-order-after-socket-recovery--2026-11-30)
 
 An ordinary V6 Wolf Trail PostgreSQL case verified that hostiles escaped,
 survivor pools were saved, proof stayed unavailable and the hunt could be
 retried. The mounted owner retreat control and legacy survivor replay have
-separate coverage. Native owner retreat is pending.
+separate coverage.
+
+The authenticated V6 PostgreSQL case in `c700222b` joined two companies through
+the ordinary Wolf Trail command path. All six player-owned fighters used
+quoted moves to their side's exit cells and withdrew alive. Each command
+replayed its original receipt. Canonical replay matched the saved state.
+The hostiles won, both companies left the encounter, and the hunt remained
+active with zero pickup targets, zero proof and no payout. The selected
+PostgreSQL scenario passed and its isolated database was removed.
+[Owned withdrawal and settlement](../work-packages/M1-CAMPAIGN-BATTLE.md#owned-withdrawal-from-the-wolf-trail--2026-11-30)
+
+In the separate native camera-build attempt, the authenticated owner used
+the ordinary Join control and received HTTP 200. The saved result returned
+the company to the world at 800 crowns with Mora, Rell and Дозор dead and
+new orders closed. The driver trace stops short of verifying a native
+owner withdrawal after Join.
 
 Full M1 owner acceptance remains open. Production capacity and enjoyment are
 NOT_MEASURED. [M1 acceptance history](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/engineering/roadmap/m1-acceptance.md)
