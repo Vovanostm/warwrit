@@ -1991,6 +1991,62 @@
     "footY": 401,
     "visibleBounds": [4, 4, 247, 397]
   },
+  "W09-spear-evade": {
+    "width": 1066,
+    "height": 895,
+    "bodyHeight": 1053,
+    "footX": 476,
+    "footY": 891,
+    "visibleBounds": [4, 4, 1058, 887]
+  },
+  "W09-spear-fall": {
+    "width": 1436,
+    "height": 806,
+    "bodyHeight": 1053,
+    "footX": 545,
+    "footY": 724,
+    "visibleBounds": [4, 4, 1428, 798]
+  },
+  "W09-spear-guard": {
+    "width": 1098,
+    "height": 1095,
+    "bodyHeight": 1087,
+    "footX": 449,
+    "footY": 1091,
+    "visibleBounds": [4, 4, 1090, 1087]
+  },
+  "W09-spear-hit": {
+    "width": 1110,
+    "height": 1288,
+    "bodyHeight": 1095,
+    "footX": 201,
+    "footY": 1284,
+    "visibleBounds": [4, 4, 1102, 1280]
+  },
+  "W09-spear-rally": {
+    "width": 572,
+    "height": 1476,
+    "bodyHeight": 1174,
+    "footX": 252,
+    "footY": 1472,
+    "visibleBounds": [4, 4, 564, 1468]
+  },
+  "W09-spear-reach-thrust-strike": {
+    "width": 1444,
+    "height": 867,
+    "bodyHeight": 1053,
+    "footX": 395,
+    "footY": 863,
+    "visibleBounds": [4, 4, 1436, 859]
+  },
+  "W09-spear-reach-thrust-windup": {
+    "width": 1053,
+    "height": 1100,
+    "bodyHeight": 1051,
+    "footX": 112,
+    "footY": 1096,
+    "visibleBounds": [4, 4, 1045, 1092]
+  },
   "W09-spear-recover": {
     "width": 391,
     "height": 469,
@@ -1998,6 +2054,22 @@
     "footX": 168,
     "footY": 463,
     "visibleBounds": [4, 4, 383, 461]
+  },
+  "W09-spear-stride-a": {
+    "width": 990,
+    "height": 1092,
+    "bodyHeight": 951,
+    "footX": 366,
+    "footY": 1088,
+    "visibleBounds": [4, 4, 982, 1084]
+  },
+  "W09-spear-stride-b": {
+    "width": 975,
+    "height": 1097,
+    "bodyHeight": 958,
+    "footX": 351,
+    "footY": 1093,
+    "visibleBounds": [4, 4, 967, 1089]
   },
   "W09-spear-strike": {
     "width": 522,
@@ -2023,6 +2095,14 @@
     "footY": 937,
     "visibleBounds": [4, 4, 1103, 933]
   },
+  "W10-sword-shield-armor-pressure-windup": {
+    "width": 411,
+    "height": 593,
+    "bodyHeight": 584,
+    "footX": 205,
+    "footY": 589,
+    "visibleBounds": [4, 4, 403, 585]
+  },
   "W10-sword-shield-brace": {
     "width": 338,
     "height": 431,
@@ -2046,6 +2126,14 @@
     "footX": 191,
     "footY": 241,
     "visibleBounds": [4, 4, 441, 237]
+  },
+  "W10-sword-shield-guard": {
+    "width": 326,
+    "height": 591,
+    "bodyHeight": 584,
+    "footX": 165,
+    "footY": 587,
+    "visibleBounds": [4, 4, 318, 583]
   },
   "W10-sword-shield-hit": {
     "width": 293,
