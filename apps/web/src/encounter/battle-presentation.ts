@@ -5,6 +5,8 @@ import type {
 } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
 import { readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
+import type { LoadoutFighter } from '../combat-lab/fighter-loadouts.js';
+import { fighterIdentityHash } from '../combat-lab/ink-roster.js';
 
 /** Project public encounter facts into the renderer contract, adding quotes only from its matching private grant. */
 export function toEncounterBattlePresentation(
@@ -13,6 +15,7 @@ export function toEncounterBattlePresentation(
   labelForUnit: (unit: EncounterPublicProjectionDto['units'][number]) => string,
   knownOwnUnitIds: readonly string[] = [],
   knownOwnUnitSexes: Readonly<Record<string, string>> = {},
+  knownFounderId?: string,
 ): BattlePresentationView {
   const matchingGrant = matchingEncounterGrant(projection, grant);
   const visibleIds = new Set(projection.units.map(({ id }) => id));
@@ -47,13 +50,6 @@ export function toEncounterBattlePresentation(
   const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
   const unitNames = numberedUnitNames(projection.units, labelForUnit);
-  const ownIds = [...knownOwnUnitIds].sort();
-  const [ochre, slate] = ownIds.filter(
-    (id) => Object.hasOwn(knownOwnUnitSexes, id) && knownOwnUnitSexes[id] === 'male',
-  );
-  const [grey, blueScout] = ownIds.filter(
-    (id) => Object.hasOwn(knownOwnUnitSexes, id) && knownOwnUnitSexes[id] === 'female',
-  );
 
   return {
     sceneKey: `encounter:${projection.encounterId}`,
@@ -87,25 +83,15 @@ export function toEncounterBattlePresentation(
     ...(projection.turnIndex !== undefined ? { turnIndex: projection.turnIndex } : {}),
     ...(projection.outcome !== undefined ? { outcome: projection.outcome } : {}),
     units: projection.units.map((unit) => {
-      const fighterSkin =
-        unit.id === ochre
-          ? 'W01'
-          : unit.id === slate
-            ? 'W01S'
-            : unit.id === grey
-              ? 'W01F'
-              : unit.id === blueScout
-                ? 'W04F'
-                : undefined;
-      const base = presentationUnit(
-        unit,
-        unitsById,
-        unitNames.get(unit.id)!,
-        controlledIds,
+      const sex =
         knownOwnUnitIds.includes(unit.id) && Object.hasOwn(knownOwnUnitSexes, unit.id)
           ? knownOwnUnitSexes[unit.id]
-          : undefined,
-      );
+          : undefined;
+      const base = presentationUnit(unit, unitsById, unitNames.get(unit.id)!, controlledIds, sex);
+      const fighterSkin =
+        unit.weaponId !== undefined &&
+        base.visualKind === 'human' &&
+        companyFighterSkin(unit.id, sex, knownFounderId);
       return { ...base, ...(fighterSkin && { fighterSkin }) };
     }),
     sides: encounterSides(projection),
@@ -138,6 +124,21 @@ export function toEncounterBattlePresentation(
         }
       : {}),
   };
+}
+
+// These ordered pools bind saved character IDs to art across encounters and releases.
+const maleCompanySkins = ['W01S', 'W05'] as const;
+const femaleCompanySkins = ['W04F', 'W05F', 'W08'] as const;
+
+function companyFighterSkin(
+  characterId: string,
+  sex: string | undefined,
+  founderId: string | undefined,
+): LoadoutFighter | undefined {
+  if (sex !== 'male' && sex !== 'female') return undefined;
+  if (characterId === founderId) return sex === 'male' ? 'W01' : 'W01F';
+  const skins = sex === 'male' ? maleCompanySkins : femaleCompanySkins;
+  return skins[fighterIdentityHash(characterId) % skins.length];
 }
 
 function numberedUnitNames(

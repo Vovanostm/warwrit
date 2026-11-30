@@ -82,6 +82,7 @@ function healthLabel(unit: EncounterPublicProjectionDto['units'][number]): strin
 
 export function EncounterPanel(props: {
   readonly hideWhenIdle?: boolean;
+  readonly knownFounderId?: string | undefined;
   readonly unitSexes?: Readonly<Record<string, string>>;
   readonly unitNames?: Readonly<Record<string, string>>;
   readonly scope: EncounterScope;
@@ -286,6 +287,7 @@ export function EncounterPanel(props: {
         (unit) => encounterUnitLabel(unit, ourNames),
         Object.keys(ourNames),
         props.unitSexes,
+        props.knownFounderId,
       )
     : undefined;
   const isFullscreen = presentation !== undefined;

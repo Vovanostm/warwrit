@@ -142,6 +142,7 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
   const revision = projection['revision'];
   const companyPresentation = projection['companyPresentation'];
   const leaderId = projection['leaderId'];
+  const founderId = projection['founderId'];
   const runStatus = projection['runStatus'];
   const characters = projection['characters'];
   const safeCompanyPresentation =
@@ -207,6 +208,7 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
     revision,
     companyPresentation: safeCompanyPresentation,
     leaderId,
+    ...(typeof founderId === 'string' && { founderId }),
     runStatus: runStatus as CompanySummaryDto['runStatus'],
     characters: safeCharacters,
     ...(fieldPartyCapacity && { fieldPartyCapacity }),
@@ -1797,6 +1799,7 @@ export function App() {
             >
               <EncounterPanel
                 hideWhenIdle
+                knownFounderId={journey.company.founderId}
                 unitSexes={Object.fromEntries(
                   journey.company.characters.flatMap((character) =>
                     character.sex ? [[character.characterId, character.sex]] : [],

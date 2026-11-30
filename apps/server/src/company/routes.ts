@@ -189,6 +189,7 @@ export function registerCompanyRoutes(
           revision: view.revision,
           companyPresentation: view.companyPresentation,
           leaderId,
+          ...(own && observedById.has(own.founderId) && { founderId: own.founderId }),
           runStatus,
           ...(runStatus === 'ACTIVE' &&
             party &&

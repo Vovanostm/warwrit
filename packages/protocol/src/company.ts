@@ -104,6 +104,8 @@ export interface CompanySummaryDto {
   readonly revision: string;
   readonly companyPresentation: { readonly name: string; readonly bannerId: string } | null;
   readonly leaderId: string | null;
+  /** Immutable founder identity, when known to the company owner. */
+  readonly founderId?: string;
   readonly runStatus: 'ACTIVE' | 'GAME_OVER' | 'UNKNOWN';
   /** Field party limits from the latest observation of the current leader. */
   readonly fieldPartyCapacity?: {

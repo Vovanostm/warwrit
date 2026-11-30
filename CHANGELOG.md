@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: company fighters keep their battle portraits when switching
+  gear or when the roster changes. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#stable-company-fighter-appearances--2026-11-30). LOCAL.
+
 - 2026-11-30 — Added: the ginger archer keeps his appearance with a sword and
   shield, hand axe, greatsword or bare fists. [Weapon stances](docs/wiki/battlefield-test-maps.md#сменное-оружие-рыжего-лучника-w05). LOCAL.
 

@@ -34,6 +34,28 @@ NOT_MEASURED.
 [Battlefield specification](../wiki/battlefield-test-maps.md) ·
 [Outcome ownership](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/m1-next/08-battle-outcomes.md)
 
+## Stable company fighter appearances — 2026-11-30
+
+A player who equips the company for another hunt should recognize each fighter
+on the field and in the turn queue. Change a fighter’s weapon at the company
+gear screen, start a hunt through the ordinary board and map, then compare the
+same fighter’s portrait and stance. Check an owned turn, another fighter’s turn
+and a reload. Try again after adding or replacing a field party member. The
+portrait stays the same and the stance shows the weapon in use, including
+empty hands for fists. Reopen the encounter if the battlefield fails to load.
+
+The company founder keeps a reserved appearance. The other portraits are
+assigned from each saved character ID and their known sex. Fighters may share
+an appearance in a larger group and can still be identified by name. The
+appearance is derived from the existing save each time the battle opens. A
+fighter from an earlier build may receive a different portrait once on upgrade,
+when the assignment stops following roster order.
+
+The authenticated company-read regression passed on disposable PostgreSQL.
+Web and server type checks and scoped ESLint passed. Full equipped-stance
+verification awaits the four W05 ready drawings. Ordinary browser play and
+owner acceptance are NOT_RUN.
+
 ## Owner correction — 2026-11-14
 
 > У 1 отряда игрока максимум 6 бойцов. Сам бой может идти до 12 х 12 х 12 —

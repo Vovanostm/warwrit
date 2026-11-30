@@ -187,6 +187,7 @@ describe('authenticated company read (PostgreSQL)', () => {
             revision: view.revision,
             companyPresentation: view.companyPresentation,
             leaderId: view.leaderId,
+            founderId: lifecycle.company?.founderId,
             runStatus: view.runStatus,
             fieldPartyCapacity: { current: 4, next: { leadershipLevel: 50, capacity: 5 } },
             characters: view.characters.map((character) => ({
