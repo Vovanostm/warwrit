@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: battle control waits for the matching public revision, the painted dock has room for secondary orders, and an occupied hunt explains when helper entry has closed. [Campaign control checks](docs/engineering/WLC_08_ACCEPTANCE.md#control-of-an-admitted-company). PUBLISHED (PR452).
+
 - 2026-11-30 — Fixed: battle recovery appears above the map, and a company whose run ended can read its hunt journal without being offered a rematch. [Recovery and saved loss](docs/engineering/WLC_08_ACCEPTANCE.md#battle-recovery-and-the-saved-loss). PUBLISHED (PR452).
 
 - 2026-11-30 — Changed: the campaign candidate combines company preparation, painted battles,

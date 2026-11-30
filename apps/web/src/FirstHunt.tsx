@@ -338,14 +338,20 @@ export function FirstHunt(
       return null;
     if (contract.yourRole === 'NONE' && !atIssuer) {
       const building = issuerBuilding(contract.instanceId);
+      const notice = outsiderHuntNotice(contract);
       return (
         <article className="contract-card contract-lead">
           <h4>{huntText.title}</h4>
           <p>
             {issuerLabel(contract.terms.issuerId)} · {issuerVenue(contract.instanceId)}
           </p>
-          <p className="state-note">Узнайте условия у заказчика.</p>
-          {building && (
+          <p className="state-note">
+            {notice ??
+              (contract.knownState === 'ACTIVE'
+                ? 'Другая компания взяла поручение. У заказчика можно предложить помощь.'
+                : 'Узнайте условия у заказчика.')}
+          </p>
+          {building && !notice && (
             <button
               type="button"
               className="quiet-action"
@@ -620,7 +626,7 @@ export function firstHuntStateLabel(
     case 'OFFERED':
       return 'предложен';
     case 'ACTIVE':
-      return 'принят, ждёт участия';
+      return contract.yourRole === 'NONE' ? 'принят другой компанией' : 'принят, ждёт участия';
     case 'ENCOUNTER_ACTIVE':
       return 'бой идёт';
     case 'PROOF_AVAILABLE':
@@ -655,6 +661,8 @@ export function firstHuntGuidance(
   contract: NonNullable<FirstHuntReadResponseDto['contract']>,
   currentSiteId: string | null,
 ): string {
+  const notice = outsiderHuntNotice(contract);
+  if (notice) return notice;
   if (contract.terminal?.effects === 'PENDING')
     return 'Бой завершён. Последствия ещё не сохранены; дождитесь обновления.';
   if (contract.joinConfirmationExpired && currentSiteId === contract.terms.objectiveLocation.siteId)
@@ -702,14 +710,23 @@ export function firstHuntGuidance(
   }
 }
 
+function outsiderHuntNotice(
+  contract: NonNullable<FirstHuntReadResponseDto['contract']>,
+): string | undefined {
+  if (contract.yourRole !== 'NONE') return undefined;
+  if (contract.knownState === 'SETTLED') return undefined;
+  if (contract.encounterId !== null) return 'На эту охоту уже выходили. Выберите другое поручение.';
+  if (contract.knownState === 'ACTIVE' && contract.helperSlot === 'OCCUPIED')
+    return 'Место помощника занято. Выберите другое поручение.';
+  return undefined;
+}
+
 function activeHuntGuidance(
   contract: NonNullable<FirstHuntReadResponseDto['contract']>,
   currentSiteId: string | null,
 ): string {
   const issuer = contract.terms.issuerLocation.siteId;
   if (contract.yourRole === 'NONE') {
-    if (contract.helperSlot === 'OCCUPIED')
-      return 'Слот помощника занят; второй слот не предусмотрен.';
     return currentSiteId === issuer
       ? 'Помощь добровольна и доступна у заказчика, пока слот свободен.'
       : `Чтобы предложить помощь, прибудьте к заказчику в ${locationLabel(issuer)}.`;

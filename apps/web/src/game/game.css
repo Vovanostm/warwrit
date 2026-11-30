@@ -633,6 +633,10 @@
   min-height: 0;
 }
 
+.encounter-panel--fullscreen .battle-view:has(.battle-action-dock) {
+  --hud-dock-height: clamp(150px, 24vh, 192px);
+}
+
 .encounter-panel--fullscreen .encounter-panel-heading,
 .encounter-panel--fullscreen .encounter-summary,
 .encounter-panel--fullscreen .encounter-turn,

@@ -193,3 +193,47 @@ it('keeps the failed hunt in the journal and permits only an already-saved reque
   expect(button('Повторить сохранённый запрос')).toBeUndefined();
   expect(button('Вступить в бой снова')).toBeUndefined();
 });
+
+it('shows outsiders that an already-admitted hunt is closed to new helpers', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const previous = wolfHuntView(false);
+  const response = {
+    ...previous,
+    contract: {
+      ...previous.contract!,
+      knownState: 'ACTIVE',
+      yourRole: 'NONE',
+      yourJoinIntent: false,
+      yourProof: null,
+      repeatAvailable: false,
+    },
+  } satisfies FirstHuntReadResponseDto;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify(response))),
+  );
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const render = async (visitingIssuer: boolean) =>
+    act(async () =>
+      root!.render(
+        <FirstHunt
+          scope={{ accountId: 'outsider', companyId: 'another', instanceId: 'ci.m1.wolf-trail.01' }}
+          location="bereznyak"
+          visit={visitingIssuer ? { siteId: 'bereznyak', building: 'elder' } : null}
+          canVisit
+          onVisitIssuer={() => {}}
+          onJournal={() => {}}
+          onUnauthorized={() => {}}
+        />,
+      ),
+    );
+  await render(false);
+  expect(host.textContent).toContain('Выберите другое поручение.');
+  expect(host.textContent).not.toContain('Поговорить');
+  await render(true);
+  expect(host.textContent).toContain('принят другой компанией');
+  expect(host.textContent).toContain('Выберите другое поручение.');
+  expect(host.textContent).not.toContain('Вступить добровольным помощником');
+});
