@@ -11,7 +11,7 @@ requests.
 
 - 2026-11-30 — Fixed: report the delayed «Чьи волки» raid when the return
   report opens before the hunt board, including a raid skipped by an earlier
-  report. [Quest consequence](docs/work-packages/M1-QUESTS.md#чьи-волки--delayed-raid-in-the-return-report). LOCAL.
+  report. [Quest consequence](docs/work-packages/M1-QUESTS.md#чьи-волки--delayed-raid-in-the-return-report). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Fixed: refresh surroundings when exploration supersedes map
   tile requests during travel. Current tile failures still show their warning.

@@ -295,9 +295,12 @@ It keeps an offered report fixed through acknowledgment. A legacy cursor
 that advanced past the raid without recording the raid phase presents it
 at its original tick once. A new cursor baselines already settled phases.
 
-PostgreSQL 16 verified the report-first path and legacy cursor recovery.
-Repeated report reads retained the same offer, and acknowledging it
+On source `a332e514`, the PostgreSQL 16 regression reproduced the missing
+raid on the old read and passed with the report-first fix and legacy cursor
+recovery. Repeated reads retained the same offer, and acknowledgment
 suppressed duplicates. Opening the hunt afterward saved the raid and
 advanced both hunt revisions once. The settled-horizon and company
-visibility tests covered future and foreign outcomes. Browser acceptance
-and full CI were NOT_RUN in this worktree.
+visibility tests covered future and foreign outcomes. All 39 focused
+checks, typecheck, scoped lint and formatting passed. The disposable
+database was stopped. A native kill-branch journey and full CI on this
+source were NOT_RUN.
