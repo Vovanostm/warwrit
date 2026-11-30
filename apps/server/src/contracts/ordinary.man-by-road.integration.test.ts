@@ -5,6 +5,7 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   COMPANY_SCHEMA_VERSION,
+  huntProfile,
   ordinaryContractGenesis,
   ordinaryContractProfile,
   ordinaryContractTerms,
@@ -18,6 +19,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
 import { createDatabase } from '../db/database.js';
+import { ensureHuntGenesisInTransaction, selectHuntWorldRow } from './first-hunt-runtime.js';
 
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 const database = connectionString === undefined ? undefined : createDatabase(connectionString);
@@ -236,6 +238,64 @@ afterAll(async () => {
     await database.destroy();
   }
 });
+
+it.skipIf(database === undefined)(
+  'reads the ordinary board while the hunt and viewer company rows are locked',
+  async () => {
+    if (!database) throw new Error('company test database missing');
+    const worldId = randomUUID();
+    const accountId = randomUUID();
+    const companyId = randomUUID();
+    const sessionToken = randomUUID();
+    testRuns.push({ worldId, accountIds: [accountId] });
+    const app = createApp(worldId);
+    apps.push(app);
+    await seedCompany({
+      worldId,
+      companyId,
+      accountId,
+      sessionToken,
+      state: aggregateAt(worldId, companyId, 'board-reader', { kind: 'AT', ...issuer }),
+      issuer: `board-reader-${worldId}`,
+      subject: 'owner',
+    });
+
+    const millBeast = huntProfile('ci.m1.mill-beast.01')!;
+    await database
+      .transaction()
+      .execute((tx) => ensureHuntGenesisInTransaction(tx, worldId, millBeast));
+    await getBoard(app, sessionToken);
+
+    await database.transaction().execute(async (tx) => {
+      await selectHuntWorldRow(tx, worldId, millBeast);
+      await tx
+        .selectFrom('company_snapshots')
+        .select('company_id')
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', companyId)
+        .forUpdate()
+        .executeTakeFirstOrThrow();
+
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const visible = await Promise.race([
+          getBoard(app, sessionToken),
+          new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(() => reject(new Error('Board waited for locked rows')), 2_000);
+          }),
+        ]);
+        expect(visible.contracts.some(({ instanceId }) => instanceId === roadsideInstanceId)).toBe(
+          true,
+        );
+        expect(visible.contracts.some(({ instanceId }) => instanceId === foulWellInstanceId)).toBe(
+          false,
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+    });
+  },
+);
 
 describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
   it.skipIf(database === undefined)(
