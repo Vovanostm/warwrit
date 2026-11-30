@@ -11,6 +11,7 @@ import { paintBattleTile, validateMapDraft } from '../combat-lab/editor-model.js
 import type { TilePatch } from '../combat-lab/editor-model.js';
 import { BattleEditor } from '../combat-lab/BattleEditor.js';
 import { BattlefieldAtlas } from '../combat-lab/BattlefieldAtlas.js';
+import { battleSideColor } from '../combat-lab/battle-side-color.js';
 import type { FieldDeployment } from '../combat-lab/field-retreat.js';
 import { fighterWeapons, isLoadoutFighter } from '../combat-lab/fighter-loadouts.js';
 
@@ -338,6 +339,7 @@ export function MultisideBattleEditor({
   if (validateMapDraft({ version: 1, ...value.map }).length)
     errors.push('Карта должна содержать все 165 корректных клеток поля 15×11.');
   const occupied = new Set<string>();
+  const sideIds = value.sides.map(({ id }) => id);
   for (const side of value.sides) {
     const count = value.units.filter((unit) => unit.sideId === side.id).length;
     if (count < 1 || count > 12)
@@ -482,32 +484,49 @@ export function MultisideBattleEditor({
             const occupants = value.units.filter(
               (unit) => unit.position.q === tile.q && unit.position.r === tile.r,
             );
+            const first = occupants[0];
+            const side = first ? sideIds.indexOf(first.sideId) + 1 : 0;
+            const color = first && side ? battleSideColor(first.sideId, sideIds) : undefined;
+            const coordinate = `${tile.q},${tile.r}`;
+            const composition = occupants.map((unit) => `${unit.id} · сторона ${unit.sideId}`);
+            const description = [
+              `Клетка ${coordinate}`,
+              tile.terrain,
+              `высота ${tile.height}`,
+              ...(tile.blocked ? ['препятствие'] : []),
+              ...composition,
+            ].join(' · ');
             return (
               <button
-                key={`${tile.q},${tile.r}`}
+                key={coordinate}
                 type="button"
                 className={`multiside-map-tile terrain-${tile.terrain} height-${tile.height}${tile.blocked ? ' blocked' : ''}`}
                 disabled={disabled}
-                aria-label={`Клетка ${tile.q},${tile.r}: ${tile.terrain}, высота ${tile.height}${tile.blocked ? ', препятствие' : ''}${occupants.length ? `; бойцы ${occupants.map((unit) => unit.id).join(', ')}` : ''}`}
-                title={`${tile.q},${tile.r} · ${tile.terrain} · высота ${tile.height}${tile.blocked ? ' · препятствие' : ''}${occupants.length ? ` · ${occupants.map((unit) => unit.id).join(', ')}` : ''}`}
+                aria-label={description}
+                title={description}
                 onClick={() => onChange(paintMultisideBattleTile(value, tile, tilePatch))}
               >
-                {occupants.map((unit) => unit.id.slice(0, 3)).join('/') || `${tile.q},${tile.r}`}
+                {first && (
+                  <strong className="multiside-map-side" style={{ color }} aria-hidden="true">
+                    {occupants.length > 1 ? '!' : side || '?'}
+                  </strong>
+                )}
+                <span aria-hidden="true">{coordinate}</span>
               </button>
             );
           })}
         </div>
         <small>
-          Бойцы показаны по своим координатам. Клик по клетке применяет выбранную кисть.
+          Цифра над координатами отмечает сторону бойца. Щелчок по клетке применяет кисть.
         </small>
       </section>
       <div className="multiside-editor-grid">
-        {value.sides.map((side) => (
+        {value.sides.map((side, index) => (
           <fieldset key={side.id} disabled={disabled}>
             <legend>
-              Сторона{' '}
+              Сторона {index + 1}{' '}
               <input
-                aria-label="ID стороны"
+                aria-label={`ID стороны ${index + 1}`}
                 defaultValue={side.id}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') e.currentTarget.blur();
