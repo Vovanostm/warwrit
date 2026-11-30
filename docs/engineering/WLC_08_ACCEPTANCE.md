@@ -107,6 +107,15 @@ were NOT_RUN. The browser, app processes and disposable PostgreSQL were stopped.
 
 ### Integrated source and checks
 
+The clean checkout of `9642534d` passed frozen offline installation, the
+game-core, protocol, server and web production builds, the testkit build,
+and server and web typechecks. Content validation accepted 138 assets.
+All 84 focused checks in 11 files passed. Vite emitted the known chunk-size
+warning. The main web bundle measured 7,840.99 kB minified and 1,795.79 kB
+gzip. Native replay, performance, database integration and the full suite
+were NOT_RUN in this check. The local worktree retains the logs in
+`.claude/worktrees/painted-release-check-9642534d/output/release-check-9642534d/`.
+
 The receipt quest restored its ordinary meeting points and paid 60 crowns
 once in the native run. The atlas now refreshes surroundings after a tile
 revision expires. The two mounted files passed 22 checks on the assembled
