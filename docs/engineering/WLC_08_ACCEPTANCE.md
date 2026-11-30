@@ -274,6 +274,16 @@ was canceled. The release worktree retains the trace and summary in
   the timing entries. The run used reduced motion after revision 6.
   Different foreground conditions preclude a throughput comparison.
   [Uninterrupted editor run](../work-packages/M1-CAMPAIGN-BATTLE.md#uninterrupted-36-fighter-editor-battle)
+- A separate default-motion editor run on `41e52975` reached round 11,
+  revision 536, in one tab and showed a readable day and night terminal and
+  replay `MATCH`. The separate visible 30.001787-second Autoplay sample
+  retained 36 active fighters at both ends and accepted 51 orders at
+  1200 × 763 CSS pixels, DPR 2. Its root recorded 3,016 unique draws
+  (93–112 per complete second). Median, p95 and maximum draw intervals were
+  8.332, 14.922 and 79.235 ms. Sampled JS heap went from 64.1 to 71.2 MiB,
+  and Start to populated Home took 2.286 seconds. The sample had no failed
+  HTTP requests. MULTI-8 is complete for the development editor.
+  [Default-motion evidence and limits](../work-packages/M1-CAMPAIGN-BATTLE.md#visible-default-motion-editor-verification--2026-11-30)
 
 The `39d11331` re-entry sample used the production-rendered client and an
 ordinary authenticated session against the locally compiled API. On the

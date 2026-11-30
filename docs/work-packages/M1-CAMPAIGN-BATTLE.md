@@ -286,8 +286,9 @@ complete its own normal entry and direct check before its checkbox is closed.
       Existing released two-side replays and stored-state checks remain valid.
 - [x] MULTI-7 Real campaign joins preserve party ownership, physical presence,
       consequences, trophy custody and once-only payment through reconnect/restart.
-- [ ] MULTI-8 The actual desktop HUD/field/result is readable by day/night at
+- [x] MULTI-8 The actual desktop HUD/field/result is readable by day/night at
       thirty-six figures. Device, viewport, frame-time and memory are recorded.
+      [Protected editor verification](#visible-default-motion-editor-verification--2026-11-30).
 
 ## Surrender — owner decision 2026-11-13
 
@@ -393,7 +394,9 @@ bearer once. The compiled restart preserves that result and a normal subsequent
 purchase succeeds. Earlier defeats remain under N08. This campaign used two
 founders against one retained raider; the 36-figure three-side exercise remains
 separate diagnostic/editor evidence. Ordinary loot pickup/sale is complete under
-T022. MULTI-8 and full N10 measurement/acceptance remain open. Whole-route 60-FPS
+T022. That integration left MULTI-8 open. The protected editor has since
+met the [MULTI-8 criterion](#visible-default-motion-editor-verification--2026-11-30).
+Full N10 measurement and acceptance remain open. Whole-route 60-FPS
 compliance and human tactical acceptance remain NOT_MEASURED/NOT_RUN.
 
 ## MULTI-8 development editor observations — 2026-11-30
@@ -516,3 +519,28 @@ were preserved.
 Twelve focused tests passed, including cleanup, feature detection and
 preserving unrelated measures. Web typecheck, targeted lint and formatting
 passed. Full CI and a production-build battle were NOT_RUN.
+
+### Visible default-motion editor verification — 2026-11-30
+
+An independent protected editor playthrough on `41e52975` kept default
+motion through the full three-side V6 battle. One tab reached revision 536
+in round 11 without a renderer crash. The field and result were readable
+by day and night, and replay reported `MATCH`. The earlier 536-step memory
+run used reduced motion after step six.
+
+A separate early Autoplay sample on the same revision ran for 30.001787
+seconds with Chrome visible and focused, at 1200 × 763 CSS pixels and DPR 2
+on an Apple M3 Pro. All 36 fighters were visible and active at both ends.
+Autoplay accepted 51 orders and the trace recorded no failed HTTP requests.
+The bound root renderer produced 3,016 unique draws, with 93–112 per
+complete second. Draw intervals measured 8.332 ms median, 14.922 ms p95 and
+79.235 ms maximum. Sampled JavaScript heap rose from 64.1 to 71.2 MiB.
+From Start to a populated Home view took 2.286 seconds. The retained trace
+excluded React User Timing to keep the bounded capture complete.
+
+This closes MULTI-8 for the protected development editor. Physical display
+presents, production 36-fighter pacing and the whole M1 route remain
+NOT_MEASURED. The browser and isolated stand were stopped. The repair
+worktree `painted-36-combat-stability-20261130` retains the terminal and
+day/night captures in `output/multi8-foreground/` and the trace and summary
+in `output/multi8-foreground-final/`.
