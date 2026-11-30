@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: start ordinary local play from a fresh checkout with
+  isolated ports, PostgreSQL and Dex. The protected map generator opens for
+  an explicitly allowlisted account. [Local startup](docs/engineering/LOCAL_DEVELOPMENT.md#start-a-fresh-local-game-and-playground). LOCAL.
+
 - 2026-11-30 — Fixed: pick a site by its painted label and show the accepted
   terrain goal without issuing moves from drags or standalone context menus.
   [Painted movement](docs/work-packages/M1-FREE-MOVEMENT.md#painted-site-labels-and-accepted-terrain-targets--2026-11-30). LOCAL.

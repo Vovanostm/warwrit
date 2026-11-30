@@ -270,6 +270,53 @@ folder name share that default, even when their parent paths differ. For concurr
 campaign stacks, configure a unique `COMPOSE_PROJECT_NAME` and all ports using the
 isolated recipe below.
 
+### Start a fresh local game and Playground
+
+From a fresh release checkout with the pinned toolchain and local Compose
+running, launch the game in the foreground.
+
+```bash
+pnpm local:play
+```
+
+Wait until Vite shows its local URL and the API logs that it is listening.
+Open the printed loopback URL, choose **Войти**, and use a fixture account
+from the table above. The launcher installs dependencies and creates this
+checkout’s database and Dex callback, then applies the migrations. Stop the
+foreground command with Ctrl+C. Run the same command again to resume the same local world. Stop this
+checkout’s containers with `pnpm local:play --stop`. The database and Dex
+volumes remain available for the next launch.
+
+For the protected generator, sign in normally and open `/api/auth/session`
+on the same origin. Copy the `accountId`, stop the foreground command and
+restart with the explicit account grant. Paste the ID when the shell waits
+for input.
+
+```bash
+read -r account_id
+pnpm local:play --playground-account "$account_id"
+```
+
+Open the printed `/dev/playground/maps` URL in the same browser session.
+Only that account can use the Playground. An ordinary launch leaves the
+Playground disabled. Existing hand-written `.env` setups keep using the
+manual commands below. The launcher refuses to replace them or reuse
+occupied ports owned by another service. The generated `.env` reserves five
+loopback ports in 57000–61999 and a checkout-specific Compose project. The
+matching Dex configuration is in `output/local-play/dex.yaml`.
+
+Local browser verification on 2026-11-30 used a separate fresh checkout with
+ports 61775–61779. All 32 migrations applied and the ordinary OIDC login
+returned the account ID. The same account kept its session after restart,
+created a Battle Map draft and previewed a generated field. A second
+fixture account signed in but received HTTP 403 from the editor API. An
+anonymous request received 401 with Playground enabled. The route returned
+404 in ordinary mode even with inherited Playground settings. A hand-written
+`.env` and an unrelated listener both survived the launcher’s refusal.
+Ctrl+C and the stop command closed all five ports, removed the two containers
+and retained both volumes. Node syntax, scoped lint and script formatting
+passed. The full game test suite was NOT_RUN.
+
 ### Isolated ordinary-game worktree — #176
 
 Prerequisites are the pinned toolchain above, running Colima/Docker Compose and
