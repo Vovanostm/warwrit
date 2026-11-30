@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: connect ordinary quests, their delayed outcomes and the
+  return report to the painted campaign. [Quest journey](docs/work-packages/M1-QUESTS.md#painted-campaign-quest-path--2026-11-30). LOCAL.
+
 - 2026-11-30 — Changed: the campaign candidate combines company preparation, painted battles,
   trophy payout, training and recovery. [Campaign journey and verification](docs/engineering/WLC_08_ACCEPTANCE.md#campaign-integration-candidate--2026-11-30). LOCAL.
 

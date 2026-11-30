@@ -6,7 +6,9 @@ import {
   canonicalRevision,
   canonicalJson,
   canonicalStateJson,
+  FIRST_HUNT_INSTANCE_ID,
   COMBAT_V2_SCHEMA_VERSION,
+  COMBAT_V3_SCHEMA_VERSION,
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   FIRST_HUNT_PRACTICE_PROFILE_ID,
@@ -15,6 +17,7 @@ import {
   M1_DOMAIN_BRIDGE_V3_RULESET_ID,
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   parseCompanyCommand,
   PHYSICAL_POLICY_VERSION,
   prepareConsumeCombatAggregate,
@@ -25,8 +28,10 @@ import {
 import type {
   HuntProfile,
   BattleSetupV2,
+  BattleSetupV3,
   BattleState,
   CompanyCombatAggregateState,
+  CompanyPhysicalState,
   ItemAccessEvidence,
   LootAuthorizationEvidence,
   PhysicalContainer,
@@ -39,6 +44,7 @@ import { verifyEncounterReplayRow, type EncounterStoredRow } from '../encounters
 import { summarizeBattlePractice } from '../company/battle-practice.js';
 import {
   firstHuntTerminalReceiptIdentity,
+  issuerProofContainerId,
   lockCompanyAggregate,
   persistFirstHuntTerminalCompanyTransition,
 } from '../company/repository.js';
@@ -51,11 +57,17 @@ import {
 } from './terminal-evidence-types.js';
 import {
   huntTerms,
+  isAvailableHuntHostile,
   readHuntWorldState,
   selectHuntWorldRow,
   updateHuntWorldRow,
   type FirstHuntHostileState,
 } from './first-hunt-runtime.js';
+import {
+  groundSurrenderedHostileGear,
+  reconcileHostileGearPools,
+  recordHostileGearTerminal,
+} from './first-hunt-gear.js';
 
 const COMPANY_SIDE_ID = 'first-hunt-companies';
 const HOSTILE_SIDE_ID = 'first-hunt-hostiles';
@@ -66,6 +78,8 @@ export function canFirstHuntHelperOptIn(hasAdmission: boolean): boolean {
 }
 
 export function canFirstHuntParticipantLeave(input: {
+  readonly actorRole?: 'OWNER' | 'HELPER' | 'NONE';
+  readonly allowOwnerWithdrawal?: boolean;
   readonly admission:
     | {
         readonly terminalRevision: number | null;
@@ -77,6 +91,10 @@ export function canFirstHuntParticipantLeave(input: {
   readonly encounterRevision: number | undefined;
   readonly expectedEffectsSourceId: string | undefined;
 }): boolean {
+  const actorRole = input.actorRole ?? 'HELPER';
+  if (actorRole === 'OWNER')
+    return input.allowOwnerWithdrawal === true && input.admission === undefined;
+  if (actorRole !== 'HELPER') return false;
   if (input.admission === undefined) return true;
   return (
     input.encounterStatus === 'resolved' &&
@@ -147,6 +165,75 @@ export function isFirstHuntProofCustodian(
   custodianCompanyId: string | null,
 ): boolean {
   return custodianCompanyId === authenticatedCompanyId;
+}
+
+/** Transfer an ordinary hunt's actual proof to retained issuer custody. */
+export function prepareOrdinaryHuntProofPresentation(input: {
+  readonly previous: CompanyCombatAggregateState;
+  readonly profile: HuntProfile;
+  readonly sourceId: string;
+}): { readonly physical: CompanyPhysicalState; readonly containerId: string } | undefined {
+  if (input.profile.instanceId === FIRST_HUNT_INSTANCE_ID) return undefined;
+  const physical = input.previous.economy.physical;
+  const worldId = input.previous.economy.lifecycle.worldId;
+  const companyId = input.previous.economy.lifecycle.companyId;
+  const item = physical?.items.find(
+    (entry) => entry.itemId === input.profile.proofId && entry.tombstone === null,
+  );
+  const definition = COMPANY_CATALOGUE.items.find(
+    (entry) => entry.id === input.profile.proofDefinitionId && entry.enabled,
+  );
+  if (
+    !physical ||
+    !item ||
+    !definition ||
+    item.definitionId !== input.profile.proofDefinitionId ||
+    item.quantity !== 1 ||
+    item.owner.kind !== 'COMPANY' ||
+    item.owner.id !== companyId ||
+    item.provenance.sourceId !== input.sourceId
+  )
+    return undefined;
+  const containerId = issuerProofContainerId(worldId, input.profile.instanceId, input.sourceId);
+  if (physical.containers.some((container) => container.containerId === containerId))
+    return undefined;
+  const presentedItem = {
+    ...item,
+    owner: { kind: 'WORLD' as const, id: worldId },
+    containerId,
+    equipped: null,
+  };
+  const issuerContainer: PhysicalContainer = {
+    containerId,
+    kind: 'STATIC',
+    location: { kind: 'AT', ...input.profile.issuerLocation },
+    custodian: { kind: 'WORLD', id: worldId },
+    carrier: null,
+    capacityG: definition.weightG,
+    access: 'CUSTODIAN',
+    closed: null,
+  };
+  return {
+    containerId,
+    physical: {
+      ...physical,
+      items: physical.items.map((entry) => (entry.itemId === item.itemId ? presentedItem : entry)),
+      containers: [...physical.containers, issuerContainer],
+      knowledge: {
+        ...physical.knowledge,
+        itemSnapshots: [
+          ...physical.knowledge.itemSnapshots.filter((entry) => entry.itemId !== item.itemId),
+          presentedItem,
+        ],
+        containerSnapshots: [
+          ...physical.knowledge.containerSnapshots.filter(
+            (entry) => entry.containerId !== containerId,
+          ),
+          issuerContainer,
+        ],
+      },
+    },
+  };
 }
 
 export type FirstHuntPickupPreparation =
@@ -531,27 +618,33 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
   if (
     !stored ||
     stored.world_id !== input.worldId ||
-    stored.schema_version !== COMBAT_V2_SCHEMA_VERSION ||
+    (stored.schema_version !== COMBAT_V2_SCHEMA_VERSION &&
+      stored.schema_version !== COMBAT_V3_SCHEMA_VERSION) ||
     stored.status !== 'resolved' ||
     stored.revision !== input.terminalRevision
   )
     throw new TypeError('FIRST HUNT encounter is not at its recorded terminal revision');
 
   const encounter = stored as unknown as EncounterStoredRow;
-  const setup = encounter.setup as BattleSetupV2;
+  const setup = encounter.setup as BattleSetupV2 | BattleSetupV3;
   const state = encounter.state as BattleState;
+  const supportedSetup =
+    setup.schemaVersion === COMBAT_V3_SCHEMA_VERSION
+      ? setup.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+      : setup.schemaVersion === COMBAT_V2_SCHEMA_VERSION &&
+        (setup.rulesetId === M1_DOMAIN_BRIDGE_V2_RULESET_ID ||
+          setup.rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
+          setup.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
+          setup.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID);
   if (
-    setup.schemaVersion !== COMBAT_V2_SCHEMA_VERSION ||
-    (setup.rulesetId !== M1_DOMAIN_BRIDGE_V2_RULESET_ID &&
-      setup.rulesetId !== M1_DOMAIN_BRIDGE_V3_RULESET_ID &&
-      setup.rulesetId !== M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-      setup.rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID) ||
+    stored.schema_version !== setup.schemaVersion ||
+    !supportedSetup ||
     setup.units.length !== state.units.length ||
     !(await verifyEncounterReplayRow(transaction, encounter))
   )
     throw new TypeError('FIRST HUNT terminal encounter replay is invalid');
 
-  const admittedHostiles = world.hostiles.filter((hostile) => hostile.currentPools['health']! > 0);
+  const admittedHostiles = world.hostiles.filter(isAvailableHuntHostile);
   const hostileIds = new Set(admittedHostiles.map((hostile) => hostile.entityId));
   const hostileUnits = setup.units.filter((unit) => hostileIds.has(unit.id));
   if (
@@ -592,7 +685,7 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
     throw new TypeError('FIRST HUNT terminal hostile pool set is incomplete');
 
   const hostiles: readonly FirstHuntHostileState[] = world.hostiles.map((hostile) => {
-    if (hostile.currentPools['health'] === 0) return hostile;
+    if (!isAvailableHuntHostile(hostile)) return hostile;
     const pools = terminalPools.get(String(hostile.entityId));
     if (
       !pools ||
@@ -606,7 +699,30 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
       pools.morale > hostile.attributes['morale']!
     )
       throw new TypeError('FIRST HUNT terminal hostile pools are invalid');
-    return { ...hostile, currentPools: pools };
+    const unit = state.units.find((unit) => unit.id === hostile.entityId)!;
+    const reconciled = hostile.gear
+      ? reconcileHostileGearPools(input.worldId, hostile, pools)
+      : { ...hostile, currentPools: pools };
+    if (unit.status !== 'surrendered')
+      return pools.health === 0 && reconciled.gear
+        ? recordHostileGearTerminal({
+            worldId: input.worldId,
+            profile: hunt,
+            hostile: reconciled,
+            terminalSourceId: proofSourceId,
+            terminalRevision: input.terminalRevision,
+          })
+        : reconciled;
+    if (setup.schemaVersion !== COMBAT_V3_SCHEMA_VERSION || !hostile.gear)
+      throw new TypeError('Surrendered hostile is missing its admitted canonical gear');
+    return groundSurrenderedHostileGear({
+      worldId: input.worldId,
+      profile: hunt,
+      hostile: { ...reconciled, disposition: 'surrendered' },
+      terminalSourceId: proofSourceId,
+      terminalRevision: input.terminalRevision,
+      location: { kind: 'AT', ...hunt.objectiveLocation },
+    });
   });
 
   const released = [] as {
@@ -723,12 +839,13 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
   const companySide = setup.sides.find((side) => side.id === COMPANY_SIDE_ID);
   const hasCompanyVictory =
     companySide !== undefined && state.outcome?.winnerSideId === companySide.id;
-  // Historical V2/V3 settlements retain their rule. Tactical V4/V5 victory
+  // Historical V2/V3 settlements retain their rule. Tactical V4+ victory
   // can include escaped living targets, which do not supply a trophy.
   const objectivesDead = hostiles.every((hostile) => hostile.currentPools['health'] === 0);
   const tactical =
     state.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID;
+    state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    state.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID;
   if (hasCompanyVictory && (!tactical || objectivesDead)) {
     const groundItem = createGroundProof(input.worldId, proofSourceId, hunt);
     await transaction

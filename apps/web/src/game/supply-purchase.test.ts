@@ -1,5 +1,16 @@
 import { expect, it } from 'vitest';
 import { readSupplyPurchaseResult, supplyPurchaseQuote } from './supply-purchase.js';
+import { formatRations } from './format.js';
+
+it.each([
+  [1, '1 рацион'],
+  [2, '2 рациона'],
+  [5, '5 рационов'],
+  [11, '11 рационов'],
+  [21, '21 рацион'],
+])('declines %i rations in the visible quantity', (quantity, text) =>
+  expect(formatRations(quantity)).toBe(text),
+);
 
 it('keeps an uncertain request until the server identifies its definitive receipt', () => {
   expect(
@@ -30,6 +41,8 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
     siteId: 'kamenny-brod',
     revision: '0',
     rations: 300,
+    herbalistMedicalUnits: 12,
+    medicalUnitPriceQ: '5000000',
     rationPriceQ: '4000000',
     availableCashQ: '800000000',
   };
@@ -56,6 +69,8 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
         siteId: shop.siteId,
         revision: shop.revision,
         rations: shop.rations,
+        herbalistMedicalUnits: shop.herbalistMedicalUnits,
+        medicalUnitPriceQ: shop.medicalUnitPriceQ,
         rationPriceQ: shop.rationPriceQ,
       },
       undefined,

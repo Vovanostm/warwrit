@@ -183,6 +183,8 @@ export interface CompanyHoldingsDto {
       readonly containerId: string;
       readonly carrierCharacterId: string | null;
       readonly kind: string;
+      /** False for a world-custodied source that can be emptied into owned storage. */
+      readonly canReceive?: boolean;
     }[];
     readonly items: readonly {
       readonly itemId: string;
@@ -192,6 +194,12 @@ export interface CompanyHoldingsDto {
   };
   /** Owner-known wound instances and locally available material-care choices. */
   readonly care?: {
+    /** Offered only while the company stands at the chapel in Kamenny Brod. */
+    readonly chapelService?: {
+      readonly priceQ: string;
+      readonly availableCashQ: string;
+      readonly payee: 'father-nikon';
+    };
     /** Observed field-party wounds and local prerequisites, absent on older servers. */
     readonly readiness?: {
       readonly inBattle: boolean;
@@ -245,6 +253,8 @@ export interface CompanyHoldingsDto {
     readonly maximumHealth: number | null;
     readonly currentStamina: number | null;
     readonly maximumStamina: number | null;
+    readonly currentMorale?: number | null;
+    readonly maximumMorale?: number | null;
     /** Unresolved physical conditions (wounds, illness) by definition id. */
     readonly conditions: readonly string[];
     /** Lawfully observed local duty state and actions currently available to the owner. */
@@ -284,6 +294,7 @@ export interface CompanyCommandRejectionDto {
   readonly commandId: string;
   readonly ok: false;
   readonly publicRevision: string;
+  readonly reason?: 'PLACE_UNSAFE';
   readonly code:
     | 'INVALID_COMMAND'
     | 'NOT_AUTHORIZED'
@@ -309,17 +320,13 @@ export const ORDINARY_PLAYER_COMPANY_COMMAND_TYPES = [
   'TransferFunds',
   'BeginFieldCamp',
   'EndMaintenance',
-  'AcceptSafeService',
-  'AmendSafeService',
   'StartLearning',
   'StopLearning',
   'ChoosePerk',
-  'StartRetraining',
   'ApplyCare',
   'ReturnToService',
   'DesignateHeir',
   'ResolveLeadership',
-  'ResolveNickname',
   'ChangePresentation',
   'RenameCompany',
   'TransferItem',
@@ -348,7 +355,9 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly siteId: string;
     readonly quantity: number;
     readonly shopRevision: string;
+    readonly goodId?: 'RATION' | 'MEDICAL_UNIT';
   };
+  /** Settle a known deceased member's earned wages to the accepted local external sink. */
   readonly RenameCompany: {
     readonly name: string;
     readonly bannerId: string;
@@ -362,6 +371,7 @@ export interface OrdinaryPlayerCompanyPayloads {
   readonly BeginFieldCamp: Record<string, never>;
   /** Strike the party's field camp. */
   readonly EndFieldCamp: Record<string, never>;
+  /** Enter, amend or leave Gordey's currently offered local guard service. */
   /** Put an item the character already carries into a body slot; access is server-attested. */
   readonly EquipItem: {
     readonly characterId: string;
@@ -380,8 +390,10 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly characterId: string;
     readonly conditionId: string;
     readonly providerId: string;
-    readonly resourceItemId: string;
-  };
+  } & (
+    | { readonly mode?: 'MATERIAL'; readonly resourceItemId: string }
+    | { readonly mode: 'CHAPEL'; readonly resourceItemId?: never }
+  );
   /** Rest locally or return to field duty; location, funding and eligibility are server-derived. */
   readonly SetAssignment: {
     readonly characterId: string;
@@ -471,4 +483,6 @@ export interface SupplyShopDto {
   /** Owner-private cash accessible at this shop, after current reservations. */
   readonly availableCashQ?: string;
   readonly rations: number;
+  readonly herbalistMedicalUnits: number;
+  readonly medicalUnitPriceQ: string;
 }

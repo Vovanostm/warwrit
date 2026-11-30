@@ -11,6 +11,9 @@ import {
   canonicalRevision,
   createCompanyPhysicalState,
   initialSkillProgress,
+  ordinaryContractGenesis,
+  ordinaryContractProfile,
+  ordinaryContractTerms,
   parseCompanyCommand,
   preparePartyTravelArrival,
   preparePartyTravelDeparture,
@@ -31,6 +34,9 @@ import { createDatabase } from '../db/database.js';
 import { buildApp } from '../app.js';
 import { companyCareOptions } from './care.js';
 import { loadServerConfig } from '../config.js';
+import { readSupplyShop } from './supplies.js';
+import { itemTransferAccess, itemTransferOptions } from './item-transfer.js';
+import { projectCompanyHoldings } from './holdings.js';
 import type { DatabaseSchema } from '../db/database.js';
 import {
   executeOrdinaryPlayerCompanyCommand,
@@ -601,6 +607,168 @@ describe('ordinary company command executor (PostgreSQL)', () => {
     },
   );
   it.skipIf(database === undefined)(
+    'recovers an owned ground item locally with its owner and condition intact',
+    async () => {
+      await withOrdinaryScenario(
+        async (scenario) => {
+          const before = scenario.priorState.economy.physical!.items.find(
+            (entry) => entry.itemId === 'a-leader-sword',
+          )!;
+          const request = ordinaryRequest(scenario, {
+            type: 'TransferItem',
+            payload: {
+              itemId: before.itemId,
+              quantity: before.quantity,
+              fromContainerId: 'surrender-ground-bundle',
+              toContainerId: 'fixture-supply',
+            },
+          });
+          const first = await executeOrdinary(scenario, request);
+          expect(first, JSON.stringify(first)).toMatchObject({ kind: 'COMMITTED' });
+          expect(await executeOrdinary(scenario, request)).toEqual(first);
+          const stored = await readOrdinaryPersistence(scenario);
+          const recovered = stored.state.economy.physical!.items.find(
+            (entry) => entry.itemId === before.itemId,
+          )!;
+          expect(recovered).toMatchObject({
+            owner: before.owner,
+            quantity: before.quantity,
+            currentCondition: before.currentCondition,
+            maximumCondition: before.maximumCondition,
+            containerId: 'fixture-supply',
+            equipped: null,
+          });
+          expect(
+            stored.state.economy.physical!.items.filter((entry) => entry.itemId === before.itemId),
+          ).toHaveLength(1);
+          expect(
+            stored.receipts.filter((entry) => entry.command_id === request.commandId),
+          ).toHaveLength(1);
+          const party = scenario.priorState.economy.lifecycle.parties[0]!;
+          const partyCharacterIds = new Set<string>(
+            scenario.priorState.economy.lifecycle.characters
+              .filter((character) => character.presence.fieldPartyId === party.partyId)
+              .map((character) => character.identity.characterId),
+          );
+          const carriedWeight = (value: CompanyCombatAggregateState) => {
+            const physical = value.economy.physical!;
+            const carriedIds = new Set(
+              physical.containers
+                .filter(
+                  (container) =>
+                    container.closed === null &&
+                    (container.carrier?.kind === 'PARTY'
+                      ? container.carrier.id === party.partyId
+                      : container.carrier?.kind === 'CHARACTER' &&
+                        partyCharacterIds.has(container.carrier.id)),
+                )
+                .map((container) => container.containerId),
+            );
+            return physical.items
+              .filter(
+                (entry) =>
+                  entry.tombstone === null &&
+                  entry.containerId !== null &&
+                  carriedIds.has(entry.containerId),
+              )
+              .reduce((sum, entry) => {
+                const definition = COMPANY_CATALOGUE.items.find(
+                  (candidate) => candidate.id === entry.definitionId,
+                );
+                if (!definition) throw new Error(`Missing item definition ${entry.definitionId}`);
+                return sum + definition.weightG * entry.quantity;
+              }, 0);
+          };
+          const swordDefinition = COMPANY_CATALOGUE.items.find(
+            (entry) => entry.id === before.definitionId,
+          )!;
+          expect(carriedWeight(stored.state) - carriedWeight(scenario.priorState)).toBe(
+            swordDefinition.weightG * before.quantity,
+          );
+        },
+        (state) => withSurrenderGroundSource(state, undefined, true),
+      );
+    },
+  );
+  it.skipIf(database === undefined)(
+    'rejects an owned ground source at another location without changing saved state',
+    async () => {
+      await withOrdinaryScenario(
+        async (scenario) => {
+          const sword = scenario.priorState.economy.physical!.items.find(
+            (entry) => entry.itemId === 'a-leader-sword',
+          )!;
+          await rejectOrdinaryUnchanged(
+            scenario,
+            ordinaryRequest(scenario, {
+              type: 'TransferItem',
+              payload: {
+                itemId: sword.itemId,
+                quantity: sword.quantity,
+                fromContainerId: 'surrender-ground-bundle',
+                toContainerId: 'fixture-supply',
+              },
+            }),
+            'CONTACT_OR_ACCESS_REQUIRED',
+          );
+        },
+        (state) =>
+          withSurrenderGroundSource(state, {
+            kind: 'AT',
+            siteId: 'remote-site',
+            areaId: 'remote-area',
+          }),
+      );
+    },
+  );
+  it.skipIf(database === undefined)(
+    'does not transfer estate property or receive items into a world source',
+    async () => {
+      await withOrdinaryScenario(
+        async (scenario) => {
+          const sword = scenario.priorState.economy.physical!.items.find(
+            (entry) => entry.itemId === 'a-leader-sword',
+          )!;
+          await rejectOrdinaryUnchanged(
+            scenario,
+            ordinaryRequest(scenario, {
+              type: 'TransferItem',
+              payload: {
+                itemId: sword.itemId,
+                quantity: sword.quantity,
+                fromContainerId: 'surrender-ground-bundle',
+                toContainerId: 'fixture-supply',
+              },
+            }),
+            'CONTACT_OR_ACCESS_REQUIRED',
+          );
+
+          const ownedItem = scenario.priorState.economy.physical!.items.find(
+            (entry) =>
+              entry.itemId !== sword.itemId &&
+              entry.owner.kind === 'COMPANY' &&
+              entry.containerId !== null,
+          );
+          if (!ownedItem) throw new Error('Expected another company item for destination check');
+          await rejectOrdinaryUnchanged(
+            scenario,
+            ordinaryRequest(scenario, {
+              type: 'TransferItem',
+              payload: {
+                itemId: ownedItem.itemId,
+                quantity: ownedItem.quantity,
+                fromContainerId: ownedItem.containerId!,
+                toContainerId: 'surrender-ground-bundle',
+              },
+            }),
+            'CONTACT_OR_ACCESS_REQUIRED',
+          );
+        },
+        (state) => withEstateSurrenderGroundSource(state),
+      );
+    },
+  );
+  it.skipIf(database === undefined)(
     'reports a full transfer destination as capacity and leaves saved state unchanged',
     async () => {
       await withOrdinaryScenario(
@@ -786,6 +954,7 @@ describe('ordinary company command executor (PostgreSQL)', () => {
                   characterId: treatment.characterId,
                   conditionId: treatment.conditionId,
                   providerId: scenario.priorState.economy.lifecycle.company!.currentLeaderId!,
+                  mode: 'MATERIAL',
                   resourceItemId: 'care-medical-unit',
                 },
               },
@@ -923,6 +1092,7 @@ describe('ordinary company command executor (PostgreSQL)', () => {
               characterId: patientId,
               conditionId: 'care-instance',
               providerId,
+              mode: 'MATERIAL',
               resourceItemId: 'care-medical-unit',
             },
           });
@@ -975,6 +1145,7 @@ describe('ordinary company command executor (PostgreSQL)', () => {
             characterId: patientId,
             conditionId: 'care-instance',
             providerId,
+            mode: 'MATERIAL',
             resourceItemId: 'care-medical-unit',
           },
         });
@@ -1045,6 +1216,7 @@ describe('ordinary company command executor (PostgreSQL)', () => {
               characterId: patientId,
               conditionId: 'care-instance',
               providerId: scenario.priorState.economy.lifecycle.company!.currentLeaderId!,
+              mode: 'MATERIAL',
               resourceItemId: 'care-medical-unit',
             },
           });
@@ -1052,6 +1224,247 @@ describe('ordinary company command executor (PostgreSQL)', () => {
         },
         (state) => withCareState(state, 'EXPIRED'),
       );
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'charges chapel care to the right company, credits its shared ledger, replays once and rolls back atomically',
+    async () => {
+      for (const outcomeBelongsToCompany of [true, false]) {
+        await withOrdinaryScenario(async (scenario) => {
+          const outcomeCompanyId = outcomeBelongsToCompany ? scenario.companyId : 'another-company';
+          await seedFoulWellOutcome(scenario.worldId, outcomeCompanyId, 'foul-well-truth-reported');
+          const before = await readOrdinaryPersistence(scenario);
+          const pool = before.state.economy.finance.pools.find(
+            (entry) => entry.poolId === 'local',
+          )!;
+          const purse = before.state.economy.finance.wallets.find(
+            (entry) => entry.walletId === pool.walletId,
+          )!;
+          const priceQ = outcomeBelongsToCompany ? '10000000' : '5000000';
+          const request = ordinaryRequest(scenario, {
+            type: 'ApplyCare',
+            payload: {
+              characterId: before.state.economy.physical!.conditions.find(
+                (entry) => entry.conditionId === 'care-instance',
+              )!.characterId,
+              conditionId: 'care-instance',
+              providerId: before.state.economy.lifecycle.company!.currentLeaderId!,
+              mode: 'CHAPEL',
+            },
+          });
+
+          await expect(
+            database!.transaction().execute(async (transaction) => {
+              const result = await executeOrdinaryPlayerCompanyCommand({
+                transaction,
+                accountId: scenario.ownerAccountId,
+                expectedCompanyId: scenario.companyId,
+                worldId: scenario.worldId,
+                request,
+                requestKey: canonicalJson(request),
+                now: new Date(0),
+              });
+              expect(result.kind, JSON.stringify(result)).toBe('COMMITTED');
+              throw new Error('chapel-rollback-sentinel');
+            }),
+          ).rejects.toThrow('chapel-rollback-sentinel');
+          expect(await readOrdinaryPersistence(scenario)).toEqual(before);
+          expect(
+            await database!
+              .selectFrom('settlement_supplies')
+              .selectAll()
+              .where('world_id', '=', scenario.worldId)
+              .where('site_id', '=', 'kamenny-brod')
+              .executeTakeFirst(),
+          ).toBeUndefined();
+
+          const committed = await executeOrdinary(scenario, request, scenario.ownerAccountId);
+          expect(committed.kind).toBe('COMMITTED');
+          const after = await readOrdinaryPersistence(scenario);
+          expect(
+            after.state.economy.finance.wallets.find((entry) => entry.walletId === purse.walletId)!
+              .cashQ,
+          ).toBe((BigInt(purse.cashQ) - BigInt(priceQ)).toString());
+          expect(after.state.economy.finance.movements).toContainEqual(
+            expect.objectContaining({
+              from: purse.walletId,
+              to: 'wallet.chapel.kamenny-brod.01',
+              amountQ: priceQ,
+              purpose: 'CARE',
+            }),
+          );
+          expect(
+            after.state.economy.physical!.conditions.find(
+              (entry) => entry.conditionId === 'care-instance',
+            )!.care,
+          ).toMatchObject({ channel: 'CHAPEL' });
+          expect(
+            await database!
+              .selectFrom('settlement_supplies')
+              .select(['chapel_cash_q', 'revision'])
+              .where('world_id', '=', scenario.worldId)
+              .where('site_id', '=', 'kamenny-brod')
+              .executeTakeFirstOrThrow(),
+          ).toMatchObject({ chapel_cash_q: priceQ, revision: '1' });
+          expect(await executeOrdinary(scenario, request, scenario.ownerAccountId)).toEqual(
+            committed,
+          );
+          expect(await readOrdinaryPersistence(scenario)).toEqual(after);
+          expect(
+            await database!
+              .selectFrom('settlement_supplies')
+              .select('chapel_cash_q')
+              .where('world_id', '=', scenario.worldId)
+              .where('site_id', '=', 'kamenny-brod')
+              .executeTakeFirstOrThrow(),
+          ).toEqual({ chapel_cash_q: priceQ });
+        }, withCareAtChapel);
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'sells finite herbalist stock, preserves exact retries and removes the remaining stock after exile',
+    async () => {
+      await withOrdinaryScenario(async (scenario) => {
+        await seedFoulWellOutcome(
+          scenario.worldId,
+          scenario.companyId,
+          'foul-well-aghafya-accused',
+        );
+        const before = await readOrdinaryPersistence(scenario);
+        const localPool = before.state.economy.finance.pools.find(
+          (entry) => entry.poolId === 'local',
+        )!;
+        const localWallet = before.state.economy.finance.wallets.find(
+          (entry) => entry.walletId === localPool.walletId,
+        )!;
+        const request = ordinaryRequest(scenario, {
+          type: 'BuySupplies',
+          payload: {
+            siteId: 'bereznyak',
+            quantity: 2,
+            shopRevision: '0',
+            goodId: 'MEDICAL_UNIT',
+          },
+        });
+
+        await expect(
+          database!.transaction().execute(async (transaction) => {
+            const result = await executeOrdinaryPlayerCompanyCommand({
+              transaction,
+              accountId: scenario.ownerAccountId,
+              expectedCompanyId: scenario.companyId,
+              worldId: scenario.worldId,
+              request,
+              requestKey: canonicalJson(request),
+              now: new Date(0),
+            });
+            expect(result.kind, JSON.stringify(result)).toBe('COMMITTED');
+            throw new Error('herbalist-rollback-sentinel');
+          }),
+        ).rejects.toThrow('herbalist-rollback-sentinel');
+        expect(await readOrdinaryPersistence(scenario)).toEqual(before);
+        expect(
+          await database!
+            .selectFrom('settlement_supplies')
+            .selectAll()
+            .where('world_id', '=', scenario.worldId)
+            .where('site_id', '=', 'bereznyak')
+            .executeTakeFirst(),
+        ).toBeUndefined();
+
+        const committed = await executeOrdinary(scenario, request, scenario.ownerAccountId);
+        expect(committed.kind).toBe('COMMITTED');
+        const after = await readOrdinaryPersistence(scenario);
+        const purchased = after.state.economy.physical!.items.find(
+          (entry) => entry.itemId === request.commandId,
+        );
+        expect(purchased).toMatchObject({
+          definitionId: 'medical-unit',
+          owner: { kind: 'COMPANY', id: scenario.companyId },
+          quantity: 2,
+          tombstone: null,
+        });
+        const purchasedContainer = after.state.economy.physical!.containers.find(
+          (entry) => entry.containerId === purchased!.containerId,
+        );
+        expect(purchasedContainer).toMatchObject({
+          kind: 'PARTY_SUPPLY',
+          carrier: { kind: 'PARTY', id: after.state.economy.lifecycle.parties[0]!.partyId },
+          access: 'COMPANY',
+        });
+        expect(
+          after.state.economy.finance.wallets.find(
+            (entry) => entry.walletId === localWallet.walletId,
+          )!.cashQ,
+        ).toBe((BigInt(localWallet.cashQ) - 10000000n).toString());
+        expect(
+          after.state.economy
+            .physical!.items.filter(
+              (entry) => entry.definitionId === 'medical-unit' && !entry.tombstone,
+            )
+            .reduce((sum, entry) => sum + entry.quantity, 0),
+        ).toBe(
+          before.state.economy
+            .physical!.items.filter(
+              (entry) => entry.definitionId === 'medical-unit' && !entry.tombstone,
+            )
+            .reduce((sum, entry) => sum + entry.quantity, 0) + 2,
+        );
+        const shop = await database!
+          .selectFrom('settlement_supplies')
+          .selectAll()
+          .where('world_id', '=', scenario.worldId)
+          .where('site_id', '=', 'bereznyak')
+          .executeTakeFirstOrThrow();
+        expect(shop).toMatchObject({
+          revision: '1',
+          herbalist_medical_units: 10,
+          cash_q: '10000000',
+        });
+        expect(await executeOrdinary(scenario, request, scenario.ownerAccountId)).toEqual(
+          committed,
+        );
+        expect(await readOrdinaryPersistence(scenario)).toEqual(after);
+        expect(
+          await database!
+            .selectFrom('settlement_supplies')
+            .selectAll()
+            .where('world_id', '=', scenario.worldId)
+            .where('site_id', '=', 'bereznyak')
+            .executeTakeFirstOrThrow(),
+        ).toEqual(shop);
+
+        await database!
+          .updateTable('world_campaign_clocks')
+          .set({ starting_tick: '8000', epoch_ms: '0' })
+          .where('world_id', '=', scenario.worldId)
+          .execute();
+        const publicShop = await readSupplyShop(
+          database!,
+          scenario.worldId,
+          'bereznyak',
+          scenario.companyId,
+          scenario.ownerAccountId,
+        );
+        expect(publicShop?.herbalistMedicalUnits).toBe(0);
+        const late = ordinaryRequest(
+          scenario,
+          {
+            type: 'BuySupplies',
+            payload: {
+              siteId: 'bereznyak',
+              quantity: 1,
+              shopRevision: shop.revision,
+              goodId: 'MEDICAL_UNIT',
+            },
+          },
+          after.state,
+        );
+        await rejectOrdinaryUnchanged(scenario, late, 'OUT_OF_STOCK');
+      }, withCompanyAtHerbalist);
     },
   );
 
@@ -1116,6 +1529,106 @@ describe('ordinary company command executor (PostgreSQL)', () => {
           { type: 'ItemEquipped', commandId: request.commandId, ...request.payload },
         ]);
       });
+    },
+  );
+
+  it.skipIf(database === undefined).each(['missing', 'other-party', 'carried'] as const)(
+    'assigns recovery after travel only with the current party carried-purse evidence (%s)',
+    async (proof) => {
+      const openingId = randomUUID();
+      const walletId = `${openingId}:company-purse`;
+      await withOrdinaryScenario(
+        async (scenario) => {
+          if (!database) throw new Error('company test database missing');
+          const lifecycle = scenario.priorState.economy.lifecycle;
+          const party = lifecycle.parties[0]!;
+          const characterId = lifecycle.company!.currentLeaderId!;
+          try {
+            if (proof !== 'missing')
+              await database
+                .insertInto('company_opening_options')
+                .values({
+                  id: openingId,
+                  world_id: scenario.worldId,
+                  account_id: scenario.ownerAccountId,
+                  company_id: scenario.companyId,
+                  evidence: {
+                    id: openingId,
+                    worldId: scenario.worldId,
+                    companyId: scenario.companyId,
+                    partyId: proof === 'carried' ? party.partyId : 'another-party',
+                  },
+                  expires_at: new Date(60_000),
+                  consumed_at: new Date(0),
+                  consumed_command_id: 'test-opening',
+                  consumed_request_key: 'test-opening-request',
+                })
+                .execute();
+            const request = ordinaryRequest(scenario, {
+              type: 'SetAssignment',
+              payload: { characterId, assignment: 'RECOVERY' },
+            });
+            if (proof !== 'carried') {
+              await rejectOrdinaryUnchanged(scenario, request, 'CONTACT_OR_ACCESS_REQUIRED');
+              return;
+            }
+            expect(await executeOrdinary(scenario, request)).toMatchObject({
+              kind: 'COMMITTED',
+              response: { commandId: request.commandId, ok: true },
+            });
+            const stored = await readOrdinaryPersistence(scenario);
+            expect(
+              stored.state.economy.lifecycle.characters.find(
+                (person) => person.identity.characterId === characterId,
+              )?.presence.assignment,
+            ).toBe('RECOVERY');
+            const purse = stored.state.economy.finance.wallets.find(
+              (wallet) => wallet.walletId === walletId,
+            )!;
+            expect(purse.location).toEqual(party.location);
+            expect(purse.cashQ).toBe(
+              scenario.priorState.economy.finance.wallets.find(
+                (wallet) => wallet.walletId === walletId,
+              )!.cashQ,
+            );
+            expect(await executeOrdinary(scenario, request)).toMatchObject({
+              kind: 'COMMITTED',
+              response: { commandId: request.commandId, ok: true },
+            });
+            expect(await readOrdinaryPersistence(scenario)).toEqual(stored);
+          } finally {
+            await database
+              .deleteFrom('company_opening_options')
+              .where('id', '=', openingId)
+              .execute();
+          }
+        },
+        (state) => {
+          const finance = state.economy.finance;
+          const pool = finance.pools.find((entry) => entry.poolId === 'local')!;
+          return {
+            ...state,
+            economy: {
+              ...state.economy,
+              finance: {
+                ...finance,
+                pools: finance.pools.map((entry) =>
+                  entry.poolId === pool.poolId ? { ...entry, walletId } : entry,
+                ),
+                wallets: finance.wallets.map((wallet) =>
+                  wallet.walletId === pool.walletId
+                    ? {
+                        ...wallet,
+                        walletId,
+                        location: { ...wallet.location, siteId: 'old-site', areaId: 'old-yard' },
+                      }
+                    : wallet,
+                ),
+              },
+            },
+          };
+        },
+      );
     },
   );
 
@@ -1440,6 +1953,82 @@ describe('ordinary company command executor (PostgreSQL)', () => {
   );
 });
 
+it('does not issue item transfer access during an active battle', () => {
+  const state = withSurrenderGroundSource(createCompanyCombatAggregateFixture().state);
+  const activeBattle = {
+    ...state,
+    encounter: { ...state.encounter, active: {} },
+  } as unknown as CompanyCombatAggregateState;
+  expect(
+    itemTransferAccess(
+      activeBattle,
+      {
+        itemId: 'a-leader-sword',
+        quantity: 1,
+        fromContainerId: 'surrender-ground-bundle',
+        toContainerId: 'fixture-supply',
+      },
+      '0',
+    ),
+  ).toBeUndefined();
+});
+
+it('selects a capable operator without hiding the injured owner’s accessible bag', () => {
+  const state = withSurrenderGroundSource(createCompanyCombatAggregateFixture().state);
+  const partyId = state.economy.lifecycle.parties[0]?.partyId;
+  const firstLocalPerson = state.economy.lifecycle.characters.find(
+    (character) =>
+      character.presence.fieldPartyId === partyId &&
+      character.presence.availability === 'AVAILABLE',
+  );
+  if (!firstLocalPerson) throw new Error('Expected an available local person');
+  const injured = {
+    ...state,
+    economy: {
+      ...state.economy,
+      lifecycle: {
+        ...state.economy.lifecycle,
+        characters: state.economy.lifecycle.characters.map((character) =>
+          character.identity.characterId === firstLocalPerson.identity.characterId
+            ? { ...character, conditionIds: ['critical-bleed'] }
+            : character,
+        ),
+      },
+    },
+  };
+  const options = itemTransferOptions(injured);
+  expect(options?.operatorId).not.toBe(firstLocalPerson.identity.characterId);
+  expect(
+    options?.items.some(
+      (item) =>
+        item.owner.kind === 'CHARACTER' && item.owner.id === firstLocalPerson.identity.characterId,
+    ),
+  ).toBe(true);
+});
+
+it('projects a local world bundle as a source and keeps it out of destination choices', () => {
+  const state = withSurrenderGroundSource(createCompanyCombatAggregateFixture().state);
+  const lifecycle = state.economy.lifecycle;
+  const memberIds = lifecycle.memberships
+    .filter((membership) => membership.companyId === lifecycle.companyId && !membership.endedAt)
+    .map((membership) => membership.characterId);
+  const transfer = projectCompanyHoldings(state, lifecycle.companyId, memberIds).transfer;
+  expect(transfer?.items).toContainEqual({
+    itemId: 'a-leader-sword',
+    containerId: 'surrender-ground-bundle',
+    quantity: expect.any(Number),
+  });
+  expect(transfer?.containers).toContainEqual({
+    containerId: 'surrender-ground-bundle',
+    kind: 'GROUND_BUNDLE',
+    carrierCharacterId: null,
+    canReceive: false,
+  });
+  expect(
+    transfer?.containers.find((container) => container.containerId === 'fixture-supply'),
+  ).toMatchObject({ canReceive: true });
+});
+
 type OrdinaryIntent = OrdinaryPlayerCompanyCommandV2Dto extends infer Request
   ? Request extends OrdinaryPlayerCompanyCommandV2Dto
     ? Pick<Request, 'type' | 'payload'>
@@ -1507,6 +2096,111 @@ async function withOrdinaryScenario(
       .execute();
     await cleanupScenario(database, scenario);
   }
+}
+
+function withSurrenderGroundSource(
+  state: CompanyCombatAggregateState,
+  location?: { readonly kind: 'AT'; readonly siteId: string; readonly areaId: string },
+  makeCarryingRoom = false,
+): CompanyCombatAggregateState {
+  const physical = state.economy.physical!;
+  const party = state.economy.lifecycle.parties[0];
+  if (!party || party.location.kind !== 'AT') throw new Error('Expected a local test party');
+  const source = {
+    containerId: 'surrender-ground-bundle',
+    kind: 'GROUND_BUNDLE' as const,
+    location: location ?? party.location,
+    custodian: { kind: 'WORLD' as const, id: state.economy.lifecycle.worldId },
+    carrier: null,
+    capacityG: 100_000,
+    access: 'CUSTODIAN' as const,
+    closed: null,
+  };
+  const store = {
+    containerId: 'local-supply-store',
+    kind: 'STATIC' as const,
+    location: party.location,
+    custodian: { kind: 'COMPANY' as const, id: state.economy.lifecycle.companyId },
+    carrier: null,
+    capacityG: 200_000,
+    access: 'COMPANY' as const,
+    closed: null,
+  };
+  const rationCarrierIds = new Set(
+    physical.containers
+      .filter((container) => container.carrier !== null)
+      .map((container) => container.containerId),
+  );
+  const sword = physical.items.find((entry) => entry.itemId === 'a-leader-sword');
+  if (!sword) throw new Error('Expected the leader sword in the test fixture');
+  const changedItems = physical.items.map((entry) => {
+    if (entry.itemId === sword.itemId)
+      return { ...entry, containerId: source.containerId, equipped: null };
+    if (
+      makeCarryingRoom &&
+      entry.definitionId === 'ration' &&
+      entry.containerId !== null &&
+      rationCarrierIds.has(entry.containerId)
+    )
+      return { ...entry, containerId: store.containerId };
+    return entry;
+  });
+  const changedItemIds = new Set(
+    changedItems
+      .filter((entry, index) => entry !== physical.items[index])
+      .map((entry) => entry.itemId),
+  );
+  return readCompanyCombatAggregateState({
+    ...state,
+    economy: {
+      ...state.economy,
+      physical: {
+        ...physical,
+        containers: [...physical.containers, source, ...(makeCarryingRoom ? [store] : [])],
+        items: changedItems,
+        knowledge: {
+          ...physical.knowledge,
+          containerSnapshots: [
+            ...physical.knowledge.containerSnapshots.filter(
+              (entry) => entry.containerId !== source.containerId,
+            ),
+            source,
+            ...(makeCarryingRoom ? [store] : []),
+          ],
+          itemSnapshots: [
+            ...physical.knowledge.itemSnapshots.filter(
+              (entry) => !changedItemIds.has(entry.itemId),
+            ),
+            ...changedItems.filter((entry) => changedItemIds.has(entry.itemId)),
+          ],
+        },
+      },
+    },
+  });
+}
+
+function withEstateSurrenderGroundSource(state: CompanyCombatAggregateState) {
+  const grounded = withSurrenderGroundSource(state);
+  const physical = grounded.economy.physical!;
+  const characterId = grounded.economy.lifecycle.company!.currentLeaderId!;
+  const item = physical.items.find((entry) => entry.itemId === 'a-leader-sword')!;
+  const estateItem = { ...item, owner: { kind: 'ESTATE' as const, id: characterId } };
+  return readCompanyCombatAggregateState({
+    ...grounded,
+    economy: {
+      ...grounded.economy,
+      physical: {
+        ...physical,
+        items: physical.items.map((entry) => (entry.itemId === item.itemId ? estateItem : entry)),
+        knowledge: {
+          ...physical.knowledge,
+          itemSnapshots: physical.knowledge.itemSnapshots.map((entry) =>
+            entry.itemId === item.itemId ? estateItem : entry,
+          ),
+        },
+      },
+    },
+  });
 }
 
 function withCareState(
@@ -1635,9 +2329,125 @@ function withCareState(
   });
 }
 
+function withCareAtChapel(state: CompanyCombatAggregateState): CompanyCombatAggregateState {
+  return withCompanyAtPlace(withCareState(state), 'kamenny-brod', 'kamenny-brod-market');
+}
+
+function withCompanyAtHerbalist(state: CompanyCombatAggregateState): CompanyCombatAggregateState {
+  const root = state.economy;
+  const physical = root.physical!;
+  const reducedRations = physical.items.map((entry) =>
+    entry.definitionId === 'ration' ? { ...entry, quantity: Math.min(entry.quantity, 10) } : entry,
+  );
+  const byId = new Map(reducedRations.map((entry) => [entry.itemId, entry]));
+  const lighter = readCompanyCombatAggregateState({
+    ...state,
+    economy: {
+      ...root,
+      physical: {
+        ...physical,
+        items: reducedRations,
+        knowledge: {
+          ...physical.knowledge,
+          itemSnapshots: physical.knowledge.itemSnapshots.map(
+            (entry) => byId.get(entry.itemId) ?? entry,
+          ),
+        },
+      },
+    },
+  });
+  return withCompanyAtPlace(lighter, 'bereznyak', 'bereznyak-green');
+}
+
+function withCompanyAtPlace(
+  cared: CompanyCombatAggregateState,
+  siteId: string,
+  areaId: string,
+): CompanyCombatAggregateState {
+  const root = cared.economy;
+  const party = root.lifecycle.parties[0]!;
+  const location = { kind: 'AT' as const, siteId, areaId };
+  const localPool = root.finance.pools.find((entry) => entry.poolId === 'local')!;
+  const physical = root.physical!;
+  const containerIds = new Set(
+    physical.containers
+      .filter((entry) => entry.carrier?.kind === 'PARTY' && entry.carrier.id === party.partyId)
+      .map((entry) => entry.containerId),
+  );
+  return readCompanyCombatAggregateState({
+    ...cared,
+    economy: {
+      ...root,
+      lifecycle: {
+        ...root.lifecycle,
+        parties: root.lifecycle.parties.map((entry) =>
+          entry.partyId === party.partyId ? { ...entry, location } : entry,
+        ),
+        characters: root.lifecycle.characters.map((entry) =>
+          entry.presence.fieldPartyId === party.partyId
+            ? { ...entry, presence: { ...entry.presence, location } }
+            : entry,
+        ),
+      },
+      finance: {
+        ...root.finance,
+        wallets: root.finance.wallets.map((entry) =>
+          entry.walletId === localPool.walletId
+            ? { ...entry, location, cashQ: '100000000' }
+            : entry,
+        ),
+      },
+      physical: {
+        ...physical,
+        containers: physical.containers.map((entry) =>
+          containerIds.has(entry.containerId) ? { ...entry, location } : entry,
+        ),
+        knowledge: {
+          ...physical.knowledge,
+          containerSnapshots: physical.knowledge.containerSnapshots.map((entry) =>
+            containerIds.has(entry.containerId) ? { ...entry, location } : entry,
+          ),
+        },
+      },
+    },
+  });
+}
+
+async function seedFoulWellOutcome(
+  worldId: string,
+  companyId: string,
+  slotId: 'foul-well-truth-reported' | 'foul-well-aghafya-accused',
+) {
+  if (!database) throw new Error('company test database missing');
+  const profile = ordinaryContractProfile('ci.m1.foul-well.01');
+  if (!profile) throw new Error('foul-well profile missing');
+  const sourceEventId = randomUUID();
+  const atTick = '1000';
+  const fact = { slotId, companyId, sourceEventId, atTick };
+  await database
+    .insertInto('ordinary_contracts')
+    .values({
+      world_id: worldId,
+      instance_id: profile.instanceId,
+      profile_id: profile.definitionId,
+      revision: '1',
+      wallet_id: profile.walletId,
+      wallet_q: profile.genesisWalletQ,
+      state: {
+        ...ordinaryContractGenesis(profile),
+        revision: '1',
+        ownerCompanyId: companyId,
+        acceptedTerms: ordinaryContractTerms(profile),
+        facts: [fact],
+        outcome: { kind: 'SUCCESS', companyId, sourceEventId, atTick },
+      },
+    })
+    .execute();
+}
+
 async function executeOrdinary(
   scenario: Scenario,
-  request: OrdinaryPlayerCompanyCommandV2Dto,
+  request: Exclude<OrdinaryPlayerCompanyCommandV2Dto, { type: 'PayDeceasedWages' }>,
   accountId = scenario.ownerAccountId,
   now = new Date(0),
 ) {
@@ -1680,7 +2490,10 @@ async function readOrdinaryPersistence(scenario: Scenario) {
   return { snapshot, state: readCompanyCombatAggregateState(snapshot.state), receipts, audit };
 }
 
-async function commitOrdinary(scenario: Scenario, request: OrdinaryPlayerCompanyCommandV2Dto) {
+async function commitOrdinary(
+  scenario: Scenario,
+  request: Exclude<OrdinaryPlayerCompanyCommandV2Dto, { type: 'PayDeceasedWages' }>,
+) {
   const result = await executeOrdinary(scenario, request);
   const stored = await readOrdinaryPersistence(scenario);
   expect(result).toEqual({
@@ -1702,7 +2515,7 @@ async function commitOrdinary(scenario: Scenario, request: OrdinaryPlayerCompany
 
 async function rejectOrdinaryUnchanged(
   scenario: Scenario,
-  request: OrdinaryPlayerCompanyCommandV2Dto,
+  request: Exclude<OrdinaryPlayerCompanyCommandV2Dto, { type: 'PayDeceasedWages' }>,
   code: string,
   accountId = scenario.ownerAccountId,
   statusCode = 409,

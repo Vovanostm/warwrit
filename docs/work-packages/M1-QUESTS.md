@@ -1,6 +1,6 @@
 # M1 quests — at least 20, four with moral choices
 
-Status: **proposed, not started** (owner decision 2026-11-09). No writer assigned.
+Status: **INTEGRATING / LOCAL**, opened 2026-11-30 on the painted campaign.
 Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контента-m1),
 [quest rules](../wiki/economy-quests/quest-rules.md),
 [writing](../wiki/world/writing.md).
@@ -19,6 +19,31 @@ children». The consequences are saved and visible later in the world.
 
 Simplest try: play one moral-choice quest twice in separate local worlds and
 compare the saved outcomes.
+
+## Painted campaign quest path — 2026-11-30
+
+Start an ordinary company, travel on the painted atlas and meet a local issuer
+in the place scene or open the active contract journal. Gather the evidence
+or bring back the person requested. The journal shows available actions, their
+meeting places and the payment terms. A failed check leaves accepted terms,
+evidence and custody in place. Return to the correct venue or retry the same
+command after a failed response. Reload to check the saved step or receipt.
+
+- Empty Watch: hand over the sack and see the camp close after the delay, or
+  destroy the proof and return to Каменный Брод for the private ford disclosure.
+- Foul Well: complete «Пропавшие травы», then report the ravine or name Агафья.
+  Compare the chapel price, herbalist stock and return report after the delay.
+- Blue Kerchief: take both travellers on stretchers or carry Настя alone.
+  Compare saved travel and food, then see the camp hire or inspect the road.
+  Return Настя alive to collect the existing reward once.
+
+Try Empty Watch in two disposable worlds from the ordinary board. The company
+should see the chosen ending, its delayed effect and the same balance after
+reopening the journal or retrying the payment. This ports the accepted quest
+services and source behavior from [PR 450](https://github.com/Vovanostm/warwrit/pull/450).
+The painted atlas, scout journey, equipment, training, recovery and battle
+presentation on the release branch are the integration base. Full art delivery
+has its own scope.
 
 ## Current state (checked 2026-11-09)
 

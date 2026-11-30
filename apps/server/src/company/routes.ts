@@ -43,6 +43,8 @@ import { readWorldClock } from '../world/clock.js';
 import { executeOrdinaryPlayerCompanyCommand } from './executor.js';
 import { readSupplyShop } from './supplies.js';
 import { projectCompanyHoldings } from './holdings.js';
+import { registerCompanyReturnReportRoutes } from './return-report.js';
+import { foulWellCarePriceQ, readFoulWellOutcome } from '../contracts/foul-well-state.js';
 import { isPayrollPayload } from './payroll-intent.js';
 import {
   ensureWorldRecruitPool,
@@ -59,6 +61,7 @@ export function registerCompanyRoutes(
   app: FastifyInstance,
   { database, worldId }: CompanyRoutesOptions,
 ): void {
+  registerCompanyReturnReportRoutes(app, { database, worldId });
   app.get<{ Params: { siteId: string } }>('/company/recruits/:siteId', async (request, reply) => {
     const accountId = await resolveSessionAccount(request, database);
     if (!accountId) return reply.code(401).send({ error: 'authentication required' });
@@ -84,6 +87,7 @@ export function registerCompanyRoutes(
           worldId,
           request.params.siteId,
           partyLocation.areaId,
+          companyId,
         ),
       } satisfies LocalRecruitOffersResponseDto;
     });
@@ -131,10 +135,13 @@ export function registerCompanyRoutes(
         state.economy.lifecycle.parties.length === 1
           ? state.economy.lifecycle.parties[0]
           : undefined;
+      const foulWellOutcome = await readFoulWellOutcome(transaction, worldId);
+      const chapelCarePriceQ = foulWellCarePriceQ(foulWellOutcome, companyId);
       const holdings = projectCompanyHoldings(
         state,
         companyId,
         view.characters.map((character) => character.characterId),
+        chapelCarePriceQ,
       );
       // Holdings already exposes witnessed deaths from this company's completed encounters.
       const fallen = new Set(
@@ -491,10 +498,15 @@ function parseOrdinaryCompanyCommandV2(
       return undefined;
   } else if (value['type'] === 'BuySupplies') {
     if (
-      canonicalJson(Object.keys(payload).sort()) !==
-        canonicalJson(['quantity', 'shopRevision', 'siteId']) ||
+      ![
+        canonicalJson(['quantity', 'shopRevision', 'siteId']),
+        canonicalJson(['goodId', 'quantity', 'shopRevision', 'siteId']),
+      ].includes(canonicalJson(Object.keys(payload).sort())) ||
       !isEntityId(payload['siteId']) ||
       !isExactInteger(payload['shopRevision']) ||
+      (Object.hasOwn(payload, 'goodId') &&
+        payload['goodId'] !== 'RATION' &&
+        payload['goodId'] !== 'MEDICAL_UNIT') ||
       !Number.isInteger(payload['quantity']) ||
       Number(payload['quantity']) < 1 ||
       Number(payload['quantity']) > 100
@@ -541,13 +553,21 @@ function parseOrdinaryCompanyCommandV2(
     )
       return undefined;
   } else if (value['type'] === 'ApplyCare') {
+    const carePayloadKeys = Object.keys(payload).sort().join(',');
     if (
-      canonicalJson(Object.keys(payload).sort()) !==
-        canonicalJson(['characterId', 'conditionId', 'providerId', 'resourceItemId']) ||
+      ![
+        'characterId,conditionId,mode,providerId,resourceItemId',
+        'characterId,conditionId,providerId,resourceItemId',
+        'characterId,conditionId,mode,providerId',
+      ].includes(carePayloadKeys) ||
       !isEntityId(payload['characterId']) ||
       !isEntityId(payload['conditionId']) ||
       !isEntityId(payload['providerId']) ||
-      !isEntityId(payload['resourceItemId'])
+      (Object.hasOwn(payload, 'mode') &&
+        payload['mode'] !== 'MATERIAL' &&
+        payload['mode'] !== 'CHAPEL') ||
+      (payload['mode'] !== 'CHAPEL' && !isEntityId(payload['resourceItemId'])) ||
+      (payload['mode'] === 'CHAPEL' && Object.hasOwn(payload, 'resourceItemId'))
     )
       return undefined;
   } else if (value['type'] === 'SetAssignment') {

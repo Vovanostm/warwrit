@@ -1,3 +1,6 @@
+const lukaDeathObserved =
+  'В кустах у дороги к броду вы находите Луку мёртвым. Меч он так и не выпустил.';
+
 /**
  * Russian source strings for places, contracts and hunts. Keys come from stable game IDs; style and voices:
  * docs/wiki/world/writing.md and docs/wiki/world/literary-style.md.
@@ -54,6 +57,36 @@ export const contractsRu = {
   'contract.ci.m1.cellar-rescue.01.condition.release': 'у мельницы стоит банда',
   'contract.ci.m1.cellar-rescue.01.done': 'Демьян вернулся в Тихую Гать.',
 
+  'contract.ci.m1.man-by-road.01.title': 'Человек на обочине',
+  'contract.ci.m1.man-by-road.01.issuer': 'Агафья Сушина, травница',
+  'contract.ci.m1.man-by-road.01.brief':
+    'У поворота на Березняк лежит человек. То ли подвернул ногу, то ли хуже. Приведите его ко мне.',
+  'contract.ci.m1.man-by-road.01.step.find-sidor': 'Найти Сидора на дороге к Березняку',
+  'contract.ci.m1.man-by-road.01.step.walk-with-stops': 'Вести Сидора с остановками',
+  'contract.ci.m1.man-by-road.01.step.rest-with-sidor': 'Остановиться и дать Сидору передохнуть',
+  'contract.ci.m1.man-by-road.01.step.continue-after-rest': 'Продолжить путь после отдыха',
+  'contract.ci.m1.man-by-road.01.step.fetch-stretcher': 'Сначала принести носилки',
+  'contract.ci.m1.man-by-road.01.step.load-sidor-on-stretcher': 'Положить Сидора на носилки',
+  'contract.ci.m1.man-by-road.01.step.arrive-on-foot': 'Привести Сидора к Агафье',
+  'contract.ci.m1.man-by-road.01.step.arrive-on-stretcher': 'Доставить Сидора на носилках к Агафье',
+  'contract.ci.m1.man-by-road.01.step.deliver-on-foot-after-exile':
+    'Доставить Сидора живым в Березняк',
+  'contract.ci.m1.man-by-road.01.step.deliver-on-stretcher-after-exile':
+    'Доставить Сидора живым в Березняк на носилках',
+  'contract.ci.m1.man-by-road.01.finding.find-sidor':
+    'Это бродячий торговец Сидор. Нога распухла, идти может только с опорой. Свой короб с товаром не бросает.',
+  'contract.ci.m1.man-by-road.01.condition.continue-after-rest': 'Сидор ещё отдыхает.',
+  'contract.ci.m1.man-by-road.01.condition.arrive-on-foot':
+    'Агафью выслали; доставьте Сидора в Березняк без неё.',
+  'contract.ci.m1.man-by-road.01.condition.arrive-on-stretcher':
+    'Агафью выслали; доставьте Сидора в Березняк без неё.',
+  'contract.ci.m1.man-by-road.01.condition.deliver-on-foot-after-exile': 'Агафья ещё в Березняке.',
+  'contract.ci.m1.man-by-road.01.condition.deliver-on-stretcher-after-exile':
+    'Агафья ещё в Березняке.',
+  'contract.ci.m1.man-by-road.01.result.man-by-road.exile-delivery':
+    'Агафью выслали. Сидор жив и в Березняке; за доставку вам не заплатили.',
+  'contract.ci.m1.man-by-road.01.done': 'Сидор спит у печи, обняв короб.',
+
   'contract.ci.m1.lost-scout.01.title': 'Пропавший разведчик',
   'contract.ci.m1.lost-scout.01.issuer': 'Гордей Лапа из городской стражи',
   'contract.ci.m1.lost-scout.01.brief':
@@ -69,11 +102,15 @@ export const contractsRu = {
   'contract.ci.m1.mill-worker.01.brief':
     'Сенька пропал у Старой мельницы. Мы держали там рожь, чтобы её не забрали сборщики. Сенька её сторожил. Теперь и ржи нет, и его. Зерно ладно. Вы парня верните.',
   'contract.ci.m1.mill-worker.01.step.inspect-yard': 'Осмотреть двор мельницы',
+  'contract.ci.m1.mill-worker.01.step.inspect-yard-at-night': 'Осмотреть мельницу ночью',
   'contract.ci.m1.mill-worker.01.step.ask-keeper': 'Расспросить Фрола Звонаря в Тихой Гати',
   'contract.ci.m1.mill-worker.01.step.release': 'Вызволить Сеньку из мельницы',
   'contract.ci.m1.mill-worker.01.step.deliver': 'Привести Сеньку в Северный Двор',
   'contract.ci.m1.mill-worker.01.finding.inspect-yard':
     'Колея гружёной телеги и рассыпанная рожь. Грузили не в одни руки.',
+  'contract.ci.m1.mill-worker.01.finding.inspect-yard-at-night': 'У мельницы бродит зверь.',
+  'contract.ci.m1.mill-worker.01.condition.inspect-yard-at-night':
+    'осмотреть можно только ночью, пока зверь у мельницы',
   'contract.ci.m1.mill-worker.01.finding.ask-keeper':
     'Фрол видел ночью: что-то большое, на четырёх, гнало человека к мельнице.',
   'contract.ci.m1.mill-worker.01.finding.release':
@@ -81,23 +118,285 @@ export const contractsRu = {
   'contract.ci.m1.mill-worker.01.condition.release': 'зверь у мельницы ещё жив',
   'contract.ci.m1.mill-worker.01.done': 'Сенька вернулся в Северный Двор.',
 
+  'contract.ci.m1.voice-under-boards.01.title': 'Голос из-под пола',
+  'contract.ci.m1.voice-under-boards.01.issuer': 'Василиса, жена Остапа',
+  'contract.ci.m1.voice-under-boards.01.brief':
+    'Муж пошёл на старую мельницу за железом с колеса. Отвечает из-под пола, выбраться не может. Вытащите его.',
+  'contract.ci.m1.voice-under-boards.01.step.inspect-cellar': 'Осмотреть обгоревший пол мельницы',
+  'contract.ci.m1.voice-under-boards.01.step.inspect-tracks': 'Осмотреть след у спуска',
+  'contract.ci.m1.voice-under-boards.01.step.buy-descent-kit': 'Купить комплект для тихого спуска',
+  'contract.ci.m1.voice-under-boards.01.step.release-ostap': 'Убить зверя и вытащить Остапа',
+  'contract.ci.m1.voice-under-boards.01.step.release-ostap-quiet':
+    'Подпереть балку и спуститься тихо',
+  'contract.ci.m1.voice-under-boards.01.step.deliver-ostap':
+    'Привести Остапа к Василисе в Тихую Гать',
+  'contract.ci.m1.voice-under-boards.01.result.voice-under-boards.cellar':
+    'Под обгоревшим полом мельницы погреб. Балка придавила Остапу ногу.',
+  'contract.ci.m1.voice-under-boards.01.result.voice-under-boards.tracks':
+    'У спуска свежий след: большой, на четырёх лапах.',
+  'contract.ci.m1.voice-under-boards.01.result.voice-under-boards.kit-purchased':
+    'Отряд купил в Тихой Гати фонарь, верёвку и доски для подпорок. За комплект отдали 15 крон.',
+  'contract.ci.m1.voice-under-boards.01.result.voice-under-boards.quiet-release':
+    'На свету Остап первым делом оглядывается на мельницу. — А железо? — Железо там и осталось, — отвечает Василиса.',
+  'contract.ci.m1.voice-under-boards.01.result.voice-under-boards.delivery':
+    'Василиса усаживает Остапа на лавку и только потом бьёт его ладонью по спине, раз и другой. — Потом расскажешь, где был.',
+  'contract.ci.m1.voice-under-boards.01.condition.release-ostap': 'зверь у мельницы ещё жив',
+  'contract.ci.m1.voice-under-boards.01.condition.release-ostap-quiet':
+    'у отряда нет оплаченного комплекта для спуска',
+  'contract.ci.m1.voice-under-boards.01.condition.buy-descent-kit':
+    'комплектов больше нет в запасе',
+  'contract.ci.m1.voice-under-boards.01.done': 'Остап вернулся к Василисе в Тихую Гать.',
+
+  'contract.ci.m1.light-sack.01.title': 'Мешок легче накладной',
+  'contract.ci.m1.light-sack.01.issuer': 'Нил Безмен, городской кладовщик',
+  'contract.ci.m1.light-sack.01.brief':
+    'Каждый мешок ржи из Северного Двора на городских весах на два кило легче, чем в накладной. Узнайте почему.',
+  'contract.ci.m1.light-sack.01.step.inspect-granary': 'Осмотреть амбар Северного Двора',
+  'contract.ci.m1.light-sack.01.step.ask-gate': 'Расспросить стражу у городских ворот',
+  'contract.ci.m1.light-sack.01.step.report': 'Показать Нилу найденные улики',
+  'contract.ci.m1.light-sack.01.done': 'Нил переписал накладную по найденным уликам.',
+  'contract.ci.m1.light-sack.01.result.light-sack.measure-clue':
+    'В Северном Дворе зерно меряют старым ведром с вмятиной на боку.',
+  'contract.ci.m1.light-sack.01.result.light-sack.dry-grain-clue': 'Зерно сухое и шуршит.',
+  'contract.ci.m1.light-sack.01.result.light-sack.wet-sacks-clue':
+    'Телега пришла под дождём, мешки были мокрыми.',
+  'contract.ci.m1.light-sack.01.result.light-sack.measure-result':
+    'Нил смеётся так, что приходится утирать глаза рукавом. — Мятым ведром! Ладно, перепишу накладную.',
+  'contract.ci.m1.light-sack.01.result.light-sack.damp-rye-result':
+    'Нил растирает зерно между пальцами и нюхает. — Усушка, — говорит он. — Так сборщику и запишу. Это слово он знает.',
+
+  'contract.ci.m1.two-receipts.01.title': 'Чужая расписка',
+  'contract.ci.m1.two-receipts.01.issuer': 'Тихон Бортник, староста Березняка',
+  'contract.ci.m1.two-receipts.01.brief':
+    'Мы отдали сборщику Полесского герцогства шесть мешков налога, у меня есть расписка. А он говорит, что ничего не получал. Узнайте, кто врёт.',
+  'contract.ci.m1.two-receipts.01.step.inspect-receipt': 'Проверить печать на расписке',
+  'contract.ci.m1.two-receipts.01.step.ask-ledger': 'Сверить книгу сборщика в Каменном Броде',
+  'contract.ci.m1.two-receipts.01.step.ask-gordey': 'Расспросить Гордея Лапу о бляхе',
+  'contract.ci.m1.two-receipts.01.step.report-tikhon': 'Рассказать только Тихону',
+  'contract.ci.m1.two-receipts.01.step.report-both': 'Рассказать и Тихону, и сборщику',
+  'contract.ci.m1.two-receipts.01.done':
+    'Тихон знает установленную цепочку. Требование сборщика остаётся.',
+  'contract.ci.m1.two-receipts.01.result.two-receipts.smudged-seal':
+    'Печать на расписке смазана, букв не разобрать.',
+  'contract.ci.m1.two-receipts.01.result.two-receipts.empty-ledger':
+    'Березняк в этом году не платил. В книге пусто.',
+  'contract.ci.m1.two-receipts.01.result.two-receipts.stolen-badge':
+    'Бляху с отбитым краем люди Обуха забрали у сборщика, которого ограбили осенью.',
+  'contract.ci.m1.two-receipts.01.result.two-receipts.tikhon-only':
+    'Тихон разглаживает расписку на колене, будто от этого она станет настоящей. — Значит, рожь у Обуха. А платить опять нам.',
+  'contract.ci.m1.two-receipts.01.result.two-receipts.tikhon-and-collector':
+    'Сборщик слушает про Обуха, не поднимая головы от книги. — Это ваше дело. Шесть мешков — до первого снега.',
+
+  'contract.ci.m1.empty-watch-record.01.title': 'Обход, которого не было',
+  'contract.ci.m1.empty-watch-record.01.issuer': 'Евсей Пыжов, писарь при доске объявлений',
+  'contract.ci.m1.empty-watch-record.01.brief':
+    'Из городского амбара за три ночи пропали четыре мешка ржи. В журнале караула все три ночи обход. Узнайте, куда делась рожь. — Запись аккуратная. Почерк караульного Прокопа Сенцова. — А сторож на мосту? — Говорит, чужих не видел. Сторож пьёт, но ночью не спит.',
+  'contract.ci.m1.empty-watch-record.01.step.read-watch-log': 'Сверить журнал караула',
+  'contract.ci.m1.empty-watch-record.01.step.ask-bridge-watchman': 'Расспросить сторожа на мосту',
+  'contract.ci.m1.empty-watch-record.01.step.find-camp': 'Осмотреть шалаши под мостом',
+  'contract.ci.m1.empty-watch-record.01.step.inspect-sack': 'Осмотреть пустой мешок',
+  'contract.ci.m1.empty-watch-record.01.step.ask-prokop': 'Расспросить Прокопа Сенцова',
+  'contract.ci.m1.empty-watch-record.01.step.hand-sack-to-evsey': 'Отдать мешок Евсею',
+  'contract.ci.m1.empty-watch-record.01.step.throw-sack-in-river': 'Бросить мешок в реку',
+  'contract.ci.m1.empty-watch-record.01.done': 'Евсей знает, чем кончился обход.',
+  'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.watch-log':
+    'Запись аккуратная. Почерк караульного Прокопа Сенцова.',
+  'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.bridge-witness':
+    'Чужих не было. Прокоп ходил, так он по службе.',
+  'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.refugee-camp':
+    'Под мостом шалаши. В них живут семь семей с того берега, из Полесского герцогства.',
+  'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.city-marked-sack':
+    'У шалашей лежит пустой мешок с городским клеймом.',
+  'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.prokop-confession':
+    'Прокоп признаётся: «Три ночи носил им рожь. Четыре мешка. Обход не ходил — не успевал. Скажете Евсею — меня посадят под замок, а их выгонят за реку. Решайте сами».',
+  'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.sack-handed-over':
+    'Евсей кладёт мешок на стол, разглаживает клеймо ладонью и долго, красиво выводит в книге имя Прокопа. — Распишитесь вот тут.',
+  'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.proof-destroyed-immediate':
+    'Мешок не сразу идёт ко дну: сначала его несёт, раздутый, к опорам моста. — Ничего? — Евсей вздыхает и закрывает книгу. — Значит, деньги остаются в казне.',
+  'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.old-ford-revealed':
+    'Через несколько дней Прокоп сам находит вас у моста. — Беженцы с того берега ходят старым бродом у ив. Там никто не сторожит. Говорит и уходит, не дожидаясь ответа.',
+  'contract.ci.m1.empty-watch-record.01.world.camp-removed':
+    'Через два дня под мостом остаются только чёрные круги от костров.',
+  'contract.ci.m1.empty-watch-record.01.world.camp-present':
+    'Под мостом шалаши. В них живут семь семей с того берега, из Полесского герцогства.',
+  'contract.ci.m1.empty-watch-record.01.world.watchman-in-custody': 'Прокопа посадили под замок.',
+  'contract.ci.m1.empty-watch-record.01.world.watchman-on-duty': 'Прокоп остаётся на службе.',
+  'contract.ci.m1.empty-watch-record.01.report.handed-over':
+    'Мешок отдали Евсею. Прокоп под замком.',
+  'contract.ci.m1.empty-watch-record.01.report.proof-destroyed':
+    'Мешок бросили в реку. Деньги остались в казне, шалаши стоят.',
+  'contract.ci.m1.empty-watch-record.01.report.camp-removed': 'Шалаши убрали через два дня.',
+  'contract.ci.m1.empty-watch-record.01.report.old-ford-revealed':
+    'Через несколько дней Прокоп рассказал о старом броде у ив.',
+
+  'contract.ci.m1.tracks-over-tracks.01.title': 'Свежие следы на дороге',
+  'contract.ci.m1.tracks-over-tracks.01.issuer': 'Гордей Лапа, командир городской стражи',
+  'contract.ci.m1.tracks-over-tracks.01.brief':
+    'На дороге рядом со старыми следами банды Обуха появились свежие. Это наши косари или снова бандиты? Косари ждут ответа.',
+  'contract.ci.m1.tracks-over-tracks.01.step.follow-mowers': 'Осмотреть свежие следы на лугу',
+  'contract.ci.m1.tracks-over-tracks.01.step.inspect-old-stand': 'Проверить старую стоянку у брода',
+  'contract.ci.m1.tracks-over-tracks.01.step.report-tracks': 'Доложить Гордею о свежих следах',
+  'contract.ci.m1.tracks-over-tracks.01.step.report-no-findings':
+    'Доложить Гордею, что следов не нашли',
+  'contract.ci.m1.tracks-over-tracks.01.done': 'Гордей решил, пускать ли косарей на луг.',
+  'contract.ci.m1.tracks-over-tracks.01.result.tracks-over-tracks.kosars-fresh-traces':
+    'На краю луга скошена полоса на пробу. Трава ещё не завяла.',
+  'contract.ci.m1.tracks-over-tracks.01.result.tracks-over-tracks.bandits-fresh-traces':
+    'Поверх следов лаптей отпечатались вчерашние подкованные сапоги, как в старых следах банды.',
+  'contract.ci.m1.tracks-over-tracks.01.result.tracks-over-tracks.old-stand':
+    'Стоянка у брода старая, зола холодная.',
+  'contract.ci.m1.tracks-over-tracks.01.result.tracks-over-tracks.kosars-report':
+    'Гордей тут же посылает за старшим косарём. — Свои это. Завтра выходите.',
+  'contract.ci.m1.tracks-over-tracks.01.result.tracks-over-tracks.bandits-report':
+    'Гордей долго молчит. — Косарей держу дома. Вы кому-нибудь ещё сказали?',
+  'contract.ci.m1.tracks-over-tracks.01.result.tracks-over-tracks.no-findings':
+    '— Никого не встретили — это про вас, а не про дорогу, — говорит Гордей.',
+
+  'contract.ci.m1.not-one-pack.01.title': 'Вожак с рваным ухом',
+  'contract.ci.m1.not-one-pack.01.brief':
+    'Волки опять ходят к моему пастбищу. Это не та стая, что у Тихона: у вожака рваное ухо. Убейте их.',
+
+  'contract.ci.m1.foul-well.01.title': 'Грязный колодец',
+  'contract.ci.m1.foul-well.01.issuer': 'Отец Никон, священник часовни',
+  'contract.ci.m1.foul-well.01.brief':
+    'В Березняке трое заболели после воды из колодца. Травница что-то шепчет над водой. Узнайте, что она туда подсыпает.\n\n— Шепчет над ведром и крестится не по-нашему. Я сам видел.\n— Думаете, яд?\n— Не знаю, как это у них называется. Узнайте.',
+  'contract.ci.m1.foul-well.01.step.inspect-well': 'Осмотреть колодец и воду',
+  'contract.ci.m1.foul-well.01.step.ask-aghafya': 'Расспросить Агафью Сушину',
+  'contract.ci.m1.foul-well.01.step.search-ravine': 'Осмотреть овраг над родником',
+  'contract.ci.m1.foul-well.01.step.ask-frol': 'Расспросить Фрола Звонаря',
+  'contract.ci.m1.foul-well.01.step.tell-nikon-about-ravine': 'Рассказать Никону про овраг',
+  'contract.ci.m1.foul-well.01.step.name-aghafya': 'Назвать Никону Агафью',
+  'contract.ci.m1.foul-well.01.done': 'Никон знает, кого вы сочли виновным в болезни людей.',
+  'contract.ci.m1.foul-well.01.result.foul-well.well':
+    'У воды сладковатый запах. Выше родника, в овраге, просела земля.',
+  'contract.ci.m1.foul-well.01.result.foul-well.aghafya':
+    '«Шепчу, да. Так бабушка шептала. От шёпота вода не портится».',
+  'contract.ci.m1.foul-well.01.result.foul-well.graves':
+    'В овраге кости и обрывки солдатских курток. Закопаны неглубоко.',
+  'contract.ci.m1.foul-well.01.result.foul-well.frol':
+    '«Мы их туда и носили после битвы. Отец Никон сказал, что земля там освящена».',
+  'contract.ci.m1.foul-well.01.result.foul-well.truth-ending':
+    'Отец Никон выслушивает вас до конца и только потом снимает ладонь с книги.\n\n— Вы на мёртвых наговариваете. Платить не за что.\n\nС тех пор в часовне за перевязку ваших людей просят вдвое. Агафья уже договаривается с мужиками: новый колодец будут копать у её огорода.\n\n— Подальше от святой земли, — говорит она.',
+  'contract.ci.m1.foul-well.01.result.foul-well.accusation-ending':
+    'Никон отсчитывает деньги медленно, по одной монете.\n\n— Так я и думал. Ступайте с богом.',
+  'contract.ci.m1.foul-well.01.report.truth': 'Вы рассказали Никону об овраге. Выплаты нет.',
+  'contract.ci.m1.foul-well.01.report.accusation':
+    'Никон заплатил за имя Агафьи; травница изгнана.',
+  'contract.ci.m1.foul-well.01.world.herbalist-stays': 'Агафья Сушина остаётся в Березняке.',
+  'contract.ci.m1.foul-well.01.world.herbalist-exiled':
+    'Дверь сарая, где Агафья сушила травы, заколочена крест-накрест. Пучки тысячелистника так и висят под крышей.',
+  'contract.ci.m1.foul-well.01.world.care-price-doubled':
+    'В часовне за перевязку теперь просят вдвое.',
+  'contract.ci.m1.foul-well.01.world.care-price-normal': 'Цена перевязки в часовне не изменилась.',
+  'contract.ci.m1.foul-well.01.world.herbs-available': 'У торговца по-прежнему есть травы Агафьи.',
+  'contract.ci.m1.foul-well.01.world.herbs-removed': 'Травы Агафьи сняли с продажи.',
+  'contract.ci.m1.foul-well.01.report.truth-reported':
+    'Вы рассказали отцу Никону про овраг. Он не заплатил. В часовне перевязки теперь стоят вдвое дороже.',
+  'contract.ci.m1.foul-well.01.report.aghafya-accused': 'Никон заплатил за имя Агафьи.',
+  'contract.ci.m1.foul-well.01.report.herbalist-exiled':
+    'Через неделю дверь сарая Агафьи заколотили. Её травы сняли с продажи.',
+
+  'contract.ci.m1.dragged-sack.01.title': 'Мешок у дороги',
+  'contract.ci.m1.dragged-sack.01.issuer': 'Ерёма из Северного Двора, ездит с телегой в город',
+  'contract.ci.m1.dragged-sack.01.brief':
+    'С телеги пропал мешок муки. Найдите и верните его мне в Северный Двор в течение дня после принятия поручения.',
+  'contract.ci.m1.dragged-sack.01.step.trace-flour': 'Проследить полосу муки',
+  'contract.ci.m1.dragged-sack.01.step.find-boys': 'Осмотреть ивы у развилки',
+  'contract.ci.m1.dragged-sack.01.step.leave-flour': 'Оставить мальчишкам по шапке муки',
+  'contract.ci.m1.dragged-sack.01.step.return-full-sack': 'Вернуть мешок Ерёме',
+  'contract.ci.m1.dragged-sack.01.step.return-short-sack': 'Вернуть мешок Ерёме',
+  'contract.ci.m1.dragged-sack.01.step.return-cargo-after-withdrawal':
+    'Вернуть мешок заказчику без выплаты',
+  'contract.ci.m1.dragged-sack.01.done': 'Ерёма снова повёз муку в город.',
+  'contract.ci.m1.dragged-sack.01.result.dragged-sack.flour-trail':
+    'Из угла мешка сыпалась мука: белая полоса тянется от города и обрывается на развилке у ив. Колесо прыгает на корнях; на земле осталось белое пятно. От него к ивам мешок волокли по траве. Рядом две пары детских следов.',
+  'contract.ci.m1.dragged-sack.01.result.dragged-sack.boys-found':
+    'В ивах двое мальчишек, белые от муки, насыпают её в шапки. — Он сам упал, — говорит старший. — Значит, ничей.',
+  'contract.ci.m1.dragged-sack.01.result.dragged-sack.flour-shared':
+    'Младший провожает вас до развилки и уже там говорит: — А дядька ваш спал. Лошадь сама его везла, мы видели.',
+  'contract.ci.m1.dragged-sack.01.result.dragged-sack.returned-full':
+    'Старший молча вытряхивает свою шапку обратно в мешок. Ерёма находит дыру в углу и долго на неё смотрит. — Мыши, — говорит он. — Так старосте и скажу.',
+  'contract.ci.m1.dragged-sack.01.result.dragged-sack.returned-short':
+    'Ерёма отдаёт деньги и не торгуется.',
+  'contract.ci.m1.dragged-sack.01.result.dragged-sack.returned-after-withdrawal':
+    'Ерёма забирает мешок. Платить он не будет: вы отказались от поручения.',
+  'contract.ci.m1.dragged-sack.01.world.grain-full': 'В амбар вернули целый мешок муки.',
+  'contract.ci.m1.dragged-sack.01.world.grain-short':
+    'В амбар вернули не всю муку: мальчишкам оставили по шапке.',
+  'contract.ci.m1.dragged-sack.01.world.yerema-slept':
+    'Вы знаете: Ерёма заснул на телеге. Лошадь сама довезла его домой.',
+  'contract.ci.m1.dragged-sack.01.cargo.dragged-sack.01': 'мешок с мукой',
+  'contract.ci.m1.stretcher-and-sword.01.title': 'Девочка в синем платке',
+  'contract.ci.m1.stretcher-and-sword.01.issuer': 'Пелагея',
+  'contract.ci.m1.stretcher-and-sword.01.brief':
+    'Настя, ей семь лет, ушла за хворостом к броду и третий день не возвращается. Найдите её.\n\n— Мы звали её до темноты. Никто не ответил.\n— Как её узнать?\n— На ней мой синий платок. Такого больше ни у кого нет.\n\nКондрат: — Верните девочку. Заплачу я и запишу Пелагее в долг.',
+  'contract.ci.m1.stretcher-and-sword.01.step.search-road': 'Обыскать дорогу к броду',
+  'contract.ci.m1.stretcher-and-sword.01.step.carry-both': 'Нести обоих',
+  'contract.ci.m1.stretcher-and-sword.01.step.pick-up-nastya': 'Поднять Настю на носилки',
+  'contract.ci.m1.stretcher-and-sword.01.step.take-only-nastya': 'Взять только Настю',
+  'contract.ci.m1.stretcher-and-sword.01.step.deliver-nastya': 'Передать Настю Пелагее',
+  'contract.ci.m1.stretcher-and-sword.01.step.deliver-luka': 'Передать Луку Кондрату',
+  'contract.ci.m1.stretcher-and-sword.01.step.deliver-only-nastya': 'Передать Настю Пелагее',
+  'contract.ci.m1.stretcher-and-sword.01.step.inspect-return-road': 'Осмотреть дорогу у брода',
+  'contract.ci.m1.stretcher-and-sword.01.step.inspect-luka-at-camp': 'Оглядеться у костра',
+  'contract.ci.m1.stretcher-and-sword.01.done': 'Пелагея забрала Настю и записала помощь в долг.',
+  'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.child-and-luka-found':
+    'На дороге к броду раненый ополченец из Полесского герцогства несёт девочку в синем платке. У Насти жар, она почти не открывает глаза. Раненый называет себя Лукой.\n\n— Я нёс её к людям. Дальше идти не могу.\n— В деревню мне нельзя, там повесят. Возьмите её.',
+  'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.carry-both':
+    'Вы укладываете Луку на носилки.',
+  'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.nastya-recovered':
+    'Настя теперь на носилках. Отнесите обоих в Северный Двор.',
+  'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.take-only-nastya':
+    'Вы берёте Настю на руки. Лука остаётся у брода.',
+  'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.nastya-delivered':
+    'Пелагея забирает Настю и только потом замечает чужака на носилках. — А это кто?',
+  'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.both-delivered':
+    'Кондрат отсчитывает вам деньги и записывает выплату в долг Пелагее.',
+  'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.luka-recruit-offer':
+    'Через несколько дней Лука садится к вашему костру, не спрашивая, и кладёт меч на землю рукоятью к вам. — Домой мне дороги нет. А вам, я смотрю, люди нужны. Ест он молча и быстро, как едят в отряде.',
+  'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.only-nastya-delivered':
+    'Пелагея прижимает дочь к себе и никак не может развязать на ней свой синий платок. — Живая, — повторяет она. — Живая.',
+  'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.luka-death-observed':
+    lukaDeathObserved,
+  'contract.ci.m1.stretcher-and-sword.01.report.luka-rescued':
+    'Пелагея забирает Настю и замечает чужака на носилках.',
+  'contract.ci.m1.stretcher-and-sword.01.report.nastya-only':
+    'Пелагея прижимает дочь к себе и никак не может развязать на ней синий платок. — Живая, — повторяет она. — Живая.',
+  'contract.ci.m1.stretcher-and-sword.01.report.luka-death-observed': lukaDeathObserved,
+  'contract.ci.m1.stretcher-and-sword.01.report.luka-recruit-offer':
+    'Через несколько дней Лука садится к вашему костру, не спрашивая, и кладёт меч на землю рукоятью к вам. — Домой мне дороги нет. А вам, я смотрю, люди нужны.',
+
   'contract.ci.m1.raider-standard.01.title': 'Знамя Харитона Обуха',
   'contract.ci.m1.raider-standard.01.brief':
     'У мельницы стоит банда Харитона Обуха под обрезанным житным знаменем. Принесите знамя. Головы не надо — знамя.',
   'contract.ci.m1.wolf-trail.01.title': 'Волчья тропа',
   'contract.ci.m1.wolf-trail.01.brief':
-    'После сечи волки людей не боятся: наелись у брода. Вчера зарезали стельную корову. Принесите шкуру вожака, чтобы все видели.',
+    'После сражения у брода волки людей не боятся: наелись у брода. Вчера зарезали стельную корову. Принесите шкуру вожака, чтобы все видели.',
   'contract.ci.m1.mill-beast.01.title': 'Ночной зверь у мельницы',
   'contract.ci.m1.mill-beast.01.brief':
-    'После сечи оно и пришло. Раньше у мельницы только совы были. Там много закопано, неглубоко. Убейте его и принесите коготь.',
+    'После сражения у брода оно и пришло. Раньше у мельницы только совы были. Там много закопано, неглубоко. Убейте его и принесите коготь.',
+  'contract.ci.m1.whose-wolves.01.title': 'Чьи волки',
+  'contract.ci.m1.whose-wolves.01.brief':
+    'У дороги на Тихую Гать волки задрали двух наших молодых овец. Стая живёт там с осени. Убейте её.',
+  'contract.ci.m1.whose-wolves.01.report.pack-killed': 'Кондрат заплатил за волчьи шкуры.',
+  'contract.ci.m1.whose-wolves.01.report.pack-spared':
+    'Вы рассказали Кондрату про Ефима. За волков он не заплатил.',
+  'contract.ci.m1.whose-wolves.01.report.raid':
+    'Через неделю над Тихой Гатью всю ночь звонил колокол. Утром на мостках нашли следы подкованных сапог.',
 
   'npc.city-watch-contact.kamenny-brod.01': 'Гордей Лапа, десятник стражи',
+  'npc.kondrat-ovsyanik.severny-dvor.01': 'Кондрат Овсяник, староста Северного Двора',
   'npc.woodland-village-caller.bereznyak.01': 'Тихон Бортник, староста Березняка',
+  'npc.woodland-village-caller.savva-krivonos.01': 'Савва Кривонос, сосед Тихона Бортника',
   'npc.local-warning-keeper.tikhaya-gat.01': 'Фрол Звонарь, смотритель Тихой Гати',
 
   'person.cellar-captive.01': 'Демьян Перевозчик',
+  'person.sidor': 'Сидор',
+  'person.luka.01': 'Лука',
+  'person.nastya.01': 'Настя',
   'person.lost-scout.01': 'Ивашка Рябой, ранен',
   'person.mill-worker.01': 'Сенька',
+  'person.ostap': 'Остап',
 } as const;
 
 /** Additional scenes authored in Russian for the campaign. */

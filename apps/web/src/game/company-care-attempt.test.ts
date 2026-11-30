@@ -14,6 +14,7 @@ const request = {
     characterId: 'patient',
     conditionId: 'wound-instance',
     providerId: 'doctor',
+    mode: 'MATERIAL' as const,
     resourceItemId: 'medical-unit',
   },
 };

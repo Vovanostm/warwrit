@@ -24,7 +24,10 @@ const board: OrdinaryContractBoardDto = {
       completedByYou: false,
       canAccept: false,
       canHelp: false,
+      canWithdraw: true,
+      canReturnCargo: false,
       yourCustody: [],
+      yourCargo: [],
       steps: [
         {
           stepId: 'inspect-bank',

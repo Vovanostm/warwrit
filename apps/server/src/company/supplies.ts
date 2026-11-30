@@ -1,14 +1,18 @@
-import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import {
   SUPPLY_SHOPS,
   SUPPLY_PRICE_Q,
   SUPPLY_INITIAL_RATIONS,
+  HERBALIST_INITIAL_MEDICAL_UNITS,
+  MEDICAL_UNIT_PRICE_Q,
   supplySpendableCashQ,
 } from '@warwrit/game-core';
 import type { Kysely, Transaction } from 'kysely';
+import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
 import type { SupplyShopDto } from '@warwrit/protocol';
 import { lockCompanyAggregate } from './repository.js';
+import { readWorldClock } from '../world/clock.js';
+import { foulWellHerbalistRemoved, readFoulWellOutcome } from '../contracts/foul-well-state.js';
 
 export async function readSupplyShop(
   database: Kysely<DatabaseSchema>,
@@ -25,6 +29,8 @@ export async function readSupplyShop(
       site_id: siteId,
       revision: '0',
       rations: SUPPLY_INITIAL_RATIONS,
+      herbalist_medical_units: siteId === 'bereznyak' ? HERBALIST_INITIAL_MEDICAL_UNITS : 0,
+      chapel_cash_q: '0',
       cash_q: '0',
     })
     .onConflict((conflict) => conflict.columns(['world_id', 'site_id']).doNothing())
@@ -38,11 +44,16 @@ export async function readSupplyShop(
   return database.transaction().execute(async (transaction) => {
     const company = await lockCompanyAggregate(transaction, worldId, companyId);
     if (!company) return undefined;
+    const clock = await readWorldClock(transaction, worldId);
+    const outcome = await readFoulWellOutcome(transaction, worldId);
     const carriedPurse = await readCarriedSupplyPurse(transaction, worldId, companyId, accountId);
+    const stockRemoved = foulWellHerbalistRemoved(outcome, clock.tick);
     return {
       siteId,
       revision: String(row.revision),
       rations: row.rations,
+      herbalistMedicalUnits: stockRemoved ? 0 : row.herbalist_medical_units,
+      medicalUnitPriceQ: MEDICAL_UNIT_PRICE_Q,
       rationPriceQ: SUPPLY_PRICE_Q,
       availableCashQ: supplySpendableCashQ(company.economy, siteId, carriedPurse),
     };
@@ -68,27 +79,7 @@ export async function readCarriedSupplyPurse(
   return validatedCarriedPurse(opening?.evidence, worldId, companyId);
 }
 
-function validatedCarriedPurse(value: unknown, worldId: string, companyId: string) {
-  const evidence = value as
-    | {
-        readonly id?: string;
-        readonly partyId?: string;
-        readonly worldId?: string;
-        readonly companyId?: string;
-      }
-    | undefined;
-  if (!evidence) return undefined;
-  if (evidence.worldId !== worldId) return undefined;
-  if (evidence.companyId !== companyId) return undefined;
-  return carriedPurseIdentity(evidence);
-}
-
-function carriedPurseIdentity(evidence: { readonly id?: string; readonly partyId?: string }) {
-  if (typeof evidence.id !== 'string' || typeof evidence.partyId !== 'string') return undefined;
-  return { walletId: `${evidence.id}:company-purse`, partyId: evidence.partyId };
-}
-
-/** The opening attests this exact field purse, as for ordinary supply purchases. */
+/** Relocate only the opening-attested company purse that still backs the local pool. */
 export function locateCarriedCompanyPurse(
   state: CompanyCombatAggregateState,
   carriedPurse: { readonly walletId: string; readonly partyId: string } | undefined,
@@ -116,4 +107,24 @@ export function locateCarriedCompanyPurse(
       },
     },
   };
+}
+
+function validatedCarriedPurse(value: unknown, worldId: string, companyId: string) {
+  const evidence = value as
+    | {
+        readonly id?: string;
+        readonly partyId?: string;
+        readonly worldId?: string;
+        readonly companyId?: string;
+      }
+    | undefined;
+  if (!evidence) return undefined;
+  if (evidence.worldId !== worldId) return undefined;
+  if (evidence.companyId !== companyId) return undefined;
+  return carriedPurseIdentity(evidence);
+}
+
+function carriedPurseIdentity(evidence: { readonly id?: string; readonly partyId?: string }) {
+  if (typeof evidence.id !== 'string' || typeof evidence.partyId !== 'string') return undefined;
+  return { walletId: `${evidence.id}:company-purse`, partyId: evidence.partyId };
 }
