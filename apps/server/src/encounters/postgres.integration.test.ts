@@ -1576,7 +1576,7 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
   );
 
   it.skipIf(connectionString === undefined)(
-    'returns private incomplete-weapon-pair detail without consuming the completing JOIN',
+    'refuses an incomplete hand loadout without consuming the completing JOIN',
     async () => {
       const database = databases[0];
       if (database === undefined) throw new Error('database missing');
@@ -1678,8 +1678,7 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
         expect(rejected.statusCode).toBe(409);
         expect(rejected.json()).toMatchObject({
           ok: false,
-          code: 'INCOMPATIBLE_ACTIVITY',
-          reason: 'INCOMPLETE_WEAPON_PAIR',
+          code: 'INCOMPLETE_LOADOUT',
         });
         const afterRejection = await database.transaction().execute(async (transaction) => {
           const contract = await transaction
@@ -3631,17 +3630,20 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           'units',
           'motion',
           'eventLog',
+          'sides',
+          'parties',
         ];
         expect(Object.keys(roomProjection).sort()).toEqual(allowedPublicRoomFields.toSorted());
         for (const privateField of [
           'setup',
           'seed',
-          'sides',
           'controllableUnitIds',
           'selfAfk',
           'resumeRequestedAfterEpoch',
         ])
           expect(roomProjection).not.toHaveProperty(privateField);
+        expect(room.state.sides).toBe('');
+        expect(room.state.parties).toBe('');
         const stateResult = await sql<{
           readonly setup: combat.BattleSetupV2;
           readonly state: combat.BattleState;
@@ -5678,7 +5680,7 @@ it.skipIf(connectionString === undefined)(
   'recovers a terminal encounter after a durable leadership choice',
   async () => {
     const database = databases[0]!;
-    let identityIndex = 1000;
+    let identityIndex = 2000;
     const scenario = await seedFirstHuntJoinScenario(
       database,
       false,
