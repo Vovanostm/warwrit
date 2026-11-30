@@ -94,7 +94,7 @@ function aiWakeAdmissionAuthority(
         where participant.encounter_id = ${encounterId}
           and participant.admission_source <> 'fixture'
       )) or
-    (${controllerSource} = 'world_hostile' and ${schemaVersion} = 2 and
+    (${controllerSource} = 'world_hostile' and ${schemaVersion} in (2, 3) and
       exists (
         select 1 from encounter_admissions as admission
         where admission.encounter_id = ${encounterId}
@@ -137,9 +137,7 @@ export async function readVerifiedEncounterEvents(
       (encounter.schema_version === 1 &&
         encounter.setup.schemaVersion === combat.COMBAT_SCHEMA_VERSION &&
         encounter.setup.rulesetId === combat.M0_COMBAT_RULESET_ID);
-    const companyBindingEncounter =
-      encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION &&
-      isPersistentEncounterSetup(encounter.setup);
+    const companyBindingEncounter = isCompanyEncounter(encounter);
     if (
       (!fixtureEncounter && !companyBindingEncounter) ||
       encounter.setup.battleId !== encounter.id ||
@@ -304,7 +302,7 @@ export async function readVerifiedEncounterEvents(
       if (
         !sandbox &&
         row.source_kind === 'account' &&
-        encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION &&
+        isCompanyEncounter(encounter) &&
         (row.activation_policy_id !== row.command.activationId ||
           row.campaign_tick === null ||
           !/^(0|[1-9][0-9]*)$/u.test(row.campaign_tick))
@@ -312,7 +310,7 @@ export async function readVerifiedEncounterEvents(
         return false;
       if (
         row.source_kind === 'system_ai' &&
-        encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION &&
+        isCompanyEncounter(encounter) &&
         (row.campaign_tick === null || !/^(0|[1-9][0-9]*)$/u.test(row.campaign_tick))
       )
         return false;
@@ -673,7 +671,7 @@ async function persistTransition(
         : await controllerFor(transaction, encounter.id, nextActor);
     if (nextController === undefined) {
       aiWakeAt = null;
-      if (encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION) {
+      if (isCompanyEncounter(encounter)) {
         const participantResult = await sql<ParticipantRow & { readonly account_id: string }>`
           select account_id, side_id, unit_ids, admission_source, afk,
             resume_requested_after_epoch
@@ -801,11 +799,7 @@ async function persistTransition(
       })
       .execute();
   }
-  if (
-    !sandbox &&
-    result.state.status === 'resolved' &&
-    encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION
-  ) {
+  if (!sandbox && result.state.status === 'resolved' && isCompanyEncounter(encounter)) {
     await transaction
       .updateTable('encounter_admissions')
       .set({ terminal_revision: result.state.revision })
@@ -976,8 +970,7 @@ export async function executeEncounterCommand(
       return rejected('CONFLICT');
     const fixtureEncounter = sandbox || encounter.schema_version === FIXTURE_SCHEMA_VERSION;
     const companyBindingEncounter =
-      encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION &&
-      admitted.admission_source === 'company_binding';
+      isCompanyEncounter(encounter) && admitted.admission_source === 'company_binding';
     if (
       (!fixtureEncounter && (!companyBindingEncounter || !activeCompanyBinding)) ||
       (fixtureEncounter && admitted.admission_source !== 'fixture') ||
@@ -1102,7 +1095,7 @@ export async function requestEncounterResume(
     const encounter = encounterResult.rows[0];
     if (
       encounter === undefined ||
-      encounter.schema_version !== combat.COMBAT_V2_SCHEMA_VERSION ||
+      !isCompanyEncounter(encounter) ||
       encounter.status !== 'active' ||
       encounter.activation_id === null ||
       !(await replayMatches(transaction, encounter))
@@ -1224,9 +1217,7 @@ export async function executeEncounterAiWake(
       encounter.setup.rulesetId === combat.M0_COMBAT_RULESET_ID &&
       controller?.admission_source === 'fixture';
     const worldHostileAi =
-      encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION &&
-      isPersistentEncounterSetup(encounter.setup) &&
-      controller?.admission_source === 'world_hostile';
+      isCompanyEncounter(encounter) && controller?.admission_source === 'world_hostile';
     const admissionAuthority = await sql<{ readonly accepted: boolean }>`
       select ${aiWakeAdmissionAuthority(
         sql.val(encounter.id),
@@ -1319,8 +1310,7 @@ export async function executeEncounterTimeout(
     const encounter = encounterResult.rows[0];
     if (
       encounter === undefined ||
-      encounter.schema_version !== combat.COMBAT_V2_SCHEMA_VERSION ||
-      encounter.setup.schemaVersion !== combat.COMBAT_V2_SCHEMA_VERSION ||
+      !isCompanyEncounter(encounter) ||
       encounter.status !== 'active' ||
       encounter.revision !== timeout.revision ||
       encounter.activation_id !== timeout.activationId ||
@@ -1410,7 +1400,16 @@ export async function verifyEncounterReplay(
     });
 }
 
+function isCompanyEncounter(encounter: EncounterStoredRow): boolean {
+  return (
+    encounter.schema_version === encounter.setup.schemaVersion &&
+    isPersistentEncounterSetup(encounter.setup)
+  );
+}
+
 function isPersistentEncounterSetup(setup: EncounterStoredRow['setup']): boolean {
+  if (setup.schemaVersion === combat.COMBAT_V3_SCHEMA_VERSION)
+    return setup.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID;
   return (
     setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION &&
     [

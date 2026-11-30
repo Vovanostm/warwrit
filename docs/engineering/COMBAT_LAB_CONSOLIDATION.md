@@ -49,10 +49,17 @@ fighters per side, all exits, the normal painted controls, and a command or AI
 step followed by reload. The source for the compatible engine and editor is
 `1dfa0c96`; the painted integration starts at `ea667bb2`.
 
-Source checkpoint is LOCAL. The four affected typechecks passed. Focused tests
-passed across 27 files (265 engine, server and web checks plus the two corrected
-painted-vitals geometry checks). Native browser and SQL evidence are pending.
-Capacity and frame time are NOT_MEASURED.
+Source checkpoint `79ead806` is LOCAL. Game-core, protocol, web and server
+typechecks passed. Focused tests passed across 27 files (265 engine, server and
+web cases plus the two updated painted-vitals geometry cases).
+
+PostgreSQL passed 27 ordinary encounter cases and all nine sandbox cases on
+separately migrated throwaway databases. The 36-fighter case preserved four
+parties, three retreat areas, named gates, terrain and an illustrated obstacle.
+It also verified v6 command previews, owner isolation, 130 accepted commands,
+an exact retry and matching replay. The existing two-side case still exercises
+blocked-move refusal and the one-AP move plus three-AP bow shot. Native browser
+evidence is pending. Capacity and frame time are NOT_MEASURED.
 
 ## Developer journey
 
