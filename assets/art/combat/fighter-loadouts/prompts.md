@@ -692,3 +692,81 @@ Composition/framing: true transparent 2×2 atlas with equal sized cells, no gutt
 Scene/backdrop: none. Genuine alpha transparency in all empty areas, clean cutout edges; no floor, ground shadow, halo, checkerboard or background.
 Constraints: keep one W15 identity and wardrobe across every cell; same camera, light, scale, handedness and ground pivots. Adapt the equipment poses from Image 3 to W15's body and coat. No clipping, duplicate limbs, stray props, extra poses, labels, text, watermarks or decorative marks.
 ```
+
+
+## W13 green-coat mercenary with a bow
+
+The [W13 bow stance](frames/W13-bow-ready.webp) supplies her face, close curls,
+olive quilted coat, pale cuffs, wooden bow and right-facing three-quarter view.
+
+### Guard, hit, evade and rally
+
+[W15 bow frames](frames/W15-bow-guard.webp) supply pose references. W13 retains
+her own outfit and appearance. The source is `w13-bow-reactions.png`
+(`exec-434785a9-cc91-4ab5-a75b-9838cd25de9f.png`).
+
+```text
+Use case: stylized-concept
+Asset type: one transparent 2×2 action sprite sheet for the existing Warwrit W13 bow fighter
+Input images: Image 1 is the approved W13 bow-ready pose; use it as the authority for the female fighter's face, hair, olive-green quilted coat, belt, trousers, boots, right-facing three-quarter camera, scale and lighting. Images 2–5 are approved W15 bow action poses in this order: guard, hit reaction, evade, rally. Use them only for bow handling and the specific pose silhouettes; do not use their male identity, face, grey coat, scarf, colours or quiver.
+Primary request: draw exactly four isolated full-body W13 bow action sprites, in fixed atlas order: top-left guard, top-right hit reaction, bottom-left evade, bottom-right rally.
+Subject: the same adult dark-skinned woman with short close-coiled black hair, plain olive-green quilted knee-length coat, pale rolled sleeves, simple leather belt, dark trousers and wrapped boots as Image 1. Retain her calm, grounded established Warwrit look. Keep her same practical wooden bow. Do not add a quiver or new armor.
+Style/medium: restrained Warwrit graphic-novel game sprite art matching Image 1's muted ink and wash: confident irregular dark contours, matte muted washes, selective cloth and wood texture, clear shadow masses, natural skin, no glossy or photoreal finish.
+Projection and light: match Image 1's exact right-facing three-quarter game camera and upper-left light. Maintain the same body scale and handedness. Keep the entire figure from head to both boot soles at consistent standing body height.
+Composition/framing: equal-sized 2×2 cells, no drawn cell borders or gutters. Center one full-body pose in each cell with comfortable transparent margins; keep boots, hands and the full bow inside its cell. The bow remains in the same hand as in Image 1 in all four poses; show a believable grip. Guard: set a compact protective bow guard with knees flexed. Hit reaction: recoil from a blow, torso leaning back and free hand opening for balance while retaining the bow. Evade: a low lateral dodge with legs spread and body pitched forward, bow still in hand. Rally: stand and call an ally with one open raised free hand while holding the bow low in the other. These are four distinct non-attack reactions, no arrows drawn or released.
+Scene/backdrop: no environment, genuine alpha transparency outside the figures; no floor, cast shadow, halo, gradient or checkerboard.
+Constraints: preserve W13's identity, outfit, facing and equipment in every cell. Use W15 only for the corresponding pose and bow handling. Anatomically clear limbs and bow grips; complete silhouettes; no clipping, extra weapons, extra characters, labels, text, watermark or decorative marks.
+```
+
+### Ordinary and aimed shots
+
+The selected `w13-bow-shots.png` came from
+`exec-fe8b81f7-694b-48c7-9136-1729b629c2d5.png`. The
+[approved ready sheet](sources/green-mercenary-four-ready-kits.webp) guided the
+identity. The previous pose sheet `exec-4286617c-ea5c-419f-9167-efe5815f4955.png`
+guided the four silhouettes. The selected revision gives the bow tips room
+and leaves the airborne arrow to the renderer.
+
+```text
+Use case: stylized-concept.
+Asset type: transparent 2×2 character animation pose sheet.
+Input images: Image 1 is the corrected W13 archery pose sheet. Retain its four pose concepts and full-body character. Image 2 is the completed W13 ready-kit sheet. Use it to preserve her exact identity, olive quilted coat, face, hair, wooden longbow, proportions, camera, lighting and graphic-novel rendering.
+Primary request: produce a replacement corrected 2×2 sheet with significantly more clear transparent space around the character art. Four poses in reading order: partial draw, fingers just released, deep aimed full draw, deep aimed fingers just released.
+Canvas and layout: square transparent PNG with four equal 627×627 cells. Put all opaque character and bow art inside a centered safe box in every cell, leaving at least 64 pixels of fully transparent margin on the top, bottom, left and right of every cell. Scale the whole figure and bow down as needed to guarantee these margins. No detail or visible alpha may touch or approach cell edges. Use matching figure height and baseline across cells. No lines, text or background.
+Character: same dark-skinned adult woman, short tightly curled black hair, angular focused face, lean build, muted olive-green diamond-quilted knee-length coat, pale collar and cuffs, brown belt, muted brown-grey trousers and worn dark boots. Match Image 2's elevated three-quarter view, serious graphic-novel ink contours, muted washes, broad shadows and matte materials.
+Pose order:
+Top-left: controlled upright posture, bow arm forward, one arrow nocked, rear hand pulls string partway.
+Top-right: same upright posture immediately after fingers release the string; relaxed opening rear hand and subtle bow movement. No arrow anywhere in this pose.
+Bottom-left: noticeably deeper knee bend than top-left, stable archer posture, extended bow arm, rear hand pulls string to her cheek; one nocked arrow aligned at eye level with her gaze, visibly full draw.
+Bottom-right: same deep bend and eye-level posture as bottom-left immediately after fingers release the string; relaxed opening rear hand and subtle bow movement. No arrow anywhere in this pose.
+Arrows only appear nocked in the two drawn-string poses. Release poses contain no arrow. Keep the bow, string, fingers and any nocked arrow physically coherent. Every figure has generous clear transparent margin on all four sides of its own cell; leave 64 pixels of empty space minimum below the boot soles and above the highest bow tips.
+Avoid: art or low-alpha marks outside the 64-pixel inset safe box, clipped limbs or bow tips, detached arrows, any arrow in the two release poses, extra objects, extra figures, text, dividers, background, identity/costume changes, glossy 3D or exaggerated anatomy.
+```
+
+### Recovery, steps and fall
+
+The selected `w13-bow-travel.png` came from
+`exec-7abcc0f1-f4a1-4c3d-b6a7-dc0e828dfb39.png`. It supplies recovery, the first
+step and fall. The separate `w13-bow-stride-b.png` came from
+`exec-80b53677-1a8a-4880-ae72-fa18c689564f.png`. The
+[W15 second step](frames/W15-bow-stride-b.webp) supplies the alternate pose
+while the W13 stance supplies the identity and kit. The selected fall rests
+her head on her arm with the bow visible.
+
+```text
+Keep this 1254×1254 transparent sprite sheet with the same 2×2 cells. Preserve top-left recover and top-right stride-a unchanged. Preserve bottom-right W13's settled fall unchanged except reposition it fully inside its own cell. Revise only bottom-left stride-b's leg pose and the horizontal placement of both bottom figures.
+
+For stride-b, match the running leg pose of the W15-bow-stride-b reference in Image 2: it is the second figure in row 2, second column. Use that exact opposite gait phase, especially which leg swings forward, the two knee bends, and which boot is behind. W15's sheet is only for pose; keep W13's female identity, same clothes, bow/arrow, facing and scale. The new stride-b must clearly alternate legs from W13 stride-a.
+
+Hard cell placement limits: the canvas is split at x=627 and y=627. Keep all bottom-left stride-b pixels within its own cell x=0–626, y=627–1253 with at least 20 px of transparent gutter from the vertical divider; move the figure left if necessary. Keep all bottom-right fall pixels within x=627–1253, y=627–1253 with at least 20 px of transparent gutter from the vertical divider; move the figure right if necessary. Keep each figure and its full bow and arrow inside the 627×627 cell. No cross-cell overlap, no clipping at outer edges, and no cell borders or backgrounds. Keep genuine alpha transparency.
+```
+
+```text
+Use case: stylized-concept. Create one standalone transparent full-body W13 bow travel sprite for Warwrit. Asset name/action: W13-bow-stride-b. This is one isolated figure, NOT a sheet or collage.
+
+Exact pose authority: Image 2 is W15's bow action sheet. In that sheet, W15-bow-stride-a is the cell at x=0–383, y=342–681; W15-bow-stride-b is the NEXT cell at x=384–767, y=342–681. Match the stride-b action pose from that second cell, especially its opposite running phase: the forward leg and the trailing/pushing leg must be the reverse of stride-a. Use the existing W13-bow-stride-a in Image 3 as the gait comparison: the leg that trails behind in stride-a now swings forward to lead in stride-b, while the leg that leads in stride-a now extends behind and pushes off. Make the two boots and knees visibly exchange roles. Keep a clear full-body silhouette running toward screen-right/upper-right with natural counter-swing.
+
+Identity and equipment authority: use Image 1 strictly for W13's face, identity, exact outfit and bow/arrow equipment: adult dark-skinned woman with short tightly curled black hair, angular focused face, lean adult build, knee-length muted olive quilted coat with diamond stitching, pale collar and cuffs, simple brown belt, brown-gray trousers and worn dark leather boots. One practical wooden longbow held low in one hand and one arrow in the other, carried securely while running. No quiver, spear, sword, shield or extra gear. Do not copy W15's male identity, bald head, face, clothes, scarf, body, palette or quiver from Image 2.
+
+Image 3 also provides W13's three-quarter tactical sprite projection and body scale only; do not copy its spear. Match W13's facing screen-right/upper-right, elevated three-quarter view, soft upper-left light and grounded serious Warwrit style. Restrained graphic-novel ink contours, muted matte flat washes, coherent shadows, weathered cloth/wood, minimal fine texture. Full character and equipment centered with generous transparent margins. Target about 594 px head-to-boot stature on a 1024×1024 canvas so packer can scale to approximately 192 px body height. Genuine alpha, no floor, shadow, background, frame, text, logo or watermark.
+```

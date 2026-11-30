@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: the green-coat mercenary draws, fires, moves and reacts
+  with twelve dedicated bow frames. [Animation gallery](docs/wiki/battlefield-test-maps.md#движения-наёмницы-w13-с-луком). LOCAL.
+
 - 2026-11-30 — Fixed: refresh hunt offers while accepting Sidor’s roadside
   contract without a PostgreSQL deadlock. [Quest journal](docs/work-packages/M1-QUESTS.md#hunt-journal-refresh-during-sidor-acceptance). LOCAL.
 

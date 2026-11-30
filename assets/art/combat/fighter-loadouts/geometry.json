@@ -2311,6 +2311,70 @@
     "footY": 446,
     "visibleBounds": [4, 4, 345, 444]
   },
+  "W13-bow-aimed-shot-draw": {
+    "width": 369,
+    "height": 492,
+    "bodyHeight": 476,
+    "footX": 177,
+    "footY": 488,
+    "visibleBounds": [4, 4, 361, 484]
+  },
+  "W13-bow-aimed-shot-release": {
+    "width": 363,
+    "height": 490,
+    "bodyHeight": 476,
+    "footX": 183,
+    "footY": 486,
+    "visibleBounds": [4, 4, 355, 482]
+  },
+  "W13-bow-draw": {
+    "width": 321,
+    "height": 521,
+    "bodyHeight": 476,
+    "footX": 133,
+    "footY": 517,
+    "visibleBounds": [4, 4, 313, 513]
+  },
+  "W13-bow-evade": {
+    "width": 590,
+    "height": 501,
+    "bodyHeight": 584,
+    "footX": 319,
+    "footY": 497,
+    "visibleBounds": [4, 4, 582, 493]
+  },
+  "W13-bow-fall": {
+    "width": 631,
+    "height": 215,
+    "bodyHeight": 607,
+    "footX": 307,
+    "footY": 211,
+    "visibleBounds": [4, 4, 623, 207]
+  },
+  "W13-bow-guard": {
+    "width": 395,
+    "height": 561,
+    "bodyHeight": 584,
+    "footX": 197,
+    "footY": 557,
+    "visibleBounds": [4, 4, 387, 553]
+  },
+  "W13-bow-hit": {
+    "width": 460,
+    "height": 560,
+    "bodyHeight": 584,
+    "footX": 273,
+    "footY": 556,
+    "visibleBounds": [4, 4, 452, 552]
+  },
+  "W13-bow-rally": {
+    "width": 495,
+    "height": 590,
+    "bodyHeight": 584,
+    "footX": 244,
+    "footY": 586,
+    "visibleBounds": [4, 4, 487, 582]
+  },
   "W13-bow-ready": {
     "width": 364,
     "height": 602,
@@ -2318,6 +2382,38 @@
     "footX": 161,
     "footY": 597,
     "visibleBounds": [4, 4, 356, 594]
+  },
+  "W13-bow-recover": {
+    "width": 435,
+    "height": 618,
+    "bodyHeight": 607,
+    "footX": 157,
+    "footY": 614,
+    "visibleBounds": [4, 4, 427, 610]
+  },
+  "W13-bow-release": {
+    "width": 313,
+    "height": 522,
+    "bodyHeight": 476,
+    "footX": 148,
+    "footY": 518,
+    "visibleBounds": [4, 4, 305, 514]
+  },
+  "W13-bow-stride-a": {
+    "width": 422,
+    "height": 609,
+    "bodyHeight": 607,
+    "footX": 293,
+    "footY": 605,
+    "visibleBounds": [4, 4, 414, 601]
+  },
+  "W13-bow-stride-b": {
+    "width": 1067,
+    "height": 1197,
+    "bodyHeight": 1189,
+    "footX": 497,
+    "footY": 1193,
+    "visibleBounds": [4, 4, 1059, 1189]
   },
   "W13-fists-ready": {
     "width": 370,
