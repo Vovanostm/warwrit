@@ -323,10 +323,14 @@ export const ORDINARY_PLAYER_COMPANY_COMMAND_TYPES = [
   'SetAssignment',
   'RequestDeparture',
   'PayClaims',
+  'PayDeceasedWages',
   'GrantFarewell',
   'TransferFunds',
   'BeginFieldCamp',
   'EndMaintenance',
+  'AcceptSafeService',
+  'AmendSafeService',
+  'EndSafeService',
   'StartLearning',
   'StartRetraining',
   'StopLearning',
@@ -350,6 +354,8 @@ export type OrdinaryPlayerCompanyCommandType =
 
 /** Payloads whose complete ordinary-command effects and public readback are enabled in V2. */
 export interface OrdinaryPlayerCompanyPayloads {
+  /** Settle a known deceased member's earned wages to the accepted local external sink. */
+  readonly PayDeceasedWages: { readonly characterId: string };
   /** Pay existing due claims from an accessible company pool; core owns selection and allocation. */
   readonly PayClaims: {
     readonly poolId: string;
@@ -382,6 +388,17 @@ export interface OrdinaryPlayerCompanyPayloads {
   /** Strike the party's field camp. */
   readonly EndFieldCamp: Record<string, never>;
   /** Enter, amend or leave Gordey's currently offered local guard service. */
+  readonly AcceptSafeService: {
+    readonly offerId: string;
+    readonly beneficiaryIds: readonly string[];
+    readonly quoteRevision: string;
+  };
+  readonly AmendSafeService: {
+    readonly agreementId: string;
+    readonly beneficiaryIds: readonly string[];
+    readonly quoteRevision: string;
+  };
+  readonly EndSafeService: { readonly agreementId: string };
   /** Put an item the character already carries into a body slot; access is server-attested. */
   readonly EquipItem: {
     readonly characterId: string;
@@ -503,6 +520,22 @@ export interface CompanyCourseResponseDto {
       /** Levels at admission and after the latest accepted course time. */
       readonly skillLevels?: { readonly before: number; readonly after: number };
     };
+  };
+}
+
+export interface CompanyGuardServiceResponseDto {
+  readonly publicRevision: string;
+  readonly local: boolean;
+  readonly providerName: 'Гордей Лапа';
+  readonly unavailableReason?: 'PLACE_UNSAFE';
+  readonly offer?: {
+    readonly offerId: string;
+    readonly quoteRevision: string;
+    readonly beneficiaryIds: readonly string[];
+  };
+  readonly agreement?: {
+    readonly agreementId: string;
+    readonly beneficiaryIds: readonly string[];
   };
 }
 

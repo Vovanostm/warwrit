@@ -40,8 +40,11 @@ import { readLastBattlePractice } from './battle-practice.js';
 import { createOpeningAggregate, issueOpeningOption, openingOptionView } from './opening.js';
 import type { IssuedOpeningOption } from './opening.js';
 import { readWorldClock } from '../world/clock.js';
-import { executeOrdinaryPlayerCompanyCommand } from './executor.js';
+import { catchUpStationaryCompany, executeOrdinaryPlayerCompanyCommand } from './executor.js';
 import { readSupplyShop } from './supplies.js';
+import { registerGuardServiceRoute } from './guard-service.js';
+import { parsePayDeceasedWagesRequest } from './deceased-wages-routes.js';
+import { executePayDeceasedWages } from './deceased-wages.js';
 import { projectCompanyHoldings } from './holdings.js';
 import { registerCompanyReturnReportRoutes } from './return-report.js';
 import { foulWellCarePriceQ, readFoulWellOutcome } from '../contracts/foul-well-state.js';
@@ -62,6 +65,7 @@ export function registerCompanyRoutes(
   { database, worldId }: CompanyRoutesOptions,
 ): void {
   registerCompanyReturnReportRoutes(app, { database, worldId });
+  registerGuardServiceRoute(app, { database, worldId, catchUpStationaryCompany });
   app.get<{ Params: { siteId: string } }>('/company/recruits/:siteId', async (request, reply) => {
     const accountId = await resolveSessionAccount(request, database);
     if (!accountId) return reply.code(401).send({ error: 'authentication required' });
@@ -495,6 +499,7 @@ function parseOrdinaryCompanyCommandV2(
   value: unknown,
 ): OrdinaryPlayerCompanyCommandV2Dto | undefined {
   if (!isRecord(value)) return undefined;
+  if (value['type'] === 'PayDeceasedWages') return parsePayDeceasedWagesRequest(value);
   if (
     canonicalJson(Object.keys(value).sort()) !==
       canonicalJson(['commandId', 'expectedPublicRevision', 'payload', 'schemaVersion', 'type']) ||
@@ -570,6 +575,38 @@ function parseOrdinaryCompanyCommandV2(
       return undefined;
   } else if (value['type'] === 'BeginFieldCamp' || value['type'] === 'EndFieldCamp') {
     if (Object.keys(payload).length !== 0) return undefined;
+  } else if (value['type'] === 'AcceptSafeService') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['beneficiaryIds', 'offerId', 'quoteRevision']) ||
+      !isEntityId(payload['offerId']) ||
+      !isExactInteger(payload['quoteRevision']) ||
+      !Array.isArray(payload['beneficiaryIds']) ||
+      payload['beneficiaryIds'].length < 1 ||
+      payload['beneficiaryIds'].length > 6 ||
+      !payload['beneficiaryIds'].every(isEntityId) ||
+      new Set(payload['beneficiaryIds']).size !== payload['beneficiaryIds'].length
+    )
+      return undefined;
+  } else if (value['type'] === 'AmendSafeService') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['agreementId', 'beneficiaryIds', 'quoteRevision']) ||
+      !isEntityId(payload['agreementId']) ||
+      !isExactInteger(payload['quoteRevision']) ||
+      !Array.isArray(payload['beneficiaryIds']) ||
+      payload['beneficiaryIds'].length < 1 ||
+      payload['beneficiaryIds'].length > 6 ||
+      !payload['beneficiaryIds'].every(isEntityId) ||
+      new Set(payload['beneficiaryIds']).size !== payload['beneficiaryIds'].length
+    )
+      return undefined;
+  } else if (value['type'] === 'EndSafeService') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['agreementId']) ||
+      !isEntityId(payload['agreementId'])
+    )
+      return undefined;
   } else if (value['type'] === 'EquipItem') {
     if (
       canonicalJson(Object.keys(payload).sort()) !==
@@ -782,17 +819,19 @@ async function executeOrdinaryCompanyRequest(
       publicRevision: '0',
       code: 'INVALID_COMMAND',
     });
-  const result = await database.transaction().execute((transaction) =>
-    executeOrdinaryPlayerCompanyCommand({
+  const result = await database.transaction().execute((transaction) => {
+    const context = {
       transaction,
       accountId,
       expectedCompanyId: readExpectedCompanyId(request.raw.rawHeaders),
       worldId,
-      request: ordinary,
       requestKey: canonicalJson(ordinary),
       now: new Date(),
-    }),
-  );
+    };
+    return ordinary.type === 'PayDeceasedWages'
+      ? executePayDeceasedWages({ ...context, request: ordinary })
+      : executeOrdinaryPlayerCompanyCommand({ ...context, request: ordinary });
+  });
   return reply.code(result.kind === 'COMMITTED' ? 200 : result.statusCode).send(result.response);
 }
 

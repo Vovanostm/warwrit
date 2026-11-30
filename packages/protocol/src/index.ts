@@ -19,10 +19,13 @@ export function envelope<Data>(data: Data): ApiEnvelope<Data> {
   };
 }
 
+export type { DeceasedWageQuoteDto } from './deceased-wages.js';
+
 export type {
   BattlePracticeSkillDto,
   CompanyOpeningOptionsResponseDto,
   CompanyCourseResponseDto,
+  CompanyGuardServiceResponseDto,
   LocalRecruitOfferDto,
   LocalRecruitOffersResponseDto,
   CompanyCommandAcceptedDto,

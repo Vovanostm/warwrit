@@ -1,14 +1,25 @@
-import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
+import type {
+  CompanyHoldingsDto,
+  CompanySummaryDto,
+  OrdinaryPlayerCompanyCommandV2Dto,
+} from '@warwrit/protocol';
 
 import { conditionLabel, formatCrowns, itemLabel, skillLabel, statusLabel } from './format.js';
 import { ItemTransferPanel } from './ItemTransferPanel.js';
 import { PayrollPanel } from './PayrollPanel.js';
+import { DeceasedPayrollPanel } from './DeceasedPayrollPanel.js';
 import { CompanyCarePanel } from './CompanyCarePanel.js';
 import { CompanyRecoveryPanel } from './CompanyRecoveryPanel.js';
 import { TrophyArt } from './TrophyArt.js';
 import { RetrainingPanel } from './RetrainingPanel.js';
 import { PerkSelectionPanel } from './PerkSelectionPanel.js';
 import { NicknamePanel } from './NicknamePanel.js';
+import { GuardServicePanel } from './GuardServicePanel.js';
+
+type GuardCommand = Extract<
+  OrdinaryPlayerCompanyCommandV2Dto,
+  { type: 'AcceptSafeService' | 'AmendSafeService' | 'EndSafeService' }
+>;
 
 type HeldItem = CompanyHoldingsDto['items'][number];
 
@@ -28,6 +39,10 @@ export function CompanyPanel(props: {
   readonly equipMessage?: string;
   readonly onEquip: (characterId: string, item: HeldItem) => void;
   readonly onJoinFieldParty: (characterId: string) => void;
+  readonly companyActionPending?: boolean;
+  readonly companyActionMessage?: string;
+  readonly onRetryCompanyAction?: () => void;
+  readonly onGuardServiceCommand?: (request: GuardCommand) => Promise<unknown>;
 }) {
   const { company, holdings } = props;
   const capacity = company.fieldPartyCapacity;
@@ -272,6 +287,20 @@ export function CompanyPanel(props: {
             ticksPerDay={props.ticksPerDay}
             onRefresh={props.onRefreshItems}
           />
+          {props.onGuardServiceCommand && (
+            <GuardServicePanel
+              key={`guard-service:${props.accountId}:${company.companyId}`}
+              company={company}
+              busy={props.equipBusy}
+              actionPending={props.companyActionPending ?? false}
+              {...(props.companyActionMessage === undefined
+                ? {}
+                : { actionMessage: props.companyActionMessage })}
+              onRetry={props.onRetryCompanyAction ?? (() => undefined)}
+              onCommand={props.onGuardServiceCommand}
+              onRefresh={props.onRefreshItems}
+            />
+          )}
           <h3 className="panel-subtitle">Обоз</h3>
           {supplies.length === 0 ? (
             <p className="state-note">Общих припасов нет.</p>
@@ -324,6 +353,12 @@ export function CompanyPanel(props: {
             company={company}
             holdings={holdings}
             ticksPerDay={props.ticksPerDay}
+            onRefresh={props.onRefreshItems}
+          />
+          <DeceasedPayrollPanel
+            key={`deceased-payroll:${props.accountId}:${company.companyId}`}
+            accountId={props.accountId}
+            company={company}
             onRefresh={props.onRefreshItems}
           />
         </>

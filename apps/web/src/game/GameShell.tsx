@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   CompanyHoldingsDto,
   CompanySummaryDto,
+  OrdinaryPlayerCompanyCommandV2Dto,
   WorldAvailableDepartureDto,
   WorldFreeMovementResponseDto,
   WorldPartyReadResponseDto,
@@ -44,6 +45,11 @@ import { lookup } from '../i18n/index.js';
 import { PlaceScene } from './PlaceScene.js';
 import type { FreeMovementAction, FreeMovementScope } from '../world-free-movement-attempt.js';
 
+type GuardCommand = Extract<
+  OrdinaryPlayerCompanyCommandV2Dto,
+  { type: 'AcceptSafeService' | 'AmendSafeService' | 'EndSafeService' }
+>;
+
 type Tab = 'travel' | 'place' | 'company';
 const TRANSIT_REFRESH_MS = 15_000;
 
@@ -74,6 +80,7 @@ export function GameShell(props: {
   readonly companyActionBusy: boolean;
   readonly companyActionMessage?: string;
   readonly onRetryCompanyAction: () => void;
+  readonly onGuardServiceCommand: (request: GuardCommand) => Promise<unknown>;
   readonly equipBusy: boolean;
   readonly equipMessage?: string;
   readonly onEquip: (characterId: string, item: CompanyHoldingsDto['items'][number]) => void;
@@ -790,6 +797,12 @@ export function GameShell(props: {
                 if (party) visitIssuer(party.location, supplyBuilding);
               }}
               equipBusy={props.equipBusy}
+              companyActionPending={props.companyActionPending}
+              {...(props.companyActionMessage === undefined
+                ? {}
+                : { companyActionMessage: props.companyActionMessage })}
+              onRetryCompanyAction={props.onRetryCompanyAction}
+              onGuardServiceCommand={props.onGuardServiceCommand}
               {...(props.equipMessage === undefined ? {} : { equipMessage: props.equipMessage })}
               onEquip={props.onEquip}
               onJoinFieldParty={props.onJoinFieldParty}

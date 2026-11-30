@@ -11,6 +11,7 @@ import { registerCompanyRoutes, type CompanyRoutesOptions } from './company/rout
 import { registerCompanyCourseRoutes } from './company/course-routes.js';
 import { registerCompanyNicknameRoutes } from './company/nickname-routes.js';
 import { registerCompanyRetrainingRoutes } from './company/retraining-routes.js';
+import { registerCompanyDeceasedWagesRoutes } from './company/deceased-wages-routes.js';
 import { registerEquipmentMarketRoutes } from './company/equipment-market.js';
 import { registerHostileLootRoutes } from './contracts/hostile-loot-routes.js';
 import { registerWorldRoutes } from './world/routes.js';
@@ -68,6 +69,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     registerCompanyCourseRoutes(app, options.company);
     registerCompanyNicknameRoutes(app, options.company);
     registerCompanyRetrainingRoutes(app, options.company);
+    registerCompanyDeceasedWagesRoutes(app, options.company);
     registerHostileLootRoutes(app, options.company);
     registerWorldRoutes(app, options.company);
     registerFirstHuntRoutes(app, options.company);
