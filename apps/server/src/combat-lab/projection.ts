@@ -11,6 +11,7 @@ import {
   type CombatLabView,
 } from '@warwrit/protocol';
 import { projectBattleEvent } from '../battle-event.js';
+import { projectBattleMotion } from '../battle-motion.js';
 import { createCombatLabPresentation } from './presentation.js';
 
 const copyHex = ({ q, r }: CombatLabHex): CombatLabHex => ({ q, r });
@@ -55,6 +56,11 @@ export function projectCombatLabView(
     ),
   );
   const rules = combat.combatRules(state.rulesetId);
+  const motion = projectBattleMotion(
+    state.revision,
+    journal,
+    new Set(state.units.map(({ id }) => id)),
+  );
   const ordinaryGuard = { ...state.units[0]!, guarding: true };
   delete ordinaryGuard.shieldBraceRank;
   const { activation, outcome } = state;
@@ -118,6 +124,7 @@ export function projectCombatLabView(
     battleId: state.battleId,
     controlledSideId,
     viewRevision: state.revision,
+    ...(motion.length ? { motion } : {}),
     status: state.status,
     round: state.round,
     ...(nextRoundInitiative === undefined ? {} : { nextRoundInitiative }),

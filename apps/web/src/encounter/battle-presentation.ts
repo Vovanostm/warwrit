@@ -4,6 +4,7 @@ import type {
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
+import { readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
 
 /** Project public encounter facts into the renderer contract, adding quotes only from its matching private grant. */
 export function toEncounterBattlePresentation(
@@ -20,9 +21,27 @@ export function toEncounterBattlePresentation(
   );
   const controlledIds = new Set(controlledUnitIds);
   const controlledSideId = controlledSide(projection, controlledIds, knownOwnUnitIds);
+  const otherCompanyUnitIds =
+    controlledSideId === 'first-hunt-companies'
+      ? projection.units
+          .filter(
+            ({ id, sideId }) =>
+              sideId === controlledSideId &&
+              !controlledIds.has(id) &&
+              !knownOwnUnitIds.includes(id),
+          )
+          .map(({ id }) => id)
+      : undefined;
   const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
   const unitNames = numberedUnitNames(projection.units, labelForUnit);
+  const ownIds = [...knownOwnUnitIds].sort();
+  const [ochre, slate] = ownIds.filter(
+    (id) => Object.hasOwn(knownOwnUnitSexes, id) && knownOwnUnitSexes[id] === 'male',
+  );
+  const [grey, blueScout] = ownIds.filter(
+    (id) => Object.hasOwn(knownOwnUnitSexes, id) && knownOwnUnitSexes[id] === 'female',
+  );
 
   return {
     sceneKey: `encounter:${projection.encounterId}`,
@@ -39,6 +58,7 @@ export function toEncounterBattlePresentation(
     controlledSideId,
     viewerSideKnown: controlledSideId !== '',
     controlledUnitIds,
+    ...(otherCompanyUnitIds ? { otherCompanyUnitIds } : {}),
     viewRevision: projection.revision,
     ...(projection.motion ? { motion: projection.motion } : {}),
     ...(projection.eventLog ? { eventLog: projection.eventLog } : {}),
@@ -53,8 +73,18 @@ export function toEncounterBattlePresentation(
     ...(projection.initiativeOrder ? { initiativeOrder: projection.initiativeOrder } : {}),
     ...(projection.turnIndex !== undefined ? { turnIndex: projection.turnIndex } : {}),
     ...(projection.outcome !== undefined ? { outcome: projection.outcome } : {}),
-    units: projection.units.map((unit) =>
-      presentationUnit(
+    units: projection.units.map((unit) => {
+      const fighterSkin =
+        unit.id === ochre
+          ? 'W01'
+          : unit.id === slate
+            ? 'W01S'
+            : unit.id === grey
+              ? 'W01F'
+              : unit.id === blueScout
+                ? 'W04F'
+                : undefined;
+      const base = presentationUnit(
         unit,
         unitsById,
         unitNames.get(unit.id)!,
@@ -62,8 +92,9 @@ export function toEncounterBattlePresentation(
         knownOwnUnitIds.includes(unit.id) && Object.hasOwn(knownOwnUnitSexes, unit.id)
           ? knownOwnUnitSexes[unit.id]
           : undefined,
-      ),
-    ),
+      );
+      return { ...base, ...(fighterSkin && { fighterSkin }) };
+    }),
     sides: [...new Set(projection.units.map(({ sideId }) => sideId))].map((id) => ({ id })),
     activation:
       projection.activationId !== null && projection.actorUnitId !== null
@@ -178,6 +209,10 @@ function presentationUnit(
     position: { q: unit.q, r: unit.r },
     status: unit.status,
     visualKind: visualKind(unit, controlledIds),
+    ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),
+    ...(unit.id === 'world.raider.old-mill.front.01' &&
+      unit.weaponId !== undefined &&
+      readyLoadoutArt('W15', unit.weaponId) && { fighterSkin: 'W15' as const }),
     ...(sex === undefined ? {} : { sex }),
     ...(unit.weaponId !== undefined ? { weaponId: unit.weaponId } : {}),
     ...(unit.weaponReach ? { weaponReach: unit.weaponReach } : {}),

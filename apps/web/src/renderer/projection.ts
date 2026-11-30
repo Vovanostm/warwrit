@@ -1,4 +1,5 @@
 import {
+  COMBAT_LAB_SKILL_IDS,
   ENCOUNTER_EVENT_LOG_LIMIT,
   ENCOUNTER_EVENT_LOG_TYPES,
   ENCOUNTER_MOTION_CUE_LIMIT,
@@ -496,13 +497,36 @@ function readMotion(
     const kind = cue['kind'];
     if (kind === 'fall') {
       cues.push(Object.freeze({ kind, unitId }));
+    } else if (kind === 'leave' && (cue['action'] === 'retreat' || cue['action'] === 'surrender')) {
+      cues.push(Object.freeze({ kind, unitId, action: cue['action'] }));
+    } else if (
+      kind === 'gesture' &&
+      typeof cue['targetId'] === 'string' &&
+      visible.has(cue['targetId']) &&
+      (cue['action'] === 'defend' || cue['action'] === 'shield-brace' || cue['action'] === 'rally')
+    ) {
+      cues.push(Object.freeze({ kind, unitId, targetId: cue['targetId'], action: cue['action'] }));
     } else if (
       kind === 'attack' &&
       typeof cue['targetId'] === 'string' &&
       visible.has(cue['targetId']) &&
       typeof cue['hit'] === 'boolean'
     ) {
-      cues.push(Object.freeze({ kind, unitId, targetId: cue['targetId'], hit: cue['hit'] }));
+      const skillId = COMBAT_LAB_SKILL_IDS.find((id) => id === cue['skillId']);
+      if (
+        Object.hasOwn(cue, 'skillId') &&
+        (!skillId || skillId === 'shield-brace' || skillId === 'rally')
+      )
+        return undefined;
+      cues.push(
+        Object.freeze({
+          kind,
+          unitId,
+          targetId: cue['targetId'],
+          hit: cue['hit'],
+          ...(skillId && { skillId }),
+        }),
+      );
     } else if (
       kind === 'move' &&
       Array.isArray(cue['path']) &&

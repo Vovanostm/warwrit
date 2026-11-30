@@ -9,6 +9,51 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W09 gains nine halberd
+  motion and technique poses, and W10 gains a distinct guard and armor-pressure
+  preparation. Runtime scale was checked against each kit's existing frames;
+  the packer verifies 347 frames from 101 sheets. [Player path and limits](docs/wiki/battlefield-test-maps.md#алебарда-w09-и-меч-со-щитом-w10). PUBLISHED (PR445).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W02, W03 and W04 now have dedicated strides, falls, reactions, defensive poses, rallies and their missing technique phases. The 27 drawings complete the current 336-frame source set. [Player path and checks](docs/wiki/battlefield-test-maps.md). PUBLISHED (PR445).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: the Old Mill raider uses W15 axe art when the server discloses the supported kit; Combat Lab gains W15 axe/bow frames, W06 knife and W07 hammer armor-pressure phases, and W08 bare-hand movement. [W15 journey and asset checks](docs/wiki/battlefield-test-maps.md#наёмник-в-сером-кафтане--w15). PUBLISHED (PR445).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Changed: artists can export the whole-roster frame queue, plan pose batches from its exact IDs and import reviewed geometry drafts atomically. [Fighter art workflow](assets/art/combat/fighter-loadouts/README.md#whole-roster-art-queue). PUBLISHED (PR445).
+
+- 2026-11-29, `codex/fighter-weapon-sprites` — Added: the ginger archer has drawn reactions with bow and spear, the crossbow fighter gains a guard stance, the axe-and-shield veteran joins Combat Lab, and the packer drafts named frames from mixed action rows. [Animations and checks](docs/wiki/battlefield-test-maps.md#рыжий-лучник-и-наёмница-с-топором-и-щитом). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the green-coat mercenary has drawn movement, guard and reactions with both weapons, and dedicated preparation for her sword and spear techniques. [Fighter animations](docs/wiki/battlefield-test-maps.md#шаг-защита-и-реакции-наёмницы). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: a green-coat mercenary and a spear loadout for the ginger archer, with illustrated techniques. Combat Lab shows missing phases for each weapon. [Fighter workshop](docs/wiki/battlefield-test-maps.md#сменное-оружие-и-проверка-кадров). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the braided crossbow fighter keeps her portrait across six loadouts and has dedicated technique frames. Combat Lab exposes three more fighters and the packer names attack cells by weapon. [Fighter loadouts and checks](docs/wiki/battlefield-test-maps.md#сменное-оружие-арбалетчицы). PUBLISHED (PR445).
+
+- 2026-11-29 — Fixed: a reloaded hunt explains the wait for commands and shows the final result after combat control ends. The open log keeps the active fighter’s card readable. [Hunt recovery and payout checks](docs/wiki/battlefield-test-maps.md#возврат-в-бой-и-итог-охоты). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the hooded archer takes drawn steps and falls with either the bow or sword and shield. Combat Lab can replay both motions for every fighter. [Movement and checks](docs/wiki/battlefield-test-maps.md#шаг-и-падение-лучницы). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the commander has his own sword-and-shield stance, attack, technique, step, reaction and fall drawings in Combat Lab. [Commander animations and checks](docs/wiki/battlefield-test-maps.md#командир-с-мечом-и-щитом). PUBLISHED (PR445).
+
+- 2026-11-29 — Changed: the campaign HUD distinguishes a partner company’s turn and labels combined allied losses. [Shared hunt and checks](docs/wiki/battlefield-test-maps.md#ход-союзного-отряда). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the braided crossbow fighter takes drawn steps, falls, recoils, dodges and kneels for an aimed shot. The sprite packer drafts named cells and preserves matching frames. [Crossbow animations and checks](docs/wiki/battlefield-test-maps.md#движения-арбалетчицы). PUBLISHED (PR445).
+
+- 2026-11-29 — Fixed: the campaign camera keeps the company and the relevant opponent in view. During an opposing turn the order panel explains when commands will be available. [Campaign camera and checks](docs/wiki/battlefield-test-maps.md#ракурс-на-первом-ходу-боя). PUBLISHED (PR445).
+
+- 2026-11-28 — Added: drawn steps and falls for the ochre swordsman and blue scout. The battle editor can save the scout and hooded archer as distinct profiles. [Human animations and checks](docs/wiki/battlefield-test-maps.md#шаг-и-падение-бойцов). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: the hooded archer keeps her portrait across six loadouts and gains drawn techniques and reactions. The sprite packer drafts crop and boot positions for regular source grids. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#сменное-оружие-лучницы-в-капюшоне). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: six dedicated scout frames distinguish armor strikes, long thrusts and aimed shots from ordinary attacks. Arrows and bolts stay visible against the terrain. [Technique animations and checks](docs/wiki/battlefield-test-maps.md#отдельные-рисунки-для-боевых-приёмов). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: drawn movement, attacks and reactions for the wolf, brown bear and wild boar. Automatic framing covers the movement path, and a softer hit flash keeps drawn reactions visible. [Beast animations and checks](docs/wiki/battlefield-test-maps.md#движения-зверей). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: distinct drawn attack phases for the remaining human weapon profiles, three sword fighter reactions, and grounded approaches to melee targets. [Weapon animations and checks](docs/wiki/battlefield-test-maps.md#фазы-атаки-для-профилей-оружия). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: six illustrated loadouts for the blue scout, dedicated crossbow animation for the braided fighter and a read-only check for packed sprite frames. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#копейщица-и-арбалетчица). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: three illustrated fighters keep their identities across six loadouts, with weapon-specific animation, five technique previews and repeatable sprite packing. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#оружие-стойки-и-приёмы). PUBLISHED (PR445).
+
 - 2026-11-28, `codex/painted-campaign-motion` — Fixed: the campaign battle log shows confirmed attacks, damage and losses during battle and at the result screen. Long lists show a scrollbar and accept keyboard navigation. [Battle log and checks](docs/wiki/battlefield-test-maps.md#журнал-боя-в-кампании). PUBLISHED (PR441).
 
 - 2026-11-28, `codex/painted-campaign-motion` — Added: the ochre swordsman winds up, lunges and ducks behind his shield during campaign combat. [Drawn poses and checks](docs/wiki/battlefield-test-maps.md#рисованный-выпад-и-уклонение-мечника). PUBLISHED (PR441).

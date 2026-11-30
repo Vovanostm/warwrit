@@ -2,19 +2,30 @@ import * as combat from '@warwrit/game-core';
 import type { CombatLabBattleConfig, CombatLabCatalog } from '@warwrit/protocol';
 
 // Provisional lab equipment/stat presets. These are not bestiary abilities or campaign balance.
+const swordProfile = ['sword-shield', 80, 36, 24, 55] as const;
+const spearProfile = ['spear', 75, 20, 18, 60] as const;
+const bowProfile = ['bow', 65, 12, 12, 65] as const;
 const profileRows = [
-  ['W01', 'Меч + щит', 'sword-shield', 80, 36, 24, 55],
+  ['W01', 'Меч + щит', ...swordProfile],
+  ['W01F', 'Седая наёмница', ...swordProfile],
+  ['W01S', 'Боец в синем кафтане', ...swordProfile],
   ['W02', 'Топор + щит', 'raider', 85, 30, 20, 53],
   ['W03', 'Двуручный топор', 'great-weapon', 100, 28, 10, 45],
-  ['W04', 'Копьё', 'spear', 75, 20, 18, 60],
-  ['W05', 'Лук', 'bow', 65, 12, 12, 65],
+  ['W04', 'Копьё', ...spearProfile],
+  ['W04F', 'Копейщица', ...spearProfile],
+  ['W04P', 'Копейщик в рыжем кафтане', ...spearProfile],
+  ['W05', 'Рыжий лучник', ...bowProfile],
+  ['W05F', 'Лучница в капюшоне', ...bowProfile],
   ['W06', 'Нож', 'raider', 60, 8, 25, 78],
   ['W07', 'Молот', 'great-weapon', 95, 42, 12, 43],
-  ['W08', 'Арбалет', 'bow', 70, 22, 13, 52],
+  ['W08', 'Арбалетчица с косой', 'bow', 70, 22, 13, 52],
   ['W09', 'Алебарда', 'spear', 85, 28, 14, 50],
   ['W10', 'Командир', 'sword-shield', 90, 34, 22, 62],
   ['W11', 'Булава и щит', 'sword-shield', 80, 36, 24, 55],
   ['W12', 'Фальшион', 'raider', 85, 30, 20, 53],
+  ['W13', 'Наёмница в зелёном кафтане', ...swordProfile],
+  ['W14', 'Наёмница с топором и щитом', 'raider', 85, 30, 20, 53],
+  ['W15', 'Наёмник в сером кафтане', 'raider', 85, 30, 20, 53],
   ['B001', 'Волк', 'raider', 50, 0, 15, 67],
   ['B002', 'Бурый медведь', 'great-weapon', 145, 18, 8, 37],
   ['B003', 'Дикий вепрь', 'raider', 105, 20, 12, 54],
@@ -29,15 +40,23 @@ const profileRows = [
 
 const defaultSkillRanks: Readonly<Record<string, combat.CombatSkillRanks>> = {
   W01: { 'shield-brace': 1 },
+  W01F: { 'shield-brace': 1 },
+  W01S: { 'shield-brace': 1 },
   W02: { 'armor-pressure': 1 },
   W03: { 'armor-pressure': 1 },
   W04: { 'reach-thrust': 1 },
+  W04F: { 'reach-thrust': 1 },
+  W04P: { 'reach-thrust': 1 },
   W05: { 'aimed-shot': 1 },
+  W05F: { 'aimed-shot': 1 },
   W06: { 'armor-pressure': 1 },
   W07: { 'armor-pressure': 1 },
   W08: { 'aimed-shot': 1 },
   W09: { 'reach-thrust': 1 },
   W10: { 'shield-brace': 1, rally: 1 },
+  W13: { 'shield-brace': 1, 'armor-pressure': 1, 'reach-thrust': 1, rally: 1 },
+  W14: { 'armor-pressure': 1, rally: 1 },
+  W15: { 'armor-pressure': 1, 'aimed-shot': 1 },
 };
 
 export const combatLabProfiles = profileRows.map(([id, name, weaponId, health, armor]) => ({
@@ -329,7 +348,7 @@ export function createCustomBattleFixture(id: string, config: CombatLabBattleCon
           armor: pools.armor,
           defense: row[5],
           initiative: row[6],
-          accuracy: unit.profileId === 'W08' ? 38 : unit.profileId === 'W05' ? 30 : 25,
+          accuracy: unit.profileId === 'W08' ? 38 : row[2] === 'bow' ? 30 : 25,
           stamina: pools.stamina,
           morale: pools.morale,
         },

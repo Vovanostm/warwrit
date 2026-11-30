@@ -1,0 +1,551 @@
+{
+  "hooded-bow-and-shield-movement.webp": {
+    "W05F-bow-stride-a": [[0, 0, 512, 512], [255, 494], 477],
+    "W05F-bow-stride-b": [[512, 0, 955, 512], [703, 494], 477],
+    "W05F-sword-shield-stride-a": [[0, 512, 512, 1024], [275, 1008], 477],
+    "W05F-sword-shield-stride-b": [[512, 512, 955, 1024], [714, 1012], 477],
+    "W05F-sword-shield-fall": [[955, 512, 1536, 1024], [1240, 958], 477]
+  },
+  "hooded-bow-fall.webp": {
+    "W05F-bow-fall": [[0, 0, 1774, 887], [867, 773], 1580]
+  },
+  "commander-sword.webp": {
+    "W10-sword-shield-ready": [[0, 0, 512, 490], [274, 485], 474],
+    "W10-sword-shield-windup": [[512, 0, 1024, 520], [736, 480], 474, [765, 235]],
+    "W10-sword-shield-strike": [[1024, 0, 1536, 490], [1228, 480], 474],
+    "W10-sword-shield-brace": [[0, 490, 512, 1024], [273, 1006], 474],
+    "W10-sword-shield-rally": [[512, 490, 1024, 1024], [731, 1009], 474],
+    "W10-sword-shield-hit": [[1024, 490, 1536, 1024], [1258, 1002], 474]
+  },
+  "commander-movement.webp": {
+    "W10-sword-shield-recover": [[0, 0, 512, 512], [255, 488], 454],
+    "W10-sword-shield-stride-a": [[512, 0, 1024, 512], [768, 476], 454],
+    "W10-sword-shield-stride-b": [[1024, 0, 1536, 512], [1254, 490], 454],
+    "W10-sword-shield-fall": [[0, 512, 512, 1024], [236, 940], 454],
+    "W10-sword-shield-evade": [[512, 512, 1024, 1024], [760, 984], 454]
+  },
+  "commander-armored-strike.webp": {
+    "W10-sword-shield-armor-pressure-strike": [[0, 0, 1147, 1371], [390, 1164], 990]
+  },
+  "ochre-light.webp": {
+    "W01-bow-ready": [[0, 0, 502, 495], [234, 474], 458],
+    "W01-bow-draw": [[0, 495, 502, 1024], [216, 986], 458],
+    "W01-spear-ready": [[502, 0, 1024, 495], [748, 474], 458],
+    "W01-spear-strike": [[502, 495, 1024, 1024], [680, 984], 458],
+    "W01-raider-ready": [[1024, 0, 1536, 495], [1266, 474], 458],
+    "W01-raider-strike": [[1024, 495, 1536, 1024], [1212, 984], 458]
+  },
+  "ochre-heavy.webp": {
+    "W01-great-weapon-ready": [[0, 0, 627, 626], [281, 586], 572],
+    "W01-great-weapon-strike": [[0, 626, 627, 1254], [247, 1209], 572],
+    "W01-fists-ready": [[627, 0, 1254, 626], [906, 586], 572],
+    "W01-fists-strike": [[627, 626, 1254, 1254], [891, 1209], 572]
+  },
+  "grey-light.webp": {
+    "W01F-bow-ready": [[0, 0, 503, 504], [227, 491], 476],
+    "W01F-bow-draw": [[0, 504, 454, 1024], [179, 1003], 476],
+    "W01F-spear-ready": [[503, 0, 1024, 504], [726, 491], 476],
+    "W01F-spear-strike": [[454, 504, 1040, 1024], [651, 995], 476, [665, 736]],
+    "W01F-sword-shield-windup": [[1024, 0, 1536, 504], [1248, 491], 476],
+    "W01F-sword-shield-strike": [[1009, 504, 1536, 1024], [1172, 1001], 476, [1184, 754]]
+  },
+  "grey-heavy.webp": {
+    "W01F-raider-ready": [[0, 0, 512, 509], [250, 481], 474],
+    "W01F-raider-strike": [[0, 509, 516, 1024], [229, 986], 474],
+    "W01F-great-weapon-ready": [[512, 0, 1024, 509], [744, 481], 474],
+    "W01F-great-weapon-strike": [[516, 509, 1024, 1024], [722, 987], 474],
+    "W01F-fists-ready": [[1024, 0, 1536, 509], [1261, 481], 474],
+    "W01F-fists-strike": [[1024, 509, 1536, 1024], [1252, 990], 474]
+  },
+  "slate-light.webp": {
+    "W01S-bow-ready": [[0, 0, 500, 466], [229, 450], 424],
+    "W01S-bow-draw": [[0, 466, 485, 1024], [197, 970], 424],
+    "W01S-spear-ready": [[500, 0, 1024, 466], [734, 450], 424],
+    "W01S-spear-strike": [[485, 466, 1060, 1024], [654, 967], 424],
+    "W01S-raider-ready": [[1024, 0, 1536, 466], [1262, 450], 424],
+    "W01S-raider-strike": [[1048, 466, 1536, 1024], [1227, 967], 424, [1228, 688]]
+  },
+  "slate-heavy.webp": {
+    "W01S-great-weapon-ready": [[0, 0, 503, 512], [240, 482], 445],
+    "W01S-great-weapon-strike": [[0, 512, 500, 1024], [215, 979], 445],
+    "W01S-fists-ready": [[503, 0, 1024, 512], [740, 482], 445],
+    "W01S-fists-strike": [[500, 512, 1010, 1024], [699, 979], 445],
+    "W01S-sword-shield-windup": [[1024, 0, 1536, 512], [1247, 482], 445],
+    "W01S-sword-shield-strike": [[1008, 512, 1536, 1024], [1205, 979], 445]
+  },
+  "blue-scout-light.webp": {
+    "W04F-sword-shield-ready": [[0, 0, 450, 490], [232, 477], 464],
+    "W04F-bow-ready": [[450, 0, 920, 490], [676, 478], 464],
+    "W04F-spear-windup": [[920, 0, 1536, 490], [1189, 478], 464],
+    "W04F-sword-shield-strike": [[0, 490, 450, 1024], [167, 1002], 464],
+    "W04F-bow-draw": [[450, 490, 901, 1024], [644, 1000], 464],
+    "W04F-spear-strike": [[901, 490, 1536, 1024], [1089, 1002], 464]
+  },
+  "blue-scout-heavy.webp": {
+    "W04F-raider-ready": [[0, 0, 512, 512], [250, 478], 438],
+    "W04F-great-weapon-ready": [[512, 0, 1024, 512], [740, 478], 438],
+    "W04F-fists-ready": [[1024, 0, 1536, 512], [1252, 477], 438],
+    "W04F-raider-strike": [[0, 512, 512, 1024], [213, 985], 438],
+    "W04F-great-weapon-strike": [[512, 512, 1024, 1024], [729, 985], 438],
+    "W04F-fists-strike": [[1024, 512, 1536, 1024], [1263, 983], 438]
+  },
+  "blue-scout-reactions.webp": {
+    "W04F-sword-shield-windup": [[0, 0, 465, 512], [219, 494], 438],
+    "W04F-sword-shield-brace": [[465, 0, 960, 512], [628, 489], 438],
+    "W04F-sword-shield-rally": [[960, 0, 1536, 512], [1220, 498], 438],
+    "W04F-sword-shield-hit": [[0, 512, 467, 1024], [208, 995], 438],
+    "W04F-bow-release": [[467, 512, 928, 1024], [664, 996], 438],
+    "W04F-spear-recover": [[928, 512, 1536, 1024], [1168, 995], 438]
+  },
+  "blue-scout-techniques.webp": {
+    "W04F-sword-shield-armor-pressure-windup": [[0, 0, 460, 512], [228, 499], 444],
+    "W04F-sword-shield-armor-pressure-strike": [[0, 512, 443, 1024], [197, 1007], 444],
+    "W04F-spear-reach-thrust-windup": [[460, 0, 1050, 512], [732, 493], 444],
+    "W04F-spear-reach-thrust-strike": [[438, 512, 1070, 1024], [653, 994], 444, [700, 770]],
+    "W04F-bow-aimed-shot-draw": [[1050, 0, 1536, 512], [1257, 491], 444],
+    "W04F-bow-aimed-shot-release": [[1028, 512, 1536, 1024], [1254, 1007], 444, [1230, 770]]
+  },
+  "braided-crossbow.webp": {
+    "W08-bow-draw": [[0, 0, 724, 724], [281, 707], 691],
+    "W08-bow-release": [[724, 0, 1448, 724], [1007, 707], 691],
+    "W08-bow-recover": [[1448, 0, 2172, 724], [1730, 707], 691]
+  },
+  "knife-hammer.webp": {
+    "W06-raider-windup": [[0, 0, 512, 494], [260, 479], 470],
+    "W06-raider-strike": [[512, 0, 1024, 494], [725, 479], 470],
+    "W06-raider-recover": [[1024, 0, 1536, 494], [1240, 479], 470],
+    "W07-great-weapon-windup": [[0, 494, 512, 1024], [250, 1010], 497],
+    "W07-great-weapon-strike": [[512, 494, 1024, 1024], [718, 1010], 497],
+    "W07-great-weapon-recover": [[1024, 494, 1536, 1024], [1228, 1010], 497]
+  },
+  "great-axe-halberd.webp": {
+    "W03-great-weapon-windup": [[0, 0, 512, 515], [258, 482], 409],
+    "W03-great-weapon-strike": [[512, 0, 1024, 515], [721, 481], 409],
+    "W03-great-weapon-recover": [[1024, 0, 1536, 515], [1232, 482], 409],
+    "W09-spear-windup": [[0, 515, 503, 1024], [220, 994], 437],
+    "W09-spear-strike": [[503, 515, 1055, 1024], [652, 994], 437],
+    "W09-spear-recover": [[1055, 515, 1536, 1024], [1250, 996], 437]
+  },
+  "shield-axe-mace.webp": {
+    "W02-raider-windup": [[0, 0, 512, 497], [232, 485], 440],
+    "W02-raider-strike": [[512, 0, 1024, 497], [732, 485], 440],
+    "W02-raider-recover": [[1024, 0, 1536, 497], [1245, 485], 440],
+    "W11-sword-shield-windup": [[0, 497, 512, 1024], [230, 1001], 460],
+    "W11-sword-shield-strike": [[512, 497, 1024, 1024], [734, 1001], 460],
+    "W11-sword-shield-recover": [[1024, 497, 1536, 1024], [1240, 1001], 460]
+  },
+  "falchion-bow.webp": {
+    "W12-raider-windup": [[0, 0, 470, 460], [215, 452], 419],
+    "W12-raider-strike": [[470, 0, 1080, 460], [680, 452], 419],
+    "W12-raider-recover": [[1080, 0, 1536, 460], [1240, 452], 419],
+    "W05-bow-draw": [[0, 460, 510, 1024], [200, 1003], 464],
+    "W05-bow-release": [[510, 460, 1024, 1024], [708, 1007], 464],
+    "W05-bow-recover": [[1024, 460, 1536, 1024], [1230, 1007], 464]
+  },
+  "spearmen.webp": {
+    "W04-spear-windup": [[0, 0, 485, 512], [185, 484], 452, [198, 197]],
+    "W04-spear-strike": [[425, 0, 1102, 512], [647, 480], 452, [680, 218]],
+    "W04-spear-recover": [[1102, 0, 1536, 512], [1260, 483], 452],
+    "W04P-spear-windup": [[0, 512, 481, 1024], [192, 1007], 473, [206, 728]],
+    "W04P-spear-strike": [[425, 512, 1104, 1024], [645, 1006], 473, [685, 745]],
+    "W04P-spear-recover": [[1104, 512, 1536, 1024], [1260, 1008], 473]
+  },
+  "hooded-bow-command.webp": {
+    "W05F-bow-draw": [[0, 0, 512, 501], [224, 492], 435],
+    "W05F-bow-release": [[512, 0, 1024, 501], [738, 491], 435],
+    "W05F-bow-recover": [[1024, 0, 1536, 501], [1248, 491], 435],
+    "W01-sword-shield-brace": [[0, 501, 512, 1024], [222, 997], 431],
+    "W01-sword-shield-rally": [[512, 501, 1024, 1024], [743, 1001], 431],
+    "W01-sword-shield-hit": [[1024, 501, 1536, 1024], [1290, 997], 431]
+  },
+  "beast-wolf.webp": {
+    "B001-natural-stride-a": [[0, 0, 512, 512], [268, 418], 270],
+    "B001-natural-stride-b": [[512, 0, 1024, 512], [768, 418], 270],
+    "B001-natural-windup": [[1024, 0, 1536, 512], [1276, 412], 270],
+    "B001-natural-strike": [[0, 512, 512, 1024], [285, 918], 270],
+    "B001-natural-fall": [[1024, 512, 1536, 1024], [1273, 920], 270]
+  },
+  "beast-bear.webp": {
+    "B002-natural-stride-a": [[0, 0, 512, 512], [272, 461], 377],
+    "B002-natural-stride-b": [[512, 0, 1024, 512], [771, 463], 377],
+    "B002-natural-windup": [[1024, 0, 1536, 512], [1258, 454], 377],
+    "B002-natural-strike": [[0, 512, 512, 1024], [253, 931], 377],
+    "B002-natural-hit": [[512, 512, 970, 1024], [759, 924], 377],
+    "B002-natural-fall": [[970, 512, 1536, 1024], [1230, 903], 377]
+  },
+  "beast-boar.webp": {
+    "B003-natural-stride-a": [[0, 0, 512, 512], [247, 444], 352],
+    "B003-natural-stride-b": [[512, 0, 1024, 512], [759, 439], 352],
+    "B003-natural-windup": [[1024, 0, 1536, 512], [1267, 437], 352],
+    "B003-natural-strike": [[0, 512, 552, 1024], [255, 903], 352],
+    "B003-natural-hit": [[552, 512, 1024, 1024], [757, 923], 352],
+    "B003-natural-fall": [[1024, 512, 1536, 1024], [1265, 918], 352]
+  },
+  "beast-wolf-recoil.webp": {
+    "B001-natural-hit": [[0, 0, 1536, 1024], [751, 858], 670]
+  },
+  "hooded-loadouts-light.webp": {
+    "W05F-sword-shield-ready": [[0, 0, 500, 512], [251, 496], 485],
+    "W05F-spear-ready": [[512, 0, 1024, 512], [748, 496], 485],
+    "W05F-fists-ready": [[1024, 0, 1536, 512], [1268, 496], 485],
+    "W05F-sword-shield-strike": [[0, 512, 480, 1024], [191, 1020], 485],
+    "W05F-spear-strike": [[470, 512, 1100, 1024], [705, 1014], 485, [700, 716]],
+    "W05F-fists-strike": [[1000, 512, 1536, 1024], [1260, 1014], 485, [1252, 714]]
+  },
+  "hooded-techniques.webp": {
+    "W05F-sword-shield-armor-pressure-windup": [[0, 0, 470, 533], [210, 517], 452],
+    "W05F-spear-reach-thrust-windup": [[470, 0, 1030, 533], [690, 509], 452],
+    "W05F-bow-aimed-shot-draw": [[1030, 0, 1536, 533], [1202, 503], 452],
+    "W05F-sword-shield-armor-pressure-strike": [[0, 533, 418, 1024], [168, 1008], 452],
+    "W05F-spear-reach-thrust-strike": [[418, 533, 1069, 1024], [627, 993], 452, [658, 751]],
+    "W05F-bow-aimed-shot-release": [[1056, 533, 1536, 1024], [1217, 989], 452, [1260, 771]]
+  },
+  "hooded-reactions.webp": {
+    "W05F-sword-shield-brace": [[0, 0, 768, 512], [430, 496], 453],
+    "W05F-sword-shield-rally": [[768, 0, 1536, 512], [1007, 501], 453],
+    "W05F-sword-shield-hit": [[0, 512, 768, 1024], [448, 1010], 453],
+    "W05F-sword-shield-evade": [[768, 512, 1536, 1024], [1142, 994], 453]
+  },
+  "hooded-loadouts-heavy.webp": {
+    "W05F-raider-ready": [[0, 0, 768, 512], [402, 505], 480],
+    "W05F-great-weapon-ready": [[768, 0, 1536, 512], [1057, 501], 480],
+    "W05F-raider-strike": [[0, 512, 768, 1024], [358, 1009], 480],
+    "W05F-great-weapon-strike": [[768, 512, 1536, 1024], [1015, 1008], 480]
+  },
+  "ochre-walk-fall.webp": {
+    "W01-sword-shield-stride-a": [[30, 0, 757, 710], [460, 701], 685],
+    "W01-sword-shield-fall": [[0, 710, 1536, 1024], [699, 1010], 685]
+  },
+  "ochre-walk-passing.webp": {
+    "W01-sword-shield-stride-b": [[0, 0, 1254, 1254], [582, 1197], 1176]
+  },
+  "blue-scout-walk-fall.webp": {
+    "W04F-spear-stride-a": [[0, 0, 806, 710], [437, 683], 665],
+    "W04F-spear-stride-b": [[805, 0, 1536, 710], [1025, 686], 665],
+    "W04F-spear-fall": [[0, 710, 1536, 1024], [723, 987], 665]
+  },
+  "braided-crossbow-aim-walk.webp": {
+    "W08-bow-stride-a": [[0, 0, 512, 512], [264, 503], 492],
+    "W08-bow-stride-b": [[512, 0, 1024, 512], [747, 510], 492],
+    "W08-bow-aimed-shot-draw": [[1024, 0, 1536, 512], [1256, 493], 492],
+    "W08-bow-aimed-shot-release": [[0, 512, 512, 1024], [229, 981], 492]
+  },
+  "braided-crossbow-reactions.webp": {
+    "W08-bow-hit": [[0, 0, 768, 690], [395, 622], 610],
+    "W08-bow-evade": [[768, 0, 1536, 690], [1158, 594], 610],
+    "W08-bow-fall": [[0, 700, 820, 1024], [483, 974], 610]
+  },
+  "braided-melee.webp": {
+    "W08-sword-shield-ready": [[0, 0, 418, 412], [211, 406], 393],
+    "W08-sword-shield-windup": [[418, 0, 836, 412], [592, 406], 393],
+    "W08-sword-shield-strike": [[836, 0, 1254, 412], [998, 406], 393],
+    "W08-spear-ready": [[0, 412, 418, 825], [213, 822], 393],
+    "W08-spear-windup": [[418, 412, 836, 825], [586, 822], 393],
+    "W08-spear-strike": [[836, 412, 1254, 825], [987, 820], 393],
+    "W08-raider-ready": [[0, 825, 418, 1254], [214, 1240], 393],
+    "W08-raider-windup": [[418, 825, 836, 1254], [588, 1240], 393],
+    "W08-raider-strike": [[836, 825, 1254, 1254], [984, 1239], 393]
+  },
+  "braided-heavy.webp": {
+    "W08-great-weapon-ready": [[0, 0, 398, 427], [190, 423], 385],
+    "W08-great-weapon-strike": [[752, 0, 1261, 427], [941, 421], 385],
+    "W08-fists-ready": [[0, 427, 398, 835], [197, 821], 385],
+    "W08-fists-windup": [[398, 427, 752, 835], [572, 820], 385],
+    "W08-fists-strike": [[752, 427, 1261, 835], [972, 820], 385],
+    "W08-sword-shield-brace": [[0, 835, 398, 1247], [190, 1236], 385],
+    "W08-sword-shield-armor-pressure-strike": [[398, 835, 752, 1247], [553, 1234], 385],
+    "W08-spear-reach-thrust-strike": [[752, 835, 1261, 1247], [939, 1232], 385]
+  },
+  "braided-rally.webp": {
+    "W08-sword-shield-rally": [[0, 0, 512, 512], [253, 497], 435],
+    "W08-bow-rally": [[512, 0, 1024, 512], [759, 496], 435],
+    "W08-great-weapon-rally": [[1024, 0, 1536, 512], [1262, 493], 435],
+    "W08-spear-rally": [[0, 512, 512, 1024], [273, 1005], 435],
+    "W08-raider-rally": [[512, 512, 1024, 1024], [766, 1006], 435],
+    "W08-great-weapon-windup": [[1024, 512, 1536, 1024], [1260, 1003], 435]
+  },
+  "braided-strike-recover.webp": {
+    "W08-raider-armor-pressure-strike": [[0, 0, 512, 512], [250, 479], 477],
+    "W08-great-weapon-armor-pressure-strike": [[512, 0, 1024, 512], [751, 480], 477],
+    "W08-sword-shield-recover": [[1024, 0, 1536, 512], [1232, 474], 477],
+    "W08-spear-recover": [[0, 512, 512, 1024], [254, 1007], 477],
+    "W08-raider-recover": [[512, 512, 1024, 1024], [757, 1008], 477],
+    "W08-great-weapon-recover": [[1024, 512, 1536, 1024], [1268, 1008], 477]
+  },
+  "ginger-spear.webp": {
+    "W05-spear-ready": [[0, 0, 512, 490], [230, 483], 457],
+    "W05-spear-windup": [[512, 0, 1024, 490], [723, 481], 457],
+    "W05-spear-strike": [[1024, 0, 1536, 490], [1222, 481], 457],
+    "W05-spear-reach-thrust-strike": [[0, 490, 600, 1024], [220, 988], 457],
+    "W05-spear-recover": [[600, 490, 1024, 1024], [761, 998], 457],
+    "W05-spear-rally": [[1024, 490, 1536, 1024], [1276, 1000], 457]
+  },
+  "ginger-bow.webp": {
+    "W05-bow-aimed-shot-draw": [[0, 0, 512, 510], [275, 488], 464],
+    "W05-bow-aimed-shot-release": [[512, 0, 1024, 510], [774, 487], 464],
+    "W05-bow-rally": [[1024, 0, 1536, 510], [1258, 503], 464],
+    "W05-bow-stride-a": [[0, 510, 512, 1024], [268, 1007], 464],
+    "W05-bow-stride-b": [[512, 510, 950, 1024], [716, 1007], 464],
+    "W05-bow-fall": [[950, 510, 1536, 1024], [1240, 928], 464]
+  },
+  "green-mercenary.webp": {
+    "W13-sword-shield-ready": [[0, 0, 490, 510], [215, 494], 484],
+    "W13-sword-shield-windup": [[490, 0, 920, 510], [690, 492], 484],
+    "W13-sword-shield-strike": [[920, 0, 1536, 510], [1160, 491], 484],
+    "W13-spear-ready": [[0, 510, 480, 1024], [217, 1013], 484],
+    "W13-spear-windup": [[480, 510, 945, 1024], [668, 1004], 484],
+    "W13-spear-strike": [[945, 510, 1536, 1024], [1113, 1008], 484]
+  },
+  "green-techniques.webp": {
+    "W13-sword-shield-brace": [[0, 0, 512, 510], [237, 509], 484],
+    "W13-sword-shield-armor-pressure-strike": [[512, 0, 1024, 510], [729, 505], 484],
+    "W13-sword-shield-rally": [[1024, 0, 1536, 510], [1230, 509], 484],
+    "W13-spear-reach-thrust-strike": [[0, 510, 635, 1024], [221, 996], 484],
+    "W13-spear-recover": [[1024, 510, 1536, 1024], [1226, 997], 484],
+    "W13-spear-rally": [[635, 509, 1024, 1024], [761, 999], 484]
+  },
+  "green-sword-movement.webp": {
+    "W13-sword-shield-stride-a": [[0, 0, 512, 512], [259, 494], 482],
+    "W13-sword-shield-stride-b": [[512, 0, 960, 512], [721, 496], 482],
+    "W13-sword-shield-hit": [[0, 512, 512, 1024], [260, 1011], 482],
+    "W13-sword-shield-evade": [[512, 512, 960, 1024], [684, 1011], 482],
+    "W13-sword-shield-fall": [[960, 0, 1536, 428], [1241, 418], 482],
+    "W13-sword-shield-armor-pressure-windup": [[960, 428, 1536, 1024], [1207, 1011], 482]
+  },
+  "green-spear-movement.webp": {
+    "W13-spear-stride-a": [[0, 0, 512, 512], [248, 488], 478],
+    "W13-spear-stride-b": [[512, 0, 1024, 512], [723, 489], 478],
+    "W13-spear-fall": [[1024, 0, 1536, 512], [1280, 462], 478],
+    "W13-spear-hit": [[0, 512, 512, 1024], [234, 1007], 478],
+    "W13-spear-evade": [[512, 512, 1024, 1024], [712, 1007], 478],
+    "W13-spear-reach-thrust-windup": [[1024, 512, 1536, 1024], [1319, 960], 478]
+  },
+  "green-sword-recovery.webp": {
+    "W13-sword-shield-recover": [[724, 0, 1448, 724], [1042, 702], 667]
+  },
+  "green-guard.webp": {
+    "W13-sword-shield-guard": [[0, 0, 1086, 724], [432, 718], 681],
+    "W13-spear-guard": [[1086, 0, 2172, 724], [1434, 712], 681]
+  },
+  "ginger-bow-and-spear-defense.webp": {
+    "W05-bow-guard": [[0, 0, 512, 512], [242, 487], 470],
+    "W05-bow-hit": [[512, 0, 1024, 512], [734, 484], 470],
+    "W05-bow-evade": [[1024, 0, 1536, 512], [1246, 483], 470],
+    "W05-spear-stride-a": [[0, 512, 512, 1024], [233, 997], 470],
+    "W05-spear-stride-b": [[512, 512, 1024, 1024], [712, 998], 470],
+    "W05-spear-guard": [[1024, 512, 1536, 1024], [1253, 999], 470]
+  },
+  "ginger-spear-reactions.webp": {
+    "W05-spear-hit": [[0, 0, 768, 548], [401, 536], 487],
+    "W05-spear-evade": [[768, 0, 1536, 548], [1091, 523], 487],
+    "W05-spear-fall": [[0, 548, 768, 1024], [414, 952], 640],
+    "W05-spear-reach-thrust-windup": [[768, 548, 1536, 1024], [1067, 984], 487]
+  },
+  "veteran-axe.webp": {
+    "W14-raider-ready": [[0, 0, 512, 512], [273, 496], 472],
+    "W14-raider-windup": [[512, 0, 1024, 512], [720, 487], 472],
+    "W14-raider-recover": [[0, 512, 512, 1024], [250, 1004], 472],
+    "W14-raider-guard": [[512, 512, 1024, 1024], [760, 1004], 472],
+    "W14-raider-strike": [[1024, 0, 1536, 493], [1206, 470], 472, [1252, 219]],
+    "W14-raider-rally": [[1024, 442, 1536, 1024], [1244, 1007], 472, [1250, 665]]
+  },
+  "veteran-axe-movement.webp": {
+    "W14-raider-stride-a": [[0, 0, 512, 535], [260, 501], 480],
+    "W14-raider-stride-b": [[512, 0, 1024, 535], [748, 499], 480],
+    "W14-raider-hit": [[1024, 0, 1536, 535], [1244, 505], 480],
+    "W14-raider-evade": [[0, 535, 455, 1024], [200, 1000], 480],
+    "W14-raider-armor-pressure-windup": [[455, 535, 971, 1024], [709, 997], 480],
+    "W14-raider-armor-pressure-strike": [[971, 535, 1536, 1024], [1244, 1007], 480]
+  },
+  "veteran-axe-fall.webp": {
+    "W14-raider-fall": [[0, 0, 760, 380], [455, 360], 633]
+  },
+  "braided-crossbow-guard.webp": {
+    "W08-bow-guard": [[0, 0, 695, 760], [347, 748], 741]
+  },
+  "w15-raider.webp": {
+    "W15-raider-ready": [[0, 0, 384, 341], [211, 337], 325],
+    "W15-raider-windup": [[384, 0, 768, 341], [560, 336], 325],
+    "W15-raider-strike": [[768, 0, 1152, 341], [905, 337], 325],
+    "W15-raider-recover": [[1152, 0, 1536, 341], [1323, 338], 325],
+    "W15-raider-stride-a": [[0, 341, 384, 682], [198, 666], 325],
+    "W15-raider-guard": [[768, 341, 1152, 682], [937, 666], 325],
+    "W15-raider-hit": [[1152, 341, 1536, 682], [1344, 666], 325],
+    "W15-raider-evade": [[0, 682, 384, 1024], [227, 1017], 325],
+    "W15-raider-armor-pressure-strike": [[768, 682, 1152, 1024], [908, 1018], 325],
+    "W15-raider-rally": [[1152, 682, 1536, 1024], [1336, 1018], 325],
+    "W15-raider-stride-b": [[384, 340, 768, 675], [576, 670], 325, [550, 500]],
+    "W15-raider-armor-pressure-windup": [[384, 660, 768, 1024], [573, 1018], 325, [550, 850]]
+  },
+  "w15-bow.webp": {
+    "W15-bow-ready": [[0, 0, 384, 342], [214, 339], 325],
+    "W15-bow-draw": [[384, 0, 768, 342], [543, 341], 325],
+    "W15-bow-release": [[768, 0, 1152, 342], [908, 339], 325],
+    "W15-bow-recover": [[1152, 0, 1536, 342], [1315, 338], 325],
+    "W15-bow-stride-a": [[0, 342, 384, 682], [198, 663], 325],
+    "W15-bow-stride-b": [[384, 342, 768, 682], [558, 664], 325],
+    "W15-bow-guard": [[768, 342, 1152, 682], [915, 664], 325],
+    "W15-bow-hit": [[1152, 342, 1536, 682], [1340, 664], 325],
+    "W15-bow-evade": [[0, 682, 384, 1024], [219, 1016], 325],
+    "W15-bow-aimed-shot-draw": [[384, 682, 768, 1024], [535, 1013], 325],
+    "W15-bow-rally": [[1152, 682, 1536, 1024], [1326, 1015], 325],
+    "W15-bow-aimed-shot-release": [[768, 674, 1152, 1024], [900, 1012], 325]
+  },
+  "w15-raider-fall.webp": {
+    "W15-raider-fall": [[0, 724, 1086, 1448], [757, 1338], 850]
+  },
+  "w15-bow-fall.webp": {
+    "W15-bow-fall": [[0, 724, 1086, 1448], [621, 1314], 875]
+  },
+  "w06-knife-actions.webp": {
+    "W06-raider-guard": [[0, 0, 512, 512], [260, 495], 470, [250, 230]],
+    "W06-raider-hit": [[512, 0, 1024, 512], [770, 495], 470, [800, 230]],
+    "W06-raider-evade": [[1024, 0, 1536, 512], [1224, 495], 470, [1260, 220]],
+    "W06-raider-stride-a": [[0, 512, 512, 1024], [267, 1013], 470, [250, 730]],
+    "W06-raider-stride-b": [[512, 512, 1024, 1024], [767, 1013], 470, [800, 730]],
+    "W06-raider-rally": [[1024, 512, 1536, 1024], [1270, 1015], 470, [1260, 740]]
+  },
+  "w06-knife-specials.webp": {
+    "W06-raider-armor-pressure-windup": [[724, 0, 1448, 724], [1022, 699], 650, [1050, 280]],
+    "W06-raider-armor-pressure-strike": [[1448, 0, 2172, 724], [1735, 667], 650, [1770, 270]]
+  },
+  "w08-fists-extra.webp": {
+    "W08-fists-recover": [[0, 0, 418, 418], [221, 390], 385],
+    "W08-fists-stride-a": [[418, 0, 836, 418], [627, 393], 385],
+    "W08-fists-stride-b": [[836, 0, 1254, 418], [1040, 395], 385],
+    "W08-fists-fall": [[0, 418, 418, 836], [219, 741], 385],
+    "W08-fists-guard": [[418, 418, 836, 836], [627, 774], 385],
+    "W08-fists-hit": [[836, 418, 1254, 836], [1048, 779], 385],
+    "W08-fists-evade": [[0, 836, 418, 1254], [210, 1163], 385]
+  },
+  "w06-knife-fall.webp": {
+    "W06-raider-fall": [[0, 0, 1774, 887], [900, 770], 1375]
+  },
+  "W07-great-weapon-guard.webp": {
+    "W07-great-weapon-guard": [[0, 0, 1254, 1254], [618, 1242], 1157]
+  },
+  "W07-great-weapon-hit.webp": {
+    "W07-great-weapon-hit": [[0, 0, 1254, 1254], [671, 1248], 1157]
+  },
+  "W07-great-weapon-evade.webp": {
+    "W07-great-weapon-evade": [[0, 0, 1254, 1254], [652, 1203], 1157]
+  },
+  "W07-great-weapon-stride-a.webp": {
+    "W07-great-weapon-stride-a": [[0, 0, 1254, 1254], [632, 1247], 1157]
+  },
+  "W07-great-weapon-stride-b.webp": {
+    "W07-great-weapon-stride-b": [[0, 0, 1254, 1254], [614, 1234], 1157]
+  },
+  "W07-great-weapon-armor-pressure-windup.webp": {
+    "W07-great-weapon-armor-pressure-windup": [[0, 0, 1254, 1254], [626, 1241], 1157]
+  },
+  "W07-great-weapon-armor-pressure-strike.webp": {
+    "W07-great-weapon-armor-pressure-strike": [[0, 0, 1254, 1254], [602, 1212], 1157]
+  },
+  "W07-great-weapon-fall-revised.webp": {
+    "W07-great-weapon-fall": [[0, 0, 1774, 887], [839, 766], 1165]
+  },
+  "W07-great-weapon-rally-revised.webp": {
+    "W07-great-weapon-rally": [[0, 0, 1254, 1254], [641, 1237], 1165]
+  },
+  "w02-raider-actions.png": {
+    "W02-raider-guard": [[0, 0, 512, 512], [262, 491], 470],
+    "W02-raider-hit": [[512, 0, 970, 512], [784, 492], 470],
+    "W02-raider-evade": [[970, 0, 1536, 512], [1287, 489], 470],
+    "W02-raider-armor-pressure-windup": [[0, 512, 512, 1024], [259, 1009], 470],
+    "W02-raider-armor-pressure-strike": [[512, 512, 1024, 1024], [735, 1011], 470],
+    "W02-raider-rally": [[1024, 512, 1536, 1024], [1264, 1011], 470]
+  },
+  "w02-raider-strides.png": {
+    "W02-raider-stride-a": [[0, 0, 887, 887], [476, 864], 827],
+    "W02-raider-stride-b": [[887, 0, 1774, 887], [1347, 866], 827]
+  },
+  "w02-raider-fall.png": {
+    "W02-raider-fall": [[0, 0, 1842, 854], [1009, 794], 960]
+  },
+  "W03-great-weapon-guard.png": {
+    "W03-great-weapon-guard": [[0, 0, 1199, 1312], [508, 1272], 1213]
+  },
+  "W03-great-weapon-hit.png": {
+    "W03-great-weapon-hit": [[0, 0, 1240, 1268], [473, 1250], 1219]
+  },
+  "W03-great-weapon-stride-a.png": {
+    "W03-great-weapon-stride-a": [[0, 0, 1536, 1024], [823, 1010], 994]
+  },
+  "W03-great-weapon-stride-b.png": {
+    "W03-great-weapon-stride-b": [[0, 0, 1199, 1312], [490, 1248], 1190]
+  },
+  "W03-great-weapon-evade.png": {
+    "W03-great-weapon-evade": [[0, 0, 1254, 1254], [645, 1167], 1171]
+  },
+  "W03-great-weapon-fall.png": {
+    "W03-great-weapon-fall": [[0, 0, 2172, 724], [1086, 662], 1171]
+  },
+  "W03-great-weapon-rally.png": {
+    "W03-great-weapon-rally": [[0, 0, 1254, 1254], [633, 1234], 1189]
+  },
+  "W03-great-weapon-armor-pressure-windup.png": {
+    "W03-great-weapon-armor-pressure-windup": [[0, 0, 1254, 1254], [637, 1206], 1171]
+  },
+  "W03-great-weapon-armor-pressure-strike.png": {
+    "W03-great-weapon-armor-pressure-strike": [[0, 0, 1245, 1263], [616, 1217], 1171]
+  },
+  "W04-spear-stride-a.png": {
+    "W04-spear-stride-a": [[0, 0, 1375, 1144], [585, 1076], 1041]
+  },
+  "W04-spear-stride-b.png": {
+    "W04-spear-stride-b": [[0, 0, 1375, 1144], [595, 1087], 1041]
+  },
+  "W04-spear-fall.png": {
+    "W04-spear-fall": [[0, 0, 1774, 887], [575, 755], 1041]
+  },
+  "W04-spear-guard.png": {
+    "W04-spear-guard": [[0, 0, 1375, 1144], [538, 1120], 1041]
+  },
+  "W04-spear-hit.png": {
+    "W04-spear-hit": [[0, 0, 1375, 1144], [596, 1121], 1041]
+  },
+  "W04-spear-evade.png": {
+    "W04-spear-evade": [[0, 0, 1375, 1144], [395, 1105], 1041]
+  },
+  "W04-spear-reach-thrust-windup.png": {
+    "W04-spear-reach-thrust-windup": [[0, 0, 1375, 1144], [572, 1062], 1041]
+  },
+  "W04-spear-reach-thrust-strike.png": {
+    "W04-spear-reach-thrust-strike": [[0, 0, 1774, 887], [521, 802], 1041]
+  },
+  "W04-spear-rally.png": {
+    "W04-spear-rally": [[0, 0, 1145, 1374], [538, 1333], 1041]
+  },
+  "W09-spear-evade.png": {
+    "W09-spear-evade": [[0, 0, 1536, 1024], [722, 968], 1053]
+  },
+  "W09-spear-fall.png": {
+    "W09-spear-fall": [[0, 0, 1536, 1024], [620, 840], 1053]
+  },
+  "W09-spear-guard.png": {
+    "W09-spear-guard": [[0, 0, 1199, 1312], [518, 1234], 1087]
+  },
+  "W09-spear-hit.png": {
+    "W09-spear-hit": [[0, 0, 1145, 1374], [212, 1337], 1095]
+  },
+  "W09-spear-rally.png": {
+    "W09-spear-rally": [[0, 0, 1024, 1536], [512, 1496], 1174]
+  },
+  "W09-spear-reach-thrust-strike.png": {
+    "W09-spear-reach-thrust-strike": [[0, 0, 1536, 1024], [460, 968], 1053]
+  },
+  "W09-spear-reach-thrust-windup.png": {
+    "W09-spear-reach-thrust-windup": [[0, 0, 1194, 1317], [182, 1230], 1051]
+  },
+  "W09-spear-stride-a.png": {
+    "W09-spear-stride-a": [[0, 0, 1145, 1374], [473, 1221], 951]
+  },
+  "W09-spear-stride-b.png": {
+    "W09-spear-stride-b": [[0, 0, 1145, 1374], [466, 1225], 958]
+  },
+  "commander-sword-defense-techniques.png": {
+    "W10-sword-shield-guard": [[0, 0, 512, 1024], [259, 593], 584],
+    "W10-sword-shield-armor-pressure-windup": [[512, 0, 1024, 1024], [752, 591], 584]
+  }
+}

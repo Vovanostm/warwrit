@@ -26,6 +26,20 @@ export const inkRoster = {
     portraitBounds: [403, 21, 577, 577],
     facing: 'RIGHT',
   },
+  W01S: {
+    url: new URL(
+      '../../../../assets/art/combat/fighter-loadouts/portraits/slate.png',
+      import.meta.url,
+    ).href,
+    width: 1330,
+    height: 1183,
+    bodyHeight: 1085,
+    footX: 711,
+    footY: 1147,
+    visibleBounds: [299, 56, 824, 1097],
+    portraitBounds: [572, 21, 499, 499],
+    facing: 'RIGHT',
+  },
   W02: {
     url: new URL(
       '../../../../assets/art/combat/ink-roster-2026-10-27/axe-bald.png',
@@ -171,9 +185,15 @@ export function inkSpriteId(
       return sex === 'female' || (!sex && alternate) ? 'W01F' : 'W01';
     case 'W04':
       return sex === 'female' ? 'W04F' : alternate ? 'W04P' : 'W04';
+    case 'W01F':
+    case 'W04F':
+    case 'W05F':
+      return sex === 'male' ? undefined : profile;
     case 'W05':
       return sex === 'female' || (!sex && alternate) ? 'W05F' : 'W05';
+    case 'W01S':
     case 'W02':
+    case 'W04P':
     case 'W11':
     case 'W12':
       return sex === 'female' ? undefined : profile;

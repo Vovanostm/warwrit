@@ -14,6 +14,7 @@ import {
   Vector3,
   Vector4,
   VertexBuffer,
+  VertexData,
   type AbstractMesh,
 } from '@babylonjs/core';
 import type { CombatLabAction, CombatLabHex, CombatLabSkillId } from '@warwrit/protocol';
@@ -38,7 +39,7 @@ import {
   spriteVisibleExtents,
   type StaticSpriteArt,
 } from './sprite-art.js';
-import { ochreSwordActions } from './sword-action-art.js';
+import { actionLoadoutArt, loadoutActionFrames } from './fighter-loadouts.js';
 import {
   SPRITE_MASK_SIZE,
   SPRITE_VISUAL_SIZE,
@@ -50,7 +51,12 @@ import { createBattleBackdropMaterial } from './battle-backdrop.js';
 import { mountBattleTerrain } from './battle-terrain.js';
 import { mountBattleScenery } from './battle-scenery.js';
 import { projectCameraPoint } from '../renderer/camera-projection.js';
-import { battleFrameBounds, battleCameraLimits } from './battle-framing.js';
+import {
+  battleFrameBounds,
+  battleCameraLimits,
+  campaignActivationFrameSubjects,
+  motionFrameSubjects,
+} from './battle-framing.js';
 import { mountBattleFieldVitals } from './battle-field-vitals.js';
 import { createBattleCellGrid, type BattleCellStyle } from '../renderer/battle-cell-grid.js';
 
@@ -181,9 +187,13 @@ export async function mountSpriteBattleScene(
   const spriteSources = new Map<string, HTMLImageElement>();
   const initialSprites = initialView.units.map(spriteForUnit);
   const spriteUrls = [...new Set(initialSprites.map(({ url }) => url))];
-  const actionDrawings = initialSprites.some(({ id }) => id === 'W01')
-    ? Object.values(ochreSwordActions)
-    : [];
+  const actionDrawings = [
+    ...new Set(
+      initialView.units.flatMap((unit, index) =>
+        loadoutActionFrames(initialSprites[index]!.id, unit.weaponId ?? 'sword-shield'),
+      ),
+    ),
+  ];
   const loadSpriteMask = async (url: string) => {
     const source = new Image();
     await new Promise<void>((resolve, reject) => {
@@ -263,6 +273,7 @@ export async function mountSpriteBattleScene(
     {
       foot: Vector3;
       art: StaticSpriteArt;
+      weapon: NonNullable<BattleUnit['weaponId']>;
       geometry: ReturnType<typeof spriteGeometry>;
       meshWidth: number;
       meshHeight: number;
@@ -281,18 +292,27 @@ export async function mountSpriteBattleScene(
       }
     | undefined;
   let animatedPoses: ReadonlyMap<string, MotionPose> = new Map();
-  const arrow = MeshBuilder.CreateLines(
-    'battle-arrow',
-    {
-      points: [new Vector3(-0.22, 0, 0), new Vector3(0.09, 0, 0)],
-    },
-    scene,
-  );
-  arrow.color = new Color3(0.82, 0.68, 0.47);
+  // A filled silhouette stays legible against the ground when a one-pixel line disappears.
+  const arrow = new Mesh('battle-arrow', scene);
+  const projectile = new VertexData();
+  projectile.positions = [
+    -0.24, 0, -0.016, 0.025, 0, -0.016, 0.025, 0, 0.016, -0.24, 0, 0.016, 0.02, 0, -0.055, 0.12, 0,
+    0, 0.02, 0, 0.055,
+  ];
+  projectile.indices = [0, 1, 2, 0, 2, 3, 4, 5, 6];
+  projectile.applyToMesh(arrow);
+  const projectileMaterial = new StandardMaterial('battle-arrow-material', scene);
+  projectileMaterial.disableLighting = true;
+  projectileMaterial.backFaceCulling = false;
+  arrow.material = projectileMaterial;
+  const arrowColor = new Color3(0.99, 0.84, 0.63);
+  const boltColor = new Color3(1, 0.87, 0.65);
+  projectileMaterial.emissiveColor.copyFrom(arrowColor);
   arrow.isPickable = false;
   arrow.renderingGroupId = 1;
   arrow.setEnabled(false);
   const impactColor = new Color3(1, 0.39, 0.31);
+  const rallyColor = new Color3(1, 0.83, 0.44);
   const contactMaterial = new StandardMaterial('unit-ground-contact', scene);
   contactMaterial.diffuseColor = Color3.Black();
   contactMaterial.specularColor = Color3.Black();
@@ -315,8 +335,15 @@ export async function mountSpriteBattleScene(
       const art = material.diffuseTexture as Texture;
       if (art.samplingMode !== presentation.sampling) art.updateSamplingMode(presentation.sampling);
       const lighting = presentation.colors[Number(isNight)]!;
-      const tint = animatedPoses.get(id)?.tint;
-      material.emissiveColor = tint ? Color3.Lerp(lighting, impactColor, tint) : lighting;
+      const pose = animatedPoses.get(id);
+      const body = unitMeshes.get(id)!;
+      const drawnRecoil =
+        pose?.drawing === 'hit' && body.metadata.combatSpriteUrl !== unitStance.get(id)?.art.url;
+      material.emissiveColor = pose?.tint
+        ? Color3.Lerp(lighting, impactColor, pose.tint * (drawnRecoil ? 0.45 : 1))
+        : pose?.rally
+          ? Color3.Lerp(lighting, rallyColor, pose.rally)
+          : lighting;
       const far = Number(pixelsPerWorld < 64);
       const edge = unitEdges.get(id)!;
       (edge.material as StandardMaterial).diffuseTexture = unitOutlineTextures.get(id)![far]!;
@@ -326,7 +353,6 @@ export async function mountSpriteBattleScene(
           SPRITE_MASK_SIZE /
           (SPRITE_VISUAL_OUTLINE_SIZE / SPRITE_VISUAL_SIZE)
         : 1;
-      const body = unitMeshes.get(id)!;
       edge.scaling.set(body.scaling.x * outlineScale, body.scaling.y * outlineScale, 1);
     }
   });
@@ -627,6 +653,7 @@ export async function mountSpriteBattleScene(
     unitStance.set(unit.id, {
       foot,
       art: sprite,
+      weapon: unit.weaponId ?? 'sword-shield',
       geometry,
       meshWidth: prior?.meshWidth ?? width,
       meshHeight: prior?.meshHeight ?? height,
@@ -657,12 +684,15 @@ export async function mountSpriteBattleScene(
     const edge = unitEdges.get(id)!;
     const shadow = contactShadows.get(id)!;
     const material = unitMaterials.get(id)!;
-    const candidate =
-      stance.art.id === 'W01' && pose?.drawing ? ochreSwordActions[pose.drawing] : undefined;
-    const action =
+    const { id: skin } = stance.art;
+    const readyAction = (candidate: StaticSpriteArt | undefined) =>
       candidate && spriteSources.has(candidate.url) && texture(candidate.url, true).isReady()
         ? candidate
         : undefined;
+    const action = pose?.drawing
+      ? (readyAction(actionLoadoutArt(skin, stance.weapon, pose.drawing, pose.technique)) ??
+        (pose.technique && readyAction(actionLoadoutArt(skin, stance.weapon, pose.drawing))))
+      : undefined;
     const art = action ?? stance.art;
     const geometry = action ? spriteGeometry(action) : stance.geometry;
     if (mesh.metadata.combatSpriteUrl !== art.url) {
@@ -674,11 +704,12 @@ export async function mountSpriteBattleScene(
     const visible = stance.standing || (pose !== undefined && pose.opacity !== 0);
     if (pose?.face) unitFacings.set(id, pose.face);
     const face = unitFacings.get(id) ?? stance.nativeFace;
-    const mirror = face * stance.nativeFace;
+    const mirror = face * (art.facing === 'LEFT' ? -1 : 1);
     const tilt = action ? 0 : (pose?.tilt ?? 0);
     const pivotX = -geometry.anchorX * mirror;
     const offsetX = pivotX * Math.cos(tilt) - geometry.footY * Math.sin(tilt);
-    const offsetUp = pivotX * Math.sin(tilt) + geometry.footY * Math.cos(tilt) + (pose?.lift ?? 0);
+    const lift = action ? 0 : (pose?.lift ?? 0);
+    const offsetUp = pivotX * Math.sin(tilt) + geometry.footY * Math.cos(tilt) + lift;
     mesh.rotation.set(CAMERA_ELEVATION, 0, tilt);
     mesh.scaling.set(
       (mirror * geometry.width) / stance.meshWidth,
@@ -730,9 +761,11 @@ export async function mountSpriteBattleScene(
       marker.setEnabled(!pose || pose.opacity === 0);
     }
     if (frame.arrow) {
-      const { point, angle } = frame.arrow;
+      const { point, angle, kind } = frame.arrow;
       arrow.position.set(point.x, point.y, point.z);
       arrow.rotation.y = angle;
+      arrow.scaling.x = kind === 'bolt' ? 0.56 : 1;
+      projectileMaterial.emissiveColor.copyFrom(kind === 'bolt' ? boltColor : arrowColor);
     }
     arrow.setEnabled(frame.arrow !== undefined);
   };
@@ -1010,12 +1043,12 @@ export async function mountSpriteBattleScene(
       .map((unit) => {
         const art = spriteForUnit(unit);
         const scale = spriteScale(art);
-        const point = AXIAL_TO_WORLD(unit.position);
+        const foot = animatedPoses.get(unit.id)?.foot ?? motionFoot(unit.position);
         const [left, top, right, lower] = spriteVisibleExtents(art);
         const center = new Vector3(
-          point.x + ((left + right) / 2 - art.footX) * scale,
-          groundYFor(unit.position),
-          point.z,
+          foot.x + ((left + right) / 2 - art.footX) * scale,
+          foot.y,
+          foot.z,
         ).add(upAxis.scale((art.footY - (top + lower) / 2) * scale));
         return inActorPlane(center, ((right - left) * scale) / 2, ((lower - top) * scale) / 2);
       });
@@ -1105,8 +1138,9 @@ export async function mountSpriteBattleScene(
     const unit = currentView.units.find(({ id }) => id === descriptor.id)!;
     const art = spriteForUnit(unit);
     const scale = spriteScale(art);
-    const point = AXIAL_TO_WORLD(unit.position);
-    const foot = new Vector3(point.x, groundYFor(unit.position), point.z);
+    const occupied = motionFoot(unit.position);
+    const activeFoot = animatedPoses.get(unit.id)?.foot;
+    const foot = activeFoot ? new Vector3(activeFoot.x, activeFoot.y, activeFoot.z) : occupied;
     const pixelsPerWorld = labelPixelScale(foot);
     badge.scaling.set(width / pixelsPerWorld, 34 / pixelsPerWorld, 1);
     const footUp = Vector3.Dot(foot, upAxis);
@@ -1117,6 +1151,9 @@ export async function mountSpriteBattleScene(
       scene.activeCamera.getProjectionMatrix().updateFlag,
       canvas.clientWidth,
       canvas.clientHeight,
+      foot.x,
+      foot.y,
+      foot.z,
       reserved,
     ]);
     if (actorPlacementKey === placementKey) return;
@@ -1133,7 +1170,7 @@ export async function mountSpriteBattleScene(
       labelOpening(foot, pixelsPerWorld),
       minimumUp,
     );
-    ring.position.copyFrom(foot);
+    ring.position.copyFrom(occupied);
     ring.position.y += 0.13;
     applyActorBadgePlacement(badge, placement, foot, upAxis);
   };
@@ -1464,11 +1501,11 @@ export async function mountSpriteBattleScene(
   let overview = false;
   const frameBattle = () => {
     const bounds = overviewBounds(
-      overview ? currentView.units : initialFrameUnits(currentView),
+      overview || currentView.frameAllUnits ? currentView.units : initialFrameUnits(currentView),
       overview,
     );
     if (!bounds) return;
-    if (overview) {
+    if (overview || currentView.frameAllUnits) {
       camera.fit(bounds, 0);
       return;
     }
@@ -1491,16 +1528,8 @@ export async function mountSpriteBattleScene(
     else frameBattle();
   };
   let cameraMoved = false;
-  const frameAttackIfNeeded = () => {
-    if (cameraMoved) return;
-    const ids = new Set<string>();
-    for (const cue of currentView.motion ?? []) {
-      if (cue.kind !== 'attack') continue;
-      ids.add(cue.unitId);
-      ids.add(cue.targetId);
-    }
-    if (!ids.size) return;
-    const units = currentView.units.filter(({ id }) => ids.has(id));
+  const keepSubjectsInFrame = (subjects: readonly BattleUnit[]) => {
+    if (!subjects.length) return;
     const { viewport, safeTop, safeBottom } = cameraOpening();
     const renderWidth = engine.getRenderWidth();
     const renderHeight = engine.getRenderHeight();
@@ -1518,21 +1547,25 @@ export async function mountSpriteBattleScene(
         y: (pixel.y * viewport.height) / renderHeight,
       };
     };
-    const allVisible = units.every((unit) => {
+    const allVisible = subjects.every((unit) => {
       const foot = motionFoot(unit.position);
       const art = spriteForUnit(unit);
-      const head = foot.add(upAxis.scale((art.footY - art.visibleBounds[1]) * spriteScale(art)));
-      const base = projectToCanvas(foot);
-      const top = projectToCanvas(head);
-      return (
-        base.x >= 48 &&
-        base.x <= viewport.width - 48 &&
-        top.y >= safeTop + 26 &&
-        base.y <= safeBottom
-      );
+      const face = unitFacings.get(unit.id) ?? (art.facing === 'LEFT' ? -1 : 1);
+      const mirror = face * (art.facing === 'LEFT' ? -1 : 1);
+      return spriteGeometry(art).corners.every(({ x, up }) => {
+        const point = foot.add(upAxis.scale(up));
+        point.x += x * mirror;
+        const pixel = projectToCanvas(point);
+        return (
+          pixel.x >= 24 &&
+          pixel.x <= viewport.width - 24 &&
+          pixel.y >= safeTop + 18 &&
+          pixel.y <= safeBottom
+        );
+      });
     });
     if (allVisible) return;
-    const bounds = overviewBounds(units, false, true);
+    const bounds = overviewBounds(subjects, false, true);
     if (bounds) camera.fit(bounds, 0);
   };
   const markWheel = (event: WheelEvent) => {
@@ -1655,7 +1688,13 @@ export async function mountSpriteBattleScene(
   };
   const followActivation = (previousActor: string | undefined) => {
     const actorId = currentView.activation?.actorId;
-    if (actorId && actorId !== previousActor && !cameraMoved) focusUnit(actorId);
+    if (!actorId || actorId === previousActor || cameraMoved) return;
+    if (currentView.sceneEnvironment === 'open-field' && currentView.viewerSideKnown) {
+      focusedId = null;
+      keepSubjectsInFrame(campaignActivationFrameSubjects(currentView));
+    } else {
+      focusUnit(actorId);
+    }
   };
   return {
     focusUnit,
@@ -1692,7 +1731,8 @@ export async function mountSpriteBattleScene(
       unitMeshesForView(view);
       if (changedRevision) clearHover();
       else updateMarkers();
-      if (changedRevision && motion) frameAttackIfNeeded();
+      if (changedRevision && motion && !cameraMoved)
+        keepSubjectsInFrame(motionFrameSubjects(currentView));
       if (motion) playMotionFrame();
       else {
         followActivation(previousActor);

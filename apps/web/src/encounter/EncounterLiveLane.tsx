@@ -28,15 +28,16 @@ export function EncounterLiveLane({
 }) {
   return (
     <div className="encounter-live-lane">
-      <span className={`encounter-status encounter-status-${status}`} role="status">
-        {statusLabel}
-      </span>
+      {status !== 'connected' && (
+        <span className={`encounter-status encounter-status-${status}`} role="status">
+          {statusLabel}
+        </span>
+      )}
       {message && (
         <p className="encounter-message" role="status">
           {message}
         </p>
       )}
-      <ParticipantActivity status={status} active={battleActive} selfAfk={grant?.selfAfk} />
       {pendingCommand && (
         <PendingCommand
           pending={commandPending}
@@ -55,23 +56,6 @@ export function EncounterLiveLane({
       )}
     </div>
   );
-}
-
-function ParticipantActivity({
-  status,
-  active,
-  selfAfk,
-}: {
-  status: EncounterConnectionStatus;
-  active: boolean;
-  selfAfk: boolean | undefined;
-}) {
-  if (!active) return null;
-  if (selfAfk === false)
-    return <p className="state-note">Сервер не считает вас бездействующим участником.</p>;
-  if (selfAfk === undefined && status === 'connected')
-    return <p className="state-note">Состояние бездействия недоступно в этой версии службы.</p>;
-  return null;
 }
 
 function PendingCommand({

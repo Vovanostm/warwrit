@@ -1,4 +1,3 @@
-import type { DrawnPose } from './battle-motion.js';
 import type { StaticSpriteArt } from './sprite-art.js';
 
 /** Each frame keeps the same projected body scale even as the knees and torso bend. */
@@ -42,4 +41,4 @@ export const ochreSwordActions = {
     footY: 595,
     visibleBounds: [4, 4, 470, 598],
   },
-} satisfies Record<DrawnPose, StaticSpriteArt>;
+} satisfies Record<'windup' | 'strike' | 'evade', StaticSpriteArt>;

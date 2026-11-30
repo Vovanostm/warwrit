@@ -61,6 +61,63 @@ it('serves canonical technique metadata and isolated profile defaults without ch
   );
 });
 
+it('adds the grey-coated mercenary as a raider with lab skills for both loadouts', () => {
+  const profile = combatLabCatalog().profiles.find(({ id }) => id === 'W15');
+  expect(profile).toMatchObject({
+    name: 'Наёмник в сером кафтане',
+    weaponId: 'raider',
+    maximumPools: { health: 85, armor: 30, stamina: 100, morale: 80 },
+    defaultSkillRanks: { 'armor-pressure': 1, 'aimed-shot': 1 },
+  });
+
+  const template = defaultSpriteBattle();
+  const defaultFixture = createCustomBattleFixture('w15-default', {
+    ...template,
+    units: [
+      { id: 'mercenary', profileId: 'W15', sideId: 'human', position: { q: 3, r: 5 } },
+      template.units.find(({ sideId }) => sideId === 'opponent')!,
+    ],
+  });
+  expect(defaultFixture.originalSetup().units[0]).toMatchObject({
+    weaponId: 'raider',
+    skillRanks: { 'armor-pressure': 1, 'aimed-shot': 1 },
+  });
+
+  const explicitEmptyRanks = createCustomBattleFixture('w15-legacy', {
+    ...template,
+    units: [
+      {
+        id: 'mercenary',
+        profileId: 'W15',
+        sideId: 'human',
+        position: { q: 3, r: 5 },
+        skillRanks: {},
+      },
+      template.units.find(({ sideId }) => sideId === 'opponent')!,
+    ],
+  });
+  expect(explicitEmptyRanks.originalSetup().units[0]?.skillRanks).toEqual({});
+});
+
+it.each([
+  ['W01F', 'W01'],
+  ['W01S', 'W01'],
+  ['W04F', 'W04'],
+  ['W04P', 'W04'],
+  ['W05F', 'W05'],
+])('saves %s as a separate fighter with the mechanics of %s', (illustrated, original) => {
+  const template = skillDuel();
+  const withProfile = (profileId: string) => ({
+    ...template,
+    units: [{ ...template.units[0]!, profileId, skillRanks: {} }, template.units[1]!],
+  });
+  const illustratedFixture = createCustomBattleFixture('variant', withProfile(illustrated));
+  expect(illustratedFixture.battle.units[0]?.profileId).toBe(illustrated);
+  expect(illustratedFixture.originalSetup()).toEqual(
+    createCustomBattleFixture('variant', withProfile(original)).originalSetup(),
+  );
+});
+
 function expectReadOnlySkillReach(replay: combat.VersionedCombatReplay) {
   const saved = JSON.stringify(replay);
   const reconstructed = combat.replayCombat(JSON.parse(saved) as combat.VersionedCombatReplay);

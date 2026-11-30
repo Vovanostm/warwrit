@@ -61,7 +61,9 @@ function outcomeDescription(view: BattlePresentationView) {
     return 'Победившая сторона определена; принадлежность вашей компании неизвестна.';
   return view.outcome?.winnerSideId === view.controlledSideId
     ? 'У противника не осталось бойцов в строю.'
-    : 'В вашем отряде не осталось бойцов в строю.';
+    : view.otherCompanyUnitIds?.length
+      ? 'В вашей роте и у союзников не осталось бойцов в строю.'
+      : 'В вашем отряде не осталось бойцов в строю.';
 }
 
 function outcomeSideIds(view: BattlePresentationView): (string | undefined)[] {
@@ -84,7 +86,9 @@ function OutcomeSide({
     view.viewerSideKnown === false
       ? 'Сторона'
       : sideId === view.controlledSideId
-        ? 'Ваш отряд'
+        ? view.otherCompanyUnitIds?.length
+          ? 'Ваш отряд и союзники'
+          : 'Ваш отряд'
         : 'Противник';
   return (
     <div>

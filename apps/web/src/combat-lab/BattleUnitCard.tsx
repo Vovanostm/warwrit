@@ -1,5 +1,5 @@
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
-import { spriteForUnit } from './sprite-art.js';
+import { portraitForUnit } from './sprite-art.js';
 import { poolLabels, unitStatus } from './battle-hud-format.js';
 const iconPaths = {
   health: 'M14 24 4 14Q-1 3 8 4q4 0 6 5 2-5 6-5 9-1 4 10Z',
@@ -20,7 +20,7 @@ export function Icon({ name }: { name: keyof typeof iconPaths }) {
   );
 }
 export function Portrait({ unit }: { unit: Unit }) {
-  const art = spriteForUnit(unit);
+  const art = portraitForUnit(unit);
   return (
     <span className="battle-portrait" data-art={art.id}>
       <span className="battle-portrait-art" aria-hidden="true">
@@ -376,17 +376,18 @@ function cardHeading(
   unit: Unit | undefined,
   actor: boolean | undefined,
 ) {
-  return actor
-    ? view.status === 'resolved'
-      ? 'Бой завершён'
-      : unit === undefined
-        ? 'Ожидается следующий ход'
-        : view.controlledUnitIds.includes(unit.id)
-          ? 'Ваш ход'
-          : 'Ход другого участника'
-    : unit
+  if (!actor)
+    return unit
       ? `${unit.sideId === view.controlledSideId ? 'Союзник' : 'Противник'} · осмотр`
       : 'Осмотр бойца';
+  if (view.status === 'resolved') return 'Бой завершён';
+  if (unit === undefined) return 'Ожидается следующий ход';
+  if (view.controlledUnitIds.includes(unit.id)) return 'Ваш ход';
+  if (view.otherCompanyUnitIds) {
+    if (unit.sideId !== view.controlledSideId) return 'Ход противника';
+    return view.otherCompanyUnitIds.includes(unit.id) ? 'Ход союзного отряда' : 'Ход вашего отряда';
+  }
+  return 'Ход другого участника';
 }
 
 function resourceWidth(pool: { current: number; maximum?: number }) {

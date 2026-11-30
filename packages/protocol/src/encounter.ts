@@ -1,5 +1,5 @@
 import { isRecord, isTransportId as isId } from './value-guards.js';
-import type { CombatLabEvent } from './combat-lab.js';
+import type { CombatLabEvent, CombatLabSkillId } from './combat-lab.js';
 
 export const ENCOUNTER_PROTOCOL_VERSION = 1 as const;
 
@@ -281,7 +281,15 @@ export type EncounterMotionCueDto =
       readonly unitId: string;
       readonly targetId: string;
       readonly hit: boolean;
+      readonly skillId?: CombatLabSkillId;
     }
+  | {
+      readonly kind: 'gesture';
+      readonly unitId: string;
+      readonly targetId: string;
+      readonly action: 'defend' | 'shield-brace' | 'rally';
+    }
+  | { readonly kind: 'leave'; readonly unitId: string; readonly action: 'retreat' | 'surrender' }
   | { readonly kind: 'fall'; readonly unitId: string };
 
 export interface EncounterPublicProjectionDto {

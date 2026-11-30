@@ -69,7 +69,10 @@ it('shows impact recoil followed by a grounded fade on a fatal hit', () => {
     view(5, [actor, { ...target, status: 'dead' }], [attack, { kind: 'fall', unitId: target.id }]),
     foot,
   )!;
-  expect(battleMotionFrame(hit, 310).poses.get(target.id)?.tint).toBeGreaterThan(0);
+  const impact = battleMotionFrame(hit, 310);
+  expect(impact.poses.get(target.id)?.tint).toBeGreaterThan(0);
+  expect(impact.poses.get(target.id)?.drawing).toBe('hit');
+  expect(impact.poses.get(actor.id)?.drawing).toBe('recover');
   expect(battleMotionFrame(hit, 520).poses.get(target.id)?.tilt).toBeLessThan(0);
   expect(battleMotionFrame(hit, hit.duration).poses.get(target.id)?.opacity).toBe(0);
 });
@@ -81,9 +84,210 @@ it('renders a ranged projectile before a hit and omits it on duplicate revisions
     { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true },
   ]);
   const clip = planBattleMotion(before, next, foot)!;
+  expect(battleMotionFrame(clip, 125).poses.get(actor.id)?.drawing).toBe('draw');
+  expect(battleMotionFrame(clip, 125).arrow).toBeUndefined();
   expect(battleMotionFrame(clip, 250).arrow?.point.x).toBeGreaterThan(actor.position.q);
-  expect(battleMotionFrame(clip, 250).poses.get(actor.id)?.drawing).toBeUndefined();
+  expect(battleMotionFrame(clip, 250).arrow?.kind).toBe('arrow');
+  expect(battleMotionFrame(clip, 250).poses.get(actor.id)?.drawing).toBe('release');
   expect(battleMotionFrame(clip, 425).arrow).toBeUndefined();
   expect(battleMotionFrame(clip, 425).poses.get(target.id)?.tint).toBeGreaterThan(0);
   expect(planBattleMotion(next, next, foot)).toBeUndefined();
+});
+
+it('uses separate attack timing for each live technique and gives rally a target response', () => {
+  const weaponFor = {
+    'aimed-shot': 'bow',
+    'reach-thrust': 'spear',
+    'armor-pressure': 'sword-shield',
+  } as const;
+  for (const skillId of Object.keys(weaponFor) as (keyof typeof weaponFor)[]) {
+    const units = [{ ...actor, weaponId: weaponFor[skillId] }, target];
+    const base = { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true } as const;
+    const standard = planBattleMotion(view(4, units), view(5, units, [base]), foot)!;
+    const technique = planBattleMotion(
+      view(4, units),
+      view(5, units, [{ ...base, skillId }]),
+      foot,
+    )!;
+    expect(technique.duration).toBeGreaterThan(standard.duration);
+    expect(battleMotionFrame(technique, 120).poses.get(actor.id)?.technique).toBe(skillId);
+    expect(battleMotionFrame(standard, 120).poses.get(actor.id)?.technique).toBeUndefined();
+  }
+  const brace = planBattleMotion(
+    view(4),
+    view(
+      5,
+      [actor, target],
+      [{ kind: 'gesture', action: 'shield-brace', unitId: actor.id, targetId: actor.id }],
+    ),
+    foot,
+  )!;
+  expect(battleMotionFrame(brace, 200).poses.get(actor.id)?.drawing).toBe('brace');
+  const defend = planBattleMotion(
+    view(4),
+    view(
+      5,
+      [actor, target],
+      [{ kind: 'gesture', action: 'defend', unitId: actor.id, targetId: actor.id }],
+    ),
+    foot,
+  )!;
+  expect(battleMotionFrame(defend, 160).poses.get(actor.id)).toMatchObject({
+    drawing: 'guard',
+    foot: foot(actor.position),
+  });
+  expect(battleMotionFrame(defend, defend.duration).poses.has(actor.id)).toBe(false);
+  const rally = planBattleMotion(
+    view(4),
+    view(
+      5,
+      [actor, target],
+      [{ kind: 'gesture', action: 'rally', unitId: actor.id, targetId: target.id }],
+    ),
+    foot,
+  )!;
+  expect(battleMotionFrame(rally, 360).poses.get(actor.id)?.drawing).toBe('rally');
+  expect(battleMotionFrame(rally, 360).poses.get(target.id)?.rally).toBeGreaterThan(0);
+  expect(battleMotionFrame(rally, 360).poses.get(target.id)?.tint).toBeUndefined();
+});
+
+it('aims, releases a shorter bolt and lowers the crossbow for both shot types', () => {
+  const crossbow = { ...actor, profileId: 'W08', weaponId: 'bow' } as const;
+  const units = [crossbow, target];
+  const cue = { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true } as const;
+  const clip = planBattleMotion(view(2, units), view(3, units, [cue]), foot)!;
+  expect(battleMotionFrame(clip, 170).poses.get(actor.id)?.drawing).toBe('draw');
+  expect(battleMotionFrame(clip, 170).arrow).toBeUndefined();
+  const release = battleMotionFrame(clip, 300);
+  expect(release.poses.get(actor.id)?.drawing).toBe('release');
+  expect(release.arrow?.kind).toBe('bolt');
+  expect(release.poses.get(actor.id)?.foot.x).toBeLessThan(actor.position.q - 0.1);
+  expect(battleMotionFrame(clip, 420).poses.get(actor.id)?.drawing).toBe('recover');
+  const aimed = planBattleMotion(
+    view(2, units),
+    view(3, units, [{ ...cue, skillId: 'aimed-shot' }]),
+    foot,
+  )!;
+  expect(battleMotionFrame(aimed, 350).poses.get(actor.id)?.drawing).toBe('draw');
+  expect(battleMotionFrame(aimed, 485).arrow?.kind).toBe('bolt');
+});
+
+it('plays the knife beat faster than the axe and only uses the profile with compatible gear', () => {
+  const cue = { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true } as const;
+  const attack = (profileId: string, weaponId: 'raider' | 'spear') => {
+    const units = [{ ...actor, profileId, weaponId }, target];
+    return planBattleMotion(view(4, units), view(5, units, [cue]), foot)!;
+  };
+  const knife = attack('W06', 'raider');
+  expect(knife.duration).toBeLessThan(attack('W02', 'raider').duration);
+  expect(battleMotionFrame(knife, 260).poses.get(actor.id)?.drawing).toBe('recover');
+  expect(attack('W06', 'spear').duration).toBe(attack('W04', 'spear').duration);
+  expect(attack('W09', 'spear').duration).toBeGreaterThan(attack('W04', 'spear').duration);
+});
+
+it('draws a confirmed melee lunge close to the target and restores the original cells', () => {
+  const human = { ...actor, profileId: 'W06', visualKind: 'human', weaponId: 'raider' } as const;
+  const defender = { ...target, position: { q: 1, r: 0 } };
+  const units = [human, defender];
+  const ground = ({ q, r }: { q: number; r: number }) => ({ x: q * 2.6, y: 0, z: r });
+  const result = {
+    kind: 'attack',
+    unitId: human.id,
+    targetId: defender.id,
+    hit: true,
+  } as const;
+  const clip = planBattleMotion(view(3, units), view(4, units, [result]), ground)!;
+  const strike = battleMotionFrame(clip, 165).poses.get(human.id)!;
+  expect(strike.drawing).toBe('strike');
+  expect(strike.foot.x).toBeGreaterThan(1.6);
+  expect(strike.foot.x).toBeLessThan(2.6);
+  expect(battleMotionFrame(clip, clip.duration).poses.has(human.id)).toBe(false);
+  expect(units.map(({ position }) => position.q)).toEqual([0, 1]);
+});
+
+it('animates a public wolf walking, lunging and falling without advancing the saved cells', () => {
+  const wolf = {
+    id: 'wolf',
+    profileId: 'B001',
+    visualKind: 'creature',
+    status: 'active',
+    position: { q: 1, r: 0 },
+  } as const;
+  const moved = { ...wolf, position: { q: 2, r: 0 } };
+  const dead = { ...moved, status: 'dead' } as const;
+  const ground = ({ q, r }: { q: number; r: number }) => ({ x: q * 2.5, y: 0, z: r });
+  const walk = planBattleMotion(
+    view(8, [actor, wolf]),
+    view(
+      9,
+      [actor, moved],
+      [{ kind: 'move', unitId: wolf.id, path: [wolf.position, moved.position] }],
+    ),
+    ground,
+  )!;
+  expect(battleMotionFrame(walk, 35).poses.get(wolf.id)?.drawing).toBe('stride-a');
+  expect(battleMotionFrame(walk, 119).poses.get(wolf.id)?.drawing).toBe('stride-b');
+  expect(battleMotionFrame(walk, walk.duration).poses.get(wolf.id)).toMatchObject({
+    foot: ground(moved.position),
+  });
+
+  const bite = planBattleMotion(
+    view(9, [actor, moved]),
+    view(10, [actor, moved], [{ kind: 'attack', unitId: wolf.id, targetId: actor.id, hit: true }]),
+    ground,
+  )!;
+  expect(battleMotionFrame(bite, 120).poses.get(wolf.id)?.drawing).toBe('windup');
+  const strike = battleMotionFrame(bite, 250).poses.get(wolf.id);
+  expect(strike?.drawing).toBe('strike');
+  expect(strike?.foot.x).toBeCloseTo(0.69, 1);
+  expect(battleMotionFrame(bite, bite.duration).poses.has(wolf.id)).toBe(false);
+
+  const defeat = planBattleMotion(
+    view(10, [actor, moved]),
+    view(
+      11,
+      [actor, dead],
+      [
+        { kind: 'attack', unitId: actor.id, targetId: wolf.id, hit: true },
+        { kind: 'fall', unitId: wolf.id },
+      ],
+    ),
+    ground,
+  )!;
+  expect(battleMotionFrame(defeat, 290).poses.get(wolf.id)?.drawing).toBe('hit');
+  expect(battleMotionFrame(defeat, 580).poses.get(wolf.id)).toMatchObject({
+    drawing: 'fall',
+    foot: ground(moved.position),
+  });
+  expect(battleMotionFrame(defeat, defeat.duration).poses.get(wolf.id)?.opacity).toBe(0);
+});
+
+it('plays the two human steps and a fatal fall only on their confirmed cells', () => {
+  const human = { ...actor, visualKind: 'human' } as const;
+  const moved = { ...human, position: { q: 1, r: 0 } };
+  const walk = planBattleMotion(
+    view(8, [human]),
+    view(9, [moved], [{ kind: 'move', unitId: human.id, path: [human.position, moved.position] }]),
+    foot,
+  )!;
+  expect(battleMotionFrame(walk, 45).poses.get(human.id)?.drawing).toBe('stride-a');
+  expect(battleMotionFrame(walk, 140).poses.get(human.id)?.drawing).toBe('stride-b');
+  const landed = battleMotionFrame(walk, walk.duration).poses.get(human.id);
+  expect(landed?.drawing).toBeUndefined();
+  expect(landed?.foot).toEqual(foot(moved.position));
+
+  const fallCue = { kind: 'fall', unitId: human.id } as const;
+  expect(planBattleMotion(view(9, [moved]), view(10, [moved], [fallCue]), foot)).toBeUndefined();
+  const fall = planBattleMotion(
+    view(9, [moved]),
+    view(10, [{ ...moved, status: 'dead' }], [fallCue]),
+    foot,
+  )!;
+  expect(battleMotionFrame(fall, 10).poses.get(human.id)?.drawing).toBeUndefined();
+  expect(battleMotionFrame(fall, 255).poses.get(human.id)).toMatchObject({
+    drawing: 'fall',
+    foot: foot(moved.position),
+    opacity: 1,
+  });
+  expect(battleMotionFrame(fall, fall.duration).poses.get(human.id)?.opacity).toBe(0);
 });
