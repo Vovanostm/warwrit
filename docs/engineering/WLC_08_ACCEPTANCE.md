@@ -50,7 +50,8 @@ Report subsystem and migrations 0026–0032. This candidate retains the main
 schema through 0025 and defers that dependency stack. Source-branch evidence
 belongs to that branch.
 
-Status: LOCAL. On the combined executable commit `b47b7b2b`, the pinned
+Status: PUBLISHED in [draft PR #452](https://github.com/Vovanostm/warwrit/pull/452).
+On the combined executable commit `b47b7b2b`, the pinned
 dependency install, game-core/protocol/testkit builds and web/server type
 checks passed. A single focused Vitest run passed 231 tests across 20 files,
 covering hunt readiness and payout, course and care, scout, battle presentation
@@ -73,10 +74,12 @@ after discovery, and a loaded battle takes over the screen. In the hunt
 journal, the company summary now controls whether the player can start a new
 hunt action. The journal remains readable and an already-saved command can
 still be retried with the same request. On the same saved company, normal
-reload showed «участие завершено» with the closing message and removed the
-rematch. No saved outcome was altered for this check.
+reload showed «участие завершено» with the closing message. Signing in again
+and using «Обновить контракт» kept the closed status and the journal showed
+only its refresh action. The loss remained in the retained save.
 
-The follow-up web type check, scoped lint and whitespace check passed. The
+On the recovery commit `ed0e8a81`, the follow-up web type check, scoped lint
+and whitespace check passed. The
 affected Vitest rerun passed 31 tests across five files, including recovery
 placement, same-panel retry, the terminal journal and exact-command retry.
 A live browser retry during an active encounter and the victory-to-payment
