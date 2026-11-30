@@ -90,8 +90,19 @@ On the earlier native `c95730b0` run, Gordey's panel showed the same
 generic refusal on both attempts, and no agreement appeared. Payroll had
 reserved 80 crowns that were still awaiting issue. The trace did not
 retain a structured command rejection, so the second refusal's cause
-remains unverified. Native verification of the wage-specific panel and
-agreement entry on `d390325d` is NOT_RUN.
+remains unverified.
+
+The native follow-up at Kamenny Brod on `d390325d` captured HTTP 200 from
+the guard-service endpoint. The Company panel named Mora and Rell, directed
+the player to Payroll and withheld the acceptance control. Payroll showed
+80 crowns awaiting issue and zero under overdue wages. The guard warning
+called the unpaid wages overdue, which conflicted with the Payroll label
+for those reserved wages. The follow-up `5b8d4ef6` tells the player
+whose wages are waiting and explains that issuing reserved money requires
+access to the fighters' wallets. The mounted panel regression checked the
+new wording and that an eligible quote restores acceptance. Native
+verification of the revised wording and native payment and agreement entry
+were NOT_RUN. The browser, app processes and disposable PostgreSQL were stopped.
 [Overdue wage evidence](../work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service)
 
 ### Integrated source and checks

@@ -10,7 +10,7 @@ requests.
 ## Unreleased
 
 - 2026-11-30 — Fixed: explain that guard service still requires issuing
-  reserved wages when payroll shows nothing overdue to allocate. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). LOCAL.
+  reserved wages when payroll shows nothing overdue to allocate. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Fixed: show whose overdue wages block guard service and allow
   entry after payment and a fresh quote. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). PUBLISHED (draft PR455).
