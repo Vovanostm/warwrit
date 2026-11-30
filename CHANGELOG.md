@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Changed: the campaign candidate combines company preparation, painted battles,
+  trophy payout, training and recovery. [Campaign journey and verification](docs/engineering/WLC_08_ACCEPTANCE.md#campaign-integration-candidate--2026-11-30). LOCAL.
+
 - 2026-11-29 — Fixed: keep equipment controls unavailable while the company reads back the previous order. [Successive equipment checks](docs/engineering/WLC_08_ACCEPTANCE.md#successive-equipment-orders). PUBLISHED (PR437).
 
 - 2026-11-28 — Changed: show companion roles and equipment before hiring, link to settlement offers from the map, and clarify provisions and contract ownership. [First-hour playtest](docs/engineering/WLC_08_ACCEPTANCE.md#first-contract-discovery-and-opening-choice--2026-11-28). LOCAL.

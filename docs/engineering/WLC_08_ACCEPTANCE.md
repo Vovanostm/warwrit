@@ -12,23 +12,67 @@ chooses equipment and provisions, then takes a local contract. In Березня
 prepare for «Волчья тропа», enter from the map and fight with the campaign
 battle controls. After victory, take the trophy, return to the issuer and collect
 the reward. Inspect the saved skills, spend available training time, and treat
-or rest wounded fighters before the next departure. In Каменный Брод, the Lost
-Scout and compatible moral quests offer another route through the campaign.
-The Old Mill approach tests map knowledge and the new battle art.
+or rest wounded fighters before the next departure. In Каменный Брод,
+«Пропавший разведчик» offers another route through the campaign. The Old Mill
+approach exercises map knowledge and the new battle art.
 
-An unreadable route calls for scouting. If a company is still preparing, the
-player can renew readiness. A defeat or retreat keeps the actual consequences
-and leaves any unearned payout unavailable. If a reply is lost, retry its
-existing command. Reconnect to a live fight or reopen a resolved hunt after
-reload, then verify the troop, treatment, trophy and payment state after a
-server restart.
+A route across unexplored terrain calls for scouting along visible landmarks.
+If a company is still preparing, the player can renew readiness. A defeat or
+retreat keeps the actual consequences and leaves any unearned payout
+unavailable. If a reply is lost, retry its existing command. Reconnect to a
+live fight or reopen a resolved hunt after reload, then verify the troop,
+treatment, trophy and payment state after a server restart.
 
 The observable outcome is one ordinary company that can progress from contract
 selection through real combat to a saved reward and another departure. The
-candidate reuses work from PRs #437–#449, with each source and any omissions
-recorded below after integration. The atlas editor and fighter gallery have
-their own diagnostic entry points. Any accelerated campaign time applies only
-to an isolated QA world. Status at setup: LOCAL, player journey NOT_RUN.
+atlas editor and fighter gallery have their own diagnostic entry points. Any
+accelerated campaign time applies only to an isolated QA world.
+
+### Integrated source and verification
+
+The private branch `codex/playable-campaign-integration-20261130` starts at the
+verified main commit `0890cb63`. It integrates [onboarding and equipment
+readback][campaign-pr437], [skills and leadership][campaign-pr438],
+[distinct allied fighters][campaign-pr439], [the painted HUD][campaign-pr440],
+[battle motion][campaign-pr441], [guard training][campaign-pr442],
+[hunt payout][campaign-pr443], [the battlefield atlas][campaign-pr444],
+[fighter art][campaign-pr445], [the missing scout][campaign-pr446],
+[renewable hunt readiness][campaign-pr447] and [wound care][campaign-pr449].
+The newer illustrated loadouts supply the distinct armed and unarmed allied
+figures. Both allied turn labels and the payout guidance use the same
+campaign presentation. Atlas scaling applies to the full sprite bounds while
+the motion camera follows active fighters.
+
+[The separate moral quest branch][campaign-pr448] at `999532c1` includes native
+playthroughs of both endings for Empty Watch, Foul Well and Blue Kerchief.
+Its divergent foundation adds alternate combat and economy work, a Return
+Report subsystem and migrations 0026–0032. This candidate retains the main
+schema through 0025 and defers that dependency stack. Source-branch evidence
+belongs to that branch.
+
+Status: LOCAL. On the combined executable commit `b47b7b2b`, the pinned
+dependency install, game-core/protocol/testkit builds and web/server type
+checks passed. A single focused Vitest run passed 231 tests across 20 files,
+covering hunt readiness and payout, course and care, scout, battle presentation
+and motion, atlas generation and editor behavior, and public DTO validation.
+Formatting and ESLint passed for the resolved code paths, as did the candidate
+diff whitespace check. The ordinary browser journey is in progress. The full
+suites and production release checks are NOT_RUN. Campaign performance is
+NOT_MEASURED. Full M1 acceptance remains open.
+
+[campaign-pr437]: https://github.com/Vovanostm/warwrit/pull/437
+[campaign-pr438]: https://github.com/Vovanostm/warwrit/pull/438
+[campaign-pr439]: https://github.com/Vovanostm/warwrit/pull/439
+[campaign-pr440]: https://github.com/Vovanostm/warwrit/pull/440
+[campaign-pr441]: https://github.com/Vovanostm/warwrit/pull/441
+[campaign-pr442]: https://github.com/Vovanostm/warwrit/pull/442
+[campaign-pr443]: https://github.com/Vovanostm/warwrit/pull/443
+[campaign-pr444]: https://github.com/Vovanostm/warwrit/pull/444
+[campaign-pr445]: https://github.com/Vovanostm/warwrit/pull/445
+[campaign-pr446]: https://github.com/Vovanostm/warwrit/pull/446
+[campaign-pr447]: https://github.com/Vovanostm/warwrit/pull/447
+[campaign-pr448]: https://github.com/Vovanostm/warwrit/pull/448
+[campaign-pr449]: https://github.com/Vovanostm/warwrit/pull/449
 
 ## First contract discovery and opening choice — 2026-11-28
 
