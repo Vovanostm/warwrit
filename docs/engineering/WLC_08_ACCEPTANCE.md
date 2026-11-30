@@ -201,6 +201,27 @@ Tikhaya Gat sample also showed the ferryman's walkway exit by name. The
 ordinary hunts still use their authored battlefields.
 [Atlas and sample exports](../../assets/art/combat/mill-generator/README.md)
 
+#### Atlas route check — 2026-11-30
+
+The in-memory check on `0ab5f268` ran the actual battlefield generator
+and `planRetreatRoutes`, reserving the normal six starting cells per side.
+All 240 catalogue layouts across 12 sites had distinct elevations. The
+planner found all 2,880 deployment routes. An independent breadth-first
+search from each of 960 individual gate cells reached every walkable
+cell with obstacles and fire excluded.
+
+A separate sample generated 108 fields using seeds 0, 731 and 4,294,967,295
+for all 12 sites and three relief settings. Across both samples, 4,176
+deployment routes and 1,392 gate-cell searches passed. The longest
+deployment path was 10 hexes. The preview counts hexes and leaves fighter
+occupancy and movement costs such as mud and climbs to the battle rules.
+
+The earlier browser check on field 121 showed six routes per side, then
+five for the edited side after its fighter was surrounded. Seed 731
+covered native gate editing and saved draft readback below. These are
+separate from the in-memory checks.
+[Browser route preview](UNIFIED_MAP_EDITOR.md#routes-to-retreat-gates)
+
 #### Editing generated retreat gates — 2026-11-30
 
 The atlas archive contains 240 unique generated layouts. In the two-side
