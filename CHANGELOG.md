@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: make «Чужая расписка» playable from Tikhon’s house through
+  the market clerk and watchhouse to either report. [Quest meetings](docs/work-packages/M1-QUESTS.md#чужая-расписка--local-meetings). LOCAL.
+
 - 2026-11-30 — Changed: record the draft release’s twenty quests and where
   each moral choice was verified. [Quest inventory](docs/work-packages/M1-QUESTS.md#release-inventory-and-branch-evidence--2026-11-30). LOCAL.
 

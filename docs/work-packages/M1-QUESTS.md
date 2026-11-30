@@ -247,3 +247,25 @@ targeted lint passed. The broader encounter SQL file passed 30 of 32 tests.
 Its failures were the unchanged lifecycle-revision assertion after a First
 Hunt victory and a duplicate campaign-clock fixture key in leadership recovery.
 Browser replay and full CI were NOT_RUN in this worktree.
+
+### Чужая расписка — local meetings
+
+In Березняк, speak to Тихон Бортник at the elder's house and check the
+receipt there. In Каменный Брод, check the collector clerk's book at the
+market meeting point, then ask Гордей about the badge at the watchhouse.
+Return to the elder's house with all three findings. Choose whether Тихон
+alone learns the result or the report also reaches the collector. Both
+choices pay the established 60 crowns and retain their own report text.
+A premature report leaves the investigation open. Reopen the journal after
+reporting to check the chosen ending and reward.
+
+The [approved manuscript](../wiki/economy-quests/m1-quest-texts.md#чужая-расписка--cim1two-receipts01)
+places the collector clerk in Каменный Брод. The market is the existing
+meeting point for the town's clerks. The manuscript names no separate
+collector's building.
+
+The focused conversation, meeting-point and ordinary-contract tests passed
+46 checks. They covered the issuer entry point, the five action venues,
+the missing-evidence blocker, distinct report texts and the saved reward
+outcome. Browser acceptance is being checked separately. No server or data
+change is part of this slice.

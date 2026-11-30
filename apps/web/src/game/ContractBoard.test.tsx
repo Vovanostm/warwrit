@@ -599,6 +599,101 @@ describe('contract conversation and journal boundaries', () => {
   });
 });
 
+it('opens Tikhon’s receipt quest and requires the right meeting for each clue and report', () => {
+  const instanceId = 'ci.m1.two-receipts.01';
+  const town = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
+  const elder = { siteId: 'bereznyak', building: 'elder' } as const;
+  const market = { siteId: town.siteId, building: 'market' } as const;
+  const watch = { siteId: town.siteId, building: 'watch' } as const;
+  const receipt: OrdinaryContractDto = {
+    ...herbs,
+    instanceId,
+    issuerRoleId: 'woodland-village-caller',
+    rewardQ: '60000000',
+    steps: [],
+  };
+  const offered: OrdinaryContractDto = {
+    ...receipt,
+    state: 'OFFERED',
+    yourRole: 'NONE',
+    canAccept: true,
+  };
+  expect(render(offered, null)).toContain('Поговорить');
+  expect(render(offered, elder)).toContain('Договориться и взять поручение');
+  expect(render(offered, { siteId: town.siteId, building: 'elder' }, town.siteId)).not.toContain(
+    'Договориться и взять поручение',
+  );
+
+  const waypoints = [
+    ['inspect-receipt', 'INSPECT', issuerLocation, elder, 'Проверить печать на расписке'],
+    ['ask-ledger', 'ASK', town, market, 'Сверить книгу сборщика в Каменном Броде'],
+    ['ask-gordey', 'ASK', town, watch, 'Расспросить Гордея Лапу о бляхе'],
+    ['report-tikhon', 'REPORT', issuerLocation, elder, 'Рассказать только Тихону'],
+    ['report-both', 'REPORT', issuerLocation, elder, 'Рассказать и Тихону, и сборщику'],
+  ] as const;
+  const steps = waypoints.map(([stepId, action, location]) => ({
+    stepId,
+    action,
+    location,
+    doneByYou: false,
+    blocker: null,
+    completes: action === 'REPORT',
+  }));
+  const active = { ...receipt, steps };
+  for (const [stepId, , , venue, label] of waypoints) {
+    const action = `>${label}</button>`;
+    expect(render(active, venue, venue.siteId)).toContain(action);
+    expect(render(active, null, venue.siteId)).not.toContain(action);
+    expect(render(active, { ...venue, building: 'inn' }, venue.siteId)).not.toContain(action);
+    if (stepId.startsWith('report-')) {
+      const incomplete: OrdinaryContractDto = {
+        ...active,
+        steps: steps.map((step) =>
+          step.completes ? { ...step, blocker: 'MISSING_EVIDENCE' } : step,
+        ),
+      };
+      expect(render(incomplete, elder)).not.toContain(action);
+    }
+  }
+  expect(render(active, null, town.siteId)).toContain('Встретиться · Доска заказов на базаре');
+  expect(render(active, null, town.siteId)).toContain('Встретиться · Караульня');
+
+  const findings = [
+    'smudged-seal',
+    'empty-ledger',
+    'stolen-badge',
+    'tikhon-only',
+    'tikhon-and-collector',
+  ];
+  const tikhonLine = 'Значит, рожь у Обуха. А платить опять нам.';
+  const collectorLine = 'Шесть мешков — до первого снега.';
+  for (const [winner, ending, otherEnding] of [
+    ['report-tikhon', tikhonLine, collectorLine],
+    ['report-both', collectorLine, tikhonLine],
+  ] as const) {
+    const finished: OrdinaryContractDto = {
+      ...active,
+      state: 'COMPLETED',
+      completedByYou: true,
+      steps: steps.map((step, index) => ({
+        ...step,
+        doneByYou: !step.completes || step.stepId === winner,
+        blocker: step.completes && step.stepId !== winner ? 'ALTERNATIVE_CHOSEN' : 'ALREADY_DONE',
+        ...((!step.completes || step.stepId === winner) && {
+          findingTextKey: `contract.${instanceId}.result.two-receipts.${findings[index]}`,
+        }),
+      })),
+    };
+    const readback = render(finished, elder);
+    expect(readback).toContain('Печать на расписке смазана');
+    expect(readback).toContain('В книге пусто');
+    expect(readback).toContain('Бляху с отбитым краем люди Обуха забрали');
+    expect(readback).toContain(ending);
+    expect(readback).not.toContain(otherEnding);
+    expect(readback).toContain('выполнен, оплачен вам');
+  }
+});
+
 it('shows the scout’s next destination and reveals each scene only when established', () => {
   const guardhouse = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
   const bank = { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' };
