@@ -8,6 +8,7 @@ import type {
 import { isStoryCommandRequest } from '@warwrit/protocol';
 import { useEffect, useState } from 'react';
 import { lookup } from '../i18n/index.js';
+import { NpcPortrait } from './NpcPortrait.js';
 import './story.css';
 
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
@@ -493,6 +494,9 @@ export function StoryPanel(props: {
                     className={`story-line${warning ? ' story-warning' : lineId.startsWith('journal-') ? ' story-public-note' : ''}`}
                     role={warning ? 'alert' : undefined}
                   >
+                    {actorId && actorId !== 'PLAYER' && actorId !== 'NARRATOR' && (
+                      <NpcPortrait actorId={actorId} />
+                    )}
                     <span>
                       {who && <strong>{who}</strong>}
                       {text}

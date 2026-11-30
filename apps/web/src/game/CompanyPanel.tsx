@@ -5,6 +5,7 @@ import { ItemTransferPanel } from './ItemTransferPanel.js';
 import { PayrollPanel } from './PayrollPanel.js';
 import { CompanyCarePanel } from './CompanyCarePanel.js';
 import { CompanyRecoveryPanel } from './CompanyRecoveryPanel.js';
+import { TrophyArt } from './TrophyArt.js';
 
 type HeldItem = CompanyHoldingsDto['items'][number];
 
@@ -168,6 +169,7 @@ export function CompanyPanel(props: {
                   {carried.map((item) => (
                     <li key={item.itemId}>
                       <span className={item.equippedBy ? 'gear-equipped' : 'gear-carried'}>
+                        <TrophyArt definitionId={item.definitionId} />
                         {itemLabel(item.definitionId)}
                         {item.quantity > 1 ? ` ×${item.quantity}` : ''}
                         {item.equippedBy
@@ -260,7 +262,10 @@ export function CompanyPanel(props: {
             <ul className="supplies">
               {supplies.map((item) => (
                 <li key={item.itemId}>
-                  <span>{itemLabel(item.definitionId)}</span>
+                  <span>
+                    <TrophyArt definitionId={item.definitionId} />
+                    {itemLabel(item.definitionId)}
+                  </span>
                   <span>{item.quantity}</span>
                 </li>
               ))}

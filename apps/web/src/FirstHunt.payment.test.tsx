@@ -193,3 +193,73 @@ it('keeps the failed hunt in the journal and permits only an already-saved reque
   expect(button('Повторить сохранённый запрос')).toBeUndefined();
   expect(button('Вступить в бой снова')).toBeUndefined();
 });
+
+it('shows named issuer and proof art only when the hunt projection supports them', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const instanceId = 'ci.m1.mill-beast.01';
+  const issuerId = 'npc.local-warning-keeper.tikhaya-gat.01';
+  const previous = wolfHuntView(false);
+  const heldProof = previous.contract!.yourProof;
+  let contract: NonNullable<FirstHuntReadResponseDto['contract']> = {
+    ...previous.contract!,
+    instanceId,
+    definitionEdition: 'ct.m1.mill-beast.v1',
+    terms: {
+      ...previous.contract!.terms,
+      profileId: 'ct.m1.mill-beast.v1',
+      issuerId,
+      issuerLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+    },
+    yourRole: 'NONE',
+    knownState: 'OFFERED',
+    encounterId: null,
+    yourJoinIntent: false,
+    yourProof: null,
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ ...previous, contract }))),
+  );
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const render = async (refreshKey: number) =>
+    act(async () =>
+      root!.render(
+        <FirstHunt
+          scope={{ accountId: 'owner', companyId: 'company', instanceId }}
+          location="tikhaya-gat"
+          visit={{ siteId: 'tikhaya-gat', building: 'inn' }}
+          canVisit
+          refreshKey={refreshKey}
+          onVisitIssuer={() => {}}
+          onJournal={() => {}}
+          onUnauthorized={() => {}}
+        />,
+      ),
+    );
+  const issuerArt = () => host.querySelector('.first-hunt-issuer img')?.getAttribute('src');
+  const rewardArt = () => host.querySelector('.contract-conversation .trophy-art');
+  const custodyArt = () => host.querySelector('.state-note .trophy-art');
+
+  await render(0);
+  expect(issuerArt()).toContain('frol-zvonar-v1.png');
+  expect(rewardArt()).toBeNull();
+  expect(custodyArt()).toBeNull();
+
+  contract = {
+    ...contract,
+    terms: { ...contract.terms, issuerId: 'another-issuer' },
+    yourRole: 'OWNER',
+    knownState: 'ACTIVE',
+  };
+  await render(1);
+  expect(issuerArt()).toBeUndefined();
+  expect(rewardArt()?.getAttribute('src')).toContain('beast-claw-v1.png');
+  expect(custodyArt()).toBeNull();
+
+  contract = { ...contract, knownState: 'PROOF_HELD', yourProof: heldProof };
+  await render(2);
+  expect(rewardArt()).toBeNull();
+  expect(custodyArt()?.getAttribute('src')).toContain('beast-claw-v1.png');
+});

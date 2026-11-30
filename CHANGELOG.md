@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: restore six named portraits and two illustrated hunt proofs
+  to the painted campaign. [Story and hunt art](docs/work-packages/M1-STORY-MISSIONS.md#portrait-integration-in-the-painted-campaign--2026-11-30). LOCAL.
+
 - 2026-11-30 — Added: connect ordinary quests, their delayed outcomes and the
   return report to the painted campaign. [Quest journey](docs/work-packages/M1-QUESTS.md#painted-campaign-quest-path--2026-11-30). LOCAL.
 

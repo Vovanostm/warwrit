@@ -80,6 +80,9 @@ it('renders only server-visible lines and stores the exact command before postin
   expect(host!.textContent).not.toContain('Я, Сенька, Улита Ткачиха. Больше никто.');
   expect(host!.querySelector('.story-portrait')).toBeNull();
   expect(host!.querySelector('.story-line strong')?.textContent).toBe('Кондрат');
+  expect(host!.querySelector('.story-line .npc-portrait img')?.getAttribute('src')).toContain(
+    'kondrat-ovsyanik-v1.png',
+  );
   await act(async () => {
     host!.querySelector<HTMLButtonElement>('.story-choices button')!.click();
     await Promise.resolve();

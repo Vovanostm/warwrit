@@ -210,6 +210,36 @@ Day/night use existing place art/light. Preserve map controls, readable targets,
 keyboard focus, return/Escape and remote-preview restrictions. Mobile stays
 the desktop interface scaled in landscape, with no portrait/reflow scope.
 
+### Portrait integration in the painted campaign — 2026-11-30
+
+The player can recognize a named issuer when opening an ordinary offer in its
+settlement, and recognize Kondrat, Senka and Ulita when their lines appear in
+the North Yard story. Open the mill-beast offer at Tikhaya Gat to see Frol's
+portrait beside his name. Opening the forest or raider hunt shows its named
+issuer when the contract identifies that character. Story choices still reveal
+the server's available lines and outcomes. Narration and player lines keep
+their existing presentation.
+
+In the accepted mill-beast and raider hunts, open the reward instructions to
+see the target illustration. After pickup, the hunter sees the drawing beside
+the proof custody readout and in the carrier's gear or the supply wagon. The
+issuer conversation and proof illustrations follow the visible contract and
+holdings on refresh. A failed command leaves the existing retry path and saved
+story, proof and payment rules in effect.
+
+Restore the six graphic-novel portraits and two proof drawings from
+`1dfa0c96`, with their original prompts and provenance. The faces and unstated
+ages are production interpretations. Senka remains sixteen as authored. Owner
+visual acceptance is pending for the narrative portraits and proofs. The
+accepted painted combat roster has its own art and acceptance record.
+
+LOCAL on `codex/painted-narrative-cast-20261130`, based on `8f58d59c`.
+Web typecheck and 23 focused portrait, proof, story, hunt and recovery tests
+passed. Content validation passed for 138 assets. All eight PNGs decoded and
+matched the source bytes, as did their eight provenance files. The earlier
+Frol desktop capture recorded at `1dfa0c96` is historical. Native painted
+campaign portrait and trophy captures are NOT_RUN for this slice.
+
 ## D1: proven payment — owner decision required
 
 The story says Kondrat pays once for E01, but assigns no amount. The
