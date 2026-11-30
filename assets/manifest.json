@@ -10,9 +10,7 @@
       "provenance": "assets/art/m1/portraits/ulita-tkachikha-v1.json",
       "generatedAt": "2026-11-15",
       "contentRevision": "m1-dialogue-portraits-v1",
-      "consumers": [
-        "apps/web/src/game/NpcPortrait.tsx"
-      ]
+      "consumers": ["apps/web/src/game/NpcPortrait.tsx"]
     },
     {
       "id": "art.m1.portrait.gordey-lapa",
@@ -23,9 +21,7 @@
       "provenance": "assets/art/m1/portraits/gordey-lapa-v1.json",
       "generatedAt": "2026-11-15",
       "contentRevision": "m1-dialogue-portraits-v1",
-      "consumers": [
-        "apps/web/src/game/NpcPortrait.tsx"
-      ]
+      "consumers": ["apps/web/src/game/NpcPortrait.tsx"]
     },
     {
       "id": "art.m1.portrait.tikhon-bortnik",
@@ -36,9 +32,7 @@
       "provenance": "assets/art/m1/portraits/tikhon-bortnik-v1.json",
       "generatedAt": "2026-11-15",
       "contentRevision": "m1-dialogue-portraits-v1",
-      "consumers": [
-        "apps/web/src/game/NpcPortrait.tsx"
-      ]
+      "consumers": ["apps/web/src/game/NpcPortrait.tsx"]
     },
     {
       "id": "art.m1.portrait.frol-zvonar",
@@ -49,9 +43,7 @@
       "provenance": "assets/art/m1/portraits/frol-zvonar-v1.json",
       "generatedAt": "2026-11-15",
       "contentRevision": "m1-dialogue-portraits-v1",
-      "consumers": [
-        "apps/web/src/game/NpcPortrait.tsx"
-      ]
+      "consumers": ["apps/web/src/game/NpcPortrait.tsx"]
     },
     {
       "id": "art.m1.portrait.kondrat-ovsyanik",
@@ -62,9 +54,7 @@
       "provenance": "assets/art/m1/portraits/kondrat-ovsyanik-v1.json",
       "generatedAt": "2026-11-15",
       "contentRevision": "m1-dialogue-portraits-v1",
-      "consumers": [
-        "apps/web/src/game/NpcPortrait.tsx"
-      ]
+      "consumers": ["apps/web/src/game/NpcPortrait.tsx"]
     },
     {
       "id": "art.m1.portrait.senka",
@@ -75,9 +65,7 @@
       "provenance": "assets/art/m1/portraits/senka-v1.json",
       "generatedAt": "2026-11-15",
       "contentRevision": "m1-dialogue-portraits-v1",
-      "consumers": [
-        "apps/web/src/game/NpcPortrait.tsx"
-      ]
+      "consumers": ["apps/web/src/game/NpcPortrait.tsx"]
     },
     {
       "id": "art.m1.trophy.beast-claw",

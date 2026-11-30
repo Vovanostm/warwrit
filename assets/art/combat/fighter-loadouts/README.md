@@ -235,17 +235,17 @@ painted background; the selected individual images have transparent alpha and
 passed the packer's crop checks. All nine use the 1041px standing-body reference.
 [Prompt and provenance](prompts.md#w04-spear-pose-batch).
 
-| Source pose                              | Original ImageGen output                        |
-| ---------------------------------------- | ----------------------------------------------- |
-| `W04-spear-stride-a.png`                | `exec-bc46ba6e-68e1-482e-b0ec-4cbec031e363.png` |
-| `W04-spear-stride-b.png`                | `exec-32302590-8ecb-4b9a-b633-944214220fb6.png` |
-| `W04-spear-fall.png`                    | `exec-2c502cf8-73ec-41ee-8006-bb423c41c9f0.png` |
-| `W04-spear-guard.png`                   | `exec-276d55be-d8b9-478b-a1f8-e44b91bad5c7.png` |
-| `W04-spear-hit.png`                     | `exec-e7fb34ea-208a-40ee-a3af-2145bfed57a9.png` |
-| `W04-spear-evade.png`                   | `exec-cd8a8326-57ea-4dea-bb2b-acfbde6e1ec9.png` |
-| `W04-spear-reach-thrust-windup.png`     | `exec-22a965f7-c767-4e21-9d8c-13aea4423ae5.png` |
-| `W04-spear-reach-thrust-strike.png`     | `exec-76c08028-4ffc-44e7-bca2-87e5b222db8d.png` |
-| `W04-spear-rally.png`                   | `exec-176a8132-b940-4a62-afc6-fa860b057f50.png` |
+| Source pose                         | Original ImageGen output                        |
+| ----------------------------------- | ----------------------------------------------- |
+| `W04-spear-stride-a.png`            | `exec-bc46ba6e-68e1-482e-b0ec-4cbec031e363.png` |
+| `W04-spear-stride-b.png`            | `exec-32302590-8ecb-4b9a-b633-944214220fb6.png` |
+| `W04-spear-fall.png`                | `exec-2c502cf8-73ec-41ee-8006-bb423c41c9f0.png` |
+| `W04-spear-guard.png`               | `exec-276d55be-d8b9-478b-a1f8-e44b91bad5c7.png` |
+| `W04-spear-hit.png`                 | `exec-e7fb34ea-208a-40ee-a3af-2145bfed57a9.png` |
+| `W04-spear-evade.png`               | `exec-cd8a8326-57ea-4dea-bb2b-acfbde6e1ec9.png` |
+| `W04-spear-reach-thrust-windup.png` | `exec-22a965f7-c767-4e21-9d8c-13aea4423ae5.png` |
+| `W04-spear-reach-thrust-strike.png` | `exec-76c08028-4ffc-44e7-bca2-87e5b222db8d.png` |
+| `W04-spear-rally.png`               | `exec-176a8132-b940-4a62-afc6-fa860b057f50.png` |
 
 ## W15 grey-coat mercenary
 

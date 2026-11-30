@@ -1,16 +1,6 @@
 export type StoryActorDto = 'KONDRAT' | 'SENKA' | 'ULITA';
 export type StoryFactIdDto =
-  | 'F01'
-  | 'F02'
-  | 'F03'
-  | 'F04'
-  | 'F05'
-  | 'F06'
-  | 'F07'
-  | 'F08'
-  | 'F09'
-  | 'F10'
-  | 'F11';
+  'F01' | 'F02' | 'F03' | 'F04' | 'F05' | 'F06' | 'F07' | 'F08' | 'F09' | 'F10' | 'F11';
 export type StoryChoiceIdDto =
   | 'accept'
   | 'defer'
@@ -52,16 +42,12 @@ export interface StoryFactDto {
   readonly sourceEventId: string;
   readonly learnedAtTick: string;
   readonly historicalTiming?:
-    | 'PETRUS_RETURNED_NIGHT_AFTER_SENKA'
-    | 'SACK_PRESENT_ON_SENKA_RETURN_DAY_BEFORE_PETRUS';
+    'PETRUS_RETURNED_NIGHT_AFTER_SENKA' | 'SACK_PRESENT_ON_SENKA_RETURN_DAY_BEFORE_PETRUS';
 }
 
 export interface StoryPublicConsequencesDto {
   readonly senka: 'STAYS_AT_BARN' | 'DISMISSED' | 'LEAVES_VOLUNTARILY';
-  readonly kondratTrust:
-    | 'UNCHANGED'
-    | 'LOSES_TRUST_IN_SENKA'
-    | 'LOSES_TRUST_IN_FINISHING_COMPANY';
+  readonly kondratTrust: 'UNCHANGED' | 'LOSES_TRUST_IN_SENKA' | 'LOSES_TRUST_IN_FINISHING_COMPANY';
   readonly ulitaGrainWork: 'ENDS' | 'UNCHANGED';
 }
 
@@ -132,11 +118,32 @@ export type StoryCommandResponseDto =
     };
 
 const CHOICE_IDS: ReadonlySet<string> = new Set([
-  'accept', 'defer', 'to-kondrat', 'to-senka', 'to-ulita', 'ask-sacks', 'ask-tax',
-  'inspect-receipts', 'compare-receipts', 'ask-guard', 'ask-bread', 'ask-son',
-  'inspect-sack', 'ask-sack-origin', 'ask-where-grain', 'ask-why-cache',
-  'ask-senka-sack', 'confront-ulita', 'open-confrontation', 'open-accusation',
-  'accuse-ulita', 'accuse-senka', 'accuse-kondrat', 'wait', 'confirm', 'back',
+  'accept',
+  'defer',
+  'to-kondrat',
+  'to-senka',
+  'to-ulita',
+  'ask-sacks',
+  'ask-tax',
+  'inspect-receipts',
+  'compare-receipts',
+  'ask-guard',
+  'ask-bread',
+  'ask-son',
+  'inspect-sack',
+  'ask-sack-origin',
+  'ask-where-grain',
+  'ask-why-cache',
+  'ask-senka-sack',
+  'confront-ulita',
+  'open-confrontation',
+  'open-accusation',
+  'accuse-ulita',
+  'accuse-senka',
+  'accuse-kondrat',
+  'wait',
+  'confirm',
+  'back',
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -169,7 +176,11 @@ export function isStoryCommandRequest(value: unknown): value is StoryCommandRequ
   return (
     isRecord(value) &&
     hasExactKeys(value, [
-      'schemaVersion', 'commandId', 'expectedWorldRevision', 'expectedCompanyRevision', 'command',
+      'schemaVersion',
+      'commandId',
+      'expectedWorldRevision',
+      'expectedCompanyRevision',
+      'command',
     ]) &&
     value['schemaVersion'] === 1 &&
     typeof value['commandId'] === 'string' &&

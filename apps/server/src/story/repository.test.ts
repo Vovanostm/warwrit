@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  legacyDeliveryHasGuaranteedNightEnd,
-  resolveStoryDeliveryTimeMs,
-} from './repository.js';
+import { legacyDeliveryHasGuaranteedNightEnd, resolveStoryDeliveryTimeMs } from './repository.js';
 
 describe('resolveStoryDeliveryTimeMs', () => {
   it('keeps new delivery time stable after later QA campaign advances', () => {
-    expect(resolveStoryDeliveryTimeMs(1_700_000_000_000, '1700000123456', '2160000'))
-      .toBe('1700000123456');
+    expect(resolveStoryDeliveryTimeMs(1_700_000_000_000, '1700000123456', '2160000')).toBe(
+      '1700000123456',
+    );
   });
 
   it('uses legacy receipt time only when no QA offset needs reconstruction', () => {

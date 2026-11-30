@@ -398,7 +398,6 @@ poses; the pack uses the second, settled side-prone pose. The prompts keep the
 full fighter and weapon in frame, with transparent backgrounds and no injury.
 The rows above identify the generated sheets used for packing.
 
-
 ## W10 commander, guard and armor-pressure windup — 2026-11-30
 
 ImageGen output `exec-29a33e27-d6a2-4ea4-b9b1-35e3147ad570`; the full 1536×1024 transparent source is preserved as `sources/commander-sword-defense-techniques.png`. The reviewed crop previews are x=0–512 and x=512–1024, y=0–640; the packer uses those full source columns through y=1024 and trims transparent space. The other source column remains unused. Identity references are the W10 ready, brace and armor-pressure strike frames plus the W10 roster sprite; `graphic-novel/character.png` supplies style only.
@@ -420,7 +419,6 @@ Correction prompt: Use case: precise-object-edit. Asset type: transparent W02 fa
 ## Fall — ImageGen `exec-0f3e9544-aee2-47e2-a391-1bb6ebd98da7`
 
 Use case: stylized-concept. Asset type: one wide transparent full-body fall cutout for Warwrit W02, bald axe-and-shield fighter. Input images: Images 1 and 2 are the exact existing W02 action poses and determine identity, ochre quilt coat, off-white sleeves, round wood-and-iron shield, single compact hand axe, camera, and source scale. Image 3 is the current graphic-novel rendering reference only. Primary request: depict exactly one settled horizontal fall pose of the same W02 fighter, fully grounded after defeat. Subject: same bald stocky adult warrior with stern face, ochre diamond-quilted padded coat over off-white sleeves, dark trousers, belt and hanging straps, wrapped greaves and worn boots. Preserve exact existing equipment: same plain round wooden shield with dull iron rim and boss on his left forearm; same short haft, single-bladed hand axe in his right hand. Both shield and axe stay clearly visible and intact. Pose: lying on his side/back in a stable horizontal downed position, head to screen-left, boots to screen-right, torso and hips flat against the implied ground, legs naturally bent. Shield is settled across the upper torso with its plain face readable. The right hand still holds the axe beside the hip or chest, axe head fully visible and safely angled away from his body. The pose is clearly grounded and defeated, not seated, kneeling or mid-fall. View/style: match the existing W02 three-quarter action frames and the restrained Warwrit ink-and-wash look, muted ochre/umber/charcoal, upper-left light, credible adult anatomy. No redesign of face, clothing or equipment. Composition: one complete figure centered on a wide landscape canvas, with clear transparent margins around head, shield, axe, hands and both boots; no cropping. Same relative pixel size of head, shield, axe and boots as the existing W02 frames. The canonical standing height measured from head to boot sole is 440 source pixels; lying pose retains that same physical scale even though the canvas is wide. Constraints: true transparent alpha only, no background, ground plane, floor, painted shadow, scenery, enemy, extra weapons, text, label, cell, border or watermark.
-
 
 ## W03 great-weapon ImageGen prompts
 
@@ -534,7 +532,6 @@ All selected assets were generated with built-in ImageGen and `transparent_backg
 > Match W03's slightly elevated front three-quarter projection facing screen-right, upper-left light, exact unarmored quilted identity and body stature. Show the entire figure, axe and grounded boots on a common baseline; centered with generous clear margins and no clipping.
 > Genuine alpha outside. No target, collision marks, effects, blood, floor plane, cast shadow, scenery, text, shield, hammer, extra gear or other figure.
 
-
 ## W04 spear pose batch
 
 Generated as nine separate ImageGen cutouts with transparent backgrounds after
@@ -553,16 +550,16 @@ the frame, true alpha outside the subject, and no background, haze, floor,
 shadow, extra objects, text, labels or effects. `bodyHeight` is 1041 source px,
 matching the source illustration's upright figure height.
 
-| Runtime frame | Pose-specific prompt | ImageGen output ID |
-| --- | --- | --- |
-| `W04-spear-stride-a` | Deliberate forward walking step, front boot planted ahead and rear boot trailing, upright balance; spear held diagonally low and close with both hands. | `exec-bc46ba6e-68e1-482e-b0ec-4cbec031e363.png` |
-| `W04-spear-stride-b` | Opposite phase of the deliberate walk, passing step with feet near each other and opposite leg forward; same carried spear angle, not a run or lunge. | `exec-32302590-8ecb-4b9a-b633-944214220fb6.png` |
-| `W04-spear-fall` | Fully fallen on his side, horizontal compact silhouette, head right and bent legs left, eyes closed and relaxed hands; same full spear lies diagonally alongside the body. | `exec-2c502cf8-73ec-41ee-8006-bb423c41c9f0.png` |
-| `W04-spear-guard` | Braced defensive stance with bent knees and feet staggered; both hands hold the spear horizontally across the upper chest, point right and face visible above shaft. | `exec-276d55be-d8b9-478b-a1f8-e44b91bad5c7.png` |
-| `W04-spear-hit` | Backward recoil without attacker or wound; upper body rocked back, both hands retain spear grip and boots remain braced. | `exec-e7fb34ea-208a-40ee-a3af-2145bfed57a9.png` |
-| `W04-spear-evade` | Low lateral slip with hips and shoulders shifted sideways, one boot planted and the other stepping across; both hands control the diagonal spear. | `exec-cd8a8326-57ea-4dea-bb2b-acfbde6e1ec9.png` |
+| Runtime frame                   | Pose-specific prompt                                                                                                                                                                                            | ImageGen output ID                              |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `W04-spear-stride-a`            | Deliberate forward walking step, front boot planted ahead and rear boot trailing, upright balance; spear held diagonally low and close with both hands.                                                         | `exec-bc46ba6e-68e1-482e-b0ec-4cbec031e363.png` |
+| `W04-spear-stride-b`            | Opposite phase of the deliberate walk, passing step with feet near each other and opposite leg forward; same carried spear angle, not a run or lunge.                                                           | `exec-32302590-8ecb-4b9a-b633-944214220fb6.png` |
+| `W04-spear-fall`                | Fully fallen on his side, horizontal compact silhouette, head right and bent legs left, eyes closed and relaxed hands; same full spear lies diagonally alongside the body.                                      | `exec-2c502cf8-73ec-41ee-8006-bb423c41c9f0.png` |
+| `W04-spear-guard`               | Braced defensive stance with bent knees and feet staggered; both hands hold the spear horizontally across the upper chest, point right and face visible above shaft.                                            | `exec-276d55be-d8b9-478b-a1f8-e44b91bad5c7.png` |
+| `W04-spear-hit`                 | Backward recoil without attacker or wound; upper body rocked back, both hands retain spear grip and boots remain braced.                                                                                        | `exec-e7fb34ea-208a-40ee-a3af-2145bfed57a9.png` |
+| `W04-spear-evade`               | Low lateral slip with hips and shoulders shifted sideways, one boot planted and the other stepping across; both hands control the diagonal spear.                                                               | `exec-cd8a8326-57ea-4dea-bb2b-acfbde6e1ec9.png` |
 | `W04-spear-reach-thrust-windup` | Technique preparation before a long thrust: compact deep coil, hips lowered, torso turned, elbows bent, widely separated hands draw the almost-horizontal spear back across the waist, point still aimed right. | `exec-22a965f7-c767-4e21-9d8c-13aea4423ae5.png` |
-| `W04-spear-reach-thrust-strike` | Full long-range extension distinct from the ordinary strike: very long low lunge, front knee deeply bent and rear leg straight; arms extended with spear thrust at chest height, complete shaft inside frame. | `exec-76c08028-4ffc-44e7-bca2-87e5b222db8d.png` |
-| `W04-spear-rally` | Upright urgent call with mouth open; free hand raised toward an ally and other hand holds the complete spear near-vertical at his side. | `exec-176a8132-b940-4a62-afc6-fa860b057f50.png` |
+| `W04-spear-reach-thrust-strike` | Full long-range extension distinct from the ordinary strike: very long low lunge, front knee deeply bent and rear leg straight; arms extended with spear thrust at chest height, complete shaft inside frame.   | `exec-76c08028-4ffc-44e7-bca2-87e5b222db8d.png` |
+| `W04-spear-rally`               | Upright urgent call with mouth open; free hand raised toward an ally and other hand holds the complete spear near-vertical at his side.                                                                         | `exec-176a8132-b940-4a62-afc6-fa860b057f50.png` |
 
 Original generated PNGs remain in `/Users/vovanostm/.codex/generated_images/01a22950-0519-77b2-834e-424471d7b335/` under the matching output IDs. Selected copies are in `sources/` beside `w04-spear-draft.json` for packer review.
