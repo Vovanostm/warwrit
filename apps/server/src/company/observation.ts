@@ -10,6 +10,7 @@ import {
   parseCompanyCommand,
   prepareCompanyEconomy,
   prepareCompanyLifecycle,
+  skillLevels,
 } from '@warwrit/game-core';
 import type {
   CompanyCombatAggregateState,
@@ -32,6 +33,19 @@ function bodyChanged(physical: CompanyPhysicalState, characterId: string): boole
       canonicalJson(
         physical.knowledge.vitalSnapshots.filter((entry) => entry.characterId === characterId),
       )
+  );
+}
+
+function skillLevelsChanged(state: CompanyCombatAggregateState, characterId: string): boolean {
+  const { lifecycle } = state.economy;
+  const actual = lifecycle.characters.find((person) => person.identity.characterId === characterId);
+  const observed = lifecycle.knowledge.characters.find(
+    (person) => person.identity.characterId === characterId,
+  );
+  return Boolean(
+    actual &&
+    canonicalJson(skillLevels(actual.skills)) !==
+      canonicalJson(observed ? skillLevels(observed.skills) : {}),
   );
 }
 
@@ -222,7 +236,7 @@ export async function observeLocalRecruit(
 }
 
 /** Called only after ownership validation and the account/company locks, before private projection. */
-export async function observeLocalCompanyConditions(
+export async function observeLocalFieldParty(
   transaction: Transaction<DatabaseSchema>,
   state: CompanyCombatAggregateState,
   now: Date,
@@ -246,7 +260,11 @@ export async function observeLocalCompanyConditions(
       presence.location.siteId === place.siteId &&
       presence.location.areaId === place.areaId,
   );
-  const changed = local.some(({ identity }) => bodyChanged(physical, identity.characterId));
+  const observationChanged = local.some(
+    ({ identity }) =>
+      bodyChanged(physical, identity.characterId) ||
+      skillLevelsChanged(state, identity.characterId),
+  );
   const recovering = local.find(({ presence }) => presence.assignment === 'RECOVERY');
   if (local.length === 0) return state;
   const clock = await readWorldClock(transaction, lifecycle.worldId, now, true);
@@ -260,9 +278,9 @@ export async function observeLocalCompanyConditions(
   const payrollDue = local.some(({ identity }) =>
     payrollObservationDue(state, identity.characterId, clock.tick),
   );
-  if (!changed && !recoveryDue && !payrollDue) return state;
+  if (!observationChanged && !recoveryDue && !payrollDue) return state;
 
-  const prepared = prepareLocalBodyObservations(
+  const prepared = prepareFieldPartyObservations(
     state,
     local.map((person) => person.identity.characterId),
     clock.tick,
@@ -293,7 +311,7 @@ export async function observeLocalCompanyConditions(
   return prepared.next;
 }
 
-function prepareLocalBodyObservations(
+function prepareFieldPartyObservations(
   state: CompanyCombatAggregateState,
   contactIds: readonly string[],
   tick: string,
@@ -305,12 +323,13 @@ function prepareLocalBodyObservations(
   const writes = [];
   for (let observedCount = 0; observedCount < contactIds.length; observedCount += 1) {
     // The first observation settles elapsed time for everyone. Each local payee
-    // still needs their own observation to disclose newly earned wages. Recheck
-    // changed bodies too, preserving the same read's recovery and wound updates.
+    // still needs their own observation. Recheck body and skill changes alongside
+    // wages while preserving the same read's recovery and wound updates.
     const subject =
       contactIds.find(
         (characterId) =>
           bodyChanged(next.economy.physical!, characterId) ||
+          skillLevelsChanged(next, characterId) ||
           payrollObservationDue(next, characterId, tick),
       ) ?? (observedCount === 0 ? recoverySubjectId : undefined);
     if (!subject) break;

@@ -36,6 +36,7 @@ import { sql, type Transaction } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 import { verifyEncounterReplayRow, type EncounterStoredRow } from '../encounters/executor.js';
+import { summarizeBattlePractice } from '../company/battle-practice.js';
 import {
   firstHuntTerminalReceiptIdentity,
   lockCompanyAggregate,
@@ -612,6 +613,7 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
     readonly previous: CompanyCombatAggregateState;
     readonly next: CompanyCombatAggregateState;
     readonly evidence: Extract<FirstHuntTerminalEvidence, { readonly status: 'READY' }>;
+    readonly battlePractice: ReturnType<typeof summarizeBattlePractice>;
   }[];
   for (const companyId of lockSet.companyIds) {
     const previous = previousByCompany.get(companyId);
@@ -683,7 +685,17 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
       throw new TypeError(
         'FIRST HUNT terminal evidence does not match the locked company transition',
       );
-    released.push({ previous, next: finalState, evidence });
+    released.push({
+      previous,
+      next: finalState,
+      evidence,
+      battlePractice: summarizeBattlePractice(
+        previous,
+        consumed.next,
+        evidence.consume.applications,
+        completed,
+      ),
+    });
   }
 
   for (const release of released) {
@@ -699,6 +711,7 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
       practiceProfile: release.evidence.practiceProfile,
       contractProfileId: release.evidence.contractProfileId,
       contractTermsDigest: release.evidence.contractTermsDigest,
+      battlePractice: release.battlePractice,
     });
   }
 

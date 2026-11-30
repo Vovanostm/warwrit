@@ -15,7 +15,7 @@ export {
 export { fieldPartyStatus } from './membership.js';
 export type * from './economy-types.js';
 export { ECONOMY_SCHEMA_VERSION, ECONOMY_POLICY_VERSION } from './economy-types.js';
-export { createCompanyEconomyState } from './economy-state.js';
+export { createCompanyEconomyState, spendableQ } from './economy-state.js';
 export { receiveExternalPayment } from './economy-payments.js';
 export { accrueFinance } from './economy-accrual.js';
 export {

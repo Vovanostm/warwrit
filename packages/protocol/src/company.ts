@@ -76,6 +76,28 @@ export interface CreateCompanyRequestDto {
   readonly payload: CreateCompanyPayloadDto;
 }
 
+/** Levels at the start and end of a fight that credited this skill. */
+export interface BattlePracticeSkillDto {
+  readonly skillId: string;
+  readonly levelBefore: number;
+  readonly levelAfter: number;
+}
+
+export function isBattlePracticeSkill(value: unknown): value is BattlePracticeSkillDto {
+  if (value === null || typeof value !== 'object') return false;
+  const { skillId, levelBefore, levelAfter } = value as Partial<BattlePracticeSkillDto>;
+  return (
+    typeof skillId === 'string' &&
+    skillId.length > 0 &&
+    typeof levelBefore === 'number' &&
+    typeof levelAfter === 'number' &&
+    Number.isSafeInteger(levelBefore) &&
+    Number.isSafeInteger(levelAfter) &&
+    levelBefore >= 0 &&
+    levelAfter >= levelBefore
+  );
+}
+
 /** Narrow allowlisted view derived from the company's observation projection. */
 export interface CompanySummaryDto {
   readonly companyId: string;
@@ -83,12 +105,21 @@ export interface CompanySummaryDto {
   readonly companyPresentation: { readonly name: string; readonly bannerId: string } | null;
   readonly leaderId: string | null;
   readonly runStatus: 'ACTIVE' | 'GAME_OVER' | 'UNKNOWN';
+  /** Field party limits from the latest observation of the current leader. */
+  readonly fieldPartyCapacity?: {
+    readonly current: number;
+    readonly next?: { readonly leadershipLevel: number; readonly capacity: number };
+  };
   readonly characters: readonly {
     readonly characterId: string;
     readonly name: string;
     readonly sex?: string;
     readonly nicknameTextKey: string | null;
     readonly perkIds: readonly string[];
+    /** Last observed skill levels for this company member. */
+    readonly skills?: readonly { readonly skillId: string; readonly level: number }[];
+    /** Absent if no report is available. Empty if the fighter earned no practice. */
+    readonly lastBattlePractice?: readonly BattlePracticeSkillDto[];
     readonly knownStatus: 'AVAILABLE' | 'IN_ENCOUNTER' | 'OUT_OF_CONTACT' | 'CAPTIVE' | 'DEAD';
     /** The owner knows whether this character travels with the active field party. */
     readonly inFieldParty?: boolean;
@@ -334,6 +365,14 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly characterId: string;
     readonly assignment: 'FIELD' | 'RECOVERY';
   };
+  /** Start the one currently offered local course; the server supplies all teaching terms. */
+  readonly StartLearning: {
+    readonly courseId: string;
+    readonly characterId: string;
+    readonly resourceIds: readonly string[];
+  };
+  /** Stop the caller's active course; settlement uses server-observed elapsed time. */
+  readonly StopLearning: { readonly taskId: string };
 }
 
 export interface LocalRecruitOfferDto {
@@ -353,6 +392,39 @@ export interface LocalRecruitOfferDto {
 
 export interface LocalRecruitOffersResponseDto {
   readonly offers: readonly LocalRecruitOfferDto[];
+}
+
+export interface CompanyCourseResponseDto {
+  readonly course: {
+    readonly publicRevision?: string;
+    readonly courseId: string;
+    readonly providerId: string;
+    readonly skillId: string;
+    readonly durationTicks: string;
+    readonly costQPerDay: string;
+    /** Cash currently available to spend from the local course purse. */
+    readonly availableCashQ?: string;
+    readonly status: 'AVAILABLE' | 'IN_PROGRESS' | 'COMPLETE' | 'UNAVAILABLE';
+    readonly unavailableReason?:
+      'NOT_LOCAL' | 'NO_RESOURCE' | 'NO_ELIGIBLE_LEARNER' | 'OTHER_LEARNING';
+    readonly learners: readonly {
+      readonly characterId: string;
+      readonly currentLevel: number;
+      readonly resourceIds: readonly string[];
+      readonly tuition?: { readonly ticks: string; readonly maximumChargeQ: string };
+    }[];
+    readonly progress?: {
+      readonly taskId: string;
+      readonly learnerId: string;
+      readonly outcome?: 'ACTIVE' | 'COMPLETE' | 'BUDGET_LIMIT' | 'STOPPED' | 'INTERRUPTED';
+      readonly acceptedTicks: string;
+      readonly plannedTicks?: string;
+      readonly remainingTicks: string;
+      readonly chargedQ: string;
+      /** Levels at admission and after the latest accepted course time. */
+      readonly skillLevels?: { readonly before: number; readonly after: number };
+    };
+  };
 }
 
 export type EnabledOrdinaryPlayerCompanyCommandType = keyof OrdinaryPlayerCompanyPayloads;

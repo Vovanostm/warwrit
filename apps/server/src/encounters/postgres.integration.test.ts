@@ -4266,6 +4266,36 @@ it.skipIf(connectionString === undefined).each([0, 2160000])(
         shotReceipt,
       );
       expect(await terminalRows()).toEqual(settled);
+
+      const reportedSkills = [];
+      for (const actor of [owner, helper]) {
+        const read = () => app.inject({ method: 'GET', url: '/company', headers: actor.headers });
+        const company = await read();
+        expect(company.statusCode, company.body).toBe(200);
+        const readback = (await read()).json().company;
+        const current = company.json().company;
+        expect(current.companyId).toBe(actor.companyId);
+        const reports = (characters: readonly Record<string, unknown>[]) =>
+          characters.flatMap(({ characterId, lastBattlePractice }) =>
+            lastBattlePractice === undefined ? [] : [{ characterId, skills: lastBattlePractice }],
+          );
+        const terminalReceipt = settled.receipts.find(
+          (receipt) =>
+            receipt.company_id === actor.companyId &&
+            (receipt.response as { type?: string }).type === 'FIRST_HUNT_TERMINAL',
+        );
+        const visible = reports(current.characters);
+        expect(visible.length).toBeGreaterThan(0);
+        expect(visible).toEqual(
+          expect.arrayContaining(
+            (terminalReceipt?.response as { battlePractice: unknown[] }).battlePractice,
+          ),
+        );
+        expect(reports(readback.characters)).toEqual(visible);
+        expect(company.body).not.toMatch(/milliXp|carryDenominator|sourceEventId/u);
+        reportedSkills.push(...visible.flatMap(({ skills }) => skills as unknown[]));
+      }
+      expect(reportedSkills).toContainEqual(expect.objectContaining({ skillId: 'archery' }));
     } finally {
       restoreClock();
       await cleanupFirstHuntJoinScenario(database, worldId, [owner, helper]);

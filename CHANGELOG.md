@@ -13,6 +13,16 @@ requests.
 
 - 2026-11-28 — Changed: show companion roles and equipment before hiring, link to settlement offers from the map, and clarify provisions and contract ownership. [First-hour playtest](docs/engineering/WLC_08_ACCEPTANCE.md#first-contract-discovery-and-opening-choice--2026-11-28). LOCAL.
 
+- 2026-11-29 — Fixed: the guard course shows the lesson time and maximum charge the company can afford, then explains when tuition runs out. [Course and campaign checks](docs/work-packages/WP-02.2.md#course-time-the-company-can-afford). PUBLISHED (PR442).
+
+- 2026-11-28, `codex/guard-course-campaign` — Added: completed and stopped courses show the earned skill levels beside the fee. Checking progress supplies a current revision for subsequent course commands. [Course result and checks](docs/work-packages/WP-02.2.md#skill-result-beside-the-course-fee). PUBLISHED (PR442).
+
+- 2026-11-28, `codex/guard-course-campaign` — Added: enroll, stop and complete the guard's sword course in Kamenny Brod. [Course and verification](docs/work-packages/WP-02.2.md#guard-course-in-the-ordinary-campaign). PUBLISHED (PR442).
+
+- 2026-11-28, `codex/company-skill-progress` — Added: the roster explains the current field party limit and which Leadership level adds the next slot. [Player path and checks](docs/work-packages/WP-02.2.md#leadership-and-field-party-capacity). PUBLISHED (PR438).
+
+- 2026-11-28 — Added: show observed skill levels and practice earned in the last battle in the company roster. [Player path and checks](docs/work-packages/WP-02.2.md#campaign-skills-readback--2026-11-28). PUBLISHED (PR438).
+
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
 - 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,

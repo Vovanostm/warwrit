@@ -7,6 +7,7 @@ import {
   campaignTick,
   canonicalRevision,
   canonicalJson,
+  companySourceKey,
   parseCompanyCommand,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, EncounterCompanySource } from '@warwrit/game-core';
@@ -18,7 +19,8 @@ import { persistFirstHuntBinding } from '../contracts/repository.js';
 import { updateCompanyAggregateWithReceipt } from '../company/repository.js';
 import { prepareTrustedCompanyCommand, stableCompanyRequestKey } from '../company/executor.js';
 import { readHuntAttempt } from './hunt-attempt.js';
-import { travelAdvanceSourceEventId } from '../company/travel-food.js';
+import { prepareStationaryFoodFacts, travelAdvanceSourceEventId } from '../company/travel-food.js';
+import { prepareCourseInterruption } from '../company/courses.js';
 
 const HUMAN_DEADLINE_MS = 30_000;
 const HUMAN_DEADLINE_POLICY = 'first-hunt-human-deadline-v1';
@@ -91,6 +93,18 @@ export async function admitFirstHuntInTransaction(input: {
       { readonly kind: 'PREPARED' }
     >['prepared'];
   }[] = [];
+  const courseStops = new Map<
+    string,
+    {
+      readonly previous: CompanyCombatAggregateState;
+      readonly command: Extract<
+        ReturnType<typeof prepareCourseInterruption>,
+        { kind: 'PREPARED' }
+      >['command'];
+      readonly next: CompanyCombatAggregateState;
+      readonly events: readonly Readonly<object>[];
+    }
+  >();
   const orderedCompanies = joinRows.toSorted((a, b) => compareCodeUnits(a.companyId, b.companyId));
   for (const join of orderedCompanies) {
     const previous = companyStates.get(join.companyId);
@@ -110,7 +124,29 @@ export async function admitFirstHuntInTransaction(input: {
       return undefined;
 
     let state = previous;
-    if (previousLifecycle.campaignTick !== atTick) {
+    if (previous.learning.tasks.tasks.some((task) => !task.stop && !task.terminal)) {
+      const commandId = `course-encounter-stop-${contract.instance_id}-${join.companyId}-${atTick}`;
+      const food = prepareStationaryFoodFacts(previous, atTick, commandId, {
+        allowShortfall: true,
+      });
+      if (food.kind !== 'PREPARED') return undefined;
+      const interruption = prepareCourseInterruption({
+        state: previous,
+        commandId,
+        sourceEventId: `course-encounter-stop-event-${contract.instance_id}-${join.companyId}-${atTick}`,
+        atTick,
+        reason: 'PREREQUISITES',
+        physicalFacts: food.facts,
+      });
+      if (interruption.kind !== 'PREPARED') return undefined;
+      state = interruption.next;
+      courseStops.set(join.companyId, {
+        previous,
+        command: interruption.command,
+        next: interruption.next,
+        events: interruption.events,
+      });
+    } else if (previousLifecycle.campaignTick !== atTick) {
       const party = previousLifecycle.parties[0]!;
       if (party.location.kind !== 'AT') return undefined;
       const commandId = randomUUID();
@@ -499,6 +535,43 @@ export async function admitFirstHuntInTransaction(input: {
           })),
         },
       );
+    } else {
+      const stop = courseStops.get(source.root.lifecycle.companyId);
+      if (stop) {
+        const sourceKey = companySourceKey(stop.command);
+        if (sourceKey === null) throw new TypeError('FIRST HUNT course stop source is invalid');
+        await updateCompanyAggregateWithReceipt(
+          transaction,
+          stop.previous.economy.lifecycle.revision,
+          stop.next.economy.lifecycle.revision,
+          stop.next,
+          {
+            command: stop.command,
+            receipt: {
+              receiptId: randomUUID(),
+              commandId: stop.command.commandId,
+              sourceKey,
+              requestKey: canonicalJson({
+                kind: 'FIRST_HUNT_COURSE_INTERRUPTION',
+                encounterId,
+                companyId: stop.next.economy.lifecycle.companyId,
+                atTick,
+              }),
+              response: {
+                commandId: stop.command.commandId,
+                ok: true,
+                publicRevision: stop.next.economy.lifecycle.knowledge.revision,
+              },
+              resultingRevision: stop.next.economy.lifecycle.revision,
+            },
+            auditEvents: stop.events.map((event) => ({
+              eventId: randomUUID(),
+              revision: stop.next.economy.lifecycle.revision,
+              event,
+            })),
+          },
+        );
+      }
     }
     await persistFirstHuntBinding(transaction, {
       previous: statesAtTick.get(source.root.lifecycle.companyId)!,
