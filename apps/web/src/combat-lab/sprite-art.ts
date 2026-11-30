@@ -313,9 +313,13 @@ export function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
   return id && isLoadoutFighter(id) ? id : undefined;
 }
 
+export function portraitForFighter(skin: FighterSkin): StaticSpriteArt {
+  return { ...art[skin], id: skin };
+}
+
 export function portraitForUnit(unit: Unit): StaticSpriteArt {
   const skin = fighterSkinForUnit(unit);
-  return skin ? { ...art[skin], id: skin } : spriteForUnit(unit);
+  return skin ? portraitForFighter(skin) : spriteForUnit(unit);
 }
 
 export function spriteForUnit(unit: Unit): StaticSpriteArt {

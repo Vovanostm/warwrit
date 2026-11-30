@@ -40,8 +40,11 @@ import { readLastBattlePractice } from './battle-practice.js';
 import { createOpeningAggregate, issueOpeningOption, openingOptionView } from './opening.js';
 import type { IssuedOpeningOption } from './opening.js';
 import { readWorldClock } from '../world/clock.js';
-import { executeOrdinaryPlayerCompanyCommand } from './executor.js';
+import { catchUpStationaryCompany, executeOrdinaryPlayerCompanyCommand } from './executor.js';
 import { readSupplyShop } from './supplies.js';
+import { registerGuardServiceRoute } from './guard-service.js';
+import { parsePayDeceasedWagesRequest } from './deceased-wages-routes.js';
+import { executePayDeceasedWages } from './deceased-wages.js';
 import { projectCompanyHoldings } from './holdings.js';
 import { registerCompanyReturnReportRoutes } from './return-report.js';
 import { foulWellCarePriceQ, readFoulWellOutcome } from '../contracts/foul-well-state.js';
@@ -50,6 +53,7 @@ import {
   ensureWorldRecruitPool,
   localCompanyContacts,
   readSiteRecruitOffers,
+  recruitFighterAppearance,
 } from './recruitment.js';
 
 export interface CompanyRoutesOptions {
@@ -62,6 +66,7 @@ export function registerCompanyRoutes(
   { database, worldId }: CompanyRoutesOptions,
 ): void {
   registerCompanyReturnReportRoutes(app, { database, worldId });
+  registerGuardServiceRoute(app, { database, worldId, catchUpStationaryCompany });
   app.get<{ Params: { siteId: string } }>('/company/recruits/:siteId', async (request, reply) => {
     const accountId = await resolveSessionAccount(request, database);
     if (!accountId) return reply.code(401).send({ error: 'authentication required' });
@@ -170,6 +175,14 @@ export function registerCompanyRoutes(
         (band) => band.level > (observedLeader?.skills['leadership'] ?? 0),
       );
       const practice = await readLastBattlePractice(transaction, state);
+      const activeMemberIds = new Set(
+        state.economy.lifecycle.memberships
+          .filter((membership) => membership.companyId === companyId && membership.endedAt === null)
+          .map((membership) => membership.characterId),
+      );
+      const bladeMilestone25 = COMPANY_CATALOGUE.perks.filter(
+        (perk) => perk.skillId === 'blades' && perk.milestone === 25,
+      );
       return {
         holdings,
         summary: {
@@ -177,6 +190,7 @@ export function registerCompanyRoutes(
           revision: view.revision,
           companyPresentation: view.companyPresentation,
           leaderId,
+          ...(own && observedById.has(own.founderId) && { founderId: own.founderId }),
           runStatus,
           ...(runStatus === 'ACTIVE' &&
             party &&
@@ -193,36 +207,60 @@ export function registerCompanyRoutes(
                   }),
               },
             }),
-          characters: view.characters.map((character) => ({
-            characterId: character.characterId,
-            name: character.name,
-            sex: observedById.get(character.characterId)?.identity.sex,
-            nicknameTextKey: character.nicknameTextKey,
-            perkIds: [...character.perkIds],
-            skills: Object.entries(character.skills).map(([skillId, level]) => ({
-              skillId,
-              level,
-            })),
-            lastBattlePractice: practice.get(character.characterId),
-            knownStatus: character.knownStatus,
-            inFieldParty:
-              !fallen.has(character.characterId) && character.fieldPartyId === party?.partyId,
-            canJoinFieldParty: (() => {
-              const known = observedById.get(character.characterId);
-              return Boolean(
-                party?.location.kind === 'AT' &&
-                !fallen.has(character.characterId) &&
-                !fieldPartyFull &&
-                known?.presence.availability === 'AVAILABLE' &&
-                known.presence.encounterBindingId === null &&
-                character.fieldPartyId === null &&
-                character.location.kind === 'AT' &&
-                character.location.siteId === party.location.siteId &&
-                character.location.areaId === party.location.areaId,
-              );
-            })(),
-            fieldPartyFull,
-          })),
+          characters: view.characters.map((character) => {
+            const hasBladeMilestone25 = character.perkIds.some((perkId) =>
+              COMPANY_CATALOGUE.perks.some(
+                (perk) => perk.id === perkId && perk.skillId === 'blades' && perk.milestone === 25,
+              ),
+            );
+            const hasObservedMastery = (character.skills['blades'] ?? 0) >= 25;
+            const eligibleForFirstChoice =
+              activeMemberIds.has(character.characterId) &&
+              character.knownStatus !== 'DEAD' &&
+              hasObservedMastery &&
+              !hasBladeMilestone25;
+            return {
+              characterId: character.characterId,
+              name: character.name,
+              ...recruitFighterAppearance(worldId, character.characterId),
+              sex: observedById.get(character.characterId)?.identity.sex,
+              nicknameTextKey: character.nicknameTextKey,
+              perkIds: [...character.perkIds],
+              ...(eligibleForFirstChoice
+                ? {
+                    perkChoices: bladeMilestone25.map((perk) => ({
+                      perkId: perk.id,
+                      skillId: perk.skillId,
+                      milestone: 25 as const,
+                      effect: { ...perk.effect },
+                    })),
+                  }
+                : {}),
+              skills: Object.entries(character.skills).map(([skillId, level]) => ({
+                skillId,
+                level,
+              })),
+              lastBattlePractice: practice.get(character.characterId),
+              knownStatus: character.knownStatus,
+              inFieldParty:
+                !fallen.has(character.characterId) && character.fieldPartyId === party?.partyId,
+              canJoinFieldParty: (() => {
+                const known = observedById.get(character.characterId);
+                return Boolean(
+                  party?.location.kind === 'AT' &&
+                  !fallen.has(character.characterId) &&
+                  !fieldPartyFull &&
+                  known?.presence.availability === 'AVAILABLE' &&
+                  known.presence.encounterBindingId === null &&
+                  character.fieldPartyId === null &&
+                  character.location.kind === 'AT' &&
+                  character.location.siteId === party.location.siteId &&
+                  character.location.areaId === party.location.areaId,
+                );
+              })(),
+              fieldPartyFull,
+            };
+          }),
         },
       };
     });
@@ -464,6 +502,7 @@ function parseOrdinaryCompanyCommandV2(
   value: unknown,
 ): OrdinaryPlayerCompanyCommandV2Dto | undefined {
   if (!isRecord(value)) return undefined;
+  if (value['type'] === 'PayDeceasedWages') return parsePayDeceasedWagesRequest(value);
   if (
     canonicalJson(Object.keys(value).sort()) !==
       canonicalJson(['commandId', 'expectedPublicRevision', 'payload', 'schemaVersion', 'type']) ||
@@ -530,8 +569,47 @@ function parseOrdinaryCompanyCommandV2(
       (payload['milestone'] !== 25 && payload['milestone'] !== 60)
     )
       return undefined;
+  } else if (value['type'] === 'ResolveNickname') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['accept', 'proposalId']) ||
+      !isEntityId(payload['proposalId']) ||
+      typeof payload['accept'] !== 'boolean'
+    )
+      return undefined;
   } else if (value['type'] === 'BeginFieldCamp' || value['type'] === 'EndFieldCamp') {
     if (Object.keys(payload).length !== 0) return undefined;
+  } else if (value['type'] === 'AcceptSafeService') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['beneficiaryIds', 'offerId', 'quoteRevision']) ||
+      !isEntityId(payload['offerId']) ||
+      !isExactInteger(payload['quoteRevision']) ||
+      !Array.isArray(payload['beneficiaryIds']) ||
+      payload['beneficiaryIds'].length < 1 ||
+      payload['beneficiaryIds'].length > 6 ||
+      !payload['beneficiaryIds'].every(isEntityId) ||
+      new Set(payload['beneficiaryIds']).size !== payload['beneficiaryIds'].length
+    )
+      return undefined;
+  } else if (value['type'] === 'AmendSafeService') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['agreementId', 'beneficiaryIds', 'quoteRevision']) ||
+      !isEntityId(payload['agreementId']) ||
+      !isExactInteger(payload['quoteRevision']) ||
+      !Array.isArray(payload['beneficiaryIds']) ||
+      payload['beneficiaryIds'].length < 1 ||
+      payload['beneficiaryIds'].length > 6 ||
+      !payload['beneficiaryIds'].every(isEntityId) ||
+      new Set(payload['beneficiaryIds']).size !== payload['beneficiaryIds'].length
+    )
+      return undefined;
+  } else if (value['type'] === 'EndSafeService') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['agreementId']) ||
+      !isEntityId(payload['agreementId'])
+    )
+      return undefined;
   } else if (value['type'] === 'EquipItem') {
     if (
       canonicalJson(Object.keys(payload).sort()) !==
@@ -568,6 +646,16 @@ function parseOrdinaryCompanyCommandV2(
         payload['mode'] !== 'CHAPEL') ||
       (payload['mode'] !== 'CHAPEL' && !isEntityId(payload['resourceItemId'])) ||
       (payload['mode'] === 'CHAPEL' && Object.hasOwn(payload, 'resourceItemId'))
+    )
+      return undefined;
+  } else if (value['type'] === 'StartRetraining') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['characterId', 'courseId', 'newPerkId', 'oldPerkId']) ||
+      !isEntityId(payload['courseId']) ||
+      !isEntityId(payload['characterId']) ||
+      !isEntityId(payload['oldPerkId']) ||
+      !isEntityId(payload['newPerkId'])
     )
       return undefined;
   } else if (value['type'] === 'SetAssignment') {
@@ -715,17 +803,19 @@ async function executeOrdinaryCompanyRequest(
       publicRevision: '0',
       code: 'INVALID_COMMAND',
     });
-  const result = await database.transaction().execute((transaction) =>
-    executeOrdinaryPlayerCompanyCommand({
+  const result = await database.transaction().execute(async (transaction) => {
+    const context = {
       transaction,
       accountId,
       expectedCompanyId: readExpectedCompanyId(request.raw.rawHeaders),
       worldId,
-      request: ordinary,
       requestKey: canonicalJson(ordinary),
       now: new Date(),
-    }),
-  );
+    };
+    return ordinary.type === 'PayDeceasedWages'
+      ? await executePayDeceasedWages({ ...context, request: ordinary })
+      : await executeOrdinaryPlayerCompanyCommand({ ...context, request: ordinary });
+  });
   return reply.code(result.kind === 'COMMITTED' ? 200 : result.statusCode).send(result.response);
 }
 

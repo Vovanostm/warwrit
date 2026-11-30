@@ -106,8 +106,7 @@ export function ContractBoard(
               contract.steps.some(
                 (step) =>
                   step.location.siteId === visit.siteId &&
-                  (ordinaryStepVenue(contract.instanceId, step.action, step.stepId) ===
-                    visit.building ||
+                  (ordinaryStepVenue(contract.instanceId, step) === visit.building ||
                     oldMillVisit(visit, step.location.siteId)),
               )),
         );
@@ -417,16 +416,17 @@ function ContractStepAction(
       </button>
     );
   if (blocker) return <span className="contract-blocker">{blocker}</span>;
-  const venue = ordinaryStepVenue(contract.instanceId, step.action, step.stepId);
-  const inMeeting = venue
-    ? visit?.siteId === step.location.siteId && visit.building === venue
-    : visit === null || oldMillVisit(visit, step.location.siteId);
+  const venue = ordinaryStepVenue(contract.instanceId, step);
+  const building = venue === 'OUTDOORS' ? undefined : venue;
+  const atStepVenue = building
+    ? visit?.siteId === step.location.siteId && visit.building === building
+    : visit === null || (venue === undefined && oldMillVisit(visit, step.location.siteId));
   const alternativeEnding =
     step.completes &&
     contract.steps.some((candidate) => candidate.completes && candidate.stepId !== step.stepId);
   const authoredAction = lookup(`contract.${contract.instanceId}.action.${step.stepId}`);
   const actionText = stepText(contract.instanceId, step.stepId);
-  if (inMeeting)
+  if (atStepVenue)
     return (
       <button
         type="button"
@@ -441,22 +441,23 @@ function ContractStepAction(
           ? 'Отвести человека заказчику без выплаты'
           : (authoredAction ??
             (step.completes
-              ? ((alternativeEnding ? actionText : undefined) ?? 'Передать результат заказчику')
+              ? ((alternativeEnding || venue === 'OUTDOORS' ? actionText : undefined) ??
+                'Передать результат заказчику')
               : (actionText ?? 'Продолжить')))}
       </button>
     );
-  if (venue && step.location.siteId === props.currentSiteId)
+  if (building && step.location.siteId === props.currentSiteId)
     return (
       <button
         type="button"
         className="quiet-action"
         disabled={!props.canVisit}
-        onClick={() => props.onVisitIssuer(step.location.siteId, venue)}
+        onClick={() => props.onVisitIssuer(step.location.siteId, building)}
       >
-        Встретиться · {meetingVenue(venue)} →
+        Встретиться · {meetingVenue(building)} →
       </button>
     );
-  if (!venue)
+  if (!building)
     return (
       <button type="button" className="quiet-action" onClick={props.onJournal}>
         Выйти на площадь и продолжить →

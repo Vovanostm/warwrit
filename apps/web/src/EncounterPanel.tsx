@@ -6,7 +6,7 @@ import type {
   EncounterControlGrantDto,
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
-import type { CombatLabAction, CombatLabHex } from '@warwrit/protocol';
+import type { CombatLabAction, CombatLabHex, CompanyFighterAppearanceDto } from '@warwrit/protocol';
 
 import {
   startEncounterConnection,
@@ -82,7 +82,9 @@ function healthLabel(unit: EncounterPublicProjectionDto['units'][number]): strin
 
 export function EncounterPanel(props: {
   readonly hideWhenIdle?: boolean;
+  readonly knownFounderId?: string | undefined;
   readonly unitSexes?: Readonly<Record<string, string>>;
+  readonly unitAppearances?: Readonly<Record<string, CompanyFighterAppearanceDto>>;
   readonly unitNames?: Readonly<Record<string, string>>;
   readonly scope: EncounterScope;
   readonly onUnauthorized: () => void;
@@ -264,11 +266,11 @@ export function EncounterPanel(props: {
     projection !== undefined &&
     actorUnitId !== null &&
     currentGrant?.controllableUnitIds.includes(actorUnitId) === true;
-  // When the server hands our unit the turn, select it so its actions appear at once.
+  // A new owned quote restores command selection even when the same fighter keeps the turn.
   useEffect(() => {
     if (actorIsOurs && actorUnitId !== null && selectedRef.current !== actorUnitId)
       updateUnitSelection(actorUnitId);
-  }, [actorIsOurs, actorUnitId]);
+  }, [actorIsOurs, actorUnitId, currentGrant?.revision]);
   const actorUnit = projection?.units.find((unit) => unit.id === actorUnitId);
   const clock = useWallClock(projection?.status === 'active' ? 1000 : null);
   const secondsLeft =
@@ -286,6 +288,8 @@ export function EncounterPanel(props: {
         (unit) => encounterUnitLabel(unit, ourNames),
         Object.keys(ourNames),
         props.unitSexes,
+        props.knownFounderId,
+        props.unitAppearances,
       )
     : undefined;
   const isFullscreen = presentation !== undefined;
@@ -359,6 +363,15 @@ export function EncounterPanel(props: {
       );
   }, [destinationKey, moveDestinations]);
 
+  const selectHex = (hex: CombatLabHex) => {
+    setInspectedUnitId(null);
+    setInspectedHex(hex);
+    if (moveDestinations.some((move) => move.q === hex.q && move.r === hex.r))
+      setDestinationKey(`${hex.q},${hex.r}`);
+  };
+  const retreatHexes = tactical?.retreatHexes ?? [];
+  const canMove = conditionAllows('move');
+
   const leadershipChoice =
     projection?.status === 'resolved' ? (
       <LeadershipChoice encounterId={projection.encounterId} />
@@ -369,6 +382,24 @@ export function EncounterPanel(props: {
     (!scopedState || scopedState.status === 'discovering' || scopedState.status === 'no-active')
   )
     return null;
+
+  const liveLane = isFullscreen ? (
+    <EncounterLiveLane
+      status={scopedState?.status ?? 'discovering'}
+      statusLabel={statusLabels[scopedState?.status ?? 'discovering']}
+      battleActive={projection?.status === 'active'}
+      {...(scopedState?.message !== undefined ? { message: scopedState.message } : {})}
+      {...(scopedState?.grant !== undefined ? { grant: scopedState.grant } : {})}
+      resumePending={scopedState?.resumePending === true}
+      commandPending={scopedState?.commandPending === true}
+      retryAvailable={
+        scopedState?.status === 'connected' && scopedState.commandSender !== undefined
+      }
+      {...(pendingCommand !== undefined ? { pendingCommand } : {})}
+      onResume={() => void requestResume()}
+      onRetry={(command) => void submitIntent(command)}
+    />
+  ) : undefined;
 
   return (
     <section
@@ -403,23 +434,7 @@ export function EncounterPanel(props: {
           {lookup('journey.encounter.retry')}
         </button>
       )}
-      {isFullscreen && (
-        <EncounterLiveLane
-          status={scopedState?.status ?? 'discovering'}
-          statusLabel={statusLabels[scopedState?.status ?? 'discovering']}
-          battleActive={projection?.status === 'active'}
-          {...(scopedState?.message !== undefined ? { message: scopedState.message } : {})}
-          {...(scopedState?.grant !== undefined ? { grant: scopedState.grant } : {})}
-          resumePending={scopedState?.resumePending === true}
-          commandPending={scopedState?.commandPending === true}
-          retryAvailable={
-            scopedState?.status === 'connected' && scopedState.commandSender !== undefined
-          }
-          {...(pendingCommand !== undefined ? { pendingCommand } : {})}
-          onResume={() => void requestResume()}
-          onRetry={(command) => void submitIntent(command)}
-        />
-      )}
+      {isFullscreen && projection?.status !== 'active' && liveLane}
       {scopedState?.status === 'no-active' && (
         <p className="encounter-empty">Сохранённая компания сейчас не участвует в бою.</p>
       )}
@@ -443,6 +458,7 @@ export function EncounterPanel(props: {
             <BattleView
               view={presentation}
               terminalNotice={leadershipChoice}
+              statusNotice={liveLane}
               {...(props.onReturn
                 ? { onContinue: () => props.onReturn?.(presentation.returnToHunt === true) }
                 : {})}
@@ -474,12 +490,7 @@ export function EncounterPanel(props: {
                   setSelectedTargetId('');
                 if (selection.commandUnitId) updateUnitSelection(selection.commandUnitId);
               }}
-              onSelectHex={(hex: CombatLabHex) => {
-                setInspectedUnitId(null);
-                setInspectedHex(hex);
-                if (moveDestinations.some((move) => move.q === hex.q && move.r === hex.r))
-                  setDestinationKey(`${hex.q},${hex.r}`);
-              }}
+              onSelectHex={selectHex}
               onAct={(action: CombatLabAction['intent']) => {
                 if (!canIssue) return;
                 if (
@@ -516,7 +527,11 @@ export function EncounterPanel(props: {
                   }
                   destination={destination}
                   destinationLabel={
-                    destination ? `клетка ${destination.q}, ${destination.r}` : 'Выберите клетку'
+                    destination
+                      ? retreatHexes.some(({ q, r }) => q === destination.q && r === destination.r)
+                        ? `Клетка отхода (${destination.q}, ${destination.r})`
+                        : `клетка ${destination.q}, ${destination.r}`
+                      : 'Выберите клетку'
                   }
                   {...(attackPreview ? { attackCost: attackPreview } : {})}
                   {...(movePreview ? { moveCost: movePreview } : {})}
@@ -526,23 +541,27 @@ export function EncounterPanel(props: {
                     conditionAllows('attack')
                   }
                   moveAllowed={
-                    destination !== null &&
-                    (!tactical || Boolean(movePreview)) &&
-                    conditionAllows('move')
+                    destination !== null && (!tactical || Boolean(movePreview)) && canMove
                   }
                   defendAllowed={conditionAllows('defend')}
                   waitAllowed={conditionAllows('wait')}
                   retreatAllowed={
                     conditionAllows('retreat') &&
-                    tactical?.retreatHexes?.some(
-                      ({ q, r }) => q === actorUnit?.q && r === actorUnit?.r,
-                    ) === true
+                    retreatHexes.some(({ q, r }) => q === actorUnit?.q && r === actorUnit?.r)
                   }
-                  retreatRequirement={
-                    tactical?.retreatHexes?.length
-                      ? `Клетки отхода вашей стороны · ${tactical.retreatHexes.map(({ q, r }) => `(${q}, ${r})`).join(' · ')}`
-                      : 'Клетки отхода не подтверждены'
-                  }
+                  {...(retreatHexes.length
+                    ? {
+                        retreatChoices: {
+                          cells: retreatHexes.map((hex) => ({
+                            ...hex,
+                            reachable:
+                              canMove &&
+                              moveDestinations.some(({ q, r }) => q === hex.q && r === hex.r),
+                          })),
+                          onSelect: selectHex,
+                        },
+                      }
+                    : { retreatRequirement: 'Клетки отхода не подтверждены' })}
                   autoplayAllowed={Boolean(tactical) && conditionAllows('autoplay')}
                   fleeAllowed={Boolean(tactical) && conditionAllows('flee')}
                   surrenderAllowed={Boolean(tactical) && conditionAllows('surrender')}
@@ -634,11 +653,6 @@ export function EncounterPanel(props: {
                 </button>
               )}
             </div>
-          )}
-          {!presentation && scopedState?.message && (
-            <p className="encounter-message" role="status">
-              {scopedState.message}
-            </p>
           )}
         </>
       )}

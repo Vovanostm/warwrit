@@ -26,6 +26,9 @@ export function EncounterLiveLane({
   readonly onResume: () => void;
   readonly onRetry: (command: EncounterCommandDto) => void;
 }) {
+  const showResume = battleActive && grant?.selfAfk === true;
+  if (status === 'connected' && !message && !pendingCommand && !showResume) return null;
+
   return (
     <div className="encounter-live-lane">
       {status !== 'connected' && (
@@ -33,7 +36,7 @@ export function EncounterLiveLane({
           {statusLabel}
         </span>
       )}
-      {message && (
+      {message && !pendingCommand && (
         <p className="encounter-message" role="status">
           {message}
         </p>
@@ -43,10 +46,11 @@ export function EncounterLiveLane({
           pending={commandPending}
           available={retryAvailable}
           command={pendingCommand}
+          message={message}
           onRetry={onRetry}
         />
       )}
-      {battleActive && grant?.selfAfk === true && (
+      {showResume && (
         <ResumeNotice
           status={status}
           pending={resumePending}
@@ -62,19 +66,22 @@ function PendingCommand({
   pending,
   available,
   command,
+  message,
   onRetry,
 }: {
   pending: boolean;
   available: boolean;
   command: EncounterCommandDto;
+  message: string | undefined;
   onRetry: (command: EncounterCommandDto) => void;
 }) {
   return (
     <div className="encounter-command-pending" role="status">
       <p>
-        {pending
-          ? 'Ждём подтверждение команды.'
-          : 'Ответ не подтверждён. Повтор отправит тот же запрос с тем же ID.'}
+        {message ??
+          (pending
+            ? 'Ждём подтверждение команды.'
+            : 'Ответ не подтверждён. Повтор отправит тот же запрос с тем же ID.')}
       </p>
       {!pending && (
         <button

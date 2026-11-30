@@ -94,10 +94,18 @@ export function registerFirstHuntRoutes(
     );
     if (!profile) return reply.code(404).send({ error: 'unknown hunt' });
     await ensureFirstHuntGenesis(database, worldId);
-    const response = await database.transaction().execute(async (transaction) => {
-      const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
-      return readHuntView(transaction, worldId, accountId, companyId, profile);
-    });
+    if (profile.instanceId === WHOSE_WOLVES_INSTANCE_ID)
+      await database
+        .transaction()
+        .execute((transaction) => materializeWhoseWolvesRaidIfDue(transaction, worldId));
+    const response = await database
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .setAccessMode('read only')
+      .execute(async (transaction) => {
+        const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
+        return readHuntView(transaction, worldId, accountId, companyId, profile);
+      });
     reply.header('cache-control', 'no-store');
     return response;
   });
@@ -107,20 +115,28 @@ export function registerFirstHuntRoutes(
     const accountId = await resolveSessionAccount(request, database);
     if (!accountId) return reply.code(401).send({ error: 'authentication required' });
     await ensureFirstHuntGenesis(database, worldId);
-    const response = await database.transaction().execute(async (transaction) => {
-      const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
-      const unlocked = await millBeastUnlocked(transaction, worldId);
-      const hunts: FirstHuntReadResponseDto[] = [];
-      for (const profile of HUNT_PROFILES) {
-        if (profile.instanceId === FIRST_HUNT_INSTANCE_ID) continue;
-        const view = await readHuntView(transaction, worldId, accountId, companyId, profile);
-        if (!view?.contract) continue;
-        if (profile.needsMillWorkerClues && !unlocked && view.contract.yourRole === 'NONE')
-          continue;
-        hunts.push(view);
-      }
-      return { schemaVersion: 1 as const, hunts };
-    });
+    // The lazy raid takes the clock before its hunt row, independently of the projection.
+    await database
+      .transaction()
+      .execute((transaction) => materializeWhoseWolvesRaidIfDue(transaction, worldId));
+    const response = await database
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .setAccessMode('read only')
+      .execute(async (transaction) => {
+        const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
+        const unlocked = await millBeastUnlocked(transaction, worldId);
+        const hunts: FirstHuntReadResponseDto[] = [];
+        for (const profile of HUNT_PROFILES) {
+          if (profile.instanceId === FIRST_HUNT_INSTANCE_ID) continue;
+          const view = await readHuntView(transaction, worldId, accountId, companyId, profile);
+          if (!view?.contract) continue;
+          if (profile.needsMillWorkerClues && !unlocked && view.contract.yourRole === 'NONE')
+            continue;
+          hunts.push(view);
+        }
+        return { schemaVersion: 1 as const, hunts };
+      });
     reply.header('cache-control', 'no-store');
     return response;
   });
@@ -1178,11 +1194,9 @@ async function readHuntView(
   companyId: string | undefined,
   profile: HuntProfile,
 ): Promise<FirstHuntReadResponseDto | null> {
-  if (profile.instanceId === WHOSE_WOLVES_INSTANCE_ID)
-    await materializeWhoseWolvesRaidIfDue(transaction, worldId);
   const contract = await readContract(transaction, worldId, profile.instanceId);
   if (!contract) return null;
-  const worldRow = await selectHuntWorldRow(transaction, worldId, profile);
+  const worldRow = await selectHuntWorldRow(transaction, worldId, profile, false);
   const worldState = worldRow ? readHuntWorldState(worldId, profile, worldRow) : undefined;
   const attempt = worldState ? await readHuntAttempt(transaction, worldState) : undefined;
   let whoseWolvesState = worldState?.questState;
@@ -1194,7 +1208,7 @@ async function readHuntView(
   ) {
     const whoseWolvesProfile = huntProfile(WHOSE_WOLVES_INSTANCE_ID);
     const whoseWolvesRow = whoseWolvesProfile
-      ? await selectHuntWorldRow(transaction, worldId, whoseWolvesProfile)
+      ? await selectHuntWorldRow(transaction, worldId, whoseWolvesProfile, false)
       : undefined;
     if (whoseWolvesProfile && whoseWolvesRow)
       whoseWolvesState = readHuntWorldState(worldId, whoseWolvesProfile, whoseWolvesRow).questState;

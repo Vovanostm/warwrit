@@ -8,7 +8,6 @@ import {
   canonicalRevision,
   emptyWhoseWolvesQuestState,
   huntProfile,
-  matureWhoseWolvesRaid,
   moneyQ,
   ordinaryContractGenesis,
   ordinaryContractProfile,
@@ -601,6 +600,24 @@ describe('company return report (PostgreSQL)', () => {
               .executeTakeFirstOrThrow();
           });
       };
+      const setCampaignClock = async (tick: string) => {
+        const epochMs = String(Date.now() - 100);
+        const qaOffsetMs = String(BigInt(tick) * 21_600n);
+        await database
+          .insertInto('world_campaign_clocks')
+          .values({
+            world_id: worldId,
+            epoch_ms: epochMs,
+            starting_tick: '0',
+            qa_offset_ms: qaOffsetMs,
+          })
+          .onConflict((conflict) =>
+            conflict
+              .column('world_id')
+              .doUpdateSet({ epoch_ms: epochMs, qa_offset_ms: qaOffsetMs }),
+          )
+          .execute();
+      };
       await advanceReportState('9999');
       const beforeDelayedFacts = (
         await app.inject({ method: 'GET', url: '/company/return-report', headers: ownerHeaders })
@@ -645,14 +662,7 @@ describe('company return report (PostgreSQL)', () => {
         ).json(),
       ).toEqual({ ok: true, duplicate: false });
 
-      const maturedWolves = matureWhoseWolvesRaid(wolvesState, '10000');
-      expect(maturedWolves?.outcome).toMatchObject({ raidAtTick: '10000' });
-      await database
-        .updateTable('world_hunt_states')
-        .set({ revision: '2', quest_state: maturedWolves })
-        .where('world_id', '=', worldId)
-        .where('instance_id', '=', WHOSE_WOLVES_INSTANCE_ID)
-        .executeTakeFirstOrThrow();
+      await setCampaignClock('10000');
       await advanceReportState('10000');
       const delayedFacts = (
         await app.inject({ method: 'GET', url: '/company/return-report', headers: ownerHeaders })
@@ -702,6 +712,92 @@ describe('company return report (PostgreSQL)', () => {
         ).json(),
       ).toEqual({ report: null });
 
+      const readHuntPhase = () =>
+        database
+          .selectFrom('world_hunt_states')
+          .select(['revision', 'quest_state'])
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', WHOSE_WOLVES_INSTANCE_ID)
+          .executeTakeFirstOrThrow();
+      const readHuntContract = () =>
+        database
+          .selectFrom('contract_instances')
+          .select('revision')
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', WHOSE_WOLVES_INSTANCE_ID)
+          .executeTakeFirstOrThrow();
+      expect(await readHuntPhase()).toEqual({ revision: '1', quest_state: wolvesState });
+      expect(await readHuntContract()).toEqual({ revision: '0' });
+      const huntRequest = {
+        method: 'GET',
+        url: `/contracts/first-hunt?instanceId=${WHOSE_WOLVES_INSTANCE_ID}`,
+        headers: ownerHeaders,
+      } as const;
+      const hunt = await app.inject(huntRequest);
+      expect(hunt.statusCode, hunt.body).toBe(200);
+      expect(hunt.json()).toMatchObject({
+        publicRevision: '1',
+        contract: { whoseWolves: { raidAtTick: '10000' } },
+      });
+      expect(await readHuntPhase()).toMatchObject({
+        revision: '2',
+        quest_state: { outcome: { raidAtTick: '10000' } },
+      });
+      expect((await app.inject(huntRequest)).json()).toEqual(hunt.json());
+      expect(await readHuntContract()).toEqual({ revision: '1' });
+      expect((await readHuntPhase()).revision).toBe('2');
+      expect(
+        (
+          await app.inject({ method: 'GET', url: '/company/return-report', headers: ownerHeaders })
+        ).json().report?.contractOutcomes ?? [],
+      ).not.toContainEqual(expect.objectContaining({ outcome: 'WOLVES_RAID' }));
+
+      const acknowledged = await database
+        .selectFrom('company_return_report_cursors')
+        .select('acknowledged_contract_outcomes')
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', companyId)
+        .executeTakeFirstOrThrow();
+      const acknowledgedOutcomes = acknowledged.acknowledged_contract_outcomes as readonly {
+        readonly id?: string;
+        readonly phase?: string;
+      }[];
+      const withoutRaid = acknowledgedOutcomes.filter((entry) => entry.phase !== 'RAID');
+      expect(withoutRaid).toHaveLength(acknowledgedOutcomes.length - 1);
+      await advanceReportState('10001');
+      await database
+        .updateTable('company_return_report_cursors')
+        .set({
+          acknowledged_tick: '10001',
+          acknowledged_contract_outcomes: JSON.stringify(withoutRaid),
+        })
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', companyId)
+        .executeTakeFirstOrThrow();
+      const recoveredRaid = (
+        await app.inject({ method: 'GET', url: '/company/return-report', headers: ownerHeaders })
+      ).json().report;
+      expect(recoveredRaid).toMatchObject({
+        fromTick: '10001',
+        toTick: '10001',
+        contractOutcomes: [
+          { instanceId: WHOSE_WOLVES_INSTANCE_ID, outcome: 'WOLVES_RAID', atTick: '10000' },
+        ],
+      });
+      const recoveryAck = {
+        method: 'POST',
+        url: '/company/return-report/ack',
+        headers: ownerPostHeaders,
+        payload: { schemaVersion: 1, reportId: recoveredRaid.reportId },
+      } as const;
+      expect((await app.inject(recoveryAck)).json()).toEqual({ ok: true, duplicate: false });
+      expect((await app.inject(recoveryAck)).json()).toEqual({ ok: true, duplicate: true });
+      expect(
+        (
+          await app.inject({ method: 'GET', url: '/company/return-report', headers: ownerHeaders })
+        ).json(),
+      ).toEqual({ report: null });
+
       const stretcher = ordinaryContractProfile('ci.m1.stretcher-and-sword.01')!;
       const setStretcherState = async (
         stretcherState: ReturnType<typeof readOrdinaryContractState>,
@@ -724,24 +820,6 @@ describe('company return report (PostgreSQL)', () => {
             }),
           )
           .execute();
-      const setCampaignClock = async (tick: string) => {
-        const epochMs = String(Date.now() - 100);
-        const qaOffsetMs = String(BigInt(tick) * 21_600n);
-        await database
-          .insertInto('world_campaign_clocks')
-          .values({
-            world_id: worldId,
-            epoch_ms: epochMs,
-            starting_tick: '0',
-            qa_offset_ms: qaOffsetMs,
-          })
-          .onConflict((conflict) =>
-            conflict
-              .column('world_id')
-              .doUpdateSet({ epoch_ms: epochMs, qa_offset_ms: qaOffsetMs }),
-          )
-          .execute();
-      };
       const setCompanyPlace = async (place: { siteId: string; areaId: string }) => {
         const snapshot = await database
           .selectFrom('company_snapshots')

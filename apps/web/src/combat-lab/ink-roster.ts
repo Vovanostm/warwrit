@@ -170,15 +170,19 @@ export const inkRoster = {
 
 export type InkSpriteId = keyof typeof inkRoster;
 
+export function fighterIdentityHash(unitId: string): number {
+  let hash = 0;
+  for (const char of unitId) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+  return hash >>> 0;
+}
+
 /** Stable across initiative, side changes and reloads. Observed identity takes precedence. */
 export function inkSpriteId(
   profile: string,
   unitId: string,
   sex?: string,
 ): InkSpriteId | undefined {
-  let hash = 0;
-  for (const char of unitId) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
-  const alternate = (hash & 1) === 1;
+  const alternate = (fighterIdentityHash(unitId) & 1) === 1;
   switch (profile) {
     case 'W01':
     case 'W10':

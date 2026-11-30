@@ -1,12 +1,14 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { COMBAT_SKILLS } from '@warwrit/game-core';
 import type { StaticSpriteArt } from '../combat-lab/sprite-art.js';
+import * as loadoutArt from '../combat-lab/fighter-loadouts.js';
 import { fighterWeapons } from '../combat-lab/fighter-loadouts.js';
 import {
   availableActions,
   fighters,
   framesFor,
   missingFrameManifest,
+  missingReadyFrameManifest,
   phaseName,
   type FrameResolver,
 } from './fighter-frame-coverage.js';
@@ -87,6 +89,36 @@ it('keeps real-roster export consistent with current coverage, including a compl
     }
   }
   expect(phaseName('draw', 'W08')).toBe('взведение арбалета');
+});
+
+it('queues the exact missing ready stance for a declared alternate kit', () => {
+  const resolveWeapons = loadoutArt.fighterWeapons;
+  const missingBow = vi.spyOn(loadoutArt, 'fighterWeapons').mockImplementation((skin) => {
+    const available = resolveWeapons(skin);
+    return skin === 'W13' ? available.filter((weapon) => weapon !== 'bow') : available;
+  });
+  try {
+    const manifest = missingReadyFrameManifest();
+    const group = manifest.groups.find(
+      ({ fighter, weapon }) => fighter.id === 'W13' && weapon.id === 'bow',
+    );
+    expect(manifest.schemaVersion).toBe(1);
+    expect(group?.missingFrames).toEqual([
+      {
+        id: 'W13-bow-ready',
+        fileName: 'W13-bow-ready.webp',
+        uses: [{ action: 'loadout', pose: 'ready' }],
+      },
+    ]);
+    expect(manifest.groups.filter(({ fighter }) => fighter.id === 'W13')).toEqual([group]);
+    expect(manifest.groups.map(({ fighter }) => fighter.id)).not.toContain('W09');
+  } finally {
+    missingBow.mockRestore();
+  }
+});
+
+it('exports an empty ready queue for the complete declared roster', () => {
+  expect(missingReadyFrameManifest()).toEqual({ schemaVersion: 1, groups: [] });
 });
 
 it('keeps gallery skill compatibility in parity with canonical combat skills', () => {

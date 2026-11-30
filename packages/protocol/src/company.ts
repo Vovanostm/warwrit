@@ -98,12 +98,16 @@ export function isBattlePracticeSkill(value: unknown): value is BattlePracticeSk
   );
 }
 
+export type CompanyFighterAppearanceDto = 'W13';
+
 /** Narrow allowlisted view derived from the company's observation projection. */
 export interface CompanySummaryDto {
   readonly companyId: string;
   readonly revision: string;
   readonly companyPresentation: { readonly name: string; readonly bannerId: string } | null;
   readonly leaderId: string | null;
+  /** Immutable founder identity, when known to the company owner. */
+  readonly founderId?: string;
   readonly runStatus: 'ACTIVE' | 'GAME_OVER' | 'UNKNOWN';
   /** Field party limits from the latest observation of the current leader. */
   readonly fieldPartyCapacity?: {
@@ -114,12 +118,20 @@ export interface CompanySummaryDto {
     readonly characterId: string;
     readonly name: string;
     readonly sex?: string;
+    readonly appearance?: CompanyFighterAppearanceDto;
     readonly nicknameTextKey: string | null;
     readonly perkIds: readonly string[];
     /** Last observed skill levels for this company member. */
     readonly skills?: readonly { readonly skillId: string; readonly level: number }[];
     /** Absent if no report is available. Empty if the fighter earned no practice. */
     readonly lastBattlePractice?: readonly BattlePracticeSkillDto[];
+    /** Choice authority derived only from this observer's known level and selected perk IDs. */
+    readonly perkChoices?: readonly {
+      readonly perkId: string;
+      readonly skillId: string;
+      readonly milestone: 25;
+      readonly effect: { readonly attribute: string; readonly value: number };
+    }[];
     readonly knownStatus: 'AVAILABLE' | 'IN_ENCOUNTER' | 'OUT_OF_CONTACT' | 'CAPTIVE' | 'DEAD';
     /** The owner knows whether this character travels with the active field party. */
     readonly inFieldParty?: boolean;
@@ -316,13 +328,19 @@ export const ORDINARY_PLAYER_COMPANY_COMMAND_TYPES = [
   'SetAssignment',
   'RequestDeparture',
   'PayClaims',
+  'PayDeceasedWages',
   'GrantFarewell',
   'TransferFunds',
   'BeginFieldCamp',
   'EndMaintenance',
+  'AcceptSafeService',
+  'AmendSafeService',
+  'EndSafeService',
   'StartLearning',
+  'StartRetraining',
   'StopLearning',
   'ChoosePerk',
+  'ResolveNickname',
   'ApplyCare',
   'ReturnToService',
   'DesignateHeir',
@@ -341,6 +359,8 @@ export type OrdinaryPlayerCompanyCommandType =
 
 /** Payloads whose complete ordinary-command effects and public readback are enabled in V2. */
 export interface OrdinaryPlayerCompanyPayloads {
+  /** Settle a known deceased member's earned wages to the accepted local external sink. */
+  readonly PayDeceasedWages: { readonly characterId: string };
   /** Pay existing due claims from an accessible company pool; core owns selection and allocation. */
   readonly PayClaims: {
     readonly poolId: string;
@@ -367,11 +387,23 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly perkId: string;
     readonly milestone: 25 | 60;
   };
+  readonly ResolveNickname: { readonly proposalId: string; readonly accept: boolean };
   /** Pitch a field camp where the party stands still; the server attests the site. */
   readonly BeginFieldCamp: Record<string, never>;
   /** Strike the party's field camp. */
   readonly EndFieldCamp: Record<string, never>;
   /** Enter, amend or leave Gordey's currently offered local guard service. */
+  readonly AcceptSafeService: {
+    readonly offerId: string;
+    readonly beneficiaryIds: readonly string[];
+    readonly quoteRevision: string;
+  };
+  readonly AmendSafeService: {
+    readonly agreementId: string;
+    readonly beneficiaryIds: readonly string[];
+    readonly quoteRevision: string;
+  };
+  readonly EndSafeService: { readonly agreementId: string };
   /** Put an item the character already carries into a body slot; access is server-attested. */
   readonly EquipItem: {
     readonly characterId: string;
@@ -405,8 +437,43 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly characterId: string;
     readonly resourceIds: readonly string[];
   };
+  /** Start the one offered Kamenny Brod milestone-25 blade perk replacement. */
+  readonly StartRetraining: {
+    readonly courseId: string;
+    readonly characterId: string;
+    readonly oldPerkId: string;
+    readonly newPerkId: string;
+  };
   /** Stop the caller's active course; settlement uses server-observed elapsed time. */
   readonly StopLearning: { readonly taskId: string };
+}
+
+export interface CompanyRetrainingResponseDto {
+  readonly publicRevision: string;
+  readonly retraining: {
+    readonly courseId: string;
+    readonly providerId: string;
+    readonly skillId: string;
+    readonly durationTicks: string;
+    readonly costQPerDay: string;
+    readonly status:
+      'AVAILABLE' | 'IN_PROGRESS' | 'COMPLETE' | 'STOPPED' | 'INTERRUPTED' | 'UNAVAILABLE';
+    readonly unavailableReason?: 'NOT_LOCAL' | 'OTHER_LEARNING' | 'NO_ELIGIBLE_LEARNER';
+    readonly learners: readonly {
+      readonly characterId: string;
+      readonly masteredPerkId: string;
+      readonly replacementPerkId: string;
+    }[];
+    readonly progress?: {
+      readonly taskId: string;
+      readonly learnerId: string;
+      readonly oldPerkId: string;
+      readonly newPerkId: string;
+      readonly acceptedTicks: string;
+      readonly remainingTicks: string;
+      readonly chargedQ: string;
+    };
+  };
 }
 
 export interface LocalRecruitOfferDto {
@@ -414,6 +481,7 @@ export interface LocalRecruitOfferDto {
   readonly offerRevision: string;
   readonly characterId: string;
   readonly name: string;
+  readonly appearance?: CompanyFighterAppearanceDto;
   readonly skills: readonly { readonly skillId: string; readonly level: number }[];
   readonly aptitudes: readonly { readonly skillId: string; readonly valueBps: number }[];
   readonly health: { readonly current: number; readonly maximum: number };
@@ -458,6 +526,23 @@ export interface CompanyCourseResponseDto {
       /** Levels at admission and after the latest accepted course time. */
       readonly skillLevels?: { readonly before: number; readonly after: number };
     };
+  };
+}
+
+export interface CompanyGuardServiceResponseDto {
+  readonly publicRevision: string;
+  readonly local: boolean;
+  readonly providerName: 'Гордей Лапа';
+  readonly unavailableReason?: 'PLACE_UNSAFE' | 'UNPAID_OBLIGATIONS';
+  readonly unpaidWageMemberIds?: readonly string[];
+  readonly offer?: {
+    readonly offerId: string;
+    readonly quoteRevision: string;
+    readonly beneficiaryIds: readonly string[];
+  };
+  readonly agreement?: {
+    readonly agreementId: string;
+    readonly beneficiaryIds: readonly string[];
   };
 }
 

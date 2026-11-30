@@ -33,7 +33,14 @@ export type LoadoutFighter = keyof typeof loadoutFighters;
 export type FighterSkin = LoadoutFighter | keyof typeof fixedFighters;
 export const isLoadoutFighter = (id: string): id is LoadoutFighter =>
   Object.hasOwn(loadoutFighters, id);
-const weapons = ['sword-shield', 'spear', 'bow', 'raider', 'great-weapon', 'fists'] as const;
+export const loadoutWeapons = [
+  'sword-shield',
+  'spear',
+  'bow',
+  'raider',
+  'great-weapon',
+  'fists',
+] as const;
 
 const images = import.meta.glob<string>(
   '../../../../assets/art/combat/fighter-loadouts/frames/*.webp',
@@ -63,7 +70,7 @@ export function readyLoadoutArt(skin: FighterSkin, weapon: Weapon) {
 
 export function fighterWeapons(skin: FighterSkin): readonly Weapon[] {
   if (!isLoadoutFighter(skin)) return [fixedFighters[skin].weapon];
-  return weapons.filter(
+  return loadoutWeapons.filter(
     (weapon) => weapon === loadoutFighters[skin].weapon || readyLoadoutArt(skin, weapon),
   );
 }

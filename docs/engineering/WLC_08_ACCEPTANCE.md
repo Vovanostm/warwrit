@@ -5,6 +5,552 @@ Owner assignment, 2026-11-08, P0; dependencies WLC-02–07. Writer/coordinator:
 isolated QA, documentation, GitHub PR and Airtable synchronization authorized.
 Merge, deployment, auto-merge and paid provisioning are not authorized.
 
+## Painted release candidate — 2026-11-30
+
+The candidate brings the ordinary quest route, illustrated dialogue and proof,
+company progression and the painted battle editor into one launch target.
+Use branch `codex/painted-release-candidate-20261130` from [draft PR #455](https://github.com/Vovanostm/warwrit/pull/455).
+Prepare an isolated checkout of the branch, use the painted-atlas environment,
+and start from the ordinary sign-in. The editor remains available from its
+Playground entry. [Isolated ordinary-game launch](LOCAL_DEVELOPMENT.md#isolated-ordinary-game-worktree--176)
+
+### Additional company controls
+
+- Guard duty. Visit the guardhouse in Kamenny Brod and open Company to inspect
+  Gordey's offer. Accept the available group, amend it deliberately when eligible
+  members change, or end the agreement. Food, lodging and wage coverage follow
+  time actually served. An unsafe site, outdated terms or unavailable funding
+  leaves the company free to refresh and try again after resolving the cause.
+- Deceased wages. Bring a company with an observed death and unpaid earned
+  wages to Kamenny Brod. Read the debt in Company and confirm payment to the
+  fighter's kin from the company purse. An inaccessible purse or insufficient
+  funds leaves the claim unpaid. The confirmed payment removes the debt and
+  deducts the exact amount from the purse.
+- Sword specialization. When an active member reaches the observed Sword 25
+  milestone, open Company and choose either accuracy or initiative. The choice
+  persists and the existing retraining service governs subsequent changes.
+
+For a lost reply, retry the original scoped request. Reopening Company reads the
+saved agreement, remaining debt and specialization. The quickest observable
+check uses a company in Kamenny Brod: open the guardhouse, open Company, and read
+the current guard duty offer. The existing decisions govern guard duty, sword
+specialization, and payment to kin. [N06 company capabilities](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/work-packages/m1-next/06-company-capabilities.md) · [N04 deceased payroll](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/work-packages/m1-next/04-deceased-payroll.md)
+
+The company-service source recorded at `8d13944e` passed server and web
+typechecks and 45 focused component, adapter, protocol and core tests.
+PostgreSQL reproduced guard
+entry, exact replay, elapsed coverage, amendment, exit, overdue-debt refusal
+and founder observation. The deceased-wage suite proved local death
+observation, remote and wrong-company privacy, rollback on insufficient
+funds, actual purse debit and exact replay. The first settlement run exposed
+a refusal at elapsed time with depleted rations. The passing rerun records
+the actual uncovered food interval inside the payment savepoint. Both
+service suites used migrated disposable databases that were dropped. Native
+company service and specialization checks on this assembled tip are NOT_RUN.
+
+#### Hiring Аграфена in Березняк — 2026-11-30
+
+At the green in Березняк, talk to Аграфена, pay her 50-crown signing
+fee and use a separate action in Company to bring her into the field
+party. Her authored W13 appearance carries through her portrait and six
+equipment stances. The PostgreSQL checks on `9c23f617` and their rerun after
+`899ae6d8` verified one hire, one charge, exact retry, separate joining and
+private company readback. Both PostgreSQL cases and 21 focused web tests
+passed, along with typechecks. Native verification of this slice is pending.
+[Recruitment and checks](../work-packages/WP-02.2.md#hire-agrafena-in-bereznyak)
+
+#### Guard service status on the road — 2026-11-30
+
+Open Company while stopped away from Kamenny Brod. The guard status shows
+where to go and reads back any existing agreement. At Gordey's safe meeting
+place, reopen Company to see the current quote.
+
+The authenticated PostgreSQL test on `c95730b0` reproduced the original
+HTTP 503 on stationary terrain. The corrected remote read returned HTTP
+200 with `local: false` and no quote. The saved company root matched before
+and after the request. The same test continued to Kamenny Brod by ordinary
+continuous movement. The guard read settled the due arrival and returned
+a local quote. Wrong-company rejection, agreement readback, exact retry
+and overdue-wage refusal passed. The continuous-movement SQL suite,
+server typecheck, scoped lint and formatting also passed.
+
+In the native `c95730b0` run, the restored company walked to revealed terrain
+near Staraya Melnitsa. Company opened with the normal guard availability text
+and no visible service error. A stationary repeat captured HTTP 200 from
+the guard-service endpoint. An intermittent cartography alert appeared
+during the original trip, and the company still arrived.
+[Guard service status and checks](../work-packages/WP-02.3.md#guard-service-status-away-from-kamenny-brod)
+
+#### Paying overdue wages before joining the guard — 2026-11-30
+
+At Gordey's meeting place, Company names the members with overdue wages
+and directs the player to Payroll. Pay the overdue wages, then refresh the
+offer to join the guard. The blocker includes wages already reserved and
+still awaiting payment. An existing agreement still shows its current group
+and can be ended.
+
+Authenticated PostgreSQL on `d390325d` reproduced the old guard read's
+failure to name the wage blocker and checked an unpaid partial reservation.
+A direct entry attempt failed with the saved state intact. The ordinary
+Payroll `PayClaims` command paid the overdue wages, and a refreshed quote
+created a saved agreement. Active agreement and exact replay checks passed.
+The source verification passed 39 focused checks, typecheck, scoped lint
+and formatting, and stopped its disposable database.
+
+On the earlier native `c95730b0` run, Gordey's panel showed the same
+generic refusal on both attempts, and no agreement appeared. Payroll had
+reserved 80 crowns that were still awaiting issue. The trace did not
+retain a structured command rejection, so the second refusal's cause
+remains unverified.
+
+The native follow-up at Kamenny Brod on `d390325d` captured HTTP 200 from
+the guard-service endpoint. The Company panel named Mora and Rell, directed
+the player to Payroll and withheld the acceptance control. Payroll showed
+80 crowns awaiting issue and zero under overdue wages. The guard warning
+called the unpaid wages overdue, which conflicted with the Payroll label
+for those reserved wages. The follow-up `5b8d4ef6` tells the player
+whose wages are waiting and explains that issuing reserved money requires
+access to the fighters' wallets. The mounted panel regression checked the
+new wording and that an eligible quote restores acceptance. Native
+verification of the revised wording and native payment and agreement entry
+were NOT_RUN. The browser, app processes and disposable PostgreSQL were stopped.
+[Overdue wage evidence](../work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service)
+
+### Integrated source and checks
+
+The clean checkout of `9642534d` passed frozen offline installation, the
+game-core, protocol, server and web production builds, the testkit build,
+and server and web typechecks. Content validation accepted 138 assets.
+All 84 focused checks in 11 files passed. Vite emitted the known chunk-size
+warning. The main web bundle measured 7,840.99 kB minified and 1,795.79 kB
+gzip. Native replay, performance, database integration and the full suite
+were NOT_RUN in this check. The local worktree retains the logs in
+`.claude/worktrees/painted-release-check-9642534d/output/release-check-9642534d/`.
+
+The receipt quest restored its ordinary meeting points and paid 60 crowns
+once in the native run. The atlas now refreshes surroundings after a tile
+revision expires. The two mounted files passed 22 checks on the assembled
+source `7fb8f3b2`; the dedicated tile tests exercised deliberate HTTP 409
+responses. The earlier intermittent native cartography warning has no
+confirmed HTTP cause. Native verification of the tile recovery was NOT_RUN
+for this batch.
+[Quest journey](../work-packages/M1-QUESTS.md#чужая-расписка--local-meetings) ·
+[Atlas tile checks](../work-packages/M1-FREE-MOVEMENT.md#refresh-the-atlas-during-travel--2026-11-30)
+
+The assembled guard and loot changes passed 13 focused web tests on
+`0de10e46`, covering the guard panel, persisted roster commands and company
+action retry.
+
+The joint room, client, hunt, HUD and motion check passed 94 tests on
+`accdd93a`.
+
+Executable `03b929c3` includes the published quest journal fix `c56c911b`,
+W09/W10 sprite delivery `babd817f`, the earlier exact narrative art, the
+painted editor, and the existing private-control correction. The sprite
+source check covers 347 packed action frames from 101 sheets. The W09/W10
+gallery phase check at 100 ms showed separate poses, including W10's
+raised-sword preparation and guard. Earlier
+Empty Watch travel completed despite six unexplained HTTP 500 responses.
+The saved plan's 87 traced replay reads all returned HTTP 200.
+[Empty Watch and movement record](../work-packages/M1-QUESTS.md#empty-watch-in-the-painted-campaign)
+
+The game-core, protocol, server and web production builds passed on the
+`03b929c3` executable. Content validation accepted 138 registered assets.
+Vite warned about a 7.84 MB minified main JavaScript chunk (1.79 MB gzip).
+
+The follow-up sprite source `6202ee05` contains 355 frames from 104 sheets.
+Four new sword-and-shield poses complete the W01 kit. Four new ready poses
+give W05 all six equipment profiles with the same face. The existing stance
+motion covers W05 actions awaiting dedicated drawings. A protected gallery
+fixture exercised the ordinary gallery controls. The remaining action
+inventory calls for 374 dedicated drawings across 40 incomplete kits.
+
+The follow-up integration `ecfbf982` derives a fighter's appearance from
+saved identity. The founder keeps a reserved appearance, and a pre-existing
+fighter may receive a new portrait once when upgrading from roster-based
+assignment. Tests checked portrait and equipped stance across recruitment
+into a six-person party, departure, turn changes and encounter re-entry.
+The gallery downloads missing first stances in the format the existing
+sprite packer accepts through `--plan-poses`. The `ecfbf982` export listed
+eight first stances. W13 needed bow, raider, great-weapon and fists. W15
+needed sword-and-shield, spear, great-weapon and fists. The integrated check passed
+111 Vitest tests, nine packer tests and web typecheck. Server typecheck and
+the authenticated owner read passed on the equivalent company source. The
+game-core, protocol, server and web production builds passed at `ecfbf982`,
+and content validation accepted 138 registered assets. The web build
+reported a 7,836.88 kB minified main chunk (1,794.49 kB gzip) and Vite's
+500 kB size warning.
+[Fighter appearance checks](../work-packages/M1-CAMPAIGN-BATTLE.md#stable-company-fighter-appearances--2026-11-30) · [Artist download](../wiki/battlefield-test-maps.md#первые-стойки-для-нового-оружия)
+
+The team used that export to finish the eight W13 and W15 stances in
+`f61bde23`. The protected gallery confirmed 54 illustrated ready stances
+across nine fighters with six equipment profiles each. Its missing-ready
+list is empty. The packer verified 363 frames from 106 sheets, all eight new
+WebPs appeared in the production build, and 92 focused client tests passed.
+The separate queue for dedicated actions lists 465 possible drawings in 48
+incomplete kits. The eight newly illustrated equipment combinations
+account for the 91 additional entries. Existing stance motion covers these
+actions. [Ready stances and checks](../wiki/battlefield-test-maps.md#стойки-для-всех-комплектов-сменного-оружия)
+
+The W13 bow kit in `0b528674` adds 12 action drawings. In the Combat Lab
+animation gallery, choose the mercenary in green and equip a bow. The
+1280 × 720 gallery check used seeded access and the default mill map and
+loaded all 12 phase textures through eight controls. The production web
+bundle includes them. The packer verified 375 frames from 110 sheets,
+nine packer tests and 104 focused client tests passed, and the export
+removed just W13 with a bow. The remaining dedicated-action queue contains
+47 incomplete kits and 453 drawing opportunities. The art worktree retains
+`output/fighter-loadouts/w13-bow/W13-bow-gallery-contact.png`. The browser
+and Vite were stopped after the check.
+[W13 bow actions](../wiki/battlefield-test-maps.md#движения-наёмницы-w13-с-луком)
+
+The W01 spear animation in `6ee8cdb8` adds dedicated windup and recovery
+around the existing thrust. Chrome at 1280 × 720 displayed all three
+mesh textures in the Combat Lab gallery with a seeded access response.
+The packer verified 377 frames from 111 sheets, and all 85 focused web
+tests passed. The current queue has 451 optional drawings across 47 kits.
+Native campaign verification was NOT_RUN for this art slice.
+[W01 spear animation](../wiki/battlefield-test-maps.md#обычный-укол-копейщика-w01)
+
+### Battle map atlas
+
+The static atlas overview showed 12 distinguishable locations. Ground levels
+and exit arrows were readable in the Tikhaya Gat and granary captures. The
+Tikhaya Gat sample also showed the ferryman's walkway exit by name. The
+ordinary hunts still use their authored battlefields.
+[Atlas and sample exports](../../assets/art/combat/mill-generator/README.md)
+
+#### Atlas route check — 2026-11-30
+
+The in-memory check on `0ab5f268` ran the actual battlefield generator
+and `planRetreatRoutes`, reserving the normal six starting cells per side.
+All 240 catalogue layouts across 12 sites had distinct elevations. The
+planner found all 2,880 deployment routes. An independent breadth-first
+search from each of 960 individual gate cells reached every walkable
+cell with obstacles and fire excluded.
+
+A separate sample generated 108 fields using seeds 0, 731 and 4,294,967,295
+for all 12 sites and three relief settings. Across both samples, 4,176
+deployment routes and 1,392 gate-cell searches passed. The longest
+deployment path was 10 hexes. The preview counts hexes and leaves fighter
+occupancy and movement costs such as mud and climbs to the battle rules.
+
+The earlier browser check on field 121 showed six routes per side, then
+five for the edited side after its fighter was surrounded. Seed 731
+covered native gate editing and saved draft readback below. These are
+separate from the in-memory checks.
+[Browser route preview](UNIFIED_MAP_EDITOR.md#routes-to-retreat-gates)
+
+#### Editing generated retreat gates — 2026-11-30
+
+The atlas archive contains 240 unique generated layouts. In the two-side
+editor, apply a generated map to the draft, rename either retreat gate,
+and paint its exit cells along the edge. Each gate requires at least one
+legal exit cell. The multiside editor continues to use the existing V2
+draft, import and validation path.
+
+The Chrome check at 1280 × 720 used Tikhaya Gat seed 731 on `54a4b84d`.
+It raised cell `(1, 1)` from height 0 to 2, renamed the left gate
+«Тропа у мостков», added exit cell `(0, 0)` and removed `(0, 5)`. Both
+gate names appeared on the field. The saved draft validated and reopened,
+the exported JSON matched the saved scenario, and the first battle step
+was accepted after launch. Web typecheck and 24 focused tests passed on
+the same source. [Map authoring and checks](../wiki/battlefield-test-maps.md#выходы-с-поля-боя)
+
+### Local performance
+
+The focused daytime settlement sample ran from the `03b929c3` production
+build in Chrome on an Apple M3 Pro with ANGLE Metal, at 1512 × 801 CSS pixels
+and DPR 2. In the full 30-second trace, the root renderer reported 3,602
+unique `DrawFrame` sequence IDs and 119–121 renderer frames per second across
+all 30 complete one-second bins.
+
+The separate ordinary encounter-entry capture used the `ecfbf982` production
+bundle at 1200 × 757 CSS pixels and DPR 2. The page stayed visible, focused
+and in the foreground. Its bound root renderer recorded 3,581 distinct
+`DrawFrame` events over 30 seconds, with 111–120 per complete one-second bin.
+The traced encounter and art requests returned HTTP 200. One company request
+was canceled. The release worktree retains the trace and summary in
+`output/m1-final-performance/painted-appearance-20261130-native/`.
+
+- World atlas. An earlier trace contained 2,320 unique sequence IDs across 30 bins.
+  The first ten bins showed 6–7 each. Later counts reached 23 and 113–120
+  while the map was being panned. During the low-count interval, the
+  `requestAnimationFrame` probe and `BeginFrame` still ran at about 120 per
+  second. The capture lacks a timed input start and root-renderer binding.
+  A separate 1200 × 757 CSS-pixel capture at DPR 2 bound the root renderer
+  and layer for a complete window. During its 13.01-second pan it recorded 61
+  trusted pointer moves, approximately 4.7 per second. Draw counts were
+  approximately 9–12 per second during that pan and 5–7 at idle. A second
+  bound capture recorded 475 trusted moves over 14.01 seconds, approximately
+  33.9 per second. Its complete active bins recorded 36–41 draws each, with
+  5–8 at idle. The atlas updates its SVG view box on matching pointer moves
+  after a 4px drag threshold. These counts describe the sampled input
+  workloads. Displayed atlas FPS remains NOT_MEASURED. The bound captures
+  are in `output/m1-final-performance/painted-appearance-20261130-pan/`.
+- Night settlement. The capture contains zero `DrawFrame` events. Renderer
+  FPS is NOT_MEASURED.
+- Protected development editor, three sides with twelve fighters each. The
+  existing V6 preset validated and started, and Home showed all 36 fighters.
+  Chrome 158 on the M3 Pro with ANGLE Metal ran at 1200 × 757 CSS pixels and DPR 2.
+  The scene moved during the pan, with 59.4 trusted pointer moves per second
+  over 14.007 seconds. The same-trace root renderer and layer binding found
+  3,601 distinct draws, with 120 in every complete one-second bin across
+  the 30-second window. An earlier editor trace lacked its start marker and
+  yielded only callback cadence. The valid renderer sample is retained in
+  `output/m1-final-performance/painted-appearance-20261130-editor/`.
+- The protected V6 diagnostics on `7f4a9d15` showed all 12 + 12 + 12 markers
+  and let the player hit-test them by day and night. The tab ran out of
+  memory at revisions 263 and 528. Reload restored the battle both times.
+  After recovery, the terminal became readable in both lights at revision
+  536, round 11, and replay returned `MATCH`. Browser continuity failed.
+  Production large-battle performance remains NOT_MEASURED.
+  [MULTI-8 editor observations](../work-packages/M1-CAMPAIGN-BATTLE.md#multi-8-development-editor-observations--2026-11-30)
+- The development-only follow-up on `41e52975` finished 536 steps in one
+  protected Chrome editor tab with 536 saved receipts, no out-of-memory
+  failure, and replay `MATCH`. At revision 125, retained React component
+  timings fell from 205,153 to 4,159. The fixed run's sampled peak was 4,174.
+  Independent marks and measures survived and a live observer still received
+  the timing entries. The run used reduced motion after revision 6.
+  Different foreground conditions preclude a throughput comparison.
+  [Uninterrupted editor run](../work-packages/M1-CAMPAIGN-BATTLE.md#uninterrupted-36-fighter-editor-battle)
+- A separate default-motion editor run on `41e52975` reached round 11,
+  revision 536, in one tab and showed a readable day and night terminal and
+  replay `MATCH`. The separate visible 30.001787-second Autoplay sample
+  retained 36 active fighters at both ends and accepted 51 orders at
+  1200 × 763 CSS pixels, DPR 2. Its root recorded 3,016 unique draws
+  (93–112 per complete second). Median, p95 and maximum draw intervals were
+  8.332, 14.922 and 79.235 ms. Sampled JS heap went from 64.1 to 71.2 MiB,
+  and Start to populated Home took 2.286 seconds. The sample had no failed
+  HTTP requests. MULTI-8 is complete for the development editor.
+  [Default-motion evidence and limits](../work-packages/M1-CAMPAIGN-BATTLE.md#visible-default-motion-editor-verification--2026-11-30)
+
+The `39d11331` re-entry sample used the production-rendered client and an
+ordinary authenticated session against the locally compiled API. On the
+same M3 Pro, Chrome used 1200 × 757 CSS pixels at DPR 2. After the return
+summary had been closed, the idle map recorded 171 root-bound draws in
+30 seconds, with 1–9 per second and no trusted input. Displayed FPS cannot
+be inferred from those draws.
+
+A separate reload reached the browser load event at 293 ms. Map controls,
+the company and Каменный Брод appeared in the DOM at 1.79 seconds. The
+automatic «Пока вас не было» summary covered those controls until it was
+closed. These timings measure document load and DOM appearance. The capture
+recorded zero failed requests, HTTP 4xx or 5xx responses, or console errors.
+The settled archive offered no live result screen for sampling. The local
+capture and method are in
+`output/m1-final-performance/painted-release-candidate-20261130/README.md`.
+
+Production 36-unit combat, sustained ordinary combat, the result screen and
+interactive re-entry FPS remain NOT_MEASURED. The whole-route 60 FPS requirement
+remains open. The release worktree retains the earlier trace summaries in
+`output/m1-final-performance/painted-release-20261130-new-world/`. The owned
+measurement listeners and containers were stopped after the run.
+
+### Roadside quest — 2026-11-30
+
+Take «Человек на обочине» from Агафья, travel to the roadside marker, and
+open the journal. Choose to walk with Сидор. The rest control becomes
+available after the required time elapses. Return to Березняк and hand
+him over at Агафья’s.
+
+The native run on `dd0eb9d8` used a real company and the ordinary walk and
+handover controls. The isolated QA clock advanced 300 ticks for travel and
+300 for rest. Before the second advance the rest control was disabled. Six
+quest command POSTs and three movement command POSTs returned HTTP 200.
+After handover, the treasury rose from 800 to 825 crowns, with 15 whole
+rations and all three members. The completed, paid result and the 825-crown
+treasury survived a normal browser reload and reopening the quest. Sidor
+left the company's custody. The pilot stopped its browser, app processes and
+transient database and identity containers.
+
+The baseline run's API log contains three PostgreSQL deadlocks during hunt
+reads (`40P01`). The 59 focused board, recovery, projection and domain tests
+cover the separate after-exile unpaid handover and roadside flour controls.
+Native trials for those two choices and API restart for the paid run are
+NOT_RUN.
+[Roadside actions and checks](../work-packages/M1-QUESTS.md#roadside-and-outdoor-quest-actions)
+
+Hunt refresh source `64d72330` lets established hunts read their validated
+genesis without row locks and takes the campaign clock before any due raid
+write. The forced PostgreSQL regression reproduced the old lock ordering
+and passed with the fix. All five targeted contract cases passed. The wider
+encounter SQL run passed 30 of 32 cases. Both failures reproduced on the
+unchanged baseline.
+
+A separate native replay on `64d72330` used the same travel and rest
+advances and the same paid handover. Six quest and three movement POSTs
+returned HTTP 200, and browser reload recovered 825 crowns, the paid result,
+empty escort custody, 15 rations and three company members. Across 376 API
+completions the log recorded zero HTTP 500s or `40P01` deadlocks. Two guard
+service GETs returned HTTP 503 while the company stood by the roadside near
+Березняк after the QA rest and before returning. The hunt-lock worktree
+retains the summaries and screenshots in
+`output/playwright/roadside-native/`. The owned browser, app and container
+processes were stopped.
+[Hunt journal lock order](../work-packages/M1-QUESTS.md#hunt-journal-refresh-during-sidor-acceptance)
+
+### The Missing Scout from startup fog — 2026-11-30
+
+The native pilot on `477950a1` used an ordinary fresh forest patrol with
+three members. It scouted visible terrain from Каменный Брод to Тихая Гать,
+found Ивашка and returned him to Гордей. Reload kept the paid rescue,
+cleared custody and 880 crowns after the 80-crown payment. A second reload
+returned HTTP 200 for all 14 recorded tile requests. The pilot used QA
+controls for elapsed travel time. The browser recorded session and movement
+HTTP 500s before the handoff and no new HTTP 5xx on the continued leg.
+Forced stale-tile recovery was NOT_RUN in the browser.
+[Scout journey and evidence](../work-packages/M1-QUESTS.md#the-missing-scout-from-startup-fog--2026-11-30)
+
+### Native hunt outcomes
+
+- On `4f83158b`, the company accepted «Чьи волки» and scouted toward
+  Тихая Гать with ordinary atlas clicks after direct travel hit fog. It
+  found both clues, spared the pack and reloaded with 800 crowns and three
+  fighters. Кондрат refused the next offer, and the private guide promised
+  a 25% shorter route. A second company saw the public ending alone. The
+  guide's travel time was NOT_MEASURED and the native kill ending was NOT_RUN.
+  [Spare ending and privacy check](../work-packages/M1-QUESTS.md#чьи-волки--spare-the-pack)
+- `accdd93a` opened the ordinary hunt with control of all three company
+  fighters. The browser script stopped observing the manual action before its
+  reply was recorded. A later durable read confirmed the accepted Defense
+  order at revision 7 and the saved defeat at revision 61.
+- A separate ordinary replay on `03b929c3` showed all three company fighters
+  and three opponents 1.28 seconds into the battle. Mora's manual Defense
+  order was accepted at revision 7, followed by 26 ordinary single-action
+  orders. The company won in round four at revision 40. All three company
+  fighters survived and all three hostiles fell. At 1280×720 the lower
+  controls fit at y=677–697.
+- The winning company took the leader's pelt and presented it to Tikhon.
+  The payout confirmation showed 80 crowns and the treasury rose from 800
+  to 880. The hunt was complete and the handover control was gone. Tikhon's
+  restored 48px portrait was visible beside his name in the payout capture.
+- Rell completed the three-day sword course in Kamenny Brod. On the isolated
+  QA clock the course advanced from tick 320 to 3320. The treasury dropped
+  from 880 to 865 crowns and Blades rose from 4 to 8. A normal page reload
+  after server restart kept the existing authenticated session and showed
+  865 crowns and Rell's
+  completed three-day course, 15 crowns paid and Blades 8. The hunt read as
+  settled with terminal effects applied, reward received, no repeat available
+  and no remaining pickup targets. Six movement reads after restart returned
+  HTTP 200. The browser recorded zero console errors during that readback.
+
+The campaign pilot worktree retains `06-retry-victory-round4.png`,
+`07-hunt-reward-880-crowns.png` and `08-guardhouse-rell-blades-8.png` in
+`output/playable-campaign-final-20261130/`. A first-time reviewer could tell
+what to do next from the reward and course captures.
+
+The follow-up `ecfbf982` pilot exposed a camera defect at 1280 × 720. The
+camera framed a moving wolf and kept that framing through the enemy's turn.
+Most company fighters were cropped above the top edge. The encounter-entry
+frame trace above records renderer cadence for its own window.
+
+Correction source `7a62efc4` passed 51 focused tests and its web production
+build. An authored 1280 × 720 fixture used the six-unit Wolf Trail layout
+and the campaign HUD. The three company figures measured 142–159 px high
+and stayed visible with the moving wolf after it advanced and retained its
+activation. The capture is
+`output/campaign-camera/1280-wolf-trail-opening-after-move-fixture.png` in
+the camera worktree. Native verification of the corrected enemy-turn view
+remains open.
+[Camera behavior and checks](../work-packages/M1-CAMPAIGN-BATTLE.md#company-camera-during-enemy-turns--2026-11-30)
+
+### Post-win provisions and recovery — 2026-11-30
+
+After the hunt and course, open the Kamenny Brod market to buy provisions,
+then use Company to assign a wounded fighter to recovery. Reopen Company
+after enough time has elapsed to check the fighter's health and assignment.
+
+The restored winning company in the post-win run on `dd0eb9d8` bought five
+rations at four crowns each. The treasury went from 865 to 845 crowns,
+whole rations from 15 to 20, and market stock from 300 to 295. Дозор had a
+light wound and 29/100 HP when assigned to recovery. The permitted QA
+control added 100 ticks. He then had 100/100 HP and no known wound, and he
+remained assigned to recovery. A page reload confirmed those results,
+three members, 20 whole rations and 845 crowns.
+
+The release worktree retains the market and recovery captures and
+`recovery-check.md` under `output/post-win/`. The one-company pilot stopped
+its browser, app processes and disposable database. API restart after this
+recovery is NOT_RUN.
+
+To reproduce locally, restore a disposable copy of
+`retry-win-state-4ddad291-private.dump` from the ignored
+`.claude/worktrees/playable-campaign-integration-20261130/output/playable-campaign-final-20261130/`
+pilot output and sign in through the original loopback Dex issuer with the
+matching documented fixture.
+
+#### Equipping kept battlefield gear — 2026-11-30
+
+After an ordinary battle, pick up locally accessible hostile gear and
+transfer it to a fighter. Equip it from Company and check the slot after
+reload. A lost equip reply can be retried from the saved request. A spare
+item can be sold at the Kamenny Brod market.
+
+The fix in `3410f9e8` accepts canonical hostile item IDs in initial equip
+storage and reload. The mounted test persisted and decoded an equip
+request for a 199-character ID, then replayed the exact body. All 16
+focused tests across five files passed. The earlier native HUNT-03 journey
+on `aef96bbc` picked up a raider's weapon, equipped it on Rell and sold a
+spare coat for five crowns. A fresh native loot run on this release head
+is NOT_RUN.
+[Equip and sale evidence](../work-packages/M1-CAMPAIGN-BATTLE.md#equip-retained-hostile-loot--2026-11-30)
+
+### Transport recovery and retreat
+
+The authenticated PostgreSQL and Colyseus SDK case in `720871d8`
+exercised the M0 diagnostic transport. After a 4010 disconnect it restored
+the socket and accepted an owned move from `(-2, 0)` to `(-1, 0)` at revision 1
+in both rooms. The exact authenticated HTTP retry returned the original receipt.
+The later replay and reopen still read revision 9.
+[Reconnect test and evidence](../work-packages/M1-CAMPAIGN-BATTLE.md#owned-battle-order-after-socket-recovery--2026-11-30)
+
+An ordinary V6 Wolf Trail PostgreSQL case verified that hostiles escaped,
+survivor pools were saved, proof stayed unavailable and the hunt could be
+retried. The mounted owner retreat control and legacy survivor replay have
+separate coverage.
+
+The authenticated V6 PostgreSQL case in `c700222b` joined two companies through
+the ordinary Wolf Trail command path. All six player-owned fighters used
+quoted moves to their side's exit cells and withdrew alive. Each command
+replayed its original receipt. Canonical replay matched the saved state.
+The hostiles won, both companies left the encounter, and the hunt remained
+active with zero pickup targets, zero proof and no payout. The selected
+PostgreSQL scenario passed and its isolated database was removed.
+[Owned withdrawal and settlement](../work-packages/M1-CAMPAIGN-BATTLE.md#owned-withdrawal-from-the-wolf-trail--2026-11-30)
+
+In the separate native camera-build attempt, the authenticated owner used
+the ordinary Join control and received HTTP 200. The saved result returned
+the company to the world at 800 crowns with Mora, Rell and Дозор dead and
+new orders closed. The driver trace stops short of verifying a native
+owner withdrawal after Join.
+
+#### Selecting a retreat cell — 2026-11-30
+
+On an owned turn, select a reachable retreat cell from Battle Orders or the
+field to see its quoted action and stamina costs. Choose Move to spend
+those resources. Select Retreat after the fighter reaches an authorized
+exit. The dock keeps unreachable exits visible and restores orders for
+the same fighter when the current public revision and private grant match.
+
+Eight focused web tests and the web production build passed on `c0baa6c6`.
+In a separate native browser run at 1280 × 717 on that source, the player
+joined Wolf Trail once through the ordinary place board and received
+HTTP 200. The order dock let the player change the selected exit from
+`(-3, 0)` to `(-3, 1)`. The server accepted three Move and Retreat pairs
+at revisions 7–12. The battle resolved at revision 12 with all three
+company fighters withdrawn alive at 56 HP each. The retreat pilot worktree
+retains `result.json`, `first-confirmed-action.png` and `terminal.png` in
+`output/native-retreat/live/`.
+[Retreat controls and checks](../work-packages/M1-CAMPAIGN-BATTLE.md#pick-a-retreat-cell-from-battle-orders--2026-11-30)
+
+On the preceding `365310cc` draft head, the advisory PR scope check passed.
+Clean-checkout verification stopped in the repo-wide formatter on
+unchanged historical documentation.
+
+Full M1 owner acceptance remains open. Production capacity and enjoyment are
+NOT_MEASURED. [M1 acceptance history](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/engineering/roadmap/m1-acceptance.md)
+
 ## Campaign integration candidate — 2026-11-30
 
 The player signs in through the ordinary game, starts or reopens a company,
@@ -84,6 +630,42 @@ affected Vitest rerun passed 31 tests across five files, including recovery
 placement, same-panel retry, the terminal journal and exact-command retry.
 A live browser retry during an active encounter and the victory-to-payment
 journey are still pending.
+
+### Control of an admitted company
+
+After «Вступить в бой», the ordinary company sees its own fighters counted
+under its control. On an owned turn the player can issue an ordinary order
+from the painted dock, including at 1280 × 720. If the public battle and the
+private control grant reach the browser in either order, the controls become
+available when both refer to the same revision. Other companies' fighters
+remain inspectable. Reload and reconnect rediscover the saved encounter and
+its valid grant. A finished battle shows its result in place of orders.
+
+Check this through an ordinary authenticated company with a legal field
+party. Confirm the owned count, submit a real order and observe its receipt.
+The saved first and second losses remain in their respective test worlds.
+
+With the corrected realtime proxy, a second company accepted «Волчья тропа»
+and reached the painted battlefield. Both public projection and room-ticket
+requests returned 200. The initial readout showed 0 controlled units. A
+round-one frame then showed Дозор's two-point movement quote, which requires a
+matching private grant. The secondary command row was clipped at 1280 × 720.
+The browser sent zero player orders. Round eight ended with three company
+deaths and all three wolves still active. This run demonstrated admission and
+at least one matching grant. An accepted player order and payout remain pending.
+
+The candidate reuses the paired room projection and buffered private grant
+from `434a8e86`. Commands still require the same encounter revision. The
+painted dock reserves more height for the secondary orders, and succession
+polling stops after the server declines or completes the choice. At a different
+company's hunt, the journal explains when the first admission has closed
+helper participation and leaves the player free to choose another contract.
+
+Both application type checks and 96 focused tests in nine files passed. The
+tests cover in-flight revisions, future-grant buffering, session and encounter
+refusals, privacy of shared state, resolved succession and the outsider hunt
+card. Scoped formatting, lint and whitespace checks passed. Native control
+and dock fit on the corrected combined source are pending.
 
 [campaign-pr437]: https://github.com/Vovanostm/warwrit/pull/437
 [campaign-pr438]: https://github.com/Vovanostm/warwrit/pull/438
@@ -441,6 +1023,10 @@ CI; existing BLOCKED_ENV reports describe scoped missing resources, not art gate
 Concrete critical UI defects still prevent acceptance of their affected journeys.
 
 ## Remaining M1 scope and delivery limits
+
+This section records the November 8 integration snapshot. The
+[painted release candidate](#painted-release-candidate--2026-11-30) records the
+current assembly, checks and acceptance limits.
 
 The representative first loop and consolidation checks above are proven. WLC-06/07
 remain unmerged dependencies, and this integration needs owner review/merge; no

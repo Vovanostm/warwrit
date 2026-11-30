@@ -164,6 +164,16 @@ describe('B4 company story journal and reducer', () => {
       policy: 'TRUSTED_ISSUER_DEBIT_AND_COMPANY_CREDIT_IN_ONE_TRANSACTION',
     });
     expect(before.world.outcome).not.toHaveProperty('facts');
+    const late = projectStory(
+      CACHE_DISCLOSURE_STORY,
+      before.world,
+      storyCompanyGenesis('late-company', before.world),
+      '20',
+    );
+    expect(late.sceneId).toBe('LATE');
+    expect(late.visibleLineIds).toEqual(['L-E01', 'E01-02', 'journal-E01']);
+    expect(late.journal).toEqual([]);
+    expect(late.availableChoices).toEqual([]);
     expect(readStoryWorldState(JSON.parse(JSON.stringify(before.world)))).toEqual(before.world);
     expect(readStoryCompanyState(JSON.parse(JSON.stringify(before.company)))).toEqual(
       before.company,
@@ -190,6 +200,60 @@ describe('B4 company story journal and reducer', () => {
     expect(readStoryCompanyState(JSON.parse(JSON.stringify(state.company)))).toEqual(state.company);
   });
 
+  it.each([
+    ['accuse-senka', 'E02', 'journal-E02-without-F11', ['F05']],
+    ['accuse-kondrat', 'E03', 'journal-E03', []],
+  ] as const)(
+    'projects the complete %s ending only to the finishing company',
+    (choice, ending, summary, facts) => {
+      const world = worldGenesis();
+      let earlierVisitor = act(world, storyCompanyGenesis('earlier-visitor', world), {
+        type: 'ACCEPT',
+      }).company;
+      earlierVisitor = act(world, earlierVisitor, {
+        type: 'CHOOSE',
+        choiceId: 'ask-sacks',
+      }).company;
+
+      let state = act(world, storyCompanyGenesis('finisher', world), { type: 'ACCEPT' });
+      if (choice === 'accuse-senka') {
+        state = act(state.world, state.company, { type: 'CHOOSE', choiceId: 'to-senka' });
+        state = act(state.world, state.company, { type: 'CHOOSE', choiceId: 'to-kondrat' });
+      }
+      state = act(state.world, state.company, { type: 'CHOOSE', choiceId: 'open-accusation' });
+      state = act(state.world, state.company, { type: 'CHOOSE', choiceId: choice });
+      state = act(state.world, state.company, { type: 'CONFIRM' });
+
+      const reloaded = readStoryCompanyState(JSON.parse(JSON.stringify(state.company)));
+      const ownerView = projectStory(CACHE_DISCLOSURE_STORY, state.world, reloaded, '20');
+      expect(ownerView.sceneId).toBe(ending);
+      expect(ownerView.visibleLineIds).toEqual([
+        '01',
+        '02',
+        '03',
+        '04',
+        '05',
+        '06',
+        '07',
+        '08',
+        '09',
+        summary,
+      ]);
+      expect(ownerView.availableChoices).toEqual([]);
+      expect(ownerView.journal.map(({ factId }) => factId)).toEqual(facts);
+      expect(state.payout).toBeNull();
+
+      const newcomer = storyCompanyGenesis('newcomer', state.world);
+      for (const visitor of [newcomer, earlierVisitor]) {
+        const late = projectStory(CACHE_DISCLOSURE_STORY, state.world, visitor, '20');
+        expect(late.sceneId).toBe('LATE');
+        expect(late.visibleLineIds).toEqual([`L-${ending}`, `${ending}-02`, `journal-${ending}`]);
+        expect(late.journal).toEqual(visitor.facts);
+        expect(late.availableChoices).toEqual([]);
+      }
+    },
+  );
+
   it('allows a false accusation after hearing the confession, pays nothing and keeps the journal private', () => {
     const world = worldGenesis();
     let state = proveDisclosure(world, storyCompanyGenesis('finisher', world));
@@ -204,6 +268,9 @@ describe('B4 company story journal and reducer', () => {
     expect(state.payout).toBeNull();
     expect(state.company.facts.map((fact) => fact.factId)).toContain('F11');
     expect(state.company.facts.map((fact) => fact.factId)).toContain('F05');
+    expect(
+      projectStory(CACHE_DISCLOSURE_STORY, state.world, state.company, '20').visibleLineIds,
+    ).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09', 'journal-E02-with-F11']);
     const late = projectStory(
       CACHE_DISCLOSURE_STORY,
       state.world,
@@ -212,7 +279,7 @@ describe('B4 company story journal and reducer', () => {
     );
     expect(late.sceneId).toBe('LATE');
     expect(late.journal).toEqual([]);
-    expect(late.visibleLineIds).toContain('L-E02');
+    expect(late.visibleLineIds).toEqual(['L-E02', 'E02-02', 'journal-E02']);
     expect(late.availableChoices).toEqual([]);
     expect(readStoryWorldState(JSON.parse(JSON.stringify(state.world)))).toEqual(state.world);
     expect(readStoryCompanyState(JSON.parse(JSON.stringify(state.company)))).toEqual(state.company);

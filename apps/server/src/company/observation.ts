@@ -10,18 +10,191 @@ import {
   parseCompanyCommand,
   prepareCompanyEconomy,
   prepareCompanyLifecycle,
+  readCompanyCombatAggregateState,
   skillLevels,
 } from '@warwrit/game-core';
 import type {
+  BattleState,
+  CompanyCommand,
   CompanyCombatAggregateState,
   CompanyPhysicalState,
   EconomyContext,
+  LifecycleEvent,
 } from '@warwrit/game-core';
 import type { Transaction } from 'kysely';
 import type { DatabaseSchema } from '../db/database.js';
 import { readWorldClock } from '../world/clock.js';
 import { updateCompanyAggregateWithReceipt } from './repository.js';
 import { prepareStationaryFoodFacts } from './travel-food.js';
+import { proposeResilientNicknames } from './nicknames.js';
+
+interface PreparedTerminalNicknameObservation {
+  readonly previous: CompanyCombatAggregateState;
+  readonly next: CompanyCombatAggregateState;
+  readonly command: CompanyCommand;
+  readonly events: readonly LifecycleEvent[];
+}
+
+/** Persist terminal deed proposals, then disclose only sources witnessed by a living bound company participant. */
+export async function applyTerminalResilientNicknameEffects(input: {
+  readonly transaction: Transaction<DatabaseSchema>;
+  readonly before: CompanyCombatAggregateState;
+  readonly after: CompanyCombatAggregateState;
+  readonly finalState: BattleState;
+  readonly atTick: string;
+  readonly witnessCharacterIds: readonly string[];
+}): Promise<CompanyCombatAggregateState> {
+  const proposed = proposeResilientNicknames(input);
+  for (const transition of proposed.transitions) {
+    await persistInternalLifecycleTransition(input.transaction, {
+      previous: transition.previous,
+      next: transition.next,
+      command: transition.command,
+      events: transition.events,
+    });
+  }
+
+  const witnesses = new Set(input.witnessCharacterIds);
+  let next = proposed.state;
+  for (const sourceEventId of proposed.sourceEventIds) {
+    const proposal = next.economy.lifecycle.nicknameProposals?.find(
+      (entry) => entry.sourceEventId === sourceEventId,
+    );
+    if (!proposal || !witnesses.has(proposal.characterId)) continue;
+    const observed = prepareTerminalNicknameObservation(
+      next,
+      proposal.characterId,
+      sourceEventId,
+      [...witnesses],
+      input.atTick,
+    );
+    if (!observed) throw new Error('Verified nickname deed could not be observed by its witness');
+    await persistInternalLifecycleTransition(input.transaction, observed);
+    next = observed.next;
+  }
+  return next;
+}
+
+export function prepareTerminalNicknameObservation(
+  state: CompanyCombatAggregateState,
+  characterId: string,
+  deedSourceEventId: string,
+  witnessCharacterIds: readonly string[],
+  tick: string,
+): PreparedTerminalNicknameObservation | undefined {
+  const lifecycle = state.economy.lifecycle;
+  const deed = lifecycle.nicknameProposals?.find(
+    (proposal) =>
+      proposal.sourceEventId === deedSourceEventId &&
+      proposal.characterId === characterId &&
+      proposal.resolution === 'PENDING',
+  );
+  if (!deed || !witnessCharacterIds.includes(characterId)) return undefined;
+  const commandId = randomUUID();
+  const principal = { kind: 'DOMAIN_RECEIPT' as const, id: 'terminal-nickname-observation' };
+  const subjectRef = { kind: 'CHARACTER' as const, id: characterId };
+  const observerRef = { kind: 'COMPANY' as const, id: lifecycle.companyId };
+  const commandValue = {
+    schemaVersion: COMPANY_COMMAND_SCHEMA_VERSION,
+    rulesetId: COMPANY_RULESET_ID,
+    commandId,
+    sourceEventId: commandId,
+    type: 'Observe',
+    worldId: lifecycle.worldId,
+    companyId: lifecycle.companyId,
+    campaignTick: tick,
+    expectedRevision: lifecycle.revision,
+    actorRef: principal,
+    payload: {
+      observationId: commandId,
+      factId: commandId,
+      sourceId: commandId,
+      subjectRef,
+      observerRef,
+    },
+  };
+  const parsed = parseCompanyCommand(commandValue);
+  if (!parsed.ok || parsed.command.type !== 'Observe')
+    throw new Error('Invalid terminal nickname observation command');
+  const scope = {
+    id: commandId,
+    sourceEventId: commandId,
+    worldId: lifecycle.worldId,
+    companyId: lifecycle.companyId,
+    revision: lifecycle.revision,
+    atTick: campaignTick(tick),
+  };
+  const context: EconomyContext = {
+    worldId: lifecycle.worldId,
+    companyId: lifecycle.companyId,
+    principal,
+    publicRevision: lifecycle.knowledge.revision,
+    canonicalRevision: lifecycle.revision,
+    atTick: scope.atTick,
+    completeGraph: true,
+    contactIds: witnessCharacterIds,
+    facts: [
+      {
+        ...scope,
+        kind: 'COMPANY_OBSERVATION',
+        subject: subjectRef,
+        nicknameSourceEventIds: [deedSourceEventId],
+      },
+    ],
+    financeFacts: [],
+    physicalFacts: [],
+    internalGrant: {
+      commandId,
+      sourceEventId: commandId,
+      canonicalRequest: canonicalJson(parsed.command),
+    },
+  };
+  const prepared = prepareCompanyLifecycle(lifecycle, parsed.command, context);
+  if (prepared.kind !== 'PREPARED') return undefined;
+  const next = readCompanyCombatAggregateState({
+    ...state,
+    economy: { ...state.economy, lifecycle: prepared.next },
+  });
+  return {
+    previous: state,
+    next,
+    command: parsed.command,
+    events: prepared.receipt.events,
+  };
+}
+
+async function persistInternalLifecycleTransition(
+  transaction: Transaction<DatabaseSchema>,
+  input: PreparedTerminalNicknameObservation,
+) {
+  const lifecycle = input.next.economy.lifecycle;
+  await updateCompanyAggregateWithReceipt(
+    transaction,
+    input.previous.economy.lifecycle.revision,
+    lifecycle.revision,
+    input.next,
+    {
+      command: input.command,
+      receipt: {
+        receiptId: randomUUID(),
+        commandId: input.command.commandId,
+        sourceKey: companySourceKey(input.command),
+        requestKey: canonicalJson(input.command),
+        response: {
+          commandId: input.command.commandId,
+          ok: true,
+          publicRevision: lifecycle.knowledge.revision,
+        },
+        resultingRevision: lifecycle.revision,
+      },
+      auditEvents: input.events.map((event) => ({
+        eventId: event.id,
+        revision: lifecycle.revision,
+        event,
+      })),
+    },
+  );
+}
 
 function bodyChanged(physical: CompanyPhysicalState, characterId: string): boolean {
   return (
@@ -57,7 +230,6 @@ function payrollObservationDue(
   const { lifecycle, finance } = state.economy;
   return finance.accounts.some(
     (account) =>
-      account.schedule !== null &&
       !account.knownDeath &&
       BigInt(account.confirmedAt) < BigInt(tick) &&
       lifecycle.memberships.some(
@@ -65,6 +237,81 @@ function payrollObservationDue(
           member.membershipId === account.membershipId && member.characterId === characterId,
       ),
   );
+}
+
+function deathObservationDue(state: CompanyCombatAggregateState, characterId: string): boolean {
+  const { lifecycle, finance } = state.economy;
+  const person = lifecycle.characters.find((entry) => entry.identity.characterId === characterId);
+  if (person?.presence.availability !== 'DEAD') return false;
+  const known = lifecycle.knowledge.characters.find(
+    (entry) => entry.identity.characterId === characterId,
+  );
+  if (known?.presence.availability !== 'DEAD') return true;
+  const membershipIds = new Set<string>(
+    lifecycle.memberships
+      .filter(
+        (entry) => entry.companyId === lifecycle.companyId && entry.characterId === characterId,
+      )
+      .map((entry) => entry.membershipId),
+  );
+  return finance.accounts.some(
+    (account) => membershipIds.has(account.membershipId) && (!account.known || !account.knownDeath),
+  );
+}
+
+function locallyObservableDeadMembers(
+  state: CompanyCombatAggregateState,
+  place: { readonly kind: 'AT'; readonly siteId: string; readonly areaId: string },
+): readonly string[] {
+  const { lifecycle, finance, physical } = state.economy;
+  if (!physical) return [];
+  const companyMemberships = lifecycle.memberships.filter(
+    (entry) => entry.companyId === lifecycle.companyId,
+  );
+  const atPlace = (location: {
+    readonly kind: string;
+    readonly siteId?: string;
+    readonly areaId?: string;
+  }) =>
+    location.kind === 'AT' && location.siteId === place.siteId && location.areaId === place.areaId;
+  const corpseIsHere = physical.containers.some(
+    (container) =>
+      container.kind === 'CORPSE' &&
+      container.custodian.kind === 'WORLD' &&
+      container.custodian.id === lifecycle.worldId &&
+      atPlace(container.location),
+  );
+  if (!corpseIsHere) return [];
+
+  return lifecycle.characters
+    .filter((person) => {
+      const characterId = person.identity.characterId;
+      if (person.presence.availability !== 'DEAD' || !atPlace(person.presence.location))
+        return false;
+      const memberships = companyMemberships.filter((entry) => entry.characterId === characterId);
+      if (memberships.length === 0) return false;
+      return finance.accounts.some((account) => {
+        const death = account.death;
+        if (
+          !memberships.some((membership) => membership.membershipId === account.membershipId) ||
+          !death
+        )
+          return false;
+        return (
+          finance.sourceEffects.some(
+            (effect) =>
+              effect.key === canonicalJson(['FINANCIAL_DEATH', death.sourceId, characterId]),
+          ) &&
+          physical.sourceEffects.some(
+            (effect) =>
+              effect.key ===
+              canonicalJson(['DEATH_OUTCOME', death.sourceId, ['character', characterId]]),
+          )
+        );
+      });
+    })
+    .map((person) => person.identity.characterId)
+    .sort();
 }
 
 function prepareObservationDraft(
@@ -260,13 +507,16 @@ export async function observeLocalFieldParty(
       presence.location.siteId === place.siteId &&
       presence.location.areaId === place.areaId,
   );
+  const deadAtPlace = locallyObservableDeadMembers(state, place);
+  const contactIds = local.map((person) => person.identity.characterId);
+  const observationSubjects = [...contactIds, ...deadAtPlace];
   const observationChanged = local.some(
     ({ identity }) =>
       bodyChanged(physical, identity.characterId) ||
       skillLevelsChanged(state, identity.characterId),
   );
   const recovering = local.find(({ presence }) => presence.assignment === 'RECOVERY');
-  if (local.length === 0) return state;
+  if (observationSubjects.length === 0) return state;
   const clock = await readWorldClock(transaction, lifecycle.worldId, now, true);
   if (
     BigInt(clock.tick) < BigInt(lifecycle.campaignTick) ||
@@ -278,13 +528,15 @@ export async function observeLocalFieldParty(
   const payrollDue = local.some(({ identity }) =>
     payrollObservationDue(state, identity.characterId, clock.tick),
   );
-  if (!observationChanged && !recoveryDue && !payrollDue) return state;
+  const deathDue = deadAtPlace.some((characterId) => deathObservationDue(state, characterId));
+  if (!observationChanged && !recoveryDue && !payrollDue && !deathDue) return state;
 
   const prepared = prepareFieldPartyObservations(
     state,
-    local.map((person) => person.identity.characterId),
+    contactIds,
     clock.tick,
     recoveryDue ? recovering.identity.characterId : undefined,
+    observationSubjects,
   );
   if (!prepared) return state;
   for (const write of prepared.writes) {
@@ -316,21 +568,23 @@ function prepareFieldPartyObservations(
   contactIds: readonly string[],
   tick: string,
   recoverySubjectId: string | undefined,
+  observationSubjects: readonly string[],
 ) {
   // Prepare every observation before writing any, so an unavailable prerequisite
   // preserves all prior knowledge. Food and recovery use the actual current tick.
   let next = state;
   const writes = [];
-  for (let observedCount = 0; observedCount < contactIds.length; observedCount += 1) {
+  for (let observedCount = 0; observedCount < observationSubjects.length; observedCount += 1) {
     // The first observation settles elapsed time for everyone. Each local payee
     // still needs their own observation. Recheck body and skill changes alongside
     // wages while preserving the same read's recovery and wound updates.
     const subject =
-      contactIds.find(
+      observationSubjects.find(
         (characterId) =>
           bodyChanged(next.economy.physical!, characterId) ||
           skillLevelsChanged(next, characterId) ||
-          payrollObservationDue(next, characterId, tick),
+          payrollObservationDue(next, characterId, tick) ||
+          deathObservationDue(next, characterId),
       ) ?? (observedCount === 0 ? recoverySubjectId : undefined);
     if (!subject) break;
     const draft = prepareObservationDraft(next, subject, contactIds, tick);

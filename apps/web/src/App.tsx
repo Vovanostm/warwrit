@@ -142,6 +142,7 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
   const revision = projection['revision'];
   const companyPresentation = projection['companyPresentation'];
   const leaderId = projection['leaderId'];
+  const founderId = projection['founderId'];
   const runStatus = projection['runStatus'];
   const characters = projection['characters'];
   const safeCompanyPresentation =
@@ -180,6 +181,19 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
               Number.isSafeInteger(skill['level']) &&
               Number(skill['level']) >= 0,
           ))) &&
+      (character['perkChoices'] === undefined ||
+        (Array.isArray(character['perkChoices']) &&
+          character['perkChoices'].every(
+            (choice) =>
+              isObject(choice) &&
+              typeof choice['perkId'] === 'string' &&
+              typeof choice['skillId'] === 'string' &&
+              choice['milestone'] === 25 &&
+              isObject(choice['effect']) &&
+              typeof choice['effect']['attribute'] === 'string' &&
+              typeof choice['effect']['value'] === 'number' &&
+              Number.isFinite(choice['effect']['value']),
+          ))) &&
       (character['lastBattlePractice'] === undefined ||
         (Array.isArray(character['lastBattlePractice']) &&
           character['lastBattlePractice'].every(isBattlePracticeSkill))) &&
@@ -194,6 +208,7 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
     revision,
     companyPresentation: safeCompanyPresentation,
     leaderId,
+    ...(typeof founderId === 'string' && { founderId }),
     runStatus: runStatus as CompanySummaryDto['runStatus'],
     characters: safeCharacters,
     ...(fieldPartyCapacity && { fieldPartyCapacity }),
@@ -1690,6 +1705,7 @@ export function App() {
           ? {}
           : { companyActionMessage: companyAction.message })}
         onRetryCompanyAction={() => void companyAction.retry()}
+        onGuardServiceCommand={(request) => companyAction.send(request)}
         {...(equipMessage === undefined ? {} : { equipMessage })}
         onEquip={(characterId, item) =>
           item.slot !== null &&
@@ -1783,9 +1799,15 @@ export function App() {
             >
               <EncounterPanel
                 hideWhenIdle
+                knownFounderId={journey.company.founderId}
                 unitSexes={Object.fromEntries(
                   journey.company.characters.flatMap((character) =>
                     character.sex ? [[character.characterId, character.sex]] : [],
+                  ),
+                )}
+                unitAppearances={Object.fromEntries(
+                  journey.company.characters.flatMap((character) =>
+                    character.appearance ? [[character.characterId, character.appearance]] : [],
                   ),
                 )}
                 unitNames={Object.fromEntries(

@@ -4,7 +4,10 @@ import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { OrdinaryPlayerCompanyCommandV2Dto } from '@warwrit/protocol';
 import { KAMENNY_BROD_GUARD_COURSE } from './courses.js';
 
-type OrdinaryRequest = Exclude<OrdinaryPlayerCompanyCommandV2Dto, { type: 'BuySupplies' }>;
+type OrdinaryRequest = Exclude<
+  OrdinaryPlayerCompanyCommandV2Dto,
+  { type: 'BuySupplies' | 'PayDeceasedWages' }
+>;
 type PreparedEconomy = Extract<EconomyResult, { kind: 'PREPARED' }>;
 type OrdinaryIds = {
   readonly partyId: string | undefined;
@@ -68,6 +71,8 @@ export function ordinaryCommandIntent(
           milestone: request.payload.milestone,
         },
       };
+    case 'ResolveNickname':
+      return { type: request.type, payload: { ...request.payload } };
     case 'EquipItem':
       return {
         type: request.type,
@@ -124,10 +129,46 @@ export function ordinaryCommandIntent(
           maxBudgetQ: KAMENNY_BROD_GUARD_COURSE.maxBudgetQ,
         },
       };
+    case 'StartRetraining':
+      return {
+        type: request.type,
+        payload: {
+          characterId: request.payload.characterId,
+          oldPerkId: request.payload.oldPerkId,
+          newPerkId: request.payload.newPerkId,
+          mentorEvidenceId: `retraining:${request.commandId}`,
+          budgetPoolId: 'local',
+        },
+      };
     case 'StopLearning':
       return {
         type: request.type,
         payload: { taskId: request.payload.taskId, reason: 'PLAYER' },
+      };
+    case 'AcceptSafeService':
+      return {
+        type: request.type,
+        payload: {
+          partyId: ids.partyId,
+          offerId: ids.offerId,
+          beneficiaryIds: [...request.payload.beneficiaryIds],
+          fundingPoolId: 'local',
+          quoteRevision: request.payload.quoteRevision,
+        },
+      };
+    case 'AmendSafeService':
+      return {
+        type: request.type,
+        payload: {
+          agreementId: request.payload.agreementId,
+          beneficiaryIds: [...request.payload.beneficiaryIds],
+          quoteRevision: request.payload.quoteRevision,
+        },
+      };
+    case 'EndSafeService':
+      return {
+        type: 'EndMaintenance',
+        payload: { agreementOrCampId: request.payload.agreementId, reason: 'LEAVE' },
       };
     default:
       return fieldCampIntent(request, ids);
@@ -220,19 +261,64 @@ function requestedEffectPresent(
         character.presence.fieldPartyId === ids.partyId
       );
     }
+    case 'AcceptSafeService':
+      return prepared.next.finance.maintenance.some(
+        (mode) =>
+          mode.kind === 'SAFE_SERVICE' &&
+          mode.endedAt === null &&
+          sameIds(mode.beneficiaryIds, request.payload.beneficiaryIds),
+      );
+    case 'AmendSafeService': {
+      const oldAgreementEnded = prepared.next.finance.maintenance.some(
+        (mode) => mode.agreementId === request.payload.agreementId && mode.endedAt !== null,
+      );
+      return (
+        oldAgreementEnded &&
+        prepared.next.finance.maintenance.some(
+          (mode) =>
+            mode.kind === 'SAFE_SERVICE' &&
+            mode.endedAt === null &&
+            mode.agreementId !== request.payload.agreementId &&
+            sameIds(mode.beneficiaryIds, request.payload.beneficiaryIds),
+        )
+      );
+    }
+    case 'EndSafeService':
+      return prepared.next.finance.maintenance.some(
+        (mode) =>
+          mode.agreementId === request.payload.agreementId &&
+          mode.endedAt !== null &&
+          mode.knownEndedAt !== null,
+      );
     case 'RenameCompany':
     case 'ChoosePerk':
       return lifecycleChanged(prepared);
     case 'StartLearning':
+    case 'StartRetraining':
     case 'StopLearning':
       return false;
+    case 'ResolveNickname':
+      return (
+        lifecycleChanged(prepared) &&
+        prepared.next.lifecycle.nicknameProposals?.some(
+          (proposal) =>
+            proposal.proposalId === request.payload.proposalId &&
+            proposal.resolution === (request.payload.accept ? 'ACCEPTED' : 'REJECTED'),
+        ) === true
+      );
     default:
       return fieldCampChanged(request, prepared, ids);
   }
 }
 
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sortedB = [...b].sort();
+  return [...a].sort().every((id, index) => id === sortedB[index]);
+}
+
 export function ordinaryLearningCommandSucceeded(
-  request: Extract<OrdinaryRequest, { type: 'StartLearning' | 'StopLearning' }>,
+  request: Extract<OrdinaryRequest, { type: 'StartLearning' | 'StartRetraining' | 'StopLearning' }>,
   prepared: CompanyEconomyWithLearningResult,
 ): boolean {
   if (
@@ -249,15 +335,24 @@ export function ordinaryLearningCommandSucceeded(
           !task.stop &&
           !task.terminal,
       )
-    : prepared.next.learning.tasks.tasks.some(
-        (task) =>
-          task.start.taskId === request.payload.taskId &&
-          task.stop?.commandId === request.commandId,
-      );
+    : request.type === 'StartRetraining'
+      ? prepared.next.learning.tasks.tasks.some(
+          (task) =>
+            task.start.command.commandId === request.commandId &&
+            task.start.retraining?.oldPerkId === request.payload.oldPerkId &&
+            task.start.retraining.newPerkId === request.payload.newPerkId &&
+            !task.stop &&
+            !task.terminal,
+        )
+      : prepared.next.learning.tasks.tasks.some(
+          (task) =>
+            task.start.taskId === request.payload.taskId &&
+            task.stop?.commandId === request.commandId,
+        );
 }
 
 export function ordinaryLearningStateSatisfies(
-  request: Extract<OrdinaryRequest, { type: 'StartLearning' | 'StopLearning' }>,
+  request: Extract<OrdinaryRequest, { type: 'StartLearning' | 'StartRetraining' | 'StopLearning' }>,
   state: CompanyCombatAggregateState,
 ): boolean {
   return request.type === 'StartLearning'
@@ -268,11 +363,20 @@ export function ordinaryLearningStateSatisfies(
           !task.stop &&
           !task.terminal,
       )
-    : state.learning.tasks.tasks.some(
-        (task) =>
-          task.start.taskId === request.payload.taskId &&
-          task.stop?.commandId === request.commandId,
-      );
+    : request.type === 'StartRetraining'
+      ? state.learning.tasks.tasks.some(
+          (task) =>
+            task.start.command.commandId === request.commandId &&
+            task.start.retraining?.oldPerkId === request.payload.oldPerkId &&
+            task.start.retraining.newPerkId === request.payload.newPerkId &&
+            !task.stop &&
+            !task.terminal,
+        )
+      : state.learning.tasks.tasks.some(
+          (task) =>
+            task.start.taskId === request.payload.taskId &&
+            task.stop?.commandId === request.commandId,
+        );
 }
 
 function paymentCompleted(

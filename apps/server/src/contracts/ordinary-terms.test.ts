@@ -45,6 +45,24 @@ function acceptedState() {
 }
 
 describe('ordinary accepted term projection', () => {
+  it('projects the authored outdoor venues separately from paid issuer steps', () => {
+    const dragged = ordinaryContractProfile('ci.m1.dragged-sack.01')!;
+    const sidor = ordinaryContractProfile('ci.m1.man-by-road.01')!;
+    const projected = (profile: typeof dragged) =>
+      contractView(profile, ordinaryContractGenesis(profile), undefined, null, gates, false).steps;
+    expect(
+      projected(dragged)
+        .filter(({ venue }) => venue === 'OUTDOORS')
+        .map(({ stepId }) => stepId),
+    ).toEqual(['leave-flour']);
+    const rescue = projected(sidor);
+    expect(rescue.filter(({ venue }) => venue === 'OUTDOORS').map(({ stepId }) => stepId)).toEqual([
+      'deliver-on-foot-after-exile',
+      'deliver-on-stretcher-after-exile',
+    ]);
+    expect(rescue.find(({ stepId }) => stepId === 'walk-with-stops')?.terrainTarget).toBeDefined();
+  });
+
   it('shows only the rescue actions taken when both branches record Nastya’s arrival', () => {
     const rescue = ordinaryContractProfile('ci.m1.stretcher-and-sword.01')!;
     let state = ordinaryContractGenesis(rescue);

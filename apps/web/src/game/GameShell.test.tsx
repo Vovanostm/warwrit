@@ -45,6 +45,7 @@ vi.mock('./PlaceScene.js', () => ({
 vi.mock('./surroundings.js', async (original) => ({
   ...(await original<typeof SurroundingsModule>()),
   useSurroundings: () => ({
+    refresh: () => undefined,
     status: 'ready',
     stale: false,
     reading: {

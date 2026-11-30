@@ -12,6 +12,7 @@ import { BattleView } from '../combat-lab/BattleView.js';
 import { CommandDesk } from '../combat-lab/CommandDesk.js';
 import { executeFieldCommand } from '../combat-lab/field-command.js';
 import { handleCombatLabKey } from '../combat-lab/command-input.js';
+import { retainRecentSandboxComponentTimings } from './sandbox-component-timings.js';
 import '../combat-lab/combat-lab.css';
 
 export const sandboxPendingKey = 'warwrit.playground.combat.pending.v1';
@@ -46,6 +47,11 @@ export function SandboxCombat({
   const abort = useRef(new AbortController());
   const hotkeys = useRef<Record<string, { reason: string; run: () => unknown }>>({});
   const view = inspection.view;
+  const battleActive = view?.status === 'active';
+  useEffect(() => {
+    if (battleActive) return retainRecentSandboxComponentTimings();
+    return undefined;
+  }, [battleActive]);
   const inspectionRef = useRef(inspection);
   inspectionRef.current = inspection;
   const onPendingRef = useRef(onPending);

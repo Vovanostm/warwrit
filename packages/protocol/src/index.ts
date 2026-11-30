@@ -19,10 +19,13 @@ export function envelope<Data>(data: Data): ApiEnvelope<Data> {
   };
 }
 
+export type { DeceasedWageQuoteDto } from './deceased-wages.js';
+
 export type {
   BattlePracticeSkillDto,
   CompanyOpeningOptionsResponseDto,
   CompanyCourseResponseDto,
+  CompanyGuardServiceResponseDto,
   LocalRecruitOfferDto,
   LocalRecruitOffersResponseDto,
   CompanyCommandAcceptedDto,
@@ -30,7 +33,9 @@ export type {
   CompanyHoldingsDto,
   SupplyShopDto,
   CompanyReadResponseDto,
+  CompanyRetrainingResponseDto,
   CompanySummaryDto,
+  CompanyFighterAppearanceDto,
   CreateCompanyCommandDto,
   CreateCompanyPayloadDto,
   CreateCompanyRequestDto,
@@ -65,6 +70,7 @@ export { WORLD_EXPECTED_COMPANY_ID_HEADER } from './world.js';
 export * from './contracts.js';
 export * from './story.js';
 export * from './encounter.js';
+export * from './nicknames.js';
 export * from './combat-lab.js';
 export type {
   WorldFreeMovementV2RequestDto,

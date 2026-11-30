@@ -6,12 +6,24 @@ import { useCompanyAction } from './use-company-action.js';
 import { companyRosterAttemptKey } from './company-roster-attempt.js';
 
 const scope = { accountId: 'owner-a', companyId: 'company-a' };
+const hostileId = 'world.raider.old-mill.heavy.01';
+const hostileLootItemId = JSON.stringify([
+  JSON.stringify([
+    'first-hunt-hostile-gear-v1',
+    'world.porechye.atlas-v1',
+    '10ab0710-8dbf-4fb3-b059-4a4aa7f8fe4c',
+    hostileId,
+    'source',
+  ]),
+  hostileId,
+  'great-weapon',
+]);
 const request = {
   schemaVersion: 2 as const,
   commandId: 'equip-one',
   expectedPublicRevision: '8',
   type: 'EquipItem' as const,
-  payload: { characterId: 'fighter-a', itemId: 'sword-a', slotId: 'MAIN_HAND' as const },
+  payload: { characterId: 'fighter-a', itemId: hostileLootItemId, slotId: 'MAIN_HAND' as const },
 };
 let root: Root | undefined;
 let controls: ReturnType<typeof useCompanyAction>;

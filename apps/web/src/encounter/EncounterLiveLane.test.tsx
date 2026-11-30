@@ -142,3 +142,25 @@ it('shows active AFK resume progress and the accepted next-turn state', () => {
   expect(accepted).toContain('Запрос на возвращение принят; он подействует после следующего хода.');
   expect(accepted).not.toContain('Вернуться к управлению');
 });
+
+it('shows the precise uncertain reply once with an enabled same-command retry', () => {
+  const html = renderToStaticMarkup(
+    <EncounterLiveLane
+      status="connected"
+      statusLabel="Сводка боя синхронизирована"
+      battleActive
+      message="Ответ боя не подтверждает отправленную команду."
+      resumePending={false}
+      commandPending={false}
+      retryAvailable
+      pendingCommand={pendingCommand}
+      onResume={() => {}}
+      onRetry={() => {}}
+    />,
+  );
+
+  expect(html.match(/role="status"/gu)).toHaveLength(1);
+  expect(html).toContain('Ответ боя не подтверждает отправленную команду.');
+  expect(html).toContain('<button class="quiet-action" type="button">Повторить команду</button>');
+  expect(html).not.toContain('Ответ не подтверждён.');
+});

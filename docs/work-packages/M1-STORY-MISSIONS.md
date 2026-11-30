@@ -29,6 +29,73 @@ to fit an adapter. No new mill visit, combat, herb resolution, services,
 actionable follow-up contracts or extra witnesses. Existing M1 contracts,
 their rewards, V1 content and B1/B3 modules remain unchanged.
 
+## Read the complete false-accusation endings — 2026-11-30
+
+At Северный Двор, investigate «Кто выдал тайник» and confirm an accusation
+against Сенька or Кондрат. The final scene continues through their dispute
+and Сенька’s departure. Reopen the panel after reload to read the same
+ending and find its summary in the journal. Try each accusation in a
+separate test world. A failed or interrupted confirmation follows the same
+retry path and never creates another ending or payment.
+
+A company that accuses Сенька hears his account of the bread trip and
+retains any confession it had already heard. A different company that
+visits later hears Кондрат’s public account of the outcome. Its journal
+keeps its own earlier findings, and a fresh visitor starts with none of
+the finishing company’s evidence. There are no further choices in the
+closed mission.
+
+The projection now emits all nine approved dialogue and narration lines for
+both endings. E02’s fourth line is the existing F05 grant on confirmation
+when the company has not heard the bread-trip testimony. E02’s journal
+selects its existing variant by F11. E03 changes no findings. The panel
+places each outcome note after the findings in the journal, so the final
+action remains the last line of the scene.
+
+The local core and mounted panel checks passed all 23 cases. They cover both
+finished scenes, journal separation, the two E02 journal variants, retained
+readback, and the public late view with or without its own prior findings.
+Game-core and web typechecks, scoped lint and formatting passed.
+
+The E03 browser pilot on `41fb30e8` restored a genuine completed mill
+company in a disposable clone migrated through 0032. The earlier 80-crown
+mill payment was saved at tick 2211, and the original light-cycle gate
+was satisfied. All five ordinary story commands returned HTTP 200. The
+acting company saw the warning before confirming its accusation against
+Кондрат, then saw all nine E03 lines, including Сенька's voluntary
+departure. Reload kept the private F01 finding, the unpaid outcome and
+850 crowns. The saved story had no paid receipt, and the issuer's reserve
+stayed at 80 crowns.
+
+A separate fresh company in Северный Двор received the public `LATE` E03
+projection without private findings or actions. The authenticated response
+included the outcome and the first public dialogue line. The browser capture
+could not find Кондрат's second approved line on this revision. See the
+[late-visitor correction](#hear-both-lines-as-a-late-visitor--2026-11-30).
+The native E02 ending was NOT_RUN. The pilot captured no HTTP 5xx and
+stopped its browser, app listeners, PostgreSQL and Dex. The local run
+record is in `output/playwright/b4-e03-native/`.
+
+## Hear both lines as a late visitor — 2026-11-30
+
+After one company closes the story, visit Северный Двор with another
+company and reopen the story panel. Кондрат first recounts the public
+outcome and then says what remains to be done. The public note is in the
+journal. Previously learned facts stay with the company that learned them.
+A new company can read the public outcome without starting an investigation
+or taking work from the conversation. Reloading gives the same account.
+
+The approved §L manuscript contains two unconditional public lines for
+each of E01–E03. The follow-up about work is spoken dialogue. It grants
+no action or finding. Both localized line IDs now project in order
+before the separate journal entry.
+
+The focused core and mounted panel checks on `fc7e1ec5` passed all 24 cases. They verify
+the exact public line order for all three endings, separate journal,
+Kondrat’s attribution and portrait, no available choices and no transfer
+of the finisher’s facts. Core and web typechecks, scoped lint and formatting
+passed. Native verification of these additional lines was NOT_RUN.
+
 ## Write set and integration
 
 - `packages/game-core/src/story/**`, plus public exports: immutable definition,
@@ -209,6 +276,43 @@ late variants; parameters only, no concatenated sentences.
 Day/night use existing place art/light. Preserve map controls, readable targets,
 keyboard focus, return/Escape and remote-preview restrictions. Mobile stays
 the desktop interface scaled in landscape, with no portrait/reflow scope.
+
+### Portrait integration in the painted campaign — 2026-11-30
+
+The player can recognize a named issuer when opening an ordinary offer in its
+settlement, and recognize Kondrat, Senka and Ulita when their lines appear in
+the North Yard story. Open the mill-beast offer at Tikhaya Gat to see Frol's
+portrait beside his name. Opening the forest or raider hunt shows its named
+issuer when the contract identifies that character. Story choices still reveal
+the server's available lines and outcomes. Narration and player lines keep
+their existing presentation.
+
+In the accepted mill-beast and raider hunts, open the reward instructions to
+see the target illustration. After pickup, the hunter sees the drawing beside
+the proof custody readout and in the carrier's gear or the supply wagon. The
+issuer conversation and proof illustrations follow the visible contract and
+holdings on refresh. A failed command leaves the existing retry path and saved
+story, proof and payment rules in effect.
+
+Restore the six graphic-novel portraits and two proof drawings from
+`1dfa0c96`, with their original prompts and provenance. The faces and unstated
+ages are production interpretations. Senka remains sixteen as authored. Owner
+visual acceptance is pending for the narrative portraits and proofs. The
+accepted painted combat roster has its own art and acceptance record.
+
+LOCAL on `codex/painted-narrative-cast-20261130`, based on `8f58d59c`.
+Web typecheck and 23 focused portrait, proof, story, hunt and recovery tests
+passed. Content validation passed for 138 assets. All eight PNGs decoded and
+matched the source bytes, as did their eight provenance files. The earlier
+Frol desktop capture recorded at `1dfa0c96` is historical. Native painted
+campaign portrait and trophy captures are NOT_RUN for this slice.
+
+The release candidate later showed Tikhon's restored issuer portrait beside
+his name in the ordinary Wolf Trail payout at 1280×720. The night capture is
+`07-hunt-reward-880-crowns.png` in the campaign pilot's recorded output.
+Native painted shots for the claw and standard are NOT_RUN. Owner acceptance
+of the six narrative portraits remains pending.
+[Release pilot](../engineering/WLC_08_ACCEPTANCE.md#native-hunt-outcomes)
 
 ## D1: proven payment — owner decision required
 

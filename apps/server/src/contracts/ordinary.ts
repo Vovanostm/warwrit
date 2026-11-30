@@ -612,6 +612,7 @@ export function contractView(
           stepId: step.stepId,
           action: step.action,
           location: step.place,
+          ...(profile.outdoorStepIds?.includes(step.stepId) ? { venue: 'OUTDOORS' as const } : {}),
           ...(step.terrainTarget ? { terrainTarget: { ...step.terrainTarget } } : {}),
           doneByYou,
           ...(doneByYou && step.resultTextKey !== undefined

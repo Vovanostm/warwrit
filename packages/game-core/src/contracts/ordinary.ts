@@ -102,6 +102,8 @@ export interface OrdinaryContractProfile {
   readonly acceptanceSlot?: string;
   /** Omit or true for normal cooperative contracts; false for a one-source offer. */
   readonly allowHelper?: boolean;
+  /** Authored journal actions in the open at their named site. Terrain targets are always outdoor. */
+  readonly outdoorStepIds?: readonly string[];
   readonly steps: readonly OrdinaryStepDefinition[];
 }
 
@@ -626,6 +628,7 @@ export const ORDINARY_CONTRACT_PROFILES: readonly OrdinaryContractProfile[] = fr
   {
     instanceId: 'ci.m1.dragged-sack.01',
     definitionId: 'ct.m1.dragged-sack.v1',
+    outdoorStepIds: ['leave-flour'],
     template: 'INVESTIGATE',
     issuerRoleId: 'northern-grain-hauler',
     issuerPlace: SEVERNY_DVOR,
@@ -779,6 +782,7 @@ export const ORDINARY_CONTRACT_PROFILES: readonly OrdinaryContractProfile[] = fr
   {
     instanceId: 'ci.m1.man-by-road.01',
     definitionId: 'ct.m1.man-by-road.v1',
+    outdoorStepIds: ['deliver-on-foot-after-exile', 'deliver-on-stretcher-after-exile'],
     template: 'RESCUE',
     issuerRoleId: 'herbalist',
     issuerPlace: BEREZNYAK,

@@ -9,17 +9,147 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: the ochre spearman draws back and recovers with dedicated
+  poses around his ordinary thrust. [Animation gallery](docs/wiki/battlefield-test-maps.md#обычный-укол-копейщика-w01). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: hire Аграфена at the Bereznyak green for 50 crowns, then
+  bring her into the field party. Her green coat shows in the roster and across
+  six weapon stances. [Recruitment](docs/work-packages/WP-02.2.md#hire-agrafena-in-bereznyak).
+  PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: a 36-fighter editor battle can finish in one Chrome tab
+  after bounding retained React development timings during active sandbox play.
+  [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#uninterrupted-36-fighter-editor-battle). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: show both of Кондрат’s public lines when a different
+  company visits after «Кто выдал тайник» closes.
+  [Late story visit](docs/work-packages/M1-STORY-MISSIONS.md#hear-both-lines-as-a-late-visitor--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: play the complete false-accusation endings of «Кто выдал
+  тайник» and show the outcome summaries in the journal.
+  [Story endings](docs/work-packages/M1-STORY-MISSIONS.md#read-the-complete-false-accusation-endings--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Changed: verify the missing scout rescue from startup fog
+  through the saved handover and 80-crown payment.
+  [Scout playthrough](docs/work-packages/M1-QUESTS.md#the-missing-scout-from-startup-fog--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: show campaign command status and retry in the painted
+  inspection panel, keeping the field and retreat controls clear.
+  [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#command-feedback-in-the-painted-battle-hud). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: start ordinary local play from a fresh checkout with
+  isolated ports, PostgreSQL and Dex. The protected map generator opens for
+  an explicitly allowlisted account. [Local startup](docs/engineering/LOCAL_DEVELOPMENT.md#start-a-fresh-local-game-and-playground). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: pick a site by its painted label and show the accepted
+  terrain goal without issuing moves from drags or standalone context menus.
+  [Painted movement](docs/work-packages/M1-FREE-MOVEMENT.md#painted-site-labels-and-accepted-terrain-targets--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: report the delayed «Чьи волки» raid when the return
+  report opens before the hunt board, including a raid skipped by an earlier
+  report. [Quest consequence](docs/work-packages/M1-QUESTS.md#чьи-волки--delayed-raid-in-the-return-report). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: refresh surroundings when exploration supersedes map
+  tile requests during travel. Current tile failures still show their warning.
+  [Free movement](docs/work-packages/M1-FREE-MOVEMENT.md#refresh-the-atlas-during-travel--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: make «Чужая расписка» playable from Tikhon’s house through
+  the market clerk and watchhouse to either report. [Quest meetings](docs/work-packages/M1-QUESTS.md#чужая-расписка--local-meetings). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Changed: record the draft release’s twenty quests and where
+  each moral choice was verified. [Quest inventory](docs/work-packages/M1-QUESTS.md#release-inventory-and-branch-evidence--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: explain that guard service still requires issuing
+  reserved wages when payroll shows nothing overdue to allocate. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: show whose overdue wages block guard service and allow
+  entry after payment and a fresh quote. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: equip kept hostile loot even when its item ID exceeds
+  128 characters. An interrupted equip request can be retried from the company
+  panel. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#equip-retained-hostile-loot--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: show Gordey’s guard service as remote while the company is
+  on the road and offer a quote after arrival at Kamenny Brod. [Guard service](docs/work-packages/WP-02.3.md#guard-service-status-away-from-kamenny-brod). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: the green-coat mercenary draws, fires, moves and reacts
+  with twelve dedicated bow frames. [Animation gallery](docs/wiki/battlefield-test-maps.md#движения-наёмницы-w13-с-луком). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: refresh hunt offers while accepting Sidor’s roadside
+  contract without a PostgreSQL deadlock. [Quest journal](docs/work-packages/M1-QUESTS.md#hunt-journal-refresh-during-sidor-acceptance). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: let companies accompany Сидор at the roadside, deliver
+  him to Березняк after Агафья’s exile, and leave flour with the boys from the
+  journal at each step’s location. [Quest actions](docs/work-packages/M1-QUESTS.md#roadside-and-outdoor-quest-actions). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: rename and paint both retreat exits on generated fields in
+  the two-side battle editor. [Battlefield authoring](docs/wiki/battlefield-test-maps.md#выходы-с-поля-боя). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: select a reachable retreat cell and read its quoted cost
+  before issuing Move, then Retreat. Orders return with a fresh grant for the
+  same fighter. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#pick-a-retreat-cell-from-battle-orders--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: cover player withdrawal from the Wolf Trail, including
+  saved survivors and settlement with no proof. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#owned-withdrawal-from-the-wolf-trail--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: eight neutral poses complete all six weapon kits for each
+  of the nine fighters with interchangeable gear. [Animation gallery](docs/wiki/battlefield-test-maps.md#стойки-для-всех-комплектов-сменного-оружия). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: cover an owned order after socket recovery, including its
+  accepted receipt and public replay. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#owned-battle-order-after-socket-recovery--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: the automatic campaign battle camera keeps the company in
+  view while enemies move. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#company-camera-during-enemy-turns--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: download missing first stances for alternate fighter
+  kits and plan a drawing using a reference of the same fighter.
+  [Gallery and packer](docs/wiki/battlefield-test-maps.md#первые-стойки-для-нового-оружия). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: company fighters keep their battle portraits when switching
+  gear or when the roster changes. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#stable-company-fighter-appearances--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: the ginger archer keeps his appearance with a sword and
+  shield, hand axe, greatsword or bare fists. [Weapon stances](docs/wiki/battlefield-test-maps.md#сменное-оружие-рыжего-лучника-w05). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: the ochre W01 swordsman raises his shield in defense,
+  recovers after a swing, and shows two distinct armor-pressure phases.
+  [Battle and gallery](docs/wiki/battlefield-test-maps.md#защита-и-атаки-мечника-w01). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: assemble the painted campaign, company services and battle
+  editor in one release candidate with stable fighter appearances and expanded
+  combat art. [Launch and verification](docs/engineering/WLC_08_ACCEPTANCE.md#painted-release-candidate--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W09 gains nine halberd
+  motion and technique poses, and W10 gains a distinct guard and armor-pressure
+  preparation. Runtime scale was checked against each kit's existing frames;
+  the packer verifies 347 frames from 101 sheets. [Player path and limits](docs/wiki/battlefield-test-maps.md#алебарда-w09-и-меч-со-щитом-w10). PUBLISHED (PR445).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W02, W03 and W04 now have dedicated strides, falls, reactions, defensive poses, rallies and their missing technique phases. The 27 drawings complete the current 336-frame source set. [Player path and checks](docs/wiki/battlefield-test-maps.md). PUBLISHED (PR445).
+
 - 2026-11-30 — Fixed: the Empty Watch journal names Прокоп's delayed
   disclosure «Старый брод у ив». [Pilot](docs/work-packages/M1-QUESTS.md#empty-watch-in-the-painted-campaign). PUBLISHED (draft PR453).
+
+- 2026-11-30 — Fixed: battle control waits for the matching public revision, the painted dock has room for secondary orders, and an occupied hunt explains when helper entry has closed. [Campaign control checks](docs/engineering/WLC_08_ACCEPTANCE.md#control-of-an-admitted-company). PUBLISHED (PR452).
+
+- 2026-11-30 — Fixed: the painted HUD names parties and gate owners in Russian
+  and shows the visible turn range when initiative overflows. [Battle HUD](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#readable-party-gate-and-initiative-labels). PUBLISHED (PR451).
+
+- 2026-11-30 — Changed: when a battle action lacks a dedicated drawing, the fighter's own stance shows the weapon or technique motion. [Motion and gallery checks](docs/wiki/battlefield-test-maps.md#движения-без-отдельных-рисунков). PUBLISHED (PR454).
+
+- 2026-11-30 — Added: restore guard service and deceased wage settlement to the
+  ordinary company panel. [Company controls](docs/engineering/WLC_08_ACCEPTANCE.md#additional-company-controls). LOCAL.
+
+- 2026-11-30 — Added: company fighters can accept or refuse earned nicknames,
+  and the Kamenny Brod guard offers the established sword retraining. [Company progression](docs/work-packages/WP-02.2.md#earned-nicknames-and-retraining-in-the-painted-campaign--2026-11-30). LOCAL.
+
+- 2026-11-30 — Added: restore six named portraits and two illustrated hunt proofs
+  to the painted campaign. [Story and hunt art](docs/work-packages/M1-STORY-MISSIONS.md#portrait-integration-in-the-painted-campaign--2026-11-30). LOCAL.
 
 - 2026-11-30 — Added: connect ordinary quests, their delayed outcomes and the
   return report to the painted campaign. [Quest journey](docs/work-packages/M1-QUESTS.md#painted-campaign-quest-path--2026-11-30). PUBLISHED (draft PR453).
 
 - 2026-11-30 — Changed: ordinary hunts use V6 for new encounters and retain
   party control, saved proof and gear consequences. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#painted-campaign-bridge--2026-11-30). LOCAL.
-
-- 2026-11-30 — Fixed: the painted HUD names parties and gate owners in Russian
-  and shows the visible turn range when initiative overflows. [Battle HUD](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#readable-party-gate-and-initiative-labels). PUBLISHED (PR451).
 
 - 2026-11-30 — Added: the painted Combat Lab can save and replay a 36-fighter,
   three-side scenario with its parties, atlas terrain and named exits. [Editor journey](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#painted-campaign-editor-integration--2026-11-30). PUBLISHED (PR451).

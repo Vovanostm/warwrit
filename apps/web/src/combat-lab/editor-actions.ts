@@ -1,3 +1,4 @@
+import { COMBAT_LAB_EXIT_EDGES } from '@warwrit/protocol';
 import type {
   CombatLabBattleConfig,
   CombatLabCatalog,
@@ -13,6 +14,8 @@ import {
 } from './editor-model.js';
 import type { TilePatch } from './editor-model.js';
 
+type ExitBrush = 'add-exit' | 'remove-exit';
+
 export type EditorBrush =
   | 'plain'
   | 'mud'
@@ -22,7 +25,8 @@ export type EditorBrush =
   | 'height-0'
   | 'height-1'
   | 'height-2'
-  | 'place';
+  | 'place'
+  | ExitBrush;
 export type SavedDrafts = Record<string, CombatLabBattleConfig>;
 const hexKey = ({ q, r }: CombatLabHex) => `${q},${r}`;
 
@@ -46,10 +50,16 @@ export function editorCellCoordinates(q: string | null, r: string | null): Comba
 }
 
 export function canDragPaint(buttons: number, brush: EditorBrush, disabled: boolean): boolean {
-  return buttons === 1 && brush !== 'place' && !disabled;
+  return (
+    buttons === 1 &&
+    brush !== 'place' &&
+    brush !== 'add-exit' &&
+    brush !== 'remove-exit' &&
+    !disabled
+  );
 }
 
-function brushPatch(brush: Exclude<EditorBrush, 'place'>): TilePatch {
+function brushPatch(brush: Exclude<EditorBrush, 'place' | ExitBrush>): TilePatch {
   if (brush === 'blocked') return { blocked: true };
   if (brush === 'clear-blocked') return { blocked: false };
   if (brush.startsWith('height-'))
@@ -74,6 +84,39 @@ function placeDraftUnit(
   return { patch: { units: placed }, notice: `Боец ${added.id} размещён на ${hexKey(hex)}.` };
 }
 
+function paintExit(
+  map: CombatLabBattleConfig['map'],
+  tile: CombatLabTile,
+  brush: ExitBrush,
+): BrushResult {
+  const { exits } = map;
+  if (!exits) return {};
+  const side =
+    tile.q === COMBAT_LAB_EXIT_EDGES.human
+      ? 'human'
+      : tile.q === COMBAT_LAB_EXIT_EDGES.opponent
+        ? 'opponent'
+        : undefined;
+  const adding = brush === 'add-exit';
+  if (!side || (adding && (tile.blocked || tile.terrain === 'fire'))) {
+    return { notice: 'Выберите клетку на левом или правом краю поля без огня и препятствий.' };
+  }
+  const gate = exits[side];
+  const remaining = gate.hexes.filter((hex) => hexKey(hex) !== hexKey(tile));
+  const marked = remaining.length < gate.hexes.length;
+  if (adding === marked) {
+    return { notice: marked ? 'Здесь уже есть выход.' : 'На этой клетке нет выхода.' };
+  }
+  if (!adding && !remaining.length) {
+    return { notice: 'Сначала отметьте другую клетку выхода для этого отряда.' };
+  }
+  const hexes = adding ? [...remaining, { q: tile.q, r: tile.r }] : remaining;
+  return {
+    patch: { map: { ...map, exits: { ...exits, [side]: { ...gate, hexes } } } },
+    notice: adding ? 'Клетка отмечена как выход.' : 'Отметка выхода снята.',
+  };
+}
+
 export function applyEditorBrush(
   battle: CombatLabBattleConfig,
   hex: CombatLabHex,
@@ -83,6 +126,7 @@ export function applyEditorBrush(
 ): BrushResult | null {
   const tile = battle.map.tiles.find((candidate) => candidate.q === hex.q && candidate.r === hex.r);
   if (tile === undefined) return null;
+  if (brush === 'add-exit' || brush === 'remove-exit') return paintExit(battle.map, tile, brush);
   if (brush === 'place') {
     return tile.blocked
       ? { notice: `Клетка ${hexKey(hex)} занята препятствием.` }
@@ -94,6 +138,14 @@ export function applyEditorBrush(
     battle.units.some((unit) => hexKey(unit.position) === hexKey(hex))
   ) {
     return { notice: 'Сначала уберите бойца с клетки, затем отметьте препятствие.' };
+  }
+  if (
+    patch.blocked === true &&
+    Object.values(battle.map.exits ?? {}).some((gate) =>
+      gate.hexes.some((cell) => hexKey(cell) === hexKey(hex)),
+    )
+  ) {
+    return { notice: 'Сначала снимите отметку выхода, затем поставьте препятствие.' };
   }
   return {
     patch: { map: { ...battle.map, tiles: paintBattleTile(battle.map.tiles, hex, patch) } },

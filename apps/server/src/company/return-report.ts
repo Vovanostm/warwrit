@@ -3,6 +3,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import {
   COMPANY_RULES,
   isEntityId,
+  matureWhoseWolvesRaid,
   ordinaryContractProfile,
   readOrdinaryContractState,
   WHOSE_WOLVES_INSTANCE_ID,
@@ -544,6 +545,15 @@ export function projectStretcherReturnOutcome(
   return result;
 }
 
+function whoseWolvesRaidAtTick(state: WhoseWolvesQuestState, throughTick: string) {
+  if (state.outcome?.kind !== 'PACK_KILLED') return undefined;
+  const raidAtTick =
+    state.outcome.raidAtTick ?? matureWhoseWolvesRaid(state, throughTick)?.outcome?.raidAtTick;
+  return raidAtTick !== undefined && BigInt(raidAtTick) <= BigInt(throughTick)
+    ? raidAtTick
+    : undefined;
+}
+
 export function projectWhoseWolvesReturnOutcome(
   state: WhoseWolvesQuestState | undefined,
   companyId: string,
@@ -552,7 +562,7 @@ export function projectWhoseWolvesReturnOutcome(
   acknowledgedOutcomeIds: ReadonlySet<string> = new Set(),
 ): NonNullable<CompanyReturnReportDto['contractOutcomes']> {
   const outcome = state?.outcome;
-  if (!outcome || outcome.companyId !== companyId) return [];
+  if (!state || !outcome || outcome.companyId !== companyId) return [];
   const from = BigInt(fromTick);
   const through = BigInt(throughTick);
   const result: NonNullable<CompanyReturnReportDto['contractOutcomes']>[number][] = [];
@@ -569,17 +579,13 @@ export function projectWhoseWolvesReturnOutcome(
     });
 
   const raidId = contractOutcomeIdentity('ci.m1.whose-wolves.01', outcome.sourceEventId, 'RAID');
-  if (
-    outcome.kind === 'PACK_KILLED' &&
-    outcome.raidAtTick !== undefined &&
-    BigInt(outcome.raidAtTick) >= from &&
-    BigInt(outcome.raidAtTick) <= through &&
-    !acknowledgedOutcomeIds.has(raidId)
-  )
+  const raidAtTick = whoseWolvesRaidAtTick(state, throughTick);
+  // A legacy cursor may have passed the due tick before a hunt read matured the raid.
+  if (raidAtTick !== undefined && !acknowledgedOutcomeIds.has(raidId))
     result.push({
       instanceId: 'ci.m1.whose-wolves.01',
       outcome: 'WOLVES_RAID',
-      atTick: outcome.raidAtTick,
+      atTick: raidAtTick,
     });
   return result;
 }
@@ -761,16 +767,18 @@ function companyWhoseWolvesOutcomeIdentities(
   throughTick: string,
 ): Set<string> {
   const outcome = state?.outcome;
-  if (!outcome || outcome.companyId !== companyId || BigInt(outcome.atTick) > BigInt(throughTick))
+  if (
+    !state ||
+    !outcome ||
+    outcome.companyId !== companyId ||
+    BigInt(outcome.atTick) > BigInt(throughTick)
+  )
     return new Set();
   const identities = new Set([
     contractOutcomeIdentity('ci.m1.whose-wolves.01', outcome.sourceEventId),
   ]);
-  if (
-    outcome.kind === 'PACK_KILLED' &&
-    outcome.raidAtTick !== undefined &&
-    BigInt(outcome.raidAtTick) <= BigInt(throughTick)
-  )
+  const raidAtTick = whoseWolvesRaidAtTick(state, throughTick);
+  if (raidAtTick !== undefined)
     identities.add(contractOutcomeIdentity('ci.m1.whose-wolves.01', outcome.sourceEventId, 'RAID'));
   return identities;
 }

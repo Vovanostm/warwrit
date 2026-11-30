@@ -19,6 +19,7 @@ type Gesture = Extract<EncounterMotionCueDto, { kind: 'gesture' }>['action'];
 type Leave = Extract<EncounterMotionCueDto, { kind: 'leave' }>['action'];
 type AttackCue = Extract<EncounterMotionCueDto, { kind: 'attack' }>;
 export type AttackTechnique = Exclude<NonNullable<AttackCue['skillId']>, Gesture>;
+type HumanAttack = Weapon | AttackTechnique;
 type AttackStyle = {
   readonly duration: number;
   readonly windup: number;
@@ -115,12 +116,27 @@ const attackTechniques: Readonly<Record<AttackTechnique, AttackStyle>> = {
   'aimed-shot': { ...weapons.bow, duration: 710, windup: 0.58, impact: 0.84 },
 };
 
+const stanceAttacks: Readonly<
+  Record<HumanAttack, { leanBack: number; leanForward: number; raise?: number }>
+> = {
+  'sword-shield': { leanBack: 0.13, leanForward: 0.23 },
+  spear: { leanBack: 0.08, leanForward: 0.19 },
+  raider: { leanBack: 0.2, leanForward: 0.3, raise: 0.03 },
+  'great-weapon': { leanBack: 0.31, leanForward: 0.36, raise: 0.08 },
+  fists: { leanBack: 0.09, leanForward: 0.14 },
+  bow: { leanBack: 0.07, leanForward: 0.04 },
+  'armor-pressure': { leanBack: 0.37, leanForward: 0.46, raise: 0.12 },
+  'reach-thrust': { leanBack: 0.12, leanForward: 0.36 },
+  'aimed-shot': { leanBack: 0.16, leanForward: 0.13 },
+};
+
 type Step =
   | {
       readonly kind: 'move';
       readonly unitId: string;
       readonly path: readonly Point[];
       readonly strides: boolean;
+      readonly human: boolean;
     }
   | {
       readonly kind: 'attack';
@@ -132,6 +148,7 @@ type Step =
       readonly technique?: AttackTechnique;
       readonly style: AttackStyle;
       readonly advance: number;
+      readonly humanMotion?: HumanAttack;
     }
   | { readonly kind: 'fall'; readonly unitId: string; readonly at: Point; readonly drawn: boolean }
   | { readonly kind: 'leave'; readonly unitId: string; readonly at: Point; readonly action: Leave }
@@ -142,6 +159,7 @@ type Step =
       readonly from: Point;
       readonly to: Point;
       readonly action: Gesture;
+      readonly human: boolean;
     };
 
 interface Beat {
@@ -180,6 +198,13 @@ export interface MotionPose {
   readonly face?: -1 | 1;
   readonly drawing?: DrawnPose;
   readonly technique?: AttackTechnique;
+  readonly fallback?: {
+    readonly lean: number;
+    readonly lift?: number;
+    readonly foot?: Point;
+    /** Offset of the planted foot from the stance anchor, in facing direction. */
+    readonly support?: number;
+  };
 }
 
 export interface MotionFrame {
@@ -209,6 +234,7 @@ export function planBattleMotion(
     if (!unit || prior?.status !== 'active') continue;
     const beast =
       unit.visualKind === 'creature' && unit.profileId ? beasts[unit.profileId] : undefined;
+    const human = unit.visualKind === 'human';
     let step: Step;
     let milliseconds: number;
     if (cue.kind === 'move') {
@@ -229,12 +255,10 @@ export function planBattleMotion(
         kind: 'move',
         unitId: unit.id,
         path: cue.path.map(foot),
-        strides: unit.visualKind === 'human' || !!beast,
+        strides: human || !!beast,
+        human,
       };
-      milliseconds = Math.min(
-        560,
-        (beast?.stepMs ?? (unit.visualKind === 'human' ? 190 : 145)) * (cue.path.length - 1),
-      );
+      milliseconds = Math.min(560, (beast?.stepMs ?? (human ? 190 : 145)) * (cue.path.length - 1));
     } else if (cue.kind === 'attack') {
       const target = units.get(cue.targetId);
       if (!target || target.id === unit.id) continue;
@@ -253,7 +277,7 @@ export function planBattleMotion(
       const from = foot(unit.position);
       const to = foot(target.position);
       const distance = Math.hypot(to.x - from.x, to.z - from.z);
-      const contact = beast?.contact ?? (unit.visualKind === 'human' && contactDistance[weapon]);
+      const contact = beast?.contact ?? (human && contactDistance[weapon]);
       // Draw the lunge only. The occupied cells and the action result stay server-owned.
       const advance = contact
         ? Math.max(Math.min(style.advance, distance * 0.5), distance - contact)
@@ -268,6 +292,7 @@ export function planBattleMotion(
         to,
         style,
         advance,
+        ...(human && { humanMotion: technique ?? weapon }),
       };
       milliseconds = style.duration;
     } else if (cue.kind === 'gesture') {
@@ -280,6 +305,7 @@ export function planBattleMotion(
         from: foot(unit.position),
         to: foot(target.position),
         action: cue.action,
+        human,
       };
       milliseconds = cue.action === 'rally' ? 640 : cue.action === 'shield-brace' ? 420 : 320;
     } else if (cue.kind === 'fall') {
@@ -288,9 +314,9 @@ export function planBattleMotion(
         kind: 'fall',
         unitId: unit.id,
         at: foot(unit.position),
-        drawn: unit.visualKind === 'human' || !!beast,
+        drawn: human || !!beast,
       };
-      milliseconds = beast ? 380 : unit.visualKind === 'human' ? 420 : 300;
+      milliseconds = beast ? 380 : human ? 420 : 300;
     } else {
       if (unit.status !== (cue.action === 'retreat' ? 'retreated' : 'surrendered')) continue;
       step = { kind: 'leave', unitId: unit.id, at: foot(unit.position), action: cue.action };
@@ -326,6 +352,40 @@ function facing(x: number): -1 | 1 | undefined {
   return Math.abs(x) < 0.02 ? undefined : x < 0 ? -1 : 1;
 }
 
+function stanceStride(
+  from: Point,
+  to: Point,
+  progress: number,
+): NonNullable<MotionPose['fallback']> {
+  const support = progress < 0.5 ? 1 : -1;
+  const step = progress * 2 - (support === 1 ? 0 : 1);
+  const plant = step * step * (3 - 2 * step);
+  const effort = Math.sin(Math.PI * step);
+  return {
+    foot: between(from, to, (plant + (support === 1 ? 0 : 1)) / 2),
+    support: 0.16 * support,
+    lean: 0.11 * effort * support,
+    lift: 0.035 * effort,
+  };
+}
+
+function stanceAttack(
+  motion: HumanAttack,
+  t: number,
+  windup: number,
+  impact: number,
+): NonNullable<MotionPose['fallback']> {
+  const style = stanceAttacks[motion];
+  const release = Math.min(1, Math.max(0, (t - windup) / (impact - windup)));
+  const recover = Math.max(0, (t - impact) / (1 - impact));
+  const load = Math.min(1, t / windup) * (1 - release);
+  const contact = release * (1 - recover);
+  return {
+    lean: style.leanForward * contact - style.leanBack * load,
+    lift: (style.raise ?? 0) * load,
+  };
+}
+
 export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFrame {
   const poses = new Map<string, MotionPose>();
   let arrow: MotionFrame['arrow'];
@@ -346,6 +406,7 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
           elapsed >= start &&
           t < 1 && {
             drawing: progress < 0.5 ? 'stride-a' : 'stride-b',
+            ...(step.human && { fallback: stanceStride(from, to, progress) }),
           }),
         ...(face ? { face } : {}),
       });
@@ -378,7 +439,11 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
           lift: 0.19 * effort,
           tilt: 0.11 * effort * (face ?? 1),
           rally: effort * 0.32,
-          ...(t > 0.16 && t < 0.84 && { drawing: 'rally' }),
+          ...(t > 0.16 &&
+            t < 0.84 && {
+              drawing: 'rally',
+              ...(step.human && { fallback: { lean: 0.18 * effort, lift: 0.08 * effort } }),
+            }),
           ...(face && { face }),
         });
         if (step.targetId !== step.unitId && t > 0.34) {
@@ -389,11 +454,13 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
         }
       } else {
         const brace = step.action === 'shield-brace';
+        const hold = Math.min(t / 0.18, (1 - t) / 0.22, 1);
         poses.set(step.unitId, {
           foot: step.from,
           lift: (brace ? -0.18 : -0.08) * effort,
           tilt: (brace ? -0.2 : -0.12) * effort,
           ...(brace ? { drawing: 'brace' } : t > 0.12 && t < 0.9 && { drawing: 'guard' }),
+          ...(step.human && { fallback: { lean: brace ? -0.25 * hold : 0.09 * effort } }),
         });
       }
     } else if (elapsed >= start && t < 1) {
@@ -420,6 +487,10 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
         ...(rise ? { lift: rise * Math.sin(Math.PI * t) } : {}),
         ...(face ? { face } : {}),
         ...(drawing && { drawing, ...(step.technique && { technique: step.technique }) }),
+        ...(drawing &&
+          step.humanMotion && {
+            fallback: stanceAttack(step.humanMotion, t, windup, impact),
+          }),
       });
       if (step.hit && t >= impact) {
         const recoil = Math.sin((Math.PI * (t - impact)) / (1 - impact));

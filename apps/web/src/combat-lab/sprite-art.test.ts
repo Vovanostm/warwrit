@@ -1,11 +1,13 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { portraitForUnit, spriteForUnit, spriteGeometry, spriteScale } from './sprite-art.js';
+import * as loadoutArt from './fighter-loadouts.js';
 import {
   actionLoadoutArt,
   fighterWeapons,
   fixedFighters,
   isLoadoutFighter,
   loadoutFighters,
+  loadoutWeapons,
   loadoutActionFrames,
 } from './fighter-loadouts.js';
 
@@ -45,8 +47,7 @@ it.each(Object.keys(loadoutFighters).filter(isLoadoutFighter))(
   'keeps %s across the available weapons and resolves the matching action art',
   (skin) => {
     const weapons = fighterWeapons(skin);
-    expect(weapons).toContain(loadoutFighters[skin].weapon);
-    expect(weapons.length).toBeGreaterThan(0);
+    expect(weapons).toEqual(loadoutWeapons);
     const urls = new Set<string>();
     const portraits = new Set<string>();
     for (const weaponId of weapons) {
@@ -55,9 +56,21 @@ it.each(Object.keys(loadoutFighters).filter(isLoadoutFighter))(
       const action = actionLoadoutArt(skin, weaponId, weaponId === 'bow' ? 'draw' : 'strike');
       expect(ready.id).toBe(skin);
       expect(ready.url).toBeTruthy();
-      expect(action?.url).toBeTruthy();
-      expect(action?.url).not.toBe(ready.url);
-      expect(action?.footY).toBeLessThanOrEqual(action?.height ?? 0);
+      const usesW05ReadyStance = skin === 'W05' && weaponId !== 'bow' && weaponId !== 'spear';
+      const usesW13ReadyStance =
+        skin === 'W13' && weaponId !== 'sword-shield' && weaponId !== 'spear';
+      const usesW15ReadyStance = skin === 'W15' && weaponId !== 'bow' && weaponId !== 'raider';
+      const hasReadyStanceOnly = usesW05ReadyStance || usesW13ReadyStance || usesW15ReadyStance;
+      if (hasReadyStanceOnly) {
+        expect(ready.url).toContain(`${skin}-${weaponId}-ready.webp`);
+        const legacy = { id: 'legacy-fighter', profileId: skin, sex: 'male', weaponId } as never;
+        expect(spriteForUnit(legacy)).toEqual(ready);
+      }
+      if (action || !hasReadyStanceOnly) {
+        expect(action?.url).toBeTruthy();
+        expect(action?.url).not.toBe(ready.url);
+        expect(action?.footY).toBeLessThanOrEqual(action?.height ?? 0);
+      }
       urls.add(ready.url);
       portraits.add(portraitForUnit(unit).url);
     }
@@ -151,7 +164,6 @@ it('keeps the unknown portrait when an observed sex conflicts with a roster prof
 });
 
 it.each([
-  ['W05', 'raider', /axe-bald\.png/],
   ['W13', 'bow', /bow-youth\.png/],
   ['W15', 'fists', /w01-unarmed\/sprite\.png/],
 ] as const)('preserves unsupported legacy equipment for %s with %s', (profileId, weaponId, url) => {
@@ -162,13 +174,19 @@ it.each([
     sex: 'male',
     weaponId,
   } as const;
-  const equipped = spriteForUnit(unit as never);
-  expect(equipped.url).toMatch(url);
-  const defaultUnit = {
-    ...unit,
-    weaponId: loadoutFighters[profileId as keyof typeof loadoutFighters]?.weapon,
-  };
-  expect(portraitForUnit(unit as never)).toEqual(portraitForUnit(defaultUnit as never));
+  const resolveReady = loadoutArt.readyLoadoutArt;
+  const missingReady = vi
+    .spyOn(loadoutArt, 'readyLoadoutArt')
+    .mockImplementation((skin, weapon) =>
+      skin === profileId && weapon === weaponId ? undefined : resolveReady(skin, weapon),
+    );
+  try {
+    expect(spriteForUnit(unit as never).url).toMatch(url);
+    const defaultUnit = { ...unit, weaponId: loadoutFighters[profileId].weapon };
+    expect(portraitForUnit(unit as never)).toEqual(portraitForUnit(defaultUnit as never));
+  } finally {
+    missingReady.mockRestore();
+  }
 });
 
 it.each([

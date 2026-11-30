@@ -1059,7 +1059,16 @@ function legacyLearningStartShape(value: unknown): boolean {
   );
 }
 function currentLearningStartShape(value: unknown): boolean {
-  if (!shape(value, ['taskId', 'command', 'quote'], ['inputs', 'studyIntervalId'])) return false;
+  if (!shape(value, ['taskId', 'command', 'quote'], ['inputs', 'studyIntervalId', 'retraining']))
+    return false;
+  const retraining = value['retraining'];
+  if (
+    retraining !== undefined &&
+    (!shape(retraining, ['oldPerkId', 'newPerkId']) ||
+      !isEntityId(retraining['oldPerkId']) ||
+      !isEntityId(retraining['newPerkId']))
+  )
+    return false;
   if (!plainObject(value['command'])) return false;
   const quote = value['quote'];
   if (

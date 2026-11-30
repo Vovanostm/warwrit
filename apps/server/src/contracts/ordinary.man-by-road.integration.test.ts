@@ -5,21 +5,29 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   COMPANY_SCHEMA_VERSION,
+  WHOSE_WOLVES_INSTANCE_ID,
+  emptyWhoseWolvesQuestState,
   huntProfile,
   ordinaryContractGenesis,
   ordinaryContractProfile,
   ordinaryContractTerms,
   readCompanyCombatAggregateState,
   readOrdinaryContractState,
+  settleWhoseWolvesKill,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, ContractPlace, LocationRef } from '@warwrit/game-core';
 import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
-import { afterAll, describe, expect, it } from 'vitest';
+import { sql } from 'kysely';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
 import { createDatabase } from '../db/database.js';
-import { ensureHuntGenesisInTransaction, selectHuntWorldRow } from './first-hunt-runtime.js';
+import {
+  ensureFirstHuntGenesis,
+  ensureHuntGenesisInTransaction,
+  selectHuntWorldRow,
+} from './first-hunt-runtime.js';
 
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 const database = connectionString === undefined ? undefined : createDatabase(connectionString);
@@ -226,6 +234,9 @@ afterAll(async () => {
         .where('world_id', '=', worldId)
         .execute();
       await database.deleteFrom('ordinary_contracts').where('world_id', '=', worldId).execute();
+      await database.deleteFrom('world_hunt_states').where('world_id', '=', worldId).execute();
+      await database.deleteFrom('contract_instances').where('world_id', '=', worldId).execute();
+      await database.deleteFrom('world_first_hunt_state').where('world_id', '=', worldId).execute();
       await database.deleteFrom('world_campaign_clocks').where('world_id', '=', worldId).execute();
       await database.deleteFrom('company_account_owners').where('world_id', '=', worldId).execute();
       await database.deleteFrom('company_snapshots').where('world_id', '=', worldId).execute();
@@ -294,6 +305,157 @@ it.skipIf(database === undefined)(
         clearTimeout(timer);
       }
     });
+  },
+);
+
+it.skipIf(database === undefined)(
+  'refreshes both hunt endpoints while Sidor acceptance holds the clock and first hunt',
+  async () => {
+    if (!database) throw new Error('company test database missing');
+    const worldId = randomUUID();
+    const accountId = randomUUID();
+    const companyId = randomUUID();
+    const sessionToken = randomUUID();
+    testRuns.push({ worldId, accountIds: [accountId] });
+    const app = createApp(worldId);
+    apps.push(app);
+    await seedCompany({
+      worldId,
+      companyId,
+      accountId,
+      sessionToken,
+      state: aggregateAt(worldId, companyId, 'hunt-reader', { kind: 'AT', ...issuer }),
+      issuer: `hunt-reader-${worldId}`,
+      subject: 'owner',
+    });
+
+    await ensureFirstHuntGenesis(database, worldId);
+    const killedPack = settleWhoseWolvesKill(emptyWhoseWolvesQuestState(), {
+      companyId,
+      sourceEventId: 'due-raid-fixture',
+      atTick: '1000',
+    })!;
+    await database
+      .updateTable('world_hunt_states')
+      .set({ quest_state: killedPack })
+      .where('world_id', '=', worldId)
+      .where('instance_id', '=', WHOSE_WOLVES_INSTANCE_ID)
+      .executeTakeFirstOrThrow();
+    await database
+      .insertInto('world_campaign_clocks')
+      .values({ world_id: worldId, epoch_ms: String(Date.now()), starting_tick: '8000' })
+      .execute();
+    const board = await getBoard(app, sessionToken);
+    const offer = board.contracts.find(({ instanceId }) => instanceId === roadsideInstanceId);
+    expect(offer).toMatchObject({ state: 'OFFERED', canAccept: true });
+    const command = {
+      commandId: randomUUID(),
+      expectedRevision: offer!.revision,
+      type: 'ACCEPT',
+      stepId: null,
+    } as const;
+    const getHunt = async (url: string) =>
+      app.inject({
+        method: 'GET',
+        url,
+        headers: { cookie: `warwrit_session=${sessionToken}` },
+      });
+    const waitForBlockedQuery = async (blockerPid: number, relation: string) => {
+      const observer = database;
+      return vi.waitFor(
+        async () => {
+          const { rows } = await sql<{ pid: number }>`
+            select pid
+            from pg_stat_activity
+            where datname = current_database()
+              and pid <> pg_backend_pid()
+              and query like ${`%"${relation}"%`}
+              and ${blockerPid} = any(pg_blocking_pids(pid))
+          `.execute(observer);
+          expect(rows, `Expected a waiter querying ${relation}`).toHaveLength(1);
+          return rows[0]!.pid;
+        },
+        { timeout: 2_000, interval: 10 },
+      );
+    };
+
+    let acceptRequest: ReturnType<typeof contractCommand> | undefined;
+    let firstHuntRequest: ReturnType<typeof getHunt> | undefined;
+    let huntsRequest: ReturnType<typeof getHunt> | undefined;
+    try {
+      await database.transaction().execute(async (tx) => {
+        const millBeast = huntProfile('ci.m1.mill-beast.01')!;
+        await selectHuntWorldRow(tx, worldId, millBeast);
+        const { rows } = await sql<{ pid: number }>`select pg_backend_pid() as pid`.execute(tx);
+        acceptRequest = contractCommand(app, sessionToken, command);
+        void acceptRequest.catch(() => undefined);
+        // The ordinary command reaches this gate after locking the clock and first hunt.
+        const commandPid = await waitForBlockedQuery(rows[0]!.pid, 'world_hunt_states');
+        firstHuntRequest = getHunt('/contracts/first-hunt');
+        huntsRequest = getHunt('/contracts/hunts');
+        // The list's lazy raid write waits for the clock before taking a hunt row.
+        await waitForBlockedQuery(commandPid, 'world_campaign_clocks');
+        await sql`
+          select instance_id from world_hunt_states
+          where world_id = ${worldId} and instance_id = 'ci.m1.wolf-trail.01'
+          for update nowait
+        `.execute(tx);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const firstHunt = await Promise.race([
+            firstHuntRequest,
+            new Promise<never>((_resolve, reject) => {
+              timer = setTimeout(
+                () => reject(new Error('First Hunt read waited for Sidor')),
+                2_000,
+              );
+            }),
+          ]);
+          expect(firstHunt.statusCode).toBe(200);
+          expect(firstHunt.json()).toMatchObject({
+            contract: { knownState: 'OFFERED', yourRole: 'NONE' },
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+      });
+    } finally {
+      await Promise.allSettled([acceptRequest, firstHuntRequest, huntsRequest]);
+    }
+
+    const accepted = await acceptRequest;
+    expect(accepted).toMatchObject({ ok: true, revision: '1', rewardQ: null });
+    expect(await contractCommand(app, sessionToken, command)).toEqual(accepted);
+    const hunts = (await huntsRequest)!;
+    expect(hunts.statusCode).toBe(200);
+    expect(hunts.json().hunts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          contract: expect.objectContaining({
+            instanceId: 'ci.m1.wolf-trail.01',
+            knownState: 'OFFERED',
+          }),
+        }),
+      ]),
+    );
+    const raid = expect.objectContaining({
+      publicRevision: '1',
+      contract: expect.objectContaining({
+        instanceId: WHOSE_WOLVES_INSTANCE_ID,
+        whoseWolves: expect.objectContaining({ outcome: 'PACK_KILLED', raidAtTick: '8000' }),
+      }),
+    });
+    expect(hunts.json().hunts).toContainEqual(raid);
+    const refreshedRaid = await getHunt(
+      `/contracts/first-hunt?instanceId=${WHOSE_WOLVES_INSTANCE_ID}`,
+    );
+    expect(refreshedRaid.statusCode).toBe(200);
+    expect(refreshedRaid.json()).toEqual(raid);
+
+    const savedBoard = await getBoard(app, sessionToken);
+    expect(
+      savedBoard.contracts.find(({ instanceId }) => instanceId === roadsideInstanceId),
+    ).toMatchObject({ state: 'ACTIVE', revision: '1' });
   },
 );
 

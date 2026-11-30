@@ -16,6 +16,16 @@ export { fieldPartyStatus } from './membership.js';
 export type * from './economy-types.js';
 export { ECONOMY_SCHEMA_VERSION, ECONOMY_POLICY_VERSION } from './economy-types.js';
 export { createCompanyEconomyState, spendableQ } from './economy-state.js';
+export {
+  DECEASED_KIN_WAGE_SINK_ID,
+  deceasedWageQuotes,
+  payDeceasedWages,
+} from './deceased-payroll.js';
+export type {
+  DeceasedWageQuote,
+  DeceasedWageSettlement,
+  DeceasedWageSettlementResult,
+} from './deceased-payroll.js';
 export { reservedQ } from './economy-state.js';
 export { receiveExternalPayment, payExternalProvider } from './economy-payments.js';
 export { accrueFinance } from './economy-accrual.js';
@@ -32,6 +42,7 @@ export type {
   CompanyEconomyWithLearningResult,
 } from './economy.js';
 export { projectCompanyEconomy, projectEconomyRejection } from './economy-view.js';
+export { knownOverdueServiceWageMembers } from './economy-maintenance.js';
 export { observationQualificationRequirements } from './economy-knowledge.js';
 export { quoteCompanyFarewell } from './economy-departure.js';
 export type * from './physical-types.js';

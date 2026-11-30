@@ -8,6 +8,7 @@ import type {
 import { isStoryCommandRequest } from '@warwrit/protocol';
 import { useEffect, useState } from 'react';
 import { lookup } from '../i18n/index.js';
+import { NpcPortrait } from './NpcPortrait.js';
 import './story.css';
 
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
@@ -176,7 +177,6 @@ function lineText(sceneId: string, lineId: string): string | undefined {
 function speakerActorId(sceneId: string, lineId: string): string | undefined {
   if (lineId === 'title' || lineId === 'brief' || lineId === 'reward' || lineId.startsWith('warn-'))
     return undefined;
-  if (lineId.startsWith('journal-') || (sceneId === 'LATE' && lineId === 'moved')) return undefined;
   let who = 'PLAYER';
   if (sceneId === 'S00')
     who = ['01'].includes(lineId)
@@ -448,6 +448,7 @@ export function StoryPanel(props: {
   };
 
   const lineIds = story?.visibleLineIds ?? [];
+  const journalLineIds = lineIds.filter((lineId) => lineId.startsWith('journal-'));
   const title = story
     ? lookup(`${mission}${story.sceneId === 'LATE' ? 'LATE' : story.sceneId}.title`)
     : undefined;
@@ -477,6 +478,7 @@ export function StoryPanel(props: {
                   lineId !== 'brief' &&
                   lineId !== 'reward' &&
                   lineId !== 'moved' &&
+                  !lineId.startsWith('journal-') &&
                   !isChoiceLine(story, lineId),
               )
               .map((lineId, index) => {
@@ -490,9 +492,12 @@ export function StoryPanel(props: {
                 return (
                   <p
                     key={`${lineId}:${index}`}
-                    className={`story-line${warning ? ' story-warning' : lineId.startsWith('journal-') ? ' story-public-note' : ''}`}
+                    className={`story-line${warning ? ' story-warning' : ''}`}
                     role={warning ? 'alert' : undefined}
                   >
+                    {actorId && actorId !== 'PLAYER' && actorId !== 'NARRATOR' && (
+                      <NpcPortrait actorId={actorId} />
+                    )}
                     <span>
                       {who && <strong>{who}</strong>}
                       {text}
@@ -530,9 +535,9 @@ export function StoryPanel(props: {
               ))}
             </div>
           )}
-          <details className="story-journal">
+          <details className="story-journal" open={journalLineIds.length > 0 || undefined}>
             <summary>
-              {lookup(`${mission}ui.journal`)} ({story.journal.length})
+              {lookup(`${mission}ui.journal`)} ({story.journal.length + journalLineIds.length})
             </summary>
             <ol>
               {story.journal.map((fact) => (
@@ -542,6 +547,11 @@ export function StoryPanel(props: {
                     {lookup(`${mission}ui.source`)}: {sourceLabel(fact)} ·{' '}
                     {lookup(`${mission}ui.tick`)!.replace('{tick}', fact.learnedAtTick)}
                   </small>
+                </li>
+              ))}
+              {journalLineIds.map((lineId) => (
+                <li key={lineId} className="story-public-note">
+                  <p>{lineText(story.sceneId, lineId)}</p>
                 </li>
               ))}
             </ol>

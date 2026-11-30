@@ -1,7 +1,9 @@
 # M1 quests — at least 20, four with moral choices
 
-Status: **INTEGRATING**, opened 2026-11-30 on the painted campaign.
-[Draft PR 453](https://github.com/Vovanostm/warwrit/pull/453).
+Status: **DRAFT RELEASE**, checked at `39d11331` on 2026-11-30.
+Full player acceptance is open.
+[Quest integration PR 453](https://github.com/Vovanostm/warwrit/pull/453) ·
+[Draft release PR 455](https://github.com/Vovanostm/warwrit/pull/455).
 Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контента-m1),
 [quest rules](../wiki/economy-quests/quest-rules.md),
 [writing](../wiki/world/writing.md).
@@ -20,6 +22,51 @@ children». The consequences are saved and visible later in the world.
 
 Simplest try: play one moral-choice quest twice in separate local worlds and
 compare the saved outcomes.
+
+## Release inventory and branch evidence — 2026-11-30
+
+The draft release contains all 20 approved quest IDs across 14 ordinary
+contracts, five hunts and the B4 story mission `sm.m1.cache-disclosure.01`. The hunt
+board carries «Зверь у мельницы», «Волчья тропа», «Знамя налётчиков»,
+«Чьи волки» and «Вожак с рваным ухом». See the
+[approved IDs](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/M1-QUESTS.md#selected-twenty--owner-decision-2026-11-13)
+and [B4 definition](M1-STORY-MISSIONS.md#finite-data-model).
+
+At `39d11331`, «Чужая расписка» (`ci.m1.two-receipts.01`) existed in
+source and lacked an ordinary acceptance venue. The [meeting-point fix
+and native check](#чужая-расписка--local-meetings) below record how the
+release follow-up reopened that path.
+
+- **«Чьи волки».** Kill the pack for the bounty, followed by a delayed raid on
+  Тихая Гать. Spare the pack and expose the herder's deal to forgo pay, receive
+  a private guide and have the issuer refuse the company's next offer.
+  The [native spare ending](#чьи-волки--spare-the-pack) verified the saved
+  no-bounty outcome, advertised guide, issuer refusal and company privacy.
+  [PostgreSQL verified the delayed raid](#чьи-волки--delayed-raid-in-the-return-report).
+  The native kill ending is `NOT_RUN`.
+- **«Обход, которого не было».** Hand over the sack for 65 crowns, putting
+  Прокоп in custody and closing the camp after a delay. Throw it into the river
+  to leave both in place, forgo pay and learn about the ford privately after
+  a delay. The [November 29 browser runs](https://github.com/Vovanostm/warwrit/blob/999532c14af6f8a9f8bfb8ee9f6de45698fb0a95/docs/work-packages/M1-QUESTS.md#playing-both-empty-watch-endings--2026-11-29)
+  covered both endings. The [painted release pilot](#empty-watch-in-the-painted-campaign)
+  repeated the unpaid ending and saw the ford as the acting company. The paid
+  ending and a second-company privacy read were `NOT_RUN` on that pilot.
+- **«Грязный колодец».** Report the ravine without pay. Агафья stays, and chapel
+  care doubles in price for the reporting company. Accuse Агафью for payment,
+  then see her exiled and her stock removed after a delay. The
+  [November 29 browser runs](https://github.com/Vovanostm/warwrit/blob/999532c14af6f8a9f8bfb8ee9f6de45698fb0a95/docs/work-packages/M1-QUESTS.md#playing-both-foul-well-endings--2026-11-29)
+  covered both endings. A paired replay on the painted release was `NOT_RUN`.
+- **«Девочка в синем платке».** Carry both travellers on stretchers, increasing
+  travel time and food needs. Лука survives and can be hired later. Carry only
+  Настю and learn of Лука's death when inspecting the return road. Both endings
+  pay 90 crowns for bringing Настю back alive. The
+  [November 29 browser runs](https://github.com/Vovanostm/warwrit/blob/999532c14af6f8a9f8bfb8ee9f6de45698fb0a95/docs/work-packages/M1-QUESTS.md#playing-both-blue-kerchief-endings--2026-11-29)
+  covered both endings. A paired replay on the painted release was `NOT_RUN`.
+
+The [November 16 PostgreSQL evidence](https://github.com/Vovanostm/warwrit/blob/999532c14af6f8a9f8bfb8ee9f6de45698fb0a95/docs/work-packages/M1-QUESTS.md#t035-moral-branch-consequence-matrix--2026-11-16)
+covers saved effects, delayed reads and company scope. Some cases start from
+seeded endings. The November 29 browser runs used separate disposable worlds
+and QA time controls.
 
 ## Painted campaign quest path — 2026-11-30
 
@@ -90,11 +137,36 @@ Paid handover, a second-company read of the private clue and a full new
 browser journey after the editor-base update were NOT_RUN on this branch.
 Full M1 player acceptance remains open.
 
-## Current state (checked 2026-11-09)
+### Roadside and outdoor quest actions
 
-Eight contracts exist (m1-spec §9) and one approved story mission
-([M1-STORY-MISSIONS](M1-STORY-MISSIONS.md)). The remaining quests start
-from the draft catalogues and follow the writing rules. Repeatable contracts and missions without combat stay after M1.
+Take «Человек на обочине» from Агафья, reach Сидор at the marked roadside
+point and open the journal. Find him and choose to walk together with rest
+stops, or fetch a stretcher and load him at the same roadside point. The
+walk choice should be available directly in the journal at the marker. After
+the rest and return to Березняк, hand him over at Агафья’s if she is present.
+If she has been exiled since acceptance, complete the rescue in the village
+outdoors and see the saved outcome without payment.
+
+In «Мешок у дороги», find the boys near Каменный Брод and choose whether to
+leave them some flour there from the journal. Return the appropriate sack
+to Ерёма in Северный Двор. If the company is at the wrong place or has missed
+a prerequisite, the action remains blocked. After returning to the correct
+place or satisfying the prerequisite, reopen the journal and retry. The
+existing receipts preserve the custody, cargo, completion and payment results.
+
+The local fix uses the projected terrain target and authored outdoor venues.
+The server still decides whether the company meets the location, custody and
+evidence requirements. No migration is required. The four focused board,
+recovery, projection and domain files passed all 59 cases. Server and web
+typechecks and scoped lint and formatting checks passed. The standalone
+browser journey and database suite were NOT_RUN for this commit.
+
+## Historical checkpoint — 2026-11-09
+
+The November 9 inventory recorded eight contracts (m1-spec §9) and one
+approved [story mission](M1-STORY-MISSIONS.md). At that checkpoint the later
+quests were catalogue drafts. Repeatable contracts and missions without
+combat stay after M1.
 
 ### The Missing Scout in the ordinary campaign
 
@@ -104,14 +176,34 @@ The quest uses the established custody, issuer and reward. A step can open a mov
 
 In Chrome at 1280 × 720, an ordinary starting company accepted the contract at the guardhouse and used the journal to attempt departure. The server refused the route through unknown terrain. The map kept Тихая Гать highlighted. The player critic could follow the rescue and identify the reward but needed a concrete action after the route refusal. The updated alert tells the player to right-click closer known ground and retry after stopping. A fresh starting company reproduced the refusal with the new message and the correct map marker.
 
-An isolated test company with its local exploration set to known reached Тихая Гать, found the scout, and returned via the journal to the guardhouse. After reloading, the journal showed the named wounded scout before handover and the completed rescue after it. Cash increased from 800 to 880 crowns and custody cleared. A complete journey through fog from an unmodified starting company and owner acceptance remain NOT_RUN. Fourteen focused tests passed before the movement wording update. Ten contract and game shell tests, the web typecheck, scoped ESLint and the Russian text checker passed for the closeout. [PR #446](https://github.com/Vovanostm/warwrit/pull/446).
+An isolated test company with its local exploration set to known reached Тихая Гать, found the scout, and returned via the journal to the guardhouse. After reloading, the journal showed the named wounded scout before handover and the completed rescue after it. Cash increased from 800 to 880 crowns and custody cleared. The earlier run left startup fog unverified. See the [fresh-company journey](#the-missing-scout-from-startup-fog--2026-11-30) below. Owner acceptance remains open. Fourteen focused tests passed before the movement wording update. Ten contract and game shell tests, the web typecheck, scoped ESLint and the Russian text checker passed for the closeout. [PR #446](https://github.com/Vovanostm/warwrit/pull/446).
+
+### The Missing Scout from startup fog — 2026-11-30
+
+The native pilot on `477950a1` started an ordinary three-member forest
+patrol with startup fog intact. The player accepted «Пропавший разведчик»
+from Гордей. The direct order to Тихая Гать was refused. In the continued
+run, a blocked shore click and a bridge click outside known terrain returned
+HTTP 422, with `TARGET_BLOCKED` and `MAP_INFORMATION_REQUIRED` respectively.
+The player scouted visible terrain from Каменный Брод across the bridge
+and reached Тихая Гать. QA controls advanced elapsed travel time.
+
+The company found the wounded Ивашка Рябой, returned to Гордей and completed
+the handover. Both quest commands returned HTTP 200. The treasury rose from
+800 to 880 crowns. Reload retained the paid rescue and cleared custody.
+A second reload returned HTTP 200 from all 14 recorded tile reads. Forced
+HTTP 409 tile expiry was NOT_RUN in the browser.
+
+The browser recorded session and movement HTTP 500s during a service
+interruption before the playtest handoff. The continued leg recorded no new
+HTTP 5xx. The pilot closed Chrome and its QA tab and stopped its app
+listeners and disposable PostgreSQL. Shared Dex stayed running.
 
 ## Selected twenty — owner decision 2026-11-13
 
-Studioigor decisions #11–#12. Status: list and dilemma frames approved; player
-text, facts and parameters still need the normal rewrite and owner text approval
-before implementation. Catalogue cards are drafts; reuse their rewards/conditions
-only after checking them against current rules.
+Studioigor decisions #11–#12 approved the list and dilemma frames. The
+catalogue cards were drafts at that decision. The rewrite and owner text
+approval followed on November 13 and are recorded below.
 
 | #     | Quest                                    | Template         | Source                                    |
 | ----- | ---------------------------------------- | ---------------- | ----------------------------------------- |
@@ -138,9 +230,9 @@ consumer. No hidden outcome is shown before the player can observe it.
 | «Девочка в синем платке» (road to Северный Двор) | Carry the child and the wounded deserter: slower travel, extra rations; the deserter becomes a recruit candidate                             | Carry only the child: on-time delivery, full reward; the deserter's death is recorded                                                   | persons alive/dead, recruit offer, travel time — recruitment panel, report               |
 | «Грязный колодец» (Березняк / Каменный Брод)     | Tell the truth (Battle of the Ford graves above the spring fouled the well): the old-faith herbalist stays; the church raises its care price | Give the priest his culprit: reward paid; the herbalist is exiled; herbs leave the trader                                               | herbalist present/exiled, care price, trader stock — care panel, trader, report          |
 
-Next: rewrite the eleven new texts by the writing rules, name issuers from
-established lore or mark proposals, then request text approval. Parameters
-(rewards, price deltas, durations) are set in the implementing slice.
+The design decision called for rewriting the eleven new texts, using
+established issuers or marking proposals, and setting numerical parameters
+during implementation.
 
 ## Texts — 2026-11-13
 
@@ -153,3 +245,108 @@ Russian only; no English translation unless the owner asks (2026-11-13). Orderin
 after «Пропавшие травы»; «Человек на обочине» only while Агафья stays;
 «Голос из-под пола» after «Знамя Харитона Обуха». The foul-well cause is the Battle of the Ford graves above the spring;
 the owner chose this over the church tannery on 2026-11-13 (studioigor #18).
+
+### Hunt journal refresh during Sidor acceptance
+
+Accept Sidor's roadside contract while the journal refreshes First Hunt and
+the other hunt offers. Both reads should return consistent offers, choices and
+saved hunt consequences while the ordinary command records one acceptance.
+The due Whose Wolves raid still matures on a hunt refresh. Reload the board
+and repeat the same accepted command to check the saved state and receipt.
+
+Local verification on PostgreSQL 16. The integration test holds the Mill
+Beast row and observes Sidor acceptance waiting there with the campaign
+clock and First Hunt locked. First Hunt returns 200 during the wait. The hunt
+list waits on the clock while Wolf Trail remains available to lock. After
+release, the list returns 200, shows the due Whose Wolves raid at revision 1,
+and a direct refresh keeps revision 1. Reloading shows Sidor active at
+revision 1 and the original command replays its accepted receipt. The old
+implementation fails the lock-order test by waiting for hunt genesis before
+reaching the clock. This exercises the opposing wait from the three observed
+GET failures (SQLSTATE 40P01).
+
+Both contract PostgreSQL files passed (five tests). Server typecheck and
+targeted lint passed. The broader encounter SQL file passed 30 of 32 tests.
+Its failures were the unchanged lifecycle-revision assertion after a First
+Hunt victory and a duplicate campaign-clock fixture key in leadership recovery.
+Browser replay and full CI were NOT_RUN in this worktree.
+
+### Чужая расписка — local meetings
+
+In Березняк, speak to Тихон Бортник at the elder's house and check the
+receipt there. In Каменный Брод, check the collector clerk's book at the
+market meeting point, then ask Гордей about the badge at the watchhouse.
+Return to the elder's house with all three findings. Choose whether Тихон
+alone learns the result or the report also reaches the collector. Both
+choices pay the established 60 crowns and retain their own report text.
+A premature report leaves the investigation open. Reopen the journal after
+reporting to check the chosen ending and reward.
+
+The [approved manuscript](../wiki/economy-quests/m1-quest-texts.md#чужая-расписка--cim1two-receipts01)
+places the collector clerk in Каменный Брод. The market is the existing
+meeting point for the town's clerks. The manuscript names no separate
+collector's building.
+
+The focused conversation, meeting-point and ordinary-contract tests passed
+46 checks. They covered the issuer entry point, the five action venues,
+the missing-evidence blocker, distinct report texts and the saved reward
+outcome. Web typecheck passed. No server or data change is part of this slice.
+
+The native run on `0498fc18` accepted through Тихон's house, used the bazaar
+and watchhouse, then returned to the house with three findings. All five quest
+commands returned HTTP 200. Both endings appeared. The player reported only
+to Тихон, collected 60 crowns once and reloaded the paid ending with 860
+crowns, 15 rations and three company members. The other ending was
+`NOT_RUN` in the browser. A map click after leaving the house produced no
+movement request during the 12-second observation. The same company
+continued both legs through journal travel, using 300 QA travel ticks in all.
+
+### Чьи волки — spare the pack
+
+In the native run on `4f83158b`, the restored company accepted from Кондрат in
+Северный Двор. A direct order to Тихая Гать and an initial terrain approach
+returned `MAP_INFORMATION_REQUIRED`. The player scouted by clicking visible
+terrain on the painted atlas, crossing the stone bridge at Каменный Брод in
+stages before continuing to Тихая Гать. The pilot used the ordinary map and
+the QA time controls for waits.
+
+The company inspected the bones and fish guts and spoke to Ефим. Back in
+Северный Двор, it told Кондрат what it had found and spared the pack.
+No battle or bounty followed. The guide promised a 25% shorter route.
+Кондрат refused the next offer, «Когда молчит мельница». Reload preserved
+both findings, the ending, the guide and the refused offer. The company
+still had 800 crowns and three living fighters. Rations went from 15 to 12
+during the journey.
+
+A second company saw the public ending while its journal kept its own
+offers and showed no private findings, guide or refusal. The browser
+recorded zero HTTP 5xx responses. The pilot closed its browser and app
+servers and stopped its disposable PostgreSQL and Dex. The guide travel
+time was NOT_MEASURED. The spare return-report row and native kill ending
+were NOT_RUN.
+
+### Чьи волки — delayed raid in the return report
+
+After the company kills the pack, open and acknowledge the return report
+without opening the hunt board. Once the company's lifecycle, food and
+finances have settled through the due tick, the report should show the
+raid on Тихая Гать exactly once. A report opened before settlement can
+be acknowledged and followed by a later report. A reload presents any
+already offered report unchanged. Only the company that resolved the
+hunt sees the consequence. Existing reports that already recorded the
+raid stay acknowledged.
+
+The report uses the hunt's existing maturity rule at its own settled tick.
+It keeps an offered report fixed through acknowledgment. A legacy cursor
+that advanced past the raid without recording the raid phase presents it
+at its original tick once. A new cursor baselines already settled phases.
+
+On source `a332e514`, the PostgreSQL 16 regression reproduced the missing
+raid on the old read and passed with the report-first fix and legacy cursor
+recovery. Repeated reads retained the same offer, and acknowledgment
+suppressed duplicates. Opening the hunt afterward saved the raid and
+advanced both hunt revisions once. The settled-horizon and company
+visibility tests covered future and foreign outcomes. All 39 focused
+checks, typecheck, scoped lint and formatting passed. The disposable
+database was stopped. A native kill-branch journey and full CI on this
+source were NOT_RUN.

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { StoryCommandRequestDto, StoryReadResponseDto } from '@warwrit/protocol';
 import { StoryPanel } from './StoryPanel.js';
+import { lookup } from '../i18n/index.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -80,6 +81,9 @@ it('renders only server-visible lines and stores the exact command before postin
   expect(host!.textContent).not.toContain('Я, Сенька, Улита Ткачиха. Больше никто.');
   expect(host!.querySelector('.story-portrait')).toBeNull();
   expect(host!.querySelector('.story-line strong')?.textContent).toBe('Кондрат');
+  expect(host!.querySelector('.story-line .npc-portrait img')?.getAttribute('src')).toContain(
+    'kondrat-ovsyanik-v1.png',
+  );
   await act(async () => {
     host!.querySelector<HTMLButtonElement>('.story-choices button')!.click();
     await Promise.resolve();
@@ -281,6 +285,90 @@ it('shows the accusation warning before sending the explicit confirmation', asyn
   });
   const body = JSON.parse(fetchMock.mock.calls[1]![1]!.body as string) as StoryCommandRequestDto;
   expect(body.command).toEqual({ type: 'CONFIRM' });
+});
+
+it.each([
+  [
+    'E02',
+    'journal-E02-without-F11',
+    ['Вы', 'Сенька', 'Кондрат', 'Сенька', 'Кондрат', 'Сенька', 'Кондрат', '', ''],
+  ],
+  [
+    'E03',
+    'journal-E03',
+    ['Вы', 'Кондрат', 'Кондрат', 'Кондрат', 'Сенька', 'Кондрат', 'Сенька', '', ''],
+  ],
+] as const)(
+  'renders the %s dialogue in order before its separate journal',
+  async (sceneId, summary, speakers) => {
+    const lines = ['01', '02', '03', '04', '05', '06', '07', '08', '09'];
+    const ending = {
+      ...read,
+      availability: 'CLOSED',
+      sceneId,
+      visibleLineIds: [...lines, summary],
+      availableChoices: [],
+    } satisfies StoryReadResponseDto;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(ending)),
+    );
+    await mount();
+    const rendered = [...host!.querySelectorAll('.story-lines .story-line')];
+    expect(rendered.map((line) => line.querySelector('strong')?.textContent ?? '')).toEqual(
+      speakers,
+    );
+    expect(rendered.map((line) => line.textContent)).toEqual(
+      lines.map(
+        (id, index) => speakers[index] + lookup(`story.${read.missionId}.${sceneId}.${id}`)!,
+      ),
+    );
+    const journal = host!.querySelector<HTMLDetailsElement>('.story-journal');
+    expect(journal?.open).toBe(true);
+    expect(journal?.querySelector('.story-public-note')?.textContent).toBe(
+      lookup(`story.${read.missionId}.${sceneId}.${summary}`),
+    );
+    expect(host!.querySelector('.story-choices')).toBeNull();
+  },
+);
+
+it('attributes both late-visitor lines to Kondrat and offers no work or evidence', async () => {
+  const observer = {
+    ...read,
+    availability: 'CLOSED',
+    sceneId: 'LATE',
+    visibleLineIds: ['L-E03', 'E03-02', 'journal-E03'],
+    availableChoices: [],
+    publicOutcome: {
+      endingId: 'E03',
+      accusedActor: 'KONDRAT',
+      consequences: {
+        senka: 'LEAVES_VOLUNTARILY',
+        kondratTrust: 'LOSES_TRUST_IN_FINISHING_COMPANY',
+        ulitaGrainWork: 'UNCHANGED',
+      },
+      isFinishingCompany: false,
+    },
+  } satisfies StoryReadResponseDto;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(observer)),
+  );
+  await mount();
+  const dialogue = [...host!.querySelectorAll('.story-lines .story-line')];
+  expect(dialogue.map((line) => line.textContent)).toEqual([
+    'КондратМеня та компания обвинила. Ничего не доказали, ещё платы ждали. Больше с ними дел не веду.',
+    'КондратСенька сам ушёл к броду. Другого работника искать надо.',
+  ]);
+  for (const line of dialogue) {
+    expect(line.querySelector('strong')?.textContent).toBe('Кондрат');
+    expect(line.querySelector('img')?.getAttribute('src')).toContain('kondrat-ovsyanik-v1.png');
+  }
+  expect(host!.querySelector('.story-journal li')?.textContent).toBe(
+    'Компания не доказала обвинение Кондрата. Сенька ушёл сам; Кондрат ищет работника.',
+  );
+  expect(host!.querySelectorAll('.story-journal li')).toHaveLength(1);
+  expect(host!.querySelector('.story-choices')).toBeNull();
 });
 
 it('refreshes company holdings only after the server confirms the paid outcome', async () => {

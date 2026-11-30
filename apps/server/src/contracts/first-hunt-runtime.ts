@@ -119,6 +119,15 @@ export async function ensureFirstHuntGenesis(
   database: Kysely<DatabaseSchema>,
   worldId: string,
 ): Promise<void> {
+  // Established hunts need validation only. Polling must not hold hunt rows
+  // while the command path acquires them under the campaign clock.
+  const initialized = await database.transaction().execute(async (transaction) => {
+    for (const profile of HUNT_PROFILES) {
+      if (!(await readHuntGenesisInTransaction(transaction, worldId, profile, false))) return false;
+    }
+    return true;
+  });
+  if (initialized) return;
   await database.transaction().execute(async (transaction) => {
     for (const profile of HUNT_PROFILES)
       await ensureHuntGenesisInTransaction(transaction, worldId, profile);
@@ -251,20 +260,32 @@ export async function ensureHuntGenesisInTransaction(
       .onConflict((conflict) => conflict.columns(['world_id', 'instance_id']).doNothing())
       .execute();
 
-  const world = await selectHuntWorldRow(transaction, worldId, profile);
+  const world = await readHuntGenesisInTransaction(transaction, worldId, profile, true);
   if (!world) throw new TypeError(`Hunt world genesis is unavailable for ${profile.instanceId}`);
-  const contract = await transaction
+  return world;
+}
+
+async function readHuntGenesisInTransaction(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  profile: HuntProfile,
+  lock: boolean,
+): Promise<FirstHuntWorldState | undefined> {
+  const world = await selectHuntWorldRow(transaction, worldId, profile, lock);
+  if (!world) return undefined;
+  let query = transaction
     .selectFrom('contract_instances')
     .select(['profile_id', 'terms', 'terms_digest'])
     .where('world_id', '=', worldId)
-    .where('instance_id', '=', profile.instanceId)
-    .forUpdate()
-    .executeTakeFirst();
+    .where('instance_id', '=', profile.instanceId);
+  if (lock) query = query.forUpdate();
+  const contract = await query.executeTakeFirst();
+  if (!contract) return undefined;
+  const terms = canonicalJson(huntTerms(profile));
   if (
-    !contract ||
     contract.profile_id !== profile.profileId ||
-    canonicalJson(contract.terms) !== canonicalJson(terms) ||
-    !contract.terms_digest.equals(termsDigest)
+    canonicalJson(contract.terms) !== terms ||
+    !contract.terms_digest.equals(createHash('sha256').update(terms).digest())
   )
     throw new TypeError('Hunt immutable contract terms do not match the runtime profile');
   return readHuntWorldState(worldId, profile, world);
