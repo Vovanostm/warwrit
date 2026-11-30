@@ -266,6 +266,14 @@ was canceled. The release worktree retains the trace and summary in
   536, round 11, and replay returned `MATCH`. Browser continuity failed.
   Production large-battle performance remains NOT_MEASURED.
   [MULTI-8 editor observations](../work-packages/M1-CAMPAIGN-BATTLE.md#multi-8-development-editor-observations--2026-11-30)
+- The development-only follow-up on `41e52975` finished 536 steps in one
+  protected Chrome editor tab with 536 saved receipts, no out-of-memory
+  failure, and replay `MATCH`. At revision 125, retained React component
+  timings fell from 205,153 to 4,159. The fixed run's sampled peak was 4,174.
+  Independent marks and measures survived and a live observer still received
+  the timing entries. The run used reduced motion after revision 6.
+  Different foreground conditions preclude a throughput comparison.
+  [Uninterrupted editor run](../work-packages/M1-CAMPAIGN-BATTLE.md#uninterrupted-36-fighter-editor-battle)
 
 The `39d11331` re-entry sample used the production-rendered client and an
 ordinary authenticated session against the locally compiled API. On the

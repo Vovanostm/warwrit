@@ -411,8 +411,8 @@ reloads restored the saved battle. The cause remains unresolved. Sampled
 JavaScript heap was 52.1 MiB at initial day, 65.5 MiB at initial night and
 81.9 MiB at the terminal screen. Pre-crash samples ranged from 90 to
 206 MiB. OS resident and GPU memory were NOT_MEASURED. Production
-36-fighter performance was NOT_MEASURED. MULTI-8 remains open because
-the browser session did not survive the battle.
+36-fighter performance was NOT_MEASURED. This baseline did not meet the
+continuity criterion. See the [uninterrupted follow-up](#uninterrupted-36-fighter-editor-battle).
 
 The local screenshots, telemetry and cleanup record are retained in
 `output/m1-multi8-20261130/result.md`.
@@ -492,21 +492,24 @@ reusing an identical React-private name inside a batch can share its
 retention. The observer disconnects when the battle resolves or unmounts.
 Production and ordinary campaign screens do not register it.
 
-The V6 preset finished in one installed Chrome 158 tab with 536 accepted
-Steps and 536 PostgreSQL receipts. North won in round 11 and the editor
-reported Replay MATCH. No page exception or reload occurred. The run took
+On `41e52975`, the V6 preset finished in one installed Chrome 158 tab with
+536 accepted Steps and 536 PostgreSQL receipts. North won in round 11 and
+the editor reported Replay MATCH. No page exception, out-of-memory crash
+or reload occurred. The run used reduced motion after revision 6 and took
 192.6 seconds. Sampled fixed React component retention peaked at 4,174;
 a separate live observer still saw 574,286 entries. The independent app
 mark and measure survived every sample.
 
 Using the same DOM-driven runner, the first 125 Steps took 49.0 seconds
 on the baseline and 36.4 seconds on the fixed build. Tab visibility
-differed, so the timings are not a controlled speed comparison. At
-revision 125, component history fell from 205,153 to 4,159 entries.
+differed. The fixed tab was visible through the revision 100 sample and
+hidden at 125 and later samples. The timings therefore describe the two
+runs separately. At revision 125, component history fell from 205,153 to
+4,159 entries.
 Sampled renderer RSS peaked at 3,462,768 KiB on the shorter baseline
 and 1,814,368 KiB on the full fixed run, ending at 1,144,400 KiB.
 Local telemetry and the terminal screenshot are under
-`output/36-stability/` in the isolated repair checkout. Owned Chrome,
+`output/36-stability/` in the `painted-36-combat-stability-20261130` checkout. Owned Chrome,
 API, Vite and PostgreSQL were stopped. The original crash artifacts
 were preserved.
 
