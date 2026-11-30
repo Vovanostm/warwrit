@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: show Gordey’s guard service as remote while the company is
+  on the road and offer a quote after arrival at Kamenny Brod. [Guard service](docs/work-packages/WP-02.3.md#guard-service-status-away-from-kamenny-brod). LOCAL.
+
 - 2026-11-30 — Added: the green-coat mercenary draws, fires, moves and reacts
   with twelve dedicated bow frames. [Animation gallery](docs/wiki/battlefield-test-maps.md#движения-наёмницы-w13-с-луком). PUBLISHED (draft PR455).
 

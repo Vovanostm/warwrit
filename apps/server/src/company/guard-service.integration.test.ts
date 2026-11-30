@@ -5,11 +5,12 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   COMPANY_SCHEMA_VERSION,
+  CONTINUOUS_WORLD_REGION,
   campaignTick,
   moneyQ,
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
-import type { CompanyCombatAggregateState } from '@warwrit/game-core';
+import type { CompanyCombatAggregateState, LocationRef } from '@warwrit/game-core';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -17,6 +18,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
 import { createDatabase } from '../db/database.js';
+import { executeContinuousMovement } from '../world/continuous-movement.js';
 
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 const database = connectionString === undefined ? undefined : createDatabase(connectionString);
@@ -46,7 +48,12 @@ describe('local guard service (PostgreSQL)', () => {
       const sessionB = randomUUID();
       const issuer = `guard-service-test-${randomUUID()}`;
       const stateA = serviceCompanyState(worldId, companyA, false, true);
-      const stateB = serviceCompanyState(worldId, companyB, true);
+      const roadside = serviceCompanyState(worldId, companyB, true, false, {
+        kind: 'TERRAIN',
+        regionVersion: CONTINUOUS_WORLD_REGION.mapEdition,
+        q: String(-64 * 65_536),
+        r: '0',
+      });
       expect(
         stateA.economy.finance.accounts.find((account) => account.schedule === null)?.confirmedAt,
       ).toBe('500');
@@ -99,7 +106,7 @@ describe('local guard service (PostgreSQL)', () => {
         .execute();
       for (const [companyId, accountId, state] of [
         [companyA, accountA, stateA],
-        [companyB, accountB, stateB],
+        [companyB, accountB, roadside],
       ] as const) {
         const lifecycle = state.economy.lifecycle;
         await database
@@ -330,21 +337,49 @@ describe('local guard service (PostgreSQL)', () => {
         ).toEqual(new Set(['1000-1500', '1500-2000']));
         expect(walletCash(afterExit, 'purse')).toBe(walletCash(stateA, 'purse'));
 
-        const refreshedDebtCompany = await app.inject({
+        const remoteStatus = await app.inject({
           method: 'GET',
-          url: '/company',
-          headers: {
-            cookie: `warwrit_session=${sessionB}`,
-            origin: 'http://127.0.0.1:3107',
+          url: '/company/guard-service/kamenny-brod',
+          headers: headers(sessionB, companyB),
+        });
+        expect(remoteStatus.statusCode, remoteStatus.body).toBe(200);
+        expect(remoteStatus.json()).toEqual({
+          publicRevision: roadside.economy.lifecycle.knowledge.revision,
+          local: false,
+          providerName: 'Гордей Лапа',
+        });
+        expect(await readCompanyState(worldId, companyB)).toEqual(roadside);
+
+        const moving = await executeContinuousMovement(database, worldId, accountB, companyB, {
+          schemaVersion: 2,
+          commandId: randomUUID(),
+          expectedPublicRevision: roadside.economy.lifecycle.knowledge.revision,
+          expectedMovementEpoch: '0',
+          action: {
+            kind: 'MOVE_TO',
+            mapEdition: CONTINUOUS_WORLD_REGION.mapEdition,
+            target: { kind: 'SITE', siteId: 'kamenny-brod' },
           },
         });
-        expect(refreshedDebtCompany.statusCode, refreshedDebtCompany.body).toBe(200);
+        expect(moving.mode).toBe('MOVING');
+        await database
+          .updateTable('world_campaign_clocks')
+          .set({
+            qa_offset_ms: String(BigInt(moving.plan!.arrivesAtMs) - BigInt(Date.now()) + 25n),
+          })
+          .where('world_id', '=', worldId)
+          .executeTakeFirstOrThrow();
+
         const debtOfferResponse = await app.inject({
           method: 'GET',
           url: '/company/guard-service/kamenny-brod',
           headers: headers(sessionB, companyB),
         });
         expect(debtOfferResponse.statusCode, debtOfferResponse.body).toBe(200);
+        expect(debtOfferResponse.json()).toMatchObject({ local: true });
+        expect(
+          (await readCompanyState(worldId, companyB)).economy.lifecycle.parties[0]?.location,
+        ).toEqual(guardLocation);
         const debtOffer = debtOfferResponse.json() as GuardServiceRead;
         const debtStateBeforeCommand = await readCompanyState(worldId, companyB);
         const rejectDebtEntry = {
@@ -403,6 +438,7 @@ function serviceCompanyState(
   companyId: string,
   overdueWage = false,
   staleFounderContact = false,
+  location: LocationRef = guardLocation,
 ): CompanyCombatAggregateState {
   const fixture = createCompanyCombatAggregateFixture().state;
   const initial = JSON.parse(
@@ -418,18 +454,18 @@ function serviceCompanyState(
         ...initial.economy.lifecycle,
         parties: initial.economy.lifecycle.parties.map((party) => ({
           ...party,
-          location: guardLocation,
+          location,
         })),
         characters: initial.economy.lifecycle.characters.map((character) => ({
           ...character,
-          presence: { ...character.presence, location: guardLocation },
+          presence: { ...character.presence, location },
         })),
       },
       physical: {
         ...initial.economy.physical!,
         containers: initial.economy.physical!.containers.map((container) => ({
           ...container,
-          location: guardLocation,
+          location,
         })),
       },
       finance: {
@@ -443,7 +479,7 @@ function serviceCompanyState(
           : initial.economy.finance.accounts,
         wallets: initial.economy.finance.wallets.map((wallet) => ({
           ...wallet,
-          location: guardLocation,
+          location: location.kind === 'AT' ? location : guardLocation,
           ...(wallet.walletId === 'purse' ? { cashQ: moneyQ('20000000') } : {}),
         })),
         claims: overdueWage

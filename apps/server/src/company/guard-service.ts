@@ -15,6 +15,7 @@ import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { readWorldClock } from '../world/clock.js';
 import type { WorldClockReading } from '../world/clock.js';
+import { settleDueContinuousMovementInTransaction } from '../world/continuous-movement.js';
 import type { CompanyRoutesOptions } from './routes.js';
 import { findOwnedCompanyId, lockCompanyAggregate } from './repository.js';
 import { localCompanyContacts } from './recruitment.js';
@@ -197,6 +198,28 @@ export function registerGuardServiceRoute(
         if (!state) throw new Error('Owned company snapshot is unavailable');
         const now = new Date();
         const clock = await readWorldClock(transaction, worldId, now, true);
+        const partyLocation = state.economy.lifecycle.parties[0]?.location;
+        if (
+          state.encounter.active === null &&
+          (partyLocation?.kind === 'MOVING' ||
+            (partyLocation?.kind === 'TRANSIT' &&
+              BigInt(clock.tick) >= BigInt(partyLocation.arrivalNotBefore)))
+        ) {
+          state = await settleDueContinuousMovementInTransaction(
+            transaction,
+            state,
+            accountId,
+            clock,
+          );
+        }
+        const location = KAMENNY_BROD_GUARD_COURSE.location;
+        const atGuard = state.economy.lifecycle.parties.some(
+          (party) =>
+            party.location.kind === 'AT' &&
+            party.location.siteId === location.siteId &&
+            party.location.areaId === location.areaId,
+        );
+        if (!atGuard) return guardServiceView(state, undefined);
         if (
           state.encounter.active === null &&
           BigInt(clock.tick) > BigInt(state.economy.finance.processedTick)
@@ -212,31 +235,16 @@ export function registerGuardServiceRoute(
           if (!caughtUp) return reply.code(503).send({ error: 'guard service offer unavailable' });
           state = caughtUp;
         }
-        const location = KAMENNY_BROD_GUARD_COURSE.location;
-        const atGuard = state.economy.lifecycle.parties.some(
-          (party) =>
-            party.location.kind === 'AT' &&
-            party.location.siteId === location.siteId &&
-            party.location.areaId === location.areaId,
-        );
-        if (atGuard) state = await observeLocalFieldParty(transaction, state, now);
+        state = await observeLocalFieldParty(transaction, state, now);
         const offerId = guardServiceOfferId(
           worldId,
           companyId,
           state.economy.lifecycle.knowledge.revision,
           clock.tick,
         );
-        const unsafe =
-          atGuard &&
-          (await localSiteHasHostiles(
-            transaction,
-            worldId,
-            KAMENNY_BROD_GUARD_COURSE.location.siteId,
-          ));
+        const unsafe = await localSiteHasHostiles(transaction, worldId, location.siteId);
         const prepared =
-          state.encounter.active === null &&
-          request.params.siteId === KAMENNY_BROD_GUARD_COURSE.location.siteId &&
-          !unsafe
+          state.encounter.active === null && request.params.siteId === location.siteId && !unsafe
             ? prepareGuardServiceOffer({
                 state,
                 worldId,
@@ -245,7 +253,7 @@ export function registerGuardServiceRoute(
                 offerId,
               })
             : { state };
-        return guardServiceView(prepared.state, prepared.offer, unsafe, atGuard);
+        return guardServiceView(prepared.state, prepared.offer, unsafe, true);
       });
       return view === null ? reply.code(403).send({ error: 'company required' }) : view;
     },
