@@ -49,12 +49,13 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it('shows the wage blocker, then sends the refreshed exact offer after settlement', async () => {
+it('explains wages awaiting issue even when payroll has zero overdue payable, then accepts the refreshed offer', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal(
     'crypto',
     Object.assign(Object.create(crypto), { randomUUID: () => 'service-command' }),
   );
+  // The guard response is the same for wages awaiting issue and unallocated wages.
   const blocked = {
     publicRevision: '6',
     local: true,
@@ -86,8 +87,12 @@ it('shows the wage blocker, then sends the refreshed exact offer after settlemen
     );
   });
   expect(container.textContent).toContain('служит Гордею');
-  expect(container.textContent).toContain('Выплатите просроченное жалованье в разделе «Жалованье»');
-  expect(container.textContent).toContain('Его ждут Ратибор');
+  expect(container.textContent).toContain('В списке на выплату — Ратибор');
+  expect(container.textContent).toContain('Проверьте выплаты в разделе «Жалованье»');
+  expect(container.textContent).toContain(
+    'Для выдачи отложенных денег нужен доступ к кошелькам бойцов',
+  );
+  expect(container.textContent).not.toContain('просроченное жалованье');
   expect(container.textContent).not.toContain('Принять службу');
   expect(onCommand).not.toHaveBeenCalled();
   await act(async () => {
@@ -95,7 +100,7 @@ it('shows the wage blocker, then sends the refreshed exact offer after settlemen
       .find((button) => button.textContent === 'Обновить сведения о службе')!
       .click();
   });
-  expect(container.textContent).not.toContain('просроченное жалованье');
+  expect(container.textContent).not.toContain('Осталось выдать жалованье');
   await act(async () => {
     [...container!.querySelectorAll('button')]
       .find((button) => button.textContent === 'Принять службу')!

@@ -85,8 +85,10 @@ export function GuardServicePanel(props: {
           </p>
           {wagesDue && (
             <p className="state-note" role="status">
-              Выплатите просроченное жалованье в разделе «Жалованье». Его ждут{' '}
-              {formatMembers(unpaidWageMemberIds, props.company)}. Затем обновите сведения о службе.
+              Осталось выдать жалованье. В списке на выплату —{' '}
+              {formatMembers(unpaidWageMemberIds, props.company)}. Проверьте выплаты в разделе
+              «Жалованье». Для выдачи отложенных денег нужен доступ к кошелькам бойцов. После
+              выплаты обновите сведения о службе.
             </p>
           )}
           {agreement ? (
