@@ -645,19 +645,6 @@ function parseOrdinaryCompanyCommandV2(
       (payload['mode'] === 'CHAPEL' && Object.hasOwn(payload, 'resourceItemId'))
     )
       return undefined;
-  } else if (value['type'] === 'StartLearning') {
-    if (
-      canonicalJson(Object.keys(payload).sort()) !==
-        canonicalJson(['characterId', 'courseId', 'resourceIds']) ||
-      !isEntityId(payload['courseId']) ||
-      !isEntityId(payload['characterId']) ||
-      !Array.isArray(payload['resourceIds']) ||
-      payload['resourceIds'].length === 0 ||
-      payload['resourceIds'].length > 1000 ||
-      !payload['resourceIds'].every(isEntityId) ||
-      new Set(payload['resourceIds']).size !== payload['resourceIds'].length
-    )
-      return undefined;
   } else if (value['type'] === 'StartRetraining') {
     if (
       canonicalJson(Object.keys(payload).sort()) !==
@@ -666,12 +653,6 @@ function parseOrdinaryCompanyCommandV2(
       !isEntityId(payload['characterId']) ||
       !isEntityId(payload['oldPerkId']) ||
       !isEntityId(payload['newPerkId'])
-    )
-      return undefined;
-  } else if (value['type'] === 'StopLearning') {
-    if (
-      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['taskId']) ||
-      !isEntityId(payload['taskId'])
     )
       return undefined;
   } else if (value['type'] === 'SetAssignment') {

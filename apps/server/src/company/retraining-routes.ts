@@ -7,20 +7,18 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   companySourceKey,
-  isEntityId,
   parseCompanyCommand,
   readSkillProgress,
   skillLevel,
 } from '@warwrit/game-core';
 import type { CompanyRetrainingResponseDto } from '@warwrit/protocol';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
-import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { Transaction } from 'kysely';
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { readWorldClock } from '../world/clock.js';
-import type { CompanyRoutesOptions } from './routes.js';
+import { readExpectedCompanyId, type CompanyRoutesOptions } from './routes.js';
 import {
   findOwnedCompanyId,
   lockCompanyAggregate,
@@ -66,16 +64,6 @@ export function registerCompanyRetrainingRoutes(
     });
     return result === null ? reply.code(403).send({ error: 'company required' }) : result;
   });
-}
-
-function readExpectedCompanyId(rawHeaders: readonly string[]): string | undefined {
-  let expectedCompanyId: string | undefined;
-  for (let index = 0; index < rawHeaders.length; index += 2) {
-    if (rawHeaders[index]?.toLowerCase() !== WORLD_EXPECTED_COMPANY_ID_HEADER) continue;
-    if (expectedCompanyId !== undefined || !isEntityId(rawHeaders[index + 1])) return undefined;
-    expectedCompanyId = rawHeaders[index + 1];
-  }
-  return expectedCompanyId;
 }
 
 async function advanceRetrainingToClock(
