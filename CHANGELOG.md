@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: the ochre W01 swordsman raises his shield in defense,
+  recovers after a swing, and shows two distinct armor-pressure phases.
+  [Battle and gallery](docs/wiki/battlefield-test-maps.md#защита-и-атаки-мечника-w01). LOCAL.
+
 - 2026-11-30 — Added: assemble the painted campaign, company services and battle
   editor in one release candidate. [Launch and verification](docs/engineering/WLC_08_ACCEPTANCE.md#painted-release-candidate--2026-11-30). PUBLISHED (draft PR455).
 

@@ -223,6 +223,22 @@
     "footY": 423,
     "visibleBounds": [4, 4, 507, 425]
   },
+  "W01-sword-shield-armor-pressure-strike": {
+    "width": 668,
+    "height": 633,
+    "bodyHeight": 680,
+    "footX": 321,
+    "footY": 627,
+    "visibleBounds": [4, 4, 660, 625]
+  },
+  "W01-sword-shield-armor-pressure-windup": {
+    "width": 640,
+    "height": 786,
+    "bodyHeight": 680,
+    "footX": 320,
+    "footY": 780,
+    "visibleBounds": [4, 4, 632, 778]
+  },
   "W01-sword-shield-brace": {
     "width": 404,
     "height": 383,
@@ -239,6 +255,14 @@
     "footY": 293,
     "visibleBounds": [4, 4, 875, 291]
   },
+  "W01-sword-shield-guard": {
+    "width": 631,
+    "height": 864,
+    "bodyHeight": 893,
+    "footX": 324,
+    "footY": 860,
+    "visibleBounds": [4, 4, 623, 856]
+  },
   "W01-sword-shield-hit": {
     "width": 333,
     "height": 416,
@@ -254,6 +278,14 @@
     "footX": 160,
     "footY": 492,
     "visibleBounds": [4, 4, 362, 490]
+  },
+  "W01-sword-shield-recover": {
+    "width": 657,
+    "height": 901,
+    "bodyHeight": 893,
+    "footX": 323,
+    "footY": 895,
+    "visibleBounds": [4, 4, 649, 893]
   },
   "W01-sword-shield-stride-a": {
     "width": 420,

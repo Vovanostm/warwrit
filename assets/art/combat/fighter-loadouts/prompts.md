@@ -563,3 +563,53 @@ matching the source illustration's upright figure height.
 | `W04-spear-rally`               | Upright urgent call with mouth open; free hand raised toward an ally and other hand holds the complete spear near-vertical at his side.                                                                         | `exec-176a8132-b940-4a62-afc6-fa860b057f50.png` |
 
 Original generated PNGs remain in `/Users/vovanostm/.codex/generated_images/01a22950-0519-77b2-834e-424471d7b335/` under the matching output IDs. Selected copies are in `sources/` beside `w04-spear-draft.json` for packer review.
+
+## W01 sword-and-shield completion
+
+ImageGen used the existing W01 fighter as the model for all four poses. The
+new drawings use the same three-quarter view, light direction, ochre quilting,
+rust scarf, straight sword and round shield.
+
+### Recovery and guard
+
+- Output: `exec-fbb4258f-2bdf-442c-a12b-2dcf5a5e9375.png`, 1717 × 916, RGBA.
+- Source: `sources/ochre-sword-recover-guard.webp`, lossless conversion.
+- References in input order: [ready](../ink-fighters-2026-10-27/sword.png),
+  [windup](../ink-roster-motion-2026-11-28/windup.png),
+  [strike](../ink-roster-motion-2026-11-28/strike.png) and
+  [evade](../ink-roster-motion-2026-11-28/evade.png).
+
+```text
+Use case: stylized-concept.
+Asset type: original transparent two-pose source sheet for the W01 ochre sword-and-round-shield tactical fighter, used in Warwrit's ordinary Wolf Trail battle.
+Input images: Image 1 `sword.png` is the identity and equipment authority: exact adult face and beard, short dark hair, ochre quilted gambeson, muted rust scarf, brown trousers and boots, one-handed straight sword, round wooden shield. Images 2–4 `windup.png`, `strike.png` and `evade.png` are the approved matching face/clothing, projection, body scale, upper-left lighting and drawing treatment; use them to maintain continuity and action anatomy. Adapt them into the two new poses requested here; do not copy any reference pose unchanged.
+Canvas and layout: one wide landscape PNG, exactly two equal side-by-side cells in left-to-right order: RECOVER, then GUARD. Each cell contains one separate complete full-body figure with both boots, sword, shield and hands entirely inside its own cell, with a clear transparent gutter between cells. No grid lines or cell backgrounds. Keep comparable body height in both cells and enough canvas width for the entire sword and shield.
+Subject: the same adult W01 mercenary in both cells. Preserve the same recognizable face, dark short tousled hair and beard, muted gold-ochre diamond-quilted gambeson with two small dull metal clasps, faded rust-red neck scarf, leather belt, soot-brown trousers, leather cuffs and worn boots. The LEFT forearm holds the same plain round wooden shield with vertical boards, dark weathered metal rim and central boss, no heraldry. The RIGHT hand holds the same practical one-handed straight sword with a simple crossguard and steel blade. Keep the handedness unchanged in both poses; do not add equipment.
+Projection and light: keep the same elevated three-quarter tactical view and upper-left soft light as the references. Face and torso turn toward screen-right / upper-right. Match the reference body proportions, face construction, silhouette, ink contours, flat muted washes and selective broad shadows. Keep line weight and detail density suited to the existing W01 art; no photorealism, smooth CGI, toy-like proportions, excessive quilting noise, dense hatching or decorative microtexture.
+Pose 1, left cell — RECOVER: the swordsman is just completing the follow-through from the supplied strike pose and regaining a balanced ready stance. His forward foot remains planted, the rear foot stabilizes, torso rises from the lunge, and the right sword hand draws the blade back across the waist toward a low forward-ready guard. The left-arm shield returns beside the torso and protects his open side. This is a controlled recovery, not a second attack and not the separate shield-first guard pose in cell 2.
+Pose 2, right cell — GUARD: a visually distinct planted defensive stance, knees flexed and weight centered. Raise and angle the round shield forward to cover the chest and shoulder from the screen-right approach. Keep the right-hand sword close to the right side in a compact ready position, blade angled forward and clear of the shield. Both hands and the shield grip remain anatomically visible and plausible.
+Background: actual transparent alpha outside the two figures. No floor, contact shadow, scene, opponent, projectile, motion streak, text, emblem, watermark, glow, border or duplicate character. Do not crop either figure, any limb, the complete sword blade, shield rim or shield boss. Keep both poses clearly readable when each body is displayed at 192 px tall.
+```
+
+### Armor Pressure
+
+- Output: `exec-98eb07c5-6422-4cd8-be4d-4189c3e4a11a.png`, 1774 × 887, RGBA.
+- Source: `sources/ochre-sword-armor-pressure.webp`, lossless conversion.
+- References in input order: [W01 ready](../ink-fighters-2026-10-27/sword.png),
+  [W01 ordinary windup](../ink-roster-motion-2026-11-28/windup.png),
+  [W10 technique windup](frames/W10-sword-shield-armor-pressure-windup.webp),
+  [W10 technique strike](frames/W10-sword-shield-armor-pressure-strike.webp)
+  and the [graphic-novel character reference](../../styles/references/graphic-novel/character.png).
+  The W10 drawings guided the heavier windup and downward cut.
+
+```text
+Use case: stylized-concept.
+Asset type: one landscape transparent two-pose sprite source sheet for the existing W01 fighter.
+Primary request: Make exactly one 2:1 landscape sheet with two separate full-body W01 poses side by side in a single row. Left is the armor-pressure windup; right is the armor-pressure strike. Use the canonical W01 ochre sword-and-round-shield fighter from Image 1. Preserve his dark short hair and beard, red scarf, ochre quilted coat, trousers, boots, plain round wooden shield with iron rim and boss, and practical short straight one-handed sword. Image 2 is his existing ordinary attack windup, used only for identity, camera, costume and linework continuity. Images 3 and 4 are W10 armor-pressure windup/strike pose references only; use only their clear heavy loading and committed impact readability. Do not copy W10 identity, costume, palette, body proportions, or rendering. Image 5 is the restrained graphic-novel rendering reference only.
+New technique distinction: W01's ordinary windup already holds the sword high over the shoulder and his ordinary strike is a forward horizontal thrust. Make the armor-pressure windup visibly heavier and different: feet planted wider, knees bent, torso rotated and lowered, shield braced across the chest, sword lifted steeply overhead behind the head to load a forceful armor-breaking descending cut. The strike is a committed diagonal downward chop across the front of the body, blade slanting down toward screen-right, shield still guarding the torso. Do not make the strike a horizontal thrust. One hand grips the sword; the other arm holds the shield.
+Projection and light: Match the fixed elevated three-quarter W01 battlefield view, facing screen upper-right, consistent adult scale, and upper-left light. Keep a common head-to-sole stature in both poses and align both boot soles to the same baseline.
+COMPOSITION IS CRITICAL: The actual visible figure plus complete sword, shield and boots may occupy no more than 65% of canvas height. Center each pose within its half of the sheet. Leave at least 15% empty transparent alpha above the highest point and below the lowest boot in each cell, and at least 10% at the outside left/right edges. Leave a broad transparent central gutter of at least 12% of canvas width. The sword tip, shield edge and boot soles must be far inside the canvas, never touching an edge. Do not zoom in.
+Style: Mature restrained graphic-novel ink and matte washes; irregular dark contours, selective hatching and coherent shadow masses; subdued ochre, soot, slate, umber and worn iron with naturally warm skin. Keep the precise W01 costume/equipment identity and no glossy CGI.
+Background: true fully transparent alpha, absolutely empty outside the two figures. No white/gray wash, halo, contact shadow, scene, floor, texture or checkerboard.
+Constraints: Exactly two figures, both the same W01 man and gear; no extra people, props, text, labels, border, divider, logos, watermark, magic, sparks, motion trails, duplicate limbs or altered weapon. Preserve complete sword, shield, hands and feet with broad clear empty transparency between/around both poses. Adapt the pose for W01; do not reproduce any finished reference image as-is.
+```
