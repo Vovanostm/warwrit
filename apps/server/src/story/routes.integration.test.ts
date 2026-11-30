@@ -188,7 +188,9 @@ async function seedOrdinaryDelivery(
   let deliveryBody: Record<string, unknown> | undefined;
   for (const command of [
     { type: 'ACCEPT' as const },
-    ...millWorker.steps.map((step) => ({ type: 'STEP' as const, stepId: step.stepId })),
+    ...millWorker.steps
+      .filter((step) => step.stepId !== 'inspect-yard-at-night')
+      .map((step) => ({ type: 'STEP' as const, stepId: step.stepId })),
   ]) {
     const stepId = command.type === 'STEP' ? command.stepId : undefined;
     const step = stepId ? millWorker.steps.find((entry) => entry.stepId === stepId)! : undefined;

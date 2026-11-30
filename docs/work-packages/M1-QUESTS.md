@@ -54,7 +54,12 @@ handled by its own delivery.
 
 Server and web typechecks pass. The combined unit run found five source
 reconciliation issues, and all 64 cases in the five affected files passed
-after correction. The disposable database run and native quest check are pending.
+after correction. In the first clean PostgreSQL batch 79 of 91 cases passed.
+The herbalist purchase now returns the closure result before calculating food
+settlement, while exact retries still return their saved receipt first.
+The story, ford locking, and migration checks use the current predecessor
+evidence, and the affected cases are due for rerun. The native quest check
+is pending.
 
 ## Current state (checked 2026-11-09)
 

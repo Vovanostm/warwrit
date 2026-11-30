@@ -474,6 +474,19 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
   if (input.request.type === 'EndFieldCamp' && !openCamp)
     return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
 
+  if (
+    input.request.type === 'BuySupplies' &&
+    input.request.payload.goodId === 'MEDICAL_UNIT' &&
+    input.request.payload.siteId === 'bereznyak' &&
+    party?.location.kind === 'AT' &&
+    party.location.siteId === 'bereznyak' &&
+    foulWellHerbalistRemoved(
+      await readFoulWellOutcome(input.transaction, input.worldId),
+      clock.tick,
+    )
+  )
+    return rejectRequest('OUT_OF_STOCK', lifecycle.knowledge.revision);
+
   // A stationary company whose root lags the world clock settles the elapsed food
   // from its own carried stock inside this same command; nothing is invented.
   const food = prepareStationaryFoodFacts(state, clock.tick, input.request.commandId, {
@@ -609,11 +622,6 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       companyId,
       input.accountId,
     );
-    const foulOutcome =
-      input.request.payload.goodId === 'MEDICAL_UNIT'
-        ? await readFoulWellOutcome(input.transaction, input.worldId)
-        : undefined;
-    const herbalistRemoved = foulWellHerbalistRemoved(foulOutcome, clock.tick);
     const purchase = prepareSupplyPurchase(
       { ...timed.next, physical: timed.next.physical },
       parsed.command,
@@ -622,10 +630,9 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         siteId,
         revision: row ? String(row.revision) : '0',
         rations: row?.rations ?? SUPPLY_INITIAL_RATIONS,
-        herbalistMedicalUnits: herbalistRemoved
-          ? 0
-          : (row?.herbalist_medical_units ??
-            (siteId === 'bereznyak' ? HERBALIST_INITIAL_MEDICAL_UNITS : 0)),
+        herbalistMedicalUnits:
+          row?.herbalist_medical_units ??
+          (siteId === 'bereznyak' ? HERBALIST_INITIAL_MEDICAL_UNITS : 0),
         chapelCashQ: row ? String(row.chapel_cash_q) : '0',
         cashQ: row ? String(row.cash_q) : '0',
       },

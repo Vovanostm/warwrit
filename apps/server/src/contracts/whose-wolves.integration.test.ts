@@ -5,6 +5,10 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   COMPANY_SCHEMA_VERSION,
+  ordinaryContractGenesis,
+  ordinaryContractProfile,
+  ordinaryContractTerms,
+  readOrdinaryContractState,
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, ContractPlace } from '@warwrit/game-core';
@@ -16,6 +20,7 @@ import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
 import { createDatabase } from '../db/database.js';
 import { PAINTED_GAME_WORLD_ID } from '../world/map-context.js';
+import { ensureFirstHuntGenesis } from './first-hunt-runtime.js';
 
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 const database = connectionString === undefined ? undefined : createDatabase(connectionString);
@@ -234,7 +239,7 @@ afterAll(async () => {
 
 describe('whose-wolves ordinary issuer refusal (isolated PostgreSQL)', () => {
   it.skipIf(database === undefined)(
-    'does not hold shared hunt rows while its company snapshot is blocked',
+    'does not hold shared hunt rows while a due ford observation waits on the company',
     async () => {
       if (!database) throw new Error('company test database missing');
       const worldId = randomUUID();
@@ -248,18 +253,42 @@ describe('whose-wolves ordinary issuer refusal (isolated PostgreSQL)', () => {
         companyId,
         accountId,
         sessionToken,
-        state: aggregateAt(worldId, companyId, 'ww-lock-order', issuer),
+        state: aggregateAt(worldId, companyId, 'ww-lock-order', {
+          siteId: 'kamenny-brod',
+          areaId: 'kamenny-brod-market',
+        }),
         issuer: `whose-wolves-lock-order-${accountId}`,
         subject: accountId,
       });
 
-      // Create the normal board genesis rows before the lock interleaving.
-      await ordinaryBoard(app, sessionToken);
+      // Only the write for a due, local observation waits for the company snapshot.
+      await ensureFirstHuntGenesis(database, worldId);
+      const profile = ordinaryContractProfile('ci.m1.empty-watch-record.01')!;
+      const sourceEventId = 'empty-watch-terminal-proof-destroyed';
+      const result = readOrdinaryContractState(profile, {
+        ...ordinaryContractGenesis(profile),
+        revision: '8',
+        ownerCompanyId: companyId,
+        acceptedTerms: ordinaryContractTerms(profile),
+        facts: [{ slotId: 'empty-watch-proof-destroyed', companyId, sourceEventId, atTick: '0' }],
+        outcome: { kind: 'SUCCESS', companyId, sourceEventId, atTick: '0' },
+      });
       await database
-        .selectFrom('world_hunt_states')
-        .select('instance_id')
+        .insertInto('ordinary_contracts')
+        .values({
+          world_id: worldId,
+          instance_id: profile.instanceId,
+          profile_id: profile.definitionId,
+          revision: result.revision,
+          wallet_id: profile.walletId,
+          wallet_q: profile.genesisWalletQ,
+          state: result,
+        })
+        .execute();
+      await database
+        .updateTable('world_campaign_clocks')
+        .set({ starting_tick: '3000' })
         .where('world_id', '=', worldId)
-        .where('instance_id', '=', 'ci.m1.mill-beast.01')
         .executeTakeFirstOrThrow();
 
       let releaseSnapshot!: () => void;
@@ -323,7 +352,11 @@ describe('whose-wolves ordinary issuer refusal (isolated PostgreSQL)', () => {
         await snapshotHolder;
         await boardSettled;
       }
-      await boardRequest;
+      const completedBoard = await boardRequest;
+      expect(
+        completedBoard.contracts.find(({ instanceId }) => instanceId === profile.instanceId)
+          ?.revision,
+      ).toBe('9');
     },
   );
 

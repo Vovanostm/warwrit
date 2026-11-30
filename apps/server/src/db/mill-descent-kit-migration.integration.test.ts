@@ -17,11 +17,20 @@ describe('mill descent kit stock migration rollback', () => {
       if (!client) throw new Error('migration test database missing');
       await client.connect();
 
+      expect((await runMigrations(client, 'down')).applied).toEqual([
+        '0032_whose_wolves_quest_state',
+      ]);
       expect((await runMigrations(client, 'down')).applied).toEqual(['0031_mill_descent_kits']);
       expect(
         (await client.query("select to_regclass('public.mill_descent_kit_stock') as name")).rows,
       ).toEqual([{ name: null }]);
-      expect((await runMigrations(client, 'up')).applied).toEqual(['0031_mill_descent_kits']);
+      expect((await runMigrations(client, 'up')).applied).toEqual([
+        '0031_mill_descent_kits',
+        '0032_whose_wolves_quest_state',
+      ]);
+      expect((await runMigrations(client, 'down')).applied).toEqual([
+        '0032_whose_wolves_quest_state',
+      ]);
 
       await client.query(
         `insert into mill_descent_kit_stock (world_id, revision, quantity, price_q, cash_q)
