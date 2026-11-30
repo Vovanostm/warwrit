@@ -34,6 +34,28 @@ NOT_MEASURED.
 [Battlefield specification](../wiki/battlefield-test-maps.md) ·
 [Outcome ownership](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/m1-next/08-battle-outcomes.md)
 
+## Pick a retreat cell from battle orders — 2026-11-30
+
+On an owned turn in an ordinary hunt, find the company’s retreat cells in
+the order dock. Select a reachable cell there or on the battlefield. The
+selected exit stays highlighted and the Move order shows its quoted action
+and stamina cost. Select another reachable exit to compare the cost, or
+leave the destination unconfirmed. An unreachable exit remains visible.
+
+Select Move to issue the order. If the server changes the turn or no longer
+quotes the move, use the newly available choices when control returns.
+After the fighter reaches an authorized exit, select Retreat to withdraw.
+The two accepted orders save movement and withdrawal through the existing
+campaign battle path.
+
+The mounted campaign panel regression picked between two quoted exits,
+showed their distinct costs, and left an unreachable exit disabled. A stale
+or foreign quote offered no exit choices. Choosing a cell sent no order.
+The explicit Move used the fresh revision and selected exit. A subsequent
+public position and matching grant restored control for the same fighter,
+and the explicit Retreat used that new revision. Eight focused web tests
+passed. Native browser acceptance belongs to the separate ordinary pilot.
+
 ## Owned withdrawal from the Wolf Trail — 2026-11-30
 
 On an owned turn, move a fighter to a marked retreat hex on the company side

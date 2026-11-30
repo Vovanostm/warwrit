@@ -204,6 +204,101 @@ describe('EncounterPanel command recovery', () => {
     expect(sessionStorage.getItem(storageKey)).toBeNull();
   });
 
+  it('previews a reachable retreat cell before either explicit battle order', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    const sender = vi.fn(async (command: EncounterCommandDto) => response(command));
+    const reachable = { q: -3, r: 0 };
+    const alternative = { q: -3, r: 1 };
+    const unreachable = { q: -3, r: 2 };
+    const tactical = {
+      activationId: 'activation-a',
+      actorId: 'fighter-a',
+      actionPoints: 4,
+      stamina: 80,
+      moves: [
+        { to: { q: 1, r: 0 }, actionPointCost: 1, staminaCost: 3 },
+        { to: reachable, actionPointCost: 3, staminaCost: 9 },
+        { to: alternative, actionPointCost: 2, staminaCost: 6 },
+      ].map((move) => ({ ...move, path: [move.to], fireDamage: 0, reactionCount: 0 })),
+      attacks: [],
+      retreatHexes: [reachable, alternative, unreachable],
+    };
+    const tacticalGrant = { ...grant, tactical };
+    const button = (label: string) =>
+      container!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    const exit = () => button('Клетка отхода (-3, 0)');
+    const other = () => button('Клетка отхода (-3, 1)');
+    const move = () => button('Переместиться');
+    const retreat = () => button('Отступить');
+
+    await connectCurrentPanel(sender, projection, tacticalGrant);
+    expect(exit().getAttribute('aria-pressed')).toBe('false');
+    expect(button('Клетка отхода (-3, 2)').disabled).toBe(true);
+    await act(async () => button('Клетка отхода (-3, 2)').click());
+    await act(async () => other().click());
+    expect(other().getAttribute('aria-pressed')).toBe('true');
+    expect(
+      move().closest('.battle-command')?.querySelector('[aria-label="2 ОД · 6 сил"]'),
+    ).not.toBeNull();
+    await act(async () => exit().click());
+    expect(exit().getAttribute('aria-pressed')).toBe('true');
+    expect(other().getAttribute('aria-pressed')).toBe('false');
+    expect(move().title).toBe('Клетка отхода (-3, 0)');
+    expect(
+      move().closest('.battle-command')?.querySelector('[aria-label="3 ОД · 9 сил"]'),
+    ).not.toBeNull();
+    expect(retreat().disabled).toBe(true);
+    expect(sender).not.toHaveBeenCalled();
+
+    const next = { ...projection, revision: projection.revision + 1 };
+    await connectCurrentPanel(sender, next, tacticalGrant);
+    expect(exit()).toBeNull();
+    expect(move()).toBeNull();
+    await connectCurrentPanel(sender, next, {
+      ...tacticalGrant,
+      revision: next.revision,
+      tactical: { ...tactical, actorId: 'another-fighter' },
+    });
+    expect(exit()).toBeNull();
+    expect(sender).not.toHaveBeenCalled();
+
+    const current = { ...tacticalGrant, revision: next.revision };
+    await connectCurrentPanel(sender, next, current);
+    await act(async () => exit().click());
+    expect(sender).not.toHaveBeenCalled();
+    await act(async () => move().click());
+    expect(sender).toHaveBeenCalledTimes(1);
+    expect(sender.mock.calls[0]?.[0]).toMatchObject({
+      expectedRevision: next.revision,
+      actorId: 'fighter-a',
+      intent: { type: 'move', to: reachable },
+    });
+    const arrived = {
+      ...next,
+      revision: next.revision + 1,
+      units: [{ ...next.units[0]!, ...reachable }],
+    };
+    await connectCurrentPanel(sender, arrived, {
+      ...current,
+      revision: arrived.revision,
+      tactical: { ...tactical, moves: [] },
+    });
+    expect(retreat().disabled).toBe(false);
+    expect(sender).toHaveBeenCalledTimes(1);
+    await act(async () => retreat().click());
+    expect(sender).toHaveBeenCalledTimes(2);
+    expect(sender.mock.calls[1]?.[0]).toMatchObject({
+      expectedRevision: arrived.revision,
+      intent: { type: 'retreat' },
+    });
+  });
+
   it('requires a current owned retreat cell before sending retreat, independently of capability', async () => {
     (
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -233,7 +328,7 @@ describe('EncounterPanel command recovery', () => {
     await connectCurrentPanel(sender, projection, tacticalGrant);
     const retreat = () => container!.querySelector<HTMLButtonElement>('[aria-label="Отступить"]')!;
     expect(retreat().disabled).toBe(true);
-    expect(container.textContent).toContain('Клетки отхода вашей стороны');
+    expect(container.querySelector('[aria-label="Клетки отхода вашей стороны"]')).not.toBeNull();
     expect(container.textContent).toContain('(-3, 0)');
     await act(async () => retreat().click());
     expect(sender).not.toHaveBeenCalled();

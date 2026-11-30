@@ -441,11 +441,17 @@
   margin: 1px 0 0;
   gap: 4px;
 }
-.battle-view .battle-secondary-actions .battle-control {
+.battle-view :is(.battle-secondary-actions, .battle-retreat-choices) .battle-control {
   min-height: 20px;
   min-width: 0;
   padding: 1px 4px;
   font-size: var(--hud-small);
+}
+.battle-view .battle-retreat-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 .battle-view .battle-feedback-row {
   padding: 0;

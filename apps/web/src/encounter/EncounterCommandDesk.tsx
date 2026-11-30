@@ -1,4 +1,4 @@
-import type { EncounterCommandDto } from '@warwrit/protocol';
+import type { CombatLabHex, EncounterCommandDto } from '@warwrit/protocol';
 import { BattleCost } from '../combat-lab/BattleCost.js';
 import { CombatIcon, type CombatIconName } from '../combat-lab/CombatIcon.js';
 
@@ -32,6 +32,7 @@ export function EncounterCommandDesk({
   waitAllowed,
   retreatAllowed,
   retreatRequirement,
+  retreatChoices,
   autoplayAllowed,
   fleeAllowed,
   surrenderAllowed,
@@ -51,6 +52,10 @@ export function EncounterCommandDesk({
   readonly waitAllowed: boolean;
   readonly retreatAllowed: boolean;
   readonly retreatRequirement?: string;
+  readonly retreatChoices?: {
+    readonly cells: readonly (CombatLabHex & { readonly reachable: boolean })[];
+    readonly onSelect: (hex: CombatLabHex) => void;
+  };
   readonly autoplayAllowed: boolean;
   readonly fleeAllowed: boolean;
   readonly surrenderAllowed: boolean;
@@ -109,11 +114,35 @@ export function EncounterCommandDesk({
           ))}
         </div>
       </div>
-      {messages.length > 0 && (
-        <div className="battle-feedback-row" role="status">
+      {(messages.length > 0 || retreatChoices) && (
+        <div className="battle-feedback-row" role={retreatChoices ? undefined : 'status'}>
           {messages.map((message) => (
-            <p key={message}>{message}</p>
+            <p key={message} role={retreatChoices ? 'status' : undefined}>
+              {message}
+            </p>
           ))}
+          {retreatChoices && (
+            <div
+              className="battle-retreat-choices"
+              role="group"
+              aria-label="Клетки отхода вашей стороны"
+            >
+              <span aria-hidden="true">Клетки отхода</span>
+              {retreatChoices.cells.map(({ q, r, reachable }) => (
+                <button
+                  key={`${q},${r}`}
+                  className="battle-control"
+                  type="button"
+                  aria-label={`Клетка отхода (${q}, ${r})`}
+                  aria-pressed={destination?.q === q && destination.r === r}
+                  disabled={busy || !reachable}
+                  onClick={() => retreatChoices.onSelect({ q, r })}
+                >
+                  ({q}, {r})
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </section>
