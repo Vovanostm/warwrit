@@ -5,6 +5,35 @@ Owner assignment, 2026-11-08, P0; dependencies WLC-02–07. Writer/coordinator:
 isolated QA, documentation, GitHub PR and Airtable synchronization authorized.
 Merge, deployment, auto-merge and paid provisioning are not authorized.
 
+## Painted release candidate — 2026-11-30
+
+The candidate brings the ordinary quest route, illustrated dialogue and proof,
+company progression and the painted battle editor into one launch target.
+Use the ordinary campaign login for player acceptance. The editor remains
+available from its existing Playground entry.
+
+### Additional company controls
+
+- Guard duty. Visit the guardhouse in Kamenny Brod and open Company to inspect
+  Gordey's offer. Accept the available group, amend it deliberately when eligible
+  members change, or end the agreement. Food, lodging and wage coverage follow
+  time actually served. An unsafe site, outdated terms or unavailable funding
+  leaves the company free to refresh and try again after resolving the cause.
+- Deceased wages. Bring a company with an observed death and unpaid earned
+  wages to Kamenny Brod. Read the debt in Company and confirm payment to the
+  fighter's kin from the company purse. An inaccessible purse or insufficient
+  funds leaves the claim unpaid. The confirmed payment removes the debt and
+  deducts the exact amount from the purse.
+- Sword specialization. When an active member reaches the observed Sword 25
+  milestone, open Company and choose either accuracy or initiative. The choice
+  persists and the existing retraining service governs subsequent changes.
+
+For a lost reply, retry the original scoped request. Reopening Company reads the
+saved agreement, remaining debt and specialization. The quickest observable
+check uses a company in Kamenny Brod: open the guardhouse, open Company, and read
+the current guard duty offer. Existing policy comes from the N06 guard and
+learning decisions and the N04 payee decision recorded at `1dfa0c96`.
+
 ## Campaign integration candidate — 2026-11-30
 
 The player signs in through the ordinary game, starts or reopens a company,
