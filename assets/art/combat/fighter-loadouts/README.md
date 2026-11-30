@@ -2,8 +2,8 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Ninety-one source sheets provide 336 ready and action frames. The packer's
-`--check` passed for all 336 frames, and every source file is referenced by the
+One hundred one source sheets provide 347 ready and action frames. The packer's
+`--check` passed for all 347 frames, and every source file is referenced by the
 manifest. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. She has drawn strides and falls with both the bow and the sword and shield. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, a defensive stance, hit and dodge reactions, and a fall. She keeps her portrait with a sword and shield, spear, hand axe, greatsword, or bare fists. The additional sheets include armor strikes with all three compatible kits, a long thrust, a shield brace and rally poses with each armed kit. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
@@ -11,6 +11,27 @@ Dedicated sheets add preparation, contact or release, and recovery to the axe an
 The [ginger archer](../ink-roster-2026-10-27/bow-youth.png) has a second loadout, with a spear stance, a short thrust, a separate long thrust and a rally pose. The bow keeps its original portrait and gains aimed-shot, rally, stride and fall frames. The green-coat mercenary uses the sword-and-shield stance for her portrait with both loadouts. Her sword has separate brace, armor strike and rally poses. The spear has its own long thrust and rally poses. Both weapons have drawn movement, guard, hit and dodge reactions and a fall. Normal defense uses the `guard` pose. Shield Brace still uses `brace`. The ginger archer now has those same motion phases with both weapons, plus a separate preparation pose for the long thrust.
 
 The axe-and-shield veteran has her own portrait and thirteen frames for stance, attack, defense, movement, collapse, reactions, rally and the armor strike. Her hand axe and round shield remain visible throughout. [References and prompts](prompts.md#ginger-archer-reactions-and-axe-and-shield-veteran).
+
+## W09 halberd and W10 commander
+
+W09's nine new halberd drawings add two steps, a settled fall, guard, hit, evade,
+rally and both phases of the dedicated reach-thrust. Their source-pixel body
+heights were measured from helmet top to boot sole with the halberd excluded;
+compressed poses use the 1053 px mean of the six upright drawings. The
+[normalized W09 comparison](previews/w09-spear-contact-192px.png)
+includes its approved ready and older windup frames.
+
+W10 gains an upright sword-and-shield guard and a dedicated armor-pressure
+windup. The guard differs from ready and shield brace; the windup loads into the
+existing armor-pressure strike. The source measures 583 px and 585 px head to
+sole, using a shared 584 px body height to preserve runtime scale against the
+existing 474 px frames. The [normalized W10 comparison](previews/w10-sword-shield-contact-192px.png)
+includes ready, brace and the existing strike. Source prompts and adaptation
+notes are in [W09 provenance](w09-spear-prompts.md) and [W10 prompts](prompts.md#w10-commander-guard-and-armor-pressure-windup).
+
+The packer validates 347 frames from 101 sheets. The current art queue contains
+37 incomplete fighter/weapon pairs and 332 missing frame IDs; W09 spear and W10
+sword-and-shield no longer appear as incomplete kits.
 
 ## Prepare the next sheet
 
@@ -104,10 +125,10 @@ recovery, strides, fall, guard, hit and evade. The gallery includes its
 remaining gaps in the shared queue. Use this roster-wide list to choose later
 art batches.
 
-The current export contains 39 incomplete fighter/weapon pairs and 343 unique
+The current export contains 37 incomplete fighter/weapon pairs and 332 unique
 missing frame IDs, with no empty groups. It omits completed W02-raider,
 W03-great-weapon, W04-spear, W15 axe/bow, W06-raider, W07-great-weapon and
-W08-fists kits. The W01/great-weapon `--plan-poses` example still resolves an
+W08-fists, W09-spear and W10-sword-shield kits. The W01/great-weapon `--plan-poses` example still resolves an
 existing packed reference and retains the exact queued IDs in its grid plans.
 
 To plan a batch from that export, pass its fighter/weapon IDs to the packer:

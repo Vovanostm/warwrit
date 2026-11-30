@@ -399,6 +399,12 @@ full fighter and weapon in frame, with transparent backgrounds and no injury.
 The rows above identify the generated sheets used for packing.
 
 
+## W10 commander, guard and armor-pressure windup — 2026-11-30
+
+ImageGen output `exec-29a33e27-d6a2-4ea4-b9b1-35e3147ad570`; the full 1536×1024 transparent source is preserved as `sources/commander-sword-defense-techniques.png`. The reviewed crop previews are x=0–512 and x=512–1024, y=0–640; the packer uses those full source columns through y=1024 and trims transparent space. The other source column remains unused. Identity references are the W10 ready, brace and armor-pressure strike frames plus the W10 roster sprite; `graphic-novel/character.png` supplies style only.
+
+The adapted poses keep W10's same commander, quilted gambeson, steel shoulders, sword and round shield. The guard turns the shield toward the threat and raises the sword across the chest, distinct from both the relaxed ready pose and crouched brace. The armor-pressure preparation draws the sword high behind the shoulder, before contact, while keeping the shield close; it leads into the existing dedicated strike. The two bodies measure 583 and 585 source pixels from head top to boot sole; the shared draft uses 584 px. The [normalized comparison](previews/w10-sword-shield-contact-192px.png) places them beside existing ready, brace and armor-pressure strike frames at 192 px body height. The [full generation prompt and crop provenance](w10-sword-shield-prompts.md) preserves the exact request and reference set.
+
 ## W02 raider source prompts
 
 ## Strides — ImageGen `exec-1b996006-302d-4e60-8683-85e6c200af89`

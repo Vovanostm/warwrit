@@ -9,12 +9,17 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W09 gains nine halberd
+  motion and technique poses, and W10 gains a distinct guard and armor-pressure
+  preparation. Runtime scale was checked against each kit's existing frames;
+  the packer verifies 347 frames from 101 sheets. [Player path and limits](docs/wiki/battlefield-test-maps.md#алебарда-w09-и-меч-со-щитом-w10). PUBLISHED (PR445).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W02, W03 and W04 now have dedicated strides, falls, reactions, defensive poses, rallies and their missing technique phases. The 27 drawings complete the current 336-frame source set. [Player path and checks](docs/wiki/battlefield-test-maps.md). PUBLISHED (PR445).
+
 - 2026-11-30 — Fixed: the Empty Watch journal names Прокоп's delayed
   disclosure «Старый брод у ив». [Pilot](docs/work-packages/M1-QUESTS.md#empty-watch-in-the-painted-campaign). PUBLISHED (draft PR453).
 
 - 2026-11-30 — Fixed: battle control waits for the matching public revision, the painted dock has room for secondary orders, and an occupied hunt explains when helper entry has closed. [Campaign control checks](docs/engineering/WLC_08_ACCEPTANCE.md#control-of-an-admitted-company). PUBLISHED (PR452).
-
-- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W02, W03 and W04 now have dedicated strides, falls, reactions, defensive poses, rallies and their missing technique phases. The 27 drawings complete the current 336-frame source set. [Player path and checks](docs/wiki/battlefield-test-maps.md). LOCAL.
 
 - 2026-11-30 — Fixed: the painted HUD names parties and gate owners in Russian
   and shows the visible turn range when initiative overflows. [Battle HUD](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#readable-party-gate-and-initiative-labels). PUBLISHED (PR451).

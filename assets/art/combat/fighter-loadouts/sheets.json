@@ -516,5 +516,36 @@
   },
   "W04-spear-rally.png": {
     "W04-spear-rally": [[0, 0, 1145, 1374], [538, 1333], 1041]
+  },
+  "W09-spear-evade.png": {
+    "W09-spear-evade": [[0, 0, 1536, 1024], [722, 968], 1053]
+  },
+  "W09-spear-fall.png": {
+    "W09-spear-fall": [[0, 0, 1536, 1024], [620, 840], 1053]
+  },
+  "W09-spear-guard.png": {
+    "W09-spear-guard": [[0, 0, 1199, 1312], [518, 1234], 1087]
+  },
+  "W09-spear-hit.png": {
+    "W09-spear-hit": [[0, 0, 1145, 1374], [212, 1337], 1095]
+  },
+  "W09-spear-rally.png": {
+    "W09-spear-rally": [[0, 0, 1024, 1536], [512, 1496], 1174]
+  },
+  "W09-spear-reach-thrust-strike.png": {
+    "W09-spear-reach-thrust-strike": [[0, 0, 1536, 1024], [460, 968], 1053]
+  },
+  "W09-spear-reach-thrust-windup.png": {
+    "W09-spear-reach-thrust-windup": [[0, 0, 1194, 1317], [182, 1230], 1051]
+  },
+  "W09-spear-stride-a.png": {
+    "W09-spear-stride-a": [[0, 0, 1145, 1374], [473, 1221], 951]
+  },
+  "W09-spear-stride-b.png": {
+    "W09-spear-stride-b": [[0, 0, 1145, 1374], [466, 1225], 958]
+  },
+  "commander-sword-defense-techniques.png": {
+    "W10-sword-shield-guard": [[0, 0, 512, 1024], [259, 593], 584],
+    "W10-sword-shield-armor-pressure-windup": [[512, 0, 1024, 1024], [752, 591], 584]
   }
 }
