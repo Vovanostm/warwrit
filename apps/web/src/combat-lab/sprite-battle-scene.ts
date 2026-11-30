@@ -719,10 +719,19 @@ export async function mountSpriteBattleScene(
       candidate && spriteSources.has(candidate.url) && texture(candidate.url, true).isReady()
         ? candidate
         : undefined;
-    const action = pose?.drawing
-      ? (readyAction(actionLoadoutArt(skin, stance.weapon, pose.drawing, pose.technique)) ??
-        (pose.technique && readyAction(actionLoadoutArt(skin, stance.weapon, pose.drawing))))
-      : undefined;
+    const ordinary = pose?.drawing && actionLoadoutArt(skin, stance.weapon, pose.drawing);
+    const requested =
+      pose?.drawing &&
+      pose.technique &&
+      actionLoadoutArt(skin, stance.weapon, pose.drawing, pose.technique);
+    const dedicated = requested !== ordinary ? readyAction(requested) : undefined;
+    const ordinaryReady = readyAction(ordinary);
+    const techniquePhase = pose?.technique && pose.drawing !== 'recover';
+    const fallback =
+      pose?.fallback && !dedicated && (techniquePhase || !ordinaryReady)
+        ? pose.fallback
+        : undefined;
+    const action = dedicated ?? (fallback && techniquePhase ? undefined : ordinaryReady);
     const art = action ?? stance.art;
     const geometry = action ? spriteGeometry(action, fighterScale) : stance.geometry;
     if (mesh.metadata.combatSpriteUrl !== art.url) {
@@ -730,15 +739,16 @@ export async function mountSpriteBattleScene(
       material.diffuseTexture = texture(art.url, true);
       unitOutlineTextures.set(id, outlinesFor(art));
     }
-    const foot = pose?.foot ?? stance.foot;
+    const foot = fallback?.foot ?? pose?.foot ?? stance.foot;
     const visible = stance.standing || (pose !== undefined && pose.opacity !== 0);
     if (pose?.face) unitFacings.set(id, pose.face);
     const face = unitFacings.get(id) ?? stance.nativeFace;
     const mirror = face * (art.facing === 'LEFT' ? -1 : 1);
-    const tilt = action ? 0 : (pose?.tilt ?? 0);
-    const pivotX = -geometry.anchorX * mirror;
-    const offsetX = pivotX * Math.cos(tilt) - geometry.footY * Math.sin(tilt);
-    const lift = action ? 0 : (pose?.lift ?? 0);
+    const tilt = action ? 0 : fallback ? -fallback.lean * face : (pose?.tilt ?? 0);
+    const support = (fallback?.support ?? 0) * face * fighterScale;
+    const pivotX = -geometry.anchorX * mirror - support;
+    const offsetX = support + pivotX * Math.cos(tilt) - geometry.footY * Math.sin(tilt);
+    const lift = action ? 0 : fallback ? (fallback.lift ?? 0) * fighterScale : (pose?.lift ?? 0);
     const offsetUp = pivotX * Math.sin(tilt) + geometry.footY * Math.cos(tilt) + lift;
     const rotationX = CAMERA_ELEVATION - (stance.incapacitated ? Math.PI / 2 : 0);
     mesh.rotation.set(rotationX, 0, tilt);

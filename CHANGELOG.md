@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Changed: when a battle action lacks a dedicated drawing, the fighter's own stance shows the weapon or technique motion. [Motion and gallery checks](docs/wiki/battlefield-test-maps.md#движения-без-отдельных-рисунков). PUBLISHED (PR454).
+
 - 2026-11-30 — Added: the painted Combat Lab can save and replay a 36-fighter,
   three-side scenario with its parties, atlas terrain and named exits. [Editor journey](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#painted-campaign-editor-integration--2026-11-30). PUBLISHED (PR451).
 
