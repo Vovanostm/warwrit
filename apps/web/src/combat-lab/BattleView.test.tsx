@@ -4,6 +4,7 @@ import type { CombatLabView } from '@warwrit/protocol';
 import { BattleView } from './BattleView.js';
 import { BattleHeading } from './BattleHeading.js';
 import { UnitCard } from './BattleUnitCard.js';
+import { battlefieldGateLabels } from './battle-hud-format.js';
 import { fromCombatLabView } from './battle-presentation.js';
 
 const view: CombatLabView = {
@@ -145,6 +146,50 @@ it('labels control by the permitted fighters rather than an allied side id', () 
   expect(card).not.toContain('Ход противника');
   expect(heading).toContain('Под вашим управлением: 1');
   expect(heading).toContain('остальные участники: 1');
+});
+
+it('labels the active fighter’s party by its order within its side', () => {
+  const base = fromCombatLabView(view);
+  const actor = { ...base.units[0]!, partyId: 'player-party-b' };
+  const battle = {
+    ...base,
+    sides: [{ id: 'human' }, { id: 'middle' }, { id: 'south' }],
+    parties: [
+      { id: 'player-party-a', sideId: 'human', kind: 'player' as const },
+      { id: 'middle-party', sideId: 'middle', kind: 'npc' as const },
+      { id: 'player-party-b', sideId: 'human', kind: 'player' as const },
+    ],
+  };
+  const html = renderToStaticMarkup(<UnitCard unit={actor} actor view={battle} />);
+  expect(html).toContain('Сторона 1 · Отряд 2');
+  expect(html).not.toContain('player-party-b');
+});
+
+it('labels named gates from actual retreat cells in a three-side battle', () => {
+  const base = fromCombatLabView(view);
+  const fieldExits = {
+    human: {
+      name: 'Мостки перевозчика',
+      hexes: [
+        { q: 0, r: 5 },
+        { q: 0, r: 6 },
+      ],
+    },
+    opponent: { name: 'Тропа в камышах', hexes: [{ q: 14, r: 5 }] },
+  };
+  const gates = battlefieldGateLabels({
+    ...base,
+    fieldExits,
+    sides: [
+      { id: 'human', retreatHexes: [{ q: 7, r: 5 }] },
+      { id: 'middle', retreatHexes: [{ q: 0, r: 6 }] },
+      { id: 'south', retreatHexes: [{ q: 14, r: 4 }] },
+    ],
+  });
+  expect(gates.map(({ label }) => label)).toEqual([
+    'Сторона 2 · Мостки перевозчика',
+    'Тропа в камышах',
+  ]);
 });
 
 it('shows the approved command desk from observed resources and server attack previews', () => {

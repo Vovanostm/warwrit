@@ -10,16 +10,19 @@ requests.
 ## Unreleased
 
 - 2026-11-30 — Fixed: the Empty Watch journal names Прокоп's delayed
-  disclosure «Старый брод у ив». [Pilot](docs/work-packages/M1-QUESTS.md#empty-watch-in-the-painted-campaign). LOCAL.
+  disclosure «Старый брод у ив». [Pilot](docs/work-packages/M1-QUESTS.md#empty-watch-in-the-painted-campaign). PUBLISHED (draft PR453).
 
 - 2026-11-30 — Added: connect ordinary quests, their delayed outcomes and the
-  return report to the painted campaign. [Quest journey](docs/work-packages/M1-QUESTS.md#painted-campaign-quest-path--2026-11-30). LOCAL.
+  return report to the painted campaign. [Quest journey](docs/work-packages/M1-QUESTS.md#painted-campaign-quest-path--2026-11-30). PUBLISHED (draft PR453).
 
 - 2026-11-30 — Changed: ordinary hunts use V6 for new encounters and retain
   party control, saved proof and gear consequences. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#painted-campaign-bridge--2026-11-30). LOCAL.
 
+- 2026-11-30 — Fixed: the painted HUD names parties and gate owners in Russian
+  and shows the visible turn range when initiative overflows. [Battle HUD](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#readable-party-gate-and-initiative-labels). PUBLISHED (PR451).
+
 - 2026-11-30 — Added: the painted Combat Lab can save and replay a 36-fighter,
-  three-side scenario with its parties, atlas terrain and named exits. [Editor journey](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#painted-campaign-editor-integration--2026-11-30). LOCAL.
+  three-side scenario with its parties, atlas terrain and named exits. [Editor journey](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#painted-campaign-editor-integration--2026-11-30). PUBLISHED (PR451).
 
 - 2026-11-30 — Fixed: battle recovery appears above the map, and a company whose run ended can read its hunt journal without being offered a rematch. [Recovery and saved loss](docs/engineering/WLC_08_ACCEPTANCE.md#battle-recovery-and-the-saved-loss). PUBLISHED (PR452).
 

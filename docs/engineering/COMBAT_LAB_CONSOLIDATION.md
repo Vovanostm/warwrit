@@ -49,7 +49,9 @@ fighters per side, all exits, the normal painted controls, and a command or AI
 step followed by reload. The source for the compatible engine and editor is
 `1dfa0c96`; the painted integration starts at `ea667bb2`.
 
-Source checkpoint `79ead806` is LOCAL. Game-core, protocol, web and server
+The editor is PUBLISHED in [PR 451](https://github.com/Vovanostm/warwrit/pull/451)
+above the campaign integration. The original browser checkpoint was `79ead806`.
+Game-core, protocol, web and server
 typechecks passed. Focused tests passed across 27 files (265 engine, server and
 web cases plus the two updated painted-vitals geometry cases).
 
@@ -58,8 +60,38 @@ separately migrated throwaway databases. The 36-fighter case preserved four
 parties, three retreat areas, named gates, terrain and an illustrated obstacle.
 It also verified v6 command previews, owner isolation, 130 accepted commands,
 an exact retry and matching replay. The existing two-side case still exercises
-blocked-move refusal and the one-AP move plus three-AP bow shot. Native browser
-evidence is pending. Capacity and frame time are NOT_MEASURED.
+blocked-move refusal and the one-AP move plus three-AP bow shot.
+
+In Chrome at 1440 × 900, an allowlisted designer opened the 36-fighter preset,
+applied «Брёвна через топь» from the atlas, saved and validated. The scenario
+export, export after reopening the imported draft, and export after rejecting
+malformed JSON match byte for byte. The scenario retained 12 fighters per side,
+four parties, 165 tiles, three illustrated obstacles and retreat areas of
+2, 11 and 2 cells. Both «Мостки перевозчика» and «Тропа в камышах» appeared
+on the painted field beside the three distinguishable sides and fighter art.
+
+The editor's map grid now shows the full coordinates and a side number for
+each occupied cell. Accessible cell names include each fighter and side ID.
+The corrected grid was checked in Chrome at the same viewport. Five focused
+setup cases and the web typecheck passed again after this fix. The browser
+stand and its disposable database were stopped. Local captures are
+`output/multiside-hud-overview.png` and `output/multiside-grid-after-patch.png`.
+Capacity and frame time are NOT_MEASURED.
+
+### Readable party, gate and initiative labels
+
+In the three-side battle, the active fighter's card names the side and numbers
+the party in its authored order. A gate shows which sides can retreat through
+it under the saved setup. If no side can use a named landmark as a retreat
+cell, the field shows its name alone. Scenario JSON and the technical editor
+retain the exact identities. When the initiative queue overflows, the round
+marker shows which turns are visible and the total. The range follows both
+scroll buttons and disappears when all turns fit.
+
+The focused HUD tests checked the actor label, a gate whose saved owner
+differs from its flank, an unused gate, and a mounted queue with 36 and 10
+entries. The web typecheck passed. A new live browser capture was NOT_RUN.
+The earlier native saved-scenario and field captures above are retained.
 
 ## Developer journey
 

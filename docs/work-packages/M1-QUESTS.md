@@ -73,7 +73,8 @@ QA clock for 100 ticks during travel and 3,000 ticks before reopening the
 board. After reload, Прокоп's disclosure appeared in the board and return
 report, and the atlas displayed an approximate ford marker. The reopened
 journal showed «Старый брод у ив» with the existing dialogue after the locale
-fix. The 19 focused board tests passed.
+fix. The 19 focused board tests passed. After reconciling the editor base at
+`e5d97edd`, 55 focused board, HUD and editor tests and the web typecheck passed.
 
 The browser logged six consecutive HTTP 500 responses from
 `/api/world/free-movement` 22–28 seconds after departure, before any stand

@@ -319,7 +319,11 @@
   max-width: 100%;
   overflow-x: auto;
 }
-.multiside-map-tile {
+.playground .multiside-map-tile {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
   min-width: 1.7rem;
   height: 2rem;
   padding: 0;
@@ -330,6 +334,9 @@
   font-size: 0.58rem;
   line-height: 1;
   text-overflow: clip;
+}
+.multiside-map-side {
+  font-size: 0.7rem;
 }
 .multiside-map-tile.terrain-mud {
   background: #66513e;

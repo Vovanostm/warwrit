@@ -100,6 +100,9 @@ it('keeps a complete v2 scenario editable and displays all side, party and unit 
   ]) {
     expect(html).toContain(id);
   }
+  expect(html).toContain('Клетка 1,1 · plain · высота 0 · unit-a · сторона side-a');
+  expect(html).toMatch(/class="multiside-map-side"[^>]*>1<\/strong><span[^>]*>1,1</u);
+  expect(html).toMatch(/class="multiside-map-side"[^>]*>3<\/strong><span[^>]*>3,1</u);
 });
 
 it('rejects malformed v2 retreat/controller fields before mounting the editor', () => {
