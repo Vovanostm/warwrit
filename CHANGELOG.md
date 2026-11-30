@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: a 36-fighter editor battle can finish in one Chrome tab
+  after bounding retained React development timings during active sandbox play.
+  [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#uninterrupted-36-fighter-editor-battle). LOCAL.
+
 - 2026-11-30 — Fixed: show both of Кондрат’s public lines when a different
   company visits after «Кто выдал тайник» closes.
   [Late story visit](docs/work-packages/M1-STORY-MISSIONS.md#hear-both-lines-as-a-late-visitor--2026-11-30). PUBLISHED (draft PR455).

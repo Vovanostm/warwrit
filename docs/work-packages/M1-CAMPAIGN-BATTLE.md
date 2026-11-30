@@ -464,3 +464,52 @@ whose click restored waiting. Captures are in
 and fixture use different camera framing. No live server commands or player
 data were used in this check. The browser and development server were closed.
 Forty focused tests, web typecheck, lint and formatting passed.
+
+### Uninterrupted 36-fighter editor battle
+
+Open the protected editor and start «Три стороны по двенадцать бойцов».
+Step through the three-sided V6 battle in one browser tab. Each accepted
+decision updates the painted battle and advances the saved revision once.
+The terminal result and replay should be reachable without reloading
+or restarting Chrome. A dropped response still uses the existing saved
+retry path. This check holds the scenario and combat rules fixed.
+
+The original native run crashed after revisions 263 and 528, each in a
+separate renderer lifetime. A controlled repeat disconnected Playwright
+after setup and never enabled the CDP Network or Tracing domains during
+Steps. At revision 250, Chrome retained 290,463 React component measures.
+After revision 267, React DOM 19.2.8 threw the same out-of-memory
+`DataCloneError` from `logComponentRender`. The latest sampled component
+details were about 84,000 characters for BattleView and 134,000 for
+SandboxCombat, while sampled JS heap did not grow monotonically.
+
+The protected development sandbox now prunes stored React component timing
+batches after roughly 4,096 candidate entries. It checks React’s private name
+prefix and the component track on representative entries before clearing by
+name. Marks, normal app measure names and live observer delivery remain
+available. The browser API clears by name, so a custom measure deliberately
+reusing an identical React-private name inside a batch can share its
+retention. The observer disconnects when the battle resolves or unmounts.
+Production and ordinary campaign screens do not register it.
+
+The V6 preset finished in one installed Chrome 158 tab with 536 accepted
+Steps and 536 PostgreSQL receipts. North won in round 11 and the editor
+reported Replay MATCH. No page exception or reload occurred. The run took
+192.6 seconds. Sampled fixed React component retention peaked at 4,174;
+a separate live observer still saw 574,286 entries. The independent app
+mark and measure survived every sample.
+
+Using the same DOM-driven runner, the first 125 Steps took 49.0 seconds
+on the baseline and 36.4 seconds on the fixed build. Tab visibility
+differed, so the timings are not a controlled speed comparison. At
+revision 125, component history fell from 205,153 to 4,159 entries.
+Sampled renderer RSS peaked at 3,462,768 KiB on the shorter baseline
+and 1,814,368 KiB on the full fixed run, ending at 1,144,400 KiB.
+Local telemetry and the terminal screenshot are under
+`output/36-stability/` in the isolated repair checkout. Owned Chrome,
+API, Vite and PostgreSQL were stopped. The original crash artifacts
+were preserved.
+
+Twelve focused tests passed, including cleanup, feature detection and
+preserving unrelated measures. Web typecheck, targeted lint and formatting
+passed. Full CI and a production-build battle were NOT_RUN.
