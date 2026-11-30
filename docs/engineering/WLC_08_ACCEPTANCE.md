@@ -82,8 +82,7 @@ On the recovery commit `ed0e8a81`, the follow-up web type check, scoped lint
 and whitespace check passed. The
 affected Vitest rerun passed 31 tests across five files, including recovery
 placement, same-panel retry, the terminal journal and exact-command retry.
-A live browser retry during an active encounter and the victory-to-payment
-journey are still pending.
+A live browser retry during an active encounter remains pending.
 
 ### Control of an admitted company
 
@@ -106,7 +105,7 @@ round-one frame then showed Дозор's two-point movement quote, which require
 matching private grant. The secondary command row was clipped at 1280 × 720.
 The browser sent zero player orders. Round eight ended with three company
 deaths and all three wolves still active. This run demonstrated admission and
-at least one matching grant. An accepted player order and payout remain pending.
+at least one matching grant.
 
 The candidate reuses the paired room projection and buffered private grant
 from `434a8e86`. Commands still require the same encounter revision. The
@@ -123,11 +122,26 @@ was then checked on the downstream release build.
 
 On integrated release executable commit `accdd93a`, ordinary entry first
 showed 0 controlled fighters, then three owned fighters and three opponents.
-On Rell's turn the player used
-«Защищаться». The account receipt accepted `defend` at revision 7, and the
-public history includes the corresponding `unit.defended`. This battle
-later ended in defeat at revision 61, without a trophy payout. The live dock
-measurement, active retry and victory-to-payment journey remain open.
+On Rell's turn the player used «Защищаться». The account receipt accepted
+`defend` at revision 7 and the public history includes the matching
+`unit.defended`. The battle ended in defeat at revision 61.
+
+The next ordinary run used executable `03b929c3` with checkout `4ddad291`.
+At 1280 × 720 the player had three controlled fighters and three opponents.
+The secondary orders fit between y=677 and y=697. Mora's manual defense
+received an accepted account receipt at revision 7. With 26 further uses of
+the one-action autoplay control, the company won in round four at revision 40.
+All three company fighters stood at victory and all three wolves had zero
+health. [Downstream release PR #455][campaign-pr455]
+
+The player took the lead wolf's pelt, handed it to Тихон and received 80 crowns.
+The treasury rose from 800 to 880 crowns. The contract then showed payment and
+offered only refresh. In Каменный Брод, Rell finished three days of sword
+training with 3,000 accelerated QA ticks. Клинки rose from level 4 to 8 and the
+15-crown fee left 865 crowns. Reload and API restart preserved the treasury,
+the applied outcome and paid contract, and Rell's completed course. All six
+movement reads returned 200 on the final reload and the browser reported no
+errors. [Downstream release record][campaign-pr455]
 
 [campaign-pr437]: https://github.com/Vovanostm/warwrit/pull/437
 [campaign-pr438]: https://github.com/Vovanostm/warwrit/pull/438
@@ -142,6 +156,7 @@ measurement, active retry and victory-to-payment journey remain open.
 [campaign-pr447]: https://github.com/Vovanostm/warwrit/pull/447
 [campaign-pr448]: https://github.com/Vovanostm/warwrit/pull/448
 [campaign-pr449]: https://github.com/Vovanostm/warwrit/pull/449
+[campaign-pr455]: https://github.com/Vovanostm/warwrit/pull/455
 
 ## First contract discovery and opening choice — 2026-11-28
 
