@@ -10,7 +10,7 @@ requests.
 ## Unreleased
 
 - 2026-11-30 — Added: rename and paint both retreat exits on generated fields in
-  the two-side battle editor. [Battlefield authoring](docs/wiki/battlefield-test-maps.md#выходы-с-поля-боя). LOCAL.
+  the two-side battle editor. [Battlefield authoring](docs/wiki/battlefield-test-maps.md#выходы-с-поля-боя). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Fixed: select a reachable retreat cell and read its quoted cost
   before issuing Move, then Retreat. Orders return with a fresh grant for the

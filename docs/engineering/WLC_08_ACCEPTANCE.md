@@ -109,6 +109,22 @@ Tikhaya Gat sample also showed the ferryman's walkway exit by name. The
 ordinary hunts still use their authored battlefields.
 [Atlas and sample exports](../../assets/art/combat/mill-generator/README.md)
 
+#### Editing generated retreat gates — 2026-11-30
+
+The atlas archive contains 240 unique generated layouts. In the two-side
+editor, apply a generated map to the draft, rename either retreat gate,
+and paint its exit cells along the edge. Each gate requires at least one
+legal exit cell. The multiside editor continues to use the existing V2
+draft, import and validation path.
+
+The Chrome check at 1280 × 720 used Tikhaya Gat seed 731 on `54a4b84d`.
+It raised cell `(1, 1)` from height 0 to 2, renamed the left gate
+«Тропа у мостков», added exit cell `(0, 0)` and removed `(0, 5)`. Both
+gate names appeared on the field. The saved draft validated and reopened,
+the exported JSON matched the saved scenario, and the first battle step
+was accepted after launch. Web typecheck and 24 focused tests passed on
+the same source. [Map authoring and checks](../wiki/battlefield-test-maps.md#выходы-с-поля-боя)
+
 ### Local performance
 
 The focused daytime settlement sample ran from the `03b929c3` production
