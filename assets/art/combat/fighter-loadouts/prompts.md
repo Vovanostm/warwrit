@@ -693,7 +693,6 @@ Scene/backdrop: none. Genuine alpha transparency in all empty areas, clean cutou
 Constraints: keep one W15 identity and wardrobe across every cell; same camera, light, scale, handedness and ground pivots. Adapt the equipment poses from Image 3 to W15's body and coat. No clipping, duplicate limbs, stray props, extra poses, labels, text, watermarks or decorative marks.
 ```
 
-
 ## W13 green-coat mercenary with a bow
 
 The [W13 bow stance](frames/W13-bow-ready.webp) supplies her face, close curls,
