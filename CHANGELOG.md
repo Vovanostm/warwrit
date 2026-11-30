@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: show campaign command status and retry in the painted
+  inspection panel, keeping the field and retreat controls clear.
+  [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#command-feedback-in-the-painted-battle-hud). LOCAL.
+
 - 2026-11-30 — Added: start ordinary local play from a fresh checkout with
   isolated ports, PostgreSQL and Dex. The protected map generator opens for
   an explicitly allowlisted account. [Local startup](docs/engineering/LOCAL_DEVELOPMENT.md#start-a-fresh-local-game-and-playground). PUBLISHED (draft PR455).

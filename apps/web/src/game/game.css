@@ -672,7 +672,7 @@
   line-height: normal;
 }
 
-.encounter-panel--fullscreen .encounter-live-lane {
+.encounter-panel--fullscreen > .encounter-live-lane {
   position: absolute;
   z-index: 20;
   top: 11rem;
@@ -684,11 +684,11 @@
   pointer-events: none;
 }
 
-.encounter-panel--fullscreen .encounter-live-lane > * {
+.encounter-panel--fullscreen > .encounter-live-lane > * {
   margin: 0;
 }
 
-.encounter-panel--fullscreen .encounter-live-lane > .encounter-status {
+.encounter-panel--fullscreen > .encounter-live-lane > .encounter-status {
   justify-self: end;
   width: fit-content;
   padding: 0.3rem 0.5rem;
@@ -697,23 +697,78 @@
 }
 
 .encounter-panel--fullscreen
-  .encounter-live-lane
+  > .encounter-live-lane
   > :is(.encounter-message, .encounter-afk, .encounter-command-pending) {
   padding: 0.7rem 0.9rem;
   border: 1px solid var(--line);
   background: var(--panel);
 }
 
-.encounter-panel--fullscreen .encounter-live-lane .encounter-afk {
+.encounter-panel--fullscreen > .encounter-live-lane .encounter-afk {
   pointer-events: auto;
 }
 
-.encounter-panel--fullscreen .encounter-live-lane .encounter-command-pending {
+.encounter-panel--fullscreen > .encounter-live-lane .encounter-command-pending {
   pointer-events: auto;
 }
 
-.encounter-panel--fullscreen .encounter-live-lane .encounter-status {
+.encounter-panel--fullscreen > .encounter-live-lane .encounter-status {
   text-align: left;
+}
+
+.encounter-panel--fullscreen .battle-information-surface > .encounter-live-lane {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  flex: none;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.25rem 0.4rem;
+  margin-bottom: 0.25rem;
+  border-left: 2px solid #8d7957;
+  background: #e2cfaa;
+  color: #30261b;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.encounter-panel--fullscreen .battle-information-surface .encounter-live-lane :is(p, span) {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.encounter-panel--fullscreen .battle-information-surface .encounter-live-lane button {
+  margin-top: 0.2rem;
+  min-height: 24px;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid #65533b;
+  border-radius: 3px;
+  background: #33291f;
+  color: #f0e5c9;
+}
+
+.encounter-panel--fullscreen .battle-information-surface .encounter-live-lane button:focus-visible {
+  outline: 2px solid #584324;
+  outline-offset: 2px;
+}
+
+.encounter-panel--fullscreen
+  .battle-information-surface:has(> .encounter-live-lane)
+  .battle-forecast-heading {
+  margin-bottom: 4px;
+}
+
+.encounter-panel--fullscreen
+  .battle-information-surface:has(> .encounter-live-lane)
+  .battle-move-ap {
+  padding-block: 2px 6px;
+}
+
+.encounter-panel--fullscreen .battle-dock-orders {
+  margin-block: 0;
 }
 
 .encounter-panel--fullscreen .battle-command-group > .battle-secondary-actions {

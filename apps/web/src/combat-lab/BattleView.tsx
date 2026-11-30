@@ -29,6 +29,7 @@ export function BattleView(props: BattleViewProps) {
     children,
     menu,
     terminalNotice,
+    statusNotice,
     onRestart,
     onEditor,
     onContinue,
@@ -202,6 +203,7 @@ export function BattleView(props: BattleViewProps) {
             aria-label="Прогноз и осмотр"
             tabIndex={0}
           >
+            {statusNotice}
             <BattleForecast
               view={view}
               blockedCell={blockedCell}

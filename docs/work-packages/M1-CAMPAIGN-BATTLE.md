@@ -418,3 +418,28 @@ and the game-core, protocol and testkit builds passed.
 records picking up the heavy raider’s weapon, transferring and equipping it
 on Rell, and selling a spare coat for five crowns. A fresh native run on
 this branch was NOT_RUN.
+
+### Command feedback in the painted battle HUD
+
+During an owned turn, issue a command and read the waiting, accepted or
+rejected status in the existing forecast and inspection panel. An uncertain
+reply keeps the same-command retry there. The status must stay clear of the
+field and leave the command and retreat controls usable. On the 1280 × 717
+native reference, the acceptance notice almost completely hid the right
+wolf’s silhouette, while its health plate remained visible above the notice.
+
+The shared view accepts a status slot in its inspection panel. The campaign
+fills it only while there is feedback to show. The sandbox keeps its own
+feedback. A pending retry uses the same saved command and shows its specific
+status once.
+
+Chromium mounted the actual painted battle and command controls at 1280 × 717
+with Wolf Trail fixture data. In accepted and rejected states all 12 command
+and retreat button centers were clear, the lowest button ended at 712.22 px,
+and both movement forecast labels remained visible. The mouse selected an
+exposed wolf. An uncertain reply presented a readable 24 px retry button
+whose click restored waiting. Captures are in
+`output/battle-feedback/{accepted,rejected,retry}.png`. The native reference
+and fixture use different camera framing. No live server commands or player
+data were used in this check. The browser and development server were closed.
+Forty focused tests, web typecheck, lint and formatting passed.

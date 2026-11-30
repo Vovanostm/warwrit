@@ -783,3 +783,21 @@ it('offers a separate accessible field overview without conflating the grid togg
   expect(html).toContain('Обзор поля (Home)');
   expect(html).toContain('aria-label="Показать всю сетку"');
 });
+
+it('puts the campaign command status in the inspection surface outside the field and orders', () => {
+  const markup = renderToStaticMarkup(
+    <BattleView
+      view={view}
+      selectedUnitId="B001"
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+      statusNotice={<p role="status">Команда принята сервером.</p>}
+    />,
+  );
+
+  expect(markup).toContain(
+    '<section class="battle-information-surface" aria-label="Прогноз и осмотр" tabindex="0"><p role="status">Команда принята сервером.</p>',
+  );
+  expect(markup.match(/Команда принята сервером\./gu)).toHaveLength(1);
+});

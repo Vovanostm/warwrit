@@ -381,6 +381,24 @@ export function EncounterPanel(props: {
   )
     return null;
 
+  const liveLane = isFullscreen ? (
+    <EncounterLiveLane
+      status={scopedState?.status ?? 'discovering'}
+      statusLabel={statusLabels[scopedState?.status ?? 'discovering']}
+      battleActive={projection?.status === 'active'}
+      {...(scopedState?.message !== undefined ? { message: scopedState.message } : {})}
+      {...(scopedState?.grant !== undefined ? { grant: scopedState.grant } : {})}
+      resumePending={scopedState?.resumePending === true}
+      commandPending={scopedState?.commandPending === true}
+      retryAvailable={
+        scopedState?.status === 'connected' && scopedState.commandSender !== undefined
+      }
+      {...(pendingCommand !== undefined ? { pendingCommand } : {})}
+      onResume={() => void requestResume()}
+      onRetry={(command) => void submitIntent(command)}
+    />
+  ) : undefined;
+
   return (
     <section
       className={`encounter-panel${presentation ? ' encounter-panel--fullscreen' : ''}`}
@@ -414,23 +432,7 @@ export function EncounterPanel(props: {
           {lookup('journey.encounter.retry')}
         </button>
       )}
-      {isFullscreen && (
-        <EncounterLiveLane
-          status={scopedState?.status ?? 'discovering'}
-          statusLabel={statusLabels[scopedState?.status ?? 'discovering']}
-          battleActive={projection?.status === 'active'}
-          {...(scopedState?.message !== undefined ? { message: scopedState.message } : {})}
-          {...(scopedState?.grant !== undefined ? { grant: scopedState.grant } : {})}
-          resumePending={scopedState?.resumePending === true}
-          commandPending={scopedState?.commandPending === true}
-          retryAvailable={
-            scopedState?.status === 'connected' && scopedState.commandSender !== undefined
-          }
-          {...(pendingCommand !== undefined ? { pendingCommand } : {})}
-          onResume={() => void requestResume()}
-          onRetry={(command) => void submitIntent(command)}
-        />
-      )}
+      {isFullscreen && projection?.status !== 'active' && liveLane}
       {scopedState?.status === 'no-active' && (
         <p className="encounter-empty">Сохранённая компания сейчас не участвует в бою.</p>
       )}
@@ -454,6 +456,7 @@ export function EncounterPanel(props: {
             <BattleView
               view={presentation}
               terminalNotice={leadershipChoice}
+              statusNotice={liveLane}
               {...(props.onReturn
                 ? { onContinue: () => props.onReturn?.(presentation.returnToHunt === true) }
                 : {})}
@@ -648,11 +651,6 @@ export function EncounterPanel(props: {
                 </button>
               )}
             </div>
-          )}
-          {!presentation && scopedState?.message && (
-            <p className="encounter-message" role="status">
-              {scopedState.message}
-            </p>
           )}
         </>
       )}
