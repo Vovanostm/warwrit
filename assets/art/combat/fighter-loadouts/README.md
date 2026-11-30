@@ -2,8 +2,8 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Seventy source sheets provide 309 ready and action frames. The packer's
-`--check` passed for all 309 frames, and every source file is referenced by the
+Ninety-one source sheets provide 336 ready and action frames. The packer's
+`--check` passed for all 336 frames, and every source file is referenced by the
 manifest. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. She has drawn strides and falls with both the bow and the sword and shield. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, a defensive stance, hit and dodge reactions, and a fall. She keeps her portrait with a sword and shield, spear, hand axe, greatsword, or bare fists. The additional sheets include armor strikes with all three compatible kits, a long thrust, a shield brace and rally poses with each armed kit. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
@@ -104,11 +104,11 @@ recovery, strides, fall, guard, hit and evade. The gallery includes its
 remaining gaps in the shared queue. Use this roster-wide list to choose later
 art batches.
 
-The final export contains 42 incomplete fighter/weapon pairs and 370 unique
-missing frame IDs, with no empty groups. It omits completed W15 axe/bow,
-W06-raider, W07-great-weapon and W08-fists kits. Running `--plan-poses` on its
-W01/great-weapon group resolved an existing packed reference and retained the
-exact queued IDs in the generated grid plans.
+The current export contains 39 incomplete fighter/weapon pairs and 343 unique
+missing frame IDs, with no empty groups. It omits completed W02-raider,
+W03-great-weapon, W04-spear, W15 axe/bow, W06-raider, W07-great-weapon and
+W08-fists kits. The W01/great-weapon `--plan-poses` example still resolves an
+existing packed reference and retains the exact queued IDs in its grid plans.
 
 To plan a batch from that export, pass its fighter/weapon IDs to the packer:
 
@@ -161,6 +161,70 @@ base strike and the correction made to the fall and rally poses.
 | `W07-great-weapon-armor-pressure-strike.webp` | `exec-f4f7adac-ee40-4493-86ef-a789f371a8ef.png` |
 | `W07-great-weapon-fall-revised.webp`          | `exec-b40189bb-5757-4226-9176-0d0e72160003.png` |
 | `W07-great-weapon-rally-revised.webp`         | `exec-7a4cddd7-ba60-4d81-a0e9-2d4321a24e6a.png` |
+
+## W02 axe-and-shield fighter
+
+The three added sheets use the [W02 roster fighter](../stage1-2026-10-09/roster/w02/sprite.png)
+and existing W02 attack frames for the same bald identity, shield, hand axe,
+camera and proportions. The [graphic-novel character reference](../../styles/references/graphic-novel/character.png)
+guides the restrained ink-and-wash finish. The action sheet has separate guard,
+hit, evade, armor-pressure windup and strike, and rally poses. Its first row uses
+unequal crop boundaries to keep the hit reaction and evasion axe apart. The
+stride sheet shows alternating steps with both weapons visible; the wide fall
+sheet shows the fighter settled on his back with the shield on his torso and axe
+beside his lowered hand. [Prompts and provenance](prompts.md#w02-raider-source-prompts).
+
+| Source sheet             | Original ImageGen output                        |
+| ------------------------ | ----------------------------------------------- |
+| `w02-raider-strides.png` | `exec-1b996006-302d-4e60-8683-85e6c200af89.png` |
+| `w02-raider-actions.png` | `exec-267ab3dc-e514-4ebb-a3aa-0f4ffa48b816.png` |
+| `w02-raider-fall.png`    | `exec-0f3e9544-aee2-47e2-a391-1bb6ebd98da7.png` |
+
+## W03 great-weapon fighter
+
+The nine isolated poses follow the [W03 roster drawing](../stage1-2026-10-09/roster/w03/sprite.png)
+and existing W03 great-weapon attack frames. They preserve his dark hair, short
+beard, brown-grey quilted coat and two-handed curved axe. The [graphic-novel
+character reference](../../styles/references/graphic-novel/character.png) guided
+the selected ink-and-wash rendering. The set covers two strides, fall, guard,
+hit, evade, rally and dedicated armor-pressure preparation and strike. The fall
+pivot was corrected to the midpoint between the boots. [Exact prompts and
+provenance](prompts.md#w03-great-weapon-imagegen-prompts).
+
+| Source pose                                  | Original ImageGen output                        |
+| -------------------------------------------- | ----------------------------------------------- |
+| `W03-great-weapon-guard.png`                 | `exec-f7eb1074-d094-460b-9153-571b4604934a.png` |
+| `W03-great-weapon-hit.png`                   | `exec-df9e4f5b-8f2d-4ea7-9863-730f92f98f8e.png` |
+| `W03-great-weapon-stride-a.png`              | `exec-fb6550b9-c53e-43f8-87c3-1dc758cad61c.png` |
+| `W03-great-weapon-stride-b.png`              | `exec-e4a1e0ea-b9a2-4005-81db-19973869e1ee.png` |
+| `W03-great-weapon-evade.png`                 | `exec-1fb84241-58c0-45cd-abf8-94b91af45570.png` |
+| `W03-great-weapon-fall.png`                  | `exec-ba2251b2-f926-4c24-99e0-3fa3c3e68744.png` |
+| `W03-great-weapon-rally.png`                 | `exec-d182917b-5fef-4d13-98fd-1f8fac8597c1.png` |
+| `W03-great-weapon-armor-pressure-windup.png` | `exec-13533539-3188-43a4-ba0d-6c4a7f04e4a1.png` |
+| `W03-great-weapon-armor-pressure-strike.png` | `exec-b731cb4c-89af-4a6e-b23e-377df2646ed7.png` |
+
+## W04 spear fighter
+
+The nine single-pose sheets extend the [W04 spear veteran](../ink-roster-2026-10-27/spear-veteran.png)
+with alternating strides, a settled fall, guard, hit, evade, rally and both
+phases of the dedicated long thrust. The [existing spear sheets](sources/spearmen.webp)
+and W04 attack frames preserve the established head, scarf, coat, spear, camera
+and proportions. A first combined sheet was discarded because it retained a
+painted background; the selected individual images have transparent alpha and
+passed the packer's crop checks. All nine use the 1041px standing-body reference.
+[Prompt and provenance](prompts.md#w04-spear-pose-batch).
+
+| Source pose                              | Original ImageGen output                        |
+| ---------------------------------------- | ----------------------------------------------- |
+| `W04-spear-stride-a.png`                | `exec-bc46ba6e-68e1-482e-b0ec-4cbec031e363.png` |
+| `W04-spear-stride-b.png`                | `exec-32302590-8ecb-4b9a-b633-944214220fb6.png` |
+| `W04-spear-fall.png`                    | `exec-2c502cf8-73ec-41ee-8006-bb423c41c9f0.png` |
+| `W04-spear-guard.png`                   | `exec-276d55be-d8b9-478b-a1f8-e44b91bad5c7.png` |
+| `W04-spear-hit.png`                     | `exec-e7fb34ea-208a-40ee-a3af-2145bfed57a9.png` |
+| `W04-spear-evade.png`                   | `exec-cd8a8326-57ea-4dea-bb2b-acfbde6e1ec9.png` |
+| `W04-spear-reach-thrust-windup.png`     | `exec-22a965f7-c767-4e21-9d8c-13aea4423ae5.png` |
+| `W04-spear-reach-thrust-strike.png`     | `exec-76c08028-4ffc-44e7-bca2-87e5b222db8d.png` |
+| `W04-spear-rally.png`                   | `exec-176a8132-b940-4a62-afc6-fa860b057f50.png` |
 
 ## W15 grey-coat mercenary
 

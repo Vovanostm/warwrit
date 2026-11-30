@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W02, W03 and W04 now have dedicated strides, falls, reactions, defensive poses, rallies and their missing technique phases. The 27 drawings complete the current 336-frame source set. [Player path and checks](docs/wiki/battlefield-test-maps.md). LOCAL.
+
 - 2026-11-30, `codex/fighter-weapon-sprites` — Added: the Old Mill raider uses W15 axe art when the server discloses the supported kit; Combat Lab gains W15 axe/bow frames, W06 knife and W07 hammer armor-pressure phases, and W08 bare-hand movement. [W15 journey and asset checks](docs/wiki/battlefield-test-maps.md#наёмник-в-сером-кафтане--w15). PUBLISHED (PR445).
 
 - 2026-11-30, `codex/fighter-weapon-sprites` — Changed: artists can export the whole-roster frame queue, plan pose batches from its exact IDs and import reviewed geometry drafts atomically. [Fighter art workflow](assets/art/combat/fighter-loadouts/README.md#whole-roster-art-queue). PUBLISHED (PR445).
