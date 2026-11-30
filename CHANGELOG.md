@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: company fighters can accept or refuse earned nicknames,
+  and the Kamenny Brod guard offers the established sword retraining. [Company progression](docs/work-packages/WP-02.2.md#earned-nicknames-and-retraining-in-the-painted-campaign--2026-11-30). LOCAL.
+
 - 2026-11-30 — Added: connect ordinary quests, their delayed outcomes and the
   return report to the painted campaign. [Quest journey](docs/work-packages/M1-QUESTS.md#painted-campaign-quest-path--2026-11-30). LOCAL.
 

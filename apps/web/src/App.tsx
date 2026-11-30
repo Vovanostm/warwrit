@@ -180,6 +180,19 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
               Number.isSafeInteger(skill['level']) &&
               Number(skill['level']) >= 0,
           ))) &&
+      (character['perkChoices'] === undefined ||
+        (Array.isArray(character['perkChoices']) &&
+          character['perkChoices'].every(
+            (choice) =>
+              isObject(choice) &&
+              typeof choice['perkId'] === 'string' &&
+              typeof choice['skillId'] === 'string' &&
+              choice['milestone'] === 25 &&
+              isObject(choice['effect']) &&
+              typeof choice['effect']['attribute'] === 'string' &&
+              typeof choice['effect']['value'] === 'number' &&
+              Number.isFinite(choice['effect']['value']),
+          ))) &&
       (character['lastBattlePractice'] === undefined ||
         (Array.isArray(character['lastBattlePractice']) &&
           character['lastBattlePractice'].every(isBattlePracticeSkill))) &&

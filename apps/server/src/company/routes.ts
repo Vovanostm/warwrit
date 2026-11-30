@@ -170,6 +170,14 @@ export function registerCompanyRoutes(
         (band) => band.level > (observedLeader?.skills['leadership'] ?? 0),
       );
       const practice = await readLastBattlePractice(transaction, state);
+      const activeMemberIds = new Set(
+        state.economy.lifecycle.memberships
+          .filter((membership) => membership.companyId === companyId && membership.endedAt === null)
+          .map((membership) => membership.characterId),
+      );
+      const bladeMilestone25 = COMPANY_CATALOGUE.perks.filter(
+        (perk) => perk.skillId === 'blades' && perk.milestone === 25,
+      );
       return {
         holdings,
         summary: {
@@ -193,36 +201,59 @@ export function registerCompanyRoutes(
                   }),
               },
             }),
-          characters: view.characters.map((character) => ({
-            characterId: character.characterId,
-            name: character.name,
-            sex: observedById.get(character.characterId)?.identity.sex,
-            nicknameTextKey: character.nicknameTextKey,
-            perkIds: [...character.perkIds],
-            skills: Object.entries(character.skills).map(([skillId, level]) => ({
-              skillId,
-              level,
-            })),
-            lastBattlePractice: practice.get(character.characterId),
-            knownStatus: character.knownStatus,
-            inFieldParty:
-              !fallen.has(character.characterId) && character.fieldPartyId === party?.partyId,
-            canJoinFieldParty: (() => {
-              const known = observedById.get(character.characterId);
-              return Boolean(
-                party?.location.kind === 'AT' &&
-                !fallen.has(character.characterId) &&
-                !fieldPartyFull &&
-                known?.presence.availability === 'AVAILABLE' &&
-                known.presence.encounterBindingId === null &&
-                character.fieldPartyId === null &&
-                character.location.kind === 'AT' &&
-                character.location.siteId === party.location.siteId &&
-                character.location.areaId === party.location.areaId,
-              );
-            })(),
-            fieldPartyFull,
-          })),
+          characters: view.characters.map((character) => {
+            const hasBladeMilestone25 = character.perkIds.some((perkId) =>
+              COMPANY_CATALOGUE.perks.some(
+                (perk) => perk.id === perkId && perk.skillId === 'blades' && perk.milestone === 25,
+              ),
+            );
+            const hasObservedMastery = (character.skills['blades'] ?? 0) >= 25;
+            const eligibleForFirstChoice =
+              activeMemberIds.has(character.characterId) &&
+              character.knownStatus !== 'DEAD' &&
+              hasObservedMastery &&
+              !hasBladeMilestone25;
+            return {
+              characterId: character.characterId,
+              name: character.name,
+              sex: observedById.get(character.characterId)?.identity.sex,
+              nicknameTextKey: character.nicknameTextKey,
+              perkIds: [...character.perkIds],
+              ...(eligibleForFirstChoice
+                ? {
+                    perkChoices: bladeMilestone25.map((perk) => ({
+                      perkId: perk.id,
+                      skillId: perk.skillId,
+                      milestone: 25 as const,
+                      effect: { ...perk.effect },
+                    })),
+                  }
+                : {}),
+              skills: Object.entries(character.skills).map(([skillId, level]) => ({
+                skillId,
+                level,
+              })),
+              lastBattlePractice: practice.get(character.characterId),
+              knownStatus: character.knownStatus,
+              inFieldParty:
+                !fallen.has(character.characterId) && character.fieldPartyId === party?.partyId,
+              canJoinFieldParty: (() => {
+                const known = observedById.get(character.characterId);
+                return Boolean(
+                  party?.location.kind === 'AT' &&
+                  !fallen.has(character.characterId) &&
+                  !fieldPartyFull &&
+                  known?.presence.availability === 'AVAILABLE' &&
+                  known.presence.encounterBindingId === null &&
+                  character.fieldPartyId === null &&
+                  character.location.kind === 'AT' &&
+                  character.location.siteId === party.location.siteId &&
+                  character.location.areaId === party.location.areaId,
+                );
+              })(),
+              fieldPartyFull,
+            };
+          }),
         },
       };
     });
@@ -530,6 +561,13 @@ function parseOrdinaryCompanyCommandV2(
       (payload['milestone'] !== 25 && payload['milestone'] !== 60)
     )
       return undefined;
+  } else if (value['type'] === 'ResolveNickname') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['accept', 'proposalId']) ||
+      !isEntityId(payload['proposalId']) ||
+      typeof payload['accept'] !== 'boolean'
+    )
+      return undefined;
   } else if (value['type'] === 'BeginFieldCamp' || value['type'] === 'EndFieldCamp') {
     if (Object.keys(payload).length !== 0) return undefined;
   } else if (value['type'] === 'EquipItem') {
@@ -568,6 +606,35 @@ function parseOrdinaryCompanyCommandV2(
         payload['mode'] !== 'CHAPEL') ||
       (payload['mode'] !== 'CHAPEL' && !isEntityId(payload['resourceItemId'])) ||
       (payload['mode'] === 'CHAPEL' && Object.hasOwn(payload, 'resourceItemId'))
+    )
+      return undefined;
+  } else if (value['type'] === 'StartLearning') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['characterId', 'courseId', 'resourceIds']) ||
+      !isEntityId(payload['courseId']) ||
+      !isEntityId(payload['characterId']) ||
+      !Array.isArray(payload['resourceIds']) ||
+      payload['resourceIds'].length === 0 ||
+      payload['resourceIds'].length > 1000 ||
+      !payload['resourceIds'].every(isEntityId) ||
+      new Set(payload['resourceIds']).size !== payload['resourceIds'].length
+    )
+      return undefined;
+  } else if (value['type'] === 'StartRetraining') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['characterId', 'courseId', 'newPerkId', 'oldPerkId']) ||
+      !isEntityId(payload['courseId']) ||
+      !isEntityId(payload['characterId']) ||
+      !isEntityId(payload['oldPerkId']) ||
+      !isEntityId(payload['newPerkId'])
+    )
+      return undefined;
+  } else if (value['type'] === 'StopLearning') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['taskId']) ||
+      !isEntityId(payload['taskId'])
     )
       return undefined;
   } else if (value['type'] === 'SetAssignment') {
