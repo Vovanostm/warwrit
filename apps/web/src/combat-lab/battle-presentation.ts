@@ -115,9 +115,18 @@ export function fromCombatLabView(view: CombatLabView): BattlePresentationView {
     ...(fieldLocation && { fieldLocation }),
     ...(fieldExits && { fieldExits }),
     sourceNote: '15 × 11 гексов · без сохранения кампании',
-    controlledUnitIds: view.units
-      .filter((unit) => unit.sideId === view.controlledSideId)
-      .map((unit) => unit.id),
+    controlledUnitIds: view.controlledUnitIds
+      ? [...view.controlledUnitIds]
+      : view.units.filter((unit) => unit.sideId === view.controlledSideId).map((unit) => unit.id),
+    ...(view.sides
+      ? {
+          sides: view.sides.map((side) => ({
+            ...side,
+            retreatHexes: side.retreatHexes.map((hex) => ({ ...hex })),
+          })),
+        }
+      : {}),
+    ...(view.parties ? { parties: view.parties.map((party) => ({ ...party })) } : {}),
     viewerSideKnown: true,
     units: view.units.map((unit) => {
       // Older lab fixtures carried the profile token only in the label or unit ID.

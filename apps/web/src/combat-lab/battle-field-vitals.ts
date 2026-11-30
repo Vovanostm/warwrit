@@ -9,6 +9,8 @@ import {
 } from '@babylonjs/core';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { CAMERA_ELEVATION as DEFAULT_ELEVATION } from '../renderer/three-quarter-camera.js';
+import { battleSideLabel } from './battle-hud-format.js';
+import { battleSideColor } from './battle-side-color.js';
 import { battleUnitMarker } from './battle-framing.js';
 import { spriteForUnit, spriteScale } from './sprite-art.js';
 import { unitVitalPools } from './unit-vitals.js';
@@ -18,10 +20,10 @@ const COLORS = ['#a7b98a', '#abc2ca'] as const;
 const WIDTH = 56;
 const HEIGHT = 16;
 
-function drawPools(texture: DynamicTexture, unit: Unit, element: HTMLElement, ally: boolean) {
+function drawPools(texture: DynamicTexture, unit: Unit, element: HTMLElement, sideColor: string) {
   const context = texture.getContext() as unknown as CanvasRenderingContext2D;
   context.clearRect(0, 0, 112, 32);
-  context.fillStyle = ally ? '#6c98ad' : '#ab6448';
+  context.fillStyle = sideColor;
   context.strokeStyle = '#251e17';
   context.lineWidth = 2;
   context.beginPath();
@@ -175,15 +177,19 @@ export function mountBattleFieldVitals(
           strip.portrait.remove();
           strips.delete(id);
         });
+      const sideIds = view.sides?.map(({ id }) => id);
       for (const unit of view.units.filter((unit) => active.has(unit.id))) {
         let strip = strips.get(unit.id);
         if (!strip) {
           strip = makeStrip(unit);
           strips.set(unit.id, strip);
         }
-        updatePortraitState(strip.portrait, unit, view);
+        const ally = unit.sideId === view.controlledSideId;
+        const color =
+          sideIds && sideIds.length > 2 ? battleSideColor(unit.sideId, sideIds) : undefined;
+        updatePortraitState(strip.portrait, unit, view, color);
         strip.mesh.setEnabled(view.status === 'active');
-        drawPools(strip.texture, unit, strip.element, unit.sideId === view.controlledSideId);
+        drawPools(strip.texture, unit, strip.element, color ?? (ally ? '#6c98ad' : '#ab6448'));
       }
     },
     destroy() {
@@ -199,18 +205,20 @@ function updatePortraitState(
   portrait: HTMLButtonElement,
   unit: Unit,
   view: BattlePresentationView,
+  color: string | undefined,
 ) {
   const ally = unit.sideId === view.controlledSideId;
   const marker = battleUnitMarker(view.units, unit.id);
   portrait.textContent = marker;
-  portrait.title = unitInspectionTitle(unit, marker, ally);
+  portrait.style.borderColor = color ?? '';
+  portrait.title = unitInspectionTitle(unit, marker, battleSideLabel(view, unit.sideId));
   portrait.setAttribute('aria-label', portrait.title);
   portrait.dataset['side'] = ally ? 'human' : 'opponent';
   portrait.setAttribute('aria-current', unit.id === view.activation?.actorId ? 'step' : 'false');
 }
 
-function unitInspectionTitle(unit: Unit, marker: string, ally: boolean) {
-  return `Метка ${marker} · ${ally ? 'Союзник' : 'Противник'} · ${unit.name ?? unit.id} · клетка ${unit.position.q}, ${unit.position.r} · Осмотреть и приблизить`;
+function unitInspectionTitle(unit: Unit, marker: string, side: string) {
+  return `Метка ${marker} · ${side} · ${unit.name ?? unit.id} · клетка ${unit.position.q}, ${unit.position.r} · Осмотреть и приблизить`;
 }
 
 function isOverviewScale(
