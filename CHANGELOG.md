@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: pick a site by its painted label and show the accepted
+  terrain goal without issuing moves from drags or standalone context menus.
+  [Painted movement](docs/work-packages/M1-FREE-MOVEMENT.md#painted-site-labels-and-accepted-terrain-targets--2026-11-30). LOCAL.
+
 - 2026-11-30 — Fixed: report the delayed «Чьи волки» raid when the return
   report opens before the hunt board, including a raid skipped by an earlier
   report. [Quest consequence](docs/work-packages/M1-QUESTS.md#чьи-волки--delayed-raid-in-the-return-report). PUBLISHED (draft PR455).

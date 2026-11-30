@@ -1644,3 +1644,34 @@ failed history. Post-sync web typecheck/diff/readiness/native reload PASS;
 North Yard/850 crowns retained. Main CI IN_PROGRESS; new actual travel/STOP/return
 NOT_RUN, performance/subjective audio NOT_MEASURED. [Owning delivery and recovery](../wiki/m1-spec.md#слияние-и-обновление-main--2026-10-05).
 This appended closeout is local; implementation merged, no deployment.
+
+## Painted site labels and accepted terrain targets — 2026-11-30
+
+On the painted atlas, right-click an actionable site label to order travel to
+its site anchor. A right-click on open ground orders the terrain beneath the
+pointer. A right-button drag, cancelled gesture or standalone context menu
+issues no order. Left-click and keyboard selection still open the site's
+existing controls. Hidden and read-only labels grant no new travel access.
+
+An accepted terrain order marks its saved goal on the atlas while the company
+moves. A rejected order leaves the previous route and its marker in place.
+A site order uses the existing site marker. Try one of each in the normal
+painted journey and compare the displayed destination with the accepted goal.
+This carries forward the pointer and target behavior first verified in A17.
+
+The release contained neither the [A17 input resolver and marker][a17-commit]
+nor equivalent pointer handling. The port retains quest markers and the
+current tile revision refresh. Eight focused input, map and refresh tests
+passed, along with web typecheck, lint and formatting.
+
+A local Chromium check mounted the actual map component with controlled
+cartography and accepted-plan props. A normal right-click on the displayed
+Березняк label emitted one site intent. Open ground, a read-only label and
+the zoomed quest mark emitted terrain intents. Left-click and Enter still
+selected the site. Left drag panned, and right drag and a standalone context
+menu issued no moves. The accepted terrain marker was 0.16 CSS pixels from
+the picked point and cleared on the next site plan. The browser and temporary
+server were closed. Ordinary login, server acceptance and saved movement were
+NOT_RUN for this port.
+
+[a17-commit]: https://github.com/Vovanostm/warwrit/commit/56e13b4d76e22ae411b43f7b8a6be10e9520520a

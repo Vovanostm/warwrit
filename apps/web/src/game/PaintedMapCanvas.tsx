@@ -23,6 +23,7 @@ import { isMapIconName, mapIconHref } from '../../../../scripts/world-map/map-sy
 import { layoutMapLabels } from '../../../../scripts/world-map/map-labels.js';
 import { continuousMovementPositionAt } from '../renderer/continuous-movement-display.js';
 import type { ContractTerrainTargetMarker } from './contract-visits.js';
+import { bindPaintedMapInput } from './painted-map-input.js';
 import unknownPaper from '../../../../assets/art/world/fog-paper-v1/unknown-paper.png?url';
 import './painted-map.css';
 
@@ -140,7 +141,9 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
 
   const updateSiteMarkerScale = () => {
     const scale = 1 / (svg.getScreenCTM()?.a ?? 1);
-    for (const marker of svg.querySelectorAll<SVGGElement>('.painted-site, .painted-quest-target'))
+    for (const marker of svg.querySelectorAll<SVGGElement>(
+      '.painted-site, .painted-quest-target, [data-terrain-target]',
+    ))
       marker.setAttribute(
         'transform',
         `translate(${marker.dataset['x']} ${marker.dataset['y']}) scale(${scale})`,
@@ -218,15 +221,12 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
       refs.latest.current.cartography.sheet,
     );
   };
-  const onContextMenu = (event: MouseEvent) => {
-    event.preventDefault();
+  const movementInput = bindPaintedMapInput(svg, ({ clientX, clientY, target }) => {
     const transform = svg.getScreenCTM();
     if (!transform) return;
     svg.focus({ preventScroll: true });
-    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
-    const target =
-      event.target instanceof Element ? event.target.closest<SVGGElement>('[data-site-id]') : null;
-    const siteId = target?.dataset['siteId'];
+    const point = new DOMPoint(clientX, clientY).matrixTransform(transform.inverse());
+    const siteId = target.closest<SVGGElement>('[data-site-id]')?.dataset['siteId'];
     const cartography = refs.latest.current.cartography;
     const site = cartography.sites.find((entry) => entry.siteId === siteId);
     refs.latest.current.onMove({
@@ -245,9 +245,8 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
               ),
             },
     });
-  };
+  });
   svg.addEventListener('wheel', onWheel, { passive: false });
-  svg.addEventListener('contextmenu', onContextMenu);
 
   let frame = 0;
   let previous = performance.now();
@@ -285,7 +284,7 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
     movement.destroy();
     drag.destroy();
     svg.removeEventListener('wheel', onWheel);
-    svg.removeEventListener('contextmenu', onContextMenu);
+    movementInput.destroy();
     viewLayer.clear();
     refs.cartographyView.current = undefined;
     refs.camera.current = undefined;
@@ -414,6 +413,56 @@ function PaintedRoute({
         })
         .join(' ')}
     />
+  );
+}
+
+function PaintedTerrainGoal({
+  current,
+  cartography,
+}: {
+  readonly current: PaintedMapProps['current'];
+  readonly cartography: PaintedCartography;
+}) {
+  const plan = current?.plan;
+  if (current?.mode !== 'MOVING' || !plan || plan.mapEdition !== cartography.mapEdition)
+    return null;
+  const goal = plan.goal;
+  if (
+    cartography.sites.some(
+      ({ point }) => point.xMicroFp === goal.xMicroFp && point.zMicroFp === goal.zMicroFp,
+    )
+  )
+    return null;
+  const position = toPixel(goal, cartography.sheet);
+  return (
+    <g
+      className="painted-map-terrain-target"
+      data-terrain-target=""
+      data-x={position.x}
+      data-y={position.y}
+      transform={`translate(${position.x} ${position.y})`}
+      role="img"
+      aria-label="Цель маршрута"
+      style={{ pointerEvents: 'none' }}
+    >
+      <circle
+        r="9"
+        fill="#242119"
+        fillOpacity="0.92"
+        stroke="#e0cfa1"
+        strokeWidth="1.75"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        d="M -15 0 H -7 M 7 0 H 15 M 0 -15 V -7 M 0 7 V 15"
+        fill="none"
+        stroke="#e0cfa1"
+        strokeLinecap="round"
+        strokeWidth="1.75"
+        vectorEffect="non-scaling-stroke"
+      />
+      <circle r="2" fill="#ffe29b" />
+    </g>
   );
 }
 
@@ -553,6 +602,7 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
             ))}
         </g>
         <PaintedRoute current={props.current} sheet={props.cartography.sheet} />
+        <PaintedTerrainGoal current={props.current} cartography={props.cartography} />
         <g ref={party} className="painted-map-party" visibility="hidden" aria-label="Ваш отряд">
           <circle r="15" />
           <use href={mapIconHref('company')} x="-12" y="-12" width="24" height="24" />

@@ -14,6 +14,7 @@
   background: #27241e;
   cursor: grab;
   touch-action: none;
+  user-select: none;
   outline: none;
 }
 
@@ -117,6 +118,10 @@
     'Times New Roman',
     serif;
   pointer-events: none;
+}
+
+.painted-site[role='button'] .site-label {
+  pointer-events: auto;
 }
 
 .painted-site .site-last-seen {
