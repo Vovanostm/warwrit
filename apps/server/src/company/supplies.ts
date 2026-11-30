@@ -1,3 +1,4 @@
+import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import {
   SUPPLY_SHOPS,
   SUPPLY_PRICE_Q,
@@ -85,4 +86,34 @@ function validatedCarriedPurse(value: unknown, worldId: string, companyId: strin
 function carriedPurseIdentity(evidence: { readonly id?: string; readonly partyId?: string }) {
   if (typeof evidence.id !== 'string' || typeof evidence.partyId !== 'string') return undefined;
   return { walletId: `${evidence.id}:company-purse`, partyId: evidence.partyId };
+}
+
+/** The opening attests this exact field purse, as for ordinary supply purchases. */
+export function locateCarriedCompanyPurse(
+  state: CompanyCombatAggregateState,
+  carriedPurse: { readonly walletId: string; readonly partyId: string } | undefined,
+): CompanyCombatAggregateState {
+  const { lifecycle, finance } = state.economy;
+  const party = lifecycle.parties.length === 1 ? lifecycle.parties[0] : undefined;
+  if (!carriedPurse || party?.location.kind !== 'AT' || carriedPurse.partyId !== party.partyId)
+    return state;
+  const location = party.location;
+  const pool = finance.pools.find((entry) => entry.poolId === 'local');
+  return {
+    ...state,
+    economy: {
+      ...state.economy,
+      finance: {
+        ...finance,
+        wallets: finance.wallets.map((wallet) =>
+          wallet.walletId === carriedPurse.walletId &&
+          wallet.walletId === pool?.walletId &&
+          wallet.owner.kind === 'COMPANY' &&
+          wallet.owner.id === lifecycle.companyId
+            ? { ...wallet, location: { ...location } }
+            : wallet,
+        ),
+      },
+    },
+  };
 }

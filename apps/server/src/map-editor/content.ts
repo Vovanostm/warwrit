@@ -11,6 +11,9 @@ import {
 } from '@warwrit/game-core';
 import {
   MAP_CONTENT_REVISION,
+  isCombatLabExits,
+  isCombatLabFieldRecipe,
+  isCombatLabObstacle,
   type MapContent,
   type MapIssue,
   type MapPreview,
@@ -161,14 +164,30 @@ export function isMapContent(v: unknown): v is MapContent {
     Number(b['seed']) >= 0 &&
     Number(b['seed']) <= 0xffffffff &&
     object(b['map']) &&
-    exact(b['map'], ['name', 'tiles']) &&
+    exact(b['map'], [
+      'name',
+      'tiles',
+      ...(Object.hasOwn(b['map'], 'recipe') ? ['recipe'] : []),
+      ...(Object.hasOwn(b['map'], 'exits') ? ['exits'] : []),
+    ]) &&
+    (!Object.hasOwn(b['map'], 'recipe') || isCombatLabFieldRecipe(b['map']['recipe'])) &&
+    (!Object.hasOwn(b['map'], 'exits') || isCombatLabExits(b['map']['exits'])) &&
     text(b['map']['name']) &&
     Array.isArray(b['map']['tiles']) &&
     b['map']['tiles'].length === 165 &&
     b['map']['tiles'].every(
       (t) =>
         object(t) &&
-        exact(t, ['q', 'r', 'height', 'terrain', 'blocked']) &&
+        exact(t, [
+          'q',
+          'r',
+          'height',
+          'terrain',
+          'blocked',
+          ...(Object.hasOwn(t, 'object') ? ['object'] : []),
+        ]) &&
+        (!Object.hasOwn(t, 'object') ||
+          (t['blocked'] === true && isCombatLabObstacle(t['object']))) &&
         hex({ q: t['q'], r: t['r'] }) &&
         [0, 1, 2].includes(t['height'] as number) &&
         ['plain', 'mud', 'fire'].includes(String(t['terrain'])) &&

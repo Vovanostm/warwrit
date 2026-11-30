@@ -87,7 +87,7 @@ export function EncounterPanel(props: {
   readonly scope: EncounterScope;
   readonly onUnauthorized: () => void;
   readonly onTerminal?: () => void;
-  readonly onReturn?: () => void;
+  readonly onReturn?: (returnToHunt: boolean) => void;
 }) {
   const [state, setState] = useState<EncounterPanelState>(initialState);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
@@ -308,6 +308,12 @@ export function EncounterPanel(props: {
   }, [isFullscreen, scopedState?.status]);
 
   const pendingCommand = scopedState?.pendingCommand;
+  const waitingForOwnControl =
+    projection?.status === 'active' &&
+    actorUnitId !== null &&
+    (actorIsOurs || Object.hasOwn(ourNames, actorUnitId)) &&
+    pendingCommand === undefined &&
+    (scopedState?.status === 'connecting' || scopedState?.status === 'reconnecting');
   const tactical =
     projection !== undefined &&
     projection.actorUnitId !== null &&
@@ -358,7 +364,11 @@ export function EncounterPanel(props: {
       <LeadershipChoice encounterId={projection.encounterId} />
     ) : null;
 
-  if (props.hideWhenIdle && scopedState?.status === 'no-active') return null;
+  if (
+    props.hideWhenIdle &&
+    (!scopedState || scopedState.status === 'discovering' || scopedState.status === 'no-active')
+  )
+    return null;
 
   return (
     <section
@@ -433,7 +443,9 @@ export function EncounterPanel(props: {
             <BattleView
               view={presentation}
               terminalNotice={leadershipChoice}
-              {...(props.onReturn ? { onContinue: props.onReturn } : {})}
+              {...(props.onReturn
+                ? { onContinue: () => props.onReturn?.(presentation.returnToHunt === true) }
+                : {})}
               selectedUnitId={
                 presentation.units.some((unit) => unit.id === inspectedUnitId)
                   ? inspectedUnitId
@@ -497,7 +509,10 @@ export function EncounterPanel(props: {
                 <EncounterCommandDesk
                   targetId={selectedTarget?.id ?? ''}
                   targetLabel={
-                    selectedTarget ? encounterUnitLabel(selectedTarget, ourNames) : 'Выберите цель'
+                    selectedTarget
+                      ? (presentation.units.find(({ id }) => id === selectedTarget.id)?.name ??
+                        encounterUnitLabel(selectedTarget, ourNames))
+                      : 'Выберите цель'
                   }
                   destination={destination}
                   destinationLabel={
@@ -540,6 +555,15 @@ export function EncounterPanel(props: {
                   busy={Boolean(scopedState?.commandPending)}
                   onAct={(intent) => void submitIntent(intent)}
                 />
+              )}
+              {projection.status === 'active' &&
+                presentation.viewerSideKnown &&
+                actorUnit &&
+                actorUnit.sideId !== presentation.controlledSideId && (
+                  <p>Приказы появятся, когда начнётся ход вашего бойца.</p>
+                )}
+              {waitingForOwnControl && (
+                <p role="status">Ждём подтверждения управления. Приказы пока недоступны.</p>
               )}
             </BattleView>
           )}

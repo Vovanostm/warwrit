@@ -36,6 +36,7 @@ export interface FirstHuntContractViewDto {
   readonly knownState:
     'OFFERED' | 'ACTIVE' | 'ENCOUNTER_ACTIVE' | 'PROOF_AVAILABLE' | 'PROOF_HELD' | 'SETTLED';
   readonly yourJoinIntent: boolean;
+  readonly joinConfirmationExpired?: true;
   readonly repeatAvailable?: boolean;
   readonly helperSlot: 'AVAILABLE' | 'OCCUPIED';
   readonly encounterId: string | null;
@@ -45,6 +46,8 @@ export interface FirstHuntContractViewDto {
     readonly hostileRetreated: boolean;
   };
   readonly pickupTargets: readonly FirstHuntPickupTargetDto[];
+  /** Issued only to the company credited by the stored redemption. */
+  readonly rewardReceived?: true;
   readonly yourProof: null | {
     readonly itemId: string;
     readonly containerId: string;
@@ -101,6 +104,8 @@ export interface FirstHuntCommandRejectedDto {
     | 'STALE_REVISION'
     | 'TERMS_CHANGED'
     | 'INCOMPATIBLE_ACTIVITY'
+    | 'INCOMPLETE_LOADOUT'
+    | 'JOIN_CONFIRMATION_EXPIRED'
     | 'CAPACITY'
     | 'INSUFFICIENT_FUNDS';
 }
@@ -216,10 +221,12 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
       'yourRole',
       'knownState',
       'yourJoinIntent',
+      ...(Object.hasOwn(contract, 'joinConfirmationExpired') ? ['joinConfirmationExpired'] : []),
       'helperSlot',
       'encounterId',
       'pickupTargets',
       'yourProof',
+      ...(Object.hasOwn(contract, 'rewardReceived') ? ['rewardReceived'] : []),
       ...(Object.hasOwn(contract, 'repeatAvailable') ? ['repeatAvailable'] : []),
       ...(Object.hasOwn(contract, 'terminal') ? ['terminal'] : []),
     ]) ||
@@ -248,6 +255,13 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
       String(contract['knownState']),
     ) ||
     typeof contract['yourJoinIntent'] !== 'boolean' ||
+    (Object.hasOwn(contract, 'rewardReceived') &&
+      (contract['rewardReceived'] !== true || contract['knownState'] !== 'SETTLED')) ||
+    (Object.hasOwn(contract, 'joinConfirmationExpired') &&
+      (contract['joinConfirmationExpired'] !== true ||
+        contract['yourJoinIntent'] ||
+        contract['knownState'] !== 'ACTIVE' ||
+        contract['yourRole'] === 'NONE')) ||
     (Object.hasOwn(contract, 'repeatAvailable') &&
       typeof contract['repeatAvailable'] !== 'boolean') ||
     !['AVAILABLE', 'OCCUPIED'].includes(String(contract['helperSlot'])) ||

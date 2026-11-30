@@ -2,14 +2,21 @@ import * as combat from '@warwrit/game-core';
 import type {
   EncounterActiveDto,
   EncounterControlGrantDto,
+  EncounterEventLogDto,
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
-import { isEncounterId } from '@warwrit/protocol';
+import {
+  ENCOUNTER_EVENT_LOG_LIMIT,
+  ENCOUNTER_EVENT_LOG_TYPES,
+  isEncounterId,
+} from '@warwrit/protocol';
 import { sql, type Kysely, type Transaction } from 'kysely';
 
+import { projectBattleEvent } from '../battle-event.js';
+import { projectBattleMotion } from '../battle-motion.js';
 import { loadCompanyAggregate } from '../company/repository.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { verifyEncounterReplayRow, type EncounterStoredRow } from './executor.js';
+import { readVerifiedEncounterEvents, type EncounterStoredRow } from './executor.js';
 
 interface OwnedCompany {
   readonly worldId: string;
@@ -44,6 +51,7 @@ interface BoundParticipant {
 
 export function toEncounterPublicProjection(
   encounter: EncounterStoredRow,
+  events: readonly combat.CombatEvent[] = [],
 ): EncounterPublicProjectionDto {
   const activation = encounter.state.activation;
   const state = encounter.state as combat.BattleState;
@@ -54,9 +62,13 @@ export function toEncounterPublicProjection(
   const nextRoundInitiative = nextRound
     ? { round: nextRound.round, unitIds: [...nextRound.unitIds] }
     : undefined;
+  const visible = new Set(state.units.map(({ id }) => id));
+  const motion = projectBattleMotion(encounter.revision, events, visible);
   return {
     version: 1,
     encounterId: encounter.id,
+    ...(motion.length ? { motion } : {}),
+    ...(events.length ? { eventLog: projectEventLog(events, visible) } : {}),
     revision: encounter.revision,
     status: encounter.status,
     round: encounter.state.round,
@@ -134,6 +146,33 @@ export function toEncounterPublicProjection(
       };
     }),
   };
+}
+
+const eventLogTypes = new Set<string>(ENCOUNTER_EVENT_LOG_TYPES);
+
+function projectEventLog(
+  events: readonly combat.CombatEvent[],
+  visible: ReadonlySet<string>,
+): EncounterEventLogDto {
+  const recent: EncounterEventLogDto['events'][number][] = [];
+  let count = 0;
+  let revision = -1;
+  let ordinal = -1;
+  for (const event of events) {
+    ordinal = event.revision === revision ? ordinal + 1 : 0;
+    revision = event.revision;
+    if (!eventLogTypes.has(event.type)) continue;
+    const entry = projectBattleEvent(event, ordinal);
+    if (
+      (entry.unitId !== null && !visible.has(entry.unitId)) ||
+      (entry.targetId !== null && !visible.has(entry.targetId))
+    )
+      continue;
+    if (recent.length === ENCOUNTER_EVENT_LOG_LIMIT) recent.shift();
+    recent.push(entry);
+    count++;
+  }
+  return { events: recent, omittedEventPrefix: count - recent.length };
 }
 
 export function toEncounterControlGrant(
@@ -323,14 +362,15 @@ async function fixtureAccess(
           (unit) => unit.id === unitId && unit.sideId === participant.side_id,
         ),
     ) ||
-    new Set(participant.unit_ids).size !== participant.unit_ids.length ||
-    !(await verifyEncounterReplayRow(transaction, encounter))
+    new Set(participant.unit_ids).size !== participant.unit_ids.length
   )
     return undefined;
+  const events = await readVerifiedEncounterEvents(transaction, encounter);
+  if (events === false) return undefined;
   const grant = toEncounterControlGrant(encounter, participant);
   return grant === undefined
     ? undefined
-    : { projection: toEncounterPublicProjection(encounter), controlGrant: grant };
+    : { projection: toEncounterPublicProjection(encounter, events), controlGrant: grant };
 }
 
 async function companyBindingAccess(
@@ -351,10 +391,12 @@ async function companyBindingAccess(
   const expectedParticipants = bindingParticipants(binding);
   if (
     expectedParticipants === undefined ||
-    !expectedParticipants.some((entry) => entry.companyId === companyId) ||
-    !(await verifyEncounterReplayRow(transaction, encounter))
+    !expectedParticipants.some((entry) => entry.companyId === companyId)
   )
     return undefined;
+
+  const events = await readVerifiedEncounterEvents(transaction, encounter);
+  if (events === false) return undefined;
 
   const storedResult = await sql<ParticipantRow>`
     select account_id, side_id, unit_ids, admission_source, afk,
@@ -407,7 +449,10 @@ async function companyBindingAccess(
     }
   }
   if (requestedGrant === undefined) return undefined;
-  return { projection: toEncounterPublicProjection(encounter), controlGrant: requestedGrant };
+  return {
+    projection: toEncounterPublicProjection(encounter, events),
+    controlGrant: requestedGrant,
+  };
 }
 
 async function accessInTransaction(
@@ -476,6 +521,55 @@ export function readEncounterAccess(
     .execute((transaction) =>
       accessInTransaction(transaction, accountId, encounterId, fixtureAdmission),
     );
+}
+
+/** A settled participant can still receive the public outcome after its live binding is released. */
+export function readEncounterProjection(
+  database: Kysely<DatabaseSchema>,
+  accountId: string,
+  encounterId: string,
+  fixtureAdmission = false,
+): Promise<EncounterPublicProjectionDto | undefined> {
+  return database
+    .transaction()
+    .setIsolationLevel('repeatable read')
+    .execute(async (transaction) => {
+      const access = await accessInTransaction(
+        transaction,
+        accountId,
+        encounterId,
+        fixtureAdmission,
+      );
+      if (access) return access.projection;
+
+      const encounter = await encounterRow(transaction, encounterId);
+      if (encounter?.status !== 'resolved') return undefined;
+      const participant = await transaction
+        .selectFrom('encounter_participants')
+        .select('account_id')
+        .where('encounter_id', '=', encounterId)
+        .where('account_id', '=', accountId)
+        .where('admission_source', '=', 'company_binding')
+        .executeTakeFirst();
+      if (!participant) return undefined;
+
+      let root: combat.CompanyCombatAggregateState | undefined;
+      try {
+        const owner = await ownedCompany(transaction, accountId);
+        if (!owner) return undefined;
+        root = await loadCompanyAggregate(transaction, owner.worldId, owner.companyId);
+      } catch {
+        return undefined;
+      }
+      const completed = root?.encounter.completed.some(
+        (entry) =>
+          entry.terminalRevision === encounter.revision &&
+          entry.terminalSourceEventId === `encounter:${encounterId}:terminal`,
+      );
+      if (!completed) return undefined;
+      const events = await readVerifiedEncounterEvents(transaction, encounter);
+      return events === false ? undefined : toEncounterPublicProjection(encounter, events);
+    });
 }
 
 export function readActiveEncounter(

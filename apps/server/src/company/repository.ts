@@ -18,6 +18,7 @@ import {
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, HuntProfile } from '@warwrit/game-core';
+import type { BattlePracticeSkillDto } from '@warwrit/protocol';
 import type { DatabaseSchema } from '../db/database.js';
 
 export interface CompanyStorageReceipt {
@@ -578,6 +579,10 @@ export async function persistFirstHuntTerminalCompanyTransition(
     };
     readonly contractProfileId: string;
     readonly contractTermsDigest: string;
+    readonly battlePractice: readonly {
+      readonly characterId: string;
+      readonly skills: readonly BattlePracticeSkillDto[];
+    }[];
   },
 ): Promise<void> {
   const previous = readCompanyCombatAggregateState(input.previous);
@@ -642,6 +647,7 @@ export async function persistFirstHuntTerminalCompanyTransition(
     receiptId,
     resultingRevision: after.revision,
     publicRevision: after.knowledge.revision,
+    battlePractice: input.battlePractice,
   };
   const event = {
     schemaVersion: 1,

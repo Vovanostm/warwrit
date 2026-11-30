@@ -140,6 +140,17 @@ describe('protocol foundation', () => {
     expect(
       isFirstHuntReadResponse({ schemaVersion: 1, publicRevision: '5', contract: contractView }),
     ).toBe(true);
+    const expired = { ...contractView, joinConfirmationExpired: true };
+    expect(
+      isFirstHuntReadResponse({ schemaVersion: 1, publicRevision: '5', contract: expired }),
+    ).toBe(true);
+    expect(
+      isFirstHuntReadResponse({
+        schemaVersion: 1,
+        publicRevision: '5',
+        contract: { ...expired, yourJoinIntent: true },
+      }),
+    ).toBe(false);
     for (const terminal of [
       { effects: 'PENDING', hostileRetreated: true },
       { effects: 'APPLIED', hostileRetreated: false },

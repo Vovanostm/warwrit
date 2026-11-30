@@ -9,6 +9,93 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: battle control waits for the matching public revision, the painted dock has room for secondary orders, and an occupied hunt explains when helper entry has closed. [Campaign control checks](docs/engineering/WLC_08_ACCEPTANCE.md#control-of-an-admitted-company). PUBLISHED (PR452).
+
+- 2026-11-30 — Fixed: battle recovery appears above the map, and a company whose run ended can read its hunt journal without being offered a rematch. [Recovery and saved loss](docs/engineering/WLC_08_ACCEPTANCE.md#battle-recovery-and-the-saved-loss). PUBLISHED (PR452).
+
+- 2026-11-30 — Changed: the campaign candidate combines company preparation, painted battles,
+  trophy payout, training and recovery. [Campaign journey and verification](docs/engineering/WLC_08_ACCEPTANCE.md#campaign-integration-candidate--2026-11-30). PUBLISHED (PR452).
+
+- 2026-11-29 — Fixed: keep equipment controls unavailable while the company reads back the previous order. [Successive equipment checks](docs/engineering/WLC_08_ACCEPTANCE.md#successive-equipment-orders). PUBLISHED (PR437).
+
+- 2026-11-28 — Changed: show companion roles and equipment before hiring, link to settlement offers from the map, and clarify provisions and contract ownership. [First-hour playtest](docs/engineering/WLC_08_ACCEPTANCE.md#first-contract-discovery-and-opening-choice--2026-11-28). LOCAL.
+
+- 2026-11-29 — Fixed: the guard course shows the lesson time and maximum charge the company can afford, then explains when tuition runs out. [Course and campaign checks](docs/work-packages/WP-02.2.md#course-time-the-company-can-afford). PUBLISHED (PR442).
+
+- 2026-11-28, `codex/guard-course-campaign` — Added: completed and stopped courses show the earned skill levels beside the fee. Checking progress supplies a current revision for subsequent course commands. [Course result and checks](docs/work-packages/WP-02.2.md#skill-result-beside-the-course-fee). PUBLISHED (PR442).
+
+- 2026-11-28, `codex/guard-course-campaign` — Added: enroll, stop and complete the guard's sword course in Kamenny Brod. [Course and verification](docs/work-packages/WP-02.2.md#guard-course-in-the-ordinary-campaign). PUBLISHED (PR442).
+
+- 2026-11-28, `codex/company-skill-progress` — Added: the roster explains the current field party limit and which Leadership level adds the next slot. [Player path and checks](docs/work-packages/WP-02.2.md#leadership-and-field-party-capacity). PUBLISHED (PR438).
+
+- 2026-11-28 — Added: show observed skill levels and practice earned in the last battle in the company roster. [Player path and checks](docs/work-packages/WP-02.2.md#campaign-skills-readback--2026-11-28). PUBLISHED (PR438).
+
+- 2026-11-28 — Fixed: allied swordsmen and unarmed fighters get matching, distinct figures and portraits in the opening campaign battle. [Fighter roster](docs/wiki/battlefield-test-maps.md#разные-портреты-союзников--28-ноября-2026). PUBLISHED (PR439).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: the Old Mill raider uses W15 axe art when the server discloses the supported kit; Combat Lab gains W15 axe/bow frames, W06 knife and W07 hammer armor-pressure phases, and W08 bare-hand movement. [W15 journey and asset checks](docs/wiki/battlefield-test-maps.md#наёмник-в-сером-кафтане--w15). PUBLISHED (PR445).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Changed: artists can export the whole-roster frame queue, plan pose batches from its exact IDs and import reviewed geometry drafts atomically. [Fighter art workflow](assets/art/combat/fighter-loadouts/README.md#whole-roster-art-queue). PUBLISHED (PR445).
+
+- 2026-11-29, `codex/fighter-weapon-sprites` — Added: the ginger archer has drawn reactions with bow and spear, the crossbow fighter gains a guard stance, the axe-and-shield veteran joins Combat Lab, and the packer drafts named frames from mixed action rows. [Animations and checks](docs/wiki/battlefield-test-maps.md#рыжий-лучник-и-наёмница-с-топором-и-щитом). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the green-coat mercenary has drawn movement, guard and reactions with both weapons, and dedicated preparation for her sword and spear techniques. [Fighter animations](docs/wiki/battlefield-test-maps.md#шаг-защита-и-реакции-наёмницы). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: a green-coat mercenary and a spear loadout for the ginger archer, with illustrated techniques. Combat Lab shows missing phases for each weapon. [Fighter workshop](docs/wiki/battlefield-test-maps.md#сменное-оружие-и-проверка-кадров). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the braided crossbow fighter keeps her portrait across six loadouts and has dedicated technique frames. Combat Lab exposes three more fighters and the packer names attack cells by weapon. [Fighter loadouts and checks](docs/wiki/battlefield-test-maps.md#сменное-оружие-арбалетчицы). PUBLISHED (PR445).
+
+- 2026-11-29 — Fixed: a reloaded hunt explains the wait for commands and shows the final result after combat control ends. The open log keeps the active fighter’s card readable. [Hunt recovery and payout checks](docs/wiki/battlefield-test-maps.md#возврат-в-бой-и-итог-охоты). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the hooded archer takes drawn steps and falls with either the bow or sword and shield. Combat Lab can replay both motions for every fighter. [Movement and checks](docs/wiki/battlefield-test-maps.md#шаг-и-падение-лучницы). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the commander has his own sword-and-shield stance, attack, technique, step, reaction and fall drawings in Combat Lab. [Commander animations and checks](docs/wiki/battlefield-test-maps.md#командир-с-мечом-и-щитом). PUBLISHED (PR445).
+
+- 2026-11-29 — Changed: the campaign HUD distinguishes a partner company’s turn and labels combined allied losses. [Shared hunt and checks](docs/wiki/battlefield-test-maps.md#ход-союзного-отряда). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the braided crossbow fighter takes drawn steps, falls, recoils, dodges and kneels for an aimed shot. The sprite packer drafts named cells and preserves matching frames. [Crossbow animations and checks](docs/wiki/battlefield-test-maps.md#движения-арбалетчицы). PUBLISHED (PR445).
+
+- 2026-11-29 — Fixed: the campaign camera keeps the company and the relevant opponent in view. During an opposing turn the order panel explains when commands will be available. [Campaign camera and checks](docs/wiki/battlefield-test-maps.md#ракурс-на-первом-ходу-боя). PUBLISHED (PR445).
+
+- 2026-11-28 — Added: drawn steps and falls for the ochre swordsman and blue scout. The battle editor can save the scout and hooded archer as distinct profiles. [Human animations and checks](docs/wiki/battlefield-test-maps.md#шаг-и-падение-бойцов). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: the hooded archer keeps her portrait across six loadouts and gains drawn techniques and reactions. The sprite packer drafts crop and boot positions for regular source grids. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#сменное-оружие-лучницы-в-капюшоне). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: six dedicated scout frames distinguish armor strikes, long thrusts and aimed shots from ordinary attacks. Arrows and bolts stay visible against the terrain. [Technique animations and checks](docs/wiki/battlefield-test-maps.md#отдельные-рисунки-для-боевых-приёмов). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: drawn movement, attacks and reactions for the wolf, brown bear and wild boar. Automatic framing covers the movement path, and a softer hit flash keeps drawn reactions visible. [Beast animations and checks](docs/wiki/battlefield-test-maps.md#движения-зверей). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: distinct drawn attack phases for the remaining human weapon profiles, three sword fighter reactions, and grounded approaches to melee targets. [Weapon animations and checks](docs/wiki/battlefield-test-maps.md#фазы-атаки-для-профилей-оружия). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: six illustrated loadouts for the blue scout, dedicated crossbow animation for the braided fighter and a read-only check for packed sprite frames. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#копейщица-и-арбалетчица). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: three illustrated fighters keep their identities across six loadouts, with weapon-specific animation, five technique previews and repeatable sprite packing. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#оружие-стойки-и-приёмы). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/hunt-trophy-handoff` — Changed: hunt results lead to the named trophy and the issuer. The recipient sees the confirmed payment and updated treasury. [Campaign hunt and payment](docs/engineering/WLC_08_ACCEPTANCE.md#from-a-won-hunt-to-payment). PUBLISHED.
+
+- 2026-11-29 — Added: the battlefield atlas downloads filtered map JSON and matching WebP illustrations in one ZIP, with optional height overlays and cancellable progress. [Export and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#export-the-filtered-maps-with-illustrations). PUBLISHED (PR444).
+
+- 2026-11-29, `codex/battlefield-atlas-editor` — Added: atlas previews show both companies’ routes to their gates and mark isolated fighters. Generated obstacles preserve connected ground. [Retreat routes and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#routes-to-retreat-gates). PUBLISHED (PR444).
+
+- 2026-11-28, `codex/battlefield-atlas-editor` — Added: the protected map editor and Combat Lab share an illustrated atlas of 240 fields in 12 places, with named retreat gates, seeded generation and PNG, JSON and filtered ZIP export. [Atlas and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#illustrated-battlefield-atlas). PUBLISHED (PR444).
+
+- 2026-11-28, `codex/painted-campaign-motion` — Fixed: the campaign battle log shows confirmed attacks, damage and losses during battle and at the result screen. Long lists show a scrollbar and accept keyboard navigation. [Battle log and checks](docs/wiki/battlefield-test-maps.md#журнал-боя-в-кампании). PUBLISHED (PR441).
+
+- 2026-11-28, `codex/painted-campaign-motion` — Added: the ochre swordsman winds up, lunges and ducks behind his shield during campaign combat. [Drawn poses and checks](docs/wiki/battlefield-test-maps.md#рисованный-выпад-и-уклонение-мечника). PUBLISHED (PR441).
+
+- 2026-11-28, `codex/painted-campaign-motion` — Added: animate confirmed campaign battle actions and frame both fighters when needed. [Battle motion and checks](docs/wiki/battlefield-test-maps.md#движение-бойцов-в-кампании--28-ноября-2026). PUBLISHED (PR441).
+
+- 2026-11-28 — Fixed: restored Concept A in the shared campaign and editor battle HUD. [Battle UI and checks](docs/wiki/battlefield-test-maps.md#согласованный-интерфейс-боя--28-ноября-2026). PUBLISHED (PR440).
+
+- 2026-11-28 — Added: the missing scout contract shows the next destination, lets the company depart from the journal, and reveals the rescue and handover scenes after their confirmed steps. [Quest and checks](docs/work-packages/M1-QUESTS.md#the-missing-scout-in-the-ordinary-campaign). PUBLISHED (PR446).
+
+- 2026-11-29 — Fixed: a hunt shows when a waiting company must renew its readiness and lets its commander confirm again. [Shared hunt admission](docs/engineering/WLC_08_ACCEPTANCE.md#renewing-hunt-readiness). PUBLISHED (PR447).
+
+- 2026-11-29 — Fixed: a hunt explains how to finish an incomplete hand loadout, and the roster shows which item belongs with the weapon. [Battle entry and checks](docs/engineering/WLC_08_ACCEPTANCE.md#equipment-before-the-wolf-trail-fight). PUBLISHED (PR447).
+
+- 2026-11-29 — Added: recovery shows the remaining rest time and the whole party’s need for new rations. [Forecast and campaign checks](docs/work-packages/WP-02.4.md#time-and-provisions-for-recovery). PUBLISHED (PR449).
+
+- 2026-11-29 — Added: the roster explains what each observed wound needs and shows where to return when the recovery assignment needs its funding wallet. [Care and recovery checks](docs/work-packages/WP-02.4.md#wound-care-in-the-company-roster--2026-11-29). PUBLISHED (PR449).
+
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
 - 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,

@@ -24,7 +24,7 @@ import type { CompanyEconomyState } from './economy-types.js';
 import { person } from './lifecycle-state.js';
 import type { CommandOf } from './lifecycle-types.js';
 import { creditProgression } from './progression.js';
-import { readSkillProgress } from './skill-progress.js';
+import { readSkillProgress, skillLevel } from './skill-progress.js';
 import { parseCompanyCommand } from './commands.js';
 import type { LearningCause, TrustedLearningCauseManifest } from './learning-time.js';
 
@@ -472,25 +472,6 @@ function prepareLearningAdvance(
               requestValue.command.type !== 'StopLearning'
             ? 'INTERRUPTED'
             : undefined;
-  const nextTask = {
-    ...target,
-    completedTicks: accepted.toString(),
-    processedThroughTick,
-    ...(terminalKind
-      ? {
-          terminal: {
-            kind: terminalKind,
-            commandId: requestValue.command.commandId,
-            campaignTick: requestValue.command.campaignTick,
-            processedThroughTick,
-          },
-        }
-      : {}),
-  };
-  const nextTasks = readLearningTaskState({
-    schemaVersion: 1,
-    tasks: tasks.tasks.map((entry) => (entry === target ? nextTask : entry)),
-  });
   const nextStudyAccess =
     terminalKind && target.start.studyIntervalId
       ? closeStudyAccessInterval(studyAccess, target.start.studyIntervalId, processedThroughTick)
@@ -499,6 +480,7 @@ function prepareLearningAdvance(
   let nextStudy = studyProgressValue;
   let lifecycle = financeState.lifecycle;
   let studyCompletion: StudySectionCompletion | null = null;
+  let courseLevelAfter = target.courseLevelAfter;
   if (acceptedDelta > 0n && inputs.kind === 'BOOK') {
     const result = advanceStudySectionTime(
       studyProgressValue,
@@ -542,7 +524,26 @@ function prepareLearningAdvance(
       ),
     };
     goalReached = progress.goalReached;
+    courseLevelAfter = skillLevel(progress.nextSkill);
   }
+  const nextTask = {
+    ...target,
+    completedTicks: accepted.toString(),
+    processedThroughTick,
+    ...(courseLevelAfter !== undefined && { courseLevelAfter }),
+    ...(terminalKind && {
+      terminal: {
+        kind: terminalKind,
+        commandId: requestValue.command.commandId,
+        campaignTick: requestValue.command.campaignTick,
+        processedThroughTick,
+      },
+    }),
+  };
+  const nextTasks = readLearningTaskState({
+    schemaVersion: 1,
+    tasks: tasks.tasks.map((entry) => (entry === target ? nextTask : entry)),
+  });
   let nextState =
     lifecycle === financeState.lifecycle ? financeState : { ...financeState, lifecycle };
   if (terminalKind) {

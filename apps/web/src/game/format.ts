@@ -80,3 +80,17 @@ export function formatTickDuration(ticks: number, msPerTick: number): string {
   if (minutes > 0) return `${minutes} мин ${seconds.toString().padStart(2, '0')} с`;
   return `${seconds} с`;
 }
+
+export function skillLabel(skillId: string): string {
+  const labels: Readonly<Record<string, string>> = {
+    medicine: 'Медицина',
+    blades: 'Клинки',
+    heavy: 'Тяжёлое оружие',
+    defense: 'Защита',
+    polearms: 'Древковое оружие',
+    archery: 'Стрельба',
+    leadership: 'Лидерство',
+    scholarship: 'Учёность',
+  };
+  return Object.hasOwn(labels, skillId) ? labels[skillId]! : skillId;
+}

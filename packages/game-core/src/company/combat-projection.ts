@@ -154,6 +154,18 @@ function equippedArmor(
   return projected.sort((a, b) => (a.slot === b.slot ? 0 : a.slot < b.slot ? -1 : 1));
 }
 
+export function combatHandLoadout(root: MaterializedCompanyState, characterId: string) {
+  const weapon = equippedWeaponContext(root, characterId);
+  if (weapon) return { kind: 'armed', weapon } as const;
+  const occupied = root.physical.items.some(
+    (item) =>
+      item.tombstone === null &&
+      item.equipped?.characterId === characterId &&
+      item.equipped.slots.some((slot) => slot === 'MAIN_HAND' || slot === 'OFF_HAND'),
+  );
+  return { kind: occupied ? 'incomplete' : 'unarmed', weapon: null } as const;
+}
+
 /**
  * G03 finite projection only. Morale belongs to G04; placement/binding belongs to G05.
  * Kernel weapon-profile modifiers and kernel wounds are deliberately not materialized here.
@@ -192,15 +204,8 @@ export function projectCharacterCombat(
   | CharacterCombatProjectionV4
   | CharacterCombatProjectionV5 {
   const character = person(root.lifecycle, characterId);
-  const weapon = equippedWeaponContext(root, characterId);
-  const unarmed =
-    (version === 3 || version === 4 || version === 5) &&
-    !root.physical.items.some(
-      (item) =>
-        item.tombstone === null &&
-        item.equipped?.characterId === characterId &&
-        item.equipped.slots.some((slot) => slot === 'MAIN_HAND' || slot === 'OFF_HAND'),
-    );
+  const { kind, weapon } = combatHandLoadout(root, characterId);
+  const unarmed = (version === 3 || version === 4 || version === 5) && kind === 'unarmed';
   requirePhysical(weapon || unarmed, 'INVALID_STATE');
   const vitals = physicalVitals(root.physical, characterId);
   const perk = evaluatePerkEffects(root, { kind: 'CHARACTER', characterId, task: 'NONE' });

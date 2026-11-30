@@ -92,3 +92,16 @@ it('keeps miss, armor, fire, movement and unavailable subject feedback faithful 
   ]);
   expect([...feedback([event('unit.died', { targetId: 'missing' })])]).toEqual([]);
 });
+
+it('shows ally support from a new rally cue and gives the confirmed event precedence', () => {
+  const view = {
+    units: [fighter, target],
+    viewRevision: 4,
+    motion: [{ kind: 'gesture', action: 'rally', unitId: fighter.id, targetId: target.id }],
+  } as const;
+  expect([...eventFeedback(view, 3)]).toEqual([['target', 'ПОДДЕРЖКА']]);
+  expect([...eventFeedback(view, 4)]).toEqual([]);
+  expect([
+    ...eventFeedback({ ...view, events: [event('skill.used', { skillId: 'rally' })] }, 3),
+  ]).toEqual([['target', 'ОБОДРЕНИЕ']]);
+});

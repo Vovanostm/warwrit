@@ -8,6 +8,7 @@ import {
   FIRST_HUNT_ALLIED_SLOTS,
   FIRST_HUNT_COMBAT_MAP,
   FIRST_HUNT_HOSTILE_GENESIS,
+  FIRST_HUNT_INSTANCE_ID,
   FIRST_HUNT_PROOF_ID,
   FIRST_HUNT_RETREAT_HEXES,
   M1_DOMAIN_BRIDGE_V2_RULESET_ID,
@@ -46,7 +47,7 @@ import {
   verifyEncounterReplay,
   prepareCompanyTerminalEvidence,
 } from './executor.js';
-import { readEncounterAccess } from './access.js';
+import { readEncounterAccess, readEncounterProjection } from './access.js';
 import { firstHuntTimeoutCommandId } from './admission.js';
 import { startEncounterAiWorker } from './ai-worker.js';
 import { applyPendingFirstHuntTerminalEffects } from './effects.js';
@@ -1182,7 +1183,25 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
                 (receipt.response as { readonly type?: string }).type === 'FIRST_HUNT_TERMINAL',
             ),
           ).toHaveLength(1);
+          expect(await readEncounterAccess(database, actor.accountId, encounterId)).toBeUndefined();
+          const outcome = await app.inject({
+            method: 'GET',
+            url: `/encounters/${encounterId}/projection`,
+            headers: actor.headers,
+          });
+          expect(outcome.statusCode, outcome.body).toBe(200);
+          expect(outcome.json()).toMatchObject({
+            encounterId,
+            status: 'resolved',
+            outcome: { winnerSideId: 'first-hunt-companies' },
+            eventLog: {
+              events: expect.arrayContaining([
+                expect.objectContaining({ type: 'battle.resolved' }),
+              ]),
+            },
+          });
         }
+        expect(await readEncounterProjection(database, randomUUID(), encounterId)).toBeUndefined();
 
         await setFirstHuntWorldTick(
           database,
@@ -1845,7 +1864,7 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           payload: helperJoin,
         });
         expect(rejected.statusCode).toBe(409);
-        expect(rejected.json()).toMatchObject({ ok: false, code: 'NOT_AVAILABLE' });
+        expect(rejected.json()).toMatchObject({ ok: false, code: 'JOIN_CONFIRMATION_EXPIRED' });
         expect(
           await database.transaction().execute(async (transaction) => ({
             contract: await transaction
@@ -1874,6 +1893,10 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           method: 'GET',
           url: '/contracts/first-hunt',
           headers: owner.headers,
+        });
+        expect(ownerRefresh.json().contract).toMatchObject({
+          yourJoinIntent: false,
+          joinConfirmationExpired: true,
         });
         const ownerRejoin = await app.inject({
           method: 'POST',
@@ -3259,6 +3282,8 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           'winnerSideId',
           'map',
           'units',
+          'motion',
+          'eventLog',
         ];
         expect(Object.keys(roomProjection).sort()).toEqual(allowedPublicRoomFields.toSorted());
         for (const privateField of [
@@ -3321,6 +3346,45 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
         await revisionUpdated;
         expect(room.state.revision).toBe(1);
         expect(room.state.units.get('human-shield')).toMatchObject({ q: -1, r: 0 });
+        const journal = JSON.parse(room.state.eventLog);
+        expect(journal.events).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ type: 'battle.started', revision: 0 }),
+            expect.objectContaining({ type: 'unit.moved', unitId: 'human-shield', revision: 1 }),
+          ]),
+        );
+        const rejected = await app.inject({
+          method: 'POST',
+          url: '/encounters/commands',
+          headers: { cookie, origin: 'http://127.0.0.1:3107' },
+          payload: {
+            version: 1,
+            encounterId,
+            commandId: randomUUID(),
+            expectedRevision: 0,
+            activationId: initial.activation.id,
+            actorId: initial.activation.unitId,
+            intent: { type: 'defend' },
+          },
+        });
+        expect(rejected.statusCode, rejected.body).toBe(409);
+        const readback = await app.inject({
+          method: 'GET',
+          url: `/encounters/${encounterId}/projection`,
+          headers: { cookie },
+        });
+        expect(readback.statusCode, readback.body).toBe(200);
+        expect(readback.json().eventLog).toEqual(journal);
+        expect(JSON.parse(room.state.motion)).toEqual([
+          {
+            kind: 'move',
+            unitId: 'human-shield',
+            path: [
+              { q: -2, r: 0 },
+              { q: -1, r: 0 },
+            ],
+          },
+        ]);
         // Use only accepted commands on the freshly created fixture to reach damaged HP.
         let damaged: combat.BattleState | undefined;
         let damagedDeadline = 0;
@@ -3943,6 +4007,113 @@ it.skipIf(connectionString === undefined)(
   15000,
 );
 
+it.skipIf(connectionString === undefined)(
+  'refuses an incomplete hand loadout without committing JOIN, then admits the equipped company',
+  async () => {
+    const database = databases[0]!;
+    const { owner, helper, worldId, app } = await seedFirstHuntJoinScenario(
+      database,
+      false,
+      randomUUID(),
+      true,
+    );
+    const restoreClock = freezeCampaignClock();
+    try {
+      const contract = database
+        .selectFrom('contract_instances')
+        .selectAll()
+        .where('world_id', '=', worldId)
+        .where('instance_id', '=', FIRST_HUNT_INSTANCE_ID);
+      await database
+        .updateTable('contract_instances')
+        .set({ helper_company_id: null })
+        .where('world_id', '=', worldId)
+        .where('instance_id', '=', FIRST_HUNT_INSTANCE_ID)
+        .executeTakeFirstOrThrow();
+      const root = owner.initial.economy;
+      const leaderId = root.lifecycle.company!.currentLeaderId!;
+      const physical = root.physical!;
+      const shield = physical.items.find(
+        (item) => item.definitionId === 'shield' && item.equipped?.characterId === leaderId,
+      )!;
+      const stowShield = (items: typeof physical.items) =>
+        items.map((item) => (item.itemId === shield.itemId ? { ...item, equipped: null } : item));
+      const incomplete = combat.readCompanyCombatAggregateState({
+        ...owner.initial,
+        economy: {
+          ...root,
+          physical: {
+            ...physical,
+            items: stowShield(physical.items),
+            knowledge: {
+              ...physical.knowledge,
+              itemSnapshots: stowShield(physical.knowledge.itemSnapshots),
+            },
+          },
+        },
+      });
+      const ownerSnapshot = database
+        .selectFrom('company_snapshots')
+        .selectAll()
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', owner.companyId);
+      await database
+        .updateTable('company_snapshots')
+        .set({ state: incomplete })
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', owner.companyId)
+        .executeTakeFirstOrThrow();
+      const before = await ownerSnapshot.executeTakeFirstOrThrow();
+      const acceptedContract = await contract.executeTakeFirstOrThrow();
+      const join = () =>
+        app.inject({
+          method: 'POST',
+          url: '/contracts/commands',
+          headers: owner.headers,
+          payload: {
+            schemaVersion: 1,
+            commandId: randomUUID(),
+            expectedPublicRevision: acceptedContract.revision,
+            type: 'JOIN',
+            payload: { instanceId: FIRST_HUNT_INSTANCE_ID },
+          },
+        });
+      const refused = await join();
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(refused.json()).toMatchObject({ ok: false, code: 'INCOMPLETE_LOADOUT' });
+      expect(await ownerSnapshot.executeTakeFirstOrThrow()).toEqual(before);
+      expect(await contract.executeTakeFirstOrThrow()).toEqual(acceptedContract);
+
+      const equipped = await app.inject({
+        method: 'POST',
+        url: '/company/commands',
+        headers: owner.headers,
+        payload: {
+          schemaVersion: 2,
+          commandId: randomUUID(),
+          expectedPublicRevision: before.public_revision,
+          type: 'EquipItem',
+          payload: { characterId: leaderId, itemId: shield.itemId, slotId: 'OFF_HAND' },
+        },
+      });
+      expect(equipped.statusCode, equipped.body).toBe(200);
+      const retry = await join();
+      expect(retry.statusCode, retry.body).toBe(200);
+      expect(retry.json()).toMatchObject({ ok: true });
+      expect(
+        await database
+          .selectFrom('encounter_admissions')
+          .select('encounter_id')
+          .where('world_id', '=', worldId)
+          .execute(),
+      ).toHaveLength(1);
+    } finally {
+      restoreClock();
+      await cleanupFirstHuntJoinScenario(database, worldId, [owner, helper]);
+    }
+  },
+);
+
 it.skipIf(connectionString === undefined).each([0, 2160000])(
   'freezes bridge v5 through real wolf JOIN, move and bow shot, durable retry and terminal effects (QA offset %i)',
   async (qaOffsetMs) => {
@@ -4266,6 +4437,36 @@ it.skipIf(connectionString === undefined).each([0, 2160000])(
         shotReceipt,
       );
       expect(await terminalRows()).toEqual(settled);
+
+      const reportedSkills = [];
+      for (const actor of [owner, helper]) {
+        const read = () => app.inject({ method: 'GET', url: '/company', headers: actor.headers });
+        const company = await read();
+        expect(company.statusCode, company.body).toBe(200);
+        const readback = (await read()).json().company;
+        const current = company.json().company;
+        expect(current.companyId).toBe(actor.companyId);
+        const reports = (characters: readonly Record<string, unknown>[]) =>
+          characters.flatMap(({ characterId, lastBattlePractice }) =>
+            lastBattlePractice === undefined ? [] : [{ characterId, skills: lastBattlePractice }],
+          );
+        const terminalReceipt = settled.receipts.find(
+          (receipt) =>
+            receipt.company_id === actor.companyId &&
+            (receipt.response as { type?: string }).type === 'FIRST_HUNT_TERMINAL',
+        );
+        const visible = reports(current.characters);
+        expect(visible.length).toBeGreaterThan(0);
+        expect(visible).toEqual(
+          expect.arrayContaining(
+            (terminalReceipt?.response as { battlePractice: unknown[] }).battlePractice,
+          ),
+        );
+        expect(reports(readback.characters)).toEqual(visible);
+        expect(company.body).not.toMatch(/milliXp|carryDenominator|sourceEventId/u);
+        reportedSkills.push(...visible.flatMap(({ skills }) => skills as unknown[]));
+      }
+      expect(reportedSkills).toContainEqual(expect.objectContaining({ skillId: 'archery' }));
     } finally {
       restoreClock();
       await cleanupFirstHuntJoinScenario(database, worldId, [owner, helper]);
@@ -4642,7 +4843,10 @@ it.skipIf(connectionString === undefined)(
           payload: presentPayload,
         });
         expect(paidAgain.json()).toEqual(paid.json());
-        expect((await readContract(owner)).contract.knownState).toBe('SETTLED');
+        expect((await readContract(owner)).contract).toMatchObject({
+          knownState: 'SETTLED',
+          rewardReceived: true,
+        });
         const walletAfterPay = await reopened
           .selectFrom('world_hunt_states')
           .select('wallet_q')
@@ -4657,6 +4861,8 @@ it.skipIf(connectionString === undefined)(
           url: '/contracts/first-hunt?instanceId=ci.m1.wolf-trail.01',
           headers: helper.headers,
         });
+        expect(helperView.statusCode, helperView.body).toBe(200);
+        expect(helperView.json().contract).not.toHaveProperty('rewardReceived');
         const left = await app.inject({
           method: 'POST',
           url: '/contracts/commands',

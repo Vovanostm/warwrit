@@ -20,7 +20,9 @@ export function envelope<Data>(data: Data): ApiEnvelope<Data> {
 }
 
 export type {
+  BattlePracticeSkillDto,
   CompanyOpeningOptionsResponseDto,
+  CompanyCourseResponseDto,
   LocalRecruitOfferDto,
   LocalRecruitOffersResponseDto,
   CompanyCommandAcceptedDto,
@@ -37,7 +39,7 @@ export type {
   OrdinaryPlayerCompanyPayloads,
   PlayerCompanyCommandDto,
 } from './company.js';
-export { ORDINARY_PLAYER_COMPANY_COMMAND_TYPES } from './company.js';
+export { isBattlePracticeSkill, ORDINARY_PLAYER_COMPANY_COMMAND_TYPES } from './company.js';
 export type {
   WorldFreeMovementRequestDto,
   WorldFreeMovementRejectionDto,
@@ -88,7 +90,7 @@ export { WORLD_LAB_PURSUIT_ORDER_HEADER, worldLabPursuitToken } from './world-la
 
 export type { WorldLabCartographyDto, WorldLabKnownSiteDto } from './world-cartography.js';
 
-export { isRecord, isTransportId } from './value-guards.js';
+export { isCompanyEntityId, isRecord, isTransportId } from './value-guards.js';
 
 export * from './playground.js';
 

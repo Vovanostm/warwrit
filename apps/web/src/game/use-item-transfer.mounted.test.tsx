@@ -141,6 +141,7 @@ it('lets the player choose and retry the exact transfer after loss and reload, t
         company={panelCompany}
         holdings={holdings}
         ticksPerDay={1000}
+        msPerTick={21600}
         onRefreshItems={() => {}}
         supplyVenueName="Базар"
         canBuySupplies={false}

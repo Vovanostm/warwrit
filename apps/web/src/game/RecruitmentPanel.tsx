@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { type LocalRecruitOfferDto, type LocalRecruitOffersResponseDto } from '@warwrit/protocol';
-import { conditionLabel, formatCrowns } from './format.js';
+import { conditionLabel, formatCrowns, skillLabel } from './format.js';
 import {
   browserCompanyRosterStorage,
   clearBrowserCompanyRosterAttempt,
@@ -342,17 +342,4 @@ function isVitals(value: unknown): value is { readonly current: number; readonly
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function skillLabel(skillId: string): string {
-  const labels: Readonly<Record<string, string>> = {
-    medicine: 'Медицина',
-    blades: 'Клинки',
-    defense: 'Защита',
-    polearms: 'Древковое оружие',
-    archery: 'Стрельба',
-    leadership: 'Лидерство',
-    scholarship: 'Учёность',
-  };
-  return labels[skillId] ?? skillId;
 }

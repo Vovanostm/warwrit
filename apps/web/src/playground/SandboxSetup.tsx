@@ -1,6 +1,30 @@
+import { useMemo } from 'react';
 import type { PlaygroundBootstrap, PlaygroundScenario } from '@warwrit/protocol';
 import { validateMapDraft } from '../combat-lab/editor-model.js';
 import { BattleEditor } from '../combat-lab/BattleEditor.js';
+import { BattlefieldAtlas } from '../combat-lab/BattlefieldAtlas.js';
+import { fighterWeapons, isLoadoutFighter } from '../combat-lab/fighter-loadouts.js';
+
+type Weapon = PlaygroundScenario['equipment'][number]['weaponId'];
+const weapons = {
+  'sword-shield': 'Меч и щит',
+  spear: 'Копьё',
+  bow: 'Лук',
+  raider: 'Топор или нож',
+  'great-weapon': 'Двуручное оружие',
+} satisfies Record<Weapon, string>;
+const crossbowWeapons: Partial<Record<Weapon, string>> = {
+  bow: 'Арбалет',
+  raider: 'Одноручный топор',
+  'great-weapon': 'Двуручный меч',
+};
+
+function equipmentOptions(profileId: string, equipped?: Weapon) {
+  const illustrated = isLoadoutFighter(profileId) ? fighterWeapons(profileId) : undefined;
+  return (Object.entries(weapons) as [Weapon, string][])
+    .filter(([id]) => id === equipped || !illustrated || illustrated.includes(id))
+    .map(([id, name]) => [id, profileId === 'W08' ? (crossbowWeapons[id] ?? name) : name] as const);
+}
 
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -45,6 +69,10 @@ export function SandboxSetup({
   readonly disabled: boolean;
   readonly onChange: (scenario: PlaygroundScenario) => void;
 }) {
+  const reserved = useMemo(
+    () => scenario.initial.units.map((unit) => unit.position),
+    [scenario.initial.units],
+  );
   const changeInitial: Parameters<typeof BattleEditor>[0]['onChange'] = (initial) =>
     onChange({
       ...scenario,
@@ -56,6 +84,7 @@ export function SandboxSetup({
         initial.units.some((unit) => unit.id === item.unitId),
       ),
     });
+  const equipped = new Map(scenario.equipment.map((item) => [item.unitId, item.weaponId]));
   return (
     <div className="sandbox-setup">
       <label>
@@ -80,6 +109,13 @@ export function SandboxSetup({
         Правила: {scenario.rulesetId}. AI: текущий tactical chooser. День/ночь меняют только
         отображение. Навыки и особые силы, не сопоставленные с кампанией, недоступны.
       </p>
+      <BattlefieldAtlas
+        map={scenario.initial.map}
+        reserved={reserved}
+        units={scenario.initial.units}
+        disabled={disabled}
+        onApply={(map) => changeInitial({ ...scenario.initial, map })}
+      />
       <BattleEditor
         catalog={bootstrap.catalog}
         value={scenario.initial}
@@ -87,7 +123,7 @@ export function SandboxSetup({
         onChange={changeInitial}
       />
       <details>
-        <summary>Экипировка и начальные ресурсы</summary>
+        <summary>Оружие и начальные ресурсы</summary>
         <p>По умолчанию — максимум шаблона. Сервер проверяет каждый предел до Start.</p>
         {scenario.initial.units.map((unit) => (
           <fieldset key={unit.id} disabled={disabled}>
@@ -98,7 +134,7 @@ export function SandboxSetup({
             <label>
               Оружие{' '}
               <select
-                value={scenario.equipment.find((item) => item.unitId === unit.id)?.weaponId ?? ''}
+                value={equipped.get(unit.id) ?? ''}
                 onChange={(event) =>
                   onChange({
                     ...scenario,
@@ -118,13 +154,7 @@ export function SandboxSetup({
                 }
               >
                 <option value="">Из шаблона</option>
-                {Object.entries({
-                  'sword-shield': 'Меч и щит',
-                  spear: 'Копьё',
-                  bow: 'Лук',
-                  raider: 'Топор/нож',
-                  'great-weapon': 'Двуручное',
-                }).map(([id, name]) => (
+                {equipmentOptions(unit.profileId, equipped.get(unit.id)).map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}
                   </option>

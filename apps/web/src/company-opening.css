@@ -1,0 +1,68 @@
+.opening-form {
+  position: relative;
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1.25rem;
+}
+.opening-candidates {
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.opening-candidates legend {
+  margin-bottom: 0.5rem;
+  color: #e7dece;
+}
+.candidate-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.candidate-choice {
+  display: flex;
+  gap: 0.35rem;
+  align-items: flex-start;
+  padding: 0.6rem;
+  border: 1px solid #665541;
+  background: #27231f;
+  cursor: pointer;
+}
+.candidate-choice input {
+  accent-color: #c6a16b;
+}
+.candidate-choice:has(:checked) {
+  border-color: #cbab72;
+  background: #362d22;
+}
+.candidate-choice:has(:disabled:not(:checked)) {
+  opacity: 0.65;
+  cursor: default;
+}
+.candidate-choice strong,
+.candidate-choice small {
+  display: block;
+}
+.candidate-choice small {
+  margin-top: 0.25rem;
+  color: #c6bcae;
+}
+.opening-field {
+  display: grid;
+  gap: 0.3rem;
+}
+.opening-field input {
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #665541;
+  background: #171716;
+  color: #f0e5d4;
+  font: inherit;
+}
+.opening-origin {
+  margin: 0;
+  color: #aaa69d;
+}
+.opening-form > .button-action {
+  justify-self: start;
+  margin-top: 0;
+}

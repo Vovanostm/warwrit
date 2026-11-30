@@ -1,4 +1,10 @@
-import type { CombatLabView } from '@warwrit/protocol';
+import type {
+  CombatLabBattleConfig,
+  CombatLabView,
+  EncounterEventLogDto,
+  EncounterMotionCueDto,
+} from '@warwrit/protocol';
+import type { FighterSkin } from './fighter-loadouts.js';
 
 type CombatLabUnit = CombatLabView['units'][number];
 type MovementPreview = NonNullable<CombatLabView['movementPreview']>[number];
@@ -17,6 +23,7 @@ export type BattlePresentationUnit = Omit<
   'weaponId' | 'pools' | 'initiative' | 'wounds' | 'profileId' | 'threat' | 'guarding'
 > & {
   readonly profileId?: string;
+  readonly fighterSkin?: FighterSkin;
   readonly weaponId?: CombatLabUnit['weaponId'] | 'fists';
   readonly sex?: string;
   readonly visualKind?: 'human' | 'creature' | 'unknown';
@@ -56,11 +63,18 @@ export type BattlePresentationView = Omit<
   readonly label: string;
   readonly sourceNote?: string;
   readonly outcomeNote?: string;
+  readonly returnToHunt?: boolean;
   readonly sceneEnvironment?: 'old-mill' | 'open-field';
+  readonly fieldLocation?: NonNullable<CombatLabBattleConfig['map']['recipe']>['location'];
+  readonly fieldExits?: NonNullable<CombatLabBattleConfig['map']['exits']>;
+  readonly frameAllUnits?: boolean;
   readonly controlledSideId: string;
   readonly viewerSideKnown?: boolean;
   readonly controlledUnitIds: readonly string[];
+  readonly otherCompanyUnitIds?: readonly string[];
   readonly viewRevision: number;
+  readonly motion?: readonly EncounterMotionCueDto[];
+  readonly eventLog?: EncounterEventLogDto;
   readonly units: readonly BattlePresentationUnit[];
   readonly initiativeOrder?: CombatLabView['initiativeOrder'];
   readonly turnIndex?: CombatLabView['turnIndex'];
@@ -91,11 +105,15 @@ export function isBattlePresentationView(
 }
 
 export function fromCombatLabView(view: CombatLabView): BattlePresentationView {
+  const fieldLocation = view.battle?.map.recipe?.location;
+  const fieldExits = view.battle?.map.exits;
   return {
     ...view,
     sceneKey: `${view.sessionId}:${view.battleId}`,
     label: view.map.name ?? view.battle?.map.name ?? 'Бой',
-    sceneEnvironment: 'old-mill',
+    sceneEnvironment: fieldLocation ? 'open-field' : 'old-mill',
+    ...(fieldLocation && { fieldLocation }),
+    ...(fieldExits && { fieldExits }),
     sourceNote: '15 × 11 гексов · без сохранения кампании',
     controlledUnitIds: view.units
       .filter((unit) => unit.sideId === view.controlledSideId)
@@ -111,6 +129,7 @@ export function fromCombatLabView(view: CombatLabView): BattlePresentationView {
       return {
         ...unit,
         ...(profileId ? { profileId } : {}),
+        ...(unit.profileId === 'W05' && { fighterSkin: 'W05' as const }),
         visualKind: profileId?.startsWith('W')
           ? 'human'
           : profileId?.startsWith('B')

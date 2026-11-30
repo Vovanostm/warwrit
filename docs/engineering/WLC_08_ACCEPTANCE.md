@@ -5,6 +5,171 @@ Owner assignment, 2026-11-08, P0; dependencies WLC-02–07. Writer/coordinator:
 isolated QA, documentation, GitHub PR and Airtable synchronization authorized.
 Merge, deployment, auto-merge and paid provisioning are not authorized.
 
+## Campaign integration candidate — 2026-11-30
+
+The player signs in through the ordinary game, starts or reopens a company,
+chooses equipment and provisions, then takes a local contract. In Березняк,
+prepare for «Волчья тропа», enter from the map and fight with the campaign
+battle controls. After victory, take the trophy, return to the issuer and collect
+the reward. Inspect the saved skills, spend available training time, and treat
+or rest wounded fighters before the next departure. In Каменный Брод,
+«Пропавший разведчик» offers another route through the campaign. The Old Mill
+approach exercises map knowledge and the new battle art.
+
+A route across unexplored terrain calls for scouting along visible landmarks.
+If a company is still preparing, the player can renew readiness. A defeat or
+retreat keeps the actual consequences and leaves any unearned payout
+unavailable. If a reply is lost, retry its existing command. Reconnect to a
+live fight or reopen a resolved hunt after reload, then verify the troop,
+treatment, trophy and payment state after a server restart.
+
+The observable outcome is one ordinary company that can progress from contract
+selection through real combat to a saved reward and another departure. The
+atlas editor and fighter gallery have their own diagnostic entry points. Any
+accelerated campaign time applies only to an isolated QA world.
+
+### Integrated source and verification
+
+The private branch `codex/playable-campaign-integration-20261130` starts at the
+verified main commit `0890cb63`. It integrates [onboarding and equipment
+readback][campaign-pr437], [skills and leadership][campaign-pr438],
+[distinct allied fighters][campaign-pr439], [the painted HUD][campaign-pr440],
+[battle motion][campaign-pr441], [guard training][campaign-pr442],
+[hunt payout][campaign-pr443], [the battlefield atlas][campaign-pr444],
+[fighter art][campaign-pr445], [the missing scout][campaign-pr446],
+[renewable hunt readiness][campaign-pr447] and [wound care][campaign-pr449].
+The newer illustrated loadouts supply the distinct armed and unarmed allied
+figures. Both allied turn labels and the payout guidance use the same
+campaign presentation. Atlas scaling applies to the full sprite bounds while
+the motion camera follows active fighters.
+
+[The separate moral quest branch][campaign-pr448] at `999532c1` includes native
+playthroughs of both endings for Empty Watch, Foul Well and Blue Kerchief.
+Its divergent foundation adds alternate combat and economy work, a Return
+Report subsystem and migrations 0026–0032. This candidate retains the main
+schema through 0025 and defers that dependency stack. Source-branch evidence
+belongs to that branch.
+
+Status: PUBLISHED in [draft PR #452](https://github.com/Vovanostm/warwrit/pull/452).
+On the combined executable commit `b47b7b2b`, the pinned
+dependency install, game-core/protocol/testkit builds and web/server type
+checks passed. A single focused Vitest run passed 231 tests across 20 files,
+covering hunt readiness and payout, course and care, scout, battle presentation
+and motion, atlas generation and editor behavior, and public DTO validation.
+Formatting and ESLint passed for the resolved code paths, as did the candidate
+diff whitespace check. The full suites and production release checks are
+NOT_RUN. Campaign performance is NOT_MEASURED. Full M1 acceptance remains open.
+
+### Battle recovery and the saved loss
+
+At 1280 × 720, an ordinary local company reached Березняк, took «Волчья тропа»
+and entered the encounter. The isolated web process initially sent WebSocket
+traffic to the wrong realtime listener. After that configuration was corrected,
+the saved encounter had resolved. Normal re-entry showed all three fighters
+dead, 27 rations and a treasury of 800 crowns. The 80-crown trophy reward was
+unpaid. The journal still offered a rematch, which the server refused with 409.
+
+The existing battle connection status and retry now appear above the map
+after discovery, and a loaded battle takes over the screen. In the hunt
+journal, the company summary now controls whether the player can start a new
+hunt action. The journal remains readable and an already-saved command can
+still be retried with the same request. On the same saved company, normal
+reload showed «участие завершено» with the closing message. Signing in again
+and using «Обновить контракт» kept the closed status and the journal showed
+only its refresh action. The loss remained in the retained save.
+
+On the recovery commit `ed0e8a81`, the follow-up web type check, scoped lint
+and whitespace check passed. The
+affected Vitest rerun passed 31 tests across five files, including recovery
+placement, same-panel retry, the terminal journal and exact-command retry.
+A live browser retry during an active encounter remains pending.
+
+### Control of an admitted company
+
+After «Вступить в бой», the ordinary company sees its own fighters counted
+under its control. On an owned turn the player can issue an ordinary order
+from the painted dock, including at 1280 × 720. If the public battle and the
+private control grant reach the browser in either order, the controls become
+available when both refer to the same revision. Other companies' fighters
+remain inspectable. Reload and reconnect rediscover the saved encounter and
+its valid grant. A finished battle shows its result in place of orders.
+
+Check this through an ordinary authenticated company with a legal field
+party. Confirm the owned count, submit a real order and observe its receipt.
+The saved first and second losses remain in their respective test worlds.
+
+With the corrected realtime proxy, a second company accepted «Волчья тропа»
+and reached the painted battlefield. Both public projection and room-ticket
+requests returned 200. The initial readout showed 0 controlled units. A
+round-one frame then showed Дозор's two-point movement quote, which requires a
+matching private grant. The secondary command row was clipped at 1280 × 720.
+The browser sent zero player orders. Round eight ended with three company
+deaths and all three wolves still active. This run demonstrated admission and
+at least one matching grant.
+
+The candidate reuses the paired room projection and buffered private grant
+from `434a8e86`. Commands still require the same encounter revision. The
+painted dock reserves more height for the secondary orders, and succession
+polling stops after the server declines or completes the choice. At a different
+company's hunt, the journal explains when the first admission has closed
+helper participation and leaves the player free to choose another contract.
+
+Both application type checks and 96 focused tests in nine files passed. The
+tests cover in-flight revisions, future-grant buffering, session and encounter
+refusals, privacy of shared state, resolved succession and the outsider hunt
+card. Scoped formatting, lint and whitespace checks passed. Native control
+was then checked on the downstream release build.
+
+On integrated release executable commit `accdd93a`, ordinary entry first
+showed 0 controlled fighters, then three owned fighters and three opponents.
+On Rell's turn the player used «Защищаться». The account receipt accepted
+`defend` at revision 7 and the public history includes the matching
+`unit.defended`. The battle ended in defeat at revision 61.
+
+The next ordinary run used executable `03b929c3` with checkout `4ddad291`.
+At 1280 × 720 the player had three controlled fighters and three opponents.
+The secondary orders fit between y=677 and y=697. Mora's manual defense
+received an accepted account receipt at revision 7. With 26 further uses of
+the one-action autoplay control, the company won in round four at revision 40.
+All three company fighters stood at victory and all three wolves had zero
+health. [Downstream release PR #455][campaign-pr455]
+
+The player took the lead wolf's pelt, handed it to Тихон and received 80 crowns.
+The treasury rose from 800 to 880 crowns. The contract then showed payment and
+offered only refresh. In Каменный Брод, Rell finished three days of sword
+training with 3,000 accelerated QA ticks. Клинки rose from level 4 to 8 and the
+15-crown fee left 865 crowns. Reload and API restart preserved the treasury,
+the applied outcome and paid contract, and Rell's completed course. All six
+movement reads returned 200 on the final reload and the browser reported no
+errors. [Downstream release record][campaign-pr455]
+
+[campaign-pr437]: https://github.com/Vovanostm/warwrit/pull/437
+[campaign-pr438]: https://github.com/Vovanostm/warwrit/pull/438
+[campaign-pr439]: https://github.com/Vovanostm/warwrit/pull/439
+[campaign-pr440]: https://github.com/Vovanostm/warwrit/pull/440
+[campaign-pr441]: https://github.com/Vovanostm/warwrit/pull/441
+[campaign-pr442]: https://github.com/Vovanostm/warwrit/pull/442
+[campaign-pr443]: https://github.com/Vovanostm/warwrit/pull/443
+[campaign-pr444]: https://github.com/Vovanostm/warwrit/pull/444
+[campaign-pr445]: https://github.com/Vovanostm/warwrit/pull/445
+[campaign-pr446]: https://github.com/Vovanostm/warwrit/pull/446
+[campaign-pr447]: https://github.com/Vovanostm/warwrit/pull/447
+[campaign-pr448]: https://github.com/Vovanostm/warwrit/pull/448
+[campaign-pr449]: https://github.com/Vovanostm/warwrit/pull/449
+[campaign-pr455]: https://github.com/Vovanostm/warwrit/pull/455
+
+## First contract discovery and opening choice — 2026-11-28
+
+A player new to Warwrit signs in, compares the three available companions and chooses one or two. The opening shows their roles and equipment so the player can weigh the choice against the signing cost and food supply. On the world map, a player already at a settlement can open it directly from the travel panel and find local offers. They can also take the road, inspect the company or close the settlement. Away from a settlement the travel panel continues to show movement and arrival information.
+
+In the elder’s house, the player can read what happened before accepting the mill contract. Accepting saves the existing contract and unlocks its existing objectives. Reloading keeps the chosen company and contract. A failed request retains the ordinary retry path. The direct check starts with Dex and a new company, then follows the settlement button to the elder and finds the accepted contract after reloading.
+
+The baseline browser pass used two fresh companies on an isolated PostgreSQL and Dex stand. The independent first-time player selected companions by name alone and initially saw travel instructions with no prompt to visit the town. At the elder's house the player could offer help after the first company took the contract, with no explanation for the missing acceptance action. The appeal and its revision use the established mill-worker facts from [Porechye](../wiki/world/porechye.md#когда-молчит-мельница--cim1mill-worker01).
+
+The revised browser pass at 1440 × 900 signed in to a fresh company, displayed all three equipment lists, chose Mora and Kest, checked the 800-crown opening balance, and reached the elder via the travel panel. The second company saw who could still help and why it could not take the same contract. Another check bought ten rations for 40 crowns at the granary. The settled balance of 760 crowns and 37 full rations both survived reload. The market now withholds the quote until the price is available. The displayed duration accounts for food already opened today.
+
+Web and server type checks, 15 focused tests, and the text checker passed. The full quest, campaign performance, and release acceptance are NOT_RUN. The baseline tester's purchase check encountered a development server restart. The completed purchase and reload were verified separately on a stable server.
+
 ## N01 reconciliation — 2026-11-09
 
 [N01](../work-packages/m1-next/01-integration.md) records the separate local
@@ -30,6 +195,24 @@ approved fallback; full M1 remains unaccepted. Detailed commands,
 actual probe failures, remaining limits and reproduction are recorded once in N01.
 All previous WLC08 evidence below remains historical and unmodified.
 
+### Successive equipment orders
+
+In the ordinary company roster, equip a sword and then take its shield. After the first receipt, the roster waits for the updated company snapshot before enabling the next equipment or camp order. The player can then take the shield or choose other gear from the updated list. If the snapshot cannot be loaded, the roster keeps the last known equipment and shows its existing refresh action. Commands and retries retain their existing receipt rules. The new loadout persists after reload.
+
+Check by delaying only the company read after the sword command. The shield button should wait for that read, then its command should use the new revision and survive reload.
+
+Chrome at 1280 × 720 reproduced stale equipment requests during preparation for the Wolf Trail. On the fixed build, holding the ordinary company GET after the accepted sword order kept the shield control disabled. Releasing the GET enabled the shield order with the sword receipt's revision 2. The shield receipt advanced to revision 3. Reload retained the sword and shield. The UI waits for the read belonging to the current refresh and world snapshot. Fifteen focused web tests, web typecheck, scoped ESLint and formatting passed. Owner acceptance and a full equipment and camp replay are NOT_RUN.
+
+### Renewing hunt readiness
+
+At the hunt site, one company confirms it is ready while the other prepares. If the waiting company's saved state changes, its contract shows that its readiness needs confirmation and offers «Подтвердить готовность». If the partner tries to enter first, the refusal points to the other commander. Each company can refresh and confirm through the contract card. Admission still checks the current companies, their location, loadout and fresh consent. A refused activation retains the existing consent and starts no battle.
+
+Check with two ordinary accounts. Register one company's readiness, change that company through an ordinary command, and try to start with the other company. Verify the explanation and confirmation action, then confirm again and check that both parties enter the same fight.
+
+On the combined campaign build in Chrome at 1440 × 900, two local companies accepted and offered help through the ordinary contract. The QA clock accelerated their travel only. The helper's stored consent used revision 25 while its saved company had reached revision 29. Before the fix the owner received a generic refusal and the helper's card hid JOIN. After the fix the owner saw who needed to confirm, the helper used «Подтвердить готовность», and the owner's next JOIN opened the same encounter for both accounts. The subsequent battle passed through AFK turns and ended in defeat. Victory, payout and skill progression on this combination remain NOT_RUN.
+
+Four targeted PostgreSQL tests passed, covering revised consent, current consent at separate campaign ticks, departure from the objective, and the incomplete loadout refusal. The revised-consent test confirms no partial state change on refusal and successful admission after a fresh consent. Twenty-three focused protocol and web tests, both app typechecks, scoped ESLint, formatting and the Russian wording checker passed.
+
 ## Scope and player result
 
 Prove the ordinary persistent company loop on the integrated candidate, without
@@ -43,10 +226,30 @@ retain server-owned results once. A defeat is a real outcome, not a passing proo
 payment journey. Missing wounds cannot be fabricated to claim treatment coverage.
 The full accepted M1 scope still includes the roadmap's company/content/co-op criteria.
 
+### Equipment before the Wolf Trail fight
+
+The player outfits the company, takes «Волчья тропа» at Bereznyak and selects «Вступить в бой» from the square. The roster shows which hand item belongs with an equipped or carried weapon. If a field fighter holds only part of a fighting loadout, the join response tells the player to open «Отряд» and finish equipping the fighter. A fighter with both hands empty can still fight unarmed under the existing tactical rules. After completing the kit, the player tries the same contract again and sees the agreed battle. Reload must restore the confirmed encounter.
+
+Derive the refusal from the same hand-slot rules the combat projection uses, for the requester’s own field party after the contract validates participation. Keep the failure atomic and preserve the accepted contract and equipment. Use the existing item catalogue for the roster hints. Check the normal path in Chrome with only swords equipped, then with their shields, and cover the refusal and successful retry at the authenticated command boundary.
+
+On main, an ordinary local company with two equipped swords and both shields stowed reached Bereznyak, accepted «Волчья тропа» and received a generic `NOT_AVAILABLE` at JOIN. The battle projection correctly refused the incomplete kits. The campaign now returns `INCOMPLETE_LOADOUT` for the joining company's own field fighters and explains how to finish the kit. The player critic could find the shield actions in the roster and asked which fighters needed them. The revised message directs the player to check every fighter holding a sword.
+
+In Chrome at 1280 × 720, a fresh local company saw the revised message, equipped both shields and opened the battle from the same contract. The admitted party used two sword-and-shield profiles and one unarmed profile. Reload opened the same encounter, and cash remained 800 crowns at admission. PostgreSQL verified that refusal preserved the company and contract rows and that re-equipping through the ordinary command allowed one admission. Both existing wolf battle and terminal runs passed, including the case with a QA time offset. All 81 focused tests, server and web types, scoped ESLint, formatting and the Russian wording checker passed. Browser verification stopped after confirmed battle entry and reload. The browser result and reward on this change and owner acceptance are NOT_RUN.
+
 Also check Combat Lab setup/activation/manual/autoplay/replay/cleanup and World/
 Battle Map drafts/validation/export/invalid-publication refusal. Developer scenarios
 are isolated in `playground`; their combat does not establish campaign acceptance.
 Retain versioned replay, saves, archived provenance and dated owner decisions.
+
+## From a won hunt to payment
+
+After a hunt victory, the result offers «К поручению». The player opens the local place tab, checks that the result is saved, takes the named trophy and presents it to the issuer. The contract names the amount due and confirms that amount after the player's company receives it. A helper who did not hold the trophy sees that the issuer already paid. A missing destination leaves the proof on the field with a clear explanation. Retried commands continue to use their saved request. The existing pickup, custody and payout rules determine the saved outcome.
+
+The direct check is «Волчья тропа»: win, open the contract from the result, take the pack leader's pelt, show it to the elder and compare the company treasury before and after payment and after reload.
+
+2026-11-28, Chrome 1440 × 900, isolated PostgreSQL. A test company equipped its fighters, traveled to Bereznyak, accepted the contract and won through campaign controls. The QA clock advanced travel only. The victory button opened the place tab and offered «Забрать шкуру вожака» with one valid destination. The company showed the pelt to the elder. The card confirmed the payout and the treasury went from 800 to 880 crowns. An exact repeat returned the original receipt. Reload retained 880 crowns and the completed contract.
+
+The critic identified the missing handoff on the original result screen and confirmed the new action and payment in the final captures. A follow-up on a separate retained victory confirmed that payment scrolls the receipt into view and moves focus to it. The 66 focused tests, targeted PostgreSQL test for one payout and recipient visibility, web and server typechecks, scoped lint and formatting passed. A full run for the other hunt profiles and owner acceptance are NOT_RUN.
 Remove stale operational guidance, preserving local UI acceptance for damaged journeys.
 
 ## Owner amendment — accelerated QA campaign time, 2026-11-08

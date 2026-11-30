@@ -148,11 +148,33 @@ it('keeps Place at the actual settlement after a distant map selection', async (
   expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Путь');
   expect(ui.element.querySelector('[aria-label^="Локация:"]')).toBeNull();
   expect(ui.element.textContent).toContain('Выбрано на карте: Березняк');
-  await ui.click('Место');
+  await ui.click('Поручения и услуги');
   expect(ui.element.querySelector('[aria-label^="Локация:"]')?.getAttribute('aria-label')).toBe(
     'Локация: Северный Двор',
   );
   expect(ui.element.querySelector('.place-panel h2')?.textContent).toBe('Северный Двор');
+});
+
+it('keeps the battle recovery action above a contract awaiting its active battle', async () => {
+  const onRetry = vi.fn();
+  const ui = await mount({
+    initialTab: 'place',
+    placeSlot: () => <p>Бой идёт</p>,
+    battleSlot: (
+      <section aria-label="Активное сражение">
+        <p role="status">Не удалось восстановить бой</p>
+        <button type="button" onClick={onRetry}>
+          Повторить проверку боя
+        </button>
+      </section>
+    ),
+  });
+  const header = ui.element.querySelector('.game-header');
+  const recovery = header?.querySelector('[aria-label="Активное сражение"]');
+  expect(recovery?.textContent).toContain('Не удалось восстановить бой');
+  expect(ui.element.querySelector('#place-contracts')?.textContent).toContain('Бой идёт');
+  await ui.click('Повторить проверку боя');
+  expect(onRetry).toHaveBeenCalledOnce();
 });
 
 it.each([
@@ -162,6 +184,7 @@ it.each([
   movement.mode = mode;
   const ui = await mount();
   await ui.click('Выбрать Березняк на карте');
+  expect(ui.element.textContent).not.toContain('Поручения и услуги');
   await ui.click('Место');
   expect(ui.element.querySelector('[aria-label^="Локация:"]')).toBeNull();
   expect(ui.element.querySelector('.place-panel')?.textContent).toContain(message!);

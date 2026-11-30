@@ -27,6 +27,42 @@ const activeProjection = (revision = 4) => ({
 });
 
 describe('encounter projection boundary', () => {
+  it('retains a detached journal from HTTP and room state without hidden or future entries', () => {
+    const source = activeProjection();
+    const event = {
+      type: 'attack.resolved',
+      revision: 3,
+      ordinal: 0,
+      unitId: 'unit-a',
+      targetId: 'unit-b',
+      hit: false,
+      armorDamage: null,
+      healthDamage: null,
+      roll: 93,
+    };
+    const eventLog = { events: [event], omittedEventPrefix: 0 };
+    const http = readEncounterProjection({ ...source, eventLog })?.eventLog;
+    expect(http?.events[0]).toMatchObject({ id: '3:0', hit: false, unitId: 'unit-a' });
+    expect(http?.events[0]).not.toHaveProperty('roll');
+    expect(Object.isFrozen(http?.events[0])).toBe(true);
+    const room = { ...source, units: new Map(source.units.map((unit) => [unit.id, unit])) };
+    expect(
+      readRoomProjection({ ...room, eventLog: JSON.stringify(eventLog) }, source.encounterId)
+        ?.eventLog,
+    ).toEqual(http);
+    for (const invalid of [
+      { ...event, targetId: 'hidden' },
+      { ...event, revision: 5 },
+    ]) {
+      const projection = readEncounterProjection({
+        ...source,
+        eventLog: { ...eventLog, events: [invalid] },
+      });
+      expect(projection?.revision).toBe(4);
+      expect(projection?.eventLog).toBeUndefined();
+    }
+  });
+
   it('copies only public facts into detached immutable values', () => {
     const source = activeProjection();
     const projection = readEncounterProjection(source, 'encounter-1');
@@ -435,4 +471,39 @@ it('accepts only account-owned activation previews and detaches their quoted pat
     { ...source.tactical, moves: [{ ...source.tactical.moves[0], skillRanks: {} }] },
   ])
     expect(readEncounterControlGrant({ ...source, tactical }, 'encounter-1')).toBeUndefined();
+});
+
+it('copies the room motion batch without private fields and ignores malformed optional cues', () => {
+  const input = activeProjection();
+  const room = { ...input, units: new Map(input.units.map((unit) => [unit.id, unit])) };
+  const motion = [
+    {
+      kind: 'move',
+      unitId: input.units[0]!.id,
+      path: [
+        { q: 0, r: 0, private: 123 },
+        { q: 1, r: 0 },
+      ],
+    },
+  ];
+  const projection = readRoomProjection(
+    { ...room, motion: JSON.stringify(motion) },
+    input.encounterId,
+  );
+  expect(projection?.motion).toEqual([
+    {
+      kind: 'move',
+      unitId: input.units[0]!.id,
+      path: [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+      ],
+    },
+  ]);
+  expect(
+    readRoomProjection({ ...room, motion: '{broken' }, input.encounterId)?.motion,
+  ).toBeUndefined();
+  expect(
+    readEncounterProjection({ ...input, motion: [{ kind: 'fall', unitId: 'unknown' }] })?.motion,
+  ).toBeUndefined();
 });

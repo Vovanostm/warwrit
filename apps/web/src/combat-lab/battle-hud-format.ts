@@ -13,7 +13,6 @@ export const poolLabels = {
   morale: 'Мораль',
 };
 const eventLabels: Record<string, string> = {
-  'skill.used': 'Приём применён',
   'battle.started': 'Бой начался',
   'round.started': 'Новый раунд',
   'activation.started': 'Ход бойца',
@@ -44,13 +43,18 @@ export const damageRange = ({
 }) => (minimum === maximum ? `${minimum}` : `${minimum}–${maximum}`);
 
 type Event = CombatLabEvent;
+function logUnitName(view: BattlePresentationView, id: string | null): string | undefined {
+  const unit = view.units.find((candidate) => candidate.id === id);
+  return unit?.name ?? unit?.id;
+}
 function eventSubject(view: BattlePresentationView, event: Event): string | undefined {
-  const actor = view.units.find(({ id }) => id === event.unitId);
-  const target = view.units.find(({ id }) => id === event.targetId);
-  if (['threat.prepared', 'threat.retargeted', 'threat.cancelled'].includes(event.type)) {
-    return `${actor?.name ?? actor?.id ?? 'Тварь'}${target ? ` → ${target.name ?? target.id}` : ''}`;
+  const actor = logUnitName(view, event.unitId);
+  const target = logUnitName(view, event.targetId);
+  if (event.type === 'attack.resolved' && actor && target) return `${actor} → ${target}`;
+  if (event.type.startsWith('threat.')) {
+    return `${actor ?? 'Тварь'}${target ? ` → ${target}` : ''}`;
   }
-  return target?.name ?? target?.id ?? actor?.name ?? actor?.id;
+  return target ?? actor;
 }
 const skillNames: Record<string, string> = {
   'shield-brace': 'Упор щитом',
@@ -60,10 +64,11 @@ const skillNames: Record<string, string> = {
   rally: 'Собраться',
 };
 function eventSkill(view: BattlePresentationView, event: Event): string {
-  if (event.type !== 'skill.used') return '';
   const skill = view.skills?.find((candidate) => candidate.skillId === event.skillId);
   const name = skill?.name ?? skillNames[event.skillId ?? ''] ?? 'Приём';
-  return ` · ${name} · ранг ${event.rank ?? '?'}${event.moraleGain ? ` · мораль +${event.moraleGain}` : ''}`;
+  const actor = logUnitName(view, event.unitId) ?? 'Боец';
+  const rank = event.rank ? ` · ранг ${event.rank}` : '';
+  return `${actor} применяет «${name}»${rank}${event.moraleGain ? ` · мораль +${event.moraleGain}` : ''}`;
 }
 function eventOutcome(event: Event): string {
   if (event.type !== 'attack.resolved') return '';
@@ -71,12 +76,12 @@ function eventOutcome(event: Event): string {
   return event.hit === false ? ' · промах' : '';
 }
 function eventDamage(event: Event): string {
-  if (event.healthDamage !== null && event.healthDamage > 0)
-    return ` · здоровье −${event.healthDamage}`;
-  if (event.armorDamage !== null && event.armorDamage > 0) return ` · броня −${event.armorDamage}`;
-  return '';
+  const health = event.healthDamage ? ` · здоровье −${event.healthDamage}` : '';
+  const armor = event.armorDamage ? ` · броня −${event.armorDamage}` : '';
+  return health + armor;
 }
 export function eventText(view: BattlePresentationView, event: Event): string {
+  if (event.type === 'skill.used') return eventSkill(view, event);
   const subject = eventSubject(view, event);
-  return `${eventLabels[event.type] ?? 'Событие'}${subject ? ` · ${subject}` : ''}${eventSkill(view, event)}${eventOutcome(event)}${eventDamage(event)}`;
+  return `${eventLabels[event.type] ?? 'Событие'}${subject ? ` · ${subject}` : ''}${eventOutcome(event)}${eventDamage(event)}`;
 }

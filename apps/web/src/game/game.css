@@ -8,7 +8,7 @@
   --line: rgb(140 118 80 / 28%);
   min-height: 100vh;
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-rows: auto 1fr auto;
   grid-template-columns: minmax(0, 1fr);
   color: var(--ink);
 }
@@ -544,6 +544,10 @@
   padding: 0.8rem 1.4rem 0;
 }
 
+.game-battle:empty {
+  display: none;
+}
+
 .game-footer {
   padding: 0.8rem 1.4rem 1rem;
   font-size: 0.75rem;
@@ -629,6 +633,10 @@
   min-height: 0;
 }
 
+.encounter-panel--fullscreen .battle-view:has(.battle-action-dock) {
+  --hud-dock-height: clamp(150px, 24vh, 192px);
+}
+
 .encounter-panel--fullscreen .encounter-panel-heading,
 .encounter-panel--fullscreen .encounter-summary,
 .encounter-panel--fullscreen .encounter-turn,
@@ -694,14 +702,6 @@
   padding: 0.7rem 0.9rem;
   border: 1px solid var(--line);
   background: var(--panel);
-}
-
-.encounter-panel--fullscreen .encounter-live-lane > .state-note {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: 0.78rem;
-  line-height: 1.35;
 }
 
 .encounter-panel--fullscreen .encounter-live-lane .encounter-afk {
@@ -782,6 +782,35 @@
   color: #e08a7a;
 }
 
+.person-skills {
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.person-skills summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+
+.person-skills ul {
+  list-style: none;
+  display: grid;
+  margin: 0.25rem 0 0;
+  gap: 0.2rem;
+  padding: 0;
+}
+
+.person-skills li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.person-skills p {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+}
+
 .person-gear {
   list-style: none;
   margin: 0.4rem 0 0;
@@ -792,10 +821,15 @@
 }
 
 .person-gear li {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
+}
+
+.person-warning.gear-requirement {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 .gear-carried {
@@ -1130,6 +1164,7 @@
   box-shadow: 1px 0 #241d16;
 }
 
+.battle-practice-summary,
 .supply-summary,
 .supply-shop {
   border: 1px solid var(--border, #514638);
@@ -1137,9 +1172,31 @@
   padding: 14px;
   margin-bottom: 16px;
 }
+.battle-practice-summary h3,
 .supply-summary h3 {
   margin: 0 0 8px;
   color: #d5be8b;
+}
+.battle-practice-summary ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.battle-practice-people {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.battle-practice-skills li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 0.6rem;
+  color: var(--muted);
+}
+.battle-practice-people p {
+  color: var(--muted);
+  margin: 0;
 }
 .supply-quantity {
   display: flex;

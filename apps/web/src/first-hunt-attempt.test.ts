@@ -160,6 +160,15 @@ describe('FIRST HUNT browser command attempts', () => {
         'accept-once',
       ),
     ).toMatchObject({ ok: false, code: 'CAPACITY' });
+    const incomplete = {
+      schemaVersion: 1,
+      commandId: 'join-once',
+      ok: false,
+      code: 'INCOMPLETE_LOADOUT',
+      publicRevision: '4',
+    };
+    expect(readFirstHuntCommandResponse(incomplete, 'join-once')).toEqual(incomplete);
+    expect(firstHuntCommandError(incomplete.code)).toContain('щит каждому бойцу с мечом');
   });
 
   it('uses only a server-proposed local destination for proof pickup and retains it for retry', () => {
@@ -403,7 +412,7 @@ describe('FIRST HUNT browser command attempts', () => {
     expect(firstHuntRoleLabel('OWNER')).toContain('владелец контракта');
     expect(firstHuntStateLabel(heldByOther)).toBe('трофей удерживается участником');
     expect(firstHuntGuidance(heldByOther, 'kamenny-brod')).toContain(
-      'не можете предъявить его от имени другой компании',
+      'Трофей забрал другой участник охоты',
     );
     expect(availableFirstHuntActions(heldByOther, 'kamenny-brod', true)).not.toContain('PRESENT');
   });
@@ -573,13 +582,22 @@ it('guides a fresh hunt by location and participation before terminal feedback t
   expect(firstHuntGuidance(outsider, 'kamenny-brod')).toContain('Помощь добровольна');
   expect(firstHuntGuidance(outsider, 'staraya-melnitsa')).toContain('прибудьте к заказчику');
   expect(firstHuntGuidance({ ...outsider, helperSlot: 'OCCUPIED' }, 'kamenny-brod')).toContain(
-    'Слот помощника занят',
+    'Место помощника занято',
   );
+  const admitted = { ...outsider, encounterId: 'past-battle', repeatAvailable: true };
+  expect(firstHuntStateLabel(admitted)).toBe('принят другой компанией');
+  expect(firstHuntGuidance(admitted, 'kamenny-brod')).toBe(
+    'На эту охоту уже выходили. Выберите другое поручение.',
+  );
+  expect(availableFirstHuntActions(admitted, 'kamenny-brod', false)).toEqual([]);
   for (const yourRole of ['OWNER', 'HELPER'] as const) {
     const settled = { ...active, yourRole, knownState: 'SETTLED' as const };
     expect(firstHuntStateLabel(settled)).toBe('поручение выполнено');
     expect(firstHuntGuidance(settled, 'kamenny-brod')).toBe(
-      'Носитель трофея получил награду. Трофей отмечен как погашенный.',
+      'Заказчик уже заплатил за этот трофей.',
+    );
+    expect(firstHuntGuidance({ ...settled, rewardReceived: true }, 'kamenny-brod')).toContain(
+      'Ваш отряд получил',
     );
   }
 });
@@ -627,6 +645,10 @@ it('offers a saved hunt repeat, polls fresh consent and discovers only the new b
   expect(shouldPollForFirstHuntActivation(waiting)).toBe(true);
   expect(availableFirstHuntActions(waiting, 'staraya-melnitsa', false)).toEqual([]);
   expect(firstHuntGuidance(waiting, 'staraya-melnitsa')).toContain('Ожидаем подтверждения');
+  const expired = { ...saved, joinConfirmationExpired: true as const };
+  expect(shouldPollForFirstHuntActivation(expired)).toBe(false);
+  expect(availableFirstHuntActions(expired, 'staraya-melnitsa', false)).toEqual(['JOIN']);
+  expect(firstHuntGuidance(expired, 'staraya-melnitsa')).toContain('снова подтвердите готовность');
   vi.useFakeTimers();
   try {
     const discovered = vi.fn();

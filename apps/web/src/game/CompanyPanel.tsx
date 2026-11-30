@@ -1,6 +1,6 @@
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
 
-import { conditionLabel, formatCrowns, itemLabel, statusLabel } from './format.js';
+import { conditionLabel, formatCrowns, itemLabel, skillLabel, statusLabel } from './format.js';
 import { ItemTransferPanel } from './ItemTransferPanel.js';
 import { PayrollPanel } from './PayrollPanel.js';
 import { CompanyCarePanel } from './CompanyCarePanel.js';
@@ -16,6 +16,7 @@ export function CompanyPanel(props: {
   readonly company: CompanySummaryDto;
   readonly holdings: CompanyHoldingsDto | undefined;
   readonly ticksPerDay: number;
+  readonly msPerTick: number;
   readonly supplyVenueName: string;
   readonly canBuySupplies: boolean;
   readonly onBuySupplies: () => void;
@@ -25,7 +26,16 @@ export function CompanyPanel(props: {
   readonly onJoinFieldParty: (characterId: string) => void;
 }) {
   const { company, holdings } = props;
+  const capacity = company.fieldPartyCapacity;
   const supplies = holdings?.items.filter((item) => item.carrierCharacterId === null) ?? [];
+  const battlePractice = company.characters.flatMap(
+    ({ characterId, name, knownStatus, lastBattlePractice }) =>
+      knownStatus !== 'DEAD' &&
+      lastBattlePractice !== undefined &&
+      !holdings?.people.some((person) => person.characterId === characterId && person.fallen)
+        ? [{ characterId, name, skills: lastBattlePractice }]
+        : [],
+  );
   return (
     <section className="panel company-panel" aria-label="Компания">
       <h2 className="panel-title">Отряд</h2>
@@ -39,18 +49,58 @@ export function CompanyPanel(props: {
           {props.equipMessage}
         </p>
       )}
+      {(battlePractice.length > 0 || capacity) && (
+        <section className="battle-practice-summary" aria-labelledby="battle-practice-heading">
+          <h3 id="battle-practice-heading">
+            {battlePractice.length > 0 ? 'Практика за последний бой' : 'Лидерство главы'}
+          </h3>
+          {battlePractice.length > 0 && (
+            <ul className="battle-practice-people">
+              {battlePractice.map(({ characterId, name, skills }) => (
+                <li key={characterId}>
+                  <strong>{name}</strong>
+                  {skills.length > 0 ? (
+                    <ul className="battle-practice-skills">
+                      {skills.map(({ skillId, levelBefore, levelAfter }) => (
+                        <li key={skillId}>
+                          <span>{skillLabel(skillId)}</span>
+                          <span>
+                            {levelBefore === levelAfter
+                              ? `Уровень ${levelAfter} · практика получена`
+                              : `Уровень ${levelBefore} → ${levelAfter}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>Практика не начислена.</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {capacity && (
+            <p className="state-note">
+              По последним сведениям, в походном отряде может быть до {capacity.current} человек,
+              включая главу.
+              {capacity.next &&
+                ` На ${capacity.next.leadershipLevel}-м уровне лидерства откроется ${capacity.next.capacity}-е место.`}
+            </p>
+          )}
+        </section>
+      )}
       <div className="supply-summary">
         <h3>Припасы</h3>
         {holdings?.supplies && (
           <p>
-            {holdings.supplies.rations} рационов · на{' '}
-            {holdings.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} игровых
-            дней для {holdings.supplies.people} чел.
+            Целых пайков: {holdings.supplies.rations}. Еды хватит примерно на{' '}
+            {holdings.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} дн. для{' '}
+            {holdings.supplies.people} чел.
           </p>
         )}
         <p className="state-note">
-          Один рацион — еда для одного человека на один игровой день. День кампании длится 6 часов
-          реального времени.
+          Срок учитывает уже открытые пайки. Один паёк кормит одного человека один игровой день (6
+          часов реального времени).
         </p>
         <button
           type="button"
@@ -72,6 +122,8 @@ export function CompanyPanel(props: {
           const carried =
             holdings?.items.filter((item) => item.carrierCharacterId === character.characterId) ??
             [];
+          const mainHand = carried.find((item) => item.equippedBy && item.slot === 'MAIN_HAND');
+          const offHand = carried.find((item) => item.equippedBy && item.slot === 'OFF_HAND');
           const status = body?.fallen ? 'DEAD' : character.knownStatus;
           return (
             <li key={character.characterId} className={`person person-${status.toLowerCase()}`}>
@@ -134,17 +186,43 @@ export function CompanyPanel(props: {
                           {item.slot === 'HEAD' || item.slot === 'BODY' ? 'надеть' : 'взять'}
                         </button>
                       )}
+                      {item.requiresOffHand && offHand?.definitionId !== item.requiresOffHand && (
+                        <small className="person-warning gear-requirement">
+                          Для боя с этим оружием возьмите и{' '}
+                          {itemLabel(item.requiresOffHand).toLowerCase()}.
+                        </small>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
-              {body &&
-                status === 'AVAILABLE' &&
-                !carried.some((item) => item.equippedBy !== null && item.slot === 'MAIN_HAND') && (
-                  <p className="person-warning">
-                    Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.
-                  </p>
-                )}
+              {body && status === 'AVAILABLE' && !mainHand && (
+                <p className="person-warning">
+                  {offHand
+                    ? 'Возьмите меч вместе со щитом.'
+                    : 'Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.'}
+                </p>
+              )}
+              {character.skills && character.skills.length > 0 && (
+                <details className="person-skills">
+                  <summary>Навыки {character.name}</summary>
+                  <p>Последние известные уровни</p>
+                  <ul>
+                    {character.skills.map(({ skillId, level }) => (
+                      <li key={skillId}>
+                        <span>{skillLabel(skillId)}</span>
+                        <span>Уровень {level}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {status === 'AVAILABLE' && (
+                    <p>
+                      Оружейный навык растёт, когда боец атакует врага этим оружием. Попадание даёт
+                      больше практики, чем промах.
+                    </p>
+                  )}
+                </details>
+              )}
             </li>
           );
         })}
@@ -169,6 +247,7 @@ export function CompanyPanel(props: {
             company={company}
             holdings={holdings}
             onRefresh={props.onRefreshItems}
+            msPerTick={props.msPerTick}
             refreshBusy={props.refreshBusy ?? false}
             {...(props.refreshMessage === undefined
               ? {}
