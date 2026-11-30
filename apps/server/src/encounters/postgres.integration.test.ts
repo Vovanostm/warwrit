@@ -4731,7 +4731,10 @@ it.skipIf(connectionString === undefined)(
           payload: presentPayload,
         });
         expect(paidAgain.json()).toEqual(paid.json());
-        expect((await readContract(owner)).contract.knownState).toBe('SETTLED');
+        expect((await readContract(owner)).contract).toMatchObject({
+          knownState: 'SETTLED',
+          rewardReceived: true,
+        });
         const walletAfterPay = await reopened
           .selectFrom('world_hunt_states')
           .select('wallet_q')
@@ -4746,6 +4749,8 @@ it.skipIf(connectionString === undefined)(
           url: '/contracts/first-hunt?instanceId=ci.m1.wolf-trail.01',
           headers: helper.headers,
         });
+        expect(helperView.statusCode, helperView.body).toBe(200);
+        expect(helperView.json().contract).not.toHaveProperty('rewardReceived');
         const left = await app.inject({
           method: 'POST',
           url: '/contracts/commands',

@@ -344,10 +344,23 @@ it('shows escaped living objectives in the persistent battle result without clai
     }),
   );
   expect(html).toContain('Цель охоты не выполнена');
-  expect(html).toContain('Вернуться к отряду');
+  expect(html).toContain('К поручению');
   expect(html).not.toContain('Последствия боя сохранены');
   expect(html).not.toContain('Сохранённый результат');
   expect(toEncounterBattlePresentation(terminal, undefined, label).outcomeNote).toBeUndefined();
+  const victory = toEncounterBattlePresentation(
+    {
+      ...terminal,
+      units: terminal.units.map((unit) =>
+        unit.status === 'retreated' ? { ...unit, status: 'dead' as const } : unit,
+      ),
+    },
+    undefined,
+    label,
+    [terminal.units[0]!.id],
+  );
+  expect(victory.returnToHunt).toBe(true);
+  expect(victory.outcomeNote).toContain('после сохранения итогов боя');
   expect(
     toEncounterBattlePresentation(
       {

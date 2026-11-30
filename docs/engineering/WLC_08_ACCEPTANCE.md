@@ -92,6 +92,16 @@ Also check Combat Lab setup/activation/manual/autoplay/replay/cleanup and World/
 Battle Map drafts/validation/export/invalid-publication refusal. Developer scenarios
 are isolated in `playground`; their combat does not establish campaign acceptance.
 Retain versioned replay, saves, archived provenance and dated owner decisions.
+
+## From a won hunt to payment
+
+After a hunt victory, the result offers «К поручению». The player opens the local place tab, checks that the result is saved, takes the named trophy and presents it to the issuer. The contract names the amount due and confirms that amount after the player's company receives it. A helper who did not hold the trophy sees that the issuer already paid. A missing destination leaves the proof on the field with a clear explanation. Retried commands continue to use their saved request. The existing pickup, custody and payout rules determine the saved outcome.
+
+The direct check is «Волчья тропа»: win, open the contract from the result, take the pack leader's pelt, show it to the elder and compare the company treasury before and after payment and after reload.
+
+2026-11-28, Chrome 1440 × 900, isolated PostgreSQL. A test company equipped its fighters, traveled to Bereznyak, accepted the contract and won through campaign controls. The QA clock advanced travel only. The victory button opened the place tab and offered «Забрать шкуру вожака» with one valid destination. The company showed the pelt to the elder. The card confirmed the payout and the treasury went from 800 to 880 crowns. An exact repeat returned the original receipt. Reload retained 880 crowns and the completed contract.
+
+The critic identified the missing handoff on the original result screen and confirmed the new action and payment in the final captures. A follow-up on a separate retained victory confirmed that payment scrolls the receipt into view and moves focus to it. The 66 focused tests, targeted PostgreSQL test for one payout and recipient visibility, web and server typechecks, scoped lint and formatting passed. A full run for the other hunt profiles and owner acceptance are NOT_RUN.
 Remove stale operational guidance, preserving local UI acceptance for damaged journeys.
 
 ## Owner amendment — accelerated QA campaign time, 2026-11-08

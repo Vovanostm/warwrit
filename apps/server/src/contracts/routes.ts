@@ -859,6 +859,9 @@ async function readHuntView(
           encounterId: admission?.encounter_id ?? null,
           ...(terminal ? { terminal } : {}),
           repeatAvailable: role !== 'NONE' && attempt?.repeatAvailable === true,
+          ...(state === 'SETTLED' && companyId && proof?.redeemed_company_id === companyId
+            ? { rewardReceived: true as const }
+            : {}),
           pickupTargets:
             companyId &&
             (role === 'OWNER' || role === 'HELPER') &&

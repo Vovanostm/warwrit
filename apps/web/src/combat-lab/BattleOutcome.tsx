@@ -29,7 +29,7 @@ export function BattleOutcome({
           <footer>
             {onContinue && (
               <button className="battle-control" type="button" disabled={busy} onClick={onContinue}>
-                Вернуться к отряду
+                {view.returnToHunt ? 'К поручению' : 'Вернуться к отряду'}
               </button>
             )}
             {onRestart && (

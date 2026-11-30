@@ -58,6 +58,7 @@ export type BattlePresentationView = Omit<
   readonly label: string;
   readonly sourceNote?: string;
   readonly outcomeNote?: string;
+  readonly returnToHunt?: boolean;
   readonly sceneEnvironment?: 'old-mill' | 'open-field';
   readonly frameAllUnits?: boolean;
   readonly controlledSideId: string;
