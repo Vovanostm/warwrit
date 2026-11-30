@@ -40,9 +40,10 @@ release follow-up reopened that path.
 - **«Чьи волки».** Kill the pack for the bounty, followed by a delayed raid on
   Тихая Гать. Spare the pack and expose the herder's deal to forgo pay, receive
   a private guide and have the issuer refuse the company's next offer.
-  PostgreSQL verified the delayed raid and the one-time private refusal with
-  exact retry. Focused rule tests cover the guide. Native playthroughs of both
-  endings are `NOT_RUN`.
+  The [native spare ending](#чьи-волки--spare-the-pack) verified the saved
+  no-bounty outcome, advertised guide, issuer refusal and company privacy.
+  [PostgreSQL verified the delayed raid](#чьи-волки--delayed-raid-in-the-return-report).
+  The native kill ending is `NOT_RUN`.
 - **«Обход, которого не было».** Hand over the sack for 65 crowns, putting
   Прокоп in custody and closing the camp after a delay. Throw it into the river
   to leave both in place, forgo pay and learn about the ford privately after
@@ -278,6 +279,30 @@ crowns, 15 rations and three company members. The other ending was
 `NOT_RUN` in the browser. A map click after leaving the house produced no
 movement request during the 12-second observation. The same company
 continued both legs through journal travel, using 300 QA travel ticks in all.
+
+### Чьи волки — spare the pack
+
+In the native run on `4f83158b`, the restored company accepted from Кондрат in
+Северный Двор. A direct order to Тихая Гать and an initial terrain approach
+returned `MAP_INFORMATION_REQUIRED`. The player scouted by clicking visible
+terrain on the painted atlas, crossing the stone bridge at Каменный Брод in
+stages before continuing to Тихая Гать. The pilot used the ordinary map and
+the QA time controls for waits.
+
+The company inspected the bones and fish guts and spoke to Ефим. Back in
+Северный Двор, it told Кондрат what it had found and spared the pack.
+No battle or bounty followed. The guide promised a 25% shorter route.
+Кондрат refused the next offer, «Когда молчит мельница». Reload preserved
+both findings, the ending, the guide and the refused offer. The company
+still had 800 crowns and three living fighters. Rations went from 15 to 12
+during the journey.
+
+A second company saw the public ending while its journal kept its own
+offers and showed no private findings, guide or refusal. The browser
+recorded zero HTTP 5xx responses. The pilot closed its browser and app
+servers and stopped its disposable PostgreSQL and Dex. The guide travel
+time was NOT_MEASURED. The spare return-report row and native kill ending
+were NOT_RUN.
 
 ### Чьи волки — delayed raid in the return report
 

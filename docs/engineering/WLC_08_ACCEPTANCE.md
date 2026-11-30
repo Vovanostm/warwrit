@@ -302,6 +302,13 @@ processes were stopped.
 
 ### Native hunt outcomes
 
+- On `4f83158b`, the company accepted «Чьи волки» and scouted toward
+  Тихая Гать with ordinary atlas clicks after direct travel hit fog. It
+  found both clues, spared the pack and reloaded with 800 crowns and three
+  fighters. Кондрат refused the next offer, and the private guide promised
+  a 25% shorter route. A second company saw the public ending alone. The
+  guide's travel time was NOT_MEASURED and the native kill ending was NOT_RUN.
+  [Spare ending and privacy check](../work-packages/M1-QUESTS.md#чьи-волки--spare-the-pack)
 - `accdd93a` opened the ordinary hunt with control of all three company
   fighters. The browser script stopped observing the manual action before its
   reply was recorded. A later durable read confirmed the accepted Defense
