@@ -12,6 +12,7 @@ const REFRESH_MS = 15_000;
 export function HuntList(
   props: ContractVisitProps & {
     readonly scope: FirstHuntScope;
+    readonly companyRunEnded: boolean;
     readonly location: string | null;
     readonly refreshKey: number;
     readonly onUnauthorized: () => void;
@@ -71,6 +72,7 @@ export function HuntList(
             onVisitIssuer={props.onVisitIssuer}
             key={contract!.instanceId}
             scope={{ ...props.scope, instanceId: contract!.instanceId }}
+            companyRunEnded={props.companyRunEnded}
             location={props.location}
             onUnauthorized={props.onUnauthorized}
             refreshKey={props.refreshKey}

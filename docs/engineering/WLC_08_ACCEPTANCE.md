@@ -56,9 +56,31 @@ checks passed. A single focused Vitest run passed 231 tests across 20 files,
 covering hunt readiness and payout, course and care, scout, battle presentation
 and motion, atlas generation and editor behavior, and public DTO validation.
 Formatting and ESLint passed for the resolved code paths, as did the candidate
-diff whitespace check. The ordinary browser journey is in progress. The full
-suites and production release checks are NOT_RUN. Campaign performance is
-NOT_MEASURED. Full M1 acceptance remains open.
+diff whitespace check. The full suites and production release checks are
+NOT_RUN. Campaign performance is NOT_MEASURED. Full M1 acceptance remains open.
+
+### Battle recovery and the saved loss
+
+At 1280 × 720, an ordinary local company reached Березняк, took «Волчья тропа»
+and entered the encounter. The isolated web process initially sent WebSocket
+traffic to the wrong realtime listener. After that configuration was corrected,
+the saved encounter had resolved. Normal re-entry showed all three fighters
+dead, 27 rations and a treasury of 800 crowns. The 80-crown trophy reward was
+unpaid. The journal still offered a rematch, which the server refused with 409.
+
+The existing battle connection status and retry now appear above the map
+after discovery, and a loaded battle takes over the screen. In the hunt
+journal, the company summary now controls whether the player can start a new
+hunt action. The journal remains readable and an already-saved command can
+still be retried with the same request. On the same saved company, normal
+reload showed «участие завершено» with the closing message and removed the
+rematch. No saved outcome was altered for this check.
+
+The follow-up web type check, scoped lint and whitespace check passed. The
+affected Vitest rerun passed 31 tests across five files, including recovery
+placement, same-panel retry, the terminal journal and exact-command retry.
+A live browser retry during an active encounter and the victory-to-payment
+journey are still pending.
 
 [campaign-pr437]: https://github.com/Vovanostm/warwrit/pull/437
 [campaign-pr438]: https://github.com/Vovanostm/warwrit/pull/438

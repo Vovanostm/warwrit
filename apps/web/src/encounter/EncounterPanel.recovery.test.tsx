@@ -125,6 +125,7 @@ describe('EncounterPanel command recovery', () => {
         }),
       ),
     );
+    expect(container.textContent).toBe('');
     await act(async () => harness.observers.at(-1)!['onStatus']!('failed' as never));
     const retry = [...container.querySelectorAll('button')].find(
       (button) => button.textContent === 'Повторить проверку боя',
