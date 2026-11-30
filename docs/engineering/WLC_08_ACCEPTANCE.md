@@ -259,6 +259,13 @@ was canceled. The release worktree retains the trace and summary in
   the 30-second window. An earlier editor trace lacked its start marker and
   yielded only callback cadence. The valid renderer sample is retained in
   `output/m1-final-performance/painted-appearance-20261130-editor/`.
+- The protected V6 diagnostics on `7f4a9d15` showed all 12 + 12 + 12 markers
+  and let the player hit-test them by day and night. The tab ran out of
+  memory at revisions 263 and 528. Reload restored the battle both times.
+  After recovery, the terminal became readable in both lights at revision
+  536, round 11, and replay returned `MATCH`. Browser continuity failed.
+  Production large-battle performance remains NOT_MEASURED.
+  [MULTI-8 editor observations](../work-packages/M1-CAMPAIGN-BATTLE.md#multi-8-development-editor-observations--2026-11-30)
 
 The `39d11331` re-entry sample used the production-rendered client and an
 ordinary authenticated session against the locally compiled API. On the

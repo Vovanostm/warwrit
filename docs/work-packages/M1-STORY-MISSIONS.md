@@ -55,8 +55,24 @@ action remains the last line of the scene.
 The local core and mounted panel checks passed all 23 cases. They cover both
 finished scenes, journal separation, the two E02 journal variants, retained
 readback, and the public late view with or without its own prior findings.
-Game-core and web typechecks, scoped lint and formatting passed. Native
-confirmation is a separate check and was NOT_RUN in this commit.
+Game-core and web typechecks, scoped lint and formatting passed.
+
+The E03 browser pilot on `41fb30e8` restored a genuine completed mill
+company in a disposable clone migrated through 0032. The earlier 80-crown
+mill payment was saved at tick 2211, and the original light-cycle gate
+was satisfied. All five ordinary story commands returned HTTP 200. The
+acting company saw the warning before confirming its accusation against
+Кондрат, then saw all nine E03 lines, including Сенька's voluntary
+departure. Reload kept the private F01 finding, the unpaid outcome and
+850 crowns. The saved story had no paid receipt, and the issuer's reserve
+stayed at 80 crowns.
+
+A separate fresh company in Северный Двор received the public `LATE` E03
+projection without private findings or actions. This was verified from
+the authenticated response. The optional late screenshot was unavailable.
+The native E02 ending was NOT_RUN. The pilot captured no HTTP 5xx and
+stopped its browser, app listeners, PostgreSQL and Dex. The local run
+record is in `output/playwright/b4-e03-native/`.
 
 ## Write set and integration
 

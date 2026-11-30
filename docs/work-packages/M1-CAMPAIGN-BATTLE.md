@@ -396,6 +396,27 @@ separate diagnostic/editor evidence. Ordinary loot pickup/sale is complete under
 T022. MULTI-8 and full N10 measurement/acceptance remain open. Whole-route 60-FPS
 compliance and human tactical acceptance remain NOT_MEASURED/NOT_RUN.
 
+## MULTI-8 development editor observations — 2026-11-30
+
+The protected development editor on `7f4a9d15` ran the seeded V6 scenario
+with three sides of 12. In Chrome at 1200 × 757 CSS pixels and DPR 2 on
+an M3 Pro, all 36 markers were visible and hit-testable by day and night.
+The order dock stayed in view and the initiative list could scroll. After
+two tab recoveries, the battle reached round 11, revision 536, with the
+north side winning. The three result columns were readable in both lights,
+and replay reported `MATCH`.
+
+The browser tab ran out of memory at saved revisions 263 and 528. Both
+reloads restored the saved battle. The cause remains unresolved. Sampled
+JavaScript heap was 52.1 MiB at initial day, 65.5 MiB at initial night and
+81.9 MiB at the terminal screen. Pre-crash samples ranged from 90 to
+206 MiB. OS resident and GPU memory were NOT_MEASURED. Production
+36-fighter performance was NOT_MEASURED. MULTI-8 remains open because
+the browser session did not survive the battle.
+
+The local screenshots, telemetry and cleanup record are retained in
+`output/m1-multi8-20261130/result.md`.
+
 ## Equip retained hostile loot — 2026-11-30
 
 After an ordinary battle, return to locally accessible hostile gear and pick
