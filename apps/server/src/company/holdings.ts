@@ -40,17 +40,21 @@ export function projectCompanyHoldings(
   );
   const items = (physical?.items ?? [])
     .filter((item) => item.tombstone === null && ownedByCompany(item.owner))
-    .map((item) => ({
-      itemId: item.itemId,
-      definitionId: item.definitionId,
-      quantity: item.quantity,
-      currentCondition: item.currentCondition,
-      maximumCondition: item.maximumCondition,
-      carrierCharacterId:
-        item.containerId === null ? null : (carriers.get(item.containerId) ?? null),
-      equippedBy: item.equipped?.characterId ?? null,
-      slot: COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId)?.slot ?? null,
-    }));
+    .map((item) => {
+      const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId);
+      return {
+        itemId: item.itemId,
+        definitionId: item.definitionId,
+        quantity: item.quantity,
+        currentCondition: item.currentCondition,
+        maximumCondition: item.maximumCondition,
+        carrierCharacterId:
+          item.containerId === null ? null : (carriers.get(item.containerId) ?? null),
+        equippedBy: item.equipped?.characterId ?? null,
+        slot: definition?.slot ?? null,
+        ...(definition?.requiresOffHand ? { requiresOffHand: definition.requiresOffHand } : {}),
+      };
+    });
 
   // Deaths the company witnessed in its own resolved encounters; lifecycle knowledge is only
   // refreshed by later observations, so the roster would otherwise show the fallen as present.

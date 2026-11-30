@@ -55,6 +55,10 @@ export function firstHuntCommandError(code: unknown, type?: FirstHuntCommandDto[
       return 'Условия изменились; контракт не принят.';
     case 'INCOMPATIBLE_ACTIVITY':
       return 'Состав компании не может сейчас участвовать в этом действии.';
+    case 'INCOMPLETE_LOADOUT':
+      return 'Откройте «Отряд» и возьмите щит каждому бойцу с мечом. Если боец держит только щит, дайте ему меч. Затем снова вступите в бой.';
+    case 'JOIN_CONFIRMATION_EXPIRED':
+      return 'Сведения о втором отряде изменились. Попросите его командира снова подтвердить готовность, затем вступите в бой.';
     case 'CAPACITY':
       if (type === 'PICKUP') return 'Отряд не может унести трофей. Освободите место в обозе.';
       return 'Для всех участников не хватает места в бою.';
@@ -403,7 +407,13 @@ export function FirstHunt(
                 <dt>Слот помощника</dt>
                 <dd>{contract.helperSlot === 'AVAILABLE' ? 'свободен' : 'занят'}</dd>
                 <dt>Готовность к бою</dt>
-                <dd>{contract.yourJoinIntent ? 'отряд готов' : 'не заявлена'}</dd>
+                <dd>
+                  {contract.joinConfirmationExpired
+                    ? 'нужно подтвердить снова'
+                    : contract.yourJoinIntent
+                      ? 'отряд готов'
+                      : 'не заявлена'}
+                </dd>
               </>
             )}
           </dl>
@@ -461,7 +471,11 @@ export function FirstHunt(
                 disabled={actionsDisabled}
                 onClick={() => void submit('JOIN')}
               >
-                {contract.repeatAvailable ? 'Вступить в бой снова' : 'Вступить в бой'}
+                {contract.joinConfirmationExpired
+                  ? 'Подтвердить готовность'
+                  : contract.repeatAvailable
+                    ? 'Вступить в бой снова'
+                    : 'Вступить в бой'}
               </button>
             )}
             {atField && contract.knownState === 'PROOF_AVAILABLE' && pickupTargets.length > 0 && (
@@ -631,6 +645,8 @@ export function firstHuntGuidance(
 ): string {
   if (contract.terminal?.effects === 'PENDING')
     return 'Бой завершён. Последствия ещё не сохранены; дождитесь обновления.';
+  if (contract.joinConfirmationExpired && currentSiteId === contract.terms.objectiveLocation.siteId)
+    return 'Сведения о вашем отряде изменились. Проверьте снаряжение и снова подтвердите готовность.';
   if (contract.repeatAvailable && contract.knownState === 'ACTIVE') {
     if (contract.yourJoinIntent) return 'Отряд готов. Ожидаем подтверждения второго участника.';
     const repeatHint =

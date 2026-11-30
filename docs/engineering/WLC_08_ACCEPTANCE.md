@@ -75,6 +75,16 @@ Check by delaying only the company read after the sword command. The shield butt
 
 Chrome at 1280 × 720 reproduced stale equipment requests during preparation for the Wolf Trail. On the fixed build, holding the ordinary company GET after the accepted sword order kept the shield control disabled. Releasing the GET enabled the shield order with the sword receipt's revision 2. The shield receipt advanced to revision 3. Reload retained the sword and shield. The UI waits for the read belonging to the current refresh and world snapshot. Fifteen focused web tests, web typecheck, scoped ESLint and formatting passed. Owner acceptance and a full equipment and camp replay are NOT_RUN.
 
+### Renewing hunt readiness
+
+At the hunt site, one company confirms it is ready while the other prepares. If the waiting company's saved state changes, its contract shows that its readiness needs confirmation and offers «Подтвердить готовность». If the partner tries to enter first, the refusal points to the other commander. Each company can refresh and confirm through the contract card. Admission still checks the current companies, their location, loadout and fresh consent. A refused activation retains the existing consent and starts no battle.
+
+Check with two ordinary accounts. Register one company's readiness, change that company through an ordinary command, and try to start with the other company. Verify the explanation and confirmation action, then confirm again and check that both parties enter the same fight.
+
+On the combined campaign build in Chrome at 1440 × 900, two local companies accepted and offered help through the ordinary contract. The QA clock accelerated their travel only. The helper's stored consent used revision 25 while its saved company had reached revision 29. Before the fix the owner received a generic refusal and the helper's card hid JOIN. After the fix the owner saw who needed to confirm, the helper used «Подтвердить готовность», and the owner's next JOIN opened the same encounter for both accounts. The subsequent battle passed through AFK turns and ended in defeat. Victory, payout and skill progression on this combination remain NOT_RUN.
+
+Four targeted PostgreSQL tests passed, covering revised consent, current consent at separate campaign ticks, departure from the objective, and the incomplete loadout refusal. The revised-consent test confirms no partial state change on refusal and successful admission after a fresh consent. Twenty-three focused protocol and web tests, both app typechecks, scoped ESLint, formatting and the Russian wording checker passed.
+
 ## Scope and player result
 
 Prove the ordinary persistent company loop on the integrated candidate, without
@@ -87,6 +97,16 @@ Refusal must explain its prerequisite; lost replies/exact retry and reconnect mu
 retain server-owned results once. A defeat is a real outcome, not a passing proof/
 payment journey. Missing wounds cannot be fabricated to claim treatment coverage.
 The full accepted M1 scope still includes the roadmap's company/content/co-op criteria.
+
+### Equipment before the Wolf Trail fight
+
+The player outfits the company, takes «Волчья тропа» at Bereznyak and selects «Вступить в бой» from the square. The roster shows which hand item belongs with an equipped or carried weapon. If a field fighter holds only part of a fighting loadout, the join response tells the player to open «Отряд» and finish equipping the fighter. A fighter with both hands empty can still fight unarmed under the existing tactical rules. After completing the kit, the player tries the same contract again and sees the agreed battle. Reload must restore the confirmed encounter.
+
+Derive the refusal from the same hand-slot rules the combat projection uses, for the requester’s own field party after the contract validates participation. Keep the failure atomic and preserve the accepted contract and equipment. Use the existing item catalogue for the roster hints. Check the normal path in Chrome with only swords equipped, then with their shields, and cover the refusal and successful retry at the authenticated command boundary.
+
+On main, an ordinary local company with two equipped swords and both shields stowed reached Bereznyak, accepted «Волчья тропа» and received a generic `NOT_AVAILABLE` at JOIN. The battle projection correctly refused the incomplete kits. The campaign now returns `INCOMPLETE_LOADOUT` for the joining company's own field fighters and explains how to finish the kit. The player critic could find the shield actions in the roster and asked which fighters needed them. The revised message directs the player to check every fighter holding a sword.
+
+In Chrome at 1280 × 720, a fresh local company saw the revised message, equipped both shields and opened the battle from the same contract. The admitted party used two sword-and-shield profiles and one unarmed profile. Reload opened the same encounter, and cash remained 800 crowns at admission. PostgreSQL verified that refusal preserved the company and contract rows and that re-equipping through the ordinary command allowed one admission. Both existing wolf battle and terminal runs passed, including the case with a QA time offset. All 81 focused tests, server and web types, scoped ESLint, formatting and the Russian wording checker passed. Browser verification stopped after confirmed battle entry and reload. The browser result and reward on this change and owner acceptance are NOT_RUN.
 
 Also check Combat Lab setup/activation/manual/autoplay/replay/cleanup and World/
 Battle Map drafts/validation/export/invalid-publication refusal. Developer scenarios

@@ -121,6 +121,8 @@ export function CompanyPanel(props: {
           const carried =
             holdings?.items.filter((item) => item.carrierCharacterId === character.characterId) ??
             [];
+          const mainHand = carried.find((item) => item.equippedBy && item.slot === 'MAIN_HAND');
+          const offHand = carried.find((item) => item.equippedBy && item.slot === 'OFF_HAND');
           const status = body?.fallen ? 'DEAD' : character.knownStatus;
           return (
             <li key={character.characterId} className={`person person-${status.toLowerCase()}`}>
@@ -183,17 +185,23 @@ export function CompanyPanel(props: {
                           {item.slot === 'HEAD' || item.slot === 'BODY' ? 'надеть' : 'взять'}
                         </button>
                       )}
+                      {item.requiresOffHand && offHand?.definitionId !== item.requiresOffHand && (
+                        <small className="person-warning gear-requirement">
+                          Для боя с этим оружием возьмите и{' '}
+                          {itemLabel(item.requiresOffHand).toLowerCase()}.
+                        </small>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
-              {body &&
-                status === 'AVAILABLE' &&
-                !carried.some((item) => item.equippedBy !== null && item.slot === 'MAIN_HAND') && (
-                  <p className="person-warning">
-                    Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.
-                  </p>
-                )}
+              {body && status === 'AVAILABLE' && !mainHand && (
+                <p className="person-warning">
+                  {offHand
+                    ? 'Возьмите меч вместе со щитом.'
+                    : 'Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.'}
+                </p>
+              )}
               {character.skills && character.skills.length > 0 && (
                 <details className="person-skills">
                   <summary>Навыки {character.name}</summary>
