@@ -24,7 +24,7 @@ requests.
 - 2026-11-30 — Fixed: the painted HUD names parties and gate owners in Russian
   and shows the visible turn range when initiative overflows. [Battle HUD](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#readable-party-gate-and-initiative-labels). PUBLISHED (PR451).
 
-- 2026-11-30 — Changed: when a battle action lacks a dedicated drawing, the fighter's own stance shows the weapon or technique motion. [Motion and gallery checks](docs/wiki/battlefield-test-maps.md#движения-без-отдельных-рисунков). LOCAL.
+- 2026-11-30 — Changed: when a battle action lacks a dedicated drawing, the fighter's own stance shows the weapon or technique motion. [Motion and gallery checks](docs/wiki/battlefield-test-maps.md#движения-без-отдельных-рисунков). PUBLISHED (PR454).
 
 - 2026-11-30 — Added: restore guard service and deceased wage settlement to the
   ordinary company panel. [Company controls](docs/engineering/WLC_08_ACCEPTANCE.md#additional-company-controls). LOCAL.
