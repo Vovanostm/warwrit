@@ -1,6 +1,7 @@
 # M1 quests — at least 20, four with moral choices
 
-Status: **INTEGRATING / LOCAL**, opened 2026-11-30 on the painted campaign.
+Status: **INTEGRATING**, opened 2026-11-30 on the painted campaign.
+[Draft PR 453](https://github.com/Vovanostm/warwrit/pull/453).
 Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контента-m1),
 [quest rules](../wiki/economy-quests/quest-rules.md),
 [writing](../wiki/world/writing.md).
@@ -59,8 +60,34 @@ The herbalist purchase now returns the closure result before calculating food
 settlement, while exact retries still return their saved receipt first.
 The story, ford locking, and migration checks use the current predecessor
 evidence. The story payout settles elapsed time with explicit uncovered ration
-intervals when a stationary company has run out of food. The native quest check
-is pending.
+intervals when a stationary company has run out of food.
+
+### Empty Watch in the painted campaign
+
+The browser pilot ran the ordinary journey on `8f58d59c` in a disposable
+world migrated through 0032. The company took «Обход, которого не было»,
+collected all four clues and threw the sack into the river. The journal
+saved the completed quest without payment. The balance stayed at 800 crowns,
+the shacks remained and Прокоп stayed on duty. The pilot used the documented
+QA clock for 100 ticks during travel and 3,000 ticks before reopening the
+board. After reload, Прокоп's disclosure appeared in the board and return
+report, and the atlas displayed an approximate ford marker. The reopened
+journal showed «Старый брод у ив» with the existing dialogue after the locale
+fix. The 19 focused board tests passed.
+
+The browser logged six consecutive HTTP 500 responses from
+`/api/world/free-movement` 22–28 seconds after departure, before any stand
+restart or clock jump. The saved departure and arrival receipts put the
+burst well before the route deadline. The original server exception and
+response bodies were unavailable. A real Fastify read against the restored
+disposable database returned HTTP 200 after arrival. With the original V3
+plan restored as moving in the copy, all 87 reads at the recorded and
+surrounding elapsed times returned HTTP 200. The cause of the live burst
+remains unresolved.
+
+Paid handover, a second-company read of the private clue and a full new
+browser journey after the editor-base update were NOT_RUN on this branch.
+Full M1 player acceptance remains open.
 
 ## Current state (checked 2026-11-09)
 
