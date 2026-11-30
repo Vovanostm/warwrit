@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: rename and paint both retreat exits on generated fields in
+  the two-side battle editor. [Battlefield authoring](docs/wiki/battlefield-test-maps.md#выходы-с-поля-боя). LOCAL.
+
 - 2026-11-30 — Fixed: select a reachable retreat cell and read its quoted cost
   before issuing Move, then Retreat. Orders return with a fresh grant for the
   same fighter. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#pick-a-retreat-cell-from-battle-orders--2026-11-30). PUBLISHED (draft PR455).
