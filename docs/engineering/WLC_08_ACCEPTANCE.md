@@ -48,6 +48,17 @@ the actual uncovered food interval inside the payment savepoint. Both
 service suites used migrated disposable databases that were dropped. Native
 company service and specialization checks on this assembled tip are NOT_RUN.
 
+#### Hiring Аграфена in Березняк — 2026-11-30
+
+At the green in Березняк, talk to Аграфена, pay her 50-crown signing
+fee and use a separate action in Company to bring her into the field
+party. Her authored W13 appearance carries through her portrait and six
+equipment stances. The PostgreSQL checks on `9c23f617` and their rerun after
+`899ae6d8` verified one hire, one charge, exact retry, separate joining and
+private company readback. Both PostgreSQL cases and 21 focused web tests
+passed, along with typechecks. Native verification of this slice is pending.
+[Recruitment and checks](../work-packages/WP-02.2.md#hire-agrafena-in-bereznyak)
+
 #### Guard service status on the road — 2026-11-30
 
 Open Company while stopped away from Kamenny Brod. The guard status shows
@@ -192,6 +203,14 @@ removed just W13 with a bow. The remaining dedicated-action queue contains
 `output/fighter-loadouts/w13-bow/W13-bow-gallery-contact.png`. The browser
 and Vite were stopped after the check.
 [W13 bow actions](../wiki/battlefield-test-maps.md#движения-наёмницы-w13-с-луком)
+
+The W01 spear animation in `6ee8cdb8` adds dedicated windup and recovery
+around the existing thrust. Chrome at 1280 × 720 displayed all three
+mesh textures in the Combat Lab gallery with a seeded access response.
+The packer verified 377 frames from 111 sheets, and all 85 focused web
+tests passed. The current queue has 451 optional drawings across 47 kits.
+Native campaign verification was NOT_RUN for this art slice.
+[W01 spear animation](../wiki/battlefield-test-maps.md#обычный-укол-копейщика-w01)
 
 ### Battle map atlas
 

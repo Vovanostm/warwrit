@@ -10,12 +10,12 @@ requests.
 ## Unreleased
 
 - 2026-11-30 — Added: the ochre spearman draws back and recovers with dedicated
-  poses around his ordinary thrust. [Animation gallery](docs/wiki/battlefield-test-maps.md#обычный-укол-копейщика-w01). LOCAL.
+  poses around his ordinary thrust. [Animation gallery](docs/wiki/battlefield-test-maps.md#обычный-укол-копейщика-w01). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Added: hire Аграфена at the Bereznyak green for 50 crowns, then
   bring her into the field party. Her green coat shows in the roster and across
   six weapon stances. [Recruitment](docs/work-packages/WP-02.2.md#hire-agrafena-in-bereznyak).
-  LOCAL (`codex/green-mercenary-1130`).
+  PUBLISHED (draft PR455).
 
 - 2026-11-30 — Fixed: a 36-fighter editor battle can finish in one Chrome tab
   after bounding retained React development timings during active sandbox play.

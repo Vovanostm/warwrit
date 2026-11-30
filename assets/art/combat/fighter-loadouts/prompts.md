@@ -770,7 +770,6 @@ Identity and equipment authority: use Image 1 strictly for W13's face, identity,
 Image 3 also provides W13's three-quarter tactical sprite projection and body scale only; do not copy its spear. Match W13's facing screen-right/upper-right, elevated three-quarter view, soft upper-left light and grounded serious Warwrit style. Restrained graphic-novel ink contours, muted matte flat washes, coherent shadows, weathered cloth/wood, minimal fine texture. Full character and equipment centered with generous transparent margins. Target about 594 px head-to-boot stature on a 1024×1024 canvas so packer can scale to approximately 192 px body height. Genuine alpha, no floor, shadow, background, frame, text, logo or watermark.
 ```
 
-
 ## W01 spear windup and recovery
 
 The original [ochre equipment sheet](sources/ochre-light.webp) and its packed
