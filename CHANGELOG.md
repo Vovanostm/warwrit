@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: refresh hunt offers while accepting Sidor’s roadside
+  contract without a PostgreSQL deadlock. [Quest journal](docs/work-packages/M1-QUESTS.md#hunt-journal-refresh-during-sidor-acceptance). LOCAL.
+
 - 2026-11-30 — Fixed: let companies accompany Сидор at the roadside, deliver
   him to Березняк after Агафья’s exile, and leave flour with the boys from the
   journal at each step’s location. [Quest actions](docs/work-packages/M1-QUESTS.md#roadside-and-outdoor-quest-actions). LOCAL.

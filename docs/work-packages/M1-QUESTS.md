@@ -177,3 +177,28 @@ Russian only; no English translation unless the owner asks (2026-11-13). Orderin
 after «Пропавшие травы»; «Человек на обочине» only while Агафья stays;
 «Голос из-под пола» after «Знамя Харитона Обуха». The foul-well cause is the Battle of the Ford graves above the spring;
 the owner chose this over the church tannery on 2026-11-13 (studioigor #18).
+
+### Hunt journal refresh during Sidor acceptance
+
+Accept Sidor's roadside contract while the journal refreshes First Hunt and
+the other hunt offers. Both reads should return consistent offers, choices and
+saved hunt consequences while the ordinary command records one acceptance.
+The due Whose Wolves raid still matures on a hunt refresh. Reload the board
+and repeat the same accepted command to check the saved state and receipt.
+
+Local verification on PostgreSQL 16. The integration test holds the Mill
+Beast row and observes Sidor acceptance waiting there with the campaign
+clock and First Hunt locked. First Hunt returns 200 during the wait. The hunt
+list waits on the clock while Wolf Trail remains available to lock. After
+release, the list returns 200, shows the due Whose Wolves raid at revision 1,
+and a direct refresh keeps revision 1. Reloading shows Sidor active at
+revision 1 and the original command replays its accepted receipt. The old
+implementation fails the lock-order test by waiting for hunt genesis before
+reaching the clock. This exercises the opposing wait from the three observed
+GET failures (SQLSTATE 40P01).
+
+Both contract PostgreSQL files passed (five tests). Server typecheck and
+targeted lint passed. The broader encounter SQL file passed 30 of 32 tests.
+Its failures were the unchanged lifecycle-revision assertion after a First
+Hunt victory and a duplicate campaign-clock fixture key in leadership recovery.
+Browser replay and full CI were NOT_RUN in this worktree.
