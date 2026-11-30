@@ -181,7 +181,9 @@ export function quoteLearningTask(
       walletId: payer.walletId,
       providerWalletId: source.providerWalletId,
       authorizedBudgetQ: retraining ? moneyQ(budgetLimitQ.toString()) : priced.authorizedBudgetQ,
-      costQPerDay: priced.costQPerDay,
+      costQPerDay: retraining
+        ? { numerator: source.costQPerDay, denominator: '1' }
+        : priced.costQPerDay,
     };
   } else {
     requireEconomy(command.type === 'StartLearning', 'INVALID_SOURCE');
