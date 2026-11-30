@@ -66,8 +66,74 @@ The saved plan's 87 traced replay reads all returned HTTP 200.
 The game-core, protocol, server and web production builds passed on the
 `03b929c3` executable. Content validation accepted 138 registered assets.
 Vite warned about a 7.84 MB minified main JavaScript chunk (1.79 MB gzip).
-The build measures bundle size. The native pilot does not measure target
-performance.
+
+The follow-up sprite source `6202ee05` contains 355 frames from 104 sheets.
+Four new sword-and-shield poses complete the W01 kit. Four new ready poses
+give W05 all six equipment profiles with the same face. The existing stance
+motion covers W05 actions awaiting dedicated drawings. A protected gallery
+fixture exercised the ordinary gallery controls. The remaining action
+inventory calls for 374 dedicated drawings across 40 incomplete kits.
+
+The follow-up integration `ecfbf982` derives a fighter's appearance from
+saved identity. The founder keeps a reserved appearance, and a pre-existing
+fighter may receive a new portrait once when upgrading from roster-based
+assignment. Tests checked portrait and equipped stance across recruitment
+into a six-person party, departure, turn changes and encounter re-entry.
+The gallery downloads missing first stances in the format the existing
+sprite packer accepts through `--plan-poses`. The final export listed eight
+first stances. W13 needs bow, raider, great-weapon and fists. W15 needs
+sword-and-shield, spear, great-weapon and fists. The integrated check passed
+111 Vitest tests, nine packer tests and web typecheck. Server typecheck and
+the authenticated owner read passed on the equivalent company source. The
+game-core, protocol, server and web production builds passed at `ecfbf982`,
+and content validation accepted 138 registered assets. The web build
+reported a 7,836.88 kB minified main chunk (1,794.49 kB gzip) and Vite's
+500 kB size warning.
+[Fighter appearance checks](../work-packages/M1-CAMPAIGN-BATTLE.md#stable-company-fighter-appearances--2026-11-30) · [Artist download](../wiki/battlefield-test-maps.md#первые-стойки-для-нового-оружия)
+
+### Battle map atlas
+
+The static atlas overview showed 12 distinguishable locations. Ground levels
+and exit arrows were readable in the Tikhaya Gat and granary captures. The
+Tikhaya Gat sample also showed the ferryman's walkway exit by name. The
+ordinary hunts still use their authored battlefields.
+[Atlas and sample exports](../../assets/art/combat/mill-generator/README.md)
+
+### Local performance
+
+The focused daytime settlement sample ran from the `03b929c3` production
+build in Chrome on an Apple M3 Pro with ANGLE Metal, at 1512 × 801 CSS pixels
+and DPR 2. In the full 30-second trace, the root renderer reported 3,602
+unique `DrawFrame` sequence IDs and 119–121 renderer frames per second across
+all 30 complete one-second bins.
+
+The separate ordinary encounter-entry capture used the `ecfbf982` production
+bundle at 1200 × 757 CSS pixels and DPR 2. The page stayed visible, focused
+and in the foreground. Its bound root renderer recorded 3,581 distinct
+`DrawFrame` events over 30 seconds, with 111–120 per complete one-second bin.
+The traced encounter and art requests returned HTTP 200. One company request
+was canceled. The release worktree retains the trace and summary in
+`output/m1-final-performance/painted-appearance-20261130-native/`.
+
+- World atlas. The trace contained 2,320 unique sequence IDs across 30 bins.
+  The first ten bins showed 6–7 each. Later counts reached 23 and 113–120
+  while the map was being panned. During the low-count interval, the
+  `requestAnimationFrame` probe and `BeginFrame` still ran at about 120 per
+  second. The capture lacks a timed input start and root-renderer binding.
+  Atlas FPS and any draw-rate change attributable to panning are NOT_MEASURED.
+- Night settlement. The capture contains zero `DrawFrame` events. Renderer
+  FPS is NOT_MEASURED.
+- Protected development editor, three parties of twelve. The main-thread
+  probe reported 68–91 `requestAnimationFrame` callbacks per second and a
+  maximum gap of 223.8 ms. The trace identifies the root renderer and layer
+  tree. Its start marker is missing, so a complete window cannot be calculated.
+  Editor renderer FPS is NOT_MEASURED.
+
+Sustained production combat, the result screen and game re-entry FPS remain
+NOT_MEASURED. The whole-route 60 FPS requirement remains open. The release
+worktree retains the earlier trace summaries and captures in
+`output/m1-final-performance/painted-release-20261130-new-world/`. The owned
+measurement listeners and containers were stopped after the run.
 
 ### Native hunt outcomes
 
@@ -100,8 +166,22 @@ The campaign pilot worktree retains `06-retry-victory-round4.png`,
 `output/playable-campaign-final-20261130/`. A first-time reviewer could tell
 what to do next from the reward and course captures.
 
-Full M1 owner acceptance remains open. Target hardware performance, capacity
-and enjoyment are NOT_MEASURED. [M1 acceptance history](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/engineering/roadmap/m1-acceptance.md)
+The follow-up `ecfbf982` pilot exposed a camera defect at 1280 × 720. The
+camera framed a moving wolf and kept that framing through the enemy's turn.
+Most company fighters were cropped above the top edge. The encounter-entry
+frame trace above records renderer cadence for its own window.
+
+Correction source `7a62efc4` passed 51 focused tests and its web production
+build. An authored 1280 × 720 fixture used the six-unit Wolf Trail layout
+and the campaign HUD. The three company figures measured 142–159 px high
+and stayed visible with the moving wolf after it advanced and retained its
+activation. The capture is
+`output/campaign-camera/1280-wolf-trail-opening-after-move-fixture.png` in
+the camera worktree. A live replay of the correction is NOT_RUN.
+[Camera behavior and checks](../work-packages/M1-CAMPAIGN-BATTLE.md#company-camera-during-enemy-turns--2026-11-30)
+
+Full M1 owner acceptance remains open. Production capacity and enjoyment are
+NOT_MEASURED. [M1 acceptance history](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/engineering/roadmap/m1-acceptance.md)
 
 ## Campaign integration candidate — 2026-11-30
 

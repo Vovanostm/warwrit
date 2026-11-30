@@ -11,20 +11,21 @@ requests.
 
 - 2026-11-30 — Added: download missing first stances for alternate fighter
   kits and plan a drawing using a reference of the same fighter.
-  [Gallery and packer](docs/wiki/battlefield-test-maps.md#первые-стойки-для-нового-оружия). LOCAL.
+  [Gallery and packer](docs/wiki/battlefield-test-maps.md#первые-стойки-для-нового-оружия). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Fixed: company fighters keep their battle portraits when switching
-  gear or when the roster changes. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#stable-company-fighter-appearances--2026-11-30). LOCAL.
+  gear or when the roster changes. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#stable-company-fighter-appearances--2026-11-30). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Added: the ginger archer keeps his appearance with a sword and
-  shield, hand axe, greatsword or bare fists. [Weapon stances](docs/wiki/battlefield-test-maps.md#сменное-оружие-рыжего-лучника-w05). LOCAL.
+  shield, hand axe, greatsword or bare fists. [Weapon stances](docs/wiki/battlefield-test-maps.md#сменное-оружие-рыжего-лучника-w05). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Added: the ochre W01 swordsman raises his shield in defense,
   recovers after a swing, and shows two distinct armor-pressure phases.
-  [Battle and gallery](docs/wiki/battlefield-test-maps.md#защита-и-атаки-мечника-w01). LOCAL.
+  [Battle and gallery](docs/wiki/battlefield-test-maps.md#защита-и-атаки-мечника-w01). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Added: assemble the painted campaign, company services and battle
-  editor in one release candidate. [Launch and verification](docs/engineering/WLC_08_ACCEPTANCE.md#painted-release-candidate--2026-11-30). PUBLISHED (draft PR455).
+  editor in one release candidate with stable fighter appearances and expanded
+  combat art. [Launch and verification](docs/engineering/WLC_08_ACCEPTANCE.md#painted-release-candidate--2026-11-30). PUBLISHED (draft PR455).
 
 - 2026-11-30, `codex/fighter-weapon-sprites` — Added: W09 gains nine halberd
   motion and technique poses, and W10 gains a distinct guard and armor-pressure
