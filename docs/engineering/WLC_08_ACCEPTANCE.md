@@ -80,9 +80,9 @@ fighter may receive a new portrait once when upgrading from roster-based
 assignment. Tests checked portrait and equipped stance across recruitment
 into a six-person party, departure, turn changes and encounter re-entry.
 The gallery downloads missing first stances in the format the existing
-sprite packer accepts through `--plan-poses`. The final export listed eight
-first stances. W13 needs bow, raider, great-weapon and fists. W15 needs
-sword-and-shield, spear, great-weapon and fists. The integrated check passed
+sprite packer accepts through `--plan-poses`. The `ecfbf982` export listed
+eight first stances. W13 needed bow, raider, great-weapon and fists. W15
+needed sword-and-shield, spear, great-weapon and fists. The integrated check passed
 111 Vitest tests, nine packer tests and web typecheck. Server typecheck and
 the authenticated owner read passed on the equivalent company source. The
 game-core, protocol, server and web production builds passed at `ecfbf982`,
@@ -90,6 +90,16 @@ and content validation accepted 138 registered assets. The web build
 reported a 7,836.88 kB minified main chunk (1,794.49 kB gzip) and Vite's
 500 kB size warning.
 [Fighter appearance checks](../work-packages/M1-CAMPAIGN-BATTLE.md#stable-company-fighter-appearances--2026-11-30) · [Artist download](../wiki/battlefield-test-maps.md#первые-стойки-для-нового-оружия)
+
+The team used that export to finish the eight W13 and W15 stances in
+`f61bde23`. The protected gallery confirmed 54 illustrated ready stances
+across nine fighters with six equipment profiles each. Its missing-ready
+list is empty. The packer verified 363 frames from 106 sheets, all eight new
+WebPs appeared in the production build, and 92 focused client tests passed.
+The separate queue for dedicated actions lists 465 possible drawings in 48
+incomplete kits. The eight newly illustrated equipment combinations
+account for the 91 additional entries. Existing stance motion covers these
+actions. [Ready stances and checks](../wiki/battlefield-test-maps.md#стойки-для-всех-комплектов-сменного-оружия)
 
 ### Battle map atlas
 
@@ -179,6 +189,20 @@ activation. The capture is
 `output/campaign-camera/1280-wolf-trail-opening-after-move-fixture.png` in
 the camera worktree. A live replay of the correction is NOT_RUN.
 [Camera behavior and checks](../work-packages/M1-CAMPAIGN-BATTLE.md#company-camera-during-enemy-turns--2026-11-30)
+
+### Transport recovery and retreat
+
+The authenticated PostgreSQL and Colyseus SDK case in `720871d8`
+exercised the M0 diagnostic transport. After a 4010 disconnect it restored
+the socket and accepted an owned move from `(-2, 0)` to `(-1, 0)` at revision 1 in both
+rooms. The exact authenticated HTTP retry returned the original receipt.
+The later replay and reopen still read revision 9.
+[Reconnect test and evidence](../work-packages/M1-CAMPAIGN-BATTLE.md#owned-battle-order-after-socket-recovery--2026-11-30)
+
+An ordinary V6 Wolf Trail PostgreSQL case verified that hostiles escaped,
+survivor pools were saved, proof stayed unavailable and the hunt could be
+retried. The mounted owner retreat control and legacy survivor replay have
+separate coverage. Native owner retreat is pending.
 
 Full M1 owner acceptance remains open. Production capacity and enjoyment are
 NOT_MEASURED. [M1 acceptance history](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/engineering/roadmap/m1-acceptance.md)

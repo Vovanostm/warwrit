@@ -10,13 +10,13 @@ requests.
 ## Unreleased
 
 - 2026-11-30 — Added: eight neutral poses complete all six weapon kits for each
-  of the nine fighters with interchangeable gear. [Animation gallery](docs/wiki/battlefield-test-maps.md#стойки-для-всех-комплектов-сменного-оружия). LOCAL.
+  of the nine fighters with interchangeable gear. [Animation gallery](docs/wiki/battlefield-test-maps.md#стойки-для-всех-комплектов-сменного-оружия). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Added: cover an owned order after socket recovery, including its
-  accepted receipt and public replay. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#owned-battle-order-after-socket-recovery--2026-11-30). LOCAL.
+  accepted receipt and public replay. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#owned-battle-order-after-socket-recovery--2026-11-30). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Fixed: the automatic campaign battle camera keeps the company in
-  view while enemies move. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#company-camera-during-enemy-turns--2026-11-30). LOCAL.
+  view while enemies move. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#company-camera-during-enemy-turns--2026-11-30). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Added: download missing first stances for alternate fighter
   kits and plan a drawing using a reference of the same fighter.
