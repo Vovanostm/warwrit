@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CombatLabBattleConfig, EncounterMotionCueDto } from '@warwrit/protocol';
 import { BattleView } from '../combat-lab/BattleView.js';
+import { downloadFile } from '../combat-lab/field-downloads.js';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
 import {
   fighterWeapons,
@@ -15,12 +16,25 @@ import {
   fighters,
   framesFor,
   missingFrameManifest,
+  missingReadyFrameManifest,
   phaseName,
   weapons,
   type Action,
 } from './fighter-frame-coverage.js';
 
 type Weapon = NonNullable<Unit['weaponId']>;
+
+function downloadQueue(
+  filename: string,
+  manifest: ReturnType<typeof missingFrameManifest | typeof missingReadyFrameManifest>,
+) {
+  downloadFile(
+    new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' }),
+    filename,
+  );
+}
+
+const missingReady = missingReadyFrameManifest();
 
 const fighter = 'preview-fighter';
 const target = 'preview-target';
@@ -213,18 +227,22 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           </p>
           <button
             type="button"
-            onClick={() => {
-              const json = JSON.stringify(missingFrameManifest(), null, 2);
-              const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-              const link = document.createElement('a');
-              link.href = url;
-              link.download = 'warwrit-missing-fighter-frames.json';
-              link.click();
-              URL.revokeObjectURL(url);
-            }}
+            onClick={() =>
+              downloadQueue('warwrit-missing-fighter-frames.json', missingFrameManifest())
+            }
           >
             Скачать список недостающих кадров
           </button>
+          {missingReady.groups.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => downloadQueue('warwrit-missing-ready-stances.json', missingReady)}
+            >
+              Скачать список недостающих стоек ({missingReady.groups.length})
+            </button>
+          ) : (
+            <p>Все стойки для нового оружия готовы.</p>
+          )}
           <dl>
             {movements.map((id) => {
               const frames = framesFor(skin, weapon, id);

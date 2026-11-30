@@ -169,6 +169,27 @@ class ImportDraftsTests(unittest.TestCase):
         self.assertEqual(reference["status"], "manual-reference-required")
         self.assertEqual(reference["referenced_image_paths"], [])
 
+    def test_new_ready_stance_uses_same_fighter_as_identity_reference(self):
+        same_fighter = "W13-spear-ready"
+        different_fighter = "W01-bow-ready"
+        self.manifest.write_text(json.dumps({"source.webp": {
+            frame_id: [[0, 0, 100, 80], [45, 70], 497]
+            for frame_id in (same_fighter, different_fighter)
+        }}))
+        for frame_id in (same_fighter, different_fighter):
+            Image.new("RGBA", (24, 48), (0, 0, 0, 255)).save(self.frames / f"{frame_id}.webp")
+
+        reference = PACKER.resolve_pose_reference(self.manifest, "W13", "bow", ready_only=True)
+        self.assertEqual(reference["frameId"], same_fighter)
+        self.assertIn("identity-only", reference["instruction"])
+        self.assertIn("manual reference for the target equipment", reference["instruction"])
+
+        action_reference = PACKER.resolve_pose_reference(self.manifest, "W13", "bow")
+        self.assertEqual(action_reference["status"], "manual-reference-required")
+        (self.frames / f"{same_fighter}.webp").unlink()
+        reference = PACKER.resolve_pose_reference(self.manifest, "W13", "bow", ready_only=True)
+        self.assertEqual(reference["status"], "manual-reference-required")
+
     def test_plan_poses_handles_no_missing_frames_and_unknown_ids(self):
         queue_path = self.root / "queue.json"
         queue_path.write_text(json.dumps({

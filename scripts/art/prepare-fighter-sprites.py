@@ -300,7 +300,7 @@ def use_description(use):
     return description
 
 
-def resolve_pose_reference(manifest, skin, weapon):
+def resolve_pose_reference(manifest, skin, weapon, *, ready_only=False):
     definitions = load_json(manifest)
     if not isinstance(definitions, dict):
         raise ValueError("frame manifest must be a JSON object")
@@ -329,6 +329,23 @@ def resolve_pose_reference(manifest, skin, weapon):
                 "referenced_image_paths": [str(path.resolve())],
                 "instruction": "Attach this existing same-kit packed frame as the identity and style reference.",
             }
+
+    if ready_only:
+        for frame_id in sorted(frames):
+            if not frame_id.startswith(f"{skin}-") or not frame_id.endswith("-ready"):
+                continue
+            path = frames_dir / f"{frame_id}.webp"
+            if path.is_file():
+                return {
+                    "status": "resolved",
+                    "frameId": frame_id,
+                    "referenced_image_paths": [str(path.resolve())],
+                    "instruction": (
+                        "Attach this same-fighter ready stance as an identity-only reference. "
+                        "Supply an approved manual reference for the target equipment if needed. "
+                        "Draw the fighter in a standing ready stance with the target equipment."
+                    ),
+                }
 
     return {
         "status": "manual-reference-required",
@@ -416,7 +433,8 @@ def pose_batches(group, skin, weapon, reference, batch_size=6):
 
 def plan_poses(manifest, queue_path, skin, weapon):
     group = queue_slots(load_json(queue_path), skin, weapon)
-    reference = resolve_pose_reference(manifest, skin, weapon)
+    ready_only = [frame["id"] for frame in group["missingFrames"]] == [f"{skin}-{weapon}-ready"]
+    reference = resolve_pose_reference(manifest, skin, weapon, ready_only=ready_only)
     batches = pose_batches(group, skin, weapon, reference)
     result = {
         "schemaVersion": 1,

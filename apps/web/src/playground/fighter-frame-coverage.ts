@@ -2,7 +2,9 @@ import {
   actionLoadoutArt,
   fighterWeapons,
   fixedFighters,
+  isLoadoutFighter,
   loadoutFighters,
+  loadoutWeapons,
   type FighterSkin,
 } from '../combat-lab/fighter-loadouts.js';
 import type { DrawnPose } from '../combat-lab/battle-motion.js';
@@ -151,6 +153,26 @@ export function missingFrameManifest(
     }
   }
   return { schemaVersion: 1, groups };
+}
+
+export function missingReadyFrameManifest() {
+  const groups = fighters.flatMap(([fighterId, fighter]) => {
+    if (!isLoadoutFighter(fighterId)) return [];
+    const available = fighterWeapons(fighterId);
+    return loadoutWeapons
+      .filter((weapon) => !available.includes(weapon))
+      .map((weapon) => {
+        const id = `${fighterId}-${weapon}-ready`;
+        return {
+          fighter: { id: fighterId, name: fighter.name },
+          weapon: { id: weapon, name: weapons[weapon] },
+          missingFrames: [
+            { id, fileName: `${id}.webp`, uses: [{ action: 'loadout', pose: 'ready' }] },
+          ],
+        };
+      });
+  });
+  return { schemaVersion: 1 as const, groups };
 }
 
 export function phaseName(pose: DrawnPose, skin: FighterSkin) {

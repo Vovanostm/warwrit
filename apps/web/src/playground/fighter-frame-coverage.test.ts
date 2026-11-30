@@ -7,6 +7,7 @@ import {
   fighters,
   framesFor,
   missingFrameManifest,
+  missingReadyFrameManifest,
   phaseName,
   type FrameResolver,
 } from './fighter-frame-coverage.js';
@@ -87,6 +88,33 @@ it('keeps real-roster export consistent with current coverage, including a compl
     }
   }
   expect(phaseName('draw', 'W08')).toBe('взведение арбалета');
+});
+
+it('queues first stances for missing multi-weapon kits without enabling them', () => {
+  const manifest = missingReadyFrameManifest();
+  expect(manifest.schemaVersion).toBe(1);
+  for (const [fighter, weapon] of [
+    ['W13', 'bow'],
+    ['W15', 'sword-shield'],
+  ] as const) {
+    const group = manifest.groups.find(
+      ({ fighter: skin, weapon: gear }) => skin.id === fighter && gear.id === weapon,
+    );
+    const id = `${fighter}-${weapon}-ready`;
+    expect(group?.missingFrames).toEqual([
+      { id, fileName: `${id}.webp`, uses: [{ action: 'loadout', pose: 'ready' }] },
+    ]);
+    expect(fighterWeapons(fighter)).not.toContain(weapon);
+  }
+  expect(manifest.groups.map(({ fighter }) => fighter.id)).not.toContain('W09');
+  expect(
+    manifest.groups.some(({ fighter, weapon }) => fighter.id === 'W13' && weapon.id === 'spear'),
+  ).toBe(false);
+  expect(
+    manifest.groups.some(
+      ({ fighter, weapon }) => fighter.id === 'W01' && weapon.id === 'sword-shield',
+    ),
+  ).toBe(false);
 });
 
 it('keeps gallery skill compatibility in parity with canonical combat skills', () => {
