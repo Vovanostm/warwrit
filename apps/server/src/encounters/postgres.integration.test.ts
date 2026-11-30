@@ -3890,35 +3890,58 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
         );
         expect(room.state.revision).toBe(0);
         expect(room.state.units.get('human-shield')).toMatchObject({ q: -2, r: 0 });
-        const revisionUpdated = new Promise<void>((resolve, reject) => {
-          const timeout = setTimeout(
-            () => reject(new Error('HTTP command did not update the joined room projection')),
-            2_000,
-          );
-          room.onStateChange((state) => {
-            if (state.revision === 1) {
-              clearTimeout(timeout);
-              resolve();
-            }
-          });
+        const reconnectRoom = async () => {
+          const reconnected = new Promise<void>((resolve) => room.onReconnect.once(resolve));
+          room.reconnection.minUptime = 0;
+          room.connection.close(CloseCode.MAY_TRY_RECONNECT);
+          await reconnected;
+        };
+        await reconnectRoom();
+        const recovered = await room.request<{ version: 1 }, EncounterControlGrantDto>(
+          'get-control-grant',
+          { version: 1 },
+        );
+        const actorId = room.state.actorUnitId;
+        const activationId = room.state.activationId;
+        expect(recovered).toMatchObject({ encounterId, revision: room.state.revision });
+        expect(activationId).toBe(initial.activation.id);
+        expect(recovered.controllableUnitIds).toContain(actorId);
+        expect(actorId).toBe(initial.activation.unitId);
+        const move = {
+          version: 1,
+          encounterId,
+          commandId: randomUUID(),
+          expectedRevision: recovered.revision,
+          activationId,
+          actorId,
+          intent: { type: 'move', to: { q: -1, r: 0 } },
+        };
+        let receipt: EncounterCommandResponse | undefined;
+        const unbind = room.onMessage('command-result', (value: EncounterCommandResponse) => {
+          if (value.commandId === move.commandId) receipt = value;
         });
-        const commandResponse = await app.inject({
+        try {
+          room.send('command', move);
+          await expect
+            .poll(() => receipt)
+            .toMatchObject({
+              commandId: move.commandId,
+              status: 'accepted',
+              revision: 1,
+            });
+        } finally {
+          unbind();
+        }
+        await expect.poll(() => room.state.revision).toBe(1);
+        await expect.poll(() => secondRoom.state.revision).toBe(1);
+        const replayed = await app.inject({
           method: 'POST',
           url: '/encounters/commands',
           headers: { cookie, origin: 'http://127.0.0.1:3107' },
-          payload: {
-            version: 1,
-            encounterId,
-            commandId: randomUUID(),
-            expectedRevision: 0,
-            activationId: initial.activation.id,
-            actorId: initial.activation.unitId,
-            intent: { type: 'move', to: { q: -1, r: 0 } },
-          },
+          payload: move,
         });
-        expect(commandResponse.statusCode, commandResponse.body).toBe(200);
-        expect(commandResponse.json()).toMatchObject({ status: 'accepted', revision: 1 });
-        await revisionUpdated;
+        expect(replayed.statusCode, replayed.body).toBe(200);
+        expect(replayed.json()).toEqual(receipt);
         expect(room.state.revision).toBe(1);
         expect(room.state.units.get('human-shield')).toMatchObject({ q: -1, r: 0 });
         const journal = JSON.parse(room.state.eventLog);
@@ -4095,10 +4118,7 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
         };
         await assertSnapshot(room);
         await assertSnapshot(secondRoom);
-        const reconnected = new Promise<void>((resolve) => room.onReconnect.once(resolve));
-        room.reconnection.minUptime = 0;
-        room.connection.close(CloseCode.MAY_TRY_RECONNECT);
-        await reconnected;
+        await reconnectRoom();
         await assertSnapshot(room);
         // A fresh client and a reopened application/DB connection must keep that denominator.
         await assertSnapshot(await joinClient());
@@ -4120,6 +4140,7 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
               units: expectedUnits,
               twoClients: true,
               reconnect: true,
+              ownedMoveAfterReconnect: true,
               appReopen: true,
               replay: true,
               retained: retainFixture,

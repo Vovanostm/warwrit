@@ -34,6 +34,24 @@ NOT_MEASURED.
 [Battlefield specification](../wiki/battlefield-test-maps.md) ·
 [Outcome ownership](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/m1-next/08-battle-outcomes.md)
 
+## Owned battle order after socket recovery — 2026-11-30
+
+When the battle connection drops on an owned turn, wait for the public view
+and private control grant to resynchronize. Then select a legal destination
+and give the move order. The recovered room should return an accepted receipt,
+advance the public revision and show the moved unit at its new cell. A retry
+of the same request should recover its receipt, and the battle history should
+still replay after the application reconnects to the database.
+
+The authenticated room-ticket integration passed against disposable PostgreSQL.
+After the actual SDK reconnect, the owned shield fighter moved from `(-2, 0)`
+to `(-1, 0)` over the recovered socket. Both clients saw revision 1, the
+public journal recorded the move, and the authenticated HTTP retry returned
+the same receipt. The damaged revision 9 snapshot survived the later
+reconnect and application reopen, with canonical replay verified. This
+scenario uses the diagnostic M0 fixture. Native V6 browser outage recovery
+with a subsequent owned order remains NOT_RUN.
+
 ## Company camera during enemy turns — 2026-11-30
 
 Join an ordinary hunt and watch an enemy move at 1280 × 720. The automatic
