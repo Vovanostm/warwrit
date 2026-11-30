@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: the ochre spearman draws back and recovers with dedicated
+  poses around his ordinary thrust. [Animation gallery](docs/wiki/battlefield-test-maps.md#обычный-укол-копейщика-w01). LOCAL.
+
 - 2026-11-30 — Added: hire Аграфена at the Bereznyak green for 50 crowns, then
   bring her into the field party. Her green coat shows in the roster and across
   six weapon stances. [Recruitment](docs/work-packages/WP-02.2.md#hire-agrafena-in-bereznyak).

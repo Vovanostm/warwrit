@@ -769,3 +769,34 @@ Identity and equipment authority: use Image 1 strictly for W13's face, identity,
 
 Image 3 also provides W13's three-quarter tactical sprite projection and body scale only; do not copy its spear. Match W13's facing screen-right/upper-right, elevated three-quarter view, soft upper-left light and grounded serious Warwrit style. Restrained graphic-novel ink contours, muted matte flat washes, coherent shadows, weathered cloth/wood, minimal fine texture. Full character and equipment centered with generous transparent margins. Target about 594 px head-to-boot stature on a 1024×1024 canvas so packer can scale to approximately 192 px body height. Genuine alpha, no floor, shadow, background, frame, text, logo or watermark.
 ```
+
+
+## W01 spear windup and recovery
+
+The original [ochre equipment sheet](sources/ochre-light.webp) and its packed
+[ready](frames/W01-spear-ready.webp) and [strike](frames/W01-spear-strike.webp)
+figures establish the identity, outfit, camera, grip and spear. The first
+ImageGen output, `exec-b5795e30-f2ec-414c-a366-1cfef9b1a572.png`, established the
+windup; its recovery looked too close to ready. The revised ImageGen output,
+`exec-d6580680-e91f-41cb-9964-f9adc143bb8e.png`, is preserved as
+`sources/w01-spear-windup-recover.png`. Its top row is windup and its bottom
+row is recovery. The standing recovery measures 689 source pixels from head
+to sole and sets scale for both cutouts.
+
+```text
+Use case: Warwrit production game sprite atlas. Draw exactly TWO isolated full-body poses of W01, one on each row of a single genuine transparent RGBA sprite sheet. Wide pose cells, stacked vertically. No text or separators. Reference 1 is the existing W01 spear-ready sprite and defines the identity, costume, spear and game camera. Reference 2 is his existing extended strike and shows the thrust between these new poses. Reference 3 is his equipment sheet, middle column only, for the same established proportions. This is a tightly matched continuation of those exact drawings, with two newly drawn different silhouettes.
+
+W01 is the same adult man with short tousled dark brown hair, short dark beard, angular face, mustard ochre diamond-quilted coat with three leather fasteners, weathered muted rust-red scarf, pale rolled sleeves, brown leather bracers, narrow belted waist, charcoal-brown breeches and wrapped leather boots. Copy the reference proportions, face and costume. Match the slightly elevated right-facing three-quarter battle camera, upper-left light, confident dark ink contours, muted wash, broad shadows and selective textile grain. Use the same timber spear shaft and small iron leaf blade, same hand assignments as the ready and attack. Both hands stay on the shaft, exactly one spear in each figure.
+
+TOP ROW: WINDUP. Draw the moment just before a rightward thrust. He plants both boots in a moderate split stance and shifts his torso/collar back over the rear boot, front knee flexible. Both elbows bent. Rear hand and spear butt pull back past his hip toward screen left. Lead hand now close above the belt. The complete shaft points diagonally upward and right, tip around shoulder height, visibly edged back from where it reaches during the reference strike. Show the loaded body and two-handed grip clearly. Eyes on the opponent at right.
+
+BOTTOM ROW: RECOVER. Draw the moment immediately after withdrawing the spear from the extended thrust. Torso more upright, weight returning between his two planted boots as he straightens his front knee. Both elbows fold down and back, shaft held low across the front thighs with the blade still projecting right around knee height, at a shallow upward-to-right angle. Rear hand in front of hip, front hand nearer midline. This drawing must read as lowering and retracting the weapon, with narrower stance and higher shoulder line than the windup, and a visibly different shaft angle from the ready pose, whose tip points down toward the ground.
+
+Full head, both boots, both hands, complete spear blade and both ends of the shaft in each cell. Leave at least 8 percent clear transparent outside the entire figure in all directions in each cell; include a broad blank gutter between rows. Keep body heights consistent. Paint no ground, shadows on the ground, environment, checkerboard, haze, particles, effects, frame labels or watermark. Alpha must really be transparent outside the art. Keep both figures visually separate and both weapons entirely in their own cells.
+```
+
+The revision used the first generated sheet and the packed ready frame.
+
+```text
+Revise this TWO-cell transparent game sprite sheet, with the second reference being the game's established ready pose. Keep the TOP WINDUP drawing and its clearly bent rear elbow, wide planted boots, ochre coat, face, red scarf and spear, including the entire spearhead and butt. Change BOTTOM RECOVERY decisively. The current bottom looks too much like the reference ready pose. Draw the fighter in an unmistakable retraction after a thrust: shoulders up and pulling back, both elbows visibly bent and close to the ribs, both hands holding the spear tightly across his UPPER abdomen rather than down at his thighs, shoulder line almost vertical and feet now much closer together as the front boot steps back. Complete spear blade stands out to the right at mid-torso height and points essentially horizontal or a tiny bit up to the right, with its full butt extending left behind him. Keep precisely the same adult, costume, spear, grip handedness, right-facing three-quarter game angle and scale as the existing top. Top remains a wide loaded stance with upward blade. Bottom must be a much narrower upright stance and the loaded shaft lands horizontal rather than steep diagonal. Keep clear space above head, below both whole boots and around complete spear ends in both rows. Make the art slightly smaller on canvas if needed to give a generous clear lower margin, and keep an empty gutter between the full poses. Genuine transparent RGBA, no background, no ground, no borders, no drop shadow, no marks or words outside the two figures.
+```

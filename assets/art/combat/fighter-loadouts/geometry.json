@@ -215,6 +215,14 @@
     "footY": 457,
     "visibleBounds": [4, 4, 399, 458]
   },
+  "W01-spear-recover": {
+    "width": 690,
+    "height": 697,
+    "bodyHeight": 689,
+    "footX": 282,
+    "footY": 693,
+    "visibleBounds": [4, 4, 682, 689]
+  },
   "W01-spear-strike": {
     "width": 515,
     "height": 433,
@@ -222,6 +230,14 @@
     "footX": 172,
     "footY": 423,
     "visibleBounds": [4, 4, 507, 425]
+  },
+  "W01-spear-windup": {
+    "width": 781,
+    "height": 662,
+    "bodyHeight": 689,
+    "footX": 307,
+    "footY": 658,
+    "visibleBounds": [4, 4, 773, 654]
   },
   "W01-sword-shield-armor-pressure-strike": {
     "width": 668,

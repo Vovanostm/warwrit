@@ -593,5 +593,9 @@
   },
   "w13-bow-stride-b.png": {
     "W13-bow-stride-b": [[0, 0, 1254, 1254], [567, 1224], 1189]
+  },
+  "w01-spear-windup-recover.png": {
+    "W01-spear-windup": [[0, 0, 1024, 755], [406, 695], 689],
+    "W01-spear-recover": [[0, 755, 1024, 1536], [451, 1468], 689]
   }
 }
