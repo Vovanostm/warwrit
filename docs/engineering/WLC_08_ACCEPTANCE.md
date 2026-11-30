@@ -119,7 +119,15 @@ Both application type checks and 96 focused tests in nine files passed. The
 tests cover in-flight revisions, future-grant buffering, session and encounter
 refusals, privacy of shared state, resolved succession and the outsider hunt
 card. Scoped formatting, lint and whitespace checks passed. Native control
-and dock fit on the corrected combined source are pending.
+was then checked on the downstream release build.
+
+On the integrated release checkout `4ddad291` with executable commit
+`03b929c3`, ordinary entry first showed 0 controlled fighters, then three
+owned fighters and three opponents. On Rell's turn the player used
+«Защищаться». The account receipt accepted `defend` at revision 7, and the
+public history includes the corresponding `unit.defended`. This battle
+later ended in defeat at revision 61, without a trophy payout. The live dock
+measurement, active retry and victory-to-payment journey remain open.
 
 [campaign-pr437]: https://github.com/Vovanostm/warwrit/pull/437
 [campaign-pr438]: https://github.com/Vovanostm/warwrit/pull/438
