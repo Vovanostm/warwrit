@@ -394,6 +394,7 @@ export function GameShell(props: {
               key={`${props.company.companyId}:${cartography!.mapEdition}`}
               companyId={props.company.companyId}
               cartography={cartography!}
+              onRefreshCartography={surroundings.refresh}
               sites={map.sites}
               selectedSiteId={focusSiteId}
               questTargets={terrainQuestTargets}

@@ -46,6 +46,7 @@ type PaintedMapProps = {
   readonly current: WorldFreeMovementV2ResponseDto | null;
   readonly clock: { readonly serverMs: number; readonly receivedAt: number };
   readonly night: boolean;
+  readonly onRefreshCartography: () => void;
   readonly onPosition?: (point: { xFp: number; zFp: number } | null) => void;
   readonly onMove: (action: WorldFreeMovementV2RequestDto['action']) => void;
   readonly onSelectSite: (id: string) => void;
@@ -165,9 +166,14 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
           signal,
         },
       );
+      if (response.status === 409) return null;
       if (!response.ok) throw new Error(`Map tile request failed (${response.status}).`);
       const url = URL.createObjectURL(await response.blob());
       return { url, dispose: () => URL.revokeObjectURL(url) };
+    },
+    onTileRevisionConflict: (revision) => {
+      if (refs.latest.current.cartography.revision === revision)
+        refs.latest.current.onRefreshCartography();
     },
     onTileError: () => setTileError(true),
   });
@@ -176,8 +182,8 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
     refs.latest.current.cartography,
     (svg.clientWidth || 3) / (svg.clientHeight || 2),
   );
-  updateView(initial);
   viewLayer.render(refs.latest.current.cartography);
+  updateView(initial);
 
   const lastLayout = { current: 0 };
   const drag = bindMapPanDrag(svg, {

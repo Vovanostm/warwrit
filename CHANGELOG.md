@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: refresh surroundings when exploration supersedes map
+  tile requests during travel. Current tile failures still show their warning.
+  [Free movement](docs/work-packages/M1-FREE-MOVEMENT.md#refresh-the-atlas-during-travel--2026-11-30). LOCAL.
+
 - 2026-11-30 — Fixed: make «Чужая расписка» playable from Tikhon’s house through
   the market clerk and watchhouse to either report. [Quest meetings](docs/work-packages/M1-QUESTS.md#чужая-расписка--local-meetings). LOCAL.
 

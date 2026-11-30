@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { WorldSurroundingsDto } from '@warwrit/protocol';
 
@@ -36,14 +36,20 @@ function isSurroundings(value: unknown): value is WorldSurroundingsDto {
  * Polls the observer-lawful surroundings. A failed poll keeps the last reading
  * but marks it stale so the shell can show a connection problem.
  */
-export function useSurroundings(refreshKey: unknown): SurroundingsState {
+export function useSurroundings(refreshKey: unknown) {
   const [state, setState] = useState<SurroundingsState>({ status: 'loading' });
   const latest = useRef<SurroundingsReading | undefined>(undefined);
+  const loadCurrent = useRef<(() => Promise<void>) | undefined>(undefined);
+  const refresh = useCallback(() => void loadCurrent.current?.(), []);
 
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let loading = false;
     const load = async () => {
+      if (loading || controller.signal.aborted) return;
+      loading = true;
+      if (timer !== undefined) clearTimeout(timer);
       try {
         const response = await fetch(`${apiBaseUrl}/world/surroundings`, {
           credentials: 'same-origin',
@@ -52,6 +58,7 @@ export function useSurroundings(refreshKey: unknown): SurroundingsState {
         });
         if (!response.ok) throw new Error('surroundings unavailable');
         const body: unknown = await response.json();
+        if (controller.signal.aborted) return;
         if (!isSurroundings(body)) throw new Error('surroundings malformed');
         latest.current = { dto: body, receivedAt: performance.now() };
         setState({ status: 'ready', reading: latest.current, stale: false });
@@ -62,17 +69,21 @@ export function useSurroundings(refreshKey: unknown): SurroundingsState {
             ? { status: 'ready', reading: latest.current, stale: true }
             : { status: 'unavailable' },
         );
+      } finally {
+        loading = false;
+        if (!controller.signal.aborted) timer = setTimeout(() => void load(), POLL_MS);
       }
-      if (!controller.signal.aborted) timer = setTimeout(() => void load(), POLL_MS);
     };
+    loadCurrent.current = load;
     void load();
     return () => {
+      loadCurrent.current = undefined;
       controller.abort();
       if (timer !== undefined) clearTimeout(timer);
     };
   }, [refreshKey]);
 
-  return state;
+  return { ...state, refresh };
 }
 
 /** Re-render periodically so clocks and the moving party advance between server readings. */

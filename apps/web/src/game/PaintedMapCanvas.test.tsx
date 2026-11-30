@@ -78,6 +78,7 @@ it('shows dates only for stale observed markers and preserves map controls and s
       current={null}
       clock={{ serverMs: 0, receivedAt: 0 }}
       night={false}
+      onRefreshCartography={() => undefined}
       onMove={() => undefined}
       onSelectSite={() => undefined}
     />,
@@ -109,6 +110,7 @@ it('renders a previously fetched campaign date without a tag', () => {
       current={null}
       clock={{ serverMs: 0, receivedAt: 0 }}
       night={false}
+      onRefreshCartography={() => undefined}
       onMove={() => undefined}
       onSelectSite={() => undefined}
     />,

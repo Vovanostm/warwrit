@@ -1,5 +1,29 @@
 # Free global-map movement — implementation assignment
 
+## Refresh the atlas during travel — 2026-11-30
+
+Start a normal route on the painted atlas, then pan into newly explored
+terrain. If exploration advances before the requested images arrive, the
+map should fetch the latest surroundings and fill in the tiles available
+to the company. Keep the current fog mask and continue travelling or stop
+through the existing controls. An actual image or connection failure still
+has its existing retry and warning. Movement receipts and saved exploration
+remain authoritative after reload.
+
+A stale tile revision now cancels pending images for that revision and
+requests one surroundings read. Further responses for the same revision
+become obsolete. If the read is already in flight, the map uses that read
+and the ordinary polling interval. Tile requests resume under the new
+projection and mask. The diagnostic map uses the shared renderer’s existing
+image loader.
+
+The mounted map check exercised two concurrent 409 responses, a late image
+from the old revision, and a current 403. It observed one refreshed reading,
+a request for the newly authorized tile, disposal of the late old image,
+and the existing warning after a genuine retry failed. Six focused files
+passed all 18 tests. Web and map script typechecks, scoped lint and formatting
+passed. Native travel on this branch was NOT_RUN.
+
 ## Tree diversity on current main — 2026-10-05
 
 Owner explicitly requested “Implement — доведи всё до рабочего состояния в main”.
