@@ -10,6 +10,8 @@ import type { CareFulfillmentEvidence, CompanyCombatAggregateState } from '@warw
 import type { CompanyHoldingsDto, OrdinaryPlayerCompanyCommandV2Dto } from '@warwrit/protocol';
 
 type CareOptions = NonNullable<CompanyHoldingsDto['care']>;
+type CareReadiness = NonNullable<CareOptions['readiness']>;
+type Waiting = CareReadiness['waiting'][number];
 type CareRequest = Extract<OrdinaryPlayerCompanyCommandV2Dto, { type: 'ApplyCare' }>['payload'];
 
 function sameAtPlace(
@@ -23,17 +25,25 @@ function sameAtPlace(
 export function companyCareOptions(state: CompanyCombatAggregateState): CareOptions {
   const root = state.economy;
   const physical = root.physical;
-  if (!physical || state.encounter.active) return { treatments: [] };
+  if (!physical) return { treatments: [] };
+  const waiting: Waiting[] = [];
+  const recovering: CareReadiness['recovering'][number][] = [];
+  const restOnly: CareReadiness['restOnly'][number][] = [];
+  const readiness = { inBattle: Boolean(state.encounter.active), waiting, recovering, restOnly };
+  if (readiness.inBattle) return { treatments: [], readiness };
 
   const members = new Set<string>(
     root.lifecycle.memberships
       .filter((entry) => entry.companyId === root.lifecycle.companyId && entry.endedAt === null)
       .map((entry) => entry.characterId),
   );
-  const known = new Set(
+  const known = new Map(
     physical.knowledge.conditionSnapshots
       .filter((condition) => condition.resolvedAt === null)
-      .map((condition) => condition.conditionId),
+      .map((condition) => [condition.conditionId, condition] as const),
+  );
+  const knownPeople = new Map(
+    root.lifecycle.knowledge.characters.map((person) => [person.identity.characterId, person]),
   );
   const companyCustody = (owner: { readonly kind: string; readonly id: string }) =>
     (owner.kind === 'COMPANY' && owner.id === root.lifecycle.companyId) ||
@@ -46,20 +56,46 @@ export function companyCareOptions(state: CompanyCombatAggregateState): CareOpti
     const patient = root.lifecycle.characters.find(
       (entry) => entry.identity.characterId === condition.characterId,
     );
+    const observed = known.get(condition.conditionId);
     if (
-      !known.has(condition.conditionId) ||
+      !observed ||
       !members.has(condition.characterId) ||
       condition.resolvedAt !== null ||
-      condition.care !== null ||
-      !definition?.careId ||
-      !['wound-care', 'stabilize'].includes(definition.careId) ||
+      !definition ||
       !patient ||
-      patient.presence.availability === 'DEAD' ||
-      patient.presence.location.kind !== 'AT'
+      patient.presence.availability === 'DEAD'
     )
       return [];
 
+    const wound = {
+      characterId: condition.characterId,
+      conditionId: condition.conditionId,
+      definitionId: condition.definitionId,
+    };
+    const seen = knownPeople.get(patient.identity.characterId)?.presence;
     const location = patient.presence.location;
+    const observedPartyMember =
+      seen?.fieldPartyId != null && seen.fieldPartyId === patient.presence.fieldPartyId;
+    if (definition.category === 'REST_RECOVERABLE') {
+      if (observedPartyMember) restOnly.push(wound);
+      return [];
+    }
+    if (!definition.careId || !['wound-care', 'stabilize'].includes(definition.careId)) return [];
+    if (condition.care !== null) {
+      if (observedPartyMember && observed.care !== null) recovering.push(wound);
+      return [];
+    }
+    if (location.kind !== 'AT') {
+      if (
+        observedPartyMember &&
+        (location.kind === 'MOVING' || location.kind === 'TERRAIN') &&
+        seen?.location.kind === location.kind
+      )
+        waiting.push({ ...wound, needs: ['STOP'] });
+      return [];
+    }
+
+    const canExplain = observedPartyMember && seen && sameAtPlace(seen.location, location);
     const providers = root.lifecycle.characters.filter(
       (provider) =>
         members.has(provider.identity.characterId) &&
@@ -70,7 +106,7 @@ export function companyCareOptions(state: CompanyCombatAggregateState): CareOpti
         canPerform(provider, 'basicWork') &&
         skillLevel(provider.skills['medicine'] ?? 0) > 0,
     );
-    if (providers.length === 0) return [];
+    if (providers.length === 0 && !canExplain) return [];
 
     const localParties = new Set(
       root.lifecycle.parties
@@ -121,12 +157,18 @@ export function companyCareOptions(state: CompanyCombatAggregateState): CareOpti
         return [];
       return [{ itemId: item.itemId, definitionId: item.definitionId, quantity: item.quantity }];
     });
-    if (materials.length === 0) return [];
+    if (providers.length === 0 || materials.length === 0) {
+      if (canExplain) {
+        const needs: Waiting['needs'][number][] = [];
+        if (providers.length === 0) needs.push('PHYSICIAN');
+        if (materials.length === 0) needs.push('KIT');
+        waiting.push({ ...wound, needs });
+      }
+      return [];
+    }
     return [
       {
-        characterId: condition.characterId,
-        conditionId: condition.conditionId,
-        definitionId: condition.definitionId,
+        ...wound,
         careDefinitionId: definition.careId,
         providers: providers.map((provider) => ({ characterId: provider.identity.characterId })),
         materials,
@@ -134,7 +176,7 @@ export function companyCareOptions(state: CompanyCombatAggregateState): CareOpti
     ];
   });
 
-  return { treatments };
+  return { treatments, readiness };
 }
 
 /** The server authors the material fulfillment from the same finite local options. */

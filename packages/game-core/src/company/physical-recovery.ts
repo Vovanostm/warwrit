@@ -12,7 +12,7 @@ import {
   syncLifecycleConditions,
 } from './physical-state.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
-import type { TrustedTransitSegment } from './physical-types.js';
+import type { ConditionInstance, PhysicalVitals, TrustedTransitSegment } from './physical-types.js';
 import { travelProfile } from './physical-types.js';
 
 function restore(
@@ -27,6 +27,66 @@ function restore(
   const gain = numerator / fullTicks;
   if (gain >= BigInt(maximum - current)) return { current: maximum, carry: '0' };
   return { current: current + Number(gain), carry: (numerator % fullTicks).toString() };
+}
+
+function healthBlocked(condition: ConditionInstance): boolean {
+  const category = conditionDefinition(condition).category;
+  return (
+    category === 'CRITICAL' || (category === 'TREATMENT_REQUIRED_STABLE' && condition.care === null)
+  );
+}
+
+function woundRecoveryTarget(condition: ConditionInstance): string | undefined {
+  const definition = conditionDefinition(condition);
+  const eligible =
+    definition.category === 'REST_RECOVERABLE' ||
+    (definition.category === 'TREATMENT_REQUIRED_STABLE' && condition.care !== null);
+  if (!eligible || definition.recoveryTicks === undefined) return undefined;
+  return condition.care?.recoveryTicksRequired ?? definition.recoveryTicks;
+}
+
+function poolRecoveryTicks(
+  current: number,
+  maximum: number,
+  carry: string,
+  fullTicks: string,
+): bigint {
+  if (current >= maximum) return 0n;
+  const remaining = BigInt(maximum - current) * BigInt(fullTicks) - BigInt(carry);
+  const rate = BigInt(maximum);
+  return remaining > 0n ? (remaining + rate - 1n) / rate : 0n;
+}
+
+/** Remaining eligible rest using only observed pools and wound instances. */
+export function remainingRecoveryTicks(
+  vitals: PhysicalVitals,
+  conditions: readonly ConditionInstance[],
+): bigint | undefined {
+  const active = conditions.filter(
+    (condition) => condition.characterId === vitals.characterId && condition.resolvedAt === null,
+  );
+  if (active.some(healthBlocked)) return undefined;
+  const health = poolRecoveryTicks(
+    vitals.currentHealth,
+    vitals.maximumHealth,
+    vitals.healthCarry,
+    COMPANY_RULES.restHealthTicks,
+  );
+  const stamina = poolRecoveryTicks(
+    vitals.currentStamina,
+    vitals.maximumStamina,
+    vitals.staminaCarry,
+    COMPANY_RULES.restStaminaTicks,
+  );
+  let remaining = health > stamina ? health : stamina;
+  for (const condition of active) {
+    const required = woundRecoveryTarget(condition);
+    if (required === undefined) continue;
+    if (!isExactInteger(required) || BigInt(required) <= 0n) return undefined;
+    const time = BigInt(required) - BigInt(condition.recoveryTicks);
+    if (time > remaining) remaining = time;
+  }
+  return remaining;
 }
 
 export function advancePhysicalRecovery(
@@ -70,13 +130,7 @@ export function advancePhysicalRecovery(
       requirePhysical(existingVitals, 'INVALID_STATE');
     if (existingVitals) {
       let healthStart = start;
-      const blocked = conditions.some((instance) => {
-        const category = conditionDefinition(instance).category;
-        return (
-          category === 'CRITICAL' ||
-          (category === 'TREATMENT_REQUIRED_STABLE' && instance.care === null)
-        );
-      });
+      const blocked = conditions.some(healthBlocked);
       for (const instance of conditions) {
         if (
           conditionDefinition(instance).category === 'TREATMENT_REQUIRED_STABLE' &&
@@ -112,17 +166,13 @@ export function advancePhysicalRecovery(
       conditions: physical.conditions.map((instance) => {
         if (instance.characterId !== member.characterId || instance.resolvedAt !== null)
           return instance;
-        const definition = conditionDefinition(instance);
-        const allowed =
-          definition.category === 'REST_RECOVERABLE' ||
-          (definition.category === 'TREATMENT_REQUIRED_STABLE' && instance.care !== null);
-        if (!allowed || definition.recoveryTicks === undefined) return instance;
+        const requiredText = woundRecoveryTarget(instance);
+        if (requiredText === undefined) return instance;
         let eligibleFrom = BigInt(instance.onsetTick) > start ? BigInt(instance.onsetTick) : start;
         if (instance.care !== null && BigInt(instance.care.fulfilledAt) > eligibleFrom)
           eligibleFrom = BigInt(instance.care.fulfilledAt);
         if (eligibleFrom >= finish) return instance;
         const total = BigInt(instance.recoveryTicks) + finish - eligibleFrom;
-        const requiredText = instance.care?.recoveryTicksRequired ?? definition.recoveryTicks;
         requirePhysical(isExactInteger(requiredText) && BigInt(requiredText) > 0n, 'INVALID_STATE');
         const required = BigInt(requiredText);
         if (total < required) return { ...instance, recoveryTicks: total.toString() };

@@ -711,6 +711,7 @@ export function GameShell(props: {
               company={props.company}
               holdings={props.holdings}
               ticksPerDay={ticksPerDay}
+              msPerTick={msPerTick}
               supplyVenueName={supplyVenueName}
               canBuySupplies={
                 props.company.runStatus === 'ACTIVE' &&

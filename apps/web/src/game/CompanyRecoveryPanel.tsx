@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
-import { conditionLabel } from './format.js';
+import { lookup } from '../i18n/index.js';
+import { conditionLabel, formatTickDuration } from './format.js';
 import './company-recovery.css';
 import {
   clearBrowserCompanyRosterAttempt,
@@ -17,6 +18,7 @@ export function CompanyRecoveryPanel(props: {
   readonly accountId: string;
   readonly company: CompanySummaryDto;
   readonly holdings: CompanyHoldingsDto;
+  readonly msPerTick: number;
   readonly onRefresh: () => void;
   readonly refreshBusy?: boolean;
   readonly refreshMessage?: string;
@@ -128,6 +130,31 @@ export function CompanyRecoveryPanel(props: {
                       ? person.conditions.map(conditionLabel).join(', ')
                       : 'Известных ран и болезней нет.'}
                   </p>
+                  {recovery.forecast && (
+                    <p className="state-note">
+                      <strong>
+                        {recovery.assignment === 'RECOVERY' ? 'Осталось' : 'Потребуется'} около{' '}
+                        {formatTickDuration(recovery.forecast.ticks, props.msPerTick)} отдыха.
+                      </strong>
+                      {recovery.forecast.food && (
+                        <>
+                          {' '}
+                          Новых пайков потребуется на весь отряд —{' '}
+                          {recovery.forecast.food.newRations}.
+                          {!recovery.forecast.food.sufficient &&
+                            ' Доступной еды на этот срок не хватит.'}
+                        </>
+                      )}
+                    </p>
+                  )}
+                  {recovery.requiredWalletSiteId && (
+                    <p className="state-note">
+                      Для смены назначения нужен кошелёк отряда. Место кошелька —{' '}
+                      {lookup(`place.${recovery.requiredWalletSiteId}.name`) ??
+                        recovery.requiredWalletSiteId}
+                      .
+                    </p>
+                  )}
                 </div>
                 {(recovery.canRest || recovery.canReturnToField) && (
                   <button
