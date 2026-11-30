@@ -3839,6 +3839,8 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
         }));
         const expectedRoomUnits = expectedUnits.map((unit) => ({
           ...unit,
+          partyId: '',
+          incapacitated: false,
           panicking: false,
           threatTargetId: '',
           threatDamageMinimum: 0,
