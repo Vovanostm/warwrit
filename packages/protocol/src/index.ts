@@ -63,6 +63,7 @@ export type {
 } from './world.js';
 export { WORLD_EXPECTED_COMPANY_ID_HEADER } from './world.js';
 export * from './contracts.js';
+export * from './story.js';
 export * from './encounter.js';
 export * from './combat-lab.js';
 export type {
@@ -88,10 +89,22 @@ export type {
 
 export { WORLD_LAB_PURSUIT_ORDER_HEADER, worldLabPursuitToken } from './world-lab.js';
 
-export type { WorldLabCartographyDto, WorldLabKnownSiteDto } from './world-cartography.js';
+export type {
+  WorldLabCartographyDto,
+  WorldLabKnownSiteDto,
+  WorldLabObservationDateDto,
+} from './world-cartography.js';
 
 export { isCompanyEntityId, isRecord, isTransportId } from './value-guards.js';
 
 export * from './playground.js';
 
 export * from './map-editor.js';
+export * from './return-report.js';
+export type {
+  EquipmentMarketDto,
+  EquipmentMarketItemDto,
+  EquipmentSaleRequestDto,
+  EquipmentSaleResponseDto,
+} from './equipment-market.js';
+export * from './hostile-loot.js';

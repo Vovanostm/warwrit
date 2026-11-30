@@ -143,8 +143,9 @@ export class EncounterRoom extends Room<{
       const principal = client.auth;
       if (
         principal === undefined ||
-        !(await this.isAuthorized(principal)) ||
-        this.encounterId === undefined
+        this.encounterId === undefined ||
+        principal.encounterId !== this.encounterId ||
+        !(await isSessionTokenActive(this.database, principal))
       )
         return ctx.reject({ code: 'UNAUTHORIZED' });
       const access = await readEncounterAccess(
@@ -154,6 +155,7 @@ export class EncounterRoom extends Room<{
         this.fixtureAdmission,
       );
       if (access === undefined) return ctx.reject({ code: 'UNAUTHORIZED' });
+      if (access.projection.revision > this.state.revision) this.applyProjection(access.projection);
       return access.controlGrant;
     },
     command: async (client: EncounterRoomClient, payload: unknown): Promise<void> => {
@@ -249,6 +251,8 @@ export class EncounterRoom extends Room<{
     this.applyUnits(projection);
     this.state.motion = projection.motion ? JSON.stringify(projection.motion) : '';
     this.state.eventLog = projection.eventLog ? JSON.stringify(projection.eventLog) : '';
+    this.state.sides = projection.sides ? JSON.stringify(projection.sides) : '';
+    this.state.parties = projection.parties ? JSON.stringify(projection.parties) : '';
   }
 
   private applyInitiative(projection: EncounterPublicProjectionDto): void {
@@ -291,6 +295,8 @@ function roomUnitState(unit: PublicUnit): InstanceType<typeof EncounterUnitState
   return new EncounterUnitStateSchema({
     id: unit.id,
     sideId: unit.sideId,
+    partyId: unit.partyId ?? '',
+    incapacitated: unit.incapacitated ?? false,
     q: unit.q,
     r: unit.r,
     health: unit.health,

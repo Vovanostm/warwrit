@@ -16,7 +16,8 @@ export { fieldPartyStatus } from './membership.js';
 export type * from './economy-types.js';
 export { ECONOMY_SCHEMA_VERSION, ECONOMY_POLICY_VERSION } from './economy-types.js';
 export { createCompanyEconomyState, spendableQ } from './economy-state.js';
-export { receiveExternalPayment } from './economy-payments.js';
+export { reservedQ } from './economy-state.js';
+export { receiveExternalPayment, payExternalProvider } from './economy-payments.js';
 export { accrueFinance } from './economy-accrual.js';
 export {
   prepareCompanyEconomy,
@@ -45,6 +46,7 @@ export {
 } from './physical-types.js';
 export { createCompanyPhysicalState, validatePhysicalState } from './physical-state.js';
 export { availableContainerG } from './physical-state.js';
+export { dropSurrenderedCharacterGear } from './physical-items.js';
 export { assessPhysicalFoodStock } from './physical-food.js';
 export { remainingRecoveryTicks } from './physical-recovery.js';
 export { materializeCompanyPhysicalState } from './physical-load.js';
@@ -101,5 +103,18 @@ export {
   SUPPLY_SHOPS,
   SUPPLY_PRICE_Q,
   SUPPLY_INITIAL_RATIONS,
+  MEDICAL_UNIT_PRICE_Q,
+  HERBALIST_INITIAL_MEDICAL_UNITS,
 } from './supplies.js';
 export type { SettlementSupplies } from './supplies.js';
+export { prepareEquipmentSale, equipmentSaleQuote } from './equipment-sale.js';
+export type { EquipmentSale } from './equipment-sale.js';
+export {
+  MILL_DESCENT_KIT_ID,
+  MILL_DESCENT_KIT_INITIAL_STOCK,
+  MILL_DESCENT_KIT_PRICE_Q,
+  MILL_DESCENT_KIT_SITE,
+  prepareMillDescentKitPurchase,
+  consumeMillDescentKit,
+} from './rescue-kit.js';
+export type { MillDescentKitPurchase, MillDescentKitStock } from './rescue-kit.js';

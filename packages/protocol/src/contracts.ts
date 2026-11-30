@@ -7,6 +7,8 @@ export interface FirstHuntLocationDto {
 export const HUNT_INSTANCE_IDS = [
   'ci.m1.raider-standard.01',
   'ci.m1.wolf-trail.01',
+  'ci.m1.not-one-pack.01',
+  'ci.m1.whose-wolves.01',
   'ci.m1.mill-beast.01',
 ] as const;
 export type HuntInstanceId = (typeof HUNT_INSTANCE_IDS)[number];
@@ -25,6 +27,15 @@ export interface FirstHuntPickupTargetDto {
   readonly containerId: string;
   readonly label: string;
   readonly availableWeightG: string;
+}
+
+export interface WhoseWolvesQuestViewDto {
+  readonly findings: readonly ('bones-and-fish-guts' | 'efim-feeds-the-pack')[];
+  readonly outcome?: 'PACK_KILLED' | 'PACK_SPARED_AND_EXPOSED';
+  readonly raidAtTick?: string;
+  readonly guideAvailable?: boolean;
+  readonly issuerRefusalPending?: boolean;
+  readonly deniedOfferInstanceId?: string;
 }
 
 export interface FirstHuntContractViewDto {
@@ -48,6 +59,8 @@ export interface FirstHuntContractViewDto {
   readonly pickupTargets: readonly FirstHuntPickupTargetDto[];
   /** Issued only to the company credited by the stored redemption. */
   readonly rewardReceived?: true;
+  readonly whoseWolves?: WhoseWolvesQuestViewDto;
+  readonly issuerRefusedOffer?: boolean;
   readonly yourProof: null | {
     readonly itemId: string;
     readonly containerId: string;
@@ -74,6 +87,23 @@ export type FirstHuntCommandDto =
       readonly commandId: string;
       readonly expectedPublicRevision: string;
       readonly type: 'LEAVE' | 'JOIN' | 'PRESENT';
+      readonly payload: { readonly instanceId: string };
+    }
+  | {
+      readonly schemaVersion: 1;
+      readonly commandId: string;
+      readonly expectedPublicRevision: string;
+      readonly type: 'OBSERVE';
+      readonly payload: {
+        readonly instanceId: string;
+        readonly findingId: 'bones-and-fish-guts' | 'efim-feeds-the-pack';
+      };
+    }
+  | {
+      readonly schemaVersion: 1;
+      readonly commandId: string;
+      readonly expectedPublicRevision: string;
+      readonly type: 'REPORT_SPARED';
       readonly payload: { readonly instanceId: string };
     }
   | {
@@ -108,9 +138,22 @@ export interface FirstHuntCommandRejectedDto {
     | 'JOIN_CONFIRMATION_EXPIRED'
     | 'CAPACITY'
     | 'INSUFFICIENT_FUNDS';
+  /** Additional public detail for a known reason behind an otherwise generic activity refusal. */
+  readonly reason?: 'INCOMPLETE_WEAPON_PAIR';
 }
 
-export type FirstHuntCommandResponseDto = FirstHuntCommandAcceptedDto | FirstHuntCommandRejectedDto;
+/** A one-time issuer refusal is a rejected service result with a durable replay receipt. */
+export interface FirstHuntIssuerRefusalDto {
+  readonly schemaVersion: 1;
+  readonly commandId: string;
+  readonly ok: false;
+  readonly receiptId: string;
+  readonly publicRevision: string;
+  readonly result: 'ISSUER_REFUSED_OFFER';
+}
+
+export type FirstHuntCommandResponseDto =
+  FirstHuntCommandAcceptedDto | FirstHuntCommandRejectedDto | FirstHuntIssuerRefusalDto;
 
 export interface WorldTravelPreviewRequestDto {
   readonly schemaVersion: 1;
@@ -178,7 +221,14 @@ export function isFirstHuntCommand(value: unknown): value is FirstHuntCommandDto
     case 'LEAVE':
     case 'JOIN':
     case 'PRESENT':
+    case 'REPORT_SPARED':
       return hasExactKeys(payload, ['instanceId']);
+    case 'OBSERVE':
+      return (
+        hasExactKeys(payload, ['instanceId', 'findingId']) &&
+        (payload['findingId'] === 'bones-and-fish-guts' ||
+          payload['findingId'] === 'efim-feeds-the-pack')
+      );
     case 'PICKUP':
       return (
         hasExactKeys(payload, ['instanceId', 'toContainerId']) && isText(payload['toContainerId'])
@@ -229,6 +279,8 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
       ...(Object.hasOwn(contract, 'rewardReceived') ? ['rewardReceived'] : []),
       ...(Object.hasOwn(contract, 'repeatAvailable') ? ['repeatAvailable'] : []),
       ...(Object.hasOwn(contract, 'terminal') ? ['terminal'] : []),
+      ...(Object.hasOwn(contract, 'whoseWolves') ? ['whoseWolves'] : []),
+      ...(Object.hasOwn(contract, 'issuerRefusedOffer') ? ['issuerRefusedOffer'] : []),
     ]) ||
     !HUNT_INSTANCE_IDS.includes(contract['instanceId'] as HuntInstanceId) ||
     !isText(contract['definitionEdition']) ||
@@ -287,6 +339,42 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
     )
       return false;
   }
+  if (
+    Object.hasOwn(contract, 'issuerRefusedOffer') &&
+    typeof contract['issuerRefusedOffer'] !== 'boolean'
+  )
+    return false;
+  if (Object.hasOwn(contract, 'whoseWolves')) {
+    const quest = contract['whoseWolves'];
+    if (
+      !isRecord(quest) ||
+      !Object.hasOwn(quest, 'findings') ||
+      Object.keys(quest).some(
+        (key) =>
+          ![
+            'findings',
+            'outcome',
+            'raidAtTick',
+            'guideAvailable',
+            'issuerRefusalPending',
+            'deniedOfferInstanceId',
+          ].includes(key),
+      ) ||
+      !Array.isArray(quest['findings']) ||
+      !quest['findings'].every(
+        (finding) => finding === 'bones-and-fish-guts' || finding === 'efim-feeds-the-pack',
+      ) ||
+      (quest['outcome'] !== undefined &&
+        quest['outcome'] !== 'PACK_KILLED' &&
+        quest['outcome'] !== 'PACK_SPARED_AND_EXPOSED') ||
+      (quest['raidAtTick'] !== undefined && !isDecimal(quest['raidAtTick'])) ||
+      (quest['guideAvailable'] !== undefined && typeof quest['guideAvailable'] !== 'boolean') ||
+      (quest['issuerRefusalPending'] !== undefined &&
+        typeof quest['issuerRefusalPending'] !== 'boolean') ||
+      (quest['deniedOfferInstanceId'] !== undefined && !isText(quest['deniedOfferInstanceId']))
+    )
+      return false;
+  }
   if (contract['yourProof'] === null) return true;
   return (
     isRecord(contract['yourProof']) &&
@@ -314,19 +402,65 @@ export interface OrdinaryContractDto {
   readonly issuerRoleId: string;
   readonly issuerLocation: { readonly siteId: string; readonly areaId: string };
   readonly rewardQ: string;
+  readonly materialOffer?: {
+    readonly itemId: 'mill-descent-kit';
+    readonly contents: 'lantern-rope-support-boards';
+    readonly priceQ: string;
+    readonly stock: number;
+    readonly revision: string;
+  };
   readonly revision: string;
   readonly yourRole: 'OWNER' | 'HELPER' | 'NONE';
   readonly helperSlot: 'AVAILABLE' | 'OCCUPIED';
-  readonly state: 'OFFERED' | 'ACTIVE' | 'COMPLETED';
-  /** True when the viewer's company was paid for this contract. */
+  readonly state: 'OFFERED' | 'ACTIVE' | 'COMPLETED' | 'EXPIRED';
+  /** Campaign ticks allowed from acceptance, if the accepted profile has a deadline. */
+  readonly deadlineTicks?: string;
+  /** True when the viewer's company received a reward for completing this contract. */
   readonly completedByYou: boolean;
+  /** Actual payout policy for the recorded terminal step. */
+  readonly terminalPayout?: 'PAID' | 'NO_PAYOUT';
+  /** Local result for terminal steps hidden from the ordinary participant step list. */
+  readonly terminalFindingTextKey?: string;
+  /** Public only after a terminal choice has been recorded in the shared world contract. */
+  readonly publicConsequences?:
+    | {
+        readonly kind: 'EMPTY_WATCH_RECORD';
+        readonly refugeeCamp: 'PRESENT' | 'REMOVED';
+        readonly watchman: 'ON_DUTY' | 'IN_CUSTODY';
+      }
+    | {
+        readonly kind: 'FOUL_WELL';
+        readonly herbalist: 'IN_VILLAGE' | 'EXILED';
+        /** Present only to the company whose chapel care price changed. */
+        readonly chapelCarePriceMultiplier?: 1 | 2;
+        readonly herbsAtTrader: 'AVAILABLE' | 'REMOVED';
+      }
+    | {
+        readonly kind: 'DRAGGED_SACK';
+        readonly northernDvorGrain: 'FULL_SACK' | 'SHORT_SACK';
+        readonly yourCompanyKnowsYeremaSlept: boolean;
+      };
+  /** True only for the company whose next offer from this issuer was refused. */
+  readonly issuerRefusedOffer?: true;
   readonly canAccept: boolean;
   readonly canHelp: boolean;
+  readonly canWithdraw: boolean;
+  /** The former holder may return withdrawn contract cargo at its issuer without a reward. */
+  readonly canReturnCargo: boolean;
   readonly steps: readonly {
     readonly stepId: string;
-    readonly action: 'INSPECT' | 'ASK' | 'SEARCH' | 'RELEASE' | 'REPORT' | 'DELIVER';
+    readonly action:
+      'INSPECT' | 'ASK' | 'SEARCH' | 'RELEASE' | 'REPORT' | 'DELIVER' | 'BUY' | 'REST';
     readonly location: { readonly siteId: string; readonly areaId: string };
+    readonly terrainTarget?: {
+      readonly mapEdition: string;
+      readonly xFp: number;
+      readonly zFp: number;
+      readonly radiusFp: number;
+    };
     readonly doneByYou: boolean;
+    /** Localized clue/outcome key, present only after this company records the result. */
+    readonly findingTextKey?: string;
     /** Null when the step can be taken now; otherwise why not. */
     readonly blocker:
       | null
@@ -335,11 +469,14 @@ export interface OrdinaryContractDto {
       | 'WRONG_PLACE'
       | 'ALREADY_DONE'
       | 'MISSING_EVIDENCE'
+      | 'ALTERNATIVE_CHOSEN'
       | 'CONDITION_NOT_MET';
     readonly completes: boolean;
   }[];
   /** People travelling with the viewer's company for this contract. */
   readonly yourCustody: readonly string[];
+  /** Contract-owned cargo travelling with the viewer's company until its delivery step. */
+  readonly yourCargo: readonly string[];
 }
 
 export interface OrdinaryContractBoardDto {
@@ -352,7 +489,7 @@ export interface OrdinaryContractCommandDto {
   readonly commandId: string;
   readonly instanceId: string;
   readonly expectedRevision: string;
-  readonly type: 'ACCEPT' | 'HELP' | 'STEP';
+  readonly type: 'ACCEPT' | 'HELP' | 'WITHDRAW' | 'STEP';
   readonly stepId: string | null;
 }
 
@@ -377,8 +514,12 @@ export type OrdinaryContractCommandResponseDto =
         | 'WRONG_PLACE'
         | 'ALREADY_DONE'
         | 'MISSING_EVIDENCE'
+        | 'ALTERNATIVE_CHOSEN'
         | 'CONDITION_NOT_MET'
-        | 'INSUFFICIENT_FUNDS';
+        | 'INSUFFICIENT_FUNDS'
+        | 'INSUFFICIENT_PURCHASE_FUNDS'
+        | 'OUT_OF_STOCK'
+        | 'CAPACITY';
     };
 
 export function isOrdinaryContractCommand(value: unknown): value is OrdinaryContractCommandDto {
@@ -397,7 +538,8 @@ export function isOrdinaryContractCommand(value: unknown): value is OrdinaryCont
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(value['commandId']) &&
     isText(value['instanceId']) &&
     isDecimal(value['expectedRevision']) &&
-    (((value['type'] === 'ACCEPT' || value['type'] === 'HELP') && value['stepId'] === null) ||
+    (((value['type'] === 'ACCEPT' || value['type'] === 'HELP' || value['type'] === 'WITHDRAW') &&
+      value['stepId'] === null) ||
       (value['type'] === 'STEP' && isText(value['stepId'])))
   );
 }

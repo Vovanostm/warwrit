@@ -1,4 +1,4 @@
-import type { OrdinaryContractDto } from '@warwrit/protocol';
+import type { OrdinaryContractBoardDto, OrdinaryContractDto } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import { BUILDINGS, type BuildingType } from './place-buildings.js';
 
@@ -12,6 +12,16 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.raider-standard.01': 'watch',
   'ci.m1.wolf-trail.01': 'elder',
   'ci.m1.mill-beast.01': 'inn',
+  'ci.m1.light-sack.01': 'market',
+  'ci.m1.empty-watch-record.01': 'market',
+  'ci.m1.dragged-sack.01': 'elder',
+  'ci.m1.not-one-pack.01': 'elder',
+  'ci.m1.tracks-over-tracks.01': 'watch',
+  'ci.m1.foul-well.01': 'chapel',
+  'ci.m1.stretcher-and-sword.01': 'elder',
+  'ci.m1.voice-under-boards.01': 'elder',
+  'ci.m1.man-by-road.01': 'herbalist',
+  'ci.m1.whose-wolves.01': 'elder',
 };
 
 export interface ContractVisit {
@@ -23,6 +33,40 @@ export interface ContractPlaceFact {
   readonly instanceId: string;
   readonly siteId: string;
   readonly text: string;
+  readonly closedBuilding?: BuildingType;
+}
+
+export interface ContractTerrainTargetMarker {
+  readonly label: string;
+  readonly mapEdition: string;
+  readonly xFp: number;
+  readonly zFp: number;
+}
+
+export function contractTerrainTargetMarkers(
+  board: OrdinaryContractBoardDto | undefined,
+): ContractTerrainTargetMarker[] {
+  const markers = new Map<string, ContractTerrainTargetMarker>();
+  for (const contract of board?.contracts ?? []) {
+    if (contract.yourRole === 'NONE' || contract.state === 'COMPLETED') continue;
+    for (const step of contract.steps) {
+      const target = step.terrainTarget;
+      if (
+        !target ||
+        step.doneByYou ||
+        step.blocker === 'ALTERNATIVE_CHOSEN' ||
+        step.blocker === 'NOT_AVAILABLE'
+      )
+        continue;
+      markers.set(`${target.mapEdition}:${target.xFp}:${target.zFp}`, {
+        label: lookup(`contract.${contract.instanceId}.title`) ?? contract.instanceId,
+        mapEdition: target.mapEdition,
+        xFp: target.xFp,
+        zFp: target.zFp,
+      });
+    }
+  }
+  return [...markers.values()];
 }
 
 /** Authored completion line, if any: `contract.<id>.done`. */
@@ -30,22 +74,99 @@ const completedFact = (instanceId: string) => lookup(`contract.${instanceId}.don
 
 /** Only established, company-known completion; never general prosperity or a new witness. */
 export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): ContractPlaceFact[] {
-  return contracts
-    .filter(
-      (contract) =>
-        contract.yourRole !== 'NONE' &&
-        contract.state === 'COMPLETED' &&
-        completedFact(contract.instanceId) !== undefined,
-    )
-    .map((contract) => ({
-      instanceId: contract.instanceId,
-      siteId: contract.issuerLocation.siteId,
-      text: completedFact(contract.instanceId)!,
-    }));
+  return contracts.flatMap((contract) => {
+    const facts: ContractPlaceFact[] = [];
+    const completion = completedFact(contract.instanceId);
+    if (
+      contract.yourRole !== 'NONE' &&
+      contract.state === 'COMPLETED' &&
+      completion !== undefined
+    ) {
+      facts.push({
+        instanceId: contract.instanceId,
+        siteId: contract.issuerLocation.siteId,
+        text: completion,
+      });
+    }
+    if (contract.publicConsequences?.kind === 'EMPTY_WATCH_RECORD') {
+      const { refugeeCamp, watchman } = contract.publicConsequences;
+      const campKey =
+        refugeeCamp === 'REMOVED'
+          ? 'contract.ci.m1.empty-watch-record.01.world.camp-removed'
+          : 'contract.ci.m1.empty-watch-record.01.world.camp-present';
+      const watchmanKey =
+        watchman === 'IN_CUSTODY'
+          ? 'contract.ci.m1.empty-watch-record.01.world.watchman-in-custody'
+          : 'contract.ci.m1.empty-watch-record.01.world.watchman-on-duty';
+      const camp = lookup(campKey);
+      const watchmanText = lookup(watchmanKey);
+      if (camp !== undefined)
+        facts.push({
+          instanceId: `${contract.instanceId}:camp`,
+          siteId: contract.issuerLocation.siteId,
+          text: camp,
+        });
+      if (watchmanText !== undefined)
+        facts.push({
+          instanceId: `${contract.instanceId}:watchman`,
+          siteId: contract.issuerLocation.siteId,
+          text: watchmanText,
+        });
+    }
+    if (contract.publicConsequences?.kind === 'FOUL_WELL') {
+      const { herbalist, chapelCarePriceMultiplier, herbsAtTrader } = contract.publicConsequences;
+      const factsToShow = [
+        ['herbalist', herbalist === 'IN_VILLAGE' ? 'herbalist-stays' : 'herbalist-exiled'],
+        ...(chapelCarePriceMultiplier === undefined
+          ? []
+          : [
+              [
+                'chapel-care',
+                chapelCarePriceMultiplier === 2 ? 'care-price-doubled' : 'care-price-normal',
+              ] as const,
+            ]),
+        ['trader-herbs', herbsAtTrader === 'AVAILABLE' ? 'herbs-available' : 'herbs-removed'],
+      ] as const;
+      for (const [suffix, textKey] of factsToShow) {
+        const text = lookup(`contract.ci.m1.foul-well.01.world.${textKey}`);
+        if (text !== undefined)
+          facts.push({
+            instanceId: `${contract.instanceId}:${suffix}`,
+            siteId: suffix === 'chapel-care' ? contract.issuerLocation.siteId : 'bereznyak',
+            text,
+            ...(textKey === 'herbalist-exiled' && { closedBuilding: 'herbalist' as const }),
+          });
+      }
+    }
+    if (contract.publicConsequences?.kind === 'DRAGGED_SACK') {
+      const grainText = lookup(
+        contract.publicConsequences.northernDvorGrain === 'FULL_SACK'
+          ? 'contract.ci.m1.dragged-sack.01.world.grain-full'
+          : 'contract.ci.m1.dragged-sack.01.world.grain-short',
+      );
+      if (grainText !== undefined)
+        facts.push({
+          instanceId: `${contract.instanceId}:grain`,
+          siteId: 'severny-dvor',
+          text: grainText,
+        });
+      if (contract.publicConsequences.yourCompanyKnowsYeremaSlept) {
+        const sleepText = lookup('contract.ci.m1.dragged-sack.01.world.yerema-slept');
+        if (sleepText !== undefined)
+          facts.push({
+            instanceId: `${contract.instanceId}:sleep`,
+            siteId: 'severny-dvor',
+            text: sleepText,
+          });
+      }
+    }
+    return facts;
+  });
 }
 
 export interface ContractVisitProps {
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
+  readonly onTerrainTargets?: (targets: readonly ContractTerrainTargetMarker[]) => void;
   readonly visit: ContractVisit | null;
   readonly canVisit: boolean;
   readonly onVisitIssuer: (siteId: string, building: BuildingType) => void;
@@ -62,11 +183,11 @@ export function issuerBuilding(instanceId: string): BuildingType | undefined {
 
 export function issuerVenue(instanceId: string): string {
   const building = issuerBuilding(instanceId);
-  return building === 'market'
-    ? 'Доска заказов на базаре'
-    : building
-      ? BUILDINGS[building].name
-      : 'Заказчик';
+  return building ? meetingVenue(building) : 'Заказчик';
+}
+
+export function meetingVenue(building: BuildingType): string {
+  return building === 'market' ? 'Доска заказов на базаре' : BUILDINGS[building].name;
 }
 
 export function visitingIssuer(visit: ContractVisit | null, instanceId: string, siteId: string) {
@@ -81,7 +202,28 @@ export function oldMillVisit(visit: ContractVisit, objectiveSiteId: string) {
 /** Conversations and hand-ins use a meeting point; field work stays at its real site. */
 export function ordinaryStepVenue(instanceId: string, action: string, stepId: string) {
   if (stepId === 'ask-keeper') return 'inn';
-  if (action === 'ASK' || action === 'REPORT' || action === 'DELIVER')
+  if (instanceId === 'ci.m1.foul-well.01' && stepId === 'ask-aghafya') return 'herbalist';
+  if (instanceId === 'ci.m1.foul-well.01' && stepId === 'ask-frol') return 'elder';
+  if (instanceId === 'ci.m1.empty-watch-record.01' && stepId === 'read-watch-log') return 'market';
+  if (
+    instanceId === 'ci.m1.foul-well.01' &&
+    ['tell-nikon-about-ravine', 'name-aghafya'].includes(stepId)
+  )
+    return 'chapel';
+  if (
+    instanceId === 'ci.m1.empty-watch-record.01' &&
+    [
+      'ask-bridge-watchman',
+      'find-camp',
+      'inspect-sack',
+      'ask-prokop',
+      'throw-sack-in-river',
+    ].includes(stepId)
+  )
+    return 'watch';
+  if (instanceId === 'ci.m1.light-sack.01' && stepId === 'inspect-granary') return 'granary';
+  if (instanceId === 'ci.m1.light-sack.01' && stepId === 'ask-gate') return 'watch';
+  if (action === 'ASK' || action === 'REPORT' || action === 'DELIVER' || action === 'BUY')
     return issuerBuilding(instanceId);
   return undefined;
 }

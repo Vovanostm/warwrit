@@ -108,7 +108,8 @@ export function toEncounterBattlePresentation(
       );
       return { ...base, ...(fighterSkin && { fighterSkin }) };
     }),
-    sides: [...new Set(projection.units.map(({ sideId }) => sideId))].map((id) => ({ id })),
+    sides: encounterSides(projection),
+    ...(projection.parties ? { parties: projection.parties.map((party) => ({ ...party })) } : {}),
     activation:
       projection.activationId !== null && projection.actorUnitId !== null
         ? {
@@ -207,6 +208,17 @@ function presentationMap(projection: EncounterPublicProjectionDto) {
   };
 }
 
+function encounterSides(projection: EncounterPublicProjectionDto) {
+  const supplied = new Map((projection.sides ?? []).map((side) => [side.id, side]));
+  const ids = new Set([...supplied.keys(), ...projection.units.map(({ sideId }) => sideId)]);
+  return [...ids].map((id) => {
+    const side = supplied.get(id);
+    return side
+      ? { id: side.id, retreatHexes: side.retreatHexes.map((hex) => ({ ...hex })) }
+      : { id };
+  });
+}
+
 function presentationUnit(
   unit: EncounterPublicProjectionDto['units'][number],
   unitsById: ReadonlyMap<string, EncounterPublicProjectionDto['units'][number]>,
@@ -219,8 +231,10 @@ function presentationUnit(
     id: unit.id,
     name,
     sideId: unit.sideId,
+    ...(unit.partyId !== undefined ? { partyId: unit.partyId } : {}),
     position: { q: unit.q, r: unit.r },
     status: unit.status,
+    ...(unit.incapacitated !== undefined ? { incapacitated: unit.incapacitated } : {}),
     visualKind: visualKind(unit, controlledIds),
     ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),
     ...(unit.id === 'world.raider.old-mill.front.01' &&

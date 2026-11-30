@@ -1,6 +1,7 @@
 # M1 quests — at least 20, four with moral choices
 
-Status: **proposed, not started** (owner decision 2026-11-09). No writer assigned.
+Status: **INTEGRATING**, opened 2026-11-30 on the painted campaign.
+[Draft PR 453](https://github.com/Vovanostm/warwrit/pull/453).
 Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контента-m1),
 [quest rules](../wiki/economy-quests/quest-rules.md),
 [writing](../wiki/world/writing.md).
@@ -19,6 +20,75 @@ children». The consequences are saved and visible later in the world.
 
 Simplest try: play one moral-choice quest twice in separate local worlds and
 compare the saved outcomes.
+
+## Painted campaign quest path — 2026-11-30
+
+Start an ordinary company, travel on the painted atlas and meet a local issuer
+in the place scene or open the active contract journal. Gather the evidence
+or bring back the person requested. The journal shows available actions, their
+meeting places and the payment terms. A failed check leaves accepted terms,
+evidence and custody in place. Return to the correct venue or retry the same
+command after a failed response. Reload to check the saved step or receipt.
+
+- Empty Watch: hand over the sack and see the camp close after the delay, or
+  destroy the proof and return to Каменный Брод for the private ford disclosure.
+- Foul Well: complete «Пропавшие травы», then report the ravine or name Агафья.
+  Compare the chapel price, herbalist stock and return report after the delay.
+- Blue Kerchief: take both travellers on stretchers or carry Настя alone.
+  Compare saved travel and food, then see the camp hire or inspect the road.
+  Return Настя alive to collect the existing reward once.
+
+Try Empty Watch in two disposable worlds from the ordinary board. The company
+should see the chosen ending, its delayed effect and the same balance after
+reopening the journal or retrying the payment. This ports the accepted quest
+services and source behavior from [PR 450](https://github.com/Vovanostm/warwrit/pull/450).
+The painted atlas, scout journey, equipment, training, recovery and battle
+presentation on the release branch are the integration base. Full art delivery
+has its own scope.
+
+The local candidate applies migrations 0026–0032 as authored. It includes the
+painted editor, the saved hunt recovery controls, and the V6 campaign bridge.
+It preserves the explicit unpaid rescue action and the issuer location hint.
+Material care keeps exact retries for both supported request forms. The story
+displays the established speaker and dialogue while the portrait art is
+handled by its own delivery.
+
+Server and web typechecks pass. The combined unit run found five source
+reconciliation issues, and all 64 cases in the five affected files passed
+after correction. In the first clean PostgreSQL batch 79 of 91 cases passed.
+The herbalist purchase now returns the closure result before calculating food
+settlement, while exact retries still return their saved receipt first.
+The story, ford locking, and migration checks use the current predecessor
+evidence. The story payout settles elapsed time with explicit uncovered ration
+intervals when a stationary company has run out of food.
+
+### Empty Watch in the painted campaign
+
+The browser pilot ran the ordinary journey on `8f58d59c` in a disposable
+world migrated through 0032. The company took «Обход, которого не было»,
+collected all four clues and threw the sack into the river. The journal
+saved the completed quest without payment. The balance stayed at 800 crowns,
+the shacks remained and Прокоп stayed on duty. The pilot used the documented
+QA clock for 100 ticks during travel and 3,000 ticks before reopening the
+board. After reload, Прокоп's disclosure appeared in the board and return
+report, and the atlas displayed an approximate ford marker. The reopened
+journal showed «Старый брод у ив» with the existing dialogue after the locale
+fix. The 19 focused board tests passed. After reconciling the editor base at
+`e5d97edd`, 55 focused board, HUD and editor tests and the web typecheck passed.
+
+The browser logged six consecutive HTTP 500 responses from
+`/api/world/free-movement` 22–28 seconds after departure, before any stand
+restart or clock jump. The saved departure and arrival receipts put the
+burst well before the route deadline. The original server exception and
+response bodies were unavailable. A real Fastify read against the restored
+disposable database returned HTTP 200 after arrival. With the original V3
+plan restored as moving in the copy, all 87 reads at the recorded and
+surrounding elapsed times returned HTTP 200. The cause of the live burst
+remains unresolved.
+
+Paid handover, a second-company read of the private clue and a full new
+browser journey after the editor-base update were NOT_RUN on this branch.
+Full M1 player acceptance remains open.
 
 ## Current state (checked 2026-11-09)
 

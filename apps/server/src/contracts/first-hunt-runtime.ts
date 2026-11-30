@@ -1,15 +1,23 @@
 import { createHash } from 'node:crypto';
-import { canonicalJson, createRandomState } from '@warwrit/game-core';
 import type { FirstHuntTermsDto } from '@warwrit/protocol';
 import type { Kysely, Transaction } from 'kysely';
 
 import {
+  canonicalJson,
+  createRandomState,
   FIRST_HUNT_INSTANCE_ID,
   HUNT_PROFILES,
+  WHOSE_WOLVES_INSTANCE_ID,
+  emptyWhoseWolvesQuestState,
   huntProfile,
+  readWhoseWolvesQuestState,
+  type ItemInstance,
   type HuntProfile,
+  type PhysicalContainer,
+  type WhoseWolvesQuestState,
 } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
+import { validateFirstHuntHostileGear } from './first-hunt-gear.js';
 
 const FIRST_HUNT = huntProfile(FIRST_HUNT_INSTANCE_ID)!;
 
@@ -45,6 +53,7 @@ export interface FirstHuntWorldState {
   readonly walletId: string;
   readonly walletQ: string;
   readonly hostiles: readonly FirstHuntHostileState[];
+  readonly questState?: WhoseWolvesQuestState;
 }
 
 export interface FirstHuntHostileState {
@@ -59,6 +68,29 @@ export interface FirstHuntHostileState {
   readonly armorCondition: number;
   readonly weaponCondition: number;
   readonly doctrine: 'aggressive';
+  /** Missing on legacy rows until a new V6 admission explicitly initializes gear. */
+  readonly gear?: FirstHuntHostileGearState;
+  /** Surrender is an outcome, independent from the hostile's living pool. */
+  readonly disposition?: 'surrendered';
+}
+
+export function isAvailableHuntHostile(hostile: FirstHuntHostileState): boolean {
+  return hostile.currentPools['health']! > 0 && hostile.disposition !== 'surrendered';
+}
+
+export interface FirstHuntHostileGearState {
+  readonly schemaVersion: 1;
+  readonly sourceId: string;
+  readonly admissionId: string;
+  readonly status: 'HELD' | 'DROPPED';
+  readonly dropSourceId?: string;
+  /** Last verified terminal event that made this hostile's gear eligible to claim. */
+  readonly terminalSourceId?: string;
+  readonly terminalRevision?: number;
+  /** Item IDs already transferred into company roots; provenance remains there. */
+  readonly claimedItemIds?: readonly string[];
+  readonly container: PhysicalContainer;
+  readonly items: readonly ItemInstance[];
 }
 
 interface HostilePoolMaximums {
@@ -132,12 +164,14 @@ export async function updateHuntWorldRow(
     readonly revision: string;
     readonly walletQ?: string;
     readonly hostiles?: readonly FirstHuntHostileState[];
+    readonly questState?: WhoseWolvesQuestState;
   },
 ): Promise<void> {
   const profile = huntProfile(world.instanceId)!;
   const values = {
     revision: next.revision,
     ...(next.walletQ === undefined ? {} : { wallet_q: next.walletQ }),
+    ...(next.questState === undefined ? {} : { quest_state: next.questState }),
     ...(next.hostiles === undefined ? {} : { hostiles: canonicalJson(next.hostiles) }),
   };
   const updated =
@@ -181,6 +215,9 @@ export async function ensureHuntGenesisInTransaction(
     issuer_area_id: profile.issuerLocation.areaId,
     wallet_id: profile.walletId,
     wallet_q: profile.genesisWalletQ,
+    ...(profile.instanceId === WHOSE_WOLVES_INSTANCE_ID
+      ? { quest_state: emptyWhoseWolvesQuestState() }
+      : {}),
     hostiles: hostileGenesis,
   };
   if (profile === FIRST_HUNT)
@@ -239,7 +276,11 @@ export function readHuntWorldState(
   value: unknown,
 ): FirstHuntWorldState {
   if (!isRecord(value)) throw new TypeError('Hunt world state is invalid');
-  const hostiles = readHostiles(value['hostiles'], profile);
+  const hostiles = readHostiles(value['hostiles'], profile, worldId);
+  const questState =
+    profile.instanceId === WHOSE_WOLVES_INSTANCE_ID
+      ? readWhoseWolvesQuestState(value['quest_state'] ?? emptyWhoseWolvesQuestState())
+      : undefined;
   const seed = Number(value['seed']);
   if (
     value['world_id'] !== worldId ||
@@ -268,12 +309,14 @@ export function readHuntWorldState(
     walletId: profile.walletId,
     walletQ: value['wallet_q'],
     hostiles,
+    ...(questState === undefined ? {} : { questState }),
   };
 }
 
 function readHostiles(
   value: unknown,
   profile: HuntProfile = FIRST_HUNT,
+  worldId: string,
 ): readonly FirstHuntHostileState[] {
   if (!Array.isArray(value) || value.length !== profile.hostiles.length)
     throw new TypeError('Hunt hostile state is invalid');
@@ -313,6 +356,16 @@ function readHostiles(
       !isPool(hostile['currentPools'], genesis.attributes)
     )
       throw new TypeError('Hunt hostile state does not match its retained genesis');
+    const disposition = hostile['disposition'];
+    if (
+      (disposition !== undefined && disposition !== 'surrendered') ||
+      (disposition === 'surrendered' &&
+        hostile['currentPools'] &&
+        (hostile['currentPools'] as Record<string, unknown>)['health'] === 0)
+    )
+      throw new TypeError('Hunt hostile disposition is invalid');
+    const gear = hostile['gear'];
+    if (gear !== undefined) validateFirstHuntHostileGear(worldId, profile, hostile, gear);
     byId.set(entityId, hostile as unknown as FirstHuntHostileState);
   }
   return profile.hostiles.map((entry) => byId.get(entry.entityId)!);

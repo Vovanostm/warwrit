@@ -10,6 +10,7 @@ import {
   isBattlePracticeSkill,
   WORLD_EXPECTED_COMPANY_ID_HEADER,
 } from '@warwrit/protocol';
+import { FIRST_HUNT_INSTANCE_ID } from '@warwrit/game-core';
 import { CompanyOpening } from './CompanyOpening.js';
 import { SignIn } from './SignIn.js';
 import {
@@ -17,6 +18,7 @@ import {
   refreshedCompanyCreatePayload,
 } from './company-create-attempt.js';
 import { GameShell } from './game/GameShell.js';
+import { ReturnReport } from './game/ReturnReport.js';
 import { useCompanyAction } from './game/use-company-action.js';
 import {
   clearBrowserCompanyRosterAttempt,
@@ -31,6 +33,7 @@ import { RecruitmentPanel } from './game/RecruitmentPanel.js';
 import { FirstHunt } from './FirstHunt.js';
 import { ContractBoard } from './game/ContractBoard.js';
 import { HuntList } from './game/HuntList.js';
+import { HostileLootPanel } from './game/HostileLootPanel.js';
 import {
   clearWorldTravelAttempt,
   clearWorldTravelReturnWindow,
@@ -1535,7 +1538,7 @@ export function App() {
       joinAttemptRef.current = undefined;
       setJoinAttempt(undefined);
       setJoinAttemptMessage(undefined);
-      setEquipMessage(joinAttemptOutcomeMessage(result));
+      setEquipMessage(joinAttemptOutcomeMessage(result === 'ACCEPTED' ? 'ACCEPTED' : 'REJECTED'));
       await refreshWorldParty(scope);
     },
     [refreshWorldParty, restoreJourney],
@@ -1642,6 +1645,18 @@ export function App() {
 
   if (journey.status === 'company-ready') {
     const scope = { accountId: journey.session.accountId, companyId: journey.company.companyId };
+    const recruitmentPanel = (siteId: string, atCamp = false) => (
+      <RecruitmentPanel
+        apiBaseUrl={apiBaseUrl}
+        accountId={scope.accountId}
+        companyId={journey.company.companyId}
+        expectedPublicRevision={journey.company.revision}
+        siteId={siteId}
+        atCamp={atCamp}
+        onRefresh={refreshWorldForShell}
+        onUnauthorized={onContractUnauthorized}
+      />
+    );
     return (
       <GameShell
         company={journey.company}
@@ -1705,21 +1720,20 @@ export function App() {
         }
         placeSlot={(contractVisit) => (
           <>
-            {contractVisit.visit?.building === 'inn' && contractVisit.visit.siteId && (
-              <RecruitmentPanel
-                apiBaseUrl={apiBaseUrl}
-                accountId={scope.accountId}
-                companyId={journey.company.companyId}
-                expectedPublicRevision={journey.company.revision}
-                siteId={contractVisit.visit.siteId}
-                onRefresh={refreshWorldForShell}
-                onUnauthorized={onContractUnauthorized}
-              />
-            )}
+            {contractVisit.visit?.building === 'inn' &&
+              recruitmentPanel(contractVisit.visit.siteId)}
             <ContractBoard
               {...contractVisit}
               scope={scope}
               siteId={journey.world.party?.location ?? null}
+              {...(journey.holdings?.supplies
+                ? { rations: journey.holdings.supplies.rations }
+                : {})}
+              campRecruitment={
+                contractVisit.visit === null && journey.world.party?.location === 'severny-dvor'
+                  ? recruitmentPanel('severny-dvor', true)
+                  : null
+              }
               refreshKey={contractRefreshGeneration}
               onUnauthorized={onContractUnauthorized}
               onRewardPaid={refreshAfterContractReward}
@@ -1734,44 +1748,61 @@ export function App() {
               onRewardPaid={refreshAfterContractReward}
               onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
             />
+            <HostileLootPanel
+              key={`${scope.accountId}:${scope.companyId}:${FIRST_HUNT_INSTANCE_ID}`}
+              accountId={scope.accountId}
+              company={journey.company}
+              instanceId={FIRST_HUNT_INSTANCE_ID}
+              refreshKey={contractRefreshGeneration}
+              onRefresh={refreshCompanyForShell}
+              onUnauthorized={onContractUnauthorized}
+            />
             <HuntList
               {...contractVisit}
               scope={scope}
-              companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
+              company={journey.company}
               location={journey.world.party?.location ?? null}
               refreshKey={contractRefreshGeneration}
               onUnauthorized={onContractUnauthorized}
+              onRefreshCompany={refreshCompanyForShell}
               onRewardPaid={refreshAfterContractReward}
               onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
             />
           </>
         )}
         battleSlot={
-          <Suspense
-            key={`${scope.accountId}:${scope.companyId}:${encounterGeneration}`}
-            fallback={null}
-          >
-            <EncounterPanel
-              hideWhenIdle
-              unitSexes={Object.fromEntries(
-                journey.company.characters.flatMap((character) =>
-                  character.sex ? [[character.characterId, character.sex]] : [],
-                ),
-              )}
-              unitNames={Object.fromEntries(
-                journey.company.characters.map((character) => [
-                  character.characterId,
-                  character.name,
-                ]),
-              )}
+          <>
+            <ReturnReport
+              key={`${scope.accountId}\u0000${scope.companyId}`}
               scope={scope}
-              onUnauthorized={() => void restoreJourney()}
-              onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
-              onReturn={(returnToHunt) =>
-                void restoreJourney(undefined, true, returnToHunt ? 'place' : undefined)
-              }
+              companyCharacters={journey.company.characters}
             />
-          </Suspense>
+            <Suspense
+              key={`${scope.accountId}:${scope.companyId}:${encounterGeneration}`}
+              fallback={null}
+            >
+              <EncounterPanel
+                hideWhenIdle
+                unitSexes={Object.fromEntries(
+                  journey.company.characters.flatMap((character) =>
+                    character.sex ? [[character.characterId, character.sex]] : [],
+                  ),
+                )}
+                unitNames={Object.fromEntries(
+                  journey.company.characters.map((character) => [
+                    character.characterId,
+                    character.name,
+                  ]),
+                )}
+                scope={scope}
+                onUnauthorized={() => void restoreJourney()}
+                onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
+                onReturn={(returnToHunt) =>
+                  void restoreJourney(undefined, true, returnToHunt ? 'place' : undefined)
+                }
+              />
+            </Suspense>
+          </>
         }
       />
     );

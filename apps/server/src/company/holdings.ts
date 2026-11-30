@@ -1,4 +1,9 @@
-import { COMPANY_CATALOGUE, COMPANY_RULES, remainingRecoveryTicks } from '@warwrit/game-core';
+import {
+  COMPANY_CATALOGUE,
+  COMPANY_RULES,
+  PHYSICAL_RULES,
+  remainingRecoveryTicks,
+} from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { CompanyHoldingsDto } from '@warwrit/protocol';
 import { projectPayroll } from './payroll-view.js';
@@ -12,6 +17,7 @@ export function projectCompanyHoldings(
   state: CompanyCombatAggregateState,
   companyId: string,
   memberIds: readonly string[],
+  chapelPriceQ?: string,
 ): CompanyHoldingsDto {
   const characterIds = new Set<string>(memberIds);
   const ownedByCompany = (owner: { readonly kind: string; readonly id: string }) =>
@@ -133,6 +139,8 @@ export function projectCompanyHoldings(
       maximumHealth: vitals?.maximumHealth ?? null,
       currentStamina: vitals?.currentStamina ?? null,
       maximumStamina: vitals?.maximumStamina ?? null,
+      currentMorale: vitals?.morale ?? null,
+      maximumMorale: vitals?.morale === undefined ? null : PHYSICAL_RULES.maximumMorale,
       conditions: conditions.map((condition) => condition.definitionId),
       recovery: {
         assignment: recoveryAssignment,
@@ -198,8 +206,11 @@ export function projectCompanyHoldings(
     days: partyMembers.length ? (rations + openedFood) / partyMembers.length : 0,
   };
   const accessible = itemTransferOptions(state);
+  const destinationIds = new Set(
+    accessible?.destinations.map((container) => container.containerId) ?? [],
+  );
   return {
-    care: companyCareOptions(state),
+    care: companyCareOptions(state, chapelPriceQ),
     ...(accessible
       ? {
           transfer: {
@@ -208,6 +219,7 @@ export function projectCompanyHoldings(
               kind: container.kind,
               carrierCharacterId:
                 container.carrier?.kind === 'CHARACTER' ? container.carrier.id : null,
+              canReceive: destinationIds.has(container.containerId),
             })),
             items: accessible.items.map((item) => ({
               itemId: item.itemId,

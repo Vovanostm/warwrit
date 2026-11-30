@@ -63,6 +63,52 @@ describe('encounter projection boundary', () => {
     }
   });
 
+  it('reads matching HTTP and room snapshots of V6 parties and incapacitated units', () => {
+    const original = activeProjection();
+    const source = {
+      ...original,
+      sides: [
+        { id: 'side-a', retreatHexes: [{ q: 0, r: 0 }] },
+        { id: 'side-b', retreatHexes: [{ q: 1, r: 0 }] },
+      ],
+      parties: [
+        { id: 'party-a', sideId: 'side-a', kind: 'player' },
+        { id: 'party-b', sideId: 'side-b', kind: 'npc' },
+      ],
+      units: [
+        { ...original.units[0]!, partyId: 'party-a', incapacitated: true },
+        { ...original.units[1]!, partyId: 'party-b' },
+      ],
+    };
+    const projection = readEncounterProjection(source)!;
+    expect(projection.units[0]).toMatchObject({ partyId: 'party-a', incapacitated: true });
+    expect(projection.parties).toEqual(source.parties);
+    expect(projection.sides).toEqual(source.sides);
+    expect(
+      readRoomProjection(
+        {
+          ...source,
+          sides: JSON.stringify(source.sides),
+          parties: JSON.stringify(source.parties),
+          units: new Map(source.units.map((unit) => [unit.id, unit])),
+        },
+        source.encounterId,
+      ),
+    ).toEqual(projection);
+    expect(
+      readEncounterProjection({
+        ...source,
+        parties: [{ ...source.parties[0], controllerId: 'private' }, source.parties[1]],
+      }),
+    ).toBeUndefined();
+    expect(
+      readEncounterProjection({
+        ...source,
+        units: [{ ...source.units[0], partyId: 'party-b' }, source.units[1]],
+      }),
+    ).toBeUndefined();
+  });
+
   it('copies only public facts into detached immutable values', () => {
     const source = activeProjection();
     const projection = readEncounterProjection(source, 'encounter-1');

@@ -214,6 +214,8 @@ export interface EncounterFixtureCreatedDto {
 export interface EncounterPublicUnitDto {
   readonly id: string;
   readonly sideId: string;
+  readonly partyId?: string;
+  readonly incapacitated?: boolean;
   readonly q: number;
   readonly r: number;
   readonly health: number;
@@ -305,6 +307,15 @@ export interface EncounterPublicProjectionDto {
   readonly turnIndex?: number;
   readonly nextRoundInitiative?: { readonly round: number; readonly unitIds: readonly string[] };
   readonly deadlineAt: string | null;
+  readonly sides?: readonly {
+    readonly id: string;
+    readonly retreatHexes: readonly Readonly<{ q: number; r: number }>[];
+  }[];
+  readonly parties?: readonly {
+    readonly id: string;
+    readonly sideId: string;
+    readonly kind: 'player' | 'npc';
+  }[];
   readonly units: readonly EncounterPublicUnitDto[];
   readonly motion?: readonly EncounterMotionCueDto[];
   readonly eventLog?: EncounterEventLogDto;

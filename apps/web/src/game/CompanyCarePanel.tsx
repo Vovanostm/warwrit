@@ -4,7 +4,7 @@ import {
   type CompanyHoldingsDto,
   type CompanySummaryDto,
 } from '@warwrit/protocol';
-import { conditionLabel, itemLabel } from './format.js';
+import { conditionLabel, formatCrowns, itemLabel } from './format.js';
 import {
   classifyCompanyCarePost,
   readCompanyCareAttempt,
@@ -75,10 +75,10 @@ export function CompanyCarePanel(props: {
     }
   }, [storageKey, props.accountId, props.company.companyId]);
 
-  async function applyCare(retry = false) {
+  async function applyCare(retry = false, payment: 'MATERIAL' | 'CHAPEL' = 'MATERIAL') {
     if (lock.current || (!pending && props.company.runStatus !== 'ACTIVE')) return;
     let request = pending;
-    if (!request && !retry && treatment && provider && material) {
+    if (!request && !retry && treatment && provider && (material || payment === 'CHAPEL')) {
       request = {
         schemaVersion: 2,
         commandId: crypto.randomUUID(),
@@ -88,7 +88,9 @@ export function CompanyCarePanel(props: {
           characterId: treatment.characterId,
           conditionId: treatment.conditionId,
           providerId: provider.characterId,
-          resourceItemId: material.itemId,
+          ...(payment === 'CHAPEL'
+            ? { mode: payment }
+            : { mode: payment, resourceItemId: material!.itemId }),
         },
       };
     }
@@ -134,7 +136,9 @@ export function CompanyCarePanel(props: {
       setStored(undefined);
       setMessage(
         result === 'ACCEPTED'
-          ? 'Перевязка проведена. Потрачен один перевязочный набор.'
+          ? request.payload.mode === 'CHAPEL'
+            ? 'Перевязка в часовне оплачена.'
+            : 'Перевязка проведена. Потрачен один перевязочный набор.'
           : 'Перевязка не выполнена. Сведения об отряде обновятся.',
       );
       props.onRefresh();
@@ -171,7 +175,7 @@ export function CompanyCarePanel(props: {
         </button>
       </div>
     );
-  } else if (treatment && provider && material) {
+  } else if (treatment && provider) {
     controls = (
       <div className="company-care-fields">
         <label>
@@ -206,27 +210,52 @@ export function CompanyCarePanel(props: {
             ))}
           </select>
         </label>
-        <label>
-          <span>Материал</span>
-          <select
-            aria-label="Медицинский набор"
-            value={material.itemId}
-            onChange={(event) => setResourceItemId(event.target.value)}
-          >
-            {treatment.materials.map((entry) => (
-              <option key={entry.itemId} value={entry.itemId}>
-                {itemLabel(entry.definitionId)} · {entry.quantity} шт.
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="action"
-          disabled={busy || props.company.runStatus !== 'ACTIVE'}
-          onClick={() => void applyCare()}
-        >
-          Перевязать
-        </button>
+        {material && (
+          <>
+            <label>
+              <span>Материал</span>
+              <select
+                aria-label="Медицинский набор"
+                value={material.itemId}
+                onChange={(event) => setResourceItemId(event.target.value)}
+              >
+                {treatment.materials.map((entry) => (
+                  <option key={entry.itemId} value={entry.itemId}>
+                    {itemLabel(entry.definitionId)} · {entry.quantity} шт.
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="action"
+              disabled={busy || props.company.runStatus !== 'ACTIVE'}
+              onClick={() => void applyCare()}
+            >
+              Перевязать
+            </button>
+          </>
+        )}
+        {props.holdings.care?.chapelService && (
+          <>
+            <p>
+              Часовня: {formatCrowns(props.holdings.care.chapelService.priceQ)} кр. за перевязку. В
+              кассе отряда свободно {formatCrowns(props.holdings.care.chapelService.availableCashQ)}{' '}
+              кр.
+            </p>
+            <button
+              className="action"
+              disabled={
+                busy ||
+                props.company.runStatus !== 'ACTIVE' ||
+                BigInt(props.holdings.care.chapelService.availableCashQ) <
+                  BigInt(props.holdings.care.chapelService.priceQ)
+              }
+              onClick={() => void applyCare(false, 'CHAPEL')}
+            >
+              Заплатить часовне и перевязать
+            </button>
+          </>
+        )}
       </div>
     );
   }
