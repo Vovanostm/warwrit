@@ -36,17 +36,16 @@ export function recruitWageRates() {
   }));
 }
 
-const bereznyakMercenary = {
-  key: 'bereznyak-green-mercenary',
-  siteId: 'bereznyak',
-  areaId: 'bereznyak-green',
-  name: 'Аграфена',
-  sex: 'female',
-  templateId: 'reach',
-} as const;
-
 const profiles = [
-  bereznyakMercenary,
+  {
+    key: 'bereznyak-green-mercenary',
+    siteId: 'bereznyak',
+    areaId: 'bereznyak-green',
+    name: 'Аграфена',
+    sex: 'female',
+    templateId: 'reach',
+    appearance: 'W13',
+  },
   {
     key: 'kamenny-brod-physician',
     siteId: 'kamenny-brod',
@@ -79,7 +78,15 @@ const profiles = [
     sex: 'male',
     templateId: 'front',
   },
-] as const;
+] as const satisfies readonly {
+  key: string;
+  siteId: string;
+  areaId: string;
+  name: string;
+  sex: 'male' | 'female';
+  templateId: string;
+  appearance?: CompanyFighterAppearanceDto;
+}[];
 
 const lukaRecruitProfile = profiles.find((profile) => profile.key === 'stretcher-and-sword-luka')!;
 const lukaContractProfile = ordinaryContractProfile('ci.m1.stretcher-and-sword.01')!;
@@ -111,9 +118,12 @@ export function recruitFighterAppearance(
   worldId: string,
   characterId: string,
 ): { readonly appearance?: CompanyFighterAppearanceDto } {
-  return characterId === stableId(worldId, `character:${bereznyakMercenary.key}`)
-    ? { appearance: 'W13' }
-    : {};
+  for (const profile of profiles) {
+    if ('appearance' in profile && characterId === stableId(worldId, `character:${profile.key}`)) {
+      return { appearance: profile.appearance };
+    }
+  }
+  return {};
 }
 
 function offerGenesis(worldId: string, profile: (typeof profiles)[number]) {
