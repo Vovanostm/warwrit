@@ -268,6 +268,7 @@ export async function executePayDeceasedWages(input: {
     state: previous,
     atTick: clock.tick,
     requestKind: 'DECEASED_WAGES_CATCH_UP',
+    allowFoodShortfall: true,
     clock,
   });
   if (!caughtUp) {

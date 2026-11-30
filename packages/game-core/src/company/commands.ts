@@ -139,7 +139,6 @@ export const COMPANY_COMMAND_INPUTS = freezeRegistry({
     payeeId: optional(id),
   }),
   PayDeceasedWages: command('PLAYER', { characterId: id }),
-  PayDeceasedWages: command('PLAYER', { characterId: id }),
   GrantFarewell: command('PLAYER', {
     membershipId: id,
     quoteRevision: unsigned,
