@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { FirstHuntReadResponseDto } from '@warwrit/protocol';
 
 import { FirstHunt } from './FirstHunt.js';
+import { createFirstHuntAttempt, saveFirstHuntAttempt } from './first-hunt-attempt.js';
 
 let root: ReturnType<typeof createRoot> | undefined;
 afterEach(() => {
@@ -15,47 +16,50 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function wolfHuntView(paid: boolean): FirstHuntReadResponseDto {
+  return {
+    schemaVersion: 1,
+    publicRevision: paid ? '4' : '3',
+    contract: {
+      instanceId: 'ci.m1.wolf-trail.01',
+      definitionEdition: 'ct.m1.wolf-trail.v1',
+      termsDigest: 'a'.repeat(64),
+      terms: {
+        profileId: 'ct.m1.wolf-trail.v1',
+        issuerId: 'caller',
+        issuerLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+        objectiveLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+        rewardQ: '80000000',
+        claimPolicy: 'UNIQUE_CURRENT_BEARER',
+        maximumHelpers: 1,
+      },
+      yourRole: 'OWNER',
+      knownState: paid ? 'SETTLED' : 'PROOF_HELD',
+      yourJoinIntent: true,
+      helperSlot: 'AVAILABLE',
+      encounterId: 'saved-battle',
+      terminal: { effects: 'APPLIED', hostileRetreated: false },
+      pickupTargets: [],
+      ...(paid ? { rewardReceived: true as const } : {}),
+      yourProof: {
+        itemId: 'proof',
+        containerId: 'carried',
+        redemption: paid ? 'REDEEMED' : 'UNREDEEMED',
+      },
+    },
+  };
+}
+
 it.each([false, true])(
   'refreshes the company after confirmed payment, lost reply = %s',
   async (loseReply) => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     let paid = false;
     const bodies: string[] = [];
-    const view = (): FirstHuntReadResponseDto => ({
-      schemaVersion: 1,
-      publicRevision: paid ? '4' : '3',
-      contract: {
-        instanceId: 'ci.m1.wolf-trail.01',
-        definitionEdition: 'ct.m1.wolf-trail.v1',
-        termsDigest: 'a'.repeat(64),
-        terms: {
-          profileId: 'ct.m1.wolf-trail.v1',
-          issuerId: 'caller',
-          issuerLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
-          objectiveLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
-          rewardQ: '80000000',
-          claimPolicy: 'UNIQUE_CURRENT_BEARER',
-          maximumHelpers: 1,
-        },
-        yourRole: 'OWNER',
-        knownState: paid ? 'SETTLED' : 'PROOF_HELD',
-        yourJoinIntent: true,
-        helperSlot: 'AVAILABLE',
-        encounterId: 'saved-battle',
-        terminal: { effects: 'APPLIED', hostileRetreated: false },
-        pickupTargets: [],
-        ...(paid ? { rewardReceived: true as const } : {}),
-        yourProof: {
-          itemId: 'proof',
-          containerId: 'carried',
-          redemption: paid ? 'REDEEMED' : 'UNREDEEMED',
-        },
-      },
-    });
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url: unknown, init?: RequestInit) => {
-        if (init?.method !== 'POST') return new Response(JSON.stringify(view()));
+        if (init?.method !== 'POST') return new Response(JSON.stringify(wolfHuntView(paid)));
         bodies.push(String(init.body));
         const command = JSON.parse(String(init.body)) as { commandId: string; type: string };
         expect(command.type).toBe('PRESENT');
@@ -109,3 +113,83 @@ it.each([false, true])(
     expect(host.textContent).not.toContain('REDEEMED');
   },
 );
+
+it('keeps the failed hunt in the journal and permits only an already-saved request', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const scope = {
+    accountId: 'owner',
+    companyId: 'company',
+    instanceId: 'ci.m1.wolf-trail.01',
+  } as const;
+  const previous = wolfHuntView(false);
+  const available: FirstHuntReadResponseDto = {
+    ...previous,
+    contract: {
+      ...previous.contract!,
+      knownState: 'ACTIVE',
+      repeatAvailable: true,
+      yourJoinIntent: false,
+      yourProof: null,
+    },
+  };
+  const pending = createFirstHuntAttempt({
+    scope,
+    current: available,
+    commandId: 'd17e07b4-4b0f-4ceb-9921-c630133b56d4',
+    type: 'JOIN',
+  });
+  const commands: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method !== 'POST') return new Response(JSON.stringify(available));
+      commands.push(String(init.body));
+      return new Response(
+        JSON.stringify({
+          schemaVersion: 1,
+          commandId: pending.request.commandId,
+          ok: false,
+          code: 'NOT_AVAILABLE',
+          publicRevision: available.publicRevision,
+        }),
+        { status: 409 },
+      );
+    }),
+  );
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const render = async (companyRunEnded: boolean) =>
+    act(async () =>
+      root!.render(
+        <FirstHunt
+          key={String(companyRunEnded)}
+          companyRunEnded={companyRunEnded}
+          scope={scope}
+          location="bereznyak"
+          visit={null}
+          canVisit
+          onVisitIssuer={() => {}}
+          onJournal={() => {}}
+          onUnauthorized={() => {}}
+        />,
+      ),
+    );
+  const button = (label: string) =>
+    [...host.querySelectorAll('button')].find((node) => node.textContent === label);
+
+  await render(false);
+  expect(button('Вступить в бой снова')?.disabled).toBe(false);
+  saveFirstHuntAttempt(window.sessionStorage, pending);
+  await render(true);
+
+  expect(host.textContent).toContain('участие завершено');
+  expect(host.textContent).toContain('Путь компании завершён');
+  expect(button('Вступить в бой снова')).toBeUndefined();
+  expect(button('Обновить контракт')).toBeDefined();
+  expect(commands).toEqual([]);
+  await act(async () => button('Повторить сохранённый запрос')!.click());
+  expect(commands).toEqual([pending.body]);
+  expect(button('Повторить сохранённый запрос')).toBeUndefined();
+  expect(button('Вступить в бой снова')).toBeUndefined();
+});

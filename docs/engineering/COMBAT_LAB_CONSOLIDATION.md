@@ -49,7 +49,9 @@ fighters per side, all exits, the normal painted controls, and a command or AI
 step followed by reload. The source for the compatible engine and editor is
 `1dfa0c96`; the painted integration starts at `ea667bb2`.
 
-Source checkpoint `79ead806` is LOCAL. Game-core, protocol, web and server
+The editor is PUBLISHED in [PR 451](https://github.com/Vovanostm/warwrit/pull/451)
+above the campaign integration. The original browser checkpoint was `79ead806`.
+Game-core, protocol, web and server
 typechecks passed. Focused tests passed across 27 files (265 engine, server and
 web cases plus the two updated painted-vitals geometry cases).
 
