@@ -12,6 +12,40 @@ export const poolLabels = {
   stamina: 'Силы',
   morale: 'Мораль',
 };
+
+/** Side numbering stays fixed as manual sandbox control passes between sides. */
+export function battleSideLabel(view: BattlePresentationView, sideId: string): string {
+  const sideIds = view.sides?.map((side) => side.id) ?? [
+    ...new Set(view.units.map((unit) => unit.sideId)),
+  ];
+  const index = sideIds.indexOf(sideId);
+  if (sideIds.length > 2 || view.viewerSideKnown === false)
+    return index < 0 ? 'Сторона' : `Сторона ${index + 1}`;
+  return sideId === view.controlledSideId ? 'Союзник' : 'Противник';
+}
+
+export function battlefieldGateLabels(view: BattlePresentationView) {
+  const { fieldExits, sides } = view;
+  if (!fieldExits) return [];
+  return (['human', 'opponent'] as const).map((flank) => {
+    const gate = fieldExits[flank];
+    const owners =
+      sides && sides.length > 2
+        ? sides
+            .filter((side) =>
+              side.retreatHexes?.some(({ q, r }) =>
+                gate.hexes.some((hex) => hex.q === q && hex.r === r),
+              ),
+            )
+            .map((side) => battleSideLabel(view, side.id))
+        : [flank === 'human' ? 'Левый отряд' : 'Правый отряд'];
+    return {
+      ...gate,
+      label: owners.length ? `${owners.join(' / ')} · ${gate.name}` : gate.name,
+    };
+  });
+}
+
 const eventLabels: Record<string, string> = {
   'battle.started': 'Бой начался',
   'round.started': 'Новый раунд',

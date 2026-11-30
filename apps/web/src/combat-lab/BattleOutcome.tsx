@@ -1,4 +1,5 @@
 import type { BattlePresentationView } from './battle-presentation.js';
+import { battleSideLabel } from './battle-hud-format.js';
 export function BattleOutcome({
   view,
   busy,
@@ -22,8 +23,8 @@ export function BattleOutcome({
           <small>{outcomeDescription(view)}</small>
           {view.outcomeNote && <p className="battle-outcome-note">{view.outcomeNote}</p>}
           <div className="battle-outcome-sides">
-            {outcomeSideIds(view).map((sideId, index) => (
-              <OutcomeSide key={`${sideId ?? 'unknown'}:${index}`} sideId={sideId} view={view} />
+            {outcomeSideIds(view).map((sideId) => (
+              <OutcomeSide key={sideId} sideId={sideId} view={view} />
             ))}
           </div>
           <footer>
@@ -51,12 +52,15 @@ export function BattleOutcome({
 
 function outcomeTitle(view: BattlePresentationView) {
   if (view.outcome?.winnerSideId === null) return 'Ничья';
+  if ((view.sides?.length ?? 0) > 2 && view.outcome?.winnerSideId)
+    return `Победила сторона ${view.sides!.findIndex(({ id }) => id === view.outcome?.winnerSideId) + 1}`;
   if (view.viewerSideKnown === false) return 'Бой завершён';
   return view.outcome?.winnerSideId === view.controlledSideId ? 'Победа' : 'Поражение';
 }
 
 function outcomeDescription(view: BattlePresentationView) {
   if (view.outcome?.reason === 'round-limit') return 'Достигнут предел раундов.';
+  if ((view.sides?.length ?? 0) > 2) return 'Бой завершён.';
   if (view.viewerSideKnown === false)
     return 'Победившая сторона определена; принадлежность вашей компании неизвестна.';
   return view.outcome?.winnerSideId === view.controlledSideId
@@ -66,32 +70,30 @@ function outcomeDescription(view: BattlePresentationView) {
       : 'В вашем отряде не осталось бойцов в строю.';
 }
 
-function outcomeSideIds(view: BattlePresentationView): (string | undefined)[] {
-  if (view.viewerSideKnown === false) return (view.sides ?? []).map((side) => side.id);
-  return [
-    view.controlledSideId,
-    (view.sides ?? []).find((side) => side.id !== view.controlledSideId)?.id,
+function outcomeSideIds(view: BattlePresentationView): string[] {
+  const sides = [
+    ...new Set([
+      ...(view.sides ?? []).map((side) => side.id),
+      ...view.units.map((unit) => unit.sideId),
+    ]),
   ];
+  return sides.length > 2 || view.viewerSideKnown === false
+    ? sides
+    : [view.controlledSideId, ...sides.filter((id) => id !== view.controlledSideId)];
 }
 
-function OutcomeSide({
-  sideId,
-  view,
-}: {
-  sideId: string | undefined;
-  view: BattlePresentationView;
-}) {
+function OutcomeSide({ sideId, view }: { sideId: string; view: BattlePresentationView }) {
   const units = view.units.filter((unit) => unit.sideId === sideId);
   const label =
-    view.viewerSideKnown === false
-      ? 'Сторона'
+    outcomeSideIds(view).length > 2 || view.viewerSideKnown === false
+      ? battleSideLabel(view, sideId)
       : sideId === view.controlledSideId
         ? view.otherCompanyUnitIds?.length
           ? 'Ваш отряд и союзники'
           : 'Ваш отряд'
         : 'Противник';
   return (
-    <div>
+    <div data-side-id={sideId}>
       <strong>{label}</strong>
       <span>
         В строю <b>{units.filter((unit) => unit.status === 'active').length}</b>

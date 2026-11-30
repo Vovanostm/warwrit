@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import * as combat from '@warwrit/game-core';
 import {
   PLAYGROUND_CONTENT_REVISION,
+  PLAYGROUND_MULTISIDE_CONTENT_REVISION,
   type EncounterCommandDto,
   type EncounterCommandResponse,
 } from '@warwrit/protocol';
@@ -27,7 +28,7 @@ export interface EncounterStoredRow {
   readonly world_id?: string;
   readonly id: string;
   readonly schema_version: number;
-  readonly setup: combat.BattleSetup | combat.BattleSetupV2;
+  readonly setup: combat.BattleSetup | combat.BattleSetupV2 | combat.BattleSetupV3;
   readonly state: combat.BattleState;
   readonly revision: number;
   readonly status: 'active' | 'resolved';
@@ -35,6 +36,17 @@ export interface EncounterStoredRow {
   readonly activation_epoch: number;
   readonly deadline_at: Date | null;
   readonly ai_wake_at: Date | null;
+}
+
+function replayForEncounter(
+  setup: EncounterStoredRow['setup'],
+  commands: readonly combat.CombatCommand[],
+): combat.VersionedCombatReplay {
+  if (setup.schemaVersion === combat.COMBAT_V3_SCHEMA_VERSION)
+    return { schemaVersion: combat.COMBAT_V3_SCHEMA_VERSION, setup, commands };
+  if (setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION)
+    return { schemaVersion: combat.COMBAT_V2_SCHEMA_VERSION, setup, commands };
+  return { schemaVersion: combat.COMBAT_SCHEMA_VERSION, setup, commands };
 }
 
 interface ParticipantRow {
@@ -109,8 +121,13 @@ export async function readVerifiedEncounterEvents(
   try {
     if (
       sandbox &&
-      (encounter.setup.schemaVersion !== 2 ||
-        encounter.setup.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+      (!(
+        (encounter.setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION &&
+          encounter.setup.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID) ||
+        (encounter.setup.schemaVersion === combat.COMBAT_V3_SCHEMA_VERSION &&
+          encounter.setup.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID)
+      ) ||
+        encounter.schema_version !== encounter.setup.schemaVersion ||
         encounter.deadline_at !== null ||
         encounter.ai_wake_at !== null)
     )
@@ -161,18 +178,10 @@ export async function readVerifiedEncounterEvents(
       commandResult.rows.some(({ revision }, index) => revision !== index + 1)
     )
       return false;
-    const replay: combat.VersionedCombatReplay =
-      encounter.setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION
-        ? {
-            schemaVersion: combat.COMBAT_V2_SCHEMA_VERSION,
-            setup: encounter.setup,
-            commands: commandResult.rows.map(({ command }) => command),
-          }
-        : {
-            schemaVersion: combat.COMBAT_SCHEMA_VERSION,
-            setup: encounter.setup,
-            commands: commandResult.rows.map(({ command }) => command),
-          };
+    const replay = replayForEncounter(
+      encounter.setup,
+      commandResult.rows.map(({ command }) => command),
+    );
     const grantsResult = await sql<ParticipantRow & { readonly account_id: string }>`
       select account_id, side_id, unit_ids, admission_source
       from encounter_participants where encounter_id = ${encounter.id}
@@ -206,11 +215,7 @@ export async function readVerifiedEncounterEvents(
       from encounter_activation_policies where encounter_id = ${encounter.id}
     `.execute(executor);
     const policies = new Map(policiesResult.rows.map((policy) => [policy.activation_id, policy]));
-    let sourceReplayState = combat.replayCombat(
-      encounter.setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION
-        ? { schemaVersion: combat.COMBAT_V2_SCHEMA_VERSION, setup: encounter.setup, commands: [] }
-        : { schemaVersion: combat.COMBAT_SCHEMA_VERSION, setup: encounter.setup, commands: [] },
-    ).state;
+    let sourceReplayState = combat.replayCombat(replayForEncounter(encounter.setup, [])).state;
     const accountedUnits = new Set<string>();
     const expectedParticipantSource = fixtureEncounter ? 'fixture' : 'company_binding';
     const expectedControllerSource = fixtureEncounter ? 'fixture' : 'world_hostile';
@@ -492,7 +497,8 @@ function chooseEncounterAi(
   doctrine: combat.AiDoctrine,
 ): combat.CombatCommand {
   return state.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    state.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID
     ? combat.chooseTacticalCombatCommand(state)
     : combat.chooseAiCommand(state, doctrine);
 }
@@ -929,7 +935,7 @@ export async function executeEncounterCommand(
         join encounters as encounter on encounter.sandbox_id = sandbox.id
         where encounter.id = ${dto.encounterId}::uuid and sandbox.owner_id = ${accountId}
         and sandbox.status = 'active' and sandbox.expires_at > now()
-        and sandbox.scenario->>'contentRevision' = ${PLAYGROUND_CONTENT_REVISION}
+        and sandbox.scenario->>'contentRevision' in (${PLAYGROUND_CONTENT_REVISION}, ${PLAYGROUND_MULTISIDE_CONTENT_REVISION})
         for update of sandbox`.execute(transaction);
       if (owned.rows.length !== 1) return rejected('NOT_FOUND');
     }
@@ -1052,7 +1058,8 @@ export async function executeEncounterCommand(
     if (
       dto.version === 2 &&
       state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID
+      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
+      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID
     )
       return rejected('INVALID_COMMAND');
     const command =

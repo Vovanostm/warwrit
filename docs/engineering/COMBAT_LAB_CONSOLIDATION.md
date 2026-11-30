@@ -22,6 +22,77 @@ CI is advisory; no reruns or unrelated formatting changes. Reuse the unchanged
 33 integration-mode and67 focused checks plus native journey/build evidence below;
 repeat game tests NOT_RUN for this documentation-only integration amendment.
 
+## Painted campaign editor integration — 2026-11-30
+
+An authenticated developer opens `/dev/playground/combat` and selects the
+existing three-side example or assembles the same formation in the editor. The
+example has four parties and twelve fighters per side, with two parties of six
+on one side. Manual sandbox control follows the active fighter. The designer can edit party membership and positions,
+choose an illustrated battlefield, validate, save, and reopen the scenario.
+The illustrated gates supply the outer sides' retreat cells when the map is
+applied. The third side keeps its authored retreat area.
+An invalid setup reports the reason and keeps the draft available for
+correction. Scenario JSON can be exported and imported into a fresh draft.
+Saved fields retain terrain, scenery and exits through that round trip.
+
+Start creates an isolated encounter from the validated draft. The painted
+battle interface shows all three sides on the field and in initiative, with
+party control explicit and the illustrated fighter artwork retained. Reopening
+the sandbox resumes the encounter from its saved revision. The same server
+executor owns commands, receipts and replay. Existing binary configs and
+released replays retain their versioned readers. Ordinary campaign admission
+and hunt, quest and economy consequences retain their existing owners.
+
+Try the three-side example, select a field from the atlas, validate and save it,
+reopen it, export and import it, then start the imported draft. Check twelve
+fighters per side, all exits, the normal painted controls, and a command or AI
+step followed by reload. The source for the compatible engine and editor is
+`1dfa0c96`; the painted integration starts at `ea667bb2`.
+
+The editor is PUBLISHED in [PR 451](https://github.com/Vovanostm/warwrit/pull/451)
+above the campaign integration. The original browser checkpoint was `79ead806`.
+Game-core, protocol, web and server
+typechecks passed. Focused tests passed across 27 files (265 engine, server and
+web cases plus the two updated painted-vitals geometry cases).
+
+PostgreSQL passed 27 ordinary encounter cases and all nine sandbox cases on
+separately migrated throwaway databases. The 36-fighter case preserved four
+parties, three retreat areas, named gates, terrain and an illustrated obstacle.
+It also verified v6 command previews, owner isolation, 130 accepted commands,
+an exact retry and matching replay. The existing two-side case still exercises
+blocked-move refusal and the one-AP move plus three-AP bow shot.
+
+In Chrome at 1440 × 900, an allowlisted designer opened the 36-fighter preset,
+applied «Брёвна через топь» from the atlas, saved and validated. The scenario
+export, export after reopening the imported draft, and export after rejecting
+malformed JSON match byte for byte. The scenario retained 12 fighters per side,
+four parties, 165 tiles, three illustrated obstacles and retreat areas of
+2, 11 and 2 cells. Both «Мостки перевозчика» and «Тропа в камышах» appeared
+on the painted field beside the three distinguishable sides and fighter art.
+
+The editor's map grid now shows the full coordinates and a side number for
+each occupied cell. Accessible cell names include each fighter and side ID.
+The corrected grid was checked in Chrome at the same viewport. Five focused
+setup cases and the web typecheck passed again after this fix. The browser
+stand and its disposable database were stopped. Local captures are
+`output/multiside-hud-overview.png` and `output/multiside-grid-after-patch.png`.
+Capacity and frame time are NOT_MEASURED.
+
+### Readable party, gate and initiative labels
+
+In the three-side battle, the active fighter's card names the side and numbers
+the party in its authored order. A gate shows which sides can retreat through
+it under the saved setup. If no side can use a named landmark as a retreat
+cell, the field shows its name alone. Scenario JSON and the technical editor
+retain the exact identities. When the initiative queue overflows, the round
+marker shows which turns are visible and the total. The range follows both
+scroll buttons and disappears when all turns fit.
+
+The focused HUD tests checked the actor label, a gate whose saved owner
+differs from its flank, an unused gate, and a mounted queue with 36 and 10
+entries. The web typecheck passed. A new live browser capture was NOT_RUN.
+The earlier native saved-scenario and field captures above are retained.
+
 ## Developer journey
 
 An authenticated allowlisted developer enters `/dev/playground/combat`, creates
