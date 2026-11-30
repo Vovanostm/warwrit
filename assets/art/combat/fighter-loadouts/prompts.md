@@ -397,3 +397,166 @@ aimed-shot draw and release, and rally. Each fall sheet was generated with two
 poses; the pack uses the second, settled side-prone pose. The prompts keep the
 full fighter and weapon in frame, with transparent backgrounds and no injury.
 The rows above identify the generated sheets used for packing.
+
+
+## W02 raider source prompts
+
+## Strides — ImageGen `exec-1b996006-302d-4e60-8683-85e6c200af89`
+
+Use case: stylized-concept. Asset type: transparent 2D action sprite sheet for Warwrit W02, the bald axe-and-shield fighter. Input images: Image 1 and Image 2 are the exact existing W02 action-frame identity, costume, round shield and single hand axe; copy their character identity, equipment, facing, rendering and source pixel scale. Image 3 is the same W02 bald fighter's canonical full-body equipment and face reference. Image 4 is the current restrained graphic-novel rendering reference only. Primary request: create exactly two distinct full-body movement poses in one transparent sprite sheet with exactly 2 equal columns and 1 row, no drawn cell lines. Subject: the same stocky but naturally proportioned bald adult man with a stern face, ochre/gold diamond-quilted sleeveless coat over off-white sleeves, dark trousers, brown belt and hanging straps, wrapped lower legs and worn boots. In EVERY pose he keeps the same round worn wood-and-iron shield on his left forearm and the same compact single-bladed hand axe in his right hand. The shield has plain boards, a dull iron boss and rim, no symbol. The axe has one compact iron blade and a short wooden haft. Never add or remove equipment. View/style: match the existing W02 frames' elevated front three-quarter camera facing screen-right, matte ink and wash rendering, irregular dark contours, upper-left light, muted ochre, umber and charcoal. Keep W02 adult proportions and same head, hand, boot and equipment pixel scale as the references; standing body height is 440 source pixels. Composition: exactly two individual complete cutouts centered in equal square cells, clear transparent gutters; each includes head, both boots, entire shield and complete axe well inside its own cell. Both face and travel screen-right. No ground or cast shadow. Pose order, left to right: 1) W02-raider-stride-a: one purposeful short advancing step with the lead leg forward; shield held between torso and opponent, axe low beside the rear hip, full axe visible. 2) W02-raider-stride-b: a visibly alternating next step, opposite leg now forward; shield remains ready, axe hand counterbalances slightly back, full axe visible. Make leg positions distinct enough to read as consecutive gait phases, both boots clearly visible. Constraints: keep both shield and axe fully visible in both frames; no dropped equipment, extra weapon, enemy, terrain, text, labels, borders, floor, motion lines, blood or watermark.
+
+## Six actions — initial ImageGen `exec-aca95da0-2d58-411e-b853-af919d5eb67e`; accepted pose correction `exec-267ab3dc-e514-4ebb-a3aa-0f4ffa48b816`
+
+Initial generation prompt: Use case: stylized-concept. Asset type: transparent 2D W02 action sprite sheet for Warwrit. Input images: Images 1 and 2 are exact existing W02 axe-and-shield animation frames. Image 3 is the same bald W02 fighter's canonical full-body portrait. Image 4 is the current Warwrit restrained graphic-novel rendering reference. Preserve one consistent character identity, ochre quilt coat, white sleeves, dark trousers, round plain wooden shield with iron boss, compact one-handed hand axe and camera from Images 1-3. Primary request: six distinct full-body W02 action poses arranged in an exact 3-column by 2-row equal-cell grid with genuinely transparent alpha. No cell lines. Subject: same bald stocky adult man with sober focused face, ochre diamond-quilted padded coat, off-white sleeves, leather belt and hanging straps, dark worn trousers, wrapped greaves and boots. Every cell must visibly include the complete same round wood-and-iron shield on his left arm and the same single-bladed compact axe in his right hand. Preserve exact equipment design; no shield or axe may be dropped, hidden behind the body or replaced. View and style: same elevated front three-quarter fighting camera facing screen-right as the existing W02 frames, irregular ink contours, matte restrained washes and upper-left light. Keep adult anatomy and character scale consistent across all six cells; top of bald head to lowest boot should be about 440 source pixels, excluding weapons. Composition: exact 3 columns and 2 rows, six individual cutouts centered in equal square cells; full head, both boots, entire shield and axe with clear transparent gutters on all sides. No ground, no cast shadow. Pose order left-to-right, top-to-bottom: 1) W02-raider-guard: firm shield-forward guard covering the chest, axe held low beside the shield with full blade visible. 2) W02-raider-hit: recoils from a blow to the shield-side shoulder/upper torso; shield jolts outward, axe remains held low and fully visible; no wounds. 3) W02-raider-evade: a quick compact sidestep to screen-left, torso slips away, shield stays between him and the unseen opponent, axe drawn back and visible. 4) W02-raider-armor-pressure-windup: dedicated attack preparation distinct from the existing ordinary overhead windup: crouch behind the forward shield, tuck the axe near the rear hip, then draw it compactly back beside the shoulder for a short armor-breaking strike. 5) W02-raider-armor-pressure-strike: dedicated short powerful downward diagonal chop around the shield rim at an implied armor gap; full axe blade visible, shield still raised. This must differ clearly from the existing ordinary forward horizontal strike in Image 2; do not copy Image 2's pose. 6) W02-raider-rally: regains stance after exertion, shield lifts protectively and the axe returns beside the hip, both items visible. Constraints: same bald W02 identity, hands on the correct weapons, shield left and axe right in all cells; poses read distinctly at small game scale. No enemy, extra limbs/weapons, swapped hands, text, labels, border, floor, motion marks, blood or watermark.
+
+Correction prompt: Use case: precise-object-edit. Asset type: transparent W02 fantasy animation sheet. Input image: Image 1 is the edit target, six W02 sprites in a 3-column by 2-row sheet. Image 2 is the existing standard axe pose, included only to help make one pose different. Primary request: change only the bottom-left figure to a compact low ready pose, clearly different from the standard high axe pose in Image 2. Pose: bend the knees and tuck the shoulders behind the round shield held forward. Hold the same short-handled axe low beside the rear hip, elbow close to the body, full single blade visible and angled back. Keep the axe below shoulder level. The shield and axe are both held normally, with no contact or damage. Preserve all other five figures, exact layout and positions, canvas dimensions, transparent background, identity, costume, equipment and lighting from Image 1. Constraints: same bald adult fighter, ochre quilt coat, pale sleeves, same plain round wood-and-iron shield on left arm and same compact axe in right hand. Do not change any other pixel region if possible. No other figure, no enemy, no injury, no impact, no effect, no text, no border, no floor.
+
+## Fall — ImageGen `exec-0f3e9544-aee2-47e2-a391-1bb6ebd98da7`
+
+Use case: stylized-concept. Asset type: one wide transparent full-body fall cutout for Warwrit W02, bald axe-and-shield fighter. Input images: Images 1 and 2 are the exact existing W02 action poses and determine identity, ochre quilt coat, off-white sleeves, round wood-and-iron shield, single compact hand axe, camera, and source scale. Image 3 is the current graphic-novel rendering reference only. Primary request: depict exactly one settled horizontal fall pose of the same W02 fighter, fully grounded after defeat. Subject: same bald stocky adult warrior with stern face, ochre diamond-quilted padded coat over off-white sleeves, dark trousers, belt and hanging straps, wrapped greaves and worn boots. Preserve exact existing equipment: same plain round wooden shield with dull iron rim and boss on his left forearm; same short haft, single-bladed hand axe in his right hand. Both shield and axe stay clearly visible and intact. Pose: lying on his side/back in a stable horizontal downed position, head to screen-left, boots to screen-right, torso and hips flat against the implied ground, legs naturally bent. Shield is settled across the upper torso with its plain face readable. The right hand still holds the axe beside the hip or chest, axe head fully visible and safely angled away from his body. The pose is clearly grounded and defeated, not seated, kneeling or mid-fall. View/style: match the existing W02 three-quarter action frames and the restrained Warwrit ink-and-wash look, muted ochre/umber/charcoal, upper-left light, credible adult anatomy. No redesign of face, clothing or equipment. Composition: one complete figure centered on a wide landscape canvas, with clear transparent margins around head, shield, axe, hands and both boots; no cropping. Same relative pixel size of head, shield, axe and boots as the existing W02 frames. The canonical standing height measured from head to boot sole is 440 source pixels; lying pose retains that same physical scale even though the canvas is wide. Constraints: true transparent alpha only, no background, ground plane, floor, painted shadow, scenery, enemy, extra weapons, text, label, cell, border or watermark.
+
+
+## W03 great-weapon ImageGen prompts
+
+All selected assets were generated with built-in ImageGen and `transparent_background: true`. Each is a separate output. Reference paths below are repository-relative to the assigned worktree.
+
+## W03-great-weapon-guard
+
+- Output ID: `exec-f7eb1074-d094-460b-9153-571b4604934a`
+- References: `assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png` (identity/body/weapon); `assets/art/combat/fighter-loadouts/frames/W03-great-weapon-strike.webp` (approved W03 action style and axe); `assets/art/styles/references/graphic-novel/character.png` (style guidance).
+- Prompt:
+
+> Use case: stylized-concept. One isolated transparent full-body W03 battle sprite: guard.
+> Image 1 is the exact W03 identity/body/weapon reference; preserve this dark-tousled short-haired, dark-bearded adult man, his brown-grey diamond-quilted long tunic with pale worn edging, leather belt, dark trousers and wrapped brown boots, and his exact two-handed long-hafted great axe with one broad curved iron blade. Image 2 confirms this same W03 character, axe design, battle projection and rendering; do not copy the attack pose. Image 3 guides restrained graphic-novel ink-and-wash only.
+> Pose: a practical defensive guard against an incoming attack, feet firmly planted and knees flexed, torso angled toward screen-right; both hands grip the great axe and hold its long haft diagonally across the torso, axe blade clearly visible forward-right as a defensive barrier. Strong unmistakable guard silhouette, no attack motion.
+> Match W03's slightly elevated front three-quarter game view facing screen-right, upper-left light, body stature and head size from Images 1–2. Keep both boots planted on one bottom baseline. One centered complete figure, full axe and boots visible, generous transparent margins; no clipping.
+> Genuine alpha outside the figure. No background, floor, cast shadow, halo, text, border, second figure, shield, hammer, blood or effects.
+
+## W03-great-weapon-hit
+
+- Output ID: `exec-df9e4f5b-8f2d-4ea7-9863-730f92f98f8e`
+- References: same three W03 sprite, W03 strike, and graphic-novel character paths as guard.
+- Prompt:
+
+> Use case: stylized-concept. One isolated transparent full-body W03 battle sprite: hit reaction.
+> Image 1 is the canonical W03 identity and great-axe reference: short tousled dark hair, dark beard, brown-grey diamond-quilted long coat with pale worn edging, belt, dark trousers, wrapped brown boots, two-handed long-hafted great axe with one broad curved iron blade. Image 2 confirms this same fighter/equipment and the approved battle rendering. Image 3 guides restrained graphic-novel style only.
+> Pose: he has just taken a blow and recoils sharply backward, chest and shoulders twisting away, knees flexing under the weight, face tense; both hands still hold the heavy axe but the haft drops outward and down, axe head remains clearly visible, no attack. Strong separated silhouette, easy to read as hit rather than evade.
+> Match the slightly elevated front three-quarter W03 game view facing screen-right, soft upper-left light, same body stature/head size as Images 1–2. Keep the boots grounded near the same shared bottom baseline. One complete centered sprite, no clipping, transparent margin.
+> True alpha outside figure. No attacker, blood, wound, impact spark, floor, cast shadow, scenery, text, shield, hammer or extra equipment.
+
+## W03-great-weapon-stride-a
+
+- Output ID: `exec-fb6550b9-c53e-43f8-87c3-1dc758cad61c`
+- References: same three W03 sprite, W03 strike, and graphic-novel character paths as guard.
+- Prompt:
+
+> Use case: stylized-concept. One isolated transparent full-body W03 battle sprite: stride-a, a long forward step.
+> Image 1 is the canonical W03 identity/equipment reference: dark tousled short hair, dark beard, brown-grey diamond-quilted long tunic with pale worn edging, belt, dark trousers and wrapped brown boots; exact two-handed long-hafted great axe with one broad curved iron blade. Image 2 confirms W03's weapon, camera and proportions. Image 3 guides ink-and-wash style only.
+> Pose: move deliberately toward screen-right in a long stride. Front boot planted well forward, rear leg extended behind, torso leans slightly into travel. Carry the heavy great axe low with both hands spaced along the haft, blade fully visible and trailing behind. Legs clearly separated; this is forward locomotion, not a lunge or attack.
+> Match slightly elevated front three-quarter view facing screen-right, soft upper-left light and W03's same body stature/head size. Both boots fully shown on the common bottom contact baseline. One centered full-body figure with complete axe and clear transparent margins.
+> Genuine alpha, no floor/shadow/scenery, no text, no shield, hammer, extra weapon, another figure or motion effects.
+
+## W03-great-weapon-stride-b
+
+- Output ID: `exec-e4a1e0ea-b9a2-4005-81db-19973869e1ee`
+- References: same three W03 sprite, W03 strike, and graphic-novel character paths as guard.
+- Prompt:
+
+> Use case: stylized-concept. One isolated transparent full-body W03 battle sprite: stride-b, the passing phase of a walk.
+> Image 1 gives exact W03 face, clothes, body and great axe: same dark-haired short-bearded man, brown-grey diamond-quilted tunic, belt, dark trousers, wrapped brown boots, two-handed long-hafted axe with one broad curved blade. Image 2 confirms the W03 action art and weapon. Image 3 guides style only.
+> Pose: walking toward screen-right in a compact passing step. Torso remains upright, legs close as the rear boot passes beside the planted lead boot, knees softly bent; make both boots distinct and readable. Hold the heavy axe low with both hands, blade intact and visible, using a natural counterbalance. This is clearly the mid-step between strides, not a static guard or attack.
+> Fixed slightly elevated front three-quarter game view facing screen-right, upper-left light. Keep W03's head size and standing scale consistent, boots on the same ground baseline. One full isolated figure, generous transparent margins and no clipping.
+> True alpha, no ground plane/shadow, scenery, effects, text, shield, hammer, extra weapon or another figure.
+
+## W03-great-weapon-evade
+
+- Output ID: `exec-1fb84241-58c0-45cd-abf8-94b91af45570`
+- References: same three W03 sprite, W03 strike, and graphic-novel character paths as guard.
+- Prompt:
+
+> Use case: stylized-concept. One isolated transparent full-body W03 battle sprite: evade.
+> Image 1 is the exact W03 fighter and his two-handed broad-curved great axe; Image 2 confirms his current battle art and weapon; Image 3 guides the restrained graphic-novel ink-and-wash finish only. Preserve the man's tousled dark hair, short dark beard, brown-grey diamond-quilted long tunic, belt, trousers and wrapped boots. Do not put him in armor or a helmet.
+> Pose: a decisive low evasive side-step away from an incoming blow. He shifts weight sharply toward screen-left, torso leans away, one knee deeply bent and the other leg extended for balance; both hands keep the heavy great axe close across the body, blade clearly visible. This is a lateral dodge, not a walking stride or guard.
+> Match W03's slightly elevated front three-quarter game view facing screen-right, upper-left light, head size and standing body scale. Keep full body and entire axe inside, boots grounded on the common baseline, clear transparent margins.
+> Genuine alpha, no attacker, impact effect, blood, floor, shadow, scenery, text, shield, hammer, extra gear or second figure.
+
+## W03-great-weapon-fall
+
+- Output ID: `exec-ba2251b2-f926-4c24-99e0-3fa3c3e68744`
+- References: same three W03 sprite, W03 strike, and graphic-novel character paths as guard.
+- Prompt:
+
+> Use case: stylized-concept. One isolated transparent wide full-body W03 battle sprite: fall.
+> Image 1 is the exact W03 identity and two-handed great axe. Preserve his short tousled dark hair, short dark beard, brown-grey diamond-quilted long tunic with pale worn edging, belt, dark trousers, wrapped boots, and long axe haft with one broad curved iron blade. Image 2 confirms the W03 weapon and battle rendering; Image 3 guides graphic-novel style only.
+> Pose: a completed fall, fully settled on his side and lying low, body stretched almost horizontal across the canvas, head, shoulders, hips and legs resting on the ground with a natural slight bend. He is not propping himself up, crawling, kneeling or getting up. One arm lies down beside him; his same great axe rests on the ground beside that hand, fully visible, broad blade and full haft separated enough to read. The pose must read immediately as downed.
+> Match W03's slightly elevated front three-quarter projection facing screen-right, upper-left light, face and body proportions from the references. Use a wide low composition with substantial empty margin around the entire horizontal body and axe, no clipping.
+> Genuine alpha around figure and weapon. No floor plane, ground shadow, scenery, attacker, injury, blood, effects, text, extra gear or other character.
+
+## W03-great-weapon-rally
+
+- Output ID: `exec-d182917b-5fef-4d13-98fd-1f8fac8597c1` (selected; replaces `exec-7d86ce6c-1e5e-4f18-9515-dae6bf9d14ea`)
+- References: `assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png` (exact fighter/proportions/weapon); `assets/art/combat/fighter-loadouts/frames/W03-great-weapon-strike.webp` (approved W03 rendering/camera/weapon).
+- Prompt:
+
+> Use case: stylized-concept. Generate one new transparent full-body W03 game sprite: RALLY.
+> Reference Image 1 is the exact fighter, face, body proportions and weapon: short dark tousled hair, dark beard, brown-grey diamond-quilted long tunic with pale worn edging, belt, dark trousers, wrapped boots, and his two-handed long-handled great axe with one broad curved iron blade. Image 2 is the approved rendering/camera/weapon reference for W03; do not reuse its pose.
+> Pose: he stands fully upright and steady on both planted boots, holding the long axe down at his side in one hand. His free arm rises high and outward with an open palm to signal an ally to rally or advance. Keep the raised hand visually clear of his hair; keep the axe head and full haft visible.
+> Match the short, broad adult body proportions and exact apparent head size of Image 1. Keep head-to-boot stature in the same proportion as the reference; do not elongate the legs or slim the torso. Preserve the raised three-quarter view facing screen-right and upper-left light. Square transparent canvas; center the complete figure with clear margin above the raised hand and below both boots, no cropping.
+> Restrained mature ink-and-wash battle art, matching W03's muted brown quilted clothes and dark irregular contours. Genuine transparent alpha everywhere outside the figure. No landscape, background tint, gradient, floor, cast shadow, text, extra figure, shield, hammer or effects.
+
+## W03-great-weapon-armor-pressure-windup
+
+- Output ID: `exec-13533539-3188-43a4-ba0d-6c4a7f04e4a1` (selected; replaces top-tight `exec-6d4c5486-bc4f-41a3-b32b-3d1b77caefa1`)
+- References: `assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png` (exact W03 identity/equipment); `assets/art/combat/fighter-loadouts/frames/W03-great-weapon-windup.webp` (ordinary windup contrast); `assets/art/combat/fighter-loadouts/frames/W03-great-weapon-strike.webp` (ordinary strike contrast).
+- Prompt:
+
+> Use case: stylized-concept. One isolated transparent full-body W03 action sprite: armor-pressure special windup.
+> Image 1 is the exact W03 man and weapon: dark tousled short hair, short dark beard, brown-grey diamond-quilted long tunic with pale worn edging, belt, dark trousers, wrapped boots; his weapon is a two-handed long-handled great axe with one broad curved iron blade. Images 2 and 3 are his approved ordinary windup and strike—this special setup must look clearly different.
+> Pose: prepare a special crushing armor-pressure blow. Sink into a wide, low, braced stance; coil the torso and raise the broad axe blade nearly vertically above and behind the head. Both hands are widely spaced high on the haft, ready to drive the head straight down. Show the whole axe and every finger; blade must not overlap or hide his face. This overhead load differs from the ordinary diagonal shoulder windup in Image 2.
+> Match W03's original face, short broad body proportions, head size, camera facing screen-right, upper-left light and ground-plane projection. Keep both boots grounded at the same contact baseline. Full-body isolated sprite, square transparent composition, scale the figure slightly smaller so there is at least 6% empty transparent margin above the axe head, and generous margins around all sides. Do not crop anything.
+> True alpha transparency outside the figure; no backdrop or gradient, no floor/shadow, text, extra figure, shield, hammer, blood or effects.
+
+## W03-great-weapon-armor-pressure-strike
+
+- Output ID: `exec-b731cb4c-89af-4a6e-b23e-377df2646ed7`
+- References: same three W03 sprite, W03 strike, and graphic-novel character paths as guard.
+- Prompt:
+
+> Use case: stylized-concept. One isolated transparent full-body W03 action sprite: armor-pressure special strike.
+> Image 1 is the exact W03 identity/equipment reference: the same dark-haired, short-bearded man in a brown-grey diamond-quilted tunic, belt, trousers and wrapped boots with a two-handed broad-curved great axe. Image 2 is his ordinary diagonal chop; this special strike must be visibly different. Image 3 guides the restrained graphic-novel finish only.
+> Pose: deliver the armor-pressure technique as a heavy nearly vertical overhead blow. The fighter drives the axe straight down in front of him with both hands far apart on the haft, knees deeply bent and feet planted wide, hips and torso folded forward over the descending weapon. The broad blade is fully visible low near the ground, just completing its downward path. This must read as a crushing vertical chop, not the ordinary diagonal swing in Image 2.
+> Match W03's slightly elevated front three-quarter projection facing screen-right, upper-left light, exact unarmored quilted identity and body stature. Show the entire figure, axe and grounded boots on a common baseline; centered with generous clear margins and no clipping.
+> Genuine alpha outside. No target, collision marks, effects, blood, floor plane, cast shadow, scenery, text, shield, hammer, extra gear or other figure.
+
+
+## W04 spear pose batch
+
+Generated as nine separate ImageGen cutouts with transparent backgrounds after
+discarding a 3×3 sheet trial that retained a painted field. The selected source
+illustration is `assets/art/combat/ink-roster-2026-10-27/spear-veteran.png`;
+`assets/art/combat/fighter-loadouts/sources/spearmen.webp` and the existing
+`W04-spear-windup/strike/recover` frames confirm the current W04 styling and
+camera. The veteran is the mature grey-haired, grey-moustached man in a slate
+quilted coat and ragged cream shoulder scarf with one long wooden spear and a
+plain leaf-point iron head.
+
+Each prompt requests one isolated full-body frame, the same veteran and spear,
+muted hand-inked Warwrit washes, elevated three-quarter camera facing right,
+upper-left light, matching standing body stature, full weapon and boots inside
+the frame, true alpha outside the subject, and no background, haze, floor,
+shadow, extra objects, text, labels or effects. `bodyHeight` is 1041 source px,
+matching the source illustration's upright figure height.
+
+| Runtime frame | Pose-specific prompt | ImageGen output ID |
+| --- | --- | --- |
+| `W04-spear-stride-a` | Deliberate forward walking step, front boot planted ahead and rear boot trailing, upright balance; spear held diagonally low and close with both hands. | `exec-bc46ba6e-68e1-482e-b0ec-4cbec031e363.png` |
+| `W04-spear-stride-b` | Opposite phase of the deliberate walk, passing step with feet near each other and opposite leg forward; same carried spear angle, not a run or lunge. | `exec-32302590-8ecb-4b9a-b633-944214220fb6.png` |
+| `W04-spear-fall` | Fully fallen on his side, horizontal compact silhouette, head right and bent legs left, eyes closed and relaxed hands; same full spear lies diagonally alongside the body. | `exec-2c502cf8-73ec-41ee-8006-bb423c41c9f0.png` |
+| `W04-spear-guard` | Braced defensive stance with bent knees and feet staggered; both hands hold the spear horizontally across the upper chest, point right and face visible above shaft. | `exec-276d55be-d8b9-478b-a1f8-e44b91bad5c7.png` |
+| `W04-spear-hit` | Backward recoil without attacker or wound; upper body rocked back, both hands retain spear grip and boots remain braced. | `exec-e7fb34ea-208a-40ee-a3af-2145bfed57a9.png` |
+| `W04-spear-evade` | Low lateral slip with hips and shoulders shifted sideways, one boot planted and the other stepping across; both hands control the diagonal spear. | `exec-cd8a8326-57ea-4dea-bb2b-acfbde6e1ec9.png` |
+| `W04-spear-reach-thrust-windup` | Technique preparation before a long thrust: compact deep coil, hips lowered, torso turned, elbows bent, widely separated hands draw the almost-horizontal spear back across the waist, point still aimed right. | `exec-22a965f7-c767-4e21-9d8c-13aea4423ae5.png` |
+| `W04-spear-reach-thrust-strike` | Full long-range extension distinct from the ordinary strike: very long low lunge, front knee deeply bent and rear leg straight; arms extended with spear thrust at chest height, complete shaft inside frame. | `exec-76c08028-4ffc-44e7-bca2-87e5b222db8d.png` |
+| `W04-spear-rally` | Upright urgent call with mouth open; free hand raised toward an ally and other hand holds the complete spear near-vertical at his side. | `exec-176a8132-b940-4a62-afc6-fa860b057f50.png` |
+
+Original generated PNGs remain in `/Users/vovanostm/.codex/generated_images/01a22950-0519-77b2-834e-424471d7b335/` under the matching output IDs. Selected copies are in `sources/` beside `w04-spear-draft.json` for packer review.

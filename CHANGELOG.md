@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W02, W03 and W04 now have dedicated strides, falls, reactions, defensive poses, rallies and their missing technique phases. The 27 drawings complete the current 336-frame source set. [Player path and checks](docs/wiki/battlefield-test-maps.md). LOCAL.
+
 - 2026-11-30 — Fixed: the painted HUD names parties and gate owners in Russian
   and shows the visible turn range when initiative overflows. [Battle HUD](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#readable-party-gate-and-initiative-labels). PUBLISHED (PR451).
 

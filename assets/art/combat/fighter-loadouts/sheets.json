@@ -447,5 +447,74 @@
   },
   "W07-great-weapon-rally-revised.webp": {
     "W07-great-weapon-rally": [[0, 0, 1254, 1254], [641, 1237], 1165]
+  },
+  "w02-raider-actions.png": {
+    "W02-raider-guard": [[0, 0, 512, 512], [262, 491], 470],
+    "W02-raider-hit": [[512, 0, 970, 512], [784, 492], 470],
+    "W02-raider-evade": [[970, 0, 1536, 512], [1287, 489], 470],
+    "W02-raider-armor-pressure-windup": [[0, 512, 512, 1024], [259, 1009], 470],
+    "W02-raider-armor-pressure-strike": [[512, 512, 1024, 1024], [735, 1011], 470],
+    "W02-raider-rally": [[1024, 512, 1536, 1024], [1264, 1011], 470]
+  },
+  "w02-raider-strides.png": {
+    "W02-raider-stride-a": [[0, 0, 887, 887], [476, 864], 827],
+    "W02-raider-stride-b": [[887, 0, 1774, 887], [1347, 866], 827]
+  },
+  "w02-raider-fall.png": {
+    "W02-raider-fall": [[0, 0, 1842, 854], [1009, 794], 960]
+  },
+  "W03-great-weapon-guard.png": {
+    "W03-great-weapon-guard": [[0, 0, 1199, 1312], [508, 1272], 1213]
+  },
+  "W03-great-weapon-hit.png": {
+    "W03-great-weapon-hit": [[0, 0, 1240, 1268], [473, 1250], 1219]
+  },
+  "W03-great-weapon-stride-a.png": {
+    "W03-great-weapon-stride-a": [[0, 0, 1536, 1024], [823, 1010], 994]
+  },
+  "W03-great-weapon-stride-b.png": {
+    "W03-great-weapon-stride-b": [[0, 0, 1199, 1312], [490, 1248], 1190]
+  },
+  "W03-great-weapon-evade.png": {
+    "W03-great-weapon-evade": [[0, 0, 1254, 1254], [645, 1167], 1171]
+  },
+  "W03-great-weapon-fall.png": {
+    "W03-great-weapon-fall": [[0, 0, 2172, 724], [1086, 662], 1171]
+  },
+  "W03-great-weapon-rally.png": {
+    "W03-great-weapon-rally": [[0, 0, 1254, 1254], [633, 1234], 1189]
+  },
+  "W03-great-weapon-armor-pressure-windup.png": {
+    "W03-great-weapon-armor-pressure-windup": [[0, 0, 1254, 1254], [637, 1206], 1171]
+  },
+  "W03-great-weapon-armor-pressure-strike.png": {
+    "W03-great-weapon-armor-pressure-strike": [[0, 0, 1245, 1263], [616, 1217], 1171]
+  },
+  "W04-spear-stride-a.png": {
+    "W04-spear-stride-a": [[0, 0, 1375, 1144], [585, 1076], 1041]
+  },
+  "W04-spear-stride-b.png": {
+    "W04-spear-stride-b": [[0, 0, 1375, 1144], [595, 1087], 1041]
+  },
+  "W04-spear-fall.png": {
+    "W04-spear-fall": [[0, 0, 1774, 887], [575, 755], 1041]
+  },
+  "W04-spear-guard.png": {
+    "W04-spear-guard": [[0, 0, 1375, 1144], [538, 1120], 1041]
+  },
+  "W04-spear-hit.png": {
+    "W04-spear-hit": [[0, 0, 1375, 1144], [596, 1121], 1041]
+  },
+  "W04-spear-evade.png": {
+    "W04-spear-evade": [[0, 0, 1375, 1144], [395, 1105], 1041]
+  },
+  "W04-spear-reach-thrust-windup.png": {
+    "W04-spear-reach-thrust-windup": [[0, 0, 1375, 1144], [572, 1062], 1041]
+  },
+  "W04-spear-reach-thrust-strike.png": {
+    "W04-spear-reach-thrust-strike": [[0, 0, 1774, 887], [521, 802], 1041]
+  },
+  "W04-spear-rally.png": {
+    "W04-spear-rally": [[0, 0, 1145, 1374], [538, 1333], 1041]
   }
 }
