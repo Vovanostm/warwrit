@@ -78,6 +78,21 @@ stand and its disposable database were stopped. Local captures are
 `output/multiside-hud-overview.png` and `output/multiside-grid-after-patch.png`.
 Capacity and frame time are NOT_MEASURED.
 
+### Readable party, gate and initiative labels
+
+In the three-side battle, the active fighter's card names the side and numbers
+the party in its authored order. A gate shows which sides can retreat through
+it under the saved setup. If no side can use a named landmark as a retreat
+cell, the field shows its name alone. Scenario JSON and the technical editor
+retain the exact identities. When the initiative queue overflows, the round
+marker shows which turns are visible and the total. The range follows both
+scroll buttons and disappears when all turns fit.
+
+The focused HUD tests checked the actor label, a gate whose saved owner
+differs from its flank, an unused gate, and a mounted queue with 36 and 10
+entries. The web typecheck passed. A new live browser capture was NOT_RUN.
+The earlier native saved-scenario and field captures above are retained.
+
 ## Developer journey
 
 An authenticated allowlisted developer enters `/dev/playground/combat`, creates

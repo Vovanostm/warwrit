@@ -99,6 +99,22 @@
   background: none;
 }
 
+.battle-view .battle-round-divider:has(.battle-timeline-range) {
+  display: grid;
+  grid-template-columns: auto auto;
+  row-gap: 0.25em;
+}
+
+.battle-view .battle-round-divider .battle-timeline-range {
+  grid-column: 1 / -1;
+  justify-self: center;
+  color: #cdbf9e;
+  font:
+    600 11px/1.15 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
 .battle-view .battle-next-round-button {
   cursor: pointer;
   border-left: 1px solid #72665050;

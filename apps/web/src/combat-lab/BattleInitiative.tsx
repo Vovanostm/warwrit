@@ -16,10 +16,33 @@ interface Props {
   setHoveredTarget: (target: null) => void;
 }
 
+function initiativeWindow(element: HTMLDivElement) {
+  const before = element.scrollLeft > 1;
+  const after = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+  if (!before && !after) return { before, after, range: '' };
+
+  const { left, right } = element.getBoundingClientRect();
+  const cards = element.querySelectorAll('[role="group"]:not([hidden]) > .initiative-unit');
+  let first = 0;
+  let last = 0;
+  cards.forEach((card, index) => {
+    const rect = card.getBoundingClientRect();
+    const center = (rect.left + rect.right) / 2;
+    if (center < left || center > right) return;
+    if (!first) first = index + 1;
+    last = index + 1;
+  });
+  return {
+    before,
+    after,
+    range: first ? `${first}–${last} / ${cards.length}` : '',
+  };
+}
+
 export function BattleInitiative(props: Props) {
   const { view } = props;
   const timeline = useRef<HTMLDivElement>(null);
-  const [scroll, setScroll] = useState({ before: false, after: false });
+  const [scroll, setScroll] = useState({ before: false, after: false, range: '' });
   const [forecastRound, setForecastRound] = useState<number | null>(null);
   const forecast = view.nextRoundInitiative;
   const hasForecast = Boolean(forecast?.unitIds.length);
@@ -30,11 +53,16 @@ export function BattleInitiative(props: Props) {
   useEffect(() => {
     const element = timeline.current;
     if (!element) return;
-    const update = () =>
-      setScroll({
-        before: element.scrollLeft > 1,
-        after: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
-      });
+    const update = () => {
+      const next = initiativeWindow(element);
+      setScroll((previous) =>
+        previous.before === next.before &&
+        previous.after === next.after &&
+        previous.range === next.range
+          ? previous
+          : next,
+      );
+    };
     const observer = new ResizeObserver(update);
     observer.observe(element);
     element.addEventListener('scroll', update);
@@ -47,11 +75,14 @@ export function BattleInitiative(props: Props) {
   if (view.status !== 'active') return null;
   return (
     <nav className="battle-initiative" aria-label="Очередь инициативы">
-      <RoundMarker round={showingForecast && forecast ? forecast.round : view.round} />
+      <RoundMarker
+        round={showingForecast && forecast ? forecast.round : view.round}
+        range={scroll.range}
+      />
       <button
         className="battle-control battle-timeline-arrow"
         type="button"
-        aria-label="Предыдущие ходы"
+        aria-label="Прокрутить очередь к предыдущим ходам"
         disabled={!scroll.before}
         onClick={() =>
           timeline.current?.scrollBy({
@@ -105,7 +136,7 @@ export function BattleInitiative(props: Props) {
       <button
         className="battle-control battle-timeline-arrow"
         type="button"
-        aria-label="Следующие ходы"
+        aria-label="Прокрутить очередь к следующим ходам"
         disabled={!scroll.after}
         onClick={() =>
           timeline.current?.scrollBy({
@@ -136,11 +167,20 @@ export function BattleInitiative(props: Props) {
   );
 }
 
-function RoundMarker({ round }: { round: number }) {
+function RoundMarker({ round, range }: { round: number; range: string }) {
   return (
     <div className="battle-round-divider">
       <span>Раунд</span>
       <b>{round}</b>
+      {range && (
+        <span
+          className="battle-timeline-range"
+          role="note"
+          aria-label={`Видимые ходы ${range.replace(' / ', ' из ')}`}
+        >
+          {range}
+        </span>
+      )}
     </div>
   );
 }
