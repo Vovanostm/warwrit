@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: assemble the painted campaign, company services and battle
+  editor in one release candidate. [Launch and verification](docs/engineering/WLC_08_ACCEPTANCE.md#painted-release-candidate--2026-11-30). PUBLISHED (draft PR455).
+
 - 2026-11-30, `codex/fighter-weapon-sprites` — Added: W09 gains nine halberd
   motion and technique poses, and W10 gains a distinct guard and armor-pressure
   preparation. Runtime scale was checked against each kit's existing frames;

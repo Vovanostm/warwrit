@@ -9,8 +9,10 @@ Merge, deployment, auto-merge and paid provisioning are not authorized.
 
 The candidate brings the ordinary quest route, illustrated dialogue and proof,
 company progression and the painted battle editor into one launch target.
-Use the ordinary campaign login for player acceptance. The editor remains
-available from its existing Playground entry.
+Use branch `codex/painted-release-candidate-20261130` from [draft PR #455](https://github.com/Vovanostm/warwrit/pull/455).
+Prepare an isolated checkout of the branch, use the painted-atlas environment,
+and start from the ordinary sign-in. The editor remains available from its
+Playground entry. [Isolated ordinary-game launch](LOCAL_DEVELOPMENT.md#isolated-ordinary-game-worktree--176)
 
 ### Additional company controls
 
@@ -31,11 +33,12 @@ available from its existing Playground entry.
 For a lost reply, retry the original scoped request. Reopening Company reads the
 saved agreement, remaining debt and specialization. The quickest observable
 check uses a company in Kamenny Brod: open the guardhouse, open Company, and read
-the current guard duty offer. Existing policy comes from the N06 guard and
-learning decisions and the N04 payee decision recorded at `1dfa0c96`.
+the current guard duty offer. The existing decisions govern guard duty, sword
+specialization, and payment to kin. [N06 company capabilities](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/work-packages/m1-next/06-company-capabilities.md) · [N04 deceased payroll](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/work-packages/m1-next/04-deceased-payroll.md)
 
-The release worktree passed server and web typechecks and 45 focused
-component, adapter, protocol and core tests. PostgreSQL reproduced guard
+The company-service source recorded at `8d13944e` passed server and web
+typechecks and 45 focused component, adapter, protocol and core tests.
+PostgreSQL reproduced guard
 entry, exact replay, elapsed coverage, amendment, exit, overdue-debt refusal
 and founder observation. The deceased-wage suite proved local death
 observation, remote and wrong-company privacy, rollback on insufficient
@@ -44,6 +47,31 @@ a refusal at elapsed time with depleted rations. The passing rerun records
 the actual uncovered food interval inside the payment savepoint. Both
 service suites used migrated disposable databases that were dropped. Native
 company service and specialization checks on this assembled tip are NOT_RUN.
+
+### Integrated source and checks
+
+The joint room, client, hunt, HUD and motion check passed 94 tests on
+`accdd93a`. The ordinary hunt opened with control of all three fighters and
+reached a saved defeat. The browser script did not capture a command receipt
+before its receipt observer ended the run. A separate healthy replay is in
+progress. The preserved defeat is the observed saved outcome for this run.
+
+Executable `03b929c3` includes the published quest journal fix `c56c911b`,
+W09/W10 sprite delivery `babd817f`, the earlier exact narrative art, the
+painted editor, and the existing private-control correction. The sprite
+source check covers 347 packed action frames from 101 sheets. Earlier
+Empty Watch travel completed despite six unexplained HTTP 500 responses.
+The saved plan's 87 traced replay reads all returned HTTP 200.
+[Empty Watch and movement record](../work-packages/M1-QUESTS.md#empty-watch-in-the-painted-campaign)
+
+The game-core, protocol, server and web production builds passed on the
+`03b929c3` executable. Content validation accepted 138 registered assets.
+Vite warned about a 7.84 MB minified main JavaScript chunk (1.79 MB gzip).
+The build measures bundle size. The native pilot does not measure target
+performance.
+
+Full M1 owner acceptance remains open. Target hardware performance, capacity
+and enjoyment are NOT_MEASURED. [M1 acceptance history](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/engineering/roadmap/m1-acceptance.md)
 
 ## Campaign integration candidate — 2026-11-30
 
@@ -517,6 +545,10 @@ CI; existing BLOCKED_ENV reports describe scoped missing resources, not art gate
 Concrete critical UI defects still prevent acceptance of their affected journeys.
 
 ## Remaining M1 scope and delivery limits
+
+This section records the November 8 integration snapshot. The
+[painted release candidate](#painted-release-candidate--2026-11-30) records the
+current assembly, checks and acceptance limits.
 
 The representative first loop and consolidation checks above are proven. WLC-06/07
 remain unmerged dependencies, and this integration needs owner review/merge; no
