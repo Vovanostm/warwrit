@@ -5,6 +5,31 @@ Owner assignment, 2026-11-08, P0; dependencies WLC-02–07. Writer/coordinator:
 isolated QA, documentation, GitHub PR and Airtable synchronization authorized.
 Merge, deployment, auto-merge and paid provisioning are not authorized.
 
+## Campaign integration candidate — 2026-11-30
+
+The player signs in through the ordinary game, starts or reopens a company,
+chooses equipment and provisions, then takes a local contract. In Березняк,
+prepare for «Волчья тропа», enter from the map and fight with the campaign
+battle controls. After victory, take the trophy, return to the issuer and collect
+the reward. Inspect the saved skills, spend available training time, and treat
+or rest wounded fighters before the next departure. In Каменный Брод, the Lost
+Scout and compatible moral quests offer another route through the campaign.
+The Old Mill approach tests map knowledge and the new battle art.
+
+An unreadable route calls for scouting. If a company is still preparing, the
+player can renew readiness. A defeat or retreat keeps the actual consequences
+and leaves any unearned payout unavailable. If a reply is lost, retry its
+existing command. Reconnect to a live fight or reopen a resolved hunt after
+reload, then verify the troop, treatment, trophy and payment state after a
+server restart.
+
+The observable outcome is one ordinary company that can progress from contract
+selection through real combat to a saved reward and another departure. The
+candidate reuses work from PRs #437–#449, with each source and any omissions
+recorded below after integration. The atlas editor and fighter gallery have
+their own diagnostic entry points. Any accelerated campaign time applies only
+to an isolated QA world. Status at setup: LOCAL, player journey NOT_RUN.
+
 ## N01 reconciliation — 2026-11-09
 
 [N01](../work-packages/m1-next/01-integration.md) records the separate local
