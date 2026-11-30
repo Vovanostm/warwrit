@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Changed: ordinary hunts use V6 for new encounters and retain
+  party control, saved proof and gear consequences. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#painted-campaign-bridge--2026-11-30). LOCAL.
+
 - 2026-11-30 — Added: the painted Combat Lab can save and replay a 36-fighter,
   three-side scenario with its parties, atlas terrain and named exits. [Editor journey](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#painted-campaign-editor-integration--2026-11-30). LOCAL.
 
