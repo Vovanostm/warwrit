@@ -200,7 +200,9 @@ export function oldMillVisit(visit: ContractVisit, objectiveSiteId: string) {
 }
 
 /** Conversations and hand-ins use a meeting point; field work stays at its real site. */
-export function ordinaryStepVenue(instanceId: string, action: string, stepId: string) {
+export function ordinaryStepVenue(instanceId: string, step: OrdinaryContractDto['steps'][number]) {
+  if (step.terrainTarget || step.venue === 'OUTDOORS') return 'OUTDOORS';
+  const { action, stepId } = step;
   if (stepId === 'ask-keeper') return 'inn';
   if (instanceId === 'ci.m1.foul-well.01' && stepId === 'ask-aghafya') return 'herbalist';
   if (instanceId === 'ci.m1.foul-well.01' && stepId === 'ask-frol') return 'elder';

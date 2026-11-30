@@ -90,6 +90,30 @@ Paid handover, a second-company read of the private clue and a full new
 browser journey after the editor-base update were NOT_RUN on this branch.
 Full M1 player acceptance remains open.
 
+### Roadside and outdoor quest actions
+
+Take «Человек на обочине» from Агафья, reach Сидор at the marked roadside
+point and open the journal. Find him and choose to walk together with rest
+stops, or fetch a stretcher and load him at the same roadside point. The
+walk choice should be available directly in the journal at the marker. After
+the rest and return to Березняк, hand him over at Агафья’s if she is present.
+If she has been exiled since acceptance, complete the rescue in the village
+outdoors and see the saved outcome without payment.
+
+In «Мешок у дороги», find the boys near Каменный Брод and choose whether to
+leave them some flour there from the journal. Return the appropriate sack
+to Ерёма in Северный Двор. If the company is at the wrong place or has missed
+a prerequisite, the action remains blocked. After returning to the correct
+place or satisfying the prerequisite, reopen the journal and retry. The
+existing receipts preserve the custody, cargo, completion and payment results.
+
+The local fix uses the projected terrain target and authored outdoor venues.
+The server still decides whether the company meets the location, custody and
+evidence requirements. No migration is required. The four focused board,
+recovery, projection and domain files passed all 59 cases. Server and web
+typechecks and scoped lint and formatting checks passed. The standalone
+browser journey and database suite were NOT_RUN for this commit.
+
 ## Current state (checked 2026-11-09)
 
 Eight contracts exist (m1-spec §9) and one approved story mission

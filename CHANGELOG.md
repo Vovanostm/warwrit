@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: let companies accompany Сидор at the roadside, deliver
+  him to Березняк after Агафья’s exile, and leave flour with the boys from the
+  journal at each step’s location. [Quest actions](docs/work-packages/M1-QUESTS.md#roadside-and-outdoor-quest-actions). LOCAL.
+
 - 2026-11-30 — Added: rename and paint both retreat exits on generated fields in
   the two-side battle editor. [Battlefield authoring](docs/wiki/battlefield-test-maps.md#выходы-с-поля-боя). PUBLISHED (draft PR455).
 

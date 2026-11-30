@@ -452,6 +452,8 @@ export interface OrdinaryContractDto {
     readonly action:
       'INSPECT' | 'ASK' | 'SEARCH' | 'RELEASE' | 'REPORT' | 'DELIVER' | 'BUY' | 'REST';
     readonly location: { readonly siteId: string; readonly areaId: string };
+    /** Run through the outdoor journal at the step location. */
+    readonly venue?: 'OUTDOORS';
     readonly terrainTarget?: {
       readonly mapEdition: string;
       readonly xFp: number;
