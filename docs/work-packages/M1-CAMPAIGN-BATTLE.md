@@ -52,9 +52,12 @@ fighter from an earlier build may receive a different portrait once on upgrade,
 when the assignment stops following roster order.
 
 The authenticated company-read regression passed on disposable PostgreSQL.
-Web and server type checks and scoped ESLint passed. Full equipped-stance
-verification awaits the four W05 ready drawings. Ordinary browser play and
-owner acceptance are NOT_RUN.
+The integrated encounter presentation, recovery, motion, sprite and gallery
+tests passed (111). The encounter test resolves actual portrait and stance
+drawings for all six gear profiles. It covers recruitment into a six-fighter
+party, departure before a later encounter, an owned turn, a waiting turn and
+re-entry. Web and server type checks and scoped ESLint passed. Ordinary
+browser play and owner acceptance are NOT_RUN.
 
 ## Owner correction — 2026-11-14
 
