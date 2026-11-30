@@ -36,6 +36,7 @@ export function battleUnitMarker(units: readonly { id: string }[], id: string) {
 /** Include the figures along the confirmed action, even before they reach their saved cells. */
 export function motionFrameSubjects(
   view: Pick<BattlePresentationView, 'motion' | 'units'>,
+  retained: readonly Unit[] = [],
 ): Unit[] {
   const units = new Map(view.units.map((unit) => [unit.id, unit]));
   const subjects = new Map<string, Unit>();
@@ -57,6 +58,7 @@ export function motionFrameSubjects(
       add(actor);
     }
   }
+  for (const unit of retained) add(unit);
   return [...subjects.values()];
 }
 

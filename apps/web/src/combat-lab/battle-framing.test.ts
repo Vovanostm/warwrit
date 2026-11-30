@@ -238,3 +238,31 @@ it('frames the living company and the relevant opponent on either turn', () => {
   ).toEqual([distantParty, party, closerOtherSide]);
   expect(campaignActivationFrameSubjects({ ...view, activation: null })).toEqual([]);
 });
+
+it('keeps a distant company and the moving wolf’s whole route in one frame', () => {
+  const wolf = {
+    id: 'wolf',
+    sideId: 'wolves',
+    position: { q: 10, r: 2 },
+    status: 'active',
+    pools: {},
+  } as const;
+  const swordsman = { ...wolf, id: 'swordsman', sideId: 'own', position: { q: 1, r: 7 } };
+  const scout = { ...swordsman, id: 'scout', position: { q: 0, r: 8 } };
+  const start = { q: 11, r: 0 };
+  const view = {
+    activation: { id: 'wolf-turn', actorId: wolf.id },
+    controlledSideId: swordsman.sideId,
+    units: [wolf, swordsman, scout],
+    motion: [{ kind: 'move', unitId: wolf.id, path: [start, { q: 10, r: 1 }, wolf.position] }],
+  } as const;
+  const subjects = campaignActivationFrameSubjects(view);
+  expect(motionFrameSubjects(view, subjects)).toEqual([
+    { ...wolf, position: start },
+    { ...wolf, position: { q: 10, r: 1 } },
+    wolf,
+    swordsman,
+    scout,
+  ]);
+  expect(subjects).toEqual([wolf, swordsman, scout]);
+});

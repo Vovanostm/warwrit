@@ -794,7 +794,7 @@ export async function mountSpriteBattleScene(
       arrow.setEnabled(false);
       unitMeshesForView(currentView);
       updateMarkers();
-      followActivation(previousActor);
+      followActivation(previousActor, true);
       renderEvents(currentView, previousRevision);
       return;
     }
@@ -1563,17 +1563,26 @@ export async function mountSpriteBattleScene(
       perspective.targetX + (terrain.apron.position.x - perspective.targetX) * apronScale;
     return frame;
   };
+  const usesCampaignCamera = () =>
+    currentView.sceneEnvironment === 'open-field' && currentView.viewerSideKnown;
   let overview = false;
   const frameBattle = () => {
     const frameAllUnits = overview || currentView.frameAllUnits || gates.length > 0;
+    const campaignSubjects = usesCampaignCamera()
+      ? campaignActivationFrameSubjects(currentView)
+      : [];
     const bounds = overviewBounds(
-      frameAllUnits ? currentView.units : initialFrameUnits(currentView),
+      frameAllUnits
+        ? currentView.units
+        : campaignSubjects.length
+          ? campaignSubjects
+          : initialFrameUnits(currentView),
       overview,
       false,
       gates,
     );
     if (!bounds) return;
-    if (frameAllUnits) {
+    if (frameAllUnits || usesCampaignCamera()) {
       camera.fit(bounds, 0);
       return;
     }
@@ -1754,13 +1763,14 @@ export async function mountSpriteBattleScene(
     environment.setNight(night);
     terrain.setNight(night);
   };
-  const followActivation = (previousActor: string | undefined) => {
+  const followActivation = (previousActor: string | undefined, recheckSubjects = false) => {
     const actorId = currentView.activation?.actorId;
-    if (!actorId || actorId === previousActor || cameraMoved) return;
-    if (currentView.sceneEnvironment === 'open-field' && currentView.viewerSideKnown) {
+    if (!actorId || cameraMoved) return;
+    if (usesCampaignCamera()) {
+      if (actorId === previousActor && !recheckSubjects) return;
       focusedId = null;
       keepSubjectsInFrame(campaignActivationFrameSubjects(currentView));
-    } else {
+    } else if (actorId !== previousActor) {
       focusUnit(actorId);
     }
   };
@@ -1799,11 +1809,13 @@ export async function mountSpriteBattleScene(
       unitMeshesForView(view);
       if (changedRevision) clearHover();
       else updateMarkers();
-      if (changedRevision && motion && !cameraMoved)
-        keepSubjectsInFrame(motionFrameSubjects(currentView));
+      if (changedRevision && motion && !cameraMoved) {
+        const retained = usesCampaignCamera() ? campaignActivationFrameSubjects(currentView) : [];
+        keepSubjectsInFrame(motionFrameSubjects(currentView, retained));
+      }
       if (motion) playMotionFrame();
       else {
-        followActivation(previousActor);
+        followActivation(previousActor, changedRevision && !!view.motion?.length);
         renderEvents(view, previousRevision);
       }
     },

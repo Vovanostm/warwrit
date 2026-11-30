@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: the automatic campaign battle camera keeps the company in
+  view while enemies move. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#company-camera-during-enemy-turns--2026-11-30). LOCAL.
+
 - 2026-11-30 — Added: download missing first stances for alternate fighter
   kits and plan a drawing using a reference of the same fighter.
   [Gallery and packer](docs/wiki/battlefield-test-maps.md#первые-стойки-для-нового-оружия). PUBLISHED (draft PR455).

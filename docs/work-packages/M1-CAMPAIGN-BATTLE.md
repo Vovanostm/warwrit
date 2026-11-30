@@ -34,6 +34,27 @@ NOT_MEASURED.
 [Battlefield specification](../wiki/battlefield-test-maps.md) ·
 [Outcome ownership](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/m1-next/08-battle-outcomes.md)
 
+## Company camera during enemy turns — 2026-11-30
+
+Join an ordinary hunt and watch an enemy move at 1280 × 720. The automatic
+camera keeps the standing company and the enemy’s action between the turn
+queue and the lower controls, including when the enemy retains its turn.
+With reduced motion, the camera fits the committed battlefield directly.
+
+Drag or zoom to inspect another part of the field, or use Home to see
+the entire battlefield. Enemy movement leaves that manual framing in place.
+Reopening the encounter starts with the automatic view of the company and
+the current threat. The camera does not change the saved battle.
+
+A 1280 × 720 headless Chrome fixture used the campaign projection mapper and
+ordinary battle HUD with real Babylon geometry. The three company figures and
+the moving wolf fit between the HUD bands on entry, across 34 sampled animation
+frames and after the wolf kept its activation. Wheel zoom and drag survived
+the whole clip. Home showed the battlefield, and reduced motion fit the
+committed positions. The 51 focused framing, scene, motion and campaign
+presentation tests passed. Live campaign replay and owner acceptance of
+this correction are NOT_RUN.
+
 ## Stable company fighter appearances — 2026-11-30
 
 A player who equips the company for another hunt should recognize each fighter
