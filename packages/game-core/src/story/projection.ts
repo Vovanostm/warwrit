@@ -154,11 +154,16 @@ export function projectStory(
                     '02',
                     '03',
                     '04',
+                    '05',
+                    '06',
+                    '07',
+                    '08',
+                    '09',
                     hasStoryFact(company, 'F11')
                       ? 'journal-E02-with-F11'
                       : 'journal-E02-without-F11',
                   ]
-                : ['01', '02', '03', '04', '05', 'journal-E03']
+                : ['01', '02', '03', '04', '05', '06', '07', '08', '09', 'journal-E03']
             : [
                 world.outcome?.endingId === 'E01'
                   ? 'L-E01'

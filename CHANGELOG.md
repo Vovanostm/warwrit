@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: play the complete false-accusation endings of «Кто выдал
+  тайник» and show the outcome summaries in the journal.
+  [Story endings](docs/work-packages/M1-STORY-MISSIONS.md#read-the-complete-false-accusation-endings--2026-11-30). LOCAL.
+
 - 2026-11-30 — Changed: verify the missing scout rescue from startup fog
   through the saved handover and 80-crown payment.
   [Scout playthrough](docs/work-packages/M1-QUESTS.md#the-missing-scout-from-startup-fog--2026-11-30). PUBLISHED (draft PR455).

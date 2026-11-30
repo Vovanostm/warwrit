@@ -29,6 +29,35 @@ to fit an adapter. No new mill visit, combat, herb resolution, services,
 actionable follow-up contracts or extra witnesses. Existing M1 contracts,
 their rewards, V1 content and B1/B3 modules remain unchanged.
 
+## Read the complete false-accusation endings — 2026-11-30
+
+At Северный Двор, investigate «Кто выдал тайник» and confirm an accusation
+against Сенька or Кондрат. The final scene continues through their dispute
+and Сенька’s departure. Reopen the panel after reload to read the same
+ending and find its summary in the journal. Try each accusation in a
+separate test world. A failed or interrupted confirmation follows the same
+retry path and never creates another ending or payment.
+
+A company that accuses Сенька hears his account of the bread trip and
+retains any confession it had already heard. A different company that
+visits later hears Кондрат’s public account of the outcome. Its journal
+keeps its own earlier findings, and a fresh visitor starts with none of
+the finishing company’s evidence. There are no further choices in the
+closed mission.
+
+The projection now emits all nine approved dialogue and narration lines for
+both endings. E02’s fourth line is the existing F05 grant on confirmation
+when the company has not heard the bread-trip testimony. E02’s journal
+selects its existing variant by F11. E03 changes no findings. The panel
+places each outcome note after the findings in the journal, so the final
+action remains the last line of the scene.
+
+The local core and mounted panel checks passed all 23 cases. They cover both
+finished scenes, journal separation, the two E02 journal variants, retained
+readback, and the public late view with or without its own prior findings.
+Game-core and web typechecks, scoped lint and formatting passed. Native
+confirmation is a separate check and was NOT_RUN in this commit.
+
 ## Write set and integration
 
 - `packages/game-core/src/story/**`, plus public exports: immutable definition,
