@@ -233,6 +233,7 @@ export async function postCompanyRosterAttempt(
   apiBaseUrl: string,
   attempt: CompanyRosterAttempt,
   fetcher: typeof fetch = fetch,
+  onRejected?: (code: string) => void,
 ): Promise<CarePostResult> {
   try {
     const response = await fetcher(`${apiBaseUrl.replace(/\/$/u, '')}/company/commands`, {
@@ -248,7 +249,10 @@ export async function postCompanyRosterAttempt(
     if (response.status === 403) return 'UNKNOWN';
     const value: unknown =
       response.status === 401 ? undefined : await response.json().catch(() => undefined);
-    return classifyCompanyCarePost(response.status, value, attempt.request.commandId);
+    const result = classifyCompanyCarePost(response.status, value, attempt.request.commandId);
+    if (result === 'REJECTED' && isRecord(value) && typeof value['code'] === 'string')
+      onRejected?.(value['code']);
+    return result;
   } catch {
     return 'UNKNOWN';
   }

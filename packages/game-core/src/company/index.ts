@@ -42,6 +42,7 @@ export type {
   CompanyEconomyWithLearningResult,
 } from './economy.js';
 export { projectCompanyEconomy, projectEconomyRejection } from './economy-view.js';
+export { knownOverdueServiceWageMembers } from './economy-maintenance.js';
 export { observationQualificationRequirements } from './economy-knowledge.js';
 export { quoteCompanyFarewell } from './economy-departure.js';
 export type * from './physical-types.js';

@@ -11,7 +11,7 @@ import {
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, LocationRef } from '@warwrit/game-core';
-import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
+import { WORLD_EXPECTED_COMPANY_ID_HEADER, type CompanyReadResponseDto } from '@warwrit/protocol';
 import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -19,6 +19,7 @@ import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
 import { createDatabase } from '../db/database.js';
 import { executeContinuousMovement } from '../world/continuous-movement.js';
+import { guardServiceOfferId } from './guard-service.js';
 
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 const database = connectionString === undefined ? undefined : createDatabase(connectionString);
@@ -48,12 +49,21 @@ describe('local guard service (PostgreSQL)', () => {
       const sessionB = randomUUID();
       const issuer = `guard-service-test-${randomUUID()}`;
       const stateA = serviceCompanyState(worldId, companyA, false, true);
-      const roadside = serviceCompanyState(worldId, companyB, true, false, {
-        kind: 'TERRAIN',
-        regionVersion: CONTINUOUS_WORLD_REGION.mapEdition,
-        q: String(-64 * 65_536),
-        r: '0',
-      });
+      const openingB = randomUUID();
+      const purseB = `${openingB}:company-purse`;
+      const roadside = serviceCompanyState(
+        worldId,
+        companyB,
+        true,
+        false,
+        {
+          kind: 'TERRAIN',
+          regionVersion: CONTINUOUS_WORLD_REGION.mapEdition,
+          q: String(-64 * 65_536),
+          r: '0',
+        },
+        purseB,
+      );
       expect(
         stateA.economy.finance.accounts.find((account) => account.schedule === null)?.confirmedAt,
       ).toBe('500');
@@ -128,6 +138,26 @@ describe('local guard service (PostgreSQL)', () => {
           .values({ world_id: worldId, company_id: companyId, account_id: accountId })
           .execute();
       }
+
+      await database
+        .insertInto('company_opening_options')
+        .values({
+          id: openingB,
+          world_id: worldId,
+          company_id: companyB,
+          account_id: accountB,
+          evidence: {
+            id: openingB,
+            worldId,
+            companyId: companyB,
+            partyId: roadside.economy.lifecycle.parties[0]!.partyId,
+          },
+          expires_at: new Date(Date.now() + 60_000),
+          consumed_at: new Date(),
+          consumed_command_id: randomUUID(),
+          consumed_request_key: 'guard-payroll-fixture',
+        })
+        .execute();
 
       try {
         const wrongCompany = await app.inject({
@@ -376,7 +406,12 @@ describe('local guard service (PostgreSQL)', () => {
           headers: headers(sessionB, companyB),
         });
         expect(debtOfferResponse.statusCode, debtOfferResponse.body).toBe(200);
-        expect(debtOfferResponse.json()).toMatchObject({ local: true });
+        expect(debtOfferResponse.json()).toMatchObject({
+          local: true,
+          unavailableReason: 'UNPAID_OBLIGATIONS',
+          unpaidWageMemberIds: expect.arrayContaining(['a-worker-0']),
+        });
+        expect(debtOfferResponse.json().offer).toBeUndefined();
         expect(
           (await readCompanyState(worldId, companyB)).economy.lifecycle.parties[0]?.location,
         ).toEqual(guardLocation);
@@ -388,9 +423,15 @@ describe('local guard service (PostgreSQL)', () => {
           expectedPublicRevision: debtOffer.publicRevision,
           type: 'AcceptSafeService',
           payload: {
-            offerId: debtOffer.offer!.offerId,
-            beneficiaryIds: debtOffer.offer!.beneficiaryIds,
-            quoteRevision: debtOffer.offer!.quoteRevision,
+            // A direct client cannot bypass the underlying wage rule.
+            offerId: guardServiceOfferId(
+              worldId,
+              companyB,
+              debtOffer.publicRevision,
+              debtStateBeforeCommand.economy.lifecycle.campaignTick,
+            ),
+            beneficiaryIds: quote.offer!.beneficiaryIds,
+            quoteRevision: debtOffer.publicRevision,
           },
         };
         const refused = await app.inject({
@@ -407,13 +448,72 @@ describe('local guard service (PostgreSQL)', () => {
         expect(afterRefusal.economy.finance.reservations).toEqual(
           debtStateBeforeCommand.economy.finance.reservations,
         );
-        expect(walletCash(afterRefusal, 'purse')).toBe(walletCash(debtStateBeforeCommand, 'purse'));
+        expect(walletCash(afterRefusal, purseB)).toBe(walletCash(debtStateBeforeCommand, purseB));
         expect(afterRefusal.economy.finance.claims).toEqual(
           debtStateBeforeCommand.economy.finance.claims,
         );
         expect(afterRefusal.economy.lifecycle.knowledge.revision).toBe(
           debtStateBeforeCommand.economy.lifecycle.knowledge.revision,
         );
+
+        const companyRead = await app.inject({
+          method: 'GET',
+          url: '/company',
+          headers: headers(sessionB, companyB),
+        });
+        expect(companyRead.statusCode, companyRead.body).toBe(200);
+        const payroll = companyRead.json<CompanyReadResponseDto>().holdings!.payroll!;
+        expect(
+          payroll.claims.find((claim) => claim.claimId === 'overdue-service-wage'),
+        ).toMatchObject({ pendingQ: '500', cashPaidQ: '0' });
+        const dueQ = payroll.claims
+          .filter(
+            (claim) => claim.poolId === 'local' && BigInt(claim.dueAt) <= BigInt(payroll.atTick),
+          )
+          .reduce((sum, claim) => sum + BigInt(claim.unsecuredQ), 0n);
+        expect(dueQ).toBeGreaterThan(0n);
+        const paid = await app.inject({
+          method: 'POST',
+          url: '/company/commands',
+          headers: commandHeaders(sessionB, companyB),
+          payload: {
+            schemaVersion: 2,
+            commandId: randomUUID(),
+            expectedPublicRevision: companyRead.json<CompanyReadResponseDto>().company!.revision,
+            type: 'PayClaims',
+            payload: { poolId: 'local', amountQ: String(dueQ), claimIds: [], mode: 'DEFAULT' },
+          },
+        });
+        expect(paid.statusCode, paid.body).toBe(200);
+
+        const refreshed = await app.inject({
+          method: 'GET',
+          url: '/company/guard-service/kamenny-brod',
+          headers: headers(sessionB, companyB),
+        });
+        expect(refreshed.statusCode, refreshed.body).toBe(200);
+        const freshQuote = refreshed.json<GuardServiceRead>();
+        expect(freshQuote.offer).toBeDefined();
+        expect(refreshed.json().unavailableReason).toBeUndefined();
+        const freshAccept = await app.inject({
+          method: 'POST',
+          url: '/company/commands',
+          headers: commandHeaders(sessionB, companyB),
+          payload: {
+            ...rejectDebtEntry,
+            commandId: randomUUID(),
+            expectedPublicRevision: freshQuote.publicRevision,
+            payload: {
+              offerId: freshQuote.offer!.offerId,
+              beneficiaryIds: freshQuote.offer!.beneficiaryIds,
+              quoteRevision: freshQuote.offer!.quoteRevision,
+            },
+          },
+        });
+        expect(freshAccept.statusCode, freshAccept.body).toBe(200);
+        expect(
+          (await readCompanyState(worldId, companyB)).economy.finance.maintenance,
+        ).toContainEqual(expect.objectContaining({ kind: 'SAFE_SERVICE', endedAt: null }));
       } finally {
         await app.close();
       }
@@ -439,12 +539,14 @@ function serviceCompanyState(
   overdueWage = false,
   staleFounderContact = false,
   location: LocationRef = guardLocation,
+  purseId = 'purse',
 ): CompanyCombatAggregateState {
   const fixture = createCompanyCombatAggregateFixture().state;
   const initial = JSON.parse(
     JSON.stringify(fixture)
       .replaceAll('"world"', JSON.stringify(worldId))
-      .replaceAll('"a-company"', JSON.stringify(companyId)),
+      .replaceAll('"a-company"', JSON.stringify(companyId))
+      .replaceAll('"purse"', JSON.stringify(purseId)),
   ) as CompanyCombatAggregateState;
   const state = readCompanyCombatAggregateState({
     ...initial,
@@ -480,8 +582,19 @@ function serviceCompanyState(
         wallets: initial.economy.finance.wallets.map((wallet) => ({
           ...wallet,
           location: location.kind === 'AT' ? location : guardLocation,
-          ...(wallet.walletId === 'purse' ? { cashQ: moneyQ('20000000') } : {}),
+          ...(wallet.walletId === purseId ? { cashQ: moneyQ('20000000') } : {}),
         })),
+        reservations: overdueWage
+          ? [
+              {
+                reservationId: 'awaiting-wage-pickup',
+                walletId: purseId,
+                claimId: 'overdue-service-wage',
+                amountQ: moneyQ('500'),
+                purpose: 'PENDING_CONFIRMATION',
+              },
+            ]
+          : initial.economy.finance.reservations,
         claims: overdueWage
           ? [
               {

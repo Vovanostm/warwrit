@@ -3,6 +3,7 @@ import {
   campaignTick,
   canonicalRevision,
   COMPANY_RULES,
+  knownOverdueServiceWageMembers,
   type CompanyCombatAggregateState,
   type LocalMoneyAccess,
   type SafeServiceOffer,
@@ -253,7 +254,22 @@ export function registerGuardServiceRoute(
                 offerId,
               })
             : { state };
-        return guardServiceView(prepared.state, prepared.offer, unsafe, true);
+        if (!prepared.offer) return guardServiceView(prepared.state, undefined, unsafe, true);
+        const view = guardServiceView(prepared.state, prepared.offer, false, true);
+        const entering = prepared.offer.permittedBeneficiaryIds.filter(
+          (id) => !view.agreement?.beneficiaryIds.includes(id),
+        );
+        const unpaidWageMemberIds = knownOverdueServiceWageMembers(
+          prepared.state.economy,
+          entering,
+          clock.tick,
+        );
+        if (unpaidWageMemberIds.length === 0) return view;
+        return {
+          ...guardServiceView(prepared.state, undefined, false, true),
+          unavailableReason: 'UNPAID_OBLIGATIONS',
+          unpaidWageMemberIds,
+        };
       });
       return view === null ? reply.code(403).send({ error: 'company required' }) : view;
     },

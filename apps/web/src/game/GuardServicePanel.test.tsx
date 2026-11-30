@@ -49,15 +49,25 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it('shows Gordey’s local terms and sends the exact offered group for explicit entry', async () => {
+it('shows the wage blocker, then sends the refreshed exact offer after settlement', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal(
     'crypto',
     Object.assign(Object.create(crypto), { randomUUID: () => 'service-command' }),
   );
+  const blocked = {
+    publicRevision: '6',
+    local: true,
+    providerName: 'Гордей Лапа',
+    unavailableReason: 'UNPAID_OBLIGATIONS',
+    unpaidWageMemberIds: ['worker'],
+  };
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => ({ ok: true, status: 200, json: async () => offer }) as Response),
+    vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => blocked })
+      .mockResolvedValue({ ok: true, status: 200, json: async () => offer }),
   );
   const onCommand = vi.fn(async (_request: OrdinaryPlayerCompanyCommandV2Dto) => undefined);
   container = document.createElement('div');
@@ -76,6 +86,16 @@ it('shows Gordey’s local terms and sends the exact offered group for explicit 
     );
   });
   expect(container.textContent).toContain('служит Гордею');
+  expect(container.textContent).toContain('Выплатите просроченное жалованье в разделе «Жалованье»');
+  expect(container.textContent).toContain('Его ждут Ратибор');
+  expect(container.textContent).not.toContain('Принять службу');
+  expect(onCommand).not.toHaveBeenCalled();
+  await act(async () => {
+    [...container!.querySelectorAll('button')]
+      .find((button) => button.textContent === 'Обновить сведения о службе')!
+      .click();
+  });
+  expect(container.textContent).not.toContain('просроченное жалованье');
   await act(async () => {
     [...container!.querySelectorAll('button')]
       .find((button) => button.textContent === 'Принять службу')!

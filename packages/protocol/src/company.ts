@@ -529,7 +529,8 @@ export interface CompanyGuardServiceResponseDto {
   readonly publicRevision: string;
   readonly local: boolean;
   readonly providerName: 'Гордей Лапа';
-  readonly unavailableReason?: 'PLACE_UNSAFE';
+  readonly unavailableReason?: 'PLACE_UNSAFE' | 'UNPAID_OBLIGATIONS';
+  readonly unpaidWageMemberIds?: readonly string[];
   readonly offer?: {
     readonly offerId: string;
     readonly quoteRevision: string;

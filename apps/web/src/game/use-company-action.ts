@@ -103,7 +103,10 @@ export function useCompanyAction(
       }
       setPending(true);
       setMessage('Проверяем сохранённый приказ…');
-      const result = await postCompanyRosterAttempt(apiBaseUrl, attempt);
+      let rejectionCode: string | undefined;
+      const result = await postCompanyRosterAttempt(apiBaseUrl, attempt, undefined, (code) => {
+        rejectionCode = code;
+      });
       if (!current()) return;
       if (result === 'UNAUTHENTICATED') {
         setMessage('Сеанс истёк. После входа повторите сохранённый приказ.');
@@ -124,7 +127,10 @@ export function useCompanyAction(
       setMessage(
         result === 'ACCEPTED'
           ? 'Приказ подтверждён.'
-          : 'Сервер отклонил приказ. Проверьте сведения отряда; затем можно отдать новый приказ.',
+          : rejectionCode === 'STALE_REVISION' &&
+              (completedType === 'AcceptSafeService' || completedType === 'AmendSafeService')
+            ? 'Предложение Гордея изменилось. Проверьте обновлённые сведения о службе и попробуйте снова.'
+            : 'Сервер отклонил приказ. Проверьте сведения отряда; затем можно отдать новый приказ.',
       );
       try {
         await refresh(owner);

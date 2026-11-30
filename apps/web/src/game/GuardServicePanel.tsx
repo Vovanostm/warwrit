@@ -59,6 +59,8 @@ export function GuardServicePanel(props: {
   const service = readback;
   const offer = service?.offer;
   const agreement = service?.agreement;
+  const unpaidWageMemberIds = service?.unpaidWageMemberIds ?? [];
+  const wagesDue = unpaidWageMemberIds.length > 0;
   const activeIds = agreement?.beneficiaryIds.toSorted() ?? [];
   const offeredIds = offer?.beneficiaryIds.toSorted() ?? [];
   const needsAmendment =
@@ -81,6 +83,12 @@ export function GuardServicePanel(props: {
           <p className="state-note">
             Пока компания служит Гордею, он обеспечивает её едой, ночлегом и жалованьем.
           </p>
+          {wagesDue && (
+            <p className="state-note" role="status">
+              Выплатите просроченное жалованье в разделе «Жалованье». Его ждут{' '}
+              {formatMembers(unpaidWageMemberIds, props.company)}. Затем обновите сведения о службе.
+            </p>
+          )}
           {agreement ? (
             <>
               <p role="status">
@@ -152,7 +160,7 @@ export function GuardServicePanel(props: {
                 Принять службу
               </button>
             </>
-          ) : (
+          ) : !wagesDue ? (
             <p className="state-note">
               {service.unavailableReason === 'PLACE_UNSAFE'
                 ? 'В караульне сейчас опасно. Гордей не принимает отряд на службу.'
@@ -160,7 +168,7 @@ export function GuardServicePanel(props: {
                   ? 'Гордей принимает группу до шести человек вместе с главой компании. Проверьте, кто сейчас может служить.'
                   : 'Предложение доступно, когда вся компания стоит у караульни в Каменном Броде.'}
             </p>
-          )}
+          ) : null}
         </>
       )}
       <button type="button" className="action" disabled={disabled} onClick={() => void load()}>
@@ -192,7 +200,13 @@ function isGuardServiceResponse(value: unknown): value is CompanyGuardServiceRes
     typeof candidate['local'] === 'boolean' &&
     candidate['providerName'] === 'Гордей Лапа' &&
     (candidate['unavailableReason'] === undefined ||
-      candidate['unavailableReason'] === 'PLACE_UNSAFE') &&
+      candidate['unavailableReason'] === 'PLACE_UNSAFE' ||
+      candidate['unavailableReason'] === 'UNPAID_OBLIGATIONS') &&
+    (candidate['unavailableReason'] === 'UNPAID_OBLIGATIONS'
+      ? Array.isArray(candidate['unpaidWageMemberIds']) &&
+        candidate['unpaidWageMemberIds'].length > 0 &&
+        candidate['unpaidWageMemberIds'].every((id) => typeof id === 'string')
+      : candidate['unpaidWageMemberIds'] === undefined) &&
     (candidate['offer'] === undefined || isOffer(candidate['offer'])) &&
     (candidate['agreement'] === undefined || isAgreement(candidate['agreement']))
   );
