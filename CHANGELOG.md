@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: cover player withdrawal from the Wolf Trail, including
+  saved survivors and settlement with no proof. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#owned-withdrawal-from-the-wolf-trail--2026-11-30). LOCAL.
+
 - 2026-11-30 — Added: eight neutral poses complete all six weapon kits for each
   of the nine fighters with interchangeable gear. [Animation gallery](docs/wiki/battlefield-test-maps.md#стойки-для-всех-комплектов-сменного-оружия). PUBLISHED (draft PR455).
 

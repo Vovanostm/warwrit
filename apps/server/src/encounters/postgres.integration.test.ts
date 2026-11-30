@@ -5144,6 +5144,166 @@ it.skipIf(connectionString === undefined).each([
 );
 
 it.skipIf(connectionString === undefined)(
+  'settles player-owned withdrawal at the Wolf Trail exits without proof',
+  async () => {
+    const database = databases[0]!;
+    const instanceId = 'ci.m1.wolf-trail.01';
+    let identityIndex = 2000;
+    const { owner, helper, worldId, app } = await seedFirstHuntJoinScenario(
+      database,
+      false,
+      'world.test.wolf-retreat-57',
+      true,
+      false,
+      undefined,
+      true,
+      () => `00000000-0000-4000-8000-${String(++identityIndex).padStart(12, '0')}`,
+    );
+    const actors = [owner, helper] as const;
+    const restoreClock = freezeCampaignClock();
+    const contractUrl = `/contracts/first-hunt?instanceId=${instanceId}`;
+    try {
+      for (const { headers } of actors) {
+        const read = await app.inject({ method: 'GET', url: contractUrl, headers });
+        expect(read.statusCode, read.body).toBe(200);
+        const joined = await app.inject({
+          method: 'POST',
+          url: '/contracts/commands',
+          headers,
+          payload: {
+            schemaVersion: 1,
+            commandId: randomUUID(),
+            expectedPublicRevision: read.json().publicRevision,
+            type: 'JOIN',
+            payload: { instanceId },
+          },
+        });
+        expect(joined.statusCode, joined.body).toBe(200);
+      }
+      const { encounter_id: encounterId } = await database
+        .selectFrom('encounter_admissions')
+        .select('encounter_id')
+        .where('world_id', '=', worldId)
+        .executeTakeFirstOrThrow();
+      const retreats = new Set<string>();
+      for (let step = 0; step < 40; step += 1) {
+        const wakes = await listDueEncounterAiWakes(database, new Date(Date.now() + 60_000));
+        const wake = wakes.find((entry) => entry.encounterId === encounterId);
+        if (wake) {
+          await executeEncounterAiWake(database, wake);
+          continue;
+        }
+        const access = await Promise.all(
+          actors.map(async (actor) => ({
+            actor,
+            view: await readEncounterAccess(database, actor.accountId, encounterId),
+          })),
+        );
+        if (access[0]?.view?.projection.status === 'resolved') break;
+        const turn = access.find(({ view }) => view?.controlGrant.tactical);
+        if (!turn?.view?.controlGrant.tactical)
+          throw new Error('No owned turn or due hostile wake');
+        const { projection, controlGrant } = turn.view;
+        const quote = controlGrant.tactical!;
+        expect(controlGrant.revision).toBe(projection.revision);
+        expect(quote.actorId).toBe(projection.actorUnitId);
+        expect(quote.activationId).toBe(projection.activationId);
+        const fighter = projection.units.find(({ id }) => id === quote.actorId)!;
+        const exits = projection.sides?.find(({ id }) => id === fighter.sideId)?.retreatHexes;
+        expect(quote.retreatHexes).toEqual(exits);
+        expect(exits?.length).toBeGreaterThan(0);
+        expect(exits?.every(({ q }) => q === -3)).toBe(true);
+        const toEdge = (position: { q: number; r: number }) =>
+          Math.min(...exits!.map((hex) => combat.hexDistance(position, hex)));
+        const distance = toEdge(fighter);
+        const move = quote.moves
+          .filter(({ to }) => toEdge(to) < distance)
+          .toSorted(
+            (a, b) => toEdge(a.to) - toEdge(b.to) || a.actionPointCost - b.actionPointCost,
+          )[0];
+        const intent =
+          distance === 0
+            ? { type: 'retreat' }
+            : move
+              ? { type: 'move', to: move.to }
+              : { type: 'wait' };
+        expect(controlGrant.actorActions?.permittedIntents).toContain(intent.type);
+        const payload = {
+          version: 2,
+          encounterId,
+          commandId: randomUUID(),
+          expectedRevision: controlGrant.revision,
+          activationId: quote.activationId,
+          actorId: quote.actorId,
+          intent,
+        };
+        const request = {
+          method: 'POST' as const,
+          url: '/encounters/commands',
+          headers: turn.actor.headers,
+          payload,
+        };
+        const response = await app.inject(request);
+        expect(response.statusCode, response.body).toBe(200);
+        expect(response.json()).toMatchObject({
+          status: 'accepted',
+          revision: projection.revision + 1,
+        });
+        if (intent.type === 'retreat') {
+          retreats.add(quote.actorId);
+          const retry = await app.inject(request);
+          expect(retry.statusCode, retry.body).toBe(200);
+          expect(retry.json()).toEqual(response.json());
+        }
+      }
+      const { state } = await database
+        .selectFrom('encounters')
+        .select('state')
+        .where('id', '=', encounterId)
+        .executeTakeFirstOrThrow();
+      const terminal = state as combat.BattleState;
+      expect(terminal.rulesetId).toBe(combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID);
+      expect(terminal.outcome?.winnerSideId).toBe('first-hunt-hostiles');
+      const company = terminal.units.filter(({ sideId }) => sideId === 'first-hunt-companies');
+      expect(company).toHaveLength(6);
+      expect(retreats).toEqual(new Set(company.map(({ id }) => id)));
+      for (const unit of company)
+        expect(unit).toMatchObject({
+          status: 'retreated',
+          position: { q: -3 },
+          health: expect.any(Number),
+        });
+      expect(company.every(({ health }) => health > 0)).toBe(true);
+      expect(await verifyEncounterReplay(database, encounterId)).toBe(true);
+      expect(await applyPendingFirstHuntTerminalEffects(database)).toContain(encounterId);
+      for (const { headers } of actors) {
+        const active = await app.inject({ method: 'GET', url: '/encounters/active', headers });
+        expect(active.statusCode, active.body).toBe(200);
+        expect(active.json().encounterId).toBeNull();
+      }
+      const settled = await app.inject({ method: 'GET', url: contractUrl, headers: owner.headers });
+      expect(settled.statusCode, settled.body).toBe(200);
+      expect(settled.json().contract).toMatchObject({
+        terminal: { effects: 'APPLIED' },
+        knownState: 'ACTIVE',
+        pickupTargets: [],
+      });
+      expect(
+        await database
+          .selectFrom('world_proof_claims')
+          .select('world_id')
+          .where('world_id', '=', worldId)
+          .execute(),
+      ).toEqual([]);
+    } finally {
+      restoreClock();
+      await cleanupFirstHuntJoinScenario(database, worldId, actors);
+    }
+  },
+  60_000,
+);
+
+it.skipIf(connectionString === undefined)(
   'races completing JOINs and preserves failed admission and proof receipts',
   async () => {
     const database = databases[0]!;

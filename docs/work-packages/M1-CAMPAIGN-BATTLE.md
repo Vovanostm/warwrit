@@ -34,6 +34,22 @@ NOT_MEASURED.
 [Battlefield specification](../wiki/battlefield-test-maps.md) ·
 [Outcome ownership](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/m1-next/08-battle-outcomes.md)
 
+## Owned withdrawal from the Wolf Trail — 2026-11-30
+
+On an owned turn, move a fighter to a marked retreat hex on the company side
+and choose retreat. Repeat for the remaining fighters. The retreat receipt
+and combat replay retain the survivor’s departure. If the company leaves
+without killing the quarry, settlement releases the party without a proof
+pickup or payout.
+
+The authenticated V6 Wolf Trail PostgreSQL scenario passed. The owner and
+helper joined through the contract and moved their six fighters to quoted
+company-side exits at q = -3. All six survived with the stored retreated
+status. Each retry returned its original receipt and canonical replay
+matched. Settlement released both companies, left the contract active and
+offered no proof pickup. PostgreSQL contained no proof claim. Native browser
+withdrawal remains NOT_RUN for this evidence.
+
 ## Owned battle order after socket recovery — 2026-11-30
 
 When the battle connection drops on an owned turn, wait for the public view
