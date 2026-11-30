@@ -98,6 +98,8 @@ export function isBattlePracticeSkill(value: unknown): value is BattlePracticeSk
   );
 }
 
+export type CompanyFighterAppearanceDto = 'W13';
+
 /** Narrow allowlisted view derived from the company's observation projection. */
 export interface CompanySummaryDto {
   readonly companyId: string;
@@ -116,6 +118,7 @@ export interface CompanySummaryDto {
     readonly characterId: string;
     readonly name: string;
     readonly sex?: string;
+    readonly appearance?: CompanyFighterAppearanceDto;
     readonly nicknameTextKey: string | null;
     readonly perkIds: readonly string[];
     /** Last observed skill levels for this company member. */
@@ -478,6 +481,7 @@ export interface LocalRecruitOfferDto {
   readonly offerRevision: string;
   readonly characterId: string;
   readonly name: string;
+  readonly appearance?: CompanyFighterAppearanceDto;
   readonly skills: readonly { readonly skillId: string; readonly level: number }[];
   readonly aptitudes: readonly { readonly skillId: string; readonly valueBps: number }[];
   readonly health: { readonly current: number; readonly maximum: number };

@@ -1805,6 +1805,11 @@ export function App() {
                     character.sex ? [[character.characterId, character.sex]] : [],
                   ),
                 )}
+                unitAppearances={Object.fromEntries(
+                  journey.company.characters.flatMap((character) =>
+                    character.appearance ? [[character.characterId, character.appearance]] : [],
+                  ),
+                )}
                 unitNames={Object.fromEntries(
                   journey.company.characters.map((character) => [
                     character.characterId,

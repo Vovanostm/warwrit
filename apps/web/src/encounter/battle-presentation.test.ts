@@ -620,3 +620,33 @@ it('uses the female founder portrait and handles absent older founder and sex da
   const unknown = toEncounterBattlePresentation(projection, undefined, label, ids, {}, own.id);
   expect(unknown.units[0]).not.toHaveProperty('fighterSkin');
 });
+
+it('keeps the green coat across weapon changes and does not assign it to an unowned fighter', () => {
+  const own = projection.units[0]!;
+  const foreignId = 'other-company.fighter';
+  const unknownId = 'unknown.fighter';
+  const appearances = { [own.id]: 'W13', [foreignId]: 'W13', [unknownId]: 'W13' } as const;
+  for (const weaponId of loadoutArt.loadoutWeapons) {
+    const battlefield = {
+      ...projection,
+      units: [
+        { ...own, weaponId },
+        { ...own, id: foreignId, weaponId },
+        { id: unknownId, sideId: own.sideId, q: 1, r: 0, health: 9, status: 'active' as const },
+      ],
+    };
+    const { units } = toEncounterBattlePresentation(
+      battlefield,
+      undefined,
+      label,
+      [own.id, unknownId],
+      {},
+      undefined,
+      appearances,
+    );
+    expect(portraitForUnit(units[0]!).id).toBe('W13');
+    expect(spriteForUnit(units[0]!).url).toMatch(new RegExp(`W13-${weaponId}-ready\\.webp$`));
+    expect(units[1]).not.toHaveProperty('fighterSkin');
+    expect(units[2]).not.toHaveProperty('fighterSkin');
+  }
+});

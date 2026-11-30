@@ -1,5 +1,5 @@
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
-import { portraitForUnit } from './sprite-art.js';
+import { portraitForUnit, type StaticSpriteArt } from './sprite-art.js';
 import { battleSideLabel, poolLabels, unitStatus } from './battle-hud-format.js';
 const iconPaths = {
   health: 'M14 24 4 14Q-1 3 8 4q4 0 6 5 2-5 6-5 9-1 4 10Z',
@@ -20,7 +20,10 @@ export function Icon({ name }: { name: keyof typeof iconPaths }) {
   );
 }
 export function Portrait({ unit }: { unit: Unit }) {
-  const art = portraitForUnit(unit);
+  return <PortraitArt art={portraitForUnit(unit)} />;
+}
+
+export function PortraitArt({ art }: { art: StaticSpriteArt }) {
   return (
     <span className="battle-portrait" data-art={art.id}>
       <span className="battle-portrait-art" aria-hidden="true">

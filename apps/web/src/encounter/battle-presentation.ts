@@ -1,5 +1,6 @@
 import type {
   CombatLabTile,
+  CompanyFighterAppearanceDto,
   EncounterControlGrantDto,
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
@@ -16,6 +17,7 @@ export function toEncounterBattlePresentation(
   knownOwnUnitIds: readonly string[] = [],
   knownOwnUnitSexes: Readonly<Record<string, string>> = {},
   knownFounderId?: string,
+  knownOwnAppearances: Readonly<Record<string, CompanyFighterAppearanceDto>> = {},
 ): BattlePresentationView {
   const matchingGrant = matchingEncounterGrant(projection, grant);
   const visibleIds = new Set(projection.units.map(({ id }) => id));
@@ -88,10 +90,14 @@ export function toEncounterBattlePresentation(
           ? knownOwnUnitSexes[unit.id]
           : undefined;
       const base = presentationUnit(unit, unitsById, unitNames.get(unit.id)!, controlledIds, sex);
+      const appearance =
+        knownOwnUnitIds.includes(unit.id) && Object.hasOwn(knownOwnAppearances, unit.id)
+          ? knownOwnAppearances[unit.id]
+          : undefined;
       const fighterSkin =
         unit.weaponId !== undefined &&
         base.visualKind === 'human' &&
-        companyFighterSkin(unit.id, sex, knownFounderId);
+        (appearance ?? companyFighterSkin(unit.id, sex, knownFounderId));
       return { ...base, ...(fighterSkin && { fighterSkin }) };
     }),
     sides: encounterSides(projection),

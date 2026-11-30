@@ -1332,3 +1332,29 @@
   border-bottom: 1px solid var(--line);
   color: var(--gold);
 }
+
+.person-name .battle-portrait,
+.recruit-offer .battle-portrait {
+  position: relative;
+  display: inline-block;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-right: 0.45rem;
+  overflow: hidden;
+  vertical-align: middle;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.person-name .battle-portrait-art,
+.recruit-offer .battle-portrait-art {
+  position: absolute;
+  inset: 0;
+}
+
+.person-name .battle-portrait svg,
+.recruit-offer .battle-portrait svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { type LocalRecruitOfferDto, type LocalRecruitOffersResponseDto } from '@warwrit/protocol';
+import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
+import { portraitForFighter } from '../combat-lab/sprite-art.js';
 import { conditionLabel, formatCrowns, skillLabel } from './format.js';
 import {
   browserCompanyRosterStorage,
@@ -231,6 +233,7 @@ export function RecruitmentPanel(props: {
       {offers.map((offer) => (
         <article className="recruit-offer" key={offer.offerId}>
           <h4>
+            {offer.appearance && <PortraitArt art={portraitForFighter(offer.appearance)} />}
             {offer.name}
             {offer.physician ? ' · лекарь' : ''}
           </h4>

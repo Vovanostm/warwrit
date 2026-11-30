@@ -29,9 +29,24 @@ afterAll(async () => {
 });
 
 describe('local recruitment (PostgreSQL)', () => {
-  it.skipIf(database === undefined)(
-    'charges once, keeps hiring separate from joining, and lets one company consume a shared offer',
-    async () => {
+  it.skipIf(database === undefined).each([
+    {
+      siteId: 'kamenny-brod',
+      areaId: 'kamenny-brod-market',
+      name: 'Ратко',
+      appearance: undefined,
+      offerCount: 1,
+    },
+    {
+      siteId: 'bereznyak',
+      areaId: 'bereznyak-green',
+      name: 'Аграфена',
+      appearance: 'W13',
+      offerCount: 2,
+    },
+  ])(
+    'charges once for $name, keeps joining separate, and lets one company consume a shared offer',
+    async ({ siteId, areaId, name, appearance, offerCount }) => {
       if (database === undefined || connectionString === undefined)
         throw new Error('company test database missing');
 
@@ -57,8 +72,8 @@ describe('local recruitment (PostgreSQL)', () => {
       apps.push(app);
       const location = {
         kind: 'AT' as const,
-        siteId: 'kamenny-brod',
-        areaId: 'kamenny-brod-market',
+        siteId,
+        areaId,
       };
       const fixture = createCompanyCombatAggregateFixture().state;
       const storedStates = companies.map((companyId) => {
@@ -184,14 +199,11 @@ describe('local recruitment (PostgreSQL)', () => {
           await ensureWorldRecruitPool(transaction, worldId);
           const materializedOffers = await transaction
             .selectFrom('world_recruit_offers')
-            .select('site_id')
+            .select('offer_id')
             .where('world_id', '=', worldId)
+            .where('site_id', '=', 'bereznyak')
             .execute();
-          expect(materializedOffers.map((entry) => entry.site_id).toSorted()).toEqual([
-            'bereznyak',
-            'kamenny-brod',
-            'tikhaya-gat',
-          ]);
+          expect(materializedOffers).toHaveLength(2);
           await transaction
             .insertInto('world_recruit_offers')
             .values(
@@ -199,8 +211,8 @@ describe('local recruitment (PostgreSQL)', () => {
                 world_id: worldId,
                 offer_id: `command-scope-offer-${index}-${worldId}`,
                 offer_revision: '1',
-                site_id: 'kamenny-brod',
-                area_id: 'kamenny-brod-market',
+                site_id: siteId,
+                area_id: areaId,
                 character_id: `command-scope-character-${index}-${worldId}`,
                 candidate: {},
                 vitals: {},
@@ -217,8 +229,8 @@ describe('local recruitment (PostgreSQL)', () => {
               world_id: worldId,
               offer_id: `wrong-area-${worldId}`,
               offer_revision: '1',
-              site_id: 'kamenny-brod',
-              area_id: 'elsewhere-in-kamenny-brod',
+              site_id: siteId,
+              area_id: 'elsewhere',
               character_id: `wrong-area-character-${worldId}`,
               candidate: {},
               vitals: {},
@@ -324,11 +336,11 @@ describe('local recruitment (PostgreSQL)', () => {
           .execute();
         const reserveOffers = await app.inject({
           method: 'GET',
-          url: '/company/recruits/kamenny-brod',
+          url: `/company/recruits/${siteId}`,
           headers: headers[0]!,
         });
         expect(reserveOffers.statusCode, reserveOffers.body).toBe(200);
-        expect(reserveOffers.json().offers).toHaveLength(1);
+        expect(reserveOffers.json().offers).toHaveLength(offerCount);
         const afterReserveRead = await database
           .transaction()
           .execute((transaction) => loadCompanyAggregate(transaction, worldId, companies[0]!));
@@ -357,7 +369,7 @@ describe('local recruitment (PostgreSQL)', () => {
 
         const previews = await Promise.all(
           headers.map((header) =>
-            app.inject({ method: 'GET', url: '/company/recruits/kamenny-brod', headers: header }),
+            app.inject({ method: 'GET', url: `/company/recruits/${siteId}`, headers: header }),
           ),
         );
         for (const preview of previews) expect(preview.statusCode).toBe(200);
@@ -368,14 +380,25 @@ describe('local recruitment (PostgreSQL)', () => {
               offerRevision: string;
               name: string;
               physician: boolean;
+              appearance?: string;
               signingQ: string;
               aptitudes: readonly { skillId: string; valueBps: number }[];
             }[],
         );
-        const physician = offers[0]!.find((offer) => offer.physician);
-        expect(physician).toMatchObject({ name: 'Ратко', signingQ: '50000000' });
-        expect(physician?.aptitudes.find((entry) => entry.skillId === 'medicine')).toBeDefined();
-        expect(offers[1]!.find((offer) => offer.physician)?.offerId).toBe(physician!.offerId);
+        const candidate = offers[0]!.find((offer) => offer.name === name);
+        expect(candidate).toMatchObject({
+          name,
+          signingQ: '50000000',
+          physician: appearance === undefined,
+        });
+        expect(candidate?.appearance).toBe(appearance);
+        const skillId = appearance === undefined ? 'medicine' : 'polearms';
+        expect(candidate?.aptitudes.find((entry) => entry.skillId === skillId)).toBeDefined();
+        expect(offers[1]!.find((offer) => offer.name === name)).toEqual(candidate);
+        if (appearance)
+          expect(offers[0]!.find((offer) => offer.name === 'Релл')).not.toHaveProperty(
+            'appearance',
+          );
 
         const currentStates = await Promise.all(
           companies.map((companyId) =>
@@ -396,7 +419,7 @@ describe('local recruitment (PostgreSQL)', () => {
             commandId: `hire-${index}-${worldId}`,
             expectedPublicRevision: baseRevisions[index]!,
             type: 'Recruit' as const,
-            payload: { offerId: physician!.offerId, offerRevision: physician!.offerRevision },
+            payload: { offerId: candidate!.offerId, offerRevision: candidate!.offerRevision },
           },
         }));
         const unattestedHire = await app.inject({
@@ -464,7 +487,7 @@ describe('local recruitment (PostgreSQL)', () => {
         const hiredCharacter = winnerState.economy.lifecycle.characters.find(
           (entry) =>
             entry.identity.characterId !== undefined &&
-            entry.identity.birthName === physician!.name,
+            entry.identity.birthName === candidate!.name,
         );
         expect(hiredCharacter).toBeDefined();
         expect(hiredCharacter?.presence.fieldPartyId).toBeNull();
@@ -515,11 +538,12 @@ describe('local recruitment (PostgreSQL)', () => {
             fieldPartyFull: boolean;
           }[];
         };
-        expect(
-          companySummary.characters.find(
-            (entry) => entry.characterId === hiredCharacter!.identity.characterId,
-          ),
-        ).toMatchObject({ canJoinFieldParty: true, fieldPartyFull: false });
+        const reserve = companySummary.characters.find(
+          (entry) => entry.characterId === hiredCharacter!.identity.characterId,
+        );
+        expect(reserve).toMatchObject({ name, canJoinFieldParty: true, fieldPartyFull: false });
+        if (appearance) expect(reserve).toHaveProperty('appearance', appearance);
+        else expect(reserve).not.toHaveProperty('appearance');
         const expectedPublicRevision = companySummary.revision;
         const join = await app.inject({
           method: 'POST',
@@ -560,6 +584,20 @@ describe('local recruitment (PostgreSQL)', () => {
           canJoinFieldParty: false,
           fieldPartyFull: true,
         });
+        const reloadedCharacter = fullPartySummary.characters.find(
+          (entry) => entry.characterId === hiredCharacter!.identity.characterId,
+        );
+        expect(reloadedCharacter).toBeDefined();
+        if (appearance) expect(reloadedCharacter).toMatchObject({ appearance, inFieldParty: true });
+        else expect(reloadedCharacter).not.toHaveProperty('appearance');
+        const foreignCompanyRead = await app.inject({
+          method: 'GET',
+          url: '/company',
+          headers: headers[loser]!,
+        });
+        expect(foreignCompanyRead.json().company.characters).not.toContainEqual(
+          expect.objectContaining({ characterId: hiredCharacter!.identity.characterId }),
+        );
         // Legacy receipts may use opaque keys, even containing this offer ID.
         await database
           .insertInto('company_receipts')
@@ -569,7 +607,7 @@ describe('local recruitment (PostgreSQL)', () => {
             receipt_id: randomUUID(),
             command_id: `opaque-${worldId}`,
             source_key: null,
-            request_key: `legacy-opaque:${physician!.offerId}`,
+            request_key: `legacy-opaque:${candidate!.offerId}`,
             response: { ok: true },
             resulting_revision: '1',
           })
@@ -597,22 +635,35 @@ describe('local recruitment (PostgreSQL)', () => {
             .selectFrom('world_recruit_offers')
             .selectAll()
             .where('world_id', '=', worldId)
-            .where('offer_id', '=', physician!.offerId)
+            .where('offer_id', '=', candidate!.offerId)
             .executeTakeFirstOrThrow();
           expect(recovered.consumed_company_id).toBe(companies[winner]);
           expect(recovered.consumed_command_id).toBe(hireRequests[winner]!.payload.commandId);
         });
         const afterRollback = await app.inject({
           method: 'GET',
-          url: '/company/recruits/kamenny-brod',
+          url: `/company/recruits/${siteId}`,
           headers: headers[loser]!,
         });
-        expect(afterRollback.json().offers).toEqual([]);
+        expect(afterRollback.json().offers).toHaveLength(offerCount - 1);
+        expect(afterRollback.json().offers).not.toContainEqual(
+          expect.objectContaining({ offerId: candidate!.offerId }),
+        );
+        const refreshedLoser = await app.inject({
+          method: 'GET',
+          url: '/company',
+          headers: headers[loser]!,
+        });
+        expect(refreshedLoser.statusCode).toBe(200);
         const duplicatedHire = await app.inject({
           method: 'POST',
           url: '/company/commands',
           headers: headers[loser]!,
-          payload: { ...hireRequests[loser]!.payload, commandId: `after-rollback-${worldId}` },
+          payload: {
+            ...hireRequests[loser]!.payload,
+            commandId: `after-rollback-${worldId}`,
+            expectedPublicRevision: refreshedLoser.json().company.revision,
+          },
         });
         expect(duplicatedHire.statusCode).toBe(409);
         expect(duplicatedHire.json().code).toBe('OUT_OF_STOCK');

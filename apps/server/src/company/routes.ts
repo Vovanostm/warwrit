@@ -53,6 +53,7 @@ import {
   ensureWorldRecruitPool,
   localCompanyContacts,
   readSiteRecruitOffers,
+  recruitFighterAppearance,
 } from './recruitment.js';
 
 export interface CompanyRoutesOptions {
@@ -221,6 +222,7 @@ export function registerCompanyRoutes(
             return {
               characterId: character.characterId,
               name: character.name,
+              ...recruitFighterAppearance(worldId, character.characterId),
               sex: observedById.get(character.characterId)?.identity.sex,
               nicknameTextKey: character.nicknameTextKey,
               perkIds: [...character.perkIds],

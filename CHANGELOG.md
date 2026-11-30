@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: hire Аграфена at the Bereznyak green for 50 crowns, then
+  bring her into the field party. Her green coat shows in the roster and across
+  six weapon stances. [Recruitment](docs/work-packages/WP-02.2.md#hire-agrafena-in-bereznyak).
+  LOCAL (`codex/green-mercenary-1130`).
+
 - 2026-11-30 — Fixed: a 36-fighter editor battle can finish in one Chrome tab
   after bounding retained React development timings during active sandbox play.
   [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#uninterrupted-36-fighter-editor-battle). PUBLISHED (draft PR455).

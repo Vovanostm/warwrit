@@ -6,7 +6,7 @@ import type {
   EncounterControlGrantDto,
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
-import type { CombatLabAction, CombatLabHex } from '@warwrit/protocol';
+import type { CombatLabAction, CombatLabHex, CompanyFighterAppearanceDto } from '@warwrit/protocol';
 
 import {
   startEncounterConnection,
@@ -84,6 +84,7 @@ export function EncounterPanel(props: {
   readonly hideWhenIdle?: boolean;
   readonly knownFounderId?: string | undefined;
   readonly unitSexes?: Readonly<Record<string, string>>;
+  readonly unitAppearances?: Readonly<Record<string, CompanyFighterAppearanceDto>>;
   readonly unitNames?: Readonly<Record<string, string>>;
   readonly scope: EncounterScope;
   readonly onUnauthorized: () => void;
@@ -288,6 +289,7 @@ export function EncounterPanel(props: {
         Object.keys(ourNames),
         props.unitSexes,
         props.knownFounderId,
+        props.unitAppearances,
       )
     : undefined;
   const isFullscreen = presentation !== undefined;

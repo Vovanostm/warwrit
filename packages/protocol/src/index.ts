@@ -35,6 +35,7 @@ export type {
   CompanyReadResponseDto,
   CompanyRetrainingResponseDto,
   CompanySummaryDto,
+  CompanyFighterAppearanceDto,
   CreateCompanyCommandDto,
   CreateCompanyPayloadDto,
   CreateCompanyRequestDto,

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { LocalRecruitOfferDto } from '@warwrit/protocol';
+import type { CompanyFighterAppearanceDto, LocalRecruitOfferDto } from '@warwrit/protocol';
 import { sql, type Transaction } from 'kysely';
 import {
   COMPANY_CATALOGUE,
@@ -36,7 +36,17 @@ export function recruitWageRates() {
   }));
 }
 
+const bereznyakMercenary = {
+  key: 'bereznyak-green-mercenary',
+  siteId: 'bereznyak',
+  areaId: 'bereznyak-green',
+  name: 'Аграфена',
+  sex: 'female',
+  templateId: 'reach',
+} as const;
+
 const profiles = [
+  bereznyakMercenary,
   {
     key: 'kamenny-brod-physician',
     siteId: 'kamenny-brod',
@@ -95,6 +105,15 @@ function stableId(worldId: string, key: string): string {
     .update(`${RECRUIT_POOL_VERSION}:${worldId}:${key}`)
     .digest('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+export function recruitFighterAppearance(
+  worldId: string,
+  characterId: string,
+): { readonly appearance?: CompanyFighterAppearanceDto } {
+  return characterId === stableId(worldId, `character:${bereznyakMercenary.key}`)
+    ? { appearance: 'W13' }
+    : {};
 }
 
 function offerGenesis(worldId: string, profile: (typeof profiles)[number]) {
@@ -334,6 +353,7 @@ function projectRecruitOffer(row: StoredRecruitOffer): LocalRecruitOfferDto {
     offerRevision: row.offer_revision,
     characterId: row.character_id,
     name: candidate.identity.birthName,
+    ...recruitFighterAppearance(row.world_id, row.character_id),
     skills,
     aptitudes,
     health: { current: vitals.currentHealth, maximum: vitals.maximumHealth },

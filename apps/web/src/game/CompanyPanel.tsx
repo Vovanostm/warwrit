@@ -4,6 +4,8 @@ import type {
   OrdinaryPlayerCompanyCommandV2Dto,
 } from '@warwrit/protocol';
 
+import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
+import { portraitForFighter } from '../combat-lab/sprite-art.js';
 import { conditionLabel, formatCrowns, itemLabel, skillLabel, statusLabel } from './format.js';
 import { ItemTransferPanel } from './ItemTransferPanel.js';
 import { PayrollPanel } from './PayrollPanel.js';
@@ -148,6 +150,9 @@ export function CompanyPanel(props: {
             <li key={character.characterId} className={`person person-${status.toLowerCase()}`}>
               <div className="person-head">
                 <span className="person-name">
+                  {character.appearance && (
+                    <PortraitArt art={portraitForFighter(character.appearance)} />
+                  )}
                   {character.name}
                   {character.nicknameTextKey && ` · «${nicknameLabel(character.nicknameTextKey)}»`}
                   {character.characterId === company.leaderId && (
