@@ -101,6 +101,18 @@ incomplete kits. The eight newly illustrated equipment combinations
 account for the 91 additional entries. Existing stance motion covers these
 actions. [Ready stances and checks](../wiki/battlefield-test-maps.md#стойки-для-всех-комплектов-сменного-оружия)
 
+The W13 bow kit in `0b528674` adds 12 action drawings. In the Combat Lab
+animation gallery, choose the mercenary in green and equip a bow. The
+1280 × 720 gallery check used seeded access and the default mill map and
+loaded all 12 phase textures through eight controls. The production web
+bundle includes them. The packer verified 375 frames from 110 sheets,
+nine packer tests and 104 focused client tests passed, and the export
+removed just W13 with a bow. The remaining dedicated-action queue contains
+47 incomplete kits and 453 drawing opportunities. The art worktree retains
+`output/fighter-loadouts/w13-bow/W13-bow-gallery-contact.png`. The browser
+and Vite were stopped after the check.
+[W13 bow actions](../wiki/battlefield-test-maps.md#движения-наёмницы-w13-с-луком)
+
 ### Battle map atlas
 
 The static atlas overview showed 12 distinguishable locations. Ground levels
@@ -174,6 +186,49 @@ remains open. The release worktree retains the earlier trace summaries in
 `output/m1-final-performance/painted-release-20261130-new-world/`. The owned
 measurement listeners and containers were stopped after the run.
 
+### Roadside quest — 2026-11-30
+
+Take «Человек на обочине» from Агафья, travel to the roadside marker, and
+open the journal. Choose to walk with Сидор. The rest control becomes
+available after the required time elapses. Return to Березняк and hand
+him over at Агафья’s.
+
+The native run on `dd0eb9d8` used a real company and the ordinary walk and
+handover controls. The isolated QA clock advanced 300 ticks for travel and
+300 for rest. Before the second advance the rest control was disabled. Six
+quest command POSTs and three movement command POSTs returned HTTP 200.
+After handover, the treasury rose from 800 to 825 crowns, with 15 whole
+rations and all three members. The completed, paid result and the 825-crown
+treasury survived a normal browser reload and reopening the quest. Sidor
+left the company's custody. The pilot stopped its browser, app processes and
+transient database and identity containers.
+
+The baseline run's API log contains three PostgreSQL deadlocks during hunt
+reads (`40P01`). The 59 focused board, recovery, projection and domain tests
+cover the separate after-exile unpaid handover and roadside flour controls.
+Native trials for those two choices and API restart for the paid run are
+NOT_RUN.
+[Roadside actions and checks](../work-packages/M1-QUESTS.md#roadside-and-outdoor-quest-actions)
+
+Hunt refresh source `64d72330` lets established hunts read their validated
+genesis without row locks and takes the campaign clock before any due raid
+write. The forced PostgreSQL regression reproduced the old lock ordering
+and passed with the fix. All five targeted contract cases passed. The wider
+encounter SQL run passed 30 of 32 cases. Both failures reproduced on the
+unchanged baseline.
+
+A separate native replay on `64d72330` used the same travel and rest
+advances and the same paid handover. Six quest and three movement POSTs
+returned HTTP 200, and browser reload recovered 825 crowns, the paid result,
+empty escort custody, 15 rations and three company members. Across 376 API
+completions the log recorded zero HTTP 500s or `40P01` deadlocks. Two guard
+service GETs returned HTTP 503 while the company stood by the roadside near
+Березняк after the QA rest and before returning. The hunt-lock worktree
+retains the summaries and screenshots in
+`output/playwright/roadside-native/`. The owned browser, app and container
+processes were stopped.
+[Hunt journal lock order](../work-packages/M1-QUESTS.md#hunt-journal-refresh-during-sidor-acceptance)
+
 ### Native hunt outcomes
 
 - `accdd93a` opened the ordinary hunt with control of all three company
@@ -219,6 +274,25 @@ activation. The capture is
 the camera worktree. Native verification of the corrected enemy-turn view
 remains open.
 [Camera behavior and checks](../work-packages/M1-CAMPAIGN-BATTLE.md#company-camera-during-enemy-turns--2026-11-30)
+
+### Post-win provisions and recovery — 2026-11-30
+
+After the hunt and course, open the Kamenny Brod market to buy provisions,
+then use Company to assign a wounded fighter to recovery. Reopen Company
+after enough time has elapsed to check the fighter's health and assignment.
+
+The restored winning company in the post-win run on `dd0eb9d8` bought five
+rations at four crowns each. The treasury went from 865 to 845 crowns,
+whole rations from 15 to 20, and market stock from 300 to 295. Дозор had a
+light wound and 29/100 HP when assigned to recovery. The permitted QA
+control added 100 ticks. He then had 100/100 HP and no known wound, and he
+remained assigned to recovery. A page reload confirmed those results,
+three members, 20 whole rations and 845 crowns.
+
+The release worktree retains the market and recovery captures and
+`recovery-check.md` under `output/post-win/`. The one-company pilot stopped
+its browser, app processes and disposable database. API restart after this
+recovery is NOT_RUN.
 
 ### Transport recovery and retreat
 
