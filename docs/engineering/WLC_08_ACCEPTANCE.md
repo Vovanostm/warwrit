@@ -56,7 +56,9 @@ The joint room, client, hunt, HUD and motion check passed 94 tests on
 Executable `03b929c3` includes the published quest journal fix `c56c911b`,
 W09/W10 sprite delivery `babd817f`, the earlier exact narrative art, the
 painted editor, and the existing private-control correction. The sprite
-source check covers 347 packed action frames from 101 sheets. Earlier
+source check covers 347 packed action frames from 101 sheets. The W09/W10
+gallery phase check at 100 ms showed separate poses, including W10's
+raised-sword preparation and guard. Earlier
 Empty Watch travel completed despite six unexplained HTTP 500 responses.
 The saved plan's 87 traced replay reads all returned HTTP 200.
 [Empty Watch and movement record](../work-packages/M1-QUESTS.md#empty-watch-in-the-painted-campaign)
@@ -85,8 +87,9 @@ performance.
   restored 48px portrait was visible beside his name in the payout capture.
 - Rell completed the three-day sword course in Kamenny Brod. On the isolated
   QA clock the course advanced from tick 320 to 3320. The treasury dropped
-  from 880 to 865 crowns and Blades rose from 4 to 8. After restarting the
-  server and signing in again, the company retained 865 crowns and Rell's
+  from 880 to 865 crowns and Blades rose from 4 to 8. A normal page reload
+  after server restart kept the existing authenticated session and showed
+  865 crowns and Rell's
   completed three-day course, 15 crowns paid and Blades 8. The hunt read as
   settled with terminal effects applied, reward received, no repeat available
   and no remaining pickup targets. Six movement reads after restart returned
@@ -94,7 +97,8 @@ performance.
 
 The campaign pilot worktree retains `06-retry-victory-round4.png`,
 `07-hunt-reward-880-crowns.png` and `08-guardhouse-rell-blades-8.png` in
-`output/playable-campaign-final-20261130/`.
+`output/playable-campaign-final-20261130/`. A first-time reviewer could tell
+what to do next from the reward and course captures.
 
 Full M1 owner acceptance remains open. Target hardware performance, capacity
 and enjoyment are NOT_MEASURED. [M1 acceptance history](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/engineering/roadmap/m1-acceptance.md)
