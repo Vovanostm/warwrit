@@ -1,3 +1,5 @@
+import { isCompanyEntityId, isRecord } from './value-guards.js';
+
 /** Observer-authorized proposal, suitable for an explicit accept/refuse control. */
 export interface CompanyNicknameProposalDto {
   readonly proposalId: string;
@@ -43,26 +45,17 @@ export interface ResolveCompanyNicknameRequestDto {
 export function isResolveCompanyNicknameRequest(
   value: unknown,
 ): value is ResolveCompanyNicknameRequestDto {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const request = value as Record<string, unknown>;
+  if (!isRecord(value)) return false;
+  const request = value;
   const keys = Object.keys(request).sort();
   return (
     keys.join('\0') ===
       ['accept', 'commandId', 'expectedPublicRevision', 'proposalId', 'schemaVersion'].join('\0') &&
     request['schemaVersion'] === 1 &&
-    isEntityId(request['commandId']) &&
+    isCompanyEntityId(request['commandId']) &&
     isExactInteger(request['expectedPublicRevision']) &&
-    isEntityId(request['proposalId']) &&
+    isCompanyEntityId(request['proposalId']) &&
     typeof request['accept'] === 'boolean'
-  );
-}
-
-function isEntityId(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length > 0 &&
-    value.trim() !== '' &&
-    !/[\u0000-\u001f\u007f]/u.test(value)
   );
 }
 
