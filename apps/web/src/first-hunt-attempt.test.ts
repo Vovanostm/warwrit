@@ -678,8 +678,14 @@ it('guides a fresh hunt by location and participation before terminal feedback t
   expect(firstHuntGuidance(outsider, 'kamenny-brod')).toContain('Помощь добровольна');
   expect(firstHuntGuidance(outsider, 'staraya-melnitsa')).toContain('Прибудьте к заказчику');
   expect(firstHuntGuidance({ ...outsider, helperSlot: 'OCCUPIED' }, 'kamenny-brod')).toContain(
-    'Слот помощника занят',
+    'Место помощника занято',
   );
+  const admitted = { ...outsider, encounterId: 'past-battle', repeatAvailable: true };
+  expect(firstHuntStateLabel(admitted)).toBe('принят другой компанией');
+  expect(firstHuntGuidance(admitted, 'kamenny-brod')).toBe(
+    'На эту охоту уже выходили. Выберите другое поручение.',
+  );
+  expect(availableFirstHuntActions(admitted, 'kamenny-brod', false)).toEqual([]);
   for (const yourRole of ['OWNER', 'HELPER'] as const) {
     const settled = { ...active, yourRole, knownState: 'SETTLED' as const };
     expect(firstHuntStateLabel(settled)).toBe('поручение выполнено');

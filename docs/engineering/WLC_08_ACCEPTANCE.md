@@ -125,6 +125,42 @@ placement, same-panel retry, the terminal journal and exact-command retry.
 A live browser retry during an active encounter and the victory-to-payment
 journey are still pending.
 
+### Control of an admitted company
+
+After «Вступить в бой», the ordinary company sees its own fighters counted
+under its control. On an owned turn the player can issue an ordinary order
+from the painted dock, including at 1280 × 720. If the public battle and the
+private control grant reach the browser in either order, the controls become
+available when both refer to the same revision. Other companies' fighters
+remain inspectable. Reload and reconnect rediscover the saved encounter and
+its valid grant. A finished battle shows its result in place of orders.
+
+Check this through an ordinary authenticated company with a legal field
+party. Confirm the owned count, submit a real order and observe its receipt.
+The saved first and second losses remain in their respective test worlds.
+
+With the corrected realtime proxy, a second company accepted «Волчья тропа»
+and reached the painted battlefield. Both public projection and room-ticket
+requests returned 200. The initial readout showed 0 controlled units. A
+round-one frame then showed Дозор's two-point movement quote, which requires a
+matching private grant. The secondary command row was clipped at 1280 × 720.
+The browser sent zero player orders. Round eight ended with three company
+deaths and all three wolves still active. This run demonstrated admission and
+at least one matching grant. An accepted player order and payout remain pending.
+
+The candidate reuses the paired room projection and buffered private grant
+from `434a8e86`. Commands still require the same encounter revision. The
+painted dock reserves more height for the secondary orders, and succession
+polling stops after the server declines or completes the choice. At a different
+company's hunt, the journal explains when the first admission has closed
+helper participation and leaves the player free to choose another contract.
+
+Both application type checks and 96 focused tests in nine files passed. The
+tests cover in-flight revisions, future-grant buffering, session and encounter
+refusals, privacy of shared state, resolved succession and the outsider hunt
+card. Scoped formatting, lint and whitespace checks passed. Native control
+and dock fit on the corrected combined source are pending.
+
 [campaign-pr437]: https://github.com/Vovanostm/warwrit/pull/437
 [campaign-pr438]: https://github.com/Vovanostm/warwrit/pull/438
 [campaign-pr439]: https://github.com/Vovanostm/warwrit/pull/439
