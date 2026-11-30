@@ -308,6 +308,12 @@ export function EncounterPanel(props: {
   }, [isFullscreen, scopedState?.status]);
 
   const pendingCommand = scopedState?.pendingCommand;
+  const waitingForOwnControl =
+    projection?.status === 'active' &&
+    actorUnitId !== null &&
+    (actorIsOurs || Object.hasOwn(ourNames, actorUnitId)) &&
+    pendingCommand === undefined &&
+    (scopedState?.status === 'connecting' || scopedState?.status === 'reconnecting');
   const tactical =
     projection !== undefined &&
     projection.actorUnitId !== null &&
@@ -497,7 +503,10 @@ export function EncounterPanel(props: {
                 <EncounterCommandDesk
                   targetId={selectedTarget?.id ?? ''}
                   targetLabel={
-                    selectedTarget ? encounterUnitLabel(selectedTarget, ourNames) : 'Выберите цель'
+                    selectedTarget
+                      ? (presentation.units.find(({ id }) => id === selectedTarget.id)?.name ??
+                        encounterUnitLabel(selectedTarget, ourNames))
+                      : 'Выберите цель'
                   }
                   destination={destination}
                   destinationLabel={
@@ -540,6 +549,15 @@ export function EncounterPanel(props: {
                   busy={Boolean(scopedState?.commandPending)}
                   onAct={(intent) => void submitIntent(intent)}
                 />
+              )}
+              {projection.status === 'active' &&
+                presentation.viewerSideKnown &&
+                actorUnit &&
+                actorUnit.sideId !== presentation.controlledSideId && (
+                  <p>Приказы появятся, когда начнётся ход вашего бойца.</p>
+                )}
+              {waitingForOwnControl && (
+                <p role="status">Ждём подтверждения управления. Приказы пока недоступны.</p>
               )}
             </BattleView>
           )}

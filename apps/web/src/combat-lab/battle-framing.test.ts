@@ -1,6 +1,11 @@
 import { Matrix, NullEngine, Scene, Vector3, VertexBuffer } from '@babylonjs/core';
 import { expect, it, vi } from 'vitest';
-import { battleCameraLimits, battleFrameBounds } from './battle-framing.js';
+import {
+  battleCameraLimits,
+  battleFrameBounds,
+  campaignActivationFrameSubjects,
+  motionFrameSubjects,
+} from './battle-framing.js';
 import { CAMERA_ELEVATION, mountThreeQuarterCamera } from '../renderer/three-quarter-camera.js';
 import { projectCameraPoint } from '../renderer/camera-projection.js';
 import { createBattleTerrain, createBattleSurface } from '../renderer/battle-terrain.js';
@@ -174,3 +179,62 @@ it.each([
     ).toBeNull();
   },
 );
+
+it('frames a confirmed creature path and both strike subjects without duplicate positions', () => {
+  const wolf = {
+    id: 'wolf',
+    position: { q: 2, r: 0 },
+    sideId: 'enemy',
+    status: 'active',
+    pools: {},
+  } as const;
+  const defender = { ...wolf, id: 'defender', position: { q: 1, r: 1 } };
+  const frames = motionFrameSubjects({
+    units: [wolf, defender],
+    motion: [
+      { kind: 'move', unitId: wolf.id, path: [{ q: 4, r: 0 }, { q: 3, r: 0 }, wolf.position] },
+      { kind: 'attack', unitId: wolf.id, targetId: defender.id, hit: true },
+    ],
+  });
+  expect(frames.map(({ id, position }) => [id, position])).toEqual([
+    ['wolf', { q: 4, r: 0 }],
+    ['wolf', { q: 3, r: 0 }],
+    ['wolf', wolf.position],
+    ['defender', defender.position],
+  ]);
+  expect(wolf.position).toEqual({ q: 2, r: 0 });
+});
+
+it('frames the living company and the relevant opponent on either turn', () => {
+  const wolf = {
+    id: 'wolf',
+    sideId: 'wolves',
+    position: { q: 4, r: 0 },
+    status: 'active',
+    pools: {},
+  } as const;
+  const party = { ...wolf, id: 'swordsman', sideId: 'own', position: { q: 1, r: 1 } };
+  const closerFallen = {
+    ...party,
+    id: 'fallen',
+    position: { q: 3, r: 0 },
+    status: 'dead',
+  } as const;
+  const closerOtherSide = {
+    ...closerFallen,
+    id: 'other',
+    sideId: 'third',
+    status: 'active',
+  } as const;
+  const distantParty = { ...party, id: 'distant', position: { q: 0, r: 0 } };
+  const view = {
+    activation: { id: 'turn-one', actorId: wolf.id },
+    controlledSideId: party.sideId,
+    units: [wolf, closerFallen, closerOtherSide, distantParty, party],
+  };
+  expect(campaignActivationFrameSubjects(view)).toEqual([wolf, distantParty, party]);
+  expect(
+    campaignActivationFrameSubjects({ ...view, activation: { id: 'turn-two', actorId: party.id } }),
+  ).toEqual([distantParty, party, closerOtherSide]);
+  expect(campaignActivationFrameSubjects({ ...view, activation: null })).toEqual([]);
+});

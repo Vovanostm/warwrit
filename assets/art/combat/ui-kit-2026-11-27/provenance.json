@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-27",
+  "tool": "built-in image_gen",
+  "model": "not exposed in the built-in tool result",
+  "references": [
+    {
+      "role": "Selected in-game HUD layout",
+      "source": "4b2fe704:assets/art/combat/mill-generator/ink-roster-battle.webp"
+    },
+    {
+      "role": "Contour and flat wash",
+      "source": "assets/art/m1/style/unit-c-ink.png"
+    },
+    {
+      "role": "Weathered materials",
+      "source": "assets/art/m1/places/settlements-v2/staraya-melnitsa.png"
+    }
+  ],
+  "assets": [
+    {
+      "path": "wood-dark.webp",
+      "prompt": "Create one square 1024x1024 opaque flat surface texture for a Warwrit battle HUD. Reference image roles: concept-a.png is the owner-selected HUD; use its bottom bar and initiative frames as the target look and material direction. unit-c-ink.png is the ink, hatching, and flat-wash rendering reference. staraya-melnitsa.png is the palette and weathered-material reference. Output only the texture, no mockup. A perfectly flat, straight-on (no perspective, no lighting gradient, no vignette, no border, no objects) surface of dark weathered wooden boards running horizontally, 4–5 boards across the height, fine dry grain drawn with irregular dark ink lines and light hatching, flat matte wash. Very dark overall value (soot, umber, slate), so pale text stays readable on it; low contrast, evenly distributed detail, no bright knots, no nails, no metal, no text."
+    },
+    {
+      "path": "parchment.webp",
+      "prompt": "Create one square 1024x1024 opaque flat surface texture for a Warwrit battle HUD. Reference image roles: concept-a.png is the owner-selected HUD; use its bottom bar and initiative frames as the target look and material direction. unit-c-ink.png is the ink, hatching, and flat-wash rendering reference. staraya-melnitsa.png is the palette and weathered-material reference. Output only the texture, no mockup. A perfectly flat, straight-on surface of worn parchment/thin leather, muted warm grey-ochre, light-to-mid value so dark text stays readable on it, subtle stains and fibres drawn with ink hatching, evenly distributed low-contrast detail; no vignette, no burnt edges, no border, no folds, no text, no objects."
+    },
+    {
+      "path": "iron-frame.webp",
+      "prompt": "Generate one square 1024x1024 opaque 9-slice frame texture for the Warwrit battle HUD. Reference image 1 (concept-a.png): owner-selected HUD; copy the look of the iron frames around its bottom cards and initiative strip. Reference image 2 (unit-c-ink.png): use its ink, hatching, and flat-wash rendering. Reference image 3 (wood-dark.webp): this is the surface the frame will sit on. Make a straight-on, perfectly rectangular frame that fills the whole canvas edge to edge: a band of blackened, worn forged iron exactly 96 px wide on all four sides (the same width everywhere), dark ink outline on the outer and inner edge, a thin lighter bevel line along the inner edge. Each of the four corners has an L-shaped iron bracket reinforcing the band (staying inside the 96 px band and at most 200 px along each side from the corner) with two round rivets. The long straight parts between corners are plain, uniform and evenly textured so they can stretch. The area inside the band is flat pure black #000000 (it is discarded). Very dark iron values (soot, slate, a little cold grey), matte, no shine, no gold, no filigree, no heraldry, no text, no perspective, no drop shadow, no background outside the band."
+    }
+  ]
+}

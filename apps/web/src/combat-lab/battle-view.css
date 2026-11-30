@@ -928,3 +928,8 @@
 .initiative-unit[data-side]::after {
   display: none;
 }
+
+/* Let the last committed action finish before the outcome covers the field. */
+.battle-view:has(.battle-board-canvas[data-animating='true']) .battle-terminal-overlays {
+  visibility: hidden;
+}

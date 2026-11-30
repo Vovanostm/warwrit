@@ -17,7 +17,7 @@ import {
   type ActiveSessionPrincipal,
 } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { readEncounterAccess } from './access.js';
+import { readEncounterAccess, readEncounterProjection } from './access.js';
 import { executeEncounterCommand } from './executor.js';
 import {
   EncounterRoomState,
@@ -220,16 +220,16 @@ export class EncounterRoom extends Room<{
   private async refreshClientProjection(client: EncounterRoomClient): Promise<boolean> {
     const principal = client.auth;
     if (principal === undefined) return false;
-    const access = await readEncounterAccess(
+    const projection = await readEncounterProjection(
       this.database,
       principal.accountId,
       principal.encounterId,
       this.fixtureAdmission,
     );
-    if (access === undefined || !(await isSessionTokenActive(this.database, principal))) {
+    if (projection === undefined || !(await isSessionTokenActive(this.database, principal))) {
       return false;
     }
-    this.applyProjection(access.projection);
+    this.applyProjection(projection);
     return true;
   }
 
@@ -247,6 +247,8 @@ export class EncounterRoom extends Room<{
     this.applyOutcome(projection);
     this.applyMap(projection);
     this.applyUnits(projection);
+    this.state.motion = projection.motion ? JSON.stringify(projection.motion) : '';
+    this.state.eventLog = projection.eventLog ? JSON.stringify(projection.eventLog) : '';
   }
 
   private applyInitiative(projection: EncounterPublicProjectionDto): void {

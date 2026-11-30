@@ -101,11 +101,11 @@ function systemCommandDigest(
     .digest();
 }
 
-async function replayMatches(
+export async function readVerifiedEncounterEvents(
   executor: SqlExecutor,
   encounter: EncounterStoredRow,
   sandbox = false,
-): Promise<boolean> {
+): Promise<readonly combat.CombatEvent[] | false> {
   try {
     if (
       sandbox &&
@@ -372,7 +372,7 @@ async function replayMatches(
     if (!receiptsMatch) return false;
     if (eventResult.rows.length !== replayed.events.length) return false;
     const ordinals = new Map<number, number>();
-    return eventResult.rows.every((stored, index) => {
+    const eventsMatch = eventResult.rows.every((stored, index) => {
       const event = replayed.events[index];
       if (event === undefined) return false;
       const ordinal = ordinals.get(event.revision) ?? 0;
@@ -384,9 +384,18 @@ async function replayMatches(
         JSON.stringify(stored.event) === JSON.stringify(event)
       );
     });
+    return eventsMatch ? replayed.events : false;
   } catch {
     return false;
   }
+}
+
+async function replayMatches(
+  executor: SqlExecutor,
+  encounter: EncounterStoredRow,
+  sandbox = false,
+): Promise<boolean> {
+  return Boolean(await readVerifiedEncounterEvents(executor, encounter, sandbox));
 }
 
 export function verifyEncounterReplayRow(

@@ -1,6 +1,9 @@
 import type { CombatLabEvent } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit as BattleUnit } from './battle-presentation.js';
-type FeedbackView = Pick<BattlePresentationView, 'units' | 'events' | 'viewRevision' | 'skills'>;
+type FeedbackView = Pick<
+  BattlePresentationView,
+  'units' | 'events' | 'viewRevision' | 'skills' | 'motion'
+>;
 const feedbackText: Partial<Record<CombatLabEvent['type'], string>> = {
   'unit.died': 'ПОГИБ',
   'unit.surrendered': 'СДАЛСЯ',
@@ -82,6 +85,13 @@ export function eventFeedback(
     if (!unit || duplicatesThreatBadge(unit, event)) continue;
     const text = eventText(view, event, labels.get(unit.id));
     if (text) labels.set(unit.id, text);
+  }
+  if (previousRevision !== null && view.viewRevision === previousRevision + 1) {
+    for (const cue of view.motion ?? []) {
+      if (cue.kind === 'attack') labels.set(cue.targetId, cue.hit ? 'ПОПАДАНИЕ' : 'ПРОМАХ');
+      if (cue.kind === 'gesture' && cue.action === 'rally' && !labels.has(cue.targetId))
+        labels.set(cue.targetId, 'ПОДДЕРЖКА');
+    }
   }
   return labels;
 }

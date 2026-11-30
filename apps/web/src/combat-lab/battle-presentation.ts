@@ -1,4 +1,5 @@
-import type { CombatLabView } from '@warwrit/protocol';
+import type { CombatLabView, EncounterEventLogDto, EncounterMotionCueDto } from '@warwrit/protocol';
+import type { FighterSkin } from './fighter-loadouts.js';
 
 type CombatLabUnit = CombatLabView['units'][number];
 type MovementPreview = NonNullable<CombatLabView['movementPreview']>[number];
@@ -17,6 +18,7 @@ export type BattlePresentationUnit = Omit<
   'weaponId' | 'pools' | 'initiative' | 'wounds' | 'profileId' | 'threat' | 'guarding'
 > & {
   readonly profileId?: string;
+  readonly fighterSkin?: FighterSkin;
   readonly weaponId?: CombatLabUnit['weaponId'] | 'fists';
   readonly sex?: string;
   readonly visualKind?: 'human' | 'creature' | 'unknown';
@@ -57,10 +59,14 @@ export type BattlePresentationView = Omit<
   readonly sourceNote?: string;
   readonly outcomeNote?: string;
   readonly sceneEnvironment?: 'old-mill' | 'open-field';
+  readonly frameAllUnits?: boolean;
   readonly controlledSideId: string;
   readonly viewerSideKnown?: boolean;
   readonly controlledUnitIds: readonly string[];
+  readonly otherCompanyUnitIds?: readonly string[];
   readonly viewRevision: number;
+  readonly motion?: readonly EncounterMotionCueDto[];
+  readonly eventLog?: EncounterEventLogDto;
   readonly units: readonly BattlePresentationUnit[];
   readonly initiativeOrder?: CombatLabView['initiativeOrder'];
   readonly turnIndex?: CombatLabView['turnIndex'];
@@ -111,6 +117,7 @@ export function fromCombatLabView(view: CombatLabView): BattlePresentationView {
       return {
         ...unit,
         ...(profileId ? { profileId } : {}),
+        ...(unit.profileId === 'W05' && { fighterSkin: 'W05' as const }),
         visualKind: profileId?.startsWith('W')
           ? 'human'
           : profileId?.startsWith('B')

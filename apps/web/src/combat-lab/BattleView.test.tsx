@@ -189,7 +189,7 @@ it('places canonical health, armor and morale bars under each full portrait', ()
   expect(healthIndex).toBeGreaterThanOrEqual(0);
   expect(armorIndex).toBeGreaterThan(healthIndex);
   expect(moraleIndex).toBeGreaterThan(armorIndex);
-  expect(html.match(/class="unit-vital" data-resource=/g)).toHaveLength(8);
+  expect(html.match(/class="unit-vital" data-resource=/g)).toHaveLength(6);
   expect(html).toContain('title="Здоровье: 9/31"');
   expect(html).toContain('title="Броня: 4/11"');
   expect(html).toContain('title="Мораль: 70/90"');
@@ -665,7 +665,7 @@ it('retains weapon reach with an explicit AP warning instead of implying a legal
   expect(html).not.toContain('Можно атаковать');
 });
 
-it('removes acted portraits and keeps the actual actor at the start of the received queue', () => {
+it('dims acted portraits in the received order and highlights the current fighter', () => {
   const html = renderToStaticMarkup(
     <BattleView
       view={{ ...view, turnIndex: 1, activation: { ...view.activation!, actorId: 'B001' } }}
@@ -675,8 +675,8 @@ it('removes acted portraits and keeps the actual actor at the start of the recei
       onSelectHex={() => {}}
     />,
   );
-  expect(html).not.toContain('data-unit-id="W01"');
-  expect(html).toContain('data-unit-id="B001"');
+  expect(html).toMatch(/data-unit-id="W01"[^>]*data-past="true"/);
+  expect(html.indexOf('data-unit-id="W01"')).toBeLessThan(html.indexOf('data-unit-id="B001"'));
   expect(html).toContain('aria-current="step"');
   expect(html).not.toContain('ПОРЯДОК НЕИЗВЕСТЕН');
 });

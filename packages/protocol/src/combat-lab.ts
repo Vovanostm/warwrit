@@ -1,10 +1,18 @@
+import type { EncounterMotionCueDto } from './encounter.js';
+
 export const COMBAT_LAB_VERSION = 1 as const;
 export const COMBAT_LAB_SCENARIO = 'm0-3v3-v1' as const;
 export const SPRITE_COMBAT_LAB_SCENARIO = 'sprite-6v6-v1' as const;
 export const COMBAT_LAB_EVENT_LIMIT = 128;
 
-export type CombatLabSkillId =
-  'shield-brace' | 'armor-pressure' | 'reach-thrust' | 'aimed-shot' | 'rally';
+export const COMBAT_LAB_SKILL_IDS = [
+  'shield-brace',
+  'armor-pressure',
+  'reach-thrust',
+  'aimed-shot',
+  'rally',
+] as const;
+export type CombatLabSkillId = (typeof COMBAT_LAB_SKILL_IDS)[number];
 export type CombatLabSkillRanks = Readonly<Partial<Record<CombatLabSkillId, 1 | 2 | 3>>>;
 export interface CombatLabSkill {
   readonly skillId: CombatLabSkillId;
@@ -189,6 +197,7 @@ export interface CombatLabAttackRefusal {
   readonly available?: { readonly actionPoints: number; readonly stamina: number };
 }
 export interface CombatLabView extends CombatLabViewRequest {
+  readonly motion?: readonly EncounterMotionCueDto[];
   readonly ruleHints?: {
     readonly hit: {
       readonly shakenMoraleThreshold: number;

@@ -46,7 +46,7 @@ import {
   verifyEncounterReplay,
   prepareCompanyTerminalEvidence,
 } from './executor.js';
-import { readEncounterAccess } from './access.js';
+import { readEncounterAccess, readEncounterProjection } from './access.js';
 import { firstHuntTimeoutCommandId } from './admission.js';
 import { startEncounterAiWorker } from './ai-worker.js';
 import { applyPendingFirstHuntTerminalEffects } from './effects.js';
@@ -1182,7 +1182,25 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
                 (receipt.response as { readonly type?: string }).type === 'FIRST_HUNT_TERMINAL',
             ),
           ).toHaveLength(1);
+          expect(await readEncounterAccess(database, actor.accountId, encounterId)).toBeUndefined();
+          const outcome = await app.inject({
+            method: 'GET',
+            url: `/encounters/${encounterId}/projection`,
+            headers: actor.headers,
+          });
+          expect(outcome.statusCode, outcome.body).toBe(200);
+          expect(outcome.json()).toMatchObject({
+            encounterId,
+            status: 'resolved',
+            outcome: { winnerSideId: 'first-hunt-companies' },
+            eventLog: {
+              events: expect.arrayContaining([
+                expect.objectContaining({ type: 'battle.resolved' }),
+              ]),
+            },
+          });
         }
+        expect(await readEncounterProjection(database, randomUUID(), encounterId)).toBeUndefined();
 
         await setFirstHuntWorldTick(
           database,
@@ -3259,6 +3277,8 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           'winnerSideId',
           'map',
           'units',
+          'motion',
+          'eventLog',
         ];
         expect(Object.keys(roomProjection).sort()).toEqual(allowedPublicRoomFields.toSorted());
         for (const privateField of [
@@ -3321,6 +3341,45 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
         await revisionUpdated;
         expect(room.state.revision).toBe(1);
         expect(room.state.units.get('human-shield')).toMatchObject({ q: -1, r: 0 });
+        const journal = JSON.parse(room.state.eventLog);
+        expect(journal.events).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ type: 'battle.started', revision: 0 }),
+            expect.objectContaining({ type: 'unit.moved', unitId: 'human-shield', revision: 1 }),
+          ]),
+        );
+        const rejected = await app.inject({
+          method: 'POST',
+          url: '/encounters/commands',
+          headers: { cookie, origin: 'http://127.0.0.1:3107' },
+          payload: {
+            version: 1,
+            encounterId,
+            commandId: randomUUID(),
+            expectedRevision: 0,
+            activationId: initial.activation.id,
+            actorId: initial.activation.unitId,
+            intent: { type: 'defend' },
+          },
+        });
+        expect(rejected.statusCode, rejected.body).toBe(409);
+        const readback = await app.inject({
+          method: 'GET',
+          url: `/encounters/${encounterId}/projection`,
+          headers: { cookie },
+        });
+        expect(readback.statusCode, readback.body).toBe(200);
+        expect(readback.json().eventLog).toEqual(journal);
+        expect(JSON.parse(room.state.motion)).toEqual([
+          {
+            kind: 'move',
+            unitId: 'human-shield',
+            path: [
+              { q: -2, r: 0 },
+              { q: -1, r: 0 },
+            ],
+          },
+        ]);
         // Use only accepted commands on the freshly created fixture to reach damaged HP.
         let damaged: combat.BattleState | undefined;
         let damagedDeadline = 0;
