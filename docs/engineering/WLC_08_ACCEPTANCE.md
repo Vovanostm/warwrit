@@ -51,10 +51,7 @@ company service and specialization checks on this assembled tip are NOT_RUN.
 ### Integrated source and checks
 
 The joint room, client, hunt, HUD and motion check passed 94 tests on
-`accdd93a`. The ordinary hunt opened with control of all three fighters and
-reached a saved defeat. The browser script did not capture a command receipt
-before its receipt observer ended the run. A separate healthy replay is in
-progress. The preserved defeat is the observed saved outcome for this run.
+`accdd93a`.
 
 Executable `03b929c3` includes the published quest journal fix `c56c911b`,
 W09/W10 sprite delivery `babd817f`, the earlier exact narrative art, the
@@ -69,6 +66,35 @@ The game-core, protocol, server and web production builds passed on the
 Vite warned about a 7.84 MB minified main JavaScript chunk (1.79 MB gzip).
 The build measures bundle size. The native pilot does not measure target
 performance.
+
+### Native hunt outcomes
+
+- `accdd93a` opened the ordinary hunt with control of all three company
+  fighters. The browser script stopped observing the manual action before its
+  reply was recorded. A later durable read confirmed the accepted Defense
+  order at revision 7 and the saved defeat at revision 61.
+- A separate ordinary replay on `03b929c3` showed all three company fighters
+  and three opponents 1.28 seconds into the battle. Mora's manual Defense
+  order was accepted at revision 7, followed by 26 ordinary single-action
+  orders. The company won in round four at revision 40. All three company
+  fighters survived and all three hostiles fell. At 1280×720 the lower
+  controls fit at y=677–697.
+- The winning company took the leader's pelt and presented it to Tikhon.
+  The payout confirmation showed 80 crowns and the treasury rose from 800
+  to 880. The hunt was complete and the handover control was gone. Tikhon's
+  restored 48px portrait was visible beside his name in the payout capture.
+- Rell completed the three-day sword course in Kamenny Brod. On the isolated
+  QA clock the course advanced from tick 320 to 3320. The treasury dropped
+  from 880 to 865 crowns and Blades rose from 4 to 8. After restarting the
+  server and signing in again, the company retained 865 crowns and Rell's
+  completed three-day course, 15 crowns paid and Blades 8. The hunt read as
+  settled with terminal effects applied, reward received, no repeat available
+  and no remaining pickup targets. Six movement reads after restart returned
+  HTTP 200. The browser recorded zero console errors during that readback.
+
+The campaign pilot worktree retains `06-retry-victory-round4.png`,
+`07-hunt-reward-880-crowns.png` and `08-guardhouse-rell-blades-8.png` in
+`output/playable-campaign-final-20261130/`.
 
 Full M1 owner acceptance remains open. Target hardware performance, capacity
 and enjoyment are NOT_MEASURED. [M1 acceptance history](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/engineering/roadmap/m1-acceptance.md)

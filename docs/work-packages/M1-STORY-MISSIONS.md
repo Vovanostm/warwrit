@@ -240,6 +240,13 @@ matched the source bytes, as did their eight provenance files. The earlier
 Frol desktop capture recorded at `1dfa0c96` is historical. Native painted
 campaign portrait and trophy captures are NOT_RUN for this slice.
 
+The release candidate later showed Tikhon's restored issuer portrait beside
+his name in the ordinary Wolf Trail payout at 1280×720. The night capture is
+`07-hunt-reward-880-crowns.png` in the campaign pilot's recorded output.
+Native painted shots for the claw and standard are NOT_RUN. Owner acceptance
+of the six narrative portraits remains pending.
+[Release pilot](../engineering/WLC_08_ACCEPTANCE.md#native-hunt-outcomes)
+
 ## D1: proven payment — owner decision required
 
 The story says Kondrat pays once for E01, but assigns no amount. The
