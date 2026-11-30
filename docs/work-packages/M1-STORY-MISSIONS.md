@@ -68,8 +68,10 @@ departure. Reload kept the private F01 finding, the unpaid outcome and
 stayed at 80 crowns.
 
 A separate fresh company in Северный Двор received the public `LATE` E03
-projection without private findings or actions. This was verified from
-the authenticated response. The optional late screenshot was unavailable.
+projection without private findings or actions. The authenticated response
+included the outcome and the first public dialogue line. The browser capture
+could not find Кондрат's second approved line on this revision. See the
+[late-visitor correction](#hear-both-lines-as-a-late-visitor--2026-11-30).
 The native E02 ending was NOT_RUN. The pilot captured no HTTP 5xx and
 stopped its browser, app listeners, PostgreSQL and Dex. The local run
 record is in `output/playwright/b4-e03-native/`.
@@ -88,7 +90,7 @@ each of E01–E03. The follow-up about work is spoken dialogue. It grants
 no action or finding. Both localized line IDs now project in order
 before the separate journal entry.
 
-The focused core and mounted panel checks passed all 24 cases. They verify
+The focused core and mounted panel checks on `fc7e1ec5` passed all 24 cases. They verify
 the exact public line order for all three endings, separate journal,
 Kondrat’s attribution and portrait, no available choices and no transfer
 of the finisher’s facts. Core and web typechecks, scoped lint and formatting
