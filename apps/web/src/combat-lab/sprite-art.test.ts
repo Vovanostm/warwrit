@@ -46,7 +46,8 @@ it.each(Object.keys(loadoutFighters).filter(isLoadoutFighter))(
   (skin) => {
     const weapons = fighterWeapons(skin);
     expect(weapons).toContain(loadoutFighters[skin].weapon);
-    expect(weapons.length).toBeGreaterThan(0);
+    if (skin === 'W05')
+      expect(weapons).toEqual(['sword-shield', 'spear', 'bow', 'raider', 'great-weapon', 'fists']);
     const urls = new Set<string>();
     const portraits = new Set<string>();
     for (const weaponId of weapons) {
@@ -55,9 +56,17 @@ it.each(Object.keys(loadoutFighters).filter(isLoadoutFighter))(
       const action = actionLoadoutArt(skin, weaponId, weaponId === 'bow' ? 'draw' : 'strike');
       expect(ready.id).toBe(skin);
       expect(ready.url).toBeTruthy();
-      expect(action?.url).toBeTruthy();
-      expect(action?.url).not.toBe(ready.url);
-      expect(action?.footY).toBeLessThanOrEqual(action?.height ?? 0);
+      const usesNewW05Stance = skin === 'W05' && weaponId !== 'bow' && weaponId !== 'spear';
+      if (usesNewW05Stance) {
+        expect(ready.url).toContain(`W05-${weaponId}-ready.webp`);
+        const legacy = { id: 'legacy-W05', profileId: skin, sex: 'male', weaponId } as never;
+        expect(spriteForUnit(legacy)).toEqual(ready);
+      }
+      if (action || !usesNewW05Stance) {
+        expect(action?.url).toBeTruthy();
+        expect(action?.url).not.toBe(ready.url);
+        expect(action?.footY).toBeLessThanOrEqual(action?.height ?? 0);
+      }
       urls.add(ready.url);
       portraits.add(portraitForUnit(unit).url);
     }
@@ -151,7 +160,6 @@ it('keeps the unknown portrait when an observed sex conflicts with a roster prof
 });
 
 it.each([
-  ['W05', 'raider', /axe-bald\.png/],
   ['W13', 'bow', /bow-youth\.png/],
   ['W15', 'fists', /w01-unarmed\/sprite\.png/],
 ] as const)('preserves unsupported legacy equipment for %s with %s', (profileId, weaponId, url) => {

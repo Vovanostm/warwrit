@@ -1119,6 +1119,30 @@
     "footY": 492,
     "visibleBounds": [4, 4, 265, 488]
   },
+  "W05-fists-ready": {
+    "width": 368,
+    "height": 595,
+    "bodyHeight": 588,
+    "footX": 184,
+    "footY": 590,
+    "visibleBounds": [4, 4, 360, 587]
+  },
+  "W05-great-weapon-ready": {
+    "width": 435,
+    "height": 596,
+    "bodyHeight": 588,
+    "footX": 184,
+    "footY": 591,
+    "visibleBounds": [4, 4, 427, 588]
+  },
+  "W05-raider-ready": {
+    "width": 392,
+    "height": 596,
+    "bodyHeight": 588,
+    "footX": 199,
+    "footY": 591,
+    "visibleBounds": [4, 4, 384, 588]
+  },
   "W05-spear-evade": {
     "width": 516,
     "height": 398,
@@ -1222,6 +1246,14 @@
     "footX": 153,
     "footY": 443,
     "visibleBounds": [4, 4, 401, 439]
+  },
+  "W05-sword-shield-ready": {
+    "width": 368,
+    "height": 595,
+    "bodyHeight": 588,
+    "footX": 184,
+    "footY": 590,
+    "visibleBounds": [4, 4, 360, 587]
   },
   "W05F-bow-aimed-shot-draw": {
     "width": 448,

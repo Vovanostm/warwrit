@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Added: the ginger archer keeps his appearance with a sword and
+  shield, hand axe, greatsword or bare fists. [Weapon stances](docs/wiki/battlefield-test-maps.md#сменное-оружие-рыжего-лучника-w05). LOCAL.
+
 - 2026-11-30 — Added: the ochre W01 swordsman raises his shield in defense,
   recovers after a swing, and shows two distinct armor-pressure phases.
   [Battle and gallery](docs/wiki/battlefield-test-maps.md#защита-и-атаки-мечника-w01). LOCAL.

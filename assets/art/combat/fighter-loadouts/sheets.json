@@ -555,5 +555,11 @@
   "ochre-sword-armor-pressure.webp": {
     "W01-sword-shield-armor-pressure-windup": [[0, 0, 887, 887], [457, 837], 680],
     "W01-sword-shield-armor-pressure-strike": [[887, 0, 1774, 887], [1268, 835], 680]
+  },
+  "ginger-four-ready-kits.webp": {
+    "W05-sword-shield-ready": [[0, 0, 627, 627], [302, 601], 588],
+    "W05-raider-ready": [[627, 0, 1254, 627], [929, 601], 588],
+    "W05-great-weapon-ready": [[0, 627, 627, 1254], [302, 1228], 588],
+    "W05-fists-ready": [[627, 627, 1254, 1254], [929, 1228], 588]
   }
 }

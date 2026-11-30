@@ -613,3 +613,29 @@ Style: Mature restrained graphic-novel ink and matte washes; irregular dark cont
 Background: true fully transparent alpha, absolutely empty outside the two figures. No white/gray wash, halo, contact shadow, scene, floor, texture or checkerboard.
 Constraints: Exactly two figures, both the same W01 man and gear; no extra people, props, text, labels, border, divider, logos, watermark, magic, sparks, motion trails, duplicate limbs or altered weapon. Preserve complete sword, shield, hands and feet with broad clear empty transparency between/around both poses. Adapt the pose for W01; do not reproduce any finished reference image as-is.
 ```
+
+## W05 ginger archer ready stances
+
+- ImageGen output: `exec-b6126eab-8629-4cab-8f58-8f7a155e713e.png`, 1254 × 1254, RGBA.
+- Source: `sources/ginger-four-ready-kits.webp`, lossless conversion.
+- References in input order: [bow portrait](../ink-roster-2026-10-27/bow-youth.png),
+  [spear stance](frames/W05-spear-ready.webp) and a two-by-two equipment reference board.
+  The board's four cells use the [sword and shield](frames/W08-sword-shield-ready.webp),
+  [hand axe](frames/W01-raider-ready.webp), [greatsword](frames/W01-great-weapon-ready.webp)
+  and [fist stance](frames/W01-fists-ready.webp) in reading order. Those cells guide equipment
+  and handling. The bow and spear references supply W05's appearance and projection.
+
+```text
+Use case: stylized-concept.
+Asset type: one production source sheet for four missing neutral-ready fighter sprites in Warwrit's W05 ginger archer loadout family.
+Input image roles: Image 1 `bow-youth.png` is the approved W05 identity, face and clothing authority. Image 2 `W05-spear-ready.webp` is the approved W05 ready-pose, projection, body-scale and lighting reference. Image 3 `equipment-reference-board.png` is a 2×2 board of approved ready poses used for equipment morphology only, in reading order: top-left sword/shield from `W08-sword-shield-ready.webp`, top-right compact one-handed axe from `W01-raider-ready.webp`, bottom-left two-handed greatsword from `W01-great-weapon-ready.webp`, bottom-right empty fists from `W01-fists-ready.webp`. Do not copy the head, face, hair, clothing palette or body identity from this board; retain W05's own identity and clothes in every cell.
+Canvas and layout: one square transparent PNG arranged as exactly four equal cells in a clean 2×2 grid, in this reading order: top-left W05-sword-shield-ready, top-right W05-raider-ready, bottom-left W05-great-weapon-ready, bottom-right W05-fists-ready. Show one complete isolated W05 fighter per cell. Leave a generous transparent gap between cells. No grid lines or cell backgrounds. All limbs, feet and relevant equipment must stay fully within the cell; no object may cross into another cell.
+Shared character: the same young adult male fighter in all four poses, recognizable from Images 1–2: thick curly ginger hair, fair freckled face, compact youthful build and adult proportions; muted brick-red sleeveless tunic/vest with two dull metal clasps over a loose off-white shirt with rolled sleeves; dark leather forearm guards, brown belt and muted grey-brown trousers, scuffed leather boots. Match W05's face, hairline, clothing, proportions and dark-fantasy ink rendering. This is the same person changing equipment, not four different fighters.
+Shared viewpoint and rendering: use W05-spear-ready's elevated three-quarter tactical camera, body and face directed screen-right/upper-right, upper-left soft light, grounded foot stance and body scale. Match the approved serious graphic-novel drawing: crisp irregular dark ink contours, restrained flat washes, broad coherent shadows, weathered but matte materials and enough silhouette contrast to read at 192 px body height. Keep the source figures at a consistent standing body stature. No photorealism, glossy 3D, toy anatomy, dense microtexture or decorative hatching.
+Cell 1 — W05-sword-shield-ready: the W05 fighter holds a practical one-handed straight sword with a simple crossguard in his RIGHT hand and a plain round wooden shield with a dull metal boss and rim on his LEFT forearm. Use the equipment proportions and believable hand placement from Image 3 top-left. Sword point fully visible, shield separate from the torso silhouette.
+Cell 2 — W05-raider-ready: the W05 fighter holds one practical single-handed battle axe in his RIGHT hand, based on the compact axe and grip in Image 3 top-right. His LEFT hand is empty and relaxed but ready. No shield. Keep the axe head and handle clear of the body. This is not a polearm, hatchet pair or two-handed great axe.
+Cell 3 — W05-great-weapon-ready: the W05 fighter grips a broad, straight two-handed greatsword with both hands, using the grip, blade proportions and ready placement from Image 3 bottom-left. The blade is fully visible and angled upward toward screen-right. No shield and no second weapon.
+Cell 4 — W05-fists-ready: the W05 fighter carries no weapon or shield. Both empty hands are in a compact ready guard, with relaxed fists and separated forearms; no gloves beyond the same simple leather bracers already in the outfit.
+Remove bow, arrows and quiver from all four new loadouts. Do not add unrelated gear, bags, daggers, extra weapons, shield symbols or heraldry.
+Background: genuine transparent alpha outside all four sprites. No scenery, ground, cast shadow, floor, text, labels, watermark, border, glow, duplicates, stray limbs, cropped boots or clipped weapon/shield parts.
+```
