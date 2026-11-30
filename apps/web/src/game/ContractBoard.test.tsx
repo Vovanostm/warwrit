@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { OrdinaryContractDto } from '@warwrit/protocol';
 import { ContractConversation } from './ContractBoard.js';
 import { contractPlaceFacts } from './contract-visits.js';
-import type { ContractVisit } from './contract-visits.js';
+import type { ContractVisit, ContractVisitProps } from './contract-visits.js';
 
 const issuerLocation = { siteId: 'bereznyak', areaId: 'bereznyak-green' };
 const herbs: OrdinaryContractDto = {
@@ -44,6 +44,7 @@ function render(
   contract: OrdinaryContractDto,
   visit: ContractVisit | null,
   currentSiteId = 'bereznyak',
+  objectiveTravel?: ContractVisitProps['objectiveTravel'],
 ) {
   return renderToStaticMarkup(
     <ContractConversation
@@ -55,6 +56,7 @@ function render(
       onCommand={() => undefined}
       onVisitIssuer={() => undefined}
       onJournal={() => undefined}
+      {...(objectiveTravel && { objectiveTravel })}
     />,
   );
 }
@@ -128,6 +130,69 @@ describe('contract conversation and journal boundaries', () => {
       'class="gear-action"',
     );
   });
+});
+
+it('shows the scout’s next destination and reveals each scene only when established', () => {
+  const guardhouse = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
+  const bank = { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' };
+  const watch = { siteId: 'kamenny-brod', building: 'watch' } as const;
+  const scout: OrdinaryContractDto = {
+    ...herbs,
+    instanceId: 'ci.m1.lost-scout.01',
+    template: 'RESCUE',
+    issuerLocation: guardhouse,
+    steps: [
+      {
+        stepId: 'search',
+        action: 'SEARCH',
+        location: bank,
+        doneByYou: false,
+        blocker: 'WRONG_PLACE',
+        completes: false,
+      },
+      {
+        stepId: 'deliver',
+        action: 'DELIVER',
+        location: guardhouse,
+        doneByYou: false,
+        blocker: 'MISSING_EVIDENCE',
+        completes: true,
+      },
+    ],
+  };
+  const travel = { sites: new Set([bank.siteId, guardhouse.siteId]), start: () => undefined };
+  const atIssuer = render(scout, watch, watch.siteId, travel);
+  expect(atIssuer).toContain('Гордей расправляет карту');
+  expect(atIssuer).toContain('Выступить к цели «Тихая Гать»');
+  expect(atIssuer).not.toContain('Выступить к цели «Каменный Брод»');
+  expect(atIssuer).not.toContain('Свои били');
+  expect(render(scout, watch, watch.siteId)).not.toContain('Выступить');
+
+  const recovered: OrdinaryContractDto = {
+    ...scout,
+    yourCustody: ['person.lost-scout.01'],
+    steps: [
+      { ...scout.steps[0]!, doneByYou: true, blocker: 'ALREADY_DONE' },
+      { ...scout.steps[1]!, blocker: 'WRONG_PLACE' },
+    ],
+  };
+  const onBank = render(recovered, null, bank.siteId, travel);
+  expect(onBank).toContain('Свои били');
+  expect(onBank).toContain('С отрядом: Ивашка Рябой');
+  expect(onBank).toContain('Выступить к цели «Каменный Брод»');
+  expect(onBank).not.toContain('Гордей подхватывает Ивашку');
+
+  const delivered: OrdinaryContractDto = {
+    ...recovered,
+    state: 'COMPLETED',
+    completedByYou: true,
+    yourCustody: [],
+    steps: recovered.steps.map((step) => ({ ...step, doneByYou: true })),
+  };
+  const after = render(delivered, watch, watch.siteId, travel);
+  expect(after).toContain('Гордей подхватывает Ивашку');
+  expect(after).toContain('выполнен, оплачен вам');
+  expect(after).not.toContain('Выступить');
 });
 
 it('shows place memory only for established completion known to the company', () => {

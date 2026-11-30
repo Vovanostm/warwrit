@@ -40,6 +40,7 @@ type PaintedMapProps = {
   readonly companyId: string;
   readonly cartography: PaintedCartography;
   readonly sites: readonly MapSite[];
+  readonly selectedSiteId?: string | null;
   readonly current: WorldFreeMovementV2ResponseDto | null;
   readonly clock: { readonly serverMs: number; readonly receivedAt: number };
   readonly night: boolean;
@@ -304,10 +305,11 @@ type PaintedSiteProps = {
   readonly site: PaintedCartography['sites'][number];
   readonly sheet: PaintedCartography['sheet'];
   readonly actionable: boolean;
+  readonly selected: boolean;
   readonly onSelectSite: PaintedMapProps['onSelectSite'];
 };
 
-function PaintedSiteMarker({ site, sheet, actionable, onSelectSite }: PaintedSiteProps) {
+function PaintedSiteMarker({ site, sheet, actionable, selected, onSelectSite }: PaintedSiteProps) {
   const position = toPixel(site.point, sheet);
   const icon = isMapIconName(site.icon) ? site.icon : undefined;
   return (
@@ -321,6 +323,7 @@ function PaintedSiteMarker({ site, sheet, actionable, onSelectSite }: PaintedSit
       role={actionable ? 'button' : 'img'}
       tabIndex={actionable ? 0 : undefined}
       aria-label={site.name}
+      aria-current={selected || undefined}
       onClick={actionable ? () => onSelectSite(site.siteId) : undefined}
       onKeyDown={
         actionable
@@ -336,6 +339,7 @@ function PaintedSiteMarker({ site, sheet, actionable, onSelectSite }: PaintedSit
       <circle className="site-hit" r="18" />
       <line className="site-leader" />
       <circle className="site-disc" r="11" />
+      {selected && <circle className="site-focus-ring" r="16" />}
       {icon && (
         <use className="map-icon" href={mapIconHref(icon)} x="-10" y="-10" width="20" height="20" />
       )}
@@ -469,6 +473,7 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
               site={site}
               sheet={props.cartography.sheet}
               actionable={actions.has(site.siteId)}
+              selected={site.siteId === props.selectedSiteId}
               onSelectSite={props.onSelectSite}
             />
           ))}

@@ -79,6 +79,8 @@ requests.
 
 - 2026-11-28 — Fixed: restored Concept A in the shared campaign and editor battle HUD. [Battle UI and checks](docs/wiki/battlefield-test-maps.md#согласованный-интерфейс-боя--28-ноября-2026). PUBLISHED (PR440).
 
+- 2026-11-28 — Added: the missing scout contract shows the next destination, lets the company depart from the journal, and reveals the rescue and handover scenes after their confirmed steps. [Quest and checks](docs/work-packages/M1-QUESTS.md#the-missing-scout-in-the-ordinary-campaign). PUBLISHED (PR446).
+
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
 - 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,

@@ -23,7 +23,7 @@ const findingText = (instanceId: string, stepId: string) =>
   lookup(`contract.${instanceId}.finding.${stepId}`);
 const conditionText = (instanceId: string, stepId: string) =>
   lookup(`contract.${instanceId}.condition.${stepId}`);
-const personName = (personId: string) => lookup(`person.${personId}`) ?? personId;
+const personName = (personId: string) => lookup(personId) ?? personId;
 
 function stepBlockerText(
   contract: OrdinaryContractDto,
@@ -129,6 +129,7 @@ export function ContractBoard(
           canVisit={props.canVisit}
           onVisitIssuer={props.onVisitIssuer}
           onJournal={props.onJournal}
+          {...(props.objectiveTravel && { objectiveTravel: props.objectiveTravel })}
           busy={commandBusy}
           onCommand={(type, stepId) => void send(command(contract, type, stepId))}
         />
@@ -151,6 +152,8 @@ export function ContractConversation(props: ConversationProps) {
   const title = contractText(contract.instanceId, 'title');
   const issuer = contractText(contract.instanceId, 'issuer');
   const brief = contractText(contract.instanceId, 'brief');
+  const scene = lookup(`contract.${contract.instanceId}.scene`);
+  const terms = lookup(`contract.${contract.instanceId}.terms`);
   const atIssuer = visitingIssuer(props.visit, contract.instanceId, contract.issuerLocation.siteId);
   if (contract.yourRole === 'NONE' && !atIssuer) return <ContractLead {...props} />;
   return (
@@ -169,14 +172,23 @@ export function ContractConversation(props: ConversationProps) {
         <>
           <details className="contract-conversation" open={contract.yourRole !== 'NONE'}>
             <summary>Что произошло?</summary>
-            <p className="contract-brief">{brief}</p>
+            {scene ? (
+              scene.split('\n').map((line) => (
+                <p key={line} className="contract-brief">
+                  {line}
+                </p>
+              ))
+            ) : (
+              <p className="contract-brief">{brief}</p>
+            )}
           </details>
           <details className="contract-conversation">
             <summary>Что нужно для оплаты?</summary>
             <p>
-              {contract.template === 'RESCUE'
-                ? 'Верните живого человека заказчику. Победа в бою сама по себе не завершает спасение.'
-                : 'Соберите сведения и лично доложите заказчику. Принятые условия и награда фиксированы.'}
+              {terms ??
+                (contract.template === 'RESCUE'
+                  ? 'Верните живого человека заказчику. Победа в бою сама по себе не завершает спасение.'
+                  : 'Соберите сведения и лично доложите заказчику. Принятые условия и награда фиксированы.')}
             </p>
             <p>
               Награда — {formatCrowns(contract.rewardQ)} кр. тому, кто сдаст результат.
@@ -235,6 +247,23 @@ function ContractStepAction(
 ) {
   const { contract, step, visit } = props;
   const blocker = stepBlockerText(contract, step);
+  const { objectiveTravel } = props;
+  if (
+    step.blocker === 'WRONG_PLACE' &&
+    step.location.siteId !== props.currentSiteId &&
+    objectiveTravel?.sites.has(step.location.siteId)
+  )
+    return (
+      <button
+        type="button"
+        className="gear-action"
+        aria-label={`Выступить к цели «${siteName(step.location.siteId)}»`}
+        disabled={props.busy}
+        onClick={() => objectiveTravel.start(step.location.siteId)}
+      >
+        Выступить →
+      </button>
+    );
   if (blocker) return <span className="contract-blocker">{blocker}</span>;
   const venue = ordinaryStepVenue(contract.instanceId, step.action, step.stepId);
   const inMeeting = venue
@@ -248,9 +277,10 @@ function ContractStepAction(
         disabled={props.busy}
         onClick={() => props.onCommand('STEP', step.stepId)}
       >
-        {step.completes
-          ? 'Передать результат заказчику'
-          : (stepText(contract.instanceId, step.stepId) ?? 'Продолжить')}
+        {lookup(`contract.${contract.instanceId}.action.${step.stepId}`) ??
+          (step.completes
+            ? 'Передать результат заказчику'
+            : (stepText(contract.instanceId, step.stepId) ?? 'Продолжить'))}
       </button>
     );
   if (venue && step.location.siteId === props.currentSiteId)

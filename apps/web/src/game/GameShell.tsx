@@ -232,6 +232,23 @@ export function GameShell(props: {
     setBuildingVisit(null);
     requestAnimationFrame(() => document.getElementById('place-contracts')?.focus());
   };
+  const objectiveMap = paintedPlayable ? cartography : continuousPlayable ? map.continuous : null;
+  const objectiveTravel =
+    objectiveMap && movement.current && !movement.busy && !movement.unknown
+      ? {
+          sites: new Set(map.sites.map(({ siteId }) => siteId)),
+          start: (siteId: string) => {
+            setBuildingVisit(null);
+            setFocusSiteId(siteId);
+            setTab('travel');
+            movement.send({
+              kind: 'MOVE_TO',
+              mapEdition: objectiveMap.mapEdition,
+              target: { kind: 'SITE', siteId },
+            });
+          },
+        }
+      : undefined;
 
   const selectSite = (siteId: string) => {
     setBuildingVisit(null);
@@ -351,6 +368,7 @@ export function GameShell(props: {
               companyId={props.company.companyId}
               cartography={cartography!}
               sites={map.sites}
+              selectedSiteId={focusSiteId}
               current={movement.current}
               clock={movement.clock.current}
               night={light.phase === 'NIGHT'}
@@ -657,6 +675,7 @@ export function GameShell(props: {
                 canVisit,
                 onVisitIssuer: visitIssuer,
                 onJournal: openJournal,
+                ...(objectiveTravel && { objectiveTravel }),
               })}
             </div>
           </div>
