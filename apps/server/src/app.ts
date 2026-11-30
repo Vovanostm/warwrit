@@ -9,6 +9,8 @@ import fastify, {
 import { registerIdentityRoutes, type IdentityRoutesOptions } from './auth/routes.js';
 import { registerCompanyRoutes, type CompanyRoutesOptions } from './company/routes.js';
 import { registerCompanyCourseRoutes } from './company/course-routes.js';
+import { registerCompanyNicknameRoutes } from './company/nickname-routes.js';
+import { registerCompanyRetrainingRoutes } from './company/retraining-routes.js';
 import { registerEquipmentMarketRoutes } from './company/equipment-market.js';
 import { registerHostileLootRoutes } from './contracts/hostile-loot-routes.js';
 import { registerWorldRoutes } from './world/routes.js';
@@ -64,6 +66,8 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     registerCompanyRoutes(app, options.company);
     registerEquipmentMarketRoutes(app, options.company);
     registerCompanyCourseRoutes(app, options.company);
+    registerCompanyNicknameRoutes(app, options.company);
+    registerCompanyRetrainingRoutes(app, options.company);
     registerHostileLootRoutes(app, options.company);
     registerWorldRoutes(app, options.company);
     registerFirstHuntRoutes(app, options.company);

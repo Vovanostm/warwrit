@@ -30,6 +30,7 @@ export type {
   CompanyHoldingsDto,
   SupplyShopDto,
   CompanyReadResponseDto,
+  CompanyRetrainingResponseDto,
   CompanySummaryDto,
   CreateCompanyCommandDto,
   CreateCompanyPayloadDto,
@@ -65,6 +66,7 @@ export { WORLD_EXPECTED_COMPANY_ID_HEADER } from './world.js';
 export * from './contracts.js';
 export * from './story.js';
 export * from './encounter.js';
+export * from './nicknames.js';
 export * from './combat-lab.js';
 export type {
   WorldFreeMovementV2RequestDto,
