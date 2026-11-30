@@ -353,6 +353,7 @@ export function GameShell(props: {
             )}
           </div>
         )}
+        <section className="game-battle">{props.battleSlot}</section>
       </div>
       <div className="game-main">
         <div className={`map-frame${visiting ? ' map-frame-visiting' : ''}`}>
@@ -797,7 +798,6 @@ export function GameShell(props: {
         </aside>
       </div>
 
-      <section className="game-battle">{props.battleSlot}</section>
       <footer className="game-footer">
         Локальная альфа ·{' '}
         {movement.current

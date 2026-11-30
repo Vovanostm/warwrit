@@ -77,6 +77,7 @@ export function HuntList(
                 onJournal={props.onJournal}
                 onVisitIssuer={props.onVisitIssuer}
                 scope={scope}
+                companyRunEnded={props.company.runStatus === 'GAME_OVER'}
                 location={props.location}
                 onUnauthorized={props.onUnauthorized}
                 refreshKey={props.refreshKey}

@@ -8,7 +8,7 @@
   --line: rgb(140 118 80 / 28%);
   min-height: 100vh;
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-rows: auto 1fr auto;
   grid-template-columns: minmax(0, 1fr);
   color: var(--ink);
 }
@@ -542,6 +542,10 @@
 
 .game-battle {
   padding: 0.8rem 1.4rem 0;
+}
+
+.game-battle:empty {
+  display: none;
 }
 
 .game-footer {

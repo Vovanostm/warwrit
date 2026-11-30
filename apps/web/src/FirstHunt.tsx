@@ -104,6 +104,7 @@ const HUNT_TROPHIES = {
 export function FirstHunt(
   props: ContractVisitProps & {
     readonly scope: FirstHuntScope;
+    readonly companyRunEnded?: boolean;
     readonly location: string | null;
     readonly onUnauthorized: () => void;
     readonly refreshKey?: number;
@@ -178,6 +179,7 @@ export function FirstHunt(
       let attempt = view.attempt;
       if (attempt && attempt.request.type !== type) return;
       if (!attempt) {
+        if (props.companyRunEnded) return;
         attempt = createFirstHuntAttempt({
           scope: props.scope,
           current,
@@ -260,6 +262,7 @@ export function FirstHunt(
     [
       props.scope.accountId,
       props.scope.companyId,
+      props.companyRunEnded,
       props.onRewardPaid,
       refresh,
       selectedContainerId,
@@ -278,7 +281,7 @@ export function FirstHunt(
     contract.whoseWolves?.outcome === 'PACK_SPARED_AND_EXPOSED';
   const encounterId = contract ? firstHuntEncounterDiscoveryId(contract) : undefined;
   const pendingJoinPollKey =
-    contract && shouldPollForFirstHuntActivation(contract)
+    contract && !props.companyRunEnded && shouldPollForFirstHuntActivation(contract)
       ? `${props.scope.accountId}:${props.scope.companyId}:${contract.instanceId}`
       : undefined;
   const ordinaryOwnerCanWithdraw =
@@ -287,12 +290,13 @@ export function FirstHunt(
     !(contract.instanceId === WHOSE_WOLVES_INSTANCE_ID && contract.whoseWolves?.outcome) &&
     contract.knownState === 'ACTIVE' &&
     contract.encounterId === null;
-  const availableActions = contract
-    ? [
-        ...availableFirstHuntActions(contract, props.location, contract.pickupTargets.length > 0),
-        ...(ordinaryOwnerCanWithdraw ? (['LEAVE'] as const) : []),
-      ]
-    : [];
+  const availableActions =
+    contract && !props.companyRunEnded
+      ? [
+          ...availableFirstHuntActions(contract, props.location, contract.pickupTargets.length > 0),
+          ...(ordinaryOwnerCanWithdraw ? (['LEAVE'] as const) : []),
+        ]
+      : [];
   const hasUnresolvedAttempt = view.attempt !== undefined;
   const actionsDisabled = view.status !== 'ready' || view.pending || hasUnresolvedAttempt;
   const pickupTargets = contract?.pickupTargets ?? [];
@@ -348,6 +352,7 @@ export function FirstHunt(
     oldMillVisit(props.visit, contract?.terms.objectiveLocation.siteId ?? '');
   const trophy = contract ? HUNT_TROPHIES[contract.instanceId] : '';
   const settled = contract?.knownState === 'SETTLED';
+  const closed = props.companyRunEnded && !settled;
   const guidance = contract && (
     <p
       className="state-note"
@@ -355,17 +360,20 @@ export function FirstHunt(
       ref={rewardReceipt}
       tabIndex={contract.rewardReceived ? -1 : undefined}
     >
-      {firstHuntGuidance(contract, props.location)}
+      {closed
+        ? 'Путь компании завершён. Запись сохранена, новые приказы закрыты.'
+        : firstHuntGuidance(contract, props.location)}
     </p>
   );
   const beforeProof =
-    contract?.knownState === 'OFFERED' ||
-    contract?.knownState === 'ACTIVE' ||
-    contract?.knownState === 'ENCOUNTER_ACTIVE';
+    !props.companyRunEnded &&
+    (contract?.knownState === 'OFFERED' ||
+      contract?.knownState === 'ACTIVE' ||
+      contract?.knownState === 'ENCOUNTER_ACTIVE');
   if (contract && !view.attempt) {
     if (
       contract.yourRole === 'NONE' &&
-      (contract.knownState === 'SETTLED' || contract.terms.issuerLocation.siteId !== props.location)
+      (props.companyRunEnded || settled || contract.terms.issuerLocation.siteId !== props.location)
     )
       return null;
     if (
@@ -494,7 +502,7 @@ export function FirstHunt(
             <dt>Ваша роль</dt>
             <dd>{firstHuntRoleLabel(contract.yourRole)}</dd>
             <dt>Состояние</dt>
-            <dd>{firstHuntStateLabel(contract)}</dd>
+            <dd>{closed ? 'участие завершено' : firstHuntStateLabel(contract)}</dd>
             {beforeProof && !contract.issuerRefusedOffer && !whoseWolvesSpared && (
               <>
                 <dt>Слот помощника</dt>
@@ -595,37 +603,40 @@ export function FirstHunt(
                 Рассказать Кондрату про Ефима
               </button>
             )}
-            {atField && contract.knownState === 'PROOF_AVAILABLE' && pickupTargets.length > 0 && (
-              <>
-                {pickupTargets.length > 1 && (
-                  <label>
-                    Куда положить добычу
-                    <select
-                      value={selectedContainerId}
-                      disabled={actionsDisabled || !availableActions.includes('PICKUP')}
-                      onChange={(event) => setSelectedContainerId(event.currentTarget.value)}
+            {!props.companyRunEnded &&
+              atField &&
+              contract.knownState === 'PROOF_AVAILABLE' &&
+              pickupTargets.length > 0 && (
+                <>
+                  {pickupTargets.length > 1 && (
+                    <label>
+                      Куда положить добычу
+                      <select
+                        value={selectedContainerId}
+                        disabled={actionsDisabled || !availableActions.includes('PICKUP')}
+                        onChange={(event) => setSelectedContainerId(event.currentTarget.value)}
+                      >
+                        {pickupTargets.map((target) => (
+                          <option key={target.containerId} value={target.containerId}>
+                            {containerLabel(target.containerId)} · свободно{' '}
+                            {Number(target.availableWeightG) / 1000} кг
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {availableActions.includes('PICKUP') && (
+                    <button
+                      className="primary-action button-action"
+                      type="button"
+                      disabled={actionsDisabled || selectedContainerId.length === 0}
+                      onClick={() => void submit('PICKUP')}
                     >
-                      {pickupTargets.map((target) => (
-                        <option key={target.containerId} value={target.containerId}>
-                          {containerLabel(target.containerId)} · свободно{' '}
-                          {Number(target.availableWeightG) / 1000} кг
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {availableActions.includes('PICKUP') && (
-                  <button
-                    className="primary-action button-action"
-                    type="button"
-                    disabled={actionsDisabled || selectedContainerId.length === 0}
-                    onClick={() => void submit('PICKUP')}
-                  >
-                    Забрать {trophy}
-                  </button>
-                )}
-              </>
-            )}
+                      Забрать {trophy}
+                    </button>
+                  )}
+                </>
+              )}
             {!atIssuer &&
               availableActions.includes('PRESENT') &&
               issuerBuilding(contract.instanceId) && (
@@ -657,7 +668,8 @@ export function FirstHunt(
               Обновить контракт
             </button>
           </div>
-          {contract.knownState === 'PROOF_AVAILABLE' &&
+          {!props.companyRunEnded &&
+            contract.knownState === 'PROOF_AVAILABLE' &&
             props.location === contract.terms.objectiveLocation.siteId &&
             pickupTargets.length === 0 && (
               <p className="state-note">

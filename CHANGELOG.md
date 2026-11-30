@@ -15,8 +15,10 @@ requests.
 - 2026-11-30 — Added: the painted Combat Lab can save and replay a 36-fighter,
   three-side scenario with its parties, atlas terrain and named exits. [Editor journey](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#painted-campaign-editor-integration--2026-11-30). LOCAL.
 
+- 2026-11-30 — Fixed: battle recovery appears above the map, and a company whose run ended can read its hunt journal without being offered a rematch. [Recovery and saved loss](docs/engineering/WLC_08_ACCEPTANCE.md#battle-recovery-and-the-saved-loss). PUBLISHED (PR452).
+
 - 2026-11-30 — Changed: the campaign candidate combines company preparation, painted battles,
-  trophy payout, training and recovery. [Campaign journey and verification](docs/engineering/WLC_08_ACCEPTANCE.md#campaign-integration-candidate--2026-11-30). LOCAL.
+  trophy payout, training and recovery. [Campaign journey and verification](docs/engineering/WLC_08_ACCEPTANCE.md#campaign-integration-candidate--2026-11-30). PUBLISHED (PR452).
 
 - 2026-11-29 — Fixed: keep equipment controls unavailable while the company reads back the previous order. [Successive equipment checks](docs/engineering/WLC_08_ACCEPTANCE.md#successive-equipment-orders). PUBLISHED (PR437).
 

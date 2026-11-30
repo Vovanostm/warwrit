@@ -364,7 +364,11 @@ export function EncounterPanel(props: {
       <LeadershipChoice encounterId={projection.encounterId} />
     ) : null;
 
-  if (props.hideWhenIdle && scopedState?.status === 'no-active') return null;
+  if (
+    props.hideWhenIdle &&
+    (!scopedState || scopedState.status === 'discovering' || scopedState.status === 'no-active')
+  )
+    return null;
 
   return (
     <section

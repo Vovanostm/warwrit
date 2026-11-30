@@ -1741,6 +1741,7 @@ export function App() {
             <FirstHunt
               {...contractVisit}
               scope={scope}
+              companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
               location={journey.world.party?.location ?? null}
               onUnauthorized={onContractUnauthorized}
               refreshKey={contractRefreshGeneration}
@@ -1778,7 +1779,7 @@ export function App() {
             />
             <Suspense
               key={`${scope.accountId}:${scope.companyId}:${encounterGeneration}`}
-              fallback={<p className="state-note">Открываем сводку боя…</p>}
+              fallback={null}
             >
               <EncounterPanel
                 hideWhenIdle
