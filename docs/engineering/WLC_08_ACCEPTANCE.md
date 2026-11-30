@@ -142,9 +142,9 @@ was canceled. The release worktree retains the trace and summary in
   are in `output/m1-final-performance/painted-appearance-20261130-pan/`.
 - Night settlement. The capture contains zero `DrawFrame` events. Renderer
   FPS is NOT_MEASURED.
-- Protected development editor, three parties of twelve. The existing V6
-  preset validated and started, and Home showed all 36 fighters. Chrome 158
-  on the M3 Pro with ANGLE Metal ran at 1200 × 757 CSS pixels and DPR 2.
+- Protected development editor, three sides with twelve fighters each. The
+  existing V6 preset validated and started, and Home showed all 36 fighters.
+  Chrome 158 on the M3 Pro with ANGLE Metal ran at 1200 × 757 CSS pixels and DPR 2.
   The scene moved during the pan, with 59.4 trusted pointer moves per second
   over 14.007 seconds. The same-trace root renderer and layer binding found
   3,601 distinct draws, with 120 in every complete one-second bin across
