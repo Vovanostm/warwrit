@@ -34,6 +34,17 @@ check uses a company in Kamenny Brod: open the guardhouse, open Company, and rea
 the current guard duty offer. Existing policy comes from the N06 guard and
 learning decisions and the N04 payee decision recorded at `1dfa0c96`.
 
+The release worktree passed server and web typechecks and 45 focused
+component, adapter, protocol and core tests. PostgreSQL reproduced guard
+entry, exact replay, elapsed coverage, amendment, exit, overdue-debt refusal
+and founder observation. The deceased-wage suite proved local death
+observation, remote and wrong-company privacy, rollback on insufficient
+funds, actual purse debit and exact replay. The first settlement run exposed
+a refusal at elapsed time with depleted rations. The passing rerun records
+the actual uncovered food interval inside the payment savepoint. Both
+service suites used migrated disposable databases that were dropped. Native
+company service and specialization checks on this assembled tip are NOT_RUN.
+
 ## Campaign integration candidate — 2026-11-30
 
 The player signs in through the ordinary game, starts or reopens a company,
