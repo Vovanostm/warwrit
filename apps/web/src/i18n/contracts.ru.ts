@@ -198,6 +198,7 @@ export const contractsRu = {
   'contract.ci.m1.empty-watch-record.01.step.ask-prokop': 'Расспросить Прокопа Сенцова',
   'contract.ci.m1.empty-watch-record.01.step.hand-sack-to-evsey': 'Отдать мешок Евсею',
   'contract.ci.m1.empty-watch-record.01.step.throw-sack-in-river': 'Бросить мешок в реку',
+  'contract.ci.m1.empty-watch-record.01.step.ask-prokop-about-old-ford': 'Старый брод у ив',
   'contract.ci.m1.empty-watch-record.01.done': 'Евсей знает, чем кончился обход.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.watch-log':
     'Запись аккуратная. Почерк караульного Прокопа Сенцова.',

@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: the Empty Watch journal names Прокоп's delayed
+  disclosure «Старый брод у ив». [Pilot](docs/work-packages/M1-QUESTS.md#empty-watch-in-the-painted-campaign). PUBLISHED (draft PR453).
+
 - 2026-11-30 — Fixed: battle control waits for the matching public revision, the painted dock has room for secondary orders, and an occupied hunt explains when helper entry has closed. [Campaign control checks](docs/engineering/WLC_08_ACCEPTANCE.md#control-of-an-admitted-company). PUBLISHED (PR452).
 
 - 2026-11-30, `codex/fighter-weapon-sprites` — Added: W02, W03 and W04 now have dedicated strides, falls, reactions, defensive poses, rallies and their missing technique phases. The 27 drawings complete the current 336-frame source set. [Player path and checks](docs/wiki/battlefield-test-maps.md). LOCAL.
@@ -28,7 +31,7 @@ requests.
   to the painted campaign. [Story and hunt art](docs/work-packages/M1-STORY-MISSIONS.md#portrait-integration-in-the-painted-campaign--2026-11-30). LOCAL.
 
 - 2026-11-30 — Added: connect ordinary quests, their delayed outcomes and the
-  return report to the painted campaign. [Quest journey](docs/work-packages/M1-QUESTS.md#painted-campaign-quest-path--2026-11-30). LOCAL.
+  return report to the painted campaign. [Quest journey](docs/work-packages/M1-QUESTS.md#painted-campaign-quest-path--2026-11-30). PUBLISHED (draft PR453).
 
 - 2026-11-30 — Changed: ordinary hunts use V6 for new encounters and retain
   party control, saved proof and gear consequences. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#painted-campaign-bridge--2026-11-30). LOCAL.

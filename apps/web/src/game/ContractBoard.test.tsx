@@ -353,6 +353,31 @@ describe('contract conversation and journal boundaries', () => {
     expect(render(withoutProof, { siteId, building: 'watch' }, siteId)).not.toContain(
       'Бросить мешок в реку',
     );
+
+    const reopened = render(
+      {
+        ...emptyWatch,
+        state: 'COMPLETED',
+        terminalPayout: 'NO_PAYOUT',
+        steps: [
+          {
+            stepId: 'ask-prokop-about-old-ford',
+            action: 'ASK',
+            location,
+            blocker: 'NOT_AVAILABLE',
+            doneByYou: true,
+            completes: false,
+            findingTextKey:
+              'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.old-ford-revealed',
+          },
+        ],
+      },
+      null,
+      siteId,
+    );
+    expect(reopened).toContain('Старый брод у ив');
+    expect(reopened).toContain('Прокоп сам находит вас у моста');
+    expect(reopened).not.toContain('ask-prokop-about-old-ford');
   });
 
   it('offers only the evidenced Foul Well replies and explains both payment terms', () => {
