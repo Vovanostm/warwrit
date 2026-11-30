@@ -170,7 +170,7 @@
   bottom: 20px;
   left: 7px;
   right: 7px;
-  background: #b07862;
+  background: var(--battle-side-color, #b07862);
 }
 .initiative-unit[data-side='human']::after {
   content: '';
@@ -179,8 +179,9 @@
   bottom: 20px;
   left: 7px;
   right: 7px;
-  background: #a6bca7;
+  background: var(--battle-side-color, #a6bca7);
 }
+
 .initiative-unit[aria-current='step'] {
   border: 2px solid #d9c082;
   background: #34413c;
@@ -714,14 +715,14 @@
   width: 8px;
   height: 8px;
   border: 1px solid #11201e;
-  background: #bed1c2;
+  background: var(--battle-side-color, #bed1c2);
   border-radius: 50%;
   box-shadow: 0 0 0 1px #061514aa;
 }
 .initiative-unit[data-side='opponent'] .battle-side-mark {
   border-radius: 0;
   transform: rotate(45deg);
-  background: #caa28b;
+  background: var(--battle-side-color, #caa28b);
 }
 .battle-move-pips {
   display: flex;
@@ -932,4 +933,8 @@
 /* Let the last committed action finish before the outcome covers the field. */
 .battle-view:has(.battle-board-canvas[data-animating='true']) .battle-terminal-overlays {
   visibility: hidden;
+}
+
+.battle-outcome-sides:has(> :nth-child(3)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }

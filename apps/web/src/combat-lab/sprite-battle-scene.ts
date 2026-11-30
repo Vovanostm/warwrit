@@ -19,6 +19,7 @@ import {
 } from '@babylonjs/core';
 import type { CombatLabAction, CombatLabHex, CombatLabSkillId } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit as BattleUnit } from './battle-presentation.js';
+import { battleSideColor } from './battle-side-color.js';
 import { acquireCanvasEngine, releaseCanvasEngine } from '../renderer/canvas-engine.js';
 import { mountThreeQuarterCamera } from '../renderer/three-quarter-camera.js';
 import {
@@ -78,6 +79,7 @@ const b023FixtureUrl = new URL(
 
 const AXIAL_TO_WORLD = battleHexToWorld;
 const CAMERA_ELEVATION = Math.PI / 6;
+
 const HEX_KEY = ({ q, r }: CombatLabHex) => `${q},${r}`;
 
 interface SpriteBattleScene {
@@ -281,6 +283,7 @@ export async function mountSpriteBattleScene(
       meshHeight: number;
       nativeFace: -1 | 1;
       standing: boolean;
+      incapacitated: boolean;
     }
   >();
   const unitFacings = new Map<string, -1 | 1>();
@@ -363,7 +366,7 @@ export async function mountSpriteBattleScene(
   let actorPlacementKey = '';
   let actorMarker: ReturnType<typeof createActorMarker> | null = null;
   const eventLabels: Mesh[] = [];
-  const statusMarkers: Mesh[] = [];
+  const statusMarkers = new Map<string, { signature: string; mesh: Mesh }>();
   const threatLabels: Mesh[] = [];
   const textures = new Map<string, Texture>();
   const edgeTextures = new Map<string, DynamicTexture>();
@@ -631,22 +634,23 @@ export async function mountSpriteBattleScene(
     unitMaterials.set(unit.id, material);
     return mesh;
   };
-  const addStatusMarker = (unit: BattleUnit, x: number, z: number, groundHeight: number) => {
+  const addStatusMarker = (unit: TerminalMarkerUnit) => {
+    const { x, z } = AXIAL_TO_WORLD(unit.position);
+    const groundHeight = groundYFor(unit.position);
     // A ground status plaque is deliberately separate from the baked figure.
     // Leave the cell centre clear when a living fighter steps onto this tile.
-    addLabel(
+    const marker = addLabel(
       scene,
-      statusMarkers,
+      [],
       unit.status === 'surrendered' ? 'СДАЛСЯ' : unit.status === 'retreated' ? 'ОТСТУПИЛ' : 'ПОГИБ',
       new Vector3(x - 0.34, groundHeight + 0.055, z + 0.3),
       unit.status === 'surrendered' ? 'event' : 'danger',
     );
-    const marker = statusMarkers.at(-1)!;
     marker.billboardMode = Mesh.BILLBOARDMODE_NONE;
-    marker.metadata = { statusUnitId: unit.id };
     marker.rotation.x = Math.PI / 2;
     marker.scaling.set(0.55, 0.75, 1);
     marker.renderingGroupId = 0;
+    return marker;
   };
   const removeAbsentUnits = (view: BattlePresentationView) => {
     const liveIds = new Set(view.units.map(({ id }) => id));
@@ -684,6 +688,7 @@ export async function mountSpriteBattleScene(
       meshWidth: prior?.meshWidth ?? width,
       meshHeight: prior?.meshHeight ?? height,
       standing,
+      incapacitated: unit.incapacitated === true,
       nativeFace: sprite.facing === 'LEFT' ? -1 : 1,
     });
     mesh.metadata = {
@@ -695,9 +700,8 @@ export async function mountSpriteBattleScene(
     const edge = unitEdges.get(unit.id)!;
     edge.metadata = { combatUnitId: unit.id, combatFoot: mesh.metadata.combatFoot };
     edge.setEnabled(false);
-    mesh.isPickable = standing;
+    mesh.isPickable = standing && !unit.incapacitated;
     placeUnit(unit.id, animatedPoses.get(unit.id));
-    if (!standing) addStatusMarker(unit, foot.x, foot.z, foot.y);
   };
   const motionFoot = (hex: CombatLabHex) => {
     const { x, z } = AXIAL_TO_WORLD(hex);
@@ -736,7 +740,8 @@ export async function mountSpriteBattleScene(
     const offsetX = pivotX * Math.cos(tilt) - geometry.footY * Math.sin(tilt);
     const lift = action ? 0 : (pose?.lift ?? 0);
     const offsetUp = pivotX * Math.sin(tilt) + geometry.footY * Math.cos(tilt) + lift;
-    mesh.rotation.set(CAMERA_ELEVATION, 0, tilt);
+    const rotationX = CAMERA_ELEVATION - (stance.incapacitated ? Math.PI / 2 : 0);
+    mesh.rotation.set(rotationX, 0, tilt);
     mesh.scaling.set(
       (mirror * geometry.width) / stance.meshWidth,
       geometry.height / stance.meshHeight,
@@ -744,23 +749,30 @@ export async function mountSpriteBattleScene(
     );
     mesh.position.set(
       foot.x + offsetX,
-      foot.y + offsetUp * Math.cos(CAMERA_ELEVATION),
-      foot.z + offsetUp * Math.sin(CAMERA_ELEVATION),
+      foot.y + offsetUp * Math.cos(rotationX),
+      foot.z + offsetUp * Math.sin(rotationX),
     );
     (mesh.metadata.combatFoot as Vector3).set(foot.x, foot.y, foot.z);
     mesh.setEnabled(visible);
     material.alpha = pose?.opacity ?? 1;
     edge.rotation.copyFrom(mesh.rotation);
     edge.position.copyFrom(mesh.position);
-    edge.position.y -= 0.002 * Math.sin(CAMERA_ELEVATION);
-    edge.position.z += 0.002 * Math.cos(CAMERA_ELEVATION);
+    edge.position.y -= 0.002 * Math.sin(rotationX);
+    edge.position.z += 0.002 * Math.cos(rotationX);
     shadow.position.set(foot.x, foot.y + 0.02, foot.z);
     shadow.setEnabled(visible);
   };
+  const updateTerminalMarkerVisibility = () => {
+    for (const [id, { mesh }] of statusMarkers) {
+      const pose = animatedPoses.get(id);
+      mesh.setEnabled(!pose || pose.opacity === 0);
+    }
+  };
   const unitMeshesForView = (view: BattlePresentationView) => {
-    for (const marker of statusMarkers.splice(0)) marker.dispose(false, true);
     removeAbsentUnits(view);
     for (const unit of view.units) syncUnit(unit);
+    reconcileTerminalMarkers(view.units, statusMarkers, addStatusMarker);
+    updateTerminalMarkerVisibility();
     if (!motion) fieldVitals.update(view);
   };
   const playMotionFrame = () => {
@@ -782,10 +794,7 @@ export async function mountSpriteBattleScene(
     const affected = new Set([...animatedPoses.keys(), ...frame.poses.keys()]);
     animatedPoses = frame.poses;
     for (const id of affected) placeUnit(id, animatedPoses.get(id));
-    for (const marker of statusMarkers) {
-      const pose = animatedPoses.get(marker.metadata.statusUnitId as string);
-      marker.setEnabled(!pose || pose.opacity === 0);
-    }
+    updateTerminalMarkerVisibility();
     if (frame.arrow) {
       const { point, angle, kind } = frame.arrow;
       arrow.position.set(point.x, point.y, point.z);
@@ -1093,7 +1102,7 @@ export async function mountSpriteBattleScene(
     const labels = [
       ...fixedLabels,
       ...heightLabels,
-      ...statusMarkers,
+      ...[...statusMarkers.values()].map(({ mesh }) => mesh),
       ...threatLabels,
       ...eventLabels,
       ...vitals,
@@ -1223,7 +1232,12 @@ export async function mountSpriteBattleScene(
       clearActorMarker();
       retainedActorKey = key;
       if (descriptor) {
-        actorMarker = createActorMarker(scene, descriptor, currentView.controlledSideId);
+        actorMarker = createActorMarker(
+          scene,
+          descriptor,
+          currentView.controlledSideId,
+          currentView.sides?.map((side) => side.id),
+        );
         actorMarkerLabels.push(actorMarker.badge);
       }
     }
@@ -1809,8 +1823,14 @@ function createActorMarker(
   scene: Scene,
   descriptor: NonNullable<ReturnType<typeof markerPlan>['actor']>,
   controlledSideId: string,
+  sideIds: readonly string[] = [],
 ) {
-  const side = descriptor.sideId === controlledSideId ? '#9bb9c2' : '#cf927c';
+  const side =
+    sideIds.length > 2
+      ? battleSideColor(descriptor.sideId, sideIds)
+      : descriptor.sideId === controlledSideId
+        ? '#9bb9c2'
+        : '#cf927c';
   const badgeTexture = new DynamicTexture('actor-name', { width: 1024, height: 68 }, scene, false);
   const context = badgeTexture.getContext() as unknown as CanvasRenderingContext2D;
   context.font = 'bold 28px sans-serif';
@@ -1890,7 +1910,7 @@ function addLabel(
   text: string,
   position: Vector3,
   tone: keyof typeof labelStyles,
-): void {
+): Mesh {
   const style = labelStyles[tone];
   const labelWidth = style.textureWidth;
   const texture = new DynamicTexture(
@@ -1935,6 +1955,39 @@ function addLabel(
   label.isPickable = false;
   label.renderingGroupId = 2;
   collection.push(label);
+  return label;
+}
+
+type TerminalMarkerUnit = Pick<BattleUnit, 'id' | 'status' | 'position' | 'incapacitated'>;
+type TerminalMarker = { readonly signature: string; readonly mesh: Mesh };
+
+/** Keep terminal plaques alive while their public status and ground position stay unchanged. */
+export function reconcileTerminalMarkers(
+  units: readonly TerminalMarkerUnit[],
+  markers: Map<string, TerminalMarker>,
+  createMarker: (unit: TerminalMarkerUnit) => Mesh,
+) {
+  const liveIds = new Set(units.map(({ id }) => id));
+  for (const [id, marker] of markers) {
+    if (!liveIds.has(id)) {
+      marker.mesh.dispose(false, true);
+      markers.delete(id);
+    }
+  }
+
+  for (const unit of units) {
+    const existing = markers.get(unit.id);
+    if (unit.status === 'active') {
+      existing?.mesh.dispose(false, true);
+      markers.delete(unit.id);
+      continue;
+    }
+
+    const signature = `${unit.status}:${unit.position.q},${unit.position.r}`;
+    if (existing?.signature === signature) continue;
+    existing?.mesh.dispose(false, true);
+    markers.set(unit.id, { signature, mesh: createMarker(unit) });
+  }
 }
 
 export function initialFrameUnits(view: BattlePresentationView) {

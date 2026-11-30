@@ -12,6 +12,7 @@ import type {
   PlaygroundCommand,
   PlaygroundResult,
   PlaygroundInspection,
+  PlaygroundScenario,
   EncounterCommandDto,
 } from '@warwrit/protocol';
 
@@ -322,7 +323,9 @@ describe.skipIf(!url)('playground real PostgreSQL authorization and isolated lif
     ).json();
     expect(exported.matches).toBe(true);
     expect(exported.expectedDigest).toBe(exported.actualDigest);
-    expect(combat.replayCombat(exported.replay).events).toEqual(inspected.events);
+    expect(
+      combat.replayCombat(exported.replay).events.slice(-(inspected.historyLimit ?? Infinity)),
+    ).toEqual(inspected.events);
     expect(projectCombatLabReplay(exported.replay)).toEqual(inspected.view);
     expect((await post(first)).json()).toEqual(accepted.json());
     // Corrupt only our sandbox's stored state: the UI must report actual divergence.
@@ -370,6 +373,145 @@ describe.skipIf(!url)('playground real PostgreSQL authorization and isolated lif
     await send(command('delete', current));
   });
 
+  it('persists all 36 participants and ownership through config2, commands and replay', async () => {
+    let current = (await send(command('create'))).json<PlaygroundResult>();
+    const fixture = playgroundDebugScenarios().find(
+      (candidate) => candidate.initial.version === 2 && candidate.initial.sides.length === 3,
+    )!;
+    if (fixture.initial.version !== 2) throw new Error('Missing version-2 fixture');
+    const exits = {
+      human: { name: 'Дорога', hexes: [{ q: 0, r: 4 }] },
+      opponent: { name: 'Тропа', hexes: [{ q: 14, r: 4 }] },
+    };
+    const scenario = {
+      ...fixture,
+      initial: {
+        ...fixture.initial,
+        map: {
+          name: 'Поле с воротами',
+          recipe: { seed: 7, location: 'field', relief: 'ridge' },
+          tiles: fixture.initial.map.tiles.map((tile) =>
+            tile.q === 9 && tile.r === 4
+              ? { ...tile, height: 1 as const, blocked: true, object: 'cart' as const }
+              : tile,
+          ),
+          exits,
+        },
+        sides: fixture.initial.sides.map((side, index) =>
+          index === 0
+            ? { ...side, retreatHexes: exits.human.hexes }
+            : index === 2
+              ? { ...side, retreatHexes: exits.opponent.hexes }
+              : side,
+        ),
+      },
+    } satisfies PlaygroundScenario;
+    const before = await app.inject({ url: `/dev/playground/api/${current.sandbox.id}`, headers });
+    const invalid = {
+      ...scenario,
+      initial: {
+        ...scenario.initial,
+        units: scenario.initial.units.map((unit, index) =>
+          index === 1 ? { ...unit, position: scenario.initial.units[0]!.position } : unit,
+        ),
+      },
+    };
+    // Check malformed transport before requesting any canonical mutation.
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/dev/playground/api/commands',
+      headers,
+      payload: { ...command('configure', current), scenario: invalid },
+    });
+    expect(refused.statusCode).toBe(400);
+    const unchanged = await app.inject({
+      url: `/dev/playground/api/${current.sandbox.id}`,
+      headers,
+    });
+    expect(unchanged.json().sandbox).toEqual(before.json().sandbox);
+
+    current = (await send({ ...command('configure', current), scenario })).json<PlaygroundResult>();
+    current = (await send(command('validate', current))).json<PlaygroundResult>();
+    current = (await send(command('activate', current))).json<PlaygroundResult>();
+    const read = async () =>
+      (
+        await app.inject({
+          url: `/dev/playground/api/${current.sandbox.id}`,
+          headers,
+        })
+      ).json<PlaygroundInspection>();
+    let inspected = await read();
+    expect(inspected.sandbox.scenario).toEqual(scenario);
+    expect(inspected.view).toMatchObject({ version: 2, rulesetId: 'm1-domain-bridge-v6' });
+    expect(inspected.view!.sides).toHaveLength(3);
+    expect(inspected.view!.units).toHaveLength(36);
+    expect(inspected.view!.parties).toEqual(scenario.initial.parties);
+    expect(inspected.view!.battle?.map).toEqual(scenario.initial.map);
+    expect(inspected.view!.map.tiles).toEqual(scenario.initial.map.tiles);
+    expect(inspected.view!.movementPreview?.length).toBeGreaterThan(0);
+    expect(inspected.view!.availableActions).toContain('wait');
+    const first: EncounterCommandDto = {
+      version: 2,
+      encounterId: inspected.encounterId!,
+      commandId: randomUUID(),
+      expectedRevision: inspected.view!.viewRevision,
+      activationId: inspected.view!.activation!.id,
+      actorId: inspected.view!.activation!.actorId,
+      intent: { type: 'wait' },
+    };
+    const post = (dto: EncounterCommandDto, cookie = headers.cookie) =>
+      app.inject({
+        method: 'POST',
+        url: '/dev/playground/api/combat/commands',
+        headers: { ...headers, cookie },
+        payload: dto,
+      });
+    expect((await post(first, 'warwrit_session=other-token')).statusCode).toBe(404);
+    const accepted = await post(first);
+    expect(accepted.statusCode).toBe(200);
+    inspected = await read();
+    const second: EncounterCommandDto = {
+      ...first,
+      commandId: randomUUID(),
+      expectedRevision: inspected.view!.viewRevision,
+      activationId: inspected.view!.activation!.id,
+      actorId: inspected.view!.activation!.actorId,
+    };
+    expect((await post(second)).statusCode).toBe(200);
+    for (let revision = 2; revision < 130; revision += 1) {
+      inspected = await read();
+      const waited = await post({
+        ...first,
+        commandId: randomUUID(),
+        expectedRevision: inspected.view!.viewRevision,
+        activationId: inspected.view!.activation!.id,
+        actorId: inspected.view!.activation!.actorId,
+      });
+      expect(waited.statusCode).toBe(200);
+    }
+    inspected = await read();
+    expect(inspected.historyLimit).toBe(128);
+    expect(inspected.commands).toHaveLength(128);
+    expect(inspected.receipts).toHaveLength(128);
+    expect(inspected.events).toHaveLength(128);
+    expect((await post(first)).json()).toEqual(accepted.json());
+    const exported = (
+      await app.inject({
+        url: `/dev/playground/api/${current.sandbox.id}/replay`,
+        headers,
+      })
+    ).json();
+    expect(exported).toMatchObject({ matches: true, replay: { schemaVersion: 3 } });
+    expect(exported.replay.commands).toHaveLength(130);
+    expect(exported.replay.setup.sides).toEqual(scenario.initial.sides);
+    const reconstructed = projectCombatLabReplay(exported.replay);
+    expect(reconstructed.units).toHaveLength(36);
+    expect(reconstructed.parties).toEqual(inspected.view!.parties);
+    expect(reconstructed.battle?.map).toEqual(scenario.initial.map);
+    expect(reconstructed.viewRevision).toBe(130);
+    await send(command('delete', current));
+  }, 60000);
+
   it('accepts a one-AP move then a three-AP shot and rejects blocked movement atomically', async () => {
     let current = (await send(command('create'))).json<PlaygroundResult>();
     const base = playgroundTemplate();
@@ -382,6 +524,7 @@ describe.skipIf(!url)('playground real PostgreSQL authorization and isolated lif
             id: 'archer',
             profileId: 'W05',
             sideId: 'human' as const,
+            partyId: 'human-party',
             position: { q: 2, r: 5 },
             skillRanks: {},
           },
@@ -389,6 +532,7 @@ describe.skipIf(!url)('playground real PostgreSQL authorization and isolated lif
             id: 'enemy',
             profileId: 'W01',
             sideId: 'opponent' as const,
+            partyId: 'opponent-party',
             position: { q: 6, r: 5 },
             skillRanks: {},
           },

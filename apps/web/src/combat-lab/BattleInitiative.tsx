@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { Portrait, UnitStates } from './BattleUnitCard.js';
-import { unitStatus } from './battle-hud-format.js';
+import { battleSideLabel, unitStatus } from './battle-hud-format.js';
 import { UnitVitals } from './UnitVitals.js';
 import { battleUnitMarker } from './battle-framing.js';
+import { battleSideColor } from './battle-side-color.js';
 
 interface Props {
   view: BattlePresentationView;
@@ -160,7 +161,9 @@ function InitiativeUnit({
 }: Props & { id: string; index: number; round: number; forecast?: boolean; past?: boolean }) {
   const unit = view.units.find((candidate) => candidate.id === id);
   if (unit?.status !== 'active') return null;
-  const side = unit.sideId === view.controlledSideId ? 'Союзник' : 'Противник';
+  const side = battleSideLabel(view, unit.sideId);
+  const sideIds = view.sides?.map(({ id }) => id);
+  const color = sideIds && sideIds.length > 2 ? battleSideColor(unit.sideId, sideIds) : undefined;
   const current = !forecast && view.activation?.actorId === id;
   const attackable = isAttackable(unit);
   const label = initiativeLabel({ unit, forecast, round, index, side, attackable });
@@ -171,6 +174,9 @@ function InitiativeUnit({
       type="button"
       data-unit-id={id}
       data-side={unit.sideId === view.controlledSideId ? 'human' : 'opponent'}
+      data-side-id={unit.sideId}
+      style={color ? ({ '--battle-side-color': color } as React.CSSProperties) : undefined}
+      title={side}
       data-forecast={forecast || undefined}
       data-past={past || undefined}
       aria-label={`${label} · Метка ${battleUnitMarker(view.units, id)}${past ? ' · Ход завершён' : ''}`}

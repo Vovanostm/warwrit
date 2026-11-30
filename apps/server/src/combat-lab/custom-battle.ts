@@ -1,6 +1,11 @@
 import * as combat from '@warwrit/game-core';
 import { isCombatLabExits, isCombatLabFieldRecipe, isCombatLabObstacle } from '@warwrit/protocol';
-import type { CombatLabBattleConfig, CombatLabCatalog } from '@warwrit/protocol';
+import type {
+  CombatLabBattleConfig,
+  CombatLabBattleConfigV2,
+  CombatLabCatalog,
+  CombatLabHex,
+} from '@warwrit/protocol';
 
 // Provisional lab equipment/stat presets. These are not bestiary abilities or campaign balance.
 const swordProfile = ['sword-shield', 80, 36, 24, 55] as const;
@@ -162,7 +167,6 @@ export function combatLabCatalog(): CombatLabCatalog {
     ],
   };
 }
-
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const keys = (value: Record<string, unknown>, expected: readonly string[]) =>
@@ -244,10 +248,38 @@ function validateBattleUnits(units: readonly unknown[], blocked: ReadonlySet<str
   return counts;
 }
 
-function isBattleEnvelope(value: unknown): value is Record<string, unknown> & {
-  map: { name: string; tiles: unknown[]; recipe?: unknown; exits?: unknown };
-  units: unknown[];
-} {
+/** Validate the shared atlas payload before either version allocates a combat setup. */
+export function validateBattleMap(value: unknown): {
+  map: CombatLabBattleConfig['map'];
+  blocked: ReadonlySet<string>;
+  exits: readonly CombatLabHex[];
+} | null {
+  if (
+    !object(value) ||
+    !keys(value, [
+      'name',
+      'tiles',
+      ...(Object.hasOwn(value, 'recipe') ? ['recipe'] : []),
+      ...(Object.hasOwn(value, 'exits') ? ['exits'] : []),
+    ]) ||
+    (Object.hasOwn(value, 'recipe') && !isCombatLabFieldRecipe(value['recipe'])) ||
+    (Object.hasOwn(value, 'exits') && !isCombatLabExits(value['exits'])) ||
+    !text(value['name']) ||
+    !Array.isArray(value['tiles']) ||
+    value['tiles'].length !== 165
+  )
+    return null;
+  const blocked = validateBattleTiles(value['tiles']);
+  if (blocked === null) return null;
+  const exits = isCombatLabExits(value['exits'])
+    ? [...value['exits'].human.hexes, ...value['exits'].opponent.hexes]
+    : [];
+  if (exits.some(({ q, r }) => blocked.has(`${q},${r}`))) return null;
+  return { map: value as unknown as CombatLabBattleConfig['map'], blocked, exits };
+}
+
+/** Exact bounded transport validation before setup allocation or combat mutation. */
+export function isCustomBattle(value: unknown): value is CombatLabBattleConfig {
   if (
     !object(value) ||
     !keys(value, ['version', 'name', 'seed', 'map', 'units']) ||
@@ -256,35 +288,18 @@ function isBattleEnvelope(value: unknown): value is Record<string, unknown> & {
     !Number.isSafeInteger(value['seed']) ||
     (value['seed'] as number) < 0 ||
     (value['seed'] as number) > 0xffffffff ||
-    !object(value['map']) ||
-    !keys(value['map'], [
-      'name',
-      'tiles',
-      ...(Object.hasOwn(value['map'], 'recipe') ? ['recipe'] : []),
-      ...(Object.hasOwn(value['map'], 'exits') ? ['exits'] : []),
-    ]) ||
-    (Object.hasOwn(value['map'], 'recipe') && !isCombatLabFieldRecipe(value['map']['recipe'])) ||
-    (Object.hasOwn(value['map'], 'exits') && !isCombatLabExits(value['map']['exits'])) ||
-    !text(value['map']['name']) ||
-    !Array.isArray(value['map']['tiles']) ||
-    value['map']['tiles'].length !== 165 ||
     !Array.isArray(value['units']) ||
     value['units'].length < 2 ||
     value['units'].length > 12
   )
     return false;
-  return true;
-}
-
-/** Exact bounded transport validation before setup allocation or combat mutation. */
-export function isCustomBattle(value: unknown): value is CombatLabBattleConfig {
-  if (!isBattleEnvelope(value)) return false;
-  const blocked = validateBattleTiles(value['map']['tiles']);
-  if (blocked === null) return false;
-  const exits = isCombatLabExits(value.map.exits)
-    ? [...value.map.exits.human.hexes, ...value.map.exits.opponent.hexes]
-    : [];
-  if (exits.some(({ q, r }) => blocked.has(`${q},${r}`))) return false;
+  const field = validateBattleMap(value['map']);
+  if (!field) return false;
+  const {
+    blocked,
+    exits,
+    map: { tiles },
+  } = field;
   if (
     ![0, 14].every((q) =>
       Array.from({ length: 11 }, (_, r) => `${q},${r}`).some((key) => !blocked.has(key)),
@@ -300,10 +315,8 @@ export function isCustomBattle(value: unknown): value is CombatLabBattleConfig {
     counts.opponent <= 6 &&
     combat.areBattleSpawnsConnected(
       {
-        hexes: value['map']['tiles'] as CombatLabBattleConfig['map']['tiles'],
-        blocked: (value['map']['tiles'] as CombatLabBattleConfig['map']['tiles']).filter(
-          (tile) => tile.blocked,
-        ),
+        hexes: tiles,
+        blocked: tiles.filter((tile) => tile.blocked),
       },
       [
         ...(value['units'] as CombatLabBattleConfig['units']).map((unit) => unit.position),
@@ -311,6 +324,41 @@ export function isCustomBattle(value: unknown): value is CombatLabBattleConfig {
       ],
     )
   );
+}
+
+export function createCombatLabProfiledUnitSetup(
+  unit: CombatLabBattleConfigV2['units'][number],
+  npcParty = false,
+): Omit<combat.CombatUnitSetupV3, 'partyId'> {
+  const profile = combatLabProfiles.find((row) => row.id === unit.profileId);
+  combat.invariant(profile !== undefined, 'Unknown prototype profile');
+  const row = profileRows.find((item) => item[0] === unit.profileId);
+  combat.invariant(row !== undefined, 'Unknown prototype profile');
+  const pools = profile.maximumPools!;
+  return {
+    id: combat.unitId(unit.id),
+    sideId: combat.sideId(unit.sideId),
+    position: combat.hex(unit.position.q, unit.position.r),
+    weaponId: row[2],
+    skillRanks: {},
+    ...(npcParty && unit.profileId === 'B053' ? { threatProfile: 'mill-slam' as const } : {}),
+    moralePolicy: unit.profileId.startsWith('W')
+      ? 'human'
+      : ['B001', 'B002', 'B003'].includes(unit.profileId)
+        ? 'beast'
+        : 'steady',
+    capabilities: { move: true, attack: true, defend: true, retreat: true },
+    attributes: {
+      health: pools.health,
+      armor: pools.armor,
+      defense: row[5],
+      initiative: row[6],
+      accuracy: unit.profileId === 'W08' ? 38 : row[2] === 'bow' ? 30 : 25,
+      stamina: pools.stamina,
+      morale: pools.morale,
+    },
+    initialPools: { ...pools },
+  };
 }
 
 export function createCustomBattleFixture(id: string, config: CombatLabBattleConfig) {

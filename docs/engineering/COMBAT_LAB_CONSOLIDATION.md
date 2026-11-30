@@ -22,6 +22,38 @@ CI is advisory; no reruns or unrelated formatting changes. Reuse the unchanged
 33 integration-mode and67 focused checks plus native journey/build evidence below;
 repeat game tests NOT_RUN for this documentation-only integration amendment.
 
+## Painted campaign editor integration — 2026-11-30
+
+An authenticated developer opens `/dev/playground/combat` and selects the
+existing three-side example or assembles the same formation in the editor. The
+example has four parties and twelve fighters per side, with two parties of six
+on one side. Manual sandbox control follows the active fighter. The designer can edit party membership and positions,
+choose an illustrated battlefield, validate, save, and reopen the scenario.
+The illustrated gates supply the outer sides' retreat cells when the map is
+applied. The third side keeps its authored retreat area.
+An invalid setup reports the reason and keeps the draft available for
+correction. Scenario JSON can be exported and imported into a fresh draft.
+Saved fields retain terrain, scenery and exits through that round trip.
+
+Start creates an isolated encounter from the validated draft. The painted
+battle interface shows all three sides on the field and in initiative, with
+party control explicit and the illustrated fighter artwork retained. Reopening
+the sandbox resumes the encounter from its saved revision. The same server
+executor owns commands, receipts and replay. Existing binary configs and
+released replays retain their versioned readers. Ordinary campaign admission
+and hunt, quest and economy consequences retain their existing owners.
+
+Try the three-side example, select a field from the atlas, validate and save it,
+reopen it, export and import it, then start the imported draft. Check twelve
+fighters per side, all exits, the normal painted controls, and a command or AI
+step followed by reload. The source for the compatible engine and editor is
+`1dfa0c96`; the painted integration starts at `ea667bb2`.
+
+Source checkpoint is LOCAL. The four affected typechecks passed. Focused tests
+passed across 27 files (265 engine, server and web checks plus the two corrected
+painted-vitals geometry checks). Native browser and SQL evidence are pending.
+Capacity and frame time are NOT_MEASURED.
+
 ## Developer journey
 
 An authenticated allowlisted developer enters `/dev/playground/combat`, creates

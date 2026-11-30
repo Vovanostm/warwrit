@@ -12,6 +12,18 @@ export const poolLabels = {
   stamina: 'Силы',
   morale: 'Мораль',
 };
+
+/** Side numbering stays fixed as manual sandbox control passes between sides. */
+export function battleSideLabel(view: BattlePresentationView, sideId: string): string {
+  const sideIds = view.sides?.map((side) => side.id) ?? [
+    ...new Set(view.units.map((unit) => unit.sideId)),
+  ];
+  const index = sideIds.indexOf(sideId);
+  if (sideIds.length > 2 || view.viewerSideKnown === false)
+    return index < 0 ? 'Сторона' : `Сторона ${index + 1}`;
+  return sideId === view.controlledSideId ? 'Союзник' : 'Противник';
+}
+
 const eventLabels: Record<string, string> = {
   'battle.started': 'Бой начался',
   'round.started': 'Новый раунд',
