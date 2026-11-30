@@ -12,7 +12,7 @@ requests.
 - 2026-11-30, `codex/fighter-weapon-sprites` — Added: W09 gains nine halberd
   motion and technique poses, and W10 gains a distinct guard and armor-pressure
   preparation. Runtime scale was checked against each kit's existing frames;
-  the packer verifies 347 frames from 101 sheets. [Player path and limits](docs/wiki/battlefield-test-maps.md#алебарда-w09-и-меч-со-щитом-w10). LOCAL; PR445 update pending.
+  the packer verifies 347 frames from 101 sheets. [Player path and limits](docs/wiki/battlefield-test-maps.md#алебарда-w09-и-меч-со-щитом-w10). PUBLISHED (PR445).
 
 - 2026-11-30, `codex/fighter-weapon-sprites` — Added: W02, W03 and W04 now have dedicated strides, falls, reactions, defensive poses, rallies and their missing technique phases. The 27 drawings complete the current 336-frame source set. [Player path and checks](docs/wiki/battlefield-test-maps.md). PUBLISHED (PR445).
 
