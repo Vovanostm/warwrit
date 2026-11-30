@@ -260,8 +260,24 @@ was canceled. The release worktree retains the trace and summary in
   yielded only callback cadence. The valid renderer sample is retained in
   `output/m1-final-performance/painted-appearance-20261130-editor/`.
 
+The `39d11331` re-entry sample used the production-rendered client and an
+ordinary authenticated session against the locally compiled API. On the
+same M3 Pro, Chrome used 1200 × 757 CSS pixels at DPR 2. After the return
+summary had been closed, the idle map recorded 171 root-bound draws in
+30 seconds, with 1–9 per second and no trusted input. Displayed FPS cannot
+be inferred from those draws.
+
+A separate reload reached the browser load event at 293 ms. Map controls,
+the company and Каменный Брод appeared in the DOM at 1.79 seconds. The
+automatic «Пока вас не было» summary covered those controls until it was
+closed. These timings measure document load and DOM appearance. The capture
+recorded zero failed requests, HTTP 4xx or 5xx responses, or console errors.
+The settled archive offered no live result screen for sampling. The local
+capture and method are in
+`output/m1-final-performance/painted-release-candidate-20261130/README.md`.
+
 Production 36-unit combat, sustained ordinary combat, the result screen and
-game re-entry FPS remain NOT_MEASURED. The whole-route 60 FPS requirement
+interactive re-entry FPS remain NOT_MEASURED. The whole-route 60 FPS requirement
 remains open. The release worktree retains the earlier trace summaries in
 `output/m1-final-performance/painted-release-20261130-new-world/`. The owned
 measurement listeners and containers were stopped after the run.
