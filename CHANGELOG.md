@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Changed: record the draft release’s twenty quests and where
+  each moral choice was verified. [Quest inventory](docs/work-packages/M1-QUESTS.md#release-inventory-and-branch-evidence--2026-11-30). LOCAL.
+
 - 2026-11-30 — Fixed: explain that guard service still requires issuing
   reserved wages when payroll shows nothing overdue to allocate. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). PUBLISHED (draft PR455).
 

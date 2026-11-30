@@ -1,7 +1,9 @@
 # M1 quests — at least 20, four with moral choices
 
-Status: **INTEGRATING**, opened 2026-11-30 on the painted campaign.
-[Draft PR 453](https://github.com/Vovanostm/warwrit/pull/453).
+Status: **DRAFT RELEASE**, checked at `39d11331` on 2026-11-30.
+Full player acceptance is open.
+[Quest integration PR 453](https://github.com/Vovanostm/warwrit/pull/453) ·
+[Draft release PR 455](https://github.com/Vovanostm/warwrit/pull/455).
 Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контента-m1),
 [quest rules](../wiki/economy-quests/quest-rules.md),
 [writing](../wiki/world/writing.md).
@@ -20,6 +22,49 @@ children». The consequences are saved and visible later in the world.
 
 Simplest try: play one moral-choice quest twice in separate local worlds and
 compare the saved outcomes.
+
+## Release inventory and branch evidence — 2026-11-30
+
+The draft release contains all 20 approved quest IDs across 14 ordinary
+contracts, five hunts and the B4 story mission `sm.m1.cache-disclosure.01`. The hunt
+board carries «Зверь у мельницы», «Волчья тропа», «Знамя налётчиков»,
+«Чьи волки» and «Вожак с рваным ухом». See the
+[approved IDs](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/M1-QUESTS.md#selected-twenty--owner-decision-2026-11-13)
+and [B4 definition](M1-STORY-MISSIONS.md#finite-data-model).
+
+At this revision, «Чужая расписка» (`ci.m1.two-receipts.01`) exists in
+source and has no ordinary acceptance venue. Its player journey is blocked
+at entry. The inventory counts authored definitions.
+
+- **«Чьи волки».** Kill the pack for the bounty, followed by a delayed raid on
+  Тихая Гать. Spare the pack and expose the herder's deal to forgo pay, receive
+  a private guide and have the issuer refuse the company's next offer.
+  PostgreSQL verified the delayed raid and the one-time private refusal with
+  exact retry. Focused rule tests cover the guide. Native playthroughs of both
+  endings are `NOT_RUN`.
+- **«Обход, которого не было».** Hand over the sack for 65 crowns, putting
+  Прокоп in custody and closing the camp after a delay. Throw it into the river
+  to leave both in place, forgo pay and learn about the ford privately after
+  a delay. The [November 29 browser runs](https://github.com/Vovanostm/warwrit/blob/999532c14af6f8a9f8bfb8ee9f6de45698fb0a95/docs/work-packages/M1-QUESTS.md#playing-both-empty-watch-endings--2026-11-29)
+  covered both endings. The [painted release pilot](#empty-watch-in-the-painted-campaign)
+  repeated the unpaid ending and saw the ford as the acting company. The paid
+  ending and a second-company privacy read were `NOT_RUN` on that pilot.
+- **«Грязный колодец».** Report the ravine without pay. Агафья stays, and chapel
+  care doubles in price for the reporting company. Accuse Агафью for payment,
+  then see her exiled and her stock removed after a delay. The
+  [November 29 browser runs](https://github.com/Vovanostm/warwrit/blob/999532c14af6f8a9f8bfb8ee9f6de45698fb0a95/docs/work-packages/M1-QUESTS.md#playing-both-foul-well-endings--2026-11-29)
+  covered both endings. A paired replay on the painted release was `NOT_RUN`.
+- **«Девочка в синем платке».** Carry both travellers on stretchers, increasing
+  travel time and food needs. Лука survives and can be hired later. Carry only
+  Настю and learn of Лука's death when inspecting the return road. Both endings
+  pay 90 crowns for bringing Настю back alive. The
+  [November 29 browser runs](https://github.com/Vovanostm/warwrit/blob/999532c14af6f8a9f8bfb8ee9f6de45698fb0a95/docs/work-packages/M1-QUESTS.md#playing-both-blue-kerchief-endings--2026-11-29)
+  covered both endings. A paired replay on the painted release was `NOT_RUN`.
+
+The [November 16 PostgreSQL evidence](https://github.com/Vovanostm/warwrit/blob/999532c14af6f8a9f8bfb8ee9f6de45698fb0a95/docs/work-packages/M1-QUESTS.md#t035-moral-branch-consequence-matrix--2026-11-16)
+covers saved effects, delayed reads and company scope. Some cases start from
+seeded endings. The November 29 browser runs used separate disposable worlds
+and QA time controls.
 
 ## Painted campaign quest path — 2026-11-30
 
@@ -114,11 +159,12 @@ recovery, projection and domain files passed all 59 cases. Server and web
 typechecks and scoped lint and formatting checks passed. The standalone
 browser journey and database suite were NOT_RUN for this commit.
 
-## Current state (checked 2026-11-09)
+## Historical checkpoint — 2026-11-09
 
-Eight contracts exist (m1-spec §9) and one approved story mission
-([M1-STORY-MISSIONS](M1-STORY-MISSIONS.md)). The remaining quests start
-from the draft catalogues and follow the writing rules. Repeatable contracts and missions without combat stay after M1.
+The November 9 inventory recorded eight contracts (m1-spec §9) and one
+approved [story mission](M1-STORY-MISSIONS.md). At that checkpoint the later
+quests were catalogue drafts. Repeatable contracts and missions without
+combat stay after M1.
 
 ### The Missing Scout in the ordinary campaign
 
@@ -132,10 +178,9 @@ An isolated test company with its local exploration set to known reached Тих�
 
 ## Selected twenty — owner decision 2026-11-13
 
-Studioigor decisions #11–#12. Status: list and dilemma frames approved; player
-text, facts and parameters still need the normal rewrite and owner text approval
-before implementation. Catalogue cards are drafts; reuse their rewards/conditions
-only after checking them against current rules.
+Studioigor decisions #11–#12 approved the list and dilemma frames. The
+catalogue cards were drafts at that decision. The rewrite and owner text
+approval followed on November 13 and are recorded below.
 
 | #     | Quest                                    | Template         | Source                                    |
 | ----- | ---------------------------------------- | ---------------- | ----------------------------------------- |
@@ -162,9 +207,9 @@ consumer. No hidden outcome is shown before the player can observe it.
 | «Девочка в синем платке» (road to Северный Двор) | Carry the child and the wounded deserter: slower travel, extra rations; the deserter becomes a recruit candidate                             | Carry only the child: on-time delivery, full reward; the deserter's death is recorded                                                   | persons alive/dead, recruit offer, travel time — recruitment panel, report               |
 | «Грязный колодец» (Березняк / Каменный Брод)     | Tell the truth (Battle of the Ford graves above the spring fouled the well): the old-faith herbalist stays; the church raises its care price | Give the priest his culprit: reward paid; the herbalist is exiled; herbs leave the trader                                               | herbalist present/exiled, care price, trader stock — care panel, trader, report          |
 
-Next: rewrite the eleven new texts by the writing rules, name issuers from
-established lore or mark proposals, then request text approval. Parameters
-(rewards, price deltas, durations) are set in the implementing slice.
+The design decision called for rewriting the eleven new texts, using
+established issuers or marking proposals, and setting numerical parameters
+during implementation.
 
 ## Texts — 2026-11-13
 
