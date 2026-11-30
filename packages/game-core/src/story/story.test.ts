@@ -164,6 +164,16 @@ describe('B4 company story journal and reducer', () => {
       policy: 'TRUSTED_ISSUER_DEBIT_AND_COMPANY_CREDIT_IN_ONE_TRANSACTION',
     });
     expect(before.world.outcome).not.toHaveProperty('facts');
+    const late = projectStory(
+      CACHE_DISCLOSURE_STORY,
+      before.world,
+      storyCompanyGenesis('late-company', before.world),
+      '20',
+    );
+    expect(late.sceneId).toBe('LATE');
+    expect(late.visibleLineIds).toEqual(['L-E01', 'E01-02', 'journal-E01']);
+    expect(late.journal).toEqual([]);
+    expect(late.availableChoices).toEqual([]);
     expect(readStoryWorldState(JSON.parse(JSON.stringify(before.world)))).toEqual(before.world);
     expect(readStoryCompanyState(JSON.parse(JSON.stringify(before.company)))).toEqual(
       before.company,
@@ -237,7 +247,7 @@ describe('B4 company story journal and reducer', () => {
       for (const visitor of [newcomer, earlierVisitor]) {
         const late = projectStory(CACHE_DISCLOSURE_STORY, state.world, visitor, '20');
         expect(late.sceneId).toBe('LATE');
-        expect(late.visibleLineIds).toEqual([`L-${ending}`, `journal-${ending}`]);
+        expect(late.visibleLineIds).toEqual([`L-${ending}`, `${ending}-02`, `journal-${ending}`]);
         expect(late.journal).toEqual(visitor.facts);
         expect(late.availableChoices).toEqual([]);
       }
@@ -269,7 +279,7 @@ describe('B4 company story journal and reducer', () => {
     );
     expect(late.sceneId).toBe('LATE');
     expect(late.journal).toEqual([]);
-    expect(late.visibleLineIds).toContain('L-E02');
+    expect(late.visibleLineIds).toEqual(['L-E02', 'E02-02', 'journal-E02']);
     expect(late.availableChoices).toEqual([]);
     expect(readStoryWorldState(JSON.parse(JSON.stringify(state.world)))).toEqual(state.world);
     expect(readStoryCompanyState(JSON.parse(JSON.stringify(state.company)))).toEqual(state.company);

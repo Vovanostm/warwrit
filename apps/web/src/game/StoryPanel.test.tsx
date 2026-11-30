@@ -332,6 +332,45 @@ it.each([
   },
 );
 
+it('attributes both late-visitor lines to Kondrat and offers no work or evidence', async () => {
+  const observer = {
+    ...read,
+    availability: 'CLOSED',
+    sceneId: 'LATE',
+    visibleLineIds: ['L-E03', 'E03-02', 'journal-E03'],
+    availableChoices: [],
+    publicOutcome: {
+      endingId: 'E03',
+      accusedActor: 'KONDRAT',
+      consequences: {
+        senka: 'LEAVES_VOLUNTARILY',
+        kondratTrust: 'LOSES_TRUST_IN_FINISHING_COMPANY',
+        ulitaGrainWork: 'UNCHANGED',
+      },
+      isFinishingCompany: false,
+    },
+  } satisfies StoryReadResponseDto;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(observer)),
+  );
+  await mount();
+  const dialogue = [...host!.querySelectorAll('.story-lines .story-line')];
+  expect(dialogue.map((line) => line.textContent)).toEqual([
+    'КондратМеня та компания обвинила. Ничего не доказали, ещё платы ждали. Больше с ними дел не веду.',
+    'КондратСенька сам ушёл к броду. Другого работника искать надо.',
+  ]);
+  for (const line of dialogue) {
+    expect(line.querySelector('strong')?.textContent).toBe('Кондрат');
+    expect(line.querySelector('img')?.getAttribute('src')).toContain('kondrat-ovsyanik-v1.png');
+  }
+  expect(host!.querySelector('.story-journal li')?.textContent).toBe(
+    'Компания не доказала обвинение Кондрата. Сенька ушёл сам; Кондрат ищет работника.',
+  );
+  expect(host!.querySelectorAll('.story-journal li')).toHaveLength(1);
+  expect(host!.querySelector('.story-choices')).toBeNull();
+});
+
 it('refreshes company holdings only after the server confirms the paid outcome', async () => {
   const ending = {
     ...read,

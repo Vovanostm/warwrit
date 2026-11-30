@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: show both of Кондрат’s public lines when a different
+  company visits after «Кто выдал тайник» closes.
+  [Late story visit](docs/work-packages/M1-STORY-MISSIONS.md#hear-both-lines-as-a-late-visitor--2026-11-30). LOCAL.
+
 - 2026-11-30 — Fixed: play the complete false-accusation endings of «Кто выдал
   тайник» and show the outcome summaries in the journal.
   [Story endings](docs/work-packages/M1-STORY-MISSIONS.md#read-the-complete-false-accusation-endings--2026-11-30). PUBLISHED (draft PR455).

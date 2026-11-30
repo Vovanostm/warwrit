@@ -74,6 +74,26 @@ The native E02 ending was NOT_RUN. The pilot captured no HTTP 5xx and
 stopped its browser, app listeners, PostgreSQL and Dex. The local run
 record is in `output/playwright/b4-e03-native/`.
 
+## Hear both lines as a late visitor — 2026-11-30
+
+After one company closes the story, visit Северный Двор with another
+company and reopen the story panel. Кондрат first recounts the public
+outcome and then says what remains to be done. The public note is in the
+journal. Previously learned facts stay with the company that learned them.
+A new company can read the public outcome without starting an investigation
+or taking work from the conversation. Reloading gives the same account.
+
+The approved §L manuscript contains two unconditional public lines for
+each of E01–E03. The follow-up about work is spoken dialogue. It grants
+no action or finding. Both localized line IDs now project in order
+before the separate journal entry.
+
+The focused core and mounted panel checks passed all 24 cases. They verify
+the exact public line order for all three endings, separate journal,
+Kondrat’s attribution and portrait, no available choices and no transfer
+of the finisher’s facts. Core and web typechecks, scoped lint and formatting
+passed. Native verification of these additional lines was NOT_RUN.
+
 ## Write set and integration
 
 - `packages/game-core/src/story/**`, plus public exports: immutable definition,

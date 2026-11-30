@@ -116,13 +116,14 @@ export function projectStory(
   company: StoryCompanyState,
   atTick: string,
 ): StoryProjection {
-  const isFinishingCompany = world.outcome?.finishingCompanyId === company.companyId;
+  const outcome = world.outcome;
+  const isFinishingCompany = outcome?.finishingCompanyId === company.companyId;
   const validTick = /^(0|[1-9][0-9]*)$/u.test(atTick);
   const available = validTick && BigInt(atTick) >= BigInt(world.eligibilitySource.availableAtTick);
-  const closed = world.outcome !== null;
-  const sceneId = closed
+  const closed = outcome !== null;
+  const sceneId = outcome
     ? isFinishingCompany
-      ? world.outcome!.endingId
+      ? outcome.endingId
       : 'LATE'
     : company.currentSceneId;
   const choices = closed
@@ -144,11 +145,11 @@ export function projectStory(
     visibleLineIds:
       !available && !closed
         ? []
-        : closed
+        : outcome
           ? isFinishingCompany
-            ? world.outcome?.endingId === 'E01'
+            ? outcome.endingId === 'E01'
               ? ['01', 'ask', '02', '03', '04', '05', '06', '07']
-              : world.outcome?.endingId === 'E02'
+              : outcome.endingId === 'E02'
                 ? [
                     '01',
                     '02',
@@ -164,27 +165,16 @@ export function projectStory(
                       : 'journal-E02-without-F11',
                   ]
                 : ['01', '02', '03', '04', '05', '06', '07', '08', '09', 'journal-E03']
-            : [
-                world.outcome?.endingId === 'E01'
-                  ? 'L-E01'
-                  : world.outcome?.endingId === 'E02'
-                    ? 'L-E02'
-                    : 'L-E03',
-                world.outcome?.endingId === 'E01'
-                  ? 'journal-E01'
-                  : world.outcome?.endingId === 'E02'
-                    ? 'journal-E02'
-                    : 'journal-E03',
-              ]
+            : [`L-${outcome.endingId}`, `${outcome.endingId}-02`, `journal-${outcome.endingId}`]
           : visibleLines(world, company),
     availableChoices: choices,
     journal: company.facts,
     metActors: company.metActors,
-    publicOutcome: world.outcome
+    publicOutcome: outcome
       ? {
-          endingId: world.outcome.endingId,
-          accusedActor: world.outcome.accusedActor,
-          consequences: world.outcome.publicConsequences,
+          endingId: outcome.endingId,
+          accusedActor: outcome.accusedActor,
+          consequences: outcome.publicConsequences,
           isFinishingCompany,
         }
       : null,
