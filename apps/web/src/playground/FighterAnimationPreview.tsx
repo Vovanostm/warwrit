@@ -1,93 +1,26 @@
 import { useEffect, useState } from 'react';
 import type { CombatLabBattleConfig, EncounterMotionCueDto } from '@warwrit/protocol';
-import type { DrawnPose } from '../combat-lab/battle-motion.js';
 import { BattleView } from '../combat-lab/BattleView.js';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
 import {
-  actionLoadoutArt,
   fighterWeapons,
   fixedFighters,
   isLoadoutFighter,
   loadoutFighters,
   type FighterSkin,
 } from '../combat-lab/fighter-loadouts.js';
+import {
+  actions,
+  availableActions,
+  fighters,
+  framesFor,
+  missingFrameManifest,
+  phaseName,
+  weapons,
+  type Action,
+} from './fighter-frame-coverage.js';
 
 type Weapon = NonNullable<Unit['weaponId']>;
-const fighters = [...Object.entries(loadoutFighters), ...Object.entries(fixedFighters)];
-const weapons = {
-  'sword-shield': 'Меч и щит',
-  spear: 'Копьё',
-  bow: 'Лук',
-  raider: 'Одноручный топор',
-  'great-weapon': 'Двуручный меч',
-  fists: 'Без оружия',
-} satisfies Record<Weapon, string>;
-const actions = {
-  attack: 'Обычная атака',
-  walk: 'Шаг',
-  fall: 'Падение',
-  defend: 'Защита',
-  'take-hit': 'Попадание по бойцу',
-  evade: 'Уклонение от удара',
-  'shield-brace': 'Упор щитом',
-  'armor-pressure': 'Удар по броне',
-  'reach-thrust': 'Дальний укол',
-  'aimed-shot': 'Прицельный выстрел',
-  rally: 'Собраться',
-} as const;
-type Action = keyof typeof actions;
-const equipment: Partial<Record<Action, readonly Weapon[]>> = {
-  'shield-brace': ['sword-shield'],
-  'armor-pressure': ['sword-shield', 'great-weapon', 'raider'],
-  'reach-thrust': ['spear'],
-  'aimed-shot': ['bow'],
-  rally: ['sword-shield', 'spear', 'bow', 'raider', 'great-weapon'],
-};
-const poses = {
-  attack: ['windup', 'strike', 'recover'],
-  walk: ['stride-a', 'stride-b'],
-  fall: ['fall'],
-  defend: ['guard'],
-  'take-hit': ['hit'],
-  evade: ['evade'],
-  'shield-brace': ['brace'],
-  'armor-pressure': ['windup', 'strike'],
-  'reach-thrust': ['windup', 'strike'],
-  'aimed-shot': ['draw', 'release'],
-  rally: ['rally'],
-} as const satisfies Record<Action, readonly DrawnPose[]>;
-
-const phaseNames = {
-  windup: 'подготовка удара',
-  strike: 'удар',
-  recover: 'возврат в стойку',
-  draw: 'натяжение тетивы',
-  release: 'выстрел',
-  hit: 'реакция на попадание',
-  evade: 'уклонение',
-  guard: 'стойка в защите',
-  brace: 'упор щитом',
-  rally: 'призыв к соратнику',
-  'stride-a': 'шаг с опорой на переднюю ногу',
-  'stride-b': 'перенос задней ноги',
-  fall: 'падение',
-} satisfies Record<DrawnPose, string>;
-
-function framesFor(skin: FighterSkin, weapon: Weapon, action: Action) {
-  const phases =
-    action === 'attack' && weapon === 'bow'
-      ? (['draw', 'release', 'recover'] as const)
-      : poses[action];
-  const technique =
-    action === 'armor-pressure' || action === 'reach-thrust' || action === 'aimed-shot'
-      ? action
-      : undefined;
-  return phases.map((pose) => {
-    const basic = actionLoadoutArt(skin, weapon, pose);
-    const drawing = technique ? actionLoadoutArt(skin, weapon, pose, technique) : basic;
-    return { pose, dedicated: !!drawing && (!technique || drawing !== basic) };
-  });
-}
 
 const fighter = 'preview-fighter';
 const target = 'preview-target';
@@ -139,9 +72,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
 
   const details = isLoadoutFighter(skin) ? loadoutFighters[skin] : fixedFighters[skin];
   const gear = fighterWeapons(skin);
-  const movements = (Object.keys(actions) as Action[]).filter(
-    (id) => equipment[id]?.includes(weapon) ?? true,
-  );
+  const movements = availableActions(weapon);
   const close =
     action === 'take-hit' || action === 'evade' || action === 'fall' || action === 'rally';
   const distance = close
@@ -275,7 +206,25 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
           Проиграть анимацию
         </button>
         <details className="fighter-animation-coverage">
-          <summary>Кадры для выбранного оружия</summary>
+          <summary>Кадры для художников</summary>
+          <p>
+            В списке указаны точные имена отсутствующих файлов для всех бойцов, комплектов и
+            доступных им движений.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              const json = JSON.stringify(missingFrameManifest(), null, 2);
+              const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = 'warwrit-missing-fighter-frames.json';
+              link.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            Скачать список недостающих кадров
+          </button>
           <dl>
             {movements.map((id) => {
               const frames = framesFor(skin, weapon, id);
@@ -286,7 +235,7 @@ export function FighterAnimationPreview({ map }: { readonly map: CombatLabBattle
                   <dd>
                     {missing.length === 0
                       ? 'Все фазы нарисованы'
-                      : `Дорисовать — ${missing.map(({ pose }) => phaseNames[pose]).join(', ')}`}
+                      : `Дорисовать — ${missing.map(({ pose }) => phaseName(pose, skin)).join(', ')}`}
                   </dd>
                 </div>
               );

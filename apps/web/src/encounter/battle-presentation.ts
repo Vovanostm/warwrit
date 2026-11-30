@@ -4,6 +4,7 @@ import type {
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
+import { readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
 
 /** Project public encounter facts into the renderer contract, adding quotes only from its matching private grant. */
 export function toEncounterBattlePresentation(
@@ -209,6 +210,9 @@ function presentationUnit(
     status: unit.status,
     visualKind: visualKind(unit, controlledIds),
     ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),
+    ...(unit.id === 'world.raider.old-mill.front.01' &&
+      unit.weaponId !== undefined &&
+      readyLoadoutArt('W15', unit.weaponId) && { fighterSkin: 'W15' as const }),
     ...(sex === undefined ? {} : { sex }),
     ...(unit.weaponId !== undefined ? { weaponId: unit.weaponId } : {}),
     ...(unit.weaponReach ? { weaponReach: unit.weaponReach } : {}),

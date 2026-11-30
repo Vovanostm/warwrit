@@ -25,6 +25,7 @@ const profileRows = [
   ['W12', 'Фальшион', 'raider', 85, 30, 20, 53],
   ['W13', 'Наёмница в зелёном кафтане', ...swordProfile],
   ['W14', 'Наёмница с топором и щитом', 'raider', 85, 30, 20, 53],
+  ['W15', 'Наёмник в сером кафтане', 'raider', 85, 30, 20, 53],
   ['B001', 'Волк', 'raider', 50, 0, 15, 67],
   ['B002', 'Бурый медведь', 'great-weapon', 145, 18, 8, 37],
   ['B003', 'Дикий вепрь', 'raider', 105, 20, 12, 54],
@@ -55,6 +56,7 @@ const defaultSkillRanks: Readonly<Record<string, combat.CombatSkillRanks>> = {
   W10: { 'shield-brace': 1, rally: 1 },
   W13: { 'shield-brace': 1, 'armor-pressure': 1, 'reach-thrust': 1, rally: 1 },
   W14: { 'armor-pressure': 1, rally: 1 },
+  W15: { 'armor-pressure': 1, 'aimed-shot': 1 },
 };
 
 export const combatLabProfiles = profileRows.map(([id, name, weaponId, health, armor]) => ({

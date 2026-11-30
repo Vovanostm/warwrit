@@ -64,6 +64,10 @@ const art = {
     ...readyLoadoutArt('W14', 'raider')!,
     portraitBounds: [77, -11, 119, 119],
   },
+  W15: {
+    ...readyLoadoutArt('W15', 'raider')!,
+    portraitBounds: [8, 4, 157, 170],
+  },
   W03: {
     url: new URL(
       '../../../../assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png',
@@ -299,6 +303,7 @@ export function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
   if (unit.visualKind === 'unknown' || unit.visualKind === 'creature') return undefined;
   if (unit.fighterSkin) return unit.fighterSkin;
   if (unit.profileId === 'W13') return 'W13';
+  if (unit.profileId === 'W15') return unit.sex !== 'female' ? 'W15' : undefined;
   if (unit.profileId === 'W14' && (!unit.weaponId || unit.weaponId === 'raider')) return 'W14';
   if (unit.profileId === 'W10')
     return unit.sex !== 'female' && (!unit.weaponId || unit.weaponId === 'sword-shield')
@@ -333,7 +338,7 @@ export function spriteForUnit(unit: Unit): StaticSpriteArt {
     const equipped = weapon && readyLoadoutArt(skin, weapon);
     if (equipped) return equipped;
     // Legacy scenario JSON can equip a loadout before a matching drawing exists.
-    if ((skin !== 'W05' && skin !== 'W13') || !weapon || weapon === loadoutFighters[skin].weapon)
+    if (!isLoadoutFighter(skin) || !unit.weaponId || unit.weaponId === loadoutFighters[skin].weapon)
       return { ...art[skin], id: skin };
   }
   if (unit.weaponId === 'fists') return unit.sex === 'female' ? UNKNOWN_COMBATANT : UNARMED_W01;

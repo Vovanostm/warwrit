@@ -2,7 +2,9 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-Fifty-three source sheets provide 258 ready and action frames. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. She has drawn strides and falls with both the bow and the sword and shield. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, a defensive stance, hit and dodge reactions, and a fall. She keeps her portrait with a sword and shield, spear, hand axe, greatsword, or bare fists. The additional sheets include armor strikes with all three compatible kits, a long thrust, a shield brace and rally poses with each armed kit. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
+Seventy source sheets provide 309 ready and action frames. The packer's
+`--check` passed for all 309 frames, and every source file is referenced by the
+manifest. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. She has drawn strides and falls with both the bow and the sword and shield. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, a defensive stance, hit and dodge reactions, and a fall. She keeps her portrait with a sword and shield, spear, hand axe, greatsword, or bare fists. The additional sheets include armor strikes with all three compatible kits, a long thrust, a shield brace and rally poses with each armed kit. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
 
@@ -60,6 +62,25 @@ python3 scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadout
 
 Inspect the proposed boot pivots before adding the entries to `sheets.json`. If a figure crosses a grid line, use a custom rectangle and a foreground sample for that cell.
 
+To add several reviewed draft grids together, save each `--suggest-grid` JSON
+result as a draft file and import the files in one batch:
+
+```sh
+python scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadouts/sheets.json \
+  --import-drafts reviewed-a.json reviewed-b.json
+```
+
+Batch import validates every crop against the combined manifest before it writes
+`sheets.json`. If any crop is invalid, the manifest and packed frames remain
+unchanged. Reimporting identical drafts is a no-op; duplicate sheet IDs in one
+batch and conflicting frame names are rejected.
+
+The workshop's gallery export is a separate runtime-frame work queue with
+`schemaVersion`, `groups`, and missing frame IDs. It helps plan source art, but
+it is not a geometry draft and cannot be passed to `--import-drafts`. First use
+`--suggest-grid` on reviewed source sheets to create the crop/pivot/body-height
+drafts that the batch importer accepts.
+
 Use `stride-a`, `stride-b` and `fall` for movement and collapse. Assign a standing scale to a crouched or downed pose from a comparable upright drawing. A landscape fall drawing can use a standing height larger than the canvas height. Place its pivot on the ground beneath the body. The same fighter and equipment must appear in every pose. Select «Шаг» and «Падение» in the animation preview to replay the two movements and check whether the current loadout has drawn frames.
 
 The packer validates transparency, crop clearance and pivots, then creates lossless WebP frames and the geometry consumed by the game. Asset names use `<skin>-<weapon>-<pose>`. Use the weapon ID from the combat profile. The crossbow profile uses the `bow` ID and gets its own poses through `W08`. The weapon IDs are `sword-shield`, `spear`, `bow`, `raider`, `great-weapon` and `fists`. Use `ready` for the standing figure. The animation can use `windup`, `strike`, `recover`, `draw`, `release`, `hit`, `evade`, `brace` or `rally` when the matching drawing exists. Check a frame and its motion at game scale in Combat Lab → «Анимации бойцов». Check that equipment changes preserve the portrait and that the boots stay on the same ground point.
@@ -70,9 +91,99 @@ Combat Lab → «Анимации бойцов» discovers alternate weapons fro
 
 For a dedicated offensive technique use `<skin>-<weapon>-<skill>-<pose>`. The shared battle renderer looks for the technique phase when the cue includes its skill ID. An unavailable phase falls back to the normal drawing for that weapon and pose. Combat Lab → «Анимации бойцов» can play each technique and the ordinary attack with the same equipment.
 
+## Whole-roster art queue
+
+In `/dev/playground/combat`, open the sprite animation preview, expand
+«Кадры для художников» and choose «Скачать список недостающих кадров». The
+download is `warwrit-missing-fighter-frames.json` (`schemaVersion: 1`), grouped
+by fighter and weapon. It omits complete kits and lists each missing runtime
+frame with its ID, filename and action/pose/technique uses. The braided
+crossbow fighter's bare-hands kit has packed `W08-fists-ready`,
+`W08-fists-windup` and `W08-fists-strike` frames plus a separate sheet for
+recovery, strides, fall, guard, hit and evade. The gallery includes its
+remaining gaps in the shared queue. Use this roster-wide list to choose later
+art batches.
+
+The final export contains 42 incomplete fighter/weapon pairs and 370 unique
+missing frame IDs, with no empty groups. It omits completed W15 axe/bow,
+W06-raider, W07-great-weapon and W08-fists kits. Running `--plan-poses` on its
+W01/great-weapon group resolved an existing packed reference and retained the
+exact queued IDs in the generated grid plans.
+
+To plan a batch from that export, pass its fighter/weapon IDs to the packer:
+
+```sh
+python3 scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadouts/sheets.json \
+  --plan-poses warwrit-missing-fighter-frames.json W01 sword-shield
+```
+
+The planner groups up to six queued frames into an ordered batch, carries the
+queue IDs, uses and technique notes into a prompt, and prints a
+`--suggest-grid` command template. `names` contains only real queued IDs in
+order; the grid command uses `-` for unused cells. `SHEET.webp` is a filename
+placeholder under `sources/`. The planner resolves an existing packed pose as an
+image reference, preferring the kit's ready frame, and reports either the exact
+image path or that a manual reference is required. Measure `BODY_HEIGHT` from
+head top to boot sole, excluding the weapon; a fall uses the same body stature
+across a separate wide 1×1 sheet. Review and generate the source art, then pass
+its geometry draft—not the gallery export—to `--import-drafts`.
+
+## W06 knife fighter and W08 bare hands
+
+The W06 knife fighter adds guard, hit, evade, two strides, rally, fall, and the
+dedicated armor-pressure windup and strike. The W08 braided fighter's bare-hands
+kit adds recovery, two strides, fall, guard, hit and evade to its existing ready,
+windup and strike frames. [References and prompt summaries](prompts.md#w06-knife-fighter-and-w08-bare-hands).
+
+| Packed source sheet       | Original ImageGen output                        |
+| ------------------------- | ----------------------------------------------- |
+| `w06-knife-actions.webp`  | `exec-1c3d3e75-f334-4a5b-98e9-9137e19ec24c.png` |
+| `w06-knife-specials.webp` | `exec-0e623b0b-2f44-44a8-b6aa-92c410b22596.png` |
+| `w06-knife-fall.webp`     | `exec-b6128886-86cb-4f79-a884-fa13c5ad6279.png` |
+| `w08-fists-extra.webp`    | `exec-780a67e4-5fe4-4eec-bec5-db84c5d90b9a.png` |
+
+## W07 hammer fighter
+
+Nine individual sheets extend W07 with guard, hit, evade, two strides, fall,
+rally and dedicated armor-pressure windup and strike. The weapon stays a
+compact, square-headed hammer. The [reference choices and prompt
+summary](prompts.md#w07-hammer-fighter) records the roster sprite, accepted
+base strike and the correction made to the fall and rally poses.
+
+| Packed source sheet                           | Original ImageGen output                        |
+| --------------------------------------------- | ----------------------------------------------- |
+| `W07-great-weapon-guard.webp`                 | `exec-11446b59-b117-4de5-9c25-b73568af30b2.png` |
+| `W07-great-weapon-hit.webp`                   | `exec-ce97d551-0e52-43c0-b725-46a6b1599a04.png` |
+| `W07-great-weapon-evade.webp`                 | `exec-16b36c58-3c23-4c6c-ae2f-c965f645634d.png` |
+| `W07-great-weapon-stride-a.webp`              | `exec-1e03dc93-041b-43f1-bec0-f125e7b6a8f4.png` |
+| `W07-great-weapon-stride-b.webp`              | `exec-a7f42205-7432-4f6c-ab3a-b558bd4f171f.png` |
+| `W07-great-weapon-armor-pressure-windup.webp` | `exec-3eafbcb5-0f6b-411e-bf51-f5ab2f2537b3.png` |
+| `W07-great-weapon-armor-pressure-strike.webp` | `exec-f4f7adac-ee40-4493-86ef-a789f371a8ef.png` |
+| `W07-great-weapon-fall-revised.webp`          | `exec-b40189bb-5757-4226-9176-0d0e72160003.png` |
+| `W07-great-weapon-rally-revised.webp`         | `exec-7a4cddd7-ba60-4d81-a0e9-2d4321a24e6a.png` |
+
+## W15 grey-coat mercenary
+
+The W15 mercenary uses the same face and costume with a hand axe or short bow.
+The 4×3 axe sheet and bow sheet pack twelve frames each for attacks, weapon
+techniques, movement and reactions. Separate fall sheets pack one settled
+side-prone frame for each weapon. See the [reference choices and prompt
+summaries](prompts.md#w15-grey-coat-mercenary-hand-axe-and-bow--2026-11-29).
+
+| Packed source sheet    | Original ImageGen output                        |
+| ---------------------- | ----------------------------------------------- |
+| `w15-raider.webp`      | `exec-7f5a8055-87b3-42c8-bbdf-e84449b57a41.png` |
+| `w15-bow.webp`         | `exec-29436659-2278-45ce-8b3f-e6929d7bf4f6.png` |
+| `w15-raider-fall.webp` | `exec-a6adb185-e7d0-4210-bfe8-1c32e47ef4ad.png` |
+| `w15-bow-fall.webp`    | `exec-66b675c9-14df-4e9b-a855-eb50aeacae0b.png` |
+
+To compare a kit's packed poses at one body scale and baseline, run
+`python scripts/art/preview-fighter-poses.py assets/art/combat/fighter-loadouts/geometry.json W15 raider output/fighter-loadouts/w15/axe-contact.png`
+(use `bow` and `bow-contact.png` for the bow).
+
 ## Source sheets
 
-The sheets were generated with ImageGen from the original Warwrit fighter drawings on 2026-11-28–29. The source WebPs preserve the visible pixels and generated alpha. [Original prompts](prompts.md).
+The sheets were generated with ImageGen from the original Warwrit fighter drawings on 2026-11-28–30. The source WebPs preserve the visible pixels and generated alpha. [Original prompts](prompts.md).
 
 | Sheet                        | Original ImageGen output                        |
 | ---------------------------- | ----------------------------------------------- |

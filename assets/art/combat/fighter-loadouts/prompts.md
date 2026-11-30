@@ -314,3 +314,86 @@ and the [current shooting poses](sources/braided-crossbow.webp).
 ```text
 Use case identity-preserve. Draw ONE isolated Warwrit game sprite of the exact same adult dark-haired crossbow woman in the references. Exact brown face, single thick black braid, blue-grey quilted sleeveless gambeson over cream rolled sleeves, two bronze clasps, plain leather forearm guards and belt, charcoal trousers, worn brown boots, bolt quiver. Exact same medieval crossbow with one wooden stock and transverse dark steel prod, right facing three-quarter game camera and raised view, matte mature graphic-novel style with same hand-inked contours and soft light. New defensive guard stance intentionally distinct from her ordinary shooting stance and evade: both boots planted wider than shoulders, body upright but knees flexed, torso turned a little toward the camera, elbows tucked in and both hands hold the lowered crossbow diagonally tight across the upper chest with the stock by the left hip and the steel prod at shoulder height. Face uncovered, shoulders braced, eyes looking right. She is NOT firing or ducking; no shield, no other weapons. Crossbow physically faithful to reference, with a single stock clearly visible and transverse limbs; retain simple real wood and matte forged metal. Full figure and complete equipment comfortably inside the canvas with transparent clear edges, one sprite on real alpha background. No background, floor, ground shadow, effects, text, guides or additional figures.
 ```
+
+## W06 knife fighter and W08 bare hands
+
+### W06 short knife
+
+The action sheet uses the [W06 roster sprite](../stage1-2026-10-09/roster/w06/sprite.png)
+for identity and knife, the [existing W06 strike frame](frames/W06-raider-strike.webp)
+for the approved attack and body proportions, and the [graphic-novel character
+reference](../../styles/references/graphic-novel/character.png) for rendering.
+The 3×2 action sheet depicts guard, hit, evade, two strides and rally. The
+corrected three-cell specials sheet depicts armor-pressure windup and a distinct
+upward-diagonal armor-pressure strike; the remaining cell is unused. A separate
+fall sheet shows a grounded horizontal collapse with the knife visible. The
+corrected special pose keeps the knife and full figure inside its cell.
+
+| Source sheet              | Original ImageGen output                        |
+| ------------------------- | ----------------------------------------------- |
+| `w06-knife-actions.webp`  | `exec-1c3d3e75-f334-4a5b-98e9-9137e19ec24c.png` |
+| `w06-knife-specials.webp` | `exec-0e623b0b-2f44-44a8-b6aa-92c410b22596.png` |
+| `w06-knife-fall.webp`     | `exec-b6128886-86cb-4f79-a884-fa13c5ad6279.png` |
+
+### W08 bare hands
+
+The reference poses are the packed [ready](frames/W08-fists-ready.webp),
+[windup](frames/W08-fists-windup.webp) and
+[strike](frames/W08-fists-strike.webp) drawings. They preserve the braided
+fighter's slate quilted sleeveless coat, rolled cream sleeves, leather guards
+and belt, trousers, boots, three-quarter camera, right-facing direction and
+restrained ink washes. The 3×3 transparent sheet removes the weapons and
+quiver; row-major cells are recovery, stride-a, stride-b; fall, guard, hit;
+evade, blank, blank.
+
+| Source sheet           | Original ImageGen output                        |
+| ---------------------- | ----------------------------------------------- |
+| `w08-fists-extra.webp` | `exec-780a67e4-5fe4-4eec-bec5-db84c5d90b9a.png` |
+
+## W07 hammer fighter
+
+The identity and costume reference is the [W07 roster sprite](../stage1-2026-10-09/roster/w07/sprite.png); the approved W07 attack in [knife-hammer.webp](sources/knife-hammer.webp) supplies the hammer and proportions. The [graphic-novel character reference](../../styles/references/graphic-novel/character.png) guided the restrained ink-and-wash finish. This W07 profile uses a compact one-handed hammer with a square head, dark steel plate and chainmail over a brown quilted undercoat, a rounded riveted helmet and a short beard. Poses face right in the same raised three-quarter game view. The seven original individual pose requests cover guard, hit reaction, evade, two different strides, and high-coiled armor-pressure windup and heavy downward strike. The first 3×3 attempt was rejected because figures crossed cell boundaries and a helmet was clipped. The selected renders are separate transparent cutouts.
+
+| Source sheet                                  | Original ImageGen output                        |
+| --------------------------------------------- | ----------------------------------------------- |
+| `W07-great-weapon-guard.webp`                 | `exec-11446b59-b117-4de5-9c25-b73568af30b2.png` |
+| `W07-great-weapon-hit.webp`                   | `exec-ce97d551-0e52-43c0-b725-46a6b1599a04.png` |
+| `W07-great-weapon-evade.webp`                 | `exec-16b36c58-3c23-4c6c-ae2f-c965f645634d.png` |
+| `W07-great-weapon-stride-a.webp`              | `exec-1e03dc93-041b-43f1-bec0-f125e7b6a8f4.png` |
+| `W07-great-weapon-stride-b.webp`              | `exec-a7f42205-7432-4f6c-ab3a-b558bd4f171f.png` |
+| `W07-great-weapon-armor-pressure-windup.webp` | `exec-3eafbcb5-0f6b-411e-bf51-f5ab2f2537b3.png` |
+| `W07-great-weapon-armor-pressure-strike.webp` | `exec-f4f7adac-ee40-4493-86ef-a789f371a8ef.png` |
+| `W07-great-weapon-fall-revised.webp`          | `exec-b40189bb-5757-4226-9176-0d0e72160003.png` |
+| `W07-great-weapon-rally-revised.webp`         | `exec-7a4cddd7-ba60-4d81-a0e9-2d4321a24e6a.png` |
+
+The pose-specific ImageGen requests initially used written references after
+visual inspection; no images were attached to those calls. The final fall and
+rally corrections did attach the W07 sprite and accepted hammer strike. The fall
+is a settled horizontal side pose with the hammer beside the lowered hand. The
+rally figure stands with an open raised hand to signal an ally and holds the
+hammer low in the other hand.
+
+## W15 grey-coat mercenary, hand axe and bow — 2026-11-29
+
+ImageGen output from the [roster veteran with a hand axe](sources/veteran-axe.webp)
+and the [graphic-novel character reference](../../styles/references/graphic-novel/character.png).
+The axe sheet establishes the new balding, bearded man's face and costume: rust
+scarf, steel-grey belted tunic, dark trousers and boots. The bow sheet reuses
+that fighter's identity and clothing and adds a recurved short bow and quiver.
+Both use a right-facing three-quarter game view, restrained ink contours,
+muted washes and transparent backgrounds.
+
+| Source sheet           | Original ImageGen output                        |
+| ---------------------- | ----------------------------------------------- |
+| `w15-raider.webp`      | `exec-7f5a8055-87b3-42c8-bbdf-e84449b57a41.png` |
+| `w15-bow.webp`         | `exec-29436659-2278-45ce-8b3f-e6929d7bf4f6.png` |
+| `w15-raider-fall.webp` | `exec-a6adb185-e7d0-4210-bfe8-1c32e47ef4ad.png` |
+| `w15-bow-fall.webp`    | `exec-66b675c9-14df-4e9b-a855-eb50aeacae0b.png` |
+
+The 4×3 axe sheet supplies ready, windup, strike, recovery, two strides, guard,
+hit, evade, armor-pressure windup and strike, and rally. The bow sheet supplies
+ready, draw, release, recovery, two strides, guard, hit, evade, the dedicated
+aimed-shot draw and release, and rally. Each fall sheet was generated with two
+poses; the pack uses the second, settled side-prone pose. The prompts keep the
+full fighter and weapon in frame, with transparent backgrounds and no injury.
+The rows above identify the generated sheets used for packing.

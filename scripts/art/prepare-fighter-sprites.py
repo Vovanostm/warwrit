@@ -2,7 +2,9 @@
 """Pack approved transparent sprite sheets into runtime frames and geometry."""
 import argparse
 import json
+import os
 from pathlib import Path
+import tempfile
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -116,11 +118,327 @@ def matches_frame(expected, actual):
     return delta.getbbox() is None
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def load_json(path):
+    return json.loads(path.read_text(), object_pairs_hook=unique_object)
+
+
+def validate_definitions(definitions, output):
+    if not isinstance(definitions, dict):
+        raise ValueError("manifest must be a JSON object")
+    packed = {}
+    for filename, group in definitions.items():
+        if (not isinstance(filename, str) or Path(filename).name != filename
+                or not isinstance(group, dict)):
+            raise ValueError("each sheet must map a filename to a frame object")
+        sheet = transparent_sheet(output / "sources" / filename)
+        for name, definition in group.items():
+            if (not isinstance(name, str) or name in packed
+                    or not name.replace("-", "").isalnum()):
+                raise ValueError(f"invalid or repeated frame name: {name}")
+            try:
+                region, pivot, body_height, *foreground = definition
+                if (len(region) != 4 or len(pivot) != 2
+                        or any(type(value) is not int for value in (*region, *pivot))
+                        or type(body_height) is not int
+                        or len(foreground) > 1
+                        or (foreground and (len(foreground[0]) != 2
+                                            or any(type(value) is not int for value in foreground[0])))):
+                    raise ValueError("crop, pivot, body height and foreground coordinates must be integers")
+                x0, y0, x1, y1 = region
+                if not (0 <= x0 < x1 <= sheet.width and 0 <= y0 < y1 <= sheet.height):
+                    raise ValueError(f"{name}: cell outside source sheet")
+                packed[name] = prepare(sheet, region, pivot, body_height, *foreground)
+            except (ValueError, TypeError, IndexError) as error:
+                if str(error).startswith(f"{name}:"):
+                    raise
+                raise ValueError(f"{name}: {error}") from error
+    return packed
+
+
+def render_manifest(definitions):
+    sheets = []
+    for filename, group in definitions.items():
+        frames = [
+            f"    {json.dumps(name)}: {json.dumps(definition)}"
+            for name, definition in group.items()
+        ]
+        sheets.append(f"  {json.dumps(filename)}: {{\n" + ",\n".join(frames) + "\n  }")
+    return "{\n" + ",\n".join(sheets) + "\n}\n"
+
+
+def import_drafts(manifest, draft_paths, output):
+    definitions = load_json(manifest)
+    if not isinstance(definitions, dict):
+        raise ValueError("manifest must be a JSON object")
+    if any(not isinstance(group, dict) for group in definitions.values()):
+        raise ValueError("each manifest sheet must contain a frame object")
+    merged = {filename: dict(group) for filename, group in definitions.items()}
+    imported_sheets = set()
+    for path in draft_paths:
+        draft = load_json(path)
+        if not isinstance(draft, dict) or not draft:
+            raise ValueError(f"{path}: draft must contain at least one sheet")
+        for filename, group in draft.items():
+            if not isinstance(filename, str) or not isinstance(group, dict) or not group:
+                raise ValueError(f"{path}: each draft sheet must contain frames")
+            if filename in imported_sheets:
+                raise ValueError(f"{path}: duplicate draft sheet: {filename}")
+            imported_sheets.add(filename)
+            existing = merged.setdefault(filename, {})
+            for name, definition in group.items():
+                if name in existing:
+                    if existing[name] != definition:
+                        raise ValueError(f"{name}: conflicts with existing frame definition")
+                    continue
+                existing[name] = definition
+
+    # Validate every crop, including existing entries and every imported draft,
+    # before publishing the manifest. This also catches repeated frame IDs.
+    validate_definitions(merged, output)
+    if merged == definitions:
+        print(f"Imported drafts into {manifest}; manifest already matches.")
+        return
+    updated = render_manifest(merged)
+
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=manifest.parent,
+            prefix=f".{manifest.name}.", suffix=".tmp", delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(updated)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, manifest)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    print(f"Imported drafts into {manifest}.")
+
+
+def queue_slots(queue, skin, weapon):
+    if not isinstance(queue, dict) or queue.get("schemaVersion") != 1:
+        raise ValueError("pose queue must be an object with schemaVersion 1")
+    groups = queue.get("groups")
+    if not isinstance(groups, list):
+        raise ValueError("pose queue schemaVersion 1 needs a groups array")
+    matches = []
+    seen = set()
+    for group in groups:
+        if not isinstance(group, dict):
+            raise ValueError("each pose queue group must be an object")
+        fighter = group.get("fighter")
+        equipment = group.get("weapon")
+        if (not isinstance(fighter, dict) or not isinstance(fighter.get("id"), str)
+                or not isinstance(fighter.get("name"), str)
+                or not isinstance(equipment, dict) or not isinstance(equipment.get("id"), str)
+                or not isinstance(equipment.get("name"), str)):
+            raise ValueError("each pose queue group needs fighter and weapon IDs and names")
+        frames = group.get("missingFrames")
+        if not isinstance(frames, list):
+            raise ValueError("each pose queue group needs a missingFrames array")
+        group_key = fighter["id"], equipment["id"]
+        if group_key in seen:
+            raise ValueError(f"duplicate queue group for skin {fighter['id']} and weapon {equipment['id']}")
+        seen.add(group_key)
+        frame_ids = set()
+        for frame in frames:
+            if (not isinstance(frame, dict) or not isinstance(frame.get("id"), str)
+                    or not isinstance(frame.get("fileName"), str)
+                    or not isinstance(frame.get("uses"), list) or not frame["uses"]):
+                raise ValueError("each missing frame needs id, fileName and non-empty uses")
+            if not frame["id"].replace("-", "").isalnum():
+                raise ValueError(f"unsafe runtime frame ID in queue: {frame['id']!r}")
+            if frame["id"] in frame_ids:
+                raise ValueError(f"duplicate frame ID in queue group: {frame['id']}")
+            if frame["fileName"] != f"{frame['id']}.webp":
+                raise ValueError(f"{frame['id']}: fileName must be the runtime ID with a .webp suffix")
+            frame_ids.add(frame["id"])
+            uses = frame["uses"]
+            if any(not isinstance(use, dict) or not isinstance(use.get("action"), str)
+                   or not isinstance(use.get("pose"), str)
+                   or ("technique" in use and not isinstance(use["technique"], str)) for use in uses):
+                raise ValueError(f"{frame['id']}: each use needs action, pose and optional technique")
+        if group_key == (skin, weapon):
+            matches.append(group)
+
+    if len(matches) == 1:
+        return matches[0]
+
+    known_skins = sorted({group["fighter"]["id"] for group in groups
+                          if isinstance(group, dict) and isinstance(group.get("fighter"), dict)
+                          and isinstance(group["fighter"].get("id"), str)})
+    known_weapons = sorted({group["weapon"]["id"] for group in groups
+                            if isinstance(group, dict) and isinstance(group.get("weapon"), dict)
+                            and isinstance(group["weapon"].get("id"), str)})
+    if skin not in known_skins:
+        raise ValueError(f"skin ID {skin!r} is not present in this queue; queued skin IDs: {known_skins}")
+    if weapon not in known_weapons:
+        raise ValueError(f"weapon ID {weapon!r} is not present in this queue; queued weapon IDs: {known_weapons}")
+    raise ValueError(
+        f"no queued frames for skin {skin!r} with weapon {weapon!r}; the kit may be complete, "
+        "or that pair may not be present in this queue"
+    )
+
+
+def use_description(use):
+    action = use["action"].replace("-", " ")
+    pose = use["pose"].replace("-", " ")
+    description = f"{action}: {pose} phase"
+    if "technique" in use:
+        description += f"; dedicated {use['technique'].replace('-', ' ')} technique"
+    return description
+
+
+def resolve_pose_reference(manifest, skin, weapon):
+    definitions = load_json(manifest)
+    if not isinstance(definitions, dict):
+        raise ValueError("frame manifest must be a JSON object")
+    frames = {}
+    for sheet in definitions.values():
+        if isinstance(sheet, dict):
+            frames.update(sheet)
+
+    prefixes = [f"{skin}-{weapon}-"]
+    if skin.startswith("B"):
+        prefixes.append(f"{skin}-natural-")
+    candidates = [f"{prefixes[0]}ready"]
+    candidates.extend(f"{prefix}ready" for prefix in prefixes[1:])
+    candidates.extend(
+        f"{prefix}{pose}"
+        for prefix in prefixes
+        for pose in ("windup", "strike", "recover")
+    )
+    frames_dir = manifest.parent / "frames"
+    for frame_id in candidates:
+        path = frames_dir / f"{frame_id}.webp"
+        if frame_id in frames and path.is_file():
+            return {
+                "status": "resolved",
+                "frameId": frame_id,
+                "referenced_image_paths": [str(path.resolve())],
+                "instruction": "Attach this existing same-kit packed frame as the identity and style reference.",
+            }
+
+    return {
+        "status": "manual-reference-required",
+        "frameId": None,
+        "referenced_image_paths": [],
+        "instruction": (
+            "No same-kit ready or base attack frame is both listed in this manifest and present in frames/. "
+            "Attach an approved original fighter reference manually; do not substitute another kit's body-height value."
+        ),
+    }
+
+
+def pose_batches(group, skin, weapon, reference, batch_size=6):
+    batches = []
+    ordinary = []
+
+    def append_batch(slots, is_fall=False):
+        if not slots:
+            return
+        count = len(slots)
+        columns = 1 if is_fall else (count if count <= 3 else (2 if count == 4 else 3))
+        rows = 1 if is_fall else (2 if count in (4, 5, 6) else 1)
+        names = [slot["id"] for slot in slots]
+        grid_names = [*names, *("-" for _ in range(columns * rows - count))]
+        sheet = "SHEET.webp"
+        names_arg = " ".join(grid_names)
+        command = (
+            "python3 scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadouts/sheets.json "
+            f"--suggest-grid {sheet} {columns} {rows} BODY_HEIGHT --names {names_arg}"
+        )
+        cell_lines = [
+            f"{index}. {slot['id']} — " + "; ".join(use_description(use) for use in slot["uses"])
+            for index, slot in enumerate(slots, 1)
+        ]
+        fall_note = (
+            "One separate, wide horizontal full-body fall drawing; retain the measured standing-body scale."
+            if is_fall else ""
+        )
+        prompt = "\n".join(filter(None, [
+            f"Draw {count} isolated Warwrit fighter sprite{'s' if count != 1 else ''} for "
+            f"{group['fighter']['name']} ({skin}); "
+            f"keep the exact supplied fighter identity and {group['weapon']['name']} equipment in every cell.",
+            "Use the established restrained graphic-novel ink and muted washes; match the existing "
+            "three-quarter fighter camera, upper-left light, adult proportions, and shared standing scale. "
+            "Use true transparent alpha, clear gutters, complete silhouettes, boots, and the full weapon. "
+            "Use the selected fighter reference and compare style and scale with the existing sprites and "
+            "prompt guidance in assets/art/combat/fighter-loadouts/sources/ and "
+            "assets/art/combat/fighter-loadouts/prompts.md.",
+            reference["instruction"] + " Measure BODY_HEIGHT in the new source image from head top to boot sole, "
+            "excluding the weapon; do not copy another sheet's pixel value. For a prone pose, preserve the "
+            "same head-to-boot body scale even when the canvas is wide.",
+            "Draw the cells in this exact left-to-right, top-to-bottom order:\n" + "\n".join(cell_lines),
+            fall_note,
+        ]))
+        batches.append({
+            "index": len(batches) + 1,
+            "slotCount": count,
+            "layout": {"columns": columns, "rows": rows, "bodyHeight": "measure standing body in source pixels"},
+            "names": names,
+            "gridNames": grid_names,
+            "slots": [
+                {"index": index, **slot, "description": "; ".join(
+                    use_description(use) for use in slot["uses"]
+                )}
+                for index, slot in enumerate(slots, 1)
+            ],
+            "prompt": prompt,
+            "suggestGridCommand": command,
+        })
+
+    for frame in group["missingFrames"]:
+        slot = {"id": frame["id"], "fileName": frame["fileName"], "uses": frame["uses"]}
+        if any(use["pose"] == "fall" for use in frame["uses"]):
+            append_batch(ordinary)
+            ordinary = []
+            append_batch([slot], is_fall=True)
+        else:
+            ordinary.append(slot)
+            if len(ordinary) == batch_size:
+                append_batch(ordinary)
+                ordinary = []
+    append_batch(ordinary)
+    return batches
+
+
+def plan_poses(manifest, queue_path, skin, weapon):
+    group = queue_slots(load_json(queue_path), skin, weapon)
+    reference = resolve_pose_reference(manifest, skin, weapon)
+    batches = pose_batches(group, skin, weapon, reference)
+    result = {
+        "schemaVersion": 1,
+        "selection": {"fighter": group["fighter"], "weapon": group["weapon"]},
+        "reference": reference,
+        "batchLimit": 6,
+        "batches": batches,
+        "message": (None if batches else
+                    f"No missing poses for skin {skin!r} with weapon {weapon!r} in this queue."),
+    }
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="verify packed output without writing")
+    mode.add_argument("--import-drafts", nargs="+", type=Path, metavar="DRAFT.json",
+                      help="validate and merge reviewed --suggest-grid JSON drafts")
+    mode.add_argument("--plan-poses", nargs=3, metavar=("QUEUE.json", "SKIN", "WEAPON"),
+                      help="print ordered art batches for one missing-frame queue group")
     mode.add_argument("--suggest-grid", nargs=4, metavar=("SHEET", "COLS", "ROWS", "BODY_HEIGHT"),
                       help="print draft manifest geometry for a regular source sheet")
     naming = parser.add_mutually_exclusive_group()
@@ -143,6 +461,24 @@ def main():
     manifest = options.manifest
     output = manifest.parent
     frames_dir = output / "frames"
+    if options.plan_poses:
+        if (options.suggest_grid or options.names or options.loadout_rows or options.pose_row
+                or options.x_lines or options.row_x_lines or options.y_lines):
+            parser.error("--plan-poses cannot be combined with grid options")
+        queue_path, skin, weapon = options.plan_poses
+        try:
+            plan_poses(manifest, Path(queue_path), skin, weapon)
+        except (ValueError, OSError, json.JSONDecodeError) as error:
+            parser.error(str(error))
+        return
+    if options.import_drafts:
+        if options.suggest_grid or options.names or options.loadout_rows or options.pose_row:
+            parser.error("--import-drafts cannot be combined with grid options")
+        try:
+            import_drafts(manifest, options.import_drafts, output)
+        except (ValueError, OSError, json.JSONDecodeError) as error:
+            parser.error(str(error))
+        return
     if options.suggest_grid:
         filename, columns, rows, body_height = options.suggest_grid
         try:
@@ -199,21 +535,8 @@ def main():
         print(json.dumps({filename: draft}, indent=2))
         return
 
-    definitions = json.loads(manifest.read_text())
-    packed = {}
-
-    for filename, group in definitions.items():
-        sheet = transparent_sheet(output / "sources" / filename)
-        for name, (region, pivot, body_height, *foreground) in group.items():
-            if name in packed or not name.replace("-", "").isalnum():
-                raise ValueError(f"invalid or repeated frame name: {name}")
-            x0, y0, x1, y1 = region
-            if not (0 <= x0 < x1 <= sheet.width and 0 <= y0 < y1 <= sheet.height):
-                raise ValueError(f"{name}: cell outside source sheet")
-            try:
-                packed[name] = prepare(sheet, region, pivot, body_height, *foreground)
-            except ValueError as error:
-                raise ValueError(f"{name}: {error}") from error
+    definitions = load_json(manifest)
+    packed = validate_definitions(definitions, output)
 
     geometry = {name: packed[name][1] for name in sorted(packed)}
     geometry_path = output / "geometry.json"

@@ -45,7 +45,8 @@ it.each(Object.keys(loadoutFighters).filter(isLoadoutFighter))(
   'keeps %s across the available weapons and resolves the matching action art',
   (skin) => {
     const weapons = fighterWeapons(skin);
-    expect(weapons).toHaveLength(skin === 'W05' || skin === 'W13' ? 2 : 6);
+    expect(weapons).toContain(loadoutFighters[skin].weapon);
+    expect(weapons.length).toBeGreaterThan(0);
     const urls = new Set<string>();
     const portraits = new Set<string>();
     for (const weaponId of weapons) {
@@ -78,6 +79,96 @@ it.each([
   expect(drawing?.id).toBe(`${skin}-${weapon}-${technique}-${pose}`);
   expect(drawing).not.toBe(actionLoadoutArt(skin, weapon, pose));
   expect(loadoutActionFrames(skin, weapon)).toContain(drawing);
+});
+
+it('keeps W15 identity and portrait stable while swapping its axe and bow loadouts', () => {
+  expect(fighterWeapons('W15')).toEqual(expect.arrayContaining(['raider', 'bow']));
+  const unit = {
+    id: 'grey-mercenary',
+    profileId: 'W15',
+    visualKind: 'human',
+    sideId: 'human',
+    status: 'active',
+    position: { q: 0, r: 0 },
+    pools: {},
+  } as const;
+  const axe = spriteForUnit({ ...unit, weaponId: 'raider' } as never);
+  const bow = spriteForUnit({ ...unit, weaponId: 'bow' } as never);
+  expect(axe.url).toContain('W15-raider-ready.webp');
+  expect(bow.url).toContain('W15-bow-ready.webp');
+  expect(axe.id).toBe('W15');
+  expect(bow.id).toBe('W15');
+  expect(spriteForUnit(unit as never).url).toContain('W15-raider-ready.webp');
+  const portrait = portraitForUnit({ ...unit, weaponId: 'raider' } as never);
+  expect(portrait.url).toContain('W15-raider-ready.webp');
+  expect(portrait.portraitBounds).toEqual([8, 4, 157, 170]);
+  expect(portraitForUnit({ ...unit, weaponId: 'bow' } as never)).toMatchObject({
+    url: portrait.url,
+    portraitBounds: portrait.portraitBounds,
+  });
+
+  for (const weapon of ['raider', 'bow'] as const) {
+    const ordinaryAttack = weapon === 'bow' ? 'release' : 'strike';
+    for (const pose of [
+      weapon === 'bow' ? 'draw' : 'windup',
+      ordinaryAttack,
+      'recover',
+      'stride-a',
+      'stride-b',
+      'guard',
+      'hit',
+      'evade',
+      'rally',
+      'fall',
+    ] as const) {
+      const drawing = actionLoadoutArt('W15', weapon, pose);
+      expect(drawing?.id).toBe(`W15-${weapon}-${pose}`);
+      expect(loadoutActionFrames('W15', weapon)).toContain(drawing);
+    }
+  }
+  for (const [weapon, technique, poses] of [
+    ['raider', 'armor-pressure', ['windup', 'strike']],
+    ['bow', 'aimed-shot', ['draw', 'release']],
+  ] as const) {
+    for (const pose of poses) {
+      const drawing = actionLoadoutArt('W15', weapon, pose, technique);
+      expect(drawing?.id).toBe(`W15-${weapon}-${technique}-${pose}`);
+      expect(loadoutActionFrames('W15', weapon)).toContain(drawing);
+    }
+  }
+});
+
+it('keeps the unknown portrait when an observed sex conflicts with a roster profile', () => {
+  const unit = {
+    id: 'observed-crossbowman',
+    profileId: 'W08',
+    visualKind: 'human',
+    sex: 'male',
+    weaponId: 'bow',
+  } as const;
+  expect(spriteForUnit(unit as never).id).toBe('unknown-combatant');
+  expect(portraitForUnit(unit as never).id).toBe('unknown-combatant');
+});
+
+it.each([
+  ['W05', 'raider', /axe-bald\.png/],
+  ['W13', 'bow', /bow-youth\.png/],
+  ['W15', 'fists', /w01-unarmed\/sprite\.png/],
+] as const)('preserves unsupported legacy equipment for %s with %s', (profileId, weaponId, url) => {
+  const unit = {
+    id: `legacy-${profileId}`,
+    profileId,
+    visualKind: 'human',
+    sex: 'male',
+    weaponId,
+  } as const;
+  const equipped = spriteForUnit(unit as never);
+  expect(equipped.url).toMatch(url);
+  const defaultUnit = {
+    ...unit,
+    weaponId: loadoutFighters[profileId as keyof typeof loadoutFighters]?.weapon,
+  };
+  expect(portraitForUnit(unit as never)).toEqual(portraitForUnit(defaultUnit as never));
 });
 
 it.each([

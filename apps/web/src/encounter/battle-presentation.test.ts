@@ -4,10 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { EncounterControlGrantDto, EncounterPublicProjectionDto } from '@warwrit/protocol';
 import { toEncounterBattlePresentation } from './battle-presentation.js';
 import { fromCombatLabView } from '../combat-lab/battle-presentation.js';
+import { battleMotionFrame, planBattleMotion } from '../combat-lab/battle-motion.js';
 import { BattleOutcome } from '../combat-lab/BattleOutcome.js';
 import { UnitCard } from '../combat-lab/BattleUnitCard.js';
 import { BattleLog } from '../combat-lab/BattleLog.js';
 import { UnitVitals } from '../combat-lab/UnitVitals.js';
+import { actionLoadoutArt } from '../combat-lab/fighter-loadouts.js';
+import { portraitForUnit, spriteForUnit } from '../combat-lab/sprite-art.js';
 
 const projection: EncounterPublicProjectionDto = {
   version: 1,
@@ -408,4 +411,91 @@ it('uses the wolf art for the public world wolf identity regardless of its label
     profileId: 'B001',
     visualKind: 'creature',
   });
+});
+
+const millRaider = {
+  id: 'world.raider.old-mill.front.01',
+  sideId: 'first-hunt-hostiles',
+  q: 2,
+  r: 0,
+  health: 60,
+  status: 'active',
+  weaponId: 'raider',
+} as const satisfies EncounterPublicProjectionDto['units'][number];
+
+it('uses the Old Mill axeman’s W15 portrait and strides through a committed campaign move', () => {
+  const battle = { ...projection, units: [...projection.units, millRaider] };
+  const before = toEncounterBattlePresentation(battle, undefined, label);
+  const unitBefore = before.units.find(({ id }) => id === millRaider.id)!;
+  expect(unitBefore).toMatchObject({ visualKind: 'human', fighterSkin: 'W15', weaponId: 'raider' });
+  expect(spriteForUnit(unitBefore).url).toContain('W15-raider-ready.webp');
+  expect(portraitForUnit(unitBefore).id).toBe('W15');
+  expect(before.controlledUnitIds).toEqual([]);
+
+  const moved = { ...millRaider, q: 1 };
+  const after = toEncounterBattlePresentation(
+    {
+      ...battle,
+      revision: battle.revision + 1,
+      units: [moved, ...projection.units],
+      motion: [
+        {
+          kind: 'move',
+          unitId: moved.id,
+          path: [
+            { q: millRaider.q, r: millRaider.r },
+            { q: moved.q, r: moved.r },
+          ],
+        },
+      ],
+    },
+    undefined,
+    label,
+  );
+  const unitAfter = after.units[0]!;
+  expect(unitAfter).toMatchObject({ fighterSkin: 'W15', position: { q: 1, r: 0 } });
+  const clip = planBattleMotion(before, after, ({ q, r }) => ({ x: q, y: 0, z: r }))!;
+  const stance = spriteForUnit(unitAfter);
+  for (const [fraction, stride] of [
+    [0.25, 'stride-a'],
+    [0.75, 'stride-b'],
+  ] as const) {
+    const drawing = battleMotionFrame(clip, clip.duration * fraction).poses.get(moved.id)?.drawing;
+    expect(drawing).toBe(stride);
+    expect(actionLoadoutArt(stance.id, unitAfter.weaponId!, drawing!)?.url).toContain(
+      `W15-raider-${stride}.webp`,
+    );
+  }
+
+  const reloaded = toEncounterBattlePresentation(
+    { ...battle, revision: after.viewRevision, units: [...projection.units, moved] },
+    undefined,
+    label,
+  );
+  expect(reloaded.units.find(({ id }) => id === moved.id)).toEqual(unitAfter);
+});
+
+it('chooses W15 only for the named raider with a public weapon supported by its art', () => {
+  const { weaponId, ...redacted } = millRaider;
+  const wolf = { ...projection.units[1]!, weaponId };
+  const bow = { ...millRaider, weaponId: 'bow' } as const;
+  const knownBow = toEncounterBattlePresentation({ ...projection, units: [bow] }, undefined, label)
+    .units[0]!;
+  expect(spriteForUnit(knownBow).url).toContain('W15-bow-ready.webp');
+
+  for (const unit of [
+    redacted,
+    { ...redacted, weaponId: 'great-weapon' },
+    { ...millRaider, id: 'world.raider.another.01' },
+    { ...bow, id: 'world.raider.old-mill.bow.01' },
+    wolf,
+  ] as const) {
+    const presented = toEncounterBattlePresentation(
+      { ...projection, units: [unit] },
+      undefined,
+      label,
+    ).units[0]!;
+    expect(presented).not.toHaveProperty('fighterSkin');
+    if (unit === redacted) expect(presented).not.toHaveProperty('weaponId');
+  }
 });
