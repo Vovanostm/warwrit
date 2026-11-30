@@ -9,6 +9,7 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   CONTINUOUS_WORLD_REGION,
+  PAINTED_ATLAS_REGION,
   PAINTED_ATLAS_REGION_VERSION,
   TRAVEL_RULES,
   WORLD_REGION_VERSION,
@@ -632,8 +633,12 @@ export async function settleDueContinuousMovementInTransaction(
     party = l.parties[0];
   if (!party) return state;
   const row = await readPartyRoute(transaction, l.worldId, l.companyId, party.partyId, true);
+  const region =
+    row?.region_version === PAINTED_ATLAS_REGION_VERSION
+      ? PAINTED_ATLAS_REGION
+      : CONTINUOUS_WORLD_REGION;
   const commandId = randomUUID(),
-    candidate = prepareDueContinuousMovement(state, row, clock, commandId);
+    candidate = prepareDueContinuousMovement(state, row, clock, commandId, region);
   if (candidate.changed) {
     const response = responseFor(
       candidate.state,
@@ -641,6 +646,7 @@ export async function settleDueContinuousMovementInTransaction(
       candidate.epoch,
       clock,
       commandId,
+      region,
     );
     await persistCandidate(
       transaction,

@@ -9,6 +9,18 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Fixed: integrate the Empty Watch, Foul Well and Blue Kerchief
+  choices, delayed consequences and saved atlas journeys into the M1 completion
+  branch. [Quest reconciliation](docs/work-packages/M1-QUESTS.md#quest-reconciliation--2026-11-30). LOCAL.
+
+- 2026-11-29 — Fixed: «Девочка в синем платке» shows travel costs before the choice, restores loaded routes after reload and reports Luka’s fate after the company witnesses it. [Both endings](docs/work-packages/M1-QUESTS.md#playing-both-blue-kerchief-endings--2026-11-29). Draft [PR 448](https://github.com/Vovanostm/warwrit/pull/448).
+
+- 2026-11-29 — Fixed: guard service settles a due arrival using the saved atlas map edition. [Arrival verification](docs/work-packages/M1-FREE-MOVEMENT.md#guard-service-and-atlas-arrival--2026-11-29). Draft [PR 448](https://github.com/Vovanostm/warwrit/pull/448).
+
+- 2026-11-29 — Fixed: «Грязный колодец» unlocks after «Пропавшие травы», explains the two replies and shows the herbalist closure after the delay. Board reads avoid waiting on hunt locks. [Playthrough and transaction checks](docs/work-packages/M1-QUESTS.md#playing-both-foul-well-endings--2026-11-29). Draft [PR 448](https://github.com/Vovanostm/warwrit/pull/448).
+
+- 2026-11-29 — Fixed: «Обход, которого не было» names the correct meeting points and presents the two endings with their payment terms. Both endings and delayed consequences passed in the ordinary game. [Playthrough](docs/work-packages/M1-QUESTS.md#playing-both-empty-watch-endings--2026-11-29). Draft [PR 448](https://github.com/Vovanostm/warwrit/pull/448).
+
 - 2026-11-17 — Changed: prepare the agreed owner trial with a verified HUNT-04
   offer and record untraced 36-figure day/night engine samples at 97/99 FPS minimum.
   [Playtest](docs/engineering/M1_LOCAL_PLAYTEST.md), [N10](docs/work-packages/m1-next/10-desktop-performance.md#actual-36-figure-engine-controls--2026-11-17). LOCAL.

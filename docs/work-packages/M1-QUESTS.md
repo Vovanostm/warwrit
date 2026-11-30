@@ -1,16 +1,20 @@
 # M1 quests — at least 20, four with moral choices
 
-Status **PARTIAL / LOCAL**, checked 2026-11-16. All eleven approved new
-quests have local domain, server and UI implementations. T032 and T035 are
-complete against their recorded implementation, branch/consumer and asset-use
-criteria. The combined branch has focused checks and migrations through 0032.
-The original eight-contract normal-entry matrix is complete locally under
-[N05/T031](m1-next/05-contracts.md#acceptance-evidence-reconciliation--2026-11-17),
-including the final living Senka delivery and exact replay.
-Full native producer journeys, combined re-entry, night presentation and owner
-acceptance retain their separate T028/T036 criteria. Some PostgreSQL consequence
-checks seed terminal states, as identified in the evidence matrix below.
-Draft rewards retain their balance status.
+Status **PARTIAL / LOCAL**, checked 2026-11-30. All eleven approved new
+quests have local domain, server and UI implementations, with migrations through
+0032. T032 and T035 meet their recorded implementation, branch and asset-use
+criteria. The original eight-contract normal-entry matrix is complete locally
+under [N05/T031](m1-next/05-contracts.md#acceptance-evidence-reconciliation--2026-11-17).
+
+The 2026-11-29 browser playthroughs cover both endings of
+[Empty Watch](#playing-both-empty-watch-endings--2026-11-29),
+[Foul Well](#playing-both-foul-well-endings--2026-11-29) and
+[Blue Kerchief](#playing-both-blue-kerchief-endings--2026-11-29) in separate
+worlds. The maturity and privacy of all four moral pairs also have focused
+consumer evidence, including PostgreSQL cases that seed terminal states.
+Whose Wolves, combined re-entry, night presentation and owner acceptance
+retain their separate native criteria. Rewards remain trial balance.
+
 Rules: [m1-spec §11](M1-QUESTS.md#selected-twenty--owner-decision-2026-11-13),
 [quest rules](../wiki/economy-quests/quest-rules.md),
 [writing](../wiki/world/writing.md).
@@ -36,6 +40,26 @@ children». The consequences are saved and visible later in the world.
 
 Simplest try: play one moral-choice quest twice in separate local worlds and
 compare the saved outcomes.
+
+## Quest reconciliation — 2026-11-30
+
+Integrated the three playtested quest updates from [PR 448](https://github.com/Vovanostm/warwrit/pull/448)
+at `999532c1` with the M1 completion source at `1dfa0c96`. The ordinary board
+presents the choices and payment terms. Delayed camp, exile, recruitment and
+road observations still use stored facts and the established company scope.
+Painted-atlas arrivals and loaded routes use their saved map edition.
+
+Board gates read committed hunt evidence without locking hunt rows. They still
+admit surrendered hostiles as defeated and show the living mill beast at night.
+The private ford write locks the contract before the company, then rechecks
+eligibility. No migrations are required by this reconciliation.
+
+Local verification passed 75 focused tests for the quest, board, atlas and
+return-report paths, 6 PostgreSQL integration cases in disposable clones,
+server and web typechecks, scoped ESLint, formatting and the Russian text
+checker. The browser playthroughs below came from the source candidate.
+Browser replay on this combined source, owner acceptance and the full suite
+are NOT_RUN. The campaign HUD and atlas integration can reuse this source.
 
 ## Current state (checked 2026-11-09)
 
@@ -224,6 +248,60 @@ purchase debits the purse, adds units to party inventory and reduces shared
 stock. At accusation tick + 7000, the herbalist leaves and the remaining stock
 becomes unavailable. The board reports current herbalist, chapel-price and
 trader-stock consequences.
+
+### Playing both Foul Well endings — 2026-11-29
+
+Complete «Пропавшие травы» in Березняк. Accept the new job at the chapel in
+Каменный Брод, then inspect the well and speak to Агафья. The company can
+name her immediately or follow the ravine lead and ask Фрол before reporting
+what happened. The two replies state their payment terms. A refused report
+leaves the evidence and choice in place. Reloading shows the saved result.
+Check that telling the truth changes only the acting company's chapel price
+and that accusing Агафья pays once while leaving her stock available until
+the exile delay expires.
+
+An ordinary-player critic read both chapel replies correctly after the full
+investigation. At the earlier decision, naming Агафья could be read as a
+neutral answer. The revised panel identifies the accusation and points back
+to the ravine in Березняк. The boarded shed appears when the village observes
+the exile. Opening its door entry shows the closure in place of the usual
+service controls. Chapel price information appears at Каменный Брод.
+
+Two browser runs at 1440 × 900 completed «Пропавшие травы», earning 40 crowns
+before opening this quest. A fresh truth run with the revised panel confirmed
+the locked offer, the early direction to the ravine and both labelled replies.
+The truth run found four clues. Its funds stayed at
+840 crowns, and the return report showed the double price. A second company
+saw that Агафья stayed and received neither the private clues nor the price
+change. The truth company bought one medical kit for 5 crowns. Its purse fell
+to 835, stock fell from 12 to 11, and the purchased kit appeared in party
+holdings. The accusation run reported after two clues and increased its purse
+from 840 to 960. Both exact retries preserved the original receipts and balances.
+
+In the accusation world, 12 kits were still on offer before the one-week
+boundary. After the delay and reload, the stock was zero, the market option
+was disabled, the return report recorded the exile, and the unaccepted
+«Человек на обочине» offer was gone. The village scene showed the boarded
+shed. The browser runs used QA time controls for travel, daylight and delay.
+
+The first browser runs logged PostgreSQL deadlocks when a board read held
+hunt locks and tried to lock the company while movement or hunt transactions
+were active. Board gates now read committed hunt data. The board still locks
+the company and contract when due to record a private ford observation and
+checks eligibility again before writing. The PostgreSQL regression held the
+hunt and company rows in an independent transaction while the authenticated
+board returned its offers. The fresh browser pass logged no repeat of this
+deadlock. It exposed a separate [atlas arrival through guard service](M1-FREE-MOVEMENT.md#guard-service-and-atlas-arrival--2026-11-29),
+which was fixed and verified on the same stand.
+
+Four focused PostgreSQL cases passed, including the board under locks,
+the accepted roadside rescue after exile, the 5/10-crown chapel transaction
+with exact retry and rollback, and finite medical stock. The actual chapel
+purchase was verified through the PostgreSQL integration, not in the browser:
+the playthrough company had no eligible treatment at the chapel. Sixty-two
+focused unit and web tests, both typechecks, ESLint on touched modules and
+formatting passed. Full suite and owner acceptance are NOT_RUN. Draft
+[PR 448](https://github.com/Vovanostm/warwrit/pull/448) tracks publication.
 
 ## Verification update — 2026-11-16
 
@@ -494,6 +572,44 @@ board tests passed (60 tests across six files). Browser playthrough, PostgreSQL 
 native player acceptance are NOT_RUN; enjoyment is NOT_MEASURED. This slice is
 LOCAL; publication and merge are NOT_RUN.
 
+### Playing both Blue Kerchief endings — 2026-11-29
+
+Speak with Пелагея in Северный Двор, take her request and search the road
+from Каменный Брод. Hear Лука before deciding whom to take. If carrying
+both, place Настя on the stretcher as well. Return to Северный Двор and
+hand over everyone taken into custody. Each ending pays 90 crowns for
+returning Настя alive. An unavailable step keeps the accepted evidence
+and can be retried at the correct place. Reopening the journal should
+show the saved custody or completed delivery. Compare travel time and
+food on the same journey, then look for Лука at the camp after three days
+or inspect the return road, depending on the decision.
+
+Chrome at 1440 × 900 covered both choices in separate disposable PostgreSQL
+worlds. The contract names both travellers and shows their daily food cost and
+the company’s stock before the decision. The player critic recognised the
+delayed finding as Luka's death and asked for stronger stakes at the choice.
+The choice now says that the wounded Luka will stay at the ford if the company
+takes only Настя. A saved painted-atlas journey stays
+visible after reloading in transit and opens the destination when the company
+arrives. On identical endpoints the saved route lasted 508.211 seconds with
+Настя alone and 1,143.474 seconds with both on stretchers. The plan adds one or
+two guests to travel food accounting. This run did not cross a whole-ration
+boundary on that leg.
+
+Both endings paid 90 crowns once. When carrying both, handing over Настя kept
+Лука in custody and payment followed his delivery. Exact retries returned the
+same result without another payment. With Настя alone, the completed journal
+omits the unused stretcher steps. The company first sees that Лука died when it
+inspects the return road. The finding and return report both name him and state
+what the company found. In the other ending Лука's private offer became visible
+at the camp only after the three-day delay and a visit to the campfire. Hiring
+charged 50 crowns, displayed 10 crowns per day and put Лука in the roster.
+The other company could not see the offer.
+
+Passed 70 focused tests, server and web typechecks, scoped ESLint, formatting
+and the Russian text checker. Owner acceptance is NOT_RUN. Published in draft
+[PR 448](https://github.com/Vovanostm/warwrit/pull/448).
+
 ### Legacy movement-plan compatibility — 2026-11-16
 
 Fixed persisted plan dispatch so version 4 uses `navigationVersion` to select
@@ -704,3 +820,45 @@ Night presentation and complete desktop traversal remain T028 work. Native
 original-contract production remains T031 work. Human interpretation, aesthetic
 judgement and aggregate M1 acceptance remain T036 work. These limits preserve
 the historical unrun observations above and keep the complete M1 status open.
+
+### Playing both Empty Watch endings — 2026-11-29
+
+From the ordinary board in Каменный Брод, accept «Обход, которого не было»
+from Евсей. He shows the guard's record at the market. The watchhouse is the
+next meeting point. Follow the available leads, read Прокоп's warning after
+his confession, then either give the sack to Евсей at the market or throw it
+into the river from the watchhouse visit. Each action names its destination
+and the two final buttons use the approved choice wording.
+Once the evidence is complete, the alternatives appear together after the
+clues. The board states the payment consequences beside the choices.
+
+The paid ending puts Прокоп in custody and removes the camp after 2,000
+ticks. The unpaid ending leaves both in place. After 3,000 ticks the acting
+company can learn about the ford locally. Check both in separate disposable
+worlds, including the delayed observation and exact payment retry. Reopening
+the board should preserve the last established clue or outcome.
+
+Chrome at 1440 × 900 exercised the ordinary company login, travel to
+Каменный Брод, offer, five clues, both final commands, then reload and later
+observation on two disposable PostgreSQL worlds. QA time commands advanced
+travel and the consequence delays. The first pass exposed a wrong destination
+label and a generic completion button that could throw the sack into the
+river. The ordinary-player critic also read the two numbered endings as
+successive objectives. The corrected choice shows the payment terms beside
+the two actions, after the approved warning by Прокоп.
+
+The paid branch raised the company's treasury from 800 to 865 crowns. The
+issuer's reserve fell from 130 to 65. Прокоп stayed in custody and the return
+report recorded the camp's removal after two days. The unpaid branch kept
+the treasury at 800, Прокоп on duty and the camp present. After three days the
+return report and local board showed Прокоп's disclosure. The company saw an
+approximate ford marker on its atlas. A second company at Каменный Брод saw
+the public camp outcome and had neither the testimony nor the marker.
+Exact retries returned the same response and kept both balances unchanged.
+
+Twenty-two focused web tests, web types, ESLint and formatting passed.
+The old ford remains an approximate marker. Travel through it and owner
+acceptance are NOT_RUN. This check covers the Empty Watch pair on the quest
+candidate, with the other moral choices and the full M1 matrix still open.
+Published as draft [PR 448](https://github.com/Vovanostm/warwrit/pull/448)
+against the existing quest candidate.

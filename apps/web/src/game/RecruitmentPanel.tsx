@@ -18,6 +18,7 @@ export function RecruitmentPanel(props: {
   readonly companyId: string;
   readonly expectedPublicRevision: string;
   readonly siteId: string;
+  readonly atCamp?: boolean;
   readonly onRefresh: () => void;
   readonly onUnauthorized: () => void;
 }) {
@@ -196,9 +197,10 @@ export function RecruitmentPanel(props: {
     await dispatchHire(prepared.attempt, offer?.name);
   }
 
+  if (props.atCamp && loaded && offers.length === 0 && !pending && !message) return null;
   return (
     <section className="panel recruitment-panel" aria-label="Местные наёмники">
-      <h3>Найм в трактире</h3>
+      <h3>{props.atCamp ? 'Найм у костра' : 'Найм в трактире'}</h3>
       <p className="state-note">
         50 кр. при найме · 10 кр. жалованья в день. Навыки и состояние показаны до оплаты.
       </p>

@@ -12,6 +12,33 @@ const decimal = (v: unknown): v is string => typeof v === 'string' && /^(0|[1-9]
 function fractionDigits(t: { numerator: string; denominator: string }): boolean {
   return /^(0|[1-9]\d{0,18})$/.test(t.numerator) && /^[1-9]\d{0,18}$/.test(t.denominator);
 }
+function validTravelModifiers(input: unknown): boolean {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return false;
+  const keys = Object.keys(input);
+  const value = input as NonNullable<
+    NonNullable<WorldFreeMovementV2ResponseDto['plan']>['travelModifiers']
+  >;
+  return (
+    keys.length > 0 &&
+    keys.every((key) =>
+      ['custodyModes', 'wolvesGuideSourceEventId', 'additionalFoodPersons'].includes(key),
+    ) &&
+    (value.custodyModes === undefined ||
+      (Array.isArray(value.custodyModes) &&
+        value.custodyModes.length >= 1 &&
+        value.custodyModes.length <= 8 &&
+        value.custodyModes.every((mode) => mode === 'ON_FOOT' || mode === 'STRETCHER'))) &&
+    (value.wolvesGuideSourceEventId === undefined ||
+      (typeof value.wolvesGuideSourceEventId === 'string' &&
+        value.wolvesGuideSourceEventId.length >= 1 &&
+        value.wolvesGuideSourceEventId.length <= 128)) &&
+    (value.additionalFoodPersons === undefined ||
+      (Number.isSafeInteger(value.additionalFoodPersons) &&
+        value.additionalFoodPersons >= 1 &&
+        value.additionalFoodPersons <= 8))
+  );
+}
+
 export function readContinuousMovement(value: unknown): WorldFreeMovementV2ResponseDto | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const v = value as WorldFreeMovementV2ResponseDto;
@@ -34,15 +61,19 @@ export function readContinuousMovement(value: unknown): WorldFreeMovementV2Respo
   if ((v.mode === 'MOVING') !== (v.plan !== null)) return undefined;
   if (v.plan) {
     const p = v.plan;
+    const polygon = p.navigationVersion === 'polygon-v1';
+    const polygonMap = ['seroe-porechye-continuous-v5', 'porechye-atlas-lab-v1'].includes(
+      p.mapEdition,
+    );
     if (
-      (p.planVersion !== 2 && p.planVersion !== 3) ||
-      (p.planVersion === 3 &&
-        (p.navigationVersion !== 'polygon-v1' ||
-          !['seroe-porechye-continuous-v5', 'porechye-atlas-lab-v1'].includes(p.mapEdition))) ||
-      (p.planVersion === 2 &&
-        (p.navigationVersion !== undefined ||
-          p.mapEdition === 'seroe-porechye-continuous-v5' ||
-          p.mapEdition === 'porechye-atlas-lab-v1')) ||
+      (p.planVersion !== 2 && p.planVersion !== 3 && p.planVersion !== 4) ||
+      (p.navigationVersion !== undefined && !polygon) ||
+      (p.planVersion === 2 && polygon) ||
+      (p.planVersion === 3 && !polygon) ||
+      polygon !== polygonMap ||
+      (p.planVersion === 4
+        ? !validTravelModifiers(p.travelModifiers)
+        : p.travelModifiers !== undefined) ||
       ![
         'seroe-porechye-continuous-v1',
         'seroe-porechye-continuous-v2',
@@ -86,7 +117,7 @@ export function readContinuousMovement(value: unknown): WorldFreeMovementV2Respo
         BigInt(span.endOffsetUs) <= BigInt(end)
       )
         return undefined;
-      if (p.planVersion === 3) {
+      if (polygon) {
         const g = span.geometry;
         const fraction = (t: { numerator: string; denominator: string } | undefined) => {
           if (!t || !fractionDigits(t)) return false;
