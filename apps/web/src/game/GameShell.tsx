@@ -451,7 +451,9 @@ export function GameShell(props: {
                       ? 'Прибываем…'
                       : `Отряд движется. Осталось ${Math.max(0, Math.ceil((Number(movement.current.plan?.arrivesAtMs ?? 0) - (movement.clock.current.serverMs + performance.now() - movement.clock.current.receivedAt)) / 1000))} с.`
                     : movement.current?.mode === 'STATIONARY_SITE'
-                      ? 'Отряд в поселении.'
+                      ? currentSite
+                        ? `Вы здесь — ${currentSite.name}.`
+                        : 'Отряд в поселении.'
                       : movement.current
                         ? 'Отряд остановился в местности.'
                         : 'Сверяем положение отряда…'}
@@ -486,6 +488,11 @@ export function GameShell(props: {
                   <p className="travel-error" role="alert">
                     {movement.message}
                   </p>
+                )}
+                {currentSite && (
+                  <button type="button" className="action" onClick={() => setTab('place')}>
+                    {currentSite.kind === 'LANDMARK' ? 'Осмотреть место' : 'Поручения и услуги'}
+                  </button>
                 )}
                 <p className="state-note">
                   Нажмите правой кнопкой по земле или поселению. Новый приказ меняет цель из
