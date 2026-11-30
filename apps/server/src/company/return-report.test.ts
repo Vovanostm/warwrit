@@ -507,11 +507,25 @@ describe('company return report facts', () => {
         outcome: 'WOLVES_PACK_KILLED',
         atTick: '1000',
       },
+      {
+        instanceId: 'ci.m1.whose-wolves.01',
+        outcome: 'WOLVES_RAID',
+        atTick: '8000',
+      },
+    ]);
+    expect(projectWhoseWolvesReturnOutcome(state, 'company-a', '8001', '8001')).toEqual([
+      {
+        instanceId: 'ci.m1.whose-wolves.01',
+        outcome: 'WOLVES_RAID',
+        atTick: '8000',
+      },
     ]);
     const matured = {
       ...state,
       outcome: { ...state.outcome!, raidAtTick: '8000' },
     };
+    expect(projectWhoseWolvesReturnOutcome(matured, 'company-b', '1000', '8000')).toEqual([]);
+    expect(projectWhoseWolvesReturnOutcome(matured, 'company-a', '7999', '7999')).toEqual([]);
     expect(projectWhoseWolvesReturnOutcome(matured, 'company-a', '1000', '8000')).toEqual([
       {
         instanceId: 'ci.m1.whose-wolves.01',

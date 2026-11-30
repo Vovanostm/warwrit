@@ -278,3 +278,26 @@ crowns, 15 rations and three company members. The other ending was
 `NOT_RUN` in the browser. A map click after leaving the house produced no
 movement request during the 12-second observation. The same company
 continued both legs through journal travel, using 300 QA travel ticks in all.
+
+### Чьи волки — delayed raid in the return report
+
+After the company kills the pack, open and acknowledge the return report
+without opening the hunt board. Once the company's lifecycle, food and
+finances have settled through the due tick, the report should show the
+raid on Тихая Гать exactly once. A report opened before settlement can
+be acknowledged and followed by a later report. A reload presents any
+already offered report unchanged. Only the company that resolved the
+hunt sees the consequence. Existing reports that already recorded the
+raid stay acknowledged.
+
+The report uses the hunt's existing maturity rule at its own settled tick.
+It keeps an offered report fixed through acknowledgment. A legacy cursor
+that advanced past the raid without recording the raid phase presents it
+at its original tick once. A new cursor baselines already settled phases.
+
+PostgreSQL 16 verified the report-first path and legacy cursor recovery.
+Repeated report reads retained the same offer, and acknowledging it
+suppressed duplicates. Opening the hunt afterward saved the raid and
+advanced both hunt revisions once. The settled-horizon and company
+visibility tests covered future and foreign outcomes. Browser acceptance
+and full CI were NOT_RUN in this worktree.
