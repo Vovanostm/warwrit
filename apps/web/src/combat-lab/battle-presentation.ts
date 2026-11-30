@@ -1,4 +1,9 @@
-import type { CombatLabView, EncounterEventLogDto, EncounterMotionCueDto } from '@warwrit/protocol';
+import type {
+  CombatLabBattleConfig,
+  CombatLabView,
+  EncounterEventLogDto,
+  EncounterMotionCueDto,
+} from '@warwrit/protocol';
 import type { FighterSkin } from './fighter-loadouts.js';
 
 type CombatLabUnit = CombatLabView['units'][number];
@@ -60,6 +65,8 @@ export type BattlePresentationView = Omit<
   readonly outcomeNote?: string;
   readonly returnToHunt?: boolean;
   readonly sceneEnvironment?: 'old-mill' | 'open-field';
+  readonly fieldLocation?: NonNullable<CombatLabBattleConfig['map']['recipe']>['location'];
+  readonly fieldExits?: NonNullable<CombatLabBattleConfig['map']['exits']>;
   readonly frameAllUnits?: boolean;
   readonly controlledSideId: string;
   readonly viewerSideKnown?: boolean;
@@ -98,11 +105,15 @@ export function isBattlePresentationView(
 }
 
 export function fromCombatLabView(view: CombatLabView): BattlePresentationView {
+  const fieldLocation = view.battle?.map.recipe?.location;
+  const fieldExits = view.battle?.map.exits;
   return {
     ...view,
     sceneKey: `${view.sessionId}:${view.battleId}`,
     label: view.map.name ?? view.battle?.map.name ?? 'Бой',
-    sceneEnvironment: 'old-mill',
+    sceneEnvironment: fieldLocation ? 'open-field' : 'old-mill',
+    ...(fieldLocation && { fieldLocation }),
+    ...(fieldExits && { fieldExits }),
     sourceNote: '15 × 11 гексов · без сохранения кампании',
     controlledUnitIds: view.units
       .filter((unit) => unit.sideId === view.controlledSideId)

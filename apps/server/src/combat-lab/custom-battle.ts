@@ -1,4 +1,5 @@
 import * as combat from '@warwrit/game-core';
+import { isCombatLabExits, isCombatLabFieldRecipe, isCombatLabObstacle } from '@warwrit/protocol';
 import type { CombatLabBattleConfig, CombatLabCatalog } from '@warwrit/protocol';
 
 // Provisional lab equipment/stat presets. These are not bestiary abilities or campaign balance.
@@ -183,7 +184,16 @@ function validateBattleTiles(tiles: readonly unknown[]): Set<string> | null {
   for (const tile of tiles) {
     if (
       !object(tile) ||
-      !keys(tile, ['q', 'r', 'height', 'terrain', 'blocked']) ||
+      !keys(tile, [
+        'q',
+        'r',
+        'height',
+        'terrain',
+        'blocked',
+        ...(Object.hasOwn(tile, 'object') ? ['object'] : []),
+      ]) ||
+      (Object.hasOwn(tile, 'object') &&
+        (tile['blocked'] !== true || !isCombatLabObstacle(tile['object']))) ||
       !coordinate(tile['q'], tile['r']) ||
       ![0, 1, 2].includes(tile['height'] as number) ||
       !['plain', 'mud', 'fire'].includes(tile['terrain'] as string) ||
@@ -235,7 +245,7 @@ function validateBattleUnits(units: readonly unknown[], blocked: ReadonlySet<str
 }
 
 function isBattleEnvelope(value: unknown): value is Record<string, unknown> & {
-  map: { name: string; tiles: unknown[] };
+  map: { name: string; tiles: unknown[]; recipe?: unknown; exits?: unknown };
   units: unknown[];
 } {
   if (
@@ -247,7 +257,14 @@ function isBattleEnvelope(value: unknown): value is Record<string, unknown> & {
     (value['seed'] as number) < 0 ||
     (value['seed'] as number) > 0xffffffff ||
     !object(value['map']) ||
-    !keys(value['map'], ['name', 'tiles']) ||
+    !keys(value['map'], [
+      'name',
+      'tiles',
+      ...(Object.hasOwn(value['map'], 'recipe') ? ['recipe'] : []),
+      ...(Object.hasOwn(value['map'], 'exits') ? ['exits'] : []),
+    ]) ||
+    (Object.hasOwn(value['map'], 'recipe') && !isCombatLabFieldRecipe(value['map']['recipe'])) ||
+    (Object.hasOwn(value['map'], 'exits') && !isCombatLabExits(value['map']['exits'])) ||
     !text(value['map']['name']) ||
     !Array.isArray(value['map']['tiles']) ||
     value['map']['tiles'].length !== 165 ||
@@ -264,6 +281,10 @@ export function isCustomBattle(value: unknown): value is CombatLabBattleConfig {
   if (!isBattleEnvelope(value)) return false;
   const blocked = validateBattleTiles(value['map']['tiles']);
   if (blocked === null) return false;
+  const exits = isCombatLabExits(value.map.exits)
+    ? [...value.map.exits.human.hexes, ...value.map.exits.opponent.hexes]
+    : [];
+  if (exits.some(({ q, r }) => blocked.has(`${q},${r}`))) return false;
   if (
     ![0, 14].every((q) =>
       Array.from({ length: 11 }, (_, r) => `${q},${r}`).some((key) => !blocked.has(key)),
@@ -284,7 +305,10 @@ export function isCustomBattle(value: unknown): value is CombatLabBattleConfig {
           (tile) => tile.blocked,
         ),
       },
-      (value['units'] as CombatLabBattleConfig['units']).map((unit) => unit.position),
+      [
+        ...(value['units'] as CombatLabBattleConfig['units']).map((unit) => unit.position),
+        ...exits,
+      ],
     )
   );
 }
@@ -313,15 +337,15 @@ export function createCustomBattleFixture(id: string, config: CombatLabBattleCon
     sides: [
       {
         id: combat.sideId('human'),
-        retreatHexes: tiles
-          .filter((tile) => tile.q === 0 && !tile.blocked)
-          .map(({ q, r }) => combat.hex(q, r)),
+        retreatHexes: (
+          input.map.exits?.human.hexes ?? tiles.filter((tile) => tile.q === 0 && !tile.blocked)
+        ).map(({ q, r }) => combat.hex(q, r)),
       },
       {
         id: combat.sideId('opponent'),
-        retreatHexes: tiles
-          .filter((tile) => tile.q === 14 && !tile.blocked)
-          .map(({ q, r }) => combat.hex(q, r)),
+        retreatHexes: (
+          input.map.exits?.opponent.hexes ?? tiles.filter((tile) => tile.q === 14 && !tile.blocked)
+        ).map(({ q, r }) => combat.hex(q, r)),
       },
     ],
     units: input.units.map((unit) => {

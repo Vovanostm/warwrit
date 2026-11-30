@@ -65,6 +65,12 @@ requests.
 
 - 2026-11-28, `codex/hunt-trophy-handoff` — Changed: hunt results lead to the named trophy and the issuer. The recipient sees the confirmed payment and updated treasury. [Campaign hunt and payment](docs/engineering/WLC_08_ACCEPTANCE.md#from-a-won-hunt-to-payment). PUBLISHED.
 
+- 2026-11-29 — Added: the battlefield atlas downloads filtered map JSON and matching WebP illustrations in one ZIP, with optional height overlays and cancellable progress. [Export and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#export-the-filtered-maps-with-illustrations). PUBLISHED (PR444).
+
+- 2026-11-29, `codex/battlefield-atlas-editor` — Added: atlas previews show both companies’ routes to their gates and mark isolated fighters. Generated obstacles preserve connected ground. [Retreat routes and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#routes-to-retreat-gates). PUBLISHED (PR444).
+
+- 2026-11-28, `codex/battlefield-atlas-editor` — Added: the protected map editor and Combat Lab share an illustrated atlas of 240 fields in 12 places, with named retreat gates, seeded generation and PNG, JSON and filtered ZIP export. [Atlas and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#illustrated-battlefield-atlas). PUBLISHED (PR444).
+
 - 2026-11-28, `codex/painted-campaign-motion` — Fixed: the campaign battle log shows confirmed attacks, damage and losses during battle and at the result screen. Long lists show a scrollbar and accept keyboard navigation. [Battle log and checks](docs/wiki/battlefield-test-maps.md#журнал-боя-в-кампании). PUBLISHED (PR441).
 
 - 2026-11-28, `codex/painted-campaign-motion` — Added: the ochre swordsman winds up, lunges and ducks behind his shield during campaign combat. [Drawn poses and checks](docs/wiki/battlefield-test-maps.md#рисованный-выпад-и-уклонение-мечника). PUBLISHED (PR441).

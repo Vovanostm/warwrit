@@ -33,6 +33,44 @@ are not current editable rules. Scene metadata stays in the existing battle map.
 
 ## Persistence and delivery
 
+### Illustrated battlefield atlas
+
+In Battle Map, open «Атлас полей» to search the 240 existing fields by name, number, location, relief or retreat gate. Preview a candidate or set a location, relief and seed for a new field. «Применить к черновику» explicitly replaces the map and keeps the placed fighters. The author can cancel a preview and keep working on the existing draft. The draft then uses the existing save, validation, preview and export commands. The same picker in Combat Lab applies a field to its scenario draft before Start.
+
+The stored field includes heights, obstacles and gates for both sides. Generated objects avoid deployment cells and gates. Older maps keep their existing retreat rules. The preview can show elevations and exports PNG or map JSON. The atlas also exports the filtered collection as a ZIP of editable map JSONs. A saved sandbox names its active map on Start. In battle, the location art, obstacles and two labeled gates appear with the shared painted battle HUD.
+
+Chrome at 1280 × 720 on the isolated local OIDC/PostgreSQL stand verified search by «Мостки перевозчика», applying field 121, saving, reloading, validating and opening its live preview. The filtered ZIP contained 15 distinct Tikhaya Gat maps, and field 121 matched its individual JSON export. Its PNG measured 1672 × 941. The unfiltered ZIP contained all 240 numbered maps in 12 locations. Field 129 imported from that JSON format and the author could undo the import.
+
+In Combat Lab, an out-of-range seed was refused, seed 731 opened as a candidate, and Start continued to name the saved map until the candidate was applied and saved. Validate and Start opened 731. After reload the server returned that seed and only the two cells of each named gate. A command test covered retreat at the gate, rejection on the adjacent open edge and rejection of a blocked gate. The 58 focused tests, client and server type checks, and scoped ESLint passed.
+
+The ordinary-player critic found that creation was hard to discover below the gallery and that early battle images made fighters and gate ownership hard to distinguish. «Создать поле» now appears with the filters. Gates name their companies and the ink fighters have side-colored outlines on atlas maps. All 240 catalogue recipes are checked for distinct elevation layouts and deterministic results. Visual checks covered Tikhaya Gat. Full visual acceptance for the 12 locations is NOT_RUN.
+
+#### Routes to retreat gates
+
+Open the atlas in Battle Map or Combat Lab and select a field. The preview lists both named gates with their sides. «Пути к выходам» draws the shortest paths by hex count from the draft's placed fighters to their own gates, around terrain obstacles and fire. The legend counts how many fighters on each side have a route. Mud and climbs still affect the cost of a move in battle. Position and movement of other fighters are left to the actual battle.
+
+Use «Показать черновик» to check a saved or edited field as it currently stands, or return to the candidate to apply it. Both previews use existing deployment positions. If a side has no fighters, place them in the draft before checking its routes. If an edit cuts off a fighter, a cross on the illustration and the coordinates in the legend identify the starting cell. Older maps without named gates keep their existing rules. Route display does not save or change the draft. PNG can include the visible routes. JSON stores the field and gate cells.
+
+In Chrome at 1280 × 720, field 121 showed routes for 6 of 6 fighters on each side in Battle Map and Combat Lab. Painting six obstacles around (2,2) in Battle Map reduced the draft count to 5 of 6 on that side and marked the isolated cell. The opponent and untouched candidate kept 6 of 6 routes. PNG and JSON exports succeeded. The ordinary-player critic found the count easy to compare and asked for a direct marker on the illustration.
+
+The generator now retries obstacle placement when a candidate cuts off ground. A focused regression reserves all cells except the six around (2,2) at the sheepfold and confirms it leaves an opening. All 240 numbered maps matched their preceding versions with the default deployment. Fifteen focused tests, web types and scoped ESLint passed. Subjective visual acceptance across all locations remains NOT_RUN.
+
+#### Export the filtered maps with illustrations
+
+In either editor, open «Атлас полей», set filters, and download a ZIP with maps or with maps and illustrations. The collection covers every match at the time the author starts the export, including matches on other pages. Every numbered JSON in the illustrated ZIP has a WebP with the same number. The export keeps the same map schema as the individual download. In the illustrated ZIP, the author can include a layer with heights and cells. The image shows terrain, objects and gates. Routes from the currently placed fighters remain available in the individual PNG. The batch images use 960 × 540 pixels, and the individual PNG keeps its full size.
+
+The editor shows how many maps have been prepared. The author can cancel a running export or close the atlas. A failed export shows a message and can be retried with the same filters. No partial ZIP is downloaded. Export and cancellation leave the saved map and draft as they were. If no maps match, both export buttons are unavailable.
+
+The browser uses the existing map generator and canvas painter with one canvas for the whole batch. Each generated map is the source of both files. JSON uses the existing ZIP compression and WebP is stored as encoded. Direct verification covers a filtered location, a collection of at least 100 maps, both image layer choices, cancellation, retry and import of an exported map in Battle Map.
+
+Chrome at 1280 × 720 exported 15 matched fields from Tikhaya Gat across three pages. The progress meter kept the total at 15. The JSON-only archive and the outlined-height archive contained identical map data. A stopped export and an injected canvas encoding failure produced no ZIP. Closing the atlas ended an active export. Retrying after the encoding failure succeeded. Changing the filter during the next export kept the original 240-map selection and left the draft and selected field intact.
+
+The full Chrome download took 11.6 seconds and measured 34.9 MB on the local stand. All 240 numbered pairs covered the 12 locations. All images decoded as WebP at 960 × 540, and all map files retained the 165 tiles, elevations, props and both exits. Field 121 matched the standalone JSON and the standalone PNG's composition. Import, save, validation and reload preserved the exact map. Combat Lab exported the same 121 pair. The ordinary-player critic understood which action to use, which files to expect and how to include heights or cancel.
+
+Web types, scoped ESLint and formatting passed. The generator and editor-import tests passed (12 tests). Visual acceptance for every location and performance on other devices are NOT_RUN. Published in [PR #444](https://github.com/Vovanostm/warwrit/pull/444).
+
+Published as [PR #444](https://github.com/Vovanostm/warwrit/pull/444) on the campaign motion branch. The campaign and both editors share the painted battle HUD restored in [PR #440](https://github.com/Vovanostm/warwrit/pull/440).
+
 Extend the existing protected Playground scope, not its combat scenario schema.
 Dedicated `playground.map_documents` and `map_receipts` persist authoring work;
 no canonical world tables are writable. Migration 0023 avoids WLC-06's in-flight 0022. Commands serialize revision changes and exact receipts atomically.

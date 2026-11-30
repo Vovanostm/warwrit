@@ -1,6 +1,8 @@
+import { useMemo } from 'react';
 import type { PlaygroundBootstrap, PlaygroundScenario } from '@warwrit/protocol';
 import { validateMapDraft } from '../combat-lab/editor-model.js';
 import { BattleEditor } from '../combat-lab/BattleEditor.js';
+import { BattlefieldAtlas } from '../combat-lab/BattlefieldAtlas.js';
 import { fighterWeapons, isLoadoutFighter } from '../combat-lab/fighter-loadouts.js';
 
 type Weapon = PlaygroundScenario['equipment'][number]['weaponId'];
@@ -67,6 +69,10 @@ export function SandboxSetup({
   readonly disabled: boolean;
   readonly onChange: (scenario: PlaygroundScenario) => void;
 }) {
+  const reserved = useMemo(
+    () => scenario.initial.units.map((unit) => unit.position),
+    [scenario.initial.units],
+  );
   const changeInitial: Parameters<typeof BattleEditor>[0]['onChange'] = (initial) =>
     onChange({
       ...scenario,
@@ -103,6 +109,13 @@ export function SandboxSetup({
         Правила: {scenario.rulesetId}. AI: текущий tactical chooser. День/ночь меняют только
         отображение. Навыки и особые силы, не сопоставленные с кампанией, недоступны.
       </p>
+      <BattlefieldAtlas
+        map={scenario.initial.map}
+        reserved={reserved}
+        units={scenario.initial.units}
+        disabled={disabled}
+        onApply={(map) => changeInitial({ ...scenario.initial, map })}
+      />
       <BattleEditor
         catalog={bootstrap.catalog}
         value={scenario.initial}
