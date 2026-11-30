@@ -205,6 +205,66 @@ it('draws a confirmed melee lunge close to the target and restores the original 
   expect(units.map(({ position }) => position.q)).toEqual([0, 1]);
 });
 
+it('keeps an extended thrust level and gives a heavy technique a raised windup', () => {
+  function attack(weaponId: 'spear' | 'great-weapon', skillId?: 'reach-thrust' | 'armor-pressure') {
+    const units = [{ ...actor, visualKind: 'human', weaponId } as const, target];
+    return planBattleMotion(
+      view(4, units),
+      view(5, units, [
+        {
+          kind: 'attack',
+          unitId: actor.id,
+          targetId: target.id,
+          hit: true,
+          ...(skillId && { skillId }),
+        },
+      ]),
+      foot,
+    )!;
+  }
+  const pose = (clip: ReturnType<typeof attack>, progress: number) =>
+    battleMotionFrame(clip, clip.duration * progress).poses.get(actor.id)!;
+
+  const thrust = attack('spear', 'reach-thrust');
+  const poke = attack('spear');
+  const heavy = attack('great-weapon', 'armor-pressure');
+  expect(pose(thrust, 0.57).fallback).toMatchObject({ lift: 0 });
+  expect(pose(thrust, 0.57).fallback!.lean).toBeGreaterThan(pose(poke, 0.54).fallback!.lean);
+  expect(pose(thrust, 0.57).foot.x).toBeGreaterThan(foot(actor.position).x);
+  expect(pose(heavy, 0.42).fallback!.lean).toBeCloseTo(-0.37);
+  expect(pose(heavy, 0.42).fallback!.lift).toBeCloseTo(0.12);
+  expect(pose(heavy, 0.62).fallback!.lean).toBeCloseTo(0.46);
+  expect(pose(heavy, 0.62).fallback!.lift).toBeCloseTo(0);
+  expect(battleMotionFrame(heavy, heavy.duration).poses.has(actor.id)).toBe(false);
+});
+
+it('alternates the stance foot for a confirmed human move and lands on the saved position', () => {
+  const human = { ...actor, visualKind: 'human' } as const;
+  const endpoint = { q: 1, r: 0 };
+  const clip = planBattleMotion(
+    view(4, [human, target]),
+    view(
+      5,
+      [{ ...human, position: endpoint }, target],
+      [{ kind: 'move', unitId: human.id, path: [human.position, endpoint] }],
+    ),
+    foot,
+  )!;
+  const first = battleMotionFrame(clip, clip.duration * 0.125).poses.get(human.id)!;
+  const second = battleMotionFrame(clip, clip.duration * 0.625).poses.get(human.id)!;
+
+  expect(first.drawing).toBe('stride-a');
+  expect(second.drawing).toBe('stride-b');
+  expect(first.fallback!.support).toBeGreaterThan(0);
+  expect(second.fallback!.support).toBeLessThan(0);
+  expect(first.fallback!.foot!.x).toBeLessThan(first.foot.x);
+  expect(second.fallback!.foot!.x).toBeGreaterThan(first.fallback!.foot!.x);
+  expect(battleMotionFrame(clip, clip.duration).poses.get(human.id)).toMatchObject({
+    foot: foot(endpoint),
+  });
+  expect(battleMotionFrame(clip, clip.duration).poses.get(human.id)?.fallback).toBeUndefined();
+});
+
 it('animates a public wolf walking, lunging and falling without advancing the saved cells', () => {
   const wolf = {
     id: 'wolf',

@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Changed: when a battle action lacks a dedicated drawing, the fighter's own stance shows the weapon or technique motion. [Motion and gallery checks](docs/wiki/battlefield-test-maps.md#движения-без-отдельных-рисунков). LOCAL.
+
 - 2026-11-30 — Added: restore guard service and deceased wage settlement to the
   ordinary company panel. [Company controls](docs/engineering/WLC_08_ACCEPTANCE.md#additional-company-controls). LOCAL.
 
