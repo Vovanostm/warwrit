@@ -88,7 +88,9 @@ export function CompanyCarePanel(props: {
           characterId: treatment.characterId,
           conditionId: treatment.conditionId,
           providerId: provider.characterId,
-          ...(payment === 'CHAPEL' ? { mode: payment } : { resourceItemId: material!.itemId }),
+          ...(payment === 'CHAPEL'
+            ? { mode: payment }
+            : { mode: payment, resourceItemId: material!.itemId }),
         },
       };
     }

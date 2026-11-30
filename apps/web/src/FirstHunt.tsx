@@ -801,7 +801,7 @@ export function firstHuntGuidance(
     case 'OFFERED':
       return currentSiteId === issuer
         ? 'Условия показаны до принятия; примите контракт у заказчика, когда будете готовы.'
-        : 'Встретьтесь с заказчиком, чтобы взять поручение.';
+        : `Чтобы принять предложение, вернитесь к заказчику в ${locationLabel(issuer)}.`;
     case 'ACTIVE':
       return activeHuntGuidance(contract, currentSiteId);
     case 'ENCOUNTER_ACTIVE':

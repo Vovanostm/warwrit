@@ -45,6 +45,17 @@ The painted atlas, scout journey, equipment, training, recovery and battle
 presentation on the release branch are the integration base. Full art delivery
 has its own scope.
 
+The local candidate applies migrations 0026–0032 as authored. It includes the
+painted editor, the saved hunt recovery controls, and the V6 campaign bridge.
+It preserves the explicit unpaid rescue action and the issuer location hint.
+Material care keeps exact retries for both supported request forms. The story
+displays the established speaker and dialogue while the portrait art is
+handled by its own delivery.
+
+Server and web typechecks pass. The combined unit run found five source
+reconciliation issues, and all 64 cases in the five affected files passed
+after correction. The disposable database run and native quest check are pending.
+
 ## Current state (checked 2026-11-09)
 
 Eight contracts exist (m1-spec §9) and one approved story mission

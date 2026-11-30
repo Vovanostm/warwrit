@@ -544,8 +544,11 @@ describe('departure food preparation', () => {
   it('charges actual company food demand for custody guests', () => {
     const state = readCompanyCombatAggregateState(withoutFoodStock(departureState()));
     const toTick = (BigInt(state.economy.lifecycle.campaignTick) + 1000n).toString();
-    const baseline = prepareStationaryFoodFacts(state, toTick, 'guest-food-baseline');
+    const baseline = prepareStationaryFoodFacts(state, toTick, 'guest-food-baseline', {
+      allowShortfall: true,
+    });
     const withGuest = prepareStationaryFoodFacts(state, toTick, 'guest-food-extra', {
+      allowShortfall: true,
       additionalFoodPersons: 1,
     });
     expect(baseline.kind).toBe('PREPARED');

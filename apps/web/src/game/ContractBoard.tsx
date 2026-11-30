@@ -434,14 +434,15 @@ function ContractStepAction(
         disabled={props.busy}
         onClick={() => props.onCommand('STEP', step.stepId)}
       >
-        {authoredAction ??
-          (step.completes
-            ? contract.yourRole === 'NONE' &&
-              contract.template === 'RESCUE' &&
-              step.action === 'DELIVER'
-              ? 'Отвести человека заказчику без выплаты'
-              : ((alternativeEnding ? actionText : undefined) ?? 'Передать результат заказчику')
-            : (actionText ?? 'Продолжить'))}
+        {step.completes &&
+        contract.yourRole === 'NONE' &&
+        contract.template === 'RESCUE' &&
+        step.action === 'DELIVER'
+          ? 'Отвести человека заказчику без выплаты'
+          : (authoredAction ??
+            (step.completes
+              ? ((alternativeEnding ? actionText : undefined) ?? 'Передать результат заказчику')
+              : (actionText ?? 'Продолжить')))}
       </button>
     );
   if (venue && step.location.siteId === props.currentSiteId)
