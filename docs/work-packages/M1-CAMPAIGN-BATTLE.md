@@ -395,3 +395,26 @@ founders against one retained raider; the 36-figure three-side exercise remains
 separate diagnostic/editor evidence. Ordinary loot pickup/sale is complete under
 T022. MULTI-8 and full N10 measurement/acceptance remain open. Whole-route 60-FPS
 compliance and human tactical acceptance remain NOT_MEASURED/NOT_RUN.
+
+## Equip retained hostile loot — 2026-11-30
+
+After an ordinary battle, return to locally accessible hostile gear and pick
+up an item. To keep it, move it to a fighter and equip it in the company
+panel. The same item should occupy the chosen slot after reload. A spare
+can instead be sold at the Каменный Брод market, transferring ownership for
+the quoted price. If the equip response is lost, retry the saved request.
+The ordinary command checks and receipt govern the outcome.
+
+The simplest check is to equip an owned hostile weapon from a normal battle,
+reload, and check the fighter and the weapon’s slot in the company panel.
+
+The company panel now validates the EquipItem item ID against the company
+entity range for both initial storage and reload. The mounted action test
+retries the exact saved body with a 199-character hostile item ID. Five
+focused files passed all 16 tests. Web typecheck, scoped lint and formatting,
+and the game-core, protocol and testkit builds passed.
+
+[Earlier native evidence](https://github.com/Vovanostm/warwrit/blob/aef96bbc28ecb80afd0f882f92a5fd088f19a140/docs/work-packages/M1-LOOT-SALE.md#native-loot-equipment-and-sale-completion--2026-11-16)
+records picking up the heavy raider’s weapon, transferring and equipping it
+on Rell, and selling a spare coat for five crowns. A fresh native run on
+this branch was NOT_RUN.

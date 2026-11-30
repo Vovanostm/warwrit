@@ -41,6 +41,18 @@ function response(status: number, value: unknown): Response {
 }
 
 describe('company roster command attempts', () => {
+  it('rejects invalid equipment item IDs at the persistence boundary', () => {
+    for (const itemId of ['x'.repeat(257), 'bad\u0000item', ' padded ']) {
+      expect(() =>
+        createCompanyRosterAttempt(scope, {
+          ...request,
+          type: 'EquipItem',
+          payload: { characterId: 'fighter', itemId, slotId: 'MAIN_HAND' },
+        }),
+      ).toThrow('Invalid company roster request');
+    }
+  });
+
   it('retries a lost guard-service acceptance with the exact saved cohort and quote', async () => {
     const storage = new MemoryStorage();
     const request = {
