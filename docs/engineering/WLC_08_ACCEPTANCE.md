@@ -107,6 +107,16 @@ were NOT_RUN. The browser, app processes and disposable PostgreSQL were stopped.
 
 ### Integrated source and checks
 
+The receipt quest restored its ordinary meeting points and paid 60 crowns
+once in the native run. The atlas now refreshes surroundings after a tile
+revision expires. The two mounted files passed 22 checks on the assembled
+source `7fb8f3b2`; the dedicated tile tests exercised deliberate HTTP 409
+responses. The earlier intermittent native cartography warning has no
+confirmed HTTP cause. Native verification of the tile recovery was NOT_RUN
+for this batch.
+[Quest journey](../work-packages/M1-QUESTS.md#чужая-расписка--local-meetings) ·
+[Atlas tile checks](../work-packages/M1-FREE-MOVEMENT.md#refresh-the-atlas-during-travel--2026-11-30)
+
 The assembled guard and loot changes passed 13 focused web tests on
 `0de10e46`, covering the guard panel, persisted roster commands and company
 action retry.
@@ -354,6 +364,12 @@ The release worktree retains the market and recovery captures and
 `recovery-check.md` under `output/post-win/`. The one-company pilot stopped
 its browser, app processes and disposable database. API restart after this
 recovery is NOT_RUN.
+
+To reproduce locally, restore a disposable copy of
+`retry-win-state-4ddad291-private.dump` from the ignored
+`.claude/worktrees/playable-campaign-integration-20261130/output/playable-campaign-final-20261130/`
+pilot output and sign in through the original loopback Dex issuer with the
+matching documented fixture.
 
 #### Equipping kept battlefield gear — 2026-11-30
 

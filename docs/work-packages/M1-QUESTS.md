@@ -32,9 +32,10 @@ board carries «Зверь у мельницы», «Волчья тропа», �
 [approved IDs](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/M1-QUESTS.md#selected-twenty--owner-decision-2026-11-13)
 and [B4 definition](M1-STORY-MISSIONS.md#finite-data-model).
 
-At this revision, «Чужая расписка» (`ci.m1.two-receipts.01`) exists in
-source and has no ordinary acceptance venue. Its player journey is blocked
-at entry. The inventory counts authored definitions.
+At `39d11331`, «Чужая расписка» (`ci.m1.two-receipts.01`) existed in
+source and lacked an ordinary acceptance venue. The [meeting-point fix
+and native check](#чужая-расписка--local-meetings) below record how the
+release follow-up reopened that path.
 
 - **«Чьи волки».** Kill the pack for the bounty, followed by a delayed raid on
   Тихая Гать. Spare the pack and expose the herder's deal to forgo pay, receive
@@ -267,5 +268,13 @@ collector's building.
 The focused conversation, meeting-point and ordinary-contract tests passed
 46 checks. They covered the issuer entry point, the five action venues,
 the missing-evidence blocker, distinct report texts and the saved reward
-outcome. Browser acceptance is being checked separately. No server or data
-change is part of this slice.
+outcome. Web typecheck passed. No server or data change is part of this slice.
+
+The native run on `0498fc18` accepted through Тихон's house, used the bazaar
+and watchhouse, then returned to the house with three findings. All five quest
+commands returned HTTP 200. Both endings appeared. The player reported only
+to Тихон, collected 60 crowns once and reloaded the paid ending with 860
+crowns, 15 rations and three company members. The other ending was
+`NOT_RUN` in the browser. A map click after leaving the house produced no
+movement request during the 12-second observation. The same company
+continued both legs through journal travel, using 300 QA travel ticks in all.

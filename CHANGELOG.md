@@ -11,13 +11,13 @@ requests.
 
 - 2026-11-30 — Fixed: refresh surroundings when exploration supersedes map
   tile requests during travel. Current tile failures still show their warning.
-  [Free movement](docs/work-packages/M1-FREE-MOVEMENT.md#refresh-the-atlas-during-travel--2026-11-30). LOCAL.
+  [Free movement](docs/work-packages/M1-FREE-MOVEMENT.md#refresh-the-atlas-during-travel--2026-11-30). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Fixed: make «Чужая расписка» playable from Tikhon’s house through
-  the market clerk and watchhouse to either report. [Quest meetings](docs/work-packages/M1-QUESTS.md#чужая-расписка--local-meetings). LOCAL.
+  the market clerk and watchhouse to either report. [Quest meetings](docs/work-packages/M1-QUESTS.md#чужая-расписка--local-meetings). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Changed: record the draft release’s twenty quests and where
-  each moral choice was verified. [Quest inventory](docs/work-packages/M1-QUESTS.md#release-inventory-and-branch-evidence--2026-11-30). LOCAL.
+  each moral choice was verified. [Quest inventory](docs/work-packages/M1-QUESTS.md#release-inventory-and-branch-evidence--2026-11-30). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Fixed: explain that guard service still requires issuing
   reserved wages when payroll shows nothing overdue to allocate. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). PUBLISHED (draft PR455).
