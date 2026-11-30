@@ -10,14 +10,14 @@ requests.
 ## Unreleased
 
 - 2026-11-30 — Fixed: show whose overdue wages block guard service and allow
-  entry after payment and a fresh quote. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). LOCAL.
+  entry after payment and a fresh quote. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Fixed: equip kept hostile loot even when its item ID exceeds
   128 characters. An interrupted equip request can be retried from the company
-  panel. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#equip-retained-hostile-loot--2026-11-30). LOCAL.
+  panel. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#equip-retained-hostile-loot--2026-11-30). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Fixed: show Gordey’s guard service as remote while the company is
-  on the road and offer a quote after arrival at Kamenny Brod. [Guard service](docs/work-packages/WP-02.3.md#guard-service-status-away-from-kamenny-brod). LOCAL.
+  on the road and offer a quote after arrival at Kamenny Brod. [Guard service](docs/work-packages/WP-02.3.md#guard-service-status-away-from-kamenny-brod). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Added: the green-coat mercenary draws, fires, moves and reacts
   with twelve dedicated bow frames. [Animation gallery](docs/wiki/battlefield-test-maps.md#движения-наёмницы-w13-с-луком). PUBLISHED (draft PR455).

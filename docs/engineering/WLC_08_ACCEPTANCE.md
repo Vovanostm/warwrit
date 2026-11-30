@@ -48,7 +48,57 @@ the actual uncovered food interval inside the payment savepoint. Both
 service suites used migrated disposable databases that were dropped. Native
 company service and specialization checks on this assembled tip are NOT_RUN.
 
+#### Guard service status on the road — 2026-11-30
+
+Open Company while stopped away from Kamenny Brod. The guard status shows
+where to go and reads back any existing agreement. At Gordey's safe meeting
+place, reopen Company to see the current quote.
+
+The authenticated PostgreSQL test on `c95730b0` reproduced the original
+HTTP 503 on stationary terrain. The corrected remote read returned HTTP
+200 with `local: false` and no quote. The saved company root matched before
+and after the request. The same test continued to Kamenny Brod by ordinary
+continuous movement. The guard read settled the due arrival and returned
+a local quote. Wrong-company rejection, agreement readback, exact retry
+and overdue-wage refusal passed. The continuous-movement SQL suite,
+server typecheck, scoped lint and formatting also passed.
+
+In the native `c95730b0` run, the restored company walked to revealed terrain
+near Staraya Melnitsa. Company opened with the normal guard availability text
+and no visible service error. A stationary repeat captured HTTP 200 from
+the guard-service endpoint. An intermittent cartography alert appeared
+during the original trip, and the company still arrived.
+[Guard service status and checks](../work-packages/WP-02.3.md#guard-service-status-away-from-kamenny-brod)
+
+#### Paying overdue wages before joining the guard — 2026-11-30
+
+At Gordey's meeting place, Company names the members with overdue wages
+and directs the player to Payroll. Pay the overdue wages, then refresh the
+offer to join the guard. The blocker includes wages already reserved and
+still awaiting payment. An existing agreement still shows its current group
+and can be ended.
+
+Authenticated PostgreSQL on `d390325d` reproduced the old guard read's
+failure to name the wage blocker and checked an unpaid partial reservation.
+A direct entry attempt failed with the saved state intact. The ordinary
+Payroll `PayClaims` command paid the overdue wages, and a refreshed quote
+created a saved agreement. Active agreement and exact replay checks passed.
+The source verification passed 39 focused checks, typecheck, scoped lint
+and formatting, and stopped its disposable database.
+
+On the earlier native `c95730b0` run, Gordey's panel showed the same
+generic refusal on both attempts, and no agreement appeared. Payroll had
+reserved 80 crowns that were still awaiting issue. The trace did not
+retain a structured command rejection, so the second refusal's cause
+remains unverified. Native verification of the wage-specific panel and
+agreement entry on `d390325d` is NOT_RUN.
+[Overdue wage evidence](../work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service)
+
 ### Integrated source and checks
+
+The assembled guard and loot changes passed 13 focused web tests on
+`0de10e46`, covering the guard panel, persisted roster commands and company
+action retry.
 
 The joint room, client, hunt, HUD and motion check passed 94 tests on
 `accdd93a`.
@@ -293,6 +343,22 @@ The release worktree retains the market and recovery captures and
 `recovery-check.md` under `output/post-win/`. The one-company pilot stopped
 its browser, app processes and disposable database. API restart after this
 recovery is NOT_RUN.
+
+#### Equipping kept battlefield gear — 2026-11-30
+
+After an ordinary battle, pick up locally accessible hostile gear and
+transfer it to a fighter. Equip it from Company and check the slot after
+reload. A lost equip reply can be retried from the saved request. A spare
+item can be sold at the Kamenny Brod market.
+
+The fix in `3410f9e8` accepts canonical hostile item IDs in initial equip
+storage and reload. The mounted test persisted and decoded an equip
+request for a 199-character ID, then replayed the exact body. All 16
+focused tests across five files passed. The earlier native HUNT-03 journey
+on `aef96bbc` picked up a raider's weapon, equipped it on Rell and sold a
+spare coat for five crowns. A fresh native loot run on this release head
+is NOT_RUN.
+[Equip and sale evidence](../work-packages/M1-CAMPAIGN-BATTLE.md#equip-retained-hostile-loot--2026-11-30)
 
 ### Transport recovery and retreat
 
