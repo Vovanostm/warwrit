@@ -24,6 +24,28 @@ export function battleSideLabel(view: BattlePresentationView, sideId: string): s
   return sideId === view.controlledSideId ? 'Союзник' : 'Противник';
 }
 
+export function battlefieldGateLabels(view: BattlePresentationView) {
+  const { fieldExits, sides } = view;
+  if (!fieldExits) return [];
+  return (['human', 'opponent'] as const).map((flank) => {
+    const gate = fieldExits[flank];
+    const owners =
+      sides && sides.length > 2
+        ? sides
+            .filter((side) =>
+              side.retreatHexes?.some(({ q, r }) =>
+                gate.hexes.some((hex) => hex.q === q && hex.r === r),
+              ),
+            )
+            .map((side) => battleSideLabel(view, side.id))
+        : [flank === 'human' ? 'Левый отряд' : 'Правый отряд'];
+    return {
+      ...gate,
+      label: owners.length ? `${owners.join(' / ')} · ${gate.name}` : gate.name,
+    };
+  });
+}
+
 const eventLabels: Record<string, string> = {
   'battle.started': 'Бой начался',
   'round.started': 'Новый раунд',

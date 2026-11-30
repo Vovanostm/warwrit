@@ -379,8 +379,14 @@ function cardHeading(
   if (!actor) return unit ? `${battleSideLabel(view, unit.sideId)} · осмотр` : 'Осмотр бойца';
   if (view.status === 'resolved') return 'Бой завершён';
   if (unit === undefined) return 'Ожидается следующий ход';
-  if (unit.partyId && (view.sides?.length ?? 0) > 2)
-    return `${battleSideLabel(view, unit.sideId)} · ${unit.partyId}`;
+  if (unit.partyId && (view.sides?.length ?? 0) > 2) {
+    const side = battleSideLabel(view, unit.sideId);
+    const index =
+      view.parties
+        ?.filter((party) => party.sideId === unit.sideId)
+        .findIndex((party) => party.id === unit.partyId) ?? -1;
+    return index === -1 ? side : `${side} · Отряд ${index + 1}`;
+  }
   if (view.controlledUnitIds.includes(unit.id)) return 'Ваш ход';
   if (view.otherCompanyUnitIds) {
     if (unit.sideId !== view.controlledSideId) return 'Ход противника';

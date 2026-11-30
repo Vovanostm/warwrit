@@ -19,6 +19,7 @@ import {
 } from '@babylonjs/core';
 import type { CombatLabAction, CombatLabHex, CombatLabSkillId } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit as BattleUnit } from './battle-presentation.js';
+import { battlefieldGateLabels } from './battle-hud-format.js';
 import { battleSideColor } from './battle-side-color.js';
 import { acquireCanvasEngine, releaseCanvasEngine } from '../renderer/canvas-engine.js';
 import { mountThreeQuarterCamera } from '../renderer/three-quarter-camera.js';
@@ -493,26 +494,23 @@ export async function mountSpriteBattleScene(
   const groundYFor = (hex: CombatLabHex) =>
     (tileInfo.get(HEX_KEY(hex))?.height ?? 0) * BATTLE_LAYOUT.heightStep;
   const gates: ReturnType<typeof spriteFigureBounds>[] = [];
-  if (initialView.fieldExits) {
-    for (const [side, gate] of Object.entries(initialView.fieldExits)) {
-      const center = Vector3.Zero();
-      for (const { x, z } of gate.hexes.map(AXIAL_TO_WORLD)) {
-        center.x += x;
-        center.z += z;
-      }
-      center.scaleInPlace(1 / gate.hexes.length);
-      center.y = Math.max(...gate.hexes.map(groundYFor)) + 0.15;
-      const company = side === 'human' ? 'Левый отряд' : 'Правый отряд';
-      addLabel(scene, fixedLabels, `${company} · ${gate.name}`, center, 'gate');
-      const projected = project(center);
-      const { width, height } = labelStyles.gate;
-      gates.push({
-        minX: projected.x - width / 2,
-        maxX: projected.x + width / 2,
-        bottom: projected.z * Math.sin(CAMERA_ELEVATION) - height / 2,
-        top: projected.z * Math.sin(CAMERA_ELEVATION) + height / 2,
-      });
+  for (const gate of battlefieldGateLabels(initialView)) {
+    const center = Vector3.Zero();
+    for (const { x, z } of gate.hexes.map(AXIAL_TO_WORLD)) {
+      center.x += x;
+      center.z += z;
     }
+    center.scaleInPlace(1 / gate.hexes.length);
+    center.y = Math.max(...gate.hexes.map(groundYFor)) + 0.15;
+    addLabel(scene, fixedLabels, gate.label, center, 'gate');
+    const projected = project(center);
+    const { width, height } = labelStyles.gate;
+    gates.push({
+      minX: projected.x - width / 2,
+      maxX: projected.x + width / 2,
+      bottom: projected.z * Math.sin(CAMERA_ELEVATION) - height / 2,
+      top: projected.z * Math.sin(CAMERA_ELEVATION) + height / 2,
+    });
   }
   const fieldVitals = mountBattleFieldVitals(
     canvas,
