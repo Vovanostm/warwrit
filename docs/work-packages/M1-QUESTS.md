@@ -176,7 +176,28 @@ The quest uses the established custody, issuer and reward. A step can open a mov
 
 In Chrome at 1280 × 720, an ordinary starting company accepted the contract at the guardhouse and used the journal to attempt departure. The server refused the route through unknown terrain. The map kept Тихая Гать highlighted. The player critic could follow the rescue and identify the reward but needed a concrete action after the route refusal. The updated alert tells the player to right-click closer known ground and retry after stopping. A fresh starting company reproduced the refusal with the new message and the correct map marker.
 
-An isolated test company with its local exploration set to known reached Тихая Гать, found the scout, and returned via the journal to the guardhouse. After reloading, the journal showed the named wounded scout before handover and the completed rescue after it. Cash increased from 800 to 880 crowns and custody cleared. A complete journey through fog from an unmodified starting company and owner acceptance remain NOT_RUN. Fourteen focused tests passed before the movement wording update. Ten contract and game shell tests, the web typecheck, scoped ESLint and the Russian text checker passed for the closeout. [PR #446](https://github.com/Vovanostm/warwrit/pull/446).
+An isolated test company with its local exploration set to known reached Тихая Гать, found the scout, and returned via the journal to the guardhouse. After reloading, the journal showed the named wounded scout before handover and the completed rescue after it. Cash increased from 800 to 880 crowns and custody cleared. The earlier run left startup fog unverified. See the [fresh-company journey](#the-missing-scout-from-startup-fog--2026-11-30) below. Owner acceptance remains open. Fourteen focused tests passed before the movement wording update. Ten contract and game shell tests, the web typecheck, scoped ESLint and the Russian text checker passed for the closeout. [PR #446](https://github.com/Vovanostm/warwrit/pull/446).
+
+### The Missing Scout from startup fog — 2026-11-30
+
+The native pilot on `477950a1` started an ordinary three-member forest
+patrol with startup fog intact. The player accepted «Пропавший разведчик»
+from Гордей. The direct order to Тихая Гать was refused. In the continued
+run, a blocked shore click and a bridge click outside known terrain returned
+HTTP 422, with `TARGET_BLOCKED` and `MAP_INFORMATION_REQUIRED` respectively.
+The player scouted visible terrain from Каменный Брод across the bridge
+and reached Тихая Гать. QA controls advanced elapsed travel time.
+
+The company found the wounded Ивашка Рябой, returned to Гордей and completed
+the handover. Both quest commands returned HTTP 200. The treasury rose from
+800 to 880 crowns. Reload retained the paid rescue and cleared custody.
+A second reload returned HTTP 200 from all 14 recorded tile reads. Forced
+HTTP 409 tile expiry was NOT_RUN in the browser.
+
+The browser recorded session and movement HTTP 500s during a service
+interruption before the playtest handoff. The continued leg recorded no new
+HTTP 5xx. The pilot closed Chrome and its QA tab and stopped its app
+listeners and disposable PostgreSQL. Shared Dex stayed running.
 
 ## Selected twenty — owner decision 2026-11-13
 

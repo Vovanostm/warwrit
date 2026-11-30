@@ -9,9 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-11-30 — Changed: verify the missing scout rescue from startup fog
+  through the saved handover and 80-crown payment.
+  [Scout playthrough](docs/work-packages/M1-QUESTS.md#the-missing-scout-from-startup-fog--2026-11-30). PUBLISHED (draft PR455).
+
 - 2026-11-30 — Fixed: show campaign command status and retry in the painted
   inspection panel, keeping the field and retreat controls clear.
-  [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#command-feedback-in-the-painted-battle-hud). LOCAL.
+  [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#command-feedback-in-the-painted-battle-hud). PUBLISHED (draft PR455).
 
 - 2026-11-30 — Added: start ordinary local play from a fresh checkout with
   isolated ports, PostgreSQL and Dex. The protected map generator opens for

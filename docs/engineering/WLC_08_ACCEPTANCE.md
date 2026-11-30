@@ -309,6 +309,18 @@ retains the summaries and screenshots in
 processes were stopped.
 [Hunt journal lock order](../work-packages/M1-QUESTS.md#hunt-journal-refresh-during-sidor-acceptance)
 
+### The Missing Scout from startup fog — 2026-11-30
+
+The native pilot on `477950a1` used an ordinary fresh forest patrol with
+three members. It scouted visible terrain from Каменный Брод to Тихая Гать,
+found Ивашка and returned him to Гордей. Reload kept the paid rescue,
+cleared custody and 880 crowns after the 80-crown payment. A second reload
+returned HTTP 200 for all 14 recorded tile requests. The pilot used QA
+controls for elapsed travel time. The browser recorded session and movement
+HTTP 500s before the handoff and no new HTTP 5xx on the continued leg.
+Forced stale-tile recovery was NOT_RUN in the browser.
+[Scout journey and evidence](../work-packages/M1-QUESTS.md#the-missing-scout-from-startup-fog--2026-11-30)
+
 ### Native hunt outcomes
 
 - On `4f83158b`, the company accepted «Чьи волки» and scouted toward
