@@ -233,6 +233,29 @@ the company to the world at 800 crowns with Mora, Rell and Дозор dead and
 new orders closed. The driver trace stops short of verifying a native
 owner withdrawal after Join.
 
+#### Selecting a retreat cell — 2026-11-30
+
+On an owned turn, select a reachable retreat cell from Battle Orders or the
+field to see its quoted action and stamina costs. Choose Move to spend
+those resources. Select Retreat after the fighter reaches an authorized
+exit. The dock keeps unreachable exits visible and restores orders for
+the same fighter when the current public revision and private grant match.
+
+Eight focused web tests and the web production build passed on `c0baa6c6`.
+In a separate native browser run at 1280 × 717 on that source, the player
+joined Wolf Trail once through the ordinary place board and received
+HTTP 200. The order dock let the player change the selected exit from
+`(-3, 0)` to `(-3, 1)`. The server accepted three Move and Retreat pairs
+at revisions 7–12. The battle resolved at revision 12 with all three
+company fighters withdrawn alive at 56 HP each. The retreat pilot worktree
+retains `result.json`, `first-confirmed-action.png` and `terminal.png` in
+`output/native-retreat/live/`.
+[Retreat controls and checks](../work-packages/M1-CAMPAIGN-BATTLE.md#pick-a-retreat-cell-from-battle-orders--2026-11-30)
+
+On the preceding `365310cc` draft head, the advisory PR scope check passed.
+Clean-checkout verification stopped in the repo-wide formatter on
+unchanged historical documentation.
+
 Full M1 owner acceptance remains open. Production capacity and enjoyment are
 NOT_MEASURED. [M1 acceptance history](https://github.com/Vovanostm/warwrit/blob/1dfa0c96abbdc2547c49d7396f94c0788474d415/docs/engineering/roadmap/m1-acceptance.md)
 
