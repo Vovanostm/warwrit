@@ -9,6 +9,8 @@ requests.
 
 ## Unreleased
 
+- 2026-12-01 — Removed: superseded art studies, renderer capture archives and the historical inventory export from the active checkout. [Cleanup record](docs/engineering/LEGACY_INVENTORY.md#local-project-cleanup--2026-12-01). LOCAL.
+
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
 - 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,

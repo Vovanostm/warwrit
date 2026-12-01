@@ -7,7 +7,7 @@ Coordinator/writer: `codex/wlc-01-legacy-audit`, isolated checkout
 The owner requested “review, merge” on2026-11-07. This authorizes this audit PR's
 merge only; resource deletion, successor implementation and deployment remain outside scope.
 [Inventory and proposed order](LEGACY_INVENTORY.md) own the detailed findings;
-[per-file registry](legacy-inventory.json) owns classifications and consumers.
+[per-file registry](https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/docs/engineering/legacy-inventory.json) owns classifications and consumers.
 No game behavior, configuration, dependency, resource or saved state is changed.
 
 ## Immutable source and live repository

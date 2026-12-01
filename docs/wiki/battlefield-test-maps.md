@@ -3860,10 +3860,10 @@ HUD. Документация проверена форматтером, лок�
 согласованы границы: фикс полного контура входит в PR157, этот UX выходит
 отдельным узким PR после его merge. Основной dirty checkout сохранён.
 
-Выбран [вариант A](../../assets/art/combat/live-queue-2026-10-16/draft-a-compact-strip.png):
+Выбран [вариант A](https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/assets/art/combat/live-queue-2026-10-16/draft-a-compact-strip.png):
 компактная верхняя лента, поле, нижние приказы и одна карточка действующего.
-[Вариант B](../../assets/art/combat/live-queue-2026-10-16/draft-b-consolidated.png)
-и [точные prompts/provenance](../../assets/art/combat/live-queue-2026-10-16/provenance.json)
+[Вариант B](https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/assets/art/combat/live-queue-2026-10-16/draft-b-consolidated.png)
+и [точные prompts/provenance](https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/assets/art/combat/live-queue-2026-10-16/provenance.json)
 сохранены как иллюстрации компоновки. Числа и набор кнопок на рисунках не
 канон; реализация сохраняет пять команд и реальные серверные цены.
 
