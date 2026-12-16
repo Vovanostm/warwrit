@@ -2,6 +2,9 @@
 
 **2026-12-16 · Two builds reviewed · Stage 1 open · Invitations on hold**
 
+[Next session handoff](../engineering/NEXT_SESSION_HANDOFF.md) includes the
+implementation prompt, Sol 6.2 assignments and recommended reasoning effort.
+
 Can a new player lead the same company through two contracts,
 explain what changed and want to come back
 tomorrow without a developer talking them through it?
@@ -89,6 +92,36 @@ included tasks, deferred rows and reasons, measured capacity and save policy.
 Keep the wider M1 obligations visible if the pilot tests a smaller scope.
 
 ## 1. Assemble one candidate
+
+### Local comparison checkpoint · 16 December
+
+Two Sol 6.2 readers checked the following at planning revision `2e5e57aa`.
+Reuse the findings while the references match. Compare each side from its
+own base with `git diff --name-status --no-renames`.
+
+| Delta                | Observed                                          | Integration decision                                                                                                                     |
+| -------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `0890cb63..ecd85e7b` | 1,005 candidate paths, 754 added and 251 modified | Compare the assembled campaign, including its ancestors.                                                                                 |
+| `0890cb63..7fe4f808` | 99 cleanup paths, 91 deleted and 8 modified       | Keep the deletions. Reconcile `CHANGELOG.md` and `docs/wiki/battlefield-test-maps.md`, the two overlapping paths.                        |
+| `7fe4f808..2e5e57aa` | Nine planning paths, three added and six modified | Preserve the beta docs, instructions and local guidance. Only the changelog overlaps the candidate here. Recheck later edits separately. |
+
+Using `HEAD..ecd85e7b` as a replacement patch would restore the 91 deletions
+and drop the three new beta documents at that checkpoint.
+
+The three #452-only commits in `git log --name-status ecd85e7b..4b4028c1`
+(`d0e3b856`, `e95e7a99`, `4b4028c1`) touch only WLC-08. The candidate's
+**Native hunt outcomes** already records Defense, defeat, the separate victory,
+payout and training. When reconciling that section, retain Rell's accepted
+`defend` and public `unit.defended` against three opponents. Keep the winning
+executable `03b929c3` distinct from checkout `4ddad291`. Scope older pending
+claims to their runs. The restart reused an authenticated session. A live
+retry during active combat remains open.
+
+**Next action.** Confirm the #451 base and current refs, compare #450 and #455
+by quest outcome, and check references to removed assets. These local findings
+do not establish a combined build, live PR status or an authorized merge.
+
+### Checklist
 
 - [ ] **1.1 Reconcile the branches.** Recheck ancestry and changes against local
       main. Use #455 as the starting point for comparison. Its stack is

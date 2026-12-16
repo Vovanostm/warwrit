@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Updated the [implementation handoff](docs/engineering/NEXT_SESSION_HANDOFF.md)
+  and [stage 1](docs/work-packages/BETA-READINESS.md#1-assemble-one-candidate) with Sol 6.2 assignments,
+  local branch comparisons and WLC-08 gaps. Checked refs, links and formatting. Integration and game tests NOT_RUN.
+
 - 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Expanded the [beta checklist](docs/work-packages/BETA-READINESS.md)
   with stage dependencies and definitions of done. Mapped the [30 review criteria](docs/engineering/BETA-TRACES.md)
   to retests and evidence. Checked scores, references and formatting. Integrated playtest and CI NOT_RUN.
