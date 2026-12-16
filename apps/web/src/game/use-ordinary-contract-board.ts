@@ -24,8 +24,12 @@ const REJECTION_TEXT: Readonly<Record<string, string>> = {
   WRONG_PLACE: 'Отряд должен стоять в нужном месте.',
   ALREADY_DONE: 'Это уже сделано.',
   MISSING_EVIDENCE: 'Сначала выполните предыдущие шаги.',
+  ALTERNATIVE_CHOSEN: 'Вы выбрали другой способ.',
   CONDITION_NOT_MET: 'Условие ещё не выполнено.',
   INSUFFICIENT_FUNDS: 'У заказчика нет денег на выплату.',
+  INSUFFICIENT_PURCHASE_FUNDS: 'У отряда не хватает денег на покупку комплекта.',
+  OUT_OF_STOCK: 'Комплектов больше нет в запасе.',
+  CAPACITY: 'В отряде нет места для комплекта.',
   NOT_AUTHORIZED: 'Сеанс не подтверждён. Войдите снова.',
   INVALID_COMMAND: 'Сервер отклонил запрос.',
 };

@@ -35,18 +35,25 @@ import { randomUUID } from 'node:crypto';
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { findOwnedCompanyId, lockCompanyAggregate, saveCompanyAggregate } from './repository.js';
-import { observeLocalCompanyConditions } from './observation.js';
+import { observeLocalFieldParty } from './observation.js';
+import { readLastBattlePractice } from './battle-practice.js';
 import { createOpeningAggregate, issueOpeningOption, openingOptionView } from './opening.js';
 import type { IssuedOpeningOption } from './opening.js';
 import { readWorldClock } from '../world/clock.js';
-import { executeOrdinaryPlayerCompanyCommand } from './executor.js';
+import { catchUpStationaryCompany, executeOrdinaryPlayerCompanyCommand } from './executor.js';
 import { readSupplyShop } from './supplies.js';
+import { registerGuardServiceRoute } from './guard-service.js';
+import { parsePayDeceasedWagesRequest } from './deceased-wages-routes.js';
+import { executePayDeceasedWages } from './deceased-wages.js';
 import { projectCompanyHoldings } from './holdings.js';
+import { registerCompanyReturnReportRoutes } from './return-report.js';
+import { foulWellCarePriceQ, readFoulWellOutcome } from '../contracts/foul-well-state.js';
 import { isPayrollPayload } from './payroll-intent.js';
 import {
   ensureWorldRecruitPool,
   localCompanyContacts,
   readSiteRecruitOffers,
+  recruitFighterAppearance,
 } from './recruitment.js';
 
 export interface CompanyRoutesOptions {
@@ -58,6 +65,8 @@ export function registerCompanyRoutes(
   app: FastifyInstance,
   { database, worldId }: CompanyRoutesOptions,
 ): void {
+  registerCompanyReturnReportRoutes(app, { database, worldId });
+  registerGuardServiceRoute(app, { database, worldId, catchUpStationaryCompany });
   app.get<{ Params: { siteId: string } }>('/company/recruits/:siteId', async (request, reply) => {
     const accountId = await resolveSessionAccount(request, database);
     if (!accountId) return reply.code(401).send({ error: 'authentication required' });
@@ -83,6 +92,7 @@ export function registerCompanyRoutes(
           worldId,
           request.params.siteId,
           partyLocation.areaId,
+          companyId,
         ),
       } satisfies LocalRecruitOffersResponseDto;
     });
@@ -118,20 +128,25 @@ export function registerCompanyRoutes(
       if (companyId === undefined) return null;
       const loaded = await lockCompanyAggregate(transaction, worldId, companyId);
       if (loaded === undefined) throw new Error('Owned company snapshot is unavailable');
-      const state = await observeLocalCompanyConditions(transaction, loaded, new Date());
+      const state = await observeLocalFieldParty(transaction, loaded, new Date());
       const view = projectCompanyLifecycle(state.economy.lifecycle, companyId);
       if (view === null) throw new Error('Owned company projection is unavailable');
       // Lifecycle knowledge refreshes only through observations; the owner always knows its
       // own company's current leader and whether its run has ended.
       const own = state.economy.lifecycle.company;
+      const leaderId = own ? (own.actingLeaderId ?? own.currentLeaderId) : view.leaderId;
+      const runStatus = own?.runStatus ?? view.runStatus;
       const party =
         state.economy.lifecycle.parties.length === 1
           ? state.economy.lifecycle.parties[0]
           : undefined;
+      const foulWellOutcome = await readFoulWellOutcome(transaction, worldId);
+      const chapelCarePriceQ = foulWellCarePriceQ(foulWellOutcome, companyId);
       const holdings = projectCompanyHoldings(
         state,
         companyId,
         view.characters.map((character) => character.characterId),
+        chapelCarePriceQ,
       );
       // Holdings already exposes witnessed deaths from this company's completed encounters.
       const fallen = new Set(
@@ -147,42 +162,105 @@ export function registerCompanyRoutes(
           entry,
         ]),
       );
-      const fieldPartyFull =
-        view.commandCapacity === null ||
-        knownMembers.length >= Math.min(view.commandCapacity, COMPANY_RULES.partyHardMax);
+      const capacity =
+        view.commandCapacity === null
+          ? null
+          : Math.min(view.commandCapacity, COMPANY_RULES.partyHardMax);
+      const fieldPartyFull = capacity === null || knownMembers.length >= capacity;
+      const observedLeader =
+        leaderId === view.leaderId
+          ? view.characters.find((character) => character.characterId === leaderId)
+          : undefined;
+      const nextBand = COMPANY_RULES.leadershipBands.find(
+        (band) => band.level > (observedLeader?.skills['leadership'] ?? 0),
+      );
+      const practice = await readLastBattlePractice(transaction, state);
+      const activeMemberIds = new Set(
+        state.economy.lifecycle.memberships
+          .filter((membership) => membership.companyId === companyId && membership.endedAt === null)
+          .map((membership) => membership.characterId),
+      );
+      const bladeMilestone25 = COMPANY_CATALOGUE.perks.filter(
+        (perk) => perk.skillId === 'blades' && perk.milestone === 25,
+      );
       return {
         holdings,
         summary: {
           companyId: view.companyId,
           revision: view.revision,
           companyPresentation: view.companyPresentation,
-          leaderId: own ? (own.actingLeaderId ?? own.currentLeaderId) : view.leaderId,
-          runStatus: own?.runStatus ?? view.runStatus,
-          characters: view.characters.map((character) => ({
-            characterId: character.characterId,
-            name: character.name,
-            sex: observedById.get(character.characterId)?.identity.sex,
-            nicknameTextKey: character.nicknameTextKey,
-            perkIds: [...character.perkIds],
-            knownStatus: character.knownStatus,
-            inFieldParty:
-              !fallen.has(character.characterId) && character.fieldPartyId === party?.partyId,
-            canJoinFieldParty: (() => {
-              const known = observedById.get(character.characterId);
-              return Boolean(
-                party?.location.kind === 'AT' &&
-                !fallen.has(character.characterId) &&
-                !fieldPartyFull &&
-                known?.presence.availability === 'AVAILABLE' &&
-                known.presence.encounterBindingId === null &&
-                character.fieldPartyId === null &&
-                character.location.kind === 'AT' &&
-                character.location.siteId === party.location.siteId &&
-                character.location.areaId === party.location.areaId,
-              );
-            })(),
-            fieldPartyFull,
-          })),
+          leaderId,
+          ...(own && observedById.has(own.founderId) && { founderId: own.founderId }),
+          runStatus,
+          ...(runStatus === 'ACTIVE' &&
+            party &&
+            observedLeader &&
+            capacity !== null && {
+              fieldPartyCapacity: {
+                current: capacity,
+                ...(nextBand &&
+                  capacity < COMPANY_RULES.partyHardMax && {
+                    next: {
+                      leadershipLevel: nextBand.level,
+                      capacity: Math.min(nextBand.capacity, COMPANY_RULES.partyHardMax),
+                    },
+                  }),
+              },
+            }),
+          characters: view.characters.map((character) => {
+            const hasBladeMilestone25 = character.perkIds.some((perkId) =>
+              COMPANY_CATALOGUE.perks.some(
+                (perk) => perk.id === perkId && perk.skillId === 'blades' && perk.milestone === 25,
+              ),
+            );
+            const hasObservedMastery = (character.skills['blades'] ?? 0) >= 25;
+            const eligibleForFirstChoice =
+              activeMemberIds.has(character.characterId) &&
+              character.knownStatus !== 'DEAD' &&
+              hasObservedMastery &&
+              !hasBladeMilestone25;
+            return {
+              characterId: character.characterId,
+              name: character.name,
+              ...recruitFighterAppearance(worldId, character.characterId),
+              sex: observedById.get(character.characterId)?.identity.sex,
+              nicknameTextKey: character.nicknameTextKey,
+              perkIds: [...character.perkIds],
+              ...(eligibleForFirstChoice
+                ? {
+                    perkChoices: bladeMilestone25.map((perk) => ({
+                      perkId: perk.id,
+                      skillId: perk.skillId,
+                      milestone: 25 as const,
+                      effect: { ...perk.effect },
+                    })),
+                  }
+                : {}),
+              skills: Object.entries(character.skills).map(([skillId, level]) => ({
+                skillId,
+                level,
+              })),
+              lastBattlePractice: practice.get(character.characterId),
+              knownStatus: character.knownStatus,
+              inFieldParty:
+                !fallen.has(character.characterId) && character.fieldPartyId === party?.partyId,
+              canJoinFieldParty: (() => {
+                const known = observedById.get(character.characterId);
+                return Boolean(
+                  party?.location.kind === 'AT' &&
+                  !fallen.has(character.characterId) &&
+                  !fieldPartyFull &&
+                  known?.presence.availability === 'AVAILABLE' &&
+                  known.presence.encounterBindingId === null &&
+                  character.fieldPartyId === null &&
+                  character.location.kind === 'AT' &&
+                  character.location.siteId === party.location.siteId &&
+                  character.location.areaId === party.location.areaId,
+                );
+              })(),
+              fieldPartyFull,
+            };
+          }),
         },
       };
     });
@@ -424,6 +502,7 @@ function parseOrdinaryCompanyCommandV2(
   value: unknown,
 ): OrdinaryPlayerCompanyCommandV2Dto | undefined {
   if (!isRecord(value)) return undefined;
+  if (value['type'] === 'PayDeceasedWages') return parsePayDeceasedWagesRequest(value);
   if (
     canonicalJson(Object.keys(value).sort()) !==
       canonicalJson(['commandId', 'expectedPublicRevision', 'payload', 'schemaVersion', 'type']) ||
@@ -458,10 +537,15 @@ function parseOrdinaryCompanyCommandV2(
       return undefined;
   } else if (value['type'] === 'BuySupplies') {
     if (
-      canonicalJson(Object.keys(payload).sort()) !==
-        canonicalJson(['quantity', 'shopRevision', 'siteId']) ||
+      ![
+        canonicalJson(['quantity', 'shopRevision', 'siteId']),
+        canonicalJson(['goodId', 'quantity', 'shopRevision', 'siteId']),
+      ].includes(canonicalJson(Object.keys(payload).sort())) ||
       !isEntityId(payload['siteId']) ||
       !isExactInteger(payload['shopRevision']) ||
+      (Object.hasOwn(payload, 'goodId') &&
+        payload['goodId'] !== 'RATION' &&
+        payload['goodId'] !== 'MEDICAL_UNIT') ||
       !Number.isInteger(payload['quantity']) ||
       Number(payload['quantity']) < 1 ||
       Number(payload['quantity']) > 100
@@ -485,8 +569,47 @@ function parseOrdinaryCompanyCommandV2(
       (payload['milestone'] !== 25 && payload['milestone'] !== 60)
     )
       return undefined;
+  } else if (value['type'] === 'ResolveNickname') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['accept', 'proposalId']) ||
+      !isEntityId(payload['proposalId']) ||
+      typeof payload['accept'] !== 'boolean'
+    )
+      return undefined;
   } else if (value['type'] === 'BeginFieldCamp' || value['type'] === 'EndFieldCamp') {
     if (Object.keys(payload).length !== 0) return undefined;
+  } else if (value['type'] === 'AcceptSafeService') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['beneficiaryIds', 'offerId', 'quoteRevision']) ||
+      !isEntityId(payload['offerId']) ||
+      !isExactInteger(payload['quoteRevision']) ||
+      !Array.isArray(payload['beneficiaryIds']) ||
+      payload['beneficiaryIds'].length < 1 ||
+      payload['beneficiaryIds'].length > 6 ||
+      !payload['beneficiaryIds'].every(isEntityId) ||
+      new Set(payload['beneficiaryIds']).size !== payload['beneficiaryIds'].length
+    )
+      return undefined;
+  } else if (value['type'] === 'AmendSafeService') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['agreementId', 'beneficiaryIds', 'quoteRevision']) ||
+      !isEntityId(payload['agreementId']) ||
+      !isExactInteger(payload['quoteRevision']) ||
+      !Array.isArray(payload['beneficiaryIds']) ||
+      payload['beneficiaryIds'].length < 1 ||
+      payload['beneficiaryIds'].length > 6 ||
+      !payload['beneficiaryIds'].every(isEntityId) ||
+      new Set(payload['beneficiaryIds']).size !== payload['beneficiaryIds'].length
+    )
+      return undefined;
+  } else if (value['type'] === 'EndSafeService') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['agreementId']) ||
+      !isEntityId(payload['agreementId'])
+    )
+      return undefined;
   } else if (value['type'] === 'EquipItem') {
     if (
       canonicalJson(Object.keys(payload).sort()) !==
@@ -508,13 +631,31 @@ function parseOrdinaryCompanyCommandV2(
     )
       return undefined;
   } else if (value['type'] === 'ApplyCare') {
+    const carePayloadKeys = Object.keys(payload).sort().join(',');
     if (
-      canonicalJson(Object.keys(payload).sort()) !==
-        canonicalJson(['characterId', 'conditionId', 'providerId', 'resourceItemId']) ||
+      ![
+        'characterId,conditionId,mode,providerId,resourceItemId',
+        'characterId,conditionId,providerId,resourceItemId',
+        'characterId,conditionId,mode,providerId',
+      ].includes(carePayloadKeys) ||
       !isEntityId(payload['characterId']) ||
       !isEntityId(payload['conditionId']) ||
       !isEntityId(payload['providerId']) ||
-      !isEntityId(payload['resourceItemId'])
+      (Object.hasOwn(payload, 'mode') &&
+        payload['mode'] !== 'MATERIAL' &&
+        payload['mode'] !== 'CHAPEL') ||
+      (payload['mode'] !== 'CHAPEL' && !isEntityId(payload['resourceItemId'])) ||
+      (payload['mode'] === 'CHAPEL' && Object.hasOwn(payload, 'resourceItemId'))
+    )
+      return undefined;
+  } else if (value['type'] === 'StartRetraining') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['characterId', 'courseId', 'newPerkId', 'oldPerkId']) ||
+      !isEntityId(payload['courseId']) ||
+      !isEntityId(payload['characterId']) ||
+      !isEntityId(payload['oldPerkId']) ||
+      !isEntityId(payload['newPerkId'])
     )
       return undefined;
   } else if (value['type'] === 'SetAssignment') {
@@ -522,6 +663,25 @@ function parseOrdinaryCompanyCommandV2(
       canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['assignment', 'characterId']) ||
       !isEntityId(payload['characterId']) ||
       (payload['assignment'] !== 'FIELD' && payload['assignment'] !== 'RECOVERY')
+    )
+      return undefined;
+  } else if (value['type'] === 'StartLearning') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['characterId', 'courseId', 'resourceIds']) ||
+      !isEntityId(payload['characterId']) ||
+      !isEntityId(payload['courseId']) ||
+      !Array.isArray(payload['resourceIds']) ||
+      payload['resourceIds'].length === 0 ||
+      payload['resourceIds'].length > 1000 ||
+      !payload['resourceIds'].every(isEntityId) ||
+      new Set(payload['resourceIds']).size !== payload['resourceIds'].length
+    )
+      return undefined;
+  } else if (value['type'] === 'StopLearning') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['taskId']) ||
+      !isEntityId(payload['taskId'])
     )
       return undefined;
   }
@@ -537,7 +697,7 @@ function readCompanyCommandId(value: unknown): string | null {
   return isRecord(value) && typeof value['commandId'] === 'string' ? value['commandId'] : null;
 }
 
-function readExpectedCompanyId(rawHeaders: readonly string[]): string | undefined {
+export function readExpectedCompanyId(rawHeaders: readonly string[]): string | undefined {
   let expectedCompanyId: string | undefined;
   for (let index = 0; index < rawHeaders.length; index += 2) {
     if (rawHeaders[index]?.toLowerCase() !== WORLD_EXPECTED_COMPANY_ID_HEADER) continue;
@@ -643,17 +803,19 @@ async function executeOrdinaryCompanyRequest(
       publicRevision: '0',
       code: 'INVALID_COMMAND',
     });
-  const result = await database.transaction().execute((transaction) =>
-    executeOrdinaryPlayerCompanyCommand({
+  const result = await database.transaction().execute(async (transaction) => {
+    const context = {
       transaction,
       accountId,
       expectedCompanyId: readExpectedCompanyId(request.raw.rawHeaders),
       worldId,
-      request: ordinary,
       requestKey: canonicalJson(ordinary),
       now: new Date(),
-    }),
-  );
+    };
+    return ordinary.type === 'PayDeceasedWages'
+      ? await executePayDeceasedWages({ ...context, request: ordinary })
+      : await executeOrdinaryPlayerCompanyCommand({ ...context, request: ordinary });
+  });
   return reply.code(result.kind === 'COMMITTED' ? 200 : result.statusCode).send(result.response);
 }
 

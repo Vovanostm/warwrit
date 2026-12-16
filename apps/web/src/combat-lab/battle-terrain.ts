@@ -28,6 +28,7 @@ import {
 import { naturalTextureShader } from '../renderer/terrain-material.js';
 import { CAMERA_ELEVATION as DEFAULT_ELEVATION } from '../renderer/three-quarter-camera.js';
 import { BATTLE_HEX_RADIUS, BATTLE_LAYOUT, battleHexToWorld } from './battle-layout.js';
+import { fieldProps } from './battlefield-art.js';
 
 const GROUND_TEXTURE_WORLD_SIZE = 5.6;
 const key = ({ q, r }: CombatLabHex) => `${q},${r}`;
@@ -39,6 +40,7 @@ type GroundComposition = {
   readonly reference: Vector2;
   readonly crop: Vector4;
   readonly amount: number;
+  readonly paintedField?: boolean;
   readonly elevation?: number | undefined;
 };
 
@@ -64,7 +66,7 @@ function groundMaterial(
         void main(){ worldPoint=(world*vec4(position,1.0)).xyz; worldNormal=(world*vec4(normal,0.0)).xyz; cellPoint=position.xz; reliefStrength=relief; gl_Position=worldViewProjection*vec4(position,1.0); }`,
       fragmentSource: `precision highp float;
         varying vec3 worldPoint,worldNormal; varying vec2 cellPoint; varying float reliefStrength; uniform sampler2D terrainMap,earthMap,detailMap,siteMap;
-        uniform vec3 tint,lighting,earthTint,cameraEye; uniform float detailScale,blendSurface,siteAmount;
+        uniform vec3 tint,lighting,earthTint,cameraEye; uniform float detailScale,blendSurface,siteAmount,paintedField;
         uniform vec2 siteCenter,siteSize,siteReference; uniform vec4 siteCrop;
         ${naturalTextureShader}
         ${inkEarthShader}
@@ -89,7 +91,7 @@ function groundMaterial(
           float siteCoverage=smoothstep(0.0,0.14,siteEdge+(landNoise(groundUv*0.8)-0.5)*0.04)*smoothstep(0.0,0.03,siteEdge);
           siteUv=mix(siteCrop.xy,siteCrop.zw,clamp(siteUv,0.0,1.0));
           // Authored cool stone/warm soil masses choose local materials, rather than stretching painted objects.
-          vec3 siteSample=textureLod(siteMap,siteUv,3.0).rgb;
+          vec3 siteSample=textureLod(siteMap,siteUv,paintedField>0.0?0.0:3.0).rgb;
           vec3 siteColor=linearizeRGB(siteSample);
           float siteWeight=siteAmount*siteCoverage;
           float pavingMass=landNoise(groundUv*0.7+vec2(4.2,17.5));
@@ -100,8 +102,8 @@ function groundMaterial(
           float siteLuma=max(dot(siteColor,vec3(0.2126,0.7152,0.0722)),0.01);
           vec3 wash=mix(vec3(1.0),siteColor/siteLuma,siteWeight*0.08);
           float tone=mix(1.0,clamp(siteLuma/0.11,0.75,1.25),siteWeight*0.5);
-          vec3 baseGround=earth*wash*tone*earthTint;
-          color=mix(baseGround,color*tint,coverage);
+          vec3 baseGround=mix(earth*wash*tone*earthTint,siteColor,paintedField*siteWeight);
+          color=mix(baseGround,color*tint,coverage*(1.0-paintedField*0.48));
           // The finite field carries its shared-corner relief. Keep the camera-facing apron at its flat base value.
           vec3 surfaceNormal=normalize(worldNormal);
           surfaceNormal*=sign(surfaceNormal.y);
@@ -137,6 +139,7 @@ function groundMaterial(
         'siteReference',
         'siteCrop',
         'siteAmount',
+        'paintedField',
       ],
       samplers: ['terrainMap', 'earthMap', 'detailMap', 'siteMap'],
     },
@@ -150,6 +153,7 @@ function groundMaterial(
   result.setVector2('siteReference', composition.reference);
   result.setVector4('siteCrop', composition.crop);
   result.setFloat('siteAmount', composition.amount);
+  result.setFloat('paintedField', composition.paintedField ? 0.82 : 0);
   result.setFloat('blendSurface', surface === 'plain' ? 0 : 1);
   result.setColor3('tint', palette.day);
   result.setColor3('lighting', Color3.White());
@@ -323,6 +327,7 @@ export function mountBattleTerrain(
   rubbleMaterial.specularColor = Color3.Black();
   rubbleMaterial.backFaceCulling = false;
   rubbleMaterial.disableDepthWrite = true;
+  const landmarkMaterials = new Map<string, StandardMaterial>();
 
   const createTile = (tile: CombatLabTile) => {
     const tileKey = key(tile);
@@ -337,9 +342,10 @@ export function mountBattleTerrain(
     ground.metadata = { combatHex: { q: tile.q, r: tile.r } };
 
     if (tile.blocked) {
-      const rubbleWidth = 3;
-      const rubbleHeight = rubbleWidth * 0.5;
-      const visibleCenterOffset = 0.3 * rubbleHeight;
+      const artwork = tile.object ? fieldProps(tile)[0] : undefined;
+      const rubbleWidth = artwork ? artwork.size * BATTLE_LAYOUT.spacing : 3;
+      const rubbleHeight = artwork ? rubbleWidth : rubbleWidth * 0.5;
+      const visibleCenterOffset = (artwork ? artwork.pivot - 0.5 : 0.3) * rubbleHeight;
       const rubble = MeshBuilder.CreatePlane(
         `rubble:${tileKey}`,
         {
@@ -354,7 +360,14 @@ export function mountBattleTerrain(
         groundY + visibleCenterOffset * Math.cos(CAMERA_ELEVATION),
         point.z + visibleCenterOffset * Math.sin(CAMERA_ELEVATION),
       );
-      rubble.material = rubbleMaterial;
+      let material = rubbleMaterial;
+      if (artwork) {
+        material =
+          landmarkMaterials.get(artwork.key) ?? rubbleMaterial.clone(`landmark:${artwork.key}`);
+        material.diffuseTexture = textureFor(artwork.url, scene, textures, true);
+        landmarkMaterials.set(artwork.key, material);
+      }
+      rubble.material = material;
       rubble.isPickable = false;
       rubble.renderingGroupId = 1;
       rubble.metadata = {
@@ -414,6 +427,7 @@ export function mountBattleTerrain(
       groundMaterials[surface].setColor3('lighting', light.terrain);
     }
     rubbleMaterial.emissiveColor = light.rubble;
+    for (const material of landmarkMaterials.values()) material.emissiveColor = light.rubble;
     for (const material of emberMaterials) material.emissiveColor = light.embers;
   };
   setNight(initialNight);

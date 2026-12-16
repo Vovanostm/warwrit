@@ -255,18 +255,21 @@ export function createCartographyView(
   visibleFrontier: SVGPathElement,
   options: {
     readonly tileUrl?: (revision: string, tileX: number, tileY: number) => string;
+    /** A null result supersedes the requested revision. */
     readonly loadTile?: (
       revision: string,
       tileX: number,
       tileY: number,
       signal: AbortSignal,
-    ) => Promise<{ readonly url: string; readonly dispose: () => void }>;
+    ) => Promise<{ readonly url: string; readonly dispose: () => void } | null>;
+    readonly onTileRevisionConflict?: (revision: string) => void;
     readonly onTileError?: (revision: string, tileX: number, tileY: number) => void;
   } = {},
 ) {
   let renderedRevision: string | undefined;
   let renderedReveal: string | undefined;
   let latestRevision: string | undefined;
+  let supersededRevision: string | undefined;
   let sessionGeneration = 0;
   let authorizedTiles = new Set<string>();
   const renderedTiles = new Map<
@@ -342,6 +345,7 @@ export function createCartographyView(
     if (renderedRevision !== cartography.revision) {
       clearObsoleteRevisionWork(cartography.revision);
       renderedRevision = cartography.revision;
+      supersededRevision = undefined;
     }
     latestRevision = cartography.revision;
     latestCartography = cartography;
@@ -350,6 +354,8 @@ export function createCartographyView(
   }
 
   function sync(cartography: WorldLabCartographyDto, view: MapView) {
+    if (latestRevision !== cartography.revision || supersededRevision === cartography.revision)
+      return;
     latestCartography = cartography;
     latestView = view;
     const size = cartography.imageTileSize;
@@ -426,7 +432,17 @@ export function createCartographyView(
       void options.loadTile(revision, tileX, tileY, request.controller.signal).then(
         (loaded) => {
           if (pendingTiles.get(requestKey) !== request || generation !== sessionGeneration) {
-            loaded.dispose();
+            loaded?.dispose();
+            return;
+          }
+          if (loaded === null) {
+            if (!isCurrentWork(revision, generation)) {
+              cancelPendingTile(requestKey);
+              return;
+            }
+            supersededRevision = revision;
+            for (const pending of pendingWorkKeys()) cancelWork(pending);
+            options.onTileRevisionConflict?.(revision);
             return;
           }
           request.dispose = loaded.dispose;
@@ -487,6 +503,7 @@ export function createCartographyView(
     renderedRevision = undefined;
     renderedReveal = undefined;
     latestRevision = undefined;
+    supersededRevision = undefined;
     latestCartography = undefined;
     latestView = undefined;
     lastViewport = '';

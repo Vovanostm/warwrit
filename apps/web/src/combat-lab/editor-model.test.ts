@@ -64,16 +64,16 @@ describe('combat editor model', () => {
     expect(validateBattleDraft(unknownRoot, catalog).join(' ')).toContain(
       'version, name, seed, map и units',
     );
-    expect(validateBattleDraft(unknownMap, catalog).join(' ')).toContain('name и tiles');
+    expect(validateBattleDraft(unknownMap, catalog).join(' ')).toContain('name, tiles');
     expect(validateBattleDraft(unknownTile, catalog).join(' ')).toContain(
-      'q, r, height, terrain и blocked',
+      'q, r, height, terrain, blocked',
     );
     expect(validateBattleDraft(unknownUnit, catalog).join(' ')).toContain(
       'id, profileId, sideId, position и необязательные skillRanks',
     );
     expect(validateBattleDraft(unknownPosition, catalog).join(' ')).toContain('только q и r');
-    expect(validateMapDraft({ version: 1, ...draft.map, debug: true })).toContain(
-      'Файл карты должен содержать только version, name и tiles.',
+    expect(validateMapDraft({ version: 1, ...draft.map, debug: true }).join(' ')).toContain(
+      'Проверьте поля карты',
     );
   });
 

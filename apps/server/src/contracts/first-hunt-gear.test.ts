@@ -1,0 +1,341 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  COMPANY_CATALOGUE,
+  HUNT_PROFILES,
+  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+} from '@warwrit/game-core';
+
+import { readHuntWorldState, type FirstHuntHostileState } from './first-hunt-runtime.js';
+import {
+  groundSurrenderedHostileGear,
+  initializeHostileGearForNewV6Admission,
+  claimHostileGearItems,
+  recordHostileGearTerminal,
+  reconcileHostileGearPools,
+} from './first-hunt-gear.js';
+
+const profile = HUNT_PROFILES[0]!;
+const worldId = 'world.hostile-gear.test';
+const encounterId = 'encounter.hostile-gear.test.01';
+const location = { kind: 'AT' as const, ...profile.objectiveLocation };
+
+function world(
+  hostiles: readonly unknown[] = profile.hostiles.map((hostile) => ({
+    ...hostile,
+    currentPools: { ...hostile.initialPools },
+  })),
+) {
+  return readHuntWorldState(worldId, profile, {
+    world_id: worldId,
+    schema_version: 1,
+    profile_id: profile.profileId,
+    genesis_source_id: 'first-hunt-world-genesis-v1',
+    revision: '0',
+    seed: '1',
+    issuer_id: profile.issuerId,
+    issuer_area_id: profile.issuerLocation.areaId,
+    wallet_id: profile.walletId,
+    wallet_q: profile.genesisWalletQ,
+    hostiles,
+  });
+}
+
+describe('canonical hostile gear', () => {
+  it('registers the approved Savva hunt on its own profile and unique trophy', () => {
+    const profile = HUNT_PROFILES.find((entry) => entry.instanceId === 'ci.m1.not-one-pack.01');
+    expect(profile).toMatchObject({
+      profileId: 'ct.m1.not-one-pack.v1',
+      issuerId: 'npc.woodland-village-caller.savva-krivonos.01',
+      issuerLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+      objectiveLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+      walletId: 'wallet.savva-krivonos.bereznyak.01',
+      genesisWalletQ: '60000000',
+      rewardQ: '60000000',
+      proofId: 'proof.not-one-pack.pack-leader.01',
+      proofDefinitionId: 'wolf-pelt-trophy',
+    });
+    expect(profile?.hostiles.map((hostile) => hostile.entityId)).toEqual([
+      'world.wolf.krivonos.leader.01',
+      'world.wolf.krivonos.02',
+      'world.wolf.krivonos.03',
+    ]);
+  });
+
+  it('keeps legacy absent gear absent until a new validated V6 admission', () => {
+    const legacy = world();
+    expect(legacy.hostiles.every((hostile) => hostile.gear === undefined)).toBe(true);
+
+    const initialized = initializeHostileGearForNewV6Admission({
+      world: legacy,
+      encounterId,
+      rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      location,
+    });
+    expect(
+      initialized.map((hostile) => hostile.gear?.items.map((item) => item.definitionId)),
+    ).toEqual([
+      ['raider-weapon', 'padded-coat'],
+      ['great-weapon', 'padded-coat'],
+      ['bow', 'padded-coat'],
+    ]);
+    expect(initialized[0]!.gear?.items.map((item) => item.currentCondition)).toEqual([10000, 40]);
+    expect(
+      initialized
+        .flatMap((hostile) => hostile.gear!.items)
+        .every((item) =>
+          COMPANY_CATALOGUE.items.some(
+            (definition) => definition.id === item.definitionId && definition.enabled,
+          ),
+        ),
+    ).toBe(true);
+    expect(
+      initializeHostileGearForNewV6Admission({
+        world: { ...legacy, hostiles: initialized },
+        encounterId: 'encounter.hostile-gear.test.02',
+        rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+        location,
+      }),
+    ).toEqual(initialized);
+  });
+
+  it('initializes post-retreat armor from its remaining verified pool', () => {
+    const raw = rawWorldHostiles();
+    const pools = raw[0]!['currentPools'] as Record<string, unknown>;
+    raw[0] = { ...raw[0]!, currentPools: { ...pools, armor: 23 } };
+    const initialized = initializeHostileGearForNewV6Admission({
+      world: world(raw),
+      encounterId,
+      rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      location,
+    });
+    expect(initialized[0]!.gear?.items[1]?.currentCondition).toBe(23);
+    expect(initialized[0]!.gear?.items[1]?.maximumCondition).toBe(40);
+  });
+
+  it('rejects non-V6 initialization and leaves beast descriptive gear without loot instances', () => {
+    expect(() =>
+      initializeHostileGearForNewV6Admission({
+        world: world(),
+        encounterId,
+        rulesetId: 'sprite-prototype-v5',
+        location,
+      }),
+    ).toThrow('validated V6 admission');
+
+    const beastProfile = HUNT_PROFILES.find((entry) => entry.instanceId === 'ci.m1.mill-beast.01')!;
+    const beastWorld = readHuntWorldState('world.beast-gear.test', beastProfile, {
+      world_id: 'world.beast-gear.test',
+      instance_id: beastProfile.instanceId,
+      schema_version: 1,
+      profile_id: beastProfile.profileId,
+      genesis_source_id: `hunt-world-genesis-v1:${beastProfile.instanceId}`,
+      revision: '0',
+      seed: '2',
+      issuer_id: beastProfile.issuerId,
+      issuer_area_id: beastProfile.issuerLocation.areaId,
+      wallet_id: beastProfile.walletId,
+      wallet_q: beastProfile.genesisWalletQ,
+      hostiles: beastProfile.hostiles.map((hostile) => ({
+        ...hostile,
+        currentPools: { ...hostile.initialPools },
+      })),
+    });
+    const initialized = initializeHostileGearForNewV6Admission({
+      world: beastWorld,
+      encounterId,
+      rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      location: { kind: 'AT', ...beastProfile.objectiveLocation },
+    });
+    expect(initialized[0]!.gear).toBeUndefined();
+  });
+
+  it('persists explicit surrendered disposition only while the hostile is alive', () => {
+    const raw = rawWorldHostiles();
+    raw[0] = { ...raw[0]!, disposition: 'surrendered' };
+    expect(world(raw).hostiles[0]!.disposition).toBe('surrendered');
+
+    raw[0] = {
+      ...raw[0]!,
+      currentPools: {
+        ...(raw[0]!['currentPools'] as Record<string, unknown>),
+        health: 0,
+      },
+      disposition: 'surrendered',
+    };
+    expect(() => world(raw)).toThrow('disposition is invalid');
+    raw[0] = { ...raw[0]!, disposition: 'escaped' };
+    expect(() => world(raw)).toThrow('disposition is invalid');
+  });
+
+  it('grounds the same finite gear once under a world-owned terminal bundle', () => {
+    const initialized = initializeHostileGearForNewV6Admission({
+      world: world(),
+      encounterId,
+      rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      location,
+    });
+    const surrendered: FirstHuntHostileState = {
+      ...initialized[0]!,
+      disposition: 'surrendered',
+    };
+    const dropped = groundSurrenderedHostileGear({
+      worldId,
+      profile,
+      hostile: surrendered,
+      terminalSourceId: 'encounter.hostile-gear.test.terminal',
+      terminalRevision: 4,
+      location,
+    });
+    expect(dropped.gear?.status).toBe('DROPPED');
+    expect(dropped.gear?.container.kind).toBe('GROUND_BUNDLE');
+    expect(dropped.gear?.container.custodian).toEqual({ kind: 'WORLD', id: worldId });
+    expect(world([dropped, ...initialized.slice(1)]).hostiles[0]!.gear?.status).toBe('DROPPED');
+    expect(dropped.gear?.items.map((item) => item.itemId)).toEqual(
+      surrendered.gear!.items.map((item) => item.itemId),
+    );
+    expect(dropped.gear?.items.every((item) => item.equipped === null)).toBe(true);
+    expect(
+      groundSurrenderedHostileGear({
+        worldId,
+        profile,
+        hostile: dropped,
+        terminalSourceId: 'encounter.hostile-gear.test.terminal',
+        terminalRevision: 4,
+        location,
+      }),
+    ).toEqual(dropped);
+    expect(() =>
+      groundSurrenderedHostileGear({
+        worldId,
+        profile,
+        hostile: dropped,
+        terminalSourceId: 'encounter.hostile-gear.test.other-terminal',
+        terminalRevision: 4,
+        location,
+      }),
+    ).toThrow('already dropped');
+  });
+
+  it('reconciles terminal armor damage before surrender drop and keeps the same source on retry', () => {
+    const initialized = initializeHostileGearForNewV6Admission({
+      world: world(),
+      encounterId,
+      rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      location,
+    });
+    const original = initialized[0]!;
+    const reconciled = reconcileHostileGearPools(worldId, original, {
+      health: 38,
+      armor: 14,
+      stamina: 70,
+      morale: 85,
+    });
+    expect(reconciled.gear?.items.map((item) => item.itemId)).toEqual(
+      original.gear?.items.map((item) => item.itemId),
+    );
+    expect(reconciled.gear?.items[0]?.currentCondition).toBe(original.weaponCondition);
+    expect(reconciled.gear?.items[1]).toMatchObject({
+      currentCondition: 14,
+      maximumCondition: 40,
+    });
+    const persisted = world([reconciled, ...initialized.slice(1)]).hostiles[0]!;
+    const surrendered = { ...persisted, disposition: 'surrendered' as const };
+    const dropped = groundSurrenderedHostileGear({
+      worldId,
+      profile,
+      hostile: surrendered,
+      terminalSourceId: 'encounter.hostile-gear.test.terminal',
+      terminalRevision: 5,
+      location,
+    });
+    const retry = groundSurrenderedHostileGear({
+      worldId,
+      profile,
+      hostile: dropped,
+      terminalSourceId: 'encounter.hostile-gear.test.terminal',
+      terminalRevision: 5,
+      location,
+    });
+    expect(retry.gear?.items[1]).toMatchObject({
+      currentCondition: 14,
+      maximumCondition: 40,
+    });
+    expect(retry.gear?.items.map((item) => item.itemId)).toEqual(
+      original.gear?.items.map((item) => item.itemId),
+    );
+  });
+
+  it('makes dead gear available at the verified terminal and removes claimed instances once', () => {
+    const initialized = initializeHostileGearForNewV6Admission({
+      world: world(),
+      encounterId,
+      rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      location,
+    });
+    const dead: FirstHuntHostileState = {
+      ...initialized[0]!,
+      currentPools: { ...initialized[0]!.currentPools, health: 0 },
+    };
+    const terminal = recordHostileGearTerminal({
+      worldId,
+      profile,
+      hostile: dead,
+      terminalSourceId: 'encounter.hostile-gear.test.terminal',
+      terminalRevision: 8,
+    });
+    expect(terminal.gear?.status).toBe('HELD');
+    expect(terminal.gear?.terminalSourceId).toBe('encounter.hostile-gear.test.terminal');
+    expect(world([terminal, ...initialized.slice(1)]).hostiles[0]!.gear?.items).toHaveLength(2);
+
+    const claimedId = terminal.gear!.items[0]!.itemId;
+    const claimed = claimHostileGearItems({
+      worldId,
+      profile,
+      hostile: terminal,
+      itemIds: [claimedId],
+      terminalSourceId: 'encounter.hostile-gear.test.terminal',
+      terminalRevision: 8,
+    });
+    expect(claimed.gear?.items.map((item) => item.itemId)).toEqual(
+      terminal.gear!.items.slice(1).map((item) => item.itemId),
+    );
+    expect(claimed.gear?.claimedItemIds).toEqual([claimedId]);
+    expect(world([claimed, ...initialized.slice(1)]).hostiles[0]!.gear?.claimedItemIds).toEqual([
+      claimedId,
+    ]);
+    expect(() =>
+      claimHostileGearItems({
+        worldId,
+        profile,
+        hostile: claimed,
+        itemIds: [claimedId],
+        terminalSourceId: 'encounter.hostile-gear.test.terminal',
+        terminalRevision: 8,
+      }),
+    ).toThrow('unavailable');
+  });
+
+  it('rejects forged gear identities and ownership when reading saved hostiles', () => {
+    const initialized = initializeHostileGearForNewV6Admission({
+      world: world(),
+      encounterId,
+      rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      location,
+    });
+    const hostiles = rawWorldHostiles(initialized);
+    const first = hostiles[0] as Record<string, unknown>;
+    const gear = first['gear'] as { items: Record<string, unknown>[] };
+    gear.items[0] = { ...gear.items[0]!, owner: { kind: 'COMPANY', id: worldId } };
+    expect(() => world(hostiles)).toThrow('item does not match');
+  });
+});
+
+function rawWorldHostiles(
+  values: readonly unknown[] = profile.hostiles.map((hostile) => ({
+    ...hostile,
+    currentPools: { ...hostile.initialPools },
+  })),
+): Record<string, unknown>[] {
+  return values.map((hostile) => structuredClone(hostile) as Record<string, unknown>);
+}

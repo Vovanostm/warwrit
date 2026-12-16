@@ -1,8 +1,8 @@
 export const journeyEn = {
   'journey.hunt.settled': 'contract completed',
-  'journey.hunt.settled-guidance':
-    'The trophy bearer received the reward. The trophy is marked as redeemed.',
-  'journey.hunt.redeemed': 'redeemed',
+  'journey.hunt.settled-guidance': 'The issuer already paid for this trophy.',
+  'journey.hunt.reward-received': 'Your company received {amount} for the trophy.',
+  'journey.hunt.redeemed': 'already presented',
   'journey.encounter.retry': 'Check the battle again',
   'journey.encounter.network-error': 'Could not reach the battle server. Check again.',
   'journey.payroll.allocate': 'Allocate in order · {amount} crowns',

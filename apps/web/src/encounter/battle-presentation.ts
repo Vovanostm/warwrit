@@ -1,9 +1,13 @@
 import type {
   CombatLabTile,
+  CompanyFighterAppearanceDto,
   EncounterControlGrantDto,
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
+import { readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
+import type { LoadoutFighter } from '../combat-lab/fighter-loadouts.js';
+import { fighterIdentityHash } from '../combat-lab/ink-roster.js';
 
 /** Project public encounter facts into the renderer contract, adding quotes only from its matching private grant. */
 export function toEncounterBattlePresentation(
@@ -12,6 +16,8 @@ export function toEncounterBattlePresentation(
   labelForUnit: (unit: EncounterPublicProjectionDto['units'][number]) => string,
   knownOwnUnitIds: readonly string[] = [],
   knownOwnUnitSexes: Readonly<Record<string, string>> = {},
+  knownFounderId?: string,
+  knownOwnAppearances: Readonly<Record<string, CompanyFighterAppearanceDto>> = {},
 ): BattlePresentationView {
   const matchingGrant = matchingEncounterGrant(projection, grant);
   const visibleIds = new Set(projection.units.map(({ id }) => id));
@@ -20,25 +26,53 @@ export function toEncounterBattlePresentation(
   );
   const controlledIds = new Set(controlledUnitIds);
   const controlledSideId = controlledSide(projection, controlledIds, knownOwnUnitIds);
+  const otherCompanyUnitIds =
+    controlledSideId === 'first-hunt-companies'
+      ? projection.units
+          .filter(
+            ({ id, sideId }) =>
+              sideId === controlledSideId &&
+              !controlledIds.has(id) &&
+              !knownOwnUnitIds.includes(id),
+          )
+          .map(({ id }) => id)
+      : undefined;
+
+  const resolvedHunt =
+    projection.status === 'resolved' && controlledSideId === 'first-hunt-companies';
+  const preyEscaped =
+    resolvedHunt &&
+    projection.units.some(
+      (unit) => unit.sideId !== controlledSideId && unit.status === 'retreated',
+    );
+  const wonHunt =
+    resolvedHunt &&
+    projection.outcome?.winnerSideId === controlledSideId &&
+    projection.units.every((unit) => unit.sideId === controlledSideId || unit.status === 'dead');
   const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
+  const unitNames = numberedUnitNames(projection.units, labelForUnit);
 
   return {
     sceneKey: `encounter:${projection.encounterId}`,
     label: 'Сражение',
     sceneEnvironment: 'open-field',
-    ...(projection.status === 'resolved' &&
-    controlledSideId === 'first-hunt-companies' &&
-    projection.units.some((unit) => unit.sideId !== controlledSideId && unit.status === 'retreated')
+    ...(preyEscaped
       ? {
           outcomeNote:
             'Противники ушли живыми. Цель охоты не выполнена. Проверьте сохранение последствий в карточке контракта.',
         }
-      : {}),
+      : wonHunt
+        ? { outcomeNote: 'Трофей можно забрать в карточке поручения после сохранения итогов боя.' }
+        : {}),
+    ...(resolvedHunt ? { returnToHunt: true } : {}),
     controlledSideId,
     viewerSideKnown: controlledSideId !== '',
     controlledUnitIds,
+    ...(otherCompanyUnitIds ? { otherCompanyUnitIds } : {}),
     viewRevision: projection.revision,
+    ...(projection.motion ? { motion: projection.motion } : {}),
+    ...(projection.eventLog ? { eventLog: projection.eventLog } : {}),
     status: projection.status === 'active' ? 'active' : 'resolved',
     round: projection.round,
     map: {
@@ -50,18 +84,24 @@ export function toEncounterBattlePresentation(
     ...(projection.initiativeOrder ? { initiativeOrder: projection.initiativeOrder } : {}),
     ...(projection.turnIndex !== undefined ? { turnIndex: projection.turnIndex } : {}),
     ...(projection.outcome !== undefined ? { outcome: projection.outcome } : {}),
-    units: projection.units.map((unit) =>
-      presentationUnit(
-        unit,
-        unitsById,
-        labelForUnit,
-        controlledIds,
+    units: projection.units.map((unit) => {
+      const sex =
         knownOwnUnitIds.includes(unit.id) && Object.hasOwn(knownOwnUnitSexes, unit.id)
           ? knownOwnUnitSexes[unit.id]
-          : undefined,
-      ),
-    ),
-    sides: [...new Set(projection.units.map(({ sideId }) => sideId))].map((id) => ({ id })),
+          : undefined;
+      const base = presentationUnit(unit, unitsById, unitNames.get(unit.id)!, controlledIds, sex);
+      const appearance =
+        knownOwnUnitIds.includes(unit.id) && Object.hasOwn(knownOwnAppearances, unit.id)
+          ? knownOwnAppearances[unit.id]
+          : undefined;
+      const fighterSkin =
+        unit.weaponId !== undefined &&
+        base.visualKind === 'human' &&
+        (appearance ?? companyFighterSkin(unit.id, sex, knownFounderId));
+      return { ...base, ...(fighterSkin && { fighterSkin }) };
+    }),
+    sides: encounterSides(projection),
+    ...(projection.parties ? { parties: projection.parties.map((party) => ({ ...party })) } : {}),
     activation:
       projection.activationId !== null && projection.actorUnitId !== null
         ? {
@@ -90,6 +130,38 @@ export function toEncounterBattlePresentation(
         }
       : {}),
   };
+}
+
+// These ordered pools bind saved character IDs to art across encounters and releases.
+const maleCompanySkins = ['W01S', 'W05'] as const;
+const femaleCompanySkins = ['W04F', 'W05F', 'W08'] as const;
+
+function companyFighterSkin(
+  characterId: string,
+  sex: string | undefined,
+  founderId: string | undefined,
+): LoadoutFighter | undefined {
+  if (sex !== 'male' && sex !== 'female') return undefined;
+  if (characterId === founderId) return sex === 'male' ? 'W01' : 'W01F';
+  const skins = sex === 'male' ? maleCompanySkins : femaleCompanySkins;
+  return skins[fighterIdentityHash(characterId) % skins.length];
+}
+
+function numberedUnitNames(
+  units: EncounterPublicProjectionDto['units'],
+  labelForUnit: (unit: EncounterPublicProjectionDto['units'][number]) => string,
+): ReadonlyMap<string, string> {
+  const names = new Map(units.map((unit) => [unit.id, labelForUnit(unit)]));
+  const totals = new Map<string, number>();
+  const positions = new Map<string, number>();
+  for (const name of names.values()) totals.set(name, (totals.get(name) ?? 0) + 1);
+  for (const [id, name] of names) {
+    if (totals.get(name) === 1) continue;
+    const number = (positions.get(name) ?? 0) + 1;
+    positions.set(name, number);
+    names.set(id, `${name} ${number}`);
+  }
+  return names;
 }
 
 function matchingEncounterGrant(
@@ -143,21 +215,38 @@ function presentationMap(projection: EncounterPublicProjectionDto) {
   };
 }
 
+function encounterSides(projection: EncounterPublicProjectionDto) {
+  const supplied = new Map((projection.sides ?? []).map((side) => [side.id, side]));
+  const ids = new Set([...supplied.keys(), ...projection.units.map(({ sideId }) => sideId)]);
+  return [...ids].map((id) => {
+    const side = supplied.get(id);
+    return side
+      ? { id: side.id, retreatHexes: side.retreatHexes.map((hex) => ({ ...hex })) }
+      : { id };
+  });
+}
+
 function presentationUnit(
   unit: EncounterPublicProjectionDto['units'][number],
   unitsById: ReadonlyMap<string, EncounterPublicProjectionDto['units'][number]>,
-  labelForUnit: (unit: EncounterPublicProjectionDto['units'][number]) => string,
+  name: string,
   controlledIds: ReadonlySet<string>,
   sex: string | undefined,
 ): Unit {
   const target = unit.threat ? unitsById.get(unit.threat.targetId) : undefined;
   return {
     id: unit.id,
-    name: labelForUnit(unit),
+    name,
     sideId: unit.sideId,
+    ...(unit.partyId !== undefined ? { partyId: unit.partyId } : {}),
     position: { q: unit.q, r: unit.r },
     status: unit.status,
+    ...(unit.incapacitated !== undefined ? { incapacitated: unit.incapacitated } : {}),
     visualKind: visualKind(unit, controlledIds),
+    ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),
+    ...(unit.id === 'world.raider.old-mill.front.01' &&
+      unit.weaponId !== undefined &&
+      readyLoadoutArt('W15', unit.weaponId) && { fighterSkin: 'W15' as const }),
     ...(sex === undefined ? {} : { sex }),
     ...(unit.weaponId !== undefined ? { weaponId: unit.weaponId } : {}),
     ...(unit.weaponReach ? { weaponReach: unit.weaponReach } : {}),

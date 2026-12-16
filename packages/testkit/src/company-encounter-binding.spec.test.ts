@@ -7,6 +7,7 @@ import {
   M1_DOMAIN_BRIDGE_V3_RULESET_ID,
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   applyCombatCommand,
   battleId,
   canonicalCombatState,
@@ -22,12 +23,15 @@ import {
   prepareBeginCombatAggregate,
   readCompanyCombatAggregateState,
   replayCombat,
+  startBattleV3,
   createSocialState,
   isOpposingEncounterSide,
   sideId,
   unitId,
 } from '@warwrit/game-core';
 import type {
+  BattleSetupV2,
+  BattleSetupV3,
   CombatCommand,
   CombatReceiptContext,
   CombatReceiptJournal,
@@ -171,7 +175,11 @@ describe('G05 — whole-candidate real participant binding', () => {
     Reflect.set(sources[0]!.root.physical.items.at(-1)!, 'equipped', null);
     expect(JSON.stringify(binding)).toBe(serialized);
     const reloaded = JSON.parse(serialized) as typeof binding;
-    const replay = replayCombat({ schemaVersion: 2, setup: reloaded.setup, commands: [] });
+    const replay = replayCombat({
+      schemaVersion: 2,
+      setup: reloaded.setup as BattleSetupV2,
+      commands: [],
+    });
     expect(canonicalCombatState(replay.state)).toBe(canonicalCombatState(binding.initial.state));
     expect(Object.hasOwn(binding, 'worldParticipants')).toBe(false);
     expect(binding.version).toBe(ENCOUNTER_BINDING_VERSION);
@@ -261,7 +269,11 @@ describe('G05 — whole-candidate real participant binding', () => {
         position: { q: 2, r: -1 },
         initialPools: { health: 55, armor: 15, stamina: 60, morale: 60 },
       });
-      const replay = replayCombat({ schemaVersion: 2, setup: binding.setup, commands: [] });
+      const replay = replayCombat({
+        schemaVersion: 2,
+        setup: binding.setup as BattleSetupV2,
+        commands: [],
+      });
       expect(canonicalCombatState(replay.state)).toBe(canonicalCombatState(binding.initial.state));
       expect(
         isOpposingEncounterSide(
@@ -281,7 +293,11 @@ describe('G05 — whole-candidate real participant binding', () => {
       const legacy = prepareEncounterBinding(f.sources, f.request, f.evidence);
       expect(Object.hasOwn(legacy, 'worldParticipants')).toBe(false);
       expect(legacy.version).toBe(ENCOUNTER_BINDING_VERSION);
-      const legacyReplay = replayCombat({ schemaVersion: 2, setup: legacy.setup, commands: [] });
+      const legacyReplay = replayCombat({
+        schemaVersion: 2,
+        setup: legacy.setup as BattleSetupV2,
+        commands: [],
+      });
       expect(canonicalCombatState(legacyReplay.state)).toBe(
         canonicalCombatState(legacy.initial.state),
       );
@@ -298,6 +314,16 @@ describe('G05 — whole-candidate real participant binding', () => {
       const roundTrip = readCompanyCombatAggregateState(JSON.parse(JSON.stringify(begun.next)));
       expect(roundTrip.encounter.active?.binding.version).toBe(FIRST_HUNT_WORLD_BINDING_VERSION);
       expect('worldParticipants' in roundTrip.encounter.active!.binding).toBe(true);
+      if (version === 2) {
+        const legacyTrait = JSON.parse(JSON.stringify(begun.next)) as Record<string, unknown>;
+        const legacyEncounter = legacyTrait['encounter'] as Record<string, unknown>;
+        const legacyActive = legacyEncounter['active'] as Record<string, unknown>;
+        const legacyBinding = legacyActive['binding'] as Record<string, unknown>;
+        const legacyWorld = legacyBinding['worldParticipants'] as Array<Record<string, unknown>>;
+        legacyWorld[0]!['threatProfile'] = 'mill-slam';
+        legacyActive['bindingDigest'] = canonicalJson(legacyBinding);
+        expect(() => readCompanyCombatAggregateState(legacyTrait)).toThrow(TypeError);
+      }
 
       const malformedLegacy = JSON.parse(JSON.stringify(begun.next)) as Record<string, unknown>;
       const encounter = malformedLegacy['encounter'] as Record<string, unknown>;
@@ -350,6 +376,231 @@ describe('G05 — whole-candidate real participant binding', () => {
       expect(() => readCompanyCombatAggregateState(mismatchedWorldUnit)).toThrow(TypeError);
     },
   );
+
+  it('derives bridge-v6 parties from company sources and round-trips the frozen binding', () => {
+    const f = fixture();
+    const alliedSideId = sideId('allied-side');
+    const firstNpcSideId = sideId('first-npc-side');
+    const secondNpcSideId = sideId('second-npc-side');
+    const worldParticipants = [
+      {
+        moralePolicy: 'human' as const,
+        threatProfile: 'mill-slam' as const,
+        entityId: 'world-first-npc',
+        sourceId: 'world-first-npc-source',
+        unitId: unitId('world-first-npc'),
+        sideId: firstNpcSideId,
+        position: { q: 2, r: -1 },
+        weaponId: 'raider' as const,
+        attributes: {
+          accuracy: 55,
+          armor: 20,
+          defense: 40,
+          health: 60,
+          initiative: 40,
+          morale: 60,
+          stamina: 70,
+        },
+        initialPools: { health: 55, armor: 15, stamina: 60, morale: 60 },
+      },
+      {
+        moralePolicy: 'human' as const,
+        entityId: 'world-second-npc',
+        sourceId: 'world-second-npc-source',
+        unitId: unitId('world-second-npc'),
+        sideId: secondNpcSideId,
+        position: { q: 0, r: 2 },
+        weaponId: 'raider' as const,
+        attributes: {
+          accuracy: 55,
+          armor: 20,
+          defense: 40,
+          health: 60,
+          initiative: 40,
+          morale: 60,
+          stamina: 70,
+        },
+        initialPools: { health: 55, armor: 15, stamina: 60, morale: 60 },
+      },
+    ];
+    const evidence: EncounterPositionEvidence = {
+      ...f.evidence,
+      version: FIRST_HUNT_WORLD_BINDING_VERSION,
+      setup: {
+        schemaVersion: 3,
+        battleId: f.request.battleId,
+        rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+        seed: 23,
+        map: { hexes: f.evidence.setup.map.hexes, blocked: [] },
+        sides: [
+          {
+            id: alliedSideId,
+            retreatHexes: f.evidence.setup.map.hexes.filter(({ q }) => q === -2),
+          },
+          {
+            id: firstNpcSideId,
+            retreatHexes: f.evidence.setup.map.hexes.filter(({ q }) => q === 2),
+          },
+          {
+            id: secondNpcSideId,
+            retreatHexes: f.evidence.setup.map.hexes.filter(({ r }) => r === 2),
+          },
+        ],
+      },
+      parties: f.evidence.parties.map((party) => ({ ...party, sideId: alliedSideId })),
+      worldParticipants,
+    };
+    const binding = prepareEncounterBinding(f.sources, f.request, evidence);
+    const setup = binding.setup;
+    if (setup.schemaVersion !== 3) throw new Error('Expected V3 setup');
+    expect(setup.sides).toHaveLength(3);
+    expect(setup.parties).toHaveLength(4);
+    expect(setup.units.filter((unit) => unit.sideId === alliedSideId)).toHaveLength(3);
+    expect(setup.units.filter((unit) => unit.sideId === firstNpcSideId)).toHaveLength(1);
+    expect(setup.units.filter((unit) => unit.sideId === secondNpcSideId)).toHaveLength(1);
+    expect(setup.units.find((unit) => unit.id === unitId('world-first-npc'))?.threatProfile).toBe(
+      'mill-slam',
+    );
+    expect(
+      setup.parties
+        .filter((party) => party.kind === 'player')
+        .map((party) => party.controllerId)
+        .sort(),
+    ).toEqual(['a-company', 'b-company']);
+    const journal = createCombatReceiptJournal(binding, f.sources[0]!.root.lifecycle.companyId);
+    expect(journal.binding.setup).toEqual(setup);
+
+    const state = {
+      economy: f.root,
+      learning: createCompanyLearningState(),
+      social: createSocialState(),
+      encounter: createCombatEncounterApplication(),
+    };
+    const begun = prepareBeginCombatAggregate(state, f.sources, f.request, evidence);
+    if (begun.kind !== 'PREPARED') throw new Error(begun.error);
+    expect(readCompanyCombatAggregateState(JSON.parse(JSON.stringify(begun.next)))).toEqual(
+      begun.next,
+    );
+    const missingPersistedTrait = JSON.parse(JSON.stringify(begun.next)) as Record<string, unknown>;
+    const missingTraitActive = (missingPersistedTrait['encounter'] as Record<string, unknown>)[
+      'active'
+    ] as Record<string, unknown>;
+    const missingTraitBinding = missingTraitActive['binding'] as Record<string, unknown>;
+    const missingTraitParticipants = missingTraitBinding['worldParticipants'] as Array<
+      Record<string, unknown>
+    >;
+    Reflect.deleteProperty(missingTraitParticipants[0]!, 'threatProfile');
+    missingTraitActive['bindingDigest'] = canonicalJson(missingTraitBinding);
+    expect(() => readCompanyCombatAggregateState(missingPersistedTrait)).toThrow(TypeError);
+
+    const missingSetupTrait = JSON.parse(JSON.stringify(begun.next)) as Record<string, unknown>;
+    const missingSetupActive = (missingSetupTrait['encounter'] as Record<string, unknown>)[
+      'active'
+    ] as Record<string, unknown>;
+    const missingSetupBinding = missingSetupActive['binding'] as Record<string, unknown>;
+    const missingSetup = missingSetupBinding['setup'] as Record<string, unknown>;
+    const missingSetupUnits = missingSetup['units'] as Array<Record<string, unknown>>;
+    Reflect.deleteProperty(
+      missingSetupUnits.find((unit) => unit['id'] === 'world-first-npc')!,
+      'threatProfile',
+    );
+    missingSetupActive['bindingDigest'] = canonicalJson(missingSetupBinding);
+    expect(() => readCompanyCombatAggregateState(missingSetupTrait)).toThrow(TypeError);
+
+    const unknownCombatParty = JSON.parse(JSON.stringify(begun.next)) as Record<string, unknown>;
+    const encounter = unknownCombatParty['encounter'] as Record<string, unknown>;
+    const active = encounter['active'] as Record<string, unknown>;
+    const savedBinding = active['binding'] as Record<string, unknown>;
+    const savedSetup = savedBinding['setup'] as Record<string, unknown>;
+    const savedUnits = savedSetup['units'] as Array<Record<string, unknown>>;
+    savedUnits[0]!['partyId'] = 'unknown-party';
+    active['bindingDigest'] = canonicalJson(savedBinding);
+    expect(() => readCompanyCombatAggregateState(unknownCombatParty)).toThrow(TypeError);
+
+    expect(() => prepareEncounterBinding(f.sources.slice(0, 1), f.request, evidence)).toThrow();
+    const duplicatedMember: EncounterPositionEvidence = {
+      ...evidence,
+      parties: evidence.parties.map((party, index) =>
+        index === 0 ? { ...party, members: [...party.members, party.members[0]!] } : party,
+      ),
+    };
+    expect(() => prepareEncounterBinding(f.sources, f.request, duplicatedMember)).toThrow();
+  });
+
+  it('reads a V6 initial transition that passes all-incapable sides to round limit', () => {
+    const f = fixture();
+    const evidence: EncounterPositionEvidence = {
+      ...f.evidence,
+      setup: {
+        ...f.evidence.setup,
+        schemaVersion: 3,
+        rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      },
+    };
+    const aggregate = {
+      economy: f.root,
+      learning: createCompanyLearningState(),
+      social: createSocialState(),
+      encounter: createCombatEncounterApplication(),
+    };
+    const begun = prepareBeginCombatAggregate(aggregate, f.sources, f.request, evidence);
+    if (begun.kind !== 'PREPARED') throw new Error(begun.error);
+
+    const stored = JSON.parse(JSON.stringify(begun.next)) as Record<string, unknown>;
+    const encounter = stored['encounter'] as Record<string, unknown>;
+    const active = encounter['active'] as Record<string, unknown>;
+    const binding = active['binding'] as Record<string, unknown>;
+    const setup = binding['setup'] as Record<string, unknown>;
+    const units = setup['units'] as Array<Record<string, unknown>>;
+    const participants = binding['participants'] as Array<Record<string, unknown>>;
+    for (const unit of units) {
+      unit['capabilities'] = { move: false, attack: false, defend: false, retreat: false };
+    }
+    for (const participant of participants) {
+      const projection = participant['projection'] as Record<string, unknown>;
+      projection['capabilities'] = { move: false, attack: false, defend: false, retreat: false };
+    }
+    binding['initial'] = startBattleV3(setup as unknown as BattleSetupV3);
+    active['bindingDigest'] = canonicalJson(binding);
+
+    const roundTrip = readCompanyCombatAggregateState(stored);
+    expect(roundTrip.encounter.active?.binding.initial.state).toMatchObject({
+      status: 'resolved',
+      activation: null,
+      round: 60,
+      outcome: { reason: 'round-limit' },
+    });
+  });
+
+  it('rejects a world mill-slam trait on the legacy V2 binding path', () => {
+    const f = fixture();
+    const evidence: EncounterPositionEvidence = {
+      ...f.evidence,
+      version: FIRST_HUNT_WORLD_BINDING_VERSION,
+      worldParticipants: [
+        {
+          entityId: 'world-raider-front',
+          sourceId: 'world-raider-genesis',
+          unitId: unitId('world-raider-front'),
+          sideId: f.evidence.setup.sides[1]!.id,
+          position: { q: 2, r: -1 },
+          weaponId: 'raider',
+          attributes: {
+            accuracy: 55,
+            armor: 20,
+            defense: 40,
+            health: 60,
+            initiative: 40,
+            morale: 60,
+            stamina: 70,
+          },
+          initialPools: { health: 55, armor: 15, stamina: 60, morale: 60 },
+          threatProfile: 'mill-slam',
+        },
+      ],
+    };
+    expect(() => prepareEncounterBinding(f.sources, f.request, evidence)).toThrow();
+  });
 
   type Fixture = ReturnType<typeof fixture>;
   const failures: readonly [string, (f: Fixture) => object, string, unknown][] = [
@@ -490,7 +741,11 @@ describe('G06 — trusted sequential receipt preparation, not applied effects', 
     expect(journal.binding.lastAppliedRevision).toBe(f.binding.initial.state.revision);
     expect(JSON.stringify(f.sources)).toBe(before);
     const commands = journal.receipts.flatMap((r) => (r.kernelCommand ? [r.kernelCommand] : []));
-    const replay = replayCombat({ schemaVersion: 2, setup: f.binding.setup, commands });
+    const replay = replayCombat({
+      schemaVersion: 2,
+      setup: f.binding.setup as BattleSetupV2,
+      commands,
+    });
     expect(replay.state).toEqual(journal.receipts.at(-1)!.transition.state);
   });
 

@@ -371,3 +371,14 @@
 .battle-editor-unit-list li {
   flex-wrap: wrap;
 }
+
+.battle-editor-exit {
+  fill: #fff4d3;
+  stroke: #17110b;
+  stroke-width: 2px;
+  paint-order: stroke;
+  text-anchor: middle;
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+}

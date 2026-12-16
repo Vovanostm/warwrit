@@ -1,8 +1,18 @@
+import {
+  COMBAT_LAB_SKILL_IDS,
+  ENCOUNTER_EVENT_LOG_LIMIT,
+  ENCOUNTER_EVENT_LOG_TYPES,
+  ENCOUNTER_MOTION_CUE_LIMIT,
+  ENCOUNTER_MOTION_PATH_LIMIT,
+  type EncounterMotionCueDto,
+} from '@warwrit/protocol';
 import { isEncounterTacticalPreviewDto } from '@warwrit/protocol';
 import type {
+  CombatLabEvent,
   EncounterControlGrantDto,
   EncounterCommandDto,
   EncounterCommandResponse,
+  EncounterEventLogDto,
   EncounterPublicProjectionDto,
   EncounterPublicUnitDto,
 } from '@warwrit/protocol';
@@ -19,6 +29,8 @@ export interface EncounterRenderProjection {
   readonly round: number;
   readonly units: readonly EncounterRenderUnit[];
   readonly map?: EncounterPublicProjectionDto['map'];
+  readonly sides?: EncounterPublicProjectionDto['sides'];
+  readonly parties?: EncounterPublicProjectionDto['parties'];
 }
 
 export interface RenderUnitDelta {
@@ -35,6 +47,7 @@ export interface RenderUnitDelta {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const optionalUnitKeys = [
+  'partyId',
   'maximumHealth',
   'weaponId',
   'armor',
@@ -42,13 +55,14 @@ const optionalUnitKeys = [
   'morale',
   'guarding',
   'panicking',
+  'incapacitated',
   'threat',
   'weaponReach',
 ];
 const unitStatuses = ['active', 'dead', 'retreated', 'surrendered'];
 const weaponIds = ['bow', 'great-weapon', 'raider', 'spear', 'sword-shield', 'fists'];
 const unitResourceKeys = ['armor', 'stamina', 'morale'] as const;
-const unitBooleanKeys = ['guarding', 'panicking'] as const;
+const unitBooleanKeys = ['guarding', 'panicking', 'incapacitated'] as const;
 
 function isSafeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value);
@@ -73,6 +87,11 @@ function validUnitShape(value: Record<string, unknown>): boolean {
 }
 
 function validUnitOptionalFields(value: Record<string, unknown>): boolean {
+  if (
+    Object.hasOwn(value, 'partyId') &&
+    (typeof value['partyId'] !== 'string' || value['partyId'].length === 0)
+  )
+    return false;
   if (Object.hasOwn(value, 'weaponId') && !weaponIds.includes(value['weaponId'] as string))
     return false;
   if (
@@ -149,6 +168,7 @@ function readUnit(value: unknown): EncounterPublicUnitDto | undefined {
   return Object.freeze({
     id: id as string,
     sideId: sideId as string,
+    ...(Object.hasOwn(value, 'partyId') ? { partyId: value['partyId'] as string } : {}),
     q: q as number,
     r: r as number,
     health: health as number,
@@ -161,6 +181,9 @@ function readUnit(value: unknown): EncounterPublicUnitDto | undefined {
     ...resources,
     ...(Object.hasOwn(value, 'guarding') ? { guarding: value['guarding'] as boolean } : {}),
     ...(Object.hasOwn(value, 'panicking') ? { panicking: value['panicking'] as boolean } : {}),
+    ...(Object.hasOwn(value, 'incapacitated')
+      ? { incapacitated: value['incapacitated'] as boolean }
+      : {}),
     ...(threat.value === undefined ? {} : { threat: threat.value }),
     ...(weaponReach.value ? { weaponReach: weaponReach.value } : {}),
     status: status as EncounterPublicUnitDto['status'],
@@ -215,12 +238,20 @@ const projectionKeys = [
   'turnIndex',
   'nextRoundInitiative',
   'outcome',
+  'motion',
+  'eventLog',
+  'sides',
+  'parties',
 ] as const;
 const optionalProjectionKeys = new Set([
   'initiativeOrder',
   'turnIndex',
   'nextRoundInitiative',
   'outcome',
+  'motion',
+  'eventLog',
+  'sides',
+  'parties',
 ]);
 
 function validProjectionShape(value: Record<string, unknown>): boolean {
@@ -307,6 +338,71 @@ function copyProjectionUnits(
   return Object.freeze(units);
 }
 
+function copyProjectionSides(value: unknown): EncounterPublicProjectionDto['sides'] | null {
+  if (!Array.isArray(value)) return null;
+  const sides: NonNullable<EncounterPublicProjectionDto['sides']>[number][] = [];
+  const ids = new Set<string>();
+  for (const side of value) {
+    if (
+      !isRecord(side) ||
+      Object.keys(side).length !== 2 ||
+      typeof side['id'] !== 'string' ||
+      side['id'].length === 0 ||
+      !Array.isArray(side['retreatHexes'])
+    )
+      return null;
+    const retreatHexes = readCoordinateList(side['retreatHexes'] as readonly unknown[]);
+    if (!retreatHexes || retreatHexes.length > 165 || ids.has(side['id'])) return null;
+    ids.add(side['id']);
+    sides.push(Object.freeze({ id: side['id'], retreatHexes }));
+  }
+  return Object.freeze(sides);
+}
+
+function copyProjectionParties(value: unknown): EncounterPublicProjectionDto['parties'] | null {
+  if (!Array.isArray(value)) return null;
+  const parties: NonNullable<EncounterPublicProjectionDto['parties']>[number][] = [];
+  const ids = new Set<string>();
+  for (const party of value) {
+    if (
+      !isRecord(party) ||
+      Object.keys(party).length !== 3 ||
+      typeof party['id'] !== 'string' ||
+      party['id'].length === 0 ||
+      typeof party['sideId'] !== 'string' ||
+      party['sideId'].length === 0 ||
+      !['player', 'npc'].includes(String(party['kind'])) ||
+      ids.has(party['id'])
+    )
+      return null;
+    ids.add(party['id']);
+    parties.push(
+      Object.freeze({
+        id: party['id'],
+        sideId: party['sideId'],
+        kind: party['kind'] as 'player' | 'npc',
+      }),
+    );
+  }
+  return Object.freeze(parties);
+}
+
+function validPartyReferences(
+  units: readonly EncounterPublicUnitDto[],
+  sides: EncounterPublicProjectionDto['sides'],
+  parties: EncounterPublicProjectionDto['parties'],
+): boolean {
+  if (parties) {
+    const sideIds = new Set(sides?.map(({ id }) => id) ?? units.map(({ sideId }) => sideId));
+    if (parties.some(({ sideId }) => !sideIds.has(sideId))) return false;
+    const partiesById = new Map(parties.map((party) => [party.id, party]));
+    if (units.some((unit) => unit.partyId && partiesById.get(unit.partyId)?.sideId !== unit.sideId))
+      return false;
+  }
+  if (sides && units.some((unit) => !sides.some((side) => side.id === unit.sideId))) return false;
+  return true;
+}
+
 function copyProjectionOutcome(
   value: unknown,
 ): EncounterPublicProjectionDto['outcome'] | undefined {
@@ -346,12 +442,25 @@ export function readEncounterProjection(
     return undefined;
   const units = copyProjectionUnits(value['units'] as readonly unknown[]);
   if (!units) return undefined;
+  const sides = Object.hasOwn(value, 'sides') ? copyProjectionSides(value['sides']) : undefined;
+  const parties = Object.hasOwn(value, 'parties')
+    ? copyProjectionParties(value['parties'])
+    : undefined;
+  if (
+    (Object.hasOwn(value, 'sides') && !sides) ||
+    (Object.hasOwn(value, 'parties') && !parties) ||
+    !validPartyReferences(units, sides ?? undefined, parties ?? undefined)
+  )
+    return undefined;
   const outcomeValue = copyProjectionOutcome(outcome);
+  const motion = readMotion(value['motion'], units);
+  const revision = value['revision'] as number;
+  const eventLog = readEventLog(value['eventLog'], units, revision);
 
   return Object.freeze({
     version: 1,
     encounterId: value['encounterId'] as string,
-    revision: value['revision'] as number,
+    revision,
     status: value['status'] as EncounterPublicProjectionDto['status'],
     round: value['round'] as number,
     activationId: value['activationId'] as string | null,
@@ -372,7 +481,162 @@ export function readEncounterProjection(
     ...(outcomeValue === undefined ? {} : { outcome: outcomeValue }),
     units,
     ...(map ? { map } : {}),
+    ...(motion ? { motion } : {}),
+    ...(eventLog ? { eventLog } : {}),
+    ...(sides ? { sides } : {}),
+    ...(parties ? { parties } : {}),
   });
+}
+
+const logTypes: ReadonlySet<unknown> = new Set(ENCOUNTER_EVENT_LOG_TYPES);
+const logSkills: ReadonlySet<unknown> = new Set([
+  'shield-brace',
+  'armor-pressure',
+  'reach-thrust',
+  'aimed-shot',
+  'rally',
+]);
+
+function readEventLog(
+  value: unknown,
+  units: EncounterPublicProjectionDto['units'],
+  currentRevision: number,
+): EncounterEventLogDto | undefined {
+  if (!isRecord(value)) return undefined;
+  const { events, omittedEventPrefix } = value;
+  if (
+    !Array.isArray(events) ||
+    events.length > ENCOUNTER_EVENT_LOG_LIMIT ||
+    !isSafeInteger(omittedEventPrefix) ||
+    omittedEventPrefix < 0
+  )
+    return undefined;
+  const visible = new Set(units.map(({ id }) => id));
+  const entries: CombatLabEvent[] = [];
+  for (const event of events) {
+    const entry = readLogEntry(event, visible, currentRevision);
+    const previous = entries.at(-1);
+    if (
+      !entry ||
+      (previous &&
+        (entry.revision < previous.revision ||
+          (entry.revision === previous.revision && entry.ordinal <= previous.ordinal)))
+    )
+      return undefined;
+    entries.push(entry);
+  }
+  return Object.freeze({ events: Object.freeze(entries), omittedEventPrefix });
+}
+
+function readLogEntry(
+  value: unknown,
+  visible: ReadonlySet<string>,
+  maximumRevision: number,
+): CombatLabEvent | undefined {
+  if (!isRecord(value)) return undefined;
+  const {
+    type,
+    revision,
+    ordinal,
+    unitId,
+    targetId,
+    hit,
+    healthDamage,
+    armorDamage,
+    skillId,
+    rank,
+  } = value;
+  if (
+    !logTypes.has(type) ||
+    !isSafeInteger(revision) ||
+    revision < 0 ||
+    revision > maximumRevision ||
+    !isSafeInteger(ordinal) ||
+    ordinal < 0 ||
+    (unitId !== null && (typeof unitId !== 'string' || !visible.has(unitId))) ||
+    (targetId !== null && (typeof targetId !== 'string' || !visible.has(targetId))) ||
+    (hit !== null && typeof hit !== 'boolean') ||
+    (healthDamage !== null && (!isSafeInteger(healthDamage) || healthDamage < 0)) ||
+    (armorDamage !== null && (!isSafeInteger(armorDamage) || armorDamage < 0))
+  )
+    return undefined;
+  return Object.freeze({
+    id: `${revision}:${ordinal}`,
+    type: type as CombatLabEvent['type'],
+    revision,
+    ordinal,
+    unitId,
+    targetId,
+    hit,
+    healthDamage,
+    armorDamage,
+    ...(logSkills.has(skillId) && (rank === 1 || rank === 2 || rank === 3)
+      ? { skillId: skillId as NonNullable<CombatLabEvent['skillId']>, rank }
+      : {}),
+  });
+}
+
+function readMotion(
+  value: unknown,
+  units: EncounterPublicProjectionDto['units'],
+): readonly EncounterMotionCueDto[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || value.length > ENCOUNTER_MOTION_CUE_LIMIT)
+    return undefined;
+  const visible = new Set(units.map(({ id }) => id));
+  const cues: EncounterMotionCueDto[] = [];
+  for (const cue of value) {
+    if (!isRecord(cue) || typeof cue['unitId'] !== 'string' || !visible.has(cue['unitId']))
+      return undefined;
+    const unitId = cue['unitId'];
+    const kind = cue['kind'];
+    if (kind === 'fall') {
+      cues.push(Object.freeze({ kind, unitId }));
+    } else if (kind === 'leave' && (cue['action'] === 'retreat' || cue['action'] === 'surrender')) {
+      cues.push(Object.freeze({ kind, unitId, action: cue['action'] }));
+    } else if (
+      kind === 'gesture' &&
+      typeof cue['targetId'] === 'string' &&
+      visible.has(cue['targetId']) &&
+      (cue['action'] === 'defend' || cue['action'] === 'shield-brace' || cue['action'] === 'rally')
+    ) {
+      cues.push(Object.freeze({ kind, unitId, targetId: cue['targetId'], action: cue['action'] }));
+    } else if (
+      kind === 'attack' &&
+      typeof cue['targetId'] === 'string' &&
+      visible.has(cue['targetId']) &&
+      typeof cue['hit'] === 'boolean'
+    ) {
+      const skillId = COMBAT_LAB_SKILL_IDS.find((id) => id === cue['skillId']);
+      if (
+        Object.hasOwn(cue, 'skillId') &&
+        (!skillId || skillId === 'shield-brace' || skillId === 'rally')
+      )
+        return undefined;
+      cues.push(
+        Object.freeze({
+          kind,
+          unitId,
+          targetId: cue['targetId'],
+          hit: cue['hit'],
+          ...(skillId && { skillId }),
+        }),
+      );
+    } else if (
+      kind === 'move' &&
+      Array.isArray(cue['path']) &&
+      cue['path'].length >= 2 &&
+      cue['path'].length <= ENCOUNTER_MOTION_PATH_LIMIT
+    ) {
+      const path = [];
+      for (const point of cue['path']) {
+        if (!isRecord(point) || !isSafeInteger(point['q']) || !isSafeInteger(point['r']))
+          return undefined;
+        path.push(Object.freeze({ q: point['q'], r: point['r'] }));
+      }
+      cues.push(Object.freeze({ kind, unitId, path: Object.freeze(path) }));
+    } else return undefined;
+  }
+  return Object.freeze(cues);
 }
 
 function readPublicMap(value: unknown): EncounterPublicProjectionDto['map'] | undefined {
@@ -496,6 +760,8 @@ function copyRoomUnit(key: string, raw: unknown): Record<string, unknown> | unde
   return {
     id: raw['id'] ?? key,
     sideId: raw['sideId'],
+    ...(raw['partyId'] === undefined || raw['partyId'] === '' ? {} : { partyId: raw['partyId'] }),
+    ...(raw['incapacitated'] === true ? { incapacitated: true } : {}),
     ...(raw['weaponId'] === undefined || raw['weaponId'] === ''
       ? {}
       : { weaponId: raw['weaponId'] }),
@@ -597,10 +863,23 @@ export function readRoomProjection(
           }
         : {}),
       units,
+      ...(value['sides'] ? { sides: decodeRoomJson(value['sides'], 16384) ?? null } : {}),
+      ...(value['parties'] ? { parties: decodeRoomJson(value['parties'], 16384) ?? null } : {}),
       ...(map ? { map } : {}),
+      motion: decodeRoomJson(value['motion'], 32768),
+      eventLog: decodeRoomJson(value['eventLog'], 65536),
     },
     expectedEncounterId,
   );
+}
+
+function decodeRoomJson(value: unknown, limit: number): unknown {
+  if (typeof value !== 'string' || value.length === 0 || value.length > limit) return undefined;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return undefined;
+  }
 }
 
 function copyRoomStringArray(value: unknown): unknown {
@@ -628,6 +907,8 @@ export function toEncounterRenderProjection(
       ),
     ),
     ...(projection.map ? { map: projection.map } : {}),
+    ...(projection.sides ? { sides: projection.sides } : {}),
+    ...(projection.parties ? { parties: projection.parties } : {}),
   });
 }
 

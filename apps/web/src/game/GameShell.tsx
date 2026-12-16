@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   CompanyHoldingsDto,
   CompanySummaryDto,
+  OrdinaryPlayerCompanyCommandV2Dto,
   WorldAvailableDepartureDto,
   WorldFreeMovementResponseDto,
   WorldPartyReadResponseDto,
@@ -17,6 +18,8 @@ import type {
 
 import type { WorldTravelAction } from '../world-travel-attempt.js';
 import { SupplyShop } from './SupplyShop.js';
+import { EquipmentTrader } from './EquipmentTrader.js';
+import { CoursePanel } from './CoursePanel.js';
 import { CompanyPanel } from './CompanyPanel.js';
 import { formatCrowns, itemLabel, siteKindLabel } from './format.js';
 import {
@@ -30,16 +33,29 @@ import { departureKey, TravelPanel } from './TravelPanel.js';
 import { WorldMap, type PartyMarker } from './WorldMap.js';
 import { WorldMapCanvas } from './WorldMapCanvas.js';
 import { BUILDINGS, placeBuildings, type BuildingType } from './place-buildings.js';
-import type { ContractPlaceFact, ContractVisit, ContractVisitProps } from './contract-visits.js';
+import type {
+  ContractPlaceFact,
+  ContractTerrainTargetMarker,
+  ContractVisit,
+  ContractVisitProps,
+} from './contract-visits.js';
 import { FreeMovementPanel } from './FreeMovementPanel.js';
+import { StoryPanel } from './StoryPanel.js';
+import { lookup } from '../i18n/index.js';
 import { PlaceScene } from './PlaceScene.js';
 import type { FreeMovementAction, FreeMovementScope } from '../world-free-movement-attempt.js';
+
+type GuardCommand = Extract<
+  OrdinaryPlayerCompanyCommandV2Dto,
+  { type: 'AcceptSafeService' | 'AmendSafeService' | 'EndSafeService' }
+>;
 
 type Tab = 'travel' | 'place' | 'company';
 const TRANSIT_REFRESH_MS = 15_000;
 
 export function GameShell(props: {
   readonly company: CompanySummaryDto;
+  readonly initialTab?: 'place';
   readonly holdings: CompanyHoldingsDto | undefined;
   readonly world: WorldPartyReadResponseDto;
   readonly freeMovement: WorldFreeMovementResponseDto | null;
@@ -64,6 +80,7 @@ export function GameShell(props: {
   readonly companyActionBusy: boolean;
   readonly companyActionMessage?: string;
   readonly onRetryCompanyAction: () => void;
+  readonly onGuardServiceCommand: (request: GuardCommand) => Promise<unknown>;
   readonly equipBusy: boolean;
   readonly equipMessage?: string;
   readonly onEquip: (characterId: string, item: CompanyHoldingsDto['items'][number]) => void;
@@ -93,7 +110,7 @@ export function GameShell(props: {
   const party = props.world.party;
   const now = useNow(1000);
   const soundPoint = useRef<{ xFp: number; zFp: number } | null>(null);
-  const [tab, setTab] = useState<Tab>('travel');
+  const [tab, setTab] = useState<Tab>(props.initialTab ?? 'travel');
   const [selected, setSelected] = useState<WorldAvailableDepartureDto | null>(null);
   const [selectedHex, setSelectedHex] = useState<{ readonly q: number; readonly r: number } | null>(
     null,
@@ -104,7 +121,11 @@ export function GameShell(props: {
   const [freeSiteTargeting, setFreeSiteTargeting] = useState(false);
   const [focusSiteId, setFocusSiteId] = useState<string | null>(null);
   const [placeFacts, setPlaceFacts] = useState<readonly ContractPlaceFact[]>([]);
+  const [terrainQuestTargets, setTerrainQuestTargets] = useState<
+    readonly ContractTerrainTargetMarker[]
+  >([]);
   const [buildingVisit, setBuildingVisit] = useState<ContractVisit | null>(null);
+  const [storyOpen, setStoryOpen] = useState(false);
   useEffect(() => {
     setPlaceFacts([]);
   }, [props.company.companyId]);
@@ -230,6 +251,23 @@ export function GameShell(props: {
     setBuildingVisit(null);
     requestAnimationFrame(() => document.getElementById('place-contracts')?.focus());
   };
+  const objectiveMap = paintedPlayable ? cartography : continuousPlayable ? map.continuous : null;
+  const objectiveTravel =
+    objectiveMap && movement.current && !movement.busy && !movement.unknown
+      ? {
+          sites: new Set(map.sites.map(({ siteId }) => siteId)),
+          start: (siteId: string) => {
+            setBuildingVisit(null);
+            setFocusSiteId(siteId);
+            setTab('travel');
+            movement.send({
+              kind: 'MOVE_TO',
+              mapEdition: objectiveMap.mapEdition,
+              target: { kind: 'SITE', siteId },
+            });
+          },
+        }
+      : undefined;
 
   const selectSite = (siteId: string) => {
     setBuildingVisit(null);
@@ -262,7 +300,14 @@ export function GameShell(props: {
     <div
       className={`game-shell${light.phase === 'NIGHT' ? ' game-night' : ''}`}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !contractVisit) return;
+        if (event.key !== 'Escape') return;
+        if (storyOpen) {
+          event.stopPropagation();
+          setStoryOpen(false);
+          requestAnimationFrame(() => document.getElementById('story-entry')?.focus());
+          return;
+        }
+        if (!contractVisit) return;
         event.stopPropagation();
         const building = contractVisit.building;
         setBuildingVisit(null);
@@ -315,6 +360,7 @@ export function GameShell(props: {
             )}
           </div>
         )}
+        <section className="game-battle">{props.battleSlot}</section>
       </div>
       <div className="game-main">
         <div className={`map-frame${visiting ? ' map-frame-visiting' : ''}`}>
@@ -348,7 +394,10 @@ export function GameShell(props: {
               key={`${props.company.companyId}:${cartography!.mapEdition}`}
               companyId={props.company.companyId}
               cartography={cartography!}
+              onRefreshCartography={surroundings.refresh}
               sites={map.sites}
+              selectedSiteId={focusSiteId}
+              questTargets={terrainQuestTargets}
               current={movement.current}
               clock={movement.clock.current}
               night={light.phase === 'NIGHT'}
@@ -419,7 +468,8 @@ export function GameShell(props: {
             </>
           )}
           <p className="map-legend" hidden={Boolean(visiting)}>
-            {map.regionName} · ПКМ — идти · S или пробел — остановиться · зажать ЛКМ — двигать карту
+            {map.regionName} · ПКМ — идти · S или пробел — остановиться · колесо — масштаб · ЛКМ —
+            двигать карту
           </p>
         </div>
 
@@ -451,7 +501,9 @@ export function GameShell(props: {
                       ? 'Прибываем…'
                       : `Отряд движется. Осталось ${Math.max(0, Math.ceil((Number(movement.current.plan?.arrivesAtMs ?? 0) - (movement.clock.current.serverMs + performance.now() - movement.clock.current.receivedAt)) / 1000))} с.`
                     : movement.current?.mode === 'STATIONARY_SITE'
-                      ? 'Отряд в поселении.'
+                      ? currentSite
+                        ? `Вы здесь — ${currentSite.name}.`
+                        : 'Отряд в поселении.'
                       : movement.current
                         ? 'Отряд остановился в местности.'
                         : 'Сверяем положение отряда…'}
@@ -486,6 +538,11 @@ export function GameShell(props: {
                   <p className="travel-error" role="alert">
                     {movement.message}
                   </p>
+                )}
+                {currentSite && (
+                  <button type="button" className="action" onClick={() => setTab('place')}>
+                    {currentSite.kind === 'LANDMARK' ? 'Осмотреть место' : 'Поручения и услуги'}
+                  </button>
                 )}
                 <p className="state-note">
                   Нажмите правой кнопкой по земле или поселению. Новый приказ меняет цель из
@@ -562,6 +619,23 @@ export function GameShell(props: {
                     {currentSite.danger === 'DANGEROUS' ? ' · опасно' : ''}
                   </p>
                   <p className="state-note">Ваш отряд здесь.</p>
+                  {currentSite.siteId === 'severny-dvor' &&
+                    canVisit &&
+                    !contractVisit &&
+                    party?.location === 'severny-dvor' && (
+                      <button
+                        id="story-entry"
+                        className="quiet-action story-entry"
+                        type="button"
+                        aria-expanded={storyOpen}
+                        aria-controls="cache-disclosure-story"
+                        onClick={() => setStoryOpen((open) => !open)}
+                      >
+                        {lookup(
+                          `story.sm.m1.cache-disclosure.01.ui.${storyOpen ? 'close' : 'open'}`,
+                        )}
+                      </button>
+                    )}
                   {!travelling && party?.location === currentSite.siteId && (
                     <div className="camp-row">
                       {props.holdings?.fieldCamp ? (
@@ -633,13 +707,50 @@ export function GameShell(props: {
                   onPurchased={props.onRefreshWorld}
                 />
               )}
+              {contractVisit?.building === 'market' && contractVisit.siteId === 'kamenny-brod' && (
+                <EquipmentTrader
+                  key={`${props.freeMovementScope.accountId}:${props.freeMovementScope.companyId}:kamenny-brod`}
+                  scope={props.freeMovementScope}
+                  onRefreshCompany={props.onRefreshCompany}
+                />
+              )}
+              {contractVisit?.building === 'watch' && contractVisit.siteId === 'kamenny-brod' && (
+                <CoursePanel
+                  key={`${props.freeMovementScope.accountId}:${props.company.companyId}:kamenny-brod-course`}
+                  accountId={props.freeMovementScope.accountId}
+                  company={props.company}
+                  holdings={props.holdings}
+                  onRefresh={props.onRefreshCompany}
+                />
+              )}
               {props.placeSlot({
                 visit: contractVisit,
                 onPlaceFacts: setPlaceFacts,
+                onTerrainTargets: setTerrainQuestTargets,
                 canVisit,
                 onVisitIssuer: visitIssuer,
                 onJournal: openJournal,
+                ...(objectiveTravel && { objectiveTravel }),
               })}
+              {storyOpen &&
+                currentSite?.siteId === 'severny-dvor' &&
+                canVisit &&
+                !contractVisit &&
+                party?.location === 'severny-dvor' && (
+                  <div id="cache-disclosure-story">
+                    <StoryPanel
+                      key={`${props.freeMovementScope.accountId}:${props.freeMovementScope.companyId}`}
+                      scope={props.freeMovementScope}
+                      onRefreshCompany={props.onRefreshCompany}
+                      onClose={() => {
+                        setStoryOpen(false);
+                        requestAnimationFrame(() =>
+                          document.getElementById('story-entry')?.focus(),
+                        );
+                      }}
+                    />
+                  </div>
+                )}
             </div>
           </div>
           <div hidden={tab !== 'company'}>
@@ -674,6 +785,7 @@ export function GameShell(props: {
               company={props.company}
               holdings={props.holdings}
               ticksPerDay={ticksPerDay}
+              msPerTick={msPerTick}
               supplyVenueName={supplyVenueName}
               canBuySupplies={
                 props.company.runStatus === 'ACTIVE' &&
@@ -686,6 +798,12 @@ export function GameShell(props: {
                 if (party) visitIssuer(party.location, supplyBuilding);
               }}
               equipBusy={props.equipBusy}
+              companyActionPending={props.companyActionPending}
+              {...(props.companyActionMessage === undefined
+                ? {}
+                : { companyActionMessage: props.companyActionMessage })}
+              onRetryCompanyAction={props.onRetryCompanyAction}
+              onGuardServiceCommand={props.onGuardServiceCommand}
               {...(props.equipMessage === undefined ? {} : { equipMessage: props.equipMessage })}
               onEquip={props.onEquip}
               onJoinFieldParty={props.onJoinFieldParty}
@@ -694,7 +812,6 @@ export function GameShell(props: {
         </aside>
       </div>
 
-      <section className="game-battle">{props.battleSlot}</section>
       <footer className="game-footer">
         Локальная альфа ·{' '}
         {movement.current

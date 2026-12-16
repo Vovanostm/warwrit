@@ -10,10 +10,12 @@ import {
   accountFor,
   actualOwedQ,
   claimsForCharacter,
+  committedQ,
   economyId,
   financeFact,
   own,
   poolWallet,
+  reportedOwedQ,
   requireEconomy,
   requirePoolAccess,
   validateFinanceFact,
@@ -159,6 +161,23 @@ function verifyOffer(
     );
   return { party, people };
 }
+/** Public wage knowledge for the exact people who would enter service. */
+export function knownOverdueServiceWageMembers(
+  state: CompanyEconomyState,
+  beneficiaryIds: readonly string[],
+  atTick: string,
+): readonly string[] {
+  const { finance, lifecycle } = state;
+  return beneficiaryIds.filter((id) =>
+    claimsForCharacter(finance, lifecycle, id).some(
+      (claim) =>
+        accountFor(finance, claim.membershipId).known &&
+        BigInt(claim.dueAt) <= BigInt(atTick) &&
+        reportedOwedQ(finance, claim) + committedQ(finance, claim.claimId) > 0n,
+    ),
+  );
+}
+
 function preEntry(
   finance: CompanyFinance,
   state: CompanyEconomyState,

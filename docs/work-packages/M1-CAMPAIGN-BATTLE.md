@@ -1,0 +1,546 @@
+# M1 campaign battle — S4 and multiple conflict sides
+
+**Status** IN_PROGRESS / LOCAL. The painted candidate already supports the
+three-side editor. This bridge targets the two-sided campaign hunts through
+their ordinary board and map entry. Candidate evidence is recorded below.
+
+## Painted campaign bridge — 2026-11-30
+
+The company prepares its equipment, accepts a hunt from the ordinary board,
+reaches its objective and readies its party. Current readiness can be confirmed
+again after company changes. A second company may join through the existing
+consent path. Both companies fight on the same side and each commands its own
+admitted fighters. New attempts use the V6 encounter rules. Stored encounters
+use their recorded setup and replay versions.
+
+Win, retreat and surrender follow the recorded battle outcome. Reconnect
+restores the battle or its finished public result. Invalid and foreign orders
+leave it unchanged. Identical accepted orders recover their existing receipts.
+Terminal settlement retains wounds, practice, survivors, lawful proof and gear
+custody. The hunt’s lawful bearer can turn in the earned proof once.
+
+The direct trial starts on the ordinary board and runs through a lawful hunt
+join, one owned turn, a reconnect and terminal settlement. It checks that
+the bearer can turn in proof once and the released party returns to the map.
+The historical product acceptance below belongs to its original checkout.
+The bridge reuses product source `1dfa0c96` and reconciled source `ea14f388`.
+The combined candidate needs the contract and gear adapters from the M1 quest
+port. First Hunt still uses its two authored opposing sides. Earned nicknames
+need their own product adapter port.
+Candidate SQL, type and browser verification are pending. Capacity is
+NOT_MEASURED.
+
+[Normalized M1](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/specs/001-warwrit-m1/spec.md) ·
+[Battlefield specification](../wiki/battlefield-test-maps.md) ·
+[Outcome ownership](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/m1-next/08-battle-outcomes.md)
+
+## Pick a retreat cell from battle orders — 2026-11-30
+
+On an owned turn in an ordinary hunt, find the company’s retreat cells in
+the order dock. Select a reachable cell there or on the battlefield. The
+selected exit stays highlighted and the Move order shows its quoted action
+and stamina cost. Select another reachable exit to compare the cost, or
+leave the destination unconfirmed. An unreachable exit remains visible.
+
+Select Move to issue the order. If the server changes the turn or no longer
+quotes the move, use the newly available choices when control returns.
+After the fighter reaches an authorized exit, select Retreat to withdraw.
+The two accepted orders save movement and withdrawal through the existing
+campaign battle path.
+
+The mounted campaign panel regression picked between two quoted exits,
+showed their distinct costs, and left an unreachable exit disabled. A stale
+or foreign quote offered no exit choices. Choosing a cell sent no order.
+The explicit Move used the fresh revision and selected exit. A subsequent
+public position and matching grant restored control for the same fighter,
+and the explicit Retreat used that new revision. Eight focused web tests
+passed. Native browser acceptance belongs to the separate ordinary pilot.
+
+## Owned withdrawal from the Wolf Trail — 2026-11-30
+
+On an owned turn, move a fighter to a marked retreat hex on the company side
+and choose retreat. Repeat for the remaining fighters. The retreat receipt
+and combat replay retain the survivor’s departure. If the company leaves
+without killing the quarry, settlement releases the party without a proof
+pickup or payout.
+
+The authenticated V6 Wolf Trail PostgreSQL scenario passed. The owner and
+helper joined through the contract and moved their six fighters to quoted
+company-side exits at q = -3. All six survived with the stored retreated
+status. Each retry returned its original receipt and canonical replay
+matched. Settlement released both companies, left the contract active and
+offered no proof pickup. PostgreSQL contained no proof claim. Native browser
+withdrawal remains NOT_RUN for this evidence.
+
+## Owned battle order after socket recovery — 2026-11-30
+
+When the battle connection drops on an owned turn, wait for the public view
+and private control grant to resynchronize. Then select a legal destination
+and give the move order. The recovered room should return an accepted receipt,
+advance the public revision and show the moved unit at its new cell. A retry
+of the same request should recover its receipt, and the battle history should
+still replay after the application reconnects to the database.
+
+The authenticated room-ticket integration passed against disposable PostgreSQL.
+After the actual SDK reconnect, the owned shield fighter moved from `(-2, 0)`
+to `(-1, 0)` over the recovered socket. Both clients saw revision 1, the
+public journal recorded the move, and the authenticated HTTP retry returned
+the same receipt. The damaged revision 9 snapshot survived the later
+reconnect and application reopen, with canonical replay verified. This
+scenario uses the diagnostic M0 fixture. Native V6 browser outage recovery
+with a subsequent owned order remains NOT_RUN.
+
+## Company camera during enemy turns — 2026-11-30
+
+Join an ordinary hunt and watch an enemy move at 1280 × 720. The automatic
+camera keeps the standing company and the enemy’s action between the turn
+queue and the lower controls, including when the enemy retains its turn.
+With reduced motion, the camera fits the committed battlefield directly.
+
+Drag or zoom to inspect another part of the field, or use Home to see
+the entire battlefield. Enemy movement leaves that manual framing in place.
+Reopening the encounter starts with the automatic view of the company and
+the current threat. The camera does not change the saved battle.
+
+A 1280 × 720 headless Chrome fixture used the campaign projection mapper and
+ordinary battle HUD with real Babylon geometry. The three company figures and
+the moving wolf fit between the HUD bands on entry, across 34 sampled animation
+frames and after the wolf kept its activation. Wheel zoom and drag survived
+the whole clip. Home showed the battlefield, and reduced motion fit the
+committed positions. The 51 focused framing, scene, motion and campaign
+presentation tests passed. Live campaign replay and owner acceptance of
+this correction are NOT_RUN.
+
+## Stable company fighter appearances — 2026-11-30
+
+A player who equips the company for another hunt should recognize each fighter
+on the field and in the turn queue. Change a fighter’s weapon at the company
+gear screen, start a hunt through the ordinary board and map, then compare the
+same fighter’s portrait and stance. Check an owned turn, another fighter’s turn
+and a reload. Try again after adding or replacing a field party member. The
+portrait stays the same and the stance shows the weapon in use, including
+empty hands for fists. Reopen the encounter if the battlefield fails to load.
+
+The company founder keeps a reserved appearance. The other portraits are
+assigned from each saved character ID and their known sex. Fighters may share
+an appearance in a larger group and can still be identified by name. The
+appearance is derived from the existing save each time the battle opens. A
+fighter from an earlier build may receive a different portrait once on upgrade,
+when the assignment stops following roster order.
+
+The authenticated company-read regression passed on disposable PostgreSQL.
+The integrated encounter presentation, recovery, motion, sprite and gallery
+tests passed (111). The encounter test resolves actual portrait and stance
+drawings for all six gear profiles. It covers recruitment into a six-fighter
+party, departure before a later encounter, an owned turn, a waiting turn and
+re-entry. Web and server type checks and scoped ESLint passed. Ordinary
+browser play and owner acceptance are NOT_RUN.
+
+## Owner correction — 2026-11-14
+
+> У 1 отряда игрока максимум 6 бойцов. Сам бой может идти до 12 х 12 х 12 —
+> надо разработать такой движок, что могут быть несколько сторон конфликта.
+
+The player-party limit is six fighters. The current engine target supports
+up to three conflict sides, up to twelve participants per side, thirty-six
+participants in the maximum battle. A conflict side may contain several
+admitted parties. Party membership, command ownership and conflict-side
+membership have separate identities.
+
+## Player outcome
+
+A player brings up to six fighters from their party into a persistent battle
+that can involve three independent conflict sides. Friendly admitted parties
+may share a side. Each player retains command of their own fighters.
+The battle follows S4 reactions, intentions, morale and terminal consequences.
+
+- Normal path — prepare party → travel → lawful admission → inspect all sides →
+  act with owned fighters → read battle result and saved company consequences.
+- Alternatives — join an allied side, face two other sides, lose one side from
+  the fight while the remaining two continue, retreat or surrender where allowed.
+- Refusal/retry — an oversized party/side, unknown membership or unauthorized
+  command is rejected atomically. The same accepted retry returns its saved result.
+- Saved effects — actual participants, injuries, ownership, proof, terminal
+  result and released company bindings survive reconnect and restart.
+
+Simplest complete trial — create a real three-side battle through the stand's
+normal editor, inspect 12+12+12 figures and party groupings, eliminate one side
+and continue the other two to a lawful result. Campaign admission and persistent
+company effects then receive their own ordinary-entry acceptance.
+
+## Model and boundaries
+
+### Party, side and controller
+
+- Reuse the existing company/party membership owner to enforce at most six
+  admitted fighters from one player party. A larger company roster retains its
+  existing rules outside this battle-party boundary.
+- A battle side owns a stable SideId and its battle-specific metadata, including
+  retreat areas. Its capacity is twelve fighters summed across admitted parties.
+- Represent sides as a collection. The first accepted capacity profile permits
+  two or three sides. Membership references an existing side exactly once.
+- Initial active sides require valid admitted participants. Eliminated sides
+  retain their identity/history in the saved battle after losing active fighters.
+- The authenticated adapter derives controllable unit IDs from actual party
+  ownership. Being allied on one side gives no command authority over another
+  player's fighters.
+- Use existing battle-side affiliation to distinguish allied and hostile units.
+  A three-way hostile fixture uses three different side IDs. World-faction names
+  and player ownership are supplied by their existing owners.
+
+### Pure engine
+
+`game-core` remains deterministic and serializable. Reuse current initiative,
+S4 execution, geometry, command preparation, RNG and terminal-outcome functions.
+Replace assumptions that address only the first/second side with side-ID-based
+iteration in the new ruleset path.
+
+Validation must cover unique side/unit IDs, unit-to-side membership, bounded
+side counts and sums, legal map positions and retreat areas. Party admission
+must be composed with trusted existing company membership before activation.
+No partial battle or receipt is written for a rejected setup.
+
+Initiative and deadlines apply to the existing unit activation model. Targeting,
+AI, reactions, threats and previews inspect every relevant hostile side.
+An eliminated third side cannot prematurely resolve a battle between two
+remaining sides. Apply the existing terminal policy to the remaining sides,
+including winner/no-winner and round-limit outcomes.
+
+### Storage, protocol and compatibility
+
+Introduce the new behavior through explicit ruleset/schema compatibility at the
+owning boundary. Released two-side definitions, saved battles, content editions
+and replay histories retain their original behavior.
+
+The new transport/configuration conveys all side IDs, party/control attribution,
+participants and side-specific results. Do not serialize a third side into the
+legacy opponent slot or drop it from a projection, save or editor export.
+Old configurations remain readable through their owning versioned path.
+
+### Stand and campaign consumers
+
+The editor can create two or three sides, assign admitted party groups, set up
+figures within side/party caps, and save/load/import/export the complete setup.
+The battle view distinguishes all sides and own-party control in the HUD,
+turn order, selection, target preview and result. Day/night views must remain
+readable with thirty-six figures.
+
+Campaign joins use actual presence, consent and trusted membership, then the
+same multi-side combat rules. The recorded FIRST HUNT special terms, proof,
+payment and REDEEMED disposition retain their own policies. Authored encounter
+profiles retain their versioned composition within the new engine capacity.
+
+## Source inspection — 2026-11-14
+
+Checkout `codex/sprite-combat-stage1`, HEAD `7841632a`, with substantial shared
+staged/unstaged work. No fresh integrated-main or runtime readback in this pass.
+
+| Owner                                         | Observed limitation                                                                            | Required change in the new path                                             |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `packages/game-core/src/combat/types.ts`      | BattleSetup and BattleState sides are two-element tuples.                                      | Preserve side identities for all admitted conflict sides.                   |
+| `packages/game-core/src/combat/engine.ts`     | validateSetup requires the configured fixed side count, startBattle copies only sides 0 and 1. | Validate the selected capacity and retain every admitted side.              |
+| `packages/game-core/src/combat/engine.ts`     | activeSideIds/resolvedOutcome already collect active side IDs.                                 | Reuse and verify their behavior after one side is eliminated from three.    |
+| `packages/game-core/src/combat/setup-v2.ts`   | V2 validation explicitly requires two sides.                                                   | Keep its released behavior and define the compatible multi-side setup path. |
+| `packages/protocol/src/combat-lab.ts`         | Custom-unit sideId is human/opponent.                                                          | Version the new side-aware configuration and complete projection.           |
+| `apps/server/src/combat-lab/custom-battle.ts` | Two counts, two side setups and a human controlled-side fixture.                               | Validate all side/party groups and retain their control attribution.        |
+| `apps/web/src/combat-lab/`                    | Existing editor consumes the binary custom configuration.                                      | Create, render and preserve the new configuration through the normal entry. |
+
+Graph discovery located the type and engine functions. The graph snippet for
+validateSetup had stale line boundaries, so the owning source was read directly.
+These observations identify implementation seams, not completed gameplay.
+
+## Ordered implementation
+
+1. Confirm the actual execution base and reserve paths. Define the player-party,
+   conflict-side and controller mapping against existing trusted membership.
+2. Implement a compatible pure-engine path and focused regressions for two/three
+   sides, 12+12+12 capacity, rejected oversize setups, targeting and terminal state.
+3. Compose protocol, server admission, serialization and projection, preserving
+   ownership, exact retries and prior saved/replay versions.
+4. Connect the normal stand editor and battle view. Exercise create → play →
+   side elimination → result → save/reload and complete import/export.
+5. Connect campaign S4 admission and physical consequences. Try ordinary joins
+   with player parties of at most six and the accepted side capacities.
+6. Check day/night readability at maximum composition and measure the actual
+   target-device workload. Record each result at this owner and the affected
+   N08/N10 owners.
+
+The corresponding Spec Kit tasks are [T004–T010](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/specs/002-m1-completion/tasks.md).
+Each selected code slice must
+complete its own normal entry and direct check before its checkbox is closed.
+
+## Direct acceptance
+
+- [x] MULTI-1 One player party admits at most six fighters. A seventh is rejected
+      without partial state, while a side may reach twelve through valid membership.
+- [x] MULTI-2 Two-side and three-side new setups work, including 12+12+12.
+      A thirteenth fighter on one side, a fourth side, unknown/duplicate side
+      membership and overlapping positions are rejected atomically.
+- [x] MULTI-3 All three sides retain IDs, positions, retreat areas and control
+      attribution through setup, projection, save/reload and editor import/export.
+- [x] MULTI-4 AI, attacks, reactions, intentions, initiative and previews account
+      for each hostile side. One allied player's units cannot command another's.
+- [x] MULTI-5 Elimination of one side leaves the other two fighting. Final
+      resolution and released bindings follow actual remaining participants.
+- [x] MULTI-6 Repeated identical input/seed yields the same accepted replay.
+      Existing released two-side replays and stored-state checks remain valid.
+- [x] MULTI-7 Real campaign joins preserve party ownership, physical presence,
+      consequences, trophy custody and once-only payment through reconnect/restart.
+- [x] MULTI-8 The actual desktop HUD/field/result is readable by day/night at
+      thirty-six figures. Device, viewport, frame-time and memory are recorded.
+      [Protected editor verification](#visible-default-motion-editor-verification--2026-11-30).
+
+## Surrender — owner decision 2026-11-13
+
+A surrendering enemy drops its gear and leaves the field. Dropped gear follows
+[loot sale](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/M1-LOOT-SALE.md). Captives, ransom and prisoner transport remain
+post-M1. An incapacitated fighter lies down and skips remaining turns under
+the campaign S4 policy. Battle chronicle remains post-M1.
+
+Owner amendment 2026-11-16: after its battle ends, a company physically present
+at its own dropped gear may recover it, including while enemies remain at the
+place. The existing item, ownership and condition are retained through the
+ordinary transfer path. [Owning rule and implementation](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/m1-next/06-company-capabilities.md#returning-owned-equipment--owner-decision-2026-11-16).
+
+## Current implementation — 2026-11-15
+
+T001 complete. Live origin/main is `4a9c3af9`; the original sprite checkout
+`7841632a` is 830 upstream commits behind and has retained owner WIP.
+Implementation uses branch `codex/m1-completion-20261115` in
+`.claude/worktrees/m1-completion-20261115`, based on origin/main with the accepted
+M1 specs and owner documentation. The original checkout retains its work.
+Main already includes sprite-v4 and bridge-v5 plus the authenticated persistent
+Playground at `/dev/playground/combat`. New integration follows those current
+entry points and preserves the accepted campaign and replay histories.
+The attempted three-way source transfer stopped on removed legacy entry files
+before changing application files. Latest-main application sources are the baseline.
+
+T003 complete. The current public path is session cookie → resolveSessionAccount
+→ developer allowlist/origin → owned sandbox row → executeEncounterCommand
+→ trusted participant unit grant → existing receipt or replay-verified state
+→ persistTransition transaction → projected view. Existing command receipts bind
+account and canonical request body before returning private prior responses.
+New setup/replay schema3 and bridge-v6 keep state schema1. SQL setup/state columns
+are versioned JSON and already admit positive schema versions; no migration is
+needed merely to store schema3. Original setup/replay dispatch remains in place.
+Git, Prettier and ESLint ignore installed dependencies/generated output. All
+workspace packages are private, with no package publication requested.
+
+Ownership for the first slice is reserved below. Parent owns transport, server,
+integration, docs, task markers and local resources. A Luna writer owns pure
+combat schema/rules/runtime and focused regressions in its separate worktree.
+The graph index covers the original HEAD only, so this new checkout uses direct
+source inspection. Company provenance is being checked read-only by another Luna.
+No permission to merge, deploy or provision paid resources was granted here.
+
+## Current result
+
+IN_PROGRESS / LOCAL. T001/T003/T004/T005/T006/T007/T008/T009/T010 complete on
+`codex/m1-completion-20261115`. Setup/replay schema3 with bridge-v6 retains
+runtime state schema1 and the historical setup1/2 execution paths. The new
+validator preserves all sides/parties/controller references and enforces the
+6/12/36 capacities, legal positions and stable history after side elimination.
+
+Protected persistent Playground now accepts config2, stores/reloads all 36 figures,
+projects three sides and exports a schema3 replay through the existing encounter
+executor. Old content/config1 remain readable. SQL storage already accepts the
+versioned JSON envelopes, so this slice needs no migration. Cookie session,
+developer allowlist, origin and sandbox ownership guard the normal entry.
+
+New admissions for the three existing hunts use schema3/bridge-v6 with player parties derived from
+trusted company membership and NPC parties from world sources. The actual SQL
+JOIN scenario admits two companies, verifies separate grants and metadata, moves
+an owned bow fighter, shoots, retries the saved command through a new connection,
+settles the real terminal battle and releases each company. Both clock-offset
+cases pass. The hostile-retreat/retry scenario also passes with saved survivors,
+rollback probe and one payout. Previously admitted battles retain their recorded rules.
+Humanoid and wolf morale use their trusted source profiles. The mill beast's
+existing slam intention is supplied by the trusted NPC profile. Incapacitated
+living figures remain targetable and lie down while their activations are skipped.
+
+Checks completed on the integrated sources:
+
+- Core typecheck and 29 focused combat tests passed, including valid36, invalid
+  limits/attribution, third-side retention, continued two-side combat, deterministic
+  replay, legacy replay, S4 reaction/fire movement and incapacity.
+- Server/protocol builds and server typecheck passed before the final metadata
+  assertion was added. The assertion uses the existing controllableUnitIds DTO.
+- 29 adapter/projection tests passed. The final union passed all 26 encounter
+  PostgreSQL tests together with all six story PostgreSQL cases. Two terminal
+  fixtures now freeze participant identities and public-opening skill seed, so
+  their intended supported victory/carry scenarios have reproducible inputs.
+  The two Playground replay-view failures introduced by a presentation-only
+  control-list override were fixed by preserving its existing side projection;
+  the subsequent nine Playground PostgreSQL tests passed.
+- Ordinary browser created a sandbox, selected 36 figures, saved, validated and
+  started it. All three sides appear in the field and initiative. Day/night and
+  Home overview were inspected at 1200×757 CSS px, DPR 2, with no document overflow.
+  Artifacts are retained in `output/playwright/m1-multiside-*`.
+- The same sandbox resolved at revision513, round11, with south the winner.
+  Native replay export reproduced MATCH. Replay revision330 retains all three
+  sides after middle is eliminated while north and south remain active.
+- Native scenario export → file import → save → reload → native export preserves
+  the complete scenario, including36 figures, three sides and four parties.
+  Malformed JSON shows a Russian error and preserves the whole prior draft.
+- Server/web typechecks and64 focused company-surrender, projection, sprite,
+  terminal-view and story-interface tests passed on the integrated sources.
+
+T007/T010 are complete. MULTI-1–MULTI-6 use the unchanged focused and native
+editor/replay evidence above. MULTI-7 now passes the two-company ordinary HUNT-03
+journey under [N02](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/m1-next/02-next-contract.md#native-hunt-03-completion--2026-11-16).
+Nine account orders retain each company's actor ownership, both founders survive,
+terminal effects release their bindings, and the real standard pays its lawful
+bearer once. The compiled restart preserves that result and a normal subsequent
+purchase succeeds. Earlier defeats remain under N08. This campaign used two
+founders against one retained raider; the 36-figure three-side exercise remains
+separate diagnostic/editor evidence. Ordinary loot pickup/sale is complete under
+T022. That integration left MULTI-8 open. The protected editor has since
+met the [MULTI-8 criterion](#visible-default-motion-editor-verification--2026-11-30).
+Full N10 measurement and acceptance remain open. Whole-route 60-FPS
+compliance and human tactical acceptance remain NOT_MEASURED/NOT_RUN.
+
+## MULTI-8 development editor observations — 2026-11-30
+
+The protected development editor on `7f4a9d15` ran the seeded V6 scenario
+with three sides of 12. In Chrome at 1200 × 757 CSS pixels and DPR 2 on
+an M3 Pro, all 36 markers were visible and hit-testable by day and night.
+The order dock stayed in view and the initiative list could scroll. After
+two tab recoveries, the battle reached round 11, revision 536, with the
+north side winning. The three result columns were readable in both lights,
+and replay reported `MATCH`.
+
+The browser tab ran out of memory at saved revisions 263 and 528. Both
+reloads restored the saved battle. The cause remains unresolved. Sampled
+JavaScript heap was 52.1 MiB at initial day, 65.5 MiB at initial night and
+81.9 MiB at the terminal screen. Pre-crash samples ranged from 90 to
+206 MiB. OS resident and GPU memory were NOT_MEASURED. Production
+36-fighter performance was NOT_MEASURED. This baseline did not meet the
+continuity criterion. See the [uninterrupted follow-up](#uninterrupted-36-fighter-editor-battle).
+
+The local screenshots, telemetry and cleanup record are retained in
+`output/m1-multi8-20261130/result.md`.
+
+## Equip retained hostile loot — 2026-11-30
+
+After an ordinary battle, return to locally accessible hostile gear and pick
+up an item. To keep it, move it to a fighter and equip it in the company
+panel. The same item should occupy the chosen slot after reload. A spare
+can instead be sold at the Каменный Брод market, transferring ownership for
+the quoted price. If the equip response is lost, retry the saved request.
+The ordinary command checks and receipt govern the outcome.
+
+The simplest check is to equip an owned hostile weapon from a normal battle,
+reload, and check the fighter and the weapon’s slot in the company panel.
+
+The company panel now validates the EquipItem item ID against the company
+entity range for both initial storage and reload. The mounted action test
+retries the exact saved body with a 199-character hostile item ID. Five
+focused files passed all 16 tests. Web typecheck, scoped lint and formatting,
+and the game-core, protocol and testkit builds passed.
+
+[Earlier native evidence](https://github.com/Vovanostm/warwrit/blob/aef96bbc28ecb80afd0f882f92a5fd088f19a140/docs/work-packages/M1-LOOT-SALE.md#native-loot-equipment-and-sale-completion--2026-11-16)
+records picking up the heavy raider’s weapon, transferring and equipping it
+on Rell, and selling a spare coat for five crowns. A fresh native run on
+this branch was NOT_RUN.
+
+### Command feedback in the painted battle HUD
+
+During an owned turn, issue a command and read the waiting, accepted or
+rejected status in the existing forecast and inspection panel. An uncertain
+reply keeps the same-command retry there. The status must stay clear of the
+field and leave the command and retreat controls usable. On the 1280 × 717
+native reference, the acceptance notice almost completely hid the right
+wolf’s silhouette, while its health plate remained visible above the notice.
+
+The shared view accepts a status slot in its inspection panel. The campaign
+fills it only while there is feedback to show. The sandbox keeps its own
+feedback. A pending retry uses the same saved command and shows its specific
+status once.
+
+Chromium mounted the actual painted battle and command controls at 1280 × 717
+with Wolf Trail fixture data. In accepted and rejected states all 12 command
+and retreat button centers were clear, the lowest button ended at 712.22 px,
+and both movement forecast labels remained visible. The mouse selected an
+exposed wolf. An uncertain reply presented a readable 24 px retry button
+whose click restored waiting. Captures are in
+`output/battle-feedback/{accepted,rejected,retry}.png`. The native reference
+and fixture use different camera framing. No live server commands or player
+data were used in this check. The browser and development server were closed.
+Forty focused tests, web typecheck, lint and formatting passed.
+
+### Uninterrupted 36-fighter editor battle
+
+Open the protected editor and start «Три стороны по двенадцать бойцов».
+Step through the three-sided V6 battle in one browser tab. Each accepted
+decision updates the painted battle and advances the saved revision once.
+The terminal result and replay should be reachable without reloading
+or restarting Chrome. A dropped response still uses the existing saved
+retry path. This check holds the scenario and combat rules fixed.
+
+The original native run crashed after revisions 263 and 528, each in a
+separate renderer lifetime. A controlled repeat disconnected Playwright
+after setup and never enabled the CDP Network or Tracing domains during
+Steps. At revision 250, Chrome retained 290,463 React component measures.
+After revision 267, React DOM 19.2.8 threw the same out-of-memory
+`DataCloneError` from `logComponentRender`. The latest sampled component
+details were about 84,000 characters for BattleView and 134,000 for
+SandboxCombat, while sampled JS heap did not grow monotonically.
+
+The protected development sandbox now prunes stored React component timing
+batches after roughly 4,096 candidate entries. It checks React’s private name
+prefix and the component track on representative entries before clearing by
+name. Marks, normal app measure names and live observer delivery remain
+available. The browser API clears by name, so a custom measure deliberately
+reusing an identical React-private name inside a batch can share its
+retention. The observer disconnects when the battle resolves or unmounts.
+Production and ordinary campaign screens do not register it.
+
+On `41e52975`, the V6 preset finished in one installed Chrome 158 tab with
+536 accepted Steps and 536 PostgreSQL receipts. North won in round 11 and
+the editor reported Replay MATCH. No page exception, out-of-memory crash
+or reload occurred. The run used reduced motion after revision 6 and took
+192.6 seconds. Sampled fixed React component retention peaked at 4,174;
+a separate live observer still saw 574,286 entries. The independent app
+mark and measure survived every sample.
+
+Using the same DOM-driven runner, the first 125 Steps took 49.0 seconds
+on the baseline and 36.4 seconds on the fixed build. Tab visibility
+differed. The fixed tab was visible through the revision 100 sample and
+hidden at 125 and later samples. The timings therefore describe the two
+runs separately. At revision 125, component history fell from 205,153 to
+4,159 entries.
+Sampled renderer RSS peaked at 3,462,768 KiB on the shorter baseline
+and 1,814,368 KiB on the full fixed run, ending at 1,144,400 KiB.
+Local telemetry and the terminal screenshot are under
+`output/36-stability/` in the `painted-36-combat-stability-20261130` checkout. Owned Chrome,
+API, Vite and PostgreSQL were stopped. The original crash artifacts
+were preserved.
+
+Twelve focused tests passed, including cleanup, feature detection and
+preserving unrelated measures. Web typecheck, targeted lint and formatting
+passed. Full CI and a production-build battle were NOT_RUN.
+
+### Visible default-motion editor verification — 2026-11-30
+
+An independent protected editor playthrough on `41e52975` kept default
+motion through the full three-side V6 battle. One tab reached revision 536
+in round 11 without a renderer crash. The field and result were readable
+by day and night, and replay reported `MATCH`. The earlier 536-step memory
+run used reduced motion after step six.
+
+A separate early Autoplay sample on the same revision ran for 30.001787
+seconds with Chrome visible and focused, at 1200 × 763 CSS pixels and DPR 2
+on an Apple M3 Pro. All 36 fighters were visible and active at both ends.
+Autoplay accepted 51 orders and the trace recorded no failed HTTP requests.
+The bound root renderer produced 3,016 unique draws, with 93–112 per
+complete second. Draw intervals measured 8.332 ms median, 14.922 ms p95 and
+79.235 ms maximum. Sampled JavaScript heap rose from 64.1 to 71.2 MiB.
+From Start to a populated Home view took 2.286 seconds. The retained trace
+excluded React User Timing to keep the bounded capture complete.
+
+This closes MULTI-8 for the protected development editor. Physical display
+presents, production 36-fighter pacing and the whole M1 route remain
+NOT_MEASURED. The browser and isolated stand were stopped. The repair
+worktree `painted-36-combat-stability-20261130` retains the terminal and
+day/night captures in `output/multi8-foreground/` and the trace and summary
+in `output/multi8-foreground-final/`.

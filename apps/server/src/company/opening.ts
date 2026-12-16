@@ -110,6 +110,10 @@ export function openingOptionView(evidence: OpeningEvidence) {
         name: candidate.name,
         sex: candidate.sex,
         templateId: candidate.templateId,
+        gearIds:
+          COMPANY_CATALOGUE.candidateTemplates.find(
+            (template) => template.id === candidate.templateId,
+          )?.gearIds ?? [],
       })),
     },
   };

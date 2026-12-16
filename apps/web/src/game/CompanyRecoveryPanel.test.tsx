@@ -50,7 +50,12 @@ it('retains a lost assignment across remount and refuses an opposite order until
         currentStamina: 80,
         maximumStamina: 100,
         conditions: ['severe'],
-        recovery: { assignment: 'FIELD', canRest: true, canReturnToField: false },
+        recovery: {
+          assignment: 'FIELD',
+          canRest: true,
+          canReturnToField: false,
+          forecast: { ticks: 57, food: { newRations: 0, sufficient: true } },
+        },
       },
     ],
   };
@@ -74,6 +79,7 @@ it('retains a lost assignment across remount and refuses an opposite order until
       <CompanyRecoveryPanel
         accountId={scope.accountId}
         company={company}
+        msPerTick={21600}
         holdings={holdings}
         onRefresh={onRefresh}
       />,
@@ -83,6 +89,8 @@ it('retains a lost assignment across remount and refuses an opposite order until
     [...container!.querySelectorAll('button')].find(
       (entry) => entry.textContent?.trim() === label,
     )!;
+  expect(container.textContent).toContain('Потребуется около 20 мин 31 с отдыха.');
+  expect(container.textContent).toContain('Новых пайков потребуется на весь отряд — 0.');
   await act(async () => button('Назначить отдых').click());
   expect(bodies).toHaveLength(1);
   await act(async () => root?.unmount());
@@ -91,7 +99,12 @@ it('retains a lost assignment across remount and refuses an opposite order until
     ...holdings,
     people: holdings.people.map((person) => ({
       ...person,
-      recovery: { assignment: 'RECOVERY', canRest: false, canReturnToField: true },
+      recovery: {
+        assignment: 'RECOVERY',
+        canRest: false,
+        canReturnToField: true,
+        forecast: { ticks: 10, food: { newRations: 2, sufficient: false } },
+      },
     })),
   };
   await act(async () =>
@@ -99,11 +112,15 @@ it('retains a lost assignment across remount and refuses an opposite order until
       <CompanyRecoveryPanel
         accountId={scope.accountId}
         company={{ ...company, revision: '99' }}
+        msPerTick={21600}
         holdings={recovering}
         onRefresh={onRefresh}
       />,
     ),
   );
+  expect(container.textContent).toContain('Осталось около 3 мин 36 с отдыха.');
+  expect(container.textContent).toContain('Новых пайков потребуется на весь отряд — 2.');
+  expect(container.textContent).toContain('Доступной еды на этот срок не хватит.');
   expect(button('Вернуть в строй').disabled).toBe(true);
   await act(async () => button('Вернуть в строй').click());
   expect(bodies).toHaveLength(1);

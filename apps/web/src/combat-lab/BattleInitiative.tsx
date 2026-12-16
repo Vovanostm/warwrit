@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { Portrait, UnitStates } from './BattleUnitCard.js';
-import { unitStatus } from './battle-hud-format.js';
+import { battleSideLabel, unitStatus } from './battle-hud-format.js';
 import { UnitVitals } from './UnitVitals.js';
 import { battleUnitMarker } from './battle-framing.js';
+import { battleSideColor } from './battle-side-color.js';
 
 interface Props {
   view: BattlePresentationView;
@@ -15,21 +16,53 @@ interface Props {
   setHoveredTarget: (target: null) => void;
 }
 
+function initiativeWindow(element: HTMLDivElement) {
+  const before = element.scrollLeft > 1;
+  const after = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+  if (!before && !after) return { before, after, range: '' };
+
+  const { left, right } = element.getBoundingClientRect();
+  const cards = element.querySelectorAll('[role="group"]:not([hidden]) > .initiative-unit');
+  let first = 0;
+  let last = 0;
+  cards.forEach((card, index) => {
+    const rect = card.getBoundingClientRect();
+    const center = (rect.left + rect.right) / 2;
+    if (center < left || center > right) return;
+    if (!first) first = index + 1;
+    last = index + 1;
+  });
+  return {
+    before,
+    after,
+    range: first ? `${first}–${last} / ${cards.length}` : '',
+  };
+}
+
 export function BattleInitiative(props: Props) {
   const { view } = props;
   const timeline = useRef<HTMLDivElement>(null);
-  const [scroll, setScroll] = useState({ before: false, after: false });
+  const [scroll, setScroll] = useState({ before: false, after: false, range: '' });
+  const [forecastRound, setForecastRound] = useState<number | null>(null);
+  const forecast = view.nextRoundInitiative;
+  const hasForecast = Boolean(forecast?.unitIds.length);
+  const showingForecast = hasForecast && forecast?.round === forecastRound;
   useEffect(() => {
     timeline.current?.scrollTo({ left: 0 });
-  }, [view.activation?.id]);
+  }, [view.round, showingForecast]);
   useEffect(() => {
     const element = timeline.current;
     if (!element) return;
-    const update = () =>
-      setScroll({
-        before: element.scrollLeft > 1,
-        after: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
-      });
+    const update = () => {
+      const next = initiativeWindow(element);
+      setScroll((previous) =>
+        previous.before === next.before &&
+        previous.after === next.after &&
+        previous.range === next.range
+          ? previous
+          : next,
+      );
+    };
     const observer = new ResizeObserver(update);
     observer.observe(element);
     element.addEventListener('scroll', update);
@@ -38,18 +71,18 @@ export function BattleInitiative(props: Props) {
       observer.disconnect();
       element.removeEventListener('scroll', update);
     };
-  }, [view.status, view.viewRevision]);
+  }, [view.status, view.viewRevision, showingForecast]);
   if (view.status !== 'active') return null;
-  const upcoming = (view.initiativeOrder ?? [])
-    .slice(view.turnIndex ?? 0)
-    .filter((id) => view.units.some((unit) => unit.id === id && unit.status === 'active'));
-  const forecast = view.nextRoundInitiative;
   return (
     <nav className="battle-initiative" aria-label="Очередь инициативы">
+      <RoundMarker
+        round={showingForecast && forecast ? forecast.round : view.round}
+        range={scroll.range}
+      />
       <button
         className="battle-control battle-timeline-arrow"
         type="button"
-        aria-label="Предыдущие ходы"
+        aria-label="Прокрутить очередь к предыдущим ходам"
         disabled={!scroll.before}
         onClick={() =>
           timeline.current?.scrollBy({
@@ -63,34 +96,47 @@ export function BattleInitiative(props: Props) {
         </svg>
       </button>
       <div className="battle-timeline" ref={timeline}>
-        <RoundMarker round={view.round} />
-        <div className="battle-current-queue" role="group" aria-label="Предстоящие ходы">
-          {upcoming.map((id, index) => (
-            <InitiativeUnit key={id} {...props} id={id} index={index} round={view.round} />
+        <div
+          className="battle-current-queue"
+          role="group"
+          aria-label="Ходы текущего раунда"
+          hidden={showingForecast}
+        >
+          {(view.initiativeOrder ?? []).map((id, index) => (
+            <InitiativeUnit
+              key={id}
+              {...props}
+              id={id}
+              index={index}
+              round={view.round}
+              past={index < (view.turnIndex ?? 0)}
+            />
           ))}
         </div>
-        {forecast && forecast.unitIds.length > 0 && (
-          <>
-            <RoundMarker round={forecast.round} forecast />
-            <div className="battle-next-queue" role="group" aria-label="Прогноз следующего раунда">
-              {forecast.unitIds.map((id, index) => (
-                <InitiativeUnit
-                  key={id}
-                  {...props}
-                  id={id}
-                  index={index}
-                  round={forecast.round}
-                  forecast
-                />
-              ))}
-            </div>
-          </>
+        {forecast && hasForecast && (
+          <div
+            className="battle-next-queue"
+            role="group"
+            aria-label="Прогноз следующего раунда"
+            hidden={!showingForecast}
+          >
+            {forecast.unitIds.map((id, index) => (
+              <InitiativeUnit
+                key={id}
+                {...props}
+                id={id}
+                index={index}
+                round={forecast.round}
+                forecast
+              />
+            ))}
+          </div>
         )}
       </div>
       <button
         className="battle-control battle-timeline-arrow"
         type="button"
-        aria-label="Следующие ходы"
+        aria-label="Прокрутить очередь к следующим ходам"
         disabled={!scroll.after}
         onClick={() =>
           timeline.current?.scrollBy({
@@ -103,19 +149,38 @@ export function BattleInitiative(props: Props) {
           <path d="m9 5 7 7-7 7" />
         </svg>
       </button>
+      {forecast && hasForecast ? (
+        <button
+          className="battle-next-round-button"
+          type="button"
+          aria-pressed={showingForecast}
+          title={showingForecast ? 'Показать текущий раунд' : 'Показать прогноз следующего раунда'}
+          onClick={() => setForecastRound(showingForecast ? null : forecast.round)}
+        >
+          <span aria-hidden="true">{showingForecast ? '«' : '»'}</span>
+          {showingForecast ? `Раунд ${view.round}` : `Раунд ${forecast.round}`}
+        </button>
+      ) : (
+        <span />
+      )}
     </nav>
   );
 }
 
-function RoundMarker({ round, forecast = false }: { round: number; forecast?: boolean }) {
+function RoundMarker({ round, range }: { round: number; range: string }) {
   return (
-    <div
-      className={`battle-round-divider${forecast ? ' battle-next-round' : ''}`}
-      title={forecast ? 'Прогноз по текущей инициативе' : undefined}
-    >
+    <div className="battle-round-divider">
       <span>Раунд</span>
       <b>{round}</b>
-      {forecast && <small>прогноз</small>}
+      {range && (
+        <span
+          className="battle-timeline-range"
+          role="note"
+          aria-label={`Видимые ходы ${range.replace(' / ', ' из ')}`}
+        >
+          {range}
+        </span>
+      )}
     </div>
   );
 }
@@ -132,10 +197,13 @@ function InitiativeUnit({
   index,
   round,
   forecast = false,
-}: Props & { id: string; index: number; round: number; forecast?: boolean }) {
+  past = false,
+}: Props & { id: string; index: number; round: number; forecast?: boolean; past?: boolean }) {
   const unit = view.units.find((candidate) => candidate.id === id);
   if (unit?.status !== 'active') return null;
-  const side = unit.sideId === view.controlledSideId ? 'Союзник' : 'Противник';
+  const side = battleSideLabel(view, unit.sideId);
+  const sideIds = view.sides?.map(({ id }) => id);
+  const color = sideIds && sideIds.length > 2 ? battleSideColor(unit.sideId, sideIds) : undefined;
   const current = !forecast && view.activation?.actorId === id;
   const attackable = isAttackable(unit);
   const label = initiativeLabel({ unit, forecast, round, index, side, attackable });
@@ -146,8 +214,12 @@ function InitiativeUnit({
       type="button"
       data-unit-id={id}
       data-side={unit.sideId === view.controlledSideId ? 'human' : 'opponent'}
+      data-side-id={unit.sideId}
+      style={color ? ({ '--battle-side-color': color } as React.CSSProperties) : undefined}
+      title={side}
       data-forecast={forecast || undefined}
-      aria-label={`${label} · Метка ${battleUnitMarker(view.units, id)}`}
+      data-past={past || undefined}
+      aria-label={`${label} · Метка ${battleUnitMarker(view.units, id)}${past ? ' · Ход завершён' : ''}`}
       aria-current={currentStep}
       aria-pressed={selectedUnitId === id}
       data-attackable={attackable ? 'true' : undefined}

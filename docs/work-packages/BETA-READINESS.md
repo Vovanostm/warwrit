@@ -14,10 +14,9 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Compare the candidate and cleanup base, then record one
-reproducible build for the first hunt. Preserve the candidate's motion, log,
-quest outcomes and migrations. Retest sign-in → company → first payment before
-removing anything. No integration result has been recorded yet.
+**Next deliverable.** Launch the assembled build and retest sign-in → company →
+first payment before removing anything. Preserve motion, the combat log,
+quest outcomes and migrations.
 
 [30 acceptance traces](../engineering/BETA-TRACES.md) connect each review
 finding to its retest, evidence and numbered work here. Caravan escorts
@@ -117,13 +116,23 @@ executable `03b929c3` distinct from checkout `4ddad291`. Scope older pending
 claims to their runs. The restart reused an authenticated session. A live
 retry during active combat remains open.
 
-**Next action.** Confirm the #451 base and current refs, compare #450 and #455
-by quest outcome, and check references to removed assets. These local findings
-do not establish a combined build, live PR status or an authorized merge.
+### Local assembly · 17 December
+
+The live base of #451 was #452. Their local tips split at `da8b67ad`.
+The candidate includes #451 (`e5d97edd`), #453 (`c56c911b`), #454 (`c919e286`)
+and the later #452 code change `81726318`. Its three remaining #452 differences
+are evidence only. Reconciled [both hunt runs](../engineering/WLC_08_ACCEPTANCE.md#native-hunt-outcomes).
+
+Applied the candidate delta from `0890cb63` to `0120f40b` locally. Kept both
+changelog histories, the pinned battlefield links and all 91 deletions.
+Application, package, script and lockfile contents match `ecd85e7b` at assembly.
+The installed catalogue validated all 138 entries. The separate #450 branch
+has identical migration files. Keep the candidate's V6 projection and log.
+Check the stale migration smoke expectations through 0032 before rehearsal.
 
 ### Checklist
 
-- [ ] **1.1 Reconcile the branches.** Recheck ancestry and changes against local
+- [x] **1.1 Reconcile the branches.** Recheck ancestry and changes against local
       main. Use #455 as the starting point for comparison. Its stack is
       #452 → #451 → #453 → #455, with #454 integrated. Review #451's changed
       base. The three commits unique to #452 at this snapshot touch only

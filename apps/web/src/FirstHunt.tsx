@@ -7,12 +7,15 @@ import {
   type ContractVisitProps,
 } from './game/contract-visits.js';
 import { lookup } from './i18n/index.js';
+import { NpcPortrait } from './game/NpcPortrait.js';
+import { TrophyArt } from './game/TrophyArt.js';
 
 import {
   isFirstHuntReadResponse,
   type FirstHuntCommandDto,
   type FirstHuntReadResponseDto,
 } from '@warwrit/protocol';
+import { FIRST_HUNT_INSTANCE_ID, WHOSE_WOLVES_INSTANCE_ID } from '@warwrit/game-core';
 import {
   availableFirstHuntActions,
   clearFirstHuntAttempt,
@@ -47,18 +50,31 @@ function storage(): FirstHuntStorage | undefined {
   }
 }
 
-export function firstHuntCommandError(code: unknown): string {
+export function firstHuntCommandError(
+  code: unknown,
+  type?: FirstHuntCommandDto['type'],
+  reason?: unknown,
+): string {
   switch (code) {
     case 'STALE_REVISION':
       return 'Состояние контракта изменилось. Данные обновлены; проверьте условия перед новым действием.';
     case 'TERMS_CHANGED':
       return 'Условия изменились; контракт не принят.';
     case 'INCOMPATIBLE_ACTIVITY':
-      return 'Состав компании не может сейчас участвовать в этом действии.';
+      return reason === 'INCOMPLETE_WEAPON_PAIR'
+        ? 'Бойцу с мечом нужен щит. Дайте ему щит или уберите меч в обоз.'
+        : 'Состав компании не может сейчас участвовать в этом действии.';
+    case 'INCOMPLETE_LOADOUT':
+      return 'Откройте «Отряд» и возьмите щит каждому бойцу с мечом. Если боец держит только щит, дайте ему меч. Затем снова вступите в бой.';
+    case 'JOIN_CONFIRMATION_EXPIRED':
+      return 'Сведения о втором отряде изменились. Попросите его командира снова подтвердить готовность, затем вступите в бой.';
     case 'CAPACITY':
+      if (type === 'PICKUP') return 'Отряд не может унести трофей. Освободите место в обозе.';
       return 'Для всех участников не хватает места в бою.';
     case 'INSUFFICIENT_FUNDS':
       return 'Кошелёк заказчика не покрывает выплату.';
+    case 'ISSUER_REFUSED_OFFER':
+      return 'Кондрат отворачивается к амбару: «Работу ищите в другом месте».';
     case 'NOT_AUTHORIZED':
       return 'Сеанс или право компании изменились.';
     default:
@@ -74,12 +90,33 @@ function containerLabel(containerId: string): string {
 const HUNT_CODES: Readonly<Record<string, string>> = {
   'ci.m1.raider-standard.01': 'HUNT-03',
   'ci.m1.wolf-trail.01': 'HUNT-02',
+  'ci.m1.not-one-pack.01': 'HUNT-04',
   'ci.m1.mill-beast.01': 'HUNT-01',
+  [WHOSE_WOLVES_INSTANCE_ID]: 'HUNT-04',
 };
+
+const HUNT_ISSUER_PORTRAITS: Readonly<Record<string, string>> = {
+  'ci.m1.raider-standard.01': 'npc.city-watch-contact.kamenny-brod.01',
+  'ci.m1.wolf-trail.01': 'npc.woodland-village-caller.bereznyak.01',
+  'ci.m1.mill-beast.01': 'npc.local-warning-keeper.tikhaya-gat.01',
+};
+const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
+  'ci.m1.raider-standard.01': 'raider-standard-trophy',
+  'ci.m1.mill-beast.01': 'beast-claw-trophy',
+};
+
+const HUNT_TROPHIES = {
+  'ci.m1.raider-standard.01': 'знамя налётчиков',
+  'ci.m1.wolf-trail.01': 'шкуру вожака',
+  'ci.m1.not-one-pack.01': 'шкуру вожака',
+  [WHOSE_WOLVES_INSTANCE_ID]: 'шкуры волков',
+  'ci.m1.mill-beast.01': 'коготь зверя',
+} satisfies Record<NonNullable<FirstHuntReadResponseDto['contract']>['instanceId'], string>;
 
 export function FirstHunt(
   props: ContractVisitProps & {
     readonly scope: FirstHuntScope;
+    readonly companyRunEnded?: boolean;
     readonly location: string | null;
     readonly onUnauthorized: () => void;
     readonly refreshKey?: number;
@@ -89,6 +126,8 @@ export function FirstHunt(
 ) {
   const [view, setView] = useState<ViewState>({ status: 'loading' });
   const [selectedContainerId, setSelectedContainerId] = useState('');
+  const rewardReceipt = useRef<HTMLParagraphElement>(null);
+  const focusRewardReceipt = useRef(false);
   const generation = useRef(0);
   const unauthorizedRef = useRef(props.onUnauthorized);
   const encounterDiscoveredRef = useRef(props.onEncounterDiscovered);
@@ -143,18 +182,23 @@ export function FirstHunt(
   }, [refresh]);
 
   const submit = useCallback(
-    async (type: FirstHuntCommandDto['type']) => {
+    async (
+      type: FirstHuntCommandDto['type'],
+      findingId?: 'bones-and-fish-guts' | 'efim-feeds-the-pack',
+    ) => {
       const current = view.response;
       if (!current || view.status !== 'ready' || view.pending) return;
       let attempt = view.attempt;
       if (attempt && attempt.request.type !== type) return;
       if (!attempt) {
+        if (props.companyRunEnded) return;
         attempt = createFirstHuntAttempt({
           scope: props.scope,
           current,
           commandId: crypto.randomUUID(),
           type,
           ...(type === 'PICKUP' ? { containerId: selectedContainerId } : {}),
+          ...(type === 'OBSERVE' && findingId ? { findingId } : {}),
         });
         try {
           const store = storage();
@@ -189,11 +233,24 @@ export function FirstHunt(
         if (!result.ok) {
           const store = storage();
           if (store) clearFirstHuntAttempt(store, props.scope);
+          if ('result' in result && result.result === 'ISSUER_REFUSED_OFFER') {
+            setView((state) => {
+              const { attempt: _attempt, error: _error, ...withoutAttempt } = state;
+              return { ...withoutAttempt, pending: false };
+            });
+            await refresh();
+            return;
+          }
+          const error = firstHuntCommandError(
+            'code' in result ? result.code : result.result,
+            attempt.request.type,
+            'reason' in result ? result.reason : undefined,
+          );
           setView((state) => {
             const { attempt: _attempt, ...withoutAttempt } = state;
-            return { ...withoutAttempt, pending: false, error: firstHuntCommandError(result.code) };
+            return { ...withoutAttempt, pending: false, error };
           });
-          await refresh(firstHuntCommandError(result.code));
+          await refresh(error);
           return;
         }
         const store = storage();
@@ -202,6 +259,7 @@ export function FirstHunt(
           const { attempt: _attempt, ...withoutAttempt } = state;
           return { ...withoutAttempt, pending: false };
         });
+        if (attempt.request.type === 'PRESENT') focusRewardReceipt.current = true;
         await refresh();
         if (attempt.request.type === 'PRESENT') props.onRewardPaid?.();
       } catch (error) {
@@ -216,6 +274,7 @@ export function FirstHunt(
     [
       props.scope.accountId,
       props.scope.companyId,
+      props.companyRunEnded,
       props.onRewardPaid,
       refresh,
       selectedContainerId,
@@ -224,17 +283,43 @@ export function FirstHunt(
   );
 
   const contract = view.response?.contract;
+  useEffect(() => {
+    if (!focusRewardReceipt.current || !contract?.rewardReceived || !rewardReceipt.current) return;
+    focusRewardReceipt.current = false;
+    rewardReceipt.current.focus();
+  }, [contract?.rewardReceived, view.status]);
+  const whoseWolvesSpared =
+    contract?.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
+    contract.whoseWolves?.outcome === 'PACK_SPARED_AND_EXPOSED';
   const encounterId = contract ? firstHuntEncounterDiscoveryId(contract) : undefined;
   const pendingJoinPollKey =
-    contract && shouldPollForFirstHuntActivation(contract)
+    contract && !props.companyRunEnded && shouldPollForFirstHuntActivation(contract)
       ? `${props.scope.accountId}:${props.scope.companyId}:${contract.instanceId}`
       : undefined;
-  const availableActions = contract
-    ? availableFirstHuntActions(contract, props.location, contract.pickupTargets.length > 0)
-    : [];
+  const ordinaryOwnerCanWithdraw =
+    contract?.yourRole === 'OWNER' &&
+    contract.instanceId !== FIRST_HUNT_INSTANCE_ID &&
+    !(contract.instanceId === WHOSE_WOLVES_INSTANCE_ID && contract.whoseWolves?.outcome) &&
+    contract.knownState === 'ACTIVE' &&
+    contract.encounterId === null;
+  const availableActions =
+    contract && !props.companyRunEnded
+      ? [
+          ...availableFirstHuntActions(contract, props.location, contract.pickupTargets.length > 0),
+          ...(ordinaryOwnerCanWithdraw ? (['LEAVE'] as const) : []),
+        ]
+      : [];
   const hasUnresolvedAttempt = view.attempt !== undefined;
   const actionsDisabled = view.status !== 'ready' || view.pending || hasUnresolvedAttempt;
   const pickupTargets = contract?.pickupTargets ?? [];
+  const whoseWolves = contract?.whoseWolves;
+  const nextWolvesFinding = whoseWolves
+    ? !whoseWolves.findings.includes('bones-and-fish-guts')
+      ? 'bones-and-fish-guts'
+      : !whoseWolves.findings.includes('efim-feeds-the-pack')
+        ? 'efim-feeds-the-pack'
+        : undefined
+    : undefined;
   useEffect(() => {
     if (!pickupTargets.some((target) => target.containerId === selectedContainerId))
       setSelectedContainerId(pickupTargets[0]?.containerId ?? '');
@@ -271,16 +356,44 @@ export function FirstHunt(
     title: lookup(`contract.${huntId}.title`) ?? 'Охота',
     brief: lookup(`contract.${huntId}.brief`),
   };
+  const expectedIssuerPortrait = HUNT_ISSUER_PORTRAITS[contract?.instanceId ?? ''];
+  const issuerPortraitActorId =
+    expectedIssuerPortrait && expectedIssuerPortrait === contract?.terms.issuerId
+      ? expectedIssuerPortrait
+      : undefined;
+  const proofDefinition = HUNT_PROOF_DEFINITIONS[contract?.instanceId ?? ''];
   const atIssuer = contract
     ? visitingIssuer(props.visit, contract.instanceId, contract.terms.issuerLocation.siteId)
     : false;
   const atField =
     props.visit === null ||
     oldMillVisit(props.visit, contract?.terms.objectiveLocation.siteId ?? '');
+  const trophy = contract ? HUNT_TROPHIES[contract.instanceId] : '';
+  const settled = contract?.knownState === 'SETTLED';
+  const closed = props.companyRunEnded && !settled;
+  const guidance = contract && (
+    <p
+      className="state-note"
+      role="status"
+      ref={rewardReceipt}
+      tabIndex={contract.rewardReceived ? -1 : undefined}
+    >
+      {closed
+        ? 'Путь компании завершён. Запись сохранена, новые приказы закрыты.'
+        : firstHuntGuidance(contract, props.location)}
+    </p>
+  );
+  const beforeProof =
+    !props.companyRunEnded &&
+    (contract?.knownState === 'OFFERED' ||
+      contract?.knownState === 'ACTIVE' ||
+      contract?.knownState === 'ENCOUNTER_ACTIVE');
+  const publicProofDefinition =
+    beforeProof && contract?.yourRole !== 'NONE' ? proofDefinition : undefined;
   if (contract && !view.attempt) {
     if (
       contract.yourRole === 'NONE' &&
-      (contract.knownState === 'SETTLED' || contract.terms.issuerLocation.siteId !== props.location)
+      (props.companyRunEnded || settled || contract.terms.issuerLocation.siteId !== props.location)
     )
       return null;
     if (
@@ -294,14 +407,20 @@ export function FirstHunt(
       return null;
     if (contract.yourRole === 'NONE' && !atIssuer) {
       const building = issuerBuilding(contract.instanceId);
+      const notice = outsiderHuntNotice(contract);
       return (
         <article className="contract-card contract-lead">
           <h4>{huntText.title}</h4>
           <p>
             {issuerLabel(contract.terms.issuerId)} · {issuerVenue(contract.instanceId)}
           </p>
-          <p className="state-note">Узнайте условия у заказчика.</p>
-          {building && (
+          <p className="state-note">
+            {notice ??
+              (contract.knownState === 'ACTIVE'
+                ? 'Другая компания взяла поручение. У заказчика можно предложить помощь.'
+                : 'Узнайте условия у заказчика.')}
+          </p>
+          {building && !notice && (
             <button
               type="button"
               className="quiet-action"
@@ -332,56 +451,117 @@ export function FirstHunt(
       )}
       {contract && (
         <>
-          <p>
-            Заказчик: {issuerLabel(contract.terms.issuerId)} ·{' '}
-            {locationLabel(contract.terms.issuerLocation.siteId)},{' '}
-            {areaLabel(contract.terms.issuerLocation.areaId)}.
-          </p>
-          {huntText.brief && <p className="contract-brief">{huntText.brief}</p>}
-          <p>Награда: {rewardLabel(contract.terms.rewardQ)}. Принятые условия фиксированы.</p>
-          {contract.knownState !== 'SETTLED' && (
+          <div className="first-hunt-issuer">
+            {issuerPortraitActorId && <NpcPortrait actorId={issuerPortraitActorId} size="issuer" />}
+            <p>
+              Заказчик: {issuerLabel(contract.terms.issuerId)} ·{' '}
+              {locationLabel(contract.terms.issuerLocation.siteId)},{' '}
+              {areaLabel(contract.terms.issuerLocation.areaId)}.
+            </p>
+          </div>
+          {contract.issuerRefusedOffer && (
+            <p className="state-note">
+              Кондрат отворачивается к амбару: «Работу ищите в другом месте».
+            </p>
+          )}
+          {settled ? (
+            guidance
+          ) : !contract.issuerRefusedOffer && !whoseWolvesSpared ? (
+            <>
+              {huntText.brief && <p className="contract-brief">{huntText.brief}</p>}
+              <p>Награда: {rewardLabel(contract.terms.rewardQ)}. Принятые условия фиксированы.</p>
+            </>
+          ) : null}
+          {beforeProof && !contract.issuerRefusedOffer && !whoseWolvesSpared && (
             <details className="contract-conversation" open={contract.yourRole !== 'NONE'}>
               <summary>Куда идти и что потребуется?</summary>
               <p>
-                Цель: добраться до {locationLabel(contract.terms.objectiveLocation.siteId)}, район{' '}
-                {areaLabel(contract.terms.objectiveLocation.areaId)}. Перед опасным переходом
-                убедитесь, что у отряда есть провизия.
+                Место боя — {locationLabel(contract.terms.objectiveLocation.siteId)},{' '}
+                {areaLabel(contract.terms.objectiveLocation.areaId)}. Возьмите провизию в дорогу.
               </p>
             </details>
           )}
-          {contract.knownState !== 'SETTLED' && (
+          {beforeProof && !contract.issuerRefusedOffer && !whoseWolvesSpared && (
             <details className="contract-conversation">
               <summary>Как получить награду?</summary>
-              <p>После боя нужно забрать подлинный трофей и лично предъявить его заказчику.</p>
-              <p>
-                Награда: {rewardLabel(contract.terms.rewardQ)} единственному носителю трофея. Помощь
-                второй компании добровольна; выплата не делится. Принятые условия фиксированы.
+              <p className={publicProofDefinition ? 'trophy-proof-target' : undefined}>
+                {publicProofDefinition && <TrophyArt definitionId={publicProofDefinition} />}
+                <span>После победы заберите {trophy} и покажите добычу заказчику.</span>
               </p>
+              <p>Всю награду получит тот, кто предъявит трофей.</p>
             </details>
+          )}
+          {contract.instanceId === WHOSE_WOLVES_INSTANCE_ID && whoseWolves && (
+            <section className="contract-conversation" aria-label="Находки у Тихой Гати">
+              <h3>Что вы узнали</h3>
+              {whoseWolves.findings.includes('bones-and-fish-guts') && (
+                <p>У мостков лежат кости и свежие рыбьи потроха. Кто-то носит их к лесу.</p>
+              )}
+              {whoseWolves.findings.includes('efim-feeds-the-pack') && (
+                <p>
+                  Ефим признался: «Да, кормлю. Пока волки тут, люди Обуха к нам ночью не ходят».
+                </p>
+              )}
+              {whoseWolves.findings.includes('efim-feeds-the-pack') && !whoseWolves.outcome && (
+                <p>Стаю можно убить или вернуться к Кондрату и рассказать о сделке Ефима.</p>
+              )}
+              {whoseWolves.outcome === 'PACK_KILLED' && (
+                <p>
+                  Стая мертва.
+                  {contract.yourProof?.redemption === 'REDEEMED' &&
+                    ' Кондрат выплатил награду за шкуры.'}
+                </p>
+              )}
+              {whoseWolves.outcome === 'PACK_SPARED_AND_EXPOSED' &&
+                contract.yourRole === 'OWNER' && (
+                  <p>
+                    Стая осталась у Тихой Гати. Кондрат не заплатил и откажет вам в следующей
+                    работе.
+                  </p>
+                )}
+              {whoseWolves.guideAvailable && (
+                <p>
+                  Ефим показал вашей компании тропу от Тихой Гати до Северного Двора. По ней вы
+                  доберётесь быстрее: путь займёт на четверть меньше времени.
+                </p>
+              )}
+              {whoseWolves.raidAtTick && (
+                <p>Над Тихой Гатью прозвучал колокол. На мостках нашли следы подкованных сапог.</p>
+              )}
+            </section>
           )}
           <dl>
             <dt>Ваша роль</dt>
             <dd>{firstHuntRoleLabel(contract.yourRole)}</dd>
             <dt>Состояние</dt>
-            <dd>{firstHuntStateLabel(contract)}</dd>
-            {contract.knownState !== 'SETTLED' && (
+            <dd>{closed ? 'участие завершено' : firstHuntStateLabel(contract)}</dd>
+            {beforeProof && !contract.issuerRefusedOffer && !whoseWolvesSpared && (
               <>
                 <dt>Слот помощника</dt>
                 <dd>{contract.helperSlot === 'AVAILABLE' ? 'свободен' : 'занят'}</dd>
                 <dt>Готовность к бою</dt>
-                <dd>{contract.yourJoinIntent ? 'отряд готов' : 'не заявлена'}</dd>
+                <dd>
+                  {contract.joinConfirmationExpired
+                    ? 'нужно подтвердить снова'
+                    : contract.yourJoinIntent
+                      ? 'отряд готов'
+                      : 'не заявлена'}
+                </dd>
               </>
             )}
           </dl>
-          <p className="state-note">{firstHuntGuidance(contract, props.location)}</p>
+          {!settled && guidance}
           {contract.yourProof && (
-            <p className="state-note">
-              Трофей находится {containerLabel(contract.yourProof.containerId)} ·{' '}
-              {contract.yourProof.redemption === 'REDEEMED'
-                ? lookup('journey.hunt.redeemed')
-                : 'ещё не предъявлен'}
-              .
-            </p>
+            <div className="trophy-proof-target state-note">
+              {proofDefinition && <TrophyArt definitionId={proofDefinition} />}
+              <span>
+                Трофей находится {containerLabel(contract.yourProof.containerId)} ·{' '}
+                {contract.yourProof.redemption === 'REDEEMED'
+                  ? lookup('journey.hunt.redeemed')
+                  : 'ещё не предъявлен'}
+                .
+              </span>
+            </div>
           )}
           <div className="first-hunt-actions">
             {atIssuer && availableActions.includes('ACCEPT') && (
@@ -411,7 +591,7 @@ export function FirstHunt(
                 disabled={actionsDisabled}
                 onClick={() => void submit('LEAVE')}
               >
-                Отказаться от помощи
+                {contract?.yourRole === 'OWNER' ? 'Снять поручение' : 'Отказаться от помощи'}
               </button>
             )}
             {!atField &&
@@ -427,38 +607,69 @@ export function FirstHunt(
                 disabled={actionsDisabled}
                 onClick={() => void submit('JOIN')}
               >
-                {contract.repeatAvailable ? 'Вступить в бой снова' : 'Вступить в бой'}
+                {contract.repeatAvailable
+                  ? 'Вступить в бой снова'
+                  : contract.instanceId === WHOSE_WOLVES_INSTANCE_ID
+                    ? 'Убить стаю'
+                    : 'Вступить в бой'}
               </button>
             )}
-            {atField && contract.knownState === 'PROOF_AVAILABLE' && pickupTargets.length > 0 && (
-              <>
-                <label>
-                  Куда положить трофей
-                  <select
-                    value={selectedContainerId}
-                    disabled={actionsDisabled || !availableActions.includes('PICKUP')}
-                    onChange={(event) => setSelectedContainerId(event.currentTarget.value)}
-                  >
-                    {pickupTargets.map((target) => (
-                      <option key={target.containerId} value={target.containerId}>
-                        {containerLabel(target.containerId)} · свободно{' '}
-                        {Number(target.availableWeightG) / 1000} кг
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {availableActions.includes('PICKUP') && (
-                  <button
-                    className="primary-action button-action"
-                    type="button"
-                    disabled={actionsDisabled || selectedContainerId.length === 0}
-                    onClick={() => void submit('PICKUP')}
-                  >
-                    Забрать трофей
-                  </button>
-                )}
-              </>
+            {atField && availableActions.includes('OBSERVE') && nextWolvesFinding && (
+              <button
+                className="primary-action button-action"
+                type="button"
+                disabled={actionsDisabled}
+                onClick={() => void submit('OBSERVE', nextWolvesFinding)}
+              >
+                {nextWolvesFinding === 'bones-and-fish-guts'
+                  ? 'Осмотреть кости у мостков'
+                  : 'Расспросить Ефима'}
+              </button>
             )}
+            {atIssuer && availableActions.includes('REPORT_SPARED') && (
+              <button
+                className="primary-action button-action"
+                type="button"
+                disabled={actionsDisabled}
+                onClick={() => void submit('REPORT_SPARED')}
+              >
+                Рассказать Кондрату про Ефима
+              </button>
+            )}
+            {!props.companyRunEnded &&
+              atField &&
+              contract.knownState === 'PROOF_AVAILABLE' &&
+              pickupTargets.length > 0 && (
+                <>
+                  {pickupTargets.length > 1 && (
+                    <label>
+                      Куда положить добычу
+                      <select
+                        value={selectedContainerId}
+                        disabled={actionsDisabled || !availableActions.includes('PICKUP')}
+                        onChange={(event) => setSelectedContainerId(event.currentTarget.value)}
+                      >
+                        {pickupTargets.map((target) => (
+                          <option key={target.containerId} value={target.containerId}>
+                            {containerLabel(target.containerId)} · свободно{' '}
+                            {Number(target.availableWeightG) / 1000} кг
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {availableActions.includes('PICKUP') && (
+                    <button
+                      className="primary-action button-action"
+                      type="button"
+                      disabled={actionsDisabled || selectedContainerId.length === 0}
+                      onClick={() => void submit('PICKUP')}
+                    >
+                      Забрать {trophy}
+                    </button>
+                  )}
+                </>
+              )}
             {!atIssuer &&
               availableActions.includes('PRESENT') &&
               issuerBuilding(contract.instanceId) && (
@@ -483,19 +694,21 @@ export function FirstHunt(
                 disabled={actionsDisabled}
                 onClick={() => void submit('PRESENT')}
               >
-                Предъявить трофей заказчику
+                Предъявить {trophy}
               </button>
             )}
             <button className="quiet-action" type="button" onClick={() => void refresh()}>
               Обновить контракт
             </button>
           </div>
-          {contract.knownState === 'PROOF_AVAILABLE' && pickupTargets.length === 0 && (
-            <p className="state-note">
-              Трофей отмечен доступным, но сервер пока не предложил подходящий контейнер для вашей
-              компании в этой точке.
-            </p>
-          )}
+          {!props.companyRunEnded &&
+            contract.knownState === 'PROOF_AVAILABLE' &&
+            props.location === contract.terms.objectiveLocation.siteId &&
+            pickupTargets.length === 0 && (
+              <p className="state-note">
+                Отряд пока не может забрать добычу. Проверьте, есть ли место в обозе.
+              </p>
+            )}
         </>
       )}
       {view.attempt && (
@@ -550,6 +763,9 @@ export function firstHuntRoleLabel(
 export function firstHuntStateLabel(
   contract: NonNullable<FirstHuntReadResponseDto['contract']>,
 ): string {
+  if (contract.issuerRefusedOffer) return 'заказчик отказал';
+  if (contract.whoseWolves?.outcome === 'PACK_SPARED_AND_EXPOSED')
+    return 'стая оставлена, решение сохранено';
   if (contract.terminal?.effects === 'PENDING') return 'бой завершён, сохраняем последствия';
   if (contract.terminal?.hostileRetreated && contract.knownState === 'ACTIVE')
     return 'охота не завершена';
@@ -557,7 +773,7 @@ export function firstHuntStateLabel(
     case 'OFFERED':
       return 'предложен';
     case 'ACTIVE':
-      return 'принят, ждёт участия';
+      return contract.yourRole === 'NONE' ? 'принят другой компанией' : 'принят, ждёт участия';
     case 'ENCOUNTER_ACTIVE':
       return 'бой идёт';
     case 'PROOF_AVAILABLE':
@@ -592,8 +808,16 @@ export function firstHuntGuidance(
   contract: NonNullable<FirstHuntReadResponseDto['contract']>,
   currentSiteId: string | null,
 ): string {
+  if (contract.issuerRefusedOffer)
+    return 'Кондрат отказал в работе: «Работу ищите в другом месте».';
+  if (contract.whoseWolves?.outcome === 'PACK_SPARED_AND_EXPOSED')
+    return 'Стая осталась у Тихой Гати; продолжить охоту по этому контракту нельзя.';
+  const notice = outsiderHuntNotice(contract);
+  if (notice) return notice;
   if (contract.terminal?.effects === 'PENDING')
     return 'Бой завершён. Последствия ещё не сохранены; дождитесь обновления.';
+  if (contract.joinConfirmationExpired && currentSiteId === contract.terms.objectiveLocation.siteId)
+    return 'Сведения о вашем отряде изменились. Проверьте снаряжение и снова подтвердите готовность.';
   if (contract.repeatAvailable && contract.knownState === 'ACTIVE') {
     if (contract.yourJoinIntent) return 'Отряд готов. Ожидаем подтверждения второго участника.';
     const repeatHint =
@@ -602,7 +826,7 @@ export function firstHuntGuidance(
         : '';
     return currentSiteId === contract.terms.objectiveLocation.siteId
       ? `Охота не завершена. Последствия боя сохранены. Можно вступить в бой снова.${repeatHint}`
-      : `Охота не завершена. Для новой попытки вернитесь к ${locationLabel(contract.terms.objectiveLocation.siteId)}.`;
+      : `Охота не завершена. Для новой попытки вернитесь на место боя («${locationLabel(contract.terms.objectiveLocation.siteId)}»).`;
   }
   if (contract.terminal?.hostileRetreated && contract.knownState === 'ACTIVE')
     return 'Противники ушли живыми. Трофея и награды нет. Последствия боя сохранены; отряд больше не связан боем. Повторная попытка пока недоступна.';
@@ -619,17 +843,33 @@ export function firstHuntGuidance(
       return 'Бой идёт. Участие закреплено сервером; выйти из контракта до завершения нельзя.';
     case 'PROOF_AVAILABLE':
       return currentSiteId === objective
-        ? 'Выберите контейнер, предложенный сервером, чтобы забрать трофей.'
+        ? `Заберите ${HUNT_TROPHIES[contract.instanceId]} с места боя.`
         : `Вернитесь к месту боя: ${locationLabel(objective)}.`;
     case 'PROOF_HELD':
       if (!contract.yourProof)
-        return 'Трофей удерживается текущим носителем; вы не можете предъявить его от имени другой компании.';
+        return 'Трофей забрал другой участник охоты. Он получит награду, когда покажет добычу заказчику.';
       return currentSiteId === issuer
-        ? 'Предъявите трофей заказчику. Награда достанется текущему носителю.'
-        : `Вернитесь к заказчику в ${locationLabel(issuer)}, сохраняя трофей в своём контейнере.`;
+        ? `Покажите ${HUNT_TROPHIES[contract.instanceId]} заказчику. Он заплатит ${rewardLabel(contract.terms.rewardQ)}.`
+        : `Отнесите ${HUNT_TROPHIES[contract.instanceId]} заказчику. Он ждёт здесь: ${locationLabel(issuer)}.`;
     case 'SETTLED':
-      return lookup('journey.hunt.settled-guidance');
+      return contract.rewardReceived
+        ? lookup('journey.hunt.reward-received').replace(
+            '{amount}',
+            rewardLabel(contract.terms.rewardQ),
+          )
+        : lookup('journey.hunt.settled-guidance');
   }
+}
+
+function outsiderHuntNotice(
+  contract: NonNullable<FirstHuntReadResponseDto['contract']>,
+): string | undefined {
+  if (contract.yourRole !== 'NONE') return undefined;
+  if (contract.knownState === 'SETTLED') return undefined;
+  if (contract.encounterId !== null) return 'На эту охоту уже выходили. Выберите другое поручение.';
+  if (contract.knownState === 'ACTIVE' && contract.helperSlot === 'OCCUPIED')
+    return 'Место помощника занято. Выберите другое поручение.';
+  return undefined;
 }
 
 function activeHuntGuidance(
@@ -638,18 +878,16 @@ function activeHuntGuidance(
 ): string {
   const issuer = contract.terms.issuerLocation.siteId;
   if (contract.yourRole === 'NONE') {
-    if (contract.helperSlot === 'OCCUPIED')
-      return 'Слот помощника занят; второй слот не предусмотрен.';
     return currentSiteId === issuer
       ? 'Помощь добровольна и доступна у заказчика, пока слот свободен.'
-      : `Чтобы предложить помощь, прибудьте к заказчику в ${locationLabel(issuer)}.`;
+      : 'Прибудьте к заказчику, чтобы предложить помощь.';
   }
   if (contract.yourJoinIntent)
     return 'Отряд готов к бою. Бой начнётся, когда выполнены условия допуска.';
   const objective = contract.terms.objectiveLocation.siteId;
   return currentSiteId === objective
     ? 'Вы у цели: вступите в бой. Участие второй компании добровольно.'
-    : `Следуйте по доступным маршрутам к ${locationLabel(objective)} и запаситесь провизией перед опасным переходом.`;
+    : 'Следуйте по доступным маршрутам к месту задания, чтобы вступить в бой.';
 }
 
 export async function readHunt(instanceId: string | undefined) {

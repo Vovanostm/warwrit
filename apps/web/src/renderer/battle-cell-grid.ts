@@ -294,7 +294,8 @@ export function createBattleCellGrid(
             min(0.034, pixel * 1.1) + pixel * 0.5, distance);
           float dash = fract(along / 0.9 + stroke * 0.37);
           float ink = 1.0 - smoothstep(0.68, 0.78, dash);
-          gl_FragColor = vec4(vec3(mix(0.08, 0.62, core)), support * ink * 0.85);
+          gl_FragColor = vec4(mix(vec3(0.09, 0.10, 0.09), vec3(0.61, 0.64, 0.56), core),
+            support * ink * 0.48);
         }`,
     },
     { attributes: ['position'], uniforms: ['worldViewProjection'], needAlphaBlending: true },

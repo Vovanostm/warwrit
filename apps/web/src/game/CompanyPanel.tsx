@@ -1,10 +1,27 @@
-import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
+import type {
+  CompanyHoldingsDto,
+  CompanySummaryDto,
+  OrdinaryPlayerCompanyCommandV2Dto,
+} from '@warwrit/protocol';
 
-import { conditionLabel, formatCrowns, itemLabel, statusLabel } from './format.js';
+import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
+import { portraitForFighter } from '../combat-lab/sprite-art.js';
+import { conditionLabel, formatCrowns, itemLabel, skillLabel, statusLabel } from './format.js';
 import { ItemTransferPanel } from './ItemTransferPanel.js';
 import { PayrollPanel } from './PayrollPanel.js';
+import { DeceasedPayrollPanel } from './DeceasedPayrollPanel.js';
 import { CompanyCarePanel } from './CompanyCarePanel.js';
 import { CompanyRecoveryPanel } from './CompanyRecoveryPanel.js';
+import { TrophyArt } from './TrophyArt.js';
+import { RetrainingPanel } from './RetrainingPanel.js';
+import { PerkSelectionPanel } from './PerkSelectionPanel.js';
+import { NicknamePanel } from './NicknamePanel.js';
+import { GuardServicePanel } from './GuardServicePanel.js';
+
+type GuardCommand = Extract<
+  OrdinaryPlayerCompanyCommandV2Dto,
+  { type: 'AcceptSafeService' | 'AmendSafeService' | 'EndSafeService' }
+>;
 
 type HeldItem = CompanyHoldingsDto['items'][number];
 
@@ -16,6 +33,7 @@ export function CompanyPanel(props: {
   readonly company: CompanySummaryDto;
   readonly holdings: CompanyHoldingsDto | undefined;
   readonly ticksPerDay: number;
+  readonly msPerTick: number;
   readonly supplyVenueName: string;
   readonly canBuySupplies: boolean;
   readonly onBuySupplies: () => void;
@@ -23,9 +41,22 @@ export function CompanyPanel(props: {
   readonly equipMessage?: string;
   readonly onEquip: (characterId: string, item: HeldItem) => void;
   readonly onJoinFieldParty: (characterId: string) => void;
+  readonly companyActionPending?: boolean;
+  readonly companyActionMessage?: string;
+  readonly onRetryCompanyAction?: () => void;
+  readonly onGuardServiceCommand?: (request: GuardCommand) => Promise<unknown>;
 }) {
   const { company, holdings } = props;
+  const capacity = company.fieldPartyCapacity;
   const supplies = holdings?.items.filter((item) => item.carrierCharacterId === null) ?? [];
+  const battlePractice = company.characters.flatMap(
+    ({ characterId, name, knownStatus, lastBattlePractice }) =>
+      knownStatus !== 'DEAD' &&
+      lastBattlePractice !== undefined &&
+      !holdings?.people.some((person) => person.characterId === characterId && person.fallen)
+        ? [{ characterId, name, skills: lastBattlePractice }]
+        : [],
+  );
   return (
     <section className="panel company-panel" aria-label="Компания">
       <h2 className="panel-title">Отряд</h2>
@@ -39,18 +70,58 @@ export function CompanyPanel(props: {
           {props.equipMessage}
         </p>
       )}
+      {(battlePractice.length > 0 || capacity) && (
+        <section className="battle-practice-summary" aria-labelledby="battle-practice-heading">
+          <h3 id="battle-practice-heading">
+            {battlePractice.length > 0 ? 'Практика за последний бой' : 'Лидерство главы'}
+          </h3>
+          {battlePractice.length > 0 && (
+            <ul className="battle-practice-people">
+              {battlePractice.map(({ characterId, name, skills }) => (
+                <li key={characterId}>
+                  <strong>{name}</strong>
+                  {skills.length > 0 ? (
+                    <ul className="battle-practice-skills">
+                      {skills.map(({ skillId, levelBefore, levelAfter }) => (
+                        <li key={skillId}>
+                          <span>{skillLabel(skillId)}</span>
+                          <span>
+                            {levelBefore === levelAfter
+                              ? `Уровень ${levelAfter} · практика получена`
+                              : `Уровень ${levelBefore} → ${levelAfter}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>Практика не начислена.</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {capacity && (
+            <p className="state-note">
+              По последним сведениям, в походном отряде может быть до {capacity.current} человек,
+              включая главу.
+              {capacity.next &&
+                ` На ${capacity.next.leadershipLevel}-м уровне лидерства откроется ${capacity.next.capacity}-е место.`}
+            </p>
+          )}
+        </section>
+      )}
       <div className="supply-summary">
         <h3>Припасы</h3>
         {holdings?.supplies && (
           <p>
-            {holdings.supplies.rations} рационов · на{' '}
-            {holdings.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} игровых
-            дней для {holdings.supplies.people} чел.
+            Целых пайков: {holdings.supplies.rations}. Еды хватит примерно на{' '}
+            {holdings.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} дн. для{' '}
+            {holdings.supplies.people} чел.
           </p>
         )}
         <p className="state-note">
-          Один рацион — еда для одного человека на один игровой день. День кампании длится 6 часов
-          реального времени.
+          Срок учитывает уже открытые пайки. Один паёк кормит одного человека один игровой день (6
+          часов реального времени).
         </p>
         <button
           type="button"
@@ -72,12 +143,18 @@ export function CompanyPanel(props: {
           const carried =
             holdings?.items.filter((item) => item.carrierCharacterId === character.characterId) ??
             [];
+          const mainHand = carried.find((item) => item.equippedBy && item.slot === 'MAIN_HAND');
+          const offHand = carried.find((item) => item.equippedBy && item.slot === 'OFF_HAND');
           const status = body?.fallen ? 'DEAD' : character.knownStatus;
           return (
             <li key={character.characterId} className={`person person-${status.toLowerCase()}`}>
               <div className="person-head">
                 <span className="person-name">
+                  {character.appearance && (
+                    <PortraitArt art={portraitForFighter(character.appearance)} />
+                  )}
                   {character.name}
+                  {character.nicknameTextKey && ` · «${nicknameLabel(character.nicknameTextKey)}»`}
                   {character.characterId === company.leaderId && (
                     <span className="leader-mark"> · глава</span>
                   )}
@@ -116,6 +193,7 @@ export function CompanyPanel(props: {
                   {carried.map((item) => (
                     <li key={item.itemId}>
                       <span className={item.equippedBy ? 'gear-equipped' : 'gear-carried'}>
+                        <TrophyArt definitionId={item.definitionId} />
                         {itemLabel(item.definitionId)}
                         {item.quantity > 1 ? ` ×${item.quantity}` : ''}
                         {item.equippedBy
@@ -134,21 +212,53 @@ export function CompanyPanel(props: {
                           {item.slot === 'HEAD' || item.slot === 'BODY' ? 'надеть' : 'взять'}
                         </button>
                       )}
+                      {item.requiresOffHand && offHand?.definitionId !== item.requiresOffHand && (
+                        <small className="person-warning gear-requirement">
+                          Для боя с этим оружием возьмите и{' '}
+                          {itemLabel(item.requiresOffHand).toLowerCase()}.
+                        </small>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
-              {body &&
-                status === 'AVAILABLE' &&
-                !carried.some((item) => item.equippedBy !== null && item.slot === 'MAIN_HAND') && (
-                  <p className="person-warning">
-                    Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.
-                  </p>
-                )}
+              {body && status === 'AVAILABLE' && !mainHand && (
+                <p className="person-warning">
+                  {offHand
+                    ? 'Возьмите меч вместе со щитом.'
+                    : 'Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.'}
+                </p>
+              )}
+              {character.skills && character.skills.length > 0 && (
+                <details className="person-skills">
+                  <summary>Навыки {character.name}</summary>
+                  <p>Последние известные уровни</p>
+                  <ul>
+                    {character.skills.map(({ skillId, level }) => (
+                      <li key={skillId}>
+                        <span>{skillLabel(skillId)}</span>
+                        <span>Уровень {level}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {status === 'AVAILABLE' && (
+                    <p>
+                      Оружейный навык растёт, когда боец атакует врага этим оружием. Попадание даёт
+                      больше практики, чем промах.
+                    </p>
+                  )}
+                </details>
+              )}
             </li>
           );
         })}
       </ul>
+      <PerkSelectionPanel
+        key={`perk-selection:${props.accountId}:${company.companyId}`}
+        accountId={props.accountId}
+        company={company}
+        onRefresh={props.onRefreshItems}
+      />
       {holdings && (
         <>
           <ItemTransferPanel
@@ -169,11 +279,33 @@ export function CompanyPanel(props: {
             company={company}
             holdings={holdings}
             onRefresh={props.onRefreshItems}
+            msPerTick={props.msPerTick}
             refreshBusy={props.refreshBusy ?? false}
             {...(props.refreshMessage === undefined
               ? {}
               : { refreshMessage: props.refreshMessage })}
           />
+          <RetrainingPanel
+            key={`retraining:${props.accountId}:${company.companyId}`}
+            accountId={props.accountId}
+            company={company}
+            ticksPerDay={props.ticksPerDay}
+            onRefresh={props.onRefreshItems}
+          />
+          {props.onGuardServiceCommand && (
+            <GuardServicePanel
+              key={`guard-service:${props.accountId}:${company.companyId}`}
+              company={company}
+              busy={props.equipBusy}
+              actionPending={props.companyActionPending ?? false}
+              {...(props.companyActionMessage === undefined
+                ? {}
+                : { actionMessage: props.companyActionMessage })}
+              onRetry={props.onRetryCompanyAction ?? (() => undefined)}
+              onCommand={props.onGuardServiceCommand}
+              onRefresh={props.onRefreshItems}
+            />
+          )}
           <h3 className="panel-subtitle">Обоз</h3>
           {supplies.length === 0 ? (
             <p className="state-note">Общих припасов нет.</p>
@@ -181,7 +313,10 @@ export function CompanyPanel(props: {
             <ul className="supplies">
               {supplies.map((item) => (
                 <li key={item.itemId}>
-                  <span>{itemLabel(item.definitionId)}</span>
+                  <span>
+                    <TrophyArt definitionId={item.definitionId} />
+                    {itemLabel(item.definitionId)}
+                  </span>
                   <span>{item.quantity}</span>
                 </li>
               ))}
@@ -225,10 +360,26 @@ export function CompanyPanel(props: {
             ticksPerDay={props.ticksPerDay}
             onRefresh={props.onRefreshItems}
           />
+          <DeceasedPayrollPanel
+            key={`deceased-payroll:${props.accountId}:${company.companyId}`}
+            accountId={props.accountId}
+            company={company}
+            onRefresh={props.onRefreshItems}
+          />
         </>
       )}
+      <NicknamePanel
+        key={`nicknames:${props.accountId}:${company.companyId}`}
+        accountId={props.accountId}
+        company={company}
+        onRefresh={props.onRefreshItems}
+      />
     </section>
   );
+}
+
+function nicknameLabel(key: string) {
+  return key === 'nickname.resilient' ? 'Живучий' : key;
 }
 
 type RosterCharacter = CompanySummaryDto['characters'][number];

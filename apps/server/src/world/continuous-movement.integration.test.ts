@@ -9,15 +9,20 @@ import {
   COMPANY_SCHEMA_VERSION,
   FIRST_HUNT_INSTANCE_ID,
   CONTINUOUS_WORLD_REGION,
+  moneyQ,
   readCompanyCombatAggregateState,
   type CompanyCombatAggregateState,
   type LocationRef,
 } from '@warwrit/game-core';
 import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
-import type { WorldFreeMovementV2RequestDto } from '@warwrit/protocol';
+import type {
+  OrdinaryPlayerCompanyCommandV2Dto,
+  WorldFreeMovementV2RequestDto,
+} from '@warwrit/protocol';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { ensureFirstHuntGenesisInTransaction } from '../contracts/first-hunt-runtime.js';
+import { courseResourceIds, KAMENNY_BROD_GUARD_COURSE } from '../company/courses.js';
 import { createDatabase } from '../db/database.js';
 import {
   executeContinuousMovement,
@@ -33,6 +38,82 @@ afterAll(async () => {
 });
 
 describe('continuous movement executor (PostgreSQL)', () => {
+  it.skipIf(database === undefined)(
+    'interrupts a local course before committing movement from Kamenny Brod',
+    async () => {
+      const db = requireDatabase();
+      const scenario = createScenario(randomUUID(), {
+        kind: 'AT',
+        siteId: 'kamenny-brod',
+        areaId: 'kamenny-brod-market',
+      });
+      await seedScenario(db, [scenario]);
+      try {
+        const learner = scenario.state.economy.lifecycle.characters.find(
+          (character) => character.presence.fieldPartyId !== null,
+        );
+        if (!learner) throw new Error('Course fixture learner missing');
+        const courseIntent = {
+          schemaVersion: 2,
+          commandId: randomUUID(),
+          expectedPublicRevision: scenario.state.economy.lifecycle.knowledge.revision,
+          type: 'StartLearning',
+          payload: {
+            courseId: KAMENNY_BROD_GUARD_COURSE.id,
+            characterId: learner.identity.characterId,
+            resourceIds: courseResourceIds(scenario.state),
+          },
+        } satisfies OrdinaryPlayerCompanyCommandV2Dto;
+        const start = await db.transaction().execute((transaction) =>
+          executeOrdinaryPlayerCompanyCommand({
+            transaction,
+            accountId: scenario.accountId,
+            expectedCompanyId: scenario.companyId,
+            worldId: scenario.worldId,
+            request: courseIntent,
+            requestKey: canonicalJson(courseIntent),
+            now: new Date(),
+          }),
+        );
+        expect(start.kind, JSON.stringify(start)).toBe('COMMITTED');
+
+        const startedState = await readSnapshot(db, scenario);
+        const course = startedState.learning.tasks.tasks.find(
+          (task) => !task.stop && !task.terminal && task.start.inputs?.kind === 'COURSE',
+        );
+        expect(course).toBeDefined();
+        const moved = await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          {
+            schemaVersion: 2,
+            commandId: randomUUID(),
+            expectedPublicRevision: startedState.economy.lifecycle.knowledge.revision,
+            expectedMovementEpoch: '0',
+            action: {
+              kind: 'MOVE_TO',
+              mapEdition: MAP_EDITION,
+              target: { kind: 'SITE', siteId: 'tikhaya-gat' },
+            },
+          },
+        );
+
+        expect(moved.mode).toBe('MOVING');
+        const after = await readSnapshot(db, scenario);
+        const interrupted = after.learning.tasks.tasks.find(
+          (task) => task.start.taskId === course?.start.taskId,
+        );
+        expect(interrupted?.stop?.payload.reason).toBe('PREREQUISITES');
+        expect(interrupted?.processedThroughTick).toBeDefined();
+        expect(await routeReceiptCount(db, scenario)).toBe(1);
+      } finally {
+        await cleanupScenario(db, [scenario]);
+      }
+    },
+  );
+
   it.skipIf(database === undefined)(
     'starts the new map edition from an exact retained older terrain position',
     async () => {
@@ -233,6 +314,99 @@ describe('continuous movement executor (PostgreSQL)', () => {
         });
         expect(await routeReceiptCount(db, scenario)).toBe(2);
         expect(await routeCount(db, scenario)).toBe(1);
+      } finally {
+        await cleanupScenario(db, [scenario]);
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'ignores an old arrival candidate after STOP and reroute',
+    async () => {
+      const db = requireDatabase();
+      const scenario = createScenario();
+      await seedScenario(db, [scenario]);
+      try {
+        const started = await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          moveRequest(scenario, 'stale-arrival-start', { xFp: 128, zFp: -64 }),
+        );
+        if (!started.plan) throw new Error('Movement plan missing');
+        const oldArrivalMs = Number(started.plan.arrivesAtMs);
+        const stoppedAt = new Date(
+          Number(started.plan.startedAtMs) +
+            Math.floor((oldArrivalMs - Number(started.plan.startedAtMs)) / 2),
+        );
+        const candidate = {
+          companyId: scenario.companyId,
+          partyId: scenario.state.economy.lifecycle.parties[0]!.partyId,
+          acceptedByAccountId: scenario.accountId,
+        };
+        const stopped = await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          {
+            schemaVersion: 2,
+            commandId: 'stale-arrival-stop',
+            expectedPublicRevision: started.publicRevision,
+            expectedMovementEpoch: started.movementEpoch,
+            action: { kind: 'STOP' },
+          },
+          undefined,
+          stoppedAt,
+        );
+        expect(stopped.mode).toMatch(/^STATIONARY_/);
+        const rerouted = await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          {
+            ...moveRequest(scenario, 'stale-arrival-reroute', { xFp: 128, zFp: -64 }),
+            expectedPublicRevision: stopped.publicRevision,
+            expectedMovementEpoch: stopped.movementEpoch,
+            action: {
+              kind: 'MOVE_TO',
+              mapEdition: MAP_EDITION,
+              target: { kind: 'SITE', siteId: 'tikhaya-gat' },
+            },
+          },
+          undefined,
+          new Date(stoppedAt.getTime() + 1),
+        );
+        if (!rerouted.plan) throw new Error('Reroute plan missing');
+        expect(Number(rerouted.plan.arrivesAtMs)).toBeGreaterThan(oldArrivalMs);
+
+        const beforeCandidate = await readSnapshot(db, scenario);
+        const routeBeforeCandidate = await db
+          .selectFrom('world_party_routes')
+          .selectAll()
+          .where('world_id', '=', scenario.worldId)
+          .where('company_id', '=', scenario.companyId)
+          .executeTakeFirstOrThrow();
+        const receiptsBeforeCandidate = await routeReceiptCount(db, scenario);
+        await processContinuousMovementCandidate(
+          db,
+          scenario.worldId,
+          candidate,
+          new Date(oldArrivalMs),
+        );
+
+        expect(await readSnapshot(db, scenario)).toEqual(beforeCandidate);
+        expect(
+          await db
+            .selectFrom('world_party_routes')
+            .selectAll()
+            .where('world_id', '=', scenario.worldId)
+            .where('company_id', '=', scenario.companyId)
+            .executeTakeFirstOrThrow(),
+        ).toEqual(routeBeforeCandidate);
+        expect(await routeReceiptCount(db, scenario)).toBe(receiptsBeforeCandidate);
       } finally {
         await cleanupScenario(db, [scenario]);
       }
@@ -781,6 +955,17 @@ function createScenario(
             : character,
         ),
       },
+      finance:
+        origin.kind === 'AT' && origin.siteId === 'kamenny-brod'
+          ? {
+              ...remapped.economy.finance,
+              wallets: remapped.economy.finance.wallets.map((wallet) => ({
+                ...wallet,
+                location: origin,
+                ...(wallet.walletId === 'purse' ? { cashQ: moneyQ('20000000') } : {}),
+              })),
+            }
+          : remapped.economy.finance,
       physical: {
         ...physical,
         containers: physical.containers.map(ownContainer),

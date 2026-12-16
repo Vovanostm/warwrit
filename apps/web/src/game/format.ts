@@ -1,6 +1,17 @@
 import type { CompanySummaryDto } from '@warwrit/protocol';
 
 const Q_PER_CROWN = 1_000_000n;
+const russianQuantity = new Intl.PluralRules('ru-RU');
+
+export function formatRations(quantity: number): string {
+  const nouns: Partial<Record<Intl.LDMLPluralRule, string>> = {
+    one: 'рацион',
+    few: 'рациона',
+    many: 'рационов',
+    other: 'рациона',
+  };
+  return `${quantity.toLocaleString('ru-RU')} ${nouns[russianQuantity.select(quantity)]}`;
+}
 
 /** Exact q amount rendered as crowns; never rounds money away. */
 export function formatCrowns(cashQ: string): string {
@@ -24,6 +35,7 @@ const ITEM_LABELS: Readonly<Record<string, string>> = {
   ration: 'Паёк',
   'medical-unit': 'Перевязочный набор',
   'repair-unit': 'Ремонтный набор',
+  'beast-claw-trophy': 'Коготь зверя',
   'raider-standard-trophy': 'Знамя налётчиков',
 };
 
@@ -79,4 +91,18 @@ export function formatTickDuration(ticks: number, msPerTick: number): string {
   if (hours > 0) return `${hours} ч ${minutes.toString().padStart(2, '0')} мин`;
   if (minutes > 0) return `${minutes} мин ${seconds.toString().padStart(2, '0')} с`;
   return `${seconds} с`;
+}
+
+export function skillLabel(skillId: string): string {
+  const labels: Readonly<Record<string, string>> = {
+    medicine: 'Медицина',
+    blades: 'Клинки',
+    heavy: 'Тяжёлое оружие',
+    defense: 'Защита',
+    polearms: 'Древковое оружие',
+    archery: 'Стрельба',
+    leadership: 'Лидерство',
+    scholarship: 'Учёность',
+  };
+  return Object.hasOwn(labels, skillId) ? labels[skillId]! : skillId;
 }

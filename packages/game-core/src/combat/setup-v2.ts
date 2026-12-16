@@ -23,6 +23,7 @@ export const M1_DOMAIN_BRIDGE_V3_RULESET_ID = 'm1-domain-bridge-v3' as const;
 
 export const M1_DOMAIN_BRIDGE_V4_RULESET_ID = 'm1-domain-bridge-v4' as const;
 export const M1_DOMAIN_BRIDGE_V5_RULESET_ID = 'm1-domain-bridge-v5' as const;
+export const M1_DOMAIN_BRIDGE_V6_RULESET_ID = 'm1-domain-bridge-v6' as const;
 
 export function validateCombatCapabilities(
   value: CombatCapabilities | undefined,
@@ -31,7 +32,8 @@ export function validateCombatCapabilities(
   if (
     rulesetId !== M1_DOMAIN_BRIDGE_V3_RULESET_ID &&
     rulesetId !== M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-    rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
+    rulesetId !== 'm1-domain-bridge-v6'
   ) {
     invariant(value === undefined, 'Capabilities require bridge-v3');
     return;
@@ -179,7 +181,10 @@ export function validateBattleSetupV2(setup: BattleSetupV2): BattleSetupV2 {
 }
 
 /** The bounded campaign bridge has no accepted skill/trait mapping. */
-export function validatePersistentTacticalInputs(unit: CombatUnitSetup): void {
+export function validatePersistentTacticalInputs(
+  unit: CombatUnitSetup,
+  allowMillSlam = false,
+): void {
   invariant(
     unit.skillRanks !== null &&
       typeof unit.skillRanks === 'object' &&
@@ -190,7 +195,9 @@ export function validatePersistentTacticalInputs(unit: CombatUnitSetup): void {
   invariant(
     unit.trainedMelee === undefined &&
       unit.incorporeal === undefined &&
-      unit.threatProfile === undefined,
+      (allowMillSlam
+        ? unit.threatProfile === undefined || unit.threatProfile === 'mill-slam'
+        : unit.threatProfile === undefined),
     'Unmapped campaign traits are unavailable',
   );
   invariant(

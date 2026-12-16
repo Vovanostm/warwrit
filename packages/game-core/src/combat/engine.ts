@@ -3,6 +3,7 @@ import {
   M1_DOMAIN_BRIDGE_V3_RULESET_ID,
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   validateCombatCapabilities,
   validatePersistentTacticalInputs,
 } from './setup-v2.js';
@@ -21,6 +22,7 @@ import {
   validateCombatSkillRanks,
 } from './skills.js';
 import { isSpriteS4Ruleset } from './rules.js';
+import { canTakeCombatActivation } from './activation-capabilities.js';
 import { type UseSkillCommand } from './types.js';
 import { combatReactionControllers } from './reaction.js';
 import { assertNever, invariant } from '../primitives.js';
@@ -297,7 +299,7 @@ function orderInitiative(
   rulesetId: CombatRulesetId,
 ): readonly UnitId[] {
   return units
-    .filter(({ status }) => status === 'active')
+    .filter((unit) => unit.status === 'active' && canTakeCombatActivation(unit, rulesetId))
     .toSorted(
       (left, right) =>
         effectiveInitiative(right, rules) - effectiveInitiative(left, rules) ||
@@ -459,46 +461,44 @@ function advanceActivation(
   let order = state.initiativeOrder;
   let turnIndex = state.turnIndex + 1;
 
-  while (turnIndex < order.length) {
-    const nextId = order[turnIndex];
-    invariant(nextId !== undefined, 'Initiative order index must reference a unit');
-    if (unitById(state, nextId)?.status === 'active') {
-      const started = startActivation(
-        { ...state, activation: null, turnIndex, initiativeOrder: order },
-        nextId,
-        rules,
-      );
-      return { state: started.state, events: [...events, ...started.events] };
+  while (true) {
+    while (turnIndex < order.length) {
+      const nextId = order[turnIndex];
+      invariant(nextId !== undefined, 'Initiative order index must reference a unit');
+      const nextUnit = unitById(state, nextId);
+      if (nextUnit?.status === 'active' && canTakeCombatActivation(nextUnit, state.rulesetId)) {
+        const started = startActivation(
+          { ...state, activation: null, turnIndex, initiativeOrder: order },
+          nextId,
+          rules,
+        );
+        return { state: started.state, events: [...events, ...started.events] };
+      }
+      turnIndex += 1;
     }
-    turnIndex += 1;
-  }
 
-  if (round >= rules.limits.maximumRounds) {
-    return resolveBattle({ ...state, activation: null }, { reason: 'round-limit' }, events);
-  }
+    if (round >= rules.limits.maximumRounds) {
+      return resolveBattle({ ...state, activation: null }, { reason: 'round-limit' }, events);
+    }
 
-  round += 1;
-  order = orderInitiative(state.units, rules, state.rulesetId);
-  turnIndex = 0;
-  const roundState: BattleState = {
-    ...state,
-    activation: null,
-    round,
-    initiativeOrder: order,
-    turnIndex,
-  };
-  const roundStarted: RoundStartedEvent = {
-    type: 'round.started',
-    battleId: state.battleId,
-    revision: state.revision,
-    round,
-    initiativeOrder: order,
-  };
-  events.push(roundStarted);
-  const nextId = order[0];
-  invariant(nextId !== undefined, 'An active battle must have a unit to activate');
-  const started = startActivation(roundState, nextId, rules);
-  return { state: started.state, events: [...events, ...started.events] };
+    round += 1;
+    order = orderInitiative(state.units, rules, state.rulesetId);
+    turnIndex = 0;
+    state = {
+      ...state,
+      activation: null,
+      round,
+      initiativeOrder: order,
+      turnIndex,
+    };
+    events.push({
+      type: 'round.started',
+      battleId: state.battleId,
+      revision: state.revision,
+      round,
+      initiativeOrder: order,
+    });
+  }
 }
 
 export function startBattle(setup: BattleSetup): CombatTransition {
@@ -1668,11 +1668,82 @@ export function assertBattleState(state: BattleState): void {
 
   if (
     state.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    state.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
   )
     validateCombatTiles(state.map);
   const activePositions = new Set<string>();
+  const sideIds = new Set(state.sides.map(({ id }) => id));
+  invariant(state.sides.length >= 2, 'Battle state must retain at least two sides');
+  invariant(
+    state.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+      ? state.sides.length <= 3
+      : state.sides.length === 2,
+    'Battle state side count does not match its ruleset',
+  );
+  invariant(sideIds.size === state.sides.length, 'Battle state sides must be unique');
+  if (state.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID) {
+    invariant(
+      state.parties !== undefined && state.parties.length > 0,
+      'V3 battle state must retain parties',
+    );
+    const partyIds = new Set<string>();
+    for (const party of state.parties) {
+      invariant(
+        party.id.length > 0 && !partyIds.has(party.id),
+        'V3 battle state party IDs must be unique',
+      );
+      invariant(sideIds.has(party.sideId), `V3 party ${party.id} references an unknown side`);
+      invariant(
+        party.kind === 'player' || party.kind === 'npc',
+        `V3 party ${party.id} has an invalid kind`,
+      );
+      invariant(
+        party.kind !== 'player' ||
+          (typeof party.controllerId === 'string' && party.controllerId.length > 0),
+        `V3 player party ${party.id} must retain a controller`,
+      );
+      partyIds.add(party.id);
+    }
+    const unitsPerSide = new Map<string, number>();
+    const unitsPerParty = new Map<string, number>();
+    for (const unit of state.units) {
+      invariant(sideIds.has(unit.sideId), `V3 unit ${unit.id} references an unknown side`);
+      invariant(
+        unit.partyId !== undefined &&
+          state.parties.some((party) => party.id === unit.partyId && party.sideId === unit.sideId),
+        `V3 unit ${unit.id} party attribution is invalid`,
+      );
+      invariant(
+        unit.threatProfile === undefined || unit.threatProfile === 'mill-slam',
+        'Unknown V6 threat profile',
+      );
+      invariant(
+        unit.threatProfile === undefined ||
+          (unit.threatProfile === 'mill-slam' &&
+            state.parties.some((party) => party.id === unit.partyId && party.kind === 'npc')),
+        `V3 unit ${unit.id} threat profile requires an NPC party`,
+      );
+      unitsPerSide.set(unit.sideId, (unitsPerSide.get(unit.sideId) ?? 0) + 1);
+      unitsPerParty.set(unit.partyId, (unitsPerParty.get(unit.partyId) ?? 0) + 1);
+    }
+    invariant(state.units.length <= 36, 'V3 battle state cannot exceed 36 units');
+    for (const side of state.sides)
+      invariant(
+        (unitsPerSide.get(side.id) ?? 0) > 0 && (unitsPerSide.get(side.id) ?? 0) <= 12,
+        `V3 side ${side.id} must retain 1-12 units`,
+      );
+    for (const party of state.parties) {
+      const partyUnitCount = unitsPerParty.get(party.id) ?? 0;
+      invariant(partyUnitCount > 0, `V3 party ${party.id} must retain units`);
+      invariant(
+        party.kind !== 'player' || partyUnitCount <= 6,
+        `V3 player party ${party.id} exceeds six units`,
+      );
+    }
+  }
   for (const unit of state.units) {
+    invariant(sideIds.has(unit.sideId), `Unit ${unit.id} references an unknown battle side`);
     assertUnitVersionState(unit, state.rulesetId);
     weaponProfile(rules, unit.weaponId);
     assertUnitPools(unit, rules);
@@ -1724,15 +1795,20 @@ function assertUnitVersionState(unit: CombatUnitState, rulesetId: BattleState['r
   if (
     rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
     rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
   )
     validateCombatCapabilities(unit.capabilities, rulesetId);
-  if (rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID || rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID)
-    assertPersistentTacticalUnit(unit);
+  if (
+    rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
+    rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+  )
+    assertPersistentTacticalUnit(unit, rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID);
 }
 
-function assertPersistentTacticalUnit(unit: CombatUnitState): void {
-  validatePersistentTacticalInputs(unit);
+function assertPersistentTacticalUnit(unit: CombatUnitState, allowMillSlam = false): void {
+  validatePersistentTacticalInputs(unit, allowMillSlam);
   invariant(
     ['active', 'dead', 'retreated', 'surrendered'].includes(unit.status),
     'Invalid combat status',

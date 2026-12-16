@@ -4,7 +4,7 @@ import {
   type CompanyHoldingsDto,
   type CompanySummaryDto,
 } from '@warwrit/protocol';
-import { conditionLabel, itemLabel } from './format.js';
+import { conditionLabel, formatCrowns, itemLabel } from './format.js';
 import {
   classifyCompanyCarePost,
   readCompanyCareAttempt,
@@ -13,6 +13,11 @@ import {
 import './company-care.css';
 
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
+const careNeeds = {
+  STOP: 'Доберитесь до стоянки или поселения.',
+  PHYSICIAN: 'Рядом с раненым нужен лекарь.',
+  KIT: 'Рядом с раненым нужен доступный перевязочный набор.',
+};
 
 function selectedCareOptions(
   treatments: NonNullable<CompanyHoldingsDto['care']>['treatments'],
@@ -49,6 +54,7 @@ export function CompanyCarePanel(props: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
   const treatments = props.holdings.care?.treatments ?? [];
+  const readiness = props.holdings.care?.readiness;
   const { treatment, provider, material } = selectedCareOptions(
     treatments,
     treatmentId,
@@ -69,10 +75,10 @@ export function CompanyCarePanel(props: {
     }
   }, [storageKey, props.accountId, props.company.companyId]);
 
-  async function applyCare(retry = false) {
+  async function applyCare(retry = false, payment: 'MATERIAL' | 'CHAPEL' = 'MATERIAL') {
     if (lock.current || (!pending && props.company.runStatus !== 'ACTIVE')) return;
     let request = pending;
-    if (!request && !retry && treatment && provider && material) {
+    if (!request && !retry && treatment && provider && (material || payment === 'CHAPEL')) {
       request = {
         schemaVersion: 2,
         commandId: crypto.randomUUID(),
@@ -82,7 +88,9 @@ export function CompanyCarePanel(props: {
           characterId: treatment.characterId,
           conditionId: treatment.conditionId,
           providerId: provider.characterId,
-          resourceItemId: material.itemId,
+          ...(payment === 'CHAPEL'
+            ? { mode: payment }
+            : { mode: payment, resourceItemId: material!.itemId }),
         },
       };
     }
@@ -128,8 +136,10 @@ export function CompanyCarePanel(props: {
       setStored(undefined);
       setMessage(
         result === 'ACCEPTED'
-          ? 'Уход проведён. Рана сможет восстанавливаться со временем.'
-          : 'Уход не выполнен. Проверьте состояние отряда и доступность перевязочного набора.',
+          ? request.payload.mode === 'CHAPEL'
+            ? 'Перевязка в часовне оплачена.'
+            : 'Перевязка проведена. Потрачен один перевязочный набор.'
+          : 'Перевязка не выполнена. Сведения об отряде обновятся.',
       );
       props.onRefresh();
     } catch {
@@ -149,8 +159,11 @@ export function CompanyCarePanel(props: {
 
   let controls = (
     <p className="state-note">
-      Нет известной раны, которую можно лечить здесь, или рядом нет способного врача и доступного
-      набора.
+      {readiness?.inBattle
+        ? 'Перевязка доступна после выхода из боя.'
+        : readiness
+          ? 'Здесь нет ран, которые нужно перевязать.'
+          : 'Список ран для перевязки пока недоступен.'}
     </p>
   );
   if (pending) {
@@ -162,7 +175,7 @@ export function CompanyCarePanel(props: {
         </button>
       </div>
     );
-  } else if (treatment && provider && material) {
+  } else if (treatment && provider) {
     controls = (
       <div className="company-care-fields">
         <label>
@@ -197,39 +210,95 @@ export function CompanyCarePanel(props: {
             ))}
           </select>
         </label>
-        <label>
-          <span>Материал</span>
-          <select
-            aria-label="Медицинский набор"
-            value={material.itemId}
-            onChange={(event) => setResourceItemId(event.target.value)}
-          >
-            {treatment.materials.map((entry) => (
-              <option key={entry.itemId} value={entry.itemId}>
-                {itemLabel(entry.definitionId)} · {entry.quantity} шт.
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="action"
-          disabled={busy || props.company.runStatus !== 'ACTIVE'}
-          onClick={() => void applyCare()}
-        >
-          Провести уход
-        </button>
+        {material && (
+          <>
+            <label>
+              <span>Материал</span>
+              <select
+                aria-label="Медицинский набор"
+                value={material.itemId}
+                onChange={(event) => setResourceItemId(event.target.value)}
+              >
+                {treatment.materials.map((entry) => (
+                  <option key={entry.itemId} value={entry.itemId}>
+                    {itemLabel(entry.definitionId)} · {entry.quantity} шт.
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="action"
+              disabled={busy || props.company.runStatus !== 'ACTIVE'}
+              onClick={() => void applyCare()}
+            >
+              Перевязать
+            </button>
+          </>
+        )}
+        {props.holdings.care?.chapelService && (
+          <>
+            <p>
+              Часовня: {formatCrowns(props.holdings.care.chapelService.priceQ)} кр. за перевязку. В
+              кассе отряда свободно {formatCrowns(props.holdings.care.chapelService.availableCashQ)}{' '}
+              кр.
+            </p>
+            <button
+              className="action"
+              disabled={
+                busy ||
+                props.company.runStatus !== 'ACTIVE' ||
+                BigInt(props.holdings.care.chapelService.availableCashQ) <
+                  BigInt(props.holdings.care.chapelService.priceQ)
+              }
+              onClick={() => void applyCare(false, 'CHAPEL')}
+            >
+              Заплатить часовне и перевязать
+            </button>
+          </>
+        )}
       </div>
     );
   }
 
+  const wounds = readiness
+    ? [
+        ...readiness.waiting.map((wound) => ({
+          ...wound,
+          advice: wound.needs.map((need) => careNeeds[need]).join(' '),
+        })),
+        ...readiness.recovering.map((wound) => ({
+          ...wound,
+          advice: 'Рана перевязана. Для заживления нужны отдых, еда и время.',
+        })),
+        ...readiness.restOnly.map((wound) => ({
+          ...wound,
+          advice: 'Для заживления достаточно отдыха и еды. Перевязочный набор не нужен.',
+        })),
+      ]
+    : [];
   return (
     <section className="company-care" aria-label="Уход за ранами">
       <h3 className="panel-subtitle">Уход за ранами</h3>
-      <p className="state-note">
-        Перевязка расходует один медицинский набор и позволяет ране восстанавливаться со временем.
-        Здоровье сразу не восстанавливается.
-      </p>
-      {controls}
+      {(treatment || pending || Boolean(readiness?.waiting.length)) && (
+        <p className="state-note">
+          На перевязку нужен один набор. После перевязки рана заживает во время отдыха.
+        </p>
+      )}
+      {(pending || treatment || wounds.length === 0) && controls}
+      {wounds.length > 0 && (
+        <ul className="supplies">
+          {wounds.map((wound) => (
+            <li key={wound.conditionId}>
+              <div>
+                <strong>
+                  {characterName(wound.characterId)} · {conditionLabel(wound.definitionId)}
+                </strong>
+                <p className="state-note">{wound.advice}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       {message && (
         <p role="status" className="state-note">
           {message}

@@ -80,12 +80,22 @@ export interface SpeedSpan {
     readonly toT: StoredRatio;
   };
 }
+export interface ContinuousMovementTravelModifiers {
+  /** Present only when the company has a living ordinary-contract guest on its field party. */
+  readonly custodyModes?: readonly ('ON_FOOT' | 'STRETCHER')[];
+  /** Canonical source event for the company-private Tikhaya Gat → Severny Dvor guide. */
+  readonly wolvesGuideSourceEventId?: string;
+  /** Guest count fixed when the route was accepted; guest food uses ordinary stock settlement. */
+  readonly additionalFoodPersons?: number;
+}
 export interface ContinuousMovementPlan {
-  readonly planVersion: 2 | 3;
+  readonly planVersion: 2 | 3 | 4;
   readonly navigationVersion?: 'polygon-v1';
   readonly planId: string;
   readonly mapEdition: string;
   readonly speedProfileId: SpeedProfileId;
+  /** Modifier-bearing plans are versioned so old saved routes keep their original timing. */
+  readonly travelModifiers?: ContinuousMovementTravelModifiers;
   readonly movementEpoch: string;
   readonly from: PointMicroFp;
   readonly goal: PointMicroFp;
@@ -161,6 +171,53 @@ const MAX_PROFILE_SPEED = Object.fromEntries(
     Math.max(...Object.values(profile.terrain), ...Object.values(profile.overlays)),
   ]),
 ) as Readonly<Record<SpeedProfileId, number>>;
+function travelTimeScale(modifiers: ContinuousMovementTravelModifiers | undefined) {
+  let numerator = 1n;
+  let denominator = 1n;
+  for (const custodyMode of modifiers?.custodyModes ?? []) {
+    if (custodyMode === 'ON_FOOT') {
+      numerator *= 5n;
+      denominator *= 4n;
+    } else if (custodyMode === 'STRETCHER') {
+      numerator *= 3n;
+      denominator *= 2n;
+    }
+  }
+  if (modifiers?.wolvesGuideSourceEventId) {
+    numerator *= 3n;
+    denominator *= 4n;
+  }
+  const divisor = gcdTimeScale(numerator, denominator);
+  return { numerator: numerator / divisor, denominator: denominator / divisor };
+}
+function validTravelModifiers(value: ContinuousMovementTravelModifiers): boolean {
+  return (
+    Object.keys(value).length > 0 &&
+    Object.keys(value).every((key) =>
+      ['custodyModes', 'wolvesGuideSourceEventId', 'additionalFoodPersons'].includes(key),
+    ) &&
+    (value.custodyModes === undefined ||
+      (Array.isArray(value.custodyModes) &&
+        value.custodyModes.length > 0 &&
+        value.custodyModes.length <= 8 &&
+        value.custodyModes.every((mode) => mode === 'ON_FOOT' || mode === 'STRETCHER'))) &&
+    (value.wolvesGuideSourceEventId === undefined ||
+      (typeof value.wolvesGuideSourceEventId === 'string' &&
+        value.wolvesGuideSourceEventId.length > 0 &&
+        value.wolvesGuideSourceEventId.length <= 128)) &&
+    (value.additionalFoodPersons === undefined ||
+      (Number.isSafeInteger(value.additionalFoodPersons) &&
+        value.additionalFoodPersons > 0 &&
+        value.additionalFoodPersons <= 8))
+  );
+}
+function scaledCumulativeDuration(baseDuration: bigint, scale: ReturnType<typeof travelTimeScale>) {
+  return ceilDiv(baseDuration * scale.numerator, scale.denominator);
+}
+function gcdTimeScale(a: bigint, b: bigint): bigint {
+  while (b !== 0n) [a, b] = [b, a % b];
+  return a;
+}
 /** Bridge precedence and fastest road selection are shared with the stationary terrain view. */
 export function compareNavigationOverlays(
   left: string,
@@ -545,14 +602,21 @@ export function findTravelPath(
   field: NavigationField,
   start: PointFp,
   goal: PointFp,
+  allowedSegment?: (from: PointFp, to: PointFp) => boolean,
 ): readonly PointFp[] | undefined {
   if (!isContinuousPointWalkable(field, start) || !isContinuousPointWalkable(field, goal))
     return undefined;
   if (start.xFp === goal.xFp && start.zFp === goal.zFp) return Object.freeze([start]);
-  if (field.exactGeometry) return findExactTravelPath(field, start, goal);
+  if (field.exactGeometry) return findExactTravelPath(field, start, goal, allowedSegment);
   const connectors = (point: PointFp) =>
     nearbyGridNodes(field, point)
-      .filter((node) => traceSegment(field, point, centerByIndex(field, node)))
+      .filter((node) => {
+        const connected = centerByIndex(field, node);
+        return (
+          (!allowedSegment || allowedSegment(point, connected)) &&
+          traceSegment(field, point, connected)
+        );
+      })
       .sort((a, b) => a - b);
   const startEdges = new Map<number, number>();
   for (const node of connectors(start)) {
@@ -582,7 +646,7 @@ export function findTravelPath(
   let bestCost = Number.POSITIVE_INFINITY;
   let bestPath: readonly PointFp[] | undefined;
   const direct = traceSegment(field, start, goal);
-  if (direct) {
+  if (direct && (!allowedSegment || allowedSegment(start, goal))) {
     bestCost = direct.costUs;
     bestPath = Object.freeze([start, goal]);
   }
@@ -616,6 +680,11 @@ export function findTravelPath(
       if (next < 0 || !field.walkable[next]) continue;
       const edgeCost = neighborCost(field, current.node, next, dc, dr);
       if (edgeCost === undefined) continue;
+      if (
+        allowedSegment &&
+        !allowedSegment(centerByIndex(field, current.node), centerByIndex(field, next))
+      )
+        continue;
       const candidate = current.g + edgeCost;
       if (candidate < cost[next]! || (candidate === cost[next]! && current.node < parent[next]!)) {
         cost[next] = candidate;
@@ -627,7 +696,7 @@ export function findTravelPath(
   }
   if (!bestPath) return undefined;
   if (bestPath.length > MAX_PATH_POINTS) throw new RangeError('ROUTE_TOO_COMPLEX');
-  return smoothPath(field, bestPath);
+  return smoothPath(field, bestPath, allowedSegment);
 }
 
 function compileExactMovementPlan(input: {
@@ -636,12 +705,15 @@ function compileExactMovementPlan(input: {
   movementEpoch: string;
   startedAtMs: string;
   planId: string;
+  travelModifiers?: ContinuousMovementTravelModifiers;
 }): ContinuousMovementPlan {
   const path = input.path.map(toMicro),
     speedSpans: SpeedSpan[] = [],
     danger = new Set<string>();
   if (path.length > MAX_PATH_POINTS) throw new RangeError('ROUTE_TOO_COMPLEX');
+  let baseOffset = 0n;
   let offset = 0n;
+  const scale = travelTimeScale(input.travelModifiers);
   for (let i = 0; i + 1 < path.length; i++) {
     const trace = traceExactGeometry(
       input.field.exactGeometry!,
@@ -657,6 +729,8 @@ function compileExactMovementPlan(input: {
         interval.lengthMicroFp * 1000000000n,
         65536n * BigInt(BASE_SPEED_FP_PER_SECOND) * BigInt(interval.speedPermille),
       );
+      const nextBaseOffset = baseOffset + duration;
+      const nextOffset = scaledCumulativeDuration(nextBaseOffset, scale);
       speedSpans.push(
         Object.freeze({
           from: interval.from,
@@ -665,21 +739,23 @@ function compileExactMovementPlan(input: {
           overlayId: interval.overlayId,
           speedPermille: interval.speedPermille,
           startOffsetUs: offset.toString(),
-          endOffsetUs: (offset + duration).toString(),
+          endOffsetUs: nextOffset.toString(),
           geometry: { segmentIndex: i, fromT: interval.fromT, toT: interval.toT },
         }),
       );
-      offset += duration;
+      baseOffset = nextBaseOffset;
+      offset = nextOffset;
       if (speedSpans.length > MAX_SPEED_SPANS) throw new RangeError('ROUTE_TOO_COMPLEX');
     }
   }
   if (offset <= 0n) throw new RangeError('ZERO_LENGTH_PLAN');
   return Object.freeze({
-    planVersion: 3,
+    planVersion: input.travelModifiers ? 4 : 3,
     navigationVersion: 'polygon-v1',
     planId: input.planId,
     mapEdition: input.field.region.mapEdition,
     speedProfileId: profileId(input.field),
+    ...(input.travelModifiers ? { travelModifiers: input.travelModifiers } : {}),
     movementEpoch: input.movementEpoch,
     from: path[0]!,
     goal: path.at(-1)!,
@@ -741,12 +817,6 @@ function validateExactSpan(plan: ContinuousMovementPlan, span: SpeedSpan, index:
   )
     throw new RangeError('Invalid saved geometric span');
   validateExactSpanContinuity(plan, index, geometry, a, b);
-  const duration = ceilDiv(
-    exactIntervalLength(from, to, a, b) * 1000000000n,
-    65536n * BigInt(BASE_SPEED_FP_PER_SECOND) * BigInt(span.speedPermille),
-  );
-  if (BigInt(span.endOffsetUs) - BigInt(span.startOffsetUs) !== duration)
-    throw new RangeError('Invalid saved geometric timing');
 }
 
 function gridColumns(field: Pick<NavigationField, 'region' | 'searchGrid'>): number {
@@ -885,6 +955,7 @@ function exactEndpointConnections(
   field: NavigationField,
   graph: ReturnType<typeof prepareExactSearchGraph>,
   origin: PointFp,
+  allowedSegment?: (from: PointFp, to: PointFp) => boolean,
 ): Map<number, number> {
   const { gridCount, roadPoints, point, nearby } = graph;
   const nodes = nearbyGridNodes(field, origin);
@@ -893,7 +964,12 @@ function exactEndpointConnections(
   });
   return new Map(
     nodes
-      .map((n) => [n, traceSegment(field, origin, point(n))?.costUs])
+      .map((n) => [
+        n,
+        !allowedSegment || allowedSegment(origin, point(n))
+          ? traceSegment(field, origin, point(n))?.costUs
+          : undefined,
+      ])
       .filter((entry): entry is [number, number] => entry[1] !== undefined),
   );
 }
@@ -902,14 +978,18 @@ function findExactTravelPath(
   field: NavigationField,
   start: PointFp,
   goal: PointFp,
+  allowedSegment?: (from: PointFp, to: PointFp) => boolean,
 ): readonly PointFp[] | undefined {
   const graph = prepareExactSearchGraph(field, start, goal);
   const { gridCount, roadPoints, point } = graph;
   const total = gridCount + roadPoints.length,
     edgeCosts = new Map<string, number | undefined>();
-  const edge = (a: number, b: number) => exactSearchEdgeCost(field, graph, edgeCosts, a, b);
-  const starts = exactEndpointConnections(field, graph, start),
-    goals = exactEndpointConnections(field, graph, goal),
+  const edge = (a: number, b: number) =>
+    !allowedSegment || allowedSegment(point(a), point(b))
+      ? exactSearchEdgeCost(field, graph, edgeCosts, a, b)
+      : undefined;
+  const starts = exactEndpointConnections(field, graph, start, allowedSegment),
+    goals = exactEndpointConnections(field, graph, goal, allowedSegment),
     cost = new Float64Array(total),
     parent = new Int32Array(total),
     closed = new Uint8Array(total),
@@ -941,7 +1021,11 @@ function findExactTravelPath(
     const neighbors = field.gridNeighborNodes![current.node];
     const durations = field.gridNeighborDurations![current.node];
     if (neighbors && durations)
-      for (let i = 0; i < neighbors.length; i++) relax(neighbors[i]!, current, durations[i]);
+      for (let i = 0; i < neighbors.length; i++) {
+        const next = neighbors[i]!;
+        if (!allowedSegment || allowedSegment(point(current.node), point(next)))
+          relax(next, current, durations[i]);
+      }
     for (const next of graph.extras.get(current.node) ?? [])
       relax(next, current, edge(current.node, next));
   };
@@ -966,7 +1050,7 @@ function findExactTravelPath(
     }
     relaxNeighbors(current);
   }
-  return chooseExactShortcut(field, start, goal, bestPath);
+  return chooseExactShortcut(field, start, goal, bestPath, allowedSegment);
 }
 
 function chooseExactShortcut(
@@ -974,26 +1058,29 @@ function chooseExactShortcut(
   start: PointFp,
   goal: PointFp,
   bestPath: readonly PointFp[] | undefined,
+  allowedSegment?: (from: PointFp, to: PointFp) => boolean,
 ): readonly PointFp[] | undefined {
   const direct = traceSegment(field, start, goal);
-  const smoothed = finishExactPath(field, bestPath);
-  if (!smoothed) return direct ? [start, goal] : undefined;
+  const directAllowed = !allowedSegment || allowedSegment(start, goal);
+  const smoothed = finishExactPath(field, bestPath, allowedSegment);
+  if (!smoothed) return direct && directAllowed ? [start, goal] : undefined;
   const smoothedCost = smoothed
     .slice(1)
     .reduce((sum, p, i) => sum + traceSegment(field, smoothed[i]!, p)!.costUs, 0);
-  return direct && direct.costUs <= smoothedCost ? [start, goal] : smoothed;
+  return direct && directAllowed && direct.costUs <= smoothedCost ? [start, goal] : smoothed;
 }
 
 function finishExactPath(
   field: NavigationField,
   bestPath: readonly PointFp[] | undefined,
+  allowedSegment?: (from: PointFp, to: PointFp) => boolean,
 ): readonly PointFp[] | undefined {
   if (!bestPath) return undefined;
   if (bestPath.length > MAX_PATH_POINTS) throw new RangeError('ROUTE_TOO_COMPLEX');
   const deduplicated = bestPath.filter(
     (p, i) => !i || p.xFp !== bestPath![i - 1]!.xFp || p.zFp !== bestPath![i - 1]!.zFp,
   );
-  return smoothPath(field, deduplicated);
+  return smoothPath(field, deduplicated, allowedSegment);
 }
 
 const CENTER_LENGTH_MICRO = BigInt(NAV_CELL_SIZE_FP * MICRO_FP_PER_FP);
@@ -1063,12 +1150,14 @@ export function compileMovementPlan(input: {
   readonly movementEpoch: string;
   readonly startedAtMs: string;
   readonly planId: string;
+  readonly travelModifiers?: ContinuousMovementTravelModifiers;
 }): ContinuousMovementPlan {
   if (
     !/^(0|[1-9]\d{0,18})$/.test(input.movementEpoch) ||
     !/^\d{1,16}$/.test(input.startedAtMs) ||
     !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(input.planId) ||
-    input.path.length < 2
+    input.path.length < 2 ||
+    (input.travelModifiers !== undefined && !validTravelModifiers(input.travelModifiers))
   )
     throw new RangeError('Invalid movement plan boundary');
   if (input.field.exactGeometry) return compileExactMovementPlan(input);
@@ -1120,26 +1209,32 @@ function compileLegacyMovementPlan(
 ): ContinuousMovementPlan {
   const { routeSpans, danger } = collectLegacyRouteSpans(input.field, input.path);
   const speedSpans: SpeedSpan[] = [];
+  const scale = travelTimeScale(input.travelModifiers);
+  let baseOffset = 0n;
   let offset = 0n;
   for (const span of routeSpans) {
     const duration = legacySpanDuration(span);
+    const nextBaseOffset = baseOffset + duration;
+    const nextOffset = scaledCumulativeDuration(nextBaseOffset, scale);
     speedSpans.push(
       Object.freeze({
         ...span,
         startOffsetUs: offset.toString(),
-        endOffsetUs: (offset + duration).toString(),
+        endOffsetUs: nextOffset.toString(),
       }),
     );
-    offset += duration;
+    baseOffset = nextBaseOffset;
+    offset = nextOffset;
   }
   if (offset <= 0n) throw new RangeError('ZERO_LENGTH_PLAN');
   const startedAtMs = BigInt(input.startedAtMs);
   const arrivesAtMs = ceilDiv(startedAtMs * 1000n + offset, 1000n);
   return Object.freeze({
-    planVersion: 2,
+    planVersion: input.travelModifiers ? 4 : 2,
     planId: input.planId,
     mapEdition: input.field.region.mapEdition,
     speedProfileId: profileId(input.field),
+    ...(input.travelModifiers ? { travelModifiers: input.travelModifiers } : {}),
     movementEpoch: input.movementEpoch,
     from: toMicro(input.path[0]!),
     goal: toMicro(input.path.at(-1)!),
@@ -1153,12 +1248,15 @@ function compileLegacyMovementPlan(
 }
 
 function supportedPlanVersion(p: ContinuousMovementPlan): boolean {
-  return p.planVersion === 3
-    ? p.navigationVersion === 'polygon-v1'
-    : p.planVersion === 2 && p.navigationVersion === undefined;
+  return p.navigationVersion === 'polygon-v1'
+    ? p.planVersion === 3 || p.planVersion === 4
+    : p.navigationVersion === undefined && (p.planVersion === 2 || p.planVersion === 4);
+}
+function exactPlanGeometry(plan: ContinuousMovementPlan): boolean {
+  return plan.navigationVersion === 'polygon-v1';
 }
 function validateSpanVersion(plan: ContinuousMovementPlan, span: SpeedSpan, index: number): void {
-  if (plan.planVersion === 3) {
+  if (exactPlanGeometry(plan)) {
     validateExactSpan(plan, span, index);
     return;
   }
@@ -1167,6 +1265,16 @@ function validateSpanVersion(plan: ContinuousMovementPlan, span: SpeedSpan, inde
     (span.from.xMicroFp === span.to.xMicroFp && span.from.zMicroFp === span.to.zMicroFp)
   )
     throw new RangeError('Invalid saved movement plan');
+}
+function baseSpanDuration(plan: ContinuousMovementPlan, span: SpeedSpan): bigint {
+  if (!exactPlanGeometry(plan)) return legacySpanDuration(span);
+  const geometry = span.geometry!;
+  const from = plan.path[geometry.segmentIndex]!;
+  const to = plan.path[geometry.segmentIndex + 1]!;
+  return ceilDiv(
+    exactIntervalLength(from, to, readRatio(geometry.fromT), readRatio(geometry.toT)) * 1000000000n,
+    65536n * BigInt(BASE_SPEED_FP_PER_SECOND) * BigInt(span.speedPermille),
+  );
 }
 /** Read a frozen persisted schedule without rebuilding it under a later map. */
 export function readContinuousMovementPlan(value: unknown): ContinuousMovementPlan {
@@ -1200,6 +1308,9 @@ export function readContinuousMovementPlan(value: unknown): ContinuousMovementPl
     !decimal(p.arrivesAtMs) ||
     !decimal(p.totalDurationUs) ||
     BigInt(p.totalDurationUs) <= 0n ||
+    (p.planVersion === 4
+      ? !p.travelModifiers || !validTravelModifiers(p.travelModifiers)
+      : p.travelModifiers !== undefined) ||
     !point(p.from) ||
     !point(p.goal) ||
     typeof p.planId !== 'string' ||
@@ -1219,7 +1330,9 @@ export function readContinuousMovementPlan(value: unknown): ContinuousMovementPl
     throw new RangeError('Invalid saved movement plan');
   const profile = SPEED_PROFILES[p.speedProfileId];
   let end = '0',
+    baseEnd = 0n,
     last = p.from;
+  const scale = travelTimeScale(p.travelModifiers);
   for (const [spanIndex, span] of (p.speedSpans as readonly SpeedSpan[]).entries()) {
     if (
       !span ||
@@ -1238,11 +1351,19 @@ export function readContinuousMovementPlan(value: unknown): ContinuousMovementPl
     )
       throw new RangeError('Invalid saved movement plan');
     validateSpanVersion(p, span, spanIndex);
+    const nextBaseEnd = baseEnd + baseSpanDuration(p, span);
+    if (
+      BigInt(span.startOffsetUs) !== scaledCumulativeDuration(baseEnd, scale) ||
+      BigInt(span.endOffsetUs) !== scaledCumulativeDuration(nextBaseEnd, scale)
+    )
+      throw new RangeError('Invalid saved movement timing');
+    baseEnd = nextBaseEnd;
     end = span.endOffsetUs;
     last = span.to;
   }
   if (
     end !== p.totalDurationUs ||
+    BigInt(p.totalDurationUs) !== scaledCumulativeDuration(baseEnd, scale) ||
     !equal(last, p.goal) ||
     BigInt(p.arrivesAtMs) !== BigInt(p.startedAtMs) + ceilDiv(BigInt(p.totalDurationUs), 1000n)
   )
@@ -1268,7 +1389,7 @@ export function positionAt(plan: ContinuousMovementPlan, trustedTimeMs: string):
   const start = BigInt(span.startOffsetUs);
   const duration = BigInt(span.endOffsetUs) - start;
   const at = elapsed - start;
-  if (plan.planVersion === 3) {
+  if (exactPlanGeometry(plan)) {
     const geometry = span.geometry!;
     const a = readRatio(geometry.fromT),
       b = readRatio(geometry.toT);
@@ -1452,14 +1573,24 @@ function improveDirectShortcut(
   field: NavigationField,
   path: readonly PointFp[],
   preserveRoad: boolean,
+  allowedSegment?: (from: PointFp, to: PointFp) => boolean,
 ): readonly PointFp[] {
   let out: PointFp[] = [path[0]!, path.at(-1)!];
-  let bestCost = traceSegment(field, path[0]!, path.at(-1)!)!.costUs;
+  const initial = traceSegment(field, path[0]!, path.at(-1)!);
+  let bestCost =
+    initial && (!allowedSegment || allowedSegment(path[0]!, path.at(-1)!))
+      ? initial.costUs
+      : Number.POSITIVE_INFINITY;
   const stride = Math.max(1, Math.ceil((path.length - 2) / 16));
   for (let i = 1; i < path.length - 1; i += stride) {
     const first = traceSegment(field, path[0]!, path[i]!);
     const last = traceSegment(field, path[i]!, path.at(-1)!);
     if (!first || !last) continue;
+    if (
+      allowedSegment &&
+      (!allowedSegment(path[0]!, path[i]!) || !allowedSegment(path[i]!, path.at(-1)!))
+    )
+      continue;
     if (preserveRoad && ![...first.spans, ...last.spans].every((span) => span.overlayId !== null))
       continue;
     const cost = first.costUs + last.costUs;
@@ -1470,7 +1601,11 @@ function improveDirectShortcut(
   }
   return Object.freeze(out);
 }
-function smoothPath(field: NavigationField, path: readonly PointFp[]): readonly PointFp[] {
+function smoothPath(
+  field: NavigationField,
+  path: readonly PointFp[],
+  allowedSegment?: (from: PointFp, to: PointFp) => boolean,
+): readonly PointFp[] {
   const out: PointFp[] = [path[0]!];
   const cumulative = [0];
   const offRoadEdges = [0];
@@ -1489,6 +1624,7 @@ function smoothPath(field: NavigationField, path: readonly PointFp[]): readonly 
       const preserveRoad = field.exactGeometry && offRoadEdges[candidate] === offRoadEdges[index];
       if (
         direct &&
+        (!allowedSegment || allowedSegment(path[index]!, path[candidate]!)) &&
         (!preserveRoad || direct.spans.every((s) => s.overlayId !== null)) &&
         direct.costUs <= cumulative[candidate]! - cumulative[index]!
       ) {
@@ -1500,7 +1636,7 @@ function smoothPath(field: NavigationField, path: readonly PointFp[]): readonly 
     index = selected;
   }
   if (field.exactGeometry && out.length === 2 && path.length > 2)
-    return improveDirectShortcut(field, path, offRoadEdges.at(-1) === 0);
+    return improveDirectShortcut(field, path, offRoadEdges.at(-1) === 0, allowedSegment);
   return Object.freeze(out);
 }
 function heuristic(field: NavigationField, node: number, goal: PointFp): number {

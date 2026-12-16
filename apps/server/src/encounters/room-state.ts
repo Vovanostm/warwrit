@@ -12,6 +12,8 @@ export const EncounterUnitStateSchema = schema(
   {
     id: t.string(),
     sideId: t.string(),
+    partyId: t.string(),
+    incapacitated: t.boolean(),
     /** Empty string is the explicit transport sentinel for an unknown weapon. */
     weaponId: t.string(),
     q: t.number(),
@@ -73,6 +75,11 @@ export const EncounterRoomState = schema(
     winnerSideId: t.string(),
     map: EncounterMapStateSchema,
     units: t.map(EncounterUnitStateSchema),
+    /** Bounded optional DTO encoded as one field so each patch replaces the whole batch. */
+    motion: t.string(),
+    eventLog: t.string(),
+    sides: t.string(),
+    parties: t.string(),
   },
   'EncounterRoomState',
 );

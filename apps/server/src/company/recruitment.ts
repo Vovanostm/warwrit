@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { LocalRecruitOfferDto } from '@warwrit/protocol';
+import type { CompanyFighterAppearanceDto, LocalRecruitOfferDto } from '@warwrit/protocol';
 import { sql, type Transaction } from 'kysely';
 import {
   COMPANY_CATALOGUE,
@@ -11,6 +11,8 @@ import {
   initialSkillProgress,
   moneyQ,
   skillLevel,
+  ordinaryContractProfile,
+  readOrdinaryContractState,
 } from '@warwrit/game-core';
 import type {
   CompanyCombatAggregateState,
@@ -36,6 +38,15 @@ export function recruitWageRates() {
 
 const profiles = [
   {
+    key: 'bereznyak-green-mercenary',
+    siteId: 'bereznyak',
+    areaId: 'bereznyak-green',
+    name: 'Аграфена',
+    sex: 'female',
+    templateId: 'reach',
+    appearance: 'W13',
+  },
+  {
     key: 'kamenny-brod-physician',
     siteId: 'kamenny-brod',
     areaId: 'kamenny-brod-market',
@@ -59,7 +70,27 @@ const profiles = [
     sex: 'female',
     templateId: 'reach',
   },
-] as const;
+  {
+    key: 'stretcher-and-sword-luka',
+    siteId: 'severny-dvor',
+    areaId: 'severny-dvor-yard',
+    name: 'Лука',
+    sex: 'male',
+    templateId: 'front',
+  },
+] as const satisfies readonly {
+  key: string;
+  siteId: string;
+  areaId: string;
+  name: string;
+  sex: 'male' | 'female';
+  templateId: string;
+  appearance?: CompanyFighterAppearanceDto;
+}[];
+
+const lukaRecruitProfile = profiles.find((profile) => profile.key === 'stretcher-and-sword-luka')!;
+const lukaContractProfile = ordinaryContractProfile('ci.m1.stretcher-and-sword.01')!;
+const LUKA_RECRUITMENT_SLOT = 'stretcher-luka-recruit-offer';
 
 export interface StoredRecruitOffer {
   readonly world_id: string;
@@ -81,6 +112,18 @@ function stableId(worldId: string, key: string): string {
     .update(`${RECRUIT_POOL_VERSION}:${worldId}:${key}`)
     .digest('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+export function recruitFighterAppearance(
+  worldId: string,
+  characterId: string,
+): { readonly appearance?: CompanyFighterAppearanceDto } {
+  for (const profile of profiles) {
+    if ('appearance' in profile && characterId === stableId(worldId, `character:${profile.key}`)) {
+      return { appearance: profile.appearance };
+    }
+  }
+  return {};
 }
 
 function offerGenesis(worldId: string, profile: (typeof profiles)[number]) {
@@ -143,36 +186,6 @@ function offerGenesis(worldId: string, profile: (typeof profiles)[number]) {
     cashQ: moneyQ('0'),
   };
   return { offerId, characterId, genesisId, candidate, vitals, wallet, location };
-}
-
-/** The opening attests this exact field purse, as for ordinary supply purchases. */
-export function locateRecruitCarriedPurse(
-  state: CompanyCombatAggregateState,
-  carriedPurse: { readonly walletId: string; readonly partyId: string } | undefined,
-): CompanyCombatAggregateState {
-  const { lifecycle, finance } = state.economy;
-  const party = lifecycle.parties.length === 1 ? lifecycle.parties[0] : undefined;
-  if (!carriedPurse || party?.location.kind !== 'AT' || carriedPurse.partyId !== party.partyId)
-    return state;
-  const location = party.location;
-  const pool = finance.pools.find((entry) => entry.poolId === 'local');
-  return {
-    ...state,
-    economy: {
-      ...state.economy,
-      finance: {
-        ...finance,
-        wallets: finance.wallets.map((wallet) =>
-          wallet.walletId === carriedPurse.walletId &&
-          wallet.walletId === pool?.walletId &&
-          wallet.owner.kind === 'COMPANY' &&
-          wallet.owner.id === lifecycle.companyId
-            ? { ...wallet, location: { ...location } }
-            : wallet,
-        ),
-      },
-    },
-  };
 }
 
 export function localCompanyContacts(
@@ -281,6 +294,7 @@ export async function readSiteRecruitOffers(
   worldId: string,
   siteId: string,
   areaId: string,
+  companyId: string,
 ): Promise<readonly LocalRecruitOfferDto[]> {
   await ensureWorldRecruitPool(transaction, worldId);
   const rows = await transaction
@@ -292,7 +306,40 @@ export async function readSiteRecruitOffers(
     .where('consumed_at', 'is', null)
     .orderBy('offer_id')
     .execute();
-  return rows.map(projectRecruitOffer);
+  const lukaOfferId = offerGenesis(worldId, lukaRecruitProfile).offerId;
+  const canRecruitLuka =
+    siteId === lukaRecruitProfile.siteId &&
+    areaId === lukaRecruitProfile.areaId &&
+    (await companyHasLukaRecruitEntitlement(transaction, worldId, companyId));
+  return rows
+    .filter((row) => row.offer_id !== lukaOfferId || canRecruitLuka)
+    .map(projectRecruitOffer);
+}
+
+/** Luka's world-owned offer stays hidden until its company observes him after the delay. */
+export async function companyHasLukaRecruitEntitlement(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  companyId: string,
+): Promise<boolean> {
+  const row = await transaction
+    .selectFrom('ordinary_contracts')
+    .select(['profile_id', 'state'])
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', lukaContractProfile.instanceId)
+    .executeTakeFirst();
+  if (!row || row.profile_id !== lukaContractProfile.definitionId) return false;
+  const state = readOrdinaryContractState(lukaContractProfile, row.state, row.profile_id);
+  return (
+    state.outcome?.companyId === companyId &&
+    state.facts.some(
+      (fact) => fact.companyId === companyId && fact.slotId === LUKA_RECRUITMENT_SLOT,
+    )
+  );
+}
+
+export function isLukaRecruitOffer(worldId: string, offerId: string): boolean {
+  return offerGenesis(worldId, lukaRecruitProfile).offerId === offerId;
 }
 
 function projectRecruitOffer(row: StoredRecruitOffer): LocalRecruitOfferDto {
@@ -316,6 +363,7 @@ function projectRecruitOffer(row: StoredRecruitOffer): LocalRecruitOfferDto {
     offerRevision: row.offer_revision,
     characterId: row.character_id,
     name: candidate.identity.birthName,
+    ...recruitFighterAppearance(row.world_id, row.character_id),
     skills,
     aptitudes,
     health: { current: vitals.currentHealth, maximum: vitals.maximumHealth },

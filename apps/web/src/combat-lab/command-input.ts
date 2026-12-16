@@ -31,7 +31,9 @@ export function handleCombatLabKey(
   }
   if (
     !target ||
-    target.closest('input, textarea, select, button, [contenteditable="true"]') ||
+    target.closest(
+      'input, textarea, select, button, [contenteditable="true"], .battle-log-content',
+    ) ||
     !target.closest('.battle-view')
   )
     return;

@@ -12,6 +12,7 @@ export interface BattleViewProps {
   readonly children?: ReactNode;
   readonly menu?: ReactNode;
   readonly terminalNotice?: ReactNode;
+  readonly statusNotice?: ReactNode;
   readonly onRefusal?: (reason: string) => void;
   readonly onAct?: (action: CombatLabAction['intent']) => void;
   readonly onRestart?: () => void;

@@ -2,6 +2,7 @@
 import { FreeCamera, Matrix, MeshBuilder, NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { expect, it, vi } from 'vitest';
 import { mountBattleFieldVitals } from './battle-field-vitals.js';
+import { spriteForUnit, spriteScale } from './sprite-art.js';
 import type { BattlePresentationView } from './battle-presentation.js';
 
 // Only the DOM/canvas adapter is substituted; projection, meshes and camera are real Babylon.
@@ -21,7 +22,7 @@ class Element {
 }
 
 it.each([undefined, Math.PI / 6])(
-  'keeps vitals 32x16 with a four-pixel gap and the 30px switch (%s)',
+  'keeps painted vitals 56x16 with a four-pixel gap and the 30px switch (%s)',
   (elevation) => {
     const pitch = elevation ?? (50 * Math.PI) / 180;
     const engine = new NullEngine({
@@ -32,7 +33,16 @@ it.each([undefined, Math.PI / 6])(
       lockstepMaxSteps: 4,
     });
     const scene = new Scene(engine);
-    const context = { clearRect() {}, fillRect() {} };
+    const context = {
+      clearRect() {},
+      fillRect() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      closePath() {},
+      fill() {},
+      stroke() {},
+    };
     vi.spyOn(engine, 'createCanvas').mockReturnValue({
       width: 96,
       height: 48,
@@ -60,6 +70,9 @@ it.each([undefined, Math.PI / 6])(
       units: [unit],
       activation: { actorId: 'u' },
     } as unknown as BattlePresentationView;
+    const art = spriteForUnit(view.units[0]!);
+    const headHeight = (art.footY - art.visibleBounds[1]) * spriteScale(art);
+    const head = new Vector3(0, Math.cos(pitch), Math.sin(pitch)).scale(headHeight);
     const source = MeshBuilder.CreatePlane('unit:u', { size: 1 }, scene);
     source.metadata = { combatFoot: Vector3.Zero() };
     const camera = new FreeCamera('camera', Vector3.Zero(), scene);
@@ -91,11 +104,11 @@ it.each([undefined, Math.PI / 6])(
         );
         expect(
           Math.max(...corners.map((p) => p.x)) - Math.min(...corners.map((p) => p.x)),
-        ).toBeCloseTo(32, 4);
+        ).toBeCloseTo(56, 4);
         expect(
           Math.max(...corners.map((p) => p.y)) - Math.min(...corners.map((p) => p.y)),
         ).toBeCloseTo(16, 4);
-        expect(Math.min(...corners.map((p) => p.y)) - project(Vector3.Zero()).y).toBeCloseTo(4, 4);
+        expect(project(head).y - Math.max(...corners.map((p) => p.y))).toBeCloseTo(4, 4);
       }
       vitals.update({ ...view, units: [] });
       expect(scene.getMeshByName('unit-vitals:u')).toBeNull();

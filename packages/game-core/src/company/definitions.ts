@@ -286,6 +286,7 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
         stackMax: 100,
         repairArmorPoints: 5,
       },
+      { id: 'mill-descent-kit', kind: 'consumable', weightG: 1000, stackMax: 1 },
       {
         id: 'study-book-medicine',
         kind: 'book',
@@ -553,6 +554,7 @@ export const COMPANY_RULES = freezeRegistry({
   maxF1Groups: 1,
   restHealthTicks: '100',
   restStaminaTicks: '10',
+  restMoralePerDay: 10,
   farewellMaxDays: 7,
   economy: {
     version: 's02-economy-parameters-1',

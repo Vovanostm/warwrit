@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { type LocalRecruitOfferDto, type LocalRecruitOffersResponseDto } from '@warwrit/protocol';
-import { conditionLabel, formatCrowns } from './format.js';
+import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
+import { portraitForFighter } from '../combat-lab/sprite-art.js';
+import { conditionLabel, formatCrowns, skillLabel } from './format.js';
 import {
   browserCompanyRosterStorage,
   clearBrowserCompanyRosterAttempt,
@@ -18,6 +20,7 @@ export function RecruitmentPanel(props: {
   readonly companyId: string;
   readonly expectedPublicRevision: string;
   readonly siteId: string;
+  readonly atCamp?: boolean;
   readonly onRefresh: () => void;
   readonly onUnauthorized: () => void;
 }) {
@@ -196,9 +199,10 @@ export function RecruitmentPanel(props: {
     await dispatchHire(prepared.attempt, offer?.name);
   }
 
+  if (props.atCamp && loaded && offers.length === 0 && !pending && !message) return null;
   return (
     <section className="panel recruitment-panel" aria-label="Местные наёмники">
-      <h3>Найм в трактире</h3>
+      <h3>{props.atCamp ? 'Найм у костра' : 'Найм в трактире'}</h3>
       <p className="state-note">
         50 кр. при найме · 10 кр. жалованья в день. Навыки и состояние показаны до оплаты.
       </p>
@@ -229,6 +233,7 @@ export function RecruitmentPanel(props: {
       {offers.map((offer) => (
         <article className="recruit-offer" key={offer.offerId}>
           <h4>
+            {offer.appearance && <PortraitArt art={portraitForFighter(offer.appearance)} />}
             {offer.name}
             {offer.physician ? ' · лекарь' : ''}
           </h4>
@@ -342,17 +347,4 @@ function isVitals(value: unknown): value is { readonly current: number; readonly
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function skillLabel(skillId: string): string {
-  const labels: Readonly<Record<string, string>> = {
-    medicine: 'Медицина',
-    blades: 'Клинки',
-    defense: 'Защита',
-    polearms: 'Древковое оружие',
-    archery: 'Стрельба',
-    leadership: 'Лидерство',
-    scholarship: 'Учёность',
-  };
-  return labels[skillId] ?? skillId;
 }

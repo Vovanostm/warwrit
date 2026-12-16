@@ -97,6 +97,8 @@ export interface PhysicalVitals {
   readonly staminaCarry: string;
   /** Explicit persistent morale; missing legacy data is unknown, never a default pool. */
   readonly morale?: number;
+  /** Eligible rest time below opening morale; missing legacy data means no prior carry. */
+  readonly moraleCarry?: string;
 }
 export interface ConditionInstance {
   readonly conditionId: string;
@@ -110,7 +112,7 @@ export interface ConditionInstance {
     readonly careDefinitionId: string;
     readonly sourceId: string;
     readonly fulfilledAt: CampaignTick;
-    readonly channel: 'MATERIAL' | 'PROVIDER' | 'INHERITED_STABILIZATION';
+    readonly channel: 'MATERIAL' | 'PROVIDER' | 'CHAPEL' | 'INHERITED_STABILIZATION';
     /** Present for B03 care; omitted only on compatible pre-B03 loaded snapshots. */
     readonly providerId?: string;
     /** Frozen concrete duration after the actual provider's CareRecovery modifier. */
@@ -133,6 +135,8 @@ export interface FoodFulfillment {
   readonly membershipId: string;
   readonly fromTick: CampaignTick;
   readonly toTick: CampaignTick;
+  /** Unfed suffix of a stationary catch-up interval; legacy rows omit this and mean zero. */
+  readonly uncoveredTickUnits?: string;
   readonly channel: 'STOCK' | 'PROVIDER';
   /** Inventory rations debited. Provider fulfillment uses its paid interval, not stock units. */
   readonly unitsConsumed: string;
@@ -259,7 +263,7 @@ export interface CareFulfillmentEvidence extends PhysicalScope {
   readonly careDefinitionId: string;
   readonly providerId: string;
   readonly location: AtLocation;
-  readonly channel: 'MATERIAL' | 'PROVIDER';
+  readonly channel: 'MATERIAL' | 'PROVIDER' | 'CHAPEL';
   readonly resourceItemId?: string;
   readonly resourceContainerId?: string;
   readonly poolId?: string;
@@ -280,6 +284,10 @@ export interface FoodFulfillmentEvidence extends PhysicalScope {
   readonly channel: 'STOCK' | 'PROVIDER';
   readonly location: LocationRef;
   readonly containerId?: string;
+  /** Stationary allocation may draw deterministically from several accessible containers. */
+  readonly containerIds?: readonly string[];
+  /** Unfed suffix for stationary catch-up only. */
+  readonly uncoveredTickUnits?: CampaignTick;
   readonly providerId?: string;
   readonly poolId?: string;
   readonly providerWalletId?: string;
@@ -376,6 +384,13 @@ export interface DeathOutcomeEvidence extends PhysicalScope {
   readonly location: LocationRef;
   readonly corpseContainerId: string;
 }
+/** Verified combat surrender outcome used only to drop the character's current carried items. */
+export interface SurrenderGearOutcomeEvidence extends PhysicalScope {
+  readonly kind: 'SURRENDER_GEAR_OUTCOME';
+  readonly characterId: string;
+  readonly unitId: string;
+  readonly location: LocationRef;
+}
 export interface ContainerDispositionEvidence extends PhysicalScope {
   readonly kind: 'CONTAINER_DISPOSITION';
   readonly containerId: string;
@@ -408,5 +423,6 @@ export type PhysicalEvidence =
   | MissingResolutionEvidence
   | MissingEntryEvidence
   | DeathOutcomeEvidence
+  | SurrenderGearOutcomeEvidence
   | ContainerDispositionEvidence
   | PhysicalObservationEvidence;

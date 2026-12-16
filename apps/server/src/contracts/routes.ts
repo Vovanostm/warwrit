@@ -7,6 +7,7 @@ import {
   availableContainerG,
   campaignTick,
   canonicalRevision,
+  combatHandLoadout,
   COMPANY_CATALOGUE,
   canonicalJson,
   canPerform,
@@ -22,6 +23,19 @@ import {
   receiveExternalPayment,
   prepareFirstHuntLifecycleTransition,
   type CompanyCombatAggregateState,
+  type WhoseWolvesQuestState,
+  WHOSE_WOLVES_GUIDE_DESTINATION_SITE_ID,
+  WHOSE_WOLVES_ISSUER_ID,
+  WHOSE_WOLVES_INSTANCE_ID,
+  WHOSE_WOLVES_GUIDE_ORIGIN_SITE_ID,
+  exposeWhoseWolvesTruth,
+  matureWhoseWolvesRaid,
+  recordWhoseWolvesFinding,
+  refuseNextWhoseWolvesIssuerOffer,
+  settleWhoseWolvesKill,
+  whoseWolvesFindingsFor,
+  whoseWolvesGuideEntitlement,
+  whoseWolvesOfferWasRefused,
 } from '@warwrit/game-core';
 import type {
   HuntInstanceId,
@@ -50,6 +64,7 @@ import {
   canFirstHuntHelperOptIn,
   canFirstHuntParticipantLeave,
   isFirstHuntProofCustodian,
+  prepareOrdinaryHuntProofPresentation,
   prepareFirstHuntProofPickup,
 } from './executor.js';
 import {
@@ -58,6 +73,8 @@ import {
   huntTerms,
   readHuntWorldState,
   selectHuntWorldRow,
+  type FirstHuntWorldState,
+  updateHuntWorldRow,
 } from './first-hunt-runtime.js';
 
 type ContractRow = Selectable<DatabaseSchema['contract_instances']>;
@@ -77,10 +94,18 @@ export function registerFirstHuntRoutes(
     );
     if (!profile) return reply.code(404).send({ error: 'unknown hunt' });
     await ensureFirstHuntGenesis(database, worldId);
-    const response = await database.transaction().execute(async (transaction) => {
-      const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
-      return readHuntView(transaction, worldId, accountId, companyId, profile);
-    });
+    if (profile.instanceId === WHOSE_WOLVES_INSTANCE_ID)
+      await database
+        .transaction()
+        .execute((transaction) => materializeWhoseWolvesRaidIfDue(transaction, worldId));
+    const response = await database
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .setAccessMode('read only')
+      .execute(async (transaction) => {
+        const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
+        return readHuntView(transaction, worldId, accountId, companyId, profile);
+      });
     reply.header('cache-control', 'no-store');
     return response;
   });
@@ -90,20 +115,28 @@ export function registerFirstHuntRoutes(
     const accountId = await resolveSessionAccount(request, database);
     if (!accountId) return reply.code(401).send({ error: 'authentication required' });
     await ensureFirstHuntGenesis(database, worldId);
-    const response = await database.transaction().execute(async (transaction) => {
-      const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
-      const unlocked = await millBeastUnlocked(transaction, worldId);
-      const hunts: FirstHuntReadResponseDto[] = [];
-      for (const profile of HUNT_PROFILES) {
-        if (profile.instanceId === FIRST_HUNT_INSTANCE_ID) continue;
-        const view = await readHuntView(transaction, worldId, accountId, companyId, profile);
-        if (!view?.contract) continue;
-        if (profile.needsMillWorkerClues && !unlocked && view.contract.yourRole === 'NONE')
-          continue;
-        hunts.push(view);
-      }
-      return { schemaVersion: 1 as const, hunts };
-    });
+    // The lazy raid takes the clock before its hunt row, independently of the projection.
+    await database
+      .transaction()
+      .execute((transaction) => materializeWhoseWolvesRaidIfDue(transaction, worldId));
+    const response = await database
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .setAccessMode('read only')
+      .execute(async (transaction) => {
+        const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
+        const unlocked = await millBeastUnlocked(transaction, worldId);
+        const hunts: FirstHuntReadResponseDto[] = [];
+        for (const profile of HUNT_PROFILES) {
+          if (profile.instanceId === FIRST_HUNT_INSTANCE_ID) continue;
+          const view = await readHuntView(transaction, worldId, accountId, companyId, profile);
+          if (!view?.contract) continue;
+          if (profile.needsMillWorkerClues && !unlocked && view.contract.yourRole === 'NONE')
+            continue;
+          hunts.push(view);
+        }
+        return { schemaVersion: 1 as const, hunts };
+      });
     reply.header('cache-control', 'no-store');
     return response;
   });
@@ -120,7 +153,11 @@ export function registerFirstHuntRoutes(
       request: request.body,
       requestKey: canonicalJson(request.body),
     });
-    const status = response.ok ? 200 : response.code === 'NOT_AUTHORIZED' ? 403 : 409;
+    const status = response.ok
+      ? 200
+      : 'code' in response && response.code === 'NOT_AUTHORIZED'
+        ? 403
+        : 409;
     return reply.code(status).send(response);
   });
 }
@@ -199,14 +236,19 @@ async function executeContractCommand(input: {
     database,
     async (transaction) => {
       const reject = (
-        code: Extract<FirstHuntCommandResponseDto, { ok: false }>['code'],
+        code: Extract<
+          FirstHuntCommandResponseDto,
+          { readonly ok: false; readonly code: string }
+        >['code'],
         revision = '0',
+        reason?: 'INCOMPLETE_WEAPON_PAIR',
       ): FirstHuntCommandResponseDto => ({
         schemaVersion: 1,
         commandId: request.commandId,
         ok: false,
         publicRevision: revision,
         code,
+        ...(reason ? { reason } : {}),
       });
 
       const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
@@ -329,6 +371,19 @@ async function executeContractCommand(input: {
       if (!state) return reject('NOT_AUTHORIZED', contract.revision);
       const commandType = request.type;
       if (
+        commandType === 'LEAVE' &&
+        role === 'OWNER' &&
+        profile.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
+        worldState.questState?.outcome !== null
+      )
+        return reject('NOT_AVAILABLE', contract.revision);
+      if (
+        (commandType === 'ACCEPT' || commandType === 'JOIN' || commandType === 'HELP') &&
+        profile.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
+        worldState.questState?.outcome !== null
+      )
+        return reject('NOT_AVAILABLE', contract.revision);
+      if (
         (commandType === 'ACCEPT' || commandType === 'HELP') &&
         profile.needsMillWorkerClues &&
         !(await millBeastUnlocked(transaction, worldId))
@@ -349,15 +404,26 @@ async function executeContractCommand(input: {
           return reject('NOT_AVAILABLE', contract.revision);
       }
       let encounterActive = false;
+      let ownerMayWithdrawBeforeAdmission = false;
       if (commandType === 'LEAVE') {
-        const admission = await transaction
+        const admissions = await transaction
           .selectFrom('encounter_admissions')
-          .select(['encounter_id', 'terminal_revision', 'effects_source_id', 'effects_applied_at'])
+          .select([
+            'encounter_id',
+            'is_current',
+            'terminal_revision',
+            'effects_source_id',
+            'effects_applied_at',
+          ])
           .where('world_id', '=', worldId)
           .where('instance_id', '=', contract.instance_id)
-          .where('is_current', '=', true)
           .forUpdate()
-          .executeTakeFirst();
+          .execute();
+        const admission = admissions.find((entry) => entry.is_current);
+        ownerMayWithdrawBeforeAdmission =
+          role === 'OWNER' &&
+          profile.instanceId !== FIRST_HUNT_INSTANCE_ID &&
+          admissions.length === 0;
         const encounter = admission
           ? await transaction
               .selectFrom('encounters')
@@ -368,6 +434,8 @@ async function executeContractCommand(input: {
           : undefined;
         if (
           !canFirstHuntParticipantLeave({
+            actorRole: role,
+            allowOwnerWithdrawal: ownerMayWithdrawBeforeAdmission,
             admission:
               admission === undefined
                 ? undefined
@@ -411,6 +479,76 @@ async function executeContractCommand(input: {
       )
         return reject('NOT_AVAILABLE', contract.revision);
       const atIssuer = isAtArea(state, terms.issuerLocation.siteId, terms.issuerLocation.areaId);
+      let whoseWolvesWorldState =
+        profile.instanceId === WHOSE_WOLVES_INSTANCE_ID ? worldState : undefined;
+      if (
+        commandType === 'ACCEPT' &&
+        profile.issuerId === WHOSE_WOLVES_ISSUER_ID &&
+        whoseWolvesWorldState === undefined
+      ) {
+        const whoseWolvesProfile = huntProfile(WHOSE_WOLVES_INSTANCE_ID);
+        const whoseWolvesRow = whoseWolvesProfile
+          ? await selectHuntWorldRow(transaction, worldId, whoseWolvesProfile)
+          : undefined;
+        if (whoseWolvesProfile && whoseWolvesRow)
+          whoseWolvesWorldState = readHuntWorldState(worldId, whoseWolvesProfile, whoseWolvesRow);
+      }
+      if (
+        commandType === 'ACCEPT' &&
+        role === 'NONE' &&
+        contract.owner_company_id === null &&
+        contract.helper_company_id === null &&
+        profile.instanceId !== WHOSE_WOLVES_INSTANCE_ID &&
+        profile.issuerId === WHOSE_WOLVES_ISSUER_ID &&
+        atIssuer &&
+        whoseWolvesWorldState?.questState
+      ) {
+        if (
+          whoseWolvesOfferWasRefused(
+            whoseWolvesWorldState.questState,
+            companyId,
+            profile.instanceId,
+          )
+        )
+          return persistIssuerRefusalReceipt({
+            transaction,
+            worldId,
+            companyId,
+            commandId: request.commandId,
+            requestKey,
+            publicRevision: contract.revision,
+          });
+        const refusedState = refuseNextWhoseWolvesIssuerOffer(whoseWolvesWorldState.questState, {
+          companyId,
+          instanceId: profile.instanceId,
+          issuerId: profile.issuerId,
+        });
+        if (refusedState) {
+          const nextRevision = (BigInt(contract.revision) + 1n).toString();
+          await updateHuntWorldRow(transaction, whoseWolvesWorldState, {
+            revision: (BigInt(whoseWolvesWorldState.revision) + 1n).toString(),
+            questState: refusedState,
+          });
+          const updated = await transaction
+            .updateTable('contract_instances')
+            .set({ revision: nextRevision })
+            .where('world_id', '=', worldId)
+            .where('instance_id', '=', contract.instance_id)
+            .where('revision', '=', contract.revision)
+            .executeTakeFirst();
+          if (Number(updated.numUpdatedRows) !== 1)
+            throw new Error('FIRST HUNT contract revision CAS failed');
+
+          return persistIssuerRefusalReceipt({
+            transaction,
+            worldId,
+            companyId,
+            commandId: request.commandId,
+            requestKey,
+            publicRevision: nextRevision,
+          });
+        }
+      }
       const atObjective =
         isAtArea(
           state,
@@ -420,6 +558,48 @@ async function executeContractCommand(input: {
         ) &&
         state.encounter.active === null &&
         !state.economy.lifecycle.parties.some((party) => party.location.kind === 'TRANSIT');
+      if (commandType === 'OBSERVE' || commandType === 'REPORT_SPARED') {
+        if (
+          profile.instanceId !== WHOSE_WOLVES_INSTANCE_ID ||
+          role !== 'OWNER' ||
+          (commandType === 'OBSERVE' ? !atObjective : !atIssuer) ||
+          !worldState.questState
+        )
+          return reject('NOT_AVAILABLE', contract.revision);
+        const priorAdmission = await transaction
+          .selectFrom('encounter_admissions')
+          .select('encounter_id')
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', profile.instanceId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (priorAdmission) return reject('NOT_AVAILABLE', contract.revision);
+
+        const nextQuestState =
+          commandType === 'OBSERVE'
+            ? recordWhoseWolvesFinding(worldState.questState, {
+                companyId,
+                findingId: request.payload.findingId,
+                sourceEventId: `${request.commandId}:finding`,
+                atTick: clock.tick,
+              })
+            : exposeWhoseWolvesTruth(worldState.questState, {
+                companyId,
+                sourceEventId: `${request.commandId}:expose`,
+                atTick: clock.tick,
+              });
+        if (!nextQuestState) return reject('NOT_AVAILABLE', contract.revision);
+        return persistWhoseWolvesStateCommand({
+          transaction,
+          worldId,
+          companyId,
+          world: worldState,
+          contract,
+          questState: nextQuestState,
+          request,
+          requestKey,
+        });
+      }
       if (commandType === 'PICKUP' || commandType === 'PRESENT') {
         if (commandType === 'PICKUP' && role !== 'OWNER' && role !== 'HELPER')
           return reject('NOT_AUTHORIZED', contract.revision);
@@ -552,6 +732,19 @@ async function executeContractCommand(input: {
           proofContainer.location.areaId !== terms.issuerLocation.areaId
         )
           return reject('NOT_AVAILABLE', contract.revision);
+        const questStateAfterPresentation =
+          profile.instanceId === WHOSE_WOLVES_INSTANCE_ID && worldState.questState
+            ? settleWhoseWolvesKill(worldState.questState, {
+                companyId,
+                sourceEventId: proof.source_id,
+                atTick: clock.tick,
+              })
+            : undefined;
+        if (
+          profile.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
+          questStateAfterPresentation === undefined
+        )
+          return reject('NOT_AVAILABLE', contract.revision);
         const activeCharacterIds = new Set<string>(
           state.economy.lifecycle.memberships
             .filter((membership) => membership.endedAt === null)
@@ -579,6 +772,16 @@ async function executeContractCommand(input: {
         if (!recipient) return reject('NOT_AVAILABLE', contract.revision);
         if (BigInt(worldState.walletQ) < rewardQ)
           return reject('INSUFFICIENT_FUNDS', contract.revision);
+        const ordinaryPresentation =
+          profile.instanceId === FIRST_HUNT_INSTANCE_ID
+            ? undefined
+            : prepareOrdinaryHuntProofPresentation({
+                previous: state,
+                profile,
+                sourceId: proof.source_id,
+              });
+        if (profile.instanceId !== FIRST_HUNT_INSTANCE_ID && !ordinaryPresentation)
+          return reject('NOT_AVAILABLE', contract.revision);
         const finance = receiveExternalPayment(state.economy.finance, {
           fromWalletId: worldState.walletId,
           toWalletId: recipient.walletId,
@@ -598,6 +801,9 @@ async function executeContractCommand(input: {
           economy: {
             ...state.economy,
             finance,
+            ...(ordinaryPresentation === undefined
+              ? {}
+              : { physical: ordinaryPresentation.physical }),
             lifecycle: {
               ...state.economy.lifecycle,
               revision: nextCompanyRevision,
@@ -623,6 +829,9 @@ async function executeContractCommand(input: {
             operation: 'PRESENT',
             instanceId: profile.instanceId,
             sourceId: proof.source_id,
+            ...(ordinaryPresentation === undefined
+              ? {}
+              : { issuerContainerId: ordinaryPresentation.containerId }),
             issuerWalletId: worldState.walletId,
             recipientWalletId: recipient.walletId,
             rewardQ: terms.rewardQ,
@@ -632,6 +841,11 @@ async function executeContractCommand(input: {
           },
           rewardQ: terms.rewardQ,
         });
+        if (questStateAfterPresentation)
+          await updateHuntWorldRow(transaction, worldState, {
+            revision: (BigInt(worldState.revision) + 1n).toString(),
+            questState: questStateAfterPresentation,
+          });
         const updated = await transaction
           .updateTable('contract_instances')
           .set({ revision: nextRevision })
@@ -674,23 +888,41 @@ async function executeContractCommand(input: {
                 accountId,
                 expectedRevision: request.expectedPublicRevision,
                 encounterActive,
+                allowOwnerWithdrawal: ownerMayWithdrawBeforeAdmission,
               }
             : {
                 type: commandType,
                 companyId,
                 accountId,
                 expectedRevision: request.expectedPublicRevision,
-                publicRevision: snapshot.public_revision,
+                publicRevision: state.economy.lifecycle.knowledge.revision,
                 campaignTick: clock.tick,
                 atObjective,
               },
       );
       if (participation.kind === 'REJECTED') return reject(participation.code, contract.revision);
+      if (commandType === 'JOIN') {
+        const { lifecycle, finance, physical } = state.economy;
+        const party = lifecycle.parties[0];
+        if (
+          party &&
+          physical &&
+          lifecycle.characters.some(
+            ({ identity, presence }) =>
+              presence.fieldPartyId === party.partyId &&
+              presence.availability === 'AVAILABLE' &&
+              combatHandLoadout({ lifecycle, finance, physical }, identity.characterId).kind ===
+                'incomplete',
+          )
+        )
+          return reject('INCOMPLETE_LOADOUT', contract.revision);
+      }
       const nextRevision = participation.next.revision;
       const values = {
         owner_company_id: participation.next.ownerCompanyId,
         helper_company_id: participation.next.helperCompanyId,
-        owner_join: commandType === 'LEAVE' ? null : participation.next.ownerJoin,
+        owner_join:
+          commandType === 'LEAVE' && role === 'HELPER' ? null : participation.next.ownerJoin,
         helper_join: participation.next.helperJoin,
         owner_join_attempt_no:
           commandType !== 'LEAVE' && participation.next.ownerJoin ? joinAttemptNo : null,
@@ -701,6 +933,21 @@ async function executeContractCommand(input: {
         commandType === 'JOIN' &&
         proposedContract.owner_join !== null &&
         (proposedContract.helper_company_id === null || proposedContract.helper_join !== null);
+      const partnerJoin = role === 'OWNER' ? helperJoin : ownerJoin;
+      if (shouldActivate && partnerJoin) {
+        const partner = companyStates.get(partnerJoin.companyId);
+        if (
+          partner &&
+          partnerJoin.publicRevision !== partner.economy.lifecycle.knowledge.revision &&
+          isAtArea(partner, terms.objectiveLocation.siteId, terms.objectiveLocation.areaId, true)
+        )
+          return reject('JOIN_CONFIRMATION_EXPIRED', contract.revision);
+      }
+      const equipmentRejection = shouldActivate
+        ? firstHuntOwnEquipmentRejection(state, companyId)
+        : undefined;
+      if (equipmentRejection)
+        return reject('INCOMPATIBLE_ACTIVITY', contract.revision, equipmentRejection);
       const activeEncounterId = shouldActivate
         ? await admitFirstHuntInTransaction({
             transaction,
@@ -754,8 +1001,189 @@ async function executeContractCommand(input: {
       });
       return response;
     },
-    (result) => result.ok,
+    (result) =>
+      result.ok ||
+      ('result' in result && result.result === 'ISSUER_REFUSED_OFFER' && !!result.receiptId),
   );
+}
+
+/** Diagnose a missing enabled off-hand requirement in the requesting company's party. */
+export function firstHuntOwnEquipmentRejection(
+  state: CompanyCombatAggregateState,
+  requestingCompanyId: string,
+): 'INCOMPLETE_WEAPON_PAIR' | undefined {
+  const lifecycle = state.economy.lifecycle;
+  if (lifecycle.companyId !== requestingCompanyId || !state.economy.physical) return undefined;
+  const party = lifecycle.parties[0];
+  if (!party) return undefined;
+
+  const physical = state.economy.physical;
+  for (const character of lifecycle.characters) {
+    if (
+      character.presence.fieldPartyId !== party.partyId ||
+      character.presence.availability !== 'AVAILABLE' ||
+      character.presence.encounterBindingId !== null
+    )
+      continue;
+    const equipped = physical.items.filter(
+      (item) =>
+        item.tombstone === null && item.equipped?.characterId === character.identity.characterId,
+    );
+    const mains = equipped.filter((item) => item.equipped!.slots.includes('MAIN_HAND'));
+    if (mains.length !== 1) continue;
+    const weapon = COMPANY_CATALOGUE.items.find((item) => item.id === mains[0]!.definitionId);
+    if (
+      weapon?.enabled !== true ||
+      weapon.kind !== 'weapon' ||
+      weapon.hands !== 1 ||
+      mains[0]!.equipped!.slots.length !== 1 ||
+      !weapon.requiresOffHand
+    )
+      continue;
+    const requiredOffHand = COMPANY_CATALOGUE.items.find(
+      (item) => item.id === weapon.requiresOffHand,
+    );
+    if (requiredOffHand?.enabled !== true || requiredOffHand.slot !== 'OFF_HAND') continue;
+    const hasRequiredOffHand = equipped.some(
+      (item) =>
+        item.definitionId === requiredOffHand.id && item.equipped!.slots.includes('OFF_HAND'),
+    );
+    if (!hasRequiredOffHand) return 'INCOMPLETE_WEAPON_PAIR';
+  }
+  return undefined;
+}
+
+async function persistWhoseWolvesStateCommand(input: {
+  readonly transaction: Transaction<DatabaseSchema>;
+  readonly worldId: string;
+  readonly companyId: string;
+  readonly world: FirstHuntWorldState;
+  readonly contract: ContractRow;
+  readonly questState: WhoseWolvesQuestState;
+  readonly request: Extract<FirstHuntCommandDto, { readonly type: 'OBSERVE' | 'REPORT_SPARED' }>;
+  readonly requestKey: string;
+}): Promise<FirstHuntCommandResponseDto> {
+  const { transaction, worldId, companyId, world, contract, questState, request, requestKey } =
+    input;
+  const nextRevision = (BigInt(contract.revision) + 1n).toString();
+  await updateHuntWorldRow(transaction, world, {
+    revision: (BigInt(world.revision) + 1n).toString(),
+    questState,
+  });
+  const updated = await transaction
+    .updateTable('contract_instances')
+    .set({ revision: nextRevision })
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', contract.instance_id)
+    .where('revision', '=', contract.revision)
+    .executeTakeFirst();
+  if (Number(updated.numUpdatedRows) !== 1)
+    throw new Error('FIRST HUNT contract revision CAS failed');
+
+  const receiptId = randomUUID();
+  const receiptSnapshot = await transaction
+    .selectFrom('company_snapshots')
+    .select('canonical_revision')
+    .where('world_id', '=', worldId)
+    .where('company_id', '=', companyId)
+    .executeTakeFirst();
+  if (!receiptSnapshot) throw new Error('FIRST HUNT receipt company root is unavailable');
+  const response = {
+    schemaVersion: 1 as const,
+    commandId: request.commandId,
+    ok: true as const,
+    receiptId,
+    publicRevision: nextRevision,
+  };
+  await persistFirstHuntReceipt(transaction, {
+    worldId,
+    companyId,
+    commandId: request.commandId,
+    receiptId,
+    requestKey,
+    response,
+    expectedCanonicalRevision: receiptSnapshot.canonical_revision,
+  });
+  return response;
+}
+
+async function persistIssuerRefusalReceipt(input: {
+  readonly transaction: Transaction<DatabaseSchema>;
+  readonly worldId: string;
+  readonly companyId: string;
+  readonly commandId: string;
+  readonly requestKey: string;
+  readonly publicRevision: string;
+}): Promise<FirstHuntCommandResponseDto> {
+  const { transaction, worldId, companyId, commandId, requestKey, publicRevision } = input;
+  const receiptId = randomUUID();
+  const receiptSnapshot = await transaction
+    .selectFrom('company_snapshots')
+    .select('canonical_revision')
+    .where('world_id', '=', worldId)
+    .where('company_id', '=', companyId)
+    .executeTakeFirst();
+  if (!receiptSnapshot) throw new Error('FIRST HUNT receipt company root is unavailable');
+  const response: Extract<
+    FirstHuntCommandResponseDto,
+    { readonly result: 'ISSUER_REFUSED_OFFER' }
+  > = {
+    schemaVersion: 1,
+    commandId,
+    ok: false,
+    receiptId,
+    publicRevision,
+    result: 'ISSUER_REFUSED_OFFER',
+  };
+  await persistFirstHuntReceipt(transaction, {
+    worldId,
+    companyId,
+    commandId,
+    receiptId,
+    requestKey,
+    response,
+    expectedCanonicalRevision: receiptSnapshot.canonical_revision,
+  });
+  return response;
+}
+
+/** Persist the public raid fact lazily on a read, but never before its due tick. */
+async function materializeWhoseWolvesRaidIfDue(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+): Promise<void> {
+  const profile = huntProfile(WHOSE_WOLVES_INSTANCE_ID);
+  if (!profile) throw new Error('Whose-wolves runtime profile is unavailable');
+  const clock = await readWorldClock(transaction, worldId, new Date(), true);
+  const row = await selectHuntWorldRow(transaction, worldId, profile, true);
+  if (!row) return;
+  const world = readHuntWorldState(worldId, profile, row);
+  if (!world.questState) return;
+  const questState = matureWhoseWolvesRaid(world.questState, clock.tick);
+  if (!questState) return;
+  await updateHuntWorldRow(transaction, world, {
+    revision: (BigInt(world.revision) + 1n).toString(),
+    questState,
+  });
+
+  const contract = await transaction
+    .selectFrom('contract_instances')
+    .select(['instance_id', 'revision'])
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', profile.instanceId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!contract) throw new Error('Whose-wolves contract is unavailable');
+  const nextRevision = (BigInt(contract.revision) + 1n).toString();
+  const updated = await transaction
+    .updateTable('contract_instances')
+    .set({ revision: nextRevision })
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', profile.instanceId)
+    .where('revision', '=', contract.revision)
+    .executeTakeFirst();
+  if (Number(updated.numUpdatedRows) !== 1)
+    throw new Error('FIRST HUNT contract revision CAS failed');
 }
 
 /** One hunt contract as the viewing company knows it. */
@@ -768,10 +1196,29 @@ async function readHuntView(
 ): Promise<FirstHuntReadResponseDto | null> {
   const contract = await readContract(transaction, worldId, profile.instanceId);
   if (!contract) return null;
-  const worldRow = await selectHuntWorldRow(transaction, worldId, profile);
-  const attempt = worldRow
-    ? await readHuntAttempt(transaction, readHuntWorldState(worldId, profile, worldRow))
-    : undefined;
+  const worldRow = await selectHuntWorldRow(transaction, worldId, profile, false);
+  const worldState = worldRow ? readHuntWorldState(worldId, profile, worldRow) : undefined;
+  const attempt = worldState ? await readHuntAttempt(transaction, worldState) : undefined;
+  let whoseWolvesState = worldState?.questState;
+  if (
+    !whoseWolvesState &&
+    companyId &&
+    profile.issuerId === WHOSE_WOLVES_ISSUER_ID &&
+    profile.instanceId !== WHOSE_WOLVES_INSTANCE_ID
+  ) {
+    const whoseWolvesProfile = huntProfile(WHOSE_WOLVES_INSTANCE_ID);
+    const whoseWolvesRow = whoseWolvesProfile
+      ? await selectHuntWorldRow(transaction, worldId, whoseWolvesProfile, false)
+      : undefined;
+    if (whoseWolvesProfile && whoseWolvesRow)
+      whoseWolvesState = readHuntWorldState(worldId, whoseWolvesProfile, whoseWolvesRow).questState;
+  }
+  const companyWhoseWolvesState =
+    profile.instanceId === WHOSE_WOLVES_INSTANCE_ID ? whoseWolvesState : undefined;
+  const whoseWolvesCompany =
+    companyId && whoseWolvesState
+      ? whoseWolvesState.companies.find((entry) => entry.companyId === companyId)
+      : undefined;
   const admission = attempt?.admission;
   const encounter = admission
     ? await transaction
@@ -813,7 +1260,8 @@ async function readHuntView(
             : 'OFFERED';
   const proofCompanyId =
     companyId &&
-    (proof?.custodian_company_id === companyId || proof?.redeemed_company_id === companyId)
+    ((proof?.custodian_company_id === companyId && proof.redemption_receipt_id === null) ||
+      (profile.instanceId === FIRST_HUNT_INSTANCE_ID && proof?.redeemed_company_id === companyId))
       ? companyId
       : undefined;
   const proofAggregate = proofCompanyId
@@ -838,6 +1286,17 @@ async function readHuntView(
       ? huntTerminalSummary(encounter, admission.effects_applied_at, currentAggregate)
       : undefined;
   const joinAttemptNo = attempt?.joinAttemptNo ?? attempt?.admission?.attempt_no ?? 1;
+  const ownJoin =
+    role === 'OWNER' && contract.owner_join_attempt_no === joinAttemptNo
+      ? readJoinIntent(contract.owner_join, contract.owner_company_id)
+      : role === 'HELPER' && contract.helper_join_attempt_no === joinAttemptNo
+        ? readJoinIntent(contract.helper_join, contract.helper_company_id)
+        : undefined;
+  const joinConfirmationExpired =
+    state === 'ACTIVE' &&
+    attempt?.joinAttemptNo !== undefined &&
+    ownJoin !== undefined &&
+    ownJoin.publicRevision !== currentAggregate?.economy.lifecycle.knowledge.revision;
   const body: FirstHuntReadResponseDto = {
     schemaVersion: 1,
     publicRevision: contract.revision,
@@ -849,16 +1308,51 @@ async function readHuntView(
           terms: huntTerms(profile),
           yourRole: role,
           knownState: state,
-          yourJoinIntent:
-            role === 'OWNER'
-              ? contract.owner_join !== null && contract.owner_join_attempt_no === joinAttemptNo
-              : role === 'HELPER' &&
-                contract.helper_join !== null &&
-                contract.helper_join_attempt_no === joinAttemptNo,
+          yourJoinIntent: ownJoin !== undefined && !joinConfirmationExpired,
+          ...(joinConfirmationExpired ? { joinConfirmationExpired: true } : {}),
           helperSlot: contract.helper_company_id ? 'OCCUPIED' : 'AVAILABLE',
           encounterId: admission?.encounter_id ?? null,
           ...(terminal ? { terminal } : {}),
           repeatAvailable: role !== 'NONE' && attempt?.repeatAvailable === true,
+          ...(state === 'SETTLED' && companyId && proof?.redeemed_company_id === companyId
+            ? { rewardReceived: true as const }
+            : {}),
+          ...(companyWhoseWolvesState
+            ? {
+                whoseWolves: {
+                  findings: whoseWolvesFindingsFor(companyWhoseWolvesState, companyId).map(
+                    (finding) => finding.findingId,
+                  ),
+                  ...(companyWhoseWolvesState.outcome
+                    ? { outcome: companyWhoseWolvesState.outcome.kind }
+                    : {}),
+                  ...(companyWhoseWolvesState.outcome?.raidAtTick
+                    ? { raidAtTick: companyWhoseWolvesState.outcome.raidAtTick }
+                    : {}),
+                  ...(whoseWolvesGuideEntitlement(
+                    companyWhoseWolvesState,
+                    companyId,
+                    WHOSE_WOLVES_GUIDE_ORIGIN_SITE_ID,
+                    WHOSE_WOLVES_GUIDE_DESTINATION_SITE_ID,
+                  )
+                    ? { guideAvailable: true }
+                    : {}),
+                  ...(whoseWolvesCompany
+                    ? {
+                        issuerRefusalPending: whoseWolvesCompany.refusalPending,
+                        ...(whoseWolvesCompany.deniedOfferInstanceId
+                          ? { deniedOfferInstanceId: whoseWolvesCompany.deniedOfferInstanceId }
+                          : {}),
+                      }
+                    : {}),
+                },
+              }
+            : {}),
+          ...(whoseWolvesState &&
+          profile.issuerId === WHOSE_WOLVES_ISSUER_ID &&
+          whoseWolvesOfferWasRefused(whoseWolvesState, companyId, profile.instanceId)
+            ? { issuerRefusedOffer: true }
+            : {}),
           pickupTargets:
             companyId &&
             (role === 'OWNER' || role === 'HELPER') &&
@@ -914,7 +1408,7 @@ async function readContract(
   return row;
 }
 
-/** MILL-02: the grain-cart tracks and the keeper's report, held together by some company. */
+/** MILL-02 accepts a lawful night sighting or one company's paired tracks and keeper report. */
 async function millBeastUnlocked(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
@@ -930,10 +1424,13 @@ async function millBeastUnlocked(
   if (!row) return false;
   const state = readOrdinaryContractState(profile, row.state);
   const holders = new Set(state.facts.map((fact) => fact.companyId));
-  return [...holders].some((companyId) =>
-    MILL_BEAST_UNLOCK_SLOTS.every((slotId) =>
-      state.facts.some((fact) => fact.companyId === companyId && fact.slotId === slotId),
-    ),
+  return (
+    state.facts.some((fact) => fact.slotId === 'mill-worker-lawful-night-threat-observation') ||
+    [...holders].some((companyId) =>
+      MILL_BEAST_UNLOCK_SLOTS.every((slotId) =>
+        state.facts.some((fact) => fact.companyId === companyId && fact.slotId === slotId),
+      ),
+    )
   );
 }
 
@@ -1023,6 +1520,25 @@ function readAcceptedResponse(
     typeof value.publicRevision === 'string'
   )
     return value as FirstHuntCommandResponseDto;
+  if (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 6 &&
+    'schemaVersion' in value &&
+    value.schemaVersion === 1 &&
+    'ok' in value &&
+    value.ok === false &&
+    'commandId' in value &&
+    value.commandId === commandId &&
+    'receiptId' in value &&
+    typeof value.receiptId === 'string' &&
+    'publicRevision' in value &&
+    typeof value.publicRevision === 'string' &&
+    'result' in value &&
+    value.result === 'ISSUER_REFUSED_OFFER'
+  )
+    return value as unknown as FirstHuntCommandResponseDto;
   return undefined;
 }
 

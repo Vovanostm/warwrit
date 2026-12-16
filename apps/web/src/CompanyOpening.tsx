@@ -1,6 +1,14 @@
 import { useState, type FormEvent } from 'react';
 
 import type { CompanyOpeningOptionsResponseDto } from '@warwrit/protocol';
+import { itemLabel } from './game/format.js';
+import './company-opening.css';
+
+const candidateRoles: Readonly<Record<string, string>> = {
+  front: 'Владеет мечом и щитом',
+  reach: 'Хорошо орудует копьём',
+  support: 'Разбирается в лечении ран',
+};
 
 type Opening = CompanyOpeningOptionsResponseDto['opening'];
 
@@ -70,8 +78,8 @@ export function CompanyOpening(props: {
         <p className="eyebrow">Новое начало · {props.opening.homeland.label}</p>
         <h1>Соберите компанию</h1>
         <p className="summary">
-          {props.opening.origin.label}, {props.opening.culture.label}. Выберите от одного до двух
-          спутников, назовите главу и компанию. Мир и начальные условия задаёт сервер.
+          Выберите одного или двух спутников. Люди приходят со своим снаряжением, но перед боем
+          оружие и броню нужно надеть в разделе «Отряд».
         </p>
       </div>
       <StartingSupplies
@@ -95,7 +103,13 @@ export function CompanyOpening(props: {
                   />
                   <span>
                     <strong>{candidate.name}</strong>
-                    <small>{candidate.sex === 'female' ? 'Спутница' : 'Спутник'}</small>
+                    <small>
+                      {candidateRoles[candidate.templateId] ??
+                        (candidate.sex === 'female' ? 'Спутница' : 'Спутник')}
+                    </small>
+                    {!!candidate.gearIds?.length && (
+                      <small>{candidate.gearIds.map(itemLabel).join(' · ')}</small>
+                    )}
                   </span>
                 </label>
               );
@@ -127,8 +141,7 @@ export function CompanyOpening(props: {
           />
         </label>
         <p className="opening-origin">
-          История семьи: {props.opening.familyStory.label}. Знамя и остальные исходные условия
-          устанавливаются по правилам этого начала.
+          {props.opening.origin.label} · {props.opening.familyStory.label}
         </p>
         {error !== undefined && (
           <p className="opening-error" role="alert">
@@ -171,9 +184,14 @@ function StartingSupplies(props: {
   const { crowns, signingCrowns, rations } = props.assets;
   return (
     <p className="state-note">
-      На старте: {crowns - props.companions * signingCrowns} кр. после найма · {rations} рационов ·
-      запас на {Math.floor(rations / (props.companions + 1))} игровых дней. Один рацион кормит
-      одного человека один игровой день. Пополнить запас можно на базаре.
+      Найм — {signingCrowns} кр. за человека. В обозе {rations} пайков.
+      {props.companions > 0 && (
+        <>
+          {' '}
+          После найма в казне останется {crowns - props.companions * signingCrowns} кр. Еды хватит
+          на {Math.floor(rations / (props.companions + 1))} дн.
+        </>
+      )}
     </p>
   );
 }

@@ -26,6 +26,20 @@ export const inkRoster = {
     portraitBounds: [403, 21, 577, 577],
     facing: 'RIGHT',
   },
+  W01S: {
+    url: new URL(
+      '../../../../assets/art/combat/fighter-loadouts/portraits/slate.png',
+      import.meta.url,
+    ).href,
+    width: 1330,
+    height: 1183,
+    bodyHeight: 1085,
+    footX: 711,
+    footY: 1147,
+    visibleBounds: [299, 56, 824, 1097],
+    portraitBounds: [572, 21, 499, 499],
+    facing: 'RIGHT',
+  },
   W02: {
     url: new URL(
       '../../../../assets/art/combat/ink-roster-2026-10-27/axe-bald.png',
@@ -156,24 +170,34 @@ export const inkRoster = {
 
 export type InkSpriteId = keyof typeof inkRoster;
 
+export function fighterIdentityHash(unitId: string): number {
+  let hash = 0;
+  for (const char of unitId) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+  return hash >>> 0;
+}
+
 /** Stable across initiative, side changes and reloads. Observed identity takes precedence. */
 export function inkSpriteId(
   profile: string,
   unitId: string,
   sex?: string,
 ): InkSpriteId | undefined {
-  let hash = 0;
-  for (const char of unitId) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
-  const alternate = (hash & 1) === 1;
+  const alternate = (fighterIdentityHash(unitId) & 1) === 1;
   switch (profile) {
     case 'W01':
     case 'W10':
       return sex === 'female' || (!sex && alternate) ? 'W01F' : 'W01';
     case 'W04':
       return sex === 'female' ? 'W04F' : alternate ? 'W04P' : 'W04';
+    case 'W01F':
+    case 'W04F':
+    case 'W05F':
+      return sex === 'male' ? undefined : profile;
     case 'W05':
       return sex === 'female' || (!sex && alternate) ? 'W05F' : 'W05';
+    case 'W01S':
     case 'W02':
+    case 'W04P':
     case 'W11':
     case 'W12':
       return sex === 'female' ? undefined : profile;

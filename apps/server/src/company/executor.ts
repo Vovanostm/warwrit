@@ -5,26 +5,38 @@ import {
 } from '../world/continuous-movement.js';
 import { readPartyRoute } from '../world/repository.js';
 import { randomUUID } from 'node:crypto';
-import { readCarriedSupplyPurse } from './supplies.js';
-import { ordinaryCommandIntent, ordinaryCommandSucceeded } from './ordinary-command.js';
+import { locateCarriedCompanyPurse, readCarriedSupplyPurse } from './supplies.js';
+import {
+  ordinaryCommandIntent,
+  ordinaryCommandSucceeded,
+  ordinaryLearningStateSatisfies,
+} from './ordinary-command.js';
 import { observeLocalPayees } from './payroll-observation.js';
 import { payrollCommandIntent } from './payroll-intent.js';
 import type { PayrollRequest } from './payroll-intent.js';
 import { itemTransferAccess } from './item-transfer.js';
-import { prepareCompanyCareFulfillment } from './care.js';
+import { chapelCareMoneyAccess, prepareCompanyCareFulfillment } from './care.js';
+import {
+  foulWellCarePriceQ,
+  foulWellHerbalistRemoved,
+  readFoulWellOutcome,
+} from '../contracts/foul-well-state.js';
+import { assignmentFunding } from './assignment-funding.js';
 import { observeLocalRecruit } from './observation.js';
 import {
   RECRUIT_DAILY_WAGE_MILLI,
   RECRUIT_SIGNING_Q,
   attachRecruitGenesis,
+  companyHasLukaRecruitEntitlement,
+  isLukaRecruitOffer,
   localCompanyContacts,
-  locateRecruitCarriedPurse,
   lockRecruitOffer,
   recruitWageRates,
 } from './recruitment.js';
 import {
   prepareSupplyPurchase,
   SUPPLY_INITIAL_RATIONS,
+  HERBALIST_INITIAL_MEDICAL_UNITS,
   campaignTick,
   canonicalJson,
   canonicalRevision,
@@ -33,8 +45,10 @@ import {
   COMPANY_RULESET_ID,
   checkFreshCompanyRevision,
   companySourceKey,
+  learningStartResourceIds,
   parseCompanyCommand,
   prepareCompanyEconomy,
+  prepareCompanyEconomyWithLearning,
   preparePartyTravelArrival,
   preparePartyTravelDeparture,
   prepareFreeMovementStart,
@@ -46,7 +60,6 @@ import {
   readCompanyCombatAggregateState,
   publicRevision,
   PHYSICAL_POLICY_VERSION,
-  HUNT_PROFILES,
   huntProfile,
 } from '@warwrit/game-core';
 import type {
@@ -56,7 +69,9 @@ import type {
   EconomyContext,
   FoodFulfillmentEvidence,
   ItemAccessEvidence,
+  LocalMoneyAccess,
   PracticeContext,
+  SafeServiceOffer,
   TrustedTransitSegment,
   PartyRouteExecution,
 } from '@warwrit/game-core';
@@ -85,7 +100,27 @@ import {
 } from './travel-food.js';
 import type { TravelFoodRouteBoundary } from './travel-food.js';
 import { readWorldClock } from '../world/clock.js';
-import { readHuntWorldState, selectHuntWorldRow } from '../contracts/first-hunt-runtime.js';
+import type { WorldClockReading } from '../world/clock.js';
+import { localSiteHasHostiles } from './local-safe-place.js';
+import {
+  KAMENNY_BROD_GUARD_COURSE,
+  KAMENNY_BROD_GUARD_RETRAINING,
+  courseAdvanceCommand,
+  courseMoneyAccess,
+  courseProviderWalletId,
+  courseResourceIds,
+  courseSourceForStart,
+  retrainingSourceForStart,
+  ensureCourseProvider,
+  prepareCourseAdvance,
+  prepareCourseInterruption,
+  prepareCourseStop,
+} from './courses.js';
+import {
+  guardServiceOfferId,
+  prepareGuardServiceMoneyAccess,
+  prepareGuardServiceOffer,
+} from './guard-service.js';
 
 const preparedCompanyCommand: unique symbol = Symbol('prepared-company-command');
 const worldRequestKeyFields = ['commandId', 'companyId', 'kind', 'requestKey', 'worldId'];
@@ -119,6 +154,7 @@ export interface TrustedCompanyCommandInput {
   readonly context: EconomyContext & Pick<PracticeContext, 'practiceFacts'>;
   readonly travelMode?: TrustedCompanyTravelEffect['kind'];
   readonly travelFoodRouteBoundary?: TravelFoodRouteBoundary;
+  readonly allowStationaryFoodShortfall?: true;
 }
 
 interface PreparedTrustedCompanyCommand {
@@ -207,8 +243,9 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     response: { commandId: input.request.commandId, ok: false, publicRevision: revision, code },
   });
 
-  if (!input.expectedCompanyId || input.requestKey !== canonicalJson(input.request))
+  if (!input.expectedCompanyId || input.requestKey !== canonicalJson(input.request)) {
     return rejectRequest('INVALID_COMMAND', '0', 400);
+  }
 
   const account = await input.transaction
     .selectFrom('identity_accounts')
@@ -224,7 +261,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
 
   const previous = await lockCompanyAggregate(input.transaction, input.worldId, companyId);
   if (!previous) throw new Error('Owned company snapshot is unavailable');
-  const previousLifecycle = previous.economy.lifecycle;
+  let previousLifecycle = previous.economy.lifecycle;
 
   // A durable exact retry answers before public freshness or a new clock boundary.
   const existingReceipt = await readCompanyCommandReceipt(
@@ -252,6 +289,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     input.request.type !== 'PayClaims' &&
     input.request.type !== 'Recruit' &&
     input.request.type !== 'JoinFieldParty' &&
+    input.request.type !== 'ResolveNickname' &&
     input.request.type !== 'RenameCompany' &&
     input.request.type !== 'ChoosePerk' &&
     input.request.type !== 'EquipItem' &&
@@ -259,11 +297,38 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     input.request.type !== 'TransferItem' &&
     input.request.type !== 'BeginFieldCamp' &&
     input.request.type !== 'EndFieldCamp' &&
-    input.request.type !== 'SetAssignment'
+    input.request.type !== 'SetAssignment' &&
+    input.request.type !== 'StartLearning' &&
+    input.request.type !== 'StartRetraining' &&
+    input.request.type !== 'StopLearning' &&
+    input.request.type !== 'AcceptSafeService' &&
+    input.request.type !== 'AmendSafeService' &&
+    input.request.type !== 'EndSafeService'
   )
     return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
 
   const clock = await readWorldClock(input.transaction, input.worldId, input.now, true);
+  if (
+    (input.request.type === 'AcceptSafeService' ||
+      input.request.type === 'AmendSafeService' ||
+      input.request.type === 'EndSafeService') &&
+    BigInt(clock.tick) > BigInt(state.economy.finance.processedTick)
+  ) {
+    const caughtUp = await catchUpStationaryCompany({
+      transaction: input.transaction,
+      accountId: input.accountId,
+      state,
+      atTick: clock.tick,
+      requestKind: input.request.type,
+      clock,
+    });
+    if (!caughtUp) return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
+    state = caughtUp;
+    lifecycle = state.economy.lifecycle;
+    previousLifecycle = lifecycle;
+    if (input.request.expectedPublicRevision !== lifecycle.knowledge.revision)
+      return rejectRequest('STALE_REVISION', lifecycle.knowledge.revision);
+  }
   const route = lifecycle.parties[0]
     ? await readPartyRoute(
         input.transaction,
@@ -273,6 +338,52 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         true,
       )
     : undefined;
+  let courseInterruptionEvents: readonly Readonly<object>[] = [];
+  const activeCourse = state.learning.tasks.tasks.find(
+    (task) =>
+      !task.stop &&
+      !task.terminal &&
+      (task.start.quote.sourceVersion === KAMENNY_BROD_GUARD_COURSE.sourceVersion ||
+        task.start.quote.sourceVersion === KAMENNY_BROD_GUARD_RETRAINING.sourceVersion),
+  );
+  if (
+    input.request.type !== 'StartLearning' &&
+    input.request.type !== 'StartRetraining' &&
+    input.request.type !== 'StopLearning' &&
+    activeCourse
+  ) {
+    const task = activeCourse.start.command.payload;
+    const changesAccess =
+      (input.request.type === 'SetAssignment' &&
+        input.request.payload.characterId === task.characterId &&
+        input.request.payload.assignment === 'RECOVERY') ||
+      (input.request.type === 'TransferItem' &&
+        learningStartResourceIds(activeCourse.start).includes(input.request.payload.itemId)) ||
+      input.request.type === 'BeginFieldCamp';
+    if (changesAccess || BigInt(clock.tick) > BigInt(lifecycle.campaignTick)) {
+      const commandId = `course-boundary-${input.request.commandId}`;
+      const food = prepareStationaryFoodFacts(state, clock.tick, commandId, {
+        allowShortfall: true,
+      });
+      if (food.kind !== 'PREPARED')
+        return rejectRequest(mapDomainError(food.reason), lifecycle.knowledge.revision);
+      const command = courseAdvanceCommand(state, clock.tick, commandId);
+      const prepared = changesAccess
+        ? prepareCourseInterruption({
+            state,
+            commandId,
+            sourceEventId: `course-interruption-${input.request.commandId}`,
+            atTick: clock.tick,
+            reason: 'PREREQUISITES',
+            physicalFacts: food.facts,
+          })
+        : command && prepareCourseAdvance({ state, command, physicalFacts: food.facts });
+      if (!prepared || prepared.kind !== 'PREPARED')
+        return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
+      state = prepared.next;
+      courseInterruptionEvents = prepared.events;
+    }
+  }
   const due = prepareDueContinuousMovement(state, route, clock, input.request.commandId);
   state = due.state;
   lifecycle = state.economy.lifecycle;
@@ -282,6 +393,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       (party) => party.location.kind === 'TRANSIT' || party.location.kind === 'MOVING',
     ) ||
     (BigInt(clock.tick) > BigInt(lifecycle.campaignTick) &&
+      input.request.type !== 'StopLearning' &&
       state.learning.tasks.tasks.some((task) => !task.stop && !task.terminal))
   )
     return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
@@ -300,13 +412,61 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
   )
     return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
 
-  const careFulfillment =
-    input.request.type === 'ApplyCare'
-      ? prepareCompanyCareFulfillment(state, input.request.payload, input.worldId, clock.tick)
+  let chapelCareAccess: ReturnType<typeof chapelCareMoneyAccess>;
+  let preparedCareFulfillment: ReturnType<typeof prepareCompanyCareFulfillment>;
+  if (input.request.type === 'ApplyCare' && input.request.payload.mode === 'CHAPEL') {
+    const outcome = await readFoulWellOutcome(input.transaction, input.worldId);
+    const priceQ = foulWellCarePriceQ(outcome, companyId);
+    chapelCareAccess = chapelCareMoneyAccess(state, input.request.payload.providerId, clock.tick);
+    preparedCareFulfillment = chapelCareAccess
+      ? prepareCompanyCareFulfillment(state, input.request.payload, input.worldId, clock.tick, {
+          chapelPriceQ: priceQ,
+          moneyAccessEvidenceId: chapelCareAccess.id,
+        })
       : undefined;
-  if (input.request.type === 'ApplyCare' && careFulfillment === undefined)
+  } else if (input.request.type === 'ApplyCare') {
+    preparedCareFulfillment = prepareCompanyCareFulfillment(
+      state,
+      input.request.payload,
+      input.worldId,
+      clock.tick,
+    );
+  }
+  if (input.request.type === 'ApplyCare' && preparedCareFulfillment === undefined)
     return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
+  let chapelCashRow: { readonly revision: string; readonly chapel_cash_q: string } | undefined;
+  if (preparedCareFulfillment?.channel === 'CHAPEL') {
+    await input.transaction
+      .insertInto('settlement_supplies')
+      .values({
+        world_id: input.worldId,
+        site_id: 'kamenny-brod',
+        revision: '0',
+        rations: SUPPLY_INITIAL_RATIONS,
+        herbalist_medical_units: 0,
+        chapel_cash_q: '0',
+        cash_q: '0',
+      })
+      .onConflict((conflict) => conflict.columns(['world_id', 'site_id']).doNothing())
+      .execute();
+    chapelCashRow = await input.transaction
+      .selectFrom('settlement_supplies')
+      .select(['revision', 'chapel_cash_q'])
+      .where('world_id', '=', input.worldId)
+      .where('site_id', '=', 'kamenny-brod')
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+  }
 
+  if (input.request.type === 'SetAssignment') {
+    const carriedPurse = await readCarriedSupplyPurse(
+      input.transaction,
+      input.worldId,
+      companyId,
+      input.accountId,
+    );
+    state = locateCarriedCompanyPurse(state, carriedPurse);
+  }
   const assignmentEvidence =
     input.request.type === 'SetAssignment'
       ? prepareLocalAssignmentEvidence(
@@ -346,22 +506,179 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       partyId: party.partyId,
       location: party.location,
       stationary: true,
-      conflict: await hostilesPresent(input.transaction, input.worldId, party.location.siteId),
+      conflict: await localSiteHasHostiles(input.transaction, input.worldId, party.location.siteId),
     };
     if (campSite.conflict) return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
   }
   if (input.request.type === 'EndFieldCamp' && !openCamp)
     return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
 
+  if (
+    input.request.type === 'BuySupplies' &&
+    input.request.payload.goodId === 'MEDICAL_UNIT' &&
+    input.request.payload.siteId === 'bereznyak' &&
+    party?.location.kind === 'AT' &&
+    party.location.siteId === 'bereznyak' &&
+    foulWellHerbalistRemoved(
+      await readFoulWellOutcome(input.transaction, input.worldId),
+      clock.tick,
+    )
+  )
+    return rejectRequest('OUT_OF_STOCK', lifecycle.knowledge.revision);
+
+  let safeServiceOffer: SafeServiceOffer | undefined;
+  let safeServiceMoneyAccess: LocalMoneyAccess | undefined;
+  let safeServiceAgreement = state.economy.finance.maintenance.find(
+    (mode) => mode.kind === 'SAFE_SERVICE' && mode.endedAt === null,
+  );
+  if (input.request.type === 'AcceptSafeService' || input.request.type === 'AmendSafeService') {
+    if (
+      await localSiteHasHostiles(
+        input.transaction,
+        input.worldId,
+        KAMENNY_BROD_GUARD_COURSE.location.siteId,
+      )
+    )
+      return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
+    const offerId = guardServiceOfferId(
+      input.worldId,
+      companyId,
+      lifecycle.knowledge.revision,
+      clock.tick,
+    );
+    if (
+      (input.request.type === 'AcceptSafeService' && input.request.payload.offerId !== offerId) ||
+      input.request.payload.quoteRevision !== lifecycle.knowledge.revision
+    )
+      return rejectRequest('STALE_REVISION', lifecycle.knowledge.revision);
+    const preparedOffer = prepareGuardServiceOffer({
+      state,
+      worldId: input.worldId,
+      companyId,
+      atTick: clock.tick,
+      offerId,
+    });
+    if (!preparedOffer.offer)
+      return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
+    state = preparedOffer.state;
+    lifecycle = state.economy.lifecycle;
+    safeServiceOffer = preparedOffer.offer;
+    safeServiceMoneyAccess = prepareGuardServiceMoneyAccess({
+      state,
+      worldId: input.worldId,
+      companyId,
+      atTick: clock.tick,
+      evidenceId: randomUUID(),
+    });
+    if (!safeServiceMoneyAccess)
+      return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
+    safeServiceAgreement = state.economy.finance.maintenance.find(
+      (mode) => mode.kind === 'SAFE_SERVICE' && mode.endedAt === null,
+    );
+  }
+  if (
+    input.request.type === 'EndSafeService' &&
+    (!safeServiceAgreement ||
+      safeServiceAgreement.agreementId !== input.request.payload.agreementId)
+  )
+    return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
+
   // A stationary company whose root lags the world clock settles the elapsed food
   // from its own carried stock inside this same command; nothing is invented.
-  const food = prepareStationaryFoodFacts(state, clock.tick, input.request.commandId);
+  const food = prepareStationaryFoodFacts(state, clock.tick, input.request.commandId, {
+    allowShortfall: input.request.type === 'StopLearning',
+  });
   if (food.kind !== 'PREPARED')
     return rejectRequest(
       food.reason === 'INSUFFICIENT_ITEMS' ? 'INSUFFICIENT_ITEMS' : 'UNSUPPORTED_ACTION',
       lifecycle.knowledge.revision,
     );
   const foodFacts = food.facts;
+
+  let courseStart: { readonly walletId: string; readonly accessEvidenceId: string } | undefined;
+  let retrainingStart: { readonly walletId: string; readonly accessEvidenceId: string } | undefined;
+  if (input.request.type === 'StartLearning') {
+    const location = KAMENNY_BROD_GUARD_COURSE.location;
+    const offeredResources = courseResourceIds(state);
+    const requestedResources = input.request.payload.resourceIds;
+    const activeLearning = state.learning.tasks.tasks.some((task) => !task.stop && !task.terminal);
+    if (
+      input.request.payload.courseId !== KAMENNY_BROD_GUARD_COURSE.id ||
+      activeLearning ||
+      party?.location.kind !== 'AT' ||
+      party.location.siteId !== location.siteId ||
+      party.location.areaId !== location.areaId ||
+      localCompanyContacts(state, companyId, location).length === 0 ||
+      requestedResources.length === 0 ||
+      new Set(requestedResources).size !== requestedResources.length ||
+      requestedResources.some((itemId) => !offeredResources.includes(itemId))
+    )
+      return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
+    const carriedPurse = await readCarriedSupplyPurse(
+      input.transaction,
+      input.worldId,
+      companyId,
+      input.accountId,
+    );
+    state = ensureCourseProvider(locateCarriedCompanyPurse(state, carriedPurse));
+    lifecycle = state.economy.lifecycle;
+    const walletId = courseProviderWalletId(input.worldId, companyId);
+    const accessEvidenceId = `course-access-${input.request.commandId}`;
+    const access = courseMoneyAccess({
+      state,
+      worldId: input.worldId,
+      companyId,
+      atTick: clock.tick,
+      evidenceId: accessEvidenceId,
+      recipientWalletIds: [walletId],
+    });
+    if (!access) return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
+    courseStart = { walletId, accessEvidenceId };
+  }
+  if (input.request.type === 'StartRetraining') {
+    const location = KAMENNY_BROD_GUARD_RETRAINING.location;
+    const activeLearning = state.learning.tasks.tasks.some((task) => !task.stop && !task.terminal);
+    const requested = input.request.payload;
+    const pairOffered = KAMENNY_BROD_GUARD_RETRAINING.perkPairs.some(
+      (pair) => pair.oldPerkId === requested.oldPerkId && pair.newPerkId === requested.newPerkId,
+    );
+    const learner = lifecycle.characters.find(
+      (character) => character.identity.characterId === requested.characterId,
+    );
+    if (
+      requested.courseId !== KAMENNY_BROD_GUARD_RETRAINING.id ||
+      !pairOffered ||
+      !learner ||
+      !learner.perks.includes(requested.oldPerkId) ||
+      learner.perks.includes(requested.newPerkId) ||
+      activeLearning ||
+      party?.location.kind !== 'AT' ||
+      party.location.siteId !== location.siteId ||
+      party.location.areaId !== location.areaId ||
+      !localCompanyContacts(state, companyId, location).includes(requested.characterId)
+    )
+      return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
+    const carriedPurse = await readCarriedSupplyPurse(
+      input.transaction,
+      input.worldId,
+      companyId,
+      input.accountId,
+    );
+    state = ensureCourseProvider(locateCarriedCompanyPurse(state, carriedPurse));
+    lifecycle = state.economy.lifecycle;
+    const walletId = courseProviderWalletId(input.worldId, companyId);
+    const accessEvidenceId = `retraining-access-${input.request.commandId}`;
+    const access = courseMoneyAccess({
+      state,
+      worldId: input.worldId,
+      companyId,
+      atTick: clock.tick,
+      evidenceId: accessEvidenceId,
+      recipientWalletIds: [walletId],
+    });
+    if (!access) return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
+    retrainingStart = { walletId, accessEvidenceId };
+  }
 
   if (input.request.type === 'PayClaims')
     return executePayrollPayment({
@@ -376,6 +693,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       due,
       atTick: clock.tick,
       foodFacts,
+      courseEvents: courseInterruptionEvents,
     });
 
   if (input.request.type === 'BuySupplies') {
@@ -453,6 +771,10 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         siteId,
         revision: row ? String(row.revision) : '0',
         rations: row?.rations ?? SUPPLY_INITIAL_RATIONS,
+        herbalistMedicalUnits:
+          row?.herbalist_medical_units ??
+          (siteId === 'bereznyak' ? HERBALIST_INITIAL_MEDICAL_UNITS : 0),
+        chapelCashQ: row ? String(row.chapel_cash_q) : '0',
         cashQ: row ? String(row.cash_q) : '0',
       },
       carriedPurse,
@@ -481,6 +803,11 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
           resultingRevision: next.economy.lifecycle.revision,
         },
         auditEvents: [
+          ...courseInterruptionEvents.map((event) => ({
+            eventId: randomUUID(),
+            revision: next.economy.lifecycle.revision,
+            event,
+          })),
           ...due.events.map((event) => ({
             eventId: randomUUID(),
             revision: next.economy.lifecycle.revision,
@@ -494,6 +821,9 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
               commandId: input.request.commandId,
               siteId,
               quantity: input.request.payload.quantity,
+              ...(input.request.payload.goodId === 'MEDICAL_UNIT'
+                ? { goodId: 'MEDICAL_UNIT' }
+                : {}),
               costQ: purchase.costQ,
               shopRevision: purchase.shop.revision,
             },
@@ -508,12 +838,16 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         site_id: siteId,
         revision: purchase.shop.revision,
         rations: purchase.shop.rations,
+        herbalist_medical_units: purchase.shop.herbalistMedicalUnits,
+        chapel_cash_q: purchase.shop.chapelCashQ,
         cash_q: purchase.shop.cashQ,
       })
       .onConflict((conflict) =>
         conflict.columns(['world_id', 'site_id']).doUpdateSet({
           revision: purchase.shop.revision,
           rations: purchase.shop.rations,
+          herbalist_medical_units: purchase.shop.herbalistMedicalUnits,
+          chapel_cash_q: purchase.shop.chapelCashQ,
           cash_q: purchase.shop.cashQ,
         }),
       )
@@ -529,8 +863,13 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       input.worldId,
       input.request.payload.offerId,
     );
+    const lukaEntitled =
+      recruitOffer && isLukaRecruitOffer(input.worldId, recruitOffer.offer_id)
+        ? await companyHasLukaRecruitEntitlement(input.transaction, input.worldId, companyId)
+        : true;
     if (
       !recruitOffer ||
+      !lukaEntitled ||
       recruitOffer.consumed_at !== null ||
       recruitOffer.offer_revision !== input.request.payload.offerRevision ||
       party?.location.kind !== 'AT' ||
@@ -545,7 +884,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       companyId,
       input.accountId,
     );
-    state = locateRecruitCarriedPurse(state, carriedPurse);
+    state = locateCarriedCompanyPurse(state, carriedPurse);
     const withGenesis = attachRecruitGenesis(state, recruitOffer);
     if (!withGenesis) return rejectRequest('INVALID_COMMAND', lifecycle.knowledge.revision);
     state = withGenesis;
@@ -572,12 +911,18 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
           : input.request.type === 'JoinFieldParty'
             ? input.request.payload.characterId
             : undefined,
-      offerId: recruitOffer?.offer_id,
+      offerId:
+        safeServiceOffer?.id ??
+        (input.request.type === 'AcceptSafeService'
+          ? guardServiceOfferId(input.worldId, companyId, lifecycle.knowledge.revision, clock.tick)
+          : recruitOffer?.offer_id),
       offerRevision: recruitOffer?.offer_revision,
       siteEligibilityId: campSite?.id,
       accessEvidenceId: equipAccess?.id,
-      careEvidenceId: careFulfillment?.id,
-      careDefinitionId: careFulfillment?.careDefinitionId,
+      careEvidenceId: preparedCareFulfillment?.id,
+      careDefinitionId: preparedCareFulfillment?.careDefinitionId,
+      carePoolId:
+        preparedCareFulfillment?.channel === 'CHAPEL' ? preparedCareFulfillment.poolId : undefined,
       assignmentEvidenceId: assignmentEvidence?.duty.id,
       assignmentLocationId: assignmentEvidence?.duty.location.siteId,
       assignmentFundingPoolId: assignmentEvidence?.duty.fundingPoolId,
@@ -671,17 +1016,24 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         ? [input.request.payload.characterId]
         : equipAccess
           ? [equipAccess.operatorId]
-          : careFulfillment
-            ? [careFulfillment.providerId]
+          : preparedCareFulfillment
+            ? [preparedCareFulfillment.providerId]
             : assignmentEvidence
               ? assignmentEvidence.contactIds
-              : (input.request.type === 'BeginFieldCamp' ||
-                    input.request.type === 'EndFieldCamp') &&
-                  party
-                ? lifecycle.characters
-                    .filter((character) => character.presence.fieldPartyId === party.partyId)
-                    .map((character) => character.identity.characterId)
-                : [],
+              : input.request.type === 'AcceptSafeService' ||
+                  input.request.type === 'AmendSafeService' ||
+                  input.request.type === 'EndSafeService'
+                ? [
+                    ...(safeServiceOffer ? [safeServiceOffer.providerId] : []),
+                    ...localCompanyContacts(state, companyId, party?.location),
+                  ]
+                : (input.request.type === 'BeginFieldCamp' ||
+                      input.request.type === 'EndFieldCamp') &&
+                    party
+                  ? lifecycle.characters
+                      .filter((character) => character.presence.fieldPartyId === party.partyId)
+                      .map((character) => character.identity.characterId)
+                  : [],
     facts: [
       ...(recruitEvidence ? [recruitEvidence] : []),
       ...(meetingEvidence ? [meetingEvidence] : []),
@@ -689,17 +1041,163 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     ],
     financeFacts: [
       ...(campSite ? [campSite] : []),
+      ...(safeServiceOffer ? [safeServiceOffer] : []),
+      ...(safeServiceMoneyAccess ? [safeServiceMoneyAccess] : []),
       ...(serviceTerms ? [serviceTerms] : []),
       ...(localMoneyAccess ? [localMoneyAccess] : []),
       ...(assignmentEvidence?.moneyAccess ? [assignmentEvidence.moneyAccess] : []),
+      ...(chapelCareAccess ? [chapelCareAccess] : []),
     ],
     physicalFacts: [
       ...foodFacts,
       ...(equipAccess ? [equipAccess] : []),
-      ...(careFulfillment ? [careFulfillment] : []),
+      ...(preparedCareFulfillment ? [preparedCareFulfillment] : []),
     ],
     practiceFacts: [],
   };
+  if (input.request.type === 'StartLearning') {
+    if (parsed.command.type !== 'StartLearning' || !courseStart)
+      return rejectRequest('INVALID_COMMAND', lifecycle.knowledge.revision);
+    const access = courseMoneyAccess({
+      state,
+      worldId: input.worldId,
+      companyId,
+      atTick: clock.tick,
+      evidenceId: courseStart.accessEvidenceId,
+      recipientWalletIds: [courseStart.walletId],
+    });
+    if (!access) return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
+    const source = courseSourceForStart({
+      command: parsed.command,
+      revision: lifecycle.revision,
+      providerWalletId: courseStart.walletId,
+      accessEvidenceId: courseStart.accessEvidenceId,
+    });
+    const courseContext = {
+      ...context,
+      contactIds: [
+        ...localCompanyContacts(state, companyId, source.location),
+        source.providerId!,
+        source.learnerId,
+      ],
+      financeFacts: [...context.financeFacts, access],
+      learningFacts: [source],
+    };
+    const prepared = prepareCompanyEconomyWithLearning(
+      { economy: state.economy, learning: state.learning },
+      parsed.command,
+      courseContext,
+      {
+        taskId: `learning-${input.request.commandId}`,
+        effectId: `course-start-${input.request.commandId}`,
+        intervals: [],
+      },
+    );
+    if (prepared.kind !== 'PREPARED')
+      return rejectRequest(
+        prepared.error === 'UNPAID_OBLIGATIONS'
+          ? 'INSUFFICIENT_FUNDS'
+          : mapDomainError(prepared.error),
+        lifecycle.knowledge.revision,
+      );
+    const nextState = readCompanyCombatAggregateState({
+      ...state,
+      economy: prepared.next.economy,
+      learning: prepared.next.learning,
+    });
+    return commitOrdinaryCourseCommand({
+      transaction: input.transaction,
+      previousRevision: previousLifecycle.revision,
+      request: input.request,
+      requestKey: input.requestKey,
+      command: parsed.command,
+      state: nextState,
+      events: prepared.receipt.events,
+      due,
+    });
+  }
+  if (input.request.type === 'StartRetraining') {
+    if (parsed.command.type !== 'StartRetraining' || !retrainingStart)
+      return rejectRequest('INVALID_COMMAND', lifecycle.knowledge.revision);
+    const access = courseMoneyAccess({
+      state,
+      worldId: input.worldId,
+      companyId,
+      atTick: clock.tick,
+      evidenceId: retrainingStart.accessEvidenceId,
+      recipientWalletIds: [retrainingStart.walletId],
+    });
+    if (!access) return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
+    const source = retrainingSourceForStart({
+      command: parsed.command,
+      revision: lifecycle.revision,
+      providerWalletId: retrainingStart.walletId,
+      accessEvidenceId: retrainingStart.accessEvidenceId,
+    });
+    const retrainingContext = {
+      ...context,
+      contactIds: [
+        ...localCompanyContacts(state, companyId, source.location),
+        source.providerId!,
+        source.learnerId,
+      ],
+      financeFacts: [...context.financeFacts, access],
+      learningFacts: [source],
+    };
+    const prepared = prepareCompanyEconomyWithLearning(
+      { economy: state.economy, learning: state.learning },
+      parsed.command,
+      retrainingContext,
+      {
+        taskId: `retraining-${input.request.commandId}`,
+        effectId: `retraining-start-${input.request.commandId}`,
+        intervals: [],
+      },
+    );
+    if (prepared.kind !== 'PREPARED')
+      return rejectRequest(
+        prepared.error === 'UNPAID_OBLIGATIONS'
+          ? 'INSUFFICIENT_FUNDS'
+          : mapDomainError(prepared.error),
+        lifecycle.knowledge.revision,
+      );
+    const nextState = readCompanyCombatAggregateState({
+      ...state,
+      economy: prepared.next.economy,
+      learning: prepared.next.learning,
+    });
+    return commitOrdinaryCourseCommand({
+      transaction: input.transaction,
+      previousRevision: previousLifecycle.revision,
+      request: input.request,
+      requestKey: input.requestKey,
+      command: parsed.command,
+      state: nextState,
+      events: prepared.receipt.events,
+      due,
+    });
+  }
+  if (input.request.type === 'StopLearning') {
+    if (parsed.command.type !== 'StopLearning')
+      return rejectRequest('INVALID_COMMAND', lifecycle.knowledge.revision);
+    const prepared = prepareCourseStop({
+      state,
+      command: parsed.command,
+      physicalFacts: context.physicalFacts,
+    });
+    if (prepared.kind !== 'PREPARED')
+      return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
+    return commitOrdinaryCourseCommand({
+      transaction: input.transaction,
+      previousRevision: previousLifecycle.revision,
+      request: input.request,
+      requestKey: input.requestKey,
+      command: parsed.command,
+      state: prepared.next,
+      events: prepared.events,
+      due,
+    });
+  }
   const prepared = prepareCompanyEconomy(state.economy, parsed.command, context);
   if (prepared.kind !== 'PREPARED')
     return rejectRequest(mapDomainError(prepared.error), lifecycle.knowledge.revision);
@@ -746,6 +1244,11 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         resultingRevision: nextLifecycle.revision,
       },
       auditEvents: [
+        ...courseInterruptionEvents.map((event) => ({
+          eventId: randomUUID(),
+          revision: nextLifecycle.revision,
+          event,
+        })),
         ...due.events.map((event) => ({
           eventId: randomUUID(),
           revision: nextLifecycle.revision,
@@ -786,6 +1289,22 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       ],
     },
   );
+  if (preparedCareFulfillment?.channel === 'CHAPEL' && chapelCashRow) {
+    const updated = await input.transaction
+      .updateTable('settlement_supplies')
+      .set({
+        revision: (BigInt(chapelCashRow.revision) + 1n).toString(),
+        chapel_cash_q: (
+          BigInt(chapelCashRow.chapel_cash_q) + BigInt(preparedCareFulfillment.amountQ!)
+        ).toString(),
+      })
+      .where('world_id', '=', input.worldId)
+      .where('site_id', '=', 'kamenny-brod')
+      .where('revision', '=', chapelCashRow.revision)
+      .executeTakeFirst();
+    if (Number(updated.numUpdatedRows) !== 1)
+      throw new Error('Chapel care treasury update lost its transaction lock');
+  }
   if (input.request.type === 'Recruit' && recruitOffer) {
     const consumed = await input.transaction
       .updateTable('world_recruit_offers')
@@ -828,6 +1347,84 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
   return { kind: 'COMMITTED', response };
 }
 
+async function commitOrdinaryCourseCommand(input: {
+  readonly transaction: Transaction<DatabaseSchema>;
+  readonly previousRevision: string;
+  readonly request: Extract<
+    OrdinaryPlayerCompanyCommandV2Dto,
+    { type: 'StartLearning' | 'StartRetraining' | 'StopLearning' }
+  >;
+  readonly requestKey: string;
+  readonly command: Extract<
+    CompanyCommand,
+    { type: 'StartLearning' | 'StartRetraining' | 'StopLearning' }
+  >;
+  readonly state: CompanyCombatAggregateState;
+  readonly events: readonly Readonly<object>[];
+  readonly due: ReturnType<typeof prepareDueContinuousMovement>;
+}): Promise<OrdinaryCompanyCommandExecution> {
+  const lifecycle = input.state.economy.lifecycle;
+  if (!ordinaryLearningStateSatisfies(input.request, input.state))
+    return {
+      kind: 'REJECTED',
+      statusCode: 409,
+      response: {
+        commandId: input.request.commandId,
+        ok: false,
+        publicRevision: lifecycle.knowledge.revision,
+        code: 'UNSUPPORTED_ACTION',
+      },
+    };
+  const sourceKey = companySourceKey(input.command);
+  if (sourceKey === null)
+    return {
+      kind: 'REJECTED',
+      statusCode: 400,
+      response: {
+        commandId: input.request.commandId,
+        ok: false,
+        publicRevision: lifecycle.knowledge.revision,
+        code: 'INVALID_COMMAND',
+      },
+    };
+  const response: CompanyCommandAcceptedDto = {
+    commandId: input.request.commandId,
+    ok: true,
+    publicRevision: lifecycle.knowledge.revision,
+  };
+  await updateCompanyAggregateWithReceipt(
+    input.transaction,
+    input.previousRevision,
+    lifecycle.revision,
+    input.state,
+    {
+      command: input.command,
+      receipt: {
+        receiptId: randomUUID(),
+        commandId: input.request.commandId,
+        sourceKey,
+        requestKey: input.requestKey,
+        response,
+        resultingRevision: lifecycle.revision,
+      },
+      auditEvents: [
+        ...input.due.events.map((event) => ({
+          eventId: randomUUID(),
+          revision: lifecycle.revision,
+          event,
+        })),
+        ...input.events.map((event) => ({
+          eventId: randomUUID(),
+          revision: lifecycle.revision,
+          event,
+        })),
+      ],
+    },
+  );
+  await persistDueContinuousMovementRoute(input.transaction, input.due);
+  return { kind: 'COMMITTED', response };
+}
+
 async function executePayrollPayment(input: {
   readonly transaction: Transaction<DatabaseSchema>;
   readonly accountId: string;
@@ -840,6 +1437,7 @@ async function executePayrollPayment(input: {
   readonly due: ReturnType<typeof prepareDueContinuousMovement>;
   readonly atTick: string;
   readonly foodFacts: readonly FoodFulfillmentEvidence[];
+  readonly courseEvents: readonly Readonly<object>[];
 }): Promise<OrdinaryCompanyCommandExecution> {
   const reject = (
     code: CompanyCommandRejectionDto['code'],
@@ -925,6 +1523,11 @@ async function executePayrollPayment(input: {
         resultingRevision: nextLifecycle.revision,
       },
       auditEvents: [
+        ...input.courseEvents.map((event) => ({
+          eventId: randomUUID(),
+          revision: nextLifecycle.revision,
+          event,
+        })),
         ...input.due.events.map((event) => ({
           eventId: randomUUID(),
           revision: nextLifecycle.revision,
@@ -1032,28 +1635,8 @@ function prepareLocalAssignmentEvidence(
     return undefined;
   const contactIds = localCompanyContacts(state, companyId, party.location);
   if (!contactIds.includes(characterId)) return undefined;
-  const membership = lifecycle.memberships.find(
-    (member) =>
-      member.companyId === companyId &&
-      member.characterId === characterId &&
-      member.endedAt === null,
-  );
-  const account = membership
-    ? state.economy.finance.accounts.find((entry) => entry.membershipId === membership.membershipId)
-    : undefined;
-  const localPool = account
-    ? state.economy.finance.pools.find((pool) => pool.poolId === account.poolId)
-    : undefined;
-  const localWallet = localPool
-    ? state.economy.finance.wallets.find((wallet) => wallet.walletId === localPool.walletId)
-    : undefined;
-  if (
-    !localPool ||
-    !localWallet ||
-    localWallet.location.siteId !== party.location.siteId ||
-    localWallet.location.areaId !== party.location.areaId
-  )
-    return undefined;
+  const funding = assignmentFunding(state, companyId, characterId, party.location);
+  if (!funding?.local) return undefined;
   const scope = {
     id: randomUUID(),
     sourceEventId: randomUUID(),
@@ -1069,7 +1652,7 @@ function prepareLocalAssignmentEvidence(
       characterId,
       assignment,
       location: { ...party.location },
-      fundingPoolId: localPool.poolId,
+      fundingPoolId: funding.poolId,
       handoverToId: null,
       partyId: party.partyId,
     },
@@ -1079,7 +1662,7 @@ function prepareLocalAssignmentEvidence(
       kind: 'LOCAL_MONEY_ACCESS' as const,
       operatorId: contactIds[0]!,
       location: { ...party.location },
-      poolIds: [localPool.poolId],
+      poolIds: [funding.poolId],
       recipientWalletIds: [],
     },
     contactIds,
@@ -1313,12 +1896,16 @@ export async function prepareTrustedCompanyCommand(
   if (guarded !== undefined)
     return rejected(command.commandId, guarded, lifecycle.knowledge.revision);
 
-  const food = prepareTravelFoodFacts(
-    previous,
-    command.payload.toTick,
-    command.commandId,
-    input.travelFoodRouteBoundary,
-  );
+  const food = input.allowStationaryFoodShortfall
+    ? prepareStationaryFoodFacts(previous, command.payload.toTick, command.commandId, {
+        allowShortfall: true,
+      })
+    : prepareTravelFoodFacts(
+        previous,
+        command.payload.toTick,
+        command.commandId,
+        input.travelFoodRouteBoundary,
+      );
   if (food.kind !== 'PREPARED')
     return rejected(
       command.commandId,
@@ -1345,6 +1932,28 @@ export async function prepareTrustedCompanyCommand(
   } catch {
     return rejected(command.commandId, 'INVALID_COMMAND', lifecycle.knowledge.revision);
   }
+  const travelMode =
+    input.travelMode ??
+    ((context.trustedTransitSegments?.length ?? 0) === 1 ? 'ARRIVAL' : 'DEPARTURE');
+  const travelEvents: Readonly<object>[] = prepared.receipt.events.map((event) => event);
+  if (
+    travelMode !== 'ARRIVAL' &&
+    travelMode !== 'EXECUTION_ARRIVAL' &&
+    nextState.learning.tasks.tasks.some((task) => !task.stop && !task.terminal)
+  ) {
+    const interruption = prepareCourseInterruption({
+      state: nextState,
+      commandId: `course-travel-stop-${command.commandId}`,
+      sourceEventId: `course-travel-stop-event-${command.commandId}`,
+      atTick: command.payload.toTick,
+      reason: 'PREREQUISITES',
+      physicalFacts: [],
+    });
+    if (interruption.kind !== 'PREPARED')
+      return rejected(command.commandId, 'UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
+    nextState = interruption.next;
+    travelEvents.push(...interruption.events);
+  }
   const response: CompanyCommandAcceptedDto = {
     commandId: command.commandId,
     ok: true,
@@ -1363,10 +1972,11 @@ export async function prepareTrustedCompanyCommand(
       requestKey: prepared.receipt.requestKey,
       sourceKey,
       response,
-      events: prepared.receipt.events.map((event) => ({ eventId: event.id, event })),
-      travelMode:
-        input.travelMode ??
-        ((context.trustedTransitSegments?.length ?? 0) === 1 ? 'ARRIVAL' : 'DEPARTURE'),
+      events: travelEvents.map((event) => ({
+        eventId: randomUUID(),
+        event,
+      })),
+      travelMode,
       trustedTransitSegments: context.trustedTransitSegments ?? [],
     },
   };
@@ -1787,16 +2397,18 @@ function commandIdFrom(value: unknown): string {
 }
 
 function mapDomainError(error: string): CompanyCommandRejectionDto['code'] {
-  return error === 'CAPACITY' ||
-    error === 'INSUFFICIENT_ITEMS' ||
-    error === 'INSUFFICIENT_STAMINA' ||
-    error === 'INSUFFICIENT_FUNDS'
-    ? error
-    : error === 'CONTACT_OR_ACCESS_REQUIRED'
+  return error === 'UNPAID_OBLIGATIONS'
+    ? 'INSUFFICIENT_FUNDS'
+    : error === 'CAPACITY' ||
+        error === 'INSUFFICIENT_ITEMS' ||
+        error === 'INSUFFICIENT_STAMINA' ||
+        error === 'INSUFFICIENT_FUNDS'
       ? error
-      : error === 'IDEMPOTENCY_CONFLICT'
-        ? 'IDEMPOTENCY_CONFLICT'
-        : 'UNSUPPORTED_ACTION';
+      : error === 'CONTACT_OR_ACCESS_REQUIRED'
+        ? error
+        : error === 'IDEMPOTENCY_CONFLICT'
+          ? 'IDEMPOTENCY_CONFLICT'
+          : 'UNSUPPORTED_ACTION';
 }
 
 function isRevision(value: unknown): value is string {
@@ -1827,13 +2439,18 @@ export async function catchUpStationaryCompany(input: {
   readonly state: CompanyCombatAggregateState;
   readonly atTick: string;
   readonly requestKind: string;
+  readonly allowFoodShortfall?: true;
+  readonly clock?: WorldClockReading;
 }): Promise<CompanyCombatAggregateState | undefined> {
-  const clock = await readWorldClock(
-    input.transaction,
-    input.state.economy.lifecycle.worldId,
-    new Date(),
-    true,
-  );
+  if (input.state.encounter.active !== null) return undefined;
+  const clock =
+    input.clock ??
+    (await readWorldClock(
+      input.transaction,
+      input.state.economy.lifecycle.worldId,
+      new Date(),
+      true,
+    ));
   const previous = await settleDueContinuousMovementInTransaction(
     input.transaction,
     input.state,
@@ -1878,6 +2495,7 @@ export async function catchUpStationaryCompany(input: {
     }),
     expectedPublicRevision: lifecycle.knowledge.revision,
     travelMode: 'DEPARTURE',
+    ...(input.allowFoodShortfall ? { allowStationaryFoodShortfall: true } : {}),
     travelFoodRouteBoundary: {
       kind: 'DEPARTURE',
       partyId: party.partyId,
@@ -1925,24 +2543,4 @@ export async function catchUpStationaryCompany(input: {
     },
   );
   return next;
-}
-
-/** Any living hostile of a hunt standing at this site makes a field camp a conflict. */
-async function hostilesPresent(
-  transaction: Transaction<DatabaseSchema>,
-  worldId: string,
-  siteId: string,
-): Promise<boolean> {
-  for (const hunt of HUNT_PROFILES) {
-    if (hunt.objectiveLocation.siteId !== siteId) continue;
-    const row = await selectHuntWorldRow(transaction, worldId, hunt, false);
-    if (!row) continue;
-    if (
-      readHuntWorldState(worldId, hunt, row).hostiles.some(
-        (hostile) => (hostile.currentPools['health'] ?? 0) > 0,
-      )
-    )
-      return true;
-  }
-  return false;
 }

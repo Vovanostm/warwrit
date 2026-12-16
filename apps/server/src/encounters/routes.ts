@@ -13,6 +13,7 @@ import {
   InconsistentActiveEncounterError,
   readActiveEncounter,
   readEncounterAccess,
+  readEncounterProjection,
 } from './access.js';
 import { registerEncounterLeadershipRoutes } from './leadership.js';
 import {
@@ -158,15 +159,17 @@ function registerAuthenticatedRoutes(app: FastifyInstance, options: EncounterRou
       if (!isEncounterId(request.params.encounterId)) {
         return reply.code(400).send({ error: 'invalid encounter id' });
       }
-      const access = await readEncounterAccess(
+      const projection = await readEncounterProjection(
         database,
         request.encounterAccountId,
         request.params.encounterId,
         options.fixtureAdmission === true,
       );
-      if (access === undefined) return reply.code(404).send({ error: 'encounter unavailable' });
+      if (projection === undefined) return reply.code(404).send({ error: 'encounter unavailable' });
       reply.header('cache-control', 'no-store');
-      return access.projection;
+      // An initial HTTP snapshot has no immediately preceding frame to animate.
+      const { motion: _motion, ...snapshot } = projection;
+      return snapshot;
     },
   );
 

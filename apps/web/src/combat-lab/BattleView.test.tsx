@@ -4,6 +4,7 @@ import type { CombatLabView } from '@warwrit/protocol';
 import { BattleView } from './BattleView.js';
 import { BattleHeading } from './BattleHeading.js';
 import { UnitCard } from './BattleUnitCard.js';
+import { battlefieldGateLabels } from './battle-hud-format.js';
 import { fromCombatLabView } from './battle-presentation.js';
 
 const view: CombatLabView = {
@@ -147,6 +148,50 @@ it('labels control by the permitted fighters rather than an allied side id', () 
   expect(heading).toContain('остальные участники: 1');
 });
 
+it('labels the active fighter’s party by its order within its side', () => {
+  const base = fromCombatLabView(view);
+  const actor = { ...base.units[0]!, partyId: 'player-party-b' };
+  const battle = {
+    ...base,
+    sides: [{ id: 'human' }, { id: 'middle' }, { id: 'south' }],
+    parties: [
+      { id: 'player-party-a', sideId: 'human', kind: 'player' as const },
+      { id: 'middle-party', sideId: 'middle', kind: 'npc' as const },
+      { id: 'player-party-b', sideId: 'human', kind: 'player' as const },
+    ],
+  };
+  const html = renderToStaticMarkup(<UnitCard unit={actor} actor view={battle} />);
+  expect(html).toContain('Сторона 1 · Отряд 2');
+  expect(html).not.toContain('player-party-b');
+});
+
+it('labels named gates from actual retreat cells in a three-side battle', () => {
+  const base = fromCombatLabView(view);
+  const fieldExits = {
+    human: {
+      name: 'Мостки перевозчика',
+      hexes: [
+        { q: 0, r: 5 },
+        { q: 0, r: 6 },
+      ],
+    },
+    opponent: { name: 'Тропа в камышах', hexes: [{ q: 14, r: 5 }] },
+  };
+  const gates = battlefieldGateLabels({
+    ...base,
+    fieldExits,
+    sides: [
+      { id: 'human', retreatHexes: [{ q: 7, r: 5 }] },
+      { id: 'middle', retreatHexes: [{ q: 0, r: 6 }] },
+      { id: 'south', retreatHexes: [{ q: 14, r: 4 }] },
+    ],
+  });
+  expect(gates.map(({ label }) => label)).toEqual([
+    'Сторона 2 · Мостки перевозчика',
+    'Тропа в камышах',
+  ]);
+});
+
 it('shows the approved command desk from observed resources and server attack previews', () => {
   const html = render();
   for (const text of [
@@ -189,7 +234,7 @@ it('places canonical health, armor and morale bars under each full portrait', ()
   expect(healthIndex).toBeGreaterThanOrEqual(0);
   expect(armorIndex).toBeGreaterThan(healthIndex);
   expect(moraleIndex).toBeGreaterThan(armorIndex);
-  expect(html.match(/class="unit-vital" data-resource=/g)).toHaveLength(8);
+  expect(html.match(/class="unit-vital" data-resource=/g)).toHaveLength(6);
   expect(html).toContain('title="Здоровье: 9/31"');
   expect(html).toContain('title="Броня: 4/11"');
   expect(html).toContain('title="Мораль: 70/90"');
@@ -665,7 +710,7 @@ it('retains weapon reach with an explicit AP warning instead of implying a legal
   expect(html).not.toContain('Можно атаковать');
 });
 
-it('removes acted portraits and keeps the actual actor at the start of the received queue', () => {
+it('dims acted portraits in the received order and highlights the current fighter', () => {
   const html = renderToStaticMarkup(
     <BattleView
       view={{ ...view, turnIndex: 1, activation: { ...view.activation!, actorId: 'B001' } }}
@@ -675,8 +720,8 @@ it('removes acted portraits and keeps the actual actor at the start of the recei
       onSelectHex={() => {}}
     />,
   );
-  expect(html).not.toContain('data-unit-id="W01"');
-  expect(html).toContain('data-unit-id="B001"');
+  expect(html).toMatch(/data-unit-id="W01"[^>]*data-past="true"/);
+  expect(html.indexOf('data-unit-id="W01"')).toBeLessThan(html.indexOf('data-unit-id="B001"'));
   expect(html).toContain('aria-current="step"');
   expect(html).not.toContain('ПОРЯДОК НЕИЗВЕСТЕН');
 });
@@ -737,4 +782,22 @@ it('offers a separate accessible field overview without conflating the grid togg
   expect(html).toContain('aria-label="Обзор поля"');
   expect(html).toContain('Обзор поля (Home)');
   expect(html).toContain('aria-label="Показать всю сетку"');
+});
+
+it('puts the campaign command status in the inspection surface outside the field and orders', () => {
+  const markup = renderToStaticMarkup(
+    <BattleView
+      view={view}
+      selectedUnitId="B001"
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+      statusNotice={<p role="status">Команда принята сервером.</p>}
+    />,
+  );
+
+  expect(markup).toContain(
+    '<section class="battle-information-surface" aria-label="Прогноз и осмотр" tabindex="0"><p role="status">Команда принята сервером.</p>',
+  );
+  expect(markup.match(/Команда принята сервером\./gu)).toHaveLength(1);
 });

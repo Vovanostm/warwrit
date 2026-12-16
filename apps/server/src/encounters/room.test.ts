@@ -8,13 +8,14 @@ vi.mock('../auth/session.js', () => ({
 }));
 vi.mock('./access.js', () => ({
   readEncounterAccess: vi.fn(),
+  readEncounterProjection: vi.fn(),
 }));
 vi.mock('./executor.js', () => ({
   executeEncounterCommand: vi.fn(),
 }));
 
 import { isSessionTokenActive } from '../auth/session.js';
-import { readEncounterAccess } from './access.js';
+import { readEncounterAccess, readEncounterProjection } from './access.js';
 import { EncounterRoom } from './room.js';
 
 function deferred<T>() {
@@ -84,17 +85,9 @@ describe('EncounterRoom projection ordering', () => {
   it('keeps the newer room state when an older projection read finishes later', async () => {
     const olderRead = deferred<EncounterPublicProjectionDto | undefined>();
     const newerRead = deferred<EncounterPublicProjectionDto | undefined>();
-    vi.mocked(readEncounterAccess)
-      .mockReturnValueOnce(
-        olderRead.promise.then(
-          (value) => value && { ...access(value.revision, value.units[0]!.q), projection: value },
-        ),
-      )
-      .mockReturnValueOnce(
-        newerRead.promise.then(
-          (value) => value && { ...access(value.revision, value.units[0]!.q), projection: value },
-        ),
-      );
+    vi.mocked(readEncounterProjection)
+      .mockReturnValueOnce(olderRead.promise)
+      .mockReturnValueOnce(newerRead.promise);
     vi.mocked(isSessionTokenActive).mockResolvedValue(true);
 
     const room = new EncounterRoom({} as never);
@@ -127,6 +120,7 @@ describe('EncounterRoom projection ordering', () => {
 
   it('returns the authenticated client grant without adding it to synchronized state', async () => {
     vi.mocked(readEncounterAccess).mockResolvedValue(access(0, -2));
+    vi.mocked(readEncounterProjection).mockResolvedValue(projection(0, -2, 60));
     vi.mocked(isSessionTokenActive).mockResolvedValue(true);
     const room = new EncounterRoom({} as never);
     const encounterId = '11111111-1111-4111-8111-111111111111';
@@ -136,6 +130,7 @@ describe('EncounterRoom projection ordering', () => {
     } as never;
     room.onCreate({ encounterId });
     await room.onJoin(client);
+    vi.mocked(readEncounterAccess).mockClear().mockResolvedValue(access(1, -1));
     const grant = await room.messages['get-control-grant'](
       client,
       { version: 1 },
@@ -146,7 +141,9 @@ describe('EncounterRoom projection ordering', () => {
       },
     );
 
-    expect(grant).toEqual(access(0, -2).controlGrant);
+    expect(grant).toEqual(access(1, -1).controlGrant);
+    expect(room.state.revision).toBe(1);
+    expect(readEncounterAccess).toHaveBeenCalledTimes(1);
     const synchronizedState = JSON.stringify(room.state.toJSON());
     expect(synchronizedState).not.toContain('controllableUnitIds');
     expect(synchronizedState).not.toContain('selfAfk');
@@ -166,6 +163,38 @@ describe('EncounterRoom projection ordering', () => {
     room.onDispose();
   });
 
+  it.each(['expired-session', 'lost-access', 'wrong-encounter'])(
+    'refuses a control grant for %s',
+    async (failure) => {
+      vi.mocked(isSessionTokenActive).mockResolvedValue(failure !== 'expired-session');
+      vi.mocked(readEncounterAccess).mockResolvedValue(
+        failure === 'lost-access' ? undefined : access(1, 0),
+      );
+      const room = new EncounterRoom({} as never);
+      const encounterId = '11111111-1111-4111-8111-111111111111';
+      room.onCreate({ encounterId });
+      const client = {
+        auth: {
+          accountId: 'owner',
+          tokenDigest: 'token',
+          encounterId: failure === 'wrong-encounter' ? 'another-encounter' : encounterId,
+        },
+      } as never;
+      await expect(
+        room.messages['get-control-grant'](
+          client,
+          { version: 1 },
+          {
+            reject(reason: unknown): never {
+              throw new Error(JSON.stringify(reason));
+            },
+          },
+        ),
+      ).rejects.toThrow('UNAUTHORIZED');
+      room.onDispose();
+    },
+  );
+
   it('copies the current cap on join, cap-only refresh and reconnect, clearing unknown', async () => {
     vi.mocked(isSessionTokenActive).mockResolvedValue(true);
     const room = new EncounterRoom({} as never);
@@ -177,14 +206,12 @@ describe('EncounterRoom projection ordering', () => {
     room.onCreate({ encounterId });
     room.clients.push(client);
     vi.mocked(readEncounterAccess).mockResolvedValue(access(0, 0));
+    vi.mocked(readEncounterProjection).mockResolvedValue(projection(0, 0, 60));
     await room.onJoin(client);
     expect(room.state.units.get('human-shield')).toMatchObject({ health: 20, maximumHealth: 60 });
     expect(room.state.units.get('human-shield')?.weaponId).toBe('sword-shield');
     for (const cap of [80, undefined, 60]) {
-      vi.mocked(readEncounterAccess).mockResolvedValue({
-        ...access(1, 0),
-        projection: projection(1, 0, cap),
-      });
+      vi.mocked(readEncounterProjection).mockResolvedValue(projection(1, 0, cap));
       await room.refreshCommittedProjection();
       expect(room.state.units.get('human-shield')?.maximumHealth).toBe(cap ?? 0);
     }
@@ -196,13 +223,12 @@ describe('EncounterRoom projection ordering', () => {
 
   it('leaves a reconnecting client when access is revoked during the projection refresh', async () => {
     const refreshStarted = deferred<void>();
-    const refreshRead = deferred<ReturnType<typeof access> | undefined>();
-    vi.mocked(readEncounterAccess)
-      .mockResolvedValueOnce(access(0, 0))
-      .mockImplementationOnce(() => {
-        refreshStarted.resolve();
-        return refreshRead.promise;
-      });
+    const refreshRead = deferred<EncounterPublicProjectionDto | undefined>();
+    vi.mocked(readEncounterAccess).mockResolvedValueOnce(access(0, 0));
+    vi.mocked(readEncounterProjection).mockImplementationOnce(() => {
+      refreshStarted.resolve();
+      return refreshRead.promise;
+    });
     vi.mocked(isSessionTokenActive).mockResolvedValue(true);
 
     const room = new EncounterRoom({} as never);

@@ -6,6 +6,8 @@ import {
   continuousSurfaceAt,
   findTravelPath,
   isContinuousPointWalkable,
+  positionAt,
+  readContinuousMovementPlan,
 } from '../continuous-movement.js';
 import { continuousLocationPoint } from '../continuous-company.js';
 import { CONTINUOUS_WORLD_REGION, isContinuousRegionVersion } from '../continuous-region.js';
@@ -70,6 +72,78 @@ it('uses the drawn field-edge bends instead of cutting across the repaired road 
   }
 });
 
+it('applies custody and exact guide time modifiers to newly compiled plans', () => {
+  const start = paintedAtlasPoint([2691, 1379]);
+  const goal = paintedAtlasPoint([3072, 1454]);
+  const path = findTravelPath(field, start, goal)!;
+  const base = compileMovementPlan({
+    field,
+    path,
+    startedAtMs: '0',
+    movementEpoch: '0',
+    planId: 'base-travel',
+  });
+  const stretcher = compileMovementPlan({
+    field,
+    path,
+    startedAtMs: '0',
+    movementEpoch: '0',
+    planId: 'stretcher-travel',
+    travelModifiers: { custodyModes: ['STRETCHER'] },
+  });
+  const guided = compileMovementPlan({
+    field,
+    path,
+    startedAtMs: '0',
+    movementEpoch: '0',
+    planId: 'guided-travel',
+    travelModifiers: {
+      custodyModes: ['ON_FOOT', 'STRETCHER'],
+      wolvesGuideSourceEventId: 'wolf-guide-source',
+    },
+  });
+  const baseUs = BigInt(base.totalDurationUs);
+  expect(stretcher.planVersion).toBe(4);
+  expect(BigInt(stretcher.totalDurationUs)).toBe((baseUs * 3n + 1n) / 2n);
+  expect(BigInt(guided.totalDurationUs)).toBe((baseUs * 45n + 31n) / 32n);
+});
+
+it('roundtrips modified legacy plans and retains legacy timing and positioning', () => {
+  const { navigationVersion: _navigationVersion, ...legacyRegion } = CONTINUOUS_WORLD_REGION;
+  const field = buildNavigationField({
+    ...legacyRegion,
+    mapEdition: 'seroe-porechye-continuous-v4',
+  });
+  const path = [
+    { xFp: 0, zFp: 0 },
+    { xFp: 1000, zFp: 0 },
+  ];
+  const base = compileMovementPlan({
+    field,
+    path,
+    startedAtMs: '0',
+    movementEpoch: '0',
+    planId: 'legacy-base',
+  });
+  const modified = compileMovementPlan({
+    field,
+    path,
+    startedAtMs: '0',
+    movementEpoch: '0',
+    planId: 'legacy-modified',
+    travelModifiers: { custodyModes: ['STRETCHER'] },
+  });
+  const restored = readContinuousMovementPlan(JSON.parse(JSON.stringify(modified)));
+  const midpointMs = (BigInt(restored.totalDurationUs) / 2000n).toString();
+  const midpoint = positionAt(restored, midpointMs);
+
+  expect(modified.planVersion).toBe(4);
+  expect(modified.navigationVersion).toBeUndefined();
+  expect(BigInt(modified.totalDurationUs)).toBe((BigInt(base.totalDurationUs) * 3n + 1n) / 2n);
+  expect(midpoint.xMicroFp).not.toBe(restored.from.xMicroFp);
+  expect(midpoint.xMicroFp).not.toBe(restored.goal.xMicroFp);
+});
+
 it('uses the rendered atlas frame and resolves its authored settlement zone', () => {
   const bereznyak = PAINTED_ATLAS_SITES.find((site) => site.siteId === 'bereznyak')!;
   const entrance = paintedAtlasPoint([1536 + 195, 1024 + 220]);
@@ -88,6 +162,23 @@ it('routes over the authored atlas bridges while keeping river water impassable'
 
   expect(isContinuousPointWalkable(field, river)).toBe(false);
   expect(findTravelPath(field, from, to)).toBeDefined();
+});
+
+it('keeps both T032 quest journeys connected on the painted atlas roads', () => {
+  const anchor = (siteId: string) => {
+    const site = PAINTED_ATLAS_SITES.find((entry) => entry.siteId === siteId);
+    if (!site) throw new Error(`Missing painted atlas site ${siteId}`);
+    return site.anchorFp;
+  };
+  for (const [fromSite, toSite] of [
+    ['bereznyak', 'tikhaya-gat'],
+    ['tikhaya-gat', 'bereznyak'],
+    ['kamenny-brod', 'bereznyak'],
+    ['bereznyak', 'tikhaya-gat'],
+    ['tikhaya-gat', 'kamenny-brod'],
+  ]) {
+    expect(findTravelPath(field, anchor(fromSite!), anchor(toSite!))).toBeDefined();
+  }
 });
 
 it('maps company positions to the selected edition without crossing atlas frames', () => {

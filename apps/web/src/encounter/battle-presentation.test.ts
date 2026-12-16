@@ -1,11 +1,17 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { EncounterControlGrantDto, EncounterPublicProjectionDto } from '@warwrit/protocol';
 import { toEncounterBattlePresentation } from './battle-presentation.js';
 import { fromCombatLabView } from '../combat-lab/battle-presentation.js';
+import { battleMotionFrame, planBattleMotion } from '../combat-lab/battle-motion.js';
 import { BattleOutcome } from '../combat-lab/BattleOutcome.js';
+import { UnitCard } from '../combat-lab/BattleUnitCard.js';
+import { BattleLog } from '../combat-lab/BattleLog.js';
 import { UnitVitals } from '../combat-lab/UnitVitals.js';
+import * as loadoutArt from '../combat-lab/fighter-loadouts.js';
+import { actionLoadoutArt, loadoutFighters } from '../combat-lab/fighter-loadouts.js';
+import { portraitForUnit, spriteForUnit } from '../combat-lab/sprite-art.js';
 
 const projection: EncounterPublicProjectionDto = {
   version: 1,
@@ -61,6 +67,62 @@ const projection: EncounterPublicProjectionDto = {
   ],
 };
 
+it('distinguishes the allied company, an own turn without a grant, and all allied losses', () => {
+  const [ours, wolf] = projection.units;
+  const sideId = 'first-hunt-companies';
+  const ally = { ...ours!, id: 'company.partner', sideId, r: 1 };
+  const joint = {
+    ...projection,
+    units: [{ ...ours!, sideId }, ally, wolf!],
+  };
+  const present = (actorUnitId: string) =>
+    toEncounterBattlePresentation({ ...joint, actorUnitId }, undefined, (unit) => unit.id, [
+      'company.fists',
+    ]);
+  for (const [actorUnitId, label] of [
+    ['company.partner', 'Ход союзного отряда'],
+    ['company.fists', 'Ход вашего отряда'],
+    [wolf!.id, 'Ход противника'],
+  ] as const) {
+    const view = present(actorUnitId);
+    expect(view.controlledUnitIds).toEqual([]);
+    expect(
+      renderToStaticMarkup(
+        createElement(UnitCard, {
+          view,
+          unit: view.units.find(({ id }) => id === actorUnitId),
+          actor: true,
+        }),
+      ),
+    ).toContain(label);
+  }
+
+  const view = toEncounterBattlePresentation(
+    {
+      ...joint,
+      status: 'resolved',
+      units: joint.units.map((unit) =>
+        unit.sideId === sideId ? { ...unit, status: 'dead' } : unit,
+      ),
+      outcome: { reason: 'last-side-standing', winnerSideId: wolf!.sideId },
+    },
+    undefined,
+    (unit) => unit.id,
+    ['company.fists'],
+  );
+  const result = renderToStaticMarkup(
+    createElement(BattleOutcome, {
+      view,
+      busy: false,
+      onRestart: undefined,
+      onEditor: undefined,
+      onContinue: undefined,
+    }),
+  );
+  expect(result).toContain('Ваш отряд и союзники');
+  expect(result).toContain('В вашей роте и у союзников не осталось бойцов в строю.');
+});
+
 function grant(revision = projection.revision): EncounterControlGrantDto {
   return {
     version: 1,
@@ -102,6 +164,57 @@ function grant(revision = projection.revision): EncounterControlGrantDto {
     },
   };
 }
+
+it('renders a combatant, target and both losses in the same action order', () => {
+  const [actor, target] = projection.units;
+  const otherWolf = { ...target!, id: 'world.wolf.other' };
+  const attack = {
+    id: '8:0',
+    revision: 8,
+    ordinal: 0,
+    type: 'attack.resolved',
+    unitId: actor!.id,
+    targetId: target!.id,
+    hit: true,
+    armorDamage: null,
+    healthDamage: null,
+  } as const;
+  const view = toEncounterBattlePresentation(
+    {
+      ...projection,
+      units: [...projection.units, otherWolf],
+      eventLog: {
+        events: [
+          attack,
+          {
+            id: '8:1',
+            revision: 8,
+            ordinal: 1,
+            type: 'unit.damaged',
+            unitId: target!.id,
+            targetId: null,
+            hit: null,
+            armorDamage: 4,
+            healthDamage: 7,
+          },
+        ],
+        omittedEventPrefix: 9,
+      },
+    },
+    undefined,
+    (unit) => (unit.id === actor!.id ? 'Релл' : 'Волк'),
+  );
+  expect(view.units.map(({ name }) => name)).toEqual(['Релл', 'Волк 1', 'Волк 2']);
+  const html = renderToStaticMarkup(
+    createElement(BattleLog, { view, status: '', selectedUnitId: null, onSelectUnit: () => {} }),
+  );
+  expect(html).toContain('События боя (2)');
+  const attackText = 'Атака · Релл → Волк 1 · попадание';
+  const damageText = 'Получен урон · Волк 1 · здоровье −7 · броня −4';
+  expect(html).toContain(attackText);
+  expect(html).toContain(damageText);
+  expect(html.indexOf(attackText)).toBeLessThan(html.indexOf(damageText));
+});
 
 const label = (unit: EncounterPublicProjectionDto['units'][number]) => unit.id;
 
@@ -232,10 +345,23 @@ it('shows escaped living objectives in the persistent battle result without clai
     }),
   );
   expect(html).toContain('Цель охоты не выполнена');
-  expect(html).toContain('Вернуться к отряду');
+  expect(html).toContain('К поручению');
   expect(html).not.toContain('Последствия боя сохранены');
   expect(html).not.toContain('Сохранённый результат');
   expect(toEncounterBattlePresentation(terminal, undefined, label).outcomeNote).toBeUndefined();
+  const victory = toEncounterBattlePresentation(
+    {
+      ...terminal,
+      units: terminal.units.map((unit) =>
+        unit.status === 'retreated' ? { ...unit, status: 'dead' as const } : unit,
+      ),
+    },
+    undefined,
+    label,
+    [terminal.units[0]!.id],
+  );
+  expect(victory.returnToHunt).toBe(true);
+  expect(victory.outcomeNote).toContain('после сохранения итогов боя');
   expect(
     toEncounterBattlePresentation(
       {
@@ -264,4 +390,263 @@ it('carries observed identity only for known members of the viewer’s company',
   expect(
     toEncounterBattlePresentation(projection, undefined, label, [own]).units[0],
   ).not.toHaveProperty('sex');
+});
+
+it('uses the wolf art for the public world wolf identity regardless of its label', () => {
+  const view = toEncounterBattlePresentation(projection, grant(), () => 'След в лесу');
+  expect(view.units.find((unit) => unit.id.startsWith('world.wolf.'))).toMatchObject({
+    profileId: 'B001',
+    visualKind: 'creature',
+  });
+});
+
+const millRaider = {
+  id: 'world.raider.old-mill.front.01',
+  sideId: 'first-hunt-hostiles',
+  q: 2,
+  r: 0,
+  health: 60,
+  status: 'active',
+  weaponId: 'raider',
+} as const satisfies EncounterPublicProjectionDto['units'][number];
+
+it('uses the Old Mill axeman’s W15 portrait and strides through a committed campaign move', () => {
+  const battle = { ...projection, units: [...projection.units, millRaider] };
+  const before = toEncounterBattlePresentation(battle, undefined, label);
+  const unitBefore = before.units.find(({ id }) => id === millRaider.id)!;
+  expect(unitBefore).toMatchObject({ visualKind: 'human', fighterSkin: 'W15', weaponId: 'raider' });
+  expect(spriteForUnit(unitBefore).url).toContain('W15-raider-ready.webp');
+  expect(portraitForUnit(unitBefore).id).toBe('W15');
+  expect(before.controlledUnitIds).toEqual([]);
+
+  const moved = { ...millRaider, q: 1 };
+  const after = toEncounterBattlePresentation(
+    {
+      ...battle,
+      revision: battle.revision + 1,
+      units: [moved, ...projection.units],
+      motion: [
+        {
+          kind: 'move',
+          unitId: moved.id,
+          path: [
+            { q: millRaider.q, r: millRaider.r },
+            { q: moved.q, r: moved.r },
+          ],
+        },
+      ],
+    },
+    undefined,
+    label,
+  );
+  const unitAfter = after.units[0]!;
+  expect(unitAfter).toMatchObject({ fighterSkin: 'W15', position: { q: 1, r: 0 } });
+  const clip = planBattleMotion(before, after, ({ q, r }) => ({ x: q, y: 0, z: r }))!;
+  const stance = spriteForUnit(unitAfter);
+  for (const [fraction, stride] of [
+    [0.25, 'stride-a'],
+    [0.75, 'stride-b'],
+  ] as const) {
+    const drawing = battleMotionFrame(clip, clip.duration * fraction).poses.get(moved.id)?.drawing;
+    expect(drawing).toBe(stride);
+    expect(actionLoadoutArt(stance.id, unitAfter.weaponId!, drawing!)?.url).toContain(
+      `W15-raider-${stride}.webp`,
+    );
+  }
+
+  const reloaded = toEncounterBattlePresentation(
+    { ...battle, revision: after.viewRevision, units: [...projection.units, moved] },
+    undefined,
+    label,
+  );
+  expect(reloaded.units.find(({ id }) => id === moved.id)).toEqual(unitAfter);
+});
+
+it('chooses W15 only for the named raider with a public weapon supported by its art', () => {
+  const { weaponId, ...redacted } = millRaider;
+  const wolf = { ...projection.units[1]!, weaponId };
+  const bow = { ...millRaider, weaponId: 'bow' } as const;
+  const knownBow = toEncounterBattlePresentation({ ...projection, units: [bow] }, undefined, label)
+    .units[0]!;
+  expect(spriteForUnit(knownBow).url).toContain('W15-bow-ready.webp');
+
+  const resolveReady = loadoutArt.readyLoadoutArt;
+  const missingReady = vi
+    .spyOn(loadoutArt, 'readyLoadoutArt')
+    .mockImplementation((skin, weapon) =>
+      skin === 'W15' && weapon === 'great-weapon' ? undefined : resolveReady(skin, weapon),
+    );
+  try {
+    for (const unit of [
+      redacted,
+      { ...redacted, weaponId: 'great-weapon' },
+      { ...millRaider, id: 'world.raider.another.01' },
+      { ...bow, id: 'world.raider.old-mill.bow.01' },
+      wolf,
+    ] as const) {
+      const presented = toEncounterBattlePresentation(
+        { ...projection, units: [unit] },
+        undefined,
+        label,
+      ).units[0]!;
+      expect(presented).not.toHaveProperty('fighterSkin');
+      if (unit === redacted) expect(presented).not.toHaveProperty('weaponId');
+    }
+  } finally {
+    missingReady.mockRestore();
+  }
+});
+
+const fighters = [
+  ['e411628d-1ab0-4c6c-8d0d-19573dd00000', 'male', 'W01'],
+  ['e411628d-1ab0-4c6c-8d0d-19573dd00002', 'male', 'W01S'],
+  ['e411628d-1ab0-4c6c-8d0d-19573dd00001', 'male', 'W05'],
+  ['e411628d-1ab0-4c6c-8d0d-19573dd00004', 'female', 'W04F'],
+  ['e411628d-1ab0-4c6c-8d0d-19573dd00005', 'female', 'W05F'],
+  ['e411628d-1ab0-4c6c-8d0d-19573dd00006', 'female', 'W08'],
+] as const;
+const founderId = fighters[0][0];
+
+it.each(['sword-shield', 'spear', 'bow', 'raider', 'great-weapon', 'fists'] as const)(
+  'keeps company portraits and displays the %s stance through roster changes, turns and reload',
+  (weaponId) => {
+    const [own, enemy] = projection.units;
+    const roster = fighters.map(([id]) => ({ ...own!, id }));
+    const ownIds = roster.map(({ id }) => id);
+    const other = { ...own!, id: 'other.fighter' };
+    const sexes = {
+      ...Object.fromEntries(fighters.map(([id, sex]) => [id, sex])),
+      [other.id]: 'male',
+    };
+    const baseline = toEncounterBattlePresentation(
+      { ...projection, units: [...roster.slice(0, 5), other, enemy!] },
+      undefined,
+      label,
+      ownIds.slice(0, 5),
+      sexes,
+      founderId,
+    );
+    const equipped = roster.map((unit) => ({ ...unit, weaponId })).reverse();
+    const started = {
+      ...projection,
+      encounterId: '9e0b0cb1-e4cb-42c3-9bba-2f10e0f2d880',
+      actorUnitId: founderId,
+      units: [...equipped, other, enemy!],
+    };
+    const acting = toEncounterBattlePresentation(
+      started,
+      {
+        version: 1,
+        encounterId: started.encounterId,
+        revision: started.revision,
+        controllableUnitIds: ownIds,
+      },
+      label,
+      [...ownIds].reverse(),
+      sexes,
+      founderId,
+    );
+    expect(acting.controlledUnitIds).toEqual(ownIds);
+    const waiting = toEncounterBattlePresentation(
+      { ...started, revision: started.revision + 1, actorUnitId: other.id },
+      undefined,
+      label,
+      ownIds,
+      sexes,
+      founderId,
+    );
+    expect(waiting.controlledUnitIds).toEqual([]);
+    const reloaded = toEncounterBattlePresentation(
+      structuredClone(started),
+      undefined,
+      label,
+      [...ownIds].sort(),
+      { ...sexes },
+      founderId,
+    );
+
+    const afterDeparture = toEncounterBattlePresentation(
+      {
+        ...projection,
+        units: started.units.filter(({ id }) => id !== founderId),
+      },
+      undefined,
+      label,
+      ownIds.filter((id) => id !== founderId),
+      sexes,
+      founderId,
+    );
+
+    expect(acting.units.find(({ id }) => id === other.id)).not.toHaveProperty('fighterSkin');
+    expect(acting.units.find(({ id }) => id === enemy!.id)).not.toHaveProperty('fighterSkin');
+    for (const [id, , skin] of fighters) {
+      const before = baseline.units.find((unit) => unit.id === id);
+      const after = acting.units.find((unit) => unit.id === id)!;
+      const reentered = reloaded.units.find((unit) => unit.id === id)!;
+      const portrait = portraitForUnit(after);
+      const stance = spriteForUnit(after);
+      expect(portrait.id).toBe(skin);
+      expect(stance.id).toBe(skin);
+      expect(stance.url).toBeTruthy();
+      if (weaponId !== loadoutFighters[skin].weapon) {
+        expect(stance.url).toContain(`${skin}-${weaponId}-ready.webp`);
+      }
+      if (before) {
+        expect(portraitForUnit(before)).toEqual(portrait);
+        if (weaponId !== before.weaponId) expect(spriteForUnit(before).url).not.toBe(stance.url);
+      }
+      const waitingUnit = waiting.units.find((unit) => unit.id === id)!;
+      expect(portraitForUnit(waitingUnit)).toEqual(portrait);
+      expect(spriteForUnit(waitingUnit)).toEqual(stance);
+      if (id !== founderId) {
+        const survivor = afterDeparture.units.find((unit) => unit.id === id)!;
+        expect(portraitForUnit(survivor)).toEqual(portrait);
+        expect(spriteForUnit(survivor)).toEqual(stance);
+      }
+      expect(portraitForUnit(reentered)).toEqual(portrait);
+      expect(spriteForUnit(reentered)).toEqual(stance);
+    }
+  },
+);
+
+it('uses the female founder portrait and handles absent older founder and sex data', () => {
+  const own = projection.units[0]!;
+  const ids = [own.id];
+  const sexes = { [own.id]: 'female' };
+  const founder = toEncounterBattlePresentation(projection, undefined, label, ids, sexes, own.id);
+  expect(portraitForUnit(founder.units[0]!).id).toBe('W01F');
+  const legacy = toEncounterBattlePresentation(projection, undefined, label, ids, sexes);
+  expect(spriteForUnit(legacy.units[0]!).url).toMatch(/W(?:04F|05F|08)-fists-ready\.webp$/);
+  const unknown = toEncounterBattlePresentation(projection, undefined, label, ids, {}, own.id);
+  expect(unknown.units[0]).not.toHaveProperty('fighterSkin');
+});
+
+it('keeps the green coat across weapon changes and does not assign it to an unowned fighter', () => {
+  const own = projection.units[0]!;
+  const foreignId = 'other-company.fighter';
+  const unknownId = 'unknown.fighter';
+  const appearances = { [own.id]: 'W13', [foreignId]: 'W13', [unknownId]: 'W13' } as const;
+  for (const weaponId of loadoutArt.loadoutWeapons) {
+    const battlefield = {
+      ...projection,
+      units: [
+        { ...own, weaponId },
+        { ...own, id: foreignId, weaponId },
+        { id: unknownId, sideId: own.sideId, q: 1, r: 0, health: 9, status: 'active' as const },
+      ],
+    };
+    const { units } = toEncounterBattlePresentation(
+      battlefield,
+      undefined,
+      label,
+      [own.id, unknownId],
+      {},
+      undefined,
+      appearances,
+    );
+    expect(portraitForUnit(units[0]!).id).toBe('W13');
+    expect(spriteForUnit(units[0]!).url).toMatch(new RegExp(`W13-${weaponId}-ready\\.webp$`));
+    expect(units[1]).not.toHaveProperty('fighterSkin');
+    expect(units[2]).not.toHaveProperty('fighterSkin');
+  }
 });

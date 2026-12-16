@@ -594,15 +594,6 @@
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 8px;
 }
-.battle-action-dock:has(.battle-inspected-unit) {
-  grid-template-columns: 220px minmax(0, 1fr) 220px;
-}
-.battle-view:has(.battle-log[open]) .battle-action-dock {
-  grid-template-columns: 220px minmax(0, 1fr) 220px;
-}
-.battle-view:has(.battle-log[open]) .battle-inspected-unit {
-  display: none;
-}
 .battle-log-content {
   width: 220px;
 }

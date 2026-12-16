@@ -155,6 +155,110 @@ async function flushConnectionTasks(): Promise<void> {
 }
 
 describe('authenticated encounter re-entry', () => {
+  it('requests the newer revision after an earlier in-flight grant rejects', async () => {
+    let rejectGrant!: (reason: Error) => void;
+    const pending = new Promise<unknown>((_resolve, reject) => {
+      rejectGrant = reject;
+    });
+    const grant = {
+      version: 1,
+      encounterId: 'encounter-a',
+      revision: 2,
+      controllableUnitIds: ['unit-a'],
+    };
+    const { room, onStateChange } = makeRoom(
+      vi.fn().mockReturnValueOnce(pending).mockResolvedValue(grant),
+    );
+    const observed = observer();
+    const connection = await connectEncounter({
+      scope: { accountId: 'account-a', companyId: 'company-a' },
+      signal: new AbortController().signal,
+      observer: observed,
+      fetcher: encounterFetcher(),
+      createClient: () => ({
+        reconnect: async () => room,
+        consumeSeatReservation: async () => room,
+      }),
+    });
+    (room.state as { revision: number }).revision = 2;
+    onStateChange.emit();
+    rejectGrant(new Error('request timed out'));
+    await flushConnectionTasks();
+    expect(observed.onControlGrant).toHaveBeenLastCalledWith(grant);
+    connection.close();
+  });
+
+  it('accepts a grant for the current projection when the revision advances during its request', async () => {
+    let resolveGrant!: (value: unknown) => void;
+    const pending = new Promise<unknown>((resolve) => {
+      resolveGrant = resolve;
+    });
+    const { room, onStateChange } = makeRoom(
+      vi
+        .fn()
+        .mockReturnValueOnce(pending)
+        .mockReturnValue(new Promise(() => {})),
+    );
+    const observed = observer();
+    const connection = await connectEncounter({
+      scope: { accountId: 'account-a', companyId: 'company-a' },
+      signal: new AbortController().signal,
+      observer: observed,
+      fetcher: encounterFetcher(),
+      createClient: () => ({
+        reconnect: async () => room,
+        consumeSeatReservation: async () => room,
+      }),
+    });
+    (room.state as { revision: number }).revision = 2;
+    onStateChange.emit();
+    resolveGrant({
+      version: 1,
+      encounterId: 'encounter-a',
+      revision: 2,
+      controllableUnitIds: ['unit-a'],
+    });
+    await flushConnectionTasks();
+    expect(observed.onControlGrant).toHaveBeenLastCalledWith(
+      expect.objectContaining({ revision: 2, controllableUnitIds: ['unit-a'] }),
+    );
+    connection.close();
+  });
+
+  it('holds a future grant until the matching room projection arrives', async () => {
+    const grant = {
+      version: 1,
+      encounterId: 'encounter-a',
+      revision: 2,
+      controllableUnitIds: ['unit-a'],
+    };
+    const { room, onStateChange } = makeRoom(
+      vi
+        .fn()
+        .mockResolvedValueOnce(grant)
+        .mockReturnValue(new Promise(() => {})),
+    );
+    const observed = observer();
+    const connection = await connectEncounter({
+      scope: { accountId: 'account-a', companyId: 'company-a' },
+      signal: new AbortController().signal,
+      observer: observed,
+      fetcher: encounterFetcher(),
+      createClient: () => ({
+        reconnect: async () => room,
+        consumeSeatReservation: async () => room,
+      }),
+    });
+    await flushConnectionTasks();
+    expect(observed.onControlGrant).not.toHaveBeenCalledWith(grant);
+    (room.state as { revision: number }).revision = 2;
+    onStateChange.emit();
+    await flushConnectionTasks();
+    expect(observed.onControlGrant).toHaveBeenLastCalledWith(grant);
+    expect(room.request).toHaveBeenCalledTimes(1);
+    connection.close();
+  });
+
   it('shows no active encounter without opening a room', async () => {
     const clientFactory = vi.fn();
     const observed = observer();
@@ -239,6 +343,66 @@ describe('authenticated encounter re-entry', () => {
     expect(observed.statuses.at(-1)).toBe('lost-access');
     expect(observed.errors).toContain('Доступ к активному бою больше не подтверждается.');
     expect(clientFactory).not.toHaveBeenCalled();
+    connection.close();
+  });
+
+  it('shows a terminal projection without renewing the control grant', async () => {
+    const observed = { ...observer(), onCommandSender: vi.fn() };
+    const { room, onStateChange } = makeRoom();
+    const connection = await connectEncounter({
+      scope: { accountId: 'account-a', companyId: 'company-a' },
+      signal: new AbortController().signal,
+      observer: observed,
+      fetcher: encounterFetcher(),
+      createClient: () => ({
+        reconnect: async () => room,
+        consumeSeatReservation: async () => room,
+      }),
+    });
+    await flushConnectionTasks();
+    expect(observed.onCommandSender).toHaveBeenLastCalledWith(expect.any(Function));
+    const requests = vi.mocked(room.request).mock.calls.length;
+    Object.assign(room.state as object, { revision: 2, status: 'resolved' });
+    onStateChange.emit();
+    await flushConnectionTasks();
+    expect(observed.onProjection).toHaveBeenLastCalledWith(
+      expect.objectContaining({ revision: 2, status: 'resolved' }),
+    );
+    expect(observed.onControlGrant).toHaveBeenLastCalledWith(undefined);
+    expect(observed.onCommandSender).toHaveBeenLastCalledWith(undefined);
+    expect(room.request).toHaveBeenCalledTimes(requests);
+    expect(observed.errors).toEqual([]);
+    connection.close();
+  });
+
+  it('reads the outcome when the battle settles while opening a room', async () => {
+    const observed = observer();
+    const live = encounterFetcher();
+    let finished = false;
+    const connection = await connectEncounter({
+      scope: { accountId: 'account-a', companyId: 'company-a' },
+      signal: new AbortController().signal,
+      observer: observed,
+      fetcher: async (input) => {
+        const url = String(input);
+        if (url.endsWith('/room-ticket')) {
+          finished = true;
+          return new Response(null, { status: 404 });
+        }
+        if (finished && url.endsWith('/projection'))
+          return jsonResponse({ ...publicProjection, revision: 2, status: 'resolved' });
+        return live(input);
+      },
+      createClient: () => ({
+        reconnect: vi.fn(),
+        consumeSeatReservation: vi.fn(),
+      }),
+    });
+    expect(observed.onProjection).toHaveBeenLastCalledWith(
+      expect.objectContaining({ revision: 2, status: 'resolved' }),
+    );
+    expect(observed.statuses.at(-1)).toBe('connected');
+    expect(observed.errors).toEqual([]);
     connection.close();
   });
 
