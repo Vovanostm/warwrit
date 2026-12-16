@@ -7,7 +7,7 @@ rules supersede conflicting older plans, skills and checklists.
 
 - Use local [docs/](docs/README.md). Start with the [roadmap](docs/engineering/ROADMAP.md)
   and assigned task. Consult the [wiki](docs/wiki/index.md) for game rules and
-  `docs/architecture/` for ADRs. Use Empirical or Airtable only on explicit owner request.
+  `docs/architecture/` for ADRs.
 - The latest owner decision takes precedence, followed by approved local decisions
   and GDD, accepted ADRs, the active task, executable specifications, implementation
   and historical drafts. Read history only for specific gaps. Flag missing sources.
