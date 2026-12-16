@@ -35,8 +35,8 @@ rules supersede conflicting older plans, skills and checklists.
   for missing or stale results, docs, config and strings. Verify behavior in the
   owning source. Use `pnpm agent:status` for live integration and writer state.
   Verify live refs, reviews, CI and merge status on GitHub when relevant.
-- Load matching `.agents/skills/` on demand. Check the lockfile, installed
-  types and official docs before changing version-sensitive APIs.
+- Load `.agents/skills/` on demand. Verify version-sensitive APIs against
+  the lockfile, installed types and official docs.
 
 <a id="playable-game-priority--owner-decision-2026-11-07"></a>
 
@@ -70,8 +70,8 @@ issues to that page. Keep these details in one specification.
 
 ## Simple design
 
-Keep the functional modular monolith. Check existing rules and consumers before
-extending them. Add abstractions only for known variations with a named consumer.
+Keep the functional modular monolith. Reuse existing rules after checking their
+consumers. Add abstractions only for known variations with a named consumer.
 Verify runtime, config and asset references before removing code or content.
 See [domain guidance](.agents/skills/warwrit-domain/SKILL.md).
 
@@ -80,9 +80,9 @@ See [domain guidance](.agents/skills/warwrit-domain/SKILL.md).
 - Keep `game-core` pure, deterministic, serializable and free of runtime
   dependencies and I/O. Pass time and randomness explicitly. Preserve V1 replay.
 - `protocol` owns transport shapes. `server` authenticates and composes adapters.
-  PostgreSQL owns durable state. Realtime rooms project it. Web uses protocol
-  for workspace imports. Keep `testkit` test-only and package dependencies
-  acyclic through public `@warwrit/*` exports.
+  PostgreSQL owns durable state. Realtime rooms project it.
+- Use public `@warwrit/*` exports and keep dependencies acyclic. Within the
+  workspace, `web` imports only `@warwrit/protocol`. Keep `testkit` test-only.
 - Fail closed. Client IDs, revisions and receipts grant no authority. Commit
   state and receipts atomically. Reject without partial effects. Preserve exact
   money, unique ownership, command and source idempotency, and private knowledge.
@@ -153,20 +153,19 @@ See [visual critique](docs/engineering/VISUAL_CRITIQUE.md).
   and next action in the owning task. Close only demonstrated criteria. Separate
   source, runtime, visual and player evidence. Report failures, skipped checks
   (`NOT_RUN`) and missing measurements (`NOT_MEASURED`). Keep logs in `output/`.
-- Use owning tools for generated files and the lockfile. Before committing,
-  update affected docs and add a short dated Unreleased entry with branch,
+- Regenerate files with their owning tools. Before committing, update
+  affected docs and add a short dated Unreleased entry with branch,
   reason, paths, checks, limits and local, published or merged status.
   Review the diff and tracked links. Commit finished steps and verify the new
-  HEAD. The Git hook checks staged whitespace only.
+  HEAD.
 
-## Technology, language and skills
+## Toolchain and language
 
-- Keep pinned Node/pnpm, one lockfile, Fastify, PostgreSQL/Kysely/pg, Babylon.js
-  and bounded Colyseus adapters. For infrastructure or
-  framework changes read [ADR-0003](docs/architecture/0003-m0-m1-technology-baseline.md)
-  and the [technology handoff](docs/engineering/AI_TECHNOLOGY_HANDOFF.md).
-  New technology requires an accepted decision and measured need.
-- Target MacBook/Chrome and Yandex Cloud with 2 cores and 4 GB. Capacity is
-  unmeasured. Keep coding agents and load generators off the game VM.
+- Use [pinned Node.js](.node-version) and [pnpm](package.json).
+  Let pnpm manage the single lockfile.
+- For infrastructure or framework changes, follow the
+  [technology guide](docs/engineering/AI_TECHNOLOGY_HANDOFF.md) and its ADRs.
+- Target Chrome on MacBook and a 2-core, 4 GB Yandex Cloud VM.
+  Keep coding agents and load generators off the game VM.
 - Write developer prompts, skills and handoffs in English and owner reports
   in Russian. Preserve canonical quotes, identifiers, fixtures and game language.

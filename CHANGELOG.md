@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Consolidated stack guidance from
+  AGENTS.md into the [technology guide](docs/engineering/AI_TECHNOLOGY_HANDOFF.md).
+  Verified Colyseus wiring, toolchain, links and formatting. Game tests and CI NOT_RUN.
+
 - 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Shortened [AGENTS.md](AGENTS.md#authority-and-scope)
   to focus on local docs and the pinned toolchain. Links and formatting checked. Game tests and CI NOT_RUN.
 
