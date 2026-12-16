@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Recorded the [first payment](docs/engineering/WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026)
+  on `5cb8031a` in [stage 2](docs/work-packages/BETA-READINESS.md#2-prove-a-reason-to-return)
+  and updated the [handoff](docs/engineering/NEXT_SESSION_HANDOFF.md). Chrome,
+  PostgreSQL, exact retries and restart passed. Second payment NOT_RUN.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed readiness and the
   migration smoke through 0032 in `apps/server/src/db` and `scripts/`. In
   `apps/web/src`, disabled equipment changes in transit and kept confirmed

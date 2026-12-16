@@ -1,6 +1,6 @@
 # Warwrit beta implementation handoff
 
-**16 December 2026 · Local planning branch · Start with task 1.1.**
+**17 December 2026 · Local implementation branch · Continue stage 2.**
 The [roadmap](ROADMAP.md) leads to the [plan and definitions of done](../work-packages/BETA-READINESS.md).
 Use that checklist for live status. Use [acceptance traces](BETA-TRACES.md)
 for retests and the [player review](PLAYER_REVIEW_2026-12-16.md) for prior evidence.
@@ -10,56 +10,36 @@ for retests and the [player review](PLAYER_REVIEW_2026-12-16.md) for prior evide
 Copy this request into the implementation session when ready. It scopes the
 Sol 6.2 selection to this assignment. The file itself grants no permission.
 
-> Work through stage 1 of docs/work-packages/BETA-READINESS.md locally.
+> Continue stage 2 of docs/work-packages/BETA-READINESS.md locally.
 > Follow docs/engineering/NEXT_SESSION_HANDOFF.md. Use gpt-6.2-sol subagents
 > for independent work on this assignment, overriding the usual Luna setting.
-> Start at 1.1. Reuse verified comparisons. Record the integration decision
-> and run the first hunt on the assembled build if available. Preserve saves and
+> Start at 2.3 with Соколы and the latest WLC-08 beta hunt evidence.
+> Keep the same company through two payments. Preserve saves and
 > cleanup. Keep GitHub writes, merges, deployment, automation and tester
 > contact outside this request. Return the result, proof and next open task.
 
-## First implementation session
+## Current checkout
 
-The handoff was prepared on `codex/beta-readiness-plan` after `2e5e57aa`.
-Check the actual revision before assigning paths. Keep unrelated work intact.
-The local reference points are main `7fe4f808`, painted candidate `ecd85e7b`
-and quest comparison `ea14f388`. Recompute if any ref has moved.
+On `codex/beta-readiness-plan` the local assembly is `7d3c102d`. The readiness
+and equipment corrections are in `5cb8031a`. Check the current branch, HEAD,
+tree and dirty state before editing. [Stage 1](../work-packages/BETA-READINESS.md#local-assembly--17-december)
+records the source decisions. Reuse those findings unless an input changes.
+Do not reapply the candidate. A direct replacement from its tree brings back
+91 retired files and removes the beta plan.
 
-```sh
-git status --short --branch
-git rev-parse --show-toplevel HEAD 'HEAD^{tree}' main \
-  codex/painted-release-candidate-20261130 \
-  codex/playable-campaign-integration-20261130 \
-  codex/m1-quest-reconciliation-20261130
-git worktree list
-git merge-base --all main codex/painted-release-candidate-20261130
-git merge-base --all HEAD codex/painted-release-candidate-20261130
-```
+Read [the hunt record](WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026).
+Keep each Compose project and its volume isolated. A clean checkout's
+`pnpm local:play` creates a separate world. The primary checkout has a custom
+`.env`. Preserve it. Use [local setup](LOCAL_DEVELOPMENT.md) with separate
+ports for any additional world.
 
-Both comparisons returned `0890cb63` here. Inspect the three deltas in
-[stage 1](../work-packages/BETA-READINESS.md#1-assemble-one-candidate).
-The candidate tip alone contains only the latest evidence change. A direct
-tree replacement would undo December cleanup and remove the beta documents.
-
-1. **Parent** owns integration, shared files, worktree allocation, service
-   ports, databases, combined checks and local commits. Recheck writer state
-   with `pnpm agent:status` when starting integration. Prepare the decision on
-   shared files while the two readers work. Give each reader the checkout,
-   verified revisions and a read-only assignment. Neither needs a running game.
-2. **Sol reader, medium** checks which of the 91 retired paths the candidate
-   still references. Distinguish runtime, packer, editor, test and historical
-   references. Return the exact consumer and proposed disposition for each
-   hit. The #452 evidence comparison is already recorded in stage 1.
-3. **Sol reader, high** compares #450 and #455 against the
-   [selected twenty](../work-packages/M1-QUESTS.md#selected-twenty--owner-decision-2026-11-13).
-   For each discrepancy show quest ID, reachable entry, state owner, public
-   result, saved consequence and a direct test. Account for all 20 IDs and
-   the four dilemmas. Distinguish missing behavior from missing evidence.
-4. **Parent** records each discrepancy in stage 1 with the source revisions,
-   keep/port/defer decision, reason, affected consumer and verification result.
-   Check migration order, replay compatibility and assets before choosing the build.
-   An isolated candidate launch can proceed while integration is unresolved.
-   A candidate-only pass leaves integrated acceptance open.
+The paid save lives in local Compose project `warwrit-beta-7d3c102d-c`.
+All three projects were stopped with volumes retained. From the original
+checkout, check ports 58440–58444 and the launcher settings, then run
+`bash output/beta/7d3c102d/play3.sh` (local only). Use ordinary Dex, fixture
+account one. Verify Соколы at Березняк, 840 crowns and «Волчья тропа»
+complete before proceeding. Account one in another project is another save.
+Keep the original volumes and the primary checkout's `.env` intact.
 
 ## Sol 6.2 assignments
 
@@ -106,11 +86,10 @@ write set, resources and stopping condition. Reissue those details on follow-up.
 
 ## Integration owner's readback
 
-After the first assembled launch, play tasks 2.1–2.2 through ordinary sign-in,
-equipment, «Волчья тропа», one owned order, proof, payment and reload. Compare
-the credited amount with the accepted terms. Capture motion and the public log.
-Then use [the continuous journey](BETA-TRACES.md#one-company-two-payments) for
-recovery and the scout. Stop a failed run at the first unexplained transition,
+Use [the continuous journey](BETA-TRACES.md#one-company-two-payments) for
+recovery, wages and «Пропавший разведчик». The paid company had no treatable
+wound. Record that refusal and use a separate eligible company for treatment
+if needed. Stop a failed run at the first unexplained transition,
 preserve the save and assign the smallest fix. Keep the two original builds'
 scores separate from this result.
 

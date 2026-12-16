@@ -425,6 +425,32 @@ Files below are local under `output/beta/7d3c102d/hunt/`.
   for Defense during the opening turns. SQL showed 15 timeout orders and
   zero player orders, defeat at revision 57 and zero proof. Exclude this
   run from manual combat and balance judgments.
+- **Соколы**, executable `5cb8031a` (tree `2e29e5f6`). The earlier folder name
+  identifies the assembly. From ordinary login, Лада hired Rell and Mora,
+  equipped all nine items at Северный Двор, bought ten rations (800 → 760)
+  and travelled to Березняк. The initial estimate was 445 seconds. Accepted
+  «Волчья тропа» for 80, joined on the square and submitted Mora's Defense
+  at revision 7. Single-action autoplay followed. SQL recorded 22 account
+  orders including Defense. At revision 40, round four, all three returned
+  alive and three wolves were dead. The public log showed 53 events.
+  See `c-ready`, `c-terms`, `c-hunt.mp4` (21 seconds), `c-result` and `c-log`.
+- One proof was on the ground, then held, then redeemed at Тихон's house.
+  The treasury went 760 → 840 and the issuer 160 → 80. The card showed a
+  completed job. After reload, sent the same authenticated PRESENT body twice
+  as a transport check. Both retries returned 200. The first raw JSON string
+  comparison differed (the stored JSONB response uses a different field order).
+  The two replay responses matched on all five fields, including command,
+  receipt and public revision 4. SQL still linked exactly one redemption to
+  one matching receipt. After a server restart the existing session restored
+  840 crowns and a paid card without another handover action. See `c-pelt`,
+  `c-paid-card`, `c-retry-fields.json`, `paid-sql.txt` and `retry-sql.txt`.
+- A direct order toward unexplored Тихая Гать was refused. The map retained
+  Березняк and suggested scouting a nearer known section (`c-unexplored`).
+  No treatable wound was available on the paid save. Continue with task 2.3.
+  These are scripted observations. New-player comprehension, the second
+  payment and the full facing matrix remain unverified. During travel,
+  expired tile requests returned 409 and subsequent tiles rendered. During
+  restarts the dev proxy briefly returned 500 before the API listened.
 
 ### Native hunt outcomes
 

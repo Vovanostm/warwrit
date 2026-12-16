@@ -14,8 +14,8 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Prove the two payments on one company. Preserve the
-loss worlds and keep natural time separate from historical QA runs.
+**Next deliverable.** Continue task 2.3 on Соколы after the first payment.
+Preserve the two loss worlds and keep natural time separate from historical QA runs.
 
 [30 acceptance traces](../engineering/BETA-TRACES.md) connect each review
 finding to its retest, evidence and numbered work here. Caravan escorts
@@ -237,15 +237,18 @@ and replay change, including the decision to keep, replace or defer each gap.
 [Player review · 16 December](../engineering/PLAYER_REVIEW_2026-12-16.md)
 records two local builds, four companies and 30 proposed acceptance checks.
 Both hunts paid. The candidate also retained a rescue and a spared pack.
-The [17 December run](../engineering/WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026)
-proved a loss and succession through restart. Repeat the paid route with a
-new player. Separate saves and accelerated legs leave this stage open.
+The [17 December runs](../engineering/WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026)
+proved a loss and succession, then a separate first payment with exact
+request retries and restart. The 2.1 checks span three companies. The
+incomplete kit was on Стражи Ивы, the travel refusal on Белая Ива and the
+paid route and fog refusal on Соколы. The second payment and unaided
+human comprehension remain open.
 
-- [ ] **2.1 First departure.** From ordinary login, name a company, identify
+- [x] **2.1 First departure.** From ordinary login, name a company, identify
       companions, equip them, buy provisions and find «Волчья тропа» in
       Березняк. Try an incomplete loadout and an unexplored destination.
       The player can tell how to prepare, scout and resume.
-- [ ] **2.2 First settlement.** Travel, renew readiness if needed, join, give an
+- [x] **2.2 First settlement.** Travel, renew readiness if needed, join, give an
       owned order and finish the hunt. Pick up the proof, visit the issuer and
       compare purse, inventory and journal before and after payment. Reload and
       retry the original request. One proof changes hands and the agreed amount
