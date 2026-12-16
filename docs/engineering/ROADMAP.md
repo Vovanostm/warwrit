@@ -1,3 +1,4 @@
+- [ ] [Closed beta readiness — integration, architecture, cleanup, player checks and pilot](../work-packages/BETA-READINESS.md)
 - [x] [WP-00: repository foundation](../work-packages/WP-00.md)
 - [x] [WP-01: deterministic combat kernel](../work-packages/WP-01.md)
 - [ ] [Full persistent M1 alpha](../wiki/m1-spec.md)
@@ -7,6 +8,7 @@
   - [ ] [World travel and routes](../work-packages/M1-WORLD-TRAVEL.md)
   - [x] [Ten-day provisioning and supply purchases — PR144](../work-packages/M1-SUPPLIES.md)
   - [ ] [Living places](../work-packages/M1-LIVING-PLACES.md)
+  - [ ] [Twenty quests and four moral choices](../work-packages/M1-QUESTS.md)
   - [ ] [Story missions](../work-packages/M1-STORY-MISSIONS.md)
   - [ ] [Characters and animation](../work-packages/M1-CHARACTERS-3D.md)
   - [ ] [Full player journey, launch and acceptance](WLC_08_ACCEPTANCE.md)

@@ -87,8 +87,9 @@ available parent/child effort. Keep missing measurements explicit and reuse logs
 
 When external writes are authorized, write/read back the issue or PR. Close
 only issues whose individual criteria passed; related issue links do not prove
-acceptance. Size is advisory; semantic review must assess cohesion and rollback. Update the canonical Airtable checkpoint and an Empirical
-`Warwrit` event at a milestone or when the owner asks, not for every slice.
+acceptance. Size is advisory; semantic review must assess cohesion and rollback.
+Record milestones in the owning local document under the
+[source policy](../../../AGENTS.md#authority-and-scope).
 Preserve older dated evidence as history. Do not announce a milestone or M1
 complete because one slice passed.
 

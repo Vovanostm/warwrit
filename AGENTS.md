@@ -2,10 +2,11 @@
 
 <!-- N01 preserves the owner amendments supplied on 2026-11-08. -->
 
-## Current navigation and delivery amendment — 2026-11-08
+## Current navigation and delivery amendment — 2026-12-16
 
 These owner decisions supersede older conflicting instructions below and in skills:
-ROADMAP is the project-state entry; read only the requested task and active contract.
+Use local [docs/](docs/README.md) for project context, game rules and milestones.
+Start at the [roadmap](docs/engineering/ROADMAP.md) and follow the assigned task.
 CURRENT_PLAN and its history are not startup reads or update targets. Read at most
 50 recent CHANGELOG lines; search older entries with bounded regexps. Keep task
 details in the owning task, the roadmap as checkbox links, and changelog entries
@@ -94,14 +95,18 @@ record actual effects, deviations and remaining work in that same specification.
 
 ## Authority and scope
 
-- Follow latest owner decision > canonical Airtable decisions/GDD > accepted ADRs >
+- Follow latest owner decision > approved decisions and GDD in `docs/` > accepted ADRs >
   active contract > executable specifications > implementation > historical drafts.
 - Start with the current assignment, [roadmap](docs/engineering/ROADMAP.md)
   and the linked task contract. Load history/research for a named unresolved question.
   GitHub proves live refs, reviews, CI and merge state. Owning source proves behavior.
-- For game-rule/milestone decisions read full Notes and dated Purpose amendments in
-  Airtable base `apph3bj1NyVrfJeLM` and applicable `Warwrit` Empirical sources.
-  A scoped issue may cite that contract. Preserve the source-archive limitation.
+- Use the [wiki index](docs/wiki/index.md) for product rules, `docs/architecture/`
+  for ADRs and the owning task for dated decisions, evidence and open questions.
+  Keep new decisions and results in the owning local document. Consult or update
+  Empirical or Airtable only when the owner explicitly requests that service.
+  This overrides older skill and task instructions. If local sources leave a
+  product decision unresolved, flag that specific gap and continue independent
+  work. Preserve the source-archive limitation.
 
 ### Permission policy — current as of 2026-10-25
 

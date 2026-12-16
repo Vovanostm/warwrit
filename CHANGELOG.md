@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Added the [closed beta checklist](docs/work-packages/BETA-READINESS.md)
+  to the roadmap. [AGENTS.md](AGENTS.md#authority-and-scope) and the context and delivery
+  skills now use local docs. Architecture passed on main and failed on the painted
+  candidate. Game checks and CI NOT_RUN.
+
 - 2026-12-01 — Removed: superseded art studies, renderer capture archives and the historical inventory export from the active checkout. [Cleanup record](docs/engineering/LEGACY_INVENTORY.md#local-project-cleanup--2026-12-01). LOCAL.
 
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
