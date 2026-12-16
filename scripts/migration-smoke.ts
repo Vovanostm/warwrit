@@ -17,6 +17,16 @@ const connectionString =
   process.env['DATABASE_URL'] ?? 'postgres://warwrit:warwrit@localhost:5432/warwrit';
 const client = new Client({ connectionString });
 
+const campaignMigrations = [
+  '0026_story_missions',
+  '0027_company_return_report',
+  '0028_equipment_market',
+  '0029_return_report_contract_outcomes',
+  '0030_herbalist_stock',
+  '0031_mill_descent_kits',
+  '0032_whose_wolves_quest_state',
+];
+
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
 async function downToFirstHunt(): Promise<void> {
   await downAfterRecruitPool();
@@ -39,6 +49,7 @@ async function downToFirstHunt(): Promise<void> {
 /** Remove only newer migrations before testing the retained older rollback guards. */
 async function downAfterRecruitPool(): Promise<void> {
   for (const name of [
+    ...campaignMigrations.toReversed(),
     '0025_qa_world_clock',
     '0024_playground_campaign_time',
     '0023_map_editor',
@@ -84,6 +95,7 @@ try {
     '0023_map_editor',
     '0024_playground_campaign_time',
     '0025_qa_world_clock',
+    ...campaignMigrations,
   ]);
 
   const firstUp = await runMigrations(client, 'up');
@@ -113,6 +125,7 @@ try {
     '0023_map_editor',
     '0024_playground_campaign_time',
     '0025_qa_world_clock',
+    ...campaignMigrations,
   ]);
 
   await downAfterRecruitPool();
@@ -178,6 +191,7 @@ try {
     '0023_map_editor',
     '0024_playground_campaign_time',
     '0025_qa_world_clock',
+    ...campaignMigrations,
   ]);
   assert.deepEqual((await runMigrations(client, 'up')).applied, []);
 
@@ -285,6 +299,7 @@ try {
     '0023_map_editor',
     '0024_playground_campaign_time',
     '0025_qa_world_clock',
+    ...campaignMigrations,
   ]);
 
   const company = createCompanyStorageFixture();
@@ -613,6 +628,7 @@ try {
     '0023_map_editor',
     '0024_playground_campaign_time',
     '0025_qa_world_clock',
+    ...campaignMigrations,
   ]);
   const preservedLegacyEncounter = await client.query<{
     readonly status: string;

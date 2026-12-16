@@ -41,6 +41,7 @@ export function useCompanyAction(
   scope: CompanyRosterScope | undefined,
   refresh: (scope: CompanyRosterScope) => Promise<unknown>,
   onUnauthorized: () => void,
+  onEquipMessage: (message: string | undefined) => void,
 ) {
   const [pending, setPending] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,6 +56,7 @@ export function useCompanyAction(
     sending.current = false;
     setBusy(false);
     setMessage(undefined);
+    onEquipMessage(undefined);
     setPending(false);
     if (!scope) return;
     try {
@@ -69,7 +71,7 @@ export function useCompanyAction(
       setPending(true);
       setMessage(storageMessage);
     }
-  }, [scope?.accountId, scope?.companyId]);
+  }, [scope?.accountId, scope?.companyId, onEquipMessage]);
 
   async function execute(request?: Action) {
     const owner = scope;
@@ -124,14 +126,25 @@ export function useCompanyAction(
       );
       if (!clearCompanyRosterAttempt(storage, attempt)) throw new Error('command not cleared');
       setPending(remaining);
-      setMessage(
-        result === 'ACCEPTED'
-          ? 'Приказ подтверждён.'
-          : rejectionCode === 'STALE_REVISION' &&
-              (completedType === 'AcceptSafeService' || completedType === 'AmendSafeService')
-            ? 'Предложение Гордея изменилось. Проверьте обновлённые сведения о службе и попробуйте снова.'
-            : 'Сервер отклонил приказ. Проверьте сведения отряда; затем можно отдать новый приказ.',
-      );
+      if (completedType === 'EquipItem') {
+        setMessage(remaining ? unknownMessage : undefined);
+        onEquipMessage(
+          result === 'ACCEPTED'
+            ? undefined
+            : rejectionCode === 'STALE_REVISION'
+              ? 'Сведения об отряде изменились. Проверьте снаряжение и выберите вещь заново.'
+              : 'Снаряжение не изменилось. Проверьте состояние бойца и попробуйте снова.',
+        );
+      } else {
+        setMessage(
+          result === 'ACCEPTED'
+            ? 'Приказ подтверждён.'
+            : rejectionCode === 'STALE_REVISION' &&
+                (completedType === 'AcceptSafeService' || completedType === 'AmendSafeService')
+              ? 'Предложение Гордея изменилось. Проверьте обновлённые сведения о службе и попробуйте снова.'
+              : 'Сервер отклонил приказ. Проверьте сведения отряда; затем можно отдать новый приказ.',
+        );
+      }
       try {
         await refresh(owner);
       } catch {

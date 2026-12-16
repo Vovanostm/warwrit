@@ -798,6 +798,7 @@ export function GameShell(props: {
                 if (party) visitIssuer(party.location, supplyBuilding);
               }}
               equipBusy={props.equipBusy}
+              travelling={travelling}
               companyActionPending={props.companyActionPending}
               {...(props.companyActionMessage === undefined
                 ? {}

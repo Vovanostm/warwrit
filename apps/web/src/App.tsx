@@ -1527,6 +1527,7 @@ export function App() {
       await refreshWorldParty(scope);
     },
     () => void restoreJourney(),
+    setEquipMessage,
   );
 
   const settleJoinAttempt = useCallback(

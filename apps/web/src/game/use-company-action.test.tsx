@@ -28,8 +28,9 @@ const request = {
 let root: Root | undefined;
 let controls: ReturnType<typeof useCompanyAction>;
 const refresh = vi.fn(async () => {});
+const onEquipMessage = vi.fn();
 function Harness(props: { owner?: typeof scope }) {
-  controls = useCompanyAction('/api', props.owner, refresh, () => {});
+  controls = useCompanyAction('/api', props.owner, refresh, () => {}, onEquipMessage);
   return null;
 }
 async function mount(owner = scope) {
@@ -49,6 +50,37 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   refresh.mockClear();
+  onEquipMessage.mockClear();
+});
+
+it('keeps a refused equip in the roster until a fresh equip succeeds', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          commandId: request.commandId,
+          ok: false,
+          publicRevision: '9',
+          code: 'STALE_REVISION',
+        }),
+        { status: 409 },
+      ),
+    )
+    .mockResolvedValueOnce(accepted('equip-two'));
+  vi.stubGlobal('fetch', fetcher);
+  await mount();
+  await act(async () => controls.send(request));
+  expect(controls.pending).toBe(false);
+  expect(controls.message).toBeUndefined();
+  expect(onEquipMessage).toHaveBeenLastCalledWith(expect.stringContaining('выберите вещь заново'));
+  expect(sessionStorage.getItem(companyRosterAttemptKey(scope, 'EquipItem'))).toBeNull();
+  await act(async () =>
+    controls.send({ ...request, commandId: 'equip-two', expectedPublicRevision: '9' }),
+  );
+  expect(controls.message).toBeUndefined();
+  expect(onEquipMessage).toHaveBeenLastCalledWith(undefined);
+  expect(refresh).toHaveBeenCalledTimes(2);
 });
 
 it.each(['EquipItem', 'BeginFieldCamp', 'EndFieldCamp'] as const)(

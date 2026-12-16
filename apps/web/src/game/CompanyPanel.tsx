@@ -38,6 +38,7 @@ export function CompanyPanel(props: {
   readonly canBuySupplies: boolean;
   readonly onBuySupplies: () => void;
   readonly equipBusy: boolean;
+  readonly travelling?: boolean;
   readonly equipMessage?: string;
   readonly onEquip: (characterId: string, item: HeldItem) => void;
   readonly onJoinFieldParty: (characterId: string) => void;
@@ -135,6 +136,11 @@ export function CompanyPanel(props: {
           <p className="state-note">Для покупки остановитесь в поселении и зайдите на базар.</p>
         )}
       </div>
+      {props.travelling && (
+        <p className="state-note">
+          Чтобы сменить снаряжение, остановите отряд или дождитесь прибытия.
+        </p>
+      )}
       <ul className="people">
         {company.characters.map((character) => {
           const body = holdings?.people.find(
@@ -206,7 +212,7 @@ export function CompanyPanel(props: {
                         <button
                           type="button"
                           className="gear-action"
-                          disabled={props.equipBusy}
+                          disabled={props.equipBusy || props.travelling}
                           onClick={() => props.onEquip(character.characterId, item)}
                         >
                           {item.slot === 'HEAD' || item.slot === 'BODY' ? 'надеть' : 'взять'}

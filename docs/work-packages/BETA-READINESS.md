@@ -1,6 +1,6 @@
 # Warwrit closed beta readiness
 
-**2026-12-16 · Two builds reviewed · Stage 1 open · Invitations on hold**
+**2026-12-17 · Local campaign assembled · Stage 2 in progress · Invitations on hold**
 
 [Next session handoff](../engineering/NEXT_SESSION_HANDOFF.md) includes the
 implementation prompt, Sol 6.2 assignments and recommended reasoning effort.
@@ -14,9 +14,8 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Launch the assembled build and retest sign-in → company →
-first payment before removing anything. Preserve motion, the combat log,
-quest outcomes and migrations.
+**Next deliverable.** Prove the two payments on one company. Preserve the
+loss worlds and keep natural time separate from historical QA runs.
 
 [30 acceptance traces](../engineering/BETA-TRACES.md) connect each review
 finding to its retest, evidence and numbered work here. Caravan escorts
@@ -128,7 +127,87 @@ changelog histories, the pinned battlefield links and all 91 deletions.
 Application, package, script and lockfile contents match `ecd85e7b` at assembly.
 The installed catalogue validated all 138 entries. The separate #450 branch
 has identical migration files. Keep the candidate's V6 projection and log.
-Check the stale migration smoke expectations through 0032 before rehearsal.
+The original smoke check stopped at 0025. Assert the exact new ledger in both directions.
+When the server enables campaign storage, a missing report outcome, kit balance
+or hunt quest column must make `/health/ready` return 503. Otherwise players
+can enter a world unable to load reports, trade or resume a quest. Extend the
+existing zero-row probes in `apps/server/src/db/database.ts`. On isolated SQL,
+simulate incomplete storage and verify liveness, refusal and recovery without
+changing a save, writing a migration or revealing database details.
+
+### What carries over
+
+The Sol quest comparison found the same 14 ordinary, five hunt and one story
+IDs at `ea14f388` and `ecd85e7b`. Keep the latter implementations. The table
+records source decisions, not 20 new playthroughs. IDs omit `ci.m1.` and `.01`
+except for the story. Use the [selected twenty](M1-QUESTS.md#selected-twenty--owner-decision-2026-11-13)
+for the approved order.
+
+| Quest                     | What to keep and verify on return                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| raider-standard           | Redeem the source-bound standard for 100. Redemption unlocks the cellar offer.                                                                   |
+| wolf-trail                | Renew readiness, recover the leader's pelt and pay 80 once.                                                                                      |
+| road-tracks               | Require the bank observation for the 40-crown report.                                                                                            |
+| missing-herbs             | Keep the daylight inspection, 40 and the well prerequisite.                                                                                      |
+| cellar-rescue             | Preserve living Демьян, surrender eligibility, custody and delivery for 80.                                                                      |
+| lost-scout                | Deliver Ивашка to Гордей for 80 after reload.                                                                                                    |
+| mill-worker               | Preserve both clues, living Сенька, cleared custody and the 80-crown story prerequisite.                                                         |
+| mill-beast                | Require lawful night entry and unique claw redemption for 90.                                                                                    |
+| sm.m1.cache-disclosure.01 | Restore [E01 funding and E02 history](M1-STORY-MISSIONS.md#d1--proven-payment). Keep the later E03 and public visitor dialogue.                  |
+| whose-wolves              | Present for 80 and a raid after 7,000 ticks, or spare for a private guide and refusal. Keep report-first delivery.                               |
+| empty-watch-record        | Hand over for 65 and camp removal or destroy evidence for no pay and a later private ford marker.                                                |
+| stretcher-and-sword       | Keep both 90-crown rescues, extra carrying cost and the distinct Лука recruitment or observed death.                                             |
+| foul-well                 | Preserve the truthful unpaid care surcharge versus 120 and later public exile.                                                                   |
+| dragged-sack              | Keep both outdoor flour choices, retained cargo and the 25-crown return.                                                                         |
+| not-one-pack              | Require the second pack's own pelt for 60.                                                                                                       |
+| tracks-over-tracks        | Keep both frozen variants and truthful empty report versus 40.                                                                                   |
+| light-sack                | Preserve both clue paths to the 25-crown report.                                                                                                 |
+| two-receipts              | Keep the restored elder, market and watchhouse visits. Both disclosures pay 60.                                                                  |
+| man-by-road               | Keep both carrying choices, 25 on delivery or unpaid outdoor handover after exile.                                                               |
+| voice-under-boards        | Keep the 120-crown rescue. V2 quiet release consumes the owned kit after raider clearance. Dangerous and retained V1 routes need the beast dead. |
+
+Preserve the November evidence at `ea14f388` in
+`docs/work-packages/m1-next/05-contracts.md` (C07–C09, living mill delivery
+revision 5 and unchanged retry) and `docs/work-packages/M1-QUESTS.md` (both
+outcomes of Empty Watch, Blue Kerchief and Foul Well). Stage 5 owns missing
+entry guidance and native endings. No duplicate quest implementation was ported.
+
+The asset specialist resolved 149 literal paths and matched 377 fighter frames
+to 111 source sheets. No active consumer needs a retired path. Keep the sources.
+The catalogue omits generated frames and some active painted art. Five legacy
+roster entries (W01/02/04/05/08) still cite the replaced consumer. Reconcile
+these before stage 4 removals. The production web build passed with a large
+entry chunk warning (7,955 kB minified, 1,821 kB gzip).
+
+### Storage and first launch
+
+Keep all seven migration pairs. 0026 retains legacy story timestamps, 0027
+adds acknowledgement cursors, 0028 tracks settlement equipment and 0029
+adds report outcomes. 0030 seeds herbalist stock, 0031 tracks kit stock
+and cash, 0032 stores wolf quest progress. A rollback of 0027 loses cursors.
+Even seeded 0030 stock can block downgrade. Use a pre-upgrade backup or
+forward repair. Stage 6 still needs the populated 0025 rehearsal.
+
+Keep schema 1 fixture replays, schema 2 for bridges V1–V5 and schema 3 for
+V6 with battle state 1. Retain the candidate's envelope check, private grants
+and atomic settlement. The old base cannot read schema 3 battles or movement
+plan 4. A code-only rollback after new writes is unsafe.
+
+From clean `7d3c102d` (tree `5e6dac6d`), run `pnpm local:play` with local
+Docker, Node 24.20.0 and pnpm 11.25.0. Use the normal Dex link and the
+[local account](../engineering/LOCAL_DEVELOPMENT.md). Stop the dev processes
+and repeat the command in the same checkout. In Chrome 159 at 1440 × 900,
+world `world.porechye.atlas-v1` reopened after restart with all 32 migrations.
+Company schema 1, commands 2, rules `s02-domain-provisional-0.2`, catalogue
+`s02-lifecycle-catalogue-1`, encounter schema 3. Playground was off.
+Separate Compose projects isolated losses from subsequent attempts.
+
+The updated smoke passed on disposable SQL. Seven missing-column cases
+now fail readiness while liveness stays up. Connection recovery, mill rollback,
+story and wolf SQL passed (17 tests total). A PostgreSQL checkpoint delayed
+clone disposal beyond 10 seconds. Reran with an extended hook timeout. Two
+quest suites needed the testkit build before execution. Server typecheck,
+focused lint, 92 asset/database tests and 18 roster/shell tests passed.
 
 ### Checklist
 
@@ -138,11 +217,11 @@ Check the stale migration smoke expectations through 0032 before rehearsal.
       base. The three commits unique to #452 at this snapshot touch only
       WLC-08. Compare their Defense and payout records with evidence already
       in #455 and preserve missing details once. Avoid replaying integrated PRs.
-- [ ] **1.2 Protect both histories.** Compare #450 by quest ID, consequence and
+- [x] **1.2 Protect both histories.** Compare #450 by quest ID, consequence and
       consumer before porting gaps. Preserve the December removals. Reconcile
       shared edits in the changelog and battlefield wiki. Check that the
       combined asset catalogue resolves and no retired export is required.
-- [ ] **1.3 Launch from scratch.** Follow the candidate's [local setup](../engineering/LOCAL_DEVELOPMENT.md)
+- [x] **1.3 Launch from scratch.** Follow the candidate's [local setup](../engineering/LOCAL_DEVELOPMENT.md)
       using pinned Node and pnpm, isolated PostgreSQL, Dex and ports.
       `pnpm local:play` belongs to the candidate. Record the selected commit,
       schema, world, content and replay versions. Sign in normally, create a
@@ -158,8 +237,9 @@ and replay change, including the decision to keep, replace or defer each gap.
 [Player review · 16 December](../engineering/PLAYER_REVIEW_2026-12-16.md)
 records two local builds, four companies and 30 proposed acceptance checks.
 Both hunts paid. The candidate also retained a rescue and a spared pack.
-Next, preserve battle feedback during integration and retest the first route
-with a new player. Separate saves and accelerated legs leave this stage open.
+The [17 December run](../engineering/WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026)
+proved a loss and succession through restart. Repeat the paid route with a
+new player. Separate saves and accelerated legs leave this stage open.
 
 - [ ] **2.1 First departure.** From ordinary login, name a company, identify
       companions, equip them, buy provisions and find «Волчья тропа» in
@@ -176,7 +256,7 @@ with a new player. Separate saves and accelerated legs leave this stage open.
       naturally eligible company for that check. Complete «Пропавший разведчик»
       from Каменный Брод through return and handover. Restart mid-quest and
       after payment. Compare people, custody, location, balance and next action.
-- [ ] **2.4 A bad outcome.** Withdraw through a legal exit or lose a fight in a
+- [x] **2.4 A bad outcome.** Withdraw through a legal exit or lose a fight in a
       separate world. Preserve casualties and equipment, deny unearned proof,
       then verify the lawful retry, succession or terminal state. Keep the
       failed world. Record normal time separately from authorized QA advances.
@@ -252,6 +332,16 @@ Stop when remaining candidates have consumers or no demonstrated benefit.
 ## 5. Finish content and polish the player journey
 
 ### First session and navigation
+
+**Equipment refusal · 17 December.** In the assembled game a 409 during
+equipment changes remained in the header through a paid-work offer and an
+accepted battle order. A second company could click «взять» while moving
+and received `UNSUPPORTED_ACTION`. Disable only equipment changes while the
+existing travel projection says moving. Explain how to resume on stopping.
+Route a confirmed `EquipItem` refusal to the roster, clear it on success or
+account change and preserve join feedback. Keep unresolved commands in global
+recovery with their original request. The server still decides eligibility.
+Verify travel → stop, rejection → fresh action and lost reply → exact retry.
 
 - [ ] **5.1 Access.** Follow the [identity contract](../engineering/ID01-IDENTITY.md).
       Provide the approved invitation or provisioning path, recovery and a

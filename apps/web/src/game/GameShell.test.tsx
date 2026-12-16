@@ -143,6 +143,69 @@ async function mount(overrides: Partial<ComponentProps<typeof GameShell>> = {}) 
   };
 }
 
+it('keeps gear feedback in the roster and unresolved commands recoverable across tabs', async () => {
+  movement.mode = 'MOVING';
+  const retry = vi.fn();
+  const equip = vi.fn();
+  const ui = await mount({
+    company: {
+      ...props.company,
+      characters: [
+        {
+          characterId: 'leader',
+          name: 'Лада',
+          nicknameTextKey: null,
+          knownStatus: 'AVAILABLE',
+          perkIds: [],
+        },
+      ],
+    },
+    holdings: {
+      cashQ: '0',
+      wallets: [],
+      people: [],
+      fieldCamp: false,
+      wagesOwedQ: '0',
+      wagesDueQ: '0',
+      items: [
+        {
+          itemId: 'blade',
+          definitionId: 'sword',
+          quantity: 1,
+          currentCondition: 100,
+          maximumCondition: 100,
+          carrierCharacterId: 'leader',
+          equippedBy: null,
+          slot: 'MAIN_HAND',
+        },
+      ],
+    },
+    onEquip: equip,
+    equipMessage: 'Снаряжение не изменилось.',
+    onRetryCompanyAction: retry,
+  });
+  await ui.click('Отряд');
+  const roster = ui.element.querySelector('.company-panel');
+  expect(roster?.textContent).toContain('остановите отряд');
+  expect(roster?.textContent).toContain('Снаряжение не изменилось.');
+  await ui.click('взять');
+  expect(equip).not.toHaveBeenCalled();
+  movement.mode = 'STATIONARY_SITE';
+  await ui.rerender({});
+  expect(roster?.textContent).not.toContain('остановите отряд');
+  await ui.click('взять');
+  expect(equip).toHaveBeenCalledWith('leader', expect.objectContaining({ itemId: 'blade' }));
+  await ui.click('Место');
+  expect(roster?.closest('[hidden]')).not.toBeNull();
+  expect(ui.element.querySelector('.game-header')?.textContent).not.toContain('Снаряжение');
+  await ui.rerender({
+    companyActionPending: true,
+    companyActionMessage: 'Ответ на приказ неизвестен.',
+  });
+  await ui.click('Повторить сохранённый приказ');
+  expect(retry).toHaveBeenCalledOnce();
+});
+
 it('keeps Place at the actual settlement after a distant map selection', async () => {
   const ui = await mount();
   await ui.click('Выбрать Березняк на карте');

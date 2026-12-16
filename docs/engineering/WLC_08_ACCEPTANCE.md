@@ -402,6 +402,30 @@ HTTP 500s before the handoff and no new HTTP 5xx on the continued leg.
 Forced stale-tile recovery was NOT_RUN in the browser.
 [Scout journey and evidence](../work-packages/M1-QUESTS.md#the-missing-scout-from-startup-fog--2026-11-30)
 
+### Beta hunt · 17 December 2026
+
+Local Playwright in Chrome 159, 1440 × 900. Ordinary Dex, real time and
+isolated PostgreSQL, with no player-state edits. See the [build and storage
+record](../work-packages/BETA-READINESS.md#storage-and-first-launch).
+Files below are local under `output/beta/7d3c102d/hunt/`.
+
+- **Стражи Ивы**, clean `7d3c102d`. Hiring Rell and Mora left 800 crowns.
+  Ten rations cost 40. An equipment rejection left the captain unarmed
+  and the warning carried into the battle. The driver also accepted
+  «Чужая расписка» by clicking the first identically labelled control before
+  selecting «Волчья тропа». Defense was accepted at revision 7. At 49 the
+  company had lost two people, Mora had fled and no proof existed. Selected
+  Mora as leader. Reload and a server restart retained her at 32/100 health
+  with spear and coat, both deaths, 760 crowns and 37 whole rations.
+  See `order`, `result`, `succession`, `heir` and `heir-restart`.
+- **Белая Ива**, separate world. Reproduced the enabled travel-time action
+  and 409 `UNSUPPORTED_ACTION`. After the fix all nine equipment buttons
+  were disabled en route and all nine changes succeeded after arrival.
+  See `b-rejected`, `b-blocked` and `b-ready`. The driver timed out waiting
+  for Defense during the opening turns. SQL showed 15 timeout orders and
+  zero player orders, defeat at revision 57 and zero proof. Exclude this
+  run from manual combat and balance judgments.
+
 ### Native hunt outcomes
 
 - On `4f83158b`, the company accepted «Чьи волки» and scouted toward

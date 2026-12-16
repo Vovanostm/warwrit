@@ -506,6 +506,9 @@ export function createDatabaseReadinessProbe(
         database,
       );
       await sql`
+        select world_id, revision, quantity, price_q, cash_q from mill_descent_kit_stock limit 0
+      `.execute(database);
+      await sql`
         select owners.world_id, owners.account_id, owners.company_id,
           snapshots.schema_version, snapshots.ruleset_id, snapshots.catalogue_version,
           snapshots.command_schema_version, snapshots.public_revision,
@@ -533,17 +536,19 @@ export function createDatabaseReadinessProbe(
       await sql`
         select world_id, company_id, acknowledged_tick, acknowledged_event_sequence,
           acknowledged_movement_count, acknowledged_food, acknowledged_owed_q,
-          acknowledged_debt_q, last_acknowledged_report_id, offered_report_id,
+          acknowledged_debt_q, acknowledged_contract_outcomes,
+          last_acknowledged_report_id, offered_report_id,
           offered_tick, offered_event_sequence, offered_movement_count, offered_food,
-          offered_owed_q, offered_debt_q, offered_report, updated_at
+          offered_owed_q, offered_debt_q, offered_contract_outcomes, offered_report, updated_at
         from company_return_report_cursors
         limit 0
       `.execute(database);
       await sql`
-        select world_id, mission_id, revision, state from story_world_states limit 0
+        select world_id, mission_id, definition_version, revision, state from story_world_states limit 0
       `.execute(database);
       await sql`
-        select world_id, mission_id, company_id, revision, state from story_company_states limit 0
+        select world_id, mission_id, company_id, definition_version, revision, state
+        from story_company_states limit 0
       `.execute(database);
       await sql`
         select world_id, mission_id, company_id, command_id, account_id, request_key,
@@ -567,6 +572,11 @@ export function createDatabaseReadinessProbe(
       `.execute(database);
     }
     if (firstHuntStorageEnabled) {
+      await sql`
+        select world_id, instance_id, schema_version, profile_id, genesis_source_id, revision,
+          seed, issuer_id, issuer_area_id, wallet_id, wallet_q, hostiles, quest_state
+        from world_hunt_states limit 0
+      `.execute(database);
       await sql`
         select
           w.world_id, w.schema_version, w.profile_id, w.genesis_source_id, w.revision,

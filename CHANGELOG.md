@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed readiness and the
+  migration smoke through 0032 in `apps/server/src/db` and `scripts/`. In
+  `apps/web/src`, disabled equipment changes in transit and kept confirmed
+  refusals in the roster. Reconciled [story funding](docs/work-packages/M1-STORY-MISSIONS.md#d1--proven-payment)
+  and [stage 1](docs/work-packages/BETA-READINESS.md#storage-and-first-launch).
+  Smoke, 17 SQL tests, 110 focused tests, types, lint, web build and Chrome
+  loss/restart passed. Populated 0025 upgrade and CI NOT_RUN.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Assembled the painted campaign
   from `0890cb63..ecd85e7b` across apps, packages, assets, scripts and docs.
   Preserved December cleanup and reconciled [hunt evidence](docs/engineering/WLC_08_ACCEPTANCE.md#native-hunt-outcomes).
