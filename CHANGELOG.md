@@ -9,6 +9,10 @@ requests.
 
 ## Unreleased
 
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Expanded the [beta checklist](docs/work-packages/BETA-READINESS.md)
+  with stage dependencies and definitions of done. Mapped the [30 review criteria](docs/engineering/BETA-TRACES.md)
+  to retests and evidence. Checked scores, references and formatting. Integrated playtest and CI NOT_RUN.
+
 - 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Added the [30-criterion player review](docs/engineering/PLAYER_REVIEW_2026-12-16.md)
   to [beta readiness](docs/work-packages/BETA-READINESS.md). Tested two local games in Chrome
   with isolated PostgreSQL and Dex. Later candidate legs used QA time. Links and

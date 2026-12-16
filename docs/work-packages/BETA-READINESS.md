@@ -1,20 +1,26 @@
 # Warwrit closed beta readiness
 
-**2026-12-16 · Planning complete · Candidate unaccepted · Invitations on hold**
+**2026-12-16 · Two builds reviewed · Stage 1 open · Invitations on hold**
 
-Can a new player lead the same
-company through two contracts, explain what changed and want to come back
+Can a new player lead the same company through two contracts,
+explain what changed and want to come back
 tomorrow without a developer talking them through it?
 
 Plan for a small, invitation-only desktop test of persistent M1. This is a
 proposed test format. The owner chooses the cohort, hosting, support window
-and save policy before invitations. This assignment covers the plan and local
-instructions only. Publication, merges, deployment, paid resources and contact
-with testers require separate authority.
+and save policy before invitations. Publication, merges, deployment, paid
+resources and contact with testers require separate authority.
 
-**Start here.** Reconcile the painted campaign in stage 1. Play the route in
-stage 2 before cutting code or assets. Fix the first broken player action in
-its owning feature. Keep the rest of the company and its history intact.
+**Next deliverable.** Compare the candidate and cleanup base, then record one
+reproducible build for the first hunt. Preserve the candidate's motion, log,
+quest outcomes and migrations. Retest sign-in → company → first payment before
+removing anything. No integration result has been recorded yet.
+
+[30 acceptance traces](../engineering/BETA-TRACES.md) connect each review
+finding to its retest, evidence and numbered work here. Caravan escorts
+remain deferred under the current M1 scope.
+This page owns progress. The [player review](../engineering/PLAYER_REVIEW_2026-12-16.md#acceptance-scorecard)
+owns the original scores and full-credit tests.
 
 ## What we have
 
@@ -43,32 +49,67 @@ is demonstrated. Reuse unchanged evidence and repeat affected paths after
 fixes. Keep failures, skipped checks (`NOT_RUN`) and absent measurements
 (`NOT_MEASURED`) distinct. CI is advisory.
 
-Stages 1–2 establish a playable baseline. Stages 3–4 close specific architecture
-and cleanup work against it. Stage 5 can proceed on unaffected features after
-stage 2. Run stages 6–7 on the assembled build before the stage 8 decision.
-A broken save, unauthorized action or duplicate settlement takes priority at
-any stage.
+| Stage                                                                   | Start when                                           | Responsible role               | Evidence to hand over                                                   |
+| ----------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------- |
+| [1. Assemble](#1-assemble-one-candidate)                                | Now                                                  | Integration owner              | Selected revision, content and migration differences, repeatable launch |
+| [2. Play](#2-prove-a-reason-to-return)                                  | Stage 1 build launches                               | Campaign owner                 | One continuous company history and one independent adverse outcome      |
+| [3. Architecture](#3-finish-the-architecture-around-that-route)         | Affected stage 2 actions are recorded                | Package owners                 | Dependency check and matching behavior before and after each change     |
+| [4. Cleanup](#4-remove-waste-safely)                                    | Relevant callers and baseline are known              | Build and asset owners         | Removal list, recovery revision and measured effect                     |
+| [5. Player experience](#5-finish-content-and-polish-the-player-journey) | First failed action in 2, or a reproducible baseline | Feature owners                 | Fixed journeys, contact and quest results, before and after captures    |
+| [6. Failure recovery](#6-protect-progress-under-failure)                | Corresponding flow works, repeat after integration   | Persistence and session owners | Two-client results, exact retries, upgrade and restore rehearsal        |
+| [7. Rehearsal](#7-rehearse-the-beta-build)                              | One production build from 1–6                        | Operator                       | Device, capacity and incident record for that build                     |
+| [8. Pilot](#8-decide-and-run-the-closed-test)                           | Rehearsal results ready for owner review             | Owner and observer             | Decision, then authorized first session and next-day observations       |
+
+### Definition of done for one task
+
+1. Reproduce the problem or record the missing behavior. Identify the owning
+   rule, affected consumer and smallest player-visible improvement. Resolve
+   new product rules in the owning specification before implementing them.
+2. Verify the intended result, the most relevant refusal or interruption,
+   and what persists on return. For structural work replay the affected action
+   against the baseline. Use isolated SQL for persistent changes.
+3. Add the [trace record](../engineering/BETA-TRACES.md#record-a-run) to the
+   owning task. Link the revision, checks and remaining gaps. Close a box only
+   for demonstrated scope. Carry any narrower result forward explicitly.
+4. On failure, preserve the original save and failed trace, fix the first
+   broken step and repeat from that checkpoint through its next consumer.
+   Reopen affected passes if code, content, schema or runtime changes the result.
+
+**Priority.** Protect saves, private information, ownership and money first.
+Next unblock entry, the first two payments and recovery. Tackle road decisions,
+combat clarity and campaign variety before optional polish. Work on an
+independent task can continue while another needs a product decision.
+Run the complete stage 2 journey again on the final candidate before stage 7.
+
+**Decision points.** Local login and equipment work can start while the owner
+chooses the invitation provider and recovery channel. Keep the provider test
+open until that choice is exercised. Sightings and map readability can proceed
+while contact and offline rules are settled. Before invitations, record the
+included tasks, deferred rows and reasons, measured capacity and save policy.
+Keep the wider M1 obligations visible if the pilot tests a smaller scope.
 
 ## 1. Assemble one candidate
 
-- [ ] **Reconcile the branches.** Recheck ancestry and changes against local
+- [ ] **1.1 Reconcile the branches.** Recheck ancestry and changes against local
       main. Use #455 as the starting point for comparison. Its stack is
       #452 → #451 → #453 → #455, with #454 integrated. Review #451's changed
       base. The three commits unique to #452 at this snapshot touch only
       WLC-08. Compare their Defense and payout records with evidence already
       in #455 and preserve missing details once. Avoid replaying integrated PRs.
-- [ ] **Protect both histories.** Compare #450 by quest ID, consequence and
+- [ ] **1.2 Protect both histories.** Compare #450 by quest ID, consequence and
       consumer before porting gaps. Preserve the December removals. Reconcile
       shared edits in the changelog and battlefield wiki. Check that the
       combined asset catalogue resolves and no retired export is required.
-- [ ] **Launch from scratch.** Follow the candidate's [local setup](../engineering/LOCAL_DEVELOPMENT.md)
+- [ ] **1.3 Launch from scratch.** Follow the candidate's [local setup](../engineering/LOCAL_DEVELOPMENT.md)
       using pinned Node and pnpm, isolated PostgreSQL, Dex and ports.
       `pnpm local:play` belongs to the candidate. Record the selected commit,
       schema, world, content and replay versions. Sign in normally, create a
       company, restart and reopen it. Keep a second isolated world for losses.
 
-**Exit** — Another developer can reproduce the launch and resume their own
-company without editing a database or enabling Playground.
+**Definition of done** — Another developer can reproduce the launch and resume
+their own company without editing a database or enabling Playground. The
+comparison accounts for every quest ID, migration 0026–0032, release asset
+and replay change, including the decision to keep, replace or defer each gap.
 
 ## 2. Prove a reason to return
 
@@ -78,30 +119,31 @@ Both hunts paid. The candidate also retained a rescue and a spared pack.
 Next, preserve battle feedback during integration and retest the first route
 with a new player. Separate saves and accelerated legs leave this stage open.
 
-- [ ] **First departure.** From ordinary login, name a company, identify
+- [ ] **2.1 First departure.** From ordinary login, name a company, identify
       companions, equip them, buy provisions and find «Волчья тропа» in
       Березняк. Try an incomplete loadout and an unexplored destination.
       The player can tell how to prepare, scout and resume.
-- [ ] **First settlement.** Travel, renew readiness if needed, join, give an
+- [ ] **2.2 First settlement.** Travel, renew readiness if needed, join, give an
       owned order and finish the hunt. Pick up the proof, visit the issuer and
       compare purse, inventory and journal before and after payment. Reload and
       retry the original request. One proof changes hands and the agreed amount
       is paid once.
-- [ ] **Second departure.** Treat a genuinely eligible wound with a capable
+- [ ] **2.3 Second departure.** Treat a genuinely eligible wound with a capable
       provider, check the cost and supplies, rest and settle due wages.
       If treatment is unavailable, verify the explanation and use another
       naturally eligible company for that check. Complete «Пропавший разведчик»
       from Каменный Брод through return and handover. Restart mid-quest and
       after payment. Compare people, custody, location, balance and next action.
-- [ ] **A bad outcome.** Withdraw through a legal exit or lose a fight in a
+- [ ] **2.4 A bad outcome.** Withdraw through a legal exit or lose a fight in a
       separate world. Preserve casualties and equipment, deny unearned proof,
       then verify the lawful retry, succession or terminal state. Keep the
       failed world. Record normal time separately from authorized QA advances.
 
-**Exit** — [Journey evidence](../engineering/WLC_08_ACCEPTANCE.md) shows one
+**Definition of done** — [Journey evidence](../engineering/WLC_08_ACCEPTANCE.md) shows one
 continuous company through both settlements and re-entry, plus an honest loss
-or withdrawal. Stop a failing run at the first unexplained transition and
-repair that path before repeating it.
+or withdrawal. Match each payment to its source and account for every debit.
+Record a natural-time route separately. QA advances can prove state changes
+but leave elapsed-time acceptance open.
 
 ## 3. Finish the architecture around that route
 
@@ -116,134 +158,200 @@ The candidate checker reports three runtime imports, four test files with
 forbidden dependencies and nine source cycle paths. Several cycles involve
 type-only imports. The diagnostics alone establish no runtime crash.
 
-- [ ] **Hunt identifiers.** Remove web → game-core imports from `App.tsx`,
+- [ ] **3.1 Hunt identifiers.** Remove web → game-core imports from `App.tsx`,
       `FirstHunt.tsx` and `first-hunt-attempt.ts`. Use existing public contract
       IDs from the response or a protocol identifier where a stable default is
       necessary. Keep eligibility and payment on the server. Check first hunt,
       «Чьи волки», account switching and lost-reply recovery with old request keys.
-- [ ] **Tests.** Keep client checks on public DTOs. Move cross-package checks
+- [ ] **3.2 Tests.** Keep client checks on public DTOs. Move cross-package checks
       from `generate-battlefield`, `first-hunt-attempt`, `fighter-frame-coverage`
       and core's `economy-state.compatibility` tests to an allowed consumer
       where necessary. Preserve fixture compatibility and the original assertions.
-- [ ] **Server dependencies.** Separate shared hunt state types from gear
+- [ ] **3.3 Server dependencies.** Separate shared hunt state types from gear
       validation. Remove the guard service's dependency on company routes for
       its options. Keep route registration outside command execution. Verify
       ordinary hunt settlement, guard admission and deceased wage retry against
       PostgreSQL with one debit and no effect on refusal.
-- [ ] **Battle presentation.** Give shared motion and event DTOs a single
+- [ ] **3.4 Battle presentation.** Give shared motion and event DTOs a single
       protocol owner. Separate shared unit, skin and sprite types from the
       loadout, art and presentation consumers. Verify campaign and Lab rendering,
       old replay playback and reconnect with the correct fighter appearance.
 
-**Exit** — Run `pnpm check:architecture`, the affected package typechecks and
+**Definition of done** — Run `pnpm check:architecture`, the affected package typechecks and
 focused tests. Resolve these dependency violations without weakening the
 checker. Compare the affected actions with stage 2. Keep the current process
 and package boundaries unless a measured problem warrants a new ADR.
 
 ## 4. Remove waste safely
 
-- [ ] **Map variants.** Trace `GameShell.tsx` selection through painted,
+- [ ] **4.1 Map variants.** Trace `GameShell.tsx` selection through painted,
       continuous, legacy travel and WebGL fallback paths. Try a current world,
       an older in-flight route and unavailable WebGL. Keep every reachable
       compatibility path. Remove an alternative only after its last supported
       consumer is gone.
-- [ ] **Production payload.** Inspect what ships on first login. The candidate
+- [ ] **4.2 Production payload.** Inspect what ships on first login. The candidate
       records a roughly 7.84 MB minified main chunk, 1.79 MB gzip. Measure cold
       load to usable map, transferred bytes and first battle entry. Defer costly
       optional assets only where the trace shows a benefit. Compare the same
       route and device, including first use after deferral.
-- [ ] **Code and assets.** Investigate findings from `pnpm check:dead-code`. Check dynamic
+- [ ] **4.3 Code and assets.** Investigate findings from `pnpm check:dead-code`. Check dynamic
       paths, packers, manifests, editors, licenses, tests, saved versions and
       replay consumers. Delete confirmed orphans in reversible groups. Run
       `pnpm validate:content`, build and open affected scenes. Preserve selected
       art references, migrations, recovery refs, owner saves and evidence.
-- [ ] **Workflow.** Keep one ordinary launch instruction, protected tool
+- [ ] **4.4 Workflow.** Keep one ordinary launch instruction, protected tool
       instructions and one owning page per feature. Replace contradictory active
       directions with links. Leave dated evidence in place. Record what was
       removed, why, and any measured change in shipped size or startup time.
 
-**Exit** — No unexplained missing assets, broken saves or lost tool entry points.
+**Definition of done** — No unexplained missing assets, broken saves or lost tool entry points.
 Stop when remaining candidates have consumers or no demonstrated benefit.
 
 ## 5. Finish content and polish the player journey
 
-- [ ] **Content.** In [M1 quests](M1-QUESTS.md), reconcile 14 ordinary contracts,
+### First session and navigation
+
+- [ ] **5.1 Access.** Follow the [identity contract](../engineering/ID01-IDENTITY.md).
+      Provide the approved invitation or provisioning path, recovery and a
+      return from cancellation. Test a new identity, wrong credentials, retry,
+      logout and another account. Separate local Dex limitations from the
+      chosen provider. Verify no local shortcuts appear on the release build.
+- [ ] **5.2 First useful order.** Carry the role and kit advice into the roster.
+      Let the player see missing gear and the impact of hiring before leaving.
+      Teach one order through play, allow skipping and resuming, and explain
+      when equipping is legal. A rejected action must leave gear unchanged.
+      Retest the enabled travel-time equip button and stale warning on arrival.
+- [ ] **5.3 Job and journal.** Open the selected job at its issuer. Distinguish
+      alternatives from sequential steps on «Мешок у дороги». Explain the
+      mill prerequisite before offering the locked story. Show both known
+      paths after Ефим speaks, including the conversation at Кондрат's house.
+      Reload each transition and check the next action remains possible.
+- [ ] **5.4 Bridge crossing.** Repeat Каменный Брод → Тихая Гать with fresh
+      [fog](../wiki/world/fog-of-war.md). Distinguish blocked ground, unknown
+      route and a reachable scouting step. Show the selected destination and
+      where the current order ends. Stop, divert and reconnect. Verify a second
+      company learns nothing from the first company's discoveries. Count
+      rejected orders and requests for help on an uncoached repeat.
+
+### Combat and recovery
+
+- [ ] **5.5 One manual battle.** In «Волчья тропа», identify who acts, the
+      target, costs, preview and exit. Finish without autoplay. Compare two tactics on
+      equivalent starts. Check ownership after reconnect and the first camera
+      frame on both viewports. Keep the active fighter and target clear of UI.
+- [ ] **5.6 Facing and results.** Apply the [combat trace](../engineering/BETA-TRACES.md#combat-sequence)
+      to the integrated renderer. Preserve the final report until dismissed.
+      Show who fell, remaining kit and proof eligibility. Remove the stale
+      access warning after a legal finish. Keep the return summary from
+      covering the next action. Explain battle and roster health scales.
+
+### Life between settlements
+
+Use the [M1 scope](../wiki/m1-spec.md), [map proposal](../wiki/world/map.md)
+and [contact proposal](../wiki/bestiary/encounters.md). M1 calls for moving
+patrols, bandits and monsters. Traders stay in place. Caravan escorts are outside M1.
+The convoy idea in the review is a future option. Neither a lab demonstration
+nor a decorative animal closes a campaign task.
+
+- [ ] **5.7 One observed road.** Start on the scout route with two independent
+      companies. Measure a quiet trip first. Show an actual patrol and a band
+      moving between known points. Keep identity and position across tab
+      closure and restart. Test sighting, loss of sight and last-known status
+      from different positions. Check the authorized payload as well as pixels.
+- [ ] **5.8 One meaningful contact.** Specify detection, pursuit, escape, offline
+      behavior and admission in the map contract. Resolve unsettled product
+      rules before enabling them. Let one company avoid and another approach
+      the same kind of threat on matched runs. Test a river barrier, crossing
+      paths and competing joins. One lawful encounter stops movement, resolves
+      once and returns survivors to the actual site. Preserve voluntary help.
+- [ ] **5.9 Distinct encounters.** Compare a patrol, bandits, animal signs and
+      a night threat. For each approved behavior record the clue, legal
+      choice, consequence and later observation. Use the existing mill beast
+      to test day versus night. Keep new hunting rewards, encounter frequency
+      and invented event chains provisional. Measure waiting and decisions on
+      three trips before proposing a change in travel speed or content count.
+
+### Campaign depth
+
+- [ ] **5.10 Content.** In [M1 quests](M1-QUESTS.md), reconcile 14 ordinary contracts,
       five hunts and [one story mission](M1-STORY-MISSIONS.md). For each record
       entry venue, prerequisites, completion, payment or refusal, saved outcome
       and next action. Check the 11 narrative scenes, including false accusation
       and a late observer. A registered ID alone leaves the row open.
-- [ ] **Choices.** Compare both endings in separate worlds for «Чьи волки»,
+- [ ] **5.11 Choices.** Compare both endings in separate worlds for «Чьи волки»,
       «Обход, которого не было», «Грязный колодец» and «Девочка в синем платке».
       Start with the unverified native wolves bounty and delayed raid. Compare
       the spared route's actual guide time. Check delayed camp, healer, travel
       and recruitment effects after reload and from a second company's view.
-- [ ] **Company.** Exercise hiring and field assignment, earned loot, transfer
+- [ ] **5.12 Company.** Exercise hiring and field assignment, earned loot, transfer
       and sale, reserved wages versus overdue debt, guard entry and exit, kin
       payment and [succession](../architecture/0004-company-identity-succession-boundary.md).
       Check course interruption and completion, specialization, retraining and
       earned nickname consent or refusal. Confirm each consequence after return.
-- [ ] **Clarity.** At 1280×720 and on the target Mac, follow sign-in → atlas →
+- [ ] **5.13 Clarity.** At 1280×720 and 1440×900 on the target Mac, follow sign-in → atlas →
       place → battle → result → journal by day and night. Check camera during
       enemy turns, return to control, visible exits, pending and refused actions,
       issuer names, wallet access and recovery instructions. Test reduced motion
       and scaled landscape. Capture affected views before and after a fix.
-- [ ] **Balance.** Record elapsed time, losses, food, pay and net crowns over
+- [ ] **5.14 Balance.** Record elapsed time, losses, food, pay and net crowns over
       both contracts. Ask what choice felt meaningful and where the player
       stalled. Separate confusing feedback from rule or price changes. Keep
       speculative art expansion and new systems outside this pass.
 
-**Exit** — The owner or an agreed new player can explain the goal, an order,
-a consequence and their next decision without coaching. Record remaining
-polish separately from defects that prevent completion.
+**Definition of done** — The owner or an agreed new player can explain the
+goal, an order, a consequence and their next decision without coaching.
+Account for all twenty jobs and both branches of each dilemma. Preserve the
+manual battle, sighting and contact evidence. Record any narrower authorized
+pilot scope separately and leave incomplete M1 tasks open.
 
 ## 6. Protect progress under failure
 
-- [ ] **Two companies.** Accept explicit helper terms at the encounter, submit
+- [ ] **6.1 Two companies.** Accept explicit helper terms at the encounter, submit
       an owned V6 order, disconnect a browser and give another legal order after
       control returns. Compare both views. Reject foreign commands, stale grants
       and duplicate claims. Check hidden locations, personal records and private
       outcomes through UI, HTTP and realtime projections.
-- [ ] **Lost response and races.** In isolated PostgreSQL, interrupt before and
+- [ ] **6.2 Lost response and races.** In isolated PostgreSQL, interrupt before and
       after commit, repeat the exact request and race competing proof claims.
       Expect zero partial writes and one lawful effect. Recheck the recorded
       lifecycle-revision failure and duplicate clock fixture separately.
       Trace session and movement 500s and stale atlas tiles during scout travel.
       Distinguish reproduced faults from earlier observations.
-- [ ] **Durability.** Upgrade a disposable 0025 save through the selected
+- [ ] **6.3 Durability.** Upgrade a disposable 0025 save through the selected
       ledger, then restore a fresh candidate backup into a second empty database.
       Compare with the frozen source before time advances. Sign in, issue a real
       command and restart. Verify old replays and offline time. Record restore
       duration and the last recoverable action. Rehearse a compatible rollback
       or forward repair where a downgrade would destroy data.
-- [ ] **Production isolation.** Build with production settings. Confirm ordinary
+- [ ] **6.4 Production isolation.** Build with production settings. Confirm ordinary
       login and logout, revoked access, denied debug routes and absent QA clocks.
       Check liveness, readiness during dependency failure, recovery and sanitized
       logs. Keep development accounts and local Dex fixtures off the external service.
 
-**Exit** — No unexplained state divergence, unauthorized access or duplicate
+**Definition of done** — No unexplained state divergence, unauthorized access or duplicate
 reward. The operator can follow the recorded restore procedure on a copy.
 
 ## 7. Rehearse the beta build
 
-- [ ] **Device.** Follow the November 16 budget in
+- [ ] **7.1 Device.** Follow the November 16 budget in
       `git show ea14f388:docs/work-packages/m1-next/10-desktop-performance.md`.
       Measure minimum 60 FPS on MacBook and Chrome during active atlas movement,
       settlements and battles up to 36 figures. Include night, sustained input,
       result and re-entry. Log build, viewport, DPR, frame intervals, loading,
       memory and scene teardown. Keep editor traces separate from production
       gameplay. Idle draw counts cannot establish displayed FPS.
-- [ ] **Capacity.** Rehearse the proposed concurrent cohort on equivalent
+- [ ] **7.2 Capacity.** Rehearse the proposed concurrent cohort on equivalent
       2-core/4 GB resources with load generated elsewhere. Include login bursts,
       travel, shared combat, reconnect and restart. Record command latency,
       errors, memory and DB waits. Limit invitations to demonstrated capacity.
       Capacity and acceptable recovery times remain open until measured and
       agreed. Avoid a public-scale load campaign.
-- [ ] **Operations.** Name the build owner, on-call operator and feedback
+- [ ] **7.3 Operations.** Name the build owner, on-call operator and feedback
       contact. Record version, configuration, backup location, restore steps,
       incident escalation and a tested way to pause admission. Agree who has
       access to reports, how long to keep them and what happens to beta saves.
 
-**Exit** — The owner can review measured limits, rollback options, unresolved
+**Definition of done** — The owner can review measured limits, rollback options, unresolved
 risks and the exact invitation scope. Deployment remains a separate decision.
 
 ## 8. Decide and run the closed test
@@ -252,26 +360,26 @@ Recommended pilot after approval: three to five invited players within measured
 capacity, including a co-op pair. Run one observed first session and one return
 session on another day. Expand only after reviewing both.
 
-- [ ] **Go or hold.** Review stages 1–7 on the chosen build. Hold for data loss,
+- [ ] **8.1 Go or hold.** Review stages 1–7 on the chosen build. Hold for data loss,
       unauthorized disclosure, duplicate value, failed restore, a repeatable
       progression blocker, missing critical controls or unmet device requirements.
       Assign every lesser defect an owner and retest scenario. Record the owner's
       decision and any explicit scope change. No automatic launch.
-- [ ] **Brief.** Provide access, supported device, save policy, known issues and
+- [ ] **8.2 Brief.** Provide access, supported device, save policy, known issues and
       a private feedback channel. Give a goal without a walkthrough. Ask for
       consent before recording. Collect build, scene, action, expected and actual
       result, time and optional redacted screenshot. Exclude credentials and saves.
-- [ ] **Observe.** Count players reaching each stage from sign-in to first pay,
+- [ ] **8.3 Observe.** Count players reaching each stage from sign-in to first pay,
       second contract and return. Record the denominator, time to first meaningful
       choice, requests for help, voluntary return and why players stopped. Report
       individual failures alongside counts. A small pilot cannot predict retention.
-- [ ] **Respond.** On integrity or privacy failure, pause admission, protect
+- [ ] **8.4 Respond.** On integrity or privacy failure, pause admission, protect
       affected saves and investigate on a copy. Fix the cause and replay the
       failed path before resuming with owner approval. For usability problems,
       prioritize repeated stops and retest with a fresh player. Decide whether
       to repeat, expand or hold, with reasons and the next named fix.
 
-**Exit** — Record the pilot result with the build, participants counted,
+**Definition of done** — Record the pilot result with the build, participants counted,
 observed stops, return sessions, unresolved defects and the next decision.
 
 ## Planning check
