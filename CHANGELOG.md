@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Added the [30-criterion player review](docs/engineering/PLAYER_REVIEW_2026-12-16.md)
+  to [beta readiness](docs/work-packages/BETA-READINESS.md). Tested two local games in Chrome
+  with isolated PostgreSQL and Dex. Later candidate legs used QA time. Links and
+  scores checked. External signup, human playtests and CI NOT_RUN.
+
 - 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Consolidated stack guidance from
   AGENTS.md into the [technology guide](docs/engineering/AI_TECHNOLOGY_HANDOFF.md).
   Verified Colyseus wiring, toolchain, links and formatting. Game tests and CI NOT_RUN.

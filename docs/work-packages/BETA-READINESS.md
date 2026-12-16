@@ -72,6 +72,12 @@ company without editing a database or enabling Playground.
 
 ## 2. Prove a reason to return
 
+[Player review · 16 December](../engineering/PLAYER_REVIEW_2026-12-16.md)
+records two local builds, four companies and 30 proposed acceptance checks.
+Both hunts paid. The candidate also retained a rescue and a spared pack.
+Next, preserve battle feedback during integration and retest the first route
+with a new player. Separate saves and accelerated legs leave this stage open.
+
 - [ ] **First departure.** From ordinary login, name a company, identify
       companions, equip them, buy provisions and find «Волчья тропа» in
       Березняк. Try an incomplete loadout and an unexplored destination.
