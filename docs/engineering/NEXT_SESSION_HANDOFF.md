@@ -63,10 +63,14 @@ tree replacement would undo December cleanup and remove the beta documents.
 
 ## Sol 6.2 assignments
 
-Select `model="gpt-6.2-sol"` with `fork_turns="none"` and a self-contained
-brief. Use `agent_type="default"` for read-only work or `"worker"` for
-delegated edits, with explicit `reasoning_effort`. The repository
-implementer and reviewer profiles pin different models. If Sol is unavailable,
+For this assignment use [warwrit_beta_assets](../../.codex/agents/warwrit_beta_assets.toml)
+for retired paths, [warwrit_beta_quests](../../.codex/agents/warwrit_beta_quests.toml)
+for quest parity and [warwrit_beta_persistence](../../.codex/agents/warwrit_beta_persistence.toml)
+for migrations and replay. All three are read-only. If the host loaded roles
+before registration, use `agent_type="default"` and tell the reader to apply
+its profile. For edits use `"worker"`. Supply `model="gpt-6.2-sol"`,
+`fork_turns="none"`, explicit `reasoning_effort` and a self-contained brief
+when using the generic roles. If Sol is unavailable,
 continue locally and report the limitation. These effort choices are starting
 recommendations. No latency or quality comparison has been measured.
 

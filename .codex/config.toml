@@ -2,6 +2,18 @@
 # Maximum spawned threads per session; the primary is excluded.
 max_threads = 12
 
+[agents.warwrit_beta_assets]
+description = "Trace release assets and retired paths to their consumers."
+config_file = "agents/warwrit_beta_assets.toml"
+
+[agents.warwrit_beta_quests]
+description = "Compare campaign quests from entry to saved consequences."
+config_file = "agents/warwrit_beta_quests.toml"
+
+[agents.warwrit_beta_persistence]
+description = "Verify migration ordering, retained saves and replay compatibility."
+config_file = "agents/warwrit_beta_persistence.toml"
+
 # Explicit registration supports hosts without standalone-agent discovery.
 [agents.warwrit_explorer]
 description = "Read-only source and code investigation for one bounded question."
