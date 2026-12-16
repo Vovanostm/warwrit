@@ -10,7 +10,7 @@ requests.
 ## Unreleased
 
 - 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Shortened [AGENTS.md](AGENTS.md#authority-and-scope)
-  and removed service names from the local docs guidance. Links and formatting checked. Game tests and CI NOT_RUN.
+  to focus on local docs and the pinned toolchain. Links and formatting checked. Game tests and CI NOT_RUN.
 
 - 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Added the [closed beta checklist](docs/work-packages/BETA-READINESS.md)
   to the roadmap. [AGENTS.md](AGENTS.md#authority-and-scope) and the context and delivery

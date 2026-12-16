@@ -162,7 +162,7 @@ See [visual critique](docs/engineering/VISUAL_CRITIQUE.md).
 ## Technology, language and skills
 
 - Keep pinned Node/pnpm, one lockfile, Fastify, PostgreSQL/Kysely/pg, Babylon.js
-  and bounded Colyseus adapters. Bun is experimental. For infrastructure or
+  and bounded Colyseus adapters. For infrastructure or
   framework changes read [ADR-0003](docs/architecture/0003-m0-m1-technology-baseline.md)
   and the [technology handoff](docs/engineering/AI_TECHNOLOGY_HANDOFF.md).
   New technology requires an accepted decision and measured need.
