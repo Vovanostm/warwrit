@@ -244,12 +244,20 @@ function InitiativeUnit({
       <b className="battle-order-number">{index + 1}</b>
       {current && <span className="battle-turn-now">ХОД</span>}
       <UnitStates unit={unit} view={view} compact />
-      <InitiativeTooltip unit={unit} attackable={attackable} />
+      <InitiativeTooltip unit={unit} view={view} attackable={attackable} />
     </button>
   );
 }
 
-function InitiativeTooltip({ unit, attackable }: { unit: Unit; attackable: boolean | undefined }) {
+function InitiativeTooltip({
+  unit,
+  view,
+  attackable,
+}: {
+  unit: Unit;
+  view: BattlePresentationView;
+  attackable: boolean | undefined;
+}) {
   return (
     <span className="battle-initiative-tip" role="tooltip">
       <strong>{unit.name ?? unit.id}</strong>
@@ -258,6 +266,7 @@ function InitiativeTooltip({ unit, attackable }: { unit: Unit; attackable: boole
         {unit.initiative === undefined ? '' : ` · инициатива ${unit.initiative}`}
       </span>
       {attackable && <span>Можно атаковать</span>}
+      <UnitStates unit={unit} view={view} />
     </span>
   );
 }

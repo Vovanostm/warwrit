@@ -26,7 +26,12 @@ vi.mock('./connection.js', () => ({
 }));
 
 vi.mock('../combat-lab/BattleView.js', () => ({
-  BattleView: ({ children }: { children?: ReactNode }) => children ?? null,
+  BattleView: ({ children, statusNotice }: { children?: ReactNode; statusNotice?: ReactNode }) => (
+    <>
+      {children}
+      {statusNotice}
+    </>
+  ),
 }));
 
 import { EncounterPanel } from '../EncounterPanel.js';

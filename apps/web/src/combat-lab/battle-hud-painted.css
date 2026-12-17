@@ -151,11 +151,13 @@
   display: none;
 }
 .battle-view .initiative-unit.battle-control {
-  flex: 0 0 var(--hud-slot);
-  width: var(--hud-slot);
+  --tile-size: var(--hud-slot);
+  display: block;
+  flex: 0 0 var(--tile-size);
+  width: var(--tile-size);
   max-width: none;
   min-width: 0;
-  height: var(--hud-slot);
+  height: var(--tile-size);
   min-height: 0;
   padding: 0;
   margin: 0;
@@ -171,21 +173,17 @@
   background: #5a3326;
 }
 .battle-view .initiative-unit.battle-control[aria-current='step'] {
-  flex-basis: calc(var(--hud-slot) + 12px);
-  width: calc(var(--hud-slot) + 12px);
-  height: calc(var(--hud-slot) + 12px);
+  --tile-size: calc(var(--hud-slot) + 12px);
   border-color: #e4d2a5;
   background: #847459;
 }
 .battle-view .initiative-unit[data-past='true'] .battle-portrait-art {
-  opacity: 0.45;
+  opacity: 0.62;
 }
 .battle-view .initiative-unit.battle-control .battle-portrait {
+  position: absolute;
   inset: 0;
-  flex: 1 1 auto;
-  display: block;
-  overflow: hidden;
-  clip-path: inset(0 round 1px);
+  border-radius: 1px;
   width: 100%;
   height: 100%;
   border: 0;
@@ -194,9 +192,48 @@
 .battle-view .initiative-unit .battle-portrait-art {
   inset: 0;
 }
-.battle-view
-  .initiative-unit
-  :is(.unit-vitals, .battle-order-number, .battle-turn-now, .battle-side-mark) {
+/* Effects overlay the art without changing its crop or the button's hit area. */
+.initiative-unit .battle-effects {
+  position: absolute;
+  inset: auto 1px 1px;
+  display: flex;
+  justify-content: center;
+  gap: 1px;
+}
+.initiative-unit .battle-effects > span,
+.initiative-unit .battle-effects::after {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  min-width: 0;
+  aspect-ratio: 1;
+  background: #171611e6;
+  color: #efd599;
+  border-radius: 2px;
+}
+/* Keep the first two warnings readable. All effects are named in the focus tooltip. */
+.initiative-unit .battle-effects:has(> :nth-child(4)) {
+  counter-reset: extra;
+}
+.initiative-unit .battle-effects:has(> :nth-child(4)) > :nth-child(n + 3) {
+  counter-increment: extra;
+  position: absolute;
+  visibility: hidden;
+  bottom: 0;
+}
+.initiative-unit .battle-effects:has(> :nth-child(4))::after {
+  content: '+' counter(extra);
+  font: 700 9px/1 system-ui;
+}
+.battle-initiative-tip .battle-unit-states:not(:has(> span)) {
+  display: none;
+}
+.battle-view .battle-effects svg {
+  width: 100%;
+  height: auto;
+}
+.battle-view .initiative-unit :is(.unit-vitals, .battle-order-number, .battle-turn-now),
+.battle-view:not(.battle-overview) .initiative-unit .battle-side-mark {
   position: absolute;
   width: 1px;
   height: 1px;

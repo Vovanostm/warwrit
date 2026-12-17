@@ -111,6 +111,84 @@ committed positions. The 51 focused framing, scene, motion and campaign
 presentation tests passed. Live campaign replay and owner acceptance of
 this correction are NOT_RUN.
 
+## Battle portrait placement — 2026-12-17
+
+The paid hunt capture at 1440 × 900 shows wolves and mercenaries painting
+over neighbouring turns. The painted HUD sizes buttons by viewport while
+the previous controls grid still sizes their contents to 74 × 52 px.
+
+- [x] In a hunt or Combat Lab, hover, focus and select a turn, switch to
+      the forecast, then return. Art and compact effects must stay inside
+      their own button. The current fighter keeps the larger gold frame.
+      No effect, selection or focus change should move a face within its frame.
+- [x] Give every known human one source-pixel face anchor and scale. Use
+      the same portrait in the roster, recruitment, queue and inspection.
+      Keep creature silhouettes whole and unknown identities anonymous.
+      Compare an annotated sheet and actual queue at 1280, 1440 and 1920
+      desktop widths. Check a crowded scrollable row and a small party.
+
+The web sprite catalogue owns identity and source dimensions. PortraitArt
+owns the crop, the painted queue owns slot geometry. Use existing art and
+public inputs only. Missing observations keep their existing fallback.
+Re-entry rebuilds the same view from the received order. Inspection issues
+no order and saves nothing. No new loading, retry, combat or storage path.
+
+### Mark and verify a portrait
+
+Run `node scripts/art/preview-battle-icons.mjs --mark` from the repository
+root with Chrome installed. Pick a fighter, click the top centre of the
+head including hair or helmet, then the chin. Repeat to adjust. Inspect
+the preview and copy the displayed tuple into
+[fighter-portraits.ts](../../apps/web/src/combat-lab/fighter-portraits.ts).
+For a new skin, register its stable drawing and an approximate head tuple
+first. The source coordinates are independent of browser scale. A square
+2.25 head heights across leaves 9% headroom. Transparent margin above a
+tightly packed drawing is intentional. Keep movement and foot pivots in
+the [stance packer](../../scripts/art/prepare-fighter-sprites.py).
+
+Run [the same script](../../scripts/art/preview-battle-icons.mjs) without
+`--mark` to generate the annotated sheet and exercise the real queue
+components in Chrome. It writes under `output/playwright/battle-icons/`.
+Inspect the faces side by side, including similarly equipped W03, W06 and
+W10. A crop can preserve an identity but cannot make similar faces unique.
+
+### Reference decisions
+
+The local study in `output/playwright/battle-icons/refs/gallery.html` links
+the source galleries. It includes nine full screenshots selected from 40
+previews and the Heroes V manual. Third-party images stay outside the build.
+
+- [Heroes III HD](https://store.steampowered.com/app/297000/) shows consistent
+  stack counters near the feet. [Heroes V, pp. 26–27](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/15170/manuals/manual_english.pdf#page=15)
+  enlarges the acting portrait and links hover to the field. Keep the 12 px
+  active-slot increment and expose the matching letter in field overview.
+- [Battle Brothers](https://store.steampowered.com/app/365360/), snow battle
+  (screenshot ID 3), keeps heads prominent in the lower queue. Five Warwrit
+  humans previously used whole figures among busts. All 20 now use head marks.
+- [Songs of Conquest](https://store.steampowered.com/app/867210/), battlefield
+  (ID 1), keeps counts at the base of each slot. Anchor our public effects
+  there. For four or more, show two icons and the remaining count. Hover or
+  focus reveals the names. Preserve whole creature silhouettes.
+
+### Local evidence on the patch over fe2fce93
+
+The original six-card fixture failed on all six portraits and both badges.
+With the legacy grid removed, Chrome passed six and 36 turns at 1280 × 720,
+1440 × 900 and 1920 × 1080. The checks include marking, hover, keyboard
+focus, selection, switching rounds and four simultaneous effects.
+
+In a new isolated Dex campaign, Дозор reached Березняк in real time, took
+«Волчья тропа» and won in round four. One defense and single-step auto
+actions exercised the changing order. All 35 button samples across six
+captures had square frames with a 2 px portrait inset at 1440 and 1280.
+See `live-*.json`, `live-hover.jpg` and `live-action-8.jpg` beside the sheet.
+The recovery test double now renders the same status slot as BattleView.
+All 133 focused tests, web types, scoped lint and production build passed.
+The large entry chunk warning remains. Browser coverage of recruitment,
+human recognition and a fully manual hunt are NOT_RUN. The exit row touches
+the lower edge at 1280 × 720. Recheck that separately in
+[5.5](BETA-READINESS.md#combat-and-recovery).
+
 ## Stable company fighter appearances — 2026-11-30
 
 A player who equips the company for another hunt should recognize each fighter

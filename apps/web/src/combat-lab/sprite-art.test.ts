@@ -1,5 +1,11 @@
 import { expect, it, vi } from 'vitest';
-import { portraitForUnit, spriteForUnit, spriteGeometry, spriteScale } from './sprite-art.js';
+import {
+  portraitForFighter,
+  portraitForUnit,
+  spriteForUnit,
+  spriteGeometry,
+  spriteScale,
+} from './sprite-art.js';
 import * as loadoutArt from './fighter-loadouts.js';
 import {
   actionLoadoutArt,
@@ -10,6 +16,30 @@ import {
   loadoutWeapons,
   loadoutActionFrames,
 } from './fighter-loadouts.js';
+
+it('uses one square head crop per stable portrait and leaves other silhouettes whole', () => {
+  for (const id of Object.keys({
+    ...loadoutFighters,
+    ...fixedFighters,
+  }) as loadoutArt.FighterSkin[]) {
+    const portrait = portraitForFighter(id);
+    const [left, top, width, height] = portrait.portraitBounds!;
+    expect(width).toBe(height);
+    expect(width).toBeGreaterThan(0);
+    expect(left + width / 2).toBeGreaterThan(0);
+    expect(left + width / 2).toBeLessThan(portrait.width);
+    expect(top + height).toBeLessThan(portrait.footY);
+    expect(portraitForUnit({ id, fighterSkin: id } as never)).toEqual(portrait);
+  }
+  expect(portraitForUnit({ id: 'legacy', profileId: 'W03' } as never)).toEqual(
+    portraitForFighter('W03'),
+  );
+  for (const visualKind of ['unknown', 'creature']) {
+    const unit = { id: 'B001', visualKind } as never;
+    expect(portraitForUnit(unit)).toEqual(spriteForUnit(unit));
+    expect(portraitForUnit(unit).portraitBounds).toBeUndefined();
+  }
+});
 
 it.each([
   ['W01', 'sword-shield', 'human', 1.4, 1096],
@@ -114,7 +144,7 @@ it('keeps W15 identity and portrait stable while swapping its axe and bow loadou
   expect(spriteForUnit(unit as never).url).toContain('W15-raider-ready.webp');
   const portrait = portraitForUnit({ ...unit, weaponId: 'raider' } as never);
   expect(portrait.url).toContain('W15-raider-ready.webp');
-  expect(portrait.portraitBounds).toEqual([8, 4, 157, 170]);
+  expect(portrait.portraitBounds).toEqual([37, -7, 119, 119]);
   expect(portraitForUnit({ ...unit, weaponId: 'bow' } as never)).toMatchObject({
     url: portrait.url,
     portraitBounds: portrait.portraitBounds,

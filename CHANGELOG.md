@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed overlapping
+  [turn portraits](docs/work-packages/M1-CAMPAIGN-BATTLE.md#battle-portrait-placement--2026-12-17)
+  in `apps/web/src/combat-lab`, added a shared marking tool in `scripts/art`
+  and restored the status slot in the encounter test double. Chrome hunt,
+  133 tests, web types, lint and build passed. Human recognition NOT_RUN.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Recorded the [first payment](docs/engineering/WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026)
   on `5cb8031a` in [stage 2](docs/work-packages/BETA-READINESS.md#2-prove-a-reason-to-return)
   and updated the [handoff](docs/engineering/NEXT_SESSION_HANDOFF.md). Chrome,

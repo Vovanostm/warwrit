@@ -1,3 +1,4 @@
+import { fighterPortraitBounds, hasFighterPortrait } from './fighter-portraits.js';
 import { inkRoster, inkSpriteId } from './ink-roster.js';
 import type { Unit } from './battle-presentation.js';
 import {
@@ -56,18 +57,9 @@ export function spriteGeometry(art: StaticSpriteArt, scale = 1) {
 // comparative body height and foot baseline; in-game creature scale remains unmeasured.
 const art = {
   ...inkRoster,
-  W13: {
-    ...readyLoadoutArt('W13', 'sword-shield')!,
-    portraitBounds: [65, -2, 140, 140],
-  },
-  W14: {
-    ...readyLoadoutArt('W14', 'raider')!,
-    portraitBounds: [77, -11, 119, 119],
-  },
-  W15: {
-    ...readyLoadoutArt('W15', 'raider')!,
-    portraitBounds: [8, 4, 157, 170],
-  },
+  W13: readyLoadoutArt('W13', 'sword-shield')!,
+  W14: readyLoadoutArt('W14', 'raider')!,
+  W15: readyLoadoutArt('W15', 'raider')!,
   W03: {
     url: new URL(
       '../../../../assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png',
@@ -314,12 +306,15 @@ export function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
 }
 
 export function portraitForFighter(skin: FighterSkin): StaticSpriteArt {
-  return { ...art[skin], id: skin };
+  return { ...art[skin], id: skin, portraitBounds: fighterPortraitBounds(skin) };
 }
 
 export function portraitForUnit(unit: Unit): StaticSpriteArt {
   const skin = fighterSkinForUnit(unit);
-  return skin ? portraitForFighter(skin) : spriteForUnit(unit);
+  if (skin) return portraitForFighter(skin);
+  const sprite = spriteForUnit(unit);
+  // Fixed legacy profiles may resolve an identity from their weapon.
+  return hasFighterPortrait(sprite.id) ? portraitForFighter(sprite.id) : sprite;
 }
 
 export function spriteForUnit(unit: Unit): StaticSpriteArt {

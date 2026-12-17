@@ -9,7 +9,6 @@ export const inkRoster = {
     footX: 658,
     footY: 1142,
     visibleBounds: [256, 40, 841, 1111],
-    portraitBounds: [486, 6, 504, 504],
     facing: 'RIGHT',
   },
   W01F: {
@@ -23,7 +22,6 @@ export const inkRoster = {
     footX: 617,
     footY: 1322,
     visibleBounds: [185, 61, 862, 1268],
-    portraitBounds: [403, 21, 577, 577],
     facing: 'RIGHT',
   },
   W01S: {
@@ -37,7 +35,6 @@ export const inkRoster = {
     footX: 711,
     footY: 1147,
     visibleBounds: [299, 56, 824, 1097],
-    portraitBounds: [572, 21, 499, 499],
     facing: 'RIGHT',
   },
   W02: {
@@ -51,7 +48,6 @@ export const inkRoster = {
     footX: 704,
     footY: 1145,
     visibleBounds: [296, 55, 824, 1098],
-    portraitBounds: [572, 21, 499, 499],
     facing: 'RIGHT',
   },
   W04: {
@@ -65,7 +61,6 @@ export const inkRoster = {
     footX: 555,
     footY: 1109,
     visibleBounds: [67, 63, 1283, 1053],
-    portraitBounds: [345, 32, 478, 478],
     facing: 'RIGHT',
   },
   W04P: {
@@ -79,7 +74,6 @@ export const inkRoster = {
     footX: 492,
     footY: 1290,
     visibleBounds: [83, 65, 1075, 1232],
-    portraitBounds: [300, 66, 543, 543],
     facing: 'RIGHT',
   },
   W04F: {
@@ -93,7 +87,6 @@ export const inkRoster = {
     footX: 581,
     footY: 1107,
     visibleBounds: [57, 84, 1303, 1030],
-    portraitBounds: [395, 58, 466, 466],
     facing: 'RIGHT',
   },
   W05: {
@@ -107,7 +100,6 @@ export const inkRoster = {
     footX: 563,
     footY: 1265,
     visibleBounds: [159, 2, 1020, 1270],
-    portraitBounds: [273, 161, 490, 490],
     facing: 'RIGHT',
   },
   W05F: {
@@ -121,7 +113,6 @@ export const inkRoster = {
     footX: 604,
     footY: 1241,
     visibleBounds: [201, 18, 1002, 1230],
-    portraitBounds: [383, 49, 529, 529],
     facing: 'RIGHT',
   },
   W08: {
@@ -135,7 +126,6 @@ export const inkRoster = {
     footX: 650,
     footY: 1158,
     visibleBounds: [301, 33, 966, 1132],
-    portraitBounds: [430, -2, 515, 515],
     facing: 'RIGHT',
   },
   W11: {
@@ -149,7 +139,6 @@ export const inkRoster = {
     footX: 675,
     footY: 1164,
     visibleBounds: [236, 32, 902, 1139],
-    portraitBounds: [502, -3, 518, 518],
     facing: 'RIGHT',
   },
   W12: {
@@ -163,7 +152,6 @@ export const inkRoster = {
     footX: 688,
     footY: 1153,
     visibleBounds: [261, 35, 860, 1125],
-    portraitBounds: [453, 0, 512, 512],
     facing: 'RIGHT',
   },
 } as const;

@@ -374,6 +374,8 @@ Verify travel → stop, rejection → fresh action and lost reply → exact retr
       target, costs, preview and exit. Finish without autoplay. Compare two tactics on
       equivalent starts. Check ownership after reconnect and the first camera
       frame on both viewports. Keep the active fighter and target clear of UI.
+      [Turn portraits](M1-CAMPAIGN-BATTLE.md#battle-portrait-placement--2026-12-17)
+      passed a scripted hunt. Recheck the lower retreat row at 1280 × 720.
 - [ ] **5.6 Facing and results.** Apply the [combat trace](../engineering/BETA-TRACES.md#combat-sequence)
       to the integrated renderer. Preserve the final report until dismissed.
       Show who fell, remaining kit and proof eligibility. Remove the stale
