@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Compared the
+  [character screen](docs/wiki/character-screen-review.md) with three RPGs
+  and recorded a proposal for keeping the fighter in view through training
+  and specialization. Updated COMBAT-SKILLS and added two design captures.
+  Verified the local prototype in Chrome at four sizes. No live UI or
+  campaign changes. Player comprehension remains unmeasured.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Replaced stray beams
   and misplaced mill debris with [46 local obstacles](docs/work-packages/BATTLE-LANDSCAPE.md#obstacles-that-belong-to-the-site)
   across twelve battle sites. Updated `apps/web`, `apps/server`,

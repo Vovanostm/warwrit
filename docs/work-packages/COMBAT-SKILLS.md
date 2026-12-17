@@ -68,3 +68,29 @@ A full live campaign through level 25 and a restart were NOT_RUN. New player
 comprehension and time to first order are NOT_MEASURED. Next, play through
 the milestone with an eligible test company and compare retained choices
 after restart before extending the proposed tree.
+
+## Character development screen · design review, 2026-12-17
+
+The owner asked for a visual comparison and a proposed repair. Scope is
+a local interactive design study using existing Warwrit illustrations and
+example data. It issues no commands. The shipped UI, economy, character
+rules and save format stay unchanged. Compare one person before choosing,
+at the first offer and after choosing. Make identity, opportunity cost and
+the way back visible at each step. See the [review and implementation plan](../wiki/character-screen-review.md).
+
+The proposal keeps a selected fighter while exploring disciplines and
+visiting a trainer. Opening or highlighting an option never spends money or
+selects a perk. A future live version must continue to use company observations,
+the server offer and the existing command and recovery paths. Only show
+observed levels. Never manufacture XP, disclose unseen gear or offer an
+inactive level 60 branch. Check that viewing the second of two eligible
+fighters and changing the option cannot submit a choice for the first.
+
+The local review board is at `output/character-review/index.html`, with
+`study.html` for the interactive sketch. The wiki keeps the two Warwrit
+design captures and original links. Third-party screenshots stay local.
+Verified option switching, confirmation in memory, switching people and
+training terms at four viewport sizes in Chrome. Validated local links.
+Production implementation, live server checks and player testing are NOT_RUN.
+Next address learner identity and explicit confirmation before integrating
+the visual design. The existing campaign rules and milestone remain unchanged.
