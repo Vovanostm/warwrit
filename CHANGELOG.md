@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Grouped skills consistently
+  and rewrote Russian descriptions, specialization and training text in
+  `apps/web/src/game`. Updated the [guide](docs/wiki/combat-guide.md),
+  [study](docs/wiki/character-screen-review.md), screenshots and
+  [checks](docs/work-packages/COMBAT-SKILLS.md). Passed 197 game tests,
+  lint, web build, content validation and Chrome fixture checks. No live
+  campaign or new-player study.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Compared the
   [character screen](docs/wiki/character-screen-review.md) with three RPGs
   and recorded a proposal for keeping the fighter in view through training

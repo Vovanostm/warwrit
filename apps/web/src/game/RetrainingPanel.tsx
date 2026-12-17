@@ -7,7 +7,6 @@ import {
   type OrdinaryPlayerCompanyCommandV2Dto,
 } from '@warwrit/protocol';
 import { bladeSpecialization, formatCrowns } from './format.js';
-import { lookup } from '../i18n/index.js';
 import './retraining-panel.css';
 
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
@@ -221,12 +220,6 @@ function dayWord(days: number) {
   return rule === 'one' ? 'день' : rule === 'few' ? 'дня' : 'дней';
 }
 
-function providerLabel(providerId: string) {
-  return providerId === 'npc.city-watch-contact.kamenny-brod.01'
-    ? 'Гордей Лапа, десятник стражи'
-    : (lookup(providerId) ?? 'учитель отряда');
-}
-
 export function RetrainingPanel(props: {
   readonly accountId: string;
   readonly company: CompanySummaryDto;
@@ -371,14 +364,11 @@ export function RetrainingPanel(props: {
         setMessage('Компания изменилась. Обновите сведения и начните снова.');
       } else {
         setMessage(
-          response.status === 401
-            ? 'Войдите снова и повторите тот же приказ.'
-            : 'Ответ неизвестен. Повторите тот же приказ о переобучении.',
+          response.status === 401 ? 'Войдите снова и повторите тот же приказ.' : 'Ответ не пришёл.',
         );
       }
     } catch {
-      if (activeScope.current === scopeId)
-        setMessage('Ответ неизвестен. Повторите тот же приказ о переобучении.');
+      if (activeScope.current === scopeId) setMessage('Ответ не пришёл.');
     } finally {
       if (postController.current === controller) postController.current = undefined;
       if (activeScope.current === scopeId) {
@@ -405,7 +395,6 @@ export function RetrainingPanel(props: {
   return (
     <section className="retraining-panel" aria-label="Переобучение у Гордея Лапы">
       <h3 className="panel-subtitle">Переобучение у Гордея Лапы</h3>
-      {info && <p className="state-note">Курс проводит {providerLabel(info.providerId)}.</p>}
       {readError && (
         <p role="status" className="state-note">
           {readError}
@@ -422,8 +411,8 @@ export function RetrainingPanel(props: {
       )}
       {info && (
         <p className="state-note">
-          Курс длится {elapsedDays(info.durationTicks, props.ticksPerDay)}. За каждый игровой день
-          занятий Гордей берёт {formatCrowns(info.costQPerDay)} кр.
+          Курс длится {elapsedDays(info.durationTicks, props.ticksPerDay)} и стоит{' '}
+          {formatCrowns(info.costQPerDay)} кр. за игровой день.
         </p>
       )}
       {pending && (
@@ -431,7 +420,7 @@ export function RetrainingPanel(props: {
           <p>
             {busy
               ? 'Отправляем сохранённый приказ…'
-              : 'Ответ на приказ неизвестен. Повторите его без изменений.'}
+              : 'Повторите тот же приказ, чтобы узнать результат.'}
           </p>
           <button
             type="button"
@@ -455,8 +444,7 @@ export function RetrainingPanel(props: {
               : {perkName(learner.masteredPerkId)} +3 → {perkName(learner.replacementPerkId)} +3.
             </p>
             <p className="state-note">
-              Пока курс не закончился, боец сохраняет прежнюю специализацию. Новая появится после
-              занятий.
+              До конца занятий действует прежний бонус. Если прервать курс, он останется у бойца.
             </p>
             <button
               type="button"
@@ -478,10 +466,10 @@ export function RetrainingPanel(props: {
       {info?.status === 'UNAVAILABLE' && !progress && !pending && (
         <p className="state-note">
           {info.unavailableReason === 'NOT_LOCAL'
-            ? 'Для курса нужно быть у Гордея в Каменном Броде.'
+            ? 'За переобучением обратитесь к Гордею Лапе в Каменном Броде.'
             : info.unavailableReason === 'OTHER_LEARNING'
               ? 'Сначала завершите или остановите другое обучение.'
-              : 'Сейчас в отряде нет бойца, который может пройти этот курс.'}
+              : 'Сейчас никто в отряде не может сменить специализацию.'}
         </p>
       )}
       {progress && (
@@ -498,7 +486,7 @@ export function RetrainingPanel(props: {
                 : ' Прежняя специализация сохранена.'}
           </p>
           <p className="state-note">
-            {lastHistory ? 'История последнего курса: ' : 'Принято времени: '}
+            {lastHistory ? 'Последний курс · ' : 'Прошло '}
             {elapsedDays(progress.acceptedTicks, props.ticksPerDay)} · оплачено{' '}
             {formatCrowns(progress.chargedQ)} кр.
             {info.status === 'IN_PROGRESS' &&

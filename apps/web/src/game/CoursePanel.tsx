@@ -171,7 +171,7 @@ export function CoursePanel(props: {
       );
       if (scopeRef.current !== scopeKey) return;
       if (result.kind === 'UNKNOWN') {
-        setMessage('Ответ на приказ не пришёл. Повторите его без изменений.');
+        setMessage('Ответ не пришёл.');
         return;
       }
       sessionStorage.removeItem(storageKey);
@@ -180,13 +180,12 @@ export function CoursePanel(props: {
         result.kind === 'ACCEPTED'
           ? attempt.request.type === 'StartLearning'
             ? 'Обучение началось. Плата будет списываться только за прошедшее время.'
-            : 'Обучение остановлено. Оплата учтена за прошедшее время.'
+            : 'Занятия прерваны. Вы заплатили только за прошедшее время.'
           : rejectionText(result.code),
       );
       setQuoteRetry((revision) => revision + 1);
     } catch {
-      if (scopeRef.current === scopeKey)
-        setMessage('Ответ на приказ не пришёл. Повторите его без изменений.');
+      if (scopeRef.current === scopeKey) setMessage('Ответ не пришёл.');
     } finally {
       lock.current = false;
       setBusy(false);
@@ -248,11 +247,12 @@ export function CoursePanel(props: {
       {course && (
         <>
           <p className="course-panel-terms">
-            Навык: {skillName(course.skillId)} · {durationDays.toString()} игровых дня ×{' '}
-            {formatCrowns(course.costQPerDay)} кр. в день · максимум {formatCrowns(totalCostQ)} кр.
+            {skillName(course.skillId)} · Полный курс — {durationDays.toString()} игровых дня по{' '}
+            {formatCrowns(course.costQPerDay)} кр. · всего {formatCrowns(totalCostQ)} кр.
           </p>
           <p className="state-note">
-            Гордей берёт плату за время занятий. Вы можете остановить обучение в любой момент.
+            Занятия можно прервать в любой момент. Гордей возьмёт плату только за то время, что
+            провёл с учеником.
           </p>
           {course.progress && (
             <div className="course-panel-progress">
@@ -339,7 +339,7 @@ export function CoursePanel(props: {
                   </label>
                   {course.availableCashQ !== undefined && (
                     <p className="course-panel-terms">
-                      В походной казне доступно {formatCrowns(course.availableCashQ)} кр.
+                      В походной казне {formatCrowns(course.availableCashQ)} кр.
                     </p>
                   )}
                   {tuition &&
@@ -402,7 +402,7 @@ export function CoursePanel(props: {
       )}
       {pending && (
         <div className="course-panel-pending" role="status">
-          <p>Ответ на приказ неизвестен. Повторите тот же приказ, чтобы узнать результат.</p>
+          <p>Повторите тот же приказ, чтобы узнать результат.</p>
           <button type="button" className="action" disabled={busy} onClick={() => void command()}>
             {busy ? 'Повторяем приказ…' : 'Повторить тот же приказ'}
           </button>
@@ -637,13 +637,13 @@ function rejectionText(code: string): string {
     INVALID_COMMAND: 'Приказ не удалось выполнить.',
     NOT_AUTHORIZED: 'Компания изменилась. Обновите сведения перед новым приказом.',
     CONTACT_OR_ACCESS_REQUIRED:
-      'Обучение доступно только у караульни в Каменном Броде при контакте с Гордеем.',
+      'В Каменном Броде зайдите в Караульню и поговорите с Гордеем Лапой.',
     UNSUPPORTED_ACTION: 'Обучение сейчас недоступно.',
     IDEMPOTENCY_CONFLICT: 'Этот приказ уже использован. Обновите сведения отряда.',
     STALE_REVISION: 'Состояние отряда изменилось. Выберите действие снова.',
     INSUFFICIENT_ITEMS: 'Подходящий предмет больше недоступен.',
     INSUFFICIENT_STAMINA: 'Ученик не может продолжить занятие.',
-    INSUFFICIENT_FUNDS: 'В отряде не хватает денег на прошедшее время обучения.',
+    INSUFFICIENT_FUNDS: 'В казне не хватает денег, чтобы оплатить прошедшие занятия.',
     CAPACITY: 'Приказ не удалось выполнить.',
     OUT_OF_STOCK: 'Нужный предмет закончился.',
   };

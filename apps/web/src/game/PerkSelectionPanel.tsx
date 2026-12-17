@@ -171,7 +171,7 @@ export function PerkSelectionPanel(props: {
         setMessage(
           response.status === 401
             ? 'Войдите снова и повторите тот же выбор.'
-            : 'Ответ на выбор неизвестен. Повторите его без изменений.',
+            : 'Не удалось узнать, сохранился ли выбор.',
         );
         return;
       }
@@ -186,8 +186,7 @@ export function PerkSelectionPanel(props: {
       );
       props.onRefresh();
     } catch {
-      if (scopeRef.current === scopeKey)
-        setMessage('Ответ на выбор неизвестен. Повторите его без изменений.');
+      if (scopeRef.current === scopeKey) setMessage('Не удалось узнать, сохранился ли выбор.');
     } finally {
       if (scopeRef.current === scopeKey) {
         lock.current = false;
@@ -243,7 +242,8 @@ export function PerkSelectionPanel(props: {
       <h3 className="panel-subtitle">Клинки · уровень 25</h3>
       {candidates.length > 0 && (
         <p className="state-note">
-          Выберите один постоянный бонус. Заменить его можно через переобучение.
+          Бонус действует только с клинком в руках. Нажатие сразу отправит приказ. Чтобы сменить
+          специализацию, придётся пройти курс у Гордея Лапы.
         </p>
       )}
       {candidates.map(({ character, choices }) => (
@@ -253,7 +253,9 @@ export function PerkSelectionPanel(props: {
           tabIndex={-1}
           key={character.characterId}
         >
-          <p>Выберите специализацию владения клинком для бойца «{character.name}».</p>
+          <p>
+            <strong>{character.name}</strong>
+          </p>
           <div className="perk-selection-actions">
             {choices.map((choice) => (
               <div key={choice.perkId}>
@@ -267,9 +269,9 @@ export function PerkSelectionPanel(props: {
                 </button>
                 <small>
                   {choice.effect.attribute === 'accuracy'
-                    ? 'Чаще попадать'
+                    ? 'Боец реже промахивается.'
                     : choice.effect.attribute === 'initiative'
-                      ? 'Раньше ходить'
+                      ? 'Помогает сделать ход раньше врага.'
                       : null}
                 </small>
               </div>
@@ -284,8 +286,7 @@ export function PerkSelectionPanel(props: {
             {pendingChoice
               ? perkEffectLabel(pendingChoice.effect.attribute, pendingChoice.effect.value)
               : 'выбор специализации'}
-            .{' '}
-            {busy ? 'Отправляем сохранённый приказ…' : 'Ответ неизвестен. Повторите тот же выбор.'}
+            . {busy ? 'Отправляем приказ…' : 'Повторите тот же выбор, чтобы проверить результат.'}
           </p>
           <button
             type="button"

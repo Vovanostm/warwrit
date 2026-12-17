@@ -156,8 +156,10 @@ it('shows course terms, starts with a selected offered learner and resource, the
 
   await mount();
 
-  expect(container?.textContent).toContain('3 игровых дня × 5 кр. в день · максимум 15 кр.');
-  expect(container?.textContent).toContain('Гордей берёт плату за время занятий.');
+  expect(container?.textContent).toContain('3 игровых дня по 5 кр. · всего 15 кр.');
+  expect(container?.textContent).toContain(
+    'Гордей возьмёт плату только за то время, что провёл с учеником.',
+  );
   const quote = calls.find(({ url }) => url.endsWith('/company/courses/kamenny-brod'))!;
   expect(quote.init?.credentials).toBe('same-origin');
   expect((quote.init?.headers as Record<string, string>)[WORLD_EXPECTED_COMPANY_ID_HEADER]).toBe(
@@ -273,7 +275,7 @@ it('shows a shorter affordable course before enrollment and its budget-limited r
     );
   });
   await mount();
-  expect(container?.textContent).toContain('В походной казне доступно 8 кр.');
+  expect(container?.textContent).toContain('В походной казне 8 кр.');
   expect(container?.textContent).toContain('Доступно 1,6 игрового дня · до 8 кр.');
   expect(button('Начать обучение').disabled).toBe(false);
 
@@ -302,7 +304,7 @@ it('keeps and retries the exact pending command after an unknown server outcome 
   await mount();
   await act(async () => button('Начать обучение').click());
   const firstBody = bodies[0]!;
-  expect(container?.textContent).toContain('Ответ на приказ неизвестен. Повторите тот же приказ');
+  expect(container?.textContent).toContain('Повторите тот же приказ, чтобы узнать результат.');
   expect(window.sessionStorage.length).toBe(1);
 
   await unmount();

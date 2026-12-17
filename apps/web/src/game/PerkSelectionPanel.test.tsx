@@ -78,9 +78,8 @@ describe('first perk selection', () => {
     await act(async () => {
       mount(summary, onRefresh);
     });
-    expect(container?.textContent).toContain(
-      'Выберите специализацию владения клинком для бойца «Мора».',
-    );
+    expect(container?.querySelector('.perk-selection-choice strong')?.textContent).toBe('Мора');
+    expect(container?.textContent).toContain('только с клинком в руках');
     expect(
       [...container!.querySelectorAll('button')].map((button) => button.textContent?.trim()),
     ).toEqual(['Точность +3', 'Инициатива +3']);
@@ -131,7 +130,7 @@ describe('first perk selection', () => {
       [...container!.querySelectorAll('button')][1]!.click();
       await Promise.resolve();
     });
-    expect(container?.textContent).toContain('Ответ на выбор неизвестен');
+    expect(container?.textContent).toContain('Не удалось узнать, сохранился ли выбор.');
     await act(async () => root?.unmount());
     root = undefined;
     await act(async () => {

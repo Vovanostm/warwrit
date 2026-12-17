@@ -32,7 +32,7 @@ const render = (member: Fighter, fallen = false, inTown = false) =>
 it('shows only observed levels, distinguishes practice from growth and never infers eligibility', () => {
   const html = render(fighter);
   expect(html).toContain('24 → 25');
-  expect(html).toContain('практика без повышения уровня');
+  expect(html).toContain('опыт получен, уровень прежний');
   expect(html).toContain('Каменный Брод');
   expect(html).not.toContain('<button');
   expect(html).not.toContain('Стрельба');
@@ -61,12 +61,47 @@ it('links to an offered choice and local teaching only for the appropriate state
   expect(render({ ...fighter, knownStatus: 'OUT_OF_CONTACT' }, false, true)).not.toContain(
     'Обучение →',
   );
-  expect(render({ ...fighter, perkIds: ['blades-25-b'] })).toContain('Выбрана инициатива');
+  const chosen = render({ ...fighter, perkIds: ['blades-25-b'] });
+  expect(chosen).toContain('Выбрана инициатива.');
+  expect(chosen).toContain('только с клинком в руках');
 });
 
 it('reports the milestone in levels without exposing any choice from an older observation', () => {
   const { lastBattlePractice: _report, ...previous } = fighter;
   const html = render({ ...previous, skills: [{ skillId: 'blades', level: 18 }] });
-  expect(html).toContain('Пройдено 18 из 25 уровней.');
+  expect(html).toContain('Уровень 18');
+  expect(html).toContain('На 25-м уровне можно выбрать точность или инициативу.');
   expect(html).not.toMatch(/Последний бой|Сравнить специализации|%/);
+});
+
+it('keeps skills with their levels across scrambled observations and preserves unknown rows', () => {
+  const skills = [
+    'leadership',
+    'medicine',
+    'defense',
+    'archery',
+    'future',
+    'blades',
+    'scholarship',
+    'heavy',
+    'polearms',
+  ].map((skillId, level) => ({ skillId, level }));
+  const html = render({ ...fighter, skills });
+  const labels = [...html.matchAll(/<span>([^<]+)<\/span><span>Уровень (\d+)<\/span>/gu)].map(
+    ([, name, level]) => [name, level],
+  );
+  expect(labels).toEqual([
+    ['Клинки', '5'],
+    ['Древковое оружие', '8'],
+    ['Тяжёлое оружие', '7'],
+    ['Стрельба', '3'],
+    ['Защита', '2'],
+    ['Лидерство', '0'],
+    ['Медицина', '1'],
+    ['Учёность', '6'],
+    ['future', '4'],
+  ]);
+  expect(skills[0]?.skillId).toBe('leadership');
+  expect(html).toContain('хотя бы двое его подчинённых.');
+  expect(render(fighter)).not.toContain('Профессии');
 });

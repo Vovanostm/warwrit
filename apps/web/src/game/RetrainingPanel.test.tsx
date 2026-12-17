@@ -146,7 +146,7 @@ describe('guard retraining panel', () => {
     });
     expect(container?.textContent).toContain('3 дня');
     expect(container?.textContent).toContain('5 кр.');
-    expect(container?.textContent).toContain('За каждый игровой день');
+    expect(container?.textContent).toContain('5 кр. за игровой день');
     expect(container?.textContent).toContain('точность +3 → инициатива +3');
     await act(async () => {
       [...container!.querySelectorAll('button')]
@@ -170,7 +170,7 @@ describe('guard retraining panel', () => {
       company.companyId,
     );
     expect(onRefresh).toHaveBeenCalled();
-    expect(container?.textContent).toContain('Пока курс не закончился');
+    expect(container?.textContent).toContain('До конца занятий действует прежний бонус.');
   });
 
   it('stores a lost request before sending and retries the exact body after remount', async () => {
@@ -207,7 +207,7 @@ describe('guard retraining panel', () => {
         .click();
       await Promise.resolve();
     });
-    expect(container?.textContent).toContain('Ответ неизвестен');
+    expect(container?.textContent).toContain('Ответ не пришёл.');
     await act(async () => root?.unmount());
     root = undefined;
     await act(async () => {
@@ -288,7 +288,7 @@ describe('guard retraining panel', () => {
       stop.click();
       await Promise.resolve();
     });
-    expect(container?.textContent).toContain('Ответ на приказ неизвестен');
+    expect(container?.textContent).toContain('Повторите тот же приказ, чтобы узнать результат.');
     expect(JSON.parse(bodies[0]!)).toMatchObject({
       commandId: 'stop-command',
       type: 'StopLearning',
@@ -311,7 +311,7 @@ describe('guard retraining panel', () => {
     expect(bodies).toHaveLength(2);
     expect(bodies[1]).toBe(bodies[0]);
     expect(sessionStorage.getItem('warwrit:retraining:v1:owner:company-one')).toBeNull();
-    expect(container?.textContent).toContain('История последнего курса: 1 день');
+    expect(container?.textContent).toContain('Последний курс · 1 день');
     expect(container?.textContent).toContain('оплачено 5 кр.');
   });
 
@@ -362,7 +362,7 @@ describe('guard retraining panel', () => {
       mount();
       await Promise.resolve();
     });
-    expect(container?.textContent).toContain('История последнего курса: 3 дня');
+    expect(container?.textContent).toContain('Последний курс · 3 дня');
     expect(container?.textContent).toContain('Боец сменил специализацию.');
     expect(container?.textContent).toContain('инициатива +3 → точность +3');
     expect(container?.textContent).toContain('Начать переобучение');
@@ -393,7 +393,7 @@ describe('guard retraining panel', () => {
           .click();
         await Promise.resolve();
       });
-      expect(container?.textContent).toContain('Ответ неизвестен');
+      expect(container?.textContent).toContain('Ответ не пришёл.');
       expect(sessionStorage.getItem('warwrit:retraining:v1:owner:company-one')).not.toBeNull();
       expect(container?.textContent).toContain('Повторить тот же приказ');
     },

@@ -893,17 +893,45 @@
   padding: 0;
 }
 
+.skill-group {
+  margin-top: 0.65rem;
+}
+
+.skill-group > strong {
+  color: var(--gold);
+}
+
+.skill-group li > div,
+.skill-group summary {
+  display: flex;
+  gap: 0.4rem;
+  color: inherit;
+}
+
+.skill-group summary::before {
+  content: '▸';
+  color: var(--gold);
+}
+
+.skill-group details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.skill-group span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--gold);
+}
+
 .person-skills li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.1rem 0.5rem;
   padding: 0.25rem 0;
   border-bottom: 1px solid #89785844;
   font-variant-numeric: tabular-nums;
 }
 
 .person-skills small {
-  grid-column: 1 / -1;
+  display: block;
+  margin-top: 0.15rem;
   color: #b7cca4;
   font-size: inherit;
 }

@@ -7,6 +7,7 @@ import type {
 import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
 import { portraitForFighter } from '../combat-lab/sprite-art.js';
 import { conditionLabel, formatCrowns, itemLabel, skillLabel, statusLabel } from './format.js';
+import { orderedSkills } from './skills.js';
 import { ItemTransferPanel } from './ItemTransferPanel.js';
 import { PayrollPanel } from './PayrollPanel.js';
 import { DeceasedPayrollPanel } from './DeceasedPayrollPanel.js';
@@ -78,7 +79,7 @@ export function CompanyPanel(props: {
       {(battlePractice.length > 0 || capacity) && (
         <section className="battle-practice-summary" aria-labelledby="battle-practice-heading">
           <h3 id="battle-practice-heading">
-            {battlePractice.length > 0 ? 'Практика за последний бой' : 'Лидерство главы'}
+            {battlePractice.length > 0 ? 'Опыт за последний бой' : 'Размер отряда'}
           </h3>
           {battlePractice.length > 0 && (
             <ul className="battle-practice-people">
@@ -87,19 +88,19 @@ export function CompanyPanel(props: {
                   <strong>{name}</strong>
                   {skills.length > 0 ? (
                     <ul className="battle-practice-skills">
-                      {skills.map(({ skillId, levelBefore, levelAfter }) => (
+                      {orderedSkills(skills).map(({ skillId, levelBefore, levelAfter }) => (
                         <li key={skillId}>
                           <span>{skillLabel(skillId)}</span>
                           <span>
                             {levelBefore === levelAfter
-                              ? `Уровень ${levelAfter} · практика получена`
+                              ? `Уровень ${levelAfter} · опыт получен`
                               : `Уровень ${levelBefore} → ${levelAfter}`}
                           </span>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p>Практика не начислена.</p>
+                    <p>За этот бой опыта нет.</p>
                   )}
                 </li>
               ))}
@@ -107,8 +108,8 @@ export function CompanyPanel(props: {
           )}
           {capacity && (
             <p className="state-note">
-              По последним сведениям, в походном отряде может быть до {capacity.current} человек,
-              включая главу.
+              По последним сведениям, в поход можно взять до {capacity.current} человек вместе с
+              главой отряда.
               {capacity.next &&
                 ` На ${capacity.next.leadershipLevel}-м уровне лидерства откроется ${capacity.next.capacity}-е место.`}
             </p>

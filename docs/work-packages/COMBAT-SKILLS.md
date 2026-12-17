@@ -94,3 +94,46 @@ training terms at four viewport sizes in Chrome. Validated local links.
 Production implementation, live server checks and player testing are NOT_RUN.
 Next address learner identity and explicit confirmation before integrating
 the visual design. The existing campaign rules and milestone remain unchanged.
+
+## Skill order and Russian descriptions · 2026-12-17
+
+A player comparing recruits and veterans should find the same weapon in the
+same group and understand what advances it. The sketch mixed weapon skills
+with defense and leadership. The roster followed incoming order. Both used
+internal terms such as a completed cycle without explaining whose attacks count.
+
+- Group observed skills by ID in FighterSkills. Keep blades, polearms, heavy
+  and archery together, then defense and leadership, then medicine and
+  scholarship. Use the same order in CompanyPanel reports and recruitment.
+  Keep unknown rows last and never create missing observations or mutate DTOs.
+- Let the player open each description without sending an order. Explain the
+  actual action, who gets experience and when a chosen bonus applies. Keep
+  unimplemented book study out of the action list. Align the local sketch,
+  combat guide, specialization and course text. Keep existing server offers,
+  immediate choice, recovery, costs, saved effects and re-entry unchanged.
+- Verify shuffled and incomplete lists, a missing report, unchanged level,
+  a fighter without a blade, the choice and training screens. Check the
+  Russian copy against practice and perk rules and inspect Chrome captures.
+  Measure comprehension separately with players.
+
+### Local evidence
+
+The [Russian comparison](../wiki/character-screen-review.md#как-звучат-подсказки)
+links to Wartales screenshots, Wesnoth translations, Blizzard and Riot.
+The web UI and local study now use the same eight descriptions. Only the
+study uses example levels for all fighters. Combat practice counts attacks
+from two distinct subordinates, independent of round boundaries. A guarding
+target can gain experience even if the enemy misses. A blade specialization
+remains selected but only applies with a matching weapon. Checked against
+game-core company/combat-practice.ts, company/perk-effects.ts and combat/rules.ts.
+
+197 game tests passed across 37 files. Focused ESLint, web build and content
+validation passed. Vite still warns about large chunks. The writing checker
+found no dictionary issues in skills.ts. Chrome exercised the React panels
+with test characters, a keyboard disclosure, all eight skill rows, the second
+fighter's choice and stubbed course views at desktop size. Rechecked row
+interaction at 844 × 390 and 915 × 412. Verified all eight rows fit the
+study at those sizes, 1280 × 720 and 1360 × 780, including the archer's
+inactive blade bonus. Refreshed six captures and checked the offline guide.
+The full sheet and separate confirmation remain a prototype. Live campaign
+and restart NOT_RUN. Player comprehension NOT_MEASURED.

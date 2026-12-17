@@ -4,6 +4,7 @@ import { type LocalRecruitOfferDto, type LocalRecruitOffersResponseDto } from '@
 import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
 import { portraitForFighter } from '../combat-lab/sprite-art.js';
 import { conditionLabel, formatCrowns, skillLabel } from './format.js';
+import { orderedSkills } from './skills.js';
 import {
   browserCompanyRosterStorage,
   clearBrowserCompanyRosterAttempt,
@@ -238,7 +239,7 @@ export function RecruitmentPanel(props: {
             {offer.physician ? ' · лекарь' : ''}
           </h4>
           <p>
-            {offer.skills
+            {orderedSkills(offer.skills)
               .map((skill) => {
                 const aptitude = offer.aptitudes.find((entry) => entry.skillId === skill.skillId);
                 return `${skillLabel(skill.skillId)} ${skill.level}${aptitude ? ` · склонность ${Math.round(aptitude.valueBps / 100)}%` : ''}`;
