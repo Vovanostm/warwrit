@@ -463,7 +463,9 @@ nor a decorative animal closes a campaign task.
 - [ ] **5.10 Content.** In [M1 quests](M1-QUESTS.md), reconcile 14 ordinary contracts,
       five hunts and [one story mission](M1-STORY-MISSIONS.md). For each record
       entry venue, prerequisites, completion, payment or refusal, saved outcome
-      and next action. Check the 11 narrative scenes, including false accusation
+      and next action. Use the [campaign plan](QUEST-CAMPAIGN-PLAN.md) to
+      stage the investigation and test what each company can know.
+      Check the 11 narrative scenes, including false accusation
       and a late observer. A registered ID alone leaves the row open.
 - [ ] **5.11 Choices.** Compare both endings in separate worlds for «Чьи волки»,
       «Обход, которого не было», «Грязный колодец» and «Девочка в синем платке».

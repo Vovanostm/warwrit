@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Linked the
+  [campaign design plan](docs/work-packages/QUEST-CAMPAIGN-PLAN.md) from
+  M1-QUESTS and BETA-READINESS. Traced all 20 cases and tested both endings
+  of the standalone watch scene in Chrome at two sizes. Checked text and
+  links. No game changes or independent player measurements.
+
 - 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added a
   [screen and copy review](docs/engineering/TEXT_REVIEW_2026-12-18.md)
   and [text inventory](docs/engineering/TEXT_INVENTORY_2026-12-18.csv) to

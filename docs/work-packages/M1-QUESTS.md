@@ -8,6 +8,10 @@ Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контен
 [quest rules](../wiki/economy-quests/quest-rules.md),
 [writing](../wiki/world/writing.md).
 
+[Campaign design proposal, 18 December](QUEST-CAMPAIGN-PLAN.md) maps the
+twenty cases to player decisions, evidence, later visits and acceptance checks.
+The sample watch dialogue is a draft. Existing approved terms still apply.
+
 ## Player outcome
 
 M1 has at least 20 quests on the HUNT/INVESTIGATE/RESCUE templates. At least
