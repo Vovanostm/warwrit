@@ -1,7 +1,7 @@
 ---
 title: Поле боя и спрайтовая боёвка — ТЗ и тестовые карты
 created: 2026-10-07
-updated: 2026-11-30
+updated: 2026-12-17
 type: proposal
 tags: [combat, battlefield, sprites, art-direction, review-draft]
 status: direction-approved; merged-playable-sandbox; combat-readability-merged; PR160-merged; full-spec-review-draft; camera-grid-selected-2026-10-30; visual-transfer-pending
@@ -13,6 +13,23 @@ sources:
 ---
 
 # Поле боя и тестовые карты
+
+## Чёткость бойцов на поле
+
+В общем плане и вблизи контур щита остаётся цельным, а штриховка одежды
+не рассыпается на точки и не мерцает при движении камеры. Сравнивайте бойца
+с соседним предметом в одном кадре при игровом масштабе.
+
+В [сцене боя](../../apps/web/src/combat-lab/sprite-battle-scene.ts) для стоек,
+кадров действий и декораций сразу включаем трилинейную фильтрацию с mipmaps.
+Для отдельной текстуры контура тоже создаём mipmaps. Даже вблизи рисунок
+может быть в несколько раз крупнее фигуры на экране. Видеокарта выбирает
+уровень детализации по фактическому размеру изображения. Порог 64 CSS-пикселя
+на единицу мира управляет толщиной контура и ночным оттенком. Режим
+фильтрации при движении камеры не меняем.
+
+[Проверка в Chrome и примеры](../engineering/VISUAL_CRITIQUE.md#battle-sprites-at-play-size)
+показывают, как выявить ошибку после загрузки текстур.
 
 ## Движения наёмницы W13 с луком
 
@@ -4822,8 +4839,8 @@ motionN/A. Конкретные замечания: мягкий GPU-боец, �
 на6a63481 SUCCESS:815unit/47SKIPPED,10kstress/20determinism/100replay,
 14DB,coverage и38-file audit. Этот зелёный CI не заменяет visual ACCEPT.
 
-Текущая локальная коррекция: unit-only bilinear/full-resolution sampling без
-mipmap уменьшения (scenery сохраняет trilinear); cache key учитывает режим.
+Исторический вариант от 17 октября с bilinear только для бойцов отменён.
+См. [действующее правило](#чёткость-бойцов-на-поле).
 Night body tint0.72/0.76/0.82, без постоянного светлого контура. Fire сохраняет
 charred cell footprint, меняет ширину/смещение детерминированно, без mirroring.
 Новый nonpickable vertex-alpha margin покрывает только отсутствующих соседей
@@ -4848,10 +4865,9 @@ terminal используется map fallback. Панорамирование �
 Мельница сохраняет authored aspect и постоянную мировую ширину35.7 вместо
 растягивания под карту; painting ограничен, за окраинами остаётся спокойный фон.
 
-Unit textures создают mipmaps один раз: bilinear вблизи, trilinear при
-pixelsPerWorld<64 для подавления aliasing вдали. Один before-camera observer
-владеет sampling и night tint; в обзоре силуэты получают отдельные ночные
-значения0.9/0.91/0.95, вблизи0.72/0.76/0.82. Это rendering, не новая механика.
+В октябрьском варианте камера переключала bilinear и trilinear на пороге
+64 CSS-пикселя на единицу мира. Это переключение [отменено](#чёткость-бойцов-на-поле)
+после проверки загруженных текстур в декабре.
 Три самостоятельных original fire artworks выбираются детерминированно поq/r,
 без mirroring/вращения запечённого света. Новые fire-crescent/fire-stubs PNG и
 точные prompts/provenance лежат рядом с consuming assets и включены в manifest.

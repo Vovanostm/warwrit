@@ -304,8 +304,15 @@ and at night. Preserve readable contours during wheel zoom and movement.
 The fighter has a 1330 × 1183 source and the sacks a 256 × 256 source.
 Chrome reported WebGL minification filter LINEAR for W02 even in overview
 when the Babylon property already reported trilinear. The sacks used
-LINEAR_MIPMAP_LINEAR throughout. A texture can finish loading after the
-camera first requests a different filter.
+LINEAR_MIPMAP_LINEAR throughout.
+
+The October review flagged soft ink. `c50ba373` disabled mipmap sampling for
+units and `3128ec2d` tried to restore it at distance. The camera threshold
+ignored the source dimensions. Even a close view reduced W02 substantially.
+At distance, a pending image upload could reapply the creation filter after
+the camera changed it. The next frame saw the requested mode in Babylon
+and skipped the update. The measured mismatch is confirmed. The precise
+order of callbacks on the owner's device is unknown.
 
 Use trilinear sampling from texture creation for units, including action
 frames, and keep it through camera changes. The GPU can choose the filtered
@@ -324,3 +331,7 @@ separate ink outline now has mipmaps too. Captures and filter readings are
 in `output/playwright/fighter-filter/` (local). Lint, 388 focused tests and
 the production web build passed. Action frames share the same texture path.
 Motion and the owner's physical GPU were NOT_MEASURED.
+
+For future changes use the [play-size review](../engineering/VISUAL_CRITIQUE.md#battle-sprites-at-play-size).
+The matched stills show the defect and the correction. Cold versus warm
+reload comparisons and motion remain open.

@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Retired obsolete battle
+  filtering advice in `docs/wiki/battlefield-test-maps.md` and recorded the
+  cause in `docs/work-packages/BATTLE-LANDSCAPE.md`. Added a
+  [visual regression check](docs/engineering/VISUAL_CRITIQUE.md#battle-sprites-at-play-size)
+  with matched Chrome captures. Checked links and image provenance.
+  Documentation only. No new gameplay run.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed speckled
   [fighters at play size](docs/work-packages/BATTLE-LANDSCAPE.md#fighter-detail-at-play-size)
   in `apps/web/src/combat-lab/sprite-battle-scene.ts`. Units now use the same
