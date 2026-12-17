@@ -3,11 +3,11 @@ globalThis.WarwritCombatGalleryData = (() => {
   const artRoot = '../';
   const unitArt = Object.freeze({
     W01: Object.freeze({
-      url: `${artRoot}roster/w01/sprite.png`,
-      width: 1240,
-      height: 1269,
-      body: 1236,
-      foot: 1207.5,
+      url: `${artRoot}../ink-fighters-2026-10-27/sword.png`,
+      width: 1330,
+      height: 1183,
+      body: 1096,
+      foot: 1142,
     }),
     W02: Object.freeze({
       url: `${artRoot}roster/w02/sprite.png`,

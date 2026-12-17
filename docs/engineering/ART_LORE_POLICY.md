@@ -4,6 +4,11 @@ Owner policy moved verbatim from [AGENTS.md](../../AGENTS.md) on 2026-10-21 to
 keep the always-loaded contract short; its authority is unchanged. Read it
 before any art, scene, UI-art, lore or player-text work.
 
+Owner decision — 2026-12-17. The old monochrome shield fighter is retired.
+Use the [current character reference](../../assets/art/styles/references/graphic-novel/character.png)
+for style and the [ochre fighter](../../assets/art/combat/ink-fighters-2026-10-27/sword.png) for W01 identity.
+Past prompts and reviews document their original inputs only.
+
 Owner amendment — 2026-11-06: style/lore requirements below remain binding.
 [VISUAL_CRITIQUE](VISUAL_CRITIQUE.md) now owns proportional evidence selection.
 The historical full day/night/overview/close-view requirement applies when the
@@ -19,7 +24,7 @@ Owner amendment — 2026-10-25:
   are under `assets/art/styles/`: `graphic-novel.json`, `fog-wet-stone.json`
   and their `references/` directories. Open matching current references before
   art work or critique.
-- Older style-C and M1 place images below retain historical, proportion,
+- Older M1 place images below retain historical, proportion,
   material and geography value; they no longer prescribe the previous dense
   texture for new 2D work. Preserve accepted history and existing assets.
   Do not infer a camera, renderer or 3D-character workflow change from this
@@ -29,8 +34,8 @@ Owner policy — 2026-10-04:
 
 - Treat Warwrit as serious, grounded dark fantasy. Preserve the approved
   ink/flat-wash direction in [ADR-0006](../architecture/0006-m1-renderer-babylon.md).
-  Start art work by viewing `assets/art/m1/style/unit-c-ink.png` and the relevant
-  `assets/art/m1/places/` scene; use existing building art for credible materials.
+  View the relevant `assets/art/m1/places/` scene and use existing building
+  art for credible materials.
   Similar genre mood does not authorize copying franchise art.
 - Give all artists the same inspected, source-linked reference and constraints.
   Match irregular ink contours, strong shadow masses, weathered stone/timber,

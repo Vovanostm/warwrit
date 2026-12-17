@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Retired the monochrome
+  shield fighter and its old W01 version from `assets/`. Updated the
+  [art policy](docs/engineering/ART_LORE_POLICY.md), wiki and artist guidance.
+  Content validation, Chrome portrait preview, lint and 100 focused tests
+  passed. Original generation records retain historical source names.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed overlapping
   [turn portraits](docs/work-packages/M1-CAMPAIGN-BATTLE.md#battle-portrait-placement--2026-12-17)
   in `apps/web/src/combat-lab`, added a shared marking tool in `scripts/art`

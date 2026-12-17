@@ -21,7 +21,7 @@ sources:
 ## Общий визуальный контракт
 
 Перед реальной художественной работой нужно осмотреть
-[эталон ink-персонажа](../../../assets/art/m1/style/unit-c-ink.png),
+[образец графики персонажа](../../../assets/art/styles/references/graphic-novel/character.png),
 [существующие сцены мест](../../../assets/art/m1/places/) и
 [ADR-0006](../../architecture/0006-m1-renderer-babylon.md).
 Рисовка серьёзной тёмной сказки: неровный контур, крупные теневые массы,

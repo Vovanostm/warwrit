@@ -321,7 +321,7 @@ resolved that environment failure without source changes.
 В `PlaceScene.tsx` / `place-scene.css` три изображения получают разные CSS-сдвиги;
 всё поселение и его входы имеют один общий transform. `place-buildings.ts`
 хранит координаты дверей в процентах картины. Поэтому внутренний объём пока
-не меняется. Осмотрены `bereznyak-painting.png` и утверждённый `unit-c-ink.png`:
+не меняется. Осмотрены `bereznyak-painting.png` и прежний образец бойца:
 крыши, навесы, заборы и мелкая растительность требуют сохранения чётких контуров.
 Babylon.js 9.28.0 уже установлен; локальные typings содержат `ShaderMaterial`
 и `GaussianSplattingMesh`. Наличие API не доказывает импорт конкретного результата.

@@ -59,7 +59,7 @@ Roads, targets and entrances must remain visible and operable.
 First playable: travel beside Bereznyak, inspect forest edges/clearings at
 close and overview zoom in day/night, STOP/reroute/reload, pan and wheel without
 page scroll or unwanted orders. Independent read-only source and playable critic
-compare current screenshots/journey with unit-c-ink, Bereznyak/place lore and
+compare current screenshots/journey with the current field reference, Bereznyak lore and
 approved map-dark parts. Fix material findings and repeat affected review.
 Focused placement and existing complete-tree geometry regressions plus web
 checks are local; final clean bootstrap/stress/PostgreSQL gate runs once in
@@ -435,7 +435,7 @@ Shared elevation never changes canonical distances, costs, collision or saves.
 Acceptance: actual road/field journey with STOP/reload; day/night overview and
 close views with road bends, hills, forest and inhabited/ruined places; terrain
 ray-pick and route/party contact roundtrips; wheel anchoring and LMB pan without
-movement commands. Independent critic must compare unit-c-ink, Severny Dvor
+movement commands. Independent critic must compare the current field reference, Severny Dvor
 place illustration and existing weathered building art. No palette-only pass.
 Implementation: the public256x192 grid is rendered as a real triangle height
 field. Hills, rock and low wet ground have broad continuous relief; settlement

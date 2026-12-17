@@ -126,15 +126,6 @@
       "generatedAt": "2026-10-01T23:55:34.252Z"
     },
     {
-      "id": "art.m1.style.unit-c-ink",
-      "path": "assets/art/m1/style/unit-c-ink.png",
-      "kind": "image",
-      "source": "codex-image-generation",
-      "license": "original work generated for Warwrit; no third-party art",
-      "provenance": "assets/art/m1/style/unit-c-ink.json",
-      "generatedAt": "2026-10-01T23:50:38.332Z"
-    },
-    {
       "id": "art.m1.map.forest-clump",
       "path": "assets/art/m1/map/forest-clump.png",
       "kind": "image",
@@ -974,13 +965,13 @@
     },
     {
       "id": "art.combat.w01.sprite",
-      "path": "assets/art/combat/stage1-2026-10-09/roster/w01/sprite.png",
+      "path": "assets/art/combat/ink-fighters-2026-10-27/sword.png",
       "kind": "image",
       "source": "codex-image-generation",
       "license": "original work generated for Warwrit; no third-party art",
-      "provenance": "assets/art/combat/stage1-2026-10-09/roster/w01/provenance.json",
+      "provenance": "assets/art/combat/ink-fighters-2026-10-27/sword-prompt.txt",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
     },
     {
       "id": "art.combat.w02.sprite",
