@@ -81,3 +81,23 @@ it.each(['W01', 'B002', 'B053'])(
     }
   },
 );
+
+it('reflects asymmetric framing bounds about the planted foot', () => {
+  const unit = {
+    id: 'W03',
+    profileId: 'W03',
+    position: { q: 4, r: 2 },
+    sideId: 'company',
+    status: 'active',
+    pools: {},
+  } as const;
+  const footX = battleHexToWorld(unit.position).x;
+  const identity = (point: { x: number; z: number }) => point;
+  const right = spriteFigureBounds(unit, 0, identity, 1, 1);
+  const left = spriteFigureBounds(unit, 0, identity, 1, -1);
+  expect(left.minX).not.toBeCloseTo(right.minX);
+  expect(left.minX).toBeCloseTo(2 * footX - right.maxX);
+  expect(left.maxX).toBeCloseTo(2 * footX - right.minX);
+  expect(left.top).toBe(right.top);
+  expect(left.bottom).toBe(right.bottom);
+});

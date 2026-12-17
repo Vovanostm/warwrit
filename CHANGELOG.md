@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed the opposing
+  bear in the [turn queue](docs/work-packages/M1-CAMPAIGN-BATTLE.md#battle-facing--2026-12-17)
+  and field turns in `apps/web/src/combat-lab`. Added paired previews in
+  `scripts/art`. Chrome covered 30 identities and six attack directions.
+  264 tests, lint, web build and content validation passed. Live hunt
+  and network reconnect NOT_RUN.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Retired the monochrome
   shield fighter and its old W01 version from `assets/`. Updated the
   [art policy](docs/engineering/ART_LORE_POLICY.md), wiki and artist guidance.

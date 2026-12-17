@@ -1,4 +1,6 @@
 import type { CombatLabHex, EncounterMotionCueDto } from '@warwrit/protocol';
+import { nearestOpponent } from './battle-layout.js';
+import type { Facing } from './sprite-art.js';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 
 type MotionView = Pick<BattlePresentationView, 'sceneKey' | 'viewRevision' | 'motion'> & {
@@ -195,7 +197,7 @@ export interface MotionPose {
   readonly tint?: number;
   readonly rally?: number;
   readonly opacity?: number;
-  readonly face?: -1 | 1;
+  readonly face?: Facing;
   readonly drawing?: DrawnPose;
   readonly technique?: AttackTechnique;
   readonly fallback?: {
@@ -208,6 +210,7 @@ export interface MotionPose {
 }
 
 export interface MotionFrame {
+  readonly attack?: { readonly unitId: string; readonly targetId: string };
   readonly poses: ReadonlyMap<string, MotionPose>;
   readonly arrow?: {
     readonly point: Point;
@@ -348,8 +351,39 @@ function offset(point: Point, vector: { x: number; z: number }, amount: number):
   return { x: point.x + vector.x * amount, y: point.y, z: point.z + vector.z * amount };
 }
 
-function facing(x: number): -1 | 1 | undefined {
+type Project = (point: Point) => { readonly x: number };
+
+function facing(x: number): Facing | undefined {
   return Math.abs(x) < 0.02 ? undefined : x < 0 ? -1 : 1;
+}
+
+/** Rebuild from a public snapshot, including reconnects and skipped animation. */
+export function battleFacings(
+  view: Pick<BattlePresentationView, 'units' | 'motion'>,
+  foot: (hex: CombatLabHex) => Point,
+  project: Project,
+) {
+  const faces = new Map<string, Facing>();
+  const byId = new Map(view.units.map((unit) => [unit.id, unit]));
+  const turn = (unit: Unit, target: Unit) => {
+    const face = facing(project(foot(target.position)).x - project(foot(unit.position)).x);
+    if (face) faces.set(unit.id, face);
+  };
+  for (const unit of view.units) {
+    if (unit.status !== 'active' || unit.incapacitated) continue;
+    const target = nearestOpponent(unit, view.units);
+    if (target) turn(unit, target);
+  }
+  for (const cue of view.motion ?? []) {
+    if (cue.kind !== 'attack') continue;
+    const actor = byId.get(cue.unitId);
+    const target = byId.get(cue.targetId);
+    if (actor && target) {
+      turn(actor, target);
+      turn(target, actor);
+    }
+  }
+  return faces;
 }
 
 function stanceStride(
@@ -386,9 +420,14 @@ function stanceAttack(
   };
 }
 
-export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFrame {
+export function battleMotionFrame(
+  clip: MotionClip,
+  elapsed: number,
+  project: Project = (point) => point,
+): MotionFrame {
   const poses = new Map<string, MotionPose>();
   let arrow: MotionFrame['arrow'];
+  let attack: MotionFrame['attack'];
   for (const { step, start, duration } of clip.beats) {
     const t = Math.max(0, Math.min(1, (elapsed - start) / duration));
     if (step.kind === 'move') {
@@ -398,7 +437,7 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
       const from = step.path[index]!;
       const to = step.path[index + 1]!;
       const progress = travel - index;
-      const face = facing(to.x - from.x);
+      const face = facing(project(to).x - project(from).x);
       poses.set(step.unitId, {
         foot: between(from, to, progress),
         lift: 0.06 * Math.sin(Math.PI * progress),
@@ -433,7 +472,7 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
       if (elapsed < start || t === 1) continue;
       const effort = Math.sin(Math.PI * t);
       if (step.action === 'rally') {
-        const face = facing(step.to.x - step.from.x);
+        const face = facing(project(step.to).x - project(step.from).x);
         poses.set(step.unitId, {
           foot: step.from,
           lift: 0.19 * effort,
@@ -464,8 +503,11 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
         });
       }
     } else if (elapsed >= start && t < 1) {
+      attack = step;
       const aim = direction(step.from, step.to);
-      const face = facing(aim.x);
+      const dx = project(step.to).x - project(step.from).x;
+      const face = facing(dx);
+      const towardAttack = facing(-dx);
       const { impact, windup, projectile, tilt, rise = 0 } = step.style;
       const reach = step.advance;
       const drawing = attackDrawing(t, windup, impact, projectile);
@@ -498,13 +540,13 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
           foot: offset(step.to, aim, recoil * 0.28),
           tilt: -recoil * aim.x * 0.19,
           tint: recoil * 0.58,
+          ...(towardAttack ? { face: towardAttack } : {}),
           ...(recoil > 0.2 && { drawing: 'hit' }),
         });
       } else if (!step.hit && t >= windup) {
         const progress = t < impact ? (t - windup) / (impact - windup) : (1 - t) / (1 - impact);
         const lean = Math.sin((Math.PI / 2) * progress);
         const side = { x: -aim.z, z: aim.x };
-        const towardAttack = facing(-aim.x);
         poses.set(step.targetId, {
           foot: offset(step.to, side, lean * 0.32),
           tilt: (side.x < 0 ? 1 : -1) * lean * 0.15,
@@ -526,7 +568,7 @@ export function battleMotionFrame(clip: MotionClip, elapsed: number): MotionFram
       }
     }
   }
-  return { poses, ...(arrow ? { arrow } : {}) };
+  return { poses, ...(attack && { attack }), ...(arrow && { arrow }) };
 }
 
 function attackDrawing(

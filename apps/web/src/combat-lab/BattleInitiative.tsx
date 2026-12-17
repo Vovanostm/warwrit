@@ -232,7 +232,7 @@ function InitiativeUnit({
       }}
       onBlur={() => setInitiativeFocus(null)}
     >
-      <Portrait unit={unit} />
+      <Portrait unit={unit} view={view} />
       <UnitVitals unit={unit} />
       <span
         className="battle-side-mark battle-field-key"

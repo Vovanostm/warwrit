@@ -33,10 +33,18 @@ import {
 import { actorMarkerKey, markerPlan, unitEdgeTone } from './sprite-scene-markers.js';
 import { createReachContour } from './sprite-reach-contour.js';
 import { eventFeedback } from './sprite-scene-feedback.js';
-import { battleMotionFrame, planBattleMotion, type MotionPose } from './battle-motion.js';
+import {
+  battleFacings,
+  battleMotionFrame,
+  planBattleMotion,
+  type MotionFrame,
+  type MotionPose,
+} from './battle-motion.js';
 import {
   spriteForUnit,
   spriteGeometry,
+  spriteMirror,
+  type Facing,
   spriteScale,
   spriteVisibleExtents,
   type StaticSpriteArt,
@@ -48,7 +56,7 @@ import {
   SPRITE_VISUAL_OUTLINE_SIZE,
   spriteOutlinePixels,
 } from './sprite-outline.js';
-import { BATTLE_LAYOUT, battleHexToWorld } from './battle-layout.js';
+import { BATTLE_LAYOUT, battleHexToWorld, nearestOpponent } from './battle-layout.js';
 import { createBattleBackdropMaterial } from './battle-backdrop.js';
 import { mountBattleTerrain } from './battle-terrain.js';
 import { fieldPaintings } from './battlefield-art.js';
@@ -230,7 +238,15 @@ export async function mountSpriteBattleScene(
     return point.z * Math.cos(CAMERA_ELEVATION) - point.y * Math.sin(CAMERA_ELEVATION);
   };
   const entityOrderKey = (mesh: AbstractMesh) => String(mesh.metadata?.combatUnitId ?? mesh.name);
+  // During a lunge an overhead strip can otherwise paint across the other face.
+  const behindFigures = (mesh: AbstractMesh) => {
+    const attack = motion?.attack;
+    if (!attack || !mesh.name.startsWith('unit-vitals:')) return 0;
+    const id = mesh.metadata?.combatUnitId;
+    return Number(id === attack.unitId || id === attack.targetId);
+  };
   const compareObjects = (left: AbstractMesh, right: AbstractMesh) =>
+    behindFigures(right) - behindFigures(left) ||
     footDepth(right) - footDepth(left) ||
     entityOrderKey(left).localeCompare(entityOrderKey(right)) ||
     left.alphaIndex - right.alphaIndex ||
@@ -287,10 +303,10 @@ export async function mountSpriteBattleScene(
       incapacitated: boolean;
     }
   >();
-  const unitFacings = new Map<string, -1 | 1>();
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let motion:
     | {
+        attack?: MotionFrame['attack'];
         readonly clip: NonNullable<ReturnType<typeof planBattleMotion>>;
         readonly startedAt: number;
         readonly previousActor: string | undefined;
@@ -705,6 +721,7 @@ export async function mountSpriteBattleScene(
     const { x, z } = AXIAL_TO_WORLD(hex);
     return new Vector3(x, groundYFor(hex), z);
   };
+  let unitFacings = battleFacings(initialView, motionFoot, project);
   /** Rotate the figure about its contact point and keep the mask and shadow attached. */
   const placeUnit = (id: string, pose?: MotionPose) => {
     const stance = unitStance.get(id)!;
@@ -741,7 +758,7 @@ export async function mountSpriteBattleScene(
     const visible = stance.standing || (pose !== undefined && pose.opacity !== 0);
     if (pose?.face) unitFacings.set(id, pose.face);
     const face = unitFacings.get(id) ?? stance.nativeFace;
-    const mirror = face * (art.facing === 'LEFT' ? -1 : 1);
+    const mirror = spriteMirror(art, face);
     const tilt = action ? 0 : fallback ? -fallback.lean * face : (pose?.tilt ?? 0);
     const support = (fallback?.support ?? 0) * face * fighterScale;
     const pivotX = -geometry.anchorX * mirror - support;
@@ -792,13 +809,15 @@ export async function mountSpriteBattleScene(
       delete canvas.dataset['animating'];
       animatedPoses = new Map();
       arrow.setEnabled(false);
+      unitFacings = battleFacings(currentView, motionFoot, project);
       unitMeshesForView(currentView);
       updateMarkers();
       followActivation(previousActor, true);
       renderEvents(currentView, previousRevision);
       return;
     }
-    const frame = battleMotionFrame(motion.clip, elapsed);
+    const frame = battleMotionFrame(motion.clip, elapsed, project);
+    motion.attack = frame.attack;
     const affected = new Set([...animatedPoses.keys(), ...frame.poses.keys()]);
     animatedPoses = frame.poses;
     for (const id of affected) placeUnit(id, animatedPoses.get(id));
@@ -1098,7 +1117,8 @@ export async function mountSpriteBattleScene(
         const foot = animatedPoses.get(unit.id)?.foot ?? motionFoot(unit.position);
         const [left, top, right, lower] = spriteVisibleExtents(art);
         const center = new Vector3(
-          foot.x + ((left + right) / 2 - art.footX) * scale,
+          foot.x +
+            ((left + right) / 2 - art.footX) * scale * spriteMirror(art, unitFacings.get(unit.id)),
           foot.y,
           foot.z,
         ).add(upAxis.scale((art.footY - (top + lower) / 2) * scale));
@@ -1157,7 +1177,7 @@ export async function mountSpriteBattleScene(
   const labelBox = (mesh: Mesh): LabelBox => ({
     x: mesh.position.x,
     up: Vector3.Dot(mesh.position, upAxis),
-    halfWidth: mesh.getBoundingInfo().boundingBox.extendSize.x * mesh.scaling.x,
+    halfWidth: mesh.getBoundingInfo().boundingBox.extendSize.x * Math.abs(mesh.scaling.x),
     halfHeight: mesh.getBoundingInfo().boundingBox.extendSize.y * mesh.scaling.y,
   });
   const labelPixelScale = (point: Vector3): number => {
@@ -1524,7 +1544,15 @@ export async function mountSpriteBattleScene(
     const figures = [
       ...units
         .filter((unit) => includeInactive || unit.status === 'active')
-        .map((unit) => spriteFigureBounds(unit, groundYFor(unit.position), project, fighterScale)),
+        .map((unit) =>
+          spriteFigureBounds(
+            unit,
+            groundYFor(unit.position),
+            project,
+            fighterScale,
+            unitFacings.get(unit.id),
+          ),
+        ),
       ...landmarks,
     ];
     const frame = battleFrameBounds({
@@ -1627,8 +1655,7 @@ export async function mountSpriteBattleScene(
     const allVisible = subjects.every((unit) => {
       const foot = motionFoot(unit.position);
       const art = spriteForUnit(unit);
-      const face = unitFacings.get(unit.id) ?? (art.facing === 'LEFT' ? -1 : 1);
-      const mirror = face * (art.facing === 'LEFT' ? -1 : 1);
+      const mirror = spriteMirror(art, unitFacings.get(unit.id));
       return spriteGeometry(art, fighterScale).corners.every(({ x, up }) => {
         const point = foot.add(upAxis.scale(up));
         point.x += x * mirror;
@@ -1796,7 +1823,10 @@ export async function mountSpriteBattleScene(
         if (motion) {
           clearEventLabels();
           canvas.dataset['animating'] = 'true';
-        } else delete canvas.dataset['animating'];
+        } else {
+          delete canvas.dataset['animating'];
+          unitFacings = battleFacings(view, motionFoot, project);
+        }
         animatedPoses = new Map();
         arrow.setEnabled(false);
       }
@@ -2014,15 +2044,7 @@ export function initialFrameUnits(view: BattlePresentationView) {
   const standing = view.units.filter((u) => u.status === 'active');
   const allies = standing.filter((u) => u.sideId === view.controlledSideId);
   if (!allies.length) return standing;
-  const enemies = standing.filter((u) => u.sideId !== view.controlledSideId);
-  const nearest = allies.map((ally) => {
-    const o = AXIAL_TO_WORLD(ally.position);
-    return [...enemies].sort((a, b) => {
-      const pa = AXIAL_TO_WORLD(a.position);
-      const pb = AXIAL_TO_WORLD(b.position);
-      return Math.hypot(pa.x - o.x, pa.z - o.z) - Math.hypot(pb.x - o.x, pb.z - o.z);
-    })[0];
-  });
+  const nearest = allies.map((ally) => nearestOpponent(ally, standing));
   return standing.filter((u) => allies.includes(u) || nearest.includes(u));
 }
 
@@ -2046,12 +2068,15 @@ export function spriteFigureBounds(
   groundY: number,
   project: (point: { x: number; y: number; z: number }) => { x: number; z: number },
   scale = 1,
+  face?: Facing,
 ) {
   const point = AXIAL_TO_WORLD(unit.position);
   const sin = Math.sin(CAMERA_ELEVATION);
   const cos = Math.cos(CAMERA_ELEVATION);
-  const corners = spriteGeometry(spriteForUnit(unit), scale).corners.map(({ x, up }) =>
-    project({ x: point.x + x, y: groundY + up * cos, z: point.z + up * sin }),
+  const art = spriteForUnit(unit);
+  const mirror = spriteMirror(art, face);
+  const corners = spriteGeometry(art, scale).corners.map(({ x, up }) =>
+    project({ x: point.x + x * mirror, y: groundY + up * cos, z: point.z + up * sin }),
   );
   return {
     minX: Math.min(...corners.map((c) => c.x)),

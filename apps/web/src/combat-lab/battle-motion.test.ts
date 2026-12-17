@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import type { EncounterMotionCueDto } from '@warwrit/protocol';
-import { battleMotionFrame, planBattleMotion } from './battle-motion.js';
+import { battleHexToWorld } from './battle-layout.js';
+import { projectCameraPoint } from '../renderer/camera-projection.js';
+import { battleFacings, battleMotionFrame, planBattleMotion } from './battle-motion.js';
 
 const foot = ({ q, r }: { q: number; r: number }) => ({ x: q, y: r, z: r * 2 });
 const actor = {
@@ -70,6 +72,8 @@ it('shows impact recoil followed by a grounded fade on a fatal hit', () => {
     foot,
   )!;
   const impact = battleMotionFrame(hit, 310);
+  expect(impact.attack).toMatchObject({ unitId: actor.id, targetId: target.id });
+  expect(battleMotionFrame(hit, 520).attack).toBeUndefined();
   expect(impact.poses.get(target.id)?.tint).toBeGreaterThan(0);
   expect(impact.poses.get(target.id)?.drawing).toBe('hit');
   expect(impact.poses.get(actor.id)?.drawing).toBe('recover');
@@ -350,4 +354,80 @@ it('plays the two human steps and a fatal fall only on their confirmed cells', (
     opacity: 1,
   });
   expect(battleMotionFrame(fall, fall.duration).poses.get(human.id)?.opacity).toBe(0);
+});
+
+const groundFoot = (hex: { q: number; r: number }) => ({
+  ...battleHexToWorld(hex),
+  y: 0,
+});
+const project = (point: ReturnType<typeof groundFoot>) =>
+  projectCameraPoint(point, { targetX: 0, targetZ: 0, distance: 41.6 }, Math.PI / 6);
+
+it.each([
+  [1, 0, 1],
+  [0, 1, 1],
+  [-1, 1, -1],
+  [-1, 0, -1],
+  [0, -1, -1],
+  [1, -1, 1],
+] as const)('faces hex (%i, %i) during movement, attack and reaction', (q, r, face) => {
+  const position = { q, r };
+  const walk = planBattleMotion(
+    view(1, [actor]),
+    view(
+      2,
+      [{ ...actor, position }],
+      [{ kind: 'move', unitId: actor.id, path: [actor.position, position] }],
+    ),
+    groundFoot,
+  )!;
+  expect(battleMotionFrame(walk, 50, project).poses.get(actor.id)?.face).toBe(face);
+  const units = [actor, { ...target, position }];
+  const distant = { ...target, position: { q: 2 * q, r: 2 * r } };
+  const ranged = [{ ...actor, weaponId: 'bow' as const }, distant];
+  const shot = planBattleMotion(
+    view(1, ranged),
+    view(2, ranged, [{ kind: 'attack', unitId: actor.id, targetId: target.id, hit: true }]),
+    groundFoot,
+  )!;
+  const flight = battleMotionFrame(shot, 250, project);
+  expect(flight.poses.get(actor.id)?.face).toBe(face);
+  expect(Math.sign(project(flight.arrow!.point).x)).toBe(face);
+  expect(battleMotionFrame(shot, 400, project).poses.get(target.id)?.face).toBe(-face);
+  for (const hit of [true, false]) {
+    const clip = planBattleMotion(
+      view(1, units),
+      view(2, units, [{ kind: 'attack', unitId: actor.id, targetId: target.id, hit }]),
+      groundFoot,
+    )!;
+    for (const ms of [90, 210, 310]) {
+      const poses = battleMotionFrame(clip, ms, project).poses;
+      expect(poses.get(actor.id)?.face).toBe(face);
+      if (ms > 200) expect(poses.get(target.id)?.face).toBe(-face);
+    }
+  }
+});
+
+it('uses the projected target after a change of opponent and on re-entry', () => {
+  const fighter = { ...actor, sideId: 'company', pools: {}, position: { q: 3, r: 0 } };
+  const near = { ...target, sideId: 'wild', pools: {}, position: { q: 4, r: 0 } };
+  // The farther unit has the same world x, but projects to the left.
+  const far = { ...near, id: 'far', sideId: 'third', position: { q: 2, r: 2 } };
+  const units = [fighter, near, far];
+  const attack = { kind: 'attack', unitId: fighter.id, targetId: far.id, hit: true } as const;
+  expect(battleFacings({ units }, groundFoot, project).get(fighter.id)).toBe(1);
+  const faces = battleFacings({ units, motion: [attack] }, groundFoot, project);
+  expect(faces.get(fighter.id)).toBe(-1);
+  expect(faces.get(far.id)).toBe(1);
+  const clip = planBattleMotion(view(1, units), view(2, units, [attack]), groundFoot)!;
+  expect(battleMotionFrame(clip, 210, project).poses.get(fighter.id)?.face).toBe(-1);
+  expect(battleMotionFrame(clip, 210).poses.get(fighter.id)?.face).toBeUndefined();
+  expect(
+    battleFacings(
+      { units: [fighter, { ...near, incapacitated: true }, far] },
+      groundFoot,
+      project,
+    ).get(fighter.id),
+  ).toBe(-1);
+  expect(battleFacings({ units: [fighter] }, groundFoot, project).size).toBe(0);
 });

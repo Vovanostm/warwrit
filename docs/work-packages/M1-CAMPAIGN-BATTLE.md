@@ -133,6 +133,51 @@ public inputs only. Missing observations keep their existing fallback.
 Re-entry rebuilds the same view from the received order. Inspection issues
 no order and saves nothing. No new loading, retry, combat or storage path.
 
+### Battle facing — 2026-12-17
+
+The enemy wolf and bear appeared back to back in the same queue. Their
+source drawings face opposite ways. Use two cues for different player actions.
+
+- [x] Read the current order, forecast or inspection card. The viewer's
+      side faces right, every opposing side left. Preserve side colours and
+      labels in multi-side battles. Without a known viewer side keep the
+      native portrait. Recruitment and roster portraits stay unchanged.
+      Reflect only the drawing about its crop centre. Check both sides of
+      every identity, including an allied wolf and an opposing bear.
+- [x] On the field, start facing the nearest standing opponent. Follow
+      each movement segment and face the actual target through recovery.
+      Hit and dodge face the attacker. Check all six neighbours, a change
+      of target, perspective, re-entry and reduced motion. A centred target
+      needs no horizontal turn. Keep feet, outlines, picks and camera
+      bounds registered when a figure turns.
+- [x] A diagonal lunge put the defender’s health strip across the bear’s
+      eyes. During contact, paint the two participants’ strips behind
+      opaque figures. Preserve the strip anchors, other fighters, overview
+      markers and normal sorting after the attack.
+
+The web catalogue owns native directions. Babylon uses public positions and
+motion cues only. A turn changes no command, permission, save or replay.
+
+Register each new creature's native direction with its dimensions in
+[creature-art.ts](../../apps/web/src/combat-lab/creature-art.ts).
+Its action sheet uses the same direction. Human action sheets face right.
+Use `FRONT` for the anonymous silhouette. The preview below builds
+`directions.png` from the catalogues. Check each pair visually against
+the source, since a transform check cannot infer where a painted face looks.
+
+**Local evidence.** Chrome showed 20 humans and ten creatures on both
+sides. Current and forecast queues passed at 1280, 1440 and 1920 px.
+The Babylon fixture in `output/playwright/facing/` exercised movement,
+W01 and B002 attacking each other from six adjacent cells, switching
+to B001, reduced motion and scene remount. Hover and selection passed
+at DPR 1 and 2. Compare `before-vitals.jpg` with `11-B002-impact.jpg`.
+An overlapping health strip can be partly hidden until recovery. The
+first pick check aimed at a wolf outside the initial camera crop. Framing
+all three figures made the test valid. Ranged directions were checked
+in motion tests. Live hunt and network reconnect were NOT_RUN for this
+patch. Keep the [campaign combat trace](../engineering/BETA-TRACES.md#combat-sequence)
+open for those checks.
+
 ### Mark and verify a portrait
 
 Run `node scripts/art/preview-battle-icons.mjs --mark` from the repository

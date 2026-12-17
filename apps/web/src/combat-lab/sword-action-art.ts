@@ -3,6 +3,7 @@ import type { StaticSpriteArt } from './sprite-art.js';
 /** Each frame keeps the same projected body scale even as the knees and torso bend. */
 export const ochreSwordActions = {
   windup: {
+    facing: 'RIGHT',
     id: 'W01-windup',
     url: new URL(
       '../../../../assets/art/combat/ink-roster-motion-2026-11-28/windup.png',
@@ -16,6 +17,7 @@ export const ochreSwordActions = {
     visibleBounds: [4, 4, 431, 803],
   },
   strike: {
+    facing: 'RIGHT',
     id: 'W01-strike',
     url: new URL(
       '../../../../assets/art/combat/ink-roster-motion-2026-11-28/strike.png',
@@ -29,6 +31,7 @@ export const ochreSwordActions = {
     visibleBounds: [4, 4, 624, 689],
   },
   evade: {
+    facing: 'RIGHT',
     id: 'W01-evade',
     url: new URL(
       '../../../../assets/art/combat/ink-roster-motion-2026-11-28/evade.png',

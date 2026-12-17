@@ -30,11 +30,28 @@
     margin: 0;
     background: #23201d;
   }
-  #sheet {
+  #sheet,
+  #directions {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     margin: 125px auto 10px;
     width: 1100px;
+  }
+  #directions {
+    margin-top: 12px;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5px;
+  }
+  #directions section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #312d25;
+    color: #eee5cd;
+    padding: 5px;
+  }
+  #directions .battle-portrait {
+    width: 78px;
+    height: 78px;
   }
   #sheet button {
     background: transparent;
@@ -51,7 +68,8 @@
     width: 96px;
     height: 96px;
   }
-  #sheet small {
+  #sheet small,
+  #directions small {
     grid-column: 1/-1;
     text-align: center;
     font: 13px monospace;
@@ -60,6 +78,7 @@
 <main class="battle-view">
   <div class="battle-top-band"></div>
   <div id="sheet"></div>
+  <div id="directions"></div>
 </main>
 <dialog>
   <form method="dialog"><button>Close</button> Mark the centre of the crown, then the chin.</form>
@@ -70,9 +89,10 @@
   import { createElement as h } from 'react';
   import { createRoot } from 'react-dom/client';
   import { BattleInitiative } from '/src/combat-lab/BattleInitiative.tsx';
-  import { PortraitArt } from '/src/combat-lab/BattleUnitCard.tsx';
+  import { Portrait, PortraitArt } from '/src/combat-lab/BattleUnitCard.tsx';
+  import { creatureArt } from '/src/combat-lab/creature-art.ts';
   import { portraitCrop } from '/src/combat-lab/fighter-portraits.ts';
-  import { portraitForFighter } from '/src/combat-lab/sprite-art.ts';
+  import { portraitForFighter, portraitForUnit } from '/src/combat-lab/sprite-art.ts';
   import { loadoutFighters, fixedFighters } from '/src/combat-lab/fighter-loadouts.ts';
   import '/src/combat-lab/battle-view.css';
   import '/src/combat-lab/battle-controls.css';
@@ -132,19 +152,7 @@
   const ids = ['B001', 'B002', 'W04F', 'W01', 'W01S', 'W15'];
   if (location.search) {
     document.querySelector('main').classList.add('battle-overview');
-    ids.push(
-      ...skins,
-      'B003',
-      'B017',
-      'B019',
-      'B023',
-      'B025',
-      'B030',
-      'B037',
-      'B053',
-      'W03',
-      'W10',
-    );
+    ids.push(...skins, ...Object.keys(creatureArt));
   }
   const units = ids.map((profileId, i) => ({
     id: String(i),
@@ -172,6 +180,21 @@
     initiativeOrder: order,
     nextRoundInitiative: { round: 3, unitIds: order.toReversed() },
   };
+  const pairs = [...skins, ...Object.keys(creatureArt)].map((profileId) => {
+    const unit = {
+      id: profileId,
+      profileId,
+      fighterSkin: profileId.startsWith('W') ? profileId : undefined,
+    };
+    return h(
+      'section',
+      { key: profileId, 'data-native': portraitForUnit(unit).facing },
+      h(Portrait, { view, unit: { ...unit, sideId: 'company' } }),
+      h(Portrait, { view, unit: { ...unit, sideId: 'wild' } }),
+      h('small', null, 'ally · ' + profileId + ' · foe'),
+    );
+  });
+  createRoot(document.querySelector('#directions')).render(pairs);
   const noop = () => {};
   createRoot(document.querySelector('.battle-top-band')).render(
     h(BattleInitiative, {

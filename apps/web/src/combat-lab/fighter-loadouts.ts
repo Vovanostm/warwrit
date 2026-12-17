@@ -1,3 +1,4 @@
+import { creatureArt } from './creature-art.js';
 import geometry from '../../../../assets/art/combat/fighter-loadouts/geometry.json';
 import type { AttackTechnique, DrawnPose } from './battle-motion.js';
 import type { Unit } from './battle-presentation.js';
@@ -49,6 +50,7 @@ const images = import.meta.glob<string>(
 const art = Object.fromEntries(
   Object.entries(geometry).map(([name, frame]) => {
     const url = images[`../../../../assets/art/combat/fighter-loadouts/frames/${name}.webp`]!;
+    const skin = name.split('-', 1)[0]!;
     const [left, top, width, height] = frame.visibleBounds;
     return [
       name,
@@ -56,7 +58,10 @@ const art = Object.fromEntries(
         ...frame,
         id: name,
         url,
-        facing: name.startsWith('B001-') ? 'LEFT' : 'RIGHT',
+        // Creature sheets follow their standing art. Human sheets are authored right.
+        facing: Object.hasOwn(creatureArt, skin)
+          ? creatureArt[skin as keyof typeof creatureArt].facing
+          : 'RIGHT',
         visibleBounds: [left!, top!, width!, height!],
       },
     ];

@@ -50,6 +50,24 @@ try {
       ),
     );
     if (!suffix) {
+      const directions = page.locator('#directions');
+      await directions.screenshot({ path: output + '/directions.png' });
+      const mismatches = await directions.locator('section').evaluateAll((pairs) =>
+        pairs
+          .filter((pair) => {
+            const [ally, foe] = pair.querySelectorAll('image');
+            return (
+              ally.href.baseVal !== foe.href.baseVal ||
+              ally.hasAttribute('transform') === foe.hasAttribute('transform')
+            );
+          })
+          .map((pair) => pair.textContent),
+      );
+      assert.deepEqual(
+        mismatches,
+        [],
+        'Portrait pair must use the same drawing in opposite directions',
+      );
       await page.locator('#sheet').screenshot({ path: output + '/sheet.png' });
       if (mark) {
         console.log(
@@ -118,6 +136,25 @@ try {
       await page.keyboard.press('Tab');
       assert.ok(await tooltip.isVisible());
     }
+    const checkQueue = async () => {
+      const wrong = await cards.evaluateAll((buttons) =>
+        buttons
+          .filter((button) => {
+            const portrait = button.querySelector('.battle-portrait');
+            const reference = globalThis.document.querySelector(
+              `#directions [data-art="${portrait.dataset.art}"]`,
+            );
+            const nativeLeft = reference.closest('section').dataset.native === 'LEFT';
+            return (
+              portrait.querySelector('image').hasAttribute('transform') !==
+              (nativeLeft !== (button.dataset.side === 'opponent'))
+            );
+          })
+          .map((button) => button.dataset.unitId),
+      );
+      assert.deepEqual(wrong, [], 'Wrong side in initiative');
+    };
+    await checkQueue();
     await cards.nth(3).hover();
     assert.ok(await cards.nth(3).getByRole('tooltip').isVisible());
     await cards.nth(3).click();
@@ -128,6 +165,7 @@ try {
       String((await cards.count()) - 1),
     );
     assert.equal(await page.locator('.initiative-unit[aria-current]:visible').count(), 0);
+    await checkQueue();
     await page.locator('.battle-next-round-button').click();
     assert.equal(await page.locator('.initiative-unit[aria-current]:visible').count(), 1);
     await page.mouse.move(0, 0);

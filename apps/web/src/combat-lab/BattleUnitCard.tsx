@@ -1,5 +1,5 @@
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
-import { portraitForUnit, type StaticSpriteArt } from './sprite-art.js';
+import { portraitForUnit, spriteMirror, type Facing, type StaticSpriteArt } from './sprite-art.js';
 import { battleSideLabel, poolLabels, unitStatus } from './battle-hud-format.js';
 const iconPaths = {
   health: 'M14 24 4 14Q-1 3 8 4q4 0 6 5 2-5 6-5 9-1 4 10Z',
@@ -19,19 +19,27 @@ export function Icon({ name }: { name: keyof typeof iconPaths }) {
     </svg>
   );
 }
-export function Portrait({ unit }: { unit: Unit }) {
-  return <PortraitArt art={portraitForUnit(unit)} />;
+export function Portrait({ unit, view }: { unit: Unit; view: BattlePresentationView }) {
+  const art = portraitForUnit(unit);
+  if (!view.controlledSideId || view.viewerSideKnown === false) return <PortraitArt art={art} />;
+  return <PortraitArt art={art} face={unit.sideId === view.controlledSideId ? 1 : -1} />;
 }
 
-export function PortraitArt({ art }: { art: StaticSpriteArt }) {
+export function PortraitArt({ art, face }: { art: StaticSpriteArt; face?: Facing }) {
+  const bounds = art.portraitBounds ?? art.visibleBounds;
+  const mirror = spriteMirror(art, face);
   return (
     <span className="battle-portrait" data-art={art.id}>
       <span className="battle-portrait-art" aria-hidden="true">
-        <svg
-          viewBox={(art.portraitBounds ?? art.visibleBounds).join(' ')}
-          preserveAspectRatio="xMidYMid meet"
-        >
-          <image href={art.url} width={art.width} height={art.height} />
+        <svg viewBox={bounds.join(' ')} preserveAspectRatio="xMidYMid meet">
+          <image
+            href={art.url}
+            width={art.width}
+            height={art.height}
+            transform={
+              mirror === -1 ? `translate(${2 * bounds[0] + bounds[2]} 0) scale(-1 1)` : undefined
+            }
+          />
         </svg>
       </span>
     </span>
@@ -329,7 +337,7 @@ function UnitCardContents({
   return (
     <>
       <div className="battle-card-main">
-        <Portrait unit={unit} />
+        <Portrait unit={unit} view={view} />
         <div className="battle-card-data">
           <div className="battle-card-title">
             <h2>{unit.name ?? unit.id}</h2>

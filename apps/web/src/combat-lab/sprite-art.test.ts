@@ -505,6 +505,7 @@ it.each([
       pools: {},
     } as const;
     const base = spriteForUnit(unit);
+    expect(base.facing).toBe(facing);
     const phases = ['stride-a', 'stride-b', 'windup', 'strike', 'hit', 'fall'] as const;
     for (const phase of phases) {
       const drawing = actionLoadoutArt(profileId, 'sword-shield', phase);

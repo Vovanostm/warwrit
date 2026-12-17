@@ -1,6 +1,6 @@
 import { CAMERA_ELEVATION, type GroundBounds } from '../renderer/three-quarter-camera.js';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
-import { battleHexToWorld } from './battle-layout.js';
+import { nearestOpponent } from './battle-layout.js';
 
 type FigureBounds = { minX: number; maxX: number; bottom: number; top: number };
 
@@ -12,18 +12,7 @@ export function campaignActivationFrameSubjects(
   if (!actor) return [];
   const allies = standing.filter((unit) => unit.sideId === view.controlledSideId);
   if (actor.sideId !== view.controlledSideId) return [actor, ...allies];
-  const origin = battleHexToWorld(actor.position);
-  let nearest: Unit | undefined;
-  let nearestDistance = Infinity;
-  for (const unit of standing) {
-    if (unit.sideId === actor.sideId) continue;
-    const point = battleHexToWorld(unit.position);
-    const distance = (point.x - origin.x) ** 2 + (point.z - origin.z) ** 2;
-    if (distance < nearestDistance) {
-      nearest = unit;
-      nearestDistance = distance;
-    }
-  }
+  const nearest = nearestOpponent(actor, standing);
   return nearest ? [...allies, nearest] : allies;
 }
 

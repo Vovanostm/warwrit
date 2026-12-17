@@ -3,7 +3,8 @@ import { expect, it } from 'vitest';
 import type { CombatLabView } from '@warwrit/protocol';
 import { BattleView } from './BattleView.js';
 import { BattleHeading } from './BattleHeading.js';
-import { UnitCard } from './BattleUnitCard.js';
+import { portraitForUnit } from './sprite-art.js';
+import { Portrait, UnitCard } from './BattleUnitCard.js';
 import { battlefieldGateLabels } from './battle-hud-format.js';
 import { fromCombatLabView } from './battle-presentation.js';
 
@@ -800,4 +801,40 @@ it('puts the campaign command status in the inspection surface outside the field
     '<section class="battle-information-surface" aria-label="Прогноз и осмотр" tabindex="0"><p role="status">Команда принята сервером.</p>',
   );
   expect(markup.match(/Команда принята сервером\./gu)).toHaveLength(1);
+});
+
+it('keeps queue and inspection facing tied to the viewer side, independent of order rights', () => {
+  const base = fromCombatLabView(view);
+  const wolf = base.units[1]!;
+  const bear = { ...wolf, profileId: 'B002', id: 'bear', sideId: 'third' };
+  const battle = {
+    ...base,
+    sides: [{ id: 'human' }, { id: 'opponent' }, { id: 'third' }],
+    units: [...base.units, bear],
+    initiativeOrder: [...view.initiativeOrder, bear.id],
+    controlledUnitIds: [],
+  };
+  const html = renderToStaticMarkup(
+    <BattleView
+      view={battle}
+      selectedUnitId={bear.id}
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+    />,
+  );
+  const [x, , width] = portraitForUnit(bear).visibleBounds;
+  const transform = `translate(${2 * x + width} 0) scale(-1 1)`;
+  expect(html.split(transform).length - 1).toBeGreaterThanOrEqual(2);
+  const swapped = { ...battle, controlledSideId: wolf.sideId };
+  expect(renderToStaticMarkup(<Portrait unit={wolf} view={swapped} />)).toContain('scale(-1 1)');
+  expect(renderToStaticMarkup(<Portrait unit={base.units[0]!} view={swapped} />)).toContain(
+    'scale(-1 1)',
+  );
+  expect(
+    renderToStaticMarkup(<Portrait unit={bear} view={{ ...battle, viewerSideKnown: false }} />),
+  ).not.toContain('scale(-1 1)');
+  expect(
+    renderToStaticMarkup(<Portrait unit={{ ...bear, visualKind: 'unknown' }} view={battle} />),
+  ).not.toContain('scale(-1 1)');
 });
