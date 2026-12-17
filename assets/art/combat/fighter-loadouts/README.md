@@ -2,7 +2,7 @@
 
 The ochre swordsman and the grey-haired mercenary retain their existing Warwrit art. The blue-coated fighter's sword-and-shield drawing came from the campaign roster work in [PR #439](https://github.com/Vovanostm/warwrit/pull/439). All three use the same art style and 3/4 camera. Their sword-and-shield drawings supply stable portraits across weapon changes.
 
-The manifest lists 377 ready and action frames across 111 source sheets. The packer
+The manifest lists 379 ready and action frames across 105 source sheets. The packer
 validates their pixels and geometry from the source manifest. The [blue scout](../ink-fighters-2026-10-29/female-spear-v1.png) uses the original portrait and spear stance, plus 18 frames across all six loadouts and six dedicated frames for the armor strike, long thrust and aimed shot. The [hooded archer](../ink-roster-2026-10-27/bow-hood.png) keeps her original portrait and bow sequence when switching equipment. Twenty additional frames cover five other loadouts, three offensive techniques, a shield brace, rally, recoil and evasion. She has drawn strides and falls with both the bow and the sword and shield. The [braided crossbow fighter](../ink-roster-2026-10-27/crossbow-braid.png) has distinct standing and kneeling shots, two strides, a defensive stance, hit and dodge reactions, and a fall. She keeps her portrait with a sword and shield, spear, hand axe, greatsword, or bare fists. The additional sheets include armor strikes with all three compatible kits, a long thrust, a shield brace and rally poses with each armed kit. The existing ochre sword frames live in [ink-roster-motion-2026-11-28](../ink-roster-motion-2026-11-28/README.md). Guarding, evasions and rallies also use the battle player's motion and color feedback.
 
 Dedicated sheets add preparation, contact or release, and recovery to the axe and shield, great axe, knife, hammer, halberd, mace, falchion and the two original bow and spear variants. They reuse the Warwrit drawings referenced under [ImageGen prompts](prompts.md). The ochre swordsman also has dedicated brace, rally and recoil drawings. The source art retains the original roster identity and equipment for each profile.
@@ -93,7 +93,30 @@ At that checkpoint, the packer validated 347 frames from 101 sheets and the art
 queue contained 37 incomplete fighter/weapon pairs and 332 missing frame IDs.
 W09 spear and W10 sword-and-shield had left the queue.
 
+## W03 and W06 redraws · 2026-12-17
+
+The [requests and source records](../ink-fighters-2026-12-17/provenance.json)
+supersede the older W03 and W06 drawings below. Each identity uses one
+packed ready stance for both field and portrait, plus twelve action frames.
+W03 wears chestnut and has a beard. W06 is clean-shaven with cropped hair
+and an olive coat. Each motion request uses the old poses as a layout guide
+and the accepted standing drawing for identity. Keep the guides and the
+first W06 pass outside the runtime catalogue.
+
 ## Prepare the next sheet
+
+From the repository root, print a built-in ImageGen request for an existing
+human stance. Replace the first path and supply the intended features,
+costume and equipment. The script reads the graphic-novel profile, checks
+the three references and makes no network requests.
+
+```sh
+node scripts/art/fighter-prompt.mjs assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png "Dark tousled hair, short beard, chestnut quilted coat, russet collar. Keep the original kit."
+```
+
+Check the output against the [battle preview](../../../../docs/work-packages/M1-CAMPAIGN-BATTLE.md#mark-and-verify-a-portrait).
+Mark the packed drawing after trimming. Coordinates from the source canvas
+will include padding that the packer removes.
 
 1. Keep the same fighter reference, camera, light and costume. Request a transparent sheet with full weapons and boots. A new identity needs a stable portrait and a declared skin ID in the client.
 2. Save the reviewed sheet in `sources/`. Add its cells to `sheets.json`. Each entry holds a crop rectangle, a point between the boots on the lower contact baseline, and the source-pixel height of the standing body. When rectangles overlap, add a sample point inside the required figure to retain its connected alpha. Use the same body-height reference for all comparable pixels in the sheet.
@@ -109,7 +132,14 @@ For a regularly spaced sheet, draft the entries before packing. Supply the filen
 python3 scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadouts/sheets.json --suggest-grid hooded-loadouts-heavy.webp 2 2 480
 ```
 
-The command prints JSON. Pass `--names` to give the cells their runtime frame names in row order. Use `-` for a cell that should stay out of the pack.
+The command prints JSON. It estimates the pivot from the two largest
+separate silhouettes in the bottom quarter, ignoring small detached marks.
+Review the result when boots overlap or gear reaches the baseline. For a
+fall, mark the horizontal body centre and retain the standing scale. For a
+redraw with a different pixel density, compare head and shoulder sizes
+against the ready stance at the same rendered height.
+
+Pass `--names` to give the cells their runtime frame names in row order. Use `-` for a cell that should stay out of the pack.
 
 ```sh
 python3 scripts/art/prepare-fighter-sprites.py assets/art/combat/fighter-loadouts/sheets.json \

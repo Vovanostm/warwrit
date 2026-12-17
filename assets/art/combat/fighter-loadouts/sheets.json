@@ -111,17 +111,11 @@
     "W08-bow-recover": [[1448, 0, 2172, 724], [1730, 707], 691]
   },
   "knife-hammer.webp": {
-    "W06-raider-windup": [[0, 0, 512, 494], [260, 479], 470],
-    "W06-raider-strike": [[512, 0, 1024, 494], [725, 479], 470],
-    "W06-raider-recover": [[1024, 0, 1536, 494], [1240, 479], 470],
     "W07-great-weapon-windup": [[0, 494, 512, 1024], [250, 1010], 497],
     "W07-great-weapon-strike": [[512, 494, 1024, 1024], [718, 1010], 497],
     "W07-great-weapon-recover": [[1024, 494, 1536, 1024], [1228, 1010], 497]
   },
   "great-axe-halberd.webp": {
-    "W03-great-weapon-windup": [[0, 0, 512, 515], [258, 482], 409],
-    "W03-great-weapon-strike": [[512, 0, 1024, 515], [721, 481], 409],
-    "W03-great-weapon-recover": [[1024, 0, 1536, 515], [1232, 482], 409],
     "W09-spear-windup": [[0, 515, 503, 1024], [220, 994], 437],
     "W09-spear-strike": [[503, 515, 1055, 1024], [652, 994], 437],
     "W09-spear-recover": [[1055, 515, 1536, 1024], [1250, 996], 437]
@@ -397,18 +391,6 @@
   "w15-bow-fall.webp": {
     "W15-bow-fall": [[0, 724, 1086, 1448], [621, 1314], 875]
   },
-  "w06-knife-actions.webp": {
-    "W06-raider-guard": [[0, 0, 512, 512], [260, 495], 470, [250, 230]],
-    "W06-raider-hit": [[512, 0, 1024, 512], [770, 495], 470, [800, 230]],
-    "W06-raider-evade": [[1024, 0, 1536, 512], [1224, 495], 470, [1260, 220]],
-    "W06-raider-stride-a": [[0, 512, 512, 1024], [267, 1013], 470, [250, 730]],
-    "W06-raider-stride-b": [[512, 512, 1024, 1024], [767, 1013], 470, [800, 730]],
-    "W06-raider-rally": [[1024, 512, 1536, 1024], [1270, 1015], 470, [1260, 740]]
-  },
-  "w06-knife-specials.webp": {
-    "W06-raider-armor-pressure-windup": [[724, 0, 1448, 724], [1022, 699], 650, [1050, 280]],
-    "W06-raider-armor-pressure-strike": [[1448, 0, 2172, 724], [1735, 667], 650, [1770, 270]]
-  },
   "w08-fists-extra.webp": {
     "W08-fists-recover": [[0, 0, 418, 418], [221, 390], 385],
     "W08-fists-stride-a": [[418, 0, 836, 418], [627, 393], 385],
@@ -417,9 +399,6 @@
     "W08-fists-guard": [[418, 418, 836, 836], [627, 774], 385],
     "W08-fists-hit": [[836, 418, 1254, 836], [1048, 779], 385],
     "W08-fists-evade": [[0, 836, 418, 1254], [210, 1163], 385]
-  },
-  "w06-knife-fall.webp": {
-    "W06-raider-fall": [[0, 0, 1774, 887], [900, 770], 1375]
   },
   "W07-great-weapon-guard.webp": {
     "W07-great-weapon-guard": [[0, 0, 1254, 1254], [618, 1242], 1157]
@@ -462,33 +441,6 @@
   },
   "w02-raider-fall.png": {
     "W02-raider-fall": [[0, 0, 1842, 854], [1009, 794], 960]
-  },
-  "W03-great-weapon-guard.png": {
-    "W03-great-weapon-guard": [[0, 0, 1199, 1312], [508, 1272], 1213]
-  },
-  "W03-great-weapon-hit.png": {
-    "W03-great-weapon-hit": [[0, 0, 1240, 1268], [473, 1250], 1219]
-  },
-  "W03-great-weapon-stride-a.png": {
-    "W03-great-weapon-stride-a": [[0, 0, 1536, 1024], [823, 1010], 994]
-  },
-  "W03-great-weapon-stride-b.png": {
-    "W03-great-weapon-stride-b": [[0, 0, 1199, 1312], [490, 1248], 1190]
-  },
-  "W03-great-weapon-evade.png": {
-    "W03-great-weapon-evade": [[0, 0, 1254, 1254], [645, 1167], 1171]
-  },
-  "W03-great-weapon-fall.png": {
-    "W03-great-weapon-fall": [[0, 0, 2172, 724], [1086, 662], 1171]
-  },
-  "W03-great-weapon-rally.png": {
-    "W03-great-weapon-rally": [[0, 0, 1254, 1254], [633, 1234], 1189]
-  },
-  "W03-great-weapon-armor-pressure-windup.png": {
-    "W03-great-weapon-armor-pressure-windup": [[0, 0, 1254, 1254], [637, 1206], 1171]
-  },
-  "W03-great-weapon-armor-pressure-strike.png": {
-    "W03-great-weapon-armor-pressure-strike": [[0, 0, 1245, 1263], [616, 1217], 1171]
   },
   "W04-spear-stride-a.png": {
     "W04-spear-stride-a": [[0, 0, 1375, 1144], [585, 1076], 1041]
@@ -597,5 +549,43 @@
   "w01-spear-windup-recover.png": {
     "W01-spear-windup": [[0, 0, 1024, 755], [406, 695], 689],
     "W01-spear-recover": [[0, 755, 1024, 1536], [451, 1468], 689]
+  },
+  "w03-ready-2026-12-17.png": {
+    "W03-great-weapon-ready": [[0, 0, 1254, 1254], [622, 1220], 1176]
+  },
+  "w03-motion-2026-12-17.png": {
+    "W03-great-weapon-windup": [[0, 0, 512, 512], [274, 481], 425],
+    "W03-great-weapon-strike": [[512, 0, 1024, 512], [706, 481], 490],
+    "W03-great-weapon-recover": [[1024, 0, 1536, 512], [1215, 481], 456],
+    "W03-great-weapon-stride-a": [[0, 512, 512, 1024], [288, 972], 424],
+    "W03-great-weapon-stride-b": [[512, 512, 1024, 1024], [713, 997], 460],
+    "W03-great-weapon-guard": [[1024, 512, 1536, 1024], [1226, 997], 460]
+  },
+  "w03-reaction-2026-12-17.png": {
+    "W03-great-weapon-armor-pressure-windup": [[0, 0, 512, 512], [254, 485], 436],
+    "W03-great-weapon-armor-pressure-strike": [[512, 0, 1024, 512], [760, 462], 520],
+    "W03-great-weapon-rally": [[1024, 0, 1536, 512], [1260, 475], 444],
+    "W03-great-weapon-hit": [[0, 512, 512, 1024], [187, 997], 467],
+    "W03-great-weapon-evade": [[512, 512, 1024, 1024], [773, 990], 503],
+    "W03-great-weapon-fall": [[1024, 512, 1536, 1024], [1276, 831], 423]
+  },
+  "w06-ready-2026-12-17.png": {
+    "W06-raider-ready": [[0, 0, 1254, 1254], [628, 1213], 1159]
+  },
+  "w06-motion-2026-12-17.png": {
+    "W06-raider-windup": [[0, 0, 512, 512], [235, 481], 471],
+    "W06-raider-strike": [[512, 0, 1024, 512], [710, 481], 475],
+    "W06-raider-recover": [[1024, 0, 1536, 512], [1276, 481], 465],
+    "W06-raider-stride-a": [[0, 512, 512, 1024], [253, 996], 458],
+    "W06-raider-stride-b": [[512, 512, 1024, 1024], [769, 993], 458],
+    "W06-raider-guard": [[1024, 512, 1536, 1024], [1280, 995], 466]
+  },
+  "w06-reaction-2026-12-17.png": {
+    "W06-raider-armor-pressure-windup": [[0, 0, 512, 512], [207, 487], 485],
+    "W06-raider-armor-pressure-strike": [[512, 0, 1024, 512], [724, 487], 495],
+    "W06-raider-rally": [[1024, 0, 1536, 512], [1273, 488], 460],
+    "W06-raider-hit": [[0, 512, 512, 1024], [265, 996], 465],
+    "W06-raider-evade": [[512, 512, 1024, 1024], [714, 996], 500],
+    "W06-raider-fall": [[1024, 512, 1536, 1024], [1279, 856], 420]
   }
 }

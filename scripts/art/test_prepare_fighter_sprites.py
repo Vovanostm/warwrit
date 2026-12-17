@@ -17,6 +17,30 @@ PACKER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PACKER)
 
 
+class GridDraftTests(unittest.TestCase):
+    def test_pivot_uses_both_boot_centres_and_ignores_a_detached_mark(self):
+        sheet = Image.new("RGBA", (200, 120))
+        draw = ImageDraw.Draw(sheet)
+        draw.rectangle((125, 10, 164, 75), fill="white")
+        draw.rectangle((125, 75, 134, 109), fill="white")
+        draw.rectangle((155, 75, 174, 94), fill="white")
+        draw.point((190, 112), fill="white")
+        cells = PACKER.grid_draft(sheet, [[0, 100, 200]], [0, 120], 100, ["-", "ready"])
+        self.assertEqual(cells["ready"][1], (147, 110))
+
+    def test_single_support_and_clipped_or_empty_cells(self):
+        sheet = Image.new("RGBA", (100, 120))
+        with self.assertRaisesRegex(ValueError, "empty: expected one visible sprite"):
+            PACKER.grid_draft(sheet, [[0, 100]], [0, 120], 100, ["empty"])
+        draw = ImageDraw.Draw(sheet)
+        draw.rectangle((30, 10, 69, 109), fill="white")
+        cells = PACKER.grid_draft(sheet, [[0, 100]], [0, 120], 100, ["guard"])
+        self.assertEqual(cells["guard"][1], (50, 110))
+        draw.point((0, 40), fill="white")
+        with self.assertRaisesRegex(ValueError, "guard: sprite touches"):
+            PACKER.grid_draft(sheet, [[0, 100]], [0, 120], 100, ["guard"])
+
+
 class ImportDraftsTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="fighter-draft-import-")
@@ -141,6 +165,9 @@ class ImportDraftsTests(unittest.TestCase):
         ))
         self.assertEqual(result["reference"]["status"], "manual-reference-required")
         self.assertIn("head top to boot sole", result["batches"][0]["prompt"])
+        self.assertIn("2 × 1", result["batches"][0]["prompt"])
+        self.assertIn("screen right", result["batches"][0]["prompt"])
+        self.assertNotIn("assets/art/", result["batches"][0]["prompt"])
 
     def test_plan_resolves_existing_ready_then_attack_reference_or_flags_absent(self):
         ready_id = "W07-great-weapon-ready"
@@ -183,6 +210,12 @@ class ImportDraftsTests(unittest.TestCase):
         self.assertEqual(reference["frameId"], same_fighter)
         self.assertIn("identity-only", reference["instruction"])
         self.assertIn("manual reference for the target equipment", reference["instruction"])
+        group = {"fighter": {"name": "W13"}, "weapon": {"name": "Bow"},
+                 "missingFrames": [{"id": "W13-bow-ready", "fileName": "W13-bow-ready.webp",
+                                    "uses": [{"action": "ready", "pose": "ready"}]}]}
+        batch, = PACKER.pose_batches(group, "W13", "bow", reference)
+        self.assertIn("identity only", batch["prompt"])
+        self.assertNotIn("reference and equipment", batch["prompt"])
 
         action_reference = PACKER.resolve_pose_reference(self.manifest, "W13", "bow")
         self.assertEqual(action_reference["status"], "manual-reference-required")

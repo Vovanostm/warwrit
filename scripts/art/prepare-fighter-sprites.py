@@ -33,6 +33,32 @@ def grid_lines(size, count, interior):
     return [0, *interior, size]
 
 
+def draft_pivot(mask):
+    """Estimate two boot centres even when the far sole is higher in perspective."""
+    bounds = mask.getbbox()
+    if not bounds:
+        raise ValueError("expected one visible sprite")
+    _, top, _, bottom = bounds
+    band_top = bottom - max(1, (bottom - top) // 4)
+    band = mask.crop((0, band_top, mask.width, bottom))
+    columns, _ = band.getprojection()
+    spans = []
+    start = None
+    for x, occupied in enumerate([*columns, 0]):
+        if occupied and start is None:
+            start = x
+        elif not occupied and start is not None:
+            span = band.crop((start, 0, x, band.height))
+            area = span.histogram()[255]
+            spans.append((area, (start + x) // 2, span.getbbox()[3]))
+            start = None
+    # Ignore tiny detached marks. Overlapping feet form one support.
+    spans.sort(reverse=True)
+    supports = [s for s in spans[:2] if s[0] * 10 >= spans[0][0]]
+    return (sum(s[1] for s in supports) // len(supports),
+            band_top + max(s[2] for s in supports))
+
+
 def grid_draft(sheet, x_lines, y_lines, body_height, names=None):
     cells = {}
     columns = len(x_lines[0]) - 1
@@ -46,16 +72,9 @@ def grid_draft(sheet, x_lines, y_lines, body_height, names=None):
             x, y, _, _ = region
             cell = sheet.crop(region)
             mask = visible_mask(cell.getchannel("A"))
-            bounds = mask.getbbox()
-            if not bounds:
-                raise ValueError(f"{name}: expected one visible sprite")
-            _, body_top, _, body_bottom = bounds
-            boots = mask.crop((
-                0, body_bottom - max(1, (body_bottom - body_top) // 8), cell.width, body_bottom,
-            ))
-            boot_left, _, boot_right, _ = boots.getbbox()
-            pivot = (x + (boot_left + boot_right) // 2, y + body_bottom)
             try:
+                px, py = draft_pivot(mask)
+                pivot = (x + px, y + py)
                 prepare(sheet, region, pivot, body_height)
             except ValueError as error:
                 raise ValueError(f"{name}: {error}; adjust its crop manually") from error
@@ -359,6 +378,9 @@ def resolve_pose_reference(manifest, skin, weapon, *, ready_only=False):
 
 
 def pose_batches(group, skin, weapon, reference, batch_size=6):
+    reference_id = reference["frameId"]
+    other_kit = (reference_id and reference_id.endswith("-ready")
+                 and not reference_id.startswith(f"{skin}-{weapon}-") and not skin.startswith("B"))
     batches = []
     ordinary = []
 
@@ -388,15 +410,18 @@ def pose_batches(group, skin, weapon, reference, batch_size=6):
             f"Draw {count} isolated Warwrit fighter sprite{'s' if count != 1 else ''} for "
             f"{group['fighter']['name']} ({skin}); "
             f"keep the exact supplied fighter identity and {group['weapon']['name']} equipment in every cell.",
-            "Use the established restrained graphic-novel ink and muted washes; match the existing "
-            "three-quarter fighter camera, upper-left light, adult proportions, and shared standing scale. "
-            "Use true transparent alpha, clear gutters, complete silhouettes, boots, and the full weapon. "
-            "Use the selected fighter reference and compare style and scale with the existing sprites and "
-            "prompt guidance in assets/art/combat/fighter-loadouts/sources/ and "
-            "assets/art/combat/fighter-loadouts/prompts.md.",
-            reference["instruction"] + " Measure BODY_HEIGHT in the new source image from head top to boot sole, "
-            "excluding the weapon; do not copy another sheet's pixel value. For a prone pose, preserve the "
-            "same head-to-boot body scale even when the canvas is wide.",
+            "Use the attached ready drawing for identity only. Draw the specified new kit."
+            if other_kit else "Match the attached fighter reference and equipment.",
+            f"Grid dimensions (columns × rows): {columns} × {rows}. "
+            "Leave any unused final cell transparent. Give every silhouette a clear alpha gutter "
+            "of at least 4% on each side, including boots and held items. No floor shadows, "
+            "labels, grid lines, scenery or checkerboard. True transparent background.",
+            "Match the supplied identity, face, hair, cloth colours and silhouette in restrained "
+            "graphic-novel ink with broad matte washes and soft upper-left light. "
+            "Keep the same three-quarter camera and head size in all cells. "
+            "Use one standing scale from head top to boot sole. Never enlarge a crouch to fill a cell.",
+            "Match the reference creature's native facing." if skin.startswith("B")
+            else "Adult human proportions. Face screen right, with a clear brow and jaw at icon size.",
             "Draw the cells in this exact left-to-right, top-to-bottom order:\n" + "\n".join(cell_lines),
             fall_note,
         ]))

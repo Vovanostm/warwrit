@@ -178,24 +178,64 @@ in motion tests. Live hunt and network reconnect were NOT_RUN for this
 patch. Keep the [campaign combat trace](../engineering/BETA-TRACES.md#combat-sequence)
 open for those checks.
 
+### Fighter consistency — 2026-12-17
+
+Follow W03 and W06 from the turn order to a move, attack and recovery.
+Their older drawings share a bright, heavily hatched face. Their standing
+soles and those of W07 and W09 sat 12–15 px below the ground anchor at a
+255 px body scale. Compare the default kits of all 20 humans.
+
+- [x] Keep W03's chestnut coat and beard and W06's olive coat and cropped
+      hair across the portrait, ready stance and twelve poses each. Use
+      the approved graphic-novel references and check both sides at 48 px.
+- [x] Measure head size and eye position in the stable drawing. Fit a
+      square crop with a common eye line and space above hair or helmets.
+      Keep whole creature silhouettes and the existing side transform.
+- [x] Pack the two new ready stances with their actions. Review the draft
+      pivot between boots and the standing scale for each pose. A raised
+      prop or a crouch must not resize the actor. Check default soles
+      against the field pivot within 2 px at 255 px and inspect motion.
+
+The web catalogue and art packer own these measurements. Keep existing
+skin and action IDs, public targeting, saves and replay unchanged. Reject
+clipped cells before packing and correct the source or draft. Re-entry
+must resolve the same identity and default stance.
+
+**Local evidence.** The [art workflow](../../assets/art/combat/fighter-loadouts/README.md#prepare-the-next-sheet)
+produced two ready frames and 24 poses. The packer verified 379 frames
+from 105 sheets. In Chrome the maximum default stance offset was 0.8 px
+at 255 px. The old W03, W06, W07 and W09 offsets were 14.7, 13.9, 13.0
+and 12.4 px respectively. Compare `output/playwright/portrait-audit/`
+with `output/playwright/fighter-polish/` for the local measurements.
+The latter includes `poses.png` and the Babylon fixture. W03 moved in
+six directions and exchanged attacks with W06 in all six positions.
+Selection, hover, reduced motion and scene remount passed. The queue
+preview covered both sides at 48 px and current and next rounds at
+1280, 1440 and 1920 px. W13–W15 have softer source detail when enlarged.
+Live hunt and network reconnect NOT_RUN. The next campaign check stays
+in the [combat trace](../engineering/BETA-TRACES.md#combat-sequence).
+
 ### Mark and verify a portrait
 
 Run `node scripts/art/preview-battle-icons.mjs --mark` from the repository
 root with Chrome installed. Pick a fighter, click the top centre of the
-head including hair or helmet, then the chin. Repeat to adjust. Inspect
+head including hair or helmet, then the visible eye and chin. Inspect
 the preview and copy the displayed tuple into
 [fighter-portraits.ts](../../apps/web/src/combat-lab/fighter-portraits.ts).
 For a new skin, register its stable drawing and an approximate head tuple
 first. The source coordinates are independent of browser scale. A square
-2.25 head heights across leaves 9% headroom. Transparent margin above a
+2.25 head heights across targets the eye at 34% from the top, with
+6–13% clearance above the crown. Transparent margin above a
 tightly packed drawing is intentional. Keep movement and foot pivots in
 the [stance packer](../../scripts/art/prepare-fighter-sprites.py).
 
 Run [the same script](../../scripts/art/preview-battle-icons.mjs) without
 `--mark` to generate the annotated sheet and exercise the real queue
 components in Chrome. It writes under `output/playwright/battle-icons/`.
-Inspect the faces side by side, including similarly equipped W03, W06 and
-W10. A crop can preserve an identity but cannot make similar faces unique.
+Compare `sheet.png` for crop and head size, `directions.png` for the two
+48 px portraits and `stances.png` for scale and grounding. The preview
+checks each default drawing's last visible row against the pivot. Review
+low props manually since the alpha test cannot distinguish them from boots.
 
 ### Reference decisions
 

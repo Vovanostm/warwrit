@@ -69,9 +69,39 @@ try {
         'Portrait pair must use the same drawing in opposite directions',
       );
       await page.locator('#sheet').screenshot({ path: output + '/sheet.png' });
+      const stances = page.locator('#stances');
+      await stances.screenshot({ path: output + '/stances.png' });
+      const contacts = await stances.locator('image').evaluateAll(async (nodes) => {
+        const canvas = globalThis.document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const result = [];
+        for (const node of nodes) {
+          const img = new globalThis.Image();
+          img.src = node.href.baseVal;
+          await img.decode();
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          ctx.drawImage(img, 0, 0);
+          const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          let last = data.length - 1;
+          while (last >= 0 && data[last] < 64) last -= 4;
+          if (last < 0) throw new Error('Empty stance ' + node.dataset.id);
+          const bottom = Math.floor(last / 4 / canvas.width) + 1;
+          const offset =
+            node.y.baseVal.value + (bottom / canvas.height) * node.height.baseVal.value;
+          result.push({ id: node.dataset.id, offset });
+        }
+        return result;
+      });
+      assert.equal(contacts.length, await page.locator('#sheet button').count());
+      assert.deepEqual(
+        contacts.filter(({ offset }) => Math.abs(offset) > 2),
+        [],
+        'Check the lower sole against the pivot at 255 px body height',
+      );
       if (mark) {
         console.log(
-          'Select a fighter. Mark crown and chin. Copy the displayed tuple to fighter-portraits.ts. Close the window to finish.',
+          'Select a fighter. Mark crown, eye and chin. Copy the displayed tuple to fighter-portraits.ts. Close the window to finish.',
         );
         await page.waitForEvent('close', { timeout: 0 });
         break;
@@ -82,8 +112,12 @@ try {
       const image = await source.boundingBox();
       const x = Math.round(image.width * 0.56);
       await source.click({ position: { x, y: 25 } });
+      await source.click({ position: { x, y: 75 } });
       await source.click({ position: { x, y: 120 } });
-      assert.match(await page.locator('dialog output').innerText(), /^W01: \[\d+, \d+, \d+\],$/);
+      assert.match(
+        await page.locator('dialog output').innerText(),
+        /^W01: \[\d+, \d+, \d+, \d+\],$/,
+      );
       await page.locator('dialog').screenshot({ path: output + '/mark.png' });
       await page.keyboard.press('Escape');
     }

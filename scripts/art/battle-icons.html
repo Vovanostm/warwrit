@@ -31,11 +31,22 @@
     background: #23201d;
   }
   #sheet,
+  #stances,
   #directions {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     margin: 125px auto 10px;
     width: 1100px;
+  }
+  #stances {
+    margin-top: 12px;
+    background: #353939;
+  }
+  #stances svg {
+    display: block;
+    width: 220px;
+    height: auto;
+    stroke: none;
   }
   #directions {
     margin-top: 12px;
@@ -50,8 +61,9 @@
     padding: 5px;
   }
   #directions .battle-portrait {
-    width: 78px;
-    height: 78px;
+    width: 48px;
+    height: 48px;
+    justify-self: center;
   }
   #sheet button {
     background: transparent;
@@ -79,9 +91,12 @@
   <div class="battle-top-band"></div>
   <div id="sheet"></div>
   <div id="directions"></div>
+  <div id="stances"></div>
 </main>
 <dialog>
-  <form method="dialog"><button>Close</button> Mark the centre of the crown, then the chin.</form>
+  <form method="dialog">
+    <button>Close</button> Mark the centre of the crown, visible eye, then chin.
+  </form>
   <img alt="Original drawing" /><output></output>
   <div class="battle-view" style="position: static; min-height: 0; height: 0"></div>
 </dialog>
@@ -92,7 +107,13 @@
   import { Portrait, PortraitArt } from '/src/combat-lab/BattleUnitCard.tsx';
   import { creatureArt } from '/src/combat-lab/creature-art.ts';
   import { portraitCrop } from '/src/combat-lab/fighter-portraits.ts';
-  import { portraitForFighter, portraitForUnit } from '/src/combat-lab/sprite-art.ts';
+  import {
+    portraitForFighter,
+    portraitForUnit,
+    spriteForUnit,
+    spriteGeometry,
+    spriteScale,
+  } from '/src/combat-lab/sprite-art.ts';
   import { loadoutFighters, fixedFighters } from '/src/combat-lab/fighter-loadouts.ts';
   import '/src/combat-lab/battle-view.css';
   import '/src/combat-lab/battle-controls.css';
@@ -106,33 +127,42 @@
     drawing.src = art.url;
     result.textContent = art.id;
     sample.render(h(PortraitArt, { art }));
-    let crown;
+    let crown, eye;
     drawing.onclick = (event) => {
       const rect = drawing.getBoundingClientRect();
       const x = Math.round(((event.clientX - rect.left) * art.width) / rect.width);
       const y = Math.round(((event.clientY - rect.top) * art.height) / rect.height);
       if (!crown || y <= crown.y) {
         crown = { x, y };
-        result.textContent = art.id + ' · crown ' + x + ', ' + y + ' · select chin';
+        eye = undefined;
+        result.textContent = art.id + ' · crown ' + x + ', ' + y + ' · select eye';
         return;
       }
-      const bounds = portraitCrop(crown.x, crown.y, y);
-      result.textContent = art.id + ': [' + [crown.x, crown.y, y].join(', ') + '],';
+      if (!eye || y <= eye) {
+        eye = y;
+        result.textContent = art.id + ' · eye ' + y + ' · select chin';
+        return;
+      }
+      const bounds = portraitCrop(crown.x, crown.y, eye, y);
+      result.textContent = art.id + ': [' + [crown.x, crown.y, eye, y].join(', ') + '],';
       sample.render(h(PortraitArt, { art: { ...art, portraitBounds: bounds } }));
       crown = undefined;
     };
     dialog.showModal();
   }
-  const skins = Object.keys({ ...loadoutFighters, ...fixedFighters }).sort();
+  const fighters = { ...loadoutFighters, ...fixedFighters };
+  const skins = Object.keys(fighters).sort();
   const sheet = skins.map((id) => {
     const art = portraitForFighter(id);
     const [x, y, w, height] = art.portraitBounds ?? art.visibleBounds;
+    const size = art.bodyHeight * 1.65;
+    const viewBox = [art.footX - size / 2, art.footY - size * 0.9, size, size].join(' ');
     return h(
       'button',
       { key: id, onClick: () => mark(art) },
       h(
         'svg',
-        { viewBox: [0, 0, art.width, art.height].join(' '), style: { width: 108, height: 112 } },
+        { viewBox, style: { width: 108, height: 112 } },
         h('image', { href: art.url, width: art.width, height: art.height }),
         h('rect', {
           x,
@@ -149,6 +179,35 @@
     );
   });
   createRoot(document.querySelector('#sheet')).render(sheet);
+  // Compare field scale and pivot independently of source canvas padding.
+  const stances = skins.map((id) => {
+    const art = spriteForUnit({
+      id,
+      fighterSkin: id,
+      profileId: id,
+      weaponId: fighters[id].weapon,
+    });
+    const geo = spriteGeometry(art, 255 / (spriteScale(art) * art.bodyHeight));
+    return h(
+      'svg',
+      { key: id, viewBox: '-210 -330 420 360' },
+      h('image', {
+        href: art.url,
+        x: -geo.anchorX - geo.width / 2,
+        y: -geo.footY - geo.height / 2,
+        width: geo.width,
+        height: geo.height,
+        'data-id': id,
+      }),
+      h('path', {
+        d: 'M-210 0H210 M-210 -255H210 M0 -10V10',
+        stroke: '#ffe59a',
+        strokeDasharray: '4 4',
+      }),
+      h('text', { x: -180, y: -290, fill: '#eee5cd', fontSize: 24 }, id),
+    );
+  });
+  createRoot(document.querySelector('#stances')).render(stances);
   const ids = ['B001', 'B002', 'W04F', 'W01', 'W01S', 'W15'];
   if (location.search) {
     document.querySelector('main').classList.add('battle-overview');

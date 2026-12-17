@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { portraitCrop } from './fighter-portraits.js';
 import {
   portraitForFighter,
   portraitForUnit,
@@ -16,6 +17,40 @@ import {
   loadoutWeapons,
   loadoutActionFrames,
 } from './fighter-loadouts.js';
+
+it('aligns the gaze, limits crown clearance and scales uniformly across source sizes', () => {
+  expect(portraitCrop(200, 10, 59, 90)).toEqual([110, -2, 180, 180]);
+  expect(portraitCrop(200, 10, 80, 90)).toEqual([110, -1, 180, 180]);
+  expect(portraitCrop(200, 10, 30, 90)).toEqual([110, -13, 180, 180]);
+  expect(portraitCrop(400, 20, 118, 180)).toEqual([220, -4, 360, 360]);
+});
+
+it.each(['W03', 'W06'] as const)(
+  'uses the same ready drawing for %s on the field and in the queue',
+  (id) => {
+    const weaponId = fixedFighters[id].weapon;
+    const ready = spriteForUnit({ id, fighterSkin: id, weaponId } as never);
+    expect(ready.url).toContain(`${id}-${weaponId}-ready.webp`);
+    expect(portraitForFighter(id).url).toBe(ready.url);
+    const poses = loadoutActionFrames(id, weaponId).map((frame) => frame.id);
+    for (const pose of [
+      'windup',
+      'strike',
+      'recover',
+      'stride-a',
+      'stride-b',
+      'guard',
+      'armor-pressure-windup',
+      'armor-pressure-strike',
+      'rally',
+      'hit',
+      'evade',
+      'fall',
+    ]) {
+      expect(poses).toContain(`${id}-${weaponId}-${pose}`);
+    }
+  },
+);
 
 it('uses one square head crop per stable portrait and leaves other silhouettes whole', () => {
   for (const id of Object.keys({
@@ -144,7 +179,7 @@ it('keeps W15 identity and portrait stable while swapping its axe and bow loadou
   expect(spriteForUnit(unit as never).url).toContain('W15-raider-ready.webp');
   const portrait = portraitForUnit({ ...unit, weaponId: 'raider' } as never);
   expect(portrait.url).toContain('W15-raider-ready.webp');
-  expect(portrait.portraitBounds).toEqual([37, -7, 119, 119]);
+  expect(portrait.portraitBounds).toEqual([37, -11, 119, 119]);
   expect(portraitForUnit({ ...unit, weaponId: 'bow' } as never)).toMatchObject({
     url: portrait.url,
     portraitBounds: portrait.portraitBounds,

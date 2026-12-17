@@ -67,32 +67,8 @@ const art = {
   W13: readyLoadoutArt('W13', 'sword-shield')!,
   W14: readyLoadoutArt('W14', 'raider')!,
   W15: readyLoadoutArt('W15', 'raider')!,
-  W03: {
-    facing: 'RIGHT',
-    url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png',
-      import.meta.url,
-    ).href,
-    width: 1254,
-    height: 1254,
-    bodyHeight: 1171,
-    footX: 642.75,
-    footY: 1153.5,
-    visibleBounds: [297, 43, 931, 1185],
-  },
-  W06: {
-    facing: 'RIGHT',
-    url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w06/sprite.png',
-      import.meta.url,
-    ).href,
-    width: 1254,
-    height: 1254,
-    bodyHeight: 1173,
-    footX: 656.5,
-    footY: 1149,
-    visibleBounds: [326, 33, 621, 1186],
-  },
+  W03: readyLoadoutArt('W03', 'great-weapon')!,
+  W06: readyLoadoutArt('W06', 'raider')!,
   W07: {
     facing: 'RIGHT',
     url: new URL(
@@ -103,7 +79,7 @@ const art = {
     height: 1254,
     bodyHeight: 1157,
     footX: 658,
-    footY: 1155,
+    footY: 1214,
     visibleBounds: [320, 50, 650, 1170],
   },
   W09: {
@@ -116,7 +92,7 @@ const art = {
     height: 1374,
     bodyHeight: 958,
     footX: 556.75,
-    footY: 1190.5,
+    footY: 1237,
     visibleBounds: [135, 152, 929, 1092],
   },
   W10: {

@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Redrew W03 and W06
+  for [battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#fighter-consistency--2026-12-17).
+  Aligned portraits and standing pivots in `apps/web/src/combat-lab`.
+  Updated `assets/art` and `scripts/art` with reusable requests, crop
+  guidance and a Chrome scale check. Verified 379 frames, six directions,
+  267 web tests, 11 packer tests, lint, build and content. Live hunt
+  and network reconnect NOT_RUN.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed the opposing
   bear in the [turn queue](docs/work-packages/M1-CAMPAIGN-BATTLE.md#battle-facing--2026-12-17)
   and field turns in `apps/web/src/combat-lab`. Added paired previews in
