@@ -1,3 +1,4 @@
+import { BattleHelp } from './BattleHelp.js';
 import { BattleHeading } from './BattleHeading.js';
 import { BattleGuidance } from './BattleGuidance.js';
 import { BattleThreats } from './BattleThreats.js';
@@ -191,12 +192,16 @@ export function BattleView(props: BattleViewProps) {
             <div className="battle-command-area">
               {children ?? <p>Приказы доступны в управлении боем.</p>}
             </div>
-            <BattleSkills
-              view={view}
-              selectedSkillId={selectedSkillId}
-              onSelectSkill={onSelectSkill}
-              skillDisabledReason={skillDisabledReason}
-            />
+            {onAct && !view.skills?.length && !onSelectSkill ? (
+              <BattleHelp />
+            ) : (
+              <BattleSkills
+                view={view}
+                selectedSkillId={selectedSkillId}
+                onSelectSkill={onSelectSkill}
+                skillDisabledReason={skillDisabledReason}
+              />
+            )}
           </div>
           <section
             className="battle-information-surface"

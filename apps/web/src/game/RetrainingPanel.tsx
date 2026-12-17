@@ -6,7 +6,7 @@ import {
   type CompanySummaryDto,
   type OrdinaryPlayerCompanyCommandV2Dto,
 } from '@warwrit/protocol';
-import { formatCrowns } from './format.js';
+import { bladeSpecialization, formatCrowns } from './format.js';
 import { lookup } from '../i18n/index.js';
 import './retraining-panel.css';
 
@@ -201,7 +201,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function perkName(id: string) {
-  return id === 'blades-25-a' ? 'точность' : id === 'blades-25-b' ? 'инициатива' : id;
+  return bladeSpecialization(id) ?? id;
 }
 
 function elapsedDays(ticks: string, ticksPerDay: number) {
@@ -354,8 +354,8 @@ export function RetrainingPanel(props: {
         setPending(undefined);
         setMessage(
           attempt.command.type === 'StopLearning'
-            ? 'Курс остановлен. Прежний приём остался у бойца; плата учтена за прошедшее время.'
-            : 'Курс начался. Прежний приём останется у бойца до конца занятий.',
+            ? 'Курс остановлен. Прежняя специализация сохранилась. Оплачено прошедшее время.'
+            : 'Курс начался. Прежняя специализация останется у бойца до конца занятий.',
         );
         props.onRefresh();
         setRetryRead((value) => value + 1);
@@ -455,7 +455,8 @@ export function RetrainingPanel(props: {
               : {perkName(learner.masteredPerkId)} +3 → {perkName(learner.replacementPerkId)} +3.
             </p>
             <p className="state-note">
-              Пока курс не закончился, боец сохраняет прежний приём. Новый появится после занятий.
+              Пока курс не закончился, боец сохраняет прежнюю специализацию. Новая появится после
+              занятий.
             </p>
             <button
               type="button"
@@ -491,10 +492,10 @@ export function RetrainingPanel(props: {
             )?.name ?? 'Боец'}
             : {perkName(progress.oldPerkId)} +3 → {perkName(progress.newPerkId)} +3.
             {info.status === 'IN_PROGRESS'
-              ? ' Старый приём пока действует.'
+              ? ' Прежняя специализация пока действует.'
               : info.status === 'COMPLETE'
-                ? ' Боец освоил новый приём.'
-                : ' Старый приём сохранён.'}
+                ? ' Боец сменил специализацию.'
+                : ' Прежняя специализация сохранена.'}
           </p>
           <p className="state-note">
             {lastHistory ? 'История последнего курса: ' : 'Принято времени: '}

@@ -106,3 +106,7 @@ export function skillLabel(skillId: string): string {
   };
   return Object.hasOwn(labels, skillId) ? labels[skillId]! : skillId;
 }
+
+export function bladeSpecialization(id: string) {
+  return id === 'blades-25-a' ? 'точность' : id === 'blades-25-b' ? 'инициатива' : undefined;
+}

@@ -17,6 +17,7 @@ import { RetrainingPanel } from './RetrainingPanel.js';
 import { PerkSelectionPanel } from './PerkSelectionPanel.js';
 import { NicknamePanel } from './NicknamePanel.js';
 import { GuardServicePanel } from './GuardServicePanel.js';
+import { FighterSkills } from './FighterSkills.js';
 import { CompanyFieldGuide } from './CompanyFieldGuide.js';
 
 type GuardCommand = Extract<
@@ -37,6 +38,7 @@ export function CompanyPanel(props: {
   readonly msPerTick: number;
   readonly supplyVenueName: string;
   readonly canBuySupplies: boolean;
+  readonly onVisitWatch?: () => void;
   readonly onBuySupplies: () => void;
   readonly equipBusy: boolean;
   readonly travelling?: boolean;
@@ -237,26 +239,12 @@ export function CompanyPanel(props: {
                     : 'Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.'}
                 </p>
               )}
-              {character.skills && character.skills.length > 0 && (
-                <details className="person-skills">
-                  <summary>Навыки {character.name}</summary>
-                  <p>Последние известные уровни</p>
-                  <ul>
-                    {character.skills.map(({ skillId, level }) => (
-                      <li key={skillId}>
-                        <span>{skillLabel(skillId)}</span>
-                        <span>Уровень {level}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  {status === 'AVAILABLE' && (
-                    <p>
-                      Оружейный навык растёт, когда боец атакует врага этим оружием. Попадание даёт
-                      больше практики, чем промах.
-                    </p>
-                  )}
-                </details>
-              )}
+              <FighterSkills
+                fighter={character}
+                fallen={status === 'DEAD'}
+                active={company.runStatus === 'ACTIVE'}
+                onVisitWatch={props.onVisitWatch}
+              />
             </li>
           );
         })}

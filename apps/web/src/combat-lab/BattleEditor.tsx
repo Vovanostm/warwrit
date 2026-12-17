@@ -789,7 +789,7 @@ export function BattleEditor({
             </button>
             <p>
               {value.units.filter((unit) => unit.sideId === sideId).length} / 6 на выбранной
-              стороне. Клик по бойцу в списке снимет его с поля.
+              стороне. Чтобы снять бойца с поля, нажмите «Убрать».
             </p>
             <ul className="battle-editor-unit-list">
               {value.units.map((unit) => {

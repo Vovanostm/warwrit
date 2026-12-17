@@ -838,3 +838,20 @@ it('keeps queue and inspection facing tied to the viewer side, independent of or
     renderToStaticMarkup(<Portrait unit={{ ...bear, visualKind: 'unknown' }} view={battle} />),
   ).not.toContain('scale(-1 1)');
 });
+
+it('replaces an empty technique strip in playable battles with an order reference', () => {
+  const html = renderToStaticMarkup(
+    <BattleView
+      view={view}
+      selectedUnitId={null}
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+      onAct={() => {}}
+    />,
+  );
+  expect(html).toContain('Как отдать приказ');
+  expect(html).not.toContain('Нет изученных приёмов');
+  for (const icon of ['attack', 'move', 'defend', 'wait', 'retreat'])
+    expect(html).toContain(`data-icon="${icon}"`);
+});

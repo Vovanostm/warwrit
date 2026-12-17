@@ -1,4 +1,5 @@
 - [ ] [Closed beta readiness — integration, architecture, cleanup, player checks and pilot](../work-packages/BETA-READINESS.md)
+- [x] [Combat orders, skills and player guide](../work-packages/COMBAT-SKILLS.md)
 - [ ] [Battle landscape and visual acceptance](../work-packages/BATTLE-LANDSCAPE.md)
 - [x] [Fighters, field guide and battle terrain](../work-packages/BATTLE-FIELD-GUIDE.md)
 - [x] [WP-00: repository foundation](../work-packages/WP-00.md)

@@ -179,7 +179,7 @@ export function PerkSelectionPanel(props: {
       setPending(undefined);
       setMessage(
         result.kind === 'ACCEPTED'
-          ? 'Приём выбран.'
+          ? 'Специализация выбрана.'
           : result.kind === 'SCOPE'
             ? 'Компания изменилась. Обновите сведения и выберите снова.'
             : rejectionText(result.code),
@@ -219,7 +219,7 @@ export function PerkSelectionPanel(props: {
       setPending(attempt);
       void send(attempt);
     } catch {
-      setMessage('Не удалось сохранить выбор. Приём не отправлен.');
+      setMessage('Не удалось сохранить выбор. Приказ не отправлен.');
     }
   }
 
@@ -239,22 +239,40 @@ export function PerkSelectionPanel(props: {
     );
 
   return (
-    <section className="perk-selection-panel" aria-label="Выбор боевого приёма">
-      <h3 className="panel-subtitle">Новый приём</h3>
+    <section className="perk-selection-panel" aria-label="Выбор специализации">
+      <h3 className="panel-subtitle">Клинки · уровень 25</h3>
+      {candidates.length > 0 && (
+        <p className="state-note">
+          Выберите один постоянный бонус. Заменить его можно через переобучение.
+        </p>
+      )}
       {candidates.map(({ character, choices }) => (
-        <div className="perk-selection-choice" key={character.characterId}>
+        <div
+          className="perk-selection-choice"
+          id={`perk-choice-${character.characterId}`}
+          tabIndex={-1}
+          key={character.characterId}
+        >
           <p>Выберите специализацию владения клинком для бойца «{character.name}».</p>
           <div className="perk-selection-actions">
             {choices.map((choice) => (
-              <button
-                type="button"
-                className="action"
-                key={choice.perkId}
-                disabled={busy || Boolean(pending) || company.runStatus !== 'ACTIVE'}
-                onClick={() => choose(character.characterId, choice.perkId)}
-              >
-                {perkEffectLabel(choice.effect.attribute, choice.effect.value)}
-              </button>
+              <div key={choice.perkId}>
+                <button
+                  type="button"
+                  className="action"
+                  disabled={busy || Boolean(pending) || company.runStatus !== 'ACTIVE'}
+                  onClick={() => choose(character.characterId, choice.perkId)}
+                >
+                  {perkEffectLabel(choice.effect.attribute, choice.effect.value)}
+                </button>
+                <small>
+                  {choice.effect.attribute === 'accuracy'
+                    ? 'Чаще попадать'
+                    : choice.effect.attribute === 'initiative'
+                      ? 'Раньше ходить'
+                      : null}
+                </small>
+              </div>
             ))}
           </div>
         </div>
@@ -265,7 +283,7 @@ export function PerkSelectionPanel(props: {
             {pendingCharacter?.name ?? 'Боец'}:{' '}
             {pendingChoice
               ? perkEffectLabel(pendingChoice.effect.attribute, pendingChoice.effect.value)
-              : 'выбор приёма'}
+              : 'выбор специализации'}
             .{' '}
             {busy ? 'Отправляем сохранённый приказ…' : 'Ответ неизвестен. Повторите тот же выбор.'}
           </p>

@@ -19,7 +19,8 @@ requests.
   clipped retreat controls, disconnected fighter progression and unavailable
   loadouts across `apps/web/src/{combat-lab,encounter,game,playground}`.
   Passed 551 focused web tests, lint, build and content validation. Chrome
-  used test data. Full campaign progression and new unlocks remain untested.
+  used test data. Live progression through level 25 was not run. The wider
+  [tree](docs/work-packages/COMBAT-SKILLS.md) remains a proposal.
 
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Retired obsolete battle
   filtering advice in `docs/wiki/battlefield-test-maps.md` and recorded the

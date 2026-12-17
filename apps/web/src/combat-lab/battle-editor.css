@@ -449,3 +449,7 @@
   font-weight: 700;
   pointer-events: none;
 }
+
+.battle-editor-unit-list:has(.skill-loadout[open]) {
+  max-height: max(15rem, 72dvh);
+}

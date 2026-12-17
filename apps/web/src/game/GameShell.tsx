@@ -797,6 +797,9 @@ export function GameShell(props: {
                   party?.location ?? '',
                 )
               }
+              {...(currentSite?.siteId === 'kamenny-brod' && {
+                onVisitWatch: () => visitIssuer('kamenny-brod', 'watch'),
+              })}
               onBuySupplies={() => {
                 if (party) visitIssuer(party.location, supplyBuilding);
               }}

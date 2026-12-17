@@ -103,16 +103,16 @@ export function EncounterCommandDesk({
             />
           ))}
         </div>
-        <div className="battle-secondary-actions" role="group" aria-label="Дополнительные приказы">
-          {secondaryActions.map((action) => (
-            <SecondaryCommand
-              key={action.intent}
-              action={action}
-              reason={commandReason(busy, allowed[action.intent])}
-              onAct={onAct}
-            />
-          ))}
-        </div>
+      </div>
+      <div className="battle-secondary-actions" role="group" aria-label="Дополнительные приказы">
+        {secondaryActions.map((action) => (
+          <SecondaryCommand
+            key={action.intent}
+            action={action}
+            reason={commandReason(busy, allowed[action.intent])}
+            onAct={onAct}
+          />
+        ))}
       </div>
       {(messages.length > 0 || retreatChoices) && (
         <div className="battle-feedback-row" role={retreatChoices ? undefined : 'status'}>

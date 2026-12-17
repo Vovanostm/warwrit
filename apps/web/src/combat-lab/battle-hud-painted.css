@@ -438,6 +438,10 @@
 .battle-view :is(.combat-lab-actions, .battle-skill-list) {
   gap: clamp(3px, 0.47vw, 8px);
 }
+.battle-view .combat-lab-actions {
+  margin: 0;
+  align-items: flex-start;
+}
 .battle-view .battle-command {
   width: calc(var(--battle-icon-size) + 3px);
 }

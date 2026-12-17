@@ -647,3 +647,53 @@
 .battle-inspected-unit .battle-resource {
   clear: both;
 }
+
+.battle-view .battle-help {
+  width: min(32rem, 90vw);
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 1.15rem;
+  color: #e5dfcd;
+  background: #19201e;
+  border: 1px solid #ab9461;
+  font:
+    0.94rem/1.4 system-ui,
+    sans-serif;
+  text-align: left;
+  white-space: normal;
+}
+.battle-help::backdrop {
+  background: #070b0ca6;
+}
+.battle-help header,
+.battle-help li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.battle-help header {
+  justify-content: space-between;
+  font-size: 1.12rem;
+}
+.battle-help ul {
+  padding: 0;
+  margin: 0;
+}
+.battle-help li {
+  padding: 0.45rem 0;
+  border-block: 1px solid #89785844;
+}
+.battle-help :is(strong, .combat-icon) {
+  color: #e1c485;
+}
+.battle-help p:last-child {
+  margin-bottom: 0;
+}
+.battle-view .battle-help-slot > button {
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px;
+  font-size: var(--hud-small);
+  white-space: normal;
+}

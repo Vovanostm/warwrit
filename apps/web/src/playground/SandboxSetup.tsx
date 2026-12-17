@@ -186,7 +186,7 @@ export function SandboxSetup({
             if (selected) onChange(structuredClone(selected));
           }}
         >
-          <option value="">Выбрать новый draft…</option>
+          <option value="">Выбрать сценарий…</option>
           {bootstrap.debugScenarios.map((item, index) => (
             <option key={item.metadata.name} value={index}>
               {item.metadata.name}
@@ -196,7 +196,7 @@ export function SandboxSetup({
       </label>
       <p>
         Правила: {scenario.rulesetId}. AI: текущий tactical chooser. День/ночь меняют только
-        отображение. Навыки и особые силы, не сопоставленные с кампанией, недоступны.
+        отображение. Здесь доступны базовые приказы. Приёмы из редактора карт отключены.
       </p>
       <BattlefieldAtlas
         map={scenario.initial.map}

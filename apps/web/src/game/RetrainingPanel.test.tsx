@@ -363,7 +363,7 @@ describe('guard retraining panel', () => {
       await Promise.resolve();
     });
     expect(container?.textContent).toContain('История последнего курса: 3 дня');
-    expect(container?.textContent).toContain('Боец освоил новый приём.');
+    expect(container?.textContent).toContain('Боец сменил специализацию.');
     expect(container?.textContent).toContain('инициатива +3 → точность +3');
     expect(container?.textContent).toContain('Начать переобучение');
   });

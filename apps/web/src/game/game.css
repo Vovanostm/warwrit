@@ -784,11 +784,36 @@
   margin-block: 0;
 }
 
-.encounter-panel--fullscreen .battle-command-group > .battle-secondary-actions {
+.encounter-panel--fullscreen .battle-dock-orders:has(.battle-secondary-actions) {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+
+.encounter-panel--fullscreen .battle-command-group {
+  grid-row: 2 / 4;
+}
+
+.encounter-panel--fullscreen .battle-help-slot {
+  display: flex;
+  align-items: center;
+}
+
+.encounter-panel--fullscreen .battle-help-slot > button {
+  min-height: 24px;
+  padding-block: 2px;
+}
+
+.encounter-panel--fullscreen .battle-feedback-row {
+  grid-row: 4;
+}
+
+.encounter-panel--fullscreen .battle-secondary-actions {
+  grid-column: 2;
+  grid-row: 3;
+  align-self: start;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 3px;
   width: min(24rem, 100%);
   max-width: 100%;
 }
@@ -869,9 +894,34 @@
 }
 
 .person-skills li {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.5rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid #89785844;
+  font-variant-numeric: tabular-nums;
+}
+
+.person-skills small {
+  grid-column: 1 / -1;
+  color: #b7cca4;
+  font-size: inherit;
+}
+
+.blade-path {
+  margin-block: 0.65rem;
+  padding: 0.4rem 0.75rem;
+  border-left: 2px solid var(--gold);
+  background: #89785817;
+}
+
+.blade-path strong {
+  color: var(--gold);
+}
+
+.blade-path button {
+  display: block;
+  margin: 0.5rem 0 0;
 }
 
 .person-skills p {

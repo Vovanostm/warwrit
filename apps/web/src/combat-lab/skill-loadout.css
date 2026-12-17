@@ -38,3 +38,13 @@
 .skill-loadout .skill-loadout-warning {
   color: #e2ad74;
 }
+.skill-loadout-choice strong {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.skill-loadout-choice .combat-icon {
+  width: 24px;
+  height: 24px;
+  color: #e0c996;
+}
