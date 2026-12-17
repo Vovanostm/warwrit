@@ -248,6 +248,74 @@ it('keeps public observations honest and links only a matching owned quote', () 
   expect(view.events).toBeUndefined();
 });
 
+it.each([
+  [
+    'Old Mill raiders',
+    [
+      'world.raider.old-mill.front.01',
+      'world.raider.old-mill.heavy.01',
+      'world.raider.old-mill.bow.01',
+    ],
+    'mill',
+  ],
+  [
+    'Bereznyak wolves',
+    ['world.wolf.bereznyak.leader.01', 'world.wolf.bereznyak.02', 'world.wolf.bereznyak.03'],
+    'wood',
+  ],
+  [
+    'Krivonos wolves at the bank',
+    ['world.wolf.krivonos.leader.01', 'world.wolf.krivonos.02', 'world.wolf.krivonos.03'],
+    'gat',
+  ],
+  [
+    'Tikhaya Gat wolves at the bank',
+    [
+      'world.wolf.tikhaya-gat.leader.01',
+      'world.wolf.tikhaya-gat.02',
+      'world.wolf.tikhaya-gat.03',
+      'world.wolf.tikhaya-gat.04',
+      'world.wolf.tikhaya-gat.05',
+      'world.wolf.tikhaya-gat.06',
+    ],
+    'gat',
+  ],
+  ['Mill beast', ['world.beast.old-mill.01'], 'mill'],
+] as const)('uses public unit identities for the %s field', (_name, ids, fieldLocation) => {
+  const hostileUnits = ids.map((id, index) => ({
+    ...projection.units[1]!,
+    id,
+    q: index + 1,
+  }));
+  const presented = toEncounterBattlePresentation(
+    { ...projection, units: [projection.units[0]!, ...hostileUnits] },
+    undefined,
+    label,
+  );
+  expect(presented.sceneEnvironment).toBe('open-field');
+  expect(presented.fieldLocation).toBe(fieldLocation);
+});
+
+it('retains the identified field for moved survivors and leaves unsupported mixes generic', () => {
+  const survivor = { ...projection.units[1]!, id: 'world.wolf.bereznyak.02', q: -2, r: 3 };
+  const presentedSurvivor = toEncounterBattlePresentation(
+    { ...projection, units: [projection.units[0]!, survivor] },
+    undefined,
+    label,
+  );
+  expect(presentedSurvivor.fieldLocation).toBe('wood');
+
+  for (const units of [
+    [projection.units[0]!, { ...survivor, id: 'world.wolf.unknown.01' }],
+    [projection.units[0]!, survivor, { ...survivor, id: 'world.wolf.krivonos.02' }],
+    [projection.units[0]!, { ...survivor, id: 'world.raider.unknown.01' }],
+  ]) {
+    const generic = toEncounterBattlePresentation({ ...projection, units }, undefined, label);
+    expect(generic.sceneEnvironment).toBe('open-field');
+    expect(generic).not.toHaveProperty('fieldLocation');
+  }
+});
+
 it('retains the public actor identity but removes private quotes from stale grants', () => {
   const view = toEncounterBattlePresentation(projection, grant(projection.revision - 1), label);
   expect(view.activation).toEqual({ id: 'activation-8', actorId: 'company.fists' });

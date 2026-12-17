@@ -862,6 +862,82 @@
       "provenance": "assets/art/m1/wildlife-v1/hares-v2.json"
     },
     {
+      "id": "art.combat.landscape.mill",
+      "path": "assets/art/combat/landscape-2026-12-17/mill.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit",
+      "provenance": "assets/art/combat/landscape-2026-12-17/provenance.json",
+      "generatedAt": "2026-12-17",
+      "sha256": "a43881a03a7c96aff6a5224cb19917c11dfaee7b7d7cbdf9af92b3bd788f6f1e",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/sprite-battle-scene.ts"]
+    },
+    {
+      "id": "art.combat.landscape.wood",
+      "path": "assets/art/combat/landscape-2026-12-17/wood.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit",
+      "provenance": "assets/art/combat/landscape-2026-12-17/provenance.json",
+      "generatedAt": "2026-12-17",
+      "sha256": "188c5efedbd2eb57eca7fad9ed8b998d2319e6395ffbafdecff0e61f3e89cd39",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/sprite-battle-scene.ts"]
+    },
+    {
+      "id": "art.combat.landscape.gat",
+      "path": "assets/art/combat/landscape-2026-12-17/gat.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit",
+      "provenance": "assets/art/combat/landscape-2026-12-17/provenance.json",
+      "generatedAt": "2026-12-17",
+      "sha256": "1b8cb31ccf53bb64ad5db0b57582d5cbb8e01c1e0038896803aebec02562d73e",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/sprite-battle-scene.ts"]
+    },
+    {
+      "id": "art.combat.landscape.ford",
+      "path": "assets/art/combat/landscape-2026-12-17/ford.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit",
+      "provenance": "assets/art/combat/landscape-2026-12-17/provenance.json",
+      "generatedAt": "2026-12-17",
+      "sha256": "21b2921e0b659cf17db3fb9b3cca1fb14bfce1446344eab3e3a89ee7e48e07e1",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/sprite-battle-scene.ts"]
+    },
+    {
+      "id": "art.combat.mill-generator.rock-bank",
+      "path": "assets/art/combat/mill-generator/rock-bank.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit",
+      "provenance": "assets/art/combat/mill-generator/README.md",
+      "sha256": "6f6f6124b2ab07895ba74d88e5cd063be7f7feade701dbdd95fd977615b55bfd",
+      "contentRevision": "combat-sprite-current",
+      "consumers": [
+        "apps/web/src/combat-lab/battle-terrain.ts",
+        "apps/web/src/combat-lab/battlefield-art.ts"
+      ]
+    },
+    {
+      "id": "art.combat.mill-generator.wet-rut",
+      "path": "assets/art/combat/mill-generator/wet-rut.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit",
+      "provenance": "assets/art/combat/mill-generator/README.md",
+      "sha256": "9c3088f04b7fc45c5aa944e48b1363e5ed003ea3853742bbbf079171947359cc",
+      "contentRevision": "combat-sprite-current",
+      "consumers": [
+        "apps/web/src/combat-lab/battle-terrain.ts",
+        "apps/web/src/combat-lab/battlefield-art.ts"
+      ]
+    },
+    {
       "id": "art.combat.readable-terrain.mud",
       "path": "assets/art/combat/readable-terrain-2026-10-16/mud.png",
       "kind": "image",

@@ -12,6 +12,9 @@ import {
   type Scene,
 } from '@babylonjs/core';
 import type { CombatLabHex, CombatLabTile } from '@warwrit/protocol';
+import bankUrl from '../../../../assets/art/combat/mill-generator/rock-bank.webp';
+import wetRut from '../../../../assets/art/combat/mill-generator/wet-rut.webp';
+import { createBattleShadow } from './battle-shadow.js';
 import mudUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/mud.png';
 import fireUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/fire.png';
 import fireCrescentUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/fire-crescent.png';
@@ -52,7 +55,7 @@ function groundMaterial(
   palette: Palette,
   surface: 'plain' | 'mud' | 'fire' | 'blocked',
   scene: Scene,
-  earthTextures: { readonly base: Texture; readonly detail: Texture },
+  earthTextures: { readonly base: Texture; readonly detail: Texture; readonly bank: Texture },
   composition: GroundComposition,
 ): ShaderMaterial {
   const CAMERA_ELEVATION = composition.elevation ?? DEFAULT_ELEVATION;
@@ -65,8 +68,8 @@ function groundMaterial(
         uniform mat4 worldViewProjection,world; varying vec3 worldPoint,worldNormal; varying vec2 cellPoint; varying float reliefStrength;
         void main(){ worldPoint=(world*vec4(position,1.0)).xyz; worldNormal=(world*vec4(normal,0.0)).xyz; cellPoint=position.xz; reliefStrength=relief; gl_Position=worldViewProjection*vec4(position,1.0); }`,
       fragmentSource: `precision highp float;
-        varying vec3 worldPoint,worldNormal; varying vec2 cellPoint; varying float reliefStrength; uniform sampler2D terrainMap,earthMap,detailMap,siteMap;
-        uniform vec3 tint,lighting,earthTint,cameraEye; uniform float detailScale,blendSurface,siteAmount,paintedField;
+        varying vec3 worldPoint,worldNormal; varying vec2 cellPoint; varying float reliefStrength; uniform sampler2D terrainMap,earthMap,detailMap,siteMap,bankMap;
+        uniform vec3 tint,lighting,earthTint,cameraEye; uniform float detailScale,blendSurface,siteAmount,paintedField,paintedSurfaceMix;
         uniform vec2 siteCenter,siteSize,siteReference; uniform vec4 siteCrop;
         ${naturalTextureShader}
         ${inkEarthShader}
@@ -76,9 +79,7 @@ function groundMaterial(
           vec2 projectedGround=(cameraEye+ray*(-cameraEye.y/min(ray.y,-0.001))).xz;
           vec2 groundUv=mix(projectedGround,worldPoint.xz,reliefStrength)/${GROUND_TEXTURE_WORLD_SIZE};
           vec2 worldUv=groundUv*detailScale;
-          // Two independent world scales break repeated motifs without stretching ink marks.
-          vec3 color=mix(naturalTile(terrainMap,worldUv),
-            naturalTile(terrainMap,worldUv*0.61+vec2(19.7,6.4)),0.38);
+          vec3 color;
           // Terrain patches have ragged soil transitions; the optional grid owns exact cell edges.
           vec2 point=abs(cellPoint);
           float edge=max(point.x,point.x*0.5+point.y*0.8660254)/${BATTLE_LAYOUT.spacing / 2};
@@ -86,24 +87,42 @@ function groundMaterial(
           float imageScale=siteReference.y/max(dot(ray,vec3(0.0,-${Math.sin(CAMERA_ELEVATION)},${Math.cos(CAMERA_ELEVATION)})),0.001);
           vec2 imagePoint=vec2(siteReference.x+ray.x*imageScale,
             dot(ray,vec3(0.0,${Math.cos(CAMERA_ELEVATION)},${Math.sin(CAMERA_ELEVATION)}))*imageScale);
+          if (paintedField > 0.5) {
+            // Fixed orthographic axes also map the camera-facing apron behind the field.
+            imagePoint=vec2(worldPoint.x,worldPoint.y*${Math.cos(CAMERA_ELEVATION)}+worldPoint.z*${Math.sin(CAMERA_ELEVATION)});
+          }
           vec2 siteUv=(imagePoint-siteCenter)/siteSize+0.5;
-          float siteEdge=min(min(siteUv.x,1.0-siteUv.x),min(siteUv.y,1.0-siteUv.y));
-          float siteCoverage=smoothstep(0.0,0.14,siteEdge+(landNoise(groundUv*0.8)-0.5)*0.04)*smoothstep(0.0,0.03,siteEdge);
-          siteUv=mix(siteCrop.xy,siteCrop.zw,clamp(siteUv,0.0,1.0));
-          // Authored cool stone/warm soil masses choose local materials, rather than stretching painted objects.
-          vec3 siteSample=textureLod(siteMap,siteUv,paintedField>0.0?0.0:3.0).rgb;
-          vec3 siteColor=linearizeRGB(siteSample);
-          float siteWeight=siteAmount*siteCoverage;
-          float pavingMass=landNoise(groundUv*0.7+vec2(4.2,17.5));
-          float authoredStone=smoothstep(0.72,0.88,siteSample.g/max(siteSample.r,0.01));
-          float detailWeight=mix(smoothstep(0.58,0.8,pavingMass)*0.75,
-            smoothstep(0.22,0.8,authoredStone+(pavingMass-0.5)*0.45),siteWeight);
-          vec3 earth=inkEarth(groundUv,detailWeight);
-          float siteLuma=max(dot(siteColor,vec3(0.2126,0.7152,0.0722)),0.01);
-          vec3 wash=mix(vec3(1.0),siteColor/siteLuma,siteWeight*0.08);
-          float tone=mix(1.0,clamp(siteLuma/0.11,0.75,1.25),siteWeight*0.5);
-          vec3 baseGround=mix(earth*wash*tone*earthTint,siteColor,paintedField*siteWeight);
-          color=mix(baseGround,color*tint,coverage*(1.0-paintedField*0.48));
+          vec2 boundedSiteUv=mix(siteCrop.xy,siteCrop.zw,clamp(siteUv,0.0,1.0));
+          if (paintedField > 0.5) {
+            // Calm high-frequency brushwork under orders while keeping the perimeter in focus.
+            float centre=1.0-smoothstep(0.2,0.5,length((siteUv-0.5)*vec2(1.0,0.82)));
+            color=linearizeRGB(texture2D(siteMap,boundedSiteUv,centre*0.88).rgb);
+            if (paintedSurfaceMix > 0.0) {
+              vec2 patchUv=cellPoint/${BATTLE_LAYOUT.spacing};
+              // Vary the orientation of ruts while keeping the wet area inside the cell.
+              if (hash2(round((worldPoint.xz-cellPoint)*2.0)).x>0.5) patchUv.x*=-1.0;
+              vec4 patchColor=texture2D(terrainMap,clamp(patchUv+0.5,0.0,1.0));
+              color=mix(color,linearizeRGB(patchColor.rgb)*tint,coverage*paintedSurfaceMix*patchColor.a);
+            }
+          } else {
+            float siteEdge=min(min(siteUv.x,1.0-siteUv.x),min(siteUv.y,1.0-siteUv.y));
+            float siteCoverage=smoothstep(0.0,0.14,siteEdge+(landNoise(groundUv*0.8)-0.5)*0.04)*smoothstep(0.0,0.03,siteEdge);
+            float siteWeight=siteAmount*siteCoverage;
+            vec3 siteSample=textureLod(siteMap,boundedSiteUv,3.0).rgb;
+            vec3 siteColor=linearizeRGB(siteSample);
+            float pavingMass=landNoise(groundUv*0.7+vec2(4.2,17.5));
+            float authoredStone=smoothstep(0.72,0.88,siteSample.g/max(siteSample.r,0.01));
+            float detailWeight=mix(smoothstep(0.58,0.8,pavingMass)*0.75,
+              smoothstep(0.22,0.8,authoredStone+(pavingMass-0.5)*0.45),siteWeight);
+            vec3 earth=inkEarth(groundUv,detailWeight);
+            float siteLuma=max(dot(siteColor,vec3(0.2126,0.7152,0.0722)),0.01);
+            vec3 wash=mix(vec3(1.0),siteColor/siteLuma,siteWeight*0.08);
+            float tone=mix(1.0,clamp(siteLuma/0.11,0.75,1.25),siteWeight*0.5);
+            // Two independent world scales break repeated motifs without stretching ink marks.
+            vec3 patchColor=mix(naturalTile(terrainMap,worldUv),
+              naturalTile(terrainMap,worldUv*0.61+vec2(19.7,6.4)),0.38);
+            color=mix(earth*wash*tone*earthTint,patchColor*tint,coverage);
+          }
           // The finite field carries its shared-corner relief. Keep the camera-facing apron at its flat base value.
           vec3 surfaceNormal=normalize(worldNormal);
           surfaceNormal*=sign(surfaceNormal.y);
@@ -113,13 +132,15 @@ function groundMaterial(
           float reliefLight=clamp(1.0+(dot(surfaceNormal,upperLeftLight)-flatLight)*3.0,0.55,1.2);
           color*=mix(1.0,reliefLight,slopeWeight);
           // Exposed earth belongs to actual sloping faces, rather than a painted height decal.
-          float bank=smoothstep(0.08,0.3,length(surfaceNormal.xz))*slopeWeight;
-          float strata=landNoise(vec2(worldPoint.x*3.7+worldPoint.z*1.9,worldPoint.y*28.0));
-          color=mix(color,color*mix(0.42,0.68,strata),bank*0.7);
+          float bank=smoothstep(0.06,0.22,length(surfaceNormal.xz))*slopeWeight;
           float level=worldPoint.y/${BATTLE_LAYOUT.heightStep};
-          float contourWidth=max(fwidth(level),0.015);
-          float contour=1.0-smoothstep(contourWidth*0.35,contourWidth*1.25,abs(fract(level)-0.5));
-          color*=1.0-contour*slopeWeight*0.28;
+          float grain=landNoise(worldPoint.xz*4.2);
+          float seam=fract(level+(grain-0.5)*0.30);
+          float exposed=smoothstep(0.02,0.22,min(seam,1.0-seam))*bank;
+          float section=worldPoint.x*0.14+worldPoint.z*0.09;
+          vec3 rock=linearizeRGB(texture2D(bankMap,vec2(section,seam*0.8+0.1)).rgb);
+          color+=vec3(0.052,0.036,0.014)*clamp(level,0.0,2.0)*slopeWeight;
+          color=mix(color,rock*reliefLight,exposed*(0.39+0.43*grain));
           gl_FragColor=vec4(pow(max(color*lighting,vec3(0.0)),vec3(1.0/2.2)),1.0);
         }`,
     },
@@ -140,24 +161,31 @@ function groundMaterial(
         'siteCrop',
         'siteAmount',
         'paintedField',
+        'paintedSurfaceMix',
       ],
-      samplers: ['terrainMap', 'earthMap', 'detailMap', 'siteMap'],
+      samplers: ['terrainMap', 'earthMap', 'detailMap', 'siteMap', 'bankMap'],
     },
   );
   result.setTexture('terrainMap', texture);
   result.setTexture('earthMap', earthTextures.base);
   result.setTexture('detailMap', earthTextures.detail);
   result.setTexture('siteMap', composition.texture);
+  result.setTexture('bankMap', earthTextures.bank);
   result.setVector2('siteCenter', composition.center);
   result.setVector2('siteSize', composition.size);
   result.setVector2('siteReference', composition.reference);
   result.setVector4('siteCrop', composition.crop);
   result.setFloat('siteAmount', composition.amount);
-  result.setFloat('paintedField', composition.paintedField ? 0.82 : 0);
+  result.setFloat('paintedField', composition.paintedField ? 1 : 0);
+  result.setFloat(
+    'paintedSurfaceMix',
+    surface === 'mud' ? 0.96 : surface === 'fire' ? 0.48 : surface === 'blocked' ? 0.3 : 0,
+  );
   result.setFloat('blendSurface', surface === 'plain' ? 0 : 1);
   result.setColor3('tint', palette.day);
   result.setColor3('lighting', Color3.White());
-  result.setFloat('detailScale', surface === 'mud' ? 1.8 : 1.2);
+  result.setFloat('detailScale', surface === 'mud' ? 0.9 : 1.2);
+
   return result;
 }
 
@@ -229,8 +257,16 @@ export function mountBattleTerrain(
   const terrainByHex = createTerrainMap(tiles, BATTLE_LAYOUT);
   const textures = new Map<string, Texture>();
   const dirtTexture = textureFor(dirt, scene, textures);
-  const mudTexture = textureFor(mudUrl, scene, textures);
-  const earthTextures = { base: dirtTexture, detail: textureFor(cobbleDetail, scene, textures) };
+  const mudTexture = textureFor(composition?.paintedField ? wetRut : mudUrl, scene, textures);
+  if (composition?.paintedField) {
+    composition.texture.wrapU = Texture.CLAMP_ADDRESSMODE;
+    composition.texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+  }
+  const earthTextures = {
+    base: dirtTexture,
+    detail: textureFor(cobbleDetail, scene, textures),
+    bank: textureFor(bankUrl, scene, textures),
+  };
   const site = composition ?? {
     texture: dirtTexture,
     center: Vector2.Zero(),
@@ -241,7 +277,7 @@ export function mountBattleTerrain(
   };
   const palettes: Record<'plain' | 'mud' | 'fire' | 'blocked', Palette> = {
     plain: { day: new Color3(0.88, 0.83, 0.75), night: new Color3(0.62, 0.65, 0.67) },
-    mud: { day: new Color3(0.94, 0.97, 1), night: new Color3(0.49, 0.46, 0.43) },
+    mud: { day: new Color3(0.72, 0.63, 0.5), night: new Color3(0.47, 0.42, 0.36) },
     fire: { day: new Color3(0.16, 0.14, 0.13), night: new Color3(0.14, 0.14, 0.15) },
     blocked: { day: new Color3(0.7, 0.68, 0.64), night: new Color3(0.52, 0.56, 0.58) },
   };
@@ -329,6 +365,7 @@ export function mountBattleTerrain(
   rubbleMaterial.disableDepthWrite = true;
   const landmarkMaterials = new Map<string, StandardMaterial>();
 
+  const obstacleShadows: Array<(night: boolean) => void> = [];
   const createTile = (tile: CombatLabTile) => {
     const tileKey = key(tile);
     const point = battleHexToWorld(tile);
@@ -343,9 +380,10 @@ export function mountBattleTerrain(
 
     if (tile.blocked) {
       const artwork = tile.object ? fieldProps(tile)[0] : undefined;
-      const rubbleWidth = artwork ? artwork.size * BATTLE_LAYOUT.spacing : 3;
+      const rubbleWidth = artwork ? Math.min(1.07, artwork.size * 0.82) * BATTLE_LAYOUT.spacing : 3;
       const rubbleHeight = artwork ? rubbleWidth : rubbleWidth * 0.5;
-      const visibleCenterOffset = (artwork ? artwork.pivot - 0.5 : 0.3) * rubbleHeight;
+      const visibleCenterOffset =
+        (artwork ? Math.max(0.63, artwork.pivot) - 0.5 : 0.3) * rubbleHeight;
       const rubble = MeshBuilder.CreatePlane(
         `rubble:${tileKey}`,
         {
@@ -366,6 +404,10 @@ export function mountBattleTerrain(
           landmarkMaterials.get(artwork.key) ?? rubbleMaterial.clone(`landmark:${artwork.key}`);
         material.diffuseTexture = textureFor(artwork.url, scene, textures, true);
         landmarkMaterials.set(artwork.key, material);
+        const shadow = createBattleShadow(scene, `landmark:${tileKey}`);
+        obstacleShadows.push((night) =>
+          shadow.update({ x: point.x, y: groundY, z: point.z }, rubbleWidth * 1.12, true, night),
+        );
       }
       rubble.material = material;
       rubble.isPickable = false;
@@ -413,7 +455,7 @@ export function mountBattleTerrain(
   const lightByPhase = {
     day: { terrain: Color3.White(), rubble: Color3.White(), embers: Color3.White() },
     night: {
-      terrain: new Color3(0.44, 0.48, 0.54),
+      terrain: new Color3(0.24, 0.31, 0.48),
       rubble: new Color3(0.62, 0.66, 0.72),
       embers: new Color3(0.62, 0.48, 0.39),
     },
@@ -427,7 +469,9 @@ export function mountBattleTerrain(
       groundMaterials[surface].setColor3('lighting', light.terrain);
     }
     rubbleMaterial.emissiveColor = light.rubble;
-    for (const material of landmarkMaterials.values()) material.emissiveColor = light.rubble;
+    const ink = light.rubble.multiply(new Color3(0.84, 0.8, 0.73));
+    for (const material of landmarkMaterials.values()) material.emissiveColor = ink;
+    for (const updateShadow of obstacleShadows) updateShadow(night);
     for (const material of emberMaterials) material.emissiveColor = light.embers;
   };
   setNight(initialNight);

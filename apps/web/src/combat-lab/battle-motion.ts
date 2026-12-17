@@ -161,6 +161,7 @@ type Step =
       readonly technique?: AttackTechnique;
       readonly style: AttackStyle;
       readonly advance: number;
+      readonly lateralReach: number;
       readonly humanMotion?: HumanAttack;
     }
   | { readonly kind: 'fall'; readonly unitId: string; readonly at: Point; readonly drawn: boolean }
@@ -236,6 +237,7 @@ export function planBattleMotion(
   previous: MotionView,
   next: MotionView,
   foot: (hex: CombatLabHex) => Point,
+  fighterScale = 1,
 ): MotionClip | undefined {
   if (previous.sceneKey !== next.sceneKey || next.viewRevision !== previous.viewRevision + 1)
     return undefined;
@@ -297,6 +299,10 @@ export function planBattleMotion(
       const advance = contact
         ? Math.max(Math.min(style.advance, distance * 0.5), distance - contact)
         : style.advance;
+      // The weapon drawing points sideways even on a diagonal approach. Preserve
+      // room for it between the two silhouettes while closing the depth gap.
+      const separation = Math.abs(to.x - from.x);
+      const lateralReach = contact ? Math.max(0, separation - contact * fighterScale) : separation;
       step = {
         kind: 'attack',
         unitId: unit.id,
@@ -311,6 +317,7 @@ export function planBattleMotion(
         to,
         style,
         advance,
+        lateralReach,
         ...(human && { humanMotion: technique ?? weapon }),
       };
       milliseconds = style.duration;
@@ -540,8 +547,12 @@ export function battleMotionFrame(
         projectile && t >= windup && t < impact ? (t - windup) / (impact - windup) : undefined;
       const kick =
         projectile === 'bolt' && flight !== undefined ? 0.22 * Math.sin(Math.PI * flight) : 0;
+      const approach =
+        advance > 0 && !projectile
+          ? { x: Math.sign(aim.x) * Math.min(Math.abs(aim.x), step.lateralReach / reach), z: aim.z }
+          : aim;
       poses.set(step.unitId, {
-        foot: offset(step.from, aim, advance - kick),
+        foot: offset(step.from, approach, advance - kick),
         tilt: reach > 0 ? -(advance / reach) * aim.x * tilt : 0,
         ...(rise ? { lift: rise * Math.sin(Math.PI * t) } : {}),
         ...(face ? { face } : {}),

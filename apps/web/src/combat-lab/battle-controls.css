@@ -240,7 +240,9 @@
   background: #92bbb8;
 }
 .battle-range-legend i[data-zone='move-only'] {
-  background: repeating-linear-gradient(135deg, #26393b 0 1px, #92bbb8 1px 3px);
+  background:
+    radial-gradient(circle at 30% 60%, #efe3c7 1px, transparent 1.5px),
+    radial-gradient(circle at 70% 40%, #efe3c7 1px, transparent 1.5px), #536967;
 }
 .battle-range-legend small {
   margin-left: auto;

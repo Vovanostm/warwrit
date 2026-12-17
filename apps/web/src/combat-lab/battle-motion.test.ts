@@ -448,3 +448,36 @@ it.each([
     expect(battleMotionFrame(clip, 210).poses.get(actor.id)?.drawing).toBe(drawing);
   },
 );
+
+it.each([
+  [1, 0],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [0, -1],
+  [1, -1],
+])('keeps scaled blade space at impact against a lynx at %s,%s', (q, r) => {
+  const human = {
+    ...actor,
+    visualKind: 'human',
+    profileId: 'W17',
+    weaponId: 'sword-shield',
+  } as const;
+  const lynx = {
+    ...target,
+    visualKind: 'creature',
+    profileId: 'B007',
+    position: { q, r },
+  } as const;
+  const units = [human, lynx];
+  const cue = { kind: 'attack', unitId: human.id, targetId: lynx.id, hit: true } as const;
+  const ground = (hex: { q: number; r: number }) => ({ ...battleHexToWorld(hex), y: 0 });
+  const clip = planBattleMotion(view(1, units), view(2, units, [cue]), ground, 1.6)!;
+  const strike = battleMotionFrame(clip, clip.duration * 0.56).poses.get(human.id)!;
+  const destination = ground(lynx.position);
+  expect(strike.drawing).toBe('low-strike');
+  expect(Math.abs(destination.x - strike.foot.x)).toBeCloseTo(
+    Math.min(Math.abs(destination.x), 0.88 * 1.6),
+  );
+  expect(Math.abs(destination.z - strike.foot.z)).toBeLessThan(0.9);
+});

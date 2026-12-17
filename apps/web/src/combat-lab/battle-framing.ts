@@ -98,19 +98,31 @@ export function battleCameraLimits(
   width: number,
   height: number,
   elevation = CAMERA_ELEVATION,
+  painted = false,
 ) {
-  const maxZoom = Math.max(17, ((frame.maxZ - frame.minZ) * Math.sin(elevation)) / 2);
-  const halfWidth = (maxZoom * width) / height;
-  const halfDepth = maxZoom / Math.sin(elevation);
+  const sin = Math.sin(elevation);
+  const fit = ((frame.maxZ - frame.minZ) * sin) / 2;
+  // Only the tiled ground can continue beyond the original frame.
+  const maxZoom = painted ? fit : Math.max(17, fit);
+  const margin = painted ? 0 : 2;
+  const halfWidth = maxZoom * (width / height) + margin;
+  const halfDepth = maxZoom / sin + margin;
   const x = (frame.minX + frame.maxX) / 2;
   const z = (frame.minZ + frame.maxZ) / 2;
   return {
     maxZoom,
-    bounds: {
-      minX: x - halfWidth - 2,
-      maxX: x + halfWidth + 2,
-      minZ: z - halfDepth - 2,
-      maxZ: z + halfDepth + 2,
-    },
+    bounds: { minX: x - halfWidth, maxX: x + halfWidth, minZ: z - halfDepth, maxZ: z + halfDepth },
+  };
+}
+
+/** The camera crops a fixed image. Do not stretch it on wide or short displays. */
+export function battlePainting(bounds: GroundBounds, elevation: number, aspect: number) {
+  const sin = Math.sin(elevation);
+  const width = Math.max(bounds.maxX - bounds.minX, (bounds.maxZ - bounds.minZ) * sin * aspect);
+  return {
+    x: (bounds.minX + bounds.maxX) / 2,
+    up: ((bounds.minZ + bounds.maxZ) * sin) / 2,
+    width,
+    height: width / aspect,
   };
 }

@@ -105,7 +105,7 @@ export function isBattlePresentationView(
 }
 
 export function fromCombatLabView(view: CombatLabView): BattlePresentationView {
-  const fieldLocation = view.battle?.map.recipe?.location;
+  const fieldLocation = view.battle?.map.recipe?.location ?? (view.battle ? 'mill' : undefined);
   const fieldExits = view.battle?.map.exits;
   return {
     ...view,

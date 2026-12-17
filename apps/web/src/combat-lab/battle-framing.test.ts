@@ -2,6 +2,7 @@ import { Matrix, NullEngine, Scene, Vector3, VertexBuffer } from '@babylonjs/cor
 import { expect, it, vi } from 'vitest';
 import {
   battleCameraLimits,
+  battlePainting,
   battleFrameBounds,
   campaignActivationFrameSubjects,
   motionFrameSubjects,
@@ -265,4 +266,24 @@ it('keeps a distant company and the moving wolf’s whole route in one frame', (
     scout,
   ]);
   expect(subjects).toEqual([wolf, swordsman, scout]);
+});
+
+it.each([
+  [1280, 720],
+  [1440, 900],
+  [1920, 816],
+  [915, 412],
+])('covers the whole painted pan area at %s by %s with uniform scale', (width, height) => {
+  const pitch = (35 * Math.PI) / 180;
+  const frame = { minX: -3, maxX: -3, minZ: -12, maxZ: 6 };
+  const { bounds, maxZoom } = battleCameraLimits(frame, width, height, pitch, true);
+  const art = battlePainting(bounds, pitch, 1672 / 941);
+  expect(maxZoom).toBeCloseTo(9 * Math.sin(pitch));
+  expect(bounds.minZ).toBeCloseTo(frame.minZ);
+  expect(bounds.maxZ).toBeCloseTo(frame.maxZ);
+  expect(art.x).toBeCloseTo(-3);
+  expect(art.up).toBeCloseTo(-3 * Math.sin(pitch));
+  expect(art.width / art.height).toBeCloseTo(1672 / 941);
+  expect(art.width + 1e-6).toBeGreaterThanOrEqual((2 * maxZoom * width) / height);
+  expect(art.height + 1e-6).toBeGreaterThanOrEqual(2 * maxZoom);
 });

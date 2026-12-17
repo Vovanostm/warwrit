@@ -140,7 +140,7 @@ export function mountBattleFieldVitals(
     const overview = isOverviewScale(
       reference,
       projected,
-      canvas.clientHeight / scene.getEngine().getRenderHeight(),
+      (canvas.clientHeight * fighterScale) / scene.getEngine().getRenderHeight(),
       UP,
     );
     canvas.closest('.battle-view')?.classList.toggle('battle-overview', overview);

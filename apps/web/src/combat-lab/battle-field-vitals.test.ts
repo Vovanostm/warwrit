@@ -26,7 +26,7 @@ it.each([
   [Math.PI / 6, 1],
   [Math.PI / 6, 1.6],
 ] as const)(
-  'keeps painted vitals 56x16 with a four-pixel gap and the 30px switch (%s, scale %s)',
+  'keeps painted vitals 56x16 with a four-pixel gap and the 30px scaled switch (%s, scale %s)',
   (elevation, fighterScale) => {
     const pitch = elevation ?? (50 * Math.PI) / 180;
     const engine = new NullEngine({
@@ -84,15 +84,15 @@ it.each([
     const vitals = mountBattleFieldVitals(canvas, scene, vi.fn(), elevation, fighterScale);
     try {
       vitals.update(view);
-      for (const pixels of [31, 29]) {
+      for (const pixels of [31, 29, 19, 18]) {
         const distance = 600 / (2 * Math.tan(0.4) * pixels);
         camera.position.set(0, distance * Math.sin(pitch), -distance * Math.cos(pitch));
         camera.setTarget(Vector3.Zero());
         scene.render();
         const mesh = scene.getMeshByName('unit-vitals:u')!;
         expect(mesh.rotation.x).toBeCloseTo(pitch, 12);
-        expect(toggle).toHaveBeenLastCalledWith('battle-overview', pixels < 30);
-        expect(mesh.isEnabled()).toBe(pixels >= 30);
+        expect(toggle).toHaveBeenLastCalledWith('battle-overview', pixels * fighterScale < 30);
+        expect(mesh.isEnabled()).toBe(pixels * fighterScale >= 30);
         const world = mesh.computeWorldMatrix(true);
         const project = (point: Vector3) =>
           Vector3.Project(

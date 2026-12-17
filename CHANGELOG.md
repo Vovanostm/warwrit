@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Reworked the
+  [battle landscapes](docs/work-packages/BATTLE-LANDSCAPE.md) after visual
+  rejection. Updated painted sites, orthographic framing, slopes, movement
+  cues and melee spacing in `apps/web`, `assets/art/combat` and the manifest.
+  Passed 403 focused tests, web build, content and a Chrome ridge replay
+  after 86 commands. Full campaign NOT_RUN. Visual target remains open.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Added two paid recruits,
   a company field guide, a 12-creature editor and five distinct hunt maps
   for [battle choices](docs/work-packages/BATTLE-FIELD-GUIDE.md). Updated

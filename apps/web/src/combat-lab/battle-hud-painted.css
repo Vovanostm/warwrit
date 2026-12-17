@@ -527,7 +527,15 @@
 }
 .battle-view
   .battle-information-surface
-  :is(strong, small, .battle-forecast-heading, .battle-chance-row b, .battle-card-header) {
+  :is(
+    strong,
+    small,
+    .battle-path,
+    .battle-path-terrain,
+    .battle-forecast-heading,
+    .battle-chance-row b,
+    .battle-card-header
+  ) {
   color: inherit;
 }
 .battle-view .battle-information-surface .battle-danger-warning {

@@ -52,11 +52,13 @@ export function toEncounterBattlePresentation(
   const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
   const unitNames = numberedUnitNames(projection.units, labelForUnit);
+  const fieldLocation = encounterFieldLocation(projection.units);
 
   return {
     sceneKey: `encounter:${projection.encounterId}`,
     label: 'Сражение',
     sceneEnvironment: 'open-field',
+    ...(fieldLocation ? { fieldLocation } : {}),
     ...(preyEscaped
       ? {
           outcomeNote:
@@ -130,6 +132,48 @@ export function toEncounterBattlePresentation(
         }
       : {}),
   };
+}
+
+function encounterFieldLocation(
+  units: EncounterPublicProjectionDto['units'],
+): BattlePresentationView['fieldLocation'] {
+  const publicWorldUnits = units.filter(({ id }) => id.startsWith('world.'));
+  if (publicWorldUnits.length === 0) return undefined;
+
+  let location: BattlePresentationView['fieldLocation'];
+  for (const { id } of publicWorldUnits) {
+    const unitLocation = campaignUnitFieldLocation(id);
+    if (!unitLocation || (location !== undefined && location !== unitLocation)) return undefined;
+    location = unitLocation;
+  }
+  return location;
+}
+
+function campaignUnitFieldLocation(
+  id: string,
+): BattlePresentationView['fieldLocation'] | undefined {
+  if (
+    id === 'world.raider.old-mill.front.01' ||
+    id === 'world.raider.old-mill.heavy.01' ||
+    id === 'world.raider.old-mill.bow.01' ||
+    id === 'world.beast.old-mill.01'
+  )
+    return 'mill';
+  if (
+    id === 'world.wolf.bereznyak.leader.01' ||
+    id === 'world.wolf.bereznyak.02' ||
+    id === 'world.wolf.bereznyak.03'
+  )
+    return 'wood';
+  if (
+    id === 'world.wolf.krivonos.leader.01' ||
+    id === 'world.wolf.krivonos.02' ||
+    id === 'world.wolf.krivonos.03' ||
+    id === 'world.wolf.tikhaya-gat.leader.01' ||
+    /^world\.wolf\.tikhaya-gat\.0[2-6]$/.test(id)
+  )
+    return 'gat';
+  return undefined;
 }
 
 // These ordered pools bind saved character IDs to art across encounters and releases.

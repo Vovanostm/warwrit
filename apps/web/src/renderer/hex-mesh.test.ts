@@ -22,25 +22,6 @@ function worldVertices(mesh: Mesh): Vector3[] {
   );
 }
 
-function meshSurfaceHeight(
-  vertices: readonly Vector3[],
-  indices: ArrayLike<number>,
-  point: Vector3,
-): number | null {
-  for (let index = 0; index < indices.length; index += 3) {
-    const a = vertices[indices[index]!]!;
-    const b = vertices[indices[index + 1]!]!;
-    const c = vertices[indices[index + 2]!]!;
-    const denominator = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
-    if (Math.abs(denominator) < 1e-12) continue;
-    const wa = ((b.z - c.z) * (point.x - c.x) + (c.x - b.x) * (point.z - c.z)) / denominator;
-    const wb = ((c.z - a.z) * (point.x - c.x) + (a.x - c.x) * (point.z - c.z)) / denominator;
-    const wc = 1 - wa - wb;
-    if (Math.min(wa, wb, wc) >= -1e-5) return wa * a.y + wb * b.y + wc * c.y;
-  }
-  return null;
-}
-
 it('tiles all six neighbours edge-to-edge and aligns the visible border with picking', () => {
   const engine = new NullEngine();
   const scene = new Scene(engine);
@@ -125,13 +106,20 @@ it('joins raised earth continuously while preserving centre heights and actual s
         Math.hypot(corner.x - raised.centre.x, corner.z - raised.centre.z),
       ),
     );
+    expect(positions.length / 3).toBe(19);
     const topRadii = Array.from(
       { length: 6 },
       (_, index) =>
         Math.hypot(positions[(index + 1) * 3]!, positions[(index + 1) * 3 + 2]!) / cornerRadius,
     );
-    expect(Math.min(...topRadii)).toBeGreaterThanOrEqual(0.78);
-    expect(Math.max(...topRadii)).toBeLessThanOrEqual(0.88);
+    expect(Math.min(...topRadii)).toBeGreaterThanOrEqual(0.54);
+    expect(Math.max(...topRadii)).toBeLessThanOrEqual(0.66);
+    expect(Math.max(...topRadii) - Math.min(...topRadii)).toBeGreaterThan(0.05);
+    expect(
+      Array.from({ length: 6 }, (_, index) => positions[(index + 7) * 3 + 1]!).some(
+        (height) => height !== 0,
+      ),
+    ).toBe(true);
     expect(
       Array.from({ length: 6 }, (_, index) => positions[(index + 1) * 3 + 1]!).every(
         (height) => height === 0,
@@ -149,6 +137,65 @@ it('joins raised earth continuously while preserving centre heights and actual s
       top.every(
         (point, i) => Vector3.Distance(point.add(new Vector3(0, 0.025, 0)), overlay[i]!) < 1e-6,
       ),
+    ).toBe(true);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+it('shares slope normals at adjoining corners and keeps the open perimeter level', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const tiles = [
+      { q: 0, r: 0, height: 2 },
+      { q: 1, r: 0, height: 0 },
+      { q: 0, r: 1, height: 0 },
+      { q: -1, r: 1, height: 0 },
+      { q: -1, r: 0, height: 0 },
+      { q: 0, r: -1, height: 0 },
+      { q: 1, r: -1, height: 0 },
+    ];
+    const terrain = createBattleTerrain(tiles);
+    for (const [key, cell] of terrain) createBattleSurface(`ground:${key}`, cell, scene);
+    createBattleCellGrid(scene, tiles, terrain);
+    const raised = terrain.get('0,0')!;
+    const lower = terrain.get('1,0')!;
+    const shared = raised.corners
+      .map((corner, index) => ({
+        corner,
+        raisedIndex: index,
+        lowerIndex: lower.corners.findIndex((other) => Vector3.Distance(corner, other) < 1e-6),
+      }))
+      .filter(({ lowerIndex }) => lowerIndex >= 0);
+    expect(shared).toHaveLength(2);
+
+    const raisedNormals = scene.getMeshByName('ground:0,0')!.getVerticesData('normal')!;
+    const lowerNormals = scene.getMeshByName('ground:1,0')!.getVerticesData('normal')!;
+    const fillNormals = scene.getMeshByName('cell-fill:0,0')!.getVerticesData('normal')!;
+    for (const { raisedIndex, lowerIndex } of shared) {
+      const raisedNormal = Vector3.FromArray(raisedNormals, (raisedIndex + 13) * 3);
+      const lowerNormal = Vector3.FromArray(lowerNormals, (lowerIndex + 13) * 3);
+      expect(Vector3.Distance(raisedNormal, lowerNormal)).toBeLessThan(1e-6);
+      expect(
+        Vector3.Distance(raisedNormal, Vector3.FromArray(fillNormals, (raisedIndex + 13) * 3)),
+      ).toBeLessThan(1e-6);
+      expect(raisedNormal.length()).toBeCloseTo(1, 6);
+      expect(raisedNormal.y).toBeGreaterThan(0);
+    }
+    expect(
+      shared.some(({ raisedIndex }) => {
+        const normal = Vector3.FromArray(raisedNormals, (raisedIndex + 13) * 3);
+        return Math.hypot(normal.x, normal.z) > 0.05;
+      }),
+    ).toBe(true);
+
+    const edgeTerrain = createBattleTerrain([{ q: 0, r: 0, height: 2 }]);
+    const edgeCell = edgeTerrain.get('0,0')!;
+    expect(edgeCell.corners.every((corner) => corner.y === 0)).toBe(true);
+    expect(
+      edgeCell.cornerNormals.every((normal) => Vector3.Distance(normal, Vector3.Up()) < 1e-6),
     ).toBe(true);
   } finally {
     scene.dispose();
@@ -275,7 +322,7 @@ it('draws shared edges once, supports borderless area fills, and recolours fixed
   }
 });
 
-it('clips translated hatches to their cell and follows raised fill triangles', () => {
+it('keeps the movement marks on the same raised, translated cell surface', () => {
   const engine = new NullEngine();
   const scene = new Scene(engine);
   try {
@@ -292,44 +339,13 @@ it('clips translated hatches to their cell and follows raised fill triangles', (
       const cellKey = `${hex.q},${hex.r}`;
       const hatch = scene.getMeshByName(`cell-hatch:${cellKey}`) as Mesh;
       const fill = scene.getMeshByName(`cell-fill:${cellKey}`) as Mesh;
-      const positions = hatch.getVerticesData(VertexBuffer.PositionKind)!;
-      const corners = terrain.get(cellKey)!.corners;
       const fillVertices = worldVertices(fill);
-      const fillIndices = fill.getIndices()!;
-      expect(positions.length).toBeGreaterThan(0);
-
-      for (let index = 0; index < positions.length; index += 3) {
-        const point = new Vector3(positions[index]!, positions[index + 1]!, positions[index + 2]!);
-        const sides = corners.map((start, side) => {
-          const end = corners[(side + 1) % corners.length]!;
-          return (end.x - start.x) * (point.z - start.z) - (end.z - start.z) * (point.x - start.x);
-        });
-        expect(
-          sides.every((value) => value >= -1e-5) || sides.every((value) => value <= 1e-5),
-          `hatch vertex escaped ${cellKey} at ${point.toString()}: ${sides.join(', ')}`,
-        ).toBe(true);
-        const surfaceHeight = meshSurfaceHeight(fillVertices, fillIndices, point);
-        expect(
-          surfaceHeight,
-          `missing fill height for ${cellKey} at ${point.toString()}`,
-        ).not.toBeNull();
-        expect(point.y).toBeCloseTo(surfaceHeight! + 0.013, 5);
-      }
-
-      const hatchIndices = hatch.getIndices()!;
-      for (let index = 0; index < hatchIndices.length; index += 3) {
-        const vertices = [0, 1, 2].map((corner) => {
-          const offset = hatchIndices[index + corner]! * 3;
-          return new Vector3(positions[offset]!, positions[offset + 1]!, positions[offset + 2]!);
-        });
-        const point = new Vector3(
-          vertices.reduce((sum, vertex) => sum + vertex.x, 0) / 3,
-          vertices.reduce((sum, vertex) => sum + vertex.y, 0) / 3,
-          vertices.reduce((sum, vertex) => sum + vertex.z, 0) / 3,
-        );
-        const surfaceHeight = meshSurfaceHeight(fillVertices, fillIndices, point);
-        expect(surfaceHeight).not.toBeNull();
-        expect(point.y).toBeCloseTo(surfaceHeight! + 0.013, 5);
+      const hatchVertices = worldVertices(hatch);
+      expect(hatchVertices).toHaveLength(fillVertices.length);
+      for (let index = 0; index < fillVertices.length; index++) {
+        expect(hatchVertices[index]!.x).toBeCloseTo(fillVertices[index]!.x, 6);
+        expect(hatchVertices[index]!.z).toBeCloseTo(fillVertices[index]!.z, 6);
+        expect(hatchVertices[index]!.y).toBeCloseTo(fillVertices[index]!.y + 0.013, 6);
       }
     }
   } finally {

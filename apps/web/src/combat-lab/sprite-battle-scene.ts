@@ -17,7 +17,12 @@ import {
   VertexData,
   type AbstractMesh,
 } from '@babylonjs/core';
-import type { CombatLabAction, CombatLabHex, CombatLabSkillId } from '@warwrit/protocol';
+import type {
+  CombatLabAction,
+  CombatLabHex,
+  CombatLabSkillId,
+  CombatLabTile,
+} from '@warwrit/protocol';
 import type { BattlePresentationView, Unit as BattleUnit } from './battle-presentation.js';
 import { battlefieldGateLabels } from './battle-hud-format.js';
 import { battleSideColor } from './battle-side-color.js';
@@ -59,12 +64,19 @@ import {
 import { BATTLE_LAYOUT, battleHexToWorld, nearestOpponent } from './battle-layout.js';
 import { createBattleBackdropMaterial } from './battle-backdrop.js';
 import { mountBattleTerrain } from './battle-terrain.js';
-import { fieldPaintings } from './battlefield-art.js';
+import { FIELD_WIDTH, FIELD_HEIGHT, fieldPaintings } from './battlefield-art.js';
+import { createBattleShadow } from './battle-shadow.js';
+import millYard from '../../../../assets/art/combat/landscape-2026-12-17/mill.webp';
+import woodland from '../../../../assets/art/combat/landscape-2026-12-17/wood.webp';
+import riverbank from '../../../../assets/art/combat/landscape-2026-12-17/gat.webp';
+import stoneFord from '../../../../assets/art/combat/landscape-2026-12-17/ford.webp';
+
 import { mountBattleScenery } from './battle-scenery.js';
 import { projectCameraPoint } from '../renderer/camera-projection.js';
 import {
   battleFrameBounds,
   battleCameraLimits,
+  battlePainting,
   campaignActivationFrameSubjects,
   motionFrameSubjects,
 } from './battle-framing.js';
@@ -87,7 +99,15 @@ const b023FixtureUrl = new URL(
 ).href;
 
 const AXIAL_TO_WORLD = battleHexToWorld;
-const CAMERA_ELEVATION = Math.PI / 6;
+const battleLandscapes = {
+  ...fieldPaintings,
+  mill: millYard,
+  wood: woodland,
+  gat: riverbank,
+  ford: stoneFord,
+};
+
+const CAMERA_ELEVATION = (35 * Math.PI) / 180;
 
 const HEX_KEY = ({ q, r }: CombatLabHex) => `${q},${r}`;
 
@@ -258,6 +278,8 @@ export async function mountSpriteBattleScene(
   light.intensity = initialNight ? 0.78 : 0.98;
   light.groundColor = new Color3(0.33, 0.29, 0.24);
 
+  const location = initialView.fieldLocation;
+  const fieldPainting = location && battleLandscapes[location];
   const initialTiles = tilesFor(initialView);
   const fighterScale = initialView.fieldLocation ? 1.6 : 1;
   const points = initialTiles.map(AXIAL_TO_WORLD);
@@ -274,7 +296,9 @@ export async function mountSpriteBattleScene(
     distance: 16 * BATTLE_LAYOUT.spacing,
   };
   const project = (point: { x: number; y: number; z: number }) =>
-    projectCameraPoint(point, perspective, CAMERA_ELEVATION);
+    fieldPainting
+      ? { x: point.x, z: point.z + point.y / Math.tan(CAMERA_ELEVATION) }
+      : projectCameraPoint(point, perspective, CAMERA_ELEVATION);
   let currentView = initialView;
   let selectedId = selectedUnitId;
   let selectedSkill: CombatLabSkillId | null = null;
@@ -288,7 +312,7 @@ export async function mountSpriteBattleScene(
   const unitMaterials = new Map<string, StandardMaterial>();
   const unitEdges = new Map<string, Mesh>();
   const unitOutlineTextures = new Map<string, readonly [Texture, Texture]>();
-  const contactShadows = new Map<string, Mesh>();
+  const contactShadows = new Map<string, ReturnType<typeof createBattleShadow>>();
   const unitStance = new Map<
     string,
     {
@@ -335,23 +359,23 @@ export async function mountSpriteBattleScene(
   arrow.setEnabled(false);
   const impactColor = new Color3(1, 0.39, 0.31);
   const rallyColor = new Color3(1, 0.83, 0.44);
-  const contactMaterial = new StandardMaterial('unit-ground-contact', scene);
-  contactMaterial.diffuseColor = Color3.Black();
-  contactMaterial.specularColor = Color3.Black();
-  contactMaterial.alpha = 0.32;
   const fixedLabels: Mesh[] = [];
   const unitPresentationModes = [
     {
       sampling: Texture.BILINEAR_SAMPLINGMODE,
-      colors: [Color3.White(), new Color3(0.46, 0.5, 0.58)],
+      colors: [Color3.White(), new Color3(0.72, 0.77, 0.88)],
     },
     {
       sampling: Texture.TRILINEAR_SAMPLINGMODE,
-      colors: [Color3.White(), new Color3(0.4, 0.44, 0.52)],
+      colors: [Color3.White(), new Color3(0.68, 0.74, 0.85)],
     },
   ];
   scene.onBeforeCameraRenderObservable.add((camera) => {
     const pixelsPerWorld = canvas.clientHeight / (2 * camera.orthoTop!);
+    for (const label of heightLabels) {
+      if (label.isEnabled())
+        label.scaling.setAll(20 / (pixelsPerWorld * labelStyles.height.height));
+    }
     const presentation = unitPresentationModes[Number(pixelsPerWorld < 64)]!;
     for (const [id, material] of unitMaterials) {
       const art = material.diffuseTexture as Texture;
@@ -457,7 +481,7 @@ export async function mountSpriteBattleScene(
 
   const blockedBorderMaterial = new StandardMaterial('blocked-cell-ochre', scene);
   blockedBorderMaterial.disableLighting = true;
-  blockedBorderMaterial.emissiveColor = new Color3(0.66, 0.52, 0.34);
+  blockedBorderMaterial.emissiveColor = new Color3(0.85, 0.62, 0.36);
   const selectionMaterial = new StandardMaterial('selection-ochre', scene);
   selectionMaterial.disableLighting = true;
   selectionMaterial.emissiveColor = new Color3(0.68, 0.48, 0.19);
@@ -483,12 +507,13 @@ export async function mountSpriteBattleScene(
   enemyRingMaterial.disableLighting = true;
   enemyRingMaterial.emissiveColor = new Color3(0.56, 0.3, 0.22);
 
-  const fieldPainting = initialView.fieldLocation && fieldPaintings[initialView.fieldLocation];
   const groundCompositionWidth = mapBounds.maxX - mapBounds.minX + (fieldPainting ? 12 : 40);
+  const siteCenter = new Vector2(perspective.targetX, 0);
+  const siteSize = new Vector2(groundCompositionWidth, (groundCompositionWidth * 941) / 1672);
   const terrain = mountBattleTerrain(scene, initialTiles, initialNight, {
     texture: texture(fieldPainting || siteGroundUrl),
-    center: new Vector2(perspective.targetX, 0),
-    size: new Vector2(groundCompositionWidth, (groundCompositionWidth * 941) / 1672),
+    center: siteCenter,
+    size: siteSize,
     reference: new Vector2(perspective.targetX, perspective.distance),
     crop: new Vector4(0, 0, 1, 1),
     amount: 1,
@@ -497,7 +522,7 @@ export async function mountSpriteBattleScene(
   });
   // A quiet continuation sits behind the bounded painting; it must not bury its architecture.
   const apronDepth = environment.apronDepth;
-  const apronScale = (perspective.distance + apronDepth) / perspective.distance;
+  const apronScale = fieldPainting ? 1 : (perspective.distance + apronDepth) / perspective.distance;
   terrain.apron.rotation.x = CAMERA_ELEVATION - Math.PI / 2;
   terrain.apron.scaling.set(apronScale, 1, apronScale * Math.sin(CAMERA_ELEVATION));
   terrain.apron.position.set(
@@ -624,27 +649,7 @@ export async function mountSpriteBattleScene(
     edge.renderingGroupId = 1;
     edge.alphaIndex = 0;
     unitEdges.set(unit.id, edge);
-    const shadow = MeshBuilder.CreateDisc(
-      `contact:${unit.id}`,
-      { radius: 0.21, tessellation: 16 },
-      scene,
-    );
-    shadow.rotation.x = Math.PI / 2;
-    shadow.scaling.x = 1.25;
-    shadow.scaling.y = 0.55;
-    // A small feathered contact wash, rather than a hard black oval under the whole sprite.
-    const shadowPositions = shadow.getVerticesData(VertexBuffer.PositionKind)!;
-    const shadowColours: number[] = [];
-    for (let vertex = 0; vertex < shadowPositions.length; vertex += 3) {
-      const radius = Math.hypot(shadowPositions[vertex]!, shadowPositions[vertex + 1]!);
-      shadowColours.push(0, 0, 0, radius < 0.01 ? 1 : 0);
-    }
-    shadow.setVerticesData(VertexBuffer.ColorKind, shadowColours);
-    shadow.hasVertexAlpha = true;
-    shadow.useVertexColors = true;
-    shadow.material = contactMaterial;
-    shadow.isPickable = false;
-    contactShadows.set(unit.id, shadow);
+    contactShadows.set(unit.id, createBattleShadow(scene, unit.id));
     unitMeshes.set(unit.id, mesh);
     unitMaterials.set(unit.id, material);
     return mesh;
@@ -786,8 +791,12 @@ export async function mountSpriteBattleScene(
     edge.position.copyFrom(mesh.position);
     edge.position.y -= 0.002 * Math.sin(rotationX);
     edge.position.z += 0.002 * Math.cos(rotationX);
-    shadow.position.set(foot.x, foot.y + 0.02, foot.z);
-    shadow.setEnabled(visible);
+    shadow.update(
+      foot,
+      Math.min(2.2, stance.art.bodyHeight * spriteScale(stance.art) * fighterScale),
+      visible,
+      isNight,
+    );
   };
   const updateTerminalMarkerVisibility = () => {
     for (const [id, { mesh }] of statusMarkers) {
@@ -924,8 +933,7 @@ export async function mountSpriteBattleScene(
   threatFill.emissiveColor = threatMaterial.emissiveColor;
   threatFill.alpha = 0.26;
   const updateHeightLabels = () => {
-    // Inspection exposes at most two heights, never a field of plaques. Occupied
-    // cells use the figure/inspection panel; ground text cannot crowd its feet.
+    // The survey grid also reveals heights. Keep occupied feet free of ground text.
     const inspectedCells = new Set(
       [hoveredTarget?.hex, selectedCell]
         .filter((hex): hex is CombatLabHex => hex != null)
@@ -938,7 +946,10 @@ export async function mountSpriteBattleScene(
     );
     for (const label of heightLabels) {
       const key = HEX_KEY(label.metadata.combatHex);
-      label.setEnabled(inspectedCells.has(key) && !occupiedCells.has(key));
+      label.setEnabled(
+        (inspectedCells.has(key) || (showFullGrid && !tileInfo.get(key)?.blocked)) &&
+          !occupiedCells.has(key),
+      );
     }
   };
   const tintUnitEdge = (
@@ -953,6 +964,7 @@ export async function mountSpriteBattleScene(
         (isNight || !!initialView.fieldLocation || emphasizedIds.includes(unit.id)),
     );
     const edgeMaterial = edge.material as StandardMaterial;
+    edgeMaterial.alpha = emphasizedIds.includes(unit.id) || isNight ? 1 : 0.42;
     edgeMaterial.emissiveColor = {
       day: initialView.fieldLocation
         ? unit.sideId === currentView.controlledSideId
@@ -1052,7 +1064,7 @@ export async function mountSpriteBattleScene(
     threat: threatFill,
   };
   const borderColours = {
-    grid: new Color3(0.42, 0.4, 0.34),
+    grid: new Color3(0.77, 0.7, 0.55),
     blocked: blockedBorderMaterial.emissiveColor,
     friendly: friendlyRingMaterial.emissiveColor,
     enemy: enemyRingMaterial.emissiveColor,
@@ -1479,7 +1491,7 @@ export async function mountSpriteBattleScene(
   const cameraLimits = { maxZoom: 17, bounds: { ...mapBounds } };
   const camera = mountThreeQuarterCamera(scene, engine, canvas, {
     elevation: CAMERA_ELEVATION,
-    perspective,
+    ...(!fieldPainting && { perspective }),
     bounds: cameraLimits.bounds,
     get maxZoom() {
       return cameraLimits.maxZoom;
@@ -1544,7 +1556,7 @@ export async function mountSpriteBattleScene(
   ) => {
     const { viewport, safeTop, safeBottom } = cameraOpening();
     const figures = [
-      ...units
+      ...(fieldPainting && fullField ? initialView.units : units)
         .filter((unit) => includeInactive || unit.status === 'active')
         .map((unit) =>
           spriteFigureBounds(
@@ -1568,15 +1580,26 @@ export async function mountSpriteBattleScene(
       elevation: CAMERA_ELEVATION,
     });
     if (!frame || !fullField) return frame;
-    const limits = battleCameraLimits(frame, viewport.width, viewport.height, CAMERA_ELEVATION);
+    const limits = battleCameraLimits(
+      frame,
+      viewport.width,
+      viewport.height,
+      CAMERA_ELEVATION,
+      !!fieldPainting,
+    );
+    if (fieldPainting) {
+      const painting = battlePainting(limits.bounds, CAMERA_ELEVATION, FIELD_WIDTH / FIELD_HEIGHT);
+      siteSize.set(painting.width, painting.height);
+      siteCenter.set(painting.x, painting.up);
+    }
     cameraLimits.maxZoom = limits.maxZoom;
     Object.assign(cameraLimits.bounds, limits.bounds);
     // Extend only the quiet camera-facing apron; projected artwork/terrain stay registered.
     const base = terrain.apron.getBoundingInfo().boundingBox.extendSize;
     terrain.apron.scaling.set(
-      ((limits.bounds.maxX - limits.bounds.minX) * apronScale) / (2 * base.x),
+      ((limits.bounds.maxX - limits.bounds.minX) * apronScale * 1.01) / (2 * base.x),
       1,
-      ((limits.bounds.maxZ - limits.bounds.minZ) * apronScale * Math.sin(CAMERA_ELEVATION)) /
+      ((limits.bounds.maxZ - limits.bounds.minZ) * apronScale * Math.sin(CAMERA_ELEVATION) * 1.01) /
         (2 * base.z),
     );
     const up =
@@ -1597,7 +1620,8 @@ export async function mountSpriteBattleScene(
     currentView.sceneEnvironment === 'open-field' && currentView.viewerSideKnown;
   let overview = false;
   const frameBattle = () => {
-    const frameAllUnits = overview || currentView.frameAllUnits || gates.length > 0;
+    const frameAllUnits =
+      overview || currentView.frameAllUnits || gates.length > 0 || !!fieldPainting;
     const campaignSubjects = usesCampaignCamera()
       ? campaignActivationFrameSubjects(currentView)
       : [];
@@ -1607,11 +1631,27 @@ export async function mountSpriteBattleScene(
         : campaignSubjects.length
           ? campaignSubjects
           : initialFrameUnits(currentView),
-      overview,
+      overview || (!!fieldPainting && !currentView.frameAllUnits),
       false,
       gates,
     );
     if (!bounds) return;
+    if (fieldPainting && currentView.frameAllUnits && !overview) {
+      // Leave space outside the flanks while retaining the tighter opening on large maps.
+      const field = cameraLimits.bounds;
+      const widen = (tight: number, full: number) => tight + (full - tight) * 0.4;
+      const x = widen(bounds.minX, (field.minX + field.maxX) / 2);
+      camera.fit(
+        {
+          minX: x,
+          maxX: x,
+          minZ: widen(bounds.minZ, field.minZ),
+          maxZ: widen(bounds.maxZ, field.maxZ),
+        },
+        0,
+      );
+      return;
+    }
     if (frameAllUnits || usesCampaignCamera()) {
       camera.fit(bounds, 0);
       return;
@@ -1818,7 +1858,7 @@ export async function mountSpriteBattleScene(
       if (changedRevision) {
         const clip = reducedMotion.matches
           ? undefined
-          : planBattleMotion(currentView, view, motionFoot);
+          : planBattleMotion(currentView, view, motionFoot, fighterScale);
         motion = clip
           ? { clip, startedAt: performance.now(), previousActor, previousRevision }
           : undefined;
@@ -2088,8 +2128,29 @@ export function spriteFigureBounds(
   };
 }
 
-function tilesFor(view: BattlePresentationView) {
-  if (view.map.tiles) return view.map.tiles;
+const defaultObstacles: Partial<
+  Record<
+    NonNullable<BattlePresentationView['fieldLocation']>,
+    readonly NonNullable<CombatLabTile['object']>[]
+  >
+> = {
+  mill: ['millstone', 'timber'],
+  wood: ['birch', 'stump'],
+  gat: ['hurdle', 'timber'],
+  ford: ['fence', 'boulder', 'birch', 'stump', 'hurdle'],
+};
+
+function tilesFor(view: BattlePresentationView): readonly CombatLabTile[] {
+  if (view.map.tiles) {
+    const location = view.fieldLocation;
+    if (!location) return view.map.tiles;
+    return view.map.tiles.map((tile) => {
+      if (!tile.blocked || tile.object) return tile;
+      const props = defaultObstacles[location];
+      const object = props?.[Math.abs(tile.q * 2 + tile.r) % props.length];
+      return object ? { ...tile, object } : tile;
+    });
+  }
   const blocked = new Set(view.map.blocked.map(HEX_KEY));
   return view.map.hexes.map((hex) => ({
     ...hex,

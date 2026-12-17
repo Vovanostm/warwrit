@@ -66,3 +66,42 @@ it.each([undefined, Math.PI / 6])(
     }
   },
 );
+
+it('clamps the landscape and keeps a grounded obstacle off the pick surface', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const siteTexture = new Texture(null, scene);
+    mountBattleTerrain(
+      scene,
+      [
+        { q: 0, r: 0, height: 1, terrain: 'plain', blocked: true, object: 'millstone' },
+        { q: 1, r: 0, height: 0, terrain: 'mud', blocked: false },
+      ],
+      false,
+      {
+        texture: siteTexture,
+        center: Vector2.Zero(),
+        size: Vector2.One(),
+        reference: Vector2.One(),
+        crop: new Vector4(0, 0, 1, 1),
+        amount: 1,
+        paintedField: true,
+      },
+    );
+
+    const shadow = scene.getMeshByName('battle-shadow:landmark:0,0')!;
+    const obstacle = scene.getMeshByName('rubble:0,0')!;
+    expect(shadow.isPickable).toBe(false);
+    expect(obstacle.isPickable).toBe(false);
+    expect(shadow.position.y).toBeCloseTo(obstacle.metadata.combatFoot.y + 0.012);
+    expect(obstacle.getBoundingInfo().boundingBox.extendSize.x).toBeLessThan(1.3);
+    expect(scene.getMeshByName('ground:0,0')!.isPickable).toBe(true);
+    expect(siteTexture.wrapU).toBe(Texture.CLAMP_ADDRESSMODE);
+    expect(siteTexture.wrapV).toBe(Texture.CLAMP_ADDRESSMODE);
+    expect(scene.getMeshByName('ground:1,0')!.material!.name).toBe('battle-ground:mud-puddles');
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});

@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-17",
+  "generator": "OpenAI ImageGen",
+  "request": "Original opaque landscape generated from text. No image inputs.",
+  "style": "assets/art/styles/graphic-novel.json",
+  "references": [
+    {
+      "file": "assets/art/styles/references/graphic-novel/mill.png",
+      "sha256": "f14a170becc0841bf38d215ce4bfc0a4006d3eee94309c1f184f81aba1d33518",
+      "role": "Inspected for palette and composition"
+    },
+    {
+      "file": "assets/art/styles/references/graphic-novel/field.png",
+      "sha256": "5600d93f1838485c31fa9b8cb5f9eed5c53e7348fb7a2c9cc996e4bebf6cc7ff",
+      "role": "Inspected for palette and composition"
+    },
+    {
+      "file": "assets/art/styles/references/graphic-novel/forest.png",
+      "sha256": "2ca32e51f135e642cd2ca13b669d6dce5e52aa5b64678e9c9a8f9cfd870d4108",
+      "role": "Inspected for palette and composition"
+    },
+    {
+      "file": "assets/art/styles/references/graphic-novel/marsh.png",
+      "sha256": "f6ffd2ac7c6ea60558e6f716a7936fc467fd886edd78a89e89c61551513eb434",
+      "role": "Inspected for palette and composition"
+    }
+  ],
+  "places": "docs/content/world/places.csv",
+  "conversion": "cwebp -quiet -q 93 -m 6 input.png -o output.webp",
+  "plates": [
+    {
+      "name": "mill",
+      "prompt": "mill.txt",
+      "promptSha256": "c56d57e291f9597f973c208434b0eb88fe8d9bf96b0978f84ef46d466fb3b83c",
+      "source": "exec-db37d972-42d0-4847-a4b5-565860cd938a.png",
+      "sourceSha256": "a93ad306ffc0d7954de5513bdf0d87db5d7f98719602ce347d0425916232ee14",
+      "output": "mill.webp",
+      "sha256": "a43881a03a7c96aff6a5224cb19917c11dfaee7b7d7cbdf9af92b3bd788f6f1e"
+    },
+    {
+      "name": "wood",
+      "prompt": "wood.txt",
+      "promptSha256": "1154090cf319b31020629a22aeebb3ddd42b89e3edc8409e0bda7cfefc1c10cb",
+      "source": "exec-521c8841-28cc-4b5f-912b-fe29c7a1b147.png",
+      "sourceSha256": "7665dd122c251a90082a03df15ce72cd795d8005bebe5069c3efbf6f63c9b5cd",
+      "output": "wood.webp",
+      "sha256": "188c5efedbd2eb57eca7fad9ed8b998d2319e6395ffbafdecff0e61f3e89cd39"
+    },
+    {
+      "name": "gat",
+      "prompt": "gat.txt",
+      "promptSha256": "c707caf94d5441e4b61edcf903462234752d0ae52aa4a3050299e5e819dabdeb",
+      "source": "exec-86f171c6-4b85-4169-88ef-9a219c30e7f5.png",
+      "sourceSha256": "af80443612682d58db9624a6d17c513b85068106cf069f6984e4e5fda1ca864c",
+      "output": "gat.webp",
+      "sha256": "1b8cb31ccf53bb64ad5db0b57582d5cbb8e01c1e0038896803aebec02562d73e"
+    },
+    {
+      "name": "ford",
+      "prompt": "ford.txt",
+      "promptSha256": "d0cdd81825ae35e12a7410f4e11fa523c325a55578324f550406cb75b6856662",
+      "source": "exec-cfa452d0-3ed5-4d6d-8f58-2b8e489c71bf.png",
+      "sourceSha256": "6f5deeee05a84854ffb4abbc7196b32995036ea2806a392c092b9dbb2444b960",
+      "output": "ford.webp",
+      "sha256": "21b2921e0b659cf17db3fb9b3cca1fb14bfce1446344eab3e3a89ee7e48e07e1"
+    }
+  ]
+}

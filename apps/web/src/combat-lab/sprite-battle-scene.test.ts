@@ -8,7 +8,7 @@ import { spriteForUnit } from './sprite-art.js';
 import { projectCameraPoint } from '../renderer/camera-projection.js';
 import { battleHexToWorld } from './battle-layout.js';
 
-const CAMERA_ELEVATION = Math.PI / 6;
+const CAMERA_ELEVATION = (35 * Math.PI) / 180;
 
 it('retains full-field limits separately from initial subjects and empty terminal fields', () => {
   const field = Object.freeze({ minX: -20, maxX: 60, minZ: -30, maxZ: 40 });
@@ -16,8 +16,8 @@ it('retains full-field limits separately from initial subjects and empty termina
   const squad = spriteFrameMapBounds(false, field, figures);
   expect(squad.minX).toBe(2);
   expect(squad.maxX).toBe(8);
-  expect(squad.minZ).toBeCloseTo(2, 12);
-  expect(squad.maxZ).toBeCloseTo(10, 12);
+  expect(squad.minZ * Math.sin(CAMERA_ELEVATION)).toBeCloseTo(1, 12);
+  expect(squad.maxZ * Math.sin(CAMERA_ELEVATION)).toBeCloseTo(5, 12);
   expect(spriteFrameMapBounds(true, field, figures)).toBe(field);
   expect(spriteFrameMapBounds(false, field, [])).toBe(field);
 });
