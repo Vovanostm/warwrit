@@ -141,7 +141,7 @@ function mountBattleEnvironment({
   perspective: ScenePerspective;
   centerZ: number;
   initialNight: boolean;
-  texture: (url: string, sharp?: boolean) => Texture;
+  texture: (url: string) => Texture;
 }) {
   const backdropDepth = 40;
   if (sceneEnvironment !== 'old-mill') {
@@ -349,27 +349,17 @@ export async function mountSpriteBattleScene(
   const impactColor = new Color3(1, 0.39, 0.31);
   const rallyColor = new Color3(1, 0.83, 0.44);
   const fixedLabels: Mesh[] = [];
-  const unitPresentationModes = [
-    {
-      sampling: Texture.BILINEAR_SAMPLINGMODE,
-      colors: [Color3.White(), new Color3(0.72, 0.77, 0.88)],
-    },
-    {
-      sampling: Texture.TRILINEAR_SAMPLINGMODE,
-      colors: [Color3.White(), new Color3(0.68, 0.74, 0.85)],
-    },
-  ];
+  const nightTints = [new Color3(0.72, 0.77, 0.88), new Color3(0.68, 0.74, 0.85)];
+  const dayTint = Color3.White();
   scene.onBeforeCameraRenderObservable.add((camera) => {
     const pixelsPerWorld = canvas.clientHeight / (2 * camera.orthoTop!);
     for (const label of heightLabels) {
       if (label.isEnabled())
         label.scaling.setAll(20 / (pixelsPerWorld * labelStyles.height.height));
     }
-    const presentation = unitPresentationModes[Number(pixelsPerWorld < 64)]!;
+    const far = Number(pixelsPerWorld < 64);
+    const lighting = isNight ? nightTints[far]! : dayTint;
     for (const [id, material] of unitMaterials) {
-      const art = material.diffuseTexture as Texture;
-      if (art.samplingMode !== presentation.sampling) art.updateSamplingMode(presentation.sampling);
-      const lighting = presentation.colors[Number(isNight)]!;
       const pose = animatedPoses.get(id);
       const body = unitMeshes.get(id)!;
       const drawnRecoil =
@@ -379,7 +369,6 @@ export async function mountSpriteBattleScene(
         : pose?.rally
           ? Color3.Lerp(lighting, rallyColor, pose.rally)
           : lighting;
-      const far = Number(pixelsPerWorld < 64);
       const edge = unitEdges.get(id)!;
       (edge.material as StandardMaterial).diffuseTexture = unitOutlineTextures.get(id)![far]!;
       const padding = SPRITE_VISUAL_OUTLINE_SIZE - SPRITE_VISUAL_SIZE;
@@ -400,19 +389,14 @@ export async function mountSpriteBattleScene(
   const threatLabels: Mesh[] = [];
   const textures = new Map<string, Texture>();
   const edgeTextures = new Map<string, DynamicTexture>();
-  const texture = (url: string, sharp = false) => {
-    const key = `${sharp}:${url}`;
-    let result = textures.get(key);
+  const texture = (url: string) => {
+    let result = textures.get(url);
     if (!result) {
-      result = new Texture(
-        url,
-        scene,
-        false,
-        true,
-        sharp ? Texture.BILINEAR_SAMPLINGMODE : Texture.TRILINEAR_SAMPLINGMODE,
-      );
+      // Even at close zoom the ink drawings shrink several times. Select mip levels
+      // from the projected texture footprint, independent of camera or load timing.
+      result = new Texture(url, scene, { samplingMode: Texture.TRILINEAR_SAMPLINGMODE });
       result.hasAlpha = true;
-      textures.set(key, result);
+      textures.set(url, result);
     }
     return result;
   };
@@ -585,7 +569,7 @@ export async function mountSpriteBattleScene(
     let edgeTexture = edgeTextures.get(key);
     if (!edgeTexture) {
       const outlineSize = size + SPRITE_VISUAL_OUTLINE_SIZE - SPRITE_VISUAL_SIZE;
-      edgeTexture = new DynamicTexture(`ink-edge:${size}:${sprite.id}`, outlineSize, scene, false);
+      edgeTexture = new DynamicTexture(`ink-edge:${size}:${sprite.id}`, outlineSize, scene, true);
       edgeTexture.hasAlpha = true;
       const context = edgeTexture.getContext() as unknown as CanvasRenderingContext2D;
       const pixels = context.createImageData(outlineSize, outlineSize);
@@ -605,7 +589,7 @@ export async function mountSpriteBattleScene(
     [outlineTexture(art), outlineTexture(art, SPRITE_MASK_SIZE)] as const;
   for (const art of actionDrawings) {
     if (!spriteSources.has(art.url)) continue;
-    texture(art.url, true);
+    texture(art.url);
     outlinesFor(art);
   }
   const createUnitMeshes = (
@@ -618,7 +602,7 @@ export async function mountSpriteBattleScene(
     const material = new StandardMaterial(`unit-art:${unit.id}`, scene);
     material.disableLighting = true;
     material.linkEmissiveWithDiffuse = true;
-    material.diffuseTexture = texture(sprite.url, true);
+    material.diffuseTexture = texture(sprite.url);
     material.useAlphaFromDiffuseTexture = true;
     material.disableDepthWrite = true;
     material.backFaceCulling = false;
@@ -737,7 +721,7 @@ export async function mountSpriteBattleScene(
     const material = unitMaterials.get(id)!;
     const { id: skin } = stance.art;
     const readyAction = (candidate: StaticSpriteArt | undefined) =>
-      candidate && spriteSources.has(candidate.url) && texture(candidate.url, true).isReady()
+      candidate && spriteSources.has(candidate.url) && texture(candidate.url).isReady()
         ? candidate
         : undefined;
     const ordinary = pose?.drawing && actionLoadoutArt(skin, stance.weapon, pose.drawing);
@@ -758,7 +742,7 @@ export async function mountSpriteBattleScene(
     const geometry = action ? spriteGeometry(action, fighterScale) : stance.geometry;
     if (mesh.metadata.combatSpriteUrl !== art.url) {
       mesh.metadata.combatSpriteUrl = art.url;
-      material.diffuseTexture = texture(art.url, true);
+      material.diffuseTexture = texture(art.url);
       unitOutlineTextures.set(id, outlinesFor(art));
     }
     const foot = fallback?.foot ?? pose?.foot ?? stance.foot;

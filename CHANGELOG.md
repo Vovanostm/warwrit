@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed speckled
+  [fighters at play size](docs/work-packages/BATTLE-LANDSCAPE.md#fighter-detail-at-play-size)
+  in `apps/web/src/combat-lab/sprite-battle-scene.ts`. Units now use the same
+  filtering as scenery from first load. Chrome captures at 1× and 2×, lint,
+  388 focused tests and the web build passed. Motion was not measured.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Rebuilt the
   [battlefield approaches](docs/work-packages/BATTLE-LANDSCAPE.md#ground-determines-the-road)
   after a raised bank cut across a painted road. Updated workshop generation,

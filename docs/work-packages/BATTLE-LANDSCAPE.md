@@ -294,3 +294,33 @@ retains its own small authored battlefields and public site identities.
   and the time to a correct order remain NOT_MEASURED. Full campaign travel,
   reconnect and fresh-player testing were NOT_RUN in this revision.
   The 98/100 goal remains open.
+
+## Fighter detail at play size
+
+The owner saw coarse speckles on W02 beside smooth grain sacks. At the
+mill, compare the axe fighter's face, mail, shield and legs with the sacks
+in overview, on both sides of the old 64 CSS pixels per world unit switch
+and at night. Preserve readable contours during wheel zoom and movement.
+The fighter has a 1330 × 1183 source and the sacks a 256 × 256 source.
+Chrome reported WebGL minification filter LINEAR for W02 even in overview
+when the Babylon property already reported trilinear. The sacks used
+LINEAR_MIPMAP_LINEAR throughout. A texture can finish loading after the
+camera first requests a different filter.
+
+Use trilinear sampling from texture creation for units, including action
+frames, and keep it through camera changes. The GPU can choose the filtered
+level from the actual projected size. Keep the existing near and far outline
+widths, night tint, alpha mask, picking and foot positions. No asset, rule,
+save, admission, network or retry changes. Compare native Chrome captures and
+the bound WebGL filters after loading. Check a second pixel density and verify
+combat scene tests and production compilation.
+
+Local verification on 2026-12-17 used the captured mill encounter in Chrome.
+In overview, three wheel zooms and night mode, both W02 and the sacks used
+LINEAR_MIPMAP_LINEAR at 1× and 2×. The 1× comparison crossed the former
+switch. Both projected anchors stayed within 0.003 CSS pixels of baseline.
+The shield rim, coat and legs no longer broke into isolated dots. The
+separate ink outline now has mipmaps too. Captures and filter readings are
+in `output/playwright/fighter-filter/` (local). Lint, 388 focused tests and
+the production web build passed. Action frames share the same texture path.
+Motion and the owner's physical GPU were NOT_MEASURED.
