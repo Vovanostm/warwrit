@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
-  canonicalJson,
   canPerform,
-  companySourceKey,
+  type CompanyCombatAggregateState,
   evaluatePerkEffects,
   quoteCourseTime,
   readSkillProgress,
@@ -15,16 +14,11 @@ import type { Transaction } from 'kysely';
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { readWorldClock } from '../world/clock.js';
-import {
-  findOwnedCompanyId,
-  lockCompanyAggregate,
-  updateCompanyAggregateWithReceipt,
-} from './repository.js';
-import { readExpectedCompanyId, type CompanyRoutesOptions } from './routes.js';
-import { prepareStationaryFoodFacts } from './travel-food.js';
+import { findOwnedCompanyId, lockCompanyAggregate } from './repository.js';
+import { readExpectedCompanyId, type CompanyRoutesOptions } from './request-scope.js';
+import { commitLearningObservation } from './learning-observation.js';
 import {
   KAMENNY_BROD_GUARD_COURSE,
-  prepareCourseAdvance,
   courseAdvanceCommand,
   coursePayer,
   courseResourceIds,
@@ -82,7 +76,7 @@ export function registerCompanyCourseRoutes(
 
 async function advanceCourseToClock(
   transaction: Transaction<DatabaseSchema>,
-  state: NonNullable<Awaited<ReturnType<typeof lockCompanyAggregate>>>,
+  state: CompanyCombatAggregateState,
   toTick: string,
 ) {
   const active = state.learning.tasks.tasks.filter((task) => !task.stop && !task.terminal);
@@ -90,49 +84,11 @@ async function advanceCourseToClock(
   const commandId = randomUUID();
   const command = courseAdvanceCommand(state, toTick, commandId);
   if (!command) return undefined;
-  const food = prepareStationaryFoodFacts(state, toTick, commandId, { allowShortfall: true });
-  if (food.kind !== 'PREPARED') return undefined;
-  const prepared = prepareCourseAdvance({
-    state,
-    command,
-    physicalFacts: food.facts,
-  });
-  if (prepared.kind !== 'PREPARED') return undefined;
-  const next = prepared.next;
-  const response = {
-    commandId,
-    ok: true as const,
-    publicRevision: next.economy.lifecycle.knowledge.revision,
-  };
-  const sourceKey = companySourceKey(command);
-  if (sourceKey === null) return undefined;
-  await updateCompanyAggregateWithReceipt(
-    transaction,
-    state.economy.lifecycle.revision,
-    next.economy.lifecycle.revision,
-    next,
-    {
-      command,
-      receipt: {
-        receiptId: randomUUID(),
-        commandId,
-        sourceKey,
-        requestKey: canonicalJson({ kind: 'COURSE_OBSERVATION', commandId, toTick }),
-        response,
-        resultingRevision: next.economy.lifecycle.revision,
-      },
-      auditEvents: prepared.events.map((event) => ({
-        eventId: (event as { readonly id?: string }).id ?? randomUUID(),
-        revision: next.economy.lifecycle.revision,
-        event,
-      })),
-    },
-  );
-  return next;
+  return commitLearningObservation(transaction, state, command, 'COURSE_OBSERVATION');
 }
 
 function courseView(
-  state: NonNullable<Awaited<ReturnType<typeof lockCompanyAggregate>>>,
+  state: CompanyCombatAggregateState,
   companyId: string,
   local: boolean,
 ): CompanyCourseResponseDto {

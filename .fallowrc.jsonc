@@ -16,6 +16,9 @@
   ],
   // Manual browser probes are run by hand with Playwright, not imported.
   "entry": [
+    // Standalone fighter art commands documented in the loadout and campaign battle guides.
+    "scripts/art/fighter-prompt.mjs",
+    "scripts/art/preview-battle-icons.mjs",
     "scripts/world-map/world-lab.ts",
     "scripts/world-map/world-lab.css",
     "scripts/world-map/fog-design/view.ts",

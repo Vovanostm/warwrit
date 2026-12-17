@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
   canPerform,
-  canonicalJson,
   campaignTick,
   COMPANY_CATALOGUE,
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
-  companySourceKey,
   parseCompanyCommand,
   readSkillProgress,
   skillLevel,
@@ -18,15 +16,11 @@ import type { Transaction } from 'kysely';
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { readWorldClock } from '../world/clock.js';
-import { readExpectedCompanyId, type CompanyRoutesOptions } from './routes.js';
-import {
-  findOwnedCompanyId,
-  lockCompanyAggregate,
-  updateCompanyAggregateWithReceipt,
-} from './repository.js';
-import { prepareStationaryFoodFacts } from './travel-food.js';
+import { readExpectedCompanyId, type CompanyRoutesOptions } from './request-scope.js';
+import { findOwnedCompanyId, lockCompanyAggregate } from './repository.js';
+import { commitLearningObservation } from './learning-observation.js';
 import { localCompanyContacts } from './recruitment.js';
-import { KAMENNY_BROD_GUARD_RETRAINING, prepareCourseAdvance } from './courses.js';
+import { KAMENNY_BROD_GUARD_RETRAINING } from './courses.js';
 
 export function registerCompanyRetrainingRoutes(
   app: FastifyInstance,
@@ -91,45 +85,7 @@ async function advanceRetrainingToClock(
     payload: { toTick, authoritativeInputs: [] },
   });
   if (!parsed.ok || parsed.command.type !== 'AdvanceCampaign') return undefined;
-  const food = prepareStationaryFoodFacts(state, toTick, commandId, { allowShortfall: true });
-  if (food.kind !== 'PREPARED') return undefined;
-  const prepared = prepareCourseAdvance({
-    state,
-    command: parsed.command,
-    physicalFacts: food.facts,
-  });
-  if (prepared.kind !== 'PREPARED') return undefined;
-  const next = prepared.next;
-  const response = {
-    commandId,
-    ok: true as const,
-    publicRevision: next.economy.lifecycle.knowledge.revision,
-  };
-  const sourceKey = companySourceKey(parsed.command);
-  if (sourceKey === null) return undefined;
-  await updateCompanyAggregateWithReceipt(
-    transaction,
-    state.economy.lifecycle.revision,
-    next.economy.lifecycle.revision,
-    next,
-    {
-      command: parsed.command,
-      receipt: {
-        receiptId: randomUUID(),
-        commandId,
-        sourceKey,
-        requestKey: canonicalJson({ kind: 'RETRAINING_OBSERVATION', commandId, toTick }),
-        response,
-        resultingRevision: next.economy.lifecycle.revision,
-      },
-      auditEvents: prepared.events.map((event) => ({
-        eventId: (event as { readonly id?: string }).id ?? randomUUID(),
-        revision: next.economy.lifecycle.revision,
-        event,
-      })),
-    },
-  );
-  return next;
+  return commitLearningObservation(transaction, state, parsed.command, 'RETRAINING_OBSERVATION');
 }
 
 function retrainingView(

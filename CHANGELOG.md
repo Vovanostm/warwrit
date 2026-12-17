@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Shared training settlement
+  and request validation in `apps/server`, removed four import cycles and
+  switched `apps/web` to hunt IDs from `packages/protocol`. Updated SQL tests
+  and registered two art commands in `.fallowrc.jsonc`. Passed 255 server,
+  681 web and protocol tests, 30 focused PostgreSQL cases, builds, types
+  and lint. [Source cleanup](docs/work-packages/BETA-READINESS.md#4-remove-waste-safely)
+  records the remaining import issues and limits of the SQL reruns.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Made six unused exports
   private in `apps/web/src/combat-lab` during [source cleanup](docs/work-packages/BETA-READINESS.md#4-remove-waste-safely).
   Web types, focused web lint and 346 battle, renderer and protocol tests

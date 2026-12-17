@@ -2,7 +2,7 @@ import { ordinaryContractProfile, readOrdinaryContractState } from '@warwrit/gam
 import type { Transaction } from 'kysely';
 import type { DatabaseSchema } from '../db/database.js';
 
-export const FOUL_WELL_CHAPEL_BASE_PRICE_Q = '5000000';
+const FOUL_WELL_CHAPEL_BASE_PRICE_Q = '5000000';
 
 export interface FoulWellOutcome {
   readonly companyId: string;

@@ -76,7 +76,7 @@ export type DeceasedWageAccess =
       readonly contactIds: readonly string[];
     };
 
-export function deceasedWageAccessId(scope: DeceasedWageAccessScope): string {
+function deceasedWageAccessId(scope: DeceasedWageAccessScope): string {
   const key = canonicalJson([
     scope.worldId,
     scope.companyId,

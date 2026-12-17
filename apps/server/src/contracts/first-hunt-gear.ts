@@ -10,11 +10,12 @@ import {
   type PhysicalContainer,
 } from '@warwrit/game-core';
 
+import { isRecord } from '../record-guards.js';
 import type {
   FirstHuntHostileGearState,
   FirstHuntHostileState,
   FirstHuntWorldState,
-} from './first-hunt-runtime.js';
+} from './first-hunt-state.js';
 
 const GEAR_SCHEMA_VERSION = 1 as const;
 
@@ -76,8 +77,9 @@ export function reconcileHostileGearPools(
   );
   if (!profile) throw new TypeError('Hostile gear profile is unavailable');
   validateFirstHuntHostileGear(worldId, profile, hostile, hostile.gear);
-  const items = hostile.gear.items.map((item, index) =>
-    item.definitionId === gearDefinitions(hostile)?.[1]
+  const armorId = gearDefinitions(hostile)?.[1];
+  const items = hostile.gear.items.map((item) =>
+    item.definitionId === armorId
       ? { ...item, currentCondition: Math.min(hostile.armorCondition, newPools['armor']!) }
       : item,
   );
@@ -500,8 +502,4 @@ function isPool(
 
 function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(value).toSorted().join('\0') === [...keys].toSorted().join('\0');
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

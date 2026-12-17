@@ -118,7 +118,7 @@ async function ensureWorldLabCartography(
   }
 }
 
-export function projectKnownSite(
+function projectKnownSite(
   snapshot: Readonly<Record<string, unknown>>,
   source: 'CHART' | 'OBSERVED',
   visited: boolean,
@@ -145,7 +145,7 @@ export function projectKnownSite(
   };
 }
 
-export function campaignObservationDate(
+function campaignObservationDate(
   observedAt: Date,
   clock: Pick<WorldClockReading, 'epochMs' | 'startingTick'>,
 ): { readonly campaignDay: string; readonly tick: string } {
@@ -162,7 +162,7 @@ export function campaignObservationDate(
   };
 }
 
-export function observationDate(
+function observationDate(
   observedAt: Date,
   clock: Pick<WorldClockReading, 'epochMs' | 'startingTick'>,
 ): WorldLabObservationDateDto {
@@ -171,7 +171,7 @@ export function observationDate(
   return { kind: 'CAMPAIGN', ...campaignObservationDate(observedAt, clock) };
 }
 
-export function siteIsVisible(site: WorldLabKnownSiteDto, visible: Uint8Array): boolean {
+function siteIsVisible(site: WorldLabKnownSiteDto, visible: Uint8Array): boolean {
   return sightHasCell(
     visible,
     worldSightIndex(sightField, {

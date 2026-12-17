@@ -1,6 +1,4 @@
-import type { EconomyResult } from '@warwrit/game-core';
-import type { CompanyEconomyWithLearningResult } from '@warwrit/game-core';
-import type { CompanyCombatAggregateState } from '@warwrit/game-core';
+import type { CompanyCombatAggregateState, EconomyResult } from '@warwrit/game-core';
 import type { OrdinaryPlayerCompanyCommandV2Dto } from '@warwrit/protocol';
 import { KAMENNY_BROD_GUARD_COURSE } from './courses.js';
 
@@ -315,40 +313,6 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false;
   const sortedB = [...b].sort();
   return [...a].sort().every((id, index) => id === sortedB[index]);
-}
-
-export function ordinaryLearningCommandSucceeded(
-  request: Extract<OrdinaryRequest, { type: 'StartLearning' | 'StartRetraining' | 'StopLearning' }>,
-  prepared: CompanyEconomyWithLearningResult,
-): boolean {
-  if (
-    prepared.kind !== 'PREPARED' ||
-    prepared.replayed ||
-    prepared.receipt.requirements.length !== 0
-  )
-    return false;
-  return request.type === 'StartLearning'
-    ? prepared.next.learning.tasks.tasks.some(
-        (task) =>
-          task.start.command.commandId === request.commandId &&
-          task.start.inputs?.kind === 'COURSE' &&
-          !task.stop &&
-          !task.terminal,
-      )
-    : request.type === 'StartRetraining'
-      ? prepared.next.learning.tasks.tasks.some(
-          (task) =>
-            task.start.command.commandId === request.commandId &&
-            task.start.retraining?.oldPerkId === request.payload.oldPerkId &&
-            task.start.retraining.newPerkId === request.payload.newPerkId &&
-            !task.stop &&
-            !task.terminal,
-        )
-      : prepared.next.learning.tasks.tasks.some(
-          (task) =>
-            task.start.taskId === request.payload.taskId &&
-            task.stop?.commandId === request.commandId,
-        );
 }
 
 export function ordinaryLearningStateSatisfies(

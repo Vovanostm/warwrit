@@ -206,8 +206,8 @@ describe('local guard course (PostgreSQL)', () => {
           chargedQ: '5000000',
           skillLevels: { before: firstLearner.currentLevel, after: expect.any(Number) },
         });
-        const stopped = await app.inject({
-          method: 'POST',
+        const stopRequest = {
+          method: 'POST' as const,
           url: '/company/commands',
           headers: {
             cookie: `warwrit_session=${sessionA}`,
@@ -221,8 +221,12 @@ describe('local guard course (PostgreSQL)', () => {
             type: 'StopLearning',
             payload: { taskId: inProgress.course.progress!.taskId },
           },
-        });
+        };
+        const stopped = await app.inject(stopRequest);
         expect(stopped.statusCode).toBe(200);
+        const retry = await app.inject(stopRequest);
+        expect(retry.statusCode, retry.body).toBe(200);
+        expect(retry.json()).toEqual(stopped.json());
         const stoppedView = await courseOffer(app, sessionA, companyA);
         expect(stoppedView.course.progress).toMatchObject({
           acceptedTicks: '1000',

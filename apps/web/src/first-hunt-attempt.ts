@@ -1,11 +1,12 @@
 import {
+  FIRST_HUNT_INSTANCE_ID,
+  WHOSE_WOLVES_INSTANCE_ID,
   isFirstHuntCommand,
   type FirstHuntCommandDto,
   type FirstHuntCommandResponseDto,
   type FirstHuntContractViewDto,
   type FirstHuntReadResponseDto,
 } from '@warwrit/protocol';
-import { WHOSE_WOLVES_INSTANCE_ID } from '@warwrit/game-core';
 
 export interface FirstHuntScope {
   readonly accountId: string;
@@ -101,7 +102,7 @@ export function firstHuntEncounterDiscoveryId(
 
 export function firstHuntAttemptKey(scope: FirstHuntScope): string {
   const base = `warwrit:first-hunt:v1:${encodeURIComponent(scope.accountId)}:${encodeURIComponent(scope.companyId)}`;
-  return scope.instanceId === undefined || scope.instanceId === 'ci.m1.raider-standard.01'
+  return scope.instanceId === undefined || scope.instanceId === FIRST_HUNT_INSTANCE_ID
     ? base
     : `${base}:${encodeURIComponent(scope.instanceId)}`;
 }

@@ -8,9 +8,9 @@ import {
   type WorldPartyReadResponseDto,
   type WorldFreeMovementResponseDto,
   isBattlePracticeSkill,
+  FIRST_HUNT_INSTANCE_ID,
   WORLD_EXPECTED_COMPANY_ID_HEADER,
 } from '@warwrit/protocol';
-import { FIRST_HUNT_INSTANCE_ID } from '@warwrit/game-core';
 import { CompanyOpening } from './CompanyOpening.js';
 import { SignIn } from './SignIn.js';
 import {

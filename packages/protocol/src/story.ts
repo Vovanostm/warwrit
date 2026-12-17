@@ -1,3 +1,5 @@
+import { isRecord } from './value-guards.js';
+
 export type StoryActorDto = 'KONDRAT' | 'SENKA' | 'ULITA';
 export type StoryFactIdDto =
   'F01' | 'F02' | 'F03' | 'F04' | 'F05' | 'F06' | 'F07' | 'F08' | 'F09' | 'F10' | 'F11';
@@ -145,10 +147,6 @@ const CHOICE_IDS: ReadonlySet<string> = new Set([
   'confirm',
   'back',
 ]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(value).length === keys.length && keys.every((key) => key in value);

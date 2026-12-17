@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { isFirstHuntReadResponse, type FirstHuntReadResponseDto } from '@warwrit/protocol';
-import { WHOSE_WOLVES_INSTANCE_ID } from '@warwrit/game-core';
+import {
+  WHOSE_WOLVES_INSTANCE_ID,
+  isFirstHuntReadResponse,
+  type FirstHuntReadResponseDto,
+} from '@warwrit/protocol';
 import {
   availableFirstHuntActions,
   createFirstHuntAttempt,

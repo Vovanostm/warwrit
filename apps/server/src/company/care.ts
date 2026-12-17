@@ -16,7 +16,7 @@ type CareOptions = NonNullable<CompanyHoldingsDto['care']>;
 type CareReadiness = NonNullable<CareOptions['readiness']>;
 type Waiting = CareReadiness['waiting'][number];
 type CareRequest = Extract<OrdinaryPlayerCompanyCommandV2Dto, { type: 'ApplyCare' }>['payload'];
-export const CHAPEL_CARE_WALLET_ID = 'wallet.chapel.kamenny-brod.01';
+const CHAPEL_CARE_WALLET_ID = 'wallet.chapel.kamenny-brod.01';
 
 export function chapelCareMoneyAccess(
   state: CompanyCombatAggregateState,

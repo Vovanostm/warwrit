@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import {
   birthTick,
   campaignTick,
@@ -58,15 +58,11 @@ export const KAMENNY_BROD_GUARD_RETRAINING = Object.freeze({
   ]),
 });
 
-function stableWalletId(worldId: string, companyId: string): string {
+export function courseProviderWalletId(worldId: string, companyId: string): string {
   const digest = createHash('sha256')
     .update(`warwrit-course-wallet-v1:${worldId}:${companyId}:${KAMENNY_BROD_GUARD_COURSE.id}`)
     .digest('hex');
   return `course-wallet-${digest.slice(0, 32)}`;
-}
-
-export function courseProviderWalletId(worldId: string, companyId: string): string {
-  return stableWalletId(worldId, companyId);
 }
 
 export function courseResourceIds(state: CompanyCombatAggregateState): readonly string[] {
@@ -148,7 +144,7 @@ export function ensureCourseProvider(
     )
       throw new Error('Course provider identity conflicts with canonical guard contact');
   }
-  const walletId = stableWalletId(lifecycle.worldId, lifecycle.companyId);
+  const walletId = courseProviderWalletId(lifecycle.worldId, lifecycle.companyId);
   const wallet: Wallet = {
     walletId,
     owner: { kind: 'CHARACTER', id: providerId },
@@ -179,7 +175,7 @@ export function ensureCourseProvider(
   };
 }
 
-export function learningSourceForCourseTask(task: LearningTask): LearningSourceEvidence {
+function learningSourceForCourseTask(task: LearningTask): LearningSourceEvidence {
   const command = task.start.command;
   const sourceId = task.start.quote.sourceId;
   const funding = task.start.quote.funding;
@@ -217,7 +213,7 @@ export function learningSourceForCourseTask(task: LearningTask): LearningSourceE
   };
 }
 
-export function learningSourceForRetrainingTask(task: LearningTask): LearningSourceEvidence {
+function learningSourceForRetrainingTask(task: LearningTask): LearningSourceEvidence {
   const command = task.start.command;
   const sourceId = task.start.quote.sourceId;
   const funding = task.start.quote.funding;
@@ -372,7 +368,8 @@ export function courseMoneyAccess(input: {
 }
 
 /** One attendance interval derived from the pre-command canonical snapshot. */
-export function courseTimeInterval(input: {
+function courseTimeInterval(input: {
+  readonly source: LearningSourceEvidence;
   readonly state: CompanyCombatAggregateState;
   readonly task: LearningTask;
   readonly commandId: string;
@@ -380,7 +377,7 @@ export function courseTimeInterval(input: {
   readonly toTick: string;
   readonly kind: 'ELIGIBLE' | 'INELIGIBLE';
 }): LearningTimeInterval {
-  const source = learningSourceForTask(input.task);
+  const { source } = input;
   const interval: LearningTimeInterval = {
     intervalId: `interval-${input.commandId}-${input.task.start.taskId}`,
     taskId: input.task.start.taskId,
@@ -452,15 +449,15 @@ export function courseTimeInterval(input: {
   };
 }
 
-export function courseCauseManifest(input: {
-  readonly state: CompanyCombatAggregateState;
+function courseCauseManifest(input: {
+  readonly source: LearningSourceEvidence;
   readonly task: LearningTask;
   readonly commandId: string;
   readonly targetTick: string;
   readonly intervals: readonly LearningTimeInterval[];
   readonly extraEvidenceIds?: readonly string[];
 }): TrustedLearningCauseManifest {
-  const source = learningSourceForTask(input.task);
+  const { source } = input;
   return {
     companyId: source.companyId,
     worldId: source.worldId,
@@ -485,10 +482,6 @@ export function courseCauseManifest(input: {
   };
 }
 
-export function newCourseEvidenceId(): string {
-  return randomUUID();
-}
-
 export function courseAdvanceCommand(
   state: CompanyCombatAggregateState,
   toTick: string,
@@ -511,71 +504,67 @@ export function courseAdvanceCommand(
   return parsed.ok && parsed.command.type === 'AdvanceCampaign' ? parsed.command : undefined;
 }
 
-/** Compose elapsed course time into an existing server-owned campaign advance. */
-export function prepareCourseAdvance(input: {
-  readonly state: CompanyCombatAggregateState;
-  readonly command: CommandOf<'AdvanceCampaign'>;
-  readonly physicalFacts: readonly PhysicalEvidence[];
-}):
+type CourseSettlement =
   | {
       readonly kind: 'PREPARED';
       readonly next: CompanyCombatAggregateState;
       readonly events: readonly Readonly<object>[];
     }
-  | { readonly kind: 'UNAVAILABLE' } {
-  const active = input.state.learning.tasks.tasks.filter((task) => !task.stop && !task.terminal);
-  if (active.length !== 1 || active[0]?.start.inputs?.kind !== 'COURSE')
-    return { kind: 'UNAVAILABLE' };
-  const task = active[0];
-  const source = learningSourceForTask(task);
-  const targetTick = input.command.payload.toTick;
-  const access = courseMoneyAccess({
-    state: input.state,
-    worldId: source.worldId,
-    companyId: source.companyId,
-    atTick: targetTick,
-    evidenceId: `course-advance-access-${input.command.commandId}`,
-    recipientWalletIds: [source.providerWalletId!],
-  });
-  if (!access) return { kind: 'UNAVAILABLE' };
+  | { readonly kind: 'UNAVAILABLE' };
+
+function settleCourse(input: {
+  readonly state: CompanyCombatAggregateState;
+  readonly command: CommandOf<'AdvanceCampaign' | 'StopLearning'>;
+  readonly physicalFacts: readonly PhysicalEvidence[];
+  readonly task: LearningTask;
+  readonly source: LearningSourceEvidence;
+  readonly access: LocalMoneyAccess;
+  readonly sourceEventId: string;
+  readonly effectId: string;
+}): CourseSettlement {
+  const { task, source, access, command, state } = input;
+  const targetTick =
+    command.type === 'AdvanceCampaign' ? command.payload.toTick : command.campaignTick;
   const fromTick = task.processedThroughTick ?? task.start.command.campaignTick;
   const intervals =
     BigInt(fromTick) < BigInt(targetTick)
       ? [
           courseTimeInterval({
-            state: input.state,
+            state,
+            source,
             task,
-            commandId: input.command.commandId,
+            commandId: command.commandId,
             fromTick,
             toTick: targetTick,
-            kind: courseAttendanceAvailable(input.state, source) ? 'ELIGIBLE' : 'INELIGIBLE',
+            kind: courseAttendanceAvailable(state, source) ? 'ELIGIBLE' : 'INELIGIBLE',
           }),
         ]
       : [];
   const manifest = courseCauseManifest({
-    state: input.state,
+    source,
     task,
-    commandId: input.command.commandId,
+    commandId: command.commandId,
     targetTick,
     intervals,
+    ...(command.type === 'StopLearning' && { extraEvidenceIds: [task.start.taskId] }),
   });
   const context = {
     worldId: source.worldId,
     companyId: source.companyId,
-    principal: input.command.actorRef,
-    publicRevision: input.state.economy.lifecycle.knowledge.revision,
-    canonicalRevision: input.state.economy.lifecycle.revision,
+    principal: command.actorRef,
+    publicRevision: state.economy.lifecycle.knowledge.revision,
+    canonicalRevision: state.economy.lifecycle.revision,
     atTick: campaignTick(targetTick),
     completeGraph: true,
     contactIds: [
-      ...localCompanyContacts(input.state, source.companyId, source.location),
+      ...localCompanyContacts(state, source.companyId, source.location),
       source.providerId!,
       source.learnerId,
     ],
     internalGrant: {
-      commandId: input.command.commandId,
-      sourceEventId: input.command.sourceEventId!,
-      canonicalRequest: canonicalJson(input.command),
+      commandId: command.commandId,
+      sourceEventId: input.sourceEventId,
+      canonicalRequest: canonicalJson(command),
     },
     facts: [],
     financeFacts: [access],
@@ -584,12 +573,12 @@ export function prepareCourseAdvance(input: {
     learningFacts: [source],
   };
   const prepared = prepareCompanyEconomyWithLearning(
-    { economy: input.state.economy, learning: input.state.learning },
-    input.command,
+    { economy: state.economy, learning: state.learning },
+    command,
     context,
     {
       taskId: task.start.taskId,
-      effectId: `course-advance-${input.command.commandId}`,
+      effectId: input.effectId,
       intervals,
       manifest,
     },
@@ -599,12 +588,58 @@ export function prepareCourseAdvance(input: {
   return {
     kind: 'PREPARED',
     next: readCompanyCombatAggregateState({
-      ...input.state,
+      ...state,
       economy: prepared.next.economy,
       learning: prepared.next.learning,
     }),
     events: prepared.receipt.events,
   };
+}
+
+function activeCourse(state: CompanyCombatAggregateState) {
+  const active = state.learning.tasks.tasks.filter((task) => !task.stop && !task.terminal);
+  return active.length === 1 && active[0]?.start.inputs?.kind === 'COURSE' ? active[0] : undefined;
+}
+
+function courseFunding(
+  state: CompanyCombatAggregateState,
+  task: LearningTask,
+  atTick: string,
+  evidenceId: string,
+) {
+  const source = learningSourceForTask(task);
+  const access = courseMoneyAccess({
+    state,
+    worldId: source.worldId,
+    companyId: source.companyId,
+    atTick,
+    evidenceId,
+    recipientWalletIds: [source.providerWalletId!],
+  });
+  return access && { task, source, access };
+}
+
+/** Compose elapsed course time into an existing server-owned campaign advance. */
+export function prepareCourseAdvance(input: {
+  readonly state: CompanyCombatAggregateState;
+  readonly command: CommandOf<'AdvanceCampaign'>;
+  readonly physicalFacts: readonly PhysicalEvidence[];
+}): CourseSettlement {
+  const task = activeCourse(input.state);
+  if (!task) return { kind: 'UNAVAILABLE' };
+  const funding = courseFunding(
+    input.state,
+    task,
+    input.command.payload.toTick,
+    `course-advance-access-${input.command.commandId}`,
+  );
+  if (!funding) return { kind: 'UNAVAILABLE' };
+  return settleCourse({
+    ...input,
+    ...funding,
+    sourceEventId: input.command.sourceEventId!,
+    effectId: `course-advance-${input.command.commandId}`,
+  });
 }
 
 export function prepareCourseInterruption(input: {
@@ -622,27 +657,22 @@ export function prepareCourseInterruption(input: {
       readonly events: readonly Readonly<object>[];
     }
   | { readonly kind: 'UNAVAILABLE' } {
-  const active = input.state.learning.tasks.tasks.filter((task) => !task.stop && !task.terminal);
-  if (active.length !== 1 || active[0]?.start.inputs?.kind !== 'COURSE')
-    return { kind: 'UNAVAILABLE' };
-  const task = active[0];
-  const source = learningSourceForTask(task);
-  const access = courseMoneyAccess({
-    state: input.state,
-    worldId: source.worldId,
-    companyId: source.companyId,
-    atTick: input.atTick,
-    evidenceId: `course-stop-access-${input.commandId}`,
-    recipientWalletIds: [source.providerWalletId!],
-  });
-  if (!access) return { kind: 'UNAVAILABLE' };
+  const task = activeCourse(input.state);
+  if (!task) return { kind: 'UNAVAILABLE' };
+  const funding = courseFunding(
+    input.state,
+    task,
+    input.atTick,
+    `course-stop-access-${input.commandId}`,
+  );
+  if (!funding) return { kind: 'UNAVAILABLE' };
   const parsed = parseCompanyCommand({
     schemaVersion: COMPANY_COMMAND_SCHEMA_VERSION,
     rulesetId: COMPANY_RULESET_ID,
     commandId: input.commandId,
     sourceEventId: input.sourceEventId,
-    worldId: source.worldId,
-    companyId: source.companyId,
+    worldId: funding.source.worldId,
+    companyId: funding.source.companyId,
     actorRef: { kind: 'SYSTEM', id: 'company-course-interruption' },
     expectedRevision: input.state.economy.lifecycle.revision,
     campaignTick: campaignTick(input.atTick),
@@ -650,172 +680,40 @@ export function prepareCourseInterruption(input: {
     payload: { taskId: task.start.taskId, reason: input.reason },
   });
   if (!parsed.ok || parsed.command.type !== 'StopLearning') return { kind: 'UNAVAILABLE' };
-  const fromTick = task.processedThroughTick ?? task.start.command.campaignTick;
-  const intervalKind = courseAttendanceAvailable(input.state, source) ? 'ELIGIBLE' : 'INELIGIBLE';
-  const intervals =
-    BigInt(fromTick) < BigInt(input.atTick)
-      ? [
-          courseTimeInterval({
-            state: input.state,
-            task,
-            commandId: input.commandId,
-            fromTick,
-            toTick: input.atTick,
-            kind: intervalKind,
-          }),
-        ]
-      : [];
-  const manifest = courseCauseManifest({
+  const result = settleCourse({
     state: input.state,
-    task,
-    commandId: input.commandId,
-    targetTick: input.atTick,
-    intervals,
-    extraEvidenceIds: [task.start.taskId],
-  });
-  const context = {
-    worldId: source.worldId,
-    companyId: source.companyId,
-    principal: parsed.command.actorRef,
-    publicRevision: input.state.economy.lifecycle.knowledge.revision,
-    canonicalRevision: input.state.economy.lifecycle.revision,
-    atTick: campaignTick(input.atTick),
-    completeGraph: true,
-    contactIds: [
-      ...localCompanyContacts(input.state, source.companyId, source.location),
-      source.providerId!,
-      source.learnerId,
-    ],
-    internalGrant: {
-      commandId: input.commandId,
-      sourceEventId: input.sourceEventId,
-      canonicalRequest: canonicalJson(parsed.command),
-    },
-    facts: [],
-    financeFacts: [access],
-    physicalFacts: input.physicalFacts,
-    practiceFacts: [],
-    learningFacts: [source],
-  };
-  const prepared = prepareCompanyEconomyWithLearning(
-    { economy: input.state.economy, learning: input.state.learning },
-    parsed.command,
-    context,
-    {
-      taskId: task.start.taskId,
-      effectId: `course-interruption-${input.commandId}`,
-      intervals,
-      manifest,
-    },
-  );
-  if (prepared.kind !== 'PREPARED' || prepared.replayed || prepared.receipt.requirements.length > 0)
-    return { kind: 'UNAVAILABLE' };
-  return {
-    kind: 'PREPARED',
     command: parsed.command,
-    next: readCompanyCombatAggregateState({
-      ...input.state,
-      economy: prepared.next.economy,
-      learning: prepared.next.learning,
-    }),
-    events: prepared.receipt.events,
-  };
+    physicalFacts: input.physicalFacts,
+    ...funding,
+    sourceEventId: input.sourceEventId,
+    effectId: `course-interruption-${input.commandId}`,
+  });
+  return result.kind === 'PREPARED' ? { ...result, command: parsed.command } : result;
 }
 
 export function prepareCourseStop(input: {
   readonly state: CompanyCombatAggregateState;
   readonly command: CommandOf<'StopLearning'>;
   readonly physicalFacts: readonly PhysicalEvidence[];
-}):
-  | {
-      readonly kind: 'PREPARED';
-      readonly next: CompanyCombatAggregateState;
-      readonly events: readonly Readonly<object>[];
-    }
-  | { readonly kind: 'UNAVAILABLE' } {
+}): CourseSettlement {
   const task = input.state.learning.tasks.tasks.find(
     (entry) =>
       entry.start.taskId === input.command.payload.taskId && !entry.stop && !entry.terminal,
   );
   if (!task || task.start.inputs?.kind !== 'COURSE') return { kind: 'UNAVAILABLE' };
-  const source = learningSourceForTask(task);
-  const access = courseMoneyAccess({
-    state: input.state,
-    worldId: source.worldId,
-    companyId: source.companyId,
-    atTick: campaignTick(input.command.campaignTick),
-    evidenceId: `course-stop-access-${input.command.commandId}`,
-    recipientWalletIds: [source.providerWalletId!],
-  });
-  if (!access) return { kind: 'UNAVAILABLE' };
-  const fromTick = task.processedThroughTick ?? task.start.command.campaignTick;
-  const intervals =
-    BigInt(fromTick) < BigInt(input.command.campaignTick)
-      ? [
-          courseTimeInterval({
-            state: input.state,
-            task,
-            commandId: input.command.commandId,
-            fromTick,
-            toTick: input.command.campaignTick,
-            kind: courseAttendanceAvailable(input.state, source) ? 'ELIGIBLE' : 'INELIGIBLE',
-          }),
-        ]
-      : [];
-  const manifest = courseCauseManifest({
-    state: input.state,
+  const funding = courseFunding(
+    input.state,
     task,
-    commandId: input.command.commandId,
-    targetTick: input.command.campaignTick,
-    intervals,
-    extraEvidenceIds: [task.start.taskId],
-  });
-  const context = {
-    worldId: source.worldId,
-    companyId: source.companyId,
-    principal: input.command.actorRef,
-    publicRevision: input.state.economy.lifecycle.knowledge.revision,
-    canonicalRevision: input.state.economy.lifecycle.revision,
-    atTick: campaignTick(input.command.campaignTick),
-    completeGraph: true,
-    contactIds: [
-      ...localCompanyContacts(input.state, source.companyId, source.location),
-      source.providerId!,
-      source.learnerId,
-    ],
-    internalGrant: {
-      commandId: input.command.commandId,
-      sourceEventId: input.command.sourceEventId ?? `course-event-${input.command.commandId}`,
-      canonicalRequest: canonicalJson(input.command),
-    },
-    facts: [],
-    financeFacts: [access],
-    physicalFacts: input.physicalFacts,
-    practiceFacts: [],
-    learningFacts: [source],
-  };
-  const prepared = prepareCompanyEconomyWithLearning(
-    { economy: input.state.economy, learning: input.state.learning },
-    input.command,
-    context,
-    {
-      taskId: task.start.taskId,
-      effectId: `course-stop-${input.command.commandId}`,
-      intervals,
-      manifest,
-    },
+    input.command.campaignTick,
+    `course-stop-access-${input.command.commandId}`,
   );
-  if (prepared.kind !== 'PREPARED' || prepared.replayed || prepared.receipt.requirements.length > 0)
-    return { kind: 'UNAVAILABLE' };
-  return {
-    kind: 'PREPARED',
-    next: readCompanyCombatAggregateState({
-      ...input.state,
-      economy: prepared.next.economy,
-      learning: prepared.next.learning,
-    }),
-    events: prepared.receipt.events,
-  };
+  if (!funding) return { kind: 'UNAVAILABLE' };
+  return settleCourse({
+    ...input,
+    ...funding,
+    sourceEventId: input.command.sourceEventId ?? `course-event-${input.command.commandId}`,
+    effectId: `course-stop-${input.command.commandId}`,
+  });
 }
 
 function courseAttendanceAvailable(

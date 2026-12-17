@@ -9,7 +9,6 @@ import {
   type SafeServiceOffer,
 } from '@warwrit/game-core';
 import type { CompanyGuardServiceResponseDto } from '@warwrit/protocol';
-import { isCompanyEntityId, WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { Transaction } from 'kysely';
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
@@ -17,7 +16,7 @@ import type { DatabaseSchema } from '../db/database.js';
 import { readWorldClock } from '../world/clock.js';
 import type { WorldClockReading } from '../world/clock.js';
 import { settleDueContinuousMovementInTransaction } from '../world/continuous-movement.js';
-import type { CompanyRoutesOptions } from './routes.js';
+import { readExpectedCompanyId, type CompanyRoutesOptions } from './request-scope.js';
 import { findOwnedCompanyId, lockCompanyAggregate } from './repository.js';
 import { localCompanyContacts } from './recruitment.js';
 import { ensureCourseProvider, KAMENNY_BROD_GUARD_COURSE } from './courses.js';
@@ -25,7 +24,7 @@ import { localSiteHasHostiles } from './local-safe-place.js';
 import { observeLocalFieldParty } from './observation.js';
 
 export const GUARD_SERVICE_TERMS_VERSION = 'kamenny-brod-guard-service-v1';
-export const GUARD_SERVICE_PROVIDER_NAME = 'Гордей Лапа' as const;
+const GUARD_SERVICE_PROVIDER_NAME = 'Гордей Лапа' as const;
 
 export function guardServiceOfferId(
   worldId: string,
@@ -131,7 +130,7 @@ export function prepareGuardServiceMoneyAccess(input: {
   };
 }
 
-export function guardServiceView(
+function guardServiceView(
   state: CompanyCombatAggregateState,
   offer: SafeServiceOffer | undefined,
   unsafe = false,
@@ -274,15 +273,4 @@ export function registerGuardServiceRoute(
       return view === null ? reply.code(403).send({ error: 'company required' }) : view;
     },
   );
-}
-
-function readExpectedCompanyId(rawHeaders: readonly string[]): string | undefined {
-  let expectedCompanyId: string | undefined;
-  for (let index = 0; index < rawHeaders.length; index += 2) {
-    if (rawHeaders[index]?.toLowerCase() !== WORLD_EXPECTED_COMPANY_ID_HEADER) continue;
-    if (expectedCompanyId !== undefined || !isCompanyEntityId(rawHeaders[index + 1]))
-      return undefined;
-    expectedCompanyId = rawHeaders[index + 1];
-  }
-  return expectedCompanyId;
 }

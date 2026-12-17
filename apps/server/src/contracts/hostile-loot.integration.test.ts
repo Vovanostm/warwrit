@@ -241,9 +241,13 @@ describe('hostile loot routes (isolated PostgreSQL)', () => {
         .where('world_id', '=', worldId)
         .executeTakeFirstOrThrow();
       const beforeRace = await snapshot(database, worldId, first.companyId);
+      const claims = [
+        requestFor(first, loot!.itemId, 'claim-first'),
+        requestFor(second, loot!.itemId, 'claim-second'),
+      ] as const;
       const race = await Promise.all([
-        pickup(app, first, first.companyId, requestFor(first, loot!.itemId, 'claim-first')),
-        pickup(app, second, second.companyId, requestFor(second, loot!.itemId, 'claim-second')),
+        pickup(app, first, first.companyId, claims[0]),
+        pickup(app, second, second.companyId, claims[1]),
       ]);
       expect(race.filter((result) => result.ok)).toHaveLength(1);
       expect(race.filter((result) => result.code === 'NOT_AVAILABLE')).toHaveLength(1);
@@ -291,15 +295,11 @@ describe('hostile loot routes (isolated PostgreSQL)', () => {
         ),
       );
       expect(secondPickup).toMatchObject({ ok: true, publicRevision: '2' });
-      const retry = await pickup(
-        app,
-        winner,
-        winner.companyId,
-        requestFor(winner, loot!.itemId, 'claim-first'),
-      );
+      const winningClaim = claims[winnerIndex];
+      const retry = await pickup(app, winner, winner.companyId, winningClaim);
       expect(retry).toEqual(accepted);
       const conflict = await pickup(app, winner, winner.companyId, {
-        ...requestFor(winner, nextLoot!.itemId, 'claim-first'),
+        ...winningClaim,
         itemId: nextLoot!.itemId,
       });
       expect(conflict).toMatchObject({ ok: false, code: 'IDEMPOTENCY_CONFLICT' });

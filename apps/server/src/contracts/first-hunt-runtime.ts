@@ -11,13 +11,15 @@ import {
   emptyWhoseWolvesQuestState,
   huntProfile,
   readWhoseWolvesQuestState,
-  type ItemInstance,
   type HuntProfile,
-  type PhysicalContainer,
   type WhoseWolvesQuestState,
 } from '@warwrit/game-core';
+import { isRecord } from '../record-guards.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { validateFirstHuntHostileGear } from './first-hunt-gear.js';
+
+import type { FirstHuntWorldState, FirstHuntHostileState } from './first-hunt-state.js';
+export type { FirstHuntWorldState, FirstHuntHostileState } from './first-hunt-state.js';
 
 const FIRST_HUNT = huntProfile(FIRST_HUNT_INSTANCE_ID)!;
 
@@ -42,55 +44,8 @@ export function huntTerms(profile: HuntProfile): FirstHuntTermsDto {
 
 export const FIRST_HUNT_TERMS: FirstHuntTermsDto = huntTerms(FIRST_HUNT);
 
-export interface FirstHuntWorldState {
-  readonly worldId: string;
-  readonly instanceId: string;
-  readonly profileId: string;
-  readonly revision: string;
-  readonly seed: number;
-  readonly issuerId: string;
-  readonly issuerAreaId: string;
-  readonly walletId: string;
-  readonly walletQ: string;
-  readonly hostiles: readonly FirstHuntHostileState[];
-  readonly questState?: WhoseWolvesQuestState;
-}
-
-export interface FirstHuntHostileState {
-  readonly entityId: string;
-  readonly weaponItemId: string;
-  readonly weaponId: string;
-  readonly armorItemId: string;
-  readonly position: { readonly q: number; readonly r: number };
-  readonly attributes: Readonly<Record<string, number>>;
-  readonly initialPools: Readonly<Record<string, number>>;
-  readonly currentPools: Readonly<Record<string, number>>;
-  readonly armorCondition: number;
-  readonly weaponCondition: number;
-  readonly doctrine: 'aggressive';
-  /** Missing on legacy rows until a new V6 admission explicitly initializes gear. */
-  readonly gear?: FirstHuntHostileGearState;
-  /** Surrender is an outcome, independent from the hostile's living pool. */
-  readonly disposition?: 'surrendered';
-}
-
 export function isAvailableHuntHostile(hostile: FirstHuntHostileState): boolean {
   return hostile.currentPools['health']! > 0 && hostile.disposition !== 'surrendered';
-}
-
-export interface FirstHuntHostileGearState {
-  readonly schemaVersion: 1;
-  readonly sourceId: string;
-  readonly admissionId: string;
-  readonly status: 'HELD' | 'DROPPED';
-  readonly dropSourceId?: string;
-  /** Last verified terminal event that made this hostile's gear eligible to claim. */
-  readonly terminalSourceId?: string;
-  readonly terminalRevision?: number;
-  /** Item IDs already transferred into company roots; provenance remains there. */
-  readonly claimedItemIds?: readonly string[];
-  readonly container: PhysicalContainer;
-  readonly items: readonly ItemInstance[];
 }
 
 interface HostilePoolMaximums {
@@ -405,10 +360,6 @@ function isPool(value: unknown, maximums: HostilePoolMaximums): boolean {
         Number(value[key]) <= maximums[key]!,
     )
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isDecimal(value: unknown): value is string {

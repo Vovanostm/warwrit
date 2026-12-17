@@ -39,6 +39,7 @@ import type {
 import type { FirstHuntCommandDto } from '@warwrit/protocol';
 import { sql, type Transaction } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { verifyEncounterReplayRow, type EncounterStoredRow } from '../encounters/executor.js';
 import { summarizeBattlePractice } from '../company/battle-practice.js';
@@ -894,10 +895,6 @@ function createGroundProof(worldId: string, sourceId: string, profile: HuntProfi
 
 function compareIds(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isRevision(value: unknown): value is string {

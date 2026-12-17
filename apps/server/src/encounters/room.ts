@@ -11,6 +11,7 @@ import {
 } from '@warwrit/protocol';
 import type { Kysely } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import {
   isSessionTokenActive,
   resolveSessionPrincipalFromCookieHeader,
@@ -43,9 +44,6 @@ type EncounterRoomClient = Client<{
       EncounterControlGrantDto | { readonly code: 'INVALID_REQUEST' | 'UNAUTHORIZED' };
   };
 }>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 async function authenticateEncounterRoom(
   database: Kysely<DatabaseSchema>,

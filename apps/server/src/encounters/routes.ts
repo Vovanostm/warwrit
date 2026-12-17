@@ -7,6 +7,7 @@ import { isEncounterCommandDto, isEncounterId, isEncounterResumeDto } from '@war
 import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import { resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import {
@@ -39,9 +40,6 @@ export interface EncounterRoutesOptions {
     ip: string,
   ) => Promise<EncounterRoomTicketDto>;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function isFixtureCreate(value: unknown): value is EncounterFixtureCreateDto {
   return isRecord(value) && Object.keys(value).length === 1 && value['version'] === 1;

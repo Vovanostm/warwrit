@@ -11,11 +11,12 @@ import { NpcPortrait } from './game/NpcPortrait.js';
 import { TrophyArt } from './game/TrophyArt.js';
 
 import {
+  FIRST_HUNT_INSTANCE_ID,
+  WHOSE_WOLVES_INSTANCE_ID,
   isFirstHuntReadResponse,
   type FirstHuntCommandDto,
   type FirstHuntReadResponseDto,
 } from '@warwrit/protocol';
-import { FIRST_HUNT_INSTANCE_ID, WHOSE_WOLVES_INSTANCE_ID } from '@warwrit/game-core';
 import {
   availableFirstHuntActions,
   clearFirstHuntAttempt,
@@ -88,7 +89,7 @@ function containerLabel(containerId: string): string {
 }
 
 const HUNT_CODES: Readonly<Record<string, string>> = {
-  'ci.m1.raider-standard.01': 'HUNT-03',
+  [FIRST_HUNT_INSTANCE_ID]: 'HUNT-03',
   'ci.m1.wolf-trail.01': 'HUNT-02',
   'ci.m1.not-one-pack.01': 'HUNT-04',
   'ci.m1.mill-beast.01': 'HUNT-01',
@@ -96,17 +97,17 @@ const HUNT_CODES: Readonly<Record<string, string>> = {
 };
 
 const HUNT_ISSUER_PORTRAITS: Readonly<Record<string, string>> = {
-  'ci.m1.raider-standard.01': 'npc.city-watch-contact.kamenny-brod.01',
+  [FIRST_HUNT_INSTANCE_ID]: 'npc.city-watch-contact.kamenny-brod.01',
   'ci.m1.wolf-trail.01': 'npc.woodland-village-caller.bereznyak.01',
   'ci.m1.mill-beast.01': 'npc.local-warning-keeper.tikhaya-gat.01',
 };
 const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
-  'ci.m1.raider-standard.01': 'raider-standard-trophy',
+  [FIRST_HUNT_INSTANCE_ID]: 'raider-standard-trophy',
   'ci.m1.mill-beast.01': 'beast-claw-trophy',
 };
 
 const HUNT_TROPHIES = {
-  'ci.m1.raider-standard.01': 'знамя налётчиков',
+  [FIRST_HUNT_INSTANCE_ID]: 'знамя налётчиков',
   'ci.m1.wolf-trail.01': 'шкуру вожака',
   'ci.m1.not-one-pack.01': 'шкуру вожака',
   [WHOSE_WOLVES_INSTANCE_ID]: 'шкуры волков',
@@ -350,7 +351,7 @@ export function FirstHunt(
     });
   }, [pendingJoinPollKey, refresh, notifyEncounterDiscovered]);
 
-  const huntId = props.scope.instanceId ?? 'ci.m1.raider-standard.01';
+  const huntId = props.scope.instanceId ?? FIRST_HUNT_INSTANCE_ID;
   const huntText = {
     code: HUNT_CODES[huntId] ?? 'HUNT',
     title: lookup(`contract.${huntId}.title`) ?? 'Охота',

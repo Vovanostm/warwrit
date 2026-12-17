@@ -12,6 +12,7 @@ import type {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sql, type Kysely } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import { isSessionTokenActive, resolveSessionPrincipalFromCookieHeader } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { handleContinuousMovementPost, MovementRejection } from '../world/continuous-movement.js';
@@ -61,10 +62,6 @@ export interface WorldLabOptions {
 
 function digest(token: string): Buffer {
   return createHash('sha256').update(token).digest();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isLoopbackHost(host: string): boolean {

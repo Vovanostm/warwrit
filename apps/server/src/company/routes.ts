@@ -26,12 +26,10 @@ import type {
   OrdinaryPlayerCompanyCommandV2Dto,
   LocalRecruitOffersResponseDto,
 } from '@warwrit/protocol';
-import {
-  ORDINARY_PLAYER_COMPANY_COMMAND_TYPES,
-  WORLD_EXPECTED_COMPANY_ID_HEADER,
-} from '@warwrit/protocol';
+import { ORDINARY_PLAYER_COMPANY_COMMAND_TYPES } from '@warwrit/protocol';
 import { randomUUID } from 'node:crypto';
 
+import { isRecord } from '../record-guards.js';
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import {
@@ -62,10 +60,8 @@ import {
 } from './recruitment.js';
 import { companyFieldGuideEncounterIds, projectCompanyFieldGuide } from './field-guide.js';
 
-export interface CompanyRoutesOptions {
-  readonly database: Kysely<DatabaseSchema>;
-  readonly worldId: string;
-}
+import { readExpectedCompanyId, type CompanyRoutesOptions } from './request-scope.js';
+export type { CompanyRoutesOptions } from './request-scope.js';
 
 export function registerCompanyRoutes(
   app: FastifyInstance,
@@ -725,22 +721,8 @@ function parseOrdinaryCompanyCommandV2(
   return value as unknown as OrdinaryPlayerCompanyCommandV2Dto;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function readCompanyCommandId(value: unknown): string | null {
   return isRecord(value) && typeof value['commandId'] === 'string' ? value['commandId'] : null;
-}
-
-export function readExpectedCompanyId(rawHeaders: readonly string[]): string | undefined {
-  let expectedCompanyId: string | undefined;
-  for (let index = 0; index < rawHeaders.length; index += 2) {
-    if (rawHeaders[index]?.toLowerCase() !== WORLD_EXPECTED_COMPANY_ID_HEADER) continue;
-    if (expectedCompanyId !== undefined || !isEntityId(rawHeaders[index + 1])) return undefined;
-    expectedCompanyId = rawHeaders[index + 1];
-  }
-  return expectedCompanyId;
 }
 
 function createCompanyInput(value: unknown): CreateCompanyRequestDto | undefined {

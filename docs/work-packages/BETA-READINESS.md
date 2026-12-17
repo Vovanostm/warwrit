@@ -332,6 +332,56 @@ and package boundaries unless a measured problem warrants a new ADR.
 **Definition of done** — No unexplained missing assets, broken saves or lost tool entry points.
 Stop when remaining candidates have consumers or no demonstrated benefit.
 
+### Source cleanup · 17 December 2026
+
+Start at `5ccdbae3`. Preserve the same player actions, refusal and retry
+behavior, public views, saved state and replay. Narrow unused module exports
+only after checking the whole tree and manual callers. Reuse identical record
+guards within the server and protocol. Keep distinct key and ID policies.
+No asset removals, migrations, transport changes or new dependencies.
+
+For training, keep ownership and locality checks in the routes. Share the
+common settlement of attendance, money and evidence in `company/courses.ts`
+and the observation receipt write for course and retraining. Preserve each
+command's task selection, source and effect IDs, tick, receipt key and
+transaction. A refusal must leave no partial charge. Check start, elapsed
+time, stop, interruption, completion and retry against isolated PostgreSQL,
+then verify the affected packages, battle modules and unused export report.
+
+The browser only needs the public IDs of the raider and wolf hunts. Name
+the existing wire values in the protocol catalogue and reuse them for
+offers, action checks, and pending attempt keys. Verify stored requests and
+the default first hunt keep their original IDs. Keep game rules on the server.
+
+**Local result.** The cleanup covers 40 TypeScript files, including tests,
+with a net reduction of 221 lines.
+
+| Area               | Change                                                                                                                                                                          | Evidence                                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Module boundaries  | Removed two uncalled functions and a redundant payload type. Made 22 file-local values private. Registered the two documented art commands as manual entry points.              | Fallow initially found 24 unused value exports. The final scan reports no unused files, values or types.                                                     |
+| Request validation | Replaced 13 duplicate record predicates with existing server and protocol guards. Six routes share company scope parsing. Kept missing, malformed and repeated header handling. | Company, guard, wages, course, retraining and travel integration checks.                                                                                     |
+| Training           | Reused the provider wallet calculation, funding lookup, attendance evidence and settlement. Both observation paths write receipts through one transaction helper.               | The stop retry returns the original response. Accepted time and total charge stay at 1,000 ticks and 5,000,000 Q.                                            |
+| Hunts              | Kept hostile state types independent of gear validation. Removed runtime web imports of game-core.                                                                              | Both protocol IDs matched the game-core values. First-hunt attempt and payment tests passed.                                                                 |
+| SQL fixtures       | Scoped rollback injection to its test, seeded retained raiders explicitly, retried the winning claim and targeted the actual clock migrations.                                  | Six failures reproduced on the original revision. The loot race depended on the winner. Leadership recovery passed in isolation after timing out under load. |
+
+During the broad PostgreSQL run 164 of 172 scenarios passed initially.
+All eight failures passed on a focused rerun with the original timeouts.
+After the final server changes all 30 cases in eight affected SQL suites
+passed. The entire integration suite was not repeated. Database lifecycle
+tests now compare the exact migration names against the SQL files. Their
+old count of 14 had fallen behind the 32 migrations on disk. All 255 server
+tests outside the integration suite passed with lifecycle checks enabled.
+The web and protocol run passed 681 tests. Builds, types and scoped lint
+passed. No new browser journey or startup measurement. Logs are local
+under `output/refactor/`.
+
+**Open checks.** Four server import cycles were removed. The architecture
+check still reports eight cycles in battle presentation and protocol types.
+The battlefield, fighter frame and legacy finance tests still import across
+workspace boundaries. These account for both remaining dependency findings
+in the dead-code check. Keep those comparisons when moving them to an
+appropriate test owner. Stage 4 remains open.
+
 ## 5. Finish content and polish the player journey
 
 ### First session and navigation

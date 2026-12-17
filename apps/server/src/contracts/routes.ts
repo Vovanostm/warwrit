@@ -1,3 +1,4 @@
+import { isRecord } from '../record-guards.js';
 import { readHuntAttempt } from '../encounters/hunt-attempt.js';
 import { huntTerminalSummary } from './terminal-result.js';
 import { executeCommandTransaction } from '../db/command-transaction.js';
@@ -1459,10 +1460,6 @@ function readJoinIntent(value: unknown, companyId: string | null): StoredJoinInt
     publicRevision: value['publicRevision'],
     campaignTick: value['campaignTick'],
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isNonEmpty(value: unknown): value is string {

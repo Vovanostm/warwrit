@@ -1,7 +1,7 @@
 import type { OrdinaryContractState } from '@warwrit/game-core';
 
 export const EMPTY_WATCH_CAMP_DELAY_TICKS = 2_000n;
-export const EMPTY_WATCH_FORD_DELAY_TICKS = 3_000n;
+const EMPTY_WATCH_FORD_DELAY_TICKS = 3_000n;
 
 export function emptyWatchTerminalFact(state: OrdinaryContractState) {
   return state.facts.find(
@@ -30,7 +30,7 @@ export function emptyWatchFordFact(state: OrdinaryContractState, companyId: stri
   return fact && dueAt !== undefined && BigInt(fact.atTick) >= dueAt ? fact : undefined;
 }
 
-export function emptyWatchFordDueAt(state: OrdinaryContractState): bigint | undefined {
+function emptyWatchFordDueAt(state: OrdinaryContractState): bigint | undefined {
   if (!state.outcome || emptyWatchTerminalFact(state)?.slotId !== 'empty-watch-proof-destroyed')
     return undefined;
   return BigInt(state.outcome.atTick) + EMPTY_WATCH_FORD_DELAY_TICKS;

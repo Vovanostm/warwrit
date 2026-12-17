@@ -19,6 +19,7 @@ import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
 import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
 import { createDatabase } from '../db/database.js';
+import { ensureFirstHuntGenesis } from './first-hunt-runtime.js';
 
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 const database = connectionString === undefined ? undefined : createDatabase(connectionString);
@@ -336,6 +337,8 @@ describe('ordinary rescue battle gates (isolated PostgreSQL)', () => {
         .where('world_id', '=', worldId)
         .where('instance_id', '=', profile.instanceId)
         .executeTakeFirstOrThrow();
+      // The board reads existing hunts without creating them.
+      await ensureFirstHuntGenesis(database, worldId);
       const initialRaiders = await database
         .selectFrom('world_first_hunt_state')
         .select('hostiles')

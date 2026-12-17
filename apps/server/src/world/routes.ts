@@ -1,3 +1,4 @@
+import { isRecord } from '../record-guards.js';
 import { worldNavigationRegion, PAINTED_GAME_WORLD_ID } from './map-context.js';
 import { executePaintedMovement, registerPaintedCartographyRoutes } from './cartography.js';
 import {
@@ -74,7 +75,7 @@ import {
 } from '../contracts/repository.js';
 import { travelAdvanceSourceEventId } from '../company/travel-food.js';
 import type { TravelFoodRouteBoundary } from '../company/travel-food.js';
-import type { CompanyRoutesOptions } from '../company/routes.js';
+import { readExpectedCompanyId, type CompanyRoutesOptions } from '../company/request-scope.js';
 import { findOwnedCompanyId, loadCompanyAggregate } from '../company/repository.js';
 import {
   lookupTrustedCompanyCommandReceipt,
@@ -1507,15 +1508,6 @@ function readCommandId(value: unknown): string | null {
   return value['commandId'];
 }
 
-function readExpectedCompanyId(rawHeaders: readonly string[]): string | undefined {
-  const values: string[] = [];
-  for (let index = 0; index < rawHeaders.length; index += 2) {
-    if (rawHeaders[index]?.toLowerCase() === WORLD_EXPECTED_COMPANY_ID_HEADER)
-      values.push(rawHeaders[index + 1] ?? '');
-  }
-  return values.length === 1 && isEntityId(values[0]) ? values[0] : undefined;
-}
-
 function hasExpectedCompanyIdHeader(rawHeaders: readonly string[]): boolean {
   for (let index = 0; index < rawHeaders.length; index += 2) {
     if (rawHeaders[index]?.toLowerCase() === WORLD_EXPECTED_COMPANY_ID_HEADER) return true;
@@ -2568,10 +2560,6 @@ function rejectedTravelResponse(
     statusCode: status,
     body: { schemaVersion: 1, commandId, ok: false, publicRevision: revision, code },
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isContinuousRoute(edges: readonly WorldRegionEdge[], fromSiteId: string): boolean {

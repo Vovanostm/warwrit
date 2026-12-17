@@ -9,7 +9,7 @@ import type {
   WorldFreeMovementV2ResponseDto,
 } from '@warwrit/protocol';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { Client } from 'pg';
 
 import {
@@ -1140,7 +1140,7 @@ describe('authenticated world travel (PostgreSQL)', () => {
     'commits one safe trip atomically, replays receipts, rejects stale/foreign requests, and settles exact due time',
     async () => {
       const db = requireDatabase();
-      const actor = makeSyntheticCompany(db);
+      const actor = makeSyntheticCompany(withRollbackInjection(db));
       try {
         await seedSyntheticCompany(db, actor);
 
@@ -2916,26 +2916,11 @@ async function assertClockMigrationRoundTrip(rollback: Client): Promise<void> {
     );
     expect(emptyTravelTables.rows[0]).toEqual({ routes: 0, receipts: 0 });
     const clocksBefore = await readClockRows(rollback);
-    const migrationSuffix = [
-      '0008_world_travel',
-      '0009_encounter_admission_sources',
-      '0010_first_hunt_runtime',
-      '0011_encounter_leadership_choices',
-      '0012_ordinary_contracts',
-      '0013_world_hunt_states',
-      '0014_settlement_supplies',
-      '0015_world_lab_npc_groups',
-      '0016_world_lab_pursuits',
-      '0017_world_lab_pursuit_order_ids',
-      '0018_company_cartography',
-      '0019_world_recruit_pool',
-      '0020_hunt_attempts',
-      '0021_playground',
-      '0022_playground_encounters',
-      '0023_map_editor',
-      '0024_playground_campaign_time',
-      '0025_qa_world_clock',
-    ] as const;
+    const migrationSuffix = readdirSync(new URL('../../migrations/', import.meta.url))
+      .filter((name) => name.endsWith('.up.sql') && name >= '0008_world_travel.up.sql')
+      .map((name) => name.slice(0, -'.up.sql'.length))
+      .sort();
+    expect(migrationSuffix[0]).toBe('0008_world_travel');
     const beforeDown = await runMigrations(rollback, 'status');
     expect(beforeDown.applied.slice(-migrationSuffix.length)).toEqual(migrationSuffix);
     for (const migrationName of [...migrationSuffix].reverse()) {
@@ -3145,8 +3130,8 @@ function makeSyntheticCompany(
     PORT: '3107',
   });
   const app = buildApp({
-    identity: { config: appConfig.identity!, database: withRollbackInjection(db) },
-    company: { database: withRollbackInjection(db), worldId },
+    identity: { config: appConfig.identity!, database: db },
+    company: { database: db, worldId },
   });
   appRegistry.push(app);
   return {

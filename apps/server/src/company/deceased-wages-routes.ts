@@ -1,17 +1,15 @@
 import type { FastifyInstance } from 'fastify';
-import type { Kysely } from 'kysely';
 import { deceasedWageQuotes, isEntityId } from '@warwrit/game-core';
 import type { DeceasedWageQuoteDto, OrdinaryPlayerCompanyCommandV2Dto } from '@warwrit/protocol';
-import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { hasExactKeys, isRecord } from '../record-guards.js';
-import type { DatabaseSchema } from '../db/database.js';
+import { readExpectedCompanyId, type CompanyRoutesOptions } from './request-scope.js';
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import { findOwnedCompanyId, lockCompanyAggregate } from './repository.js';
 import { observeLocalFieldParty } from './observation.js';
 
 export function registerCompanyDeceasedWagesRoutes(
   app: FastifyInstance,
-  options: { readonly database: Kysely<DatabaseSchema>; readonly worldId: string },
+  options: CompanyRoutesOptions,
 ): void {
   app.get(
     '/company/deceased-wages',
@@ -43,23 +41,12 @@ export function registerCompanyDeceasedWagesRoutes(
   );
 }
 
-function readExpectedCompanyId(rawHeaders: readonly string[]): string | undefined {
-  let expectedCompanyId: string | undefined;
-  for (let index = 0; index < rawHeaders.length; index += 2) {
-    if (rawHeaders[index]?.toLowerCase() !== WORLD_EXPECTED_COMPANY_ID_HEADER) continue;
-    if (expectedCompanyId !== undefined || !isEntityId(rawHeaders[index + 1])) return undefined;
-    expectedCompanyId = rawHeaders[index + 1];
-  }
-  return expectedCompanyId;
-}
-
 export type PayDeceasedWagesRequest = Extract<
   OrdinaryPlayerCompanyCommandV2Dto,
   { readonly type: 'PayDeceasedWages' }
 >;
-export type PayDeceasedWagesPayload = PayDeceasedWagesRequest['payload'];
 
-export function isPayDeceasedWagesPayload(value: unknown): value is PayDeceasedWagesPayload {
+function isPayDeceasedWagesPayload(value: unknown): value is PayDeceasedWagesRequest['payload'] {
   return (
     isRecord(value) && hasExactKeys(value, ['characterId']) && isEntityId(value['characterId'])
   );

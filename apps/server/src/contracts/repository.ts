@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { FirstHuntCommandResponseDto } from '@warwrit/protocol';
 import { sql, type Transaction } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import type { DatabaseSchema } from '../db/database.js';
 import {
   FIRST_HUNT_INSTANCE_ID,
@@ -296,8 +297,4 @@ export async function persistFirstHuntBinding(
 
 function compareCodeUnits(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

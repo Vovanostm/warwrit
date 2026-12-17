@@ -1,14 +1,19 @@
+import { isRecord } from './value-guards.js';
+
 export interface FirstHuntLocationDto {
   readonly siteId: string;
   readonly areaId: string;
 }
 
+export const FIRST_HUNT_INSTANCE_ID = 'ci.m1.raider-standard.01';
+export const WHOSE_WOLVES_INSTANCE_ID = 'ci.m1.whose-wolves.01';
+
 /** Hunt contracts sharing the FIRST HUNT runtime (owner decision 2026-10-02). */
 export const HUNT_INSTANCE_IDS = [
-  'ci.m1.raider-standard.01',
+  FIRST_HUNT_INSTANCE_ID,
   'ci.m1.wolf-trail.01',
   'ci.m1.not-one-pack.01',
-  'ci.m1.whose-wolves.01',
+  WHOSE_WOLVES_INSTANCE_ID,
   'ci.m1.mill-beast.01',
 ] as const;
 export type HuntInstanceId = (typeof HUNT_INSTANCE_IDS)[number];
@@ -173,9 +178,6 @@ export interface WorldTravelPreviewResponseDto {
   readonly requiredStockUnits: string;
   readonly availableStockUnits: string;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const hasExactKeys = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
