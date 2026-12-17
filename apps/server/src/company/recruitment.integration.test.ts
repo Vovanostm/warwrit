@@ -35,7 +35,9 @@ describe('local recruitment (PostgreSQL)', () => {
       areaId: 'kamenny-brod-market',
       name: 'Ратко',
       appearance: undefined,
-      offerCount: 1,
+      offerCount: 2,
+      sex: 'male',
+      skillId: 'medicine',
     },
     {
       siteId: 'bereznyak',
@@ -43,10 +45,33 @@ describe('local recruitment (PostgreSQL)', () => {
       name: 'Аграфена',
       appearance: 'W13',
       offerCount: 2,
+      sex: 'female',
+      skillId: 'polearms',
+      unmarkedName: 'Релл',
+    },
+    {
+      siteId: 'kamenny-brod',
+      areaId: 'kamenny-brod-market',
+      name: 'Василиса',
+      appearance: 'W16',
+      offerCount: 2,
+      sex: 'female',
+      skillId: 'polearms',
+      unmarkedName: 'Ратко',
+    },
+    {
+      siteId: 'tikhaya-gat',
+      areaId: 'tikhaya-gat-bank',
+      name: 'Мирон',
+      appearance: 'W17',
+      offerCount: 2,
+      sex: 'male',
+      skillId: 'blades',
+      unmarkedName: 'Мора',
     },
   ])(
     'charges once for $name, keeps joining separate, and lets one company consume a shared offer',
-    async ({ siteId, areaId, name, appearance, offerCount }) => {
+    async ({ siteId, areaId, name, appearance, offerCount, sex, skillId, unmarkedName }) => {
       if (database === undefined || connectionString === undefined)
         throw new Error('company test database missing');
 
@@ -382,6 +407,7 @@ describe('local recruitment (PostgreSQL)', () => {
               physician: boolean;
               appearance?: string;
               signingQ: string;
+              skills: readonly { skillId: string; level: number }[];
               aptitudes: readonly { skillId: string; valueBps: number }[];
             }[],
         );
@@ -392,11 +418,11 @@ describe('local recruitment (PostgreSQL)', () => {
           physician: appearance === undefined,
         });
         expect(candidate?.appearance).toBe(appearance);
-        const skillId = appearance === undefined ? 'medicine' : 'polearms';
+        expect(candidate?.skills.find((entry) => entry.skillId === skillId)?.level).toBe(5);
         expect(candidate?.aptitudes.find((entry) => entry.skillId === skillId)).toBeDefined();
         expect(offers[1]!.find((offer) => offer.name === name)).toEqual(candidate);
         if (appearance)
-          expect(offers[0]!.find((offer) => offer.name === 'Релл')).not.toHaveProperty(
+          expect(offers[0]!.find((offer) => offer.name === unmarkedName)).not.toHaveProperty(
             'appearance',
           );
 
@@ -490,6 +516,7 @@ describe('local recruitment (PostgreSQL)', () => {
             entry.identity.birthName === candidate!.name,
         );
         expect(hiredCharacter).toBeDefined();
+        expect(hiredCharacter?.identity.sex).toBe(sex);
         expect(hiredCharacter?.presence.fieldPartyId).toBeNull();
         const candidateWallet = winnerState.economy.finance.wallets.find(
           (wallet) =>

@@ -46,9 +46,9 @@ export function BattleForecast({
           className={`battle-target-forecast${forecastMove ? ' battle-move-forecast' : ''}`}
           aria-label="Предпросмотр действия"
         >
-          <p className="battle-forecast-heading">
-            {forecastMove ? 'Движение' : `Атака · ${target?.name ?? attackId}`}
-          </p>
+          {forecastAttack && (
+            <p className="battle-forecast-heading">Атака · {target?.name ?? attackId}</p>
+          )}
           <AttackDetails forecastAttack={forecastAttack} />
           <MoveDetails
             forecastMove={forecastMove}
@@ -56,7 +56,14 @@ export function BattleForecast({
             remainingAP={remainingAP}
             activeActor={activeActor}
           />
-          <ActionCost forecastMove={forecastMove} forecastAttack={forecastAttack} />
+          {forecastAttack && (
+            <footer>
+              <span>Атака</span>
+              <b>
+                {forecastAttack.actionPointCost} ОД · {forecastAttack.staminaCost} сил
+              </b>
+            </footer>
+          )}
           <small>ПКМ — {forecastMove ? 'идти' : 'атаковать'}</small>
         </aside>
       )}
@@ -123,20 +130,10 @@ function MoveDetails({
       {forecastMove && (
         <>
           <div className="battle-move-ap">
-            <strong>
-              {forecastMove.actionPointCost}
-              <small>ОД</small>
-            </strong>
             <span>цена пути</span>
-            {remainingAP !== undefined && (
-              <>
-                <strong>
-                  {remainingAP}
-                  <small>ОД</small>
-                </strong>
-                <span>останется</span>
-              </>
-            )}
+            <strong>
+              {forecastMove.actionPointCost} ОД · {forecastMove.staminaCost} сил
+            </strong>
           </div>
           {view.activation?.actionPoints?.maximum !== undefined && (
             <div
@@ -168,7 +165,9 @@ function MoveDetails({
               : forecastMove.path.length < 5
                 ? 'клетки пути'
                 : 'клеток пути'}
+            {remainingAP !== undefined && <span>останется {remainingAP} ОД</span>}
           </p>
+          <TerrainRouteDetails view={view} forecastMove={forecastMove} activeActor={activeActor} />
           {(forecastMove.reactions?.length ?? 0) > 0 && (
             <div className="battle-danger-warning">
               <strong>Свободные удары при отходе</strong>
@@ -197,6 +196,41 @@ function MoveDetails({
         </>
       )}
     </>
+  );
+}
+
+function TerrainRouteDetails({
+  view,
+  forecastMove,
+  activeActor,
+}: Pick<Props, 'view' | 'forecastMove' | 'activeActor'>) {
+  if (!forecastMove || !activeActor) return null;
+
+  const tileAt = (hex: CombatLabHex) =>
+    view.map.tiles?.find((tile) => tile.q === hex.q && tile.r === hex.r);
+  const start = activeActor.position;
+  const startTile = tileAt(start);
+  let previousHeight = startTile?.height ?? 0;
+  let climbs = 0;
+  let mudCrossings = 0;
+
+  for (const [index, hex] of forecastMove.path.entries()) {
+    if (index === 0 && hex.q === start.q && hex.r === start.r) continue;
+    const tile = tileAt(hex);
+    const height = tile?.height ?? 0;
+    if (height > previousHeight) climbs += 1;
+    if (tile?.terrain === 'mud') mudCrossings += 1;
+    previousHeight = height;
+  }
+
+  const destinationHeight = tileAt(forecastMove.to)?.height ?? 0;
+  if (!climbs && !mudCrossings && !destinationHeight && !startTile?.height) return null;
+  return (
+    <p className="battle-path-terrain">
+      Высота {destinationHeight}
+      {climbs > 0 && ` · подъёмы ×${climbs}`}
+      {mudCrossings > 0 && ` · грязь ×${mudCrossings}`}
+    </p>
   );
 }
 
@@ -235,20 +269,5 @@ function SkillForecast({ view, forecastSkill }: Pick<Props, 'view' | 'forecastSk
         </aside>
       )}
     </>
-  );
-}
-
-function ActionCost({
-  forecastMove,
-  forecastAttack,
-}: Pick<Props, 'forecastMove' | 'forecastAttack'>) {
-  return (
-    <footer>
-      <span>{forecastAttack ? 'Атака' : 'Путь'}</span>
-      <b>
-        {forecastMove?.actionPointCost ?? forecastAttack?.actionPointCost} ОД ·{' '}
-        {forecastMove?.staminaCost ?? forecastAttack?.staminaCost} сил
-      </b>
-    </footer>
   );
 }

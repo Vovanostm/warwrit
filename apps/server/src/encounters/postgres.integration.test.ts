@@ -207,7 +207,9 @@ function makeFirstHuntJoinActor(
   const companyId = createId();
   const partyId = createId();
   const sessionToken = createId();
-  const base = createCompanyCombatAggregateFixture().state;
+  // The aggregate stress fixture gives leaders 10,000 HP. With the battle
+  // health cap even an untouched winner would earn a near-death nickname.
+  const base = createCompanyCombatAggregateFixture(false, combat.PHYSICAL_RULES.baseHealth).state;
   const lifecycle = base.economy.lifecycle;
   const basePartyId = lifecycle.parties[0]?.partyId;
   if (basePartyId === undefined) throw new Error('FIRST HUNT join fixture party is missing');
@@ -1315,7 +1317,9 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
       const scenario = await seedFirstHuntJoinScenario(
         database,
         false,
-        'first-hunt-terminal-lifecycle-equality',
+        // This deterministic field and seed leave the helper free of wounds
+        // and nickname proposals, so release must work without a revision bump.
+        'first-hunt-terminal-lifecycle-equality-6',
         true,
         true,
         undefined,
@@ -4746,7 +4750,7 @@ it.skipIf(connectionString === undefined).each([
   { huntName: 'Wolf Trail', huntInstanceId: 'ci.m1.wolf-trail.01', qaOffsetMs: 2160000 },
   { huntName: 'Savva', huntInstanceId: 'ci.m1.not-one-pack.01', qaOffsetMs: 0 },
 ])(
-  'freezes bridge v6 through real JOIN, move, bow shot, and terminal proof for $huntName (QA offset $qaOffsetMs)',
+  'records admitted hunts and round-trips the V6 profile map through real JOIN and terminal proof for $huntName (QA offset $qaOffsetMs)',
   async ({ huntInstanceId, qaOffsetMs }) => {
     const database = databases[0]!;
     const huntProfile = combat.HUNT_PROFILES.find(
@@ -4776,6 +4780,16 @@ it.skipIf(connectionString === undefined).each([
         .set({ qa_offset_ms: String(qaOffsetMs) })
         .where('world_id', '=', worldId)
         .execute();
+      const anonymous = await app.inject({ method: 'GET', url: '/company/field-guide' });
+      expect(anonymous.statusCode).toBe(401);
+      const emptyGuide = await app.inject({
+        method: 'GET',
+        url: '/company/field-guide',
+        headers: helper.headers,
+      });
+      expect(emptyGuide.statusCode, emptyGuide.body).toBe(200);
+      expect(emptyGuide.headers['cache-control']).toBe('private, no-store');
+      expect(emptyGuide.json()).toEqual({ companyId: helper.companyId, entries: [] });
       for (const actor of [owner, helper]) {
         const read = await app.inject({
           method: 'GET',
@@ -4813,6 +4827,9 @@ it.skipIf(connectionString === undefined).each([
       expect(saved.schema_version).toBe(3);
       expect(savedSetup.schemaVersion).toBe(3);
       expect(savedSetup.rulesetId).toBe(combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID);
+      expect(savedSetup.map).toEqual(huntProfile.combatMap);
+      expect(savedBinding.setup.map).toEqual(huntProfile.combatMap);
+      expect((saved.state as combat.BattleState).map).toEqual(huntProfile.combatMap);
       expect(savedSetup.parties.filter((party) => party.kind === 'player')).toHaveLength(2);
       expect(savedSetup.parties.filter((party) => party.kind === 'npc')).toHaveLength(1);
       for (const actor of [owner, helper]) {
@@ -4826,6 +4843,18 @@ it.skipIf(connectionString === undefined).each([
       expect((saved.state as combat.BattleState).rulesetId).toBe(savedSetup.rulesetId);
       expect(savedBinding.setup.rulesetId).toBe(savedSetup.rulesetId);
       for (const actor of [owner, helper]) {
+        const guide = await app.inject({
+          method: 'GET',
+          url: '/company/field-guide',
+          headers: actor.headers,
+        });
+        expect(guide.statusCode, guide.body).toBe(200);
+        expect(guide.json()).toEqual({
+          companyId: actor.companyId,
+          entries: [{ speciesId: 'wolf', encounterCount: 1 }],
+        });
+      }
+      for (const actor of [owner, helper]) {
         const root = await database
           .transaction()
           .execute((tx) => loadCompanyAggregate(tx, worldId, actor.companyId));
@@ -4837,6 +4866,7 @@ it.skipIf(connectionString === undefined).each([
           ),
         ).toBe(true);
         const access = await readEncounterAccess(database, actor.accountId, encounterId);
+        expect(access?.projection.map).toEqual(huntProfile.combatMap);
         expect(access?.projection.sides).toEqual(savedSetup.sides);
         expect(access?.projection.parties).toEqual(
           savedSetup.parties.map(({ id, sideId, kind }) => ({ id, sideId, kind })),
@@ -5058,6 +5088,9 @@ it.skipIf(connectionString === undefined).each([
       expect((terminal.binding as combat.FrozenEncounterBinding).setup.rulesetId).toBe(
         combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID,
       );
+      expect((terminal.binding as combat.FrozenEncounterBinding).setup.map).toEqual(
+        huntProfile.combatMap,
+      );
       const terminalRows = async () => ({
         proofs: await database
           .selectFrom('world_proof_claims')
@@ -5105,6 +5138,18 @@ it.skipIf(connectionString === undefined).each([
         shotReceipt,
       );
       expect(await terminalRows()).toEqual(settled);
+      for (const actor of [owner, helper]) {
+        const guide = await app.inject({
+          method: 'GET',
+          url: '/company/field-guide',
+          headers: actor.headers,
+        });
+        expect(guide.statusCode, guide.body).toBe(200);
+        expect(guide.json()).toEqual({
+          companyId: actor.companyId,
+          entries: [{ speciesId: 'wolf', encounterCount: 1 }],
+        });
+      }
 
       const reportedSkills = [];
       for (const actor of [owner, helper]) {
@@ -6079,7 +6124,10 @@ it.skipIf(connectionString === undefined)(
         await reopened.destroy();
       }
     } finally {
+      await app.close();
+      apps.splice(apps.indexOf(app), 1);
       restoreClock();
+      await cleanupFirstHuntJoinScenario(database, worldId, [owner, helper]);
     }
   },
   60_000,
@@ -6090,10 +6138,12 @@ it.skipIf(connectionString === undefined)(
   async () => {
     const database = databases[0]!;
     let identityIndex = 2000;
+    // On the raised wolf trail this seed kills the injured leader and
+    // leaves a living successor. Keep the world separate from retreat tests.
     const scenario = await seedFirstHuntJoinScenario(
       database,
       false,
-      'world.test.wolf-retreat-57',
+      'world.test.wolf-leadership-3',
       true,
       false,
       undefined,

@@ -33,6 +33,7 @@ import { departureKey, TravelPanel } from './TravelPanel.js';
 import { WorldMap, type PartyMarker } from './WorldMap.js';
 import { WorldMapCanvas } from './WorldMapCanvas.js';
 import { BUILDINGS, placeBuildings, type BuildingType } from './place-buildings.js';
+import { creatureArt } from '../combat-lab/creature-art.js';
 import type {
   ContractPlaceFact,
   ContractTerrainTargetMarker,
@@ -665,11 +666,13 @@ export function GameShell(props: {
                       )}
                     </div>
                   )}
-                  {reading.dto.observerSiteId === currentSite.siteId && (
-                    <>
+                  {!surroundings.stale &&
+                    canVisit &&
+                    reading.dto.observerSiteId === currentSite.siteId && (
                       <ObservedHostiles observed={reading.dto.observedHostiles ?? []} />
-                      <ObservedCompanies observed={reading.dto.observedCompanies} />
-                    </>
+                    )}
+                  {reading.dto.observerSiteId === currentSite.siteId && (
+                    <ObservedCompanies observed={reading.dto.observedCompanies} />
                   )}
                 </>
               ) : (
@@ -889,18 +892,35 @@ function hostileLabel(entityId: string, weaponItemId: string): string {
   return `Налётчик · ${itemLabel(weaponItemId).toLowerCase()}`;
 }
 
+function hostileIllustration(entityId: string) {
+  if (
+    /^world\.wolf\.(?:bereznyak\.(?:leader\.01|02|03)|krivonos\.(?:leader\.01|02|03)|tikhaya-gat\.(?:leader\.01|0[2-6]))$/.test(
+      entityId,
+    )
+  )
+    return { id: 'B001', url: creatureArt.B001.url };
+  if (entityId === 'world.beast.old-mill.01') return { id: 'B053', url: creatureArt.B053.url };
+  return undefined;
+}
+
 function ObservedHostiles(props: { readonly observed: WorldSurroundingsDto['observedHostiles'] }) {
   if (props.observed.length === 0) return null;
   return (
     <>
       <h3 className="panel-subtitle panel-subtitle-danger">Враги на месте</h3>
       <ul className="supplies hostiles">
-        {props.observed.map((entry) => (
-          <li key={entry.entityId}>
-            <span>{hostileLabel(entry.entityId, entry.weaponItemId)}</span>
-            <span>{entry.wounded ? 'ранен' : 'цел'}</span>
-          </li>
-        ))}
+        {props.observed.map((entry) => {
+          const art = hostileIllustration(entry.entityId);
+          return (
+            <li key={entry.entityId}>
+              {art && (
+                <img className="observed-hostile-art" data-art={art.id} src={art.url} alt="" />
+              )}
+              <span>{hostileLabel(entry.entityId, entry.weaponItemId)}</span>
+              <span>{entry.wounded ? 'ранен' : 'цел'}</span>
+            </li>
+          );
+        })}
       </ul>
     </>
   );

@@ -310,7 +310,7 @@ function ActionPointReading({ points }: { points: { current: number; maximum?: n
       )}
       <b>
         ОД {points.current}
-        {points.maximum === undefined ? ' · максимум неизвестен' : `/${points.maximum}`}
+        {points.maximum !== undefined && `/${points.maximum}`}
       </b>
     </div>
   );

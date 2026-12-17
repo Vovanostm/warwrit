@@ -540,6 +540,19 @@
   color: var(--gold);
 }
 
+.supplies.hostiles li {
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.observed-hostile-art {
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+  background: radial-gradient(ellipse, #484239 0%, #272824 72%);
+}
+
 .game-battle {
   padding: 0.8rem 1.4rem 0;
 }

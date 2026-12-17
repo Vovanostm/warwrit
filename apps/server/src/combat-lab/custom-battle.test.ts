@@ -174,6 +174,76 @@ it('adds the grey-coated mercenary as a raider with lab skills for both loadouts
   expect(explicitEmptyRanks.originalSetup().units[0]?.skillRanks).toEqual({});
 });
 
+it('offers the two new human presets and the moose and lynx with existing melee rules', () => {
+  const catalog = combatLabCatalog();
+  expect(catalog.profiles.filter(({ kind }) => kind === 'creature').map(({ id }) => id)).toEqual([
+    'B001',
+    'B002',
+    'B003',
+    'B004',
+    'B007',
+    'B017',
+    'B019',
+    'B023',
+    'B025',
+    'B030',
+    'B037',
+    'B053',
+  ]);
+  expect(catalog.profiles.find(({ id }) => id === 'W16')).toMatchObject({
+    name: 'Василиса',
+    weaponId: 'spear',
+    defaultSkillRanks: { 'reach-thrust': 1 },
+  });
+  expect(catalog.profiles.find(({ id }) => id === 'W17')).toMatchObject({
+    name: 'Мирон',
+    weaponId: 'sword-shield',
+    defaultSkillRanks: { 'shield-brace': 1 },
+  });
+  expect(catalog.profiles.find(({ id }) => id === 'B004')).toMatchObject({
+    name: 'Лось',
+    kind: 'creature',
+    weaponId: 'great-weapon',
+  });
+  expect(catalog.profiles.find(({ id }) => id === 'B007')).toMatchObject({
+    name: 'Рысь',
+    kind: 'creature',
+    weaponId: 'raider',
+  });
+
+  const heightPreset = catalog.presets?.find(({ id }) => id === 'varied-height')?.battle;
+  expect(heightPreset?.map.tiles.map(({ height }) => height)).toContain(2);
+  expect(heightPreset?.units.map(({ profileId }) => profileId)).toEqual([
+    'W16',
+    'W17',
+    'W05F',
+    'B004',
+    'B007',
+    'B001',
+  ]);
+  const fixture = createCustomBattleFixture('height-catalogue', heightPreset!);
+  expect(
+    fixture
+      .originalSetup()
+      .units.filter((unit) => unit.sideId === 'opponent')
+      .map((unit) => unit.moralePolicy),
+  ).toEqual(['beast', 'beast', 'beast']);
+  const { state } = fixture.start();
+  expect(combat.prototypeLineOfSight(state, { q: 5, r: 4 }, { q: 9, r: 4 })).toBe(false);
+  expect(combat.prototypeLineOfSight(state, { q: 5, r: 9 }, { q: 9, r: 9 })).toBe(true);
+  expect(state.map.tiles).toEqual(
+    heightPreset?.map.tiles.map(({ q, r, height, terrain }) => ({ q, r, height, terrain })),
+  );
+  expect(fixture.originalSetup().units.map(({ id, weaponId }) => [id, weaponId])).toContainEqual([
+    'moose',
+    'great-weapon',
+  ]);
+  expect(fixture.originalSetup().units.map(({ id, weaponId }) => [id, weaponId])).toContainEqual([
+    'lynx',
+    'raider',
+  ]);
+});
+
 it.each([
   ['W01F', 'W01'],
   ['W01S', 'W01'],

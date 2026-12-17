@@ -15,6 +15,8 @@ export const loadoutFighters = {
   W05F: { name: 'Лучница в капюшоне', weapon: 'bow' },
   W08: { name: 'Арбалетчица с косой', weapon: 'bow' },
   W13: { name: 'Наёмница в зелёном кафтане', weapon: 'sword-shield' },
+  W16: { name: 'Василиса', weapon: 'spear' },
+  W17: { name: 'Мирон', weapon: 'sword-shield' },
   W15: { name: 'Наёмник в сером кафтане', weapon: 'raider' },
 } as const satisfies Readonly<Record<string, { name: string; weapon: Weapon }>>;
 export const fixedFighters = {
@@ -91,6 +93,8 @@ export function actionLoadoutArt(
   technique?: AttackTechnique,
 ): StaticSpriteArt | undefined {
   const prefix = actionPrefix(skin, weapon);
+  if (pose === 'low-strike')
+    return art[`${prefix}low-strike`] ?? actionLoadoutArt(skin, weapon, 'strike', technique);
   const techniqueDrawing = technique && art[`${prefix}${technique}-${pose}`];
   if (techniqueDrawing) return techniqueDrawing;
   const drawing = art[`${prefix}${pose}`];

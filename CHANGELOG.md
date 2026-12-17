@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Added two paid recruits,
+  a company field guide, a 12-creature editor and five distinct hunt maps
+  for [battle choices](docs/work-packages/BATTLE-FIELD-GUIDE.md). Updated
+  `apps/{web,server}`, `packages/{protocol,game-core}` and `assets/art/combat`.
+  Verified 393 focused tests, 36 PostgreSQL cases, 427 frames and a Chrome
+  Playground replay. Continuous campaign and network loss NOT_RUN.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Redrew W03 and W06
   for [battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#fighter-consistency--2026-12-17).
   Aligned portraits and standing pivots in `apps/web/src/combat-lab`.

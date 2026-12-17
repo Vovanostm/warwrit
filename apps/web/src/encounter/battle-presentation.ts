@@ -244,6 +244,7 @@ function presentationUnit(
     ...(unit.incapacitated !== undefined ? { incapacitated: unit.incapacitated } : {}),
     visualKind: visualKind(unit, controlledIds),
     ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),
+    ...(unit.id === 'world.beast.old-mill.01' && { profileId: 'B053' }),
     ...(unit.id === 'world.raider.old-mill.front.01' &&
       unit.weaponId !== undefined &&
       readyLoadoutArt('W15', unit.weaponId) && { fighterSkin: 'W15' as const }),

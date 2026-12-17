@@ -23,6 +23,8 @@ const heads = {
   W13: [135, 4, 39, 70],
   W14: [138, 4, 38, 74],
   W15: [96, 4, 25, 57],
+  W16: [119, 4, 37, 67],
+  W17: [152, 4, 32, 66],
 } satisfies Record<FighterSkin, [number, number, number, number]>;
 
 export function hasFighterPortrait(id: string): id is FighterSkin {

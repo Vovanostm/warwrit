@@ -536,6 +536,7 @@ export async function mountSpriteBattleScene(
       focusUnit(id);
     },
     CAMERA_ELEVATION,
+    fighterScale,
   );
   const heightLabels: Mesh[] = [];
   initialTiles
@@ -741,7 +742,8 @@ export async function mountSpriteBattleScene(
       actionLoadoutArt(skin, stance.weapon, pose.drawing, pose.technique);
     const dedicated = requested !== ordinary ? readyAction(requested) : undefined;
     const ordinaryReady = readyAction(ordinary);
-    const techniquePhase = pose?.technique && pose.drawing !== 'recover';
+    const techniquePhase =
+      pose?.technique && pose.drawing !== 'recover' && pose.drawing !== 'low-strike';
     const fallback =
       pose?.fallback && !dedicated && (techniquePhase || !ordinaryReady)
         ? pose.fallback

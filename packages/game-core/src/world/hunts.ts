@@ -1,5 +1,6 @@
-import type { Hex, UnitAttributes } from '../combat/types.js';
+import type { CombatMap, Hex, UnitAttributes } from '../combat/types.js';
 import { createHexagon } from '../combat/hex.js';
+import { HUNT_BATTLEFIELD_MAPS_V1 } from './hunt-terrain.js';
 import {
   WHOSE_WOLVES_INSTANCE_ID,
   WHOSE_WOLVES_ISSUER_ID,
@@ -7,7 +8,6 @@ import {
 } from '../contracts/whose-wolves.js';
 import {
   FIRST_HUNT_ALLIED_SLOTS,
-  FIRST_HUNT_COMBAT_MAP,
   FIRST_HUNT_ENCOUNTER_LOCATION,
   FIRST_HUNT_GENESIS_WALLET_Q,
   FIRST_HUNT_HOSTILE_GENESIS,
@@ -39,7 +39,7 @@ export interface HuntProfile {
   readonly rewardQ: string;
   readonly proofId: string;
   readonly proofDefinitionId: string;
-  readonly combatMap: { readonly hexes: readonly Hex[]; readonly blocked: readonly Hex[] };
+  readonly combatMap: CombatMap;
   readonly alliedSlots: readonly Hex[];
   /** Subsequent attempts intercept survivors inside the field, away from their exits. */
   readonly repeatHostileSlots?: readonly Hex[];
@@ -101,7 +101,7 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     rewardQ: FIRST_HUNT_REWARD_Q,
     proofId: FIRST_HUNT_PROOF_ID,
     proofDefinitionId: FIRST_HUNT_PROOF_DEFINITION_ID,
-    combatMap: FIRST_HUNT_COMBAT_MAP,
+    combatMap: HUNT_BATTLEFIELD_MAPS_V1.raiderStandard,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
     retreatHexes: FIRST_HUNT_RETREAT_HEXES,
     hostiles: FIRST_HUNT_HOSTILE_GENESIS,
@@ -119,7 +119,7 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     rewardQ: '80000000',
     proofId: 'proof.wolf-trail.pack-leader.01',
     proofDefinitionId: 'wolf-pelt-trophy',
-    combatMap: { hexes: openField, blocked: [{ q: 1, r: 1 }] },
+    combatMap: HUNT_BATTLEFIELD_MAPS_V1.wolfTrail,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
     retreatHexes: openRetreat,
     repeatHostileSlots: [
@@ -146,7 +146,7 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     rewardQ: '60000000',
     proofId: 'proof.not-one-pack.pack-leader.01',
     proofDefinitionId: 'wolf-pelt-trophy',
-    combatMap: { hexes: openField, blocked: [{ q: 1, r: 1 }] },
+    combatMap: HUNT_BATTLEFIELD_MAPS_V1.notOnePack,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
     retreatHexes: openRetreat,
     hostiles: [
@@ -168,7 +168,7 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     rewardQ: WHOSE_WOLVES_REWARD_Q,
     proofId: 'proof.whose-wolves.pack.01',
     proofDefinitionId: 'wolf-pelt-trophy',
-    combatMap: { hexes: openField, blocked: [{ q: 1, r: 1 }] },
+    combatMap: HUNT_BATTLEFIELD_MAPS_V1.whoseWolves,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
     repeatHostileSlots: [
       { q: 0, r: 0 },
@@ -198,7 +198,7 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     rewardQ: '90000000',
     proofId: 'proof.mill-beast.claw.01',
     proofDefinitionId: 'beast-claw-trophy',
-    combatMap: FIRST_HUNT_COMBAT_MAP,
+    combatMap: HUNT_BATTLEFIELD_MAPS_V1.millBeast,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
     retreatHexes: FIRST_HUNT_RETREAT_HEXES,
     hostiles: [

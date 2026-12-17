@@ -35,7 +35,10 @@ export function spriteMirror(art: StaticSpriteArt, face?: Facing): Facing {
 export function spriteScale(art: StaticSpriteArt): number {
   if (art.id.startsWith('W')) return (1.4 * 0.82) / art.bodyHeight;
   const id = art.id.split('-', 1)[0]!;
-  const body = ({ B001: 0.73, B053: 1.62, B002: 1.62 } as Record<string, number>)[id] ?? 1.23;
+  const body =
+    ({ B001: 0.73, B004: 1.85, B007: 0.68, B053: 1.62, B002: 1.62 } as Record<string, number>)[
+      id
+    ] ?? 1.23;
   return (body * 0.82) / art.bodyHeight;
 }
 
@@ -64,6 +67,8 @@ export function spriteGeometry(art: StaticSpriteArt, scale = 1) {
 
 const art = {
   ...inkRoster,
+  W16: readyLoadoutArt('W16', 'spear')!,
+  W17: readyLoadoutArt('W17', 'sword-shield')!,
   W13: readyLoadoutArt('W13', 'sword-shield')!,
   W14: readyLoadoutArt('W14', 'raider')!,
   W15: readyLoadoutArt('W15', 'raider')!,
@@ -143,6 +148,8 @@ const creatureNames: ReadonlyArray<readonly [RegExp, SpriteId]> = [
   [/wolf|волк/i, 'B001'],
   [/bear|медвед/i, 'B002'],
   [/boar|вепр/i, 'B003'],
+  [/moose|лось/i, 'B004'],
+  [/lynx|рысь/i, 'B007'],
   [/grave.?beast|могильн.*звер/i, 'B017'],
   [/grave.?warden|могильн.*сторож/i, 'B019'],
   [/hanging|висельн/i, 'B023'],
@@ -167,6 +174,8 @@ const UNKNOWN_COMBATANT: StaticSpriteArt = {
 export function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
   if (unit.visualKind === 'unknown' || unit.visualKind === 'creature') return undefined;
   if (unit.fighterSkin) return unit.fighterSkin;
+  if (unit.profileId === 'W16') return unit.sex !== 'male' ? 'W16' : undefined;
+  if (unit.profileId === 'W17') return unit.sex !== 'female' ? 'W17' : undefined;
   if (unit.profileId === 'W13') return 'W13';
   if (unit.profileId === 'W15') return unit.sex !== 'female' ? 'W15' : undefined;
   if (unit.profileId === 'W14' && (!unit.weaponId || unit.weaponId === 'raider')) return 'W14';

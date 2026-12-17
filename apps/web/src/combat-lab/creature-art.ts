@@ -1,5 +1,20 @@
 import type { StaticSpriteArt } from './sprite-art.js';
 
+import geometry from '../../../../assets/art/combat/fighter-loadouts/geometry.json';
+
+function naturalStance(id: 'B004' | 'B007') {
+  const frame = geometry[`${id}-natural-ready`];
+  return {
+    ...frame,
+    facing: 'RIGHT' as const,
+    visibleBounds: frame.visibleBounds as [number, number, number, number],
+    url: new URL(
+      `../../../../assets/art/combat/fighter-loadouts/frames/${id}-natural-ready.webp`,
+      import.meta.url,
+    ).href,
+  };
+}
+
 // Alpha bounds at >=25% opacity provide a provisional body height and foot baseline.
 export const creatureArt = {
   B001: {
@@ -38,6 +53,8 @@ export const creatureArt = {
     footY: 1164,
     visibleBounds: [53, 133, 1164, 1037],
   },
+  B004: naturalStance('B004'),
+  B007: naturalStance('B007'),
   B017: {
     facing: 'RIGHT',
     url: new URL(

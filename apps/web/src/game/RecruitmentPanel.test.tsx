@@ -24,16 +24,17 @@ it('keeps an exact Hire retry after remount when the committed offer has disappe
     {
       offerId: 'offer-one',
       offerRevision: '1',
-      characterId: 'ratko',
-      name: 'Ратко',
-      skills: [{ skillId: 'medicine', level: 5 }],
-      aptitudes: [{ skillId: 'medicine', valueBps: 10000 }],
+      characterId: 'vasilisa',
+      name: 'Василиса',
+      appearance: 'W16',
+      skills: [{ skillId: 'polearms', level: 5 }],
+      aptitudes: [{ skillId: 'polearms', valueBps: 10000 }],
       health: { current: 100, maximum: 100 },
       stamina: { current: 100, maximum: 100 },
       conditions: [],
       signingQ: '50000000',
       dailyWageMilli: '10000',
-      physician: true,
+      physician: false,
     },
   ];
   const postedBodies: string[] = [];
@@ -68,6 +69,7 @@ it('keeps an exact Hire retry after remount when the committed offer has disappe
     (button) => button.textContent?.trim() === 'Нанять →',
   );
   expect(hire).toBeDefined();
+  expect(container.querySelector('[data-art="W16"]')).not.toBeNull();
   await act(async () => hire?.click());
   expect(postedBodies).toHaveLength(1);
   await act(async () => root?.unmount());

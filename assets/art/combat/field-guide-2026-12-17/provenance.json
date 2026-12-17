@@ -1,0 +1,128 @@
+{
+  "date": "2026-12-17",
+  "tool": "image_gen.imagegen",
+  "purpose": "Original Warwrit combat sprites for two recruit identities and two editor creatures.",
+  "base": "1e4d04d18b970d697d22579284baa015489d274b",
+  "guides": "Warwrit W13 WebP frames centred by Chrome in 512 px cells at 440 × 434 px object-fit contain. Kits use the six ready stances. Spear and shield use windup, strike, recover, stride-a, stride-b and guard. W03 supplies style for the new human sheets. Motion and reaction sheets reference the new identities.",
+  "packing": "scripts/art/prepare-fighter-sprites.py with fighter-loadouts/sheets.json. Review absolute per-row cuts before packing. Shifted strike boundaries for moose and low-strikes to preserve antlers, weapon tips and the rear boot. Anchor at ground contact and keep a standing-equivalent scale for crouch and fall.",
+  "requests": [
+    {
+      "request": "assets/art/combat/field-guide-2026-12-17/w16.json",
+      "original": "exec-2f3008ce-202e-47f2-9c1a-4180cd6cef2d.png",
+      "source": "assets/art/combat/fighter-loadouts/sources/w16-field-2026-12-17.png",
+      "sha256": "78195133a824cff858440384c32220c8ffd1521033f79cfa3e5c8827cde5ce16",
+      "references": [
+        {
+          "path": "assets/art/combat/field-guide-2026-12-17/kits-guide.png",
+          "sha256": "2b603263640f6e8219a76b58a0ca57b1ef4a76ead61b926737327468d059ad0e"
+        },
+        {
+          "path": "assets/art/combat/fighter-loadouts/sources/w03-ready-2026-12-17.png",
+          "sha256": "85a8e9933feb0bd5f58cc5ba54ecb747e68b2d660c69ae42b66e20e1c7ebf1bf"
+        }
+      ]
+    },
+    {
+      "request": "assets/art/combat/field-guide-2026-12-17/w17.json",
+      "original": "exec-885c724b-9f86-4b3e-b571-e18c59b8f9bb.png",
+      "source": "assets/art/combat/fighter-loadouts/sources/w17-field-2026-12-17.png",
+      "sha256": "287fed61b44c08eb4bfb0460a58f6c9832a9427cc5fb1857e34d2eda6ec03ef1",
+      "references": [
+        {
+          "path": "assets/art/combat/field-guide-2026-12-17/kits-guide.png",
+          "sha256": "2b603263640f6e8219a76b58a0ca57b1ef4a76ead61b926737327468d059ad0e"
+        },
+        {
+          "path": "assets/art/combat/fighter-loadouts/sources/w03-ready-2026-12-17.png",
+          "sha256": "85a8e9933feb0bd5f58cc5ba54ecb747e68b2d660c69ae42b66e20e1c7ebf1bf"
+        }
+      ]
+    },
+    {
+      "request": "assets/art/combat/field-guide-2026-12-17/b004.json",
+      "original": "exec-66d5f565-0df8-4258-b93c-e4359ca2f127.png",
+      "source": "assets/art/combat/fighter-loadouts/sources/b004-field-2026-12-17.png",
+      "sha256": "710c9a5e40b884a1fbffe98a8368de49ac8a76421bce616a8921d3cd7880dd40",
+      "references": []
+    },
+    {
+      "request": "assets/art/combat/field-guide-2026-12-17/b007.json",
+      "original": "exec-ca9deb3c-e8b1-41f6-9719-4772b80dcb1f.png",
+      "source": "assets/art/combat/fighter-loadouts/sources/b007-field-2026-12-17.png",
+      "sha256": "f91bc79bb350f7efc521d1ff0e9ba61cb8348895b343004a7078372db0060fa4",
+      "references": []
+    },
+    {
+      "request": "assets/art/combat/field-guide-2026-12-17/w16-motion.json",
+      "original": "exec-3e7046d2-5d95-4b61-a988-8237e4a583f5.png",
+      "source": "assets/art/combat/fighter-loadouts/sources/w16-motion-field-2026-12-17.png",
+      "sha256": "60de5ffcb4448c20608331c1335ea0d081ac9eefef7dc5219c4596c13c088e70",
+      "references": [
+        {
+          "path": "assets/art/combat/field-guide-2026-12-17/spear-guide.png",
+          "sha256": "6a43908bdc9ef14b47622708e0120fdbebc88dc9a1eb005606332c533b116f61"
+        },
+        {
+          "path": "assets/art/combat/fighter-loadouts/sources/w16-field-2026-12-17.png",
+          "sha256": "78195133a824cff858440384c32220c8ffd1521033f79cfa3e5c8827cde5ce16"
+        }
+      ]
+    },
+    {
+      "request": "assets/art/combat/field-guide-2026-12-17/w17-motion.json",
+      "original": "exec-a5527ba4-a869-409f-be14-7891f47c92c7.png",
+      "source": "assets/art/combat/fighter-loadouts/sources/w17-motion-field-2026-12-17.png",
+      "sha256": "bbc9f153676423fbe791cafa138b394256baa02ae01d875bc2815407373ab59c",
+      "references": [
+        {
+          "path": "assets/art/combat/field-guide-2026-12-17/shield-guide.png",
+          "sha256": "b2933a611b775dc8b4dada01bad33fee61ba72dd35c3bad85122b3f8f4b88180"
+        },
+        {
+          "path": "assets/art/combat/fighter-loadouts/sources/w17-field-2026-12-17.png",
+          "sha256": "287fed61b44c08eb4bfb0460a58f6c9832a9427cc5fb1857e34d2eda6ec03ef1"
+        }
+      ]
+    },
+    {
+      "request": "assets/art/combat/field-guide-2026-12-17/reactions.json",
+      "original": "exec-c3f17137-eaf4-4e4e-865b-0655747c2e0d.png",
+      "source": "assets/art/combat/fighter-loadouts/sources/reactions-field-2026-12-17.png",
+      "sha256": "c06c9195a1dfa8ca0483fd1bd0975993796d458f54c09507d3c754180e69f5ff",
+      "references": [
+        {
+          "path": "assets/art/combat/fighter-loadouts/sources/w16-motion-field-2026-12-17.png",
+          "sha256": "60de5ffcb4448c20608331c1335ea0d081ac9eefef7dc5219c4596c13c088e70"
+        },
+        {
+          "path": "assets/art/combat/fighter-loadouts/sources/w17-motion-field-2026-12-17.png",
+          "sha256": "bbc9f153676423fbe791cafa138b394256baa02ae01d875bc2815407373ab59c"
+        },
+        {
+          "path": "assets/art/combat/fighter-loadouts/sources/b004-field-2026-12-17.png",
+          "sha256": "710c9a5e40b884a1fbffe98a8368de49ac8a76421bce616a8921d3cd7880dd40"
+        },
+        {
+          "path": "assets/art/combat/fighter-loadouts/sources/b007-field-2026-12-17.png",
+          "sha256": "f91bc79bb350f7efc521d1ff0e9ba61cb8348895b343004a7078372db0060fa4"
+        }
+      ]
+    },
+    {
+      "request": "assets/art/combat/field-guide-2026-12-17/low-strikes.json",
+      "original": "exec-625c8db0-8972-4bbd-940b-526801ce70d7.png",
+      "source": "assets/art/combat/fighter-loadouts/sources/low-strikes-field-2026-12-17.png",
+      "sha256": "6b1d0a02fdee4bf5df9f72574c1a013ee37152653a5acd5edead0c973044208e",
+      "references": [
+        {
+          "path": "assets/art/combat/fighter-loadouts/sources/w16-motion-field-2026-12-17.png",
+          "sha256": "60de5ffcb4448c20608331c1335ea0d081ac9eefef7dc5219c4596c13c088e70"
+        },
+        {
+          "path": "assets/art/combat/fighter-loadouts/sources/w17-motion-field-2026-12-17.png",
+          "sha256": "bbc9f153676423fbe791cafa138b394256baa02ae01d875bc2815407373ab59c"
+        }
+      ]
+    }
+  ]
+}

@@ -495,41 +495,31 @@
 .battle-target-forecast footer b {
   color: #dfcca0;
 }
-.battle-move-ap {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-auto-flow: column;
-  grid-template-rows: auto auto;
-  gap: 5px;
-  text-align: center;
-  padding: 8px 0 14px;
-}
-.battle-move-ap strong {
-  color: #dfcca0;
-  font-size: 30px;
-}
-.battle-move-ap strong small {
-  margin-left: 5px;
-  font-size: 12px;
-}
-.battle-move-ap > span {
-  color: #bcd2c1;
-  font-size: 10px;
-}
+.battle-move-ap,
 .battle-path {
   display: flex;
+  justify-content: space-between;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: 5px;
-  padding: 8px;
-  background: #4b625522;
-  border: 1px solid #5d797077;
-  border-radius: 4px;
-  font-size: 10px;
+  gap: 2px 6px;
 }
-.battle-path i {
-  margin-right: 5px;
-  color: #94aea1;
-  font-style: normal;
+.battle-move-ap {
+  padding-bottom: 3px;
+  border-bottom: 1px solid #5b432f66;
+}
+.battle-move-ap strong {
+  font:
+    bold 16px Georgia,
+    serif;
+}
+.battle-move-ap > span::first-letter {
+  text-transform: uppercase;
+}
+.battle-move-forecast p {
+  margin: 3px 0;
+}
+.battle-path-terrain {
+  font-weight: 600;
 }
 .battle-danger-warning {
   color: #f0b99a;
@@ -651,12 +641,12 @@
 }
 .battle-move-pips {
   display: flex;
-  gap: 7px;
-  margin: 0 0 12px;
+  gap: 5px;
+  margin: 4px 0;
 }
 .battle-move-pips i {
   flex: 1;
-  height: 12px;
+  height: 5px;
   border: 1px solid #778276;
   border-radius: 3px;
   background: #273b3c;

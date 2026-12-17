@@ -180,6 +180,7 @@ export function phaseName(pose: DrawnPose, skin: FighterSkin) {
   return {
     windup: 'подготовка удара',
     strike: 'удар',
+    'low-strike': 'удар по низкой цели',
     recover: 'возврат в стойку',
     draw: 'натяжение тетивы',
     release: 'выстрел',

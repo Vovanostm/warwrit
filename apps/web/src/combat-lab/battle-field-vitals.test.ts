@@ -21,9 +21,13 @@ class Element {
   remove() {}
 }
 
-it.each([undefined, Math.PI / 6])(
-  'keeps painted vitals 56x16 with a four-pixel gap and the 30px switch (%s)',
-  (elevation) => {
+it.each([
+  [undefined, 1],
+  [Math.PI / 6, 1],
+  [Math.PI / 6, 1.6],
+] as const)(
+  'keeps painted vitals 56x16 with a four-pixel gap and the 30px switch (%s, scale %s)',
+  (elevation, fighterScale) => {
     const pitch = elevation ?? (50 * Math.PI) / 180;
     const engine = new NullEngine({
       renderWidth: 800,
@@ -71,13 +75,13 @@ it.each([undefined, Math.PI / 6])(
       activation: { actorId: 'u' },
     } as unknown as BattlePresentationView;
     const art = spriteForUnit(view.units[0]!);
-    const headHeight = (art.footY - art.visibleBounds[1]) * spriteScale(art);
+    const headHeight = (art.footY - art.visibleBounds[1]) * spriteScale(art) * fighterScale;
     const head = new Vector3(0, Math.cos(pitch), Math.sin(pitch)).scale(headHeight);
     const source = MeshBuilder.CreatePlane('unit:u', { size: 1 }, scene);
     source.metadata = { combatFoot: Vector3.Zero() };
     const camera = new FreeCamera('camera', Vector3.Zero(), scene);
     camera.fov = 0.8;
-    const vitals = mountBattleFieldVitals(canvas, scene, vi.fn(), elevation);
+    const vitals = mountBattleFieldVitals(canvas, scene, vi.fn(), elevation, fighterScale);
     try {
       vitals.update(view);
       for (const pixels of [31, 29]) {

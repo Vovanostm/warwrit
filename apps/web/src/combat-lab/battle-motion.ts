@@ -88,6 +88,16 @@ const beasts: Readonly<
     contact: 0.88,
     attack: { duration: 520, windup: 0.41, impact: 0.6, advance: 0.58, tilt: 0.08 },
   },
+  B004: {
+    stepMs: 218,
+    contact: 1.16,
+    attack: { duration: 640, windup: 0.43, impact: 0.62, advance: 0.45, tilt: 0.08 },
+  },
+  B007: {
+    stepMs: 148,
+    contact: 0.63,
+    attack: { duration: 365, windup: 0.35, impact: 0.58, advance: 0.5, tilt: 0.06, rise: 0.15 },
+  },
 };
 const crossbow: AttackStyle = { ...weapons.bow, duration: 530, windup: 0.48, projectile: 'bolt' };
 const profiledAttacks: Readonly<Partial<Record<string, readonly [Weapon, AttackStyle]>>> = {
@@ -147,6 +157,7 @@ type Step =
       readonly from: Point;
       readonly to: Point;
       readonly hit: boolean;
+      readonly lowTarget: boolean;
       readonly technique?: AttackTechnique;
       readonly style: AttackStyle;
       readonly advance: number;
@@ -178,6 +189,7 @@ interface MotionClip {
 export type DrawnPose =
   | 'windup'
   | 'strike'
+  | 'low-strike'
   | 'recover'
   | 'draw'
   | 'release'
@@ -290,6 +302,10 @@ export function planBattleMotion(
         unitId: unit.id,
         targetId: target.id,
         hit: cue.hit,
+        lowTarget:
+          human &&
+          !style.projectile &&
+          (target.profileId === 'B001' || target.profileId === 'B007'),
         ...(technique && !beast && { technique }),
         from,
         to,
@@ -510,7 +526,8 @@ export function battleMotionFrame(
       const towardAttack = facing(-dx);
       const { impact, windup, projectile, tilt, rise = 0 } = step.style;
       const reach = step.advance;
-      const drawing = attackDrawing(t, windup, impact, projectile);
+      const phase = attackDrawing(t, windup, impact, projectile);
+      const drawing = phase === 'strike' && step.lowTarget ? 'low-strike' : phase;
       const pullback = projectile ? 0.035 : 0.13;
       const stepStart = reach > 0.9 ? windup * 0.4 : windup;
       const advance =

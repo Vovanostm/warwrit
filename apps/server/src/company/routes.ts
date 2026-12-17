@@ -34,7 +34,12 @@ import { randomUUID } from 'node:crypto';
 
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { findOwnedCompanyId, lockCompanyAggregate, saveCompanyAggregate } from './repository.js';
+import {
+  findOwnedCompanyId,
+  loadCompanyAggregate,
+  lockCompanyAggregate,
+  saveCompanyAggregate,
+} from './repository.js';
 import { observeLocalFieldParty } from './observation.js';
 import { readLastBattlePractice } from './battle-practice.js';
 import { createOpeningAggregate, issueOpeningOption, openingOptionView } from './opening.js';
@@ -55,6 +60,7 @@ import {
   readSiteRecruitOffers,
   recruitFighterAppearance,
 } from './recruitment.js';
+import { companyFieldGuideEncounterIds, projectCompanyFieldGuide } from './field-guide.js';
 
 export interface CompanyRoutesOptions {
   readonly database: Kysely<DatabaseSchema>;
@@ -95,6 +101,36 @@ export function registerCompanyRoutes(
           companyId,
         ),
       } satisfies LocalRecruitOffersResponseDto;
+    });
+    return result === null ? reply.code(403).send({ error: 'company required' }) : result;
+  });
+
+  app.get('/company/field-guide', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const accountId = await resolveSessionAccount(request, database);
+    if (!accountId) return reply.code(401).send({ error: 'authentication required' });
+    const result = await database.transaction().execute(async (transaction) => {
+      const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
+      if (!companyId) return null;
+      const state = await loadCompanyAggregate(transaction, worldId, companyId);
+      if (!state) throw new Error('Owned company snapshot is unavailable');
+      const encounterIds = companyFieldGuideEncounterIds(state);
+      const admissions =
+        encounterIds.length === 0
+          ? []
+          : await transaction
+              .selectFrom('encounter_admissions')
+              .select(['encounter_id', 'instance_id'])
+              .where('world_id', '=', worldId)
+              .where('encounter_id', 'in', encounterIds)
+              .execute();
+      return projectCompanyFieldGuide(
+        state,
+        admissions.map(({ encounter_id, instance_id }) => ({
+          encounterId: encounter_id,
+          instanceId: instance_id,
+        })),
+      );
     });
     return result === null ? reply.code(403).send({ error: 'company required' }) : result;
   });

@@ -125,10 +125,19 @@ it.each(Object.keys(loadoutFighters).filter(isLoadoutFighter))(
       const usesW13ReadyStance =
         skin === 'W13' && weaponId !== 'sword-shield' && weaponId !== 'spear';
       const usesW15ReadyStance = skin === 'W15' && weaponId !== 'bow' && weaponId !== 'raider';
-      const hasReadyStanceOnly = usesW05ReadyStance || usesW13ReadyStance || usesW15ReadyStance;
+      const hasReadyStanceOnly =
+        usesW05ReadyStance ||
+        usesW13ReadyStance ||
+        usesW15ReadyStance ||
+        ((skin === 'W16' || skin === 'W17') && weaponId !== loadoutFighters[skin].weapon);
       if (hasReadyStanceOnly) {
         expect(ready.url).toContain(`${skin}-${weaponId}-ready.webp`);
-        const legacy = { id: 'legacy-fighter', profileId: skin, sex: 'male', weaponId } as never;
+        const legacy = {
+          id: 'legacy-fighter',
+          profileId: skin,
+          sex: skin === 'W16' ? 'female' : 'male',
+          weaponId,
+        } as never;
         expect(spriteForUnit(legacy)).toEqual(ready);
       }
       if (action || !hasReadyStanceOnly) {
@@ -512,6 +521,8 @@ it.each([
   ['W05F', 'bow', 'bow-hood.png'],
   ['W13', 'sword-shield', 'W13-sword-shield-ready.webp'],
   ['W14', 'raider', 'W14-raider-ready.webp'],
+  ['W16', 'spear', 'W16-spear-ready.webp'],
+  ['W17', 'sword-shield', 'W17-sword-shield-ready.webp'],
 ] as const)(
   'keeps the editor profile %s explicit regardless of the unit ID',
   (profileId, weaponId, source) => {
@@ -527,6 +538,8 @@ it.each([
   ['B001', 'LEFT'],
   ['B002', 'RIGHT'],
   ['B003', 'RIGHT'],
+  ['B004', 'RIGHT'],
+  ['B007', 'RIGHT'],
 ] as const)(
   'keeps %s oriented and scaled in its natural poses without needing a public weapon',
   (profileId, facing) => {
@@ -552,3 +565,29 @@ it.each([
     }
   },
 );
+
+it('selects drawn low attacks when available and preserves other fighters’ attacks', () => {
+  for (const id of ['W16', 'W17'] as const) {
+    const weapon = loadoutFighters[id].weapon;
+    const frames = loadoutActionFrames(id, weapon);
+    for (const phase of [
+      'low-strike',
+      'hit',
+      'evade',
+      'guard',
+      'fall',
+      'windup',
+      'strike',
+      'recover',
+      'stride-a',
+      'stride-b',
+    ] as const) {
+      const drawing = actionLoadoutArt(id, weapon, phase);
+      expect(drawing?.id).toBe(`${id}-${weapon}-${phase}`);
+      expect(frames).toContain(drawing);
+    }
+  }
+  expect(actionLoadoutArt('W01', 'sword-shield', 'low-strike')).toBe(
+    actionLoadoutArt('W01', 'sword-shield', 'strike'),
+  );
+});

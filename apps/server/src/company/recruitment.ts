@@ -55,6 +55,15 @@ const profiles = [
     templateId: 'support',
   },
   {
+    key: 'kamenny-brod-vasilisa',
+    siteId: 'kamenny-brod',
+    areaId: 'kamenny-brod-market',
+    name: 'Василиса',
+    sex: 'female',
+    templateId: 'reach',
+    appearance: 'W16',
+  },
+  {
     key: 'bereznyak-guard',
     siteId: 'bereznyak',
     areaId: 'bereznyak-green',
@@ -69,6 +78,15 @@ const profiles = [
     name: 'Мора',
     sex: 'female',
     templateId: 'reach',
+  },
+  {
+    key: 'tikhaya-gat-miron',
+    siteId: 'tikhaya-gat',
+    areaId: 'tikhaya-gat-bank',
+    name: 'Мирон',
+    sex: 'male',
+    templateId: 'front',
+    appearance: 'W17',
   },
   {
     key: 'stretcher-and-sword-luka',

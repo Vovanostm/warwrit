@@ -32,9 +32,13 @@ const profileRows = [
   ['W13', 'Наёмница в зелёном кафтане', ...swordProfile],
   ['W14', 'Наёмница с топором и щитом', 'raider', 85, 30, 20, 53],
   ['W15', 'Наёмник в сером кафтане', 'raider', 85, 30, 20, 53],
+  ['W16', 'Василиса', ...spearProfile],
+  ['W17', 'Мирон', ...swordProfile],
   ['B001', 'Волк', 'raider', 50, 0, 15, 67],
   ['B002', 'Бурый медведь', 'great-weapon', 145, 18, 8, 37],
   ['B003', 'Дикий вепрь', 'raider', 105, 20, 12, 54],
+  ['B004', 'Лось', 'great-weapon', 145, 24, 10, 40],
+  ['B007', 'Рысь', 'raider', 65, 8, 18, 72],
   ['B017', 'Могильный зверь', 'raider', 85, 12, 14, 58],
   ['B019', 'Могильный сторож', 'great-weapon', 110, 40, 10, 42],
   ['B023', 'Висельная тень', 'spear', 70, 0, 23, 63],
@@ -63,6 +67,8 @@ const defaultSkillRanks: Readonly<Record<string, combat.CombatSkillRanks>> = {
   W13: { 'shield-brace': 1, 'armor-pressure': 1, 'reach-thrust': 1, rally: 1 },
   W14: { 'armor-pressure': 1, rally: 1 },
   W15: { 'armor-pressure': 1, 'aimed-shot': 1 },
+  W16: { 'reach-thrust': 1 },
+  W17: { 'shield-brace': 1 },
 };
 
 export const combatLabProfiles = profileRows.map(([id, name, weaponId, health, armor]) => ({
@@ -138,6 +144,33 @@ function inkRosterBattle(): CombatLabBattleConfig {
   };
 }
 
+function variedHeightBattle(): CombatLabBattleConfig {
+  const battle = defaultSpriteBattle();
+  return {
+    ...battle,
+    name: 'Бой за гребень',
+    map: {
+      ...battle.map,
+      name: 'Гребень у брода',
+      recipe: { location: 'ford', relief: 'ridge', seed: battle.seed },
+      tiles: battle.map.tiles.map((tile) => ({
+        ...tile,
+        // A short climb in the north or a level ford around the southern end.
+        height: tile.r > 6 ? 0 : tile.q === 7 ? 2 : tile.q >= 5 && tile.q <= 9 ? 1 : 0,
+        terrain: tile.q === 6 && tile.r >= 7 && tile.r <= 8 ? 'mud' : 'plain',
+      })),
+    },
+    units: [
+      { id: 'vasilisa', profileId: 'W16', sideId: 'human', position: { q: 2, r: 3 } },
+      { id: 'miron', profileId: 'W17', sideId: 'human', position: { q: 3, r: 7 } },
+      { id: 'archer', profileId: 'W05F', sideId: 'human', position: { q: 2, r: 5 } },
+      { id: 'moose', profileId: 'B004', sideId: 'opponent', position: { q: 11, r: 3 } },
+      { id: 'lynx', profileId: 'B007', sideId: 'opponent', position: { q: 12, r: 5 } },
+      { id: 'wolf', profileId: 'B001', sideId: 'opponent', position: { q: 11, r: 7 } },
+    ],
+  };
+}
+
 export function combatLabCatalog(): CombatLabCatalog {
   const deserters = defaultSpriteBattle();
   const opponentProfiles = ['W01', 'W04', 'W05', 'W01', 'W04'];
@@ -164,6 +197,7 @@ export function combatLabCatalog(): CombatLabCatalog {
       { id: 'ruined-mill', battle: defaultSpriteBattle() },
       { id: 'deserter-band', battle: deserterBattle },
       { id: 'ink-roster', battle: inkRosterBattle() },
+      { id: 'varied-height', battle: variedHeightBattle() },
     ],
   };
 }
@@ -326,6 +360,11 @@ export function isCustomBattle(value: unknown): value is CombatLabBattleConfig {
   );
 }
 
+function profileMorale(profileId: string) {
+  if (profileId.startsWith('W')) return 'human';
+  return ['B001', 'B002', 'B003', 'B004', 'B007'].includes(profileId) ? 'beast' : 'steady';
+}
+
 export function createCombatLabProfiledUnitSetup(
   unit: CombatLabBattleConfigV2['units'][number],
   npcParty = false,
@@ -342,11 +381,7 @@ export function createCombatLabProfiledUnitSetup(
     weaponId: row[2],
     skillRanks: {},
     ...(npcParty && unit.profileId === 'B053' ? { threatProfile: 'mill-slam' as const } : {}),
-    moralePolicy: unit.profileId.startsWith('W')
-      ? 'human'
-      : ['B001', 'B002', 'B003'].includes(unit.profileId)
-        ? 'beast'
-        : 'steady',
+    moralePolicy: profileMorale(unit.profileId),
     capabilities: { move: true, attack: true, defend: true, retreat: true },
     attributes: {
       health: pools.health,
@@ -409,11 +444,7 @@ export function createCustomBattleFixture(id: string, config: CombatLabBattleCon
         weaponId: row[2],
         skillRanks: { ...unit.skillRanks },
         trainedMelee: unit.profileId.startsWith('W'),
-        moralePolicy: unit.profileId.startsWith('W')
-          ? 'human'
-          : ['B001', 'B002', 'B003'].includes(unit.profileId)
-            ? 'beast'
-            : 'steady',
+        moralePolicy: profileMorale(unit.profileId),
         ...(unit.profileId === 'B053' ? { threatProfile: 'mill-slam' as const } : {}),
         attributes: {
           health: pools.health,

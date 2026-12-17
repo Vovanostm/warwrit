@@ -294,6 +294,7 @@
 }
 .battle-view .battle-acting-unit {
   position: relative;
+  grid-auto-rows: max-content;
   display: grid;
   align-content: start;
   gap: 3px;
@@ -528,6 +529,9 @@
   .battle-information-surface
   :is(strong, small, .battle-forecast-heading, .battle-chance-row b, .battle-card-header) {
   color: inherit;
+}
+.battle-view .battle-information-surface .battle-danger-warning {
+  color: #761f0c;
 }
 .battle-view .battle-information-surface .battle-chance-ring strong {
   color: var(--hud-cream);

@@ -128,6 +128,7 @@ export function fromCombatLabView(view: CombatLabView): BattlePresentationView {
       : {}),
     ...(view.parties ? { parties: view.parties.map((party) => ({ ...party })) } : {}),
     viewerSideKnown: true,
+    frameAllUnits: true,
     units: view.units.map((unit) => {
       // Older lab fixtures carried the profile token only in the label or unit ID.
       const profileId =

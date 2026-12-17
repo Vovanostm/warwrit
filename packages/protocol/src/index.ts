@@ -20,6 +20,11 @@ export function envelope<Data>(data: Data): ApiEnvelope<Data> {
 }
 
 export type { DeceasedWageQuoteDto } from './deceased-wages.js';
+export type {
+  CompanyFieldGuideEntryDto,
+  CompanyFieldGuideResponseDto,
+  CompanyFieldGuideSpeciesId,
+} from './company-field-guide.js';
 
 export type {
   BattlePracticeSkillDto,

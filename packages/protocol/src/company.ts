@@ -98,7 +98,7 @@ export function isBattlePracticeSkill(value: unknown): value is BattlePracticeSk
   );
 }
 
-export type CompanyFighterAppearanceDto = 'W13';
+export type CompanyFighterAppearanceDto = 'W13' | 'W16' | 'W17';
 
 /** Narrow allowlisted view derived from the company's observation projection. */
 export interface CompanySummaryDto {

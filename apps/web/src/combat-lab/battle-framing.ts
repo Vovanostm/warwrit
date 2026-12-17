@@ -71,9 +71,10 @@ export function battleFrameBounds({
   badge?: { readonly width: number; readonly height: number } | undefined;
   elevation?: number | undefined;
 }): GroundBounds | null {
-  const top = Math.max(0, safeTop) + 4 + (badge?.height ?? 0);
+  // Keep the 56 × 16 vital strip, its gap and the foot ring inside the HUD opening.
+  const top = Math.max(0, safeTop) + 24 + (badge?.height ?? 0);
   const bottom = Math.min(height, safeBottom) - 20;
-  const horizontalPadding = Math.max(24, badge?.width ?? 0);
+  const horizontalPadding = Math.max(88, badge?.width ?? 0);
   if (width <= horizontalPadding || height <= 0 || bottom <= top) return null;
   const sin = Math.sin(elevation);
   const low = Math.min(mapBounds.minZ * sin, ...figures.map((figure) => figure.bottom));

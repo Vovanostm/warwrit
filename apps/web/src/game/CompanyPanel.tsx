@@ -17,6 +17,7 @@ import { RetrainingPanel } from './RetrainingPanel.js';
 import { PerkSelectionPanel } from './PerkSelectionPanel.js';
 import { NicknamePanel } from './NicknamePanel.js';
 import { GuardServicePanel } from './GuardServicePanel.js';
+import { CompanyFieldGuide } from './CompanyFieldGuide.js';
 
 type GuardCommand = Extract<
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -61,6 +62,7 @@ export function CompanyPanel(props: {
   return (
     <section className="panel company-panel" aria-label="Компания">
       <h2 className="panel-title">Отряд</h2>
+      <CompanyFieldGuide accountId={props.accountId} companyId={company.companyId} />
       {company.runStatus === 'GAME_OVER' && (
         <p className="travel-error" role="alert">
           Путь компании завершён. Запись сохранена, новые приказы закрыты.

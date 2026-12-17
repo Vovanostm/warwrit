@@ -23,6 +23,7 @@ import {
 import type { EditorBrush, SavedDrafts } from './editor-actions.js';
 import './battle-editor.css';
 import { SkillLoadout } from './SkillLoadout.js';
+import { creatureArt } from './creature-art.js';
 
 export interface BattleEditorProps {
   readonly catalog: CombatLabCatalog;
@@ -49,6 +50,13 @@ const corners = Array.from({ length: 6 }, (_, index) => {
   const angle = ((60 * index - 30) * Math.PI) / 180;
   return `${radius * Math.cos(angle)},${radius * Math.sin(angle)}`;
 }).join(' ');
+const catalogueRoles = {
+  bow: 'Дальний бой',
+  'great-weapon': 'Тяжёлый ближний бой',
+  raider: 'Лёгкий ближний бой',
+  spear: 'Удар на расстоянии',
+  'sword-shield': 'Меч и щит',
+} as const;
 
 function tileClass(tile: CombatLabTile): string {
   return `battle-editor-cell terrain-${tile.terrain}${tile.blocked ? ' blocked' : ''} height-${tile.height}`;
@@ -522,6 +530,46 @@ export function BattleEditor({
         onLoad={loadPreset}
       />
 
+      <details
+        className="battle-editor-bestiary"
+        aria-label="Иллюстрированный каталог существ редактора"
+      >
+        <summary>Каталог существ</summary>
+        <p>
+          Выберите существо и укажите свободную клетку противника. Записи редактора не открывают
+          сведения компании.
+        </p>
+        <ul>
+          {catalog.profiles
+            .filter(({ kind }) => kind === 'creature')
+            .map((profile) => {
+              const art = creatureArt[profile.id as keyof typeof creatureArt];
+              return (
+                <li key={profile.id}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-pressed={
+                      brush === 'place' && sideId === 'opponent' && profileId === profile.id
+                    }
+                    onClick={() =>
+                      setTool({ brush: 'place', sideId: 'opponent', profileId: profile.id })
+                    }
+                  >
+                    {art && <img src={art.url} alt="" loading="lazy" />}
+                    <span>
+                      <b>{profile.name}</b>
+                      <small>
+                        {catalogueRoles[profile.weaponId]} · {profile.maximumPools?.health ?? '—'}{' '}
+                        здоровья · {profile.maximumPools?.armor ?? '—'} брони
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+        </ul>
+      </details>
       <div className="battle-editor-layout">
         <section className="battle-editor-board-panel" aria-label="Поле боя 15 на 11">
           <div className="battle-editor-board-title">

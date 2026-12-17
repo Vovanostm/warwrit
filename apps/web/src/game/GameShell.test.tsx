@@ -14,6 +14,16 @@ const movement = vi.hoisted(() => ({
   revision: '0',
 }));
 const paintedMap = vi.hoisted(() => ({ enabled: false }));
+const surroundingsState = vi.hoisted(() => ({
+  stale: false,
+  observerSiteId: 'severny-dvor' as string | null,
+  observedHostiles: [] as {
+    entityId: string;
+    siteId: string;
+    weaponItemId: string;
+    wounded: boolean;
+  }[],
+}));
 vi.mock('./continuous-movement.js', () => ({
   useContinuousMovement: () => ({
     current:
@@ -47,7 +57,7 @@ vi.mock('./surroundings.js', async (original) => ({
   useSurroundings: () => ({
     refresh: () => undefined,
     status: 'ready',
-    stale: false,
+    stale: surroundingsState.stale,
     reading: {
       receivedAt: 0,
       dto: {
@@ -55,9 +65,9 @@ vi.mock('./surroundings.js', async (original) => ({
         serverTimeMs: '0',
         campaign: { tick: '0', ticksPerDay: '1000', msPerTick: '21600' },
         light: { phase: 'DAY', msIntoPhase: '0', phaseMs: '600000' },
-        observerSiteId: 'severny-dvor',
+        observerSiteId: surroundingsState.observerSiteId,
         observedCompanies: [],
-        observedHostiles: [],
+        observedHostiles: surroundingsState.observedHostiles,
         map: {
           regionVersion: 'test',
           regionName: 'Поречье',
@@ -73,6 +83,14 @@ vi.mock('./surroundings.js', async (original) => ({
               r: 0,
             },
             { siteId: 'bereznyak', name: 'Березняк', kind: 'VILLAGE', danger: 'SAFE', q: 1, r: 0 },
+            {
+              siteId: 'kamenny-brod',
+              name: 'Каменный Брод',
+              kind: 'VILLAGE',
+              danger: 'SAFE',
+              q: 2,
+              r: 0,
+            },
           ],
         },
       } as unknown as WorldSurroundingsDto,
@@ -114,6 +132,9 @@ afterEach(() => {
   movement.mode = 'STATIONARY_SITE';
   movement.revision = '0';
   paintedMap.enabled = false;
+  surroundingsState.stale = false;
+  surroundingsState.observerSiteId = 'severny-dvor';
+  surroundingsState.observedHostiles = [];
   vi.useRealTimers();
 });
 
@@ -204,6 +225,70 @@ it('keeps gear feedback in the roster and unresolved commands recoverable across
   });
   await ui.click('Повторить сохранённый приказ');
   expect(retry).toHaveBeenCalledOnce();
+});
+
+it('shows only known live hostile art while the fresh observation matches the visited site', async () => {
+  surroundingsState.observerSiteId = 'bereznyak';
+  surroundingsState.observedHostiles = [
+    {
+      entityId: 'world.wolf.bereznyak.leader.01',
+      siteId: 'bereznyak',
+      weaponItemId: 'wolf-bite',
+      wounded: false,
+    },
+    {
+      entityId: 'world.wolf.unknown.01',
+      siteId: 'bereznyak',
+      weaponItemId: 'wolf-bite',
+      wounded: true,
+    },
+    {
+      entityId: 'world.wolf.bereznyak.06',
+      siteId: 'bereznyak',
+      weaponItemId: 'wolf-bite',
+      wounded: false,
+    },
+    {
+      entityId: 'world.raider.bereznyak.01',
+      siteId: 'bereznyak',
+      weaponItemId: 'sword',
+      wounded: true,
+    },
+  ];
+  const ui = await mount({
+    initialTab: 'place',
+    world: { ...props.world, party: { ...props.world.party!, location: 'bereznyak' } },
+  });
+
+  expect(ui.element.querySelectorAll('[data-art="B001"]')).toHaveLength(1);
+  expect(ui.element.querySelectorAll('.observed-hostile-art')).toHaveLength(1);
+  expect(ui.element.querySelector('.hostiles')?.textContent).toContain('Вожак волчьей стаи');
+  expect(ui.element.querySelector('.hostiles')?.textContent).toContain('ранен');
+
+  surroundingsState.stale = true;
+  await ui.rerender({});
+  expect(ui.element.querySelector('.hostiles')).toBeNull();
+
+  surroundingsState.stale = false;
+  surroundingsState.observerSiteId = 'severny-dvor';
+  await ui.rerender({});
+  expect(ui.element.querySelector('.hostiles')).toBeNull();
+
+  surroundingsState.observerSiteId = 'kamenny-brod';
+  surroundingsState.observedHostiles = [
+    {
+      entityId: 'world.beast.old-mill.01',
+      siteId: 'kamenny-brod',
+      weaponItemId: 'beast-claws',
+      wounded: true,
+    },
+  ];
+  await ui.rerender({
+    world: { ...props.world, party: { ...props.world.party!, location: 'kamenny-brod' } },
+  });
+  expect(ui.element.querySelector('[data-art="B053"]')).not.toBeNull();
+  expect(ui.element.querySelector('.hostiles')?.textContent).toContain('Огромный зверь');
+  expect(ui.element.querySelector('.hostiles')?.textContent).toContain('ранен');
 });
 
 it('keeps Place at the actual settlement after a distant map selection', async () => {

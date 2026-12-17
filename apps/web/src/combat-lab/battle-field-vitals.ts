@@ -78,6 +78,7 @@ export function mountBattleFieldVitals(
   scene: Scene,
   onInspect: (id: string) => void,
   CAMERA_ELEVATION = DEFAULT_ELEVATION,
+  fighterScale = 1,
 ) {
   const UP = new Vector3(0, Math.cos(CAMERA_ELEVATION), Math.sin(CAMERA_ELEVATION));
   const layer = document.createElement('div');
@@ -123,7 +124,7 @@ export function mountBattleFieldVitals(
     // The scene creates unit meshes before updating their field readouts.
     const source = scene.getMeshByName(`unit:${unit.id}`)!;
     const art = spriteForUnit(unit);
-    const headHeight = (art.footY - art.visibleBounds[1]) * spriteScale(art);
+    const headHeight = (art.footY - art.visibleBounds[1]) * spriteScale(art) * fighterScale;
     return { element, texture, mesh, source, portrait, headHeight };
   };
   const strips = new Map<string, ReturnType<typeof makeStrip>>();

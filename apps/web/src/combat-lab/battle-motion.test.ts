@@ -431,3 +431,20 @@ it('uses the projected target after a change of opponent and on re-entry', () =>
   ).toBe(-1);
   expect(battleFacings({ units: [fighter] }, groundFoot, project).size).toBe(0);
 });
+
+it.each([
+  ['B001', 'low-strike'],
+  ['B007', 'low-strike'],
+  ['B004', 'strike'],
+] as const)(
+  'aims melee contact at the height of %s without changing the order',
+  (profileId, drawing) => {
+    const units = [
+      { ...actor, visualKind: 'human' as const },
+      { ...target, profileId, visualKind: 'creature' as const },
+    ];
+    const cue = { kind: 'attack', unitId: actor.id, targetId: target.id, hit: true } as const;
+    const clip = planBattleMotion(view(1, units), view(2, units, [cue]), foot)!;
+    expect(battleMotionFrame(clip, 210).poses.get(actor.id)?.drawing).toBe(drawing);
+  },
+);
