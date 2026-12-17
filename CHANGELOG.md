@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Compared five games to
+  [revisit fighter development](docs/wiki/skill-tree-references.md) and
+  linked the proposal from the ability catalogue and COMBAT-SKILLS. Checked
+  13 references and a local equipment and leadership prototype in Chrome.
+  No campaign changes, live playthrough or balance measurement.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Added a
   [skill tree review](docs/wiki/skill-tree-review.md) to the wiki and
   COMBAT-SKILLS to assess leadership, succession and progression pacing.

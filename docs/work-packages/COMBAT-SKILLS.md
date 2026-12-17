@@ -152,3 +152,21 @@ missing first practice row and a missing skill rejection at course input
 capture. Next verify these two cases in an ordinary saved company and compare
 succession previews with settled survivors. Live retest NOT_RUN. Player pace
 and comprehension NOT_MEASURED. Earlier milestone proposals are unapproved.
+
+## Progression references · 2026-12-18
+
+[Five-game comparison and four candidate choices](../wiki/skill-tree-references.md).
+The Battle Brothers developer diary explains the change to a shared grid.
+Compare the same-rank shield fighter and sergeant in the local gallery
+`output/skill-tree-20261218/index.html`. The adjacent `study.html` explores
+personal practice, equipment and succession. The [capture](../engineering/evidence/skill-tree-20261218/study.png)
+shows a non-commanding shield fighter. Third-party images stay outside the
+game and Git. The wiki records source and image links.
+
+Chrome loaded all 13 originals, the comparison, three fighters and eight
+disciplines. Checked alternative choices, weapon changes, transfer of command,
+return navigation and landscape at 915 × 412. These are sample characters.
+Campaign, replay and balance changes are outside this review. Gameplay tests
+NOT_RUN. Comprehension and campaign pace NOT_MEASURED. Next compare the
+first shield and spear choices at a crossing and in open ground before
+committing to thresholds or extending the catalogue.
