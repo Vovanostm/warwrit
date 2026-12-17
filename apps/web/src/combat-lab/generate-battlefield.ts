@@ -4,11 +4,10 @@ import {
   type CombatLabBattleConfig,
   type CombatLabFieldRecipe,
   type CombatLabHex,
-  type CombatLabObstacle,
   type CombatLabTile,
 } from '@warwrit/protocol';
 import { createEmptyTiles } from './editor-model.js';
-import { hasConnectedGround } from './field-retreat.js';
+import { placeFieldObstacles } from './field-obstacles.js';
 import {
   fieldLaneRows,
   LANE_HALF_WIDTH,
@@ -49,36 +48,6 @@ const fieldNames = {
     knolls: 'Холмы над жнивьём',
   },
 } as const;
-const legacyLandmarks: Record<
-  keyof typeof legacyLocations,
-  readonly (readonly [CombatLabObstacle, number, number])[]
-> = {
-  mill: [
-    ['millstone', 2, 9],
-    ['timber', 4, 9],
-    ['cart', 9, 3],
-  ],
-  wood: [
-    ['birch', 3, 9],
-    ['stump', 4, 9],
-    ['boulder', 5, 8],
-    ['birch', 10, 1],
-    ['stump', 11, 2],
-  ],
-  ford: [
-    ['birch', 2, 9],
-    ['stump', 3, 10],
-    ['boulder', 7, 3],
-    ['boulder', 9, 2],
-  ],
-  field: [
-    ['cart', 3, 1],
-    ['fence', 4, 2],
-    ['stump', 10, 9],
-    ['fence', 11, 8],
-  ],
-};
-
 // Map numbers are permanent links and bookmark IDs. Preserve the original edition.
 const originalOrder = ['mill', 'wood', 'ford', 'field'] as const;
 const secondEditionOrder = [
@@ -116,10 +85,6 @@ export function fieldTitle(recipe: CombatLabFieldRecipe) {
   )[recipe.relief];
 }
 
-const distance = (a: CombatLabHex, b: CombatLabHex) =>
-  Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
-
-type Site = { tile: CombatLabTile; index: number; order: number };
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
 function laneDistance(tile: CombatLabHex, lanes: readonly number[]) {
@@ -250,67 +215,7 @@ export function generateBattlefield(
     return { ...tile, ...reliefAt(tile, location, relief, lanes, variation) };
   });
 
-  const reserved = new Set(deployment.map(({ q, r }) => `${q},${r}`));
-  const sites = tiles
-    .map((tile, index) => ({ tile, index, order: random() }))
-    .filter(
-      ({ tile }) =>
-        tile.q > 0 &&
-        tile.q < 14 &&
-        laneDistance(tile, fieldLaneRows(location, tile.q)) > LANE_HALF_WIDTH &&
-        tile.terrain === 'plain' &&
-        !reserved.has(`${tile.q},${tile.r}`),
-    );
   const recipe = { location, relief, seed };
-  function tryPlace({ tile, index }: Site, kind: CombatLabObstacle) {
-    tiles[index] = { ...tile, blocked: true, object: kind };
-    // All gate cells lie on the unobstructed perimeter.
-    if (hasConnectedGround(tiles, exits.human.hexes[0]!)) return true;
-    tiles[index] = tile;
-    return false;
-  }
-  const landmarks = isNewLocation(location)
-    ? sitePlans[location].landmarks
-    : legacyLandmarks[location];
-  for (const [object, q, r] of landmarks) {
-    const score = (site: Site) => distance(site.tile, { q, r }) + site.order * 1.1;
-    sites.sort((a, b) => score(a) - score(b));
-    const index = sites.findIndex((site) => tryPlace(site, object));
-    if (index >= 0) sites.splice(index, 1);
-  }
-  if (location === 'mill') placeMillHearth(tiles, reserved, exits);
+  placeFieldObstacles(tiles, location, deployment, exits.human.hexes[0]!, random);
   return { name: fieldTitle(recipe) + ' · ' + seed, recipe, tiles, exits };
-}
-
-function placeMillHearth(
-  tiles: CombatLabTile[],
-  reserved: ReadonlySet<string>,
-  exits: NonNullable<CombatLabBattleConfig['map']['exits']>,
-) {
-  const timber = tiles.find((tile) => tile.object === 'timber');
-  if (!timber) return;
-  const candidates = tiles
-    .map((tile, index) => ({ tile, index }))
-    .filter(
-      ({ tile }) =>
-        distance(tile, timber) === 1 &&
-        tile.q > 0 &&
-        tile.q < 14 &&
-        tile.terrain === 'plain' &&
-        !tile.blocked &&
-        !reserved.has(`${tile.q},${tile.r}`) &&
-        laneDistance(tile, fieldLaneRows('mill', tile.q)) > LANE_HALF_WIDTH,
-    )
-    .sort(
-      (a, b) =>
-        Number(a.tile.height !== 0) - Number(b.tile.height !== 0) ||
-        distance(a.tile, { q: 6, r: 8 }) - distance(b.tile, { q: 6, r: 8 }) ||
-        a.tile.q - b.tile.q ||
-        a.tile.r - b.tile.r,
-    );
-  for (const { tile, index } of candidates) {
-    tiles[index] = { ...tile, terrain: 'fire' };
-    if (hasConnectedGround(tiles, exits.human.hexes[0]!)) return;
-    tiles[index] = tile;
-  }
 }

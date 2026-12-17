@@ -39,7 +39,7 @@ export function FieldPicture({
   useEffect(() => {
     let current = true;
     setFailed(false);
-    void loadFieldImages(map.recipe?.location)
+    void loadFieldImages(map.tiles, map.recipe?.location)
       .then((images) => {
         if (!current) return;
         const ctx = canvas.current?.getContext('2d');

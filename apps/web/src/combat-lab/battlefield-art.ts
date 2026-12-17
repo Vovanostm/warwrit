@@ -23,13 +23,13 @@ import scree from '../../../../assets/art/combat/mill-generator/scree.webp';
 import grass from '../../../../assets/art/combat/mill-generator/torn-turf.webp';
 import cart from '../../../../assets/art/combat/mill-generator/cart.webp';
 import millstone from '../../../../assets/art/combat/mill-generator/millstone.webp';
-import timber from '../../../../assets/art/combat/mill-generator/timber.webp';
 import boulder from '../../../../assets/art/combat/mill-generator/boulder.webp';
 import birch from '../../../../assets/art/combat/mill-generator/birch.webp';
 import fence from '../../../../assets/art/combat/mill-generator/fence.webp';
 import stump from '../../../../assets/art/combat/mill-generator/stump.webp';
 import fire from '../../../../assets/art/combat/mill-generator/fire.webp';
-import rubble from '../../../../assets/art/m1/battle/obstacle-rubble.png';
+import { obstacleArt } from './obstacle-art.js';
+import { fieldObstacle } from './field-obstacles.js';
 import { HEX_NEIGHBOURS, HEX_RADIUS, hexToWorld } from '../renderer/hex-projection.js';
 import { CAMERA_ELEVATION } from '../renderer/three-quarter-camera.js';
 import { hasFieldTrack, paintFieldTrack } from './field-track.js';
@@ -53,11 +53,10 @@ export const fieldPaintings = {
   camp,
 };
 const props = {
+  ...obstacleArt,
   cart: { url: cart, size: 1.45, pivot: 0.68, name: 'Телега' },
   millstone: { url: millstone, size: 1.2, pivot: 0.56, name: 'Расколотый жёрнов' },
-  timber: { url: timber, size: 1.35, pivot: 0.62, name: 'Штабель балок' },
   fire: { url: fire, size: 1, pivot: 0.69, name: 'Костёр' },
-  rubble: { url: rubble, size: 1.1, pivot: 288.5 / 512, name: 'Завал' },
   birch: { url: birch, size: 1.53, pivot: 0.6, name: 'Упавшая берёза' },
   boulder: { url: boulder, size: 1.15, pivot: 0.7, name: 'Замшелый валун' },
   stump: { url: stump, size: 1.02, pivot: 0.7, name: 'Вывороченный пень' },
@@ -89,7 +88,11 @@ function loadImage(url: string) {
   return ready;
 }
 
-export async function loadFieldImages(location?: CombatLabFieldRecipe['location']) {
+export async function loadFieldImages(
+  tiles: readonly CombatLabTile[],
+  location?: CombatLabFieldRecipe['location'],
+) {
+  const used = new Set(tiles.flatMap((tile) => fieldProps(tile, location).map((prop) => prop.key)));
   const [yard, bank, details, sprites] = await Promise.all([
     loadImage(location ? fieldPaintings[location] : legacyMill),
     loadImage(
@@ -98,9 +101,7 @@ export async function loadFieldImages(location?: CombatLabFieldRecipe['location'
         : earth,
     ),
     Promise.all([damp, scree, grass].map(loadImage)),
-    Promise.all(
-      Object.entries(props).map(async ([key, prop]) => [key, await loadImage(prop.url)] as const),
-    ),
+    Promise.all([...used].map(async (key) => [key, await loadImage(props[key].url)] as const)),
   ]);
   return {
     location,
@@ -128,9 +129,9 @@ function fieldPixel(x: number, y: number, z: number) {
   };
 }
 
-export function fieldProps(tile: CombatLabTile) {
+export function fieldProps(tile: CombatLabTile, location?: CombatLabFieldRecipe['location']) {
   const keys: (keyof typeof props)[] = [];
-  if (tile.blocked) keys.push(tile.object ?? 'rubble');
+  if (tile.blocked) keys.push(fieldObstacle(tile, location));
   if (tile.terrain === 'fire') keys.push('fire');
   return keys.map((key) => ({ key, ...props[key] }));
 }
@@ -346,7 +347,7 @@ export function paintBattlefield(
   for (const tile of sorted) {
     const { x, z } = hexToWorld(tile.q, tile.r);
     const p = fieldPixel(x, tile.height * LEVEL_HEIGHT, z);
-    for (const prop of fieldProps(tile)) {
+    for (const prop of fieldProps(tile, images.location)) {
       const size = prop.size * FIELD_SCALE;
       ctx.save();
       ctx.translate(p.x + 5, p.y + 2);

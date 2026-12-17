@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Replaced stray beams
+  and misplaced mill debris with [46 local obstacles](docs/work-packages/BATTLE-LANDSCAPE.md#obstacles-that-belong-to-the-site)
+  across twelve battle sites. Updated `apps/web`, `apps/server`,
+  `packages/protocol`, combat art, manifest and battlefield wiki. Passed
+  436 tests, types, lint, build, content validation, 1,008 route checks
+  and a Chrome sandbox replay. Campaign encounters used fixtures.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Shared training settlement
   and request validation in `apps/server`, removed four import cycles and
   switched `apps/web` to hunt IDs from `packages/protocol`. Updated SQL tests

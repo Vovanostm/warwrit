@@ -87,8 +87,8 @@ const inClearLane = (q: number, r: number, center: (column: number) => number) =
   Math.abs(r - center(q)) <= 1.1;
 
 const burnedMillObstacles = new Map<string, CombatLabObstacle>([
-  ['2,9', 'millstone'],
-  ['3,9', 'timber'],
+  ['2,9', 'foundation'],
+  ['3,9', 'truss'],
   ['9,2', 'sacks'],
   ['10,3', 'cart'],
 ]);

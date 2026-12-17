@@ -3,6 +3,7 @@ import type { CombatLabBattleConfig, CombatLabFieldRecipe, CombatLabHex } from '
 import { FieldCollectionExport } from './FieldCollectionExport.js';
 import { FieldPicture } from './FieldPicture.js';
 import { downloadMapJson, fieldNumber } from './field-downloads.js';
+import { fieldObstacle } from './field-obstacles.js';
 import { fieldObjectNames, retreatPathColors } from './battlefield-art.js';
 import { planRetreatRoutes, retreatSides, type FieldDeployment } from './field-retreat.js';
 import { fieldExits, isNewLocation, sitePlans } from './field-sites.js';
@@ -93,7 +94,9 @@ function AtlasPicker({ map, reserved, units, disabled, onApply }: Props) {
   const selectedKey = selectionKey(selected);
   const objects = [
     ...new Set(
-      previewMap.tiles.flatMap(({ object }) => (object ? [fieldObjectNames[object]] : [])),
+      previewMap.tiles.flatMap((tile) =>
+        tile.blocked ? [fieldObjectNames[fieldObstacle(tile, previewMap.recipe?.location)]] : [],
+      ),
     ),
   ];
 

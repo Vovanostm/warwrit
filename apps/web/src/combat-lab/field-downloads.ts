@@ -76,7 +76,7 @@ export async function makeFieldArchive(
     const number = fieldNumber(seed);
     files[number + '.json'] = strToU8(JSON.stringify(mapFile(map)));
     if (context && pictures) {
-      const images = await loadFieldImages(location);
+      const images = await loadFieldImages(map.tiles, location);
       signal.throwIfAborted();
       paintBattlefield(context, map.tiles, images, true, map.exits);
       if (pictures.cells) paintFieldSurvey(context, map.tiles);

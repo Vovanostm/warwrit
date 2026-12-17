@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-17",
+  "source": "OpenAI ImageGen, transparent background. References inspected separately for palette and materials.",
+  "references": [
+    "assets/art/styles/references/graphic-novel/mill.png",
+    "assets/art/styles/references/graphic-novel/forest.png",
+    "assets/art/styles/references/graphic-novel/field.png",
+    "assets/art/styles/references/graphic-novel/village.png",
+    "assets/art/styles/references/graphic-novel/marsh.png"
+  ],
+  "processing": "1448 × 1086 RGBA, four columns and three rows. Extract each 362 × 362 cell in reading order with cwebp -crop x y 362 362 -resize 256 256 -q 92 -alpha_q 100.",
+  "sheets": [
+    {
+      "sha256": "1a8c4a6f052c5dbc8e5663f319374fae1cd07bccbf7b7c844eddfd047784de3b",
+      "objects": [
+        "spruce",
+        "oak",
+        "thorn",
+        "windfall",
+        "alder",
+        "roots",
+        "slate",
+        "split-rock",
+        "rockfall",
+        "ledge",
+        "briar",
+        "juniper"
+      ],
+      "prompt": "Use case: stylized-concept. A production sprite atlas for Warwrit, with EXACTLY TWELVE different battlefield obstacles in a regular 4-column by 3-row grid. Landscape canvas 4:3 aspect, genuine transparent RGBA. No visible grid or dividers. Each single separate object is centered inside its own equal square, maximum width 80% of its cell and maximum height 77%, with generous transparent gutters on all sides. Absolutely nothing touches the boundaries. All objects drawn at identical 35 degree downward orthographic tactical camera angle, three-quarter views from above, showing top and front, diffuse afternoon light upper left. Each is a compact, substantial impassable obstacle roughly a man's chest in height and a body's length in width. These must read at 55 pixels each. Art direction: mature restrained European graphic novel, autumn medieval Eastern Europe. Bold irregular dark hand-inked contours, broad matte gouache washes in muted lichen olive, slate, warm umber and straw, selective black crevices, calm lit planes. Use large simple masses with clear distinct silhouettes. Sparse tufts at points of ground contact. No ground platforms, floating ground tiles, shadows cast on the background, captions, text, letters, numerals, people or figures. No cartoon exaggeration, no glow, no polished CGI. Exact subjects from left to right, FOUR per row:\nTop: 1 a fallen broken spruce with a raised root plate, 2 a thick split hollow oak snag, 3 an impenetrable compact tangled reddish thorn bush, 4 several snapped interlocked deadfalls with jagged branches.\nMiddle: 1 a dense coppice of thin alder stems with ochre leaves, 2 a steep exposed tangle of roots holding up a broken bank, 3 a jagged dark grey slate outcrop like upright fins, 4 a large rounded glacial boulder cleft vertically in two.\nBottom: 1 an angular rockslide of three huge broken blocks, 2 a pale layered limestone ledge, 3 a mound of field stones engulfed in thorn scrub, 4 a dense dark blue-green spreading juniper bush."
+    },
+    {
+      "sha256": "fce8900bf057b652a0ebd7be0a65139aadb0b2b913364ca4403f522346a1beb9",
+      "objects": [
+        "logjam",
+        "willow",
+        "reeds",
+        "piles",
+        "crown",
+        "clay",
+        "river-rocks",
+        "revetment",
+        "snag",
+        "footing",
+        "foundation",
+        "chimney"
+      ],
+      "prompt": "Use case: stylized-concept. A production sprite atlas for Warwrit, with EXACTLY TWELVE different battlefield obstacles in a regular 4-column by 3-row grid. Landscape canvas 4:3 aspect, genuine transparent RGBA. No visible grid or dividers. Each single separate object is centered inside its own equal square, maximum width 80% of its cell and maximum height 77%, with generous transparent gutters on all sides. Absolutely nothing touches the boundaries. All objects drawn at identical 35 degree downward orthographic tactical camera angle, three-quarter views from above, showing top and front, diffuse afternoon light upper left. Each is a compact, substantial impassable obstacle roughly a man's chest in height and a body's length in width. These must read at 55 pixels each. Art direction: mature restrained European graphic novel, autumn medieval Eastern Europe. Bold irregular dark hand-inked contours, broad matte gouache washes in muted lichen olive, slate, warm umber and straw, selective black crevices, calm lit planes. Use large simple masses with clear distinct silhouettes. Sparse tufts at points of ground contact. No ground platforms, floating ground tiles, shadows cast on the background, captions, text, letters, numerals, people or figures. No cartoon exaggeration, no glow, no polished CGI. Exact subjects from left to right, FOUR per row:\nTop: 1 a crossed jam of water-worn grey tree trunks with broken branches, 2 huge exposed willow root fan with a hollow between the roots, 3 dense tangle of tawny reeds around a black snag in silt, 4 cluster of stout snapped wooden landing piles with old rope loops.\nMiddle: 1 a stranded tree crown with interlocking bare boughs, 2 a massive vertical cut in clay with tufts of overhanging grass and dangling roots, 3 a close cluster of big smooth wet blue-grey river rocks, 4 broken stone retaining wall with rotting wood stakes.\nBottom: 1 a thick bleached driftwood trunk snagged against a dark rock, 2 old broad bridge footing of heavy stone blocks, 3 a burned corner of stone foundation with charred black post stubs, 4 a ruined collapsed stone chimney with a soot-dark opening."
+    },
+    {
+      "sha256": "acf585a7e6d252a722fb7a524486ce63cff02331b54b9badc888679a1e780509",
+      "objects": [
+        "truss",
+        "axle",
+        "wall",
+        "pier",
+        "breach",
+        "hedge",
+        "cairn",
+        "manger",
+        "pen",
+        "rick",
+        "oven",
+        "hearth"
+      ],
+      "prompt": "Use case: stylized-concept. A production sprite atlas for Warwrit, with EXACTLY TWELVE different battlefield obstacles in a regular 4-column by 3-row grid. Landscape canvas 4:3 aspect, genuine transparent RGBA. No visible grid or dividers. Each single separate object is centered inside its own equal square, maximum width 80% of its cell and maximum height 77%, with generous transparent gutters on all sides. Absolutely nothing touches the boundaries. All objects drawn at identical 35 degree downward orthographic tactical camera angle, three-quarter views from above, showing top and front, diffuse afternoon light upper left. Each is a compact, substantial impassable obstacle roughly a man's chest in height and a body's length in width. These must read at 55 pixels each. Art direction: mature restrained European graphic novel, autumn medieval Eastern Europe. Bold irregular dark hand-inked contours, broad matte gouache washes in muted lichen olive, slate, warm umber and straw, selective black crevices, calm lit planes. Use large simple masses with clear distinct silhouettes. Sparse tufts at points of ground contact. No ground platforms, floating ground tiles, shadows cast on the background, captions, text, letters, numerals, people or figures. No cartoon exaggeration, no glow, no polished CGI. Exact subjects from left to right, FOUR per row:\nTop: 1 collapsed blackened wreckage of burnt roof truss wedged in masonry, 2 a broken stone mill pier with a cracked thick oak axle stub, 3 tall short section of grey churchyard stone wall with mossy capstones, 4 one stout square rough stone gate pier with black iron hinge.\nMiddle: 1 toppled long boundary wall with heavy broken stones, 2 dense rusty hedge rooted on a raised earth bank, 3 a conical cairn of field clearance rocks, 4 a heavy long animal manger built from one hollow log firmly fixed to crossed posts.\nBottom: 1 braced L-shaped woven wattle sheep pen corner, 2 large dome shaped golden hayrick held down by ropes under a weathered thatch cap, 3 a broken domed clay bread oven with a wide black opening, 4 old stone hearth with high standing stone back wall and cold ash at its foot."
+    }
+  ]
+}

@@ -2,7 +2,6 @@ import {
   COMBAT_LAB_EXIT_EDGES,
   type CombatLabExits,
   type CombatLabFieldRecipe,
-  type CombatLabObstacle,
 } from '@warwrit/protocol';
 
 type Location = CombatLabFieldRecipe['location'];
@@ -10,13 +9,11 @@ type Relief = CombatLabFieldRecipe['relief'];
 type LegacyLocation = 'mill' | 'wood' | 'ford' | 'field';
 export type NewLocation = Exclude<Location, LegacyLocation>;
 type Gate = readonly [name: string, firstRow: number];
-type Landmark = readonly [kind: CombatLabObstacle, q: number, r: number];
 type SitePlan = {
   name: string;
   titles: Record<Relief, string>;
   route: string;
   gates: readonly [Gate, Gate];
-  landmarks: readonly Landmark[];
   bend: number;
 };
 
@@ -33,11 +30,6 @@ export const sitePlans = {
       ['Мостки перевозчика', 5],
       ['Тропа в камышах', 5],
     ],
-    landmarks: [
-      ['skiff', 2, 8],
-      ['timber', 6, 2],
-      ['stump', 10, 8],
-    ],
     bend: 0.35,
   },
   chapel: {
@@ -53,11 +45,6 @@ export const sitePlans = {
       ['Калитка у часовни', 1],
       ['Большие ворота', 9],
     ],
-    landmarks: [
-      ['boulder', 4, 8],
-      ['cart', 10, 3],
-      ['fence', 7, 8],
-    ],
     bend: 0.8,
   },
   bridge: {
@@ -68,12 +55,6 @@ export const sitePlans = {
     gates: [
       ['Шалаши под аркой', 5],
       ['Съезд с насыпи', 8],
-    ],
-    landmarks: [
-      ['shelter', 2, 8],
-      ['sacks', 4, 8],
-      ['boulder', 10, 3],
-      ['timber', 7, 2],
     ],
     bend: -1.2,
   },
@@ -86,12 +67,6 @@ export const sitePlans = {
       ['Тропа под ивами', 1],
       ['Дальний берег', 8],
     ],
-    landmarks: [
-      ['boulder', 4, 7],
-      ['stump', 2, 4],
-      ['boulder', 9, 2],
-      ['skiff', 12, 5],
-    ],
     bend: -0.55,
   },
   spring: {
@@ -101,11 +76,6 @@ export const sitePlans = {
     gates: [
       ['Тропа у родника', 2],
       ['Выход в березняк', 6],
-    ],
-    landmarks: [
-      ['birch', 6, 8],
-      ['stump', 3, 6],
-      ['boulder', 10, 2],
     ],
     bend: 1.8,
   },
@@ -118,12 +88,6 @@ export const sitePlans = {
       ['Сходни у амбара', 4],
       ['Тележная дорога', 2],
     ],
-    landmarks: [
-      ['sacks', 3, 8],
-      ['sacks', 5, 8],
-      ['cart', 9, 5],
-      ['timber', 12, 7],
-    ],
     bend: -0.75,
   },
   fold: {
@@ -134,14 +98,6 @@ export const sitePlans = {
     gates: [
       ['Верхняя калитка', 8],
       ['Прогон к дороге', 4],
-    ],
-    landmarks: [
-      ['hurdle', 4, 5],
-      ['hurdle', 5, 4],
-      ['hurdle', 6, 3],
-      ['hurdle', 8, 8],
-      ['hurdle', 9, 7],
-      ['hurdle', 10, 6],
     ],
     bend: -1.35,
   },
@@ -157,12 +113,6 @@ export const sitePlans = {
     gates: [
       ['Лесная тропа', 7],
       ['Береговая тропа', 2],
-    ],
-    landmarks: [
-      ['shelter', 3, 8],
-      ['timber', 5, 8],
-      ['stump', 11, 3],
-      ['birch', 7, 1],
     ],
     bend: 1.25,
   },

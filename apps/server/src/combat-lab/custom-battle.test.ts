@@ -327,8 +327,8 @@ it('keeps the burned mill lane clear for its human deserter encounter', () => {
   ).toEqual([
     [9, 2, 'sacks'],
     [10, 3, 'cart'],
-    [2, 9, 'millstone'],
-    [3, 9, 'timber'],
+    [2, 9, 'foundation'],
+    [3, 9, 'truss'],
   ]);
   const occupied = new Set(mill.units.map(({ position }) => `${position.q},${position.r}`));
   expect(

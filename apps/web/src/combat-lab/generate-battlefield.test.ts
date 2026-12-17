@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { hexDistance } from '@warwrit/game-core';
 import { hexToWorld, worldToHex } from '../renderer/hex-projection.js';
 import { hasFieldTrack } from './field-track.js';
-import { planRetreatRoutes } from './field-retreat.js';
+import { fieldObstacle, placeFieldObstacles } from './field-obstacles.js';
+import { COMBAT_LAB_OBSTACLES } from '@warwrit/protocol';
+import { hasConnectedGround, planRetreatRoutes } from './field-retreat.js';
 import { fieldCatalogue, generateBattlefield } from './generate-battlefield.js';
 import { createEmptyTiles, paintBattleTile, validateMapDraft } from './editor-model.js';
 import { fieldLaneRows, sitePlans, type NewLocation } from './field-sites.js';
@@ -84,11 +86,10 @@ describe('battlefield generation', () => {
       expect(new Set(map.tiles.map((tile) => tile.terrain))).toEqual(
         new Set(['plain', 'mud', 'fire']),
       );
-      expect(map.tiles.some((tile) => tile.object === 'timber')).toBe(true);
-      expect(map.tiles.some((tile) => tile.terrain === 'fire')).toBe(true);
-      expect(new Set(map.tiles.filter((tile) => tile.blocked).map((tile) => tile.object))).toEqual(
-        new Set(['cart', 'millstone', 'timber']),
-      );
+      const objects = map.tiles.filter((tile) => tile.blocked).map((tile) => tile.object);
+      expect(objects).toContain('shelter');
+      expect(objects.some((object) => object === 'foundation' || object === 'axle')).toBe(true);
+      expect(objects).not.toContain('timber');
       expect(map.tiles.some((tile) => (tile.q === 0 || tile.q === 14) && tile.blocked)).toBe(false);
     }
   });
@@ -131,9 +132,10 @@ describe('battlefield generation', () => {
       const fireTiles = map.tiles.filter((tile) => tile.terrain === 'fire');
       if (location === 'mill') {
         expect(fireTiles).toHaveLength(1);
-        const timber = map.tiles.find((tile) => tile.object === 'timber');
-        expect(timber).toBeDefined();
-        expect(hexDistance(fireTiles[0]!, timber!)).toBe(1);
+        const shelter = map.tiles.find((tile) => tile.object === 'shelter');
+        expect(shelter).toBeDefined();
+        expect(hexDistance(fireTiles[0]!, shelter!)).toBe(1);
+        expect(fireTiles[0]!.height).toBe(shelter!.height);
       } else {
         expect(fireTiles).toEqual([]);
       }
@@ -247,7 +249,8 @@ describe('battlefield generation', () => {
     const position = { q: 2, r: 2 };
     const reserved = createEmptyTiles().filter((tile) => hexDistance(tile, position) !== 1);
     const map = generateBattlefield(222, reserved, 'fold');
-    expect(map.tiles.filter((tile) => tile.object === 'hurdle')).toHaveLength(5);
+    // The fold is occupied. No rails can migrate to this distant pocket.
+    expect(map.tiles.filter((tile) => tile.blocked)).toHaveLength(0);
     const routes = planRetreatRoutes(map.tiles, map.exits!, [{ sideId: 'human', position }]);
     expect(routes.human.unreachable).toEqual([]);
     expect(routes.human.paths[0]?.[0]).toMatchObject(position);
@@ -256,22 +259,107 @@ describe('battlefield generation', () => {
     );
   });
 
+  it('rolls back a local placement that would close the last neighbouring hex', () => {
+    const start = { q: 4, r: 3 };
+    const gap = { q: 4, r: 4 };
+    const tiles = createEmptyTiles().map((tile) => ({
+      ...tile,
+      blocked: hexDistance(tile, start) === 1 && key(tile) !== key(gap),
+    }));
+    const gate = { q: 0, r: 8 };
+    expect(hasConnectedGround(tiles, gate)).toBe(true);
+    const reserved = tiles.filter((t) => key(t) !== key(gap));
+    placeFieldObstacles(tiles, 'fold', reserved, gate, () => 0);
+    expect(tiles.find((t) => key(t) === key(gap))).toMatchObject({ blocked: false });
+    expect(hasConnectedGround(tiles, gate)).toBe(true);
+  });
+
+  it('uses local art for anonymous and legacy blockers without rewriting saved tiles', () => {
+    const tile = { ...createEmptyTiles()[0]!, blocked: true };
+    expect(fieldObstacle(tile, 'wood')).toBe('windfall');
+    expect(fieldObstacle(tile, 'mill')).toBe('foundation');
+    expect(fieldObstacle({ ...tile, terrain: 'mud' }, 'gat')).toBe('reeds');
+    expect(fieldObstacle(tile)).toBe('boulder');
+    const legacy = { ...tile, object: 'timber' as const };
+    expect(fieldObstacle(legacy, 'wood')).toBe('windfall');
+    expect(fieldObstacle(legacy, 'mill')).toBe('truss');
+    expect(legacy.object).toBe('timber');
+    expect(fieldObstacle({ ...tile, object: 'millstone' }, 'wood')).toBe('windfall');
+    expect(fieldObstacle({ ...tile, object: 'millstone' }, 'mill')).toBe('millstone');
+    expect(fieldObstacle({ ...tile, object: 'spruce' }, 'wood')).toBe('spruce');
+  });
+
+  it('only places local groups and keeps the full walkable area connected', () => {
+    const kinds = new Set<string>();
+    for (const { location, seed, relief } of fieldCatalogue) {
+      const { tiles, exits } = generateBattlefield(
+        seed,
+        [
+          { q: 3, r: 5 },
+          { q: 11, r: 7 },
+        ],
+        location,
+        relief,
+      );
+      expect(hasConnectedGround(tiles, exits!.human.hexes[0]!)).toBe(true);
+      for (const tile of tiles.filter((t) => t.blocked)) {
+        const object = tile.object!;
+        kinds.add(object);
+        if (['foundation', 'axle', 'millstone', 'chimney', 'truss'].includes(object)) {
+          expect(location).toBe('mill');
+          expect(hexDistance(tile, { q: 1, r: 9 })).toBeLessThanOrEqual(2);
+        }
+        if (
+          [
+            'piles',
+            'skiff',
+            'logjam',
+            'river-rocks',
+            'snag',
+            'reeds',
+            'willow',
+            'footing',
+            'revetment',
+            'crown',
+            'clay',
+          ].includes(object)
+        ) {
+          expect(tile.height).toBe(0);
+          expect(tiles.some((t) => t.terrain === 'mud' && hexDistance(t, tile) <= 1)).toBe(true);
+        }
+        if (object === 'sacks' || object === 'cart')
+          expect(['granary', 'mill']).toContain(location);
+        if (object === 'skiff' || (object === 'sacks' && location === 'mill')) {
+          expect(
+            tiles.some(
+              (t) =>
+                t.object === (object === 'skiff' ? 'piles' : 'cart') &&
+                hexDistance(t, tile) === 1 &&
+                t.height === tile.height,
+            ),
+          ).toBe(true);
+        }
+      }
+    }
+    expect(kinds).toEqual(new Set(COMBAT_LAB_OBSTACLES.filter((kind) => kind !== 'timber')));
+  });
+
   it('removes the object when its hex is cleared and rejects inconsistent imported objects', () => {
     const map = generateBattlefield(418, []);
-    const cart = map.tiles.find((tile) => tile.object === 'cart')!;
-    const cleared = paintBattleTile(map.tiles, cart, { blocked: false });
-    expect(cleared.find((tile) => tile.q === cart.q && tile.r === cart.r)).not.toHaveProperty(
+    const shelter = map.tiles.find((tile) => tile.object === 'shelter')!;
+    const cleared = paintBattleTile(map.tiles, shelter, { blocked: false });
+    expect(cleared.find((tile) => tile.q === shelter.q && tile.r === shelter.r)).not.toHaveProperty(
       'object',
     );
     for (const bad of [
-      { ...cart, object: 'wheelhouse' },
-      { ...cart, blocked: false },
+      { ...shelter, object: 'wheelhouse' },
+      { ...shelter, blocked: false },
     ]) {
       expect(
         validateMapDraft({
           version: 1,
           ...map,
-          tiles: map.tiles.map((tile) => (tile === cart ? bad : tile)),
+          tiles: map.tiles.map((tile) => (tile === shelter ? bad : tile)),
         }),
       ).not.toEqual([]);
     }

@@ -64,6 +64,7 @@ import {
 import { BATTLE_LAYOUT, battleHexToWorld, nearestOpponent } from './battle-layout.js';
 import { createBattleBackdropMaterial } from './battle-backdrop.js';
 import { mountBattleTerrain } from './battle-terrain.js';
+import { fieldObstacle } from './field-obstacles.js';
 import { FIELD_WIDTH, FIELD_HEIGHT, fieldPaintings } from './battlefield-art.js';
 import { createBattleShadow } from './battle-shadow.js';
 import { hasFieldTrack, paintFieldTrack } from './field-track.js';
@@ -2134,36 +2135,20 @@ export function spriteFigureBounds(
   };
 }
 
-const defaultObstacles: Partial<
-  Record<
-    NonNullable<BattlePresentationView['fieldLocation']>,
-    readonly NonNullable<CombatLabTile['object']>[]
-  >
-> = {
-  mill: ['millstone', 'timber'],
-  wood: ['birch', 'stump'],
-  gat: ['hurdle', 'timber'],
-  ford: ['fence', 'boulder', 'birch', 'stump', 'hurdle'],
-};
-
 function tilesFor(view: BattlePresentationView): readonly CombatLabTile[] {
-  if (view.map.tiles) {
-    const location = view.fieldLocation;
-    if (!location) return view.map.tiles;
-    return view.map.tiles.map((tile) => {
-      if (!tile.blocked || tile.object) return tile;
-      const props = defaultObstacles[location];
-      const object = props?.[Math.abs(tile.q * 2 + tile.r) % props.length];
-      return object ? { ...tile, object } : tile;
-    });
-  }
-  const blocked = new Set(view.map.blocked.map(HEX_KEY));
-  return view.map.hexes.map((hex) => ({
-    ...hex,
-    height: 0 as const,
-    terrain: 'plain' as const,
-    blocked: blocked.has(HEX_KEY(hex)),
-  }));
+  const { map, fieldLocation } = view;
+  const blocked = new Set(map.blocked.map(HEX_KEY));
+  const tiles =
+    map.tiles ??
+    map.hexes.map((hex): CombatLabTile => ({
+      ...hex,
+      height: 0,
+      terrain: 'plain',
+      blocked: blocked.has(HEX_KEY(hex)),
+    }));
+  return tiles.map((tile) =>
+    tile.blocked ? { ...tile, object: fieldObstacle(tile, fieldLocation) } : tile,
+  );
 }
 
 const labelStyles = {
