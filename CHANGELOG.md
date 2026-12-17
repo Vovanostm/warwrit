@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added a
+  [screen and copy review](docs/engineering/TEXT_REVIEW_2026-12-18.md)
+  and [text inventory](docs/engineering/TEXT_INVENTORY_2026-12-18.csv) to
+  BETA-READINESS 5.13. Traced story access, travel and quest feedback in
+  Chrome with two companies. Verified the CSV and 302 focused tests.
+  No gameplay edits, live battle or full beta sign-off.
+
 - 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Compared five games to
   [revisit fighter development](docs/wiki/skill-tree-references.md) and
   linked the proposal from the ability catalogue and COMBAT-SKILLS. Checked

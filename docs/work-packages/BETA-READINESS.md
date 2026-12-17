@@ -480,6 +480,9 @@ nor a decorative animal closes a campaign task.
       enemy turns, return to control, visible exits, pending and refused actions,
       issuer names, wallet access and recovery instructions. Test reduced motion
       and scaled landscape. Capture affected views before and after a fix.
+      [Screen and copy review, 18 December](../engineering/TEXT_REVIEW_2026-12-18.md)
+      documents the two-company walkthrough and open findings. Retest story
+      entry, travel and watch evidence before closing this step.
 - [ ] **5.14 Balance.** Record elapsed time, losses, food, pay and net crowns over
       both contracts. Ask what choice felt meaningful and where the player
       stalled. Separate confusing feedback from rule or price changes. Keep
