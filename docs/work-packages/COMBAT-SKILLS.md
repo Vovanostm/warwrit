@@ -137,3 +137,18 @@ study at those sizes, 1280 × 720 and 1360 × 780, including the archer's
 inactive blade bonus. Refreshed six captures and checked the offline guide.
 The full sheet and separate confirmation remain a prototype. Live campaign
 and restart NOT_RUN. Player comprehension NOT_MEASURED.
+
+## Leadership and skill tree review · 2026-12-17
+
+[Analysis, calculations and beta checks](../wiki/skill-tree-review.md).
+Compared the eight current disciplines, exposed choices, succession and the
+eight proposed hybrids. No game rules or UI changed. Replayed progression
+arithmetic in isolation. At hunt difficulty 3, 445 qualifying attack pairs
+take the current leader from level 3 to 25. The fight counts are scenarios.
+The local interactive comparison is in `output/character-review/pace.html`.
+Chrome checked the two-member stall, three-member estimates and narrow width.
+115 focused tests passed across nine files. Isolated calls reproduced a
+missing first practice row and a missing skill rejection at course input
+capture. Next verify these two cases in an ordinary saved company and compare
+succession previews with settled survivors. Live retest NOT_RUN. Player pace
+and comprehension NOT_MEASURED. Earlier milestone proposals are unapproved.

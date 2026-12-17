@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Added a
+  [skill tree review](docs/wiki/skill-tree-review.md) to the wiki and
+  COMBAT-SKILLS to assess leadership, succession and progression pacing.
+  115 focused tests passed. Checked isolated calculations and first-skill
+  edge cases. No gameplay changes or live campaign run.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Grouped skills consistently
   and rewrote Russian descriptions, specialization and training text in
   `apps/web/src/game`. Updated the [guide](docs/wiki/combat-guide.md),
