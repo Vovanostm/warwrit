@@ -171,7 +171,7 @@ const UNKNOWN_COMBATANT: StaticSpriteArt = {
   visibleBounds: [16, 16, 240, 496],
 };
 
-export function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
+function fighterSkinForUnit(unit: Unit): FighterSkin | undefined {
   if (unit.visualKind === 'unknown' || unit.visualKind === 'creature') return undefined;
   if (unit.fighterSkin) return unit.fighterSkin;
   if (unit.profileId === 'W16') return unit.sex !== 'male' ? 'W16' : undefined;

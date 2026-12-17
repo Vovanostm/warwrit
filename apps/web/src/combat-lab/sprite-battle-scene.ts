@@ -2060,7 +2060,7 @@ type TerminalMarkerUnit = Pick<BattleUnit, 'id' | 'status' | 'position' | 'incap
 type TerminalMarker = { readonly signature: string; readonly mesh: Mesh };
 
 /** Keep terminal plaques alive while their public status and ground position stay unchanged. */
-export function reconcileTerminalMarkers(
+function reconcileTerminalMarkers(
   units: readonly TerminalMarkerUnit[],
   markers: Map<string, TerminalMarker>,
   createMarker: (unit: TerminalMarkerUnit) => Mesh,

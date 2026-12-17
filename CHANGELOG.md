@@ -9,6 +9,18 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Made six unused exports
+  private in `apps/web/src/combat-lab` during [source cleanup](docs/work-packages/BETA-READINESS.md#4-remove-waste-safely).
+  Web types, focused web lint and 346 battle, renderer and protocol tests
+  passed. No visual or gameplay changes intended. No new browser run.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Added the illustrated
+  [combat guide](docs/wiki/combat-guide.md) and in-battle order help. Fixed
+  clipped retreat controls, disconnected fighter progression and unavailable
+  loadouts across `apps/web/src/{combat-lab,encounter,game,playground}`.
+  Passed 551 focused web tests, lint, build and content validation. Chrome
+  used test data. Full campaign progression and new unlocks remain untested.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Retired obsolete battle
   filtering advice in `docs/wiki/battlefield-test-maps.md` and recorded the
   cause in `docs/work-packages/BATTLE-LANDSCAPE.md`. Added a

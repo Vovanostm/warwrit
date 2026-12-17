@@ -114,14 +114,14 @@ type FieldImages = Awaited<ReturnType<typeof loadFieldImages>>;
 
 export const FIELD_WIDTH = 1672;
 export const FIELD_HEIGHT = 941;
-export const FIELD_SCALE = FIELD_WIDTH / 25.5;
+const FIELD_SCALE = FIELD_WIDTH / 25.5;
 const cos = Math.cos(CAMERA_ELEVATION);
 const sin = Math.sin(CAMERA_ELEVATION);
 const lift = LEVEL_HEIGHT * cos * FIELD_SCALE;
-export const FIELD_CENTER_X = 25.5 * 0.35 - 1.1;
-export const FIELD_CENTER_UP = (FIELD_HEIGHT / FIELD_SCALE) * 0.38 - 2 * sin;
+const FIELD_CENTER_X = 25.5 * 0.35 - 1.1;
+const FIELD_CENTER_UP = (FIELD_HEIGHT / FIELD_SCALE) * 0.38 - 2 * sin;
 
-export function fieldPixel(x: number, y: number, z: number) {
+function fieldPixel(x: number, y: number, z: number) {
   return {
     x: FIELD_WIDTH / 2 + (x - FIELD_CENTER_X) * FIELD_SCALE,
     y: FIELD_HEIGHT / 2 - (y * cos + z * sin - FIELD_CENTER_UP) * FIELD_SCALE,
