@@ -66,10 +66,7 @@ import { createBattleBackdropMaterial } from './battle-backdrop.js';
 import { mountBattleTerrain } from './battle-terrain.js';
 import { FIELD_WIDTH, FIELD_HEIGHT, fieldPaintings } from './battlefield-art.js';
 import { createBattleShadow } from './battle-shadow.js';
-import millYard from '../../../../assets/art/combat/landscape-2026-12-17/mill.webp';
-import woodland from '../../../../assets/art/combat/landscape-2026-12-17/wood.webp';
-import riverbank from '../../../../assets/art/combat/landscape-2026-12-17/gat.webp';
-import stoneFord from '../../../../assets/art/combat/landscape-2026-12-17/ford.webp';
+import { hasFieldTrack, paintFieldTrack } from './field-track.js';
 
 import { mountBattleScenery } from './battle-scenery.js';
 import { projectCameraPoint } from '../renderer/camera-projection.js';
@@ -99,14 +96,6 @@ const b023FixtureUrl = new URL(
 ).href;
 
 const AXIAL_TO_WORLD = battleHexToWorld;
-const battleLandscapes = {
-  ...fieldPaintings,
-  mill: millYard,
-  wood: woodland,
-  gat: riverbank,
-  ford: stoneFord,
-};
-
 const CAMERA_ELEVATION = (35 * Math.PI) / 180;
 
 const HEX_KEY = ({ q, r }: CombatLabHex) => `${q},${r}`;
@@ -279,7 +268,7 @@ export async function mountSpriteBattleScene(
   light.groundColor = new Color3(0.33, 0.29, 0.24);
 
   const location = initialView.fieldLocation;
-  const fieldPainting = location && battleLandscapes[location];
+  const fieldPainting = location && fieldPaintings[location];
   const initialTiles = tilesFor(initialView);
   const fighterScale = initialView.fieldLocation ? 1.6 : 1;
   const points = initialTiles.map(AXIAL_TO_WORLD);
@@ -510,6 +499,10 @@ export async function mountSpriteBattleScene(
   const groundCompositionWidth = mapBounds.maxX - mapBounds.minX + (fieldPainting ? 12 : 40);
   const siteCenter = new Vector2(perspective.targetX, 0);
   const siteSize = new Vector2(groundCompositionWidth, (groundCompositionWidth * 941) / 1672);
+  const track =
+    location && hasFieldTrack(location, initialTiles, initialView.fieldExits)
+      ? new DynamicTexture('field-track', { width: FIELD_WIDTH, height: FIELD_HEIGHT }, scene, true)
+      : undefined;
   const terrain = mountBattleTerrain(scene, initialTiles, initialNight, {
     texture: texture(fieldPainting || siteGroundUrl),
     center: siteCenter,
@@ -518,6 +511,7 @@ export async function mountSpriteBattleScene(
     crop: new Vector4(0, 0, 1, 1),
     amount: 1,
     paintedField: !!fieldPainting,
+    ...(track && { track }),
     elevation: CAMERA_ELEVATION,
   });
   // A quiet continuation sits behind the bounded painting; it must not bury its architecture.
@@ -543,6 +537,11 @@ export async function mountSpriteBattleScene(
     }
     center.scaleInPlace(1 / gate.hexes.length);
     center.y = Math.max(...gate.hexes.map(groundYFor)) + 0.15;
+    // Keep the cart turn and the plank ends visible below the retreat names.
+    if (track) {
+      center.y += 1.55;
+      center.x += (gate.hexes[0]!.q === 0 ? -1 : 1) * BATTLE_LAYOUT.spacing * 0.72;
+    }
     addLabel(scene, fixedLabels, gate.label, center, 'gate');
     const projected = project(center);
     const { width, height } = labelStyles.gate;
@@ -676,6 +675,7 @@ export async function mountSpriteBattleScene(
     const liveIds = new Set(view.units.map(({ id }) => id));
     for (const [id, mesh] of unitMeshes) {
       if (liveIds.has(id)) continue;
+      fieldVitals.remove(id);
       mesh.material?.dispose(false, false);
       mesh.dispose(false, false);
       unitMeshes.delete(id);
@@ -1589,6 +1589,28 @@ export async function mountSpriteBattleScene(
     );
     if (fieldPainting) {
       const painting = battlePainting(limits.bounds, CAMERA_ELEVATION, FIELD_WIDTH / FIELD_HEIGHT);
+      if (
+        track &&
+        location &&
+        (siteCenter.x !== painting.x ||
+          siteCenter.y !== painting.up ||
+          siteSize.x !== painting.width)
+      ) {
+        const ctx = track.getContext() as unknown as CanvasRenderingContext2D;
+        const scale = FIELD_WIDTH / painting.width;
+        ctx.clearRect(0, 0, FIELD_WIDTH, FIELD_HEIGHT);
+        paintFieldTrack(ctx, location, {
+          origin: {
+            x: FIELD_WIDTH / 2 - painting.x * scale,
+            y: FIELD_HEIGHT / 2 + painting.up * scale,
+          },
+          scale: scale * BATTLE_LAYOUT.spacing,
+          sin: Math.sin(CAMERA_ELEVATION),
+          width: FIELD_WIDTH,
+          height: FIELD_HEIGHT,
+        });
+        track.update(true);
+      }
       siteSize.set(painting.width, painting.height);
       siteCenter.set(painting.x, painting.up);
     }
@@ -1639,7 +1661,7 @@ export async function mountSpriteBattleScene(
     if (fieldPainting && currentView.frameAllUnits && !overview) {
       // Leave space outside the flanks while retaining the tighter opening on large maps.
       const field = cameraLimits.bounds;
-      const widen = (tight: number, full: number) => tight + (full - tight) * 0.4;
+      const widen = (tight: number, full: number) => tight + (full - tight) * (track ? 0.66 : 0.4);
       const x = widen(bounds.minX, (field.minX + field.maxX) / 2);
       camera.fit(
         {

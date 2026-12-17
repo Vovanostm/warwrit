@@ -13,7 +13,7 @@ import {
 } from '@babylonjs/core';
 import type { CombatLabHex, CombatLabTile } from '@warwrit/protocol';
 import bankUrl from '../../../../assets/art/combat/mill-generator/rock-bank.webp';
-import wetRut from '../../../../assets/art/combat/mill-generator/wet-rut.webp';
+import dampGrass from '../../../../assets/art/combat/mill-generator/damp-grass.webp';
 import { createBattleShadow } from './battle-shadow.js';
 import mudUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/mud.png';
 import fireUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/fire.png';
@@ -38,6 +38,7 @@ const key = ({ q, r }: CombatLabHex) => `${q},${r}`;
 
 type GroundComposition = {
   readonly texture: Texture;
+  readonly track?: Texture;
   readonly center: Vector2;
   readonly size: Vector2;
   readonly reference: Vector2;
@@ -68,7 +69,7 @@ function groundMaterial(
         uniform mat4 worldViewProjection,world; varying vec3 worldPoint,worldNormal; varying vec2 cellPoint; varying float reliefStrength;
         void main(){ worldPoint=(world*vec4(position,1.0)).xyz; worldNormal=(world*vec4(normal,0.0)).xyz; cellPoint=position.xz; reliefStrength=relief; gl_Position=worldViewProjection*vec4(position,1.0); }`,
       fragmentSource: `precision highp float;
-        varying vec3 worldPoint,worldNormal; varying vec2 cellPoint; varying float reliefStrength; uniform sampler2D terrainMap,earthMap,detailMap,siteMap,bankMap;
+        varying vec3 worldPoint,worldNormal; varying vec2 cellPoint; varying float reliefStrength; uniform sampler2D terrainMap,earthMap,detailMap,siteMap,bankMap,trackMap;
         uniform vec3 tint,lighting,earthTint,cameraEye; uniform float detailScale,blendSurface,siteAmount,paintedField,paintedSurfaceMix;
         uniform vec2 siteCenter,siteSize,siteReference; uniform vec4 siteCrop;
         ${naturalTextureShader}
@@ -97,10 +98,22 @@ function groundMaterial(
             // Calm high-frequency brushwork under orders while keeping the perimeter in focus.
             float centre=1.0-smoothstep(0.2,0.5,length((siteUv-0.5)*vec2(1.0,0.82)));
             color=linearizeRGB(texture2D(siteMap,boundedSiteUv,centre*0.88).rgb);
+            ${
+              composition.track
+                ? `vec4 track=texture2D(trackMap,boundedSiteUv);
+              float wear=landNoise(imagePoint*2.7)*0.58+landNoise(imagePoint*12.0)*0.42;
+              color=mix(color,linearizeRGB(track.rgb)*(0.75+0.46*wear),track.a*smoothstep(0.01,0.5,wear));`
+                : ''
+            }
             if (paintedSurfaceMix > 0.0) {
               vec2 patchUv=cellPoint/${BATTLE_LAYOUT.spacing};
-              // Vary the orientation of ruts while keeping the wet area inside the cell.
-              if (hash2(round((worldPoint.xz-cellPoint)*2.0)).x>0.5) patchUv.x*=-1.0;
+              // Sample across neighbouring wet hexes so a bank reads as one deposit of silt.
+              if(${surface === 'mud'}){
+                vec2 bank=worldPoint.xz*vec2(0.18,0.27);
+                float wet=landNoise(bank*3.1)+landNoise(bank*8.0)*0.4;
+                color=mix(color,color*vec3(0.34,0.43,0.55)+vec3(0.019,0.023,0.032),coverage*smoothstep(0.12,0.91,wet));
+                patchUv=fract(bank+wet*0.13)-0.5;
+              }
               vec4 patchColor=texture2D(terrainMap,clamp(patchUv+0.5,0.0,1.0));
               color=mix(color,linearizeRGB(patchColor.rgb)*tint,coverage*paintedSurfaceMix*patchColor.a);
             }
@@ -129,18 +142,19 @@ function groundMaterial(
           vec3 upperLeftLight=normalize(vec3(-0.46,0.82,0.34));
           float slopeWeight=reliefStrength;
           float flatLight=dot(vec3(0.0,1.0,0.0),upperLeftLight);
-          float reliefLight=clamp(1.0+(dot(surfaceNormal,upperLeftLight)-flatLight)*3.0,0.55,1.2);
+          float reliefLight=clamp(1.0+(dot(surfaceNormal,upperLeftLight)-flatLight)*2.5,0.58,1.25);
           color*=mix(1.0,reliefLight,slopeWeight);
           // Exposed earth belongs to actual sloping faces, rather than a painted height decal.
-          float bank=smoothstep(0.06,0.22,length(surfaceNormal.xz))*slopeWeight;
+          // Only a cut facing the viewer exposes stone. The far slope stays in grass.
+          float bank=smoothstep(0.025,0.19,-surfaceNormal.z+surfaceNormal.x*0.26)*slopeWeight;
           float level=worldPoint.y/${BATTLE_LAYOUT.heightStep};
           float grain=landNoise(worldPoint.xz*4.2);
           float seam=fract(level+(grain-0.5)*0.30);
-          float exposed=smoothstep(0.02,0.22,min(seam,1.0-seam))*bank;
+          float exposed=mix(0.36,1.0,smoothstep(0.02,0.25,min(seam,1.0-seam)))*bank;
           float section=worldPoint.x*0.14+worldPoint.z*0.09;
           vec3 rock=linearizeRGB(texture2D(bankMap,vec2(section,seam*0.8+0.1)).rgb);
-          color+=vec3(0.052,0.036,0.014)*clamp(level,0.0,2.0)*slopeWeight;
-          color=mix(color,rock*reliefLight,exposed*(0.39+0.43*grain));
+          color+=vec3(0.065,0.047,0.019)*clamp(level,0.0,2.0)*slopeWeight;
+          color=mix(color,rock*reliefLight,exposed*(0.28+0.42*grain));
           gl_FragColor=vec4(pow(max(color*lighting,vec3(0.0)),vec3(1.0/2.2)),1.0);
         }`,
     },
@@ -163,13 +177,14 @@ function groundMaterial(
         'paintedField',
         'paintedSurfaceMix',
       ],
-      samplers: ['terrainMap', 'earthMap', 'detailMap', 'siteMap', 'bankMap'],
+      samplers: ['terrainMap', 'earthMap', 'detailMap', 'siteMap', 'bankMap', 'trackMap'],
     },
   );
   result.setTexture('terrainMap', texture);
   result.setTexture('earthMap', earthTextures.base);
   result.setTexture('detailMap', earthTextures.detail);
   result.setTexture('siteMap', composition.texture);
+  if (composition.track) result.setTexture('trackMap', composition.track);
   result.setTexture('bankMap', earthTextures.bank);
   result.setVector2('siteCenter', composition.center);
   result.setVector2('siteSize', composition.size);
@@ -179,7 +194,7 @@ function groundMaterial(
   result.setFloat('paintedField', composition.paintedField ? 1 : 0);
   result.setFloat(
     'paintedSurfaceMix',
-    surface === 'mud' ? 0.96 : surface === 'fire' ? 0.48 : surface === 'blocked' ? 0.3 : 0,
+    surface === 'mud' ? 0.95 : surface === 'fire' ? 0.48 : surface === 'blocked' ? 0.3 : 0,
   );
   result.setFloat('blendSurface', surface === 'plain' ? 0 : 1);
   result.setColor3('tint', palette.day);
@@ -257,7 +272,7 @@ export function mountBattleTerrain(
   const terrainByHex = createTerrainMap(tiles, BATTLE_LAYOUT);
   const textures = new Map<string, Texture>();
   const dirtTexture = textureFor(dirt, scene, textures);
-  const mudTexture = textureFor(composition?.paintedField ? wetRut : mudUrl, scene, textures);
+  const mudTexture = textureFor(composition?.paintedField ? dampGrass : mudUrl, scene, textures);
   if (composition?.paintedField) {
     composition.texture.wrapU = Texture.CLAMP_ADDRESSMODE;
     composition.texture.wrapV = Texture.CLAMP_ADDRESSMODE;

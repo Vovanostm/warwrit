@@ -5,6 +5,7 @@ import type {
   CombatLabBattleConfigV2,
   CombatLabCatalog,
   CombatLabHex,
+  CombatLabObstacle,
 } from '@warwrit/protocol';
 
 // Provisional lab equipment/stat presets. These are not bestiary abilities or campaign balance.
@@ -80,6 +81,25 @@ export const combatLabProfiles = profileRows.map(([id, name, weaponId, health, a
   kind: id.startsWith('W') ? ('human' as const) : ('creature' as const),
 }));
 
+const millLaneRow = (q: number) => 6.5 - (3 * q) / 14 + 0.45 * Math.sin((Math.PI * q) / 14);
+const fordLaneRow = (q: number) => 5.5 - (3 * q) / 14 + 3.5 * Math.sin((Math.PI * q) / 14);
+const inClearLane = (q: number, r: number, center: (column: number) => number) =>
+  Math.abs(r - center(q)) <= 1.1;
+
+const burnedMillObstacles = new Map<string, CombatLabObstacle>([
+  ['2,9', 'millstone'],
+  ['3,9', 'timber'],
+  ['9,2', 'sacks'],
+  ['10,3', 'cart'],
+]);
+
+const fordObstacles = new Map<string, CombatLabObstacle>([
+  ['6,3', 'boulder'],
+  ['2,9', 'birch'],
+  ['8,2', 'boulder'],
+  ['11,9', 'stump'],
+]);
+
 export function defaultSpriteBattle(): CombatLabBattleConfig {
   return {
     version: 1,
@@ -87,15 +107,20 @@ export function defaultSpriteBattle(): CombatLabBattleConfig {
     seed: 20261009,
     map: {
       name: 'Развалины мельницы',
+      recipe: { location: 'mill', relief: 'knolls', seed: 20261009 },
       tiles: Array.from({ length: 165 }, (_, index) => {
         const q = index % 15;
         const r = Math.floor(index / 15);
+        const lane = inClearLane(q, r, millLaneRow);
+        const object = burnedMillObstacles.get(`${q},${r}`);
         return {
           q,
           r,
-          height: q >= 10 && r <= 3 ? 1 : 0,
-          terrain: q === 6 && r > 1 && r < 9 ? 'mud' : q === 8 && r === 5 ? 'fire' : 'plain',
-          blocked: (q === 7 && (r === 3 || r === 7)) || (q === 8 && (r === 2 || r === 8)),
+          height:
+            !lane && (Math.hypot(q - 11, r - 1) < 2.8 || Math.hypot(q - 4, r - 2) < 1.8) ? 1 : 0,
+          terrain: !lane && q + (10 - r) * 2 <= 5 && r >= 8 && !object ? 'mud' : 'plain',
+          blocked: !lane && object !== undefined,
+          ...(!lane && object ? { object } : {}),
         };
       }),
     },
@@ -146,6 +171,23 @@ function inkRosterBattle(): CombatLabBattleConfig {
 
 function variedHeightBattle(): CombatLabBattleConfig {
   const battle = defaultSpriteBattle();
+  const ridgeHeights = new Map<string, 0 | 1 | 2>([
+    ['5,4', 1],
+    ['6,4', 1],
+    ['7,4', 2],
+    ['8,4', 1],
+    ['9,4', 1],
+    ['5,3', 1],
+    ['6,3', 1],
+    ['7,3', 2],
+    ['8,3', 1],
+    ['7,2', 1],
+    ['6,5', 1],
+    ['7,5', 1],
+    ['8,5', 1],
+    ['6,6', 1],
+    ['7,6', 1],
+  ]);
   return {
     ...battle,
     name: 'Бой за гребень',
@@ -153,12 +195,34 @@ function variedHeightBattle(): CombatLabBattleConfig {
       ...battle.map,
       name: 'Гребень у брода',
       recipe: { location: 'ford', relief: 'ridge', seed: battle.seed },
-      tiles: battle.map.tiles.map((tile) => ({
-        ...tile,
-        // A short climb in the north or a level ford around the southern end.
-        height: tile.r > 6 ? 0 : tile.q === 7 ? 2 : tile.q >= 5 && tile.q <= 9 ? 1 : 0,
-        terrain: tile.q === 6 && tile.r >= 7 && tile.r <= 8 ? 'mud' : 'plain',
-      })),
+      exits: {
+        human: {
+          name: 'Тропа вдоль реки',
+          hexes: [
+            { q: 0, r: 5 },
+            { q: 0, r: 6 },
+          ],
+        },
+        opponent: {
+          name: 'Сухой берег',
+          hexes: [
+            { q: 14, r: 2 },
+            { q: 14, r: 3 },
+          ],
+        },
+      },
+      tiles: battle.map.tiles.map(({ q, r }) => {
+        const lane = inClearLane(q, r, fordLaneRow);
+        const object = fordObstacles.get(`${q},${r}`);
+        return {
+          q,
+          r,
+          height: lane ? 0 : (ridgeHeights.get(`${q},${r}`) ?? 0),
+          terrain: !lane && q + (10 - r) * 2 <= 4 && r >= 8 && !object ? 'mud' : 'plain',
+          blocked: object !== undefined,
+          ...(object ? { object } : {}),
+        };
+      }),
     },
     units: [
       { id: 'vasilisa', profileId: 'W16', sideId: 'human', position: { q: 2, r: 3 } },

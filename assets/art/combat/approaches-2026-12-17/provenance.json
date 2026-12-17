@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-17",
+  "generator": "OpenAI ImageGen",
+  "request": "Original opaque landscape generated from text. No image inputs.",
+  "style": "assets/art/styles/graphic-novel.json",
+  "references": [
+    {
+      "file": "assets/art/styles/references/graphic-novel/mill.png",
+      "sha256": "f14a170becc0841bf38d215ce4bfc0a4006d3eee94309c1f184f81aba1d33518",
+      "role": "Inspected for palette and composition"
+    },
+    {
+      "file": "assets/art/styles/references/graphic-novel/field.png",
+      "sha256": "5600d93f1838485c31fa9b8cb5f9eed5c53e7348fb7a2c9cc996e4bebf6cc7ff",
+      "role": "Inspected for palette and composition"
+    },
+    {
+      "file": "assets/art/styles/references/graphic-novel/forest.png",
+      "sha256": "2ca32e51f135e642cd2ca13b669d6dce5e52aa5b64678e9c9a8f9cfd870d4108",
+      "role": "Inspected for palette and composition"
+    },
+    {
+      "file": "assets/art/styles/references/graphic-novel/marsh.png",
+      "sha256": "f6ffd2ac7c6ea60558e6f716a7936fc467fd886edd78a89e89c61551513eb434",
+      "role": "Inspected for palette and composition"
+    }
+  ],
+  "places": "docs/content/world/places.csv",
+  "conversion": "cwebp -quiet -q 93 -m 6 input.png -o output.webp",
+  "plates": [
+    {
+      "name": "mill",
+      "prompt": "mill.txt",
+      "promptSha256": "bbb10a48f74c1d1ba878586b8ce4ac8e429152e9f8db7c07897e96f7e261c105",
+      "source": "exec-f19876f0-8f16-44ac-8a4b-fc949d00c9ef.png",
+      "sourceSha256": "72f16513940aca20c731cb6605fa5067606a60852faf85a0a2925d0069c48eeb",
+      "output": "mill.webp",
+      "sha256": "4bfdeb5810c6446e4c6fcfca72e6f581bc73b0f2527cd89d0ae498804a3b8e6d"
+    },
+    {
+      "name": "gat",
+      "prompt": "gat.txt",
+      "promptSha256": "d011b3d0bac0ff2a33bfc63b61662aed24c3c3d502f58e768d6283beeea614ef",
+      "source": "exec-9493c0d3-c63f-4103-94f7-0f9d173f3700.png",
+      "sourceSha256": "09bb2e04a19cc66757a288235273951fc5375fecdf8cc905dfecb52578b7a4cc",
+      "output": "gat.webp",
+      "sha256": "5a0e92145a29ac36cafc153c077359daa2d44572f80e6d259abee0c967035e40"
+    },
+    {
+      "name": "ford",
+      "prompt": "ford.txt",
+      "promptSha256": "3a713b268e11e54e2df261664d32f214e5043a6eef186dd5b8926bf0f2c6bd76",
+      "source": "exec-d274d3a0-7b86-430f-81aa-6a8ee6cabd26.png",
+      "sourceSha256": "ab92f9e17a15533fcf1bf092700bca22ef5a7ed106d33ed4d2db368ed0664c71",
+      "output": "ford.webp",
+      "sha256": "45a7215c968c083d419d3c3d31aee4d8a4fa3a1a20e695389c45932d66271f58"
+    }
+  ]
+}

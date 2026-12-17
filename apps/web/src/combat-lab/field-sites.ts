@@ -2,9 +2,7 @@ import {
   COMBAT_LAB_EXIT_EDGES,
   type CombatLabExits,
   type CombatLabFieldRecipe,
-  type CombatLabHex,
   type CombatLabObstacle,
-  type CombatLabTile,
 } from '@warwrit/protocol';
 
 type Location = CombatLabFieldRecipe['location'];
@@ -208,83 +206,17 @@ export function fieldExits(location: Location): CombatLabExits {
   };
 }
 
-function routeRow(location: NewLocation, q: number, phase: number) {
-  const { gates, bend } = sitePlans[location];
-  const fraction = q / 14;
-  return (
-    gates[0][1] +
-    0.5 +
-    (gates[1][1] - gates[0][1]) * fraction +
-    Math.sin(fraction * Math.PI) * (bend + 0.5 * Math.sin(q / 3 + phase))
-  );
-}
+const approachBend = { mill: 0.45, wood: -0.35, ford: 3.5, field: -0.4 };
+export const LANE_HALF_WIDTH = 1.1;
 
-export function onSitePath(location: NewLocation, tile: CombatLabHex, phase: number) {
-  const middle = routeRow(location, tile.q, phase);
-  if (location === 'camp') {
-    const fork = 2.4 * Math.sin((Math.PI * tile.q) / 14);
-    return Math.abs(Math.abs(tile.r - middle) - fork) < 1.05;
-  }
-  return Math.abs(tile.r - middle) < (location === 'gat' ? 1.45 : 1.05);
-}
-
-/** Work in the painting's fixed orientation; the seed changes banks and spurs around its route. */
-export function siteGround(
-  location: NewLocation,
-  tile: CombatLabTile,
-  reliefRise: number,
-  phase: number,
-): CombatLabTile {
-  if (onSitePath(location, tile, phase)) return tile;
-  const x = tile.q + 0.95 * Math.sin(phase + tile.r / 4);
-  const y = tile.r + 0.85 * Math.cos(phase + tile.q / 5);
-  const lane = routeRow(location, tile.q, phase);
-  const offset = y - lane;
-  const mound = (cx: number, cy: number, width: number, depth: number) =>
-    1 - Math.hypot((x - cx) / width, (y - cy) / depth);
-  let rise: number;
-  let mud: boolean;
-  switch (location) {
-    case 'gat':
-      rise = Math.max(mound(4, 1.4, 4, 2), mound(11, 9, 4.6, 2.3));
-      mud = Math.abs(offset) < 4.2 || Math.cos(x * 0.5) > 0.25;
-      break;
-    case 'chapel':
-      rise = Math.max(
-        1 - Math.max(Math.abs(x - 3) / 4.4, Math.abs(y - 8) / 2.7),
-        mound(10, 2, 4, 2.4) * 0.7,
-      );
-      mud = Math.abs(y - 1.5) < 0.8 && x > 7;
-      break;
-    case 'bridge':
-      rise = Math.max(mound(7, 1.5 + x / 7, 8.5, 2.2), mound(2, 9.5, 3, 1.7));
-      mud = y > lane + 1 || (y < 2 && x < 6);
-      break;
-    case 'willows':
-      rise = Math.max(mound(4, 6.5, 5.3, 2.3), mound(11, 4.3, 4.5, 1.7));
-      mud = Math.abs(Math.abs(offset) - 2.5) < 1.5;
-      break;
-    case 'spring':
-      rise = Math.max(mound(7, lane + 3.0, 8.5, 2.8), mound(8, lane - 3.6, 8.3, 2.7));
-      mud = Math.abs(offset + 1.45) < 0.95;
-      break;
-    case 'granary':
-      rise = Math.max(
-        1 - Math.max(Math.abs(x - 3.5) / 4.8, Math.abs(y - 8) / 2.4),
-        mound(12, 7.5, 3.3, 2.1) * 0.85,
-      );
-      mud = Math.abs(offset - 1.8) < 0.55 || Math.abs(offset + 1.7) < 0.55;
-      break;
-    case 'fold':
-      rise = Math.max(mound(6.5, 2, 6, 2.6), mound(10.5, 8.9, 3.7, 2.5));
-      mud = Math.abs(x - 7 + (y - 5) * 0.55) < 1.45;
-      break;
-    case 'camp':
-      rise = Math.max(mound(7, lane, 4.5, 2.6), mound(2, 2.1, 3.5, 2.4));
-      mud = y < 2.2 && x > 7;
-      break;
-  }
-  rise += 0.35 * Math.max(-0.38, reliefRise) + 0.09 * Math.sin(phase + x * 0.73 + y * 0.65);
-  const height = rise > 0.61 ? 2 : rise > 0.1 ? 1 : 0;
-  return { ...tile, height, terrain: !height && mud ? 'mud' : 'plain' };
+/** Continuous centre lines in axial coordinates for both terrain and paint. */
+export function fieldLaneRows(location: Location, q: number): readonly number[] {
+  const { gates, bend } = isNewLocation(location)
+    ? sitePlans[location]
+    : { gates: legacyGates[location], bend: approachBend[location] };
+  const fraction = q / COMBAT_LAB_EXIT_EDGES.opponent;
+  const arc = Math.sin(fraction * Math.PI);
+  const middle = gates[0][1] + 0.5 + (gates[1][1] - gates[0][1]) * fraction + bend * arc;
+  if (location !== 'camp' || q === 0 || q === COMBAT_LAB_EXIT_EDGES.opponent) return [middle];
+  return [middle - 2.4 * arc, middle + 2.4 * arc];
 }

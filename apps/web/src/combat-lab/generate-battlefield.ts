@@ -10,12 +10,11 @@ import {
 import { createEmptyTiles } from './editor-model.js';
 import { hasConnectedGround } from './field-retreat.js';
 import {
+  fieldLaneRows,
+  LANE_HALF_WIDTH,
   fieldExits,
   isNewLocation,
-  onSitePath,
-  siteGround,
   sitePlans,
-  type NewLocation,
 } from './field-sites.js';
 
 const legacyLocations = {
@@ -50,11 +49,34 @@ const fieldNames = {
     knolls: 'Холмы над жнивьём',
   },
 } as const;
-const objects: Record<keyof typeof legacyLocations, readonly CombatLabObstacle[]> = {
-  mill: ['cart', 'millstone', 'timber', 'millstone'],
-  wood: ['birch', 'stump', 'boulder', 'birch', 'stump'],
-  ford: ['boulder', 'timber', 'stump', 'boulder', 'boulder'],
-  field: ['cart', 'fence', 'stump', 'fence'],
+const legacyLandmarks: Record<
+  keyof typeof legacyLocations,
+  readonly (readonly [CombatLabObstacle, number, number])[]
+> = {
+  mill: [
+    ['millstone', 2, 9],
+    ['timber', 4, 9],
+    ['cart', 9, 3],
+  ],
+  wood: [
+    ['birch', 3, 9],
+    ['stump', 4, 9],
+    ['boulder', 5, 8],
+    ['birch', 10, 1],
+    ['stump', 11, 2],
+  ],
+  ford: [
+    ['birch', 2, 9],
+    ['stump', 3, 10],
+    ['boulder', 7, 3],
+    ['boulder', 9, 2],
+  ],
+  field: [
+    ['cart', 3, 1],
+    ['fence', 4, 2],
+    ['stump', 10, 9],
+    ['fence', 11, 8],
+  ],
 };
 
 // Map numbers are permanent links and bookmark IDs. Preserve the original edition.
@@ -98,7 +120,102 @@ const distance = (a: CombatLabHex, b: CombatLabHex) =>
   Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 
 type Site = { tile: CombatLabTile; index: number; order: number };
-type Obstacle = CombatLabObstacle | 'fire';
+const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+
+function laneDistance(tile: CombatLabHex, lanes: readonly number[]) {
+  return Math.min(...lanes.map((row) => Math.abs(tile.r - row)));
+}
+
+function reliefAt(
+  tile: CombatLabHex,
+  location: CombatLabFieldRecipe['location'],
+  relief: CombatLabFieldRecipe['relief'],
+  lanes: readonly number[],
+  variation: {
+    readonly phase: number;
+    readonly amplitude: number;
+    readonly side: number;
+    readonly crestQ: number;
+    readonly spread: number;
+  },
+) {
+  const { q, r } = tile;
+  const lane = lanes.reduce((nearest, candidate) =>
+    Math.abs(r - candidate) < Math.abs(r - nearest) ? candidate : nearest,
+  );
+  const offset = r - lane;
+  const { amplitude, phase, side, crestQ, spread } = variation;
+  let rise = 0;
+
+  if (relief === 'ridge') {
+    const crest = lane + side * (2.9 + 0.28 * Math.sin(q * 0.31 + phase));
+    const along = clamp01(1 - Math.abs(q - crestQ) / (6.4 + spread));
+    const across = clamp01(1 - Math.abs(r - crest) / 2.6);
+    rise = amplitude * along * across;
+  } else if (relief === 'hollow') {
+    const shoulderOffset = Math.abs(offset - 0.4 * Math.sin(q * 0.43 + phase));
+    const shoulder = clamp01((shoulderOffset - LANE_HALF_WIDTH) / (3.4 + spread * 0.25));
+    const along = 0.62 + 0.38 * clamp01(1 - Math.abs(q - 7 + Math.sin(phase) * 1.4) / 9);
+    rise = amplitude * shoulder * along;
+  } else {
+    // Two distinct crowns. Keep the centre of each on the board, even on a bend.
+    for (const centreQ of [3.8 + (crestQ - 7) * 0.46, 10.2 + Math.sin(phase) * 0.8]) {
+      const centres = fieldLaneRows(location, centreQ);
+      const preferred = centreQ < 7 ? side : -side;
+      const gap = 3.1 + 0.38 * Math.cos(phase + centreQ);
+      const low = centres[0]! - gap,
+        high = centres.at(-1)! + gap;
+      const centreR = Math.max(
+        0,
+        Math.min(10, (preferred < 0 && low >= 0.4) || high > 9.6 ? low : high),
+      );
+      const widthQ = 2.7 + spread * 0.34;
+      const widthR = 2.2 + 0.31 * Math.sin(phase + centreQ);
+      const mound = clamp01(1 - Math.hypot((q - centreQ) / widthQ, (r - centreR) / widthR));
+      rise = Math.max(rise, amplitude * mound);
+    }
+  }
+
+  const height = rise >= 0.68 ? 2 : rise >= 0.2 ? 1 : 0;
+  const wetCentre = lane - side * (2.1 + Math.sin(q * 0.42 + phase));
+  const wetFlank = (() => {
+    switch (location) {
+      case 'mill':
+        return Math.abs(r - (lane - 1.9)) <= 0.8;
+      case 'wood':
+        return (
+          Math.abs(offset) > 1.4 &&
+          Math.abs(offset) < 3.8 &&
+          Math.sin(q * 0.55 + r * 0.7 + phase) > 0.25
+        );
+      case 'ford':
+        return Math.abs(r - wetCentre) <= 0.85;
+      case 'field':
+        return Math.abs(offset + 2.4) < 0.78 && q < 7;
+      case 'gat':
+        return Math.abs(offset) < 4.2 || Math.cos(q * 0.5 + phase) > 0.25;
+      case 'chapel':
+        return Math.abs(r - 1.5) < 0.8 && q > 7;
+      case 'bridge':
+        return r > lane + 1 || (r < 2 && q < 6);
+      case 'willows':
+        return Math.abs(Math.abs(offset) - 2.5) < 1.5;
+      case 'spring':
+        return Math.abs(offset + 1.45) < 0.95;
+      case 'granary':
+        return Math.abs(offset - 1.8) < 0.55 || Math.abs(offset + 1.7) < 0.55;
+      case 'fold':
+        return Math.abs(q - 7 + (r - 5) * 0.55) < 1.45;
+      case 'camp':
+        return r < 2.2 && q > 7;
+    }
+  })();
+  const lowWetFlank = height === 0 && wetFlank;
+  return {
+    height: height as 0 | 1 | 2,
+    terrain: lowWetFlank ? ('mud' as const) : ('plain' as const),
+  };
+}
 
 /** A separate random stream keeps terrain generation independent of combat rolls. */
 export function generateBattlefield(
@@ -117,44 +234,20 @@ export function generateBattlefield(
     bits ^= bits + Math.imul(bits ^ (bits >>> 7), bits | 61);
     return ((bits ^ (bits >>> 14)) >>> 0) / 0x1_0000_0000;
   }
-  const roll = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
-  const flipped = random() < 0.5;
-  const crestQ = roll(5, 9),
-    crestR = roll(4, 7);
-  const skew = (random() - 0.5) * 1.35;
-  const phase = random() * Math.PI * 2,
-    breadth = 0.88 + random() * 0.37;
-  const bankQ = roll(2, 5),
-    bankR = roll(2, 4),
-    farQ = roll(9, 12),
-    farR = roll(6, 8);
-  const pass = roll(4, 10);
+  const phase = random() * Math.PI * 2;
+  const variation = {
+    phase,
+    amplitude: 1.12 + random() * 0.2,
+    side: random() < 0.5 ? -1 : 1,
+    crestQ: 5.2 + random() * 3.6,
+    spread: 0.7 + random() * 1.1,
+  };
+  const exits = fieldExits(location);
   const tiles = createEmptyTiles().map((tile): CombatLabTile => {
-    const q = flipped ? 14 - tile.q : tile.q;
-    const r = flipped ? 10 - tile.r : tile.r;
-    // Elliptical shelves overlap along a ridge, flank a sunken lane or stand apart.
-    const hill = (x: number, y: number, width: number, depth: number) =>
-      1 - Math.hypot((q - x + skew * (r - y)) / width, (r - y) / (depth * breadth));
-    let rise: number;
-    let wet: number;
-    if (relief === 'ridge') {
-      rise = Math.max(hill(crestQ, crestR, 5.8, 2.9), hill(crestQ - 3, crestR + 1, 3.5, 2) - 0.18);
-      wet = Math.abs(r - (crestR - 3 + 0.85 * Math.sin(q / 3 + phase)));
-    } else if (relief === 'hollow') {
-      const lane = 4.8 + 1.3 * Math.sin(q / 4 + phase) + (skew * (q - 7)) / 4;
-      rise = Math.max(hill(bankQ + 1, lane + 3.5, 7.2, 2.8), hill(farQ - 1, lane - 3.5, 6.5, 2.6));
-      wet = Math.abs(r - lane);
-    } else {
-      rise = Math.max(hill(bankQ, bankR, 3.6, 2.8), hill(farQ, farR, 3.8, 2.7));
-      wet = Math.abs(q - (7.3 + 1.3 * Math.sin(r / 3 + phase)));
-    }
-    if (isNewLocation(location)) return siteGround(location, tile, rise, phase);
-    rise += 0.09 * Math.sin(q * 0.82 + r * 0.64 + phase);
-    const height = rise >= 0.57 ? 2 : rise >= 0.02 ? 1 : 0;
-    const crossing = relief === 'knolls' ? r : q;
-    const muddy =
-      !height && wet < (location === 'ford' ? 1.12 : 0.8) && Math.abs(crossing - pass) > 1;
-    return { ...tile, height, terrain: muddy ? 'mud' : 'plain' };
+    const lanes = fieldLaneRows(location, tile.q);
+    if (laneDistance(tile, lanes) <= LANE_HALF_WIDTH)
+      return { ...tile, height: 0, terrain: 'plain' };
+    return { ...tile, ...reliefAt(tile, location, relief, lanes, variation) };
   });
 
   const reserved = new Set(deployment.map(({ q, r }) => `${q},${r}`));
@@ -164,49 +257,60 @@ export function generateBattlefield(
       ({ tile }) =>
         tile.q > 0 &&
         tile.q < 14 &&
-        tile.r > 0 &&
-        tile.r < 10 &&
-        (isNewLocation(location) ? !onSitePath(location, tile, phase) : tile.terrain === 'plain') &&
+        laneDistance(tile, fieldLaneRows(location, tile.q)) > LANE_HALF_WIDTH &&
+        tile.terrain === 'plain' &&
         !reserved.has(`${tile.q},${tile.r}`),
-    )
-    .sort((a, b) => a.order - b.order);
+    );
   const recipe = { location, relief, seed };
-  const exits = fieldExits(location);
-  function tryPlace({ tile, index }: Site, kind: Obstacle) {
-    tiles[index] =
-      kind === 'fire' ? { ...tile, terrain: 'fire' } : { ...tile, blocked: true, object: kind };
+  function tryPlace({ tile, index }: Site, kind: CombatLabObstacle) {
+    tiles[index] = { ...tile, blocked: true, object: kind };
     // All gate cells lie on the unobstructed perimeter.
     if (hasConnectedGround(tiles, exits.human.hexes[0]!)) return true;
     tiles[index] = tile;
     return false;
   }
-  if (isNewLocation(location)) {
-    placeLandmarks(location, sites, tryPlace);
-    return { name: fieldTitle(recipe) + ' · ' + seed, recipe, tiles, exits };
+  const landmarks = isNewLocation(location)
+    ? sitePlans[location].landmarks
+    : legacyLandmarks[location];
+  for (const [object, q, r] of landmarks) {
+    const score = (site: Site) => distance(site.tile, { q, r }) + site.order * 1.1;
+    sites.sort((a, b) => score(a) - score(b));
+    const index = sites.findIndex((site) => tryPlace(site, object));
+    if (index >= 0) sites.splice(index, 1);
   }
-  const placed: CombatLabHex[] = [];
-  const kinds: Obstacle[] = [...objects[location], 'fire'];
-  for (const [i, kind] of kinds.entries()) {
-    const open = sites.filter(({ tile }) => placed.every((used) => distance(used, tile) >= 2));
-    const preferred = [0, 1, 0, 2, 1][i % 5];
-    const candidates = open.sort(
-      (a, b) => Number(b.tile.height === preferred) - Number(a.tile.height === preferred),
-    );
-    const site = candidates.find((candidate) => tryPlace(candidate, kind));
-    if (site) placed.push(site.tile);
-  }
+  if (location === 'mill') placeMillHearth(tiles, reserved, exits);
   return { name: fieldTitle(recipe) + ' · ' + seed, recipe, tiles, exits };
 }
 
-function placeLandmarks(
-  location: NewLocation,
-  sites: Site[],
-  tryPlace: (site: Site, kind: Obstacle) => boolean,
+function placeMillHearth(
+  tiles: CombatLabTile[],
+  reserved: ReadonlySet<string>,
+  exits: NonNullable<CombatLabBattleConfig['map']['exits']>,
 ) {
-  for (const [object, q, r] of sitePlans[location].landmarks) {
-    const score = (site: Site) => distance(site.tile, { q, r }) + site.order * 1.55;
-    const candidates = [...sites].sort((a, b) => score(a) - score(b));
-    const site = candidates.find((candidate) => tryPlace(candidate, object));
-    if (site) sites.splice(sites.indexOf(site), 1);
+  const timber = tiles.find((tile) => tile.object === 'timber');
+  if (!timber) return;
+  const candidates = tiles
+    .map((tile, index) => ({ tile, index }))
+    .filter(
+      ({ tile }) =>
+        distance(tile, timber) === 1 &&
+        tile.q > 0 &&
+        tile.q < 14 &&
+        tile.terrain === 'plain' &&
+        !tile.blocked &&
+        !reserved.has(`${tile.q},${tile.r}`) &&
+        laneDistance(tile, fieldLaneRows('mill', tile.q)) > LANE_HALF_WIDTH,
+    )
+    .sort(
+      (a, b) =>
+        Number(a.tile.height !== 0) - Number(b.tile.height !== 0) ||
+        distance(a.tile, { q: 6, r: 8 }) - distance(b.tile, { q: 6, r: 8 }) ||
+        a.tile.q - b.tile.q ||
+        a.tile.r - b.tile.r,
+    );
+  for (const { tile, index } of candidates) {
+    tiles[index] = { ...tile, terrain: 'fire' };
+    if (hasConnectedGround(tiles, exits.human.hexes[0]!)) return;
+    tiles[index] = tile;
   }
 }

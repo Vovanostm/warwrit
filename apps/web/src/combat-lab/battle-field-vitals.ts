@@ -128,6 +128,14 @@ export function mountBattleFieldVitals(
     return { element, texture, mesh, source, portrait, headHeight };
   };
   const strips = new Map<string, ReturnType<typeof makeStrip>>();
+  function remove(id: string) {
+    const strip = strips.get(id);
+    if (!strip) return;
+    strip.mesh.dispose(false, true);
+    strip.element.remove();
+    strip.portrait.remove();
+    strips.delete(id);
+  }
   const observer = scene.onBeforeCameraRenderObservable.add((camera) => {
     const viewport = camera.viewport.toGlobal(
       scene.getEngine().getRenderWidth(),
@@ -165,19 +173,13 @@ export function mountBattleFieldVitals(
     }
   });
   return {
+    remove,
     update(view: BattlePresentationView) {
       layer.hidden = view.status !== 'active';
       const active = new Set(
         view.units.filter((unit) => unit.status === 'active').map((unit) => unit.id),
       );
-      [...strips]
-        .filter(([id]) => !active.has(id))
-        .forEach(([id, strip]) => {
-          strip.mesh.dispose(false, true);
-          strip.element.remove();
-          strip.portrait.remove();
-          strips.delete(id);
-        });
+      for (const id of strips.keys()) if (!active.has(id)) remove(id);
       const sideIds = view.sides?.map(({ id }) => id);
       for (const unit of view.units.filter((unit) => active.has(unit.id))) {
         let strip = strips.get(unit.id);

@@ -142,3 +142,155 @@ and a screen pick at each base hit that cell. Both mill encounters use
       after re-entry. Log misreads, order refusals and time to first correct
       order. Re-score all ten rows on the resulting captures. Close at
       98/100 or above with no misleading terrain or obstructed orders.
+
+## Ground determines the road
+
+**Revision of 2026-12-17**
+
+The owner rejected the crossing in the first painted build. A diagonal rut
+was baked into the ford illustration. Independently, the workshop scattered
+hills and the ridge preset extruded five columns across that rut. The old
+visual score omits this contradiction and cannot establish acceptance.
+
+### Design references and tests
+
+- [Stirling Bridge, 1297](https://portal.historicenvironment.scot/designation/BTL28).
+  The narrow crossing, bend of the Forth, causeway and position overlooking
+  it shaped who could deploy. Borrow the constraint, keeping Warwrit's
+  stone crossing and geography. A party can hold the shoulder or hurry along
+  the approach. There is room to move around an isolated obstacle.
+- [Bannockburn, 1314](https://portal.historicenvironment.scot/designation/BTL4).
+  Read the approach road, higher ground, woods and bogs together. The
+  location of some fighting is debated. A low wet flank can cost time without
+  becoming a wall. A level road here is a deliberate game abstraction.
+- [Battle Brothers, location environments](https://battlebrothersgame.com/dev-blog-135-location-environments/)
+  and [tactical combat](https://battlebrothersgame.com/tactical-combat-mechanics/).
+  A camp clears trees and seeks dry ground. Test each prop against what
+  somebody would actually do here. Look at [screens 0, 3 and 6](https://store.steampowered.com/app/365360/)
+  for worn tracks, figure contrast and the use of empty ground.
+- [Songs of Conquest, screen 1](https://store.steampowered.com/app/867210/)
+  groups trees against the edges of the fighting space.
+  [Heroes III HD, screen 2](https://store.steampowered.com/app/297000/)
+  makes long obstructions and their gaps visible from the deployment line.
+  Use these as composition studies only. Local copies are in the earlier
+  battle icon gallery. No third-party pixels enter the build.
+- [Porechye](../wiki/world/porechye.md) supplies the reason to fight.
+  Control of grain and the only stone cart crossing matters here. Mark
+  the old fighting through damaged infrastructure. The mill was burnt during
+  retreat. It has no fresh blaze or working wheel in the background. At
+  the bank look for hauling and loading, in the woods a clearing in birch
+  cover. Use only visible evidence. Do not reveal plot facts or add rewards.
+
+### Stages and acceptance
+
+1. [x] Reserve a continuous dry route between the named approaches of each
+       generated 15 × 11 field. Keep both exits, deployment, flank choices and
+       access to every walkable cell. Give ridge, hollow and paired heights
+       distinct silhouettes. Use placed groups with a local purpose. Check all
+       240 numbered recipes and generated variants, including occupied sites.
+2. [x] Rebuild the ford exercise around its level approach with sight
+       blocked across the crest and clear along the alternative. Keep the
+       existing six-unit exercise. Check a second, human encounter for
+       believable opposition. Show both alternatives in the opening view.
+3. [x] Compose the workshop preview, image export and live ground from
+       the same route. Draw wear inside the clear corridor, keep mud and
+       obstructions outside it and remove baked roads from the fighting space.
+       Recheck grid, day, night, zoom, HUD, selection and a completed replay.
+4. [x] Preserve stored tiles, combat, server authority, V1 replay and
+       campaign rules. Imported or edited layouts with a cut route must never
+       advertise continuous safe passage. Preserve the existing editor error
+       and retry flows. Review the final results alongside the references.
+
+This revision changes freshly generated workshop layouts. Bookmark numbers
+still identify the same place and relief. Existing exports, saved drafts
+and encounters carry their own tiles and must never be regenerated on load.
+The client generates workshop proposals. The server validates and stores
+the submitted map. The preset catalogue owns fresh exercises. Tactical
+tracks have no additional speed bonus and do not alter world roads.
+
+### Site review and art direction
+
+The road itself is an engineering decision. Start with the two exits and
+what must pass between them. Place the dry crossing, then the shoulders and
+the catchment. Let use explain the objects. Keep a second way around the
+first obstacle. A footprint on the playable area needs a matching tile.
+A distant building belongs beyond it. Show the difference at deployment.
+
+| Site                                                                      | Reason to move or hold                  | Ground and evidence to look for                                                                                     | Reject if                                                                 |
+| ------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [Stone crossing](../../assets/art/combat/approaches-2026-12-17/ford.webp) | Control cart traffic over the Mutnya    | Wheel wear leads from the bridge around a spur. The wet margin and fallen birch mark the bank.                      | The track crosses the crown, a blocker or the river away from the bridge. |
+| [Old Mill](../../assets/art/combat/approaches-2026-12-17/mill.webp)       | Reach grain held by deserters           | Black roof timbers, damaged wheel, abandoned stone and salvaged beams. The human exercise places sacks by the cart. | A working wheel or fresh blaze suggests the mill is operating.            |
+| [Tikhaya Gat](../../assets/art/combat/approaches-2026-12-17/gat.webp)     | Carry loads inland from the ferry       | Landing, net, damp silt and a continuous timber crossing. The dry strip saves movement in comparison with mud.      | Boards climb a mound, end in a blocker or sit beneath the exit text.      |
+| [Bereznyak](../../assets/art/combat/mill-generator/birchwood.webp)        | Track wolves into a clearing            | A light trail through birches. Fallen trunks and stumps occur in groups.                                            | A cart highway cuts across the wood.                                      |
+| Northern yard                                                             | Reach the field from the perimeter road | A wheel track crosses stubble beside broken fencing.                                                                | A fence seals the exit.                                                   |
+| Chapel                                                                    | Move from the wicket to the large gate  | A light gravel crossing with the chapel above the yard.                                                             | The approach goes through masonry.                                        |
+| Below the bridge                                                          | Get from the shelters to the embankment | A sand path and shelter supplies leave a way along the bank.                                                        | Props close the bank completely.                                          |
+| Willow ford                                                               | Cross between channels                  | A pale gravel bar with wet margins.                                                                                 | The bar and mud merge at play size. Contrast still needs player review.   |
+| Spring ravine                                                             | Follow low ground between the slopes    | A curved footpath and a wet seam below the trees.                                                                   | The path climbs onto the lip.                                             |
+| Granary                                                                   | Load a cart at the store                | Dry sacks, a cart and two ruts through the yard.                                                                    | The loading area blocks the cart lane.                                    |
+| Sheepfold                                                                 | Move between hurdle lines               | The gap stays passable. Watch the painted perimeter fence against the outer cells.                                  | The fence visually seals a playable exit.                                 |
+| Old camp                                                                  | Approach a shelter from two directions  | Two paths split and rejoin. The ground between them can shelter an approach.                                        | Either branch disappears under terrain.                                   |
+
+These are design checks for the workshop. The six-unit ford is an exercise
+with wildlife. It does not assert that a mixed animal pack fought a historical
+battle. The deserter exercise supplies the human opposition. The campaign
+retains its own small authored battlefields and public site identities.
+
+### Implementation and evidence
+
+- [Site plans](../../apps/web/src/combat-lab/field-sites.ts) supply continuous
+  axial rows to the [generator](../../apps/web/src/combat-lab/generate-battlefield.ts).
+  A fixed alignment per site allows a road to meet its landmark across
+  seeds. Variation comes from the side, width, position and height of the
+  banks and the placement of obstacles. Reserve 1.1 rows on either side,
+  then test connectivity after each obstacle and camp hearth. The hearth is
+  beside timber on generated mill fields. Neither authored exercise has fire.
+- [Track painting](../../apps/web/src/combat-lab/field-track.ts) checks real
+  tiles and any named exits. An edited interruption suppresses the whole
+  track. A separate [survey projection](../../apps/web/src/combat-lab/battlefield-art.ts)
+  and the [35° scene](../../apps/web/src/combat-lab/sprite-battle-scene.ts)
+  sample the same alignment. The latter uploads a transparent layer at
+  framing changes. [Shading](../../apps/web/src/combat-lab/battle-terrain.ts)
+  exposes stone on the near face and samples wet ground across cell edges.
+  The [three original briefs and digests](../../assets/art/combat/approaches-2026-12-17/provenance.json)
+  record the new art. The existing birch clearing replaces the fixed diagonal road.
+- [Workshop regressions](../../apps/web/src/combat-lab/generate-battlefield.test.ts)
+  check 240 distinct layouts, six-neighbour route continuity, reserved
+  cells, exits, both camp branches, interrupted imports and intermediate
+  samples between columns. [Preset regressions](../../apps/server/src/combat-lab/custom-battle.test.ts)
+  check the authored banks, supply positions and sight blocked from (5,4)
+  to (9,4) and clear from (5,9) to (9,9). No campaign rule, combat RNG,
+  protocol, stored map or replay format changed.
+- Chrome with local Fastify and isolated PostgreSQL, 1440 × 900. Start
+  Playground, create a sandbox, select the ridge, save, validate and start.
+  Inspect grid and night, right-click the level cell (8,6), zoom, pan and
+  return to overview. The move succeeded. Autoplay finished in round 8.
+  Replay matched all 80 commands. The deserter exercise opened with six
+  against five and accepted a step.
+- In the atlas, reject seed 4294967296, retry with 418 and ridge relief.
+  Export PNG and JSON for each location. Toggle the height and retreat
+  overlays, apply Tikhaya Gat, save, validate, start and advance a turn.
+  All 165 live tiles matched the JSON. Local gallery and reproduction
+  scripts are under `output/playwright/battle-ground/` in this checkout.
+  Open `index.html` to compare the rejected and current ford and inspect
+  the twelve exports. The previous section's coordinates and screenshots
+  describe the earlier build.
+- The first visual review found tiled mud, a hard bend and bright seams.
+  The second pass varied wheel wear, softened the bank, moved exit names
+  away from the track and grouped cargo and broken equipment. Switching
+  campaign fixtures exposed a stale health strip. Dispose it with its
+  fighter, even during motion. The four presentation fixtures then ran
+  without the previous exception. Two test helpers now clear obsolete
+  object tags when constructing an empty duel. The validator still rejects
+  an obstacle on a passable tile.
+- **Final checks.** 461 tests across 53 files passed, including the
+  PostgreSQL Playground and Map Editor route tests. ESLint, server
+  typecheck, web typecheck and production build, content validation and
+  diff whitespace checks passed. Vite still warns about large chunks.
+  The local gallery passed a Chrome check of its comparison buttons,
+  images and 33 file links.
+- **Open for player review.** Grid-off height recognition, the contrast
+  of pale routes against gravel, foliage and fencing on the outer cells,
+  and the time to a correct order remain NOT_MEASURED. Full campaign travel,
+  reconnect and fresh-player testing were NOT_RUN in this revision.
+  The 98/100 goal remains open.

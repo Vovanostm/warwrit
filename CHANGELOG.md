@@ -9,6 +9,15 @@ requests.
 
 ## Unreleased
 
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Rebuilt the
+  [battlefield approaches](docs/work-packages/BATTLE-LANDSCAPE.md#ground-determines-the-road)
+  after a raised bank cut across a painted road. Updated workshop generation,
+  presets, terrain rendering and fighter cleanup in `apps/web` and
+  `apps/server`, with three landscape paintings in `assets/art/combat` and
+  `assets/manifest.json`. Passed 461 focused tests, lint, type checks, web
+  build, content validation and an 80-command Chrome replay. Fresh-player
+  height recognition and full campaign play remain open.
+
 - 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Reworked the
   [battle landscapes](docs/work-packages/BATTLE-LANDSCAPE.md) after visual
   rejection. Updated painted sites, orthographic framing, slopes, movement

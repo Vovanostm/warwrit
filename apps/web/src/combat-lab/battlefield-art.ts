@@ -1,10 +1,10 @@
 import type { CombatLabExits, CombatLabFieldRecipe, CombatLabTile } from '@warwrit/protocol';
 import legacyMill from '../../../../assets/art/combat/stage1-2026-10-09/battlefield/mill-field-v1.png';
-import mill from '../../../../assets/art/combat/mill-generator/old-mill.webp';
+import mill from '../../../../assets/art/combat/approaches-2026-12-17/mill.webp';
 import wood from '../../../../assets/art/combat/mill-generator/birchwood.webp';
-import ford from '../../../../assets/art/combat/mill-generator/stone-ford.webp';
+import ford from '../../../../assets/art/combat/approaches-2026-12-17/ford.webp';
 import field from '../../../../assets/art/combat/mill-generator/harvest.webp';
-import gat from '../../../../assets/art/combat/mill-generator/gat.webp';
+import gat from '../../../../assets/art/combat/approaches-2026-12-17/gat.webp';
 import chapel from '../../../../assets/art/combat/mill-generator/chapel.webp';
 import bridge from '../../../../assets/art/combat/mill-generator/bridge.webp';
 import willows from '../../../../assets/art/combat/mill-generator/willows.webp';
@@ -18,7 +18,6 @@ import hurdle from '../../../../assets/art/combat/mill-generator/hurdle.webp';
 import shelter from '../../../../assets/art/combat/mill-generator/shelter.webp';
 import earth from '../../../../assets/art/combat/mill-generator/earth-bank.webp';
 import rock from '../../../../assets/art/combat/mill-generator/rock-bank.webp';
-import rut from '../../../../assets/art/combat/mill-generator/wet-rut.webp';
 import damp from '../../../../assets/art/combat/mill-generator/damp-grass.webp';
 import scree from '../../../../assets/art/combat/mill-generator/scree.webp';
 import grass from '../../../../assets/art/combat/mill-generator/torn-turf.webp';
@@ -33,10 +32,11 @@ import fire from '../../../../assets/art/combat/mill-generator/fire.webp';
 import rubble from '../../../../assets/art/m1/battle/obstacle-rubble.png';
 import { HEX_NEIGHBOURS, HEX_RADIUS, hexToWorld } from '../renderer/hex-projection.js';
 import { CAMERA_ELEVATION } from '../renderer/three-quarter-camera.js';
+import { hasFieldTrack, paintFieldTrack } from './field-track.js';
 import { retreatSides, type FieldRetreatRoutes } from './field-retreat.js';
 
-// The published illustration uses half-unit terraces in its own projection.
-const LEVEL_HEIGHT = 0.5;
+// A shallow lip keeps the far side of the road visible in the illustrated survey.
+const LEVEL_HEIGHT = 0.32;
 
 export const fieldPaintings = {
   mill,
@@ -97,12 +97,13 @@ export async function loadFieldImages(location?: CombatLabFieldRecipe['location'
         ? rock
         : earth,
     ),
-    Promise.all([rut, damp, scree, grass].map(loadImage)),
+    Promise.all([damp, scree, grass].map(loadImage)),
     Promise.all(
       Object.entries(props).map(async ([key, prop]) => [key, await loadImage(prop.url)] as const),
     ),
   ]);
   return {
+    location,
     yard,
     bank,
     details,
@@ -223,7 +224,7 @@ function paintShelf(
   ctx.shadowBlur = (8 * ctx.canvas.width) / FIELD_WIDTH;
   ctx.shadowOffsetX = (5 * ctx.canvas.width) / FIELD_WIDTH;
   ctx.shadowOffsetY = (5 * ctx.canvas.height) / FIELD_HEIGHT;
-  ctx.fillStyle = '#66593c';
+  ctx.fillStyle = 'rgba(80,63,41,.52)';
   ctx.fill(foot);
   ctx.restore();
 
@@ -242,6 +243,7 @@ function paintShelf(
       if (offset + sw > bank.width) offset = 0;
       ctx.save();
       ctx.transform(dx, dy, 0, lift, a.x, a.y);
+      ctx.globalAlpha = 0.76;
       ctx.drawImage(bank, offset, 0, sw, bank.height, -0.03, 0, 1.06, 1.02);
       const shade = 0.14 + 0.17 * (1 - dy / span);
       ctx.fillStyle = 'rgba(39,36,29,' + shade + ')';
@@ -288,7 +290,7 @@ function paintShelf(
       ctx.globalAlpha = stone ? 0.87 : 0.76;
       ctx.translate(p.x, base);
       ctx.scale(i % 2 ? -1 : 1, 1);
-      ctx.drawImage(images.details[stone ? 2 : 3]!, -width / 2, -height * 0.66, width, height);
+      ctx.drawImage(images.details[stone ? 1 : 2]!, -width / 2, -height * 0.66, width, height);
       ctx.restore();
     }
   }
@@ -305,6 +307,15 @@ export function paintBattlefield(
   ctx.scale(ctx.canvas.width / FIELD_WIDTH, ctx.canvas.height / FIELD_HEIGHT);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(images.yard, 0, 0, FIELD_WIDTH, FIELD_HEIGHT);
+  if (images.location && hasFieldTrack(images.location, tiles, exits)) {
+    paintFieldTrack(ctx, images.location, {
+      origin: fieldPixel(0, 0, 0),
+      scale: FIELD_SCALE,
+      sin,
+      width: FIELD_WIDTH,
+      height: FIELD_HEIGHT,
+    });
+  }
   for (const level of [0, 1, 2]) {
     if (level)
       paintShelf(
@@ -327,13 +338,7 @@ export function paintBattlefield(
       ctx.rotate(variation * 0.37);
       ctx.scale(tile.q % 3 === 0 ? -1 : 1, 1);
       ctx.globalAlpha = 0.78;
-      ctx.drawImage(
-        images.details[variation < 0 ? 0 : 1]!,
-        -width / 2,
-        -24,
-        width,
-        45 + variation * 9,
-      );
+      ctx.drawImage(images.details[0]!, -width / 2, -24, width, 45 + variation * 9);
       ctx.restore();
     }
   }

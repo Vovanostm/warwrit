@@ -82,8 +82,9 @@ function duel(profileId = 'W01', targetPosition = { q: 4, r: 5 }) {
     ...template,
     map: {
       ...template.map,
-      tiles: template.map.tiles.map((tile) => ({
-        ...tile,
+      tiles: template.map.tiles.map(({ q, r }) => ({
+        q,
+        r,
         blocked: false,
         height: 0,
         terrain: 'plain',

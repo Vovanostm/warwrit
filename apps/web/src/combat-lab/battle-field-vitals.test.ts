@@ -114,6 +114,16 @@ it.each([
         ).toBeCloseTo(16, 4);
         expect(project(head).y - Math.max(...corners.map((p) => p.y))).toBeCloseTo(4, 4);
       }
+      // Roster removal can precede the next pool update while a move plays.
+      vitals.remove(unit.id);
+      source.dispose();
+      scene.render();
+      expect(scene.getMeshByName('unit-vitals:u')).toBeNull();
+      const replacement = MeshBuilder.CreatePlane('unit:u', { size: 1 }, scene);
+      replacement.metadata = { combatFoot: Vector3.Zero() };
+      vitals.update(view);
+      scene.render();
+      expect(scene.getMeshByName('unit-vitals:u')).not.toBeNull();
       vitals.update({ ...view, units: [] });
       expect(scene.getMeshByName('unit-vitals:u')).toBeNull();
     } finally {
