@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Indexed all 20
+  [campaign quests](docs/wiki/economy-quests/available.md) by settlement
+  and separated offer requirements from conditions for rescue and payment.
+  [Checks](docs/work-packages/M1-QUESTS.md#campaign-quest-index--2026-12-18)
+  covered profiles, venues, rewards, links and both possible refusals.
+  Documentation only. No fresh playthrough.
+
 - 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added four
   [quest skills](.agents/skills/README.md#quests-and-player-text) and revised
   the writer so paid work can stay short. Fixed the brief length check for

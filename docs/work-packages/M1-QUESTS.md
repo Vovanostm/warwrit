@@ -12,6 +12,23 @@ Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контен
 twenty cases to player decisions, evidence, later visits and acceptance checks.
 The sample watch dialogue is a draft. Existing approved terms still apply.
 
+## Campaign quest index — 2026-12-18
+
+The [quest wiki](../wiki/economy-quests/available.md) lists the 20 M1 cases
+by settlement, with their venues, full rewards, unpaid paths and dependencies.
+Sixteen have no prior quest requirement in a fresh world. The other four
+open on evidence, trophy redemption, completion or a timed world event.
+Acceptance, rescue access and payment are separate checks. The index follows
+the current Russian titles for the standard and the mill beast.
+
+Checked against the profiles, server gates and web strings at `4670ea70`.
+A local comparison checked all IDs, titles, locations, contract types, rewards
+and the 19 contract venues. A game-core probe tried each eligible order first
+after sparing the pack. In both cases the refusal survived serialization and
+stayed with that company and order. No gameplay changes. Fresh playthrough NOT_RUN.
+Next verify the solo route after Kondrat refuses the mill rescue, and the
+alternative where the next attempted order is the rescue of Nastya.
+
 ## Player outcome
 
 M1 has at least 20 quests on the HUNT/INVESTIGATE/RESCUE templates. At least
@@ -31,7 +48,7 @@ compare the saved outcomes.
 
 The draft release contains all 20 approved quest IDs across 14 ordinary
 contracts, five hunts and the B4 story mission `sm.m1.cache-disclosure.01`. The hunt
-board carries «Зверь у мельницы», «Волчья тропа», «Знамя налётчиков»,
+board carries «Ночной зверь у мельницы», «Волчья тропа», «Знамя Харитона Обуха»,
 «Чьи волки» and «Вожак с рваным ухом». See the
 [approved IDs](https://github.com/Vovanostm/warwrit/blob/ea14f388cf0c48c26bd2767aa04d9ed8c98b00b2/docs/work-packages/M1-QUESTS.md#selected-twenty--owner-decision-2026-11-13)
 and [B4 definition](M1-STORY-MISSIONS.md#finite-data-model).
