@@ -960,7 +960,7 @@ describe('authenticated company read (PostgreSQL)', () => {
         expect(perkReplay.json()).toEqual(selectedPerk.json());
 
         const afterChoice = perkRead.json().company as CompanySummaryDto;
-        expect(afterChoice.perkCatalogue).toHaveLength(54);
+        expect(afterChoice.perkCatalogue).toHaveLength(59);
         const offers = afterChoice.characters.find(
           (c) => c.characterId === afterChoice.leaderId,
         )!.perkChoices!;

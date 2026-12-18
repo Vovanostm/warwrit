@@ -254,6 +254,9 @@ function actorActions(
         state.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID
           ? [
               'autoplay' as const,
+              ...(combat.getCombatSkills(state).length && !combat.isCombatPanicked(state, actor)
+                ? ['use-skill' as const]
+                : []),
               ...(combat.isCombatPanicked(state, actor) &&
               combat.combatActionAllowed(state, actor, 'flee')
                 ? ['flee' as const]
@@ -282,8 +285,24 @@ function tacticalPreview(
     !ownedIds.includes(actor.id)
   )
     return {};
+  const [technique] = combat.getCombatSkills(state);
   return {
     tactical: {
+      ...(technique && {
+        technique: {
+          skillId: technique.skillId,
+          actionPointCost: technique.actionPointCost,
+          staminaCost: technique.staminaCost,
+          targets: combat
+            .previewCombatSkills(state)
+            .filter((row) => row.legal)
+            .map(({ targetId, hitChance, moraleGain }) => ({
+              targetId,
+              ...(hitChance !== undefined && { hitChance }),
+              ...(moraleGain !== undefined && { moraleGain }),
+            })),
+        },
+      }),
       activationId: activation.id,
       actorId: actor.id,
       actionPoints: activation.remainingActionPoints,

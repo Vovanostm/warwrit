@@ -72,6 +72,7 @@ export {
   COMBAT_PRACTICE_PROFILE_VERSION,
   FIRST_HUNT_PRACTICE_PROFILE_ID,
   deriveCombatPracticeProfile,
+  practiceAction,
   isOpposingEncounterSide,
   prepareCombatPracticeCredits,
   prepareCombatPracticeEffects,

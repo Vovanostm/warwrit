@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { battleId, sideId, unitId } from './types.js';
+import { battleId, sideId, unitId, commandId } from './types.js';
 import { applyCombatCommand, assertBattleState } from './engine.js';
 import { canonicalCombatState, replayCombat } from './replay.js';
 import { previewCombatAttacks } from './sprite-prototype.js';
@@ -149,6 +149,50 @@ function threeSideV6SetupWithOneCapableFighter(): BattleSetupV3 {
 }
 
 describe('combat setup schema 3', () => {
+  it('binds a single player technique, consumes its cost and rejects a repeat', () => {
+    const base = twoUnitV6Setup();
+    const [player, npc] = base.units;
+    const setup: BattleSetupV3 = {
+      ...base,
+      units: [
+        {
+          ...player!,
+          weaponId: 'sword-shield',
+          moralePolicy: 'human',
+          capabilities: { move: true, attack: true, defend: true, retreat: true },
+          skillRanks: { 'shield-brace': 1 },
+        },
+        npc!,
+      ],
+    };
+    const initial = startBattleV3(setup).state;
+    const command = {
+      type: 'use-skill',
+      skillId: 'shield-brace',
+      commandId: commandId('brace'),
+      activationId: initial.activation!.id,
+      actorId: player!.id,
+    } as const;
+    const result = applyCombatCommand(initial, command);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.state.units[0]).toMatchObject({
+      shieldBraceRank: 1,
+      guarding: true,
+      stamina: 28,
+    });
+    expect(result.state.activation?.remainingActionPoints).toBe(2);
+    expect(
+      applyCombatCommand(result.state, { ...command, commandId: commandId('repeat') }),
+    ).toMatchObject({ ok: false, state: result.state });
+    for (const skillRanks of [{ rally: 2 }, { rally: 1, 'shield-brace': 1 }] as const)
+      expect(() =>
+        validateBattleSetupV3({ ...setup, units: [{ ...player!, skillRanks }, npc!] }),
+      ).toThrow('Unmapped campaign skills');
+    expect(() =>
+      validateBattleSetupV3({ ...setup, units: [player!, { ...npc!, skillRanks: { rally: 1 } }] }),
+    ).toThrow('Unmapped campaign skills');
+  });
+
   it('retains three sides and all 36 figures through deterministic replay', () => {
     const setup = setupV3();
     const started = startBattleV3(setup);

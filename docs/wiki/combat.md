@@ -1,7 +1,7 @@
 ---
 title: Персонажи и боёвка
 created: 2026-10-04
-updated: 2026-11-08
+updated: 2026-12-18
 type: specification
 tags: [game-design, review-draft]
 status: review-draft
@@ -14,6 +14,10 @@ sources:
   - ../../packages/game-core/src/combat/rules.ts
   - ../../packages/game-core/src/combat/types.ts
 ---
+
+В новых боях кампании V6 боец с «Защитой» от 3 может применить один
+[изученный приём](combat-guide.md#как-выбрать-специализацию) первого ранга,
+если подходит оружие. Состав уже начатого боя сохраняется.
 
 Current entry points — 2026-11-08: ordinary persistent campaign combat uses the
 shared HUD and server encounter executor. The standalone `/combat-lab` and

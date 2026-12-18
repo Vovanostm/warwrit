@@ -266,3 +266,66 @@ markers. Long names truncate with the full name on hover. Tab and Enter
 selected the last fighter. Only explicit confirmation sent a stubbed
 command. [Updated capture](../engineering/evidence/advancement-20261218/desktop.png).
 Live campaign NOT_RUN. Recognition speed NOT_MEASURED.
+
+### First campaign technique · 2026-12-18
+
+The 54 icons cover six effect attributes. Five queue commands already work in
+the tactical engine but no campaign fighter learns one. The reference
+[perk analysis](../wiki/skill-tree-references.md) suggests comparing what
+can be done on a turn. Perceived variety and balance remain hypotheses.
+
+- Open development for a living member. At Defense 3 offer one permanent
+  choice among five rank-one techniques. Both frontline and reach recruits
+  meet this threshold. Command is irrelevant. Show the cost, weapon, range,
+  result and permanence before learning. No payment, equipment change, time
+  cost or automatic grant. Keep all existing pairs. Test below threshold,
+  duplicate choice, changed gear and learning on a non-leader.
+- Use the existing ChoosePerk transaction, exact retry and revision checks.
+  Version new saved IDs with v3. Core owns the finite choices. Persist one
+  ID, derive one rank only for a compatible loadout in new bridge-v6 player
+  projections. Frozen old battles, older bridges, NPCs and V1 replay keep
+  their inputs. Reuse existing V2 use-skill commands and combat coefficients.
+  Reject unknown or extra ranks. Readers for new IDs must accompany the UI.
+- Send only the controlling actor's preview and legal targets in the private
+  grant. Inspect a target, check the cost and press the technique beside
+  ordinary orders. A refused or stale order spends nothing. Include skill
+  and target in the receipt digest. Recovery uses the existing pending
+  command and fresh grant. Check shield guarding and weapon practice at
+  settlement, a saved fight, and the next activation. No new XP for rally.
+- Reuse the five battle icons. Test desktop and landscape, a locked choice,
+  confirmation and re-entry. No new combat formula, equipment, rank upgrades,
+  general respec, shared point currency or claim of parity.
+
+#### Local result
+
+- [x] Core, protocol, server and web now offer five actions alongside the
+      27 passive pairs. A fighter can learn one. The 59 entries include
+      repeated effects. The new IDs require a coordinated server and web
+      release. Older readers cannot load the new choices. No migration.
+- [x] 443 focused tests passed in 61 files. Coverage includes all five
+      equipment mappings, an ineligible fighter, a non-leader, duplicate
+      learning, retry, V5 exclusion, NPC and rank checks, a private order
+      and a single practice start for brace followed by defense. Protocol
+      and core builds, server typecheck, web build, focused ESLint and
+      Prettier passed. Vite still warns about large chunks. Testkit
+      typecheck fails on seven existing calls in company-supplies.spec.test.ts
+      whose shop lacks herbalistMedicalUnits and chapelCashQ.
+- [x] PostgreSQL 15 passed two company route checks and four V6 hunts.
+      The Wolf Trail variant learned aimed shot via ChoosePerk, read it
+      back, joined the battle, fired at a legal target, reopened the
+      database connection, replayed and retried the command, finished
+      the fight and checked archery practice. The other three scenarios
+      exercised ordinary orders. See output/techniques/{routes,hunts}.log.
+- [x] [Chrome capture](../engineering/evidence/advancement-20261218/desktop.png)
+      and local fixtures in output/advancement/ and output/techniques/.
+      All 59 icons and details fit at 1360 × 780 and 844 × 390. Checked
+      two separate learned choices, incompatible gear, locked alternatives
+      and the submitted learning request with a stubbed response. A two-cell
+      battle fixture required target inspection before armor pressure and
+      sent the selected target ID. Both dock sizes fit.
+- [ ] Full browser campaign through server restart and SQL journeys for
+      the other four techniques NOT_RUN. Player preferences, pacing,
+      balance and parity NOT_MEASURED. Next compare a mobile archer and
+      a stationary archer on open ground and behind cover, then test
+      whether a second technique creates a useful combination without
+      making the first choice automatic.

@@ -15,6 +15,7 @@ import {
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  validCampaignRanks,
   type BattleSetupV2,
 } from '../combat/setup-v2.js';
 import type { BattleSetupV3 } from '../combat/setup-v3.js';
@@ -1411,7 +1412,6 @@ function moraleProjectionShape(value: unknown): boolean {
   );
 }
 
-/** Frozen v4 campaign inputs deliberately have no mapped learned actions. */
 function tacticalProjectionFieldsShape(
   value: Record<string, unknown>,
   rulesetId: unknown,
@@ -1420,7 +1420,7 @@ function tacticalProjectionFieldsShape(
     (rulesetId !== M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
       rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
       rulesetId !== M1_DOMAIN_BRIDGE_V6_RULESET_ID) ||
-    (shape(value['skillRanks'], []) &&
+    (validCampaignRanks(value['skillRanks'], rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID) &&
       ['human', 'beast', 'steady'].includes(value['moralePolicy'] as string))
   );
 }
@@ -1458,6 +1458,16 @@ function projectionVersionShape(value: Record<string, unknown>): boolean {
     value['combatRulesetId'] === expected &&
     capabilitiesShape(value['capabilities'], expected) &&
     tacticalProjectionFieldsShape(value, expected) &&
+    (version !== 6 ||
+      (Array.isArray(value['contributingPerkIds']) &&
+        canonicalJson(
+          value['contributingPerkIds'].filter(
+            (id) => typeof id === 'string' && id.startsWith('v3-technique-'),
+          ),
+        ) ===
+          canonicalJson(
+            Object.keys(value['skillRanks'] as object).map((id) => `v3-technique-${id}`),
+          ))) &&
     ((version !== 4 && version !== 5 && version !== 6) || value['moralePolicy'] === 'human')
   );
 }

@@ -32,7 +32,7 @@ export interface CombatSkillDefinition {
   readonly duration: 'instant' | 'until-next-activation';
   readonly description: string;
 }
-/** All coefficients are local prototype tuning, not campaign progression. */
+/** Campaign fighters use rank one. The editor also previews ranks two and three. */
 export const COMBAT_SKILLS: readonly CombatSkillDefinition[] = [
   {
     skillId: 'shield-brace',

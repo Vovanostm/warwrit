@@ -1,6 +1,11 @@
-import type { CombatLabHex, EncounterCommandDto } from '@warwrit/protocol';
+import { techniques } from '../game/techniques.js';
+import type {
+  CombatLabHex,
+  EncounterCommandDto,
+  EncounterTacticalPreviewDto,
+} from '@warwrit/protocol';
 import { BattleCost } from '../combat-lab/BattleCost.js';
-import { CombatIcon, type CombatIconName } from '../combat-lab/CombatIcon.js';
+import { CombatIcon, skillIcons, type CombatIconName } from '../combat-lab/CombatIcon.js';
 
 type Intent = EncounterCommandDto['intent'];
 type PrimaryIntent = Extract<Intent, { type: 'attack' | 'move' | 'defend' | 'wait' | 'retreat' }>;
@@ -20,6 +25,8 @@ const actions: readonly Readonly<{
 ];
 
 export function EncounterCommandDesk({
+  technique,
+  techniqueTarget,
   targetLabel,
   targetId,
   destinationLabel,
@@ -40,6 +47,8 @@ export function EncounterCommandDesk({
   busy,
   onAct,
 }: {
+  readonly technique?: EncounterTacticalPreviewDto['technique'];
+  readonly techniqueTarget?: { id: string; name: string } | undefined;
   readonly targetLabel: string;
   readonly targetId: string;
   readonly destinationLabel: string;
@@ -72,7 +81,7 @@ export function EncounterCommandDesk({
     flee: fleeAllowed,
     surrender: surrenderAllowed,
     autoplay: autoplayAllowed,
-    'use-skill': false,
+    'use-skill': !!technique,
     'prepare-threat': false,
     'retarget-threat': false,
     'execute-threat': false,
@@ -102,6 +111,14 @@ export function EncounterCommandDesk({
               onAct={onAct}
             />
           ))}
+          {technique && (
+            <TechniqueCommand
+              technique={technique}
+              target={techniqueTarget}
+              busy={busy}
+              onAct={onAct}
+            />
+          )}
         </div>
       </div>
       <div className="battle-secondary-actions" role="group" aria-label="Дополнительные приказы">
@@ -146,6 +163,62 @@ export function EncounterCommandDesk({
         </div>
       )}
     </section>
+  );
+}
+
+function TechniqueCommand({
+  technique,
+  target,
+  busy,
+  onAct,
+}: {
+  technique: NonNullable<EncounterTacticalPreviewDto['technique']>;
+  target: { id: string; name: string } | undefined;
+  busy: boolean;
+  onAct: (intent: Intent) => void;
+}) {
+  const { skillId, targets } = technique;
+  const { name, range, effect } = techniques[skillId];
+  const preview = targets.find((entry) => entry.targetId === target?.id);
+  const reason = busy
+    ? 'Ожидаем ответ сервера'
+    : !targets.length
+      ? 'Нет доступной цели. Проверьте дальность, ОД и силы.'
+      : !preview
+        ? skillId === 'rally'
+          ? 'Выберите бойца, у которого упала мораль.'
+          : 'Выберите врага в пределах досягаемости.'
+        : '';
+  const detail =
+    preview?.hitChance !== undefined
+      ? ` · ${preview.hitChance}%`
+      : preview?.moraleGain !== undefined
+        ? ` · +${preview.moraleGain} морали`
+        : '';
+  const hint = reason || `${target?.name}${detail}`;
+  return (
+    <div className="battle-command battle-control-slot">
+      <button
+        type="button"
+        className="battle-control battle-control--icon"
+        aria-label={`${name} · ${hint}`}
+        aria-disabled={!!reason}
+        aria-describedby="technique-tooltip"
+        onClick={() => {
+          if (!reason && preview) onAct({ type: 'use-skill', skillId, targetId: preview.targetId });
+        }}
+      >
+        <CombatIcon name={skillIcons[skillId]} />
+      </button>
+      <BattleCost cost={technique} />
+      <span className="battle-command-tooltip" role="tooltip" id="technique-tooltip">
+        <strong>
+          {name} · {hint}
+        </strong>
+        <span>{range}</span>
+        <span>{effect}</span>
+      </span>
+    </div>
   );
 }
 

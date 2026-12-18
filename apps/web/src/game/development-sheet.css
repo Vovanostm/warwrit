@@ -472,3 +472,40 @@
   margin-left: 1cqw;
   text-decoration: underline;
 }
+
+.development-tree:has(.technique-row) {
+  grid-template-rows: 6.7cqw 2.45cqw repeat(6, 1fr) 2.8cqw;
+}
+.technique-row {
+  border-bottom-color: #9c7c53;
+}
+.development-tree:has(.technique-row) .perk-pair {
+  height: 100%;
+}
+.technique-row .perk-skill b {
+  font-size: 1cqw;
+}
+.technique-row .perk-pair button {
+  width: 100%;
+  gap: 0.28cqw;
+  min-height: 5.4cqw;
+  font-size: 0.96cqw;
+  line-height: 1;
+  padding: 0;
+  align-content: start;
+}
+.technique-row .perk-pair i,
+.technique-row .perk-pair [data-state='Можно выбрать']::after {
+  right: 0.85cqw;
+  top: 2cqw;
+  bottom: auto;
+  text-shadow: 0 1px 3px #000;
+}
+.perk-medal[data-stat='technique'] {
+  --metal: #914e24;
+  border-radius: 0.45cqw;
+}
+.technique-description .perk-medal {
+  vertical-align: middle;
+  margin-right: 0.5cqw;
+}

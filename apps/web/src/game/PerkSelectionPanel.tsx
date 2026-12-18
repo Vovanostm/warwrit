@@ -67,7 +67,8 @@ function readAttempt(
       Object.keys(payload).toSorted().join('\0') !== 'characterId\0milestone\0perkId' ||
       !isCompanyEntityId(payload['characterId']) ||
       !isCompanyEntityId(payload['perkId']) ||
-      (payload['milestone'] !== 5 &&
+      (payload['milestone'] !== 3 &&
+        payload['milestone'] !== 5 &&
         payload['milestone'] !== 10 &&
         payload['milestone'] !== 15 &&
         payload['milestone'] !== 25 &&

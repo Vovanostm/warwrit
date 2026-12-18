@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CompanyHoldingsDto, CompanyPerkDto, CompanySummaryDto } from '@warwrit/protocol';
 import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
-import { CombatIcon, type CombatIconName } from '../combat-lab/CombatIcon.js';
+import { CombatIcon, skillIcons, type CombatIconName } from '../combat-lab/CombatIcon.js';
 import { readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
 import { portraitForFighter } from '../combat-lab/sprite-art.js';
 import { itemLabel, skillLabel } from './format.js';
 import { skillTips } from './skills.js';
 import { perkArt } from './perk-art.js';
+import { techniques, techniqueId } from './techniques.js';
 import './development-sheet.css';
 
 type Fighter = CompanySummaryDto['characters'][number];
@@ -34,6 +35,7 @@ const conditions = {
   tired: 'Если перед боем осталось не больше 40 сил.',
 };
 export function perkEffectLabel(attribute: string, value: number) {
+  if (techniqueId(attribute)) return techniques[attribute].name;
   const label = effects.get(attribute)?.[0] ?? attribute;
   return attribute === 'trainingDurationBps'
     ? `${label} −${(10000 - value) / 100}%`
@@ -47,6 +49,12 @@ const status = (f: Fighter, p: Perk) =>
       ? 'Можно выбрать'
       : 'Недоступно';
 function emblem(p: Perk) {
+  if (techniqueId(p.effect.attribute))
+    return (
+      <span className="perk-medal" data-stat="technique">
+        <CombatIcon name={skillIcons[p.effect.attribute]} />
+      </span>
+    );
   const art = perkArt(p.perkId);
   return (
     <span className="perk-medal" data-stat={p.effect.attribute}>
@@ -94,6 +102,10 @@ function inactive(p: Perk, gear: ReturnType<typeof equipment>, leader: boolean) 
     return leader ? undefined : 'Сейчас командует другой боец.';
   if (p.skillId === 'leadership') return undefined;
   if (!gear.items) return 'Снаряжение неизвестно.';
+  if (techniqueId(p.effect.attribute))
+    return techniques[p.effect.attribute].weapons.includes(gear.weapon)
+      ? undefined
+      : 'Сейчас оружие не подходит. Приём станет доступен после смены оружия.';
   if (p.skillId !== 'defense' && p.skillId !== gear.skill) return 'Сейчас оружие не подходит.';
   const intact = gear.coat && gear.coat.currentCondition === gear.coat.maximumCondition;
   if (p.condition === 'intact' && !intact) return 'Сейчас нет целого доспеха.';
@@ -135,12 +147,18 @@ export function DevelopmentSheet({
     };
   }, []);
   const catalogue = company.perkCatalogue!;
+  const leader = company.leaderId === fighter.characterId;
+  const gear = equipment(fighter, holdings);
   const [inspect, setInspect] = useState(
     () =>
+      fighter.perkChoices?.find(
+        (p) => techniqueId(p.effect.attribute) && !inactive(p, gear, leader),
+      )?.perkId ??
       fighter.perkChoices?.toSorted((a, b) => a.milestone - b.milestone)[0]?.perkId ??
       fighter.perkIds[0] ??
       catalogue.find((p) => p.milestone === 5)?.perkId,
   );
+  const orders = catalogue.filter((p) => techniqueId(p.effect.attribute));
   const focus = catalogue.find((p) => p.perkId === inspect) ?? catalogue[0]!;
   const pair = catalogue.filter(
     (p) => p.skillId === focus.skillId && p.milestone === focus.milestone,
@@ -152,13 +170,15 @@ export function DevelopmentSheet({
   );
   const level = (skill: string) => fighter.skills?.find((s) => s.skillId === skill)?.level;
   const observed = level(focus.skillId);
-  const leader = company.leaderId === fighter.characterId;
-  const gear = equipment(fighter, holdings);
+
   const art = fighter.appearance && gear.items && readyLoadoutArt(fighter.appearance, gear.weapon);
+  const technique = techniqueId(focus.effect.attribute)
+    ? techniques[focus.effect.attribute]
+    : undefined;
   const requirement = rows.find(([id]) => id === focus.skillId)?.[3];
   const retrain = focus.skillId === 'blades' && focus.milestone === 25;
   const reason = inactive(focus, gear, leader);
-  const title = skillLabel(focus.skillId);
+  const title = technique?.name ?? skillLabel(focus.skillId);
   const applied = new Map<string, number>();
   for (const perk of catalogue) {
     if (
@@ -223,6 +243,28 @@ export function DevelopmentSheet({
             </div>
           </div>
           <div className="development-tree">
+            {orders.length > 0 && (
+              <div className="perk-row technique-row" data-current={!!technique}>
+                <span className="perk-skill">
+                  Приём <b>1 из {orders.length}</b>
+                </span>
+                {orders.map((p) => (
+                  <div key={p.perkId} className="perk-pair">
+                    <button
+                      type="button"
+                      aria-pressed={p === focus}
+                      data-state={status(fighter, p)}
+                      aria-label={`${label(p)} · ${status(fighter, p)}`}
+                      onClick={() => setInspect(p.perkId)}
+                    >
+                      {emblem(p)}
+                      <span>{label(p)}</span>
+                      {fighter.perkIds.includes(p.perkId) && <i>✓</i>}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="perk-row perk-head">
               <span>Уровень навыка</span>
               {milestones.map((m) => (
@@ -230,7 +272,11 @@ export function DevelopmentSheet({
               ))}
             </div>
             {rows.map(([skill, icon, name]) => (
-              <div className="perk-row" key={skill} data-current={skill === focus.skillId}>
+              <div
+                className="perk-row"
+                key={skill}
+                data-current={!technique && skill === focus.skillId}
+              >
                 <div className="perk-skill">
                   <CombatIcon name={icon} />
                   <span>{name}</span>
@@ -285,30 +331,47 @@ export function DevelopmentSheet({
           </div>
           <div className="development-detail">
             <small>
+              {technique && 'Защита · '}
               {observed === undefined ? 'Уровень неизвестен' : `Уровень ${observed}`} / Рубеж{' '}
               {focus.milestone}
             </small>
             <h3>{title}</h3>
-            <p>{requirement}</p>
-            {pair.map((p) => (
-              <button
-                type="button"
-                key={p.perkId}
-                className="perk-option"
-                aria-pressed={focus === p}
-                onClick={() => setInspect(p.perkId)}
-              >
-                {emblem(p)}
-                <span>
-                  <b>
-                    {fighter.perkIds.includes(p.perkId) ? '✓ ' : ''}
-                    {perkArt(p.perkId)?.name}
-                  </b>
-                  <strong>{label(p)}</strong>
-                  {p.condition ? conditions[p.condition] : effects.get(p.effect.attribute)?.[2]}
-                </span>
-              </button>
-            ))}
+            {technique ? (
+              <div className="technique-description">
+                <p>{technique.range}</p>
+                <p>
+                  {emblem(focus)} <b>{technique.cost}</b>
+                </p>
+                <p>{technique.effect}</p>
+                <p>
+                  {focus.effect.attribute === 'shield-brace'
+                    ? 'Нажмите «Упор щитом» рядом с обычными приказами. Выбирать цель не нужно.'
+                    : 'В бою нажмите на цель, затем на значок приёма в ряду приказов.'}
+                </p>
+              </div>
+            ) : (
+              <p>{requirement}</p>
+            )}
+            {!technique &&
+              pair.map((p) => (
+                <button
+                  type="button"
+                  key={p.perkId}
+                  className="perk-option"
+                  aria-pressed={focus === p}
+                  onClick={() => setInspect(p.perkId)}
+                >
+                  {emblem(p)}
+                  <span>
+                    <b>
+                      {fighter.perkIds.includes(p.perkId) ? '✓ ' : ''}
+                      {perkArt(p.perkId)?.name}
+                    </b>
+                    <strong>{label(p)}</strong>
+                    {p.condition ? conditions[p.condition] : effects.get(p.effect.attribute)?.[2]}
+                  </span>
+                </button>
+              ))}
             <div className="perk-explanation" aria-live="polite">
               {reason && <p className="perk-warning">{reason}</p>}
               {learned ? (
@@ -321,7 +384,9 @@ export function DevelopmentSheet({
                   <p>
                     {retrain
                       ? 'Сменить выбор можно на курсе у Гордея Лапы.'
-                      : 'Можно взять один из двух. Сменить его нельзя.'}
+                      : technique
+                        ? 'Можно выучить один из пяти приёмов. Сменить его нельзя.'
+                        : 'Можно взять один из двух. Сменить его нельзя.'}
                   </p>
                   <button
                     type="button"
@@ -368,7 +433,7 @@ export function DevelopmentSheet({
             <div className="perk-totals">
               {bonuses ? (
                 <>
-                  <b>Бонусы к началу боя</b>
+                  <b>К началу боя</b>
                   <br />
                   {bonuses}
                 </>

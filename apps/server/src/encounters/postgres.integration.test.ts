@@ -4747,11 +4747,17 @@ it.skipIf(connectionString === undefined)(
 
 it.skipIf(connectionString === undefined).each([
   { huntName: 'Wolf Trail', huntInstanceId: 'ci.m1.wolf-trail.01', qaOffsetMs: 0 },
+  {
+    huntName: 'Wolf Trail with aimed shot',
+    huntInstanceId: 'ci.m1.wolf-trail.01',
+    qaOffsetMs: 0,
+    aimed: true,
+  },
   { huntName: 'Wolf Trail', huntInstanceId: 'ci.m1.wolf-trail.01', qaOffsetMs: 2160000 },
   { huntName: 'Savva', huntInstanceId: 'ci.m1.not-one-pack.01', qaOffsetMs: 0 },
 ])(
   'records admitted hunts and round-trips the V6 profile map through real JOIN and terminal proof for $huntName (QA offset $qaOffsetMs)',
-  async ({ huntInstanceId, qaOffsetMs }) => {
+  async ({ huntInstanceId, qaOffsetMs, aimed = false }) => {
     const database = databases[0]!;
     const huntProfile = combat.HUNT_PROFILES.find(
       (profile) => profile.instanceId === huntInstanceId,
@@ -4791,6 +4797,35 @@ it.skipIf(connectionString === undefined).each([
       expect(emptyGuide.headers['cache-control']).toBe('private, no-store');
       expect(emptyGuide.json()).toEqual({ companyId: helper.companyId, entries: [] });
       for (const actor of [owner, helper]) {
+        if (aimed) {
+          const readCompany = async () =>
+            (await app.inject({ method: 'GET', url: '/company', headers: actor.headers })).json()
+              .company;
+          const before = await readCompany();
+          const learned = await app.inject({
+            method: 'POST',
+            url: '/company/commands',
+            headers: actor.headers,
+            payload: {
+              schemaVersion: 2,
+              commandId: randomUUID(),
+              expectedPublicRevision: before.revision,
+              type: 'ChoosePerk',
+              payload: {
+                characterId: before.leaderId,
+                perkId: 'v3-technique-aimed-shot',
+                milestone: 3,
+              },
+            },
+          });
+          expect(learned.statusCode, learned.body).toBe(200);
+          expect((await readCompany()).characters).toContainEqual(
+            expect.objectContaining({
+              characterId: before.leaderId,
+              perkIds: expect.arrayContaining(['v3-technique-aimed-shot']),
+            }),
+          );
+        }
         const read = await app.inject({
           method: 'GET',
           url: `/contracts/first-hunt?instanceId=${huntInstanceId}`,
@@ -4901,6 +4936,36 @@ it.skipIf(connectionString === undefined).each([
             state.units.find((unit) => unit.id === tactical.actorId)?.weaponId !== 'bow'
           )
             continue;
+          if (aimed) {
+            expect(tactical.technique).toMatchObject({
+              skillId: 'aimed-shot',
+              actionPointCost: 4,
+              staminaCost: 24,
+            });
+            const shot = tactical.technique!.targets[0];
+            if (!shot) continue;
+            expect(shot.hitChance).toBeGreaterThan(0);
+            controller = actor;
+            shotRequest = {
+              version: 2,
+              encounterId,
+              commandId: randomUUID(),
+              expectedRevision: state.revision,
+              activationId: tactical.activationId,
+              actorId: tactical.actorId,
+              intent: { type: 'use-skill', skillId: 'aimed-shot', targetId: shot.targetId },
+            };
+            const response = await app.inject({
+              method: 'POST',
+              url: '/encounters/commands',
+              headers: actor.headers,
+              payload: shotRequest,
+            });
+            expect(response.statusCode, response.body).toBe(200);
+            shotReceipt = response.json<EncounterCommandResponse>();
+            expect(shotReceipt.status).toBe('accepted');
+            break;
+          }
           const move = tactical.moves.find((option) => {
             if (option.actionPointCost !== 1) return false;
             const trial = combat.applyCombatCommand(state, {

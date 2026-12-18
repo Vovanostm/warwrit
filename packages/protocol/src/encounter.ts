@@ -1,5 +1,5 @@
 import { isRecord, isTransportId as isId } from './value-guards.js';
-import type { CombatLabEvent, CombatLabSkillId } from './combat-lab.js';
+import { COMBAT_LAB_SKILL_IDS, type CombatLabEvent, type CombatLabSkillId } from './combat-lab.js';
 
 export const ENCOUNTER_PROTOCOL_VERSION = 1 as const;
 
@@ -42,7 +42,15 @@ export interface EncounterControlGrantDto {
     readonly activationId: string;
     readonly actorId: string;
     readonly permittedIntents: readonly (
-      'move' | 'attack' | 'defend' | 'wait' | 'retreat' | 'flee' | 'surrender' | 'autoplay'
+      | 'move'
+      | 'attack'
+      | 'defend'
+      | 'wait'
+      | 'retreat'
+      | 'flee'
+      | 'surrender'
+      | 'autoplay'
+      | 'use-skill'
     )[];
   };
   readonly tactical?: EncounterTacticalPreviewDto;
@@ -72,8 +80,7 @@ type EncounterLegacyIntent =
   | { readonly type: 'move'; readonly to: Readonly<{ q: number; r: number }> }
   | { readonly type: 'attack'; readonly targetId: string }
   | { readonly type: 'defend' | 'wait' | 'retreat' };
-export type EncounterSkillId =
-  'shield-brace' | 'armor-pressure' | 'reach-thrust' | 'aimed-shot' | 'rally';
+export type EncounterSkillId = CombatLabSkillId;
 export type EncounterCommandDto = EncounterCommandBase &
   (
     | { readonly version: 1; readonly intent: EncounterLegacyIntent }
@@ -96,6 +103,16 @@ export interface EncounterTacticalPreviewDto {
   readonly actorId: string;
   readonly actionPoints: number;
   readonly stamina: number;
+  readonly technique?: {
+    readonly skillId: EncounterSkillId;
+    readonly actionPointCost: number;
+    readonly staminaCost: number;
+    readonly targets: readonly {
+      readonly targetId: string;
+      readonly hitChance?: number;
+      readonly moraleGain?: number;
+    }[];
+  };
   /** Own side's canonical exit cells; absent on older servers. */
   readonly retreatHexes?: readonly Readonly<{ q: number; r: number }>[];
   readonly moves: readonly {
@@ -169,9 +186,7 @@ function validTacticalIntent(intent: Record<string, unknown>): boolean {
     case 'use-skill':
       return (
         typeof intent['skillId'] === 'string' &&
-        ['shield-brace', 'armor-pressure', 'reach-thrust', 'aimed-shot', 'rally'].includes(
-          intent['skillId'],
-        ) &&
+        COMBAT_LAB_SKILL_IDS.some((id) => id === intent['skillId']) &&
         Object.keys(intent).every((key) => ['type', 'skillId', 'targetId'].includes(key)) &&
         (!Object.hasOwn(intent, 'targetId') || isId(intent['targetId']))
       );
@@ -377,6 +392,23 @@ export function isEncounterTacticalPreviewDto(
     natural(item['minimum']) &&
     natural(item['maximum']) &&
     item['minimum'] <= item['maximum'];
+  const technique = (item: unknown): boolean =>
+    exact(item, ['skillId', 'actionPointCost', 'staminaCost', 'targets']) &&
+    COMBAT_LAB_SKILL_IDS.some((id) => id === item['skillId']) &&
+    natural(item['actionPointCost']) &&
+    natural(item['staminaCost']) &&
+    Array.isArray(item['targets']) &&
+    item['targets'].every(
+      (t) =>
+        exact(t, [
+          'targetId',
+          ...(isRecord(t) && Object.hasOwn(t, 'hitChance') ? ['hitChance'] : []),
+          ...(isRecord(t) && Object.hasOwn(t, 'moraleGain') ? ['moraleGain'] : []),
+        ]) &&
+        isId(t['targetId']) &&
+        (!Object.hasOwn(t, 'hitChance') || (natural(t['hitChance']) && t['hitChance'] <= 100)) &&
+        (!Object.hasOwn(t, 'moraleGain') || (natural(t['moraleGain']) && t['moraleGain'] <= 100)),
+    );
   return (
     exact(value, [
       'activationId',
@@ -385,8 +417,10 @@ export function isEncounterTacticalPreviewDto(
       'stamina',
       'moves',
       'attacks',
+      ...(isRecord(value) && Object.hasOwn(value, 'technique') ? ['technique'] : []),
       ...(isRecord(value) && Object.hasOwn(value, 'retreatHexes') ? ['retreatHexes'] : []),
     ]) &&
+    (!Object.hasOwn(value, 'technique') || technique(value['technique'])) &&
     (!Object.hasOwn(value, 'retreatHexes') ||
       (Array.isArray(value['retreatHexes']) && value['retreatHexes'].every(hex))) &&
     isId(value['activationId']) &&

@@ -138,7 +138,7 @@ function isPerk(value: unknown): value is CompanyPerkDto {
     typeof value['perkId'] === 'string' &&
     typeof value['skillId'] === 'string' &&
     typeof value['milestone'] === 'number' &&
-    [5, 10, 15, 25, 60].includes(value['milestone']) &&
+    [3, 5, 10, 15, 25, 60].includes(value['milestone']) &&
     (value['condition'] === undefined ||
       value['condition'] === 'intact' ||
       value['condition'] === 'exposed' ||

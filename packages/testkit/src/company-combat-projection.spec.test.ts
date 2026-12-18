@@ -71,6 +71,29 @@ function vitals(state: CompanyEconomyState, health: number, stamina: number) {
 
 describe('G03 — character/equipment/condition combat projection', () => {
   it.each([
+    ['shield-brace', 'sword'],
+    ['armor-pressure', 'great-weapon'],
+    ['reach-thrust', 'spear'],
+    ['aimed-shot', 'bow'],
+    ['rally', 'spear'],
+  ])('binds %s only to compatible gear in v6', (skill, weapon) => {
+    const id = `v3-technique-${skill}`;
+    const state = vitals(character(economy([1n]), { defense: 3 }, [id]), 60, 80);
+    expect(projectCharacterCombat(root(state), 'worker-0', 6).skillRanks).toEqual({});
+    let armed = equip(
+      state,
+      weapon,
+      'weapon',
+      weapon === 'sword' ? ['MAIN_HAND'] : ['MAIN_HAND', 'OFF_HAND'],
+    );
+    if (weapon === 'sword') armed = equip(armed, 'shield', 'shield', ['OFF_HAND']);
+    expect(projectCharacterCombat(root(armed), 'worker-0', 5).skillRanks).toEqual({});
+    const snapshot = projectCharacterCombat(root(JSON.parse(JSON.stringify(armed))), 'worker-0', 6);
+    expect(snapshot.skillRanks).toEqual({ [skill]: 1 });
+    expect(snapshot.contributingPerkIds).toEqual([id]);
+  });
+
+  it.each([
     { coat: 40, stamina: 41, defense: 7, accuracy: 32 },
     { coat: 39, stamina: 40, defense: 12, accuracy: 38 },
   ])(

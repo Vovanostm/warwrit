@@ -1,3 +1,4 @@
+import { COMBAT_SKILL_IDS } from '../combat/types.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { snapshotJson } from './input.js';
 import { effectiveLeaderId, person, requireLifecycle } from './lifecycle-state.js';
@@ -58,7 +59,7 @@ const allowedAttributes: Readonly<Record<string, ReadonlySet<string>>> = {
   polearms: combatAttributes,
   heavy: combatAttributes,
   archery: combatAttributes,
-  defense: new Set(['defense', 'maxStamina', 'initiative']),
+  defense: new Set(['defense', 'maxStamina', 'initiative', ...COMBAT_SKILL_IDS]),
   medicine: new Set(['careRecoveryBps', 'careCostBps']),
   scholarship: new Set(['studyDurationBps', 'trainingCostBps']),
   leadership: new Set(['startingMorale', 'trainingDurationBps']),
@@ -191,6 +192,8 @@ export function evaluatePerkEffects(
   const ids: string[] = [];
   let weaponApplied = false;
   for (const perk of selectedPerks(holder)) {
+    // The v3 slot grants an order at encounter binding, never a stat bonus.
+    if (perk.milestone === 3) continue;
     const { attribute, value } = perk.effect;
     if (
       perk.condition === 'tired' &&

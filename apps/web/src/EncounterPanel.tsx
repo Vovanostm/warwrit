@@ -326,6 +326,8 @@ export function EncounterPanel(props: {
     currentGrant.tactical.actorId === actorUnitId
       ? currentGrant.tactical
       : undefined;
+  const technique = conditionAllows('use-skill') ? tactical?.technique : undefined;
+  const techniqueTargetId = technique?.skillId === 'shield-brace' ? actorUnitId : inspectedUnitId;
   const movePreview = tactical?.moves.find(
     (move) => `${move.to.q},${move.to.r}` === destinationKey,
   );
@@ -518,6 +520,17 @@ export function EncounterPanel(props: {
             >
               {canIssue && (
                 <EncounterCommandDesk
+                  technique={technique}
+                  techniqueTarget={
+                    techniqueTargetId
+                      ? {
+                          id: techniqueTargetId,
+                          name:
+                            presentation.units.find((unit) => unit.id === techniqueTargetId)
+                              ?.name ?? (techniqueTargetId === actorUnitId ? 'На себя' : 'Цель'),
+                        }
+                      : undefined
+                  }
                   targetId={selectedTarget?.id ?? ''}
                   targetLabel={
                     selectedTarget

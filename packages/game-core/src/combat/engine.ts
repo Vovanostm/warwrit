@@ -1744,7 +1744,7 @@ export function assertBattleState(state: BattleState): void {
   }
   for (const unit of state.units) {
     invariant(sideIds.has(unit.sideId), `Unit ${unit.id} references an unknown battle side`);
-    assertUnitVersionState(unit, state.rulesetId);
+    assertUnitVersionState(unit, state);
     weaponProfile(rules, unit.weaponId);
     assertUnitPools(unit, rules);
     if (unit.status === 'active') {
@@ -1791,7 +1791,7 @@ export function assertBattleState(state: BattleState): void {
   }
 }
 
-function assertUnitVersionState(unit: CombatUnitState, rulesetId: BattleState['rulesetId']): void {
+function assertUnitVersionState(unit: CombatUnitState, { rulesetId, parties }: BattleState): void {
   if (
     rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
     rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
@@ -1804,11 +1804,16 @@ function assertUnitVersionState(unit: CombatUnitState, rulesetId: BattleState['r
     rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
     rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
   )
-    assertPersistentTacticalUnit(unit, rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID);
+    assertPersistentTacticalUnit(
+      unit,
+      rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+        ? parties?.find((party) => party.id === unit.partyId)?.kind
+        : undefined,
+    );
 }
 
-function assertPersistentTacticalUnit(unit: CombatUnitState, allowMillSlam = false): void {
-  validatePersistentTacticalInputs(unit, allowMillSlam);
+function assertPersistentTacticalUnit(unit: CombatUnitState, party?: 'player' | 'npc'): void {
+  validatePersistentTacticalInputs(unit, party);
   invariant(
     ['active', 'dead', 'retreated', 'surrendered'].includes(unit.status),
     'Invalid combat status',

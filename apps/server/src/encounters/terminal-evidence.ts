@@ -131,13 +131,14 @@ function startSnapshotsForReceipt(
       (entry) => entry.identity.characterId === participant?.projection.characterId,
     );
     const command = receipt.kernelCommand;
+    const action = combat.practiceAction(command);
     const skillId =
-      command?.type === 'attack'
+      action === 'attack'
         ? participant?.projection.weapon.skillId
-        : command?.type === 'defend'
+        : action === 'defend'
           ? 'defense'
           : undefined;
-    if (command?.type === 'attack' && skillId === null) continue;
+    if (action === 'attack' && skillId === null) continue;
     const aptitudeAtStartBps = skillId ? character?.aptitudeBySkill[skillId] : undefined;
     if (
       !participant ||

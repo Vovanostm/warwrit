@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added a
+  [choice of five campaign techniques](docs/work-packages/COMBAT-SKILLS.md#first-campaign-technique--2026-12-18)
+  so development changes combat orders. Updated core, protocol, server,
+  web and the [player guide](docs/wiki/combat-guide.md#как-выбрать-специализацию).
+  Passed 443 focused tests, six PostgreSQL scenarios, builds and Chrome
+  fixtures. Full campaign and balance untested. Testkit typecheck still
+  fails on the unrelated supplies fixture.
+
 - 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Indexed all 20
   [campaign quests](docs/wiki/economy-quests/available.md) by settlement
   and separated offer requirements from conditions for rescue and payment.

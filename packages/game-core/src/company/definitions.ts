@@ -1,3 +1,4 @@
+import { COMBAT_SKILL_IDS } from '../combat/types.js';
 import {
   array,
   bool,
@@ -22,6 +23,7 @@ export const EQUIPMENT_SLOTS = Object.freeze([
 ] as const);
 const effect = object({
   attribute: choice(
+    ...COMBAT_SKILL_IDS,
     'accuracy',
     'initiative',
     'defense',
@@ -36,13 +38,13 @@ const effect = object({
   value: natural(-10000, 20000),
 });
 const skill = object({ id, enabled: bool });
-export const perkMilestones = [5, 10, 15, 25, 60] as const;
+export const perkMilestones = [3, 5, 10, 15, 25, 60] as const;
 const perk = object({
   id,
   skillId: id,
   milestone: choice(...perkMilestones),
   condition: optional(choice('intact', 'exposed', 'tired')),
-  option: choice('a', 'b'),
+  option: choice('a', 'b', ...COMBAT_SKILL_IDS),
   effect,
 });
 const item = object({
@@ -236,6 +238,13 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
         }));
       }),
     ),
+    ...COMBAT_SKILL_IDS.map((skill) => ({
+      id: `v3-technique-${skill}`,
+      skillId: 'defense',
+      milestone: 3 as const,
+      option: skill,
+      effect: { attribute: skill, value: 1 },
+    })),
     ...combatPair('blades', 5, ['defense', 2], ['initiative', 3]),
     ...combatPair('blades', 10, ['accuracy', 2], ['defense', 5]),
     ...combatPair('blades', 15, ['maxStamina', 4], ['accuracy', 6]),

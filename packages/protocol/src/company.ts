@@ -100,7 +100,7 @@ export function isBattlePracticeSkill(value: unknown): value is BattlePracticeSk
 
 export type CompanyFighterAppearanceDto = 'W13' | 'W16' | 'W17';
 
-export type PerkMilestone = 5 | 10 | 15 | 25 | 60;
+export type PerkMilestone = 3 | 5 | 10 | 15 | 25 | 60;
 export interface CompanyPerkDto {
   readonly perkId: string;
   readonly skillId: string;

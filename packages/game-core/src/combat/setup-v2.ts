@@ -9,6 +9,7 @@ import {
 import { invariant } from '../primitives.js';
 import {
   M0_WEAPON_IDS,
+  COMBAT_SKILL_IDS,
   type BattleId,
   type CombatMap,
   type CombatSideSetup,
@@ -180,22 +181,37 @@ export function validateBattleSetupV2(setup: BattleSetupV2): BattleSetupV2 {
   return setup;
 }
 
-/** The bounded campaign bridge has no accepted skill/trait mapping. */
+/** Only new v6 player setups can carry a single learned rank-one action. */
+export function validCampaignRanks(ranks: unknown, allowTechnique: boolean): boolean {
+  if (
+    !ranks ||
+    typeof ranks !== 'object' ||
+    Array.isArray(ranks) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(ranks))
+  )
+    return false;
+  const entries = Object.entries(ranks);
+  return (
+    entries.length === 0 ||
+    (allowTechnique &&
+      entries.length === 1 &&
+      COMBAT_SKILL_IDS.some((id) => id === entries[0]![0]) &&
+      entries[0]![1] === 1)
+  );
+}
+
 export function validatePersistentTacticalInputs(
   unit: CombatUnitSetup,
-  allowMillSlam = false,
+  party?: 'player' | 'npc',
 ): void {
   invariant(
-    unit.skillRanks !== null &&
-      typeof unit.skillRanks === 'object' &&
-      !Array.isArray(unit.skillRanks) &&
-      Object.keys(unit.skillRanks).length === 0,
+    validCampaignRanks(unit.skillRanks, party === 'player'),
     'Unmapped campaign skills are unavailable',
   );
   invariant(
     unit.trainedMelee === undefined &&
       unit.incorporeal === undefined &&
-      (allowMillSlam
+      (party === 'npc'
         ? unit.threatProfile === undefined || unit.threatProfile === 'mill-slam'
         : unit.threatProfile === undefined),
     'Unmapped campaign traits are unavailable',

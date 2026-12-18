@@ -20,7 +20,7 @@ import type { CommandOf } from './lifecycle-types.js';
 import type { LearningSourceContext } from './learning-source.js';
 import type { LearningTimeInterval, TrustedLearningCauseManifest } from './learning-time.js';
 import { readLearningTaskState } from './learning-task.js';
-import { deriveCombatPracticeReceipt } from './combat-practice.js';
+import { deriveCombatPracticeReceipt, practiceAction } from './combat-practice.js';
 import type {
   CombatPracticeProfile,
   CombatPracticeStartSnapshot,
@@ -770,13 +770,14 @@ export function prepareConsumeCombatAggregate(
               kernelCommand.actorId === start.unitId,
             'INVALID_SOURCE',
           );
+          const action = practiceAction(kernelCommand);
           const skillId =
-            kernelCommand.type === 'attack'
+            action === 'attack'
               ? participant.projection.weapon.skillId
-              : kernelCommand.type === 'defend'
+              : action === 'defend'
                 ? 'defense'
                 : undefined;
-          if (kernelCommand.type === 'attack' && skillId === null) continue;
+          if (action === 'attack' && skillId === null) continue;
           const aptitudeAtStartBps = skillId ? character.aptitudeBySkill[skillId] : undefined;
           requirePhysical(
             skillId &&

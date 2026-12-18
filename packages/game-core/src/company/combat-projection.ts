@@ -5,7 +5,8 @@ import {
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
 } from '../combat/setup-v2.js';
-import type { WeaponId, CombatCapabilities } from '../combat/types.js';
+import { COMBAT_SKILLS } from '../combat/skills.js';
+import type { WeaponId, CombatCapabilities, CombatSkillRanks } from '../combat/types.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { snapshotJson } from './input.js';
 import { person, requireLifecycle } from './lifecycle-state.js';
@@ -87,7 +88,6 @@ export interface CharacterCombatProjectionV4 extends Omit<
 > {
   readonly schemaVersion: 4;
   readonly combatRulesetId: typeof M1_DOMAIN_BRIDGE_V4_RULESET_ID;
-  /** No accepted campaign-to-tactical rank mapping exists. */
   readonly skillRanks: Readonly<Record<string, never>>;
   readonly moralePolicy: 'human';
 }
@@ -102,9 +102,10 @@ export interface CharacterCombatProjectionV5 extends Omit<
 
 export interface CharacterCombatProjectionV6 extends Omit<
   CharacterCombatProjectionV5,
-  'schemaVersion' | 'combatRulesetId'
+  'schemaVersion' | 'combatRulesetId' | 'skillRanks'
 > {
   readonly schemaVersion: 6;
+  readonly skillRanks: CombatSkillRanks;
   readonly combatRulesetId: typeof M1_DOMAIN_BRIDGE_V6_RULESET_ID;
 }
 
@@ -114,12 +115,10 @@ function owned<T>(value: T): T {
   return copy as T;
 }
 
-function tacticalProjectionVersion(version: 4 | 5 | 6) {
-  return version === 6
-    ? { schemaVersion: 6 as const, combatRulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID }
-    : version === 5
-      ? { schemaVersion: 5 as const, combatRulesetId: M1_DOMAIN_BRIDGE_V5_RULESET_ID }
-      : { schemaVersion: 4 as const, combatRulesetId: M1_DOMAIN_BRIDGE_V4_RULESET_ID };
+function tacticalProjectionVersion(version: 4 | 5) {
+  return version === 5
+    ? { schemaVersion: 5 as const, combatRulesetId: M1_DOMAIN_BRIDGE_V5_RULESET_ID }
+    : { schemaVersion: 4 as const, combatRulesetId: M1_DOMAIN_BRIDGE_V4_RULESET_ID };
 }
 
 function equippedArmor(
@@ -309,7 +308,24 @@ export function projectCharacterCombat(
       },
       capabilities: { move: !immobile, attack: true, defend: true, retreat: !immobile },
     };
-    return version === 4 || version === 5 || version === 6
+    if (version === 6) {
+      const technique = COMBAT_SKILLS.find(
+        (skill) =>
+          character.perks.includes(`v3-technique-${skill.skillId}`) &&
+          skill.equipment.some((id) => id === projected.weapon.profileId),
+      );
+      return owned({
+        ...projected,
+        schemaVersion: 6 as const,
+        combatRulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+        contributingPerkIds: technique
+          ? [...perk.contributingPerkIds, `v3-technique-${technique.skillId}`].sort()
+          : perk.contributingPerkIds,
+        skillRanks: technique ? { [technique.skillId]: 1 as const } : {},
+        moralePolicy: 'human' as const,
+      });
+    }
+    return version === 4 || version === 5
       ? owned({
           ...projected,
           ...tacticalProjectionVersion(version),

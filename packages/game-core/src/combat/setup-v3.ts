@@ -142,7 +142,7 @@ export function validateBattleSetupV3(setup: BattleSetupV3): BattleSetupV3 {
         (unit.threatProfile === 'mill-slam' && party.kind === 'npc'),
       `Unit ${unit.id} has an invalid V6 threat profile for its party`,
     );
-    validatePersistentTacticalInputs(unit, true);
+    validatePersistentTacticalInputs(unit, party.kind);
     invariant(
       (M0_WEAPON_IDS as readonly string[]).includes(unit.weaponId) || unit.weaponId === 'fists',
       `Unsupported V3 weapon profile: ${unit.weaponId}`,

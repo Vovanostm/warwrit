@@ -114,6 +114,45 @@ describe('EncounterPanel command recovery', () => {
     harness.stop.mockClear();
   });
 
+  it('sends a private equipped shield technique to the acting fighter', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    const sender = vi.fn(async (command: EncounterCommandDto) => response(command));
+    const turn = { activationId: 'activation-a', actorId: 'fighter-a' };
+    await connectCurrentPanel(sender, projection, {
+      ...grant,
+      actorActions: { ...turn, permittedIntents: ['wait', 'defend', 'use-skill'] },
+      tactical: {
+        ...turn,
+        actionPoints: 4,
+        stamina: 60,
+        attacks: [],
+        moves: [],
+        technique: {
+          skillId: 'shield-brace',
+          actionPointCost: 2,
+          staminaCost: 12,
+          targets: [{ targetId: 'fighter-a' }],
+        },
+      },
+    });
+    const button = container.querySelector<HTMLButtonElement>('[aria-label^="Упор щитом"]');
+    expect(button?.getAttribute('aria-disabled')).toBe('false');
+    await act(async () => button!.click());
+    expect(sender).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ...turn,
+        version: 2,
+        intent: { type: 'use-skill', skillId: 'shield-brace', targetId: 'fighter-a' },
+      }),
+    );
+  });
+
   it('lets a failed battle check rediscover that the company has already left combat', async () => {
     (
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }

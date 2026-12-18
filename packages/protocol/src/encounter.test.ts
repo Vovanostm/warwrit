@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ENCOUNTER_PROTOCOL_VERSION,
   isEncounterCommandDto,
+  isEncounterTacticalPreviewDto,
   isEncounterControlGrantRequestDto,
 } from './encounter.js';
 
@@ -89,6 +90,34 @@ describe('private encounter control grant request guard', () => {
     ])
       expect(isEncounterControlGrantRequestDto(value)).toBe(false);
   });
+});
+
+it('validates technique quotes without changing old tactical grants', () => {
+  const grant = {
+    actorId: 'hero',
+    activationId: 'turn',
+    actionPoints: 4,
+    stamina: 50,
+    moves: [],
+    attacks: [],
+  };
+  const technique = {
+    skillId: 'aimed-shot',
+    actionPointCost: 4,
+    staminaCost: 24,
+    targets: [{ targetId: 'wolf', hitChance: 75 }],
+  };
+  expect(isEncounterTacticalPreviewDto(grant)).toBe(true);
+  expect(isEncounterTacticalPreviewDto({ ...grant, technique })).toBe(true);
+  for (const invalid of [
+    { skillId: 'other' },
+    { staminaCost: -1 },
+    { targets: [{ targetId: 'wolf', hitChance: 101 }] },
+    { targets: [{ targetId: 'wolf', roll: 7 }] },
+  ])
+    expect(
+      isEncounterTacticalPreviewDto({ ...grant, technique: { ...technique, ...invalid } }),
+    ).toBe(false);
 });
 
 it('allows strict v2 tactical intents while preserving the v1 guard', () => {

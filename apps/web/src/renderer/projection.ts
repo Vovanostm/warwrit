@@ -940,9 +940,17 @@ function readActorActions(
     !ids.includes(value['actorId']) ||
     !Array.isArray(value['permittedIntents']) ||
     !value['permittedIntents'].every((intent) =>
-      ['move', 'attack', 'defend', 'wait', 'retreat', 'flee', 'surrender', 'autoplay'].includes(
-        intent,
-      ),
+      [
+        'move',
+        'attack',
+        'defend',
+        'wait',
+        'retreat',
+        'flee',
+        'surrender',
+        'autoplay',
+        'use-skill',
+      ].includes(intent),
     ) ||
     new Set(value['permittedIntents']).size !== value['permittedIntents'].length ||
     !value['permittedIntents'].includes('wait')
