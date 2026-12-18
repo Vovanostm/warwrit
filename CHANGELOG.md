@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Reused battle queue
+  profiles in the web specialization switcher so players can recognize
+  fighters by face. [Checks](docs/work-packages/COMBAT-SKILLS.md#fighter-profiles-in-the-specialization-switcher)
+  cover 119 focused tests, web build and Chrome fixtures with up to six
+  fighters. Live campaign not run.
+
 - 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Expanded campaign
   [fighter development](docs/wiki/combat-guide.md#как-выбрать-специализацию)
   from one pair to 27 across core, protocol, server and web. Added early

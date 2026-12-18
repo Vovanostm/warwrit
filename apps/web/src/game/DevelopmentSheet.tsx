@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CompanyHoldingsDto, CompanyPerkDto, CompanySummaryDto } from '@warwrit/protocol';
+import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
 import { CombatIcon, type CombatIconName } from '../combat-lab/CombatIcon.js';
 import { readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
+import { portraitForFighter } from '../combat-lab/sprite-art.js';
 import { itemLabel, skillLabel } from './format.js';
 import { skillTips } from './skills.js';
 import { perkArt } from './perk-art.js';
@@ -349,11 +351,16 @@ export function DevelopmentSheet({
               <button
                 type="button"
                 key={m.characterId}
+                title={m.name}
+                aria-label={
+                  m.perkChoices?.length ? `${m.name} · Можно выбрать специализацию` : m.name
+                }
                 aria-pressed={m === fighter}
                 onClick={() => onDevelop(m.characterId)}
               >
-                {m.name}
-                {!!m.perkChoices?.length && ' ◆'}
+                {m.appearance && <PortraitArt art={portraitForFighter(m.appearance)} face={1} />}
+                <span className="perk-member-name">{m.name}</span>
+                {!!m.perkChoices?.length && <span aria-hidden="true">◆</span>}
               </button>
             ))}
           </nav>

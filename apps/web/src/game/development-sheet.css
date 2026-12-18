@@ -377,13 +377,39 @@
 .development-inner nav {
   overflow: auto;
   min-width: 0;
+  padding: 3px;
 }
 .development-inner nav button {
+  display: flex;
+  align-items: center;
+  gap: 0.45cqw;
+  padding: 0 0.7cqw 0 0;
+  height: 4.1cqw;
+  min-width: 10.7cqw;
   max-width: 14cqw;
+}
+.development-inner nav .battle-portrait {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  height: 100%;
+  aspect-ratio: 1;
+  width: auto;
+  background: #354955;
+  border: 1px solid #7594a6;
+  border-radius: 2px;
+}
+.development-inner nav [aria-pressed='true'] .battle-portrait {
+  background: #847459;
+  border-color: #e4d2a5;
+}
+.perk-member-name {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-  flex: none;
+}
+.perk-member-name:first-child {
+  margin-left: 0.7cqw;
 }
 .development-inner nav button[aria-pressed='true'] {
   background: #5b381e;

@@ -245,3 +245,24 @@ player tests. The earlier active techniques remain proposals.
   Live player campaign through restart NOT_RUN. Player preferences, pacing,
   balance and UI parity NOT_MEASURED. Next compare the same fighter over
   two successive fights with and without repairs before changing the bonuses.
+
+### Fighter profiles in the specialization switcher
+
+The text-only strip makes players match names to faces from the battle queue.
+In **Отряд → Развитие бойцов**, use the same portrait, crop and friendly
+facing as the queue for each known company appearance. Keep the name alone
+when appearance is absent. Both name and portrait select the same member
+and preserve the inspected pair. Keep the active highlight and available
+choice diamond visible even with long names. Verify switching without a
+command, keyboard access and a crowded strip on desktop and landscape.
+Only the web sheet and its styles change. Reopening uses the current company
+summary. Existing confirmation, retry and saved choices stay unchanged.
+
+Local checks passed in 119 focused web tests and the web build (existing
+chunk size warning). Chrome fixtures showed the three friendly profiles
+and preserved the inspected specialization on switch. At 1360 × 780 and
+844 × 390, six fighters retained square portraits, short names and choice
+markers. Long names truncate with the full name on hover. Tab and Enter
+selected the last fighter. Only explicit confirmation sent a stubbed
+command. [Updated capture](../engineering/evidence/advancement-20261218/desktop.png).
+Live campaign NOT_RUN. Recognition speed NOT_MEASURED.

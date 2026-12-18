@@ -184,6 +184,7 @@ describe('first perk selection', () => {
           effect: { attribute: 'initiative', value: 6 },
         },
       ] as const;
+      const onDevelop = vi.fn();
       const company = {
         ...summary,
         perkCatalogue: [...pair, ...summary.characters[0]!.perkChoices!],
@@ -192,6 +193,13 @@ describe('first perk selection', () => {
             ...summary.characters[0]!,
             skills: [{ skillId: 'polearms', level: 10 }],
             perkChoices: pair,
+          },
+          {
+            ...summary.characters[0]!,
+            characterId: 'miron',
+            name: 'Мирон',
+            appearance: 'W17' as const,
+            perkChoices: [],
           },
         ],
       };
@@ -204,7 +212,7 @@ describe('first perk selection', () => {
             accountId="owner"
             company={company}
             developing="mora"
-            onDevelop={vi.fn()}
+            onDevelop={onDevelop}
             onRefresh={vi.fn()}
           />,
         );
@@ -213,6 +221,11 @@ describe('first perk selection', () => {
       expect(showModal).toHaveBeenCalled();
       const click = async (selector: string) =>
         act(async () => container!.querySelector<HTMLButtonElement>(selector)!.click());
+      const active = container!.querySelector('nav button[aria-pressed="true"]')!;
+      expect(active.textContent).toBe('Мора◆');
+      expect(active.querySelector('.battle-portrait')).toBeNull();
+      await click('nav button[aria-pressed="false"] .battle-portrait[data-art="W17"]');
+      expect(onDevelop).toHaveBeenCalledWith('miron');
       await click('[aria-label^="Клинки · 25"]');
       expect(container!.querySelector('.perk-confirm')).toBeNull();
       await click('[aria-label^="Древковое оружие · 10 · Инициатива"]');
