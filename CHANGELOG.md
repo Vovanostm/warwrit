@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added four
+  [quest skills](.agents/skills/README.md#quests-and-player-text) and revised
+  the writer so paid work can stay short. Fixed the brief length check for
+  adjacent terms and replies. Recorded [draft trials](docs/work-packages/QUEST-CAMPAIGN-PLAN.md#10-проверка-авторского-процесса).
+  Five skill validations and 38 text checks passed. No runtime changes or
+  player measurements.
+
 - 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Reused battle queue
   profiles in the web specialization switcher so players can recognize
   fighters by face. [Checks](docs/work-packages/COMBAT-SKILLS.md#fighter-profiles-in-the-specialization-switcher)

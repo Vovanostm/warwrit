@@ -1,125 +1,72 @@
 ---
 name: warwrit-writer
-description: Write or rewrite Warwrit quest and player text in Russian by a fixed spec — pitch, board line, issuer scene, clues, twist, grey choice, staged outcomes — in plain modern literary Russian modelled on how The Witcher 3 writes quests. Use for any new or revised quest, contract, scene, reply or outcome; not for lore canon decisions, code or art.
+description: Write or revise Warwrit player-facing Russian prose, board lines, dialogue, journal entries and quest outcomes. Use for the words a player reads, from one line to a complete manuscript.
 ---
 
-# Писатель квестов Warwrit
+# Write in the voice of Warwrit
 
-Тексты игрока пишутся **только по-русски**; перевод — по отдельной просьбе
-владельца. Рассуждай и черни по-русски: перевод в уме даёт кальки.
+Draft player text directly in Russian. Translate only on an explicit request.
+Read the [writing brief](references/quest-spec.md), [language rules](../../../docs/wiki/world/writing.md),
+[voice](../../../docs/wiki/world/literary-style.md) and relevant
+[Поречье](../../../docs/wiki/world/porechye.md) material. Check names against
+the assigned place and people. Use the [approved M1 scenes](../../../docs/wiki/economy-quests/m1-quest-texts.md)
+for scale and voice.
 
-Правила языка — [Как писать](../../../docs/wiki/world/writing.md), голос —
-[литературный слог](../../../docs/wiki/world/literary-style.md), канон —
-[Поречье](../../../docs/wiki/world/porechye.md) и `docs/content/world/*.csv`.
-Ориентир устройства квеста — «Ведьмак 3»
-([разбор](../../../.studioigor/research/witcher-quest-writing.md)): берём
-приёмы, не тексты, имена и сюжеты.
+## Choose the missing work
 
-Перед письмом прочитай [ТЗ на квест](references/quest-spec.md),
-[критерии качества](references/quality.md) и [словарь](references/plain-russian.md).
-**Образец** — [одиннадцать утверждённых квестов M1](../../../docs/wiki/economy-quests/m1-quest-texts.md)
-(владелец, 2026-11-13): равняйся на их длину, тон и устройство сцен.
+For an established scene, write the requested lines directly. If design is
+also requested, use only the relevant guidance below. Carry the resulting
+decisions into the manuscript once.
 
-## Десять частых ошибок
+- [Paid work](../warwrit-contract-design/SKILL.md) for a delivery, fight,
+  hunt or raid. Let practical risk carry a short job.
+- [Story](../warwrit-story-design/SKILL.md) for a decision that changes a
+  relationship, place or later job.
+- [Investigation](../warwrit-investigation/SKILL.md) when the player must
+  infer something. A search can be an ordinary job.
 
-Все взяты из замечаний владельца. Проверь каждую до сдачи.
+Before drafting, reconstruct the cause and the physical sequence. Check who
+pays and why, who carried what, how far, who saw it and what each speaker
+wants today. If a promise needs a new rule, identify the gap separately.
 
-| #   | Ошибка                                         | Вопрос себе                                          |
-| --- | ---------------------------------------------- | ---------------------------------------------------- |
-| 1   | Редкое или старое слово («гать», «возчик»)     | Скажет ли так горожанин сейчас?                      |
-| 2   | Непонятная должность, событие, сторона войны   | Поймёт ли игрок без словаря, кто это и что было?     |
-| 3   | Выдуманное фэнтези-название («церковь креста») | Сказал бы так житель Поречья соседу?                 |
-| 4   | Книжное обобщение вместо живой речи            | Человек говорит о своём случае или читает лекцию?    |
-| 5   | Отчёт о результате вместо сцены                | Есть ли действие, реплика и деталь в конце?          |
-| 6   | Наивная, детская речь взрослого                | Поверил бы ты этой фразе от сорокалетнего солдата?   |
-| 7   | Деталь из ниоткуда («высплюсь», «верёвка»)     | Игрок уже видел это? Эта вещь участвует в событиях?  |
-| 8   | Физически невозможное (кабан тащит мешок)      | Хватит ли сил, есть ли всё нужное на месте?          |
-| 9   | Неверное хозяйство (зерно из города)           | Что, откуда и зачем везут, как это бывает в деревне? |
-| 10  | Награда не по карману или без выгоды           | Кто платит, откуда деньги, что он теряет без работы? |
+## Voice
 
-## Стиль Warwrit
+Ground serious dark fantasy in things a mercenary can see. Let the war show
+in a levy, a borrowed coat or a price. Use dry humour sparingly.
 
-Одна фраза: **сдержанная тёмная история глазами наёмника, рассказанная
-живым современным языком, с сухой иронией и вещами войны в кадре.**
+1. Prefer common words. See the [Russian glossary](references/plain-russian.md).
+2. Keep names like Тихая Гать and Каменный Брод. Explain unfamiliar roles in
+   everyday speech, for example «глава города Онуфрий Сыч».
+3. Name the sides in full. «Сборщик Житного герцогства» avoids confusion
+   with a grain collector.
+4. Keep any period word clear in context. One per scene is usually enough.
+5. Use ordinary word order and an identifiable subject. Address the player
+   as «вы» in the present tense. Leave the conclusion to the reader.
+6. Have people speak from experience. «Раньше волки так близко к людям не
+   подходили. А эти никуда не уходят».
+7. End on a specific action or reaction. «Кондрат долго щупает мех и отдаёт
+   деньги, не глядя на вас. — Шесть волков. А овец было две».
+8. Show adult character through conduct. Avoid self-praise and childish
+   bargains. Would a tired forty-year-old soldier actually say this?
+9. Use common names for things that need no distinction, such as «церковь».
+   Preserve established names. New faiths, powers, rulers, magic and major
+   war events need owner authority.
 
-| Черта      | Как                                                                     | Не так                                                 |
-| ---------- | ----------------------------------------------------------------------- | ------------------------------------------------------ |
-| Язык       | Современный литературный русский, частые слова, обычный порядок слов    | Архаика («гать», «посадник», «сеча»), книжная инверсия |
-| Речь людей | Живая, о своём случае; взрослая: каждый чего-то хочет и о чём-то молчит | Книжные обобщения, наивные условия, самопохвала        |
-| Рассказчик | На «вы», настоящее время, коротко; видит меньше правды                  | Оценки, выводы, «он понял, что…»                       |
-| Тон        | Серьёзно о страшном, рядом бытовое и сухая шутка                        | Сплошная мрачность или сплошной юмор                   |
-| Война      | Через вещи: налог, клеймо на мешке, чужая куртка, кости в овраге        | Слово «война», «тьма», «древнее зло»                   |
-| Исход      | Маленькая сцена: ремарка с действием, реплика, финал на детали          | Отчёт: «Шкуры хорошие. Теперь можно пасти спокойно»    |
-| Выбор      | Между двумя ценностями, обе с ценой; последствие приходит позже         | Добро против зла; результат сразу в реплике            |
+## Check the draft
 
-## Язык — правила
-
-1. **Частое слово вместо редкого.** Нет слова в речи горожанина — опиши:
-   «у дороги на болоте», а не «у гати».
-2. **Названия мест не меняй** (Тихая Гать, Каменный Брод). Непонятные
-   должности и события описывай: «глава города Онуфрий Сыч», не «посадник»;
-   «командир стражи», не «десятник»; «битва у брода», не «сеча».
-   «Староста» понятен.
-3. **Стороны войны — полностью:** «сборщик Житного герцогства», не
-   «житный сборщик» — читатель решит, что речь о зерне.
-4. **Одно старое слово на сцену**, если смысл ясен из фразы.
-5. **Обычный порядок слов. Назови, кто действует.** Без пропуска
-   подлежащего, если неясно, о ком речь.
-6. **Так говорят люди.** Не «Обычно волки не держатся у жилья», а «Раньше
-   волки так близко к людям не подходили. А эти никуда не уходят».
-7. **Литературно, а не отчётом.** Человек не пересказывает результат,
-   который игрок видит, а реагирует по-своему: «Кондрат долго щупает мех
-   и отдаёт деньги, не глядя на вас. — Шесть волков. А овец было две».
-8. **Взрослые говорят по-взрослому.** Человек говорит из своего положения
-   и выгоды, а не хвалит себя и не ставит детских условий. Умение и характер
-   показывай делом и деталью, а не словами «я умею», «я сильный», «буду
-   верен». Не «Держать его я умею. Будете кормить — пойду с вами», а
-   «— Домой мне дороги нет. А вам, я смотрю, люди нужны. Ест он молча
-   и быстро, как едят в отряде». Проверка: поверил бы ты этой фразе от
-   сорокалетнего солдата, торговца, вдовы?
-9. **Названия — как в настоящем мире, но не настоящие.** Если вещь в мире
-   одна, называй её обычным словом: «церковь», «часовня», «священник»,
-   «герцог», «ярмарка». Своё имя давай, только когда нужно отличить одно
-   от другого (два герцогства, две банды), и бери форму, которая бывает
-   в жизни: по месту, человеку или делу — «Житное герцогство», «банда
-   Обуха», «Северный Двор». Нельзя: выдуманные фэнтези-названия («церковь
-   креста», «Орден Пламени») и названия реальных церквей, стран, орденов.
-   Проверка: житель Поречья сказал бы так соседу? Новое название
-   для веры, власти или стороны войны — только с решения владельца.
-
-## Порядок работы
-
-1. Прочитай задачу квеста, канон и ТЗ. Нового в веру, магию, правителей
-   и большие события войны не вводи — это решает владелец.
-2. **Питч в 2–3 предложения:** кто просит, что случилось, в чём поворот.
-   Не укладывается — квест не готов.
-3. **Причинная цепь обычными фразами** и проверка «почему?» каждого поступка
-   ([критерии](references/quality.md#логика)). Не складывается — меняй события.
-4. Пиши по [ТЗ](references/quest-spec.md): все обязательные блоки, длины, формат.
-5. **Самопроверка:**
-   - `python3 .agents/skills/warwrit-writer/scripts/check_text.py <файл>` —
-     запрещённые, редкие и наивные слова, длина brief и реплик;
-   - оценка по [критериям](references/quality.md): каждый пункт ≥ 1,
-     сумма ≥ 15 из 20; ниже — переписать;
-   - [регрессии по замечаниям владельца](references/quality.md#замечания-владельца):
-     ни одна не повторяется.
-6. **Сквозная вычитка перед сдачей.** Перечитай все тексты подряд только
-   на логику и награды: по одному вопросу из таблицы ошибок за проход.
-   Одно замечание владельца обычно значит, что такая же ошибка есть
-   в соседних квестах, — ищи её везде, а не только в названном месте.
-7. Новых людей добавь в `characters.csv` со статусом `proposal`. Обнови
-   задачу квеста и CHANGELOG. Утверждение текста — только ответ владельца.
-8. **Замечание владельца** → исправь текст, добавь строку в
-   [регрессии](references/quality.md#замечания-владельца); если ловится
-   словом — в словарь и тест чекера; если это новый вид ошибки — в таблицу
-   частых ошибок выше.
-9. **После утверждения:** `status: approved` и дата в странице текстов,
-   статус в задаче квеста, решение в studioigor. Утверждённые тексты
-   входят в тест чекера: правка словаря не должна их ломать.
-
-## Проверка инструмента
-
-`python3 .agents/skills/warwrit-writer/scripts/test_check_text.py` — чекер
-ловит все замечания владельца, не срабатывает на похожие обычные слова
-и не находит ошибок в утверждённых текстах. Запускай после правки словаря
-или скрипта.
+- Read the player sequence without designer notes. Check terms before
+  acceptance, discoveries in order, refusal, rewards, endings and the next
+  available action. Compare neighbouring offers for repeated situations.
+- Run `python3 .agents/skills/warwrit-writer/scripts/check_text.py FILE` on
+  quoted manuscript text. For chat drafts, pass the quoted lines on stdin
+  with `/dev/stdin` as FILE. Include visible narration and terms. Check
+  titles, controls and knowledge manually. The checker skips tables and cannot judge causality.
+- Apply the [quality criteria and owner regressions](references/quality.md)
+  to the requested scope. For an editorial pass use the
+  [quest editor](../warwrit-quest-editor/SKILL.md). Keep self-review distinct
+  from independent feedback.
+- When maintaining content, mark new people as proposals. Record owner
+  approval only when given. For recurring wording defects update the
+  glossary and its matching test where reliable. Run
+  `python3 .agents/skills/warwrit-writer/scripts/test_check_text.py` after
+  checker or glossary changes. Preserve approved samples.

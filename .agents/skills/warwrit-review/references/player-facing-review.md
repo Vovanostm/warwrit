@@ -5,6 +5,10 @@ its existing evidence. These checks are project-authored from Warwrit's contract
 
 ## Narrative and environmental details
 
+For an editorial reading of a quest, use the
+[quest editor](../../warwrit-quest-editor/SKILL.md) before reading the solution.
+Use the checks below for the implemented behaviour.
+
 Read [writing rules](../../../../docs/wiki/world/writing.md), the applicable
 canonical place/contract facts and [text rubric](../../../../docs/engineering/TEXT_CRITIQUE.md).
 For a material assertion, identify speaker/observer, event time and how that person

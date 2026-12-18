@@ -13,6 +13,19 @@ contract take precedence.
 | `warwrit-orca`     | Parallel waves through Orca worktrees, supervised workers, merge order   |
 | `warwrit-art`      | Generated raster art: Codex image_gen, region compositing, critic loop   |
 
+## Quests and player text
+
+| Skill                                                       | Use                                                                        |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [warwrit-contract-design](warwrit-contract-design/SKILL.md) | Define paid work, tactical risk, proof and settlement                      |
+| [warwrit-story-design](warwrit-story-design/SKILL.md)       | Plan character decisions, later visits and campaign dependencies           |
+| [warwrit-investigation](warwrit-investigation/SKILL.md)     | Design a fair deduction and the order in which evidence becomes available  |
+| [warwrit-writer](warwrit-writer/SKILL.md)                   | Draft the requested Russian lines or manuscript from the applicable design |
+| [warwrit-quest-editor](warwrit-quest-editor/SKILL.md)       | Read the visible sequence cold and check it against the terms and world    |
+
+Use the relevant entry directly. The [campaign trials](../../docs/work-packages/QUEST-CAMPAIGN-PLAN.md#10-проверка-авторского-процесса)
+show how to exercise these skills without changing approved content.
+
 ## Renderer, balance and asset diagnosis
 
 | Skill                                                                 | Use                                                                                               |

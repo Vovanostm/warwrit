@@ -83,7 +83,12 @@ def check(text):
         reply = s.lstrip("> ").strip()
         if reply.startswith("—") and len(reply.split()) > 18:
             issues.append((n, f"long reply ({len(reply.split())} words)"))
-    for m in re.finditer(r"\*\*brief:\*\*(.*?)(?:\n>\s*\n|\n\n|\Z)", text, re.S):
+    # A card may quote the terms or a reply directly after a wrapped brief.
+    brief = (
+        r"\*\*brief:\*\*(.*?)"
+        r"(?=\n(?:>[ \t]*)?(?:\n|— |\*\*Условия[.:]\*\*|\*\*brief:\*\*)|\Z)"
+    )
+    for m in re.finditer(brief, text, re.S):
         words = re.sub(r"\n>\s*", " ", m.group(1)).split()
         if len(words) > 25:
             line = text[: m.start()].count("\n") + 1
