@@ -3,7 +3,7 @@ import { snapshotJson } from './input.js';
 import { effectiveLeaderId, person, requireLifecycle } from './lifecycle-state.js';
 import type { LifecycleCharacter } from './lifecycle-types.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
-import { itemDefinition } from './physical-state.js';
+import { itemDefinition, physicalVitals } from './physical-state.js';
 
 export const PERK_EFFECT_SNAPSHOT_VERSION = 1 as const;
 export type PerkTaskScope = 'NONE' | 'CARE' | 'STUDY' | 'TRAINING';
@@ -52,12 +52,13 @@ export interface LeaderGroupPerkEffectSnapshot {
 }
 export type PerkEffectSnapshot = CharacterPerkEffectSnapshot | LeaderGroupPerkEffectSnapshot;
 
+const combatAttributes = new Set(['accuracy', 'initiative', 'defense', 'maxStamina']);
 const allowedAttributes: Readonly<Record<string, ReadonlySet<string>>> = {
-  blades: new Set(['accuracy', 'initiative']),
-  polearms: new Set(['accuracy', 'defense']),
-  heavy: new Set(['accuracy', 'maxStamina']),
-  archery: new Set(['accuracy', 'initiative']),
-  defense: new Set(['defense', 'maxStamina']),
+  blades: combatAttributes,
+  polearms: combatAttributes,
+  heavy: combatAttributes,
+  archery: combatAttributes,
+  defense: new Set(['defense', 'maxStamina', 'initiative']),
   medicine: new Set(['careRecoveryBps', 'careCostBps']),
   scholarship: new Set(['studyDurationBps', 'trainingCostBps']),
   leadership: new Set(['startingMorale', 'trainingDurationBps']),
@@ -191,6 +192,21 @@ export function evaluatePerkEffects(
   let weaponApplied = false;
   for (const perk of selectedPerks(holder)) {
     const { attribute, value } = perk.effect;
+    if (
+      perk.condition === 'tired' &&
+      physicalVitals(root.physical, input.characterId).currentStamina > 40
+    )
+      continue;
+    if (perk.condition === 'intact' || perk.condition === 'exposed') {
+      const intact = root.physical.items.some(
+        (item) =>
+          item.tombstone === null &&
+          item.equipped?.characterId === input.characterId &&
+          item.equipped.slots.includes('BODY') &&
+          item.currentCondition === item.maximumCondition,
+      );
+      if (intact !== (perk.condition === 'intact')) continue;
+    }
     if (weaponSkills.has(perk.skillId)) {
       if (weapon?.skillId !== perk.skillId) continue;
       additive[attribute as keyof typeof additive] += value;
@@ -199,7 +215,7 @@ export function evaluatePerkEffects(
       continue;
     }
     if (perk.skillId === 'defense') {
-      additive[attribute as 'defense' | 'maxStamina'] += value;
+      additive[attribute as keyof typeof additive] += value;
       ids.push(perk.id);
       continue;
     }

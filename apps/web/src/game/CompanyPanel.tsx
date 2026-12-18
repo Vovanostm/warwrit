@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type {
   CompanyHoldingsDto,
   CompanySummaryDto,
@@ -52,6 +53,7 @@ export function CompanyPanel(props: {
   readonly onGuardServiceCommand?: (request: GuardCommand) => Promise<unknown>;
 }) {
   const { company, holdings } = props;
+  const [developing, setDeveloping] = useState<string>();
   const capacity = company.fieldPartyCapacity;
   const supplies = holdings?.items.filter((item) => item.carrierCharacterId === null) ?? [];
   const battlePractice = company.characters.flatMap(
@@ -65,6 +67,15 @@ export function CompanyPanel(props: {
   return (
     <section className="panel company-panel" aria-label="Компания">
       <h2 className="panel-title">Отряд</h2>
+      <PerkSelectionPanel
+        key={`perk-selection:${props.accountId}:${company.companyId}`}
+        accountId={props.accountId}
+        company={company}
+        holdings={holdings}
+        developing={developing}
+        onDevelop={setDeveloping}
+        onRefresh={props.onRefreshItems}
+      />
       <CompanyFieldGuide accountId={props.accountId} companyId={company.companyId} />
       {company.runStatus === 'GAME_OVER' && (
         <p className="travel-error" role="alert">
@@ -242,6 +253,11 @@ export function CompanyPanel(props: {
               )}
               <FighterSkills
                 fighter={character}
+                onDevelop={
+                  company.perkCatalogue?.length
+                    ? () => setDeveloping(character.characterId)
+                    : undefined
+                }
                 fallen={status === 'DEAD'}
                 active={company.runStatus === 'ACTIVE'}
                 onVisitWatch={props.onVisitWatch}
@@ -250,12 +266,6 @@ export function CompanyPanel(props: {
           );
         })}
       </ul>
-      <PerkSelectionPanel
-        key={`perk-selection:${props.accountId}:${company.companyId}`}
-        accountId={props.accountId}
-        company={company}
-        onRefresh={props.onRefreshItems}
-      />
       {holdings && (
         <>
           <ItemTransferPanel

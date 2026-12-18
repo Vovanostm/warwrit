@@ -100,8 +100,19 @@ export function isBattlePracticeSkill(value: unknown): value is BattlePracticeSk
 
 export type CompanyFighterAppearanceDto = 'W13' | 'W16' | 'W17';
 
+export type PerkMilestone = 5 | 10 | 15 | 25 | 60;
+export interface CompanyPerkDto {
+  readonly perkId: string;
+  readonly skillId: string;
+  readonly milestone: PerkMilestone;
+  readonly condition?: 'intact' | 'exposed' | 'tired';
+  readonly effect: { readonly attribute: string; readonly value: number };
+}
+
 /** Narrow allowlisted view derived from the company's observation projection. */
 export interface CompanySummaryDto {
+  /** Public descriptions only. Only a member’s perkChoices are actionable. */
+  readonly perkCatalogue?: readonly CompanyPerkDto[];
   readonly companyId: string;
   readonly revision: string;
   readonly companyPresentation: { readonly name: string; readonly bannerId: string } | null;
@@ -126,12 +137,7 @@ export interface CompanySummaryDto {
     /** Absent if no report is available. Empty if the fighter earned no practice. */
     readonly lastBattlePractice?: readonly BattlePracticeSkillDto[];
     /** Choice authority derived only from this observer's known level and selected perk IDs. */
-    readonly perkChoices?: readonly {
-      readonly perkId: string;
-      readonly skillId: string;
-      readonly milestone: 25;
-      readonly effect: { readonly attribute: string; readonly value: number };
-    }[];
+    readonly perkChoices?: readonly CompanyPerkDto[];
     readonly knownStatus: 'AVAILABLE' | 'IN_ENCOUNTER' | 'OUT_OF_CONTACT' | 'CAPTIVE' | 'DEAD';
     /** The owner knows whether this character travels with the active field party. */
     readonly inFieldParty?: boolean;
@@ -385,7 +391,7 @@ export interface OrdinaryPlayerCompanyPayloads {
   readonly ChoosePerk: {
     readonly characterId: string;
     readonly perkId: string;
-    readonly milestone: 25 | 60;
+    readonly milestone: PerkMilestone;
   };
   readonly ResolveNickname: { readonly proposalId: string; readonly accept: boolean };
   /** Pitch a field camp where the party stands still; the server attests the site. */

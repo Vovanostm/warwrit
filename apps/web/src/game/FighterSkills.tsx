@@ -9,8 +9,10 @@ export function FighterSkills({
   fallen,
   active,
   onVisitWatch,
+  onDevelop,
 }: {
   fighter: Fighter;
+  onDevelop?: (() => void) | undefined;
   fallen: boolean;
   active: boolean;
   onVisitWatch: (() => void) | undefined;
@@ -20,11 +22,18 @@ export function FighterSkills({
   const chosen = fighter.perkIds.map(bladeSpecialization).find(Boolean);
   const available = active && !fallen && fighter.knownStatus === 'AVAILABLE';
   const offered =
-    blades && active && !fallen && fighter.perkChoices?.some(({ skillId }) => skillId === 'blades');
+    active &&
+    !fallen &&
+    fighter.perkChoices?.some(({ skillId }) => !!onDevelop || skillId === 'blades');
   const heading = offered ? 'Навыки · выберите специализацию' : 'Навыки';
   return (
     <details className="person-skills">
       <summary aria-label={`${heading} · ${fighter.name}`}>{heading}</summary>
+      {onDevelop && !fallen && (
+        <button type="button" className="gear-action" onClick={onDevelop}>
+          {offered ? 'Сравнить специализации' : 'Открыть дерево развития'}
+        </button>
+      )}
       <p>Последние известные уровни</p>
       {groupedSkills(fighter.skills).map(([title, rows]) => (
         <div className="skill-group" key={title}>
@@ -66,23 +75,29 @@ export function FighterSkills({
       ))}
       {blades && (
         <div className="blade-path">
-          <strong>Клинки · специализация</strong>
-          {chosen ? (
-            <p>Выбрана {chosen}. Бонус действует только с клинком в руках.</p>
-          ) : offered ? (
-            <button
-              type="button"
-              className="gear-action"
-              onClick={() => document.getElementById(`perk-choice-${fighter.characterId}`)?.focus()}
-            >
-              Сравнить специализации
-            </button>
-          ) : (
-            <p>
-              {blades.level < 25
-                ? 'На 25-м уровне можно выбрать точность или инициативу.'
-                : 'Сейчас выбрать специализацию нельзя.'}
-            </p>
+          {!onDevelop && (
+            <>
+              <strong>Клинки · специализация</strong>
+              {chosen ? (
+                <p>Выбрана {chosen}. Бонус действует только с клинком в руках.</p>
+              ) : offered ? (
+                <button
+                  type="button"
+                  className="gear-action"
+                  onClick={() =>
+                    document.getElementById(`perk-choice-${fighter.characterId}`)?.focus()
+                  }
+                >
+                  Сравнить специализации
+                </button>
+              ) : (
+                <p>
+                  {blades.level < 25
+                    ? 'На 25-м уровне можно выбрать точность или инициативу.'
+                    : 'Сейчас выбрать специализацию нельзя.'}
+                </p>
+              )}
+            </>
           )}
           {available && chosen && <p>Сменить специализацию можно у Гордея Лапы.</p>}
           {available &&

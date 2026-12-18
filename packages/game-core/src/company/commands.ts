@@ -17,7 +17,7 @@ import {
 } from './input.js';
 import type { Input, ValueOf } from './input.js';
 import { ASSIGNMENTS, COMPANY_COMMAND_SCHEMA_VERSION, COMPANY_RULESET_ID } from './model.js';
-import { catalogueHas, COMPANY_CATALOGUE, EQUIPMENT_SLOTS } from './definitions.js';
+import { catalogueHas, COMPANY_CATALOGUE, EQUIPMENT_SLOTS, perkMilestones } from './definitions.js';
 import type { CanonicalRevision, PublicRevision } from './values.js';
 
 export const INTERNAL_ACTORS = Object.freeze([
@@ -191,7 +191,11 @@ export const COMPANY_COMMAND_INPUTS = freezeRegistry({
     outcome: choice('SUCCESS', 'MEANINGFUL_FAILURE'),
     effortTicks: unsigned,
   }),
-  ChoosePerk: command('PLAYER', { characterId: id, perkId: id, milestone: choice(25, 60) }),
+  ChoosePerk: command('PLAYER', {
+    characterId: id,
+    perkId: id,
+    milestone: choice(...perkMilestones),
+  }),
   StartRetraining: command('PLAYER', {
     characterId: id,
     oldPerkId: id,

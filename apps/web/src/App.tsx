@@ -4,6 +4,7 @@ import {
   type CompanyHoldingsDto,
   type CompanyOpeningOptionsResponseDto,
   type CompanySummaryDto,
+  type CompanyPerkDto,
   type CreateCompanyRequestDto,
   type WorldPartyReadResponseDto,
   type WorldFreeMovementResponseDto,
@@ -131,6 +132,24 @@ function readFieldPartyCapacity(value: unknown): CompanySummaryDto['fieldPartyCa
   return { current, next: { leadershipLevel, capacity } };
 }
 
+function isPerk(value: unknown): value is CompanyPerkDto {
+  return (
+    isObject(value) &&
+    typeof value['perkId'] === 'string' &&
+    typeof value['skillId'] === 'string' &&
+    typeof value['milestone'] === 'number' &&
+    [5, 10, 15, 25, 60].includes(value['milestone']) &&
+    (value['condition'] === undefined ||
+      value['condition'] === 'intact' ||
+      value['condition'] === 'exposed' ||
+      value['condition'] === 'tired') &&
+    isObject(value['effect']) &&
+    typeof value['effect']['attribute'] === 'string' &&
+    typeof value['effect']['value'] === 'number' &&
+    Number.isFinite(value['effect']['value'])
+  );
+}
+
 function readCompany(value: unknown): CompanySummaryDto | null | undefined {
   if (!isObject(value)) return undefined;
   if (value['schemaVersion'] !== 1) return undefined;
@@ -145,6 +164,9 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
   const founderId = projection['founderId'];
   const runStatus = projection['runStatus'];
   const characters = projection['characters'];
+  const catalogue = projection['perkCatalogue'];
+  if (catalogue !== undefined && (!Array.isArray(catalogue) || !catalogue.every(isPerk)))
+    return undefined;
   const safeCompanyPresentation =
     companyPresentation === null
       ? null
@@ -171,6 +193,8 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
       isObject(character) &&
       typeof character['characterId'] === 'string' &&
       typeof character['name'] === 'string' &&
+      Array.isArray(character['perkIds']) &&
+      character['perkIds'].every((id) => typeof id === 'string') &&
       (character['nicknameTextKey'] === null || typeof character['nicknameTextKey'] === 'string') &&
       (character['skills'] === undefined ||
         (Array.isArray(character['skills']) &&
@@ -182,18 +206,7 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
               Number(skill['level']) >= 0,
           ))) &&
       (character['perkChoices'] === undefined ||
-        (Array.isArray(character['perkChoices']) &&
-          character['perkChoices'].every(
-            (choice) =>
-              isObject(choice) &&
-              typeof choice['perkId'] === 'string' &&
-              typeof choice['skillId'] === 'string' &&
-              choice['milestone'] === 25 &&
-              isObject(choice['effect']) &&
-              typeof choice['effect']['attribute'] === 'string' &&
-              typeof choice['effect']['value'] === 'number' &&
-              Number.isFinite(choice['effect']['value']),
-          ))) &&
+        (Array.isArray(character['perkChoices']) && character['perkChoices'].every(isPerk))) &&
       (character['lastBattlePractice'] === undefined ||
         (Array.isArray(character['lastBattlePractice']) &&
           character['lastBattlePractice'].every(isBattlePracticeSkill))) &&
@@ -211,6 +224,7 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
     ...(typeof founderId === 'string' && { founderId }),
     runStatus: runStatus as CompanySummaryDto['runStatus'],
     characters: safeCharacters,
+    ...(catalogue && { perkCatalogue: catalogue }),
     ...(fieldPartyCapacity && { fieldPartyCapacity }),
   };
 }

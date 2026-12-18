@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canonicalJson, evaluatePerkEffects } from '@warwrit/game-core';
 import type { CompanyEconomyState, EquipmentSlot, PerkTaskScope } from '@warwrit/game-core';
 import { economy } from './company-economy-fixture.js';
-import { addContainer, addItem, container, item } from './company-physical-fixture.js';
+import { addVitals, addContainer, addItem, container, item } from './company-physical-fixture.js';
 function character(state: CompanyEconomyState, id: string) {
   return state.lifecycle.characters.find((entry) => entry.identity.characterId === id)!;
 }
@@ -48,6 +48,37 @@ function effects(
 }
 const identityBps = { numerator: '10000', denominator: '1' };
 describe('B02 — finite perk effect evaluation', () => {
+  it('checks compatible gear, body armour and the 40 stamina boundary independently', () => {
+    let state = select(
+      economy([1n, 1n]),
+      'worker-0',
+      ['v2-polearms-10-b', 'v2-polearms-15-b', 'v2-defense-10-a', 'defense-25-a'],
+      { polearms: 15, defense: 25 },
+    );
+    state = addVitals(
+      state,
+      {
+        characterId: 'worker-0',
+        sourceId: 'combat-vitals',
+        maximumHealth: 100,
+        currentHealth: 100,
+        healthCarry: '0',
+        maximumStamina: 100,
+        currentStamina: 41,
+        staminaCarry: '0',
+      },
+      false,
+    );
+    expect(effects(state).contributingPerkIds).toEqual(['defense-25-a']);
+    state = equip(state, 'worker-0', 'spear', 'spear', ['MAIN_HAND', 'OFF_HAND']);
+    expect(effects(state).additive).toMatchObject({ initiative: 6, defense: 3 });
+    state = equip(state, 'worker-0', 'padded-coat', 'coat', ['BODY']);
+    Object.assign(
+      state.physical!.vitals.find((v) => v.characterId === 'worker-0')!,
+      { currentStamina: 40 },
+    );
+    expect(effects(state).additive).toMatchObject({ initiative: 0, defense: 11 });
+  });
   it('returns identity values without mutation or non-contributing weapon provenance', () => {
     let state = economy([1n, 1n]);
     state = equip(state, 'worker-0', 'spear', 'worker-spear', ['MAIN_HAND', 'OFF_HAND']);

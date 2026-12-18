@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import {
+  COMPANY_CATALOGUE,
   COMPANY_CATALOGUE_VERSION,
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
@@ -13,7 +14,11 @@ import {
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
 import type { OpeningEvidence } from '@warwrit/game-core';
-import type { CreateCompanyPayloadDto, CreateCompanyRequestDto } from '@warwrit/protocol';
+import type {
+  CompanySummaryDto,
+  CreateCompanyPayloadDto,
+  CreateCompanyRequestDto,
+} from '@warwrit/protocol';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -180,9 +185,19 @@ describe('authenticated company read (PostgreSQL)', () => {
         expect(ownerRead.statusCode).toBe(200);
         const view = projectCompanyLifecycle(lifecycle, companyId);
         if (view === null) throw new Error('fixture company projection missing');
+        const publicPerks = COMPANY_CATALOGUE.perks
+          .filter((perk) => !['medicine', 'scholarship'].includes(perk.skillId))
+          .map(({ id, skillId, milestone, effect, condition }) => ({
+            perkId: id,
+            skillId,
+            milestone,
+            effect,
+            ...(condition && { condition }),
+          }));
         expect(ownerRead.json()).toEqual({
           schemaVersion: 1,
           company: {
+            perkCatalogue: publicPerks,
             companyId: view.companyId,
             revision: view.revision,
             companyPresentation: view.companyPresentation,
@@ -198,6 +213,11 @@ describe('authenticated company read (PostgreSQL)', () => {
               )?.identity.sex,
               nicknameTextKey: character.nicknameTextKey,
               perkIds: character.perkIds,
+              ...(character.characterId !== 'a-provider' && {
+                perkChoices: publicPerks.filter(
+                  (p) => p.skillId === 'leadership' && p.milestone === 25,
+                ),
+              }),
               skills: Object.entries(character.skills).map(([skillId, level]) => ({
                 skillId,
                 level,
@@ -755,14 +775,15 @@ describe('authenticated company read (PostgreSQL)', () => {
           const lifecycle = stored.economy.lifecycle;
           const characterId = ownerCompany.leaderId!;
           const progress = initialSkillProgress(25, `perk-test-${accountId}`);
+          const polearms = initialSkillProgress(10, `spear-test-${accountId}`);
           const characters = lifecycle.characters.map((character) =>
             character.identity.characterId === characterId
-              ? { ...character, skills: { ...character.skills, leadership: progress } }
+              ? { ...character, skills: { ...character.skills, leadership: progress, polearms } }
               : character,
           );
           const knownCharacters = lifecycle.knowledge.characters.map((character) =>
             character.identity.characterId === characterId
-              ? { ...character, skills: { ...character.skills, leadership: progress } }
+              ? { ...character, skills: { ...character.skills, leadership: progress, polearms } }
               : character,
           );
           const next = readCompanyCombatAggregateState({
@@ -938,10 +959,50 @@ describe('authenticated company read (PostgreSQL)', () => {
         expect(perkReplay.statusCode).toBe(200);
         expect(perkReplay.json()).toEqual(selectedPerk.json());
 
+        const afterChoice = perkRead.json().company as CompanySummaryDto;
+        expect(afterChoice.perkCatalogue).toHaveLength(54);
+        const offers = afterChoice.characters.find(
+          (c) => c.characterId === afterChoice.leaderId,
+        )!.perkChoices!;
+        expect(offers.filter((p) => p.skillId === 'polearms').map((p) => p.perkId)).toEqual([
+          'v2-polearms-5-a',
+          'v2-polearms-5-b',
+          'v2-polearms-10-a',
+          'v2-polearms-10-b',
+        ]);
+        expect(offers.some((p) => p.skillId === 'leadership')).toBe(false);
+        const early = {
+          ...perkCommand,
+          commandId: `spear-${accountId}`,
+          expectedPublicRevision: perkRevision,
+          payload: {
+            characterId: ownerCompany.leaderId!,
+            perkId: 'v2-polearms-10-b',
+            milestone: 10,
+          },
+        };
+        const submitEarly = () =>
+          createdApp.inject({
+            method: 'POST',
+            url: '/company/commands',
+            headers: commandHeaders,
+            payload: early,
+          });
+        const picked = await submitEarly();
+        expect(picked.statusCode, picked.body).toBe(200);
+        expect((await submitEarly()).json()).toEqual(picked.json());
+        const refreshed = (
+          await createdApp.inject({ method: 'GET', url: '/company', headers })
+        ).json().company as CompanySummaryDto;
+        const trained = refreshed.characters.find((c) => c.characterId === refreshed.leaderId)!;
+        expect(trained.perkIds).toEqual(['leadership-25-a', 'v2-polearms-10-b']);
+        expect(
+          trained.perkChoices?.filter((p) => p.skillId === 'polearms').map((p) => p.milestone),
+        ).toEqual([5, 5]);
         const renameCommand = {
           schemaVersion: 2,
           commandId: `rename-${accountId}`,
-          expectedPublicRevision: perkRevision,
+          expectedPublicRevision: refreshed.revision,
           type: 'RenameCompany',
           payload: { name: 'The Ashen Company', bannerId: opening.bannerId },
         };
@@ -952,7 +1013,7 @@ describe('authenticated company read (PostgreSQL)', () => {
           payload: renameCommand,
         });
         expect(renamed.statusCode, renamed.body).toBe(200);
-        const renamedRevision = (BigInt(perkRevision) + 1n).toString();
+        const renamedRevision = (BigInt(refreshed.revision) + 1n).toString();
         expect(renamed.json()).toMatchObject({ ok: true, publicRevision: renamedRevision });
         expect(
           (await createdApp.inject({ method: 'GET', url: '/company', headers })).json().company,

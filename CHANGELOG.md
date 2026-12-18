@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Expanded campaign
+  [fighter development](docs/wiki/combat-guide.md#как-выбрать-специализацию)
+  from one pair to 27 across core, protocol, server and web. Added early
+  equipment and stamina choices, licensed icons and a comparison sheet.
+  [Checks](docs/work-packages/COMBAT-SKILLS.md) include 265 focused tests,
+  seven SQL tests, Chrome and web build. Testkit typecheck has unrelated
+  supplies fixture errors. Campaign pacing unmeasured.
+
 - 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Linked the
   [campaign design plan](docs/work-packages/QUEST-CAMPAIGN-PLAN.md) from
   M1-QUESTS and BETA-READINESS. Traced all 20 cases and tested both endings

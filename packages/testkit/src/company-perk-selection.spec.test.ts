@@ -26,7 +26,7 @@ function setSkills(
 function choose(
   state: CompanyEconomyState,
   perkId: string,
-  milestone: 25 | 60,
+  milestone: 5 | 10 | 15 | 25 | 60,
   characterId = 'worker-0',
   id = `choose-${perkId}`,
 ) {
@@ -50,6 +50,26 @@ function rejectUnchanged(
 }
 
 describe('B01 — profile perk selection', () => {
+  it.each([5, 10, 15] as const)(
+    'awards only an earned early pair at %i and retains it on replay',
+    (level) => {
+      const id = `v2-defense-${level}-a`;
+      const low = setSkills(economy([1n, 1n]), { defense: level - 1 });
+      const rejected = choose(low, id, level);
+      rejectUnchanged(low, rejected.cmd, rejected.ctx, 'INVALID_ARGUMENT');
+      const state = setSkills(economy([1n, 1n]), { defense: level });
+      const known = state.lifecycle.knowledge.characters.find(
+        (c) => c.identity.characterId === 'worker-0',
+      )!;
+      Object.assign(known, { skills: { ...known.skills, defense: level } });
+      const { cmd, ctx } = choose(state, id, level);
+      const { next } = prepared(prepareCompanyEconomy(state, cmd, ctx));
+      expect(character(next).perks).toEqual([id]);
+      expect(prepared(prepareCompanyEconomy(next, cmd, context(next, cmd))).replayed).toBe(true);
+      const other = choose(next, `v2-defense-${level}-b`, level);
+      rejectUnchanged(next, other.cmd, other.ctx, 'INVALID_ARGUMENT');
+    },
+  );
   it('selects at the exact target-skill milestone, records history, and replays once', () => {
     const state = economy([1n, 1n]);
     const input = choose(state, 'leadership-25-a', 25);

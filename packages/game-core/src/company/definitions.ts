@@ -36,10 +36,12 @@ const effect = object({
   value: natural(-10000, 20000),
 });
 const skill = object({ id, enabled: bool });
+export const perkMilestones = [5, 10, 15, 25, 60] as const;
 const perk = object({
   id,
   skillId: id,
-  milestone: choice(25, 60),
+  milestone: choice(...perkMilestones),
+  condition: optional(choice('intact', 'exposed', 'tired')),
   option: choice('a', 'b'),
   effect,
 });
@@ -179,6 +181,31 @@ const perkEffects = {
   scholarship: ['studyDurationBps', 'trainingCostBps', 9000, 8000, 9000, 8000],
   leadership: ['startingMorale', 'trainingDurationBps', 3, 5, 9000, 8000],
 } as const;
+// Version new persisted perk IDs independently. V1 selections and frozen battle
+// and training inputs retain their original meaning and catalogue identity.
+type EarlyAttribute = 'accuracy' | 'defense' | 'initiative' | 'maxStamina';
+type Bonus = readonly [EarlyAttribute, number];
+function combatPair(
+  skillId: 'blades' | 'polearms' | 'heavy' | 'archery' | 'defense',
+  milestone: 5 | 10 | 15,
+  first: Bonus,
+  second: Bonus,
+): CompanyCatalogue['perks'] {
+  return ([first, second] as const).map(([attribute, value], index) => {
+    const option = index === 0 ? 'a' : 'b';
+    return {
+      id: `v2-${skillId}-${milestone}-${option}`,
+      skillId,
+      milestone,
+      option,
+      effect: { attribute, value },
+      ...(milestone === 10 && {
+        condition: index === 0 ? ('intact' as const) : ('exposed' as const),
+      }),
+      ...(milestone === 15 && index === 1 && { condition: 'tired' as const }),
+    };
+  });
+}
 const familyIds = ['no-present-kin', 'adult-sibling-home', 'younger-sibling-home'];
 
 /** Finite data reconstructed from reci8qK8KmIhPzasI, with recuq6OOuKnmc1yJL D09. */
@@ -191,23 +218,40 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
     ...skillIds.map((id) => ({ id, enabled: true })),
     { id: 'alchemy-test', enabled: false },
   ],
-  perks: skillIds.flatMap((skillId) =>
-    ([25, 60] as const).flatMap((milestone) => {
-      const [a, b, a25, a60, b25, b60] = perkEffects[skillId];
-      return (
-        [
-          { option: 'a', attribute: a, value: milestone === 25 ? a25 : a60 },
-          { option: 'b', attribute: b, value: milestone === 25 ? b25 : b60 },
-        ] as const
-      ).map(({ option, attribute, value }) => ({
-        id: `${skillId}-${milestone}-${option}`,
-        skillId,
-        milestone,
-        option,
-        effect: { attribute, value },
-      }));
-    }),
-  ),
+  perks: [
+    ...skillIds.flatMap((skillId) =>
+      ([25, 60] as const).flatMap((milestone) => {
+        const [a, b, a25, a60, b25, b60] = perkEffects[skillId];
+        return (
+          [
+            { option: 'a', attribute: a, value: milestone === 25 ? a25 : a60 },
+            { option: 'b', attribute: b, value: milestone === 25 ? b25 : b60 },
+          ] as const
+        ).map(({ option, attribute, value }) => ({
+          id: `${skillId}-${milestone}-${option}`,
+          skillId,
+          milestone,
+          option,
+          effect: { attribute, value },
+        }));
+      }),
+    ),
+    ...combatPair('blades', 5, ['defense', 2], ['initiative', 3]),
+    ...combatPair('blades', 10, ['accuracy', 2], ['defense', 5]),
+    ...combatPair('blades', 15, ['maxStamina', 4], ['accuracy', 6]),
+    ...combatPair('polearms', 5, ['accuracy', 2], ['initiative', 3]),
+    ...combatPair('polearms', 10, ['defense', 2], ['initiative', 6]),
+    ...combatPair('polearms', 15, ['maxStamina', 4], ['defense', 6]),
+    ...combatPair('heavy', 5, ['initiative', 3], ['defense', 2]),
+    ...combatPair('heavy', 10, ['maxStamina', 4], ['accuracy', 5]),
+    ...combatPair('heavy', 15, ['accuracy', 2], ['initiative', 7]),
+    ...combatPair('archery', 5, ['accuracy', 2], ['maxStamina', 4]),
+    ...combatPair('archery', 10, ['defense', 2], ['initiative', 6]),
+    ...combatPair('archery', 15, ['initiative', 3], ['accuracy', 6]),
+    ...combatPair('defense', 5, ['maxStamina', 4], ['defense', 2]),
+    ...combatPair('defense', 10, ['defense', 2], ['initiative', 6]),
+    ...combatPair('defense', 15, ['initiative', 3], ['defense', 6]),
+  ],
   items: (
     [
       {
@@ -541,7 +585,7 @@ export const COMPANY_RULES = freezeRegistry({
   daysPerYear: 365,
   moneyQPerCrown: '1000000',
   maxSkillLevel: 100,
-  perkMilestones: [25, 60],
+  perkMilestones,
   partyHardMax: 6,
   leadershipBands: [
     { level: 0, capacity: 3 },

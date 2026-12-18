@@ -147,6 +147,94 @@ describe('first perk selection', () => {
     expect(sessionStorage.getItem('warwrit:perk-selection:v1:owner:company-a')).toBeNull();
   });
 
+  it('inspects future perks without spending and retries an early choice with its original milestone', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal(
+      'crypto',
+      Object.assign(Object.create(crypto), { randomUUID: () => 'early-choice' }),
+    );
+    const showModal = vi.fn();
+    const close = vi.fn();
+    const previousShow = HTMLDialogElement.prototype.showModal;
+    const previousClose = HTMLDialogElement.prototype.close;
+    HTMLDialogElement.prototype.showModal = showModal;
+    HTMLDialogElement.prototype.close = close;
+    try {
+      const calls: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (_url: string, init: RequestInit) => {
+          calls.push(String(init.body));
+          throw new Error('offline');
+        }),
+      );
+      const pair = [
+        {
+          skillId: 'polearms',
+          milestone: 10,
+          perkId: 'v2-polearms-10-a',
+          condition: 'intact',
+          effect: { attribute: 'defense', value: 2 },
+        },
+        {
+          skillId: 'polearms',
+          milestone: 10,
+          perkId: 'v2-polearms-10-b',
+          condition: 'exposed',
+          effect: { attribute: 'initiative', value: 6 },
+        },
+      ] as const;
+      const company = {
+        ...summary,
+        perkCatalogue: [...pair, ...summary.characters[0]!.perkChoices!],
+        characters: [
+          {
+            ...summary.characters[0]!,
+            skills: [{ skillId: 'polearms', level: 10 }],
+            perkChoices: pair,
+          },
+        ],
+      };
+      const present = () => {
+        container = document.createElement('div');
+        document.body.append(container);
+        root = createRoot(container);
+        root.render(
+          <PerkSelectionPanel
+            accountId="owner"
+            company={company}
+            developing="mora"
+            onDevelop={vi.fn()}
+            onRefresh={vi.fn()}
+          />,
+        );
+      };
+      await act(async () => present());
+      expect(showModal).toHaveBeenCalled();
+      const click = async (selector: string) =>
+        act(async () => container!.querySelector<HTMLButtonElement>(selector)!.click());
+      await click('[aria-label^="Клинки · 25"]');
+      expect(container!.querySelector('.perk-confirm')).toBeNull();
+      await click('[aria-label^="Древковое оружие · 10 · Инициатива"]');
+      expect(calls).toHaveLength(0);
+      expect(container!.textContent).toContain('Сменить его нельзя');
+      await click('.perk-confirm');
+      expect(JSON.parse(calls[0]!)).toMatchObject({
+        payload: { characterId: 'mora', perkId: 'v2-polearms-10-b', milestone: 10 },
+      });
+      await act(async () => root?.unmount());
+      container?.remove();
+      await act(async () => present());
+      await click('.perk-selection-pending button');
+      expect(calls).toEqual([calls[0], calls[0]]);
+      await act(async () => root?.unmount());
+      root = undefined;
+    } finally {
+      HTMLDialogElement.prototype.showModal = previousShow;
+      HTMLDialogElement.prototype.close = previousClose;
+    }
+  });
+
   it('keeps historical summaries without choice fields readable', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     const oldSummary: CompanySummaryDto = {

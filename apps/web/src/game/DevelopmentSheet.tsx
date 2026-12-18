@@ -1,0 +1,378 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { CompanyHoldingsDto, CompanyPerkDto, CompanySummaryDto } from '@warwrit/protocol';
+import { CombatIcon, type CombatIconName } from '../combat-lab/CombatIcon.js';
+import { readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
+import { itemLabel, skillLabel } from './format.js';
+import { skillTips } from './skills.js';
+import { perkArt } from './perk-art.js';
+import './development-sheet.css';
+
+type Fighter = CompanySummaryDto['characters'][number];
+type Perk = CompanyPerkDto;
+const rows = [
+  ['blades', 'attack', 'Клинки', 'Нужен меч со щитом или оружие налётчика.'],
+  ['polearms', 'reach', 'Древковое', 'Нужно копьё.'],
+  ['heavy', 'pressure', 'Тяжёлое', 'Нужно двуручное оружие.'],
+  ['archery', 'aim', 'Стрельба', 'Нужен лук.'],
+  ['defense', 'defend', 'Защита', 'Действует с любым оружием и без него.'],
+  ['leadership', 'rally', 'Лидерство', 'Бонус к морали даёт только глава.'],
+] as const;
+const milestones = [5, 10, 15, 25, 60] as const;
+const effects = new Map<string, [string, CombatIconName, string]>([
+  ['accuracy', ['Точность', 'aim', 'Боец реже промахивается.']],
+  ['initiative', ['Инициатива', 'retreat', 'Помогает опередить врага.']],
+  ['defense', ['Защита', 'defend', 'Врагу труднее попасть по бойцу.']],
+  ['maxStamina', ['Запас сил', 'move', 'Сил хватит на более долгий бой. Усталость остаётся.']],
+  ['startingMorale', ['Мораль отряда', 'rally', 'В начале боя, пока боец командует отрядом.']],
+  ['trainingDurationBps', ['Время учёбы', 'wait', 'Боец быстрее осваивает платный курс.']],
+]);
+const conditions = {
+  intact: 'Перед боем доспех на теле должен быть цел.',
+  exposed: 'Если к началу боя доспех повреждён или его нет.',
+  tired: 'Если перед боем осталось не больше 40 сил.',
+};
+export function perkEffectLabel(attribute: string, value: number) {
+  const label = effects.get(attribute)?.[0] ?? attribute;
+  return attribute === 'trainingDurationBps'
+    ? `${label} −${(10000 - value) / 100}%`
+    : `${label} +${value}`;
+}
+const label = (p: Perk) => perkEffectLabel(p.effect.attribute, p.effect.value);
+const status = (f: Fighter, p: Perk) =>
+  f.perkIds.includes(p.perkId)
+    ? 'Изучено'
+    : f.perkChoices?.some((o) => o.perkId === p.perkId)
+      ? 'Можно выбрать'
+      : 'Недоступно';
+function emblem(p: Perk) {
+  const art = perkArt(p.perkId);
+  return (
+    <span className="perk-medal" data-stat={p.effect.attribute}>
+      {art?.url ? (
+        <span
+          aria-hidden="true"
+          className="combat-icon"
+          style={{ maskImage: `url("${art.url}")` }}
+        />
+      ) : (
+        <CombatIcon name={effects.get(p.effect.attribute)?.[1] ?? 'attack'} />
+      )}
+    </span>
+  );
+}
+
+function equipment(fighter: Fighter, holdings: CompanyHoldingsDto | undefined) {
+  const items = holdings?.items.filter((i) => i.equippedBy === fighter.characterId);
+  const main = items?.find((i) => i.slot === 'MAIN_HAND');
+  const coat = items?.find((i) => i.slot === 'BODY');
+  const shield = items?.some((i) => i.definitionId === 'shield');
+  const weapon =
+    main?.definitionId === 'sword' && shield
+      ? 'sword-shield'
+      : main?.definitionId === 'raider-weapon'
+        ? 'raider'
+        : main?.definitionId === 'bow' ||
+            main?.definitionId === 'spear' ||
+            main?.definitionId === 'great-weapon'
+          ? main.definitionId
+          : 'fists';
+  const skill = {
+    'sword-shield': 'blades',
+    raider: 'blades',
+    spear: 'polearms',
+    bow: 'archery',
+    'great-weapon': 'heavy',
+    fists: '',
+  }[weapon];
+  const body = holdings?.people.find((person) => person.characterId === fighter.characterId);
+  return { weapon, skill, body, coat, items, main, shield } as const;
+}
+function inactive(p: Perk, gear: ReturnType<typeof equipment>, leader: boolean) {
+  if (p.effect.attribute === 'startingMorale')
+    return leader ? undefined : 'Сейчас командует другой боец.';
+  if (p.skillId === 'leadership') return undefined;
+  if (!gear.items) return 'Снаряжение неизвестно.';
+  if (p.skillId !== 'defense' && p.skillId !== gear.skill) return 'Сейчас оружие не подходит.';
+  const intact = gear.coat && gear.coat.currentCondition === gear.coat.maximumCondition;
+  if (p.condition === 'intact' && !intact) return 'Сейчас нет целого доспеха.';
+  if (p.condition === 'exposed' && intact) return 'Сейчас доспех цел.';
+  if (p.condition === 'tired') {
+    if (gear.body?.currentStamina == null) return 'Запас сил неизвестен.';
+    if (gear.body.currentStamina > 40) return 'Сейчас у бойца больше 40 сил.';
+  }
+  return undefined;
+}
+
+export function DevelopmentSheet({
+  company,
+  members,
+  fighter,
+  holdings,
+  onDevelop,
+  blocked,
+  onChoose,
+  children,
+}: {
+  company: CompanySummaryDto;
+  members: readonly Fighter[];
+  fighter: Fighter;
+  holdings: CompanyHoldingsDto | undefined;
+  onDevelop: (id: string | undefined) => void;
+  blocked: boolean;
+  onChoose: (id: string, perk: Perk) => void;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const sheet = dialog.current!;
+    const trigger = document.activeElement;
+    sheet.showModal();
+    return () => {
+      sheet.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+    };
+  }, []);
+  const catalogue = company.perkCatalogue!;
+  const [inspect, setInspect] = useState(
+    () =>
+      fighter.perkChoices?.toSorted((a, b) => a.milestone - b.milestone)[0]?.perkId ??
+      fighter.perkIds[0] ??
+      catalogue.find((p) => p.milestone === 5)?.perkId,
+  );
+  const focus = catalogue.find((p) => p.perkId === inspect) ?? catalogue[0]!;
+  const pair = catalogue.filter(
+    (p) => p.skillId === focus.skillId && p.milestone === focus.milestone,
+  );
+  const learned = pair.find((p) => fighter.perkIds.includes(p.perkId));
+  const offer = fighter.perkChoices?.find(
+    (p) =>
+      p.perkId === focus.perkId && p.skillId === focus.skillId && p.milestone === focus.milestone,
+  );
+  const level = (skill: string) => fighter.skills?.find((s) => s.skillId === skill)?.level;
+  const observed = level(focus.skillId);
+  const leader = company.leaderId === fighter.characterId;
+  const gear = equipment(fighter, holdings);
+  const art = fighter.appearance && gear.items && readyLoadoutArt(fighter.appearance, gear.weapon);
+  const requirement = rows.find(([id]) => id === focus.skillId)?.[3];
+  const retrain = focus.skillId === 'blades' && focus.milestone === 25;
+  const reason = inactive(focus, gear, leader);
+  const title = skillLabel(focus.skillId);
+  const applied = new Map<string, number>();
+  for (const perk of catalogue) {
+    if (
+      !fighter.perkIds.includes(perk.perkId) ||
+      inactive(perk, gear, leader) ||
+      perk.effect.attribute === 'trainingDurationBps'
+    )
+      continue;
+    const { attribute, value } = perk.effect;
+    applied.set(attribute, (applied.get(attribute) ?? 0) + value);
+  }
+  const bonuses = Array.from(applied, ([attribute, value]) =>
+    perkEffectLabel(attribute, value),
+  ).join(' · ');
+
+  return (
+    <dialog
+      className="development"
+      ref={dialog}
+      aria-label="Развитие бойца"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') e.stopPropagation();
+      }}
+      onCancel={() => onDevelop(undefined)}
+    >
+      <div className="development-inner">
+        <header>
+          <span>Отряд / Развитие</span>
+          <b>Специализации</b>
+          <button type="button" onClick={() => onDevelop(undefined)}>
+            Закрыть ×
+          </button>
+        </header>
+        <div className="development-pages">
+          <div className="development-fighter">
+            <small>{leader ? 'Глава отряда' : 'В отряде'}</small>
+            <strong title={fighter.name}>{fighter.name}</strong>
+            <div className="development-art">{art && <img alt="" src={art.url} />}</div>
+            <b>
+              {!gear.items
+                ? 'Снаряжение неизвестно'
+                : gear.main
+                  ? itemLabel(gear.main.definitionId) + (gear.shield ? ' и щит' : '')
+                  : 'Без оружия'}
+            </b>
+            {gear.coat && (
+              <span>
+                {itemLabel(gear.coat.definitionId)} · {gear.coat.currentCondition}/
+                {gear.coat.maximumCondition}
+              </span>
+            )}
+            <div className="development-stats">
+              <span>
+                Силы <b>{gear.body?.currentStamina ?? '—'}</b>
+              </span>
+              <span>
+                Медицина <b>{level('medicine') ?? '—'}</b>
+              </span>
+              <span>
+                Учёность <b>{level('scholarship') ?? '—'}</b>
+              </span>
+            </div>
+          </div>
+          <div className="development-tree">
+            <div className="perk-row perk-head">
+              <span>Уровень навыка</span>
+              {milestones.map((m) => (
+                <b key={m}>{m}</b>
+              ))}
+            </div>
+            {rows.map(([skill, icon, name]) => (
+              <div className="perk-row" key={skill} data-current={skill === focus.skillId}>
+                <div className="perk-skill">
+                  <CombatIcon name={icon} />
+                  <span>{name}</span>
+                  <b>{level(skill) ?? '—'}</b>
+                </div>
+                {skill === 'leadership' && (
+                  <span className="perk-leader">Мораль отряда и учёба</span>
+                )}
+                {milestones.map((m) => {
+                  const options = catalogue.filter((p) => p.skillId === skill && p.milestone === m);
+                  if (!options.length) return null;
+                  return (
+                    <div key={m} className="perk-pair">
+                      {options.map((p) => {
+                        const state = status(fighter, p);
+                        const hint = `${skillLabel(skill)} · ${m} · ${label(p)} · ${perkArt(p.perkId)?.name ?? title} · ${state}`;
+                        return (
+                          <button
+                            type="button"
+                            key={p.perkId}
+                            title={hint}
+                            aria-label={hint}
+                            data-state={state}
+                            aria-pressed={p === focus}
+                            onClick={() => setInspect(p.perkId)}
+                          >
+                            {emblem(p)}
+                            {state === 'Изучено' && <i>✓</i>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+            <div className="perk-key">
+              <span>✓ Изучено</span>
+              <span>◆ Можно выбрать</span>
+              <span>○ Недоступно</span>
+              <a href="https://game-icons.net/" target="_blank" rel="noreferrer">
+                Lorc, Delapouite, Sbed
+              </a>
+              <a
+                href="https://creativecommons.org/licenses/by/3.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY 3.0
+              </a>
+            </div>
+          </div>
+          <div className="development-detail">
+            <small>
+              {observed === undefined ? 'Уровень неизвестен' : `Уровень ${observed}`} / Рубеж{' '}
+              {focus.milestone}
+            </small>
+            <h3>{title}</h3>
+            <p>{requirement}</p>
+            {pair.map((p) => (
+              <button
+                type="button"
+                key={p.perkId}
+                className="perk-option"
+                aria-pressed={focus === p}
+                onClick={() => setInspect(p.perkId)}
+              >
+                {emblem(p)}
+                <span>
+                  <b>
+                    {fighter.perkIds.includes(p.perkId) ? '✓ ' : ''}
+                    {perkArt(p.perkId)?.name}
+                  </b>
+                  <strong>{label(p)}</strong>
+                  {p.condition ? conditions[p.condition] : effects.get(p.effect.attribute)?.[2]}
+                </span>
+              </button>
+            ))}
+            <div className="perk-explanation" aria-live="polite">
+              {reason && <p className="perk-warning">{reason}</p>}
+              {learned ? (
+                <p>
+                  Выбрано — {label(learned)}.{' '}
+                  {retrain ? 'Переучиться можно у Гордея Лапы.' : 'Сменить выбор нельзя.'}
+                </p>
+              ) : offer ? (
+                <>
+                  <p>
+                    {retrain
+                      ? 'Сменить выбор можно на курсе у Гордея Лапы.'
+                      : 'Можно взять один из двух. Сменить его нельзя.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="perk-confirm"
+                    disabled={blocked}
+                    onClick={() => onChoose(fighter.characterId, offer)}
+                  >
+                    Выбрать · {label(offer)}
+                  </button>
+                </>
+              ) : (
+                <p>
+                  {observed === undefined
+                    ? 'Об уровне пока нет сведений.'
+                    : observed < focus.milestone
+                      ? `Нужен уровень ${focus.milestone}. `
+                      : 'Выбор сейчас недоступен. '}
+                  {skillTips.get(focus.skillId)}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+        <footer>
+          <nav aria-label="Состав отряда">
+            {members.map((m) => (
+              <button
+                type="button"
+                key={m.characterId}
+                aria-pressed={m === fighter}
+                onClick={() => onDevelop(m.characterId)}
+              >
+                {m.name}
+                {!!m.perkChoices?.length && ' ◆'}
+              </button>
+            ))}
+          </nav>
+          <div className="perk-result">
+            <div className="perk-totals">
+              {bonuses ? (
+                <>
+                  <b>Бонусы к началу боя</b>
+                  <br />
+                  {bonuses}
+                </>
+              ) : (
+                'Бонусы проверяются перед боем.'
+              )}
+            </div>
+            {children}
+          </div>
+        </footer>
+      </div>
+    </dialog>
+  );
+}

@@ -3,8 +3,11 @@ import {
   WORLD_EXPECTED_COMPANY_ID_HEADER,
   isCompanyEntityId,
   type CompanySummaryDto,
+  type CompanyHoldingsDto,
+  type CompanyPerkDto,
   type OrdinaryPlayerCompanyCommandV2Dto,
 } from '@warwrit/protocol';
+import { DevelopmentSheet, perkEffectLabel } from './DevelopmentSheet.js';
 import './perk-selection-panel.css';
 
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
@@ -64,7 +67,11 @@ function readAttempt(
       Object.keys(payload).toSorted().join('\0') !== 'characterId\0milestone\0perkId' ||
       !isCompanyEntityId(payload['characterId']) ||
       !isCompanyEntityId(payload['perkId']) ||
-      payload['milestone'] !== 25
+      (payload['milestone'] !== 5 &&
+        payload['milestone'] !== 10 &&
+        payload['milestone'] !== 15 &&
+        payload['milestone'] !== 25 &&
+        payload['milestone'] !== 60)
     )
       return undefined;
     return { accountId, companyId, command: request as unknown as ChoosePerkCommand, body };
@@ -110,15 +117,12 @@ function rejectionText(code: string) {
       : 'Этот выбор сейчас недоступен. Обновите сведения об отряде.';
 }
 
-function perkEffectLabel(attribute: string, value: number) {
-  const label =
-    attribute === 'accuracy' ? 'Точность' : attribute === 'initiative' ? 'Инициатива' : attribute;
-  return `${label} ${value >= 0 ? '+' : ''}${value}`;
-}
-
 export function PerkSelectionPanel(props: {
   readonly accountId: string;
   readonly company: CompanySummaryDto;
+  readonly developing?: string | undefined;
+  readonly holdings?: CompanyHoldingsDto | undefined;
+  readonly onDevelop?: (characterId: string | undefined) => void;
   readonly onRefresh: () => void;
 }) {
   const { accountId, company } = props;
@@ -132,6 +136,7 @@ export function PerkSelectionPanel(props: {
   });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [acceptedRevision, setAcceptedRevision] = useState<string>();
   const lock = useRef(false);
   const scopeRef = useRef(`${accountId}\0${company.companyId}`);
   scopeRef.current = `${accountId}\0${company.companyId}`;
@@ -177,6 +182,7 @@ export function PerkSelectionPanel(props: {
       }
       sessionStorage.removeItem(key);
       setPending(undefined);
+      if (result.kind === 'ACCEPTED') setAcceptedRevision(attempt.command.expectedPublicRevision);
       setMessage(
         result.kind === 'ACCEPTED'
           ? 'Специализация выбрана.'
@@ -195,14 +201,14 @@ export function PerkSelectionPanel(props: {
     }
   }
 
-  function choose(characterId: string, perkId: string) {
+  function choose(characterId: string, { perkId, milestone }: CompanyPerkDto) {
     if (pending || lock.current) return;
     const command: ChoosePerkCommand = {
       schemaVersion: 2,
       commandId: crypto.randomUUID(),
       expectedPublicRevision: company.revision,
       type: 'ChoosePerk',
-      payload: { characterId, perkId, milestone: 25 },
+      payload: { characterId, perkId, milestone },
     };
     const attempt = {
       accountId,
@@ -225,7 +231,13 @@ export function PerkSelectionPanel(props: {
   const candidates = company.characters.flatMap((character) =>
     character.perkChoices?.length ? [{ character, choices: character.perkChoices }] : [],
   );
-  if (!candidates.length && !pending && !message) return null;
+  const members = company.characters.filter(
+    (c) =>
+      c.knownStatus !== 'DEAD' &&
+      !props.holdings?.people.some((p) => p.characterId === c.characterId && p.fallen),
+  );
+  const grid = company.perkCatalogue?.length && props.onDevelop && members.length;
+  if (!grid && !candidates.length && !pending && !message) return null;
   const pendingCharacter =
     pending &&
     company.characters.find(
@@ -237,6 +249,74 @@ export function PerkSelectionPanel(props: {
       (choice) => choice.perkId === pending.command.payload.perkId,
     );
 
+  const feedback = (
+    <>
+      {pending && (
+        <div className="perk-selection-pending" role="status">
+          <p>
+            {pendingCharacter?.name ?? 'Боец'}:{' '}
+            {pendingChoice
+              ? perkEffectLabel(pendingChoice.effect.attribute, pendingChoice.effect.value)
+              : 'выбор специализации'}
+            . {busy ? 'Отправляем приказ…' : 'Повторите тот же выбор, чтобы проверить результат.'}
+          </p>
+          <button
+            type="button"
+            className="action"
+            disabled={busy}
+            onClick={() => void send(pending)}
+          >
+            Повторить тот же выбор
+          </button>
+        </div>
+      )}
+      {message && (
+        <p role="status" className="state-note">
+          {message}
+          {acceptedRevision === company.revision && (
+            <button className="gear-action" type="button" onClick={props.onRefresh}>
+              Обновить отряд
+            </button>
+          )}
+        </p>
+      )}
+    </>
+  );
+  if (grid) {
+    const fighter = members.find((member) => member.characterId === props.developing);
+    const first = members.find((member) => member.perkChoices?.length) ?? members[0]!;
+    return (
+      <div className="perk-selection-panel">
+        <button
+          className="open-development"
+          type="button"
+          onClick={() => props.onDevelop?.(first.characterId)}
+        >
+          Развитие бойцов {candidates.length > 0 && <span>Есть выбор</span>}
+        </button>
+        {fighter ? (
+          <DevelopmentSheet
+            company={company}
+            members={members}
+            fighter={fighter}
+            holdings={props.holdings}
+            onDevelop={props.onDevelop!}
+            blocked={
+              busy ||
+              !!pending ||
+              acceptedRevision === company.revision ||
+              company.runStatus !== 'ACTIVE'
+            }
+            onChoose={choose}
+          >
+            {feedback}
+          </DevelopmentSheet>
+        ) : (
+          feedback
+        )}
+      </div>
+    );
+  }
   return (
     <section className="perk-selection-panel" aria-label="Выбор специализации">
       <h3 className="panel-subtitle">Клинки · уровень 25</h3>
@@ -263,7 +343,7 @@ export function PerkSelectionPanel(props: {
                   type="button"
                   className="action"
                   disabled={busy || Boolean(pending) || company.runStatus !== 'ACTIVE'}
-                  onClick={() => choose(character.characterId, choice.perkId)}
+                  onClick={() => choose(character.characterId, choice)}
                 >
                   {perkEffectLabel(choice.effect.attribute, choice.effect.value)}
                 </button>
@@ -279,30 +359,7 @@ export function PerkSelectionPanel(props: {
           </div>
         </div>
       ))}
-      {pending && (
-        <div className="perk-selection-pending" role="status">
-          <p>
-            {pendingCharacter?.name ?? 'Боец'}:{' '}
-            {pendingChoice
-              ? perkEffectLabel(pendingChoice.effect.attribute, pendingChoice.effect.value)
-              : 'выбор специализации'}
-            . {busy ? 'Отправляем приказ…' : 'Повторите тот же выбор, чтобы проверить результат.'}
-          </p>
-          <button
-            type="button"
-            className="action"
-            disabled={busy}
-            onClick={() => void send(pending)}
-          >
-            Повторить тот же выбор
-          </button>
-        </div>
-      )}
-      {message && (
-        <p role="status" className="state-note">
-          {message}
-        </p>
-      )}
+      {feedback}
     </section>
   );
 }

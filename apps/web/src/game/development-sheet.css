@@ -1,0 +1,448 @@
+.open-development {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 1rem;
+  margin: 0 0 0.85rem;
+  font:
+    1.15rem Georgia,
+    serif;
+  color: #f3dbac;
+  cursor: pointer;
+  background:
+    linear-gradient(90deg, #42301dbb, #201912aa),
+    url('../../../../assets/art/combat/ui-kit-2026-11-27/wood-dark.webp') center/cover;
+  border: 1px solid #977545;
+}
+.open-development span {
+  color: #f5c070;
+  font: 600 0.85rem system-ui;
+}
+.open-development:hover {
+  border-color: #e7bf73;
+}
+.development {
+  margin: auto;
+  position: fixed;
+  inset: 0;
+  width: min(98vw, 178vh, 1580px);
+  max-width: 98vw;
+  max-height: 99vh;
+  container-type: inline-size;
+  background: #1b1712;
+  color: #eadac0;
+  padding: 0;
+  border: 1px solid #a68a58;
+  box-shadow: 0 1rem 5rem #000c;
+  overflow: auto;
+}
+.development::backdrop {
+  background: #0b0b0bd9;
+}
+.development-inner {
+  padding: 0 1.4cqw;
+  font:
+    1.23cqw/1.3 Georgia,
+    serif;
+  background:
+    linear-gradient(#1b140c88, #100d0ae6),
+    url('../../../../assets/art/combat/ui-kit-2026-11-27/wood-dark.webp') center/cover;
+  box-shadow: inset 0 0 2cqw #090805;
+}
+.development-inner :is(button, nav, header, footer, p, h3) {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+.development-inner button {
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: none;
+  padding: 0;
+}
+.development-inner button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.development-inner button:focus-visible {
+  outline: 2px solid #d88a32;
+  outline-offset: 1px;
+}
+.development-inner :is(header, footer, nav) {
+  display: flex;
+  align-items: center;
+  gap: 0.7cqw;
+}
+.development-inner header {
+  height: 5.2cqw;
+  justify-content: space-between;
+  color: #c5ab7b;
+}
+.development-inner header b {
+  font-size: 2.2cqw;
+  font-weight: 400;
+  color: #f5dfb0;
+}
+.development-inner header button,
+.development-inner nav button {
+  border-color: #85663e;
+  background: #18130e9e;
+  padding: 0.6cqw 1cqw;
+}
+.development-inner header button:hover,
+.development-inner nav button:hover {
+  border-color: #fed483;
+}
+.development-pages {
+  display: grid;
+  grid-template-columns: 18fr 52fr 27fr;
+  gap: 0.8cqw;
+  height: 42cqw;
+}
+.development-pages > div {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #866a45;
+}
+.development-fighter {
+  background:
+    linear-gradient(#1a150ef2 0%, #20190e33 32%, #16110f77 53%, #16120ff5 72%),
+    url('../../../../assets/art/styles/references/graphic-novel/field.png') center/cover;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  padding: 1.2cqw 0.8cqw;
+  box-shadow: inset 0 0 2cqw #18100d;
+}
+.development-pages small {
+  color: #d8b27a;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font: 600 0.92cqw system-ui;
+}
+.development-fighter strong {
+  font-size: 1.9cqw;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.development-art {
+  flex: 1;
+  min-height: 0;
+}
+.development-art img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0.3cqw 0.4cqw 0.4cqw #120f0bd9);
+}
+.development-fighter > b {
+  color: #f0d7a2;
+  font-size: 1.32cqw;
+}
+.development-stats {
+  margin: 0.8cqw 0.3cqw 0;
+  border-top: 1px solid #8e724a;
+  padding-top: 0.45cqw;
+}
+.development-stats span {
+  display: flex;
+  justify-content: space-between;
+  color: #cbb799;
+  line-height: 1.52;
+}
+.development-stats b {
+  color: #efd8af;
+}
+.development-tree {
+  display: grid;
+  grid-template-rows: 3.3cqw repeat(6, 1fr) 3.2cqw;
+  background: #181512cf;
+  padding: 0 0.65cqw;
+  box-shadow: inset 0 0 2cqw #0d0a07;
+}
+.perk-row {
+  display: grid;
+  grid-template-columns: 12cqw repeat(5, 1fr);
+  align-items: center;
+  border-bottom: 1px solid #5b472d9c;
+}
+.perk-row[data-current='true'] {
+  background: linear-gradient(90deg, #83592952, #70492238);
+  box-shadow: inset 0.2cqw 0 #c59754;
+}
+.perk-row.perk-head,
+.perk-key {
+  font: 600 1cqw system-ui;
+  color: #c2a678;
+  text-align: center;
+}
+.perk-head b {
+  font:
+    1.38cqw Georgia,
+    serif;
+  color: #e3c18d;
+}
+.perk-skill {
+  display: flex;
+  gap: 0.4cqw;
+  align-items: center;
+  padding: 0 0.6cqw;
+  color: #e0cba6;
+}
+.perk-skill b {
+  margin-left: auto;
+  color: #f1d59d;
+}
+.perk-skill .combat-icon {
+  width: 1.65cqw;
+  height: 1.65cqw;
+  color: #cda061;
+}
+.perk-leader {
+  grid-column: span 3;
+  text-align: center;
+  color: #ad9c84;
+  font-style: italic;
+}
+.perk-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18cqw;
+  height: 80%;
+  border-left: 1px solid #51412e7a;
+}
+.perk-pair button {
+  position: relative;
+  padding: 0.26cqw 0.08cqw;
+  display: grid;
+  place-items: center;
+}
+.perk-medal {
+  display: inline-grid;
+  place-items: center;
+  width: 3.12cqw;
+  height: 3.12cqw;
+  border-radius: 50%;
+  flex: none;
+  --metal: #87512a;
+  background: radial-gradient(circle at 44% 34%, var(--metal), #110e0a 85%);
+  border: 0.13cqw solid #b5975a;
+  color: #f6e1ba;
+  box-shadow:
+    inset 0 0 0 0.13cqw #211811,
+    0 0.16cqw 0.26cqw #0504039c;
+}
+.perk-medal[data-stat='accuracy'] {
+  --metal: #9d4228;
+}
+.perk-medal[data-stat='defense'] {
+  --metal: #316381;
+}
+.perk-medal[data-stat='maxStamina'] {
+  --metal: #467244;
+}
+.perk-medal[data-stat='initiative'] {
+  --metal: #885c31;
+}
+.perk-medal[data-stat='startingMorale'] {
+  --metal: #7f3043;
+}
+.perk-medal[data-stat='trainingDurationBps'] {
+  --metal: #595073;
+}
+.perk-medal .combat-icon {
+  width: 2.17cqw;
+  height: 2.17cqw;
+}
+.perk-pair [data-state='Недоступно'] .perk-medal {
+  filter: grayscale(0.67) brightness(0.68);
+  border-color: #968870;
+}
+.perk-pair [data-state='Можно выбрать'] .perk-medal {
+  border-color: #efb458;
+  box-shadow: 0 0 0.5cqw #dc902f77;
+}
+.perk-pair [data-state='Можно выбрать']::after {
+  content: '◆';
+  color: #ffcb78;
+  font-size: 0.95cqw;
+  position: absolute;
+  bottom: -0.61cqw;
+}
+.perk-pair i {
+  position: absolute;
+  right: -0.04cqw;
+  bottom: 0;
+  background: #234632;
+  color: #f8eaca;
+  border-radius: 50%;
+  font: 700 1cqw system-ui;
+  padding: 0.02cqw 0.26cqw;
+}
+.perk-pair button:is(:hover, [aria-pressed='true']) .perk-medal {
+  filter: none;
+  outline: 0.15cqw solid #ffe6ae;
+  outline-offset: 0.14cqw;
+}
+.perk-key {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  font-weight: 400;
+}
+.perk-key span:first-child {
+  color: #b6cba8;
+}
+.perk-key span:nth-child(2) {
+  color: #e8bc78;
+}
+.development-detail {
+  padding: 1.55cqw 1.2cqw;
+  background:
+    linear-gradient(#eed6a96b, #d8bb8685),
+    url('../../../../assets/art/combat/ui-kit-2026-11-27/parchment.webp') center/cover;
+  color: #332214;
+  box-shadow: inset 0 0 2.5cqw #70401b8c;
+  overflow: auto;
+}
+.development-detail small {
+  color: #684324;
+}
+.development-detail h3 {
+  font-size: 1.85cqw;
+  color: #352114;
+  padding: 0.3cqw 0 0.45cqw;
+  border-bottom: 1px solid #815d33;
+  margin-bottom: 0.6cqw;
+}
+.development-detail p {
+  line-height: 1.3;
+  margin-bottom: 0.7cqw;
+  font-size: 1.22cqw;
+}
+.development-detail .perk-option {
+  background: #f6dfb473;
+  width: 100%;
+  margin: 0.28cqw 0;
+  padding: 0.82cqw 0.6cqw;
+  min-height: 6.95cqw;
+  border-color: #916735;
+  display: flex;
+  align-items: center;
+  gap: 0.75cqw;
+  text-align: left;
+  font-size: 1.12cqw;
+}
+.perk-option b {
+  display: block;
+  font-size: 1.34cqw;
+  margin-bottom: 0.18cqw;
+}
+.perk-option:hover {
+  background: #f9dfae;
+}
+.perk-option[aria-pressed='true'] {
+  color: #ffe8bd;
+  background: #46311f;
+  box-shadow: inset 0.28cqw 0 #cc8e44;
+}
+.perk-explanation {
+  border-top: 1px solid #8a653a;
+  margin-top: 0.7cqw;
+  padding-top: 0.8cqw;
+}
+.perk-explanation .perk-warning {
+  color: #782e15;
+  font-weight: bold;
+}
+.perk-explanation .perk-confirm {
+  background: #50311b;
+  color: #ffe4ae;
+  border: 1px solid #55391f;
+  width: 100%;
+  padding: 0.83cqw 0.2cqw;
+  box-shadow: inset 0 0 0 0.14cqw #a9783f;
+}
+.perk-confirm:hover {
+  background: #684022;
+}
+.development-inner footer {
+  min-height: 6.1cqw;
+  justify-content: space-between;
+}
+.development-inner nav {
+  overflow: auto;
+  min-width: 0;
+}
+.development-inner nav button {
+  max-width: 14cqw;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex: none;
+}
+.development-inner nav button[aria-pressed='true'] {
+  background: #5b381e;
+  border-color: #dfa958;
+  color: #ffe1a9;
+}
+.perk-result {
+  max-width: 39cqw;
+  flex: none;
+  font-size: 1.1cqw;
+}
+.perk-result .perk-selection-pending {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+}
+.perk-result .perk-selection-pending button {
+  background: #694621;
+  flex: none;
+  padding: 0.46cqw;
+}
+.perk-result p {
+  font-size: inherit;
+  color: #efcd98;
+}
+.perk-key a {
+  font-size: 0.77cqw;
+  color: #bcaa8f;
+}
+.perk-option strong {
+  display: block;
+  color: #714312;
+  font: 600 1.07cqw system-ui;
+  margin-bottom: 0.12cqw;
+}
+.perk-option[aria-pressed='true'] strong {
+  color: #f5ca87;
+}
+.perk-option .perk-medal {
+  width: 3.64cqw;
+  height: 3.64cqw;
+}
+.perk-option .combat-icon {
+  width: 2.56cqw;
+  height: 2.56cqw;
+}
+.perk-result .perk-totals {
+  text-align: right;
+}
+.perk-totals b {
+  font: 600 0.97cqw system-ui;
+  color: #d9af6c;
+}
+.perk-result:has([role='status']) .perk-totals {
+  display: none;
+}
+
+.perk-result .gear-action {
+  margin-left: 1cqw;
+  text-decoration: underline;
+}

@@ -170,3 +170,78 @@ Campaign, replay and balance changes are outside this review. Gameplay tests
 NOT_RUN. Comprehension and campaign pace NOT_MEASURED. Next compare the
 first shield and spear choices at a crossing and in open ground before
 committing to thresholds or extending the catalogue.
+
+## Campaign specialization grid · 2026-12-18
+
+The owner wants enough paths to build different fighters and a sheet comparable
+to Battle Brothers. Its [perk guide](https://steamcommunity.com/sharedfiles/filedetails/?id=2001196860)
+and the [saved examples](../wiki/skill-tree-references.md) show 50 perks in
+seven rows (9/8/8/12/5/4/4). Our campaign offered only two blade options.
+Count unique decisions separately from ranks. Visual parity and fun require
+player tests. The earlier active techniques remain proposals.
+
+- [x] In Отряд open development for a known living fighter. Keep their gear,
+      observed levels, all five weapon/defence rows, leadership, selected and
+      future pairs visible. Switch people without losing the comparison. A
+      missing observation is unknown. Show one requirement and both effects
+      before committing. Escape and close return to the roster. Keep desktop
+      proportions on landscape screens.
+- [x] Add independent pairs at skill levels 5, 10 and 15 for blades, polearms,
+      heavy weapons, archery and defense. First choose a basic strength, then
+      specialize in fighting with intact or damaged/missing body armour, then choose a steady
+      advantage or a larger one when entering combat at 40 stamina or less.
+      Evaluate conditions once when preparing battle. Weapons still need a
+      compatible loadout. Same-skill choices at 25 and 60 stay unchanged.
+      Leadership's existing pairs remain at 25 and 60. Keep medicine and
+      scholarship in the practice list until paid discounts and books have
+      usable campaign paths. No new active commands, cross-skill payments,
+      pooled XP, automatic grants, or changes to initiative order rules.
+- [x] Game-core definitions and perk evaluation own the additive v2 entries.
+      Distinguish new stored IDs by version. Retain all v1 IDs, receipts,
+      frozen inputs, practice catalogue version and replay rules. Roll back
+      offers independently of the reader, keep support for saved IDs. Protocol
+      carries the public finite grid and optional observer-specific offers.
+      Server routes project only observed unlocked, unused pairs for current
+      living members. Existing ChoosePerk checks actual membership, mastery,
+      command revision and slot. Costs zero, no time or item change. Only the
+      25 blade slot can be retrained by the existing course.
+- [x] Reuse PerkSelectionPanel for confirmation, refusals, refresh and exact
+      retry after disconnect. Old summaries without a grid retain their
+      supplied choices. Test below/at threshold, incompatible weapon, gear
+      change, fatigue boundary, both tiers, private observations, re-entry,
+      duplicate submission, unchanged old saves and landscape overflow.
+
+### Local verification
+
+- [Current guide and capture](../wiki/combat-guide.md#как-выбрать-специализацию).
+  The grid contains 50 weapon/defense variants and four leadership variants.
+  Thirty early choices are new. Twenty-two of the existing choices are newly
+  exposed. The remaining two were already offered. They are passive effects,
+  including repeated stat upgrades. This does not establish parity with 50
+  Battle Brothers perks. Active commands and the 13-discipline draft remain
+  separate. The armour check uses full body item condition at entry because
+  the roster has no explicit unequip action. A damaged or missing coat gives
+  the other option a use. A helmet alone does not count.
+- V2 IDs extend the retained registry. The campaign stores choices on the
+  same character and freezes modifiers before combat. No SQL or combat
+  command format change. Deploy the new reader with the client. A binary
+  from before this change cannot read newly learned IDs. Keep this reader
+  if reverting the UI. No production deployment or rollback performed.
+- 265 focused tests passed, including mixed old and new projection, JSON
+  reload, 40/41 stamina, armour at 39/40 and 40/40, independent thresholds,
+  a rejected duplicate, command replay and retry after losing an early reply.
+  Seven PostgreSQL tests passed on an isolated local cluster, including
+  routes, recruitment and retraining. A route fixture selected polearms at
+  10 before 5, replayed it and read back both the saved ID and open pair at 5.
+- Chrome exercised the React panel on fixtures with a stubbed command at
+  1360 × 780, 1280 × 720, 915 × 412 and 844 × 390. Checked all 54 distinct
+  icons and details in the offline preview at 1360 × 780 and 844 × 390.
+  Local preview in `output/advancement/preview/index.html`. Close it to
+  change gear condition and fatigue, try every choice or reset. No save I/O.
+- Prettier, focused ESLint, protocol and core builds, server typecheck and
+  web build passed. Vite warns about large chunks. Full testkit typecheck
+  failed at seven uses of the unrelated shop fixture in company-supplies.spec.test.ts,
+  missing herbalistMedicalUnits and chapelCashQ. Logs in `output/advancement/`.
+  Live player campaign through restart NOT_RUN. Player preferences, pacing,
+  balance and UI parity NOT_MEASURED. Next compare the same fighter over
+  two successive fights with and without repairs before changing the bonuses.

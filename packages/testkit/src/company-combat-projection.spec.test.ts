@@ -70,6 +70,30 @@ function vitals(state: CompanyEconomyState, health: number, stamina: number) {
 }
 
 describe('G03 — character/equipment/condition combat projection', () => {
+  it.each([
+    { coat: 40, stamina: 41, defense: 7, accuracy: 32 },
+    { coat: 39, stamina: 40, defense: 12, accuracy: 38 },
+  ])(
+    'combines old and new skills once on entering battle at $stamina stamina',
+    ({ coat, stamina, defense, accuracy }) => {
+      let state = character(economy([1n]), { blades: 25, defense: 10 }, [
+        'blades-25-b',
+        'v2-blades-10-b',
+        'v2-blades-15-b',
+        'v2-defense-5-b',
+      ]);
+      state = equip(state, 'sword', 'sword', ['MAIN_HAND']);
+      state = equip(state, 'shield', 'shield', ['OFF_HAND']);
+      state = equip(state, 'padded-coat', 'coat', ['BODY'], coat, 40);
+      state = vitals(state, 60, stamina);
+      const snapshot = projectCharacterCombat(root(state), 'worker-0', 6);
+      expect(snapshot.attributes).toMatchObject({ accuracy, defense: defense + 2, initiative: 43 });
+      expect(snapshot.current.stamina).toBe(stamina);
+      expect(
+        projectCharacterCombat(root(JSON.parse(JSON.stringify(state))), 'worker-0', 6),
+      ).toEqual(snapshot);
+    },
+  );
   it('projects real gear, skills/perks and an existing wound exactly once without refill', () => {
     let state = character(economy([1n]), { blades: 60, defense: 25 }, [
       'blades-25-a',

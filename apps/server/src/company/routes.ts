@@ -63,6 +63,20 @@ import { companyFieldGuideEncounterIds, projectCompanyFieldGuide } from './field
 import { readExpectedCompanyId, type CompanyRoutesOptions } from './request-scope.js';
 export type { CompanyRoutesOptions } from './request-scope.js';
 
+// Keep the full public preview independent of any fighter's private state.
+// No books or discountable provider care are available in the campaign yet.
+const perkCatalogue = COMPANY_CATALOGUE.perks
+  .filter((perk) =>
+    ['blades', 'polearms', 'heavy', 'archery', 'defense', 'leadership'].includes(perk.skillId),
+  )
+  .map(({ id, skillId, milestone, effect, condition }) => ({
+    perkId: id,
+    skillId,
+    milestone,
+    effect,
+    ...(condition && { condition }),
+  }));
+
 export function registerCompanyRoutes(
   app: FastifyInstance,
   { database, worldId }: CompanyRoutesOptions,
@@ -212,12 +226,10 @@ export function registerCompanyRoutes(
           .filter((membership) => membership.companyId === companyId && membership.endedAt === null)
           .map((membership) => membership.characterId),
       );
-      const bladeMilestone25 = COMPANY_CATALOGUE.perks.filter(
-        (perk) => perk.skillId === 'blades' && perk.milestone === 25,
-      );
       return {
         holdings,
         summary: {
+          perkCatalogue,
           companyId: view.companyId,
           revision: view.revision,
           companyPresentation: view.companyPresentation,
@@ -240,17 +252,22 @@ export function registerCompanyRoutes(
               },
             }),
           characters: view.characters.map((character) => {
-            const hasBladeMilestone25 = character.perkIds.some((perkId) =>
-              COMPANY_CATALOGUE.perks.some(
-                (perk) => perk.id === perkId && perk.skillId === 'blades' && perk.milestone === 25,
-              ),
-            );
-            const hasObservedMastery = (character.skills['blades'] ?? 0) >= 25;
-            const eligibleForFirstChoice =
+            const eligible =
+              runStatus === 'ACTIVE' &&
               activeMemberIds.has(character.characterId) &&
               character.knownStatus !== 'DEAD' &&
-              hasObservedMastery &&
-              !hasBladeMilestone25;
+              !fallen.has(character.characterId);
+            const chosen = perkCatalogue.filter((perk) => character.perkIds.includes(perk.perkId));
+            const perkChoices = eligible
+              ? perkCatalogue.filter(
+                  (perk) =>
+                    (character.skills[perk.skillId] ?? 0) >= perk.milestone &&
+                    !chosen.some(
+                      (other) =>
+                        other.skillId === perk.skillId && other.milestone === perk.milestone,
+                    ),
+                )
+              : [];
             return {
               characterId: character.characterId,
               name: character.name,
@@ -258,16 +275,7 @@ export function registerCompanyRoutes(
               sex: observedById.get(character.characterId)?.identity.sex,
               nicknameTextKey: character.nicknameTextKey,
               perkIds: [...character.perkIds],
-              ...(eligibleForFirstChoice
-                ? {
-                    perkChoices: bladeMilestone25.map((perk) => ({
-                      perkId: perk.id,
-                      skillId: perk.skillId,
-                      milestone: 25 as const,
-                      effect: { ...perk.effect },
-                    })),
-                  }
-                : {}),
+              ...(perkChoices.length > 0 && { perkChoices }),
               skills: Object.entries(character.skills).map(([skillId, level]) => ({
                 skillId,
                 level,
@@ -598,7 +606,7 @@ function parseOrdinaryCompanyCommandV2(
         canonicalJson(['characterId', 'milestone', 'perkId']) ||
       !isEntityId(payload['characterId']) ||
       !isEntityId(payload['perkId']) ||
-      (payload['milestone'] !== 25 && payload['milestone'] !== 60)
+      !COMPANY_RULES.perkMilestones.some((level) => level === payload['milestone'])
     )
       return undefined;
   } else if (value['type'] === 'ResolveNickname') {

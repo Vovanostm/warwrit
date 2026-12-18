@@ -40,6 +40,8 @@ export type {
   CompanyReadResponseDto,
   CompanyRetrainingResponseDto,
   CompanySummaryDto,
+  CompanyPerkDto,
+  PerkMilestone,
   CompanyFighterAppearanceDto,
   CreateCompanyCommandDto,
   CreateCompanyPayloadDto,
