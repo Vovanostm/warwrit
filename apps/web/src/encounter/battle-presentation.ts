@@ -168,6 +168,7 @@ function campaignUnitFieldLocation(
     return 'wood';
   if (
     id.startsWith('world.raider.river-camp.') ||
+    id.startsWith('world.raider.raid-camp.') ||
     id === 'world.wolf.krivonos.leader.01' ||
     id === 'world.wolf.krivonos.02' ||
     id === 'world.wolf.krivonos.03' ||
@@ -293,7 +294,7 @@ function presentationUnit(
     ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),
     ...(unit.id === 'world.beast.old-mill.01' && { profileId: 'B053' }),
     ...(unit.id.startsWith('world.raider.') &&
-      unit.id.endsWith('.front.01') &&
+      /\.front\.\d+$/.test(unit.id) &&
       unit.weaponId !== undefined &&
       readyLoadoutArt('W15', unit.weaponId) && { fighterSkin: 'W15' as const }),
     ...(sex === undefined ? {} : { sex }),

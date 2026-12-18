@@ -107,6 +107,21 @@ export const HUNT_BATTLEFIELD_MAPS_V1 = Object.freeze({
       { q: 1, r: 2, height: 0, terrain: 'mud' },
     ],
   ),
+  // A raised lip above the landing. The level centre is a shorter crossing than the silt.
+  raidCamp: battlefield(
+    [{ q: 1, r: -1 }],
+    [
+      { q: -1, r: -2, height: 1, terrain: 'plain' },
+      { q: 0, r: -3, height: 2, terrain: 'plain' },
+      { q: 0, r: -2, height: 1, terrain: 'plain' },
+      { q: 1, r: -3, height: 2, terrain: 'plain' },
+      { q: 1, r: -2, height: 1, terrain: 'plain' },
+      { q: 2, r: -3, height: 1, terrain: 'plain' },
+      { q: -1, r: 3, height: 0, terrain: 'mud' },
+      { q: 0, r: 2, height: 0, terrain: 'mud' },
+      { q: 0, r: 3, height: 0, terrain: 'mud' },
+    ],
+  ),
   // A central gap between two stretches of enclosure, exposed on both ends.
   sheepfold: battlefield(
     [

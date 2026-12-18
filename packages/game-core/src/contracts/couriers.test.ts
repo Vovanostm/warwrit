@@ -25,7 +25,13 @@ const gates = {
 
 const ferryNails = ordinaryContractProfile('ci.m1.ferry-nails.01')!;
 const watchLetter = ordinaryContractProfile('ci.m1.watch-letter.01')!;
-const couriers = [ferryNails, watchLetter];
+const couriers = [
+  ferryNails,
+  watchLetter,
+  ordinaryContractProfile('ci.m1.toll-notice.01')!,
+  ordinaryContractProfile('ci.m1.river-arrows.01')!,
+  ordinaryContractProfile('ci.m1.fold-bells.01')!,
+];
 
 function command(
   profile: OrdinaryContractProfile,
@@ -96,8 +102,8 @@ describe('ordinary courier contracts', () => {
 
   it('delivers each parcel once to the named destination and reads back the result', () => {
     for (const profile of couriers) {
-      const pickupPlace = profile === ferryNails ? CITY : RIVER;
-      const destination = profile === ferryNails ? RIVER : CITY;
+      const pickupPlace = profile.issuerPlace;
+      const destination = profile.steps[1]!.place;
       const slug = profile.instanceId.slice('ci.m1.'.length, -'.01'.length);
       let state = ordinaryContractGenesis(profile);
 

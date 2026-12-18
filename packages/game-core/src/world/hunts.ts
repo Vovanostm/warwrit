@@ -23,6 +23,8 @@ import {
   type FirstHuntHostileDefinition,
 } from './population.js';
 
+export const RAID_CAMP_INSTANCE_ID = 'ci.m1.raid-camp.01';
+
 /**
  * One encounter hunt: FIRST HUNT and the hunts of the ordinary contract working profile
  * (owner decision 2026-10-02). Every hunt runs through the same runtime: offer, accept/help,
@@ -295,6 +297,33 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
       raider('great-weapon', 'world.raider.river-camp.heavy.01', { q: 1, r: 1 }),
       raider('bow', 'world.raider.river-camp.bow.01', { q: 2, r: -3 }, 20),
       raider('bow', 'world.raider.river-camp.bow.02', { q: 2, r: 0 }, 20),
+    ],
+    nightOnly: false,
+    needsMillWorkerClues: false,
+  },
+  {
+    instanceId: RAID_CAMP_INSTANCE_ID,
+    profileId: 'ct.m1.raid-camp.v1',
+    issuerId: 'npc.local-warning-keeper.tikhaya-gat.01',
+    issuerLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+    objectiveLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+    walletId: 'wallet.raid-camp.01',
+    genesisWalletQ: '95000000',
+    rewardQ: '95000000',
+    proofId: 'proof.raid-camp.banner.01',
+    proofDefinitionId: 'raider-standard-trophy',
+    combatMap: HUNT_BATTLEFIELD_MAPS_V1.raidCamp,
+    alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
+    retreatHexes: openRetreat,
+    repeatHostileSlots: [
+      { q: 0, r: -1 },
+      { q: 0, r: 1 },
+      { q: 1, r: 0 },
+    ],
+    hostiles: [
+      raider('raider', 'world.raider.raid-camp.front.01', { q: 1, r: -2 }),
+      raider('raider', 'world.raider.raid-camp.front.02', { q: 1, r: 1 }),
+      raider('great-weapon', 'world.raider.raid-camp.heavy.01', { q: 2, r: -1 }),
     ],
     nightOnly: false,
     needsMillWorkerClues: false,

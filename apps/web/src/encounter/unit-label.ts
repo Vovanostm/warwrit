@@ -17,9 +17,10 @@ export function encounterUnitLabel(
   if (suppliedName)
     return uuidPattern.test(suppliedName) ? ownedFighterLabel(unit.id, ourNames) : suppliedName;
 
-  const role = /^world\.raider\.(?:old-mill|toll-post|river-camp)\.(front|bow|heavy)\.\d+$/.exec(
-    unit.id,
-  )?.[1];
+  const role =
+    /^world\.raider\.(?:old-mill|toll-post|river-camp|raid-camp)\.(front|bow|heavy)\.\d+$/.exec(
+      unit.id,
+    )?.[1];
   return (
     (role && HOSTILE_LABELS[role]) ??
     (unit.id.startsWith('world.wolf.')

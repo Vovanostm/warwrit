@@ -35,6 +35,7 @@ describe('T032 quest meeting points', () => {
 it.each([
   ['toll-post', 'watch', 'Плата за проезд'],
   ['river-camp', 'inn', 'Лучники у пристани'],
+  ['raid-camp', 'inn', 'После набата'],
   ['sheepfold', 'elder', 'Волки у овчарни'],
 ] as const)(
   'opens %s at the issuing building with a tactical briefing',
@@ -47,8 +48,29 @@ it.each([
 );
 
 describe('courier contract meeting points', () => {
-  it('uses the pickup, handover, and return venues for both parcels', () => {
+  it('uses the pickup, handover, and return venues for all parcels', () => {
     const contracts = [
+      {
+        instanceId: 'ci.m1.toll-notice.01',
+        issuerSite: 'kamenny-brod',
+        pickup: 'watch',
+        deliverySite: 'bereznyak',
+        delivery: 'elder',
+      },
+      {
+        instanceId: 'ci.m1.river-arrows.01',
+        issuerSite: 'tikhaya-gat',
+        pickup: 'inn',
+        deliverySite: 'kamenny-brod',
+        delivery: 'watch',
+      },
+      {
+        instanceId: 'ci.m1.fold-bells.01',
+        issuerSite: 'severny-dvor',
+        pickup: 'elder',
+        deliverySite: 'kamenny-brod',
+        delivery: 'market',
+      },
       {
         instanceId: 'ci.m1.ferry-nails.01',
         issuerSite: 'kamenny-brod',
@@ -102,6 +124,9 @@ describe('courier contract meeting points', () => {
     for (const [instanceId, cargoId] of [
       ['ferry-nails', 'ferry-nails.01'],
       ['watch-letter', 'watch-letter.01'],
+      ['toll-notice', 'toll-notice.01'],
+      ['river-arrows', 'river-arrows.01'],
+      ['fold-bells', 'fold-bells.01'],
     ]) {
       const prefix = `contract.ci.m1.${instanceId}.01`;
       expect(lookup(`${prefix}.cargo.${cargoId}`)).toBeTruthy();

@@ -7,6 +7,7 @@ import {
   createRandomState,
   FIRST_HUNT_INSTANCE_ID,
   HUNT_PROFILES,
+  RAID_CAMP_INSTANCE_ID,
   WHOSE_WOLVES_INSTANCE_ID,
   emptyWhoseWolvesQuestState,
   huntProfile,
@@ -70,6 +71,11 @@ function huntSeed(worldId: string, profile: HuntProfile = FIRST_HUNT): number {
   return createRandomState(digest.readUInt32BE(0)).value;
 }
 
+// The bank raiders only exist once the delayed raid has happened.
+const openingHunts = HUNT_PROFILES.filter(
+  (profile) => profile.instanceId !== RAID_CAMP_INSTANCE_ID,
+);
+
 export async function ensureFirstHuntGenesis(
   database: Kysely<DatabaseSchema>,
   worldId: string,
@@ -77,14 +83,14 @@ export async function ensureFirstHuntGenesis(
   // Established hunts need validation only. Polling must not hold hunt rows
   // while the command path acquires them under the campaign clock.
   const initialized = await database.transaction().execute(async (transaction) => {
-    for (const profile of HUNT_PROFILES) {
+    for (const profile of openingHunts) {
       if (!(await readHuntGenesisInTransaction(transaction, worldId, profile, false))) return false;
     }
     return true;
   });
   if (initialized) return;
   await database.transaction().execute(async (transaction) => {
-    for (const profile of HUNT_PROFILES)
+    for (const profile of openingHunts)
       await ensureHuntGenesisInTransaction(transaction, worldId, profile);
   });
 }

@@ -28,6 +28,10 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.sheepfold.01': 'elder',
   'ci.m1.ferry-nails.01': 'market',
   'ci.m1.watch-letter.01': 'inn',
+  'ci.m1.raid-camp.01': 'inn',
+  'ci.m1.toll-notice.01': 'watch',
+  'ci.m1.river-arrows.01': 'inn',
+  'ci.m1.fold-bells.01': 'elder',
 };
 
 export interface ContractVisit {
@@ -236,8 +240,13 @@ export function ordinaryStepVenue(instanceId: string, step: OrdinaryContractDto[
     return 'watch';
   if (instanceId === 'ci.m1.light-sack.01' && stepId === 'inspect-granary') return 'granary';
   if (instanceId === 'ci.m1.light-sack.01' && stepId === 'ask-gate') return 'watch';
-  if (instanceId === 'ci.m1.ferry-nails.01' && stepId === 'deliver-parcel') return 'inn';
-  if (instanceId === 'ci.m1.watch-letter.01' && stepId === 'deliver-parcel') return 'watch';
+  if (stepId === 'deliver-parcel') {
+    if (instanceId === 'ci.m1.ferry-nails.01') return 'inn';
+    if (instanceId === 'ci.m1.watch-letter.01' || instanceId === 'ci.m1.river-arrows.01')
+      return 'watch';
+    if (instanceId === 'ci.m1.toll-notice.01') return 'elder';
+    if (instanceId === 'ci.m1.fold-bells.01') return 'market';
+  }
   if (action === 'ASK' || action === 'REPORT' || action === 'DELIVER' || action === 'BUY')
     return issuerBuilding(instanceId);
   return undefined;

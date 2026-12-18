@@ -1473,6 +1473,7 @@ export function App() {
     void refreshWorldParty({ accountId, companyId });
   }, [readyScope, refreshWorldParty]);
   const refreshAfterContractReward = useCallback(() => {
+    setContractRefreshGeneration((generation) => generation + 1);
     refreshCompanyForShell();
     refreshWorldForShell();
   }, [refreshCompanyForShell, refreshWorldForShell]);

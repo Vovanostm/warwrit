@@ -82,17 +82,10 @@ const RAIDERS = huntProfile(FIRST_HUNT_INSTANCE_ID)!;
 const MILL_BEAST = huntProfile('ci.m1.mill-beast.01')!;
 const VOICE_UNDER_BOARDS = 'ci.m1.voice-under-boards.01';
 
-async function voiceUnderBoardsUnlocked(
-  transaction: Transaction<DatabaseSchema>,
-  worldId: string,
-): Promise<boolean> {
-  const proof = await transaction
-    .selectFrom('world_proof_claims')
-    .select('redemption_receipt_id')
-    .where('world_id', '=', worldId)
-    .where('item_id', '=', FIRST_HUNT_PROOF_ID)
-    .executeTakeFirst();
-  return proof?.redemption_receipt_id !== null && proof?.redemption_receipt_id !== undefined;
+function requiredProof(profile: OrdinaryContractProfile): string | undefined {
+  if (profile.instanceId === VOICE_UNDER_BOARDS) return FIRST_HUNT_PROOF_ID;
+  if (profile.requiresRedeemedHunt) return huntProfile(profile.requiresRedeemedHunt)!.proofId;
+  return undefined;
 }
 
 const ordinaryIssuerNpcByRole: Readonly<Record<string, string>> = Object.freeze({
@@ -220,8 +213,21 @@ function standingTerrainPosition(
 async function ensureOrdinaryGenesis(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
-): Promise<void> {
+): Promise<readonly OrdinaryContractProfile[]> {
+  const claims = await transaction
+    .selectFrom('world_proof_claims')
+    .select('item_id')
+    .where('world_id', '=', worldId)
+    .where('redemption_receipt_id', 'is not', null)
+    .execute();
+  const redeemed = new Set(claims.map(({ item_id }) => item_id));
+  const unlocked = ORDINARY_CONTRACT_PROFILES.filter((profile) => {
+    const proofId = requiredProof(profile);
+    return proofId === undefined || redeemed.has(proofId);
+  });
   for (const offeredProfile of ORDINARY_CONTRACT_PROFILES) {
+    // The mill rescue predates lazy creation. Keep its saved version and accepted steps usable.
+    if (offeredProfile.requiresRedeemedHunt && !unlocked.includes(offeredProfile)) continue;
     let profile = offeredProfile;
     if (offeredProfile.instanceId === 'ci.m1.light-sack.01') {
       const existing = await transaction
@@ -314,6 +320,7 @@ async function ensureOrdinaryGenesis(
     })
     .onConflict((conflict) => conflict.column('world_id').doNothing())
     .execute();
+  return unlocked;
 }
 
 /** World conditions read from authoritative state; never from the client. */
@@ -740,8 +747,10 @@ async function executeOrdinaryCommand(
   if (!offeredProfile) return reject('NOT_AVAILABLE');
   const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
   if (!companyId) return reject('NOT_AUTHORIZED');
-  await ensureOrdinaryGenesis(transaction, worldId);
+  const unlocked = await ensureOrdinaryGenesis(transaction, worldId);
 
+  if (request.type === 'ACCEPT' && !unlocked.includes(offeredProfile))
+    return reject('NOT_AVAILABLE');
   const row = await transaction
     .selectFrom('ordinary_contracts')
     .selectAll()
@@ -750,12 +759,6 @@ async function executeOrdinaryCommand(
     .forUpdate()
     .executeTakeFirst();
   if (!row) return reject('NOT_AVAILABLE');
-  if (
-    request.type === 'ACCEPT' &&
-    request.instanceId === VOICE_UNDER_BOARDS &&
-    !(await voiceUnderBoardsUnlocked(transaction, worldId))
-  )
-    return reject('NOT_AVAILABLE');
   const profile = ordinaryContractProfileVersion(offeredProfile.instanceId, row.profile_id);
   if (!profile)
     throw new TypeError('Ordinary contract row has no retained immutable profile version');
@@ -1074,7 +1077,7 @@ export function registerOrdinaryContractRoutes(
     const accountId = await resolveSessionAccount(request, database);
     if (!accountId) return reply.code(401).send({ error: 'authentication required' });
     const body = await database.transaction().execute(async (transaction) => {
-      await ensureOrdinaryGenesis(transaction, worldId);
+      const unlocked = await ensureOrdinaryGenesis(transaction, worldId);
       const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
       const company = companyId
         ? await loadCompanyAggregate(transaction, worldId, companyId)
@@ -1106,12 +1109,7 @@ export function registerOrdinaryContractRoutes(
           ? readHuntWorldState(worldId, whoseWolvesProfile, whoseWolvesRow).questState
           : undefined;
       const contracts = [] as OrdinaryContractDto[];
-      for (const profile of ORDINARY_CONTRACT_PROFILES) {
-        if (
-          profile.instanceId === VOICE_UNDER_BOARDS &&
-          !(await voiceUnderBoardsUnlocked(transaction, worldId))
-        )
-          continue;
+      for (const profile of unlocked) {
         let row = rows.find((entry) => entry.instance_id === profile.instanceId);
         if (!row) continue;
         const profileVersion = ordinaryContractProfileVersion(profile.instanceId, row.profile_id);

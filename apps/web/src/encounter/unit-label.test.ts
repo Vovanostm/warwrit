@@ -28,6 +28,8 @@ it('keeps company names, hides UUID-valued fixture names, and labels others trut
 it.each([
   ['world.raider.toll-post.front.01', 'Налётчик с топором'],
   ['world.raider.river-camp.heavy.01', 'Налётчик с двуручником'],
+  ['world.raider.raid-camp.front.02', 'Налётчик с топором'],
+  ['world.raider.raid-camp.heavy.01', 'Налётчик с двуручником'],
   ['world.raider.river-camp.bow.02', 'Налётчик-лучник'],
   ['world.wolf.sheepfold.leader.01', 'Вожак волков'],
 ])('names the known threat %s', (id, label) => {

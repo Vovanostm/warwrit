@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { FirstHuntReadResponseDto } from '@warwrit/protocol';
 
-import { FirstHunt } from './FirstHunt.js';
+import { FirstHunt, firstHuntGuidance } from './FirstHunt.js';
 import { createFirstHuntAttempt, saveFirstHuntAttempt } from './first-hunt-attempt.js';
 
 let root: ReturnType<typeof createRoot> | undefined;
@@ -49,6 +49,18 @@ function wolfHuntView(paid: boolean): FirstHuntReadResponseDto {
     },
   };
 }
+
+it.each([
+  ['ci.m1.toll-post.01', 'грамоту'],
+  ['ci.m1.river-camp.01', 'наконечника'],
+  ['ci.m1.sheepfold.01', 'колокольчик'],
+] as const)('reports the next errand only to the paid presenter of %s', (instanceId, clue) => {
+  const paid = { ...wolfHuntView(true).contract!, instanceId };
+  expect(firstHuntGuidance(paid, null)).toContain(clue);
+  const unpaid = { ...paid };
+  delete unpaid.rewardReceived;
+  expect(firstHuntGuidance(unpaid, null)).not.toContain(clue);
+});
 
 it.each([false, true])(
   'refreshes the company after confirmed payment, lost reply = %s',

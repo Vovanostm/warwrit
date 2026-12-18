@@ -99,6 +99,7 @@ const HUNT_ISSUER_PORTRAITS: Readonly<Record<string, string>> = {
   [FIRST_HUNT_INSTANCE_ID]: 'npc.city-watch-contact.kamenny-brod.01',
   'ci.m1.toll-post.01': 'npc.city-watch-contact.kamenny-brod.01',
   'ci.m1.river-camp.01': 'npc.local-warning-keeper.tikhaya-gat.01',
+  'ci.m1.raid-camp.01': 'npc.local-warning-keeper.tikhaya-gat.01',
   'ci.m1.wolf-trail.01': 'npc.woodland-village-caller.bereznyak.01',
   'ci.m1.mill-beast.01': 'npc.local-warning-keeper.tikhaya-gat.01',
 };
@@ -106,13 +107,22 @@ const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
   [FIRST_HUNT_INSTANCE_ID]: 'raider-standard-trophy',
   'ci.m1.toll-post.01': 'raider-standard-trophy',
   'ci.m1.river-camp.01': 'raider-standard-trophy',
+  'ci.m1.raid-camp.01': 'raider-standard-trophy',
   'ci.m1.mill-beast.01': 'beast-claw-trophy',
+};
+
+const followUpHints: Readonly<Record<string, string>> = {
+  'ci.m1.toll-post.01': 'В караульне Гордей написал грамоту для косарей из Березняка.',
+  'ci.m1.river-camp.01':
+    'Фрол принёс в трактир два наконечника с парома. Просил показать их Гордею.',
+  'ci.m1.sheepfold.01': 'В доме старейшины Ерёма просил отвезти Нилу треснувший колокольчик.',
 };
 
 const HUNT_TROPHIES = {
   [FIRST_HUNT_INSTANCE_ID]: 'знамя налётчиков',
   'ci.m1.toll-post.01': 'знамя с поста',
   'ci.m1.river-camp.01': 'знамя из лагеря',
+  'ci.m1.raid-camp.01': 'знамя с берега',
   'ci.m1.sheepfold.01': 'шкуру вожака',
   'ci.m1.wolf-trail.01': 'шкуру вожака',
   'ci.m1.not-one-pack.01': 'шкуру вожака',
@@ -559,7 +569,10 @@ export function FirstHunt(
                 </p>
               )}
               {whoseWolves.raidAtTick && (
-                <p>Над Тихой Гатью прозвучал колокол. На мостках нашли следы подкованных сапог.</p>
+                <p>
+                  Над Тихой Гатью прозвучал колокол. На мостках нашли следы подкованных сапог. О
+                  налёте расспросите Фрола в трактире Тихой Гати.
+                </p>
               )}
             </section>
           )}
@@ -887,12 +900,16 @@ export function firstHuntGuidance(
         ? `Покажите ${HUNT_TROPHIES[contract.instanceId]} заказчику. Он заплатит ${rewardLabel(contract.terms.rewardQ)}.`
         : `Отнесите ${HUNT_TROPHIES[contract.instanceId]} заказчику. Он ждёт здесь: ${locationLabel(issuer)}.`;
     case 'SETTLED':
-      return contract.rewardReceived
-        ? lookup('journey.hunt.reward-received').replace(
-            '{amount}',
-            rewardLabel(contract.terms.rewardQ),
-          )
-        : lookup('journey.hunt.settled-guidance');
+      if (!contract.rewardReceived) return lookup('journey.hunt.settled-guidance');
+      return [
+        lookup('journey.hunt.reward-received').replace(
+          '{amount}',
+          rewardLabel(contract.terms.rewardQ),
+        ),
+        followUpHints[contract.instanceId],
+      ]
+        .filter(Boolean)
+        .join(' ');
   }
 }
 

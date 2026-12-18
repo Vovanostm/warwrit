@@ -14,6 +14,7 @@ import {
   canPerform,
   FIRST_HUNT_INSTANCE_ID,
   HUNT_PROFILES,
+  RAID_CAMP_INSTANCE_ID,
   huntProfile,
   MILL_BEAST_UNLOCK_SLOTS,
   ordinaryContractProfile,
@@ -95,7 +96,10 @@ export function registerFirstHuntRoutes(
     );
     if (!profile) return reply.code(404).send({ error: 'unknown hunt' });
     await ensureFirstHuntGenesis(database, worldId);
-    if (profile.instanceId === WHOSE_WOLVES_INSTANCE_ID)
+    if (
+      profile.instanceId === WHOSE_WOLVES_INSTANCE_ID ||
+      profile.instanceId === RAID_CAMP_INSTANCE_ID
+    )
       await database
         .transaction()
         .execute((transaction) => materializeWhoseWolvesRaidIfDue(transaction, worldId));
@@ -1161,6 +1165,18 @@ async function materializeWhoseWolvesRaidIfDue(
   const world = readHuntWorldState(worldId, profile, row);
   if (!world.questState) return;
   const questState = matureWhoseWolvesRaid(world.questState, clock.tick);
+  // Retained worlds may have recorded the raid before it had a playable encounter.
+  const outcome = (questState ?? world.questState).outcome;
+  if (
+    outcome?.kind !== 'PACK_KILLED' ||
+    outcome.raidAtTick === undefined ||
+    outcome.raidAtTick !== outcome.raidDueTick ||
+    BigInt(outcome.raidAtTick) > BigInt(clock.tick)
+  )
+    return;
+  const raid = huntProfile(RAID_CAMP_INSTANCE_ID)!;
+  if (!(await selectHuntWorldRow(transaction, worldId, raid, false)))
+    await ensureHuntGenesisInTransaction(transaction, worldId, raid);
   if (!questState) return;
   await updateHuntWorldRow(transaction, world, {
     revision: (BigInt(world.revision) + 1n).toString(),

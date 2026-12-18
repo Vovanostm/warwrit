@@ -177,6 +177,7 @@ async function huntRead(app: ReturnType<typeof buildApp>, sessionToken: string) 
       readonly whoseWolves?: {
         readonly findings: readonly string[];
         readonly outcome?: string;
+        readonly raidAtTick?: string;
       };
     } | null;
   };
@@ -451,6 +452,21 @@ describe('whose-wolves ordinary issuer refusal (isolated PostgreSQL)', () => {
       const otherHunt = await huntRead(app, otherSession);
       expect(otherHunt.contract?.whoseWolves?.findings).toEqual([]);
       expect(otherHunt.contract?.whoseWolves?.outcome).toBe('PACK_SPARED_AND_EXPOSED');
+      await database
+        .updateTable('world_campaign_clocks')
+        .set({ starting_tick: '20000' })
+        .where('world_id', '=', worldId)
+        .execute();
+      const later = await huntRead(app, ownerSession);
+      expect(later.contract?.whoseWolves?.raidAtTick).toBeUndefined();
+      expect(
+        await database
+          .selectFrom('world_hunt_states')
+          .select('instance_id')
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', 'ci.m1.raid-camp.01')
+          .executeTakeFirst(),
+      ).toBeUndefined();
 
       const pending = await database
         .selectFrom('world_hunt_states')

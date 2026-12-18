@@ -14,8 +14,9 @@ The sample watch dialogue is a draft. Existing approved terms still apply.
 
 ## Campaign quest index — 2026-12-18
 
-The [quest wiki](../wiki/economy-quests/available.md) now lists 25 jobs, including
-[three fights and two deliveries](#five-paid-jobs-after-the-original-twenty--2026-12-18).
+The [quest wiki](../wiki/economy-quests/available.md) now lists 29 jobs, including
+[three fights and two deliveries](#five-paid-jobs-after-the-original-twenty--2026-12-18)
+and [four follow-ups](#work-after-a-victory--2026-12-18).
 The original index covered 20 M1 cases
 by settlement, with their venues, full rewards, unpaid paths and dependencies.
 Sixteen of those had no prior quest requirement in a fresh world. The other four
@@ -449,3 +450,66 @@ archers starting at 20 of 40 armour. Seven of the latter wins killed every
 hostile. The original failing world still lost. The PostgreSQL victory
 fixture uses a separate reproducible world. Human win rate is NOT_MEASURED.
 Logs and local Chrome captures are in `output/jobs/`.
+
+## Work after a victory — 2026-12-18
+
+The first five paid jobs end at payout. Give a company a reason to speak to
+the same employer again. Test whether a concrete errand after a fight and a
+delayed fight after a moral choice make the settlements feel connected.
+Names and rates are local proposals. See the [quest index](../wiki/economy-quests/available.md)
+and [finite work rule](../wiki/economy-quests/quest-rules.md).
+
+1. Present the trophy for the toll post, river camp or sheepfold. Each world's
+   redemption receipt opens one separate offer at the same employer. Check the
+   board and guessed acceptance before pickup, after pickup and after payment.
+   Any company may take the open job. The original hunter has no reservation.
+2. Collect the notice, arrowheads or bell. Deliver to the elder in Березняк,
+   the watch or market in Каменный Брод for 25, 30 or 25 crowns respectively.
+   Show destination and cargo in the journal. Check wrong place, refusal and
+   return to the sender without pay, re-entry and one payment on retry.
+3. In «Чьи волки», spare the pack or redeem the kill. Only the latter can bring
+   the raid after 7,000 campaign ticks. Check the hunt list and direct request
+   before and at the event, including an old save where the raid already happened.
+   Фрол offers 95 crowns in the inn for a new banner. Fight three raiders day or
+   night on the bank, retreat or finish them, then present the banner. Reopening
+   must preserve losses and payment. Keep Ефим's private evidence private.
+
+Game core owns the profiles, terrain and manifest. The server creates each
+offer once from saved world facts under the existing transaction rules.
+Protocol identifies the extra hunt. Web owns venues, guidance and Russian copy.
+Reuse the existing loading, error and reconnect paths, immutable terms, custody,
+wallets and command receipts. No new save fields, timers for restocking, changes
+to the original choice or automatic resurrection. Check PostgreSQL and rendered
+cards separately. Full campaign balance remains unmeasured.
+
+### Local results for jobs 26–29
+
+- [x] 29 distinct numbered rows and profile references, with Russian contract
+  titles, venue links and prerequisites checked. The extra jobs open once per
+  world. The count of jobs without prior quest requirements stays at 21.
+- [x] 186 focused tests passed in 19 files, including custody after withdrawal,
+  unpaid return, terrain connectivity, actor labels, venue choice and reward
+  guidance. Core and protocol built. Core, testkit, server and web type checks,
+  scoped ESLint and Prettier passed. The testkit shop fixture was missing the
+  current herbalist and chapel balances. Added zero balances to that fixture.
+- [x] 17 PostgreSQL checks passed. Four combat scenarios covered JOIN,
+  terminal effects, replay, trophy pickup and payment. Each of the three
+  precursor fights left the new jobs hidden until presentation. Forged early
+  acceptance failed. The other company saw the unlocked job. Each delivery
+  rejected the wrong site, drained its own budget once and replayed the same
+  receipt. The letter and arrowheads could be carried together and paid
+  separately. Tests moved the company between sites directly.
+- [x] The other 13 scenarios included delayed reports, the spared pack,
+  a rejected early raid order, the exact due tick and the existing mill rescue.
+  An initial version blocked an accepted rescue without a redemption record.
+  Restored its original creation and acceptance rules and reran the checks.
+  A saved raid fixture without an encounter unlocked one fight through the
+  hunt list. The companies accepted, joined and earned the new banner.
+- [x] Inspected the four Russian offers in Chrome with fixture responses on a
+  390 px panel. Checked buttons, text wrapping and prices. Shortened duplicate
+  location labels and clarified which banner Фрол wants. Logs and captures
+  are local in `output/jobs/`.
+- [ ] NOT_RUN full browser campaign, actual restart, raid retreat and retry,
+  solo travel, full CI. NOT_MEASURED human win rates and net income. Next
+  play the ferry run with both consignments and normal travel, then compare
+  the two wolf outcomes through day seven in separate worlds.

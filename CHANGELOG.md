@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added a delayed raid
+  and three paid errands after trophy presentation in core, protocol, server
+  and web. Updated the [29-job wiki](docs/wiki/economy-quests/available.md)
+  and the testkit shop fixture. [Verification](docs/work-packages/M1-QUESTS.md#local-results-for-jobs-2629)
+  covered 186 focused tests, 17 PostgreSQL cases and four Chrome previews.
+  Rates are provisional. Full travel and restart remain untested.
+
 - 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Expanded the
   [campaign from 20 to 25 jobs](docs/wiki/economy-quests/available.md)
   with three fights and paid freight in both directions. Updated core,

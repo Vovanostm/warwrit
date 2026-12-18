@@ -1043,6 +1043,7 @@ const paidHunts = (
     ['toll-post', 'HUNT-06', 'city-watch-contact'],
     ['river-camp', 'HUNT-07', 'local-warning-keeper'],
     ['sheepfold', 'HUNT-08', 'northern-grain-hauler'],
+    ['raid-camp', 'HUNT-09', 'local-warning-keeper'],
   ] as const
 ).map(([slug, sceneId, role]) => {
   const profile = huntProfile(`ci.m1.${slug}.01`)!;
@@ -1062,6 +1063,8 @@ const paidHunts = (
       ids,
       'UNIQUE_PHYSICAL_TROPHY',
       [sceneId],
+      undefined,
+      slug === 'raid-camp' ? [whoseWolvesId] : [],
     ),
     instance: binding(profile.instanceId, id),
     scene: scene(sceneId, id, profile.objectiveLocation, ids, [
@@ -1072,34 +1075,38 @@ const paidHunts = (
   };
 });
 
-const deliveries = ['ferry-nails', 'watch-letter'].map((slug) => {
-  const profile = ordinaryContractProfile(`ci.m1.${slug}.01`)!;
-  const id = profile.definitionId;
-  const sceneId = `DELIVER-${slug.toUpperCase()}`;
-  const delivery = profile.steps.find(({ stepId }) => stepId === 'deliver-parcel')!;
-  const sources = profile.steps.map((step) =>
-    source(step.cargoReceiptSlotId!, id, step.takesCargoId ? 'PHYSICAL_PICKUP' : 'REPORT'),
-  );
-  const ids = sources.map(({ slotId }) => slotId);
-  return {
-    definition: definition(
-      id,
-      profile.template,
-      profile.issuerRoleId,
-      profile.issuerPlace,
-      ids,
-      'ACCESSIBLE_OBSERVATION_SET',
-      [sceneId],
-    ),
-    instance: binding(profile.instanceId, id),
-    scene: scene(sceneId, id, delivery.place, ids, [
-      outcome('SUCCESS', gate('ALL_PRESENT', [...delivery.requires, ...delivery.produces])),
-      outcome('FAILURE', gate('ALL_PRESENT', [`${slug}-returned`])),
-      outcome('PENDING', gate('ALWAYS')),
-    ]),
-    sources,
-  };
-});
+const deliveries = ['ferry-nails', 'watch-letter', 'toll-notice', 'river-arrows', 'fold-bells'].map(
+  (slug) => {
+    const profile = ordinaryContractProfile(`ci.m1.${slug}.01`)!;
+    const id = profile.definitionId;
+    const sceneId = `DELIVER-${slug.toUpperCase()}`;
+    const delivery = profile.steps.find(({ stepId }) => stepId === 'deliver-parcel')!;
+    const sources = profile.steps.map((step) =>
+      source(step.cargoReceiptSlotId!, id, step.takesCargoId ? 'PHYSICAL_PICKUP' : 'REPORT'),
+    );
+    const ids = sources.map(({ slotId }) => slotId);
+    return {
+      definition: definition(
+        id,
+        profile.template,
+        profile.issuerRoleId,
+        profile.issuerPlace,
+        ids,
+        'ACCESSIBLE_OBSERVATION_SET',
+        [sceneId],
+        undefined,
+        profile.requiresRedeemedHunt ? [huntProfile(profile.requiresRedeemedHunt)!.profileId] : [],
+      ),
+      instance: binding(profile.instanceId, id),
+      scene: scene(sceneId, id, delivery.place, ids, [
+        outcome('SUCCESS', gate('ALL_PRESENT', [...delivery.requires, ...delivery.produces])),
+        outcome('FAILURE', gate('ALL_PRESENT', [`${slug}-returned`])),
+        outcome('PENDING', gate('ALWAYS')),
+      ]),
+      sources,
+    };
+  },
+);
 const paidJobs = [...paidHunts, ...deliveries];
 
 const editionDraft: ContractEdition = {

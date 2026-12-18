@@ -56,6 +56,16 @@ function mutableCatalogue(): MutableCatalogue {
 }
 
 describe('M1 contract catalogue', () => {
+  it.each([
+    ['raid-camp', 'whose-wolves'],
+    ['toll-notice', 'toll-post'],
+    ['river-arrows', 'river-camp'],
+    ['fold-bells', 'sheepfold'],
+  ])('links %s to its own world event', (job, predecessor) => {
+    const offer = bindContractInstance('ct-m1-authored-v1', `ci.m1.${job}.01`);
+    expect(offer?.definition.prerequisiteDefinitionIds).toEqual([`ct.m1.${predecessor}.v1`]);
+  });
+
   it('validates its authored edition and pins each initial instance to an immutable definition edition', () => {
     expect(validateContractCatalogue(CONTRACT_M1_CATALOGUE)).toEqual({ valid: true, issues: [] });
 

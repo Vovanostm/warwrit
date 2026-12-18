@@ -16,6 +16,7 @@ import {
   readCompanyCombatAggregateState,
   readOrdinaryContractState,
   WHOSE_WOLVES_INSTANCE_ID,
+  RAID_CAMP_INSTANCE_ID,
 } from '@warwrit/game-core';
 import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
@@ -662,6 +663,34 @@ describe('company return report (PostgreSQL)', () => {
         ).json(),
       ).toEqual({ ok: true, duplicate: false });
 
+      const raidRequest = {
+        method: 'GET',
+        url: `/contracts/first-hunt?instanceId=${RAID_CAMP_INSTANCE_ID}`,
+        headers: ownerHeaders,
+      } as const;
+      const raidRow = () =>
+        database
+          .selectFrom('world_hunt_states')
+          .select(['revision', 'wallet_q', 'hostiles'])
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', RAID_CAMP_INSTANCE_ID)
+          .executeTakeFirst();
+      expect((await app.inject(raidRequest)).json()).toBeNull();
+      const early = await app.inject({
+        method: 'POST',
+        url: '/contracts/commands',
+        headers: ownerPostHeaders,
+        payload: {
+          schemaVersion: 1,
+          commandId: randomUUID(),
+          type: 'ACCEPT',
+          expectedPublicRevision: '0',
+          payload: { instanceId: RAID_CAMP_INSTANCE_ID, termsDigest: 'a'.repeat(64) },
+        },
+      });
+      expect(early.json()).toMatchObject({ ok: false, code: 'NOT_AVAILABLE' });
+      expect(await raidRow()).toBeUndefined();
+
       await setCampaignClock('10000');
       await advanceReportState('10000');
       const delayedFacts = (
@@ -733,6 +762,18 @@ describe('company return report (PostgreSQL)', () => {
         url: `/contracts/first-hunt?instanceId=${WHOSE_WOLVES_INSTANCE_ID}`,
         headers: ownerHeaders,
       } as const;
+      const raid = await app.inject(raidRequest);
+      expect(raid.json()).toMatchObject({
+        contract: {
+          instanceId: RAID_CAMP_INSTANCE_ID,
+          knownState: 'OFFERED',
+          terms: { rewardQ: '95000000' },
+        },
+      });
+      const opened = await raidRow();
+      expect(opened?.hostiles).toHaveLength(3);
+      expect((await app.inject(raidRequest)).json()).toEqual(raid.json());
+      expect(await raidRow()).toEqual(opened);
       const hunt = await app.inject(huntRequest);
       expect(hunt.statusCode, hunt.body).toBe(200);
       expect(hunt.json()).toMatchObject({

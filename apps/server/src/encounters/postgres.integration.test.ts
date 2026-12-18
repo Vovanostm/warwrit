@@ -21,7 +21,11 @@ import {
 import { ensureFirstHuntGenesis } from '../contracts/first-hunt-runtime.js';
 import { contractOwnershipMatches } from '../contracts/routes.js';
 import { Client, CloseCode, type SeatReservation } from '@colyseus/sdk';
-import type { EncounterCommandResponse, EncounterControlGrantDto } from '@warwrit/protocol';
+import type {
+  EncounterCommandResponse,
+  EncounterControlGrantDto,
+  OrdinaryContractBoardDto,
+} from '@warwrit/protocol';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -588,12 +592,17 @@ async function seedFirstHuntJoinScenario(
     })
     .execute();
   await ensureFirstHuntGenesis(database, worldId);
-  await database
-    .updateTable('contract_instances')
-    .set({ owner_company_id: owner.companyId, helper_company_id: helper.companyId, revision: '1' })
-    .where('world_id', '=', worldId)
-    .where('instance_id', '=', huntInstanceId)
-    .executeTakeFirstOrThrow();
+  if (huntInstanceId !== combat.RAID_CAMP_INSTANCE_ID)
+    await database
+      .updateTable('contract_instances')
+      .set({
+        owner_company_id: owner.companyId,
+        helper_company_id: helper.companyId,
+        revision: '1',
+      })
+      .where('world_id', '=', worldId)
+      .where('instance_id', '=', huntInstanceId)
+      .executeTakeFirstOrThrow();
   const config = loadServerConfig({
     DATABASE_URL: connectionString,
     OIDC_ISSUER: 'http://127.0.0.1:5557/dex',
@@ -4757,18 +4766,30 @@ it.skipIf(connectionString === undefined).each([
   },
   { huntName: 'Wolf Trail', huntInstanceId: 'ci.m1.wolf-trail.01', qaOffsetMs: 2160000 },
   { huntName: 'Savva', huntInstanceId: 'ci.m1.not-one-pack.01', qaOffsetMs: 0 },
-  { huntName: 'Toll Post', huntInstanceId: 'ci.m1.toll-post.01', qaOffsetMs: 0 },
+  {
+    huntName: 'Toll Post',
+    huntInstanceId: 'ci.m1.toll-post.01',
+    courierId: 'ci.m1.toll-notice.01',
+    qaOffsetMs: 0,
+  },
   {
     huntName: 'River Camp',
+    courierId: 'ci.m1.river-arrows.01',
     huntInstanceId: 'ci.m1.river-camp.01',
     qaOffsetMs: 0,
     aimed: true,
     fixtureWorld: 'world.test.river-camp-4',
   },
-  { huntName: 'Sheepfold', huntInstanceId: 'ci.m1.sheepfold.01', qaOffsetMs: 650000 },
+  { huntName: 'Bank raid', huntInstanceId: combat.RAID_CAMP_INSTANCE_ID, qaOffsetMs: 0 },
+  {
+    huntName: 'Sheepfold',
+    huntInstanceId: 'ci.m1.sheepfold.01',
+    courierId: 'ci.m1.fold-bells.01',
+    qaOffsetMs: 650000,
+  },
 ])(
   'records admitted hunts and round-trips the V6 profile map through real JOIN and terminal proof for $huntName (QA offset $qaOffsetMs)',
-  async ({ huntInstanceId, qaOffsetMs, aimed = false, fixtureWorld }) => {
+  async ({ huntInstanceId, qaOffsetMs, aimed = false, fixtureWorld, courierId }) => {
     const database = databases[0]!;
     const huntProfile = combat.HUNT_PROFILES.find(
       (profile) => profile.instanceId === huntInstanceId,
@@ -4792,6 +4813,52 @@ it.skipIf(connectionString === undefined).each([
     );
     const restoreClock = freezeCampaignClock();
     try {
+      if (huntInstanceId === combat.RAID_CAMP_INSTANCE_ID) {
+        // A retained world with the raid already recorded but no corresponding fight.
+        const killed = combat.settleWhoseWolvesKill(combat.emptyWhoseWolvesQuestState(), {
+          companyId: owner.companyId,
+          sourceEventId: 'earlier-kill',
+          atTick: '0',
+        })!;
+        await database
+          .updateTable('world_hunt_states')
+          .set({ quest_state: combat.matureWhoseWolvesRaid(killed, '7000')! })
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', combat.WHOSE_WOLVES_INSTANCE_ID)
+          .execute();
+        await setFirstHuntWorldTick(
+          database,
+          worldId,
+          7000,
+          owner.initial.economy.lifecycle.campaignTick,
+        );
+        for (const actor of [owner, helper]) {
+          const board = await app.inject({
+            method: 'GET',
+            url: '/contracts/hunts',
+            headers: actor.headers,
+          });
+          const offer = board
+            .json()
+            .hunts.find(
+              (entry: { contract: { instanceId: string } }) =>
+                entry.contract.instanceId === huntInstanceId,
+            );
+          const accepted = await app.inject({
+            method: 'POST',
+            url: '/contracts/commands',
+            headers: actor.headers,
+            payload: {
+              schemaVersion: 1,
+              commandId: randomUUID(),
+              expectedPublicRevision: offer.publicRevision,
+              type: actor === owner ? 'ACCEPT' : 'HELP',
+              payload: { instanceId: huntInstanceId, termsDigest: offer.contract.termsDigest },
+            },
+          });
+          expect(accepted.json(), accepted.body).toMatchObject({ ok: true });
+        }
+      }
       if (huntProfile.nightOnly) {
         const daylight = await app.inject({
           method: 'GET',
@@ -5282,7 +5349,52 @@ it.skipIf(connectionString === undefined).each([
         reportedSkills.push(...visible.flatMap(({ skills }) => skills as unknown[]));
       }
       expect(reportedSkills).toContainEqual(expect.objectContaining({ skillId: 'archery' }));
-      if (huntInstanceId === 'ci.m1.river-camp.01' || huntInstanceId === 'ci.m1.sheepfold.01') {
+      if (courierId || huntInstanceId === combat.RAID_CAMP_INSTANCE_ID) {
+        const courierBoard = async (viewer = owner) => {
+          const response = await app.inject({
+            method: 'GET',
+            url: '/contracts/board',
+            headers: viewer.headers,
+          });
+          expect(response.statusCode, response.body).toBe(200);
+          return response
+            .json<OrdinaryContractBoardDto>()
+            .contracts.filter(
+              (entry) => combat.ordinaryContractProfile(entry.instanceId)?.requiresRedeemedHunt,
+            );
+        };
+        const send = (
+          expectedRevision: string,
+          stepId: string | null,
+          commandId = randomUUID(),
+          instanceId = courierId,
+        ) =>
+          app.inject({
+            method: 'POST',
+            url: '/contracts/ordinary/commands',
+            headers: owner.headers,
+            payload: {
+              schemaVersion: 1,
+              commandId,
+              instanceId,
+              expectedRevision,
+              type: stepId ? 'STEP' : 'ACCEPT',
+              stepId,
+            },
+          });
+        const relocate = async (place: combat.ContractPlace) => {
+          const current = await database
+            .transaction()
+            .execute((tx) => loadCompanyAggregate(tx, worldId, owner.companyId));
+          const state = relocateFirstHuntJoinCompany(current!, { kind: 'AT', ...place });
+          await database
+            .updateTable('company_snapshots')
+            .set({ state })
+            .where('world_id', '=', worldId)
+            .where('company_id', '=', owner.companyId)
+            .executeTakeFirstOrThrow();
+        };
+        expect(await courierBoard()).toEqual([]);
         const read = async () =>
           (
             await app.inject({
@@ -5311,6 +5423,14 @@ it.skipIf(connectionString === undefined).each([
         expect(pickup.statusCode, pickup.body).toBe(200);
         const held = await read();
         expect(held.contract.yourProof.itemId).toBe(huntProfile.proofId);
+        if (huntProfile.issuerLocation.siteId !== huntProfile.objectiveLocation.siteId)
+          await relocate(huntProfile.issuerLocation);
+        expect(await courierBoard()).toEqual([]);
+        if (courierId)
+          expect((await send('0', null)).json()).toMatchObject({
+            ok: false,
+            code: 'NOT_AVAILABLE',
+          });
         const request = {
           schemaVersion: 1,
           commandId: randomUUID(),
@@ -5332,6 +5452,56 @@ it.skipIf(connectionString === undefined).each([
           knownState: 'SETTLED',
           rewardReceived: true,
         });
+        if (courierId) {
+          const followUp = combat.ordinaryContractProfile(courierId)!;
+          expect(await courierBoard()).toMatchObject([
+            { instanceId: courierId, canAccept: true, state: 'OFFERED' },
+          ]);
+          expect(await courierBoard(helper)).toMatchObject([
+            { instanceId: courierId, state: 'OFFERED' },
+          ]);
+          expect((await send('0', null)).json()).toMatchObject({ ok: true, revision: '1' });
+          expect((await send('1', 'collect-parcel')).json()).toMatchObject({
+            ok: true,
+            revision: '2',
+          });
+          expect((await send('2', 'deliver-parcel')).json()).toMatchObject({
+            ok: false,
+            code: 'WRONG_PLACE',
+          });
+          // Both consignments can travel together to the city watch.
+          const letter = (revision: string, stepId: string | null) =>
+            send(revision, stepId, randomUUID(), 'ci.m1.watch-letter.01');
+          if (courierId === 'ci.m1.river-arrows.01') {
+            expect((await letter('0', null)).json()).toMatchObject({ ok: true });
+            expect((await letter('1', 'collect-parcel')).json()).toMatchObject({ ok: true });
+          }
+          await relocate(followUp.steps[1]!.place);
+          if (courierId === 'ci.m1.river-arrows.01')
+            expect((await letter('2', 'deliver-parcel')).json()).toMatchObject({
+              ok: true,
+              rewardQ: '35000000',
+            });
+          const deliveryId = randomUUID();
+          const deliver = () => send('2', 'deliver-parcel', deliveryId);
+          const payment = await deliver();
+          expect(payment.json(), payment.body).toMatchObject({
+            ok: true,
+            revision: '3',
+            rewardQ: followUp.rewardQ,
+          });
+          expect((await deliver()).json()).toEqual(payment.json());
+          expect(await courierBoard()).toMatchObject([
+            { instanceId: followUp.instanceId, state: 'COMPLETED' },
+          ]);
+          const wallet = await database
+            .selectFrom('ordinary_contracts')
+            .select('wallet_q')
+            .where('world_id', '=', worldId)
+            .where('instance_id', '=', followUp.instanceId)
+            .executeTakeFirstOrThrow();
+          expect(wallet.wallet_q).toBe('0');
+        } else expect(await courierBoard()).toEqual([]);
       }
     } finally {
       restoreClock();

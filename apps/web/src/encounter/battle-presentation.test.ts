@@ -282,6 +282,15 @@ it.each([
   ],
   ['Toll post', ['world.raider.toll-post.front.01', 'world.raider.toll-post.bow.01'], 'wood'],
   [
+    'Bank raid',
+    [
+      'world.raider.raid-camp.front.01',
+      'world.raider.raid-camp.front.02',
+      'world.raider.raid-camp.heavy.01',
+    ],
+    'gat',
+  ],
+  [
     'River camp',
     [
       'world.raider.river-camp.front.01',
@@ -513,6 +522,16 @@ const millRaider = {
   status: 'active',
   weaponId: 'raider',
 } as const satisfies EncounterPublicProjectionDto['units'][number];
+
+it('uses the axe loadout for both bank raiders', () => {
+  const units = ['01', '02'].map((suffix, index) => ({
+    ...millRaider,
+    id: `world.raider.raid-camp.front.${suffix}`,
+    r: -index,
+  }));
+  const battle = toEncounterBattlePresentation({ ...projection, units }, undefined, label);
+  expect(battle.units.map((unit) => portraitForUnit(unit).id)).toEqual(['W15', 'W15']);
+});
 
 it('uses the Old Mill axeman’s W15 portrait and strides through a committed campaign move', () => {
   const battle = { ...projection, units: [...projection.units, millRaider] };

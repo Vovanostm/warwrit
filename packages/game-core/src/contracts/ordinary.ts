@@ -22,7 +22,10 @@ export type OrdinaryContractInstanceId =
   | 'ci.m1.man-by-road.01'
   | 'ci.m1.stretcher-and-sword.01'
   | 'ci.m1.ferry-nails.01'
-  | 'ci.m1.watch-letter.01';
+  | 'ci.m1.watch-letter.01'
+  | 'ci.m1.toll-notice.01'
+  | 'ci.m1.river-arrows.01'
+  | 'ci.m1.fold-bells.01';
 
 export interface ContractPlace {
   readonly siteId: string;
@@ -89,6 +92,7 @@ export interface OrdinaryStepDefinition {
 }
 
 export interface OrdinaryContractProfile {
+  readonly requiresRedeemedHunt?: string;
   readonly instanceId: OrdinaryContractInstanceId;
   readonly definitionId: string;
   readonly template: 'INVESTIGATE' | 'RESCUE';
@@ -786,6 +790,45 @@ export const ORDINARY_CONTRACT_PROFILES: readonly OrdinaryContractProfile[] = fr
     deadlineTicks: '1000',
     allowHelper: false,
     steps: courierSteps('watch-letter', TIKHAYA_GAT, KAMENNY_BROD),
+  },
+  {
+    instanceId: 'ci.m1.toll-notice.01',
+    definitionId: 'ct.m1.toll-notice.v1',
+    template: 'INVESTIGATE',
+    issuerRoleId: 'city-watch-contact',
+    issuerPlace: KAMENNY_BROD,
+    walletId: 'wallet.toll-notice.01',
+    genesisWalletQ: CROWNS(25),
+    rewardQ: CROWNS(25),
+    requiresRedeemedHunt: 'ci.m1.toll-post.01',
+    allowHelper: false,
+    steps: courierSteps('toll-notice', KAMENNY_BROD, BEREZNYAK),
+  },
+  {
+    instanceId: 'ci.m1.river-arrows.01',
+    definitionId: 'ct.m1.river-arrows.v1',
+    template: 'INVESTIGATE',
+    issuerRoleId: 'local-warning-keeper',
+    issuerPlace: TIKHAYA_GAT,
+    walletId: 'wallet.river-arrows.01',
+    genesisWalletQ: CROWNS(30),
+    rewardQ: CROWNS(30),
+    requiresRedeemedHunt: 'ci.m1.river-camp.01',
+    allowHelper: false,
+    steps: courierSteps('river-arrows', TIKHAYA_GAT, KAMENNY_BROD),
+  },
+  {
+    instanceId: 'ci.m1.fold-bells.01',
+    definitionId: 'ct.m1.fold-bells.v1',
+    template: 'INVESTIGATE',
+    issuerRoleId: 'northern-grain-hauler',
+    issuerPlace: SEVERNY_DVOR,
+    walletId: 'wallet.fold-bells.01',
+    genesisWalletQ: CROWNS(25),
+    rewardQ: CROWNS(25),
+    requiresRedeemedHunt: 'ci.m1.sheepfold.01',
+    allowHelper: false,
+    steps: courierSteps('fold-bells', SEVERNY_DVOR, KAMENNY_BROD),
   },
   {
     instanceId: 'ci.m1.two-receipts.01',

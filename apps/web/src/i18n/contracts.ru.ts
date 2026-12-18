@@ -41,6 +41,82 @@ export const contractsRu = {
   'contract.ci.m1.sheepfold.01.terms':
     'Волков четверо. Выходят только ночью. Держите проход в ограде и следите, чтобы стая не обошла вас с боков.',
 
+  'contract.ci.m1.raid-camp.01.title': 'После набата',
+  'contract.ci.m1.raid-camp.01.brief':
+    'Я в колокол ударил, когда они уже по мосткам шли. Двое резали канат, третий держал паромщика за ворот. Ушли недалеко. Вон, над осокой их знамя торчит. Выбейте их с берега и принесите мне знамя.',
+  'contract.ci.m1.raid-camp.01.terms':
+    'У двоих топоры, у третьего двуручный меч. Вдоль берега тянется сухой гребень. Внизу, у воды, сапоги вязнут в иле.',
+
+  'contract.ci.m1.toll-notice.01.title': 'Грамота для косарей',
+  'contract.ci.m1.toll-notice.01.issuer': 'Гордей Лапа, десятник стражи',
+  'contract.ci.m1.toll-notice.01.brief':
+    'Пост сняли, а сена в городе всё нет. Косари боятся, что на обратном пути с них опять возьмут по кроне. Я написал Тихону, что мы за проезд не берём. Пусть прочтёт при всех.',
+  'contract.ci.m1.toll-notice.01.terms':
+    'Отнесите грамоту Тихону в дом старейшины в Березняке. Срока нет. Если передумаете, верните её Гордею без оплаты.',
+  'contract.ci.m1.toll-notice.01.step.collect-parcel': 'Взять грамоту у Гордея',
+  'contract.ci.m1.toll-notice.01.action.collect-parcel': 'Взять грамоту →',
+  'contract.ci.m1.toll-notice.01.step.deliver-parcel': 'Отдать грамоту Тихону в Березняке',
+  'contract.ci.m1.toll-notice.01.action.deliver-parcel': 'Отдать грамоту Тихону →',
+  'contract.ci.m1.toll-notice.01.step.return-cargo-after-withdrawal':
+    'Вернуть грамоту Гордею без оплаты',
+  'contract.ci.m1.toll-notice.01.cargo.toll-notice.01': 'грамота за печатью стражи',
+  'contract.ci.m1.toll-notice.01.cargo-return-hint':
+    'Верните грамоту Гордею в караульню Каменного Брода. За возврат не платят.',
+  'contract.ci.m1.toll-notice.01.result.toll-notice.collected':
+    'Гордей оборачивает грамоту промасленной тканью.',
+  'contract.ci.m1.toll-notice.01.result.toll-notice.delivered':
+    'Тихон срывает печать и зовёт со двора косарей.',
+  'contract.ci.m1.toll-notice.01.result.toll-notice.returned':
+    'Гордей забрал грамоту. Вы остались без платы.',
+  'contract.ci.m1.toll-notice.01.done': 'Тихон получил грамоту Гордея о проезде без пошлины.',
+
+  'contract.ci.m1.river-arrows.01.title': 'Стрелы с парома',
+  'contract.ci.m1.river-arrows.01.issuer': 'Фрол Звонарь, смотритель',
+  'contract.ci.m1.river-arrows.01.brief':
+    'Вторую стрелу из борта вытащили. Гляньте, на обоих наконечниках выбита рыбка. Гордей всех здешних кузнецов знает. Свезите ему, авось скажет, чья работа.',
+  'contract.ci.m1.river-arrows.01.terms':
+    'Передайте оба наконечника Гордею в караульне Каменного Брода. Срока нет. Если откажетесь, верните свёрток Фролу без оплаты.',
+  'contract.ci.m1.river-arrows.01.step.collect-parcel': 'Забрать у Фрола свёрток с наконечниками',
+  'contract.ci.m1.river-arrows.01.action.collect-parcel': 'Взять свёрток →',
+  'contract.ci.m1.river-arrows.01.step.deliver-parcel':
+    'Отдать наконечники Гордею в Каменном Броде',
+  'contract.ci.m1.river-arrows.01.action.deliver-parcel': 'Отдать свёрток Гордею →',
+  'contract.ci.m1.river-arrows.01.step.return-cargo-after-withdrawal':
+    'Вернуть свёрток Фролу без оплаты',
+  'contract.ci.m1.river-arrows.01.cargo.river-arrows.01': 'два наконечника в свёртке',
+  'contract.ci.m1.river-arrows.01.cargo-return-hint':
+    'Верните свёрток Фролу в трактир Тихой Гати. За возврат не платят.',
+  'contract.ci.m1.river-arrows.01.result.river-arrows.collected':
+    'Фрол заворачивает наконечники в кусок кожи.',
+  'contract.ci.m1.river-arrows.01.result.river-arrows.delivered':
+    'Гордей подносит железо к окну. «Рыбка в кругу. Такое клеймо ставил мой дядька. Уж лет десять как помер».',
+  'contract.ci.m1.river-arrows.01.result.river-arrows.returned':
+    'Фрол забрал свёрток. Вы остались без платы.',
+  'contract.ci.m1.river-arrows.01.done': 'Гордей узнал на наконечниках клеймо покойного дяди.',
+
+  'contract.ci.m1.fold-bells.01.title': 'Треснувший колокольчик',
+  'contract.ci.m1.fold-bells.01.issuer': 'Ерёма, возчик',
+  'contract.ci.m1.fold-bells.01.brief':
+    'Вот всё, что от Пеструшки осталось. Слышите, как дребезжит? Дайте Нилу на базаре. Пусть подберёт ещё десяток таких же, только целых. Хочу по звону знать, где мои овцы.',
+  'contract.ci.m1.fold-bells.01.terms':
+    'Отвезите колокольчик Нилу на базар Каменного Брода. Срока нет. Если передумаете, верните его Ерёме без оплаты.',
+  'contract.ci.m1.fold-bells.01.step.collect-parcel': 'Взять колокольчик у Ерёмы',
+  'contract.ci.m1.fold-bells.01.action.collect-parcel': 'Взять колокольчик →',
+  'contract.ci.m1.fold-bells.01.step.deliver-parcel': 'Передать колокольчик Нилу в Каменном Броде',
+  'contract.ci.m1.fold-bells.01.action.deliver-parcel': 'Передать колокольчик Нилу →',
+  'contract.ci.m1.fold-bells.01.step.return-cargo-after-withdrawal':
+    'Вернуть колокольчик Ерёме без оплаты',
+  'contract.ci.m1.fold-bells.01.cargo.fold-bells.01': 'треснувший колокольчик',
+  'contract.ci.m1.fold-bells.01.cargo-return-hint':
+    'Верните колокольчик Ерёме в дом старейшины Северного Двора. За возврат не платят.',
+  'contract.ci.m1.fold-bells.01.result.fold-bells.collected':
+    'Ерёма снимает колокольчик с оборванного ремешка.',
+  'contract.ci.m1.fold-bells.01.result.fold-bells.delivered':
+    'Нил берёт колокольчик. «По звону, говоришь? Да я таких в прошлом году сотню продал. Как он своих отличит?»',
+  'contract.ci.m1.fold-bells.01.result.fold-bells.returned':
+    'Ерёма забрал колокольчик. Вы остались без платы.',
+  'contract.ci.m1.fold-bells.01.done': 'Нил получил колокольчик Ерёмы для образца.',
+
   'contract.ci.m1.ferry-nails.01.title': 'Гвозди для парома',
   'contract.ci.m1.ferry-nails.01.issuer': 'Нил Безмен, городской кладовщик',
   'contract.ci.m1.ferry-nails.01.brief':
@@ -64,7 +140,7 @@ export const contractsRu = {
   'contract.ci.m1.ferry-nails.01.done': 'Фрол получил пакет гвоздей для парома.',
 
   'contract.ci.m1.watch-letter.01.title': 'Письмо из Тихой Гати',
-  'contract.ci.m1.watch-letter.01.issuer': 'Фрол Звонарь, смотритель Тихой Гати',
+  'contract.ci.m1.watch-letter.01.issuer': 'Фрол Звонарь, смотритель',
   'contract.ci.m1.watch-letter.01.brief':
     'Гордей просил прислать список возчиков, что переправились за неделю. Я письмо запечатал. Завезёте в караульню?',
   'contract.ci.m1.watch-letter.01.terms':
