@@ -199,6 +199,7 @@ async function command(
   input: {
     readonly commandId: string;
     readonly expectedRevision: string;
+    readonly instanceId?: string;
     readonly type: 'ACCEPT' | 'STEP';
     readonly stepId: string | null;
   },
@@ -213,7 +214,7 @@ async function command(
     payload: {
       schemaVersion: 1,
       commandId: input.commandId,
-      instanceId,
+      instanceId: input.instanceId ?? instanceId,
       expectedRevision: input.expectedRevision,
       type: input.type,
       stepId: input.stepId,
@@ -397,3 +398,117 @@ describe('road tracks ordinary contract (isolated PostgreSQL)', () => {
     },
   );
 });
+
+async function startCompanyAtMarket() {
+  const worldId = randomUUID();
+  const companyId = randomUUID();
+  const accountId = randomUUID();
+  const sessionToken = randomUUID();
+  testRuns.push({ worldId, accountId });
+  const app = createApp(worldId);
+  apps.push(app);
+  await seedCompany({
+    worldId,
+    companyId,
+    accountId,
+    sessionToken,
+    state: aggregateAt(worldId, companyId, issuer),
+  });
+  await database!
+    .insertInto('world_campaign_clocks')
+    .values({ world_id: worldId, epoch_ms: String(Date.now()), starting_tick: '1000' })
+    .execute();
+  return { worldId, companyId, sessionToken, app };
+}
+
+it.skipIf(database === undefined)(
+  'exposes and accepts each independent paid hunt from its own settlement',
+  async () => {
+    const { worldId, companyId, sessionToken, app } = await startCompanyAtMarket();
+    const headers = { cookie: `warwrit_session=${sessionToken}`, origin: 'http://127.0.0.1:3107' };
+    for (const [job, place, rewardQ] of [
+      ['ci.m1.toll-post.01', issuer, '70000000'],
+      ['ci.m1.river-camp.01', bank, '130000000'],
+      ['ci.m1.sheepfold.01', { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' }, '65000000'],
+    ] as const) {
+      await setCompanyPlace(worldId, companyId, place);
+      const response = await app.inject({ method: 'GET', url: '/contracts/hunts', headers });
+      expect(response.statusCode, response.body).toBe(200);
+      const offer = response
+        .json()
+        .hunts.find(
+          (entry: { contract: { instanceId: string } }) => entry.contract.instanceId === job,
+        );
+      expect(offer.contract).toMatchObject({
+        knownState: 'OFFERED',
+        terms: { issuerLocation: place, rewardQ },
+      });
+      const accepted = await app.inject({
+        method: 'POST',
+        url: '/contracts/commands',
+        headers,
+        payload: {
+          schemaVersion: 1,
+          commandId: randomUUID(),
+          expectedPublicRevision: offer.publicRevision,
+          type: 'ACCEPT',
+          payload: { instanceId: job, termsDigest: offer.contract.termsDigest },
+        },
+      });
+      expect(accepted.statusCode, accepted.body).toBe(200);
+      const resumed = await app.inject({
+        method: 'GET',
+        url: `/contracts/first-hunt?instanceId=${job}`,
+        headers,
+      });
+      expect(resumed.json().contract).toMatchObject({
+        knownState: 'ACTIVE',
+        yourRole: 'OWNER',
+        terms: { rewardQ },
+      });
+    }
+  },
+);
+
+it.skipIf(database === undefined)(
+  'pays each direction of the courier run once, even after reconnect and retry',
+  async () => {
+    const company = await startCompanyAtMarket();
+    const { worldId, companyId, sessionToken } = company;
+    let app = company.app;
+    for (const [job, destination, rewardQ, balance] of [
+      ['ci.m1.ferry-nails.01', bank, '30000000', '80000000'],
+      ['ci.m1.watch-letter.01', issuer, '35000000', '115000000'],
+    ] as const) {
+      const offer = (await getBoard(app, sessionToken)).contracts.find(
+        (entry) => entry.instanceId === job,
+      );
+      expect(offer).toMatchObject({ canAccept: true, state: 'OFFERED', revision: '0' });
+      const send = (expectedRevision: string, stepId: string | null, commandId = randomUUID()) =>
+        command(app, sessionToken, {
+          commandId,
+          instanceId: job,
+          expectedRevision,
+          type: stepId ? 'STEP' : 'ACCEPT',
+          stepId,
+        });
+      expect((await send('0', null)).json()).toMatchObject({ ok: true, revision: '1' });
+      expect((await send('1', 'collect-parcel')).json()).toMatchObject({ ok: true, revision: '2' });
+      expect((await send('2', 'deliver-parcel')).json()).toMatchObject({
+        ok: false,
+        code: 'WRONG_PLACE',
+      });
+      await setCompanyPlace(worldId, companyId, destination);
+      app = createApp(worldId);
+      apps.push(app);
+      const delivery = randomUUID();
+      const paid = await send('2', 'deliver-parcel', delivery);
+      expect(paid.json()).toMatchObject({ ok: true, revision: '3', rewardQ });
+      const snapshot = await companySnapshot(worldId, companyId);
+      const wallets = readCompanyCombatAggregateState(snapshot.state).economy.finance.wallets;
+      expect(wallets.find((wallet) => wallet.owner.kind === 'COMPANY')?.cashQ).toBe(balance);
+      expect((await send('2', 'deliver-parcel', delivery)).json()).toEqual(paid.json());
+      expect(await companySnapshot(worldId, companyId)).toEqual(snapshot);
+    }
+  },
+);

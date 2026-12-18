@@ -15,6 +15,9 @@ export const HUNT_INSTANCE_IDS = [
   'ci.m1.not-one-pack.01',
   WHOSE_WOLVES_INSTANCE_ID,
   'ci.m1.mill-beast.01',
+  'ci.m1.toll-post.01',
+  'ci.m1.river-camp.01',
+  'ci.m1.sheepfold.01',
 ] as const;
 export type HuntInstanceId = (typeof HUNT_INSTANCE_IDS)[number];
 

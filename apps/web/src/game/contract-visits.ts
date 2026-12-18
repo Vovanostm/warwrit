@@ -23,6 +23,11 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.voice-under-boards.01': 'elder',
   'ci.m1.man-by-road.01': 'herbalist',
   'ci.m1.whose-wolves.01': 'elder',
+  'ci.m1.toll-post.01': 'watch',
+  'ci.m1.river-camp.01': 'inn',
+  'ci.m1.sheepfold.01': 'elder',
+  'ci.m1.ferry-nails.01': 'market',
+  'ci.m1.watch-letter.01': 'inn',
 };
 
 export interface ContractVisit {
@@ -231,6 +236,8 @@ export function ordinaryStepVenue(instanceId: string, step: OrdinaryContractDto[
     return 'watch';
   if (instanceId === 'ci.m1.light-sack.01' && stepId === 'inspect-granary') return 'granary';
   if (instanceId === 'ci.m1.light-sack.01' && stepId === 'ask-gate') return 'watch';
+  if (instanceId === 'ci.m1.ferry-nails.01' && stepId === 'deliver-parcel') return 'inn';
+  if (instanceId === 'ci.m1.watch-letter.01' && stepId === 'deliver-parcel') return 'watch';
   if (action === 'ASK' || action === 'REPORT' || action === 'DELIVER' || action === 'BUY')
     return issuerBuilding(instanceId);
   return undefined;

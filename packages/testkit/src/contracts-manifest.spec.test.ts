@@ -74,7 +74,8 @@ describe('M1 contract catalogue', () => {
       newer.definitionEdition = nextEdition.editionId;
       nextEdition.initialInstances.push(newer);
     }
-    nextEdition.definitions[0]!.issuerRoleId = 'later-edition-role';
+    nextEdition.definitions.find((d) => d.definitionId === 'ct.m1.mill-worker.v1')!.issuerRoleId =
+      'later-edition-role';
     future.editions.push(nextEdition);
 
     const catalogue = future as unknown as ContractCatalogue;
@@ -146,7 +147,7 @@ describe('M1 contract catalogue', () => {
       [
         'wrong site and area pair',
         (catalogue) => {
-          catalogue.editions[0]!.scenes[0]!.venue = {
+          catalogue.editions[0]!.scenes.find((s) => s.sceneId === 'MILL-01')!.venue = {
             siteId: 'bereznyak',
             areaId: 'kamenny-brod-market',
           };
@@ -156,14 +157,18 @@ describe('M1 contract catalogue', () => {
       [
         'unknown scene reference',
         (catalogue) => {
-          catalogue.editions[0]!.definitions[0]!.sceneIds[0] = 'MILL-MISSING';
+          catalogue.editions[0]!.definitions.find(
+            (d) => d.definitionId === 'ct.m1.mill-worker.v1',
+          )!.sceneIds[0] = 'MILL-MISSING';
         },
         'UNKNOWN_SCENE:ct.m1.mill-worker.v1:MILL-MISSING',
       ],
       [
         'unknown source gate',
         (catalogue) => {
-          catalogue.editions[0]!.scenes[0]!.referencedSourceSlotIds.push('invented-witness');
+          catalogue.editions[0]!.scenes.find(
+            (s) => s.sceneId === 'MILL-01',
+          )!.referencedSourceSlotIds.push('invented-witness');
         },
         'UNKNOWN_SCENE_SOURCE:MILL-01:invented-witness',
       ],
@@ -202,7 +207,15 @@ describe('M1 contract catalogue', () => {
 
   it('keeps incomplete proof pending and requires actual negative observation evidence', () => {
     const edition = CONTRACT_M1_CATALOGUE.editions[0]!;
-    for (const sceneId of ['HUNT-01', 'HUNT-02', 'HUNT-03', 'INVEST-02']) {
+    for (const sceneId of [
+      'HUNT-01',
+      'HUNT-02',
+      'HUNT-03',
+      'HUNT-06',
+      'HUNT-07',
+      'HUNT-08',
+      'INVEST-02',
+    ]) {
       const scene = edition.scenes.find((entry) => entry.sceneId === sceneId)!;
       expect(
         scene.outcomes.some((entry) => entry.kind === 'FAILURE'),

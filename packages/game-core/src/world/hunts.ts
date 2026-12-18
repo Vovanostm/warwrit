@@ -89,6 +89,24 @@ const wolf = (entityId: string, position: Hex): FirstHuntHostileDefinition => ({
   doctrine: 'aggressive',
 });
 
+function raider(
+  weapon: 'raider' | 'great-weapon' | 'bow',
+  entityId: string,
+  position: Hex,
+  coatCondition?: number,
+): FirstHuntHostileDefinition {
+  const template = FIRST_HUNT_HOSTILE_GENESIS.find(({ weaponId }) => weaponId === weapon);
+  if (!template) throw new Error('Missing raider equipment: ' + weapon);
+  const armorCondition = coatCondition ?? template.armorCondition;
+  return {
+    ...template,
+    entityId,
+    position,
+    armorCondition,
+    initialPools: { ...template.initialPools, armor: armorCondition },
+  };
+}
+
 export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
   {
     instanceId: FIRST_HUNT_INSTANCE_ID,
@@ -226,6 +244,89 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     ],
     nightOnly: true,
     needsMillWorkerClues: true,
+  },
+  {
+    instanceId: 'ci.m1.toll-post.01',
+    profileId: 'ct.m1.toll-post.v1',
+    issuerId: 'npc.city-watch-contact.kamenny-brod.01',
+    issuerLocation: { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' },
+    objectiveLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+    walletId: 'wallet.toll-post.01',
+    genesisWalletQ: '70000000',
+    rewardQ: '70000000',
+    proofId: 'proof.toll-post.banner.01',
+    proofDefinitionId: 'raider-standard-trophy',
+    combatMap: HUNT_BATTLEFIELD_MAPS_V1.tollPost,
+    alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
+    retreatHexes: openRetreat,
+    repeatHostileSlots: [
+      { q: 0, r: 0 },
+      { q: 1, r: -1 },
+    ],
+    hostiles: [
+      raider('raider', 'world.raider.toll-post.front.01', { q: 1, r: 0 }),
+      raider('bow', 'world.raider.toll-post.bow.01', { q: 2, r: -2 }),
+    ],
+    nightOnly: false,
+    needsMillWorkerClues: false,
+  },
+  {
+    instanceId: 'ci.m1.river-camp.01',
+    profileId: 'ct.m1.river-camp.v1',
+    issuerId: 'npc.local-warning-keeper.tikhaya-gat.01',
+    issuerLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+    objectiveLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+    walletId: 'wallet.river-camp.01',
+    genesisWalletQ: '130000000',
+    rewardQ: '130000000',
+    proofId: 'proof.river-camp.banner.01',
+    proofDefinitionId: 'raider-standard-trophy',
+    combatMap: HUNT_BATTLEFIELD_MAPS_V1.riverCamp,
+    alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
+    retreatHexes: openRetreat,
+    repeatHostileSlots: [
+      { q: 0, r: -1 },
+      { q: 0, r: 1 },
+      { q: 1, r: -2 },
+      { q: 1, r: 0 },
+    ],
+    hostiles: [
+      raider('raider', 'world.raider.river-camp.front.01', { q: 1, r: -1 }),
+      raider('great-weapon', 'world.raider.river-camp.heavy.01', { q: 1, r: 1 }),
+      raider('bow', 'world.raider.river-camp.bow.01', { q: 2, r: -3 }, 20),
+      raider('bow', 'world.raider.river-camp.bow.02', { q: 2, r: 0 }, 20),
+    ],
+    nightOnly: false,
+    needsMillWorkerClues: false,
+  },
+  {
+    instanceId: 'ci.m1.sheepfold.01',
+    profileId: 'ct.m1.sheepfold.v1',
+    issuerId: 'npc.northern-grain-hauler.severny-dvor.01',
+    issuerLocation: { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' },
+    objectiveLocation: { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' },
+    walletId: 'wallet.sheepfold.01',
+    genesisWalletQ: '65000000',
+    rewardQ: '65000000',
+    proofId: 'proof.sheepfold.pack-leader.01',
+    proofDefinitionId: 'wolf-pelt-trophy',
+    combatMap: HUNT_BATTLEFIELD_MAPS_V1.sheepfold,
+    alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
+    retreatHexes: openRetreat,
+    repeatHostileSlots: [
+      { q: 0, r: -1 },
+      { q: 0, r: 0 },
+      { q: 1, r: 0 },
+      { q: 1, r: 1 },
+    ],
+    hostiles: [
+      wolf('world.wolf.sheepfold.leader.01', { q: 1, r: 0 }),
+      wolf('world.wolf.sheepfold.02', { q: 2, r: -3 }),
+      wolf('world.wolf.sheepfold.03', { q: 2, r: -1 }),
+      wolf('world.wolf.sheepfold.04', { q: 1, r: 2 }),
+    ],
+    nightOnly: true,
+    needsMillWorkerClues: false,
   },
 ]);
 

@@ -14,9 +14,11 @@ The sample watch dialogue is a draft. Existing approved terms still apply.
 
 ## Campaign quest index — 2026-12-18
 
-The [quest wiki](../wiki/economy-quests/available.md) lists the 20 M1 cases
+The [quest wiki](../wiki/economy-quests/available.md) now lists 25 jobs, including
+[three fights and two deliveries](#five-paid-jobs-after-the-original-twenty--2026-12-18).
+The original index covered 20 M1 cases
 by settlement, with their venues, full rewards, unpaid paths and dependencies.
-Sixteen have no prior quest requirement in a fresh world. The other four
+Sixteen of those had no prior quest requirement in a fresh world. The other four
 open on evidence, trophy redemption, completion or a timed world event.
 Acceptance, rescue access and payment are separate checks. The index follows
 the current Russian titles for the standard and the mill beast.
@@ -371,3 +373,79 @@ visibility tests covered future and foreign outcomes. All 39 focused
 checks, typecheck, scoped lint and formatting passed. The disposable
 database was stopped. A native kill-branch journey and full CI on this
 source were NOT_RUN.
+
+## Five paid jobs after the original twenty — 2026-12-18
+
+The captain should be able to take a local fight or earn money on both
+legs of the Каменный Брод ↔ Тихая Гать trip. Add independent, funded jobs
+to the existing board. The prices below are trial values. The first twenty
+keep their IDs, proofs, routes, outcomes and access rules. These additions
+do not expand the owner's approved manuscript or change the global mix by quota.
+
+| # | Instance suffix | Offer and destination | Result and gross crowns |
+| --- | --- | --- | --- |
+| 21 | toll-post | Гордей at the Каменный Брод watch → Березняк meadow | Defeat a false toll post, one guard and one archer. Return its banner for 70 |
+| 22 | river-camp | Фрол at the Тихая Гать inn → local bank | Clear the camp of two archers, a heavy and a guard. Return the camp banner for 130 |
+| 23 | sheepfold | Ерёма at the Северный Двор elder → local yard | Fight four wolves at night. Return the pack leader's pelt for 65 |
+| 24 | ferry-nails | Нил at the Каменный Брод market → Фрол at the Тихая Гать inn | Collect one packet of repair nails and hand it over for 30 |
+| 25 | watch-letter | Фрол at the Тихая Гать inn → Гордей at the Каменный Брод watch | Collect the sealed dispatch and deliver it within one campaign day from acceptance for 35 |
+
+Use instance keys `ci.m1.<suffix>.01` and immutable `ct.m1.<suffix>.v1` profiles.
+The hunt list, issuer visit, objective and existing admission/settlement
+commands own combat. Show the risk and trophy before signing. Gate night
+at JOIN. Give each field open exits, alternate approaches and distinct
+positions. Persist survivors after retreat. A proof from another encounter,
+including a similar banner, cannot redeem the job. Keep existing pickup,
+one helper and one payment to the lawful bearer. No replay or gear changes.
+
+Use ordinary contract cargo custody for the two small consignments, with
+dedicated pickup, destination delivery and unpaid return after withdrawal
+or expiry. Display the destination venue, item and deadline. Only the carrier
+can deliver. No helper, tradable stock, simulated weight, opening letters or
+invented inventory. Refuse wrong place and stale state without partial effects.
+Show retry on failed responses and resume the same job after reconnection.
+The server retains wallet, custody, combat and payment receipts across restart.
+No automatic refresh or additional database schema. Never grant a second
+reward on replay. Existing accepted terms stay frozen.
+
+Core owns profiles, maps and catalogue bindings. Protocol recognizes hunt IDs.
+Existing server genesis inserts missing jobs for each world. Web owns Russian
+lines, issuer and destination controls. Check the three fights through their
+profiles and admission paths, verify paid delivery and unpaid return with
+readback, and inspect normal board presentation. Record limits separately.
+
+### Local results for jobs 21–25
+
+- [x] Added five independent, single-use jobs to the campaign and
+  [updated the index](../wiki/economy-quests/available.md). Checked 25 distinct
+  row numbers and IDs, relative targets and the profile references.
+  The original cases retain their numbers. Catalogue tests now mutate the
+  mill entry by ID because the sack has occupied the first position.
+- [x] 173 focused tests passed across 18 files, plus scoped ESLint and
+  Prettier, core and protocol builds, core, server and web type checks.
+  Checks include connected terrain, unique proofs and budgets, custody on
+  withdrawal or expiry, unpaid returns, issuer buildings and battle labels.
+- [x] Seven isolated PostgreSQL scenarios passed across
+  [board commands](../../apps/server/src/contracts/ordinary.road-tracks.integration.test.ts)
+  and [combat](../../apps/server/src/encounters/postgres.integration.test.ts).
+  Accepted all three hunts. Fought on each saved field, replayed and checked
+  terminal proof. Daylight blocked the sheepfold. Local pickup, payment and
+  duplicate presentation passed for the camp and sheepfold. The toll post
+  stopped at proof creation. Both courier legs paid once across fresh app
+  instances, reaching 115 crowns from 50. Travel used fixture relocation.
+- [x] Inspected the five issuer cards in Chrome using the production
+  components and fixture responses at 390 px panel width. Restored missing
+  hunt venue bindings and added regression checks. Issuer buildings, risks,
+  payment and the letter deadline are visible before signing.
+- [ ] Full campaign on a retained world including the walk back from the
+  toll post, cold restart and solo player balance are NOT_RUN. Next, try
+  one company on the river route, including a retreat and an overdue letter.
+  Record supplies, wages, losses and net pay before setting final prices.
+
+The river camp is the difficult job. In 24 deterministic core autoplay runs
+with the same six allied fighters, two trained archers and four swordsmen,
+the companies won 5 times with full enemy coats and 11 with the two enemy
+archers starting at 20 of 40 armour. Seven of the latter wins killed every
+hostile. The original failing world still lost. The PostgreSQL victory
+fixture uses a separate reproducible world. Human win rate is NOT_MEASURED.
+Logs and local Chrome captures are in `output/jobs/`.

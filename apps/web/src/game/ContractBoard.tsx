@@ -97,6 +97,7 @@ export function ContractBoard(
       ? board.contracts.filter(
           (contract) =>
             contract.yourRole !== 'NONE' ||
+            (contract.state !== 'COMPLETED' && contract.yourCargo.length > 0) ||
             (contract.state !== 'COMPLETED' && contract.issuerLocation.siteId === props.siteId),
         )
       : board.contracts.filter(
@@ -169,10 +170,15 @@ export function ContractConversation(props: ConversationProps) {
   const scene = lookup(`contract.${contract.instanceId}.scene`);
   const terms = lookup(`contract.${contract.instanceId}.terms`);
   const atIssuer = visitingIssuer(props.visit, contract.instanceId, contract.issuerLocation.siteId);
-  if (contract.yourRole === 'NONE' && !atIssuer) return <ContractLead {...props} />;
+  const returning =
+    contract.state !== 'COMPLETED' &&
+    contract.yourCargo.length > 0 &&
+    (contract.state === 'EXPIRED' || contract.yourRole === 'NONE');
+  if (contract.yourRole === 'NONE' && !atIssuer && !returning) return <ContractLead {...props} />;
   const emptyWatch = contract.instanceId === 'ci.m1.empty-watch-record.01';
   const foulWell = contract.instanceId === 'ci.m1.foul-well.01';
   const blueKerchief = contract.instanceId === 'ci.m1.stretcher-and-sword.01';
+  const courierContract = contract.steps.some((step) => step.stepId === 'collect-parcel');
   const isChoice = (step: OrdinaryContractDto['steps'][number]) =>
     blueKerchief
       ? step.stepId === 'carry-both' || step.stepId === 'take-only-nastya'
@@ -190,7 +196,9 @@ export function ContractConversation(props: ConversationProps) {
     <article key={contract.instanceId} className="contract-card">
       <header>
         <h4>{title ?? contract.instanceId}</h4>
-        <span className="contract-reward">{formatCrowns(contract.rewardQ)} кр.</span>
+        <span className="contract-reward">
+          {returning ? 'Без оплаты' : `${formatCrowns(contract.rewardQ)} кр.`}
+        </span>
       </header>
       <p className="contract-issuer">
         {issuer}, {siteName(contract.issuerLocation.siteId)}
@@ -203,9 +211,11 @@ export function ContractConversation(props: ConversationProps) {
               : ' · выполнен')}
         {contract.state === 'EXPIRED' && ' · срок истёк без выплаты'}
       </p>
-      {contract.deadlineTicks && contract.state !== 'EXPIRED' && (
-        <p className="state-note">Срок — один день кампании с момента принятия поручения.</p>
-      )}
+      {contract.deadlineTicks &&
+        !returning &&
+        (contract.state === 'OFFERED' || contract.state === 'ACTIVE') && (
+          <p className="state-note">Срок — один день кампании с момента принятия поручения.</p>
+        )}
       {contract.yourRole === 'NONE' &&
         contract.template === 'RESCUE' &&
         contract.steps.some(
@@ -218,7 +228,12 @@ export function ContractConversation(props: ConversationProps) {
       {contract.terminalFindingTextKey && (
         <p className="contract-result">{lookup(contract.terminalFindingTextKey)}</p>
       )}
-      {atIssuer ? (
+      {returning ? null : courierContract && atIssuer && contract.canAccept ? (
+        <>
+          <p className="contract-brief">{brief}</p>
+          <p>{terms}</p>
+        </>
+      ) : atIssuer ? (
         <>
           {contract.issuerRefusedOffer && (
             <p className="contract-message" role="status">
@@ -261,10 +276,12 @@ export function ContractConversation(props: ConversationProps) {
                       ? 'Верните живого человека заказчику. Победа в бою сама по себе не завершает спасение.'
                       : 'Соберите сведения и лично доложите заказчику. Принятые условия и награда фиксированы.')}
                 </p>
-                <p>
-                  Награда — {formatCrowns(contract.rewardQ)} кр. тому, кто сдаст результат.
-                  Автоматической доли помощнику нет.
-                </p>
+                {!courierContract && (
+                  <p>
+                    Награда — {formatCrowns(contract.rewardQ)} кр. тому, кто сдаст результат.
+                    Автоматической доли помощнику нет.
+                  </p>
+                )}
               </>
             )}
           </details>
@@ -285,7 +302,7 @@ export function ContractConversation(props: ConversationProps) {
           {contract.canAccept ? 'Договориться и взять поручение' : 'Предложить помощь'}
         </button>
       )}
-      {(contract.yourRole !== 'NONE' || contract.yourCustody.length > 0) && (
+      {!returning && (contract.yourRole !== 'NONE' || contract.yourCustody.length > 0) && (
         <>
           <ol className="contract-steps">
             {objectives.map((step) => (
@@ -343,7 +360,7 @@ export function ContractConversation(props: ConversationProps) {
           Отказаться от поручения
         </button>
       )}
-      {contract.canReturnCargo && (
+      {contract.canReturnCargo && atIssuer && (
         <button
           type="button"
           className="quiet-action"
@@ -366,10 +383,39 @@ export function ContractConversation(props: ConversationProps) {
             .join(', ')}
         </p>
       )}
-      {contract.yourCargo.length > 0 && contract.yourRole === 'NONE' && (
-        <p className="contract-custody">Отнесите мешок заказчику в Северный Двор.</p>
-      )}
+      {returning && <CargoReturnGuide {...props} />}
     </article>
+  );
+}
+
+function CargoReturnGuide(props: ConversationProps) {
+  const { contract, currentSiteId, objectiveTravel } = props;
+  const { siteId } = contract.issuerLocation;
+  const building = issuerBuilding(contract.instanceId);
+  return (
+    <div className="contract-custody">
+      <p>{lookup(`contract.${contract.instanceId}.cargo-return-hint`)}</p>
+      {currentSiteId === siteId && building && props.visit?.building !== building && (
+        <button
+          type="button"
+          className="quiet-action"
+          disabled={!props.canVisit}
+          onClick={() => props.onVisitIssuer(siteId, building)}
+        >
+          Вернуться · {issuerVenue(contract.instanceId)} →
+        </button>
+      )}
+      {currentSiteId !== siteId && objectiveTravel?.sites.has(siteId) && (
+        <button
+          type="button"
+          className="quiet-action"
+          disabled={props.busy}
+          onClick={() => objectiveTravel.start(siteId)}
+        >
+          Выступить · {siteName(siteId)} →
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -475,6 +521,11 @@ function ContractLead(props: ConversationProps) {
       <p>
         {contractText(contract.instanceId, 'issuer')} · {issuerVenue(contract.instanceId)}
       </p>
+      {contract.canAccept && (
+        <p className="contract-reward">
+          {formatCrowns(contract.rewardQ)} кр.{contract.deadlineTicks ? ' · один день' : ''}
+        </p>
+      )}
       <p className="state-note">Узнайте условия у заказчика.</p>
       {building && (
         <button

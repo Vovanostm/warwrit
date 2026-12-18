@@ -60,6 +60,22 @@ describe('versioned campaign hunt terrain', () => {
     expect(serialized.size).toBe(HUNT_PROFILES.length);
   });
 
+  it('keeps proofs, living enemies and budgets separate across jobs, including shared issuers', () => {
+    const ids = HUNT_PROFILES.flatMap((profile) => [
+      profile.instanceId,
+      profile.profileId,
+      profile.walletId,
+      profile.proofId,
+      ...profile.hostiles.map((enemy) => enemy.entityId),
+    ]);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const profile of HUNT_PROFILES) {
+      expect(BigInt(profile.genesisWalletQ)).toBeGreaterThanOrEqual(BigInt(profile.rewardQ));
+      for (const enemy of profile.hostiles)
+        expect(enemy.initialPools.armor).toBe(enemy.armorCondition);
+    }
+  });
+
   it('preserves flat movement for the original map alongside the new climb', () => {
     const from = { q: -1, r: -1 };
     const to = { q: -1, r: 0 };

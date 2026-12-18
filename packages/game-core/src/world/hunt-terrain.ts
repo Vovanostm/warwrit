@@ -83,4 +83,41 @@ export const HUNT_BATTLEFIELD_MAPS_V1 = Object.freeze({
     { q: -2, r: 0, height: 0, terrain: 'mud' },
     { q: 2, r: 0, height: 0, terrain: 'mud' },
   ]),
+  // The track stays level. The archer covers it from the wooded shoulder.
+  tollPost: battlefield(
+    [{ q: 0, r: 1 }],
+    [
+      { q: 0, r: -2, height: 1, terrain: 'plain' },
+      { q: 1, r: -2, height: 2, terrain: 'plain' },
+      { q: 2, r: -2, height: 1, terrain: 'plain' },
+      { q: 1, r: -1, height: 1, terrain: 'plain' },
+    ],
+  ),
+  // One dry approach along the bank, one slower approach through the shallows.
+  riverCamp: battlefield(
+    [{ q: 0, r: 0 }],
+    [
+      { q: -1, r: -2, height: 2, terrain: 'plain' },
+      { q: -1, r: -1, height: 1, terrain: 'plain' },
+      { q: 0, r: -3, height: 2, terrain: 'plain' },
+      { q: 0, r: -2, height: 1, terrain: 'plain' },
+      { q: 1, r: -3, height: 1, terrain: 'plain' },
+      { q: 0, r: 1, height: 0, terrain: 'mud' },
+      { q: 0, r: 2, height: 0, terrain: 'mud' },
+      { q: 1, r: 2, height: 0, terrain: 'mud' },
+    ],
+  ),
+  // A central gap between two stretches of enclosure, exposed on both ends.
+  sheepfold: battlefield(
+    [
+      { q: 0, r: -2 },
+      { q: 0, r: 1 },
+    ],
+    [
+      { q: -1, r: 2, height: 1, terrain: 'plain' },
+      { q: -1, r: 3, height: 2, terrain: 'plain' },
+      { q: 0, r: 3, height: 1, terrain: 'plain' },
+      { q: 0, r: 0, height: 0, terrain: 'mud' },
+    ],
+  ),
 });

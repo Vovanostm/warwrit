@@ -160,12 +160,14 @@ function campaignUnitFieldLocation(
   )
     return 'mill';
   if (
+    id.startsWith('world.raider.toll-post.') ||
     id === 'world.wolf.bereznyak.leader.01' ||
     id === 'world.wolf.bereznyak.02' ||
     id === 'world.wolf.bereznyak.03'
   )
     return 'wood';
   if (
+    id.startsWith('world.raider.river-camp.') ||
     id === 'world.wolf.krivonos.leader.01' ||
     id === 'world.wolf.krivonos.02' ||
     id === 'world.wolf.krivonos.03' ||
@@ -173,6 +175,7 @@ function campaignUnitFieldLocation(
     /^world\.wolf\.tikhaya-gat\.0[2-6]$/.test(id)
   )
     return 'gat';
+  if (id.startsWith('world.wolf.sheepfold.')) return 'fold';
   return undefined;
 }
 
@@ -289,7 +292,8 @@ function presentationUnit(
     visualKind: visualKind(unit, controlledIds),
     ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),
     ...(unit.id === 'world.beast.old-mill.01' && { profileId: 'B053' }),
-    ...(unit.id === 'world.raider.old-mill.front.01' &&
+    ...(unit.id.startsWith('world.raider.') &&
+      unit.id.endsWith('.front.01') &&
       unit.weaponId !== undefined &&
       readyLoadoutArt('W15', unit.weaponId) && { fighterSkin: 'W15' as const }),
     ...(sex === undefined ? {} : { sex }),

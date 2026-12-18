@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Expanded the
+  [campaign from 20 to 25 jobs](docs/wiki/economy-quests/available.md)
+  with three fights and paid freight in both directions. Updated core,
+  protocol, server and web. [Checks and limits](docs/work-packages/M1-QUESTS.md#local-results-for-jobs-2125)
+  cover 173 focused tests, seven PostgreSQL scenarios and Chrome cards.
+  Prices are provisional. Full solo travel and restart remain untested.
+
 - 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added a
   [choice of five campaign techniques](docs/work-packages/COMBAT-SKILLS.md#first-campaign-technique--2026-12-18)
   so development changes combat orders. Updated core, protocol, server,

@@ -897,7 +897,7 @@ function hostileLabel(entityId: string, weaponItemId: string): string {
 
 function hostileIllustration(entityId: string) {
   if (
-    /^world\.wolf\.(?:bereznyak\.(?:leader\.01|02|03)|krivonos\.(?:leader\.01|02|03)|tikhaya-gat\.(?:leader\.01|0[2-6]))$/.test(
+    /^world\.wolf\.(?:bereznyak\.(?:leader\.01|02|03)|krivonos\.(?:leader\.01|02|03)|tikhaya-gat\.(?:leader\.01|0[2-6])|sheepfold\.(?:leader\.01|0[2-4]))$/.test(
       entityId,
     )
   )

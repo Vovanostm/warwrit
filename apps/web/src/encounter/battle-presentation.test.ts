@@ -280,6 +280,27 @@ it.each([
     ],
     'gat',
   ],
+  ['Toll post', ['world.raider.toll-post.front.01', 'world.raider.toll-post.bow.01'], 'wood'],
+  [
+    'River camp',
+    [
+      'world.raider.river-camp.front.01',
+      'world.raider.river-camp.heavy.01',
+      'world.raider.river-camp.bow.01',
+      'world.raider.river-camp.bow.02',
+    ],
+    'gat',
+  ],
+  [
+    'Sheepfold',
+    [
+      'world.wolf.sheepfold.leader.01',
+      'world.wolf.sheepfold.02',
+      'world.wolf.sheepfold.03',
+      'world.wolf.sheepfold.04',
+    ],
+    'fold',
+  ],
   ['Mill beast', ['world.beast.old-mill.01'], 'mill'],
 ] as const)('uses public unit identities for the %s field', (_name, ids, fieldLocation) => {
   const hostileUnits = ids.map((id, index) => ({

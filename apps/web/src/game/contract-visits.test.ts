@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { lookup } from '../i18n/index.js';
-import { issuerBuilding, issuerVenue, visitingIssuer } from './contract-visits.js';
+import {
+  issuerBuilding,
+  issuerVenue,
+  ordinaryStepVenue,
+  visitingIssuer,
+} from './contract-visits.js';
 
 describe('T032 quest meeting points', () => {
   it('sends Savva to the Bereznyak elder and labels his source-backed hunt', () => {
@@ -24,6 +29,85 @@ describe('T032 quest meeting points', () => {
     expect(
       lookup('contract.ci.m1.tracks-over-tracks.01.result.tracks-over-tracks.bandits-fresh-traces'),
     ).toContain('подкованные сапоги');
+  });
+});
+
+it.each([
+  ['toll-post', 'watch', 'Плата за проезд'],
+  ['river-camp', 'inn', 'Лучники у пристани'],
+  ['sheepfold', 'elder', 'Волки у овчарни'],
+] as const)(
+  'opens %s at the issuing building with a tactical briefing',
+  (slug, building, title) => {
+    const instanceId = `ci.m1.${slug}.01`;
+    expect(issuerBuilding(instanceId)).toBe(building);
+    expect(lookup(`contract.${instanceId}.title`)).toBe(title);
+    expect(lookup(`contract.${instanceId}.terms`)).toBeTruthy();
+  },
+);
+
+describe('courier contract meeting points', () => {
+  it('uses the pickup, handover, and return venues for both parcels', () => {
+    const contracts = [
+      {
+        instanceId: 'ci.m1.ferry-nails.01',
+        issuerSite: 'kamenny-brod',
+        pickup: 'market',
+        deliverySite: 'tikhaya-gat',
+        delivery: 'inn',
+      },
+      {
+        instanceId: 'ci.m1.watch-letter.01',
+        issuerSite: 'tikhaya-gat',
+        pickup: 'inn',
+        deliverySite: 'kamenny-brod',
+        delivery: 'watch',
+      },
+    ] as const;
+
+    for (const contract of contracts) {
+      expect(issuerBuilding(contract.instanceId)).toBe(contract.pickup);
+      expect(issuerVenue(contract.instanceId)).toBeDefined();
+      expect(
+        visitingIssuer(
+          { siteId: contract.issuerSite, building: contract.pickup },
+          contract.instanceId,
+          contract.issuerSite,
+        ),
+      ).toBe(true);
+      const step = (stepId: string, siteId: string) => ({
+        stepId,
+        action: stepId === 'collect-parcel' ? ('ASK' as const) : ('DELIVER' as const),
+        location: { siteId, areaId: `${siteId}-area` },
+        doneByYou: false,
+        blocker: null,
+        completes: false,
+      });
+      expect(
+        ordinaryStepVenue(contract.instanceId, step('collect-parcel', contract.issuerSite)),
+      ).toBe(contract.pickup);
+      expect(
+        ordinaryStepVenue(contract.instanceId, step('deliver-parcel', contract.deliverySite)),
+      ).toBe(contract.delivery);
+      expect(
+        ordinaryStepVenue(
+          contract.instanceId,
+          step('return-cargo-after-withdrawal', contract.issuerSite),
+        ),
+      ).toBe(contract.pickup);
+    }
+  });
+
+  it('has a named item and unpaid return guidance for each parcel', () => {
+    for (const [instanceId, cargoId] of [
+      ['ferry-nails', 'ferry-nails.01'],
+      ['watch-letter', 'watch-letter.01'],
+    ]) {
+      const prefix = `contract.ci.m1.${instanceId}.01`;
+      expect(lookup(`${prefix}.cargo.${cargoId}`)).toBeTruthy();
+      expect(lookup(`${prefix}.cargo-return-hint`)).toBeTruthy();
+      expect(lookup(`${prefix}.step.return-cargo-after-withdrawal`)).toBeTruthy();
+    }
   });
 });
 

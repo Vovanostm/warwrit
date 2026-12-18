@@ -274,6 +274,19 @@ it('shows only known live hostile art while the fresh observation matches the vi
   await ui.rerender({});
   expect(ui.element.querySelector('.hostiles')).toBeNull();
 
+  surroundingsState.observedHostiles = [
+    {
+      entityId: 'world.wolf.sheepfold.leader.01',
+      siteId: 'severny-dvor',
+      weaponItemId: 'wolf-fangs',
+      wounded: false,
+    },
+  ];
+  await ui.rerender({
+    world: { ...props.world, party: { ...props.world.party!, location: 'severny-dvor' } },
+  });
+  expect(ui.element.querySelector('[data-art="B001"]')).not.toBeNull();
+
   surroundingsState.observerSiteId = 'kamenny-brod';
   surroundingsState.observedHostiles = [
     {

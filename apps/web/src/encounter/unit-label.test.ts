@@ -24,3 +24,12 @@ it('keeps company names, hides UUID-valued fixture names, and labels others trut
     'Участник без открытого имени',
   );
 });
+
+it.each([
+  ['world.raider.toll-post.front.01', 'Налётчик с топором'],
+  ['world.raider.river-camp.heavy.01', 'Налётчик с двуручником'],
+  ['world.raider.river-camp.bow.02', 'Налётчик-лучник'],
+  ['world.wolf.sheepfold.leader.01', 'Вожак волков'],
+])('names the known threat %s', (id, label) => {
+  expect(encounterUnitLabel({ id, sideId: 'first-hunt-hostiles' }, {})).toBe(label);
+});

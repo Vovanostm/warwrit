@@ -1,3 +1,5 @@
+import { huntProfile } from '../world/hunts.js';
+import { ordinaryContractProfile } from './ordinary.js';
 import type {
   ContractCatalogue,
   ContractDefinition,
@@ -1036,9 +1038,73 @@ const standaloneScenes: ContractScene[] = [
   ),
 ];
 
+const paidHunts = (
+  [
+    ['toll-post', 'HUNT-06', 'city-watch-contact'],
+    ['river-camp', 'HUNT-07', 'local-warning-keeper'],
+    ['sheepfold', 'HUNT-08', 'northern-grain-hauler'],
+  ] as const
+).map(([slug, sceneId, role]) => {
+  const profile = huntProfile(`ci.m1.${slug}.01`)!;
+  const id = profile.profileId;
+  const sources = [
+    source(`${slug}-terminal-result`, id, 'TERMINAL_RESULT'),
+    source(`${slug}-proof-pickup`, id, 'PHYSICAL_PICKUP'),
+    source(`${slug}-presenter-custody`, id, 'PHYSICAL_PICKUP'),
+  ];
+  const ids = sources.map(({ slotId }) => slotId);
+  return {
+    definition: definition(
+      id,
+      'HUNT',
+      role,
+      profile.issuerLocation,
+      ids,
+      'UNIQUE_PHYSICAL_TROPHY',
+      [sceneId],
+    ),
+    instance: binding(profile.instanceId, id),
+    scene: scene(sceneId, id, profile.objectiveLocation, ids, [
+      outcome('SUCCESS', gate('ALL_PRESENT', ids)),
+      outcome('PENDING', gate('ANY_ABSENT', ids)),
+    ]),
+    sources,
+  };
+});
+
+const deliveries = ['ferry-nails', 'watch-letter'].map((slug) => {
+  const profile = ordinaryContractProfile(`ci.m1.${slug}.01`)!;
+  const id = profile.definitionId;
+  const sceneId = `DELIVER-${slug.toUpperCase()}`;
+  const delivery = profile.steps.find(({ stepId }) => stepId === 'deliver-parcel')!;
+  const sources = profile.steps.map((step) =>
+    source(step.cargoReceiptSlotId!, id, step.takesCargoId ? 'PHYSICAL_PICKUP' : 'REPORT'),
+  );
+  const ids = sources.map(({ slotId }) => slotId);
+  return {
+    definition: definition(
+      id,
+      profile.template,
+      profile.issuerRoleId,
+      profile.issuerPlace,
+      ids,
+      'ACCESSIBLE_OBSERVATION_SET',
+      [sceneId],
+    ),
+    instance: binding(profile.instanceId, id),
+    scene: scene(sceneId, id, delivery.place, ids, [
+      outcome('SUCCESS', gate('ALL_PRESENT', [...delivery.requires, ...delivery.produces])),
+      outcome('FAILURE', gate('ALL_PRESENT', [`${slug}-returned`])),
+      outcome('PENDING', gate('ALWAYS')),
+    ]),
+    sources,
+  };
+});
+const paidJobs = [...paidHunts, ...deliveries];
+
 const editionDraft: ContractEdition = {
   editionId: CONTRACT_M1_EDITION,
-  definitions,
+  definitions: [...definitions, ...paidJobs.map((job) => job.definition)],
   initialInstances: [
     binding('ci.m1.mill-worker.01', millWorkerId),
     binding('ci.m1.mill-beast.01', millBeastId),
@@ -1059,9 +1125,10 @@ const editionDraft: ContractEdition = {
     binding('ci.m1.whose-wolves.01', whoseWolvesId),
     binding('ci.m1.tracks-over-tracks.01', tracksOverTracksKosarsId, [tracksOverTracksBanditsId]),
     binding('ci.m1.voice-under-boards.01', voiceUnderBoardsId),
+    ...paidJobs.map((job) => job.instance),
   ],
-  scenes: [...millWorkerScenes, ...standaloneScenes],
-  sourceSlots: slots,
+  scenes: [...millWorkerScenes, ...standaloneScenes, ...paidJobs.map((job) => job.scene)],
+  sourceSlots: [...slots, ...paidJobs.flatMap((job) => job.sources)],
 };
 
 function deepFreeze<T>(value: T): T {

@@ -2,9 +2,8 @@ import { PAINTED_ATLAS_REGION_VERSION } from '../world/continuous-region.js';
 
 /**
  * Ordinary M1 contracts (owner decision 2026-10-02, CONTRACTS_M1_DERIVATIVE "ordinary contract
- * working profile"): investigations and rescues whose facts come only from commands taken by a
- * company standing at the named place. FIRST HUNT keeps its own runtime; the two other hunts
- * are encounter contracts and are not steps here.
+ * working profile"): investigations, rescues and deliveries record facts through commands at the
+ * named place. Hunts use the separate encounter runtime.
  */
 
 export type OrdinaryContractInstanceId =
@@ -21,7 +20,9 @@ export type OrdinaryContractInstanceId =
   | 'ci.m1.dragged-sack.01'
   | 'ci.m1.voice-under-boards.01'
   | 'ci.m1.man-by-road.01'
-  | 'ci.m1.stretcher-and-sword.01';
+  | 'ci.m1.stretcher-and-sword.01'
+  | 'ci.m1.ferry-nails.01'
+  | 'ci.m1.watch-letter.01';
 
 export interface ContractPlace {
   readonly siteId: string;
@@ -145,6 +146,55 @@ function freeze<T>(value: T): T {
     for (const child of Object.values(value)) freeze(child);
   }
   return value;
+}
+
+function courierSteps(
+  slug: string,
+  origin: ContractPlace,
+  destination: ContractPlace,
+): readonly OrdinaryStepDefinition[] {
+  const cargoId = `${slug}.01`;
+  return [
+    {
+      stepId: 'collect-parcel',
+      action: 'ASK',
+      place: origin,
+      requires: [],
+      gates: [],
+      produces: [`${slug}-collected`],
+      takesCargoId: cargoId,
+      cargoReceiptSlotId: `${slug}-collected`,
+      resultTextKey: `${slug}.collected`,
+    },
+    {
+      stepId: 'deliver-parcel',
+      action: 'DELIVER',
+      place: destination,
+      requires: [`${slug}-collected`],
+      gates: [],
+      produces: [`${slug}-delivered`],
+      needsCargoId: cargoId,
+      deliversCargoId: cargoId,
+      cargoReceiptSlotId: `${slug}-delivered`,
+      resultTextKey: `${slug}.delivered`,
+      completes: true,
+    },
+    {
+      stepId: 'return-cargo-after-withdrawal',
+      action: 'DELIVER',
+      place: origin,
+      requires: [],
+      gates: [],
+      produces: [`${slug}-returned`],
+      needsCargoId: cargoId,
+      deliversCargoId: cargoId,
+      cargoReceiptSlotId: `${slug}-returned`,
+      returnsCargoAfterWithdrawal: true,
+      resultTextKey: `${slug}.returned`,
+      payoutPolicy: 'NO_PAYOUT',
+      completes: true,
+    },
+  ];
 }
 
 export const ORDINARY_CONTRACT_PROFILES: readonly OrdinaryContractProfile[] = freeze([
@@ -711,6 +761,31 @@ export const ORDINARY_CONTRACT_PROFILES: readonly OrdinaryContractProfile[] = fr
         completes: true,
       },
     ],
+  },
+  {
+    instanceId: 'ci.m1.ferry-nails.01',
+    definitionId: 'ct.m1.ferry-nails.v1',
+    template: 'INVESTIGATE',
+    issuerRoleId: 'city-granary-clerk',
+    issuerPlace: KAMENNY_BROD,
+    walletId: 'wallet.nil-bezmen.ferry-nails.01',
+    genesisWalletQ: CROWNS(60),
+    rewardQ: CROWNS(30),
+    allowHelper: false,
+    steps: courierSteps('ferry-nails', KAMENNY_BROD, TIKHAYA_GAT),
+  },
+  {
+    instanceId: 'ci.m1.watch-letter.01',
+    definitionId: 'ct.m1.watch-letter.v1',
+    template: 'INVESTIGATE',
+    issuerRoleId: 'local-warning-keeper',
+    issuerPlace: TIKHAYA_GAT,
+    walletId: 'wallet.frol-zvonar.watch-letter.01',
+    genesisWalletQ: CROWNS(70),
+    rewardQ: CROWNS(35),
+    deadlineTicks: '1000',
+    allowHelper: false,
+    steps: courierSteps('watch-letter', TIKHAYA_GAT, KAMENNY_BROD),
   },
   {
     instanceId: 'ci.m1.two-receipts.01',

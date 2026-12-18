@@ -957,3 +957,30 @@ it('shows a physical unpaid return action for a withdrawn rescue holder', () => 
   );
   expect(completed).toContain('выполнен без выплаты');
 });
+
+it('keeps the unpaid return in the journal and hands it back only at the sender’s inn', () => {
+  const letter: OrdinaryContractDto = {
+    ...herbs,
+    instanceId: 'ci.m1.watch-letter.01',
+    issuerRoleId: 'local-warning-keeper',
+    issuerLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+    rewardQ: '35000000',
+    yourRole: 'NONE',
+    state: 'OFFERED',
+    canWithdraw: false,
+    yourCargo: ['watch-letter.01'],
+    steps: [],
+  };
+  const away = render(letter, null, 'kamenny-brod');
+  expect(away).toContain('запечатанное письмо');
+  expect(away).toContain('верните письмо Фролу');
+  expect(away).not.toContain('35 кр.');
+  expect(away).not.toContain('Поговорить');
+  const back = { ...letter, canReturnCargo: true };
+  const siteId = 'tikhaya-gat';
+  expect(render(back, null, siteId)).toContain('Вернуться · Трактир');
+  expect(render(back, null, siteId)).not.toContain('Вернуть письмо Фролу без оплаты');
+  expect(render(back, { siteId, building: 'inn' }, siteId)).toContain(
+    'Вернуть письмо Фролу без оплаты',
+  );
+});

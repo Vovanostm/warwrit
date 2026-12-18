@@ -23,6 +23,69 @@ export const contractsRu = {
   'area.severny-dvor-yard': 'двор',
   'area.staraya-melnitsa-yard': 'двор мельницы',
 
+  'contract.ci.m1.toll-post.01.title': 'Плата за проезд',
+  'contract.ci.m1.toll-post.01.brief':
+    'С воза сена в Березняке берут по кроне. Вчера возчик попросил у меня расписку. А я туда стражу не посылал. Снимите этот пост.',
+  'contract.ci.m1.toll-post.01.terms':
+    'Их двое. На дороге стоит налётчик с топором. Со склона его прикрывает лучник.',
+
+  'contract.ci.m1.river-camp.01.title': 'Лучники у пристани',
+  'contract.ci.m1.river-camp.01.brief':
+    'Паромщик вчера причалил с двумя стрелами в борту. Одну выдернул, а вторая так и торчит. Очистите пристань, пока кого-нибудь не убили.',
+  'contract.ci.m1.river-camp.01.terms':
+    'Двоих лучников прикрывают топорник и боец с двуручным мечом. По сухому берегу идти быстрее. На отмели ноги вязнут в иле.',
+
+  'contract.ci.m1.sheepfold.01.title': 'Волки у овчарни',
+  'contract.ci.m1.sheepfold.01.brief':
+    'За ночь двух овец утащили. Одну нашли у плетня, от другой только колокольчик остался. Подкараульте стаю у овчарни.',
+  'contract.ci.m1.sheepfold.01.terms':
+    'Волков четверо. Выходят только ночью. Держите проход в ограде и следите, чтобы стая не обошла вас с боков.',
+
+  'contract.ci.m1.ferry-nails.01.title': 'Гвозди для парома',
+  'contract.ci.m1.ferry-nails.01.issuer': 'Нил Безмен, городской кладовщик',
+  'contract.ci.m1.ferry-nails.01.brief':
+    'На пароме доски ходят под ногами. Я отложил для Фрола гвозди. Вам по пути в Тихую Гать?',
+  'contract.ci.m1.ferry-nails.01.terms':
+    'Заберите гвозди у Нила и отдайте Фролу в трактире Тихой Гати. Срока нет. Если передумаете, верните гвозди Нилу без оплаты.',
+  'contract.ci.m1.ferry-nails.01.step.collect-parcel': 'Забрать пакет гвоздей у Нила',
+  'contract.ci.m1.ferry-nails.01.action.collect-parcel': 'Забрать пакет →',
+  'contract.ci.m1.ferry-nails.01.step.deliver-parcel': 'Передать пакет Фролу в Тихой Гати',
+  'contract.ci.m1.ferry-nails.01.action.deliver-parcel': 'Передать пакет Фролу →',
+  'contract.ci.m1.ferry-nails.01.step.return-cargo-after-withdrawal':
+    'Вернуть пакет Нилу без оплаты',
+  'contract.ci.m1.ferry-nails.01.cargo.ferry-nails.01': 'пакет гвоздей',
+  'contract.ci.m1.ferry-nails.01.cargo-return-hint':
+    'После отказа верните пакет Нилу на базар Каменного Брода. За возврат не платят.',
+  'contract.ci.m1.ferry-nails.01.result.ferry-nails.collected': 'Нил отдаёт пакет гвоздей.',
+  'contract.ci.m1.ferry-nails.01.result.ferry-nails.delivered':
+    'Фрол принимает пакет для починки парома.',
+  'contract.ci.m1.ferry-nails.01.result.ferry-nails.returned':
+    'Нил забрал пакет. Поручение закрыто без выплаты.',
+  'contract.ci.m1.ferry-nails.01.done': 'Фрол получил пакет гвоздей для парома.',
+
+  'contract.ci.m1.watch-letter.01.title': 'Письмо из Тихой Гати',
+  'contract.ci.m1.watch-letter.01.issuer': 'Фрол Звонарь, смотритель Тихой Гати',
+  'contract.ci.m1.watch-letter.01.brief':
+    'Гордей просил прислать список возчиков, что переправились за неделю. Я письмо запечатал. Завезёте в караульню?',
+  'contract.ci.m1.watch-letter.01.terms':
+    'Заберите письмо у Фрола и отдайте Гордею в караульне Каменного Брода. Если откажетесь или опоздаете, верните письмо Фролу без оплаты.',
+  'contract.ci.m1.watch-letter.01.step.collect-parcel': 'Забрать письмо у Фрола',
+  'contract.ci.m1.watch-letter.01.action.collect-parcel': 'Забрать письмо →',
+  'contract.ci.m1.watch-letter.01.step.deliver-parcel': 'Передать письмо Гордею в Каменном Броде',
+  'contract.ci.m1.watch-letter.01.action.deliver-parcel': 'Передать письмо Гордею →',
+  'contract.ci.m1.watch-letter.01.step.return-cargo-after-withdrawal':
+    'Вернуть письмо Фролу без оплаты',
+  'contract.ci.m1.watch-letter.01.cargo.watch-letter.01': 'запечатанное письмо',
+  'contract.ci.m1.watch-letter.01.cargo-return-hint':
+    'После отказа или истечения срока верните письмо Фролу в трактир Тихой Гати. За возврат не платят.',
+  'contract.ci.m1.watch-letter.01.result.watch-letter.collected':
+    'Фрол отдаёт запечатанное письмо для Гордея.',
+  'contract.ci.m1.watch-letter.01.result.watch-letter.delivered':
+    'Гордей принимает запечатанное письмо.',
+  'contract.ci.m1.watch-letter.01.result.watch-letter.returned':
+    'Фрол забрал письмо. Поручение закрыто без выплаты.',
+  'contract.ci.m1.watch-letter.01.done': 'Гордей получил письмо из Тихой Гати.',
+
   'contract.ci.m1.road-tracks.01.title': 'Следы на дороге',
   'contract.ci.m1.road-tracks.01.issuer': 'Евсей Пыжов, писарь',
   'contract.ci.m1.road-tracks.01.brief':
@@ -308,6 +371,7 @@ export const contractsRu = {
   'contract.ci.m1.dragged-sack.01.step.return-short-sack': 'Вернуть мешок Ерёме',
   'contract.ci.m1.dragged-sack.01.step.return-cargo-after-withdrawal':
     'Вернуть мешок заказчику без выплаты',
+  'contract.ci.m1.dragged-sack.01.cargo-return-hint': 'Отнесите мешок заказчику в Северный Двор.',
   'contract.ci.m1.dragged-sack.01.done': 'Ерёма снова повёз муку в город.',
   'contract.ci.m1.dragged-sack.01.result.dragged-sack.flour-trail':
     'Из угла мешка сыпалась мука: белая полоса тянется от города и обрывается на развилке у ив. Колесо прыгает на корнях; на земле осталось белое пятно. От него к ивам мешок волокли по траве. Рядом две пары детских следов.',
@@ -390,6 +454,7 @@ export const contractsRu = {
   'npc.woodland-village-caller.bereznyak.01': 'Тихон Бортник, староста Березняка',
   'npc.woodland-village-caller.savva-krivonos.01': 'Савва Кривонос, сосед Тихона Бортника',
   'npc.local-warning-keeper.tikhaya-gat.01': 'Фрол Звонарь, смотритель Тихой Гати',
+  'npc.northern-grain-hauler.severny-dvor.01': 'Ерёма, возчик Северного Двора',
 
   'person.cellar-captive.01': 'Демьян Перевозчик',
   'person.sidor': 'Сидор',

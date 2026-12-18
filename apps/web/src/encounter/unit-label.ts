@@ -1,9 +1,9 @@
 import type { EncounterPublicUnitDto } from '@warwrit/protocol';
 
 const HOSTILE_LABELS: Readonly<Record<string, string>> = {
-  'world.raider.old-mill.front.01': 'Налётчик с топором',
-  'world.raider.old-mill.bow.01': 'Налётчик-лучник',
-  'world.raider.old-mill.heavy.01': 'Налётчик с двуручником',
+  front: 'Налётчик с топором',
+  bow: 'Налётчик-лучник',
+  heavy: 'Налётчик с двуручником',
 };
 
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -17,8 +17,11 @@ export function encounterUnitLabel(
   if (suppliedName)
     return uuidPattern.test(suppliedName) ? ownedFighterLabel(unit.id, ourNames) : suppliedName;
 
+  const role = /^world\.raider\.(?:old-mill|toll-post|river-camp)\.(front|bow|heavy)\.\d+$/.exec(
+    unit.id,
+  )?.[1];
   return (
-    HOSTILE_LABELS[unit.id] ??
+    (role && HOSTILE_LABELS[role]) ??
     (unit.id.startsWith('world.wolf.')
       ? unit.id.includes('.leader.')
         ? 'Вожак волков'

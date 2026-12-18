@@ -683,7 +683,9 @@ async function playFirstHuntToVictory(
           ? { type: 'move', to: proposed.to }
           : proposed.type === 'attack'
             ? { type: 'attack', targetId: proposed.targetId }
-            : { type: proposed.type };
+            : proposed.type === 'use-skill'
+              ? { type: proposed.type, skillId: proposed.skillId, targetId: proposed.targetId }
+              : { type: proposed.type };
     const response = await app.inject({
       method: 'POST',
       url: '/encounters/commands',
@@ -4755,9 +4757,18 @@ it.skipIf(connectionString === undefined).each([
   },
   { huntName: 'Wolf Trail', huntInstanceId: 'ci.m1.wolf-trail.01', qaOffsetMs: 2160000 },
   { huntName: 'Savva', huntInstanceId: 'ci.m1.not-one-pack.01', qaOffsetMs: 0 },
+  { huntName: 'Toll Post', huntInstanceId: 'ci.m1.toll-post.01', qaOffsetMs: 0 },
+  {
+    huntName: 'River Camp',
+    huntInstanceId: 'ci.m1.river-camp.01',
+    qaOffsetMs: 0,
+    aimed: true,
+    fixtureWorld: 'world.test.river-camp-4',
+  },
+  { huntName: 'Sheepfold', huntInstanceId: 'ci.m1.sheepfold.01', qaOffsetMs: 650000 },
 ])(
   'records admitted hunts and round-trips the V6 profile map through real JOIN and terminal proof for $huntName (QA offset $qaOffsetMs)',
-  async ({ huntInstanceId, qaOffsetMs, aimed = false }) => {
+  async ({ huntInstanceId, qaOffsetMs, aimed = false, fixtureWorld }) => {
     const database = databases[0]!;
     const huntProfile = combat.HUNT_PROFILES.find(
       (profile) => profile.instanceId === huntInstanceId,
@@ -4770,7 +4781,7 @@ it.skipIf(connectionString === undefined).each([
     const { owner, helper, worldId, app } = await seedFirstHuntJoinScenario(
       database,
       false,
-      'world.test.wolf-bridge-v5-terminal',
+      fixtureWorld ?? 'world.test.wolf-bridge-v5-terminal',
       true,
       false,
       undefined,
@@ -4781,6 +4792,26 @@ it.skipIf(connectionString === undefined).each([
     );
     const restoreClock = freezeCampaignClock();
     try {
+      if (huntProfile.nightOnly) {
+        const daylight = await app.inject({
+          method: 'GET',
+          url: `/contracts/first-hunt?instanceId=${huntInstanceId}`,
+          headers: owner.headers,
+        });
+        const refused = await app.inject({
+          method: 'POST',
+          url: '/contracts/commands',
+          headers: owner.headers,
+          payload: {
+            schemaVersion: 1,
+            commandId: randomUUID(),
+            expectedPublicRevision: daylight.json().publicRevision,
+            type: 'JOIN',
+            payload: { instanceId: huntInstanceId },
+          },
+        });
+        expect(refused.json()).toMatchObject({ ok: false, code: 'NOT_AVAILABLE' });
+      }
       await database
         .updateTable('world_campaign_clocks')
         .set({ qa_offset_ms: String(qaOffsetMs) })
@@ -4886,7 +4917,10 @@ it.skipIf(connectionString === undefined).each([
         expect(guide.statusCode, guide.body).toBe(200);
         expect(guide.json()).toEqual({
           companyId: actor.companyId,
-          entries: [{ speciesId: 'wolf', encounterCount: 1 }],
+          entries:
+            huntProfile.proofDefinitionId === 'wolf-pelt-trophy'
+              ? [{ speciesId: 'wolf', encounterCount: 1 }]
+              : [],
         });
       }
       for (const actor of [owner, helper]) {
@@ -5212,7 +5246,10 @@ it.skipIf(connectionString === undefined).each([
         expect(guide.statusCode, guide.body).toBe(200);
         expect(guide.json()).toEqual({
           companyId: actor.companyId,
-          entries: [{ speciesId: 'wolf', encounterCount: 1 }],
+          entries:
+            huntProfile.proofDefinitionId === 'wolf-pelt-trophy'
+              ? [{ speciesId: 'wolf', encounterCount: 1 }]
+              : [],
         });
       }
 
@@ -5245,6 +5282,57 @@ it.skipIf(connectionString === undefined).each([
         reportedSkills.push(...visible.flatMap(({ skills }) => skills as unknown[]));
       }
       expect(reportedSkills).toContainEqual(expect.objectContaining({ skillId: 'archery' }));
+      if (huntInstanceId === 'ci.m1.river-camp.01' || huntInstanceId === 'ci.m1.sheepfold.01') {
+        const read = async () =>
+          (
+            await app.inject({
+              method: 'GET',
+              url: `/contracts/first-hunt?instanceId=${huntInstanceId}`,
+              headers: owner.headers,
+            })
+          ).json();
+        const proof = await read();
+        expect(proof.contract.knownState).toBe('PROOF_AVAILABLE');
+        const pickup = await app.inject({
+          method: 'POST',
+          url: '/contracts/commands',
+          headers: owner.headers,
+          payload: {
+            schemaVersion: 1,
+            commandId: randomUUID(),
+            expectedPublicRevision: proof.publicRevision,
+            type: 'PICKUP',
+            payload: {
+              instanceId: huntInstanceId,
+              toContainerId: proof.contract.pickupTargets[0].containerId,
+            },
+          },
+        });
+        expect(pickup.statusCode, pickup.body).toBe(200);
+        const held = await read();
+        expect(held.contract.yourProof.itemId).toBe(huntProfile.proofId);
+        const request = {
+          schemaVersion: 1,
+          commandId: randomUUID(),
+          expectedPublicRevision: held.publicRevision,
+          type: 'PRESENT',
+          payload: { instanceId: huntInstanceId },
+        };
+        const present = () =>
+          app.inject({
+            method: 'POST',
+            url: '/contracts/commands',
+            headers: owner.headers,
+            payload: request,
+          });
+        const paid = await present();
+        expect(paid.statusCode, paid.body).toBe(200);
+        expect((await present()).json()).toEqual(paid.json());
+        expect((await read()).contract).toMatchObject({
+          knownState: 'SETTLED',
+          rewardReceived: true,
+        });
+      }
     } finally {
       restoreClock();
       await cleanupFirstHuntJoinScenario(database, worldId, [owner, helper]);
