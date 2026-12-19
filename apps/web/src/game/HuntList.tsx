@@ -73,6 +73,7 @@ export function HuntList(
             <div className="hunt-journey" key={contract.instanceId}>
               <FirstHunt
                 visit={props.visit}
+                {...(props.objectiveTravel && { objectiveTravel: props.objectiveTravel })}
                 canVisit={props.canVisit}
                 onJournal={props.onJournal}
                 onVisitIssuer={props.onVisitIssuer}

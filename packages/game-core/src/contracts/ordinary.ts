@@ -473,7 +473,7 @@ export const ORDINARY_CONTRACT_PROFILES: readonly OrdinaryContractProfile[] = fr
   },
   {
     instanceId: 'ci.m1.empty-watch-record.01',
-    definitionId: 'ct.m1.empty-watch-record.v1',
+    definitionId: 'ct.m1.empty-watch-record.v2',
     template: 'INVESTIGATE',
     issuerRoleId: 'city-notice-clerk',
     issuerPlace: KAMENNY_BROD,
@@ -494,7 +494,7 @@ export const ORDINARY_CONTRACT_PROFILES: readonly OrdinaryContractProfile[] = fr
         stepId: 'ask-bridge-watchman',
         action: 'ASK',
         place: KAMENNY_BROD,
-        requires: ['empty-watch-log'],
+        requires: [],
         gates: [],
         produces: ['empty-watch-bridge-witness'],
         resultTextKey: 'empty-watch-record.bridge-witness',
@@ -521,7 +521,7 @@ export const ORDINARY_CONTRACT_PROFILES: readonly OrdinaryContractProfile[] = fr
         stepId: 'ask-prokop',
         action: 'ASK',
         place: KAMENNY_BROD,
-        requires: ['empty-watch-city-marked-sack'],
+        requires: ['empty-watch-log', 'empty-watch-bridge-witness'],
         gates: [],
         produces: ['empty-watch-prokop-confession'],
         resultTextKey: 'empty-watch-record.prokop-confession',
@@ -1255,8 +1255,23 @@ const tracksOverTracksBanditsProfile: OrdinaryContractProfile = freeze({
   ],
 });
 
+const watch = ORDINARY_CONTRACT_PROFILES.find(
+  (profile) => profile.instanceId === 'ci.m1.empty-watch-record.01',
+)!;
+const originalWatch = freeze({
+  ...watch,
+  definitionId: 'ct.m1.empty-watch-record.v1',
+  steps: watch.steps.map((step) => {
+    if (step.stepId === 'ask-bridge-watchman') return { ...step, requires: ['empty-watch-log'] };
+    if (step.stepId === 'ask-prokop')
+      return { ...step, requires: ['empty-watch-city-marked-sack'] };
+    return step;
+  }),
+});
+
 export const ORDINARY_CONTRACT_PROFILE_VERSIONS: readonly OrdinaryContractProfile[] = freeze([
   ...ORDINARY_CONTRACT_PROFILES,
+  originalWatch,
   freeze({
     ...ORDINARY_CONTRACT_PROFILES.find(
       (profile) => profile.instanceId === 'ci.m1.voice-under-boards.01',

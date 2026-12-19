@@ -96,6 +96,36 @@ it('shows dates only for stale observed markers and preserves map controls and s
   expect(markup).toContain('data-visible="true"');
 });
 
+it('keeps the town as the only target under a co-located ford note', () => {
+  const town = cartography.sites[0]!;
+  const note = {
+    ...cartography.sites[1]!,
+    siteId: 'ford',
+    name: 'Старый брод у ив',
+    questMarker: true,
+  };
+  const markup = renderToStaticMarkup(
+    <PaintedMapCanvas
+      companyId="company-1"
+      questTargets={[]}
+      cartography={{ ...cartography, sites: [note, town] }}
+      sites={[
+        { siteId: town.siteId, name: town.name, kind: 'VILLAGE', q: 0, r: 0, danger: 'SAFE' },
+      ]}
+      current={null}
+      clock={{ serverMs: 0, receivedAt: 0 }}
+      night={false}
+      onRefreshCartography={() => undefined}
+      onMove={() => undefined}
+      onSelectSite={() => undefined}
+    />,
+  );
+  expect(markup).toContain('data-site-id="old-place"');
+  expect(markup).not.toContain('data-site-id="ford"');
+  expect(markup).toContain('Видели в день 4 · такт 230 · Старый брод у ив');
+  expect(markup.match(/class="site-hit"/gu)).toHaveLength(1);
+});
+
 it('renders a previously fetched campaign date without a tag', () => {
   const previous = {
     ...cartography,

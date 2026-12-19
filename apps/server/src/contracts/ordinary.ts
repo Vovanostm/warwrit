@@ -265,31 +265,39 @@ async function ensureOrdinaryGenesis(
       if (!scenarioProfile) throw new TypeError('Track-investigation scenario profile is missing');
       profile = scenarioProfile;
     }
-    if (offeredProfile.instanceId === VOICE_UNDER_BOARDS) {
+    if (
+      offeredProfile.instanceId === VOICE_UNDER_BOARDS ||
+      offeredProfile.instanceId === 'ci.m1.empty-watch-record.01'
+    ) {
       const existing = await transaction
         .selectFrom('ordinary_contracts')
         .select(['profile_id', 'state'])
         .where('world_id', '=', worldId)
         .where('instance_id', '=', offeredProfile.instanceId)
         .executeTakeFirst();
-      if (existing?.profile_id === 'ct.m1.voice-under-boards.v1') {
+      if (existing && existing.profile_id !== offeredProfile.definitionId) {
         const previousProfile = ordinaryContractProfileVersion(
           offeredProfile.instanceId,
           existing.profile_id,
         );
-        if (!previousProfile) throw new TypeError('Legacy mill rescue profile is missing');
+        if (!previousProfile) throw new TypeError('Legacy ordinary contract profile is missing');
         const previousState = readOrdinaryContractState(
           previousProfile,
           existing.state,
           existing.profile_id,
         );
-        if (previousState.ownerCompanyId === null && previousState.outcome === null)
+        if (
+          previousState.ownerCompanyId === null &&
+          previousState.outcome === null &&
+          (offeredProfile.instanceId === VOICE_UNDER_BOARDS || previousState.revision === '0')
+        )
           await transaction
             .updateTable('ordinary_contracts')
             .set({ profile_id: offeredProfile.definitionId })
             .where('world_id', '=', worldId)
             .where('instance_id', '=', offeredProfile.instanceId)
             .where('profile_id', '=', existing.profile_id)
+            .where('revision', '=', previousState.revision)
             .execute();
         continue;
       }
@@ -466,6 +474,15 @@ export function contractView(
         ),
     ),
   ];
+  if (profile.instanceId === 'ci.m1.empty-watch-record.01' && companyId) {
+    // The witness can now come first. Preserve the company's discovery order on reload.
+    const facts = state.facts.filter((fact) => fact.companyId === companyId);
+    const order = (step: (typeof visibleSteps)[number]) => {
+      const index = facts.findIndex((fact) => step.produces.includes(fact.slotId));
+      return index < 0 ? facts.length : index;
+    };
+    visibleSteps.sort((a, b) => order(a) - order(b));
+  }
   const foulWellPublicConsequences =
     profile.instanceId === 'ci.m1.foul-well.01' &&
     terminalFact?.slotId === 'foul-well-truth-reported'
@@ -609,6 +626,12 @@ export function contractView(
       standingAt.areaId === terms.issuerPlace.areaId,
     steps: visibleSteps
       .filter((step) => !step.returnsCargoAfterWithdrawal)
+      .filter(
+        (step) =>
+          profile.instanceId !== 'ci.m1.empty-watch-record.01' ||
+          (companyId !== undefined &&
+            step.requires.every((slot) => companyHoldsSlot(state, companyId, slot))),
+      )
       .map((step) => {
         const doneByYou =
           companyId !== undefined &&
@@ -987,19 +1010,6 @@ async function executeOrdinaryCommand(
       response,
       event: { type: 'MillDescentKitConsumed', itemId: kit.itemId, personId: 'person.ostap' },
     });
-  }
-
-  if (
-    profile.instanceId === 'ci.m1.empty-watch-record.01' &&
-    request.type === 'STEP' &&
-    request.stepId === 'throw-sack-in-river'
-  ) {
-    await grantEmptyWatchOldFordMarker(
-      transaction,
-      worldId,
-      companyId,
-      new Date(Number(clock.nowMs)),
-    );
   }
 
   let walletQ = BigInt(row.wallet_q);

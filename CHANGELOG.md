@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Charted the bridge road,
+  added a peaceful return from the wolf hunt and opened two leads in the
+  rye case. Updated core, server, web, map labels and quest wiki. Fixed an
+  early ford disclosure. [Playthroughs and limits](docs/work-packages/M1-QUESTS.md#the-bridge-road-and-the-watch--2026-12-19)
+  cover both rye endings, 95 focused tests and six PostgreSQL cases.
+  Natural-time pacing and the fight remain untested in this pass.
+
 - 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Linked the
   [campaign depth plan](docs/work-packages/CAMPAIGN-DEPTH.md) from the roadmap
   and beta checklist. It orders the second departure, road and combat trials,

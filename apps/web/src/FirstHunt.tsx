@@ -332,6 +332,7 @@ export function FirstHunt(
   const actionsDisabled = view.status !== 'ready' || view.pending || hasUnresolvedAttempt;
   const pickupTargets = contract?.pickupTargets ?? [];
   const whoseWolves = contract?.whoseWolves;
+  const canReturnToKondrat = contract && wolfDecisionOpen(contract) && !props.companyRunEnded;
   const nextWolvesFinding = whoseWolves
     ? !whoseWolves.findings.includes('bones-and-fish-guts')
       ? 'bones-and-fish-guts'
@@ -545,9 +546,6 @@ export function FirstHunt(
                   Ефим признался: «Да, кормлю. Пока волки тут, люди Обуха к нам ночью не ходят».
                 </p>
               )}
-              {whoseWolves.findings.includes('efim-feeds-the-pack') && !whoseWolves.outcome && (
-                <p>Стаю можно убить или вернуться к Кондрату и рассказать о сделке Ефима.</p>
-              )}
               {whoseWolves.outcome === 'PACK_KILLED' && (
                 <p>
                   Стая мертва.
@@ -632,16 +630,6 @@ export function FirstHunt(
                 Вступить добровольным помощником
               </button>
             )}
-            {availableActions.includes('LEAVE') && (
-              <button
-                className="quiet-action"
-                type="button"
-                disabled={actionsDisabled}
-                onClick={() => void submit('LEAVE')}
-              >
-                {contract?.yourRole === 'OWNER' ? 'Снять поручение' : 'Отказаться от помощи'}
-              </button>
-            )}
             {!atField &&
               (availableActions.includes('JOIN') || availableActions.includes('PICKUP')) && (
                 <button type="button" className="quiet-action" onClick={props.onJournal}>
@@ -662,6 +650,49 @@ export function FirstHunt(
                     : 'Вступить в бой'}
               </button>
             )}
+            {contract.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
+              ordinaryOwnerCanWithdraw &&
+              !props.companyRunEnded &&
+              !contract.yourJoinIntent &&
+              !canReturnToKondrat &&
+              props.location === contract.terms.issuerLocation.siteId &&
+              props.objectiveTravel?.sites.has(contract.terms.objectiveLocation.siteId) && (
+                <button
+                  className="primary-action button-action"
+                  type="button"
+                  disabled={actionsDisabled}
+                  onClick={() =>
+                    props.objectiveTravel?.start(contract.terms.objectiveLocation.siteId)
+                  }
+                >
+                  В Тихую Гать →
+                </button>
+              )}
+            {canReturnToKondrat &&
+              !atIssuer &&
+              (props.location === contract.terms.issuerLocation.siteId ? (
+                <button
+                  className="primary-action button-action"
+                  type="button"
+                  disabled={actionsDisabled || !props.canVisit}
+                  onClick={() => props.onVisitIssuer(contract.terms.issuerLocation.siteId, 'elder')}
+                >
+                  К Кондрату в дом старейшины →
+                </button>
+              ) : (
+                props.objectiveTravel?.sites.has(contract.terms.issuerLocation.siteId) && (
+                  <button
+                    className="primary-action button-action"
+                    type="button"
+                    disabled={actionsDisabled}
+                    onClick={() =>
+                      props.objectiveTravel?.start(contract.terms.issuerLocation.siteId)
+                    }
+                  >
+                    Вернуться к Кондрату →
+                  </button>
+                )
+              ))}
             {atField && availableActions.includes('OBSERVE') && nextWolvesFinding && (
               <button
                 className="primary-action button-action"
@@ -743,6 +774,16 @@ export function FirstHunt(
                 onClick={() => void submit('PRESENT')}
               >
                 Предъявить {trophy}
+              </button>
+            )}
+            {availableActions.includes('LEAVE') && (
+              <button
+                className="quiet-action"
+                type="button"
+                disabled={actionsDisabled}
+                onClick={() => void submit('LEAVE')}
+              >
+                {contract?.yourRole === 'OWNER' ? 'Снять поручение' : 'Отказаться от помощи'}
               </button>
             )}
             <button className="quiet-action" type="button" onClick={() => void refresh()}>
@@ -924,6 +965,19 @@ function outsiderHuntNotice(
   return undefined;
 }
 
+function wolfDecisionOpen(contract: NonNullable<FirstHuntReadResponseDto['contract']>) {
+  return (
+    contract.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
+    contract.knownState === 'ACTIVE' &&
+    contract.yourRole === 'OWNER' &&
+    contract.encounterId === null &&
+    !contract.yourJoinIntent &&
+    !contract.whoseWolves?.outcome &&
+    contract.whoseWolves?.findings.includes('bones-and-fish-guts') &&
+    contract.whoseWolves.findings.includes('efim-feeds-the-pack')
+  );
+}
+
 function activeHuntGuidance(
   contract: NonNullable<FirstHuntReadResponseDto['contract']>,
   currentSiteId: string | null,
@@ -937,6 +991,18 @@ function activeHuntGuidance(
   if (contract.yourJoinIntent)
     return 'Отряд готов к бою. Бой начнётся, когда выполнены условия допуска.';
   const objective = contract.terms.objectiveLocation.siteId;
+  if (wolfDecisionOpen(contract))
+    return currentSiteId === issuer
+      ? 'Кондрат ждёт в доме старейшины. Если расскажете про Ефима, стая останется у Гати. Платы не будет.'
+      : `За шкуры Кондрат даст ${rewardLabel(contract.terms.rewardQ)}. Можно оставить стаю и рассказать ему про Ефима в Северном Дворе. Тогда он не заплатит.`;
+  if (
+    contract.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
+    contract.yourRole === 'OWNER' &&
+    !contract.encounterId
+  )
+    return currentSiteId === objective
+      ? 'Можно напасть сразу или сперва осмотреться у мостков.'
+      : 'Ступайте к мосткам в Тихой Гати. Там держится стая.';
   if (nightHunt(contract.instanceId) && currentSiteId === objective)
     return 'Вы на месте. Вступить в бой можно только ночью.';
   return currentSiteId === objective

@@ -20,6 +20,7 @@ import type {
 } from '@warwrit/protocol';
 import type { Transaction } from 'kysely';
 import type { DatabaseSchema } from '../db/database.js';
+import { PAINTED_GAME_WORLD_ID } from '../world/map-context.js';
 import type { WorldClockReading } from '../world/clock.js';
 import type { WorldLabFixture } from './model.js';
 import {
@@ -50,14 +51,18 @@ function distanceToSegment(p: PointFp, a: PointFp, b: PointFp): number {
   return Math.hypot(p.xFp - a.xFp - t * dx, p.zFp - a.zFp - t * dz);
 }
 
-function homeChart(): CartographyMapManifest {
+function homeChart(bridgeRoad = false): CartographyMapManifest {
   const coverageSnapshot = new Uint8Array(Math.ceil((sightField.columns * sightField.rows) / 8));
   // Authored road strips, not a pathfinder query into unexplored geography.
   const roads = PAINTED_ATLAS_REGION.overlayShapes.filter((shape) =>
-    /^center-(?:trunk-north|north-villages)-/u.test(shape.shapeId),
+    bridgeRoad
+      ? /^center-(?:brod-bridge-0|trunk-south-0|trunk-south-junction-\d+)$/u.test(shape.shapeId)
+      : /^center-(?:trunk-north|north-villages)-/u.test(shape.shapeId),
   );
   const homes = PAINTED_ATLAS_SITES.filter((site) =>
-    ['bereznyak', 'kamenny-brod'].includes(site.siteId),
+    bridgeRoad
+      ? site.siteId === 'tikhaya-gat'
+      : ['bereznyak', 'kamenny-brod'].includes(site.siteId),
   );
   for (let index = 0; index < sightField.columns * sightField.rows; index++) {
     const point = {
@@ -68,7 +73,9 @@ function homeChart(): CartographyMapManifest {
     };
     const known =
       homes.some(
-        (site) => Math.hypot(point.xFp - site.anchorFp.xFp, point.zFp - site.anchorFp.zFp) <= 280,
+        (site) =>
+          Math.hypot(point.xFp - site.anchorFp.xFp, point.zFp - site.anchorFp.zFp) <=
+          (bridgeRoad ? 96 : 280),
       ) ||
       roads.some((road) =>
         road.stations
@@ -78,7 +85,7 @@ function homeChart(): CartographyMapManifest {
     if (known) coverageSnapshot[index >>> 3]! |= 1 << (index & 7);
   }
   return {
-    mapId: 'lab.porechye.home-chart',
+    mapId: bridgeRoad ? 'porechye.home-bridge-road' : 'lab.porechye.home-chart',
     edition: '1',
     regionId: cartographyIdentity('', '').regionId,
     gridEdition: cartographyIdentity('', '').gridEdition,
@@ -88,12 +95,15 @@ function homeChart(): CartographyMapManifest {
     originZQ: String(sightField.origin.zFp * 65_536),
     cellSizeFp: String(sightField.cellSizeFp),
     coverageSnapshot,
-    siteSnapshot: PAINTED_ATLAS_SITES.filter((site) =>
-      ['bereznyak', 'severny-dvor', 'kamenny-brod', 'tikhaya-gat'].includes(site.siteId),
-    ).map(knownSiteSnapshot),
+    siteSnapshot: bridgeRoad
+      ? []
+      : PAINTED_ATLAS_SITES.filter((site) =>
+          ['bereznyak', 'severny-dvor', 'kamenny-brod', 'tikhaya-gat'].includes(site.siteId),
+        ).map(knownSiteSnapshot),
   };
 }
 const HOME_CHART = homeChart();
+const BRIDGE_ROAD = homeChart(true);
 
 async function ensureWorldLabCartography(
   transaction: Transaction<DatabaseSchema>,
@@ -103,14 +113,17 @@ async function ensureWorldLabCartography(
 ) {
   await ensureCompanyCartography(transaction, cartographyIdentity(worldId, fixture.companyId));
   const grants = await readCompanyMapGrants(transaction, worldId, fixture.companyId);
-  if (!grants.some((grant) => grant.sourceRef === 'lab.home-region')) {
-    await registerCartographyMap(transaction, HOME_CHART);
+  const charts = worldId === PAINTED_GAME_WORLD_ID ? [HOME_CHART, BRIDGE_ROAD] : [HOME_CHART];
+  for (const chart of charts) {
+    const sourceRef = chart === HOME_CHART ? 'lab.home-region' : chart.mapId;
+    if (grants.some((grant) => grant.sourceRef === sourceRef)) continue;
+    await registerCartographyMap(transaction, chart);
     await grantCompanyMap(transaction, {
       worldId,
       companyId: fixture.companyId,
-      sourceRef: 'lab.home-region',
-      mapId: HOME_CHART.mapId,
-      edition: HOME_CHART.edition,
+      sourceRef,
+      mapId: chart.mapId,
+      edition: chart.edition,
       sourceKind: 'HOME',
       receiptId: null,
       grantedAt: new Date(Number(atMs)),

@@ -1097,6 +1097,44 @@ describe('ordinary contract transitions', () => {
     expect(shared.next.facts.every((fact) => fact.companyId === 'other-company')).toBe(true);
   });
 
+  it('preserves accepted v1 watch evidence and requires physical proof after an early v2 confession', () => {
+    const current = ordinaryContractProfile('ci.m1.empty-watch-record.01')!;
+    const original = ordinaryContractProfileVersion(
+      current.instanceId,
+      'ct.m1.empty-watch-record.v1',
+    )!;
+    const tryStep = (profile: typeof current, state: OrdinaryContractState, stepId?: string) =>
+      prepareOrdinaryContractCommand(
+        profile,
+        state,
+        stepId ? { type: 'STEP', stepId } : { type: 'ACCEPT' },
+        {
+          companyId: 'company',
+          standingAt: CITY,
+          atTick: '10',
+          expectedRevision: state.revision,
+          sourceEventId: 'event-' + state.revision,
+          gates,
+        },
+      );
+    const saved = prepared(tryStep(original, ordinaryContractGenesis(original))).next;
+    const retained = readOrdinaryContractState(
+      current,
+      JSON.parse(JSON.stringify(saved)),
+      original.definitionId,
+    );
+    expect(tryStep(current, retained, 'ask-bridge-watchman')).toMatchObject({
+      code: 'MISSING_EVIDENCE',
+    });
+    let state = prepared(tryStep(current, ordinaryContractGenesis(current))).next;
+    state = prepared(tryStep(current, state, 'ask-bridge-watchman')).next;
+    expect(tryStep(current, state, 'ask-prokop')).toMatchObject({ code: 'MISSING_EVIDENCE' });
+    state = prepared(tryStep(current, state, 'read-watch-log')).next;
+    state = prepared(tryStep(current, state, 'ask-prokop')).next;
+    for (const ending of ['hand-sack-to-evsey', 'throw-sack-in-river'])
+      expect(tryStep(current, state, ending)).toMatchObject({ code: 'MISSING_EVIDENCE' });
+  });
+
   it('settles either empty-watch ending once, paying only when the sack is handed over', () => {
     expect(validateContractCatalogue(CONTRACT_M1_CATALOGUE).valid).toBe(true);
     const emptyWatch = ordinaryContractProfile('ci.m1.empty-watch-record.01')!;

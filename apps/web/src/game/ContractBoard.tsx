@@ -185,8 +185,10 @@ export function ContractConversation(props: ConversationProps) {
       : (emptyWatch || foulWell) && step.completes;
   const hasLead = (step: OrdinaryContractDto['steps'][number]) =>
     step.blocker === null || step.blocker === 'WRONG_PLACE';
+  const hideFutureSteps =
+    blueKerchief || emptyWatch || contract.instanceId === 'ci.m1.dragged-sack.01';
   const objectives = contract.steps.filter(
-    (step) => step.doneByYou || (!isChoice(step) && (!blueKerchief || hasLead(step))),
+    (step) => step.doneByYou || (!isChoice(step) && (!hideFutureSteps || hasLead(step))),
   );
   const choices =
     contract.state === 'ACTIVE'
@@ -265,6 +267,11 @@ export function ContractConversation(props: ConversationProps) {
               <p>
                 Верните Настю Пелагее. Кондрат заплатит {formatCrowns(contract.rewardQ)} кр. и
                 запишет их Пелагее в долг.
+              </p>
+            ) : emptyWatch ? (
+              <p>
+                Евсей даст {formatCrowns(contract.rewardQ)} кр. за мешок с городским клеймом. Одних
+                слов ему мало.
               </p>
             ) : foulWell ? (
               <p>Никон заплатит {formatCrowns(contract.rewardQ)} кр., если вы обвините травницу.</p>
@@ -423,26 +430,26 @@ function ContractStep(
   props: ConversationProps & { readonly step: OrdinaryContractDto['steps'][number] },
 ) {
   const { contract, step } = props;
+  const showSack =
+    step.stepId === 'ask-prokop' &&
+    contract.steps
+      .slice(0, contract.steps.indexOf(step))
+      .some((s) => s.stepId === 'inspect-sack' && s.doneByYou);
+  const label = stepText(contract.instanceId, showSack ? 'show-sack' : step.stepId);
   const finding = step.findingTextKey
     ? lookup(step.findingTextKey)
     : findingText(contract.instanceId, step.stepId);
-  return (
-    <li className={step.doneByYou ? 'contract-step-done' : ''}>
-      <span>{stepText(contract.instanceId, step.stepId) ?? step.stepId}</span>
-      {step.doneByYou && finding && <span className="contract-finding">{finding}</span>}
-      {!step.doneByYou &&
-        (contract.state === 'ACTIVE' ||
-          (contract.state === 'COMPLETED' && step.blocker === null)) && (
-          <ContractStepAction {...props} />
-        )}
-    </li>
-  );
-}
-
-function ContractStepAction(
-  props: ConversationProps & { readonly step: OrdinaryContractDto['steps'][number] },
-) {
-  const { contract, step, visit } = props;
+  const heading = <span>{label ?? step.stepId}</span>;
+  if (step.doneByYou)
+    return (
+      <li className="contract-step-done">
+        {heading}
+        {finding && <span className="contract-finding">{finding}</span>}
+      </li>
+    );
+  if (contract.state !== 'ACTIVE' && !(contract.state === 'COMPLETED' && step.blocker === null))
+    return <li>{heading}</li>;
+  const { visit } = props;
   const blocker = stepBlockerText(contract, step);
   const { objectiveTravel } = props;
   if (
@@ -451,17 +458,26 @@ function ContractStepAction(
     objectiveTravel?.sites.has(step.location.siteId)
   )
     return (
-      <button
-        type="button"
-        className="gear-action"
-        aria-label={`Выступить к цели «${siteName(step.location.siteId)}»`}
-        disabled={props.busy}
-        onClick={() => objectiveTravel.start(step.location.siteId)}
-      >
-        Выступить →
-      </button>
+      <li>
+        {heading}
+        <button
+          type="button"
+          className="gear-action"
+          aria-label={`Выступить к цели «${siteName(step.location.siteId)}»`}
+          disabled={props.busy}
+          onClick={() => objectiveTravel.start(step.location.siteId)}
+        >
+          Выступить →
+        </button>
+      </li>
     );
-  if (blocker) return <span className="contract-blocker">{blocker}</span>;
+  if (blocker)
+    return (
+      <li>
+        {heading}
+        <span className="contract-blocker">{blocker}</span>
+      </li>
+    );
   const venue = ordinaryStepVenue(contract.instanceId, step);
   const building = venue === 'OUTDOORS' ? undefined : venue;
   const atStepVenue = building
@@ -471,45 +487,61 @@ function ContractStepAction(
     step.completes &&
     contract.steps.some((candidate) => candidate.completes && candidate.stepId !== step.stepId);
   const authoredAction = lookup(`contract.${contract.instanceId}.action.${step.stepId}`);
-  const actionText = stepText(contract.instanceId, step.stepId);
-  if (atStepVenue)
+  if (atStepVenue) {
+    const unpaidRescue =
+      step.completes &&
+      contract.yourRole === 'NONE' &&
+      contract.template === 'RESCUE' &&
+      step.action === 'DELIVER';
+    const action = unpaidRescue
+      ? 'Отвести человека заказчику без выплаты'
+      : (authoredAction ??
+        (step.completes && !alternativeEnding && venue !== 'OUTDOORS'
+          ? 'Передать результат заказчику'
+          : (label ?? 'Продолжить')));
     return (
-      <button
-        type="button"
-        className="gear-action"
-        disabled={props.busy}
-        onClick={() => props.onCommand('STEP', step.stepId)}
-      >
-        {step.completes &&
-        contract.yourRole === 'NONE' &&
-        contract.template === 'RESCUE' &&
-        step.action === 'DELIVER'
-          ? 'Отвести человека заказчику без выплаты'
-          : (authoredAction ??
-            (step.completes
-              ? ((alternativeEnding || venue === 'OUTDOORS' ? actionText : undefined) ??
-                'Передать результат заказчику')
-              : (actionText ?? 'Продолжить')))}
-      </button>
+      <li>
+        {action !== label && heading}
+        <button
+          type="button"
+          className="gear-action"
+          disabled={props.busy}
+          onClick={() => props.onCommand('STEP', step.stepId)}
+        >
+          {action}
+        </button>
+      </li>
     );
+  }
   if (building && step.location.siteId === props.currentSiteId)
     return (
-      <button
-        type="button"
-        className="quiet-action"
-        disabled={!props.canVisit}
-        onClick={() => props.onVisitIssuer(step.location.siteId, building)}
-      >
-        Встретиться · {meetingVenue(building)} →
-      </button>
+      <li>
+        {heading}
+        <button
+          type="button"
+          className="quiet-action"
+          disabled={!props.canVisit}
+          onClick={() => props.onVisitIssuer(step.location.siteId, building)}
+        >
+          Встретиться · {meetingVenue(building)} →
+        </button>
+      </li>
     );
   if (!building)
     return (
-      <button type="button" className="quiet-action" onClick={props.onJournal}>
-        Выйти на площадь и продолжить →
-      </button>
+      <li>
+        {heading}
+        <button type="button" className="quiet-action" onClick={props.onJournal}>
+          Выйти на площадь и продолжить →
+        </button>
+      </li>
     );
-  return <span className="contract-blocker">Заказчик ждёт {siteIn(step.location.siteId)}.</span>;
+  return (
+    <li>
+      {heading}
+      <span className="contract-blocker">Заказчик ждёт {siteIn(step.location.siteId)}.</span>
+    </li>
+  );
 }
 
 function ContractLead(props: ConversationProps) {

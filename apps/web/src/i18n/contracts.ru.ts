@@ -326,33 +326,35 @@ export const contractsRu = {
   'contract.ci.m1.two-receipts.01.result.two-receipts.tikhon-and-collector':
     'Сборщик слушает про Обуха, не поднимая головы от книги. — Это ваше дело. Шесть мешков — до первого снега.',
 
-  'contract.ci.m1.empty-watch-record.01.title': 'Обход, которого не было',
+  'contract.ci.m1.empty-watch-record.01.title': 'Четыре мешка ржи',
   'contract.ci.m1.empty-watch-record.01.issuer': 'Евсей Пыжов, писарь при доске объявлений',
   'contract.ci.m1.empty-watch-record.01.brief':
-    'Из городского амбара за три ночи пропали четыре мешка ржи. В журнале караула все три ночи обход. Узнайте, куда делась рожь. — Запись аккуратная. Почерк караульного Прокопа Сенцова. — А сторож на мосту? — Говорит, чужих не видел. Сторож пьёт, но ночью не спит.',
+    'За три ночи из амбара вынесли четыре мешка ржи. В книге караула всё тихо. Книга у меня, сторож на мосту. Узнайте, куда делась рожь.',
   'contract.ci.m1.empty-watch-record.01.step.read-watch-log': 'Сверить журнал караула',
   'contract.ci.m1.empty-watch-record.01.step.ask-bridge-watchman': 'Расспросить сторожа на мосту',
-  'contract.ci.m1.empty-watch-record.01.step.find-camp': 'Осмотреть шалаши под мостом',
-  'contract.ci.m1.empty-watch-record.01.step.inspect-sack': 'Осмотреть пустой мешок',
-  'contract.ci.m1.empty-watch-record.01.step.ask-prokop': 'Расспросить Прокопа Сенцова',
+  'contract.ci.m1.empty-watch-record.01.step.find-camp': 'Спуститься под мост',
+  'contract.ci.m1.empty-watch-record.01.step.inspect-sack': 'Проверить клеймо на мешке',
+  'contract.ci.m1.empty-watch-record.01.step.show-sack': 'Показать Прокопу мешок с клеймом',
+  'contract.ci.m1.empty-watch-record.01.step.ask-prokop':
+    'Спросить Прокопа, когда он успел в обход',
   'contract.ci.m1.empty-watch-record.01.step.hand-sack-to-evsey': 'Отдать мешок Евсею',
   'contract.ci.m1.empty-watch-record.01.step.throw-sack-in-river': 'Бросить мешок в реку',
   'contract.ci.m1.empty-watch-record.01.step.ask-prokop-about-old-ford': 'Старый брод у ив',
-  'contract.ci.m1.empty-watch-record.01.done': 'Евсей знает, чем кончился обход.',
+  'contract.ci.m1.empty-watch-record.01.done': 'Евсей закрыл дело о пропавшей ржи.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.watch-log':
-    'Запись аккуратная. Почерк караульного Прокопа Сенцова.',
+    'Три ночи подряд одна запись: «В полночь обошёл амбар. Всё цело». Под каждой — Прокоп Сенцов.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.bridge-witness':
-    'Чужих не было. Прокоп ходил, так он по службе.',
+    '— В полночь? Прокоп как раз мимо меня шёл. Все три ночи. Сворачивал вниз, под мост.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.refugee-camp':
-    'Под мостом шалаши. В них живут семь семей с того берега, из Полесского герцогства.',
+    'Под мостом в шалашах живут семь семей из Полесского герцогства. У входа в один из шалашей сушится пустой мешок.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.city-marked-sack':
-    'У шалашей лежит пустой мешок с городским клеймом.',
+    'На мешковине у шва — клеймо городского амбара. В складке осталось несколько зёрен ржи.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.prokop-confession':
-    'Прокоп признаётся: «Три ночи носил им рожь. Четыре мешка. Обход не ходил — не успевал. Скажете Евсею — меня посадят под замок, а их выгонят за реку. Решайте сами».',
+    'Прокоп признаётся: «Носил рожь семьям под мостом. Четыре мешка за три ночи. В обход не ходил — не успевал. Скажете Евсею — меня посадят под замок, а их выгонят за реку. Решайте сами».',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.sack-handed-over':
     'Евсей кладёт мешок на стол, разглаживает клеймо ладонью и долго, красиво выводит в книге имя Прокопа. — Распишитесь вот тут.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.proof-destroyed-immediate':
-    'Мешок не сразу идёт ко дну: сначала его несёт, раздутый, к опорам моста. — Ничего? — Евсей вздыхает и закрывает книгу. — Значит, деньги остаются в казне.',
+    'Мешок раздувается на воде. У самой опоры он набирает воду и тонет. Без клейма Евсей не заплатит.',
   'contract.ci.m1.empty-watch-record.01.result.empty-watch-record.old-ford-revealed':
     'Через несколько дней Прокоп сам находит вас у моста. — Беженцы с того берега ходят старым бродом у ив. Там никто не сторожит. Говорит и уходит, не дожидаясь ответа.',
   'contract.ci.m1.empty-watch-record.01.world.camp-removed':
@@ -518,7 +520,7 @@ export const contractsRu = {
     'После сражения у брода оно и пришло. Раньше у мельницы только совы были. Там много закопано, неглубоко. Убейте его и принесите коготь.',
   'contract.ci.m1.whose-wolves.01.title': 'Чьи волки',
   'contract.ci.m1.whose-wolves.01.brief':
-    'У дороги на Тихую Гать волки задрали двух наших молодых овец. Стая живёт там с осени. Убейте её.',
+    'С осени у мостков в Тихой Гати держится стая. Задрали двух наших ярок. Сходите туда, перебейте волков. За шкуры заплачу.',
   'contract.ci.m1.whose-wolves.01.report.pack-killed': 'Кондрат заплатил за волчьи шкуры.',
   'contract.ci.m1.whose-wolves.01.report.pack-spared':
     'Вы рассказали Кондрату про Ефима. За волков он не заплатил.',

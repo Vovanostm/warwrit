@@ -243,6 +243,12 @@ describe('FIRST HUNT browser command attempts', () => {
       ...wolves,
       whoseWolves: { findings: ['bones-and-fish-guts', 'efim-feeds-the-pack'] as const },
     };
+    expect(firstHuntGuidance(informed, 'tikhaya-gat')).toContain('оставить стаю');
+    expect(firstHuntGuidance(informed, 'severny-dvor')).toContain('доме старейшины');
+    expect(firstHuntGuidance(wolves, 'tikhaya-gat')).not.toContain('Ефима');
+    expect(firstHuntGuidance({ ...informed, yourRole: 'HELPER' }, 'tikhaya-gat')).not.toContain(
+      'оставить стаю',
+    );
     expect(availableFirstHuntActions(informed, 'severny-dvor', false)).toContain('REPORT_SPARED');
     expect(availableFirstHuntActions(informed, 'tikhaya-gat', false)).not.toContain(
       'REPORT_SPARED',

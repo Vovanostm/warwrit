@@ -357,6 +357,50 @@ describe('contract conversation and journal boundaries', () => {
     expect(html).toContain('Отказаться от поручения');
   });
 
+  it('keeps discoveries out of the offer and uses the evidence already in hand when facing Prokop', () => {
+    const siteId = 'kamenny-brod';
+    const location = { siteId, areaId: 'kamenny-brod-market' };
+    const base = { ...herbs.steps[0]!, location };
+    const watch = {
+      ...herbs,
+      instanceId: 'ci.m1.empty-watch-record.01',
+      issuerLocation: location,
+      steps: [
+        { ...base, stepId: 'read-watch-log' },
+        { ...base, stepId: 'find-camp', blocker: 'MISSING_EVIDENCE' as const },
+        { ...base, stepId: 'ask-prokop', blocker: 'MISSING_EVIDENCE' as const },
+      ],
+    };
+    const journal = render(watch, { siteId, building: 'market' }, siteId);
+    expect(journal).not.toMatch(/шалаш|Спуститься|Прокоп/);
+    expect(journal.match(/Сверить журнал караула/gu)).toHaveLength(1);
+    const withProof = render(
+      {
+        ...watch,
+        steps: [
+          { ...base, stepId: 'inspect-sack', doneByYou: true },
+          { ...base, stepId: 'ask-prokop', action: 'ASK' },
+        ],
+      },
+      { siteId, building: 'watch' },
+      siteId,
+    );
+    expect(withProof).toContain('>Показать Прокопу мешок с клеймом</button>');
+  });
+
+  it('shows one flour hand-in for the actual contents of the sack', () => {
+    const handIn = { ...herbs.steps[0]!, stepId: 'return-short-sack', completes: true };
+    const journal = render(
+      {
+        ...herbs,
+        instanceId: 'ci.m1.dragged-sack.01',
+        steps: [{ ...handIn, stepId: 'return-full-sack', blocker: 'NOT_AVAILABLE' }, handIn],
+      },
+      null,
+    );
+    expect(journal.match(/Вернуть мешок Ерёме/gu)).toHaveLength(1);
+  });
+
   it('names the watchhouse and distinguishes the two Empty Watch choices', () => {
     const siteId = 'kamenny-brod';
     const location = { siteId, areaId: 'kamenny-brod-market' };

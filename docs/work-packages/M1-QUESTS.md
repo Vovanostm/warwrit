@@ -12,6 +12,80 @@ Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контен
 twenty cases to player decisions, evidence, later visits and acceptance checks.
 The sample watch dialogue is a draft. Existing approved terms still apply.
 
+## The bridge road and the watch — 2026-12-19
+
+The solo run on `16f2e781` met 11 fog refusals in 22 attempts on the way to
+Тихая Гать. At the destination the wolf card still ordered a fight after
+Ефим spoke. In the city the journal disclosed the camp and sack before the
+company found them. Test the following changes through normal play.
+
+1. In the painted campaign, travel between the four home towns. Add a
+   separate HOME chart of the bridge and the narrow main road to Тихая
+   Гать in server cartography. Retain the original immutable grant and
+   apply the supplement once to old and new companies. No new sites,
+   live sight, visits, mill access or exploration. Keep movement validation,
+   stop, retries and saved plans unchanged. Check the first journey and
+   refused hidden destinations. Combine the old ford note with the city
+   at the same map anchor so its label cannot intercept a city order.
+   Reserve the measured multiline label in shared map layout, including
+   the last-seen date, and test at two zoom levels.
+2. Let the owner set out for Тихая Гать from the accepted wolf card.
+   After both private wolf findings, the owner can fight or travel home.
+   The hunt card uses existing journal travel to the known village and
+   opens the elder's house there. Only the separate report commits the
+   unpaid decision. Keep withdrawal distinct. Check reload, busy states,
+   helpers and absence of the action after an outcome.
+3. Offer the watch investigation as «Четыре мешка ржи». In v2 the ledger
+   and witness are independent. Compare both accounts to confront Прокоп
+   or follow the witness to the camp and find the sack first. Require
+   confession and sack for either ending. Show discoveries only when
+   earned. On the unpaid path the ford marker belongs to Прокоп's local
+   disclosure after 3,000 ticks. The first run exposed it immediately on
+   destruction. Remove that premature grant and preserve existing grants.
+   Keep all v1 accepted terms, payments, private facts and delayed
+   outcomes. Update only untouched offers. Test both orders, incomplete
+   evidence, saved v1, and a return after reload. Keep the two flour sack
+   hand-ins from appearing together in the journal.
+
+The integration owner maintains the ordinary profiles and manifest in
+game-core, the server's offer selection and chart grants, and the web map,
+journal and hunt cards. The existing protocol, receipts, campaign clock
+and database schema suffice. A fully charted trunk trades some exploration
+for a reliable first delivery. Side roads remain subject to fog.
+
+### Local playthrough results
+
+Chrome at 1440 × 900, local company login, isolated PostgreSQL worlds and
+QA time advances. Evidence is local in `output/road-watch/`. The UI runs
+share a checkout with other campaign work. After a reload interrupted the
+first return and the time display changed in the paid run, both resumed
+from their saves.
+
+- **Road and wolves.** The first order from Северный Двор reached Тихая
+  Гать via the map and, on another run, from the card. The estimate was
+  still 961 seconds. Inspected the bones, questioned Ефим, reloaded and
+  chose the return beside the attack button. The separate report to
+  Кондрат spared the wolves without pay (`02-fork.jpg`, `04-spared.jpg`).
+- **Witness first.** Compared the ledger and testimony, got the confession
+  before the sack, then destroyed the proof. The first run exposed the ford
+  too early. After the fix a fresh run had no note on day one. On day four
+  the families remained and Прокоп gave the lead in town. The three-line
+  label cleared the icon at both zooms. Right-clicking the town reached it
+  (`09-early.jpg`, `09-prokop.jpg`, `10-away.jpg`, `10-zoom.jpg`, `zoom.log`).
+- **Ledger first.** On a separate save, found the camp, showed Прокоп the
+  marked sack and handed it to Евсей. The treasury rose from 800 to 865.
+  Reload and a two-day advance kept 865. The town reported Прокоп in
+  custody and only fire rings left under the bridge (`14-paid-proof.jpg`,
+  `17-paid-reload.jpg`, `18-paid-after.jpg`).
+- **Checks.** 95 focused tests and six PostgreSQL cases passed, including
+  refusal in fog, offer upgrade, retry and private disclosure. Core,
+  server and web typechecks, targeted lint and code formatting passed.
+  Web also passed on the base sources with only the quest and map edits.
+- **Open.** Combat, helper UI, full suites and server restart NOT_RUN.
+  Natural-time pacing and independent player preference NOT_MEASURED.
+  Revised wording is provisional. Existing ford grants remain in place.
+  Next compare a solo fight against returning to Кондрат at normal speed.
+
 ## Campaign quest index — 2026-12-18
 
 The [quest wiki](../wiki/economy-quests/available.md) now lists 29 jobs, including
@@ -68,7 +142,7 @@ release follow-up reopened that path.
   no-bounty outcome, advertised guide, issuer refusal and company privacy.
   [PostgreSQL verified the delayed raid](#чьи-волки--delayed-raid-in-the-return-report).
   The native kill ending is `NOT_RUN`.
-- **«Обход, которого не было».** Hand over the sack for 65 crowns, putting
+- **«Четыре мешка ржи».** Hand over the sack for 65 crowns, putting
   Прокоп in custody and closing the camp after a delay. Throw it into the river
   to leave both in place, forgo pay and learn about the ford privately after
   a delay. The [November 29 browser runs](https://github.com/Vovanostm/warwrit/blob/999532c14af6f8a9f8bfb8ee9f6de45698fb0a95/docs/work-packages/M1-QUESTS.md#playing-both-empty-watch-endings--2026-11-29)

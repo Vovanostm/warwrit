@@ -3648,6 +3648,70 @@ describe('legacy free-movement receipts (PostgreSQL)', () => {
 
 describe('ordinary painted cartography (PostgreSQL)', () => {
   it.skipIf(database === undefined)(
+    'charts the bridge road for a fresh company without granting a visit',
+    async () => {
+      const db = requireDatabase();
+      const actor = makeSyntheticCompany(db, connectionString, apps, PAINTED_GAME_WORLD_ID);
+      await seedSyntheticCompany(db, actor);
+      try {
+        const readMap = async () => {
+          const response = await actor.app.inject({
+            method: 'GET',
+            url: '/world/surroundings',
+            headers: actor.ownerHeaders,
+          });
+          expect(response.statusCode, response.body).toBe(200);
+          return response.json<WorldSurroundingsDto>().map.cartography!;
+        };
+        const map = await readMap();
+        expect(map.sites.find((site) => site.siteId === 'tikhaya-gat')).toMatchObject({
+          source: 'CHART',
+          visited: false,
+          currentlyVisible: false,
+        });
+        expect((await readMap()).revision).toBe(map.revision);
+        const movement = await actor.app.inject({
+          method: 'GET',
+          url: '/world/free-movement',
+          headers: actor.ownerHeaders,
+        });
+        const current = movement.json<WorldFreeMovementV2ResponseDto>();
+        const route = await actor.app.inject({
+          method: 'POST',
+          url: '/world/free-movement',
+          headers: actor.ownerHeaders,
+          payload: {
+            schemaVersion: 2,
+            commandId: randomUUID(),
+            expectedPublicRevision: current.publicRevision,
+            expectedMovementEpoch: current.movementEpoch,
+            action: {
+              kind: 'MOVE_TO',
+              mapEdition: map.mapEdition,
+              target: { kind: 'SITE', siteId: 'tikhaya-gat' },
+            },
+          },
+        });
+        expect(route.statusCode, route.body).toBe(200);
+        expect(route.json()).toMatchObject({
+          mode: 'MOVING',
+          plan: { goal: map.sites.find((site) => site.siteId === 'tikhaya-gat')!.point },
+        });
+      } finally {
+        for (const table of [
+          'company_exploration_chunks',
+          'company_place_observations',
+          'company_region_knowledge',
+          'company_map_grants',
+        ])
+          await sql`delete from ${sql.table(table)} where world_id = ${actor.worldId} and company_id = ${actor.companyId}`.execute(
+            db,
+          );
+        await cleanupSyntheticCompany(db, actor);
+      }
+    },
+  );
+  it.skipIf(database === undefined)(
     'grants an accepted hunt destination once without revealing its road, including retained saves',
     async () => {
       const db = requireDatabase();

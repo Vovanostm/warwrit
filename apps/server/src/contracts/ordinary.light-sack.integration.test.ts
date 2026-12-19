@@ -183,6 +183,7 @@ async function command(
   app: ReturnType<typeof buildApp>,
   sessionToken: string,
   input: {
+    readonly instanceId?: string;
     readonly commandId: string;
     readonly expectedRevision: string;
     readonly type: 'ACCEPT' | 'STEP';
@@ -199,7 +200,7 @@ async function command(
     payload: {
       schemaVersion: 1,
       commandId: input.commandId,
-      instanceId: 'ci.m1.light-sack.01',
+      instanceId: input.instanceId ?? 'ci.m1.light-sack.01',
       expectedRevision: input.expectedRevision,
       type: input.type,
       stepId: input.stepId,
@@ -241,7 +242,7 @@ describe('light-sack ordinary contract (isolated PostgreSQL)', () => {
         companyId: ownerCompanyId,
         accountId: ownerId,
         sessionToken: ownerSession,
-        state: aggregateAt(worldId, ownerCompanyId, 'ford-owner', granary),
+        state: aggregateAt(worldId, ownerCompanyId, 'ford-owner', issuer),
         issuer: `empty-watch-${ownerId}`,
         subject: 'owner',
       });
@@ -259,44 +260,70 @@ describe('light-sack ordinary contract (isolated PostgreSQL)', () => {
         .values({
           world_id: worldId,
           epoch_ms: String(Date.now() - 100),
-          starting_tick: '0',
-          qa_offset_ms: String(2_999 * 21_600),
+          starting_tick: '1000',
+          qa_offset_ms: '0',
         })
         .execute();
-      const sourceEventId = 'empty-watch-terminal-proof-destroyed';
-      const contractState = readOrdinaryContractState(profile, {
-        ...ordinaryContractGenesis(profile),
-        revision: '8',
-        ownerCompanyId,
-        acceptedTerms: ordinaryContractTerms(profile),
-        facts: [
-          {
-            slotId: 'empty-watch-proof-destroyed',
-            companyId: ownerCompanyId,
-            sourceEventId,
-            atTick: '0',
-          },
-        ],
-        outcome: {
-          kind: 'SUCCESS',
-          companyId: ownerCompanyId,
-          sourceEventId,
-          atTick: '0',
-        },
-      });
+      const instanceId = profile.instanceId;
+      // Upgrade a never-accepted v1 offer. Run real commands so no early grant goes unnoticed.
       await database
         .insertInto('ordinary_contracts')
         .values({
           world_id: worldId,
-          instance_id: profile.instanceId,
-          profile_id: profile.definitionId,
-          revision: contractState.revision,
+          instance_id: instanceId,
+          profile_id: 'ct.m1.empty-watch-record.v1',
+          revision: '0',
           wallet_id: profile.walletId,
           wallet_q: profile.genesisWalletQ,
-          state: contractState,
+          state: ordinaryContractGenesis(profile),
         })
         .execute();
-
+      const watch = async () =>
+        (await getBoard(app, ownerSession)).contracts.find((c) => c.instanceId === instanceId)!;
+      expect((await watch()).steps.map((s) => s.stepId)).toEqual([
+        'read-watch-log',
+        'ask-bridge-watchman',
+      ]);
+      const steps = [
+        null,
+        'ask-bridge-watchman',
+        'read-watch-log',
+        'ask-prokop',
+        'find-camp',
+        'inspect-sack',
+        'throw-sack-in-river',
+      ] as const;
+      for (const [index, stepId] of steps.entries()) {
+        const input = {
+          instanceId,
+          commandId: randomUUID(),
+          expectedRevision: String(index),
+          type: stepId === null ? ('ACCEPT' as const) : ('STEP' as const),
+          stepId,
+        };
+        const result = await command(app, ownerSession, input);
+        expect(result).toMatchObject({ ok: true, rewardQ: null, revision: String(index + 1) });
+        if (stepId === 'ask-prokop') {
+          const clues = (await watch()).steps;
+          expect(clues.filter((s) => s.doneByYou).map((s) => s.stepId)).toEqual([
+            'ask-bridge-watchman',
+            'read-watch-log',
+            'ask-prokop',
+          ]);
+          expect(clues.some((s) => s.stepId === 'throw-sack-in-river')).toBe(false);
+        }
+        if (stepId === 'throw-sack-in-river')
+          expect(await command(app, ownerSession, input)).toEqual(result);
+      }
+      expect(
+        (await watch()).steps.some((step) => step.stepId === 'ask-prokop-about-old-ford'),
+      ).toBe(false);
+      await setCompanyPlace(worldId, ownerCompanyId, granary);
+      await database
+        .updateTable('world_campaign_clocks')
+        .set({ qa_offset_ms: String(2_999 * 21_600) })
+        .where('world_id', '=', worldId)
+        .execute();
       const earlyRemote = await getBoard(app, ownerSession);
       const earlyContract = earlyRemote.contracts.find(
         (contract) => contract.instanceId === profile.instanceId,
@@ -365,14 +392,14 @@ describe('light-sack ordinary contract (isolated PostgreSQL)', () => {
             slotId: 'empty-watch-sack-handed-over',
             companyId: ownerCompanyId,
             sourceEventId: handoverSourceEventId,
-            atTick: '1000',
+            atTick: '2000',
           },
         ],
         outcome: {
           kind: 'SUCCESS',
           companyId: ownerCompanyId,
           sourceEventId: handoverSourceEventId,
-          atTick: '1000',
+          atTick: '2000',
         },
       });
       await database

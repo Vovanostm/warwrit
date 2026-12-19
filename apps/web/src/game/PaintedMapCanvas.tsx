@@ -312,11 +312,19 @@ type PaintedSiteProps = {
   readonly site: PaintedCartography['sites'][number];
   readonly sheet: PaintedCartography['sheet'];
   readonly actionable: boolean;
+  readonly note?: string;
   readonly selected: boolean;
   readonly onSelectSite: PaintedMapProps['onSelectSite'];
 };
 
-function PaintedSiteMarker({ site, sheet, actionable, selected, onSelectSite }: PaintedSiteProps) {
+function PaintedSiteMarker({
+  site,
+  sheet,
+  actionable,
+  selected,
+  onSelectSite,
+  note,
+}: PaintedSiteProps) {
   const position = toPixel(site.point, sheet);
   const icon = isMapIconName(site.icon) ? site.icon : undefined;
   const lastObservedAt = site.lastObservedAt;
@@ -344,7 +352,7 @@ function PaintedSiteMarker({ site, sheet, actionable, selected, onSelectSite }: 
       tabIndex={actionable ? 0 : undefined}
       aria-label={site.name}
       aria-current={selected || undefined}
-      aria-description={lastSeen}
+      aria-description={[lastSeen, note].filter(Boolean).join(' · ') || undefined}
       onClick={actionable ? () => onSelectSite(site.siteId) : undefined}
       onKeyDown={
         actionable
@@ -366,7 +374,7 @@ function PaintedSiteMarker({ site, sheet, actionable, selected, onSelectSite }: 
         <use className="map-icon" href={mapIconHref(icon)} x="-10" y="-10" width="20" height="20" />
       )}
       <text
-        key={`${site.name} · ${lastSeen ?? ''}`}
+        key={`${site.name} · ${lastSeen ?? ''} · ${note ?? ''}`}
         className="site-label"
         data-major={String(
           actionable || site.questMarker === true || ['town', 'village'].includes(site.icon),
@@ -378,6 +386,11 @@ function PaintedSiteMarker({ site, sheet, actionable, selected, onSelectSite }: 
         {lastSeen && (
           <tspan className="site-last-seen" x="0" dy="14">
             {lastSeen}
+          </tspan>
+        )}
+        {note && (
+          <tspan className="site-last-seen" x="0" dy="14">
+            {note}
           </tspan>
         )}
       </text>
@@ -526,6 +539,21 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
   }, [props.cartography, refs]);
 
   const actions = new Set(props.sites.map((site) => site.siteId));
+  // An approximate quest clue can share a town anchor. Keep the town as the only hit target.
+  const markers = props.cartography.sites;
+  const notes = new Map<string, string>();
+  const sites = markers.filter((site) => {
+    if (!site.questMarker || actions.has(site.siteId)) return true;
+    const town = markers.find(
+      (other) =>
+        actions.has(other.siteId) &&
+        other.point.xMicroFp === site.point.xMicroFp &&
+        other.point.zMicroFp === site.point.zMicroFp,
+    );
+    if (!town) return true;
+    notes.set(town.siteId, site.name);
+    return false;
+  });
   return (
     <div className="painted-map-stage">
       <svg
@@ -579,12 +607,13 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
         />
         <path ref={visibleFrontier} className="painted-map-frontier" />
         <g className="painted-map-sites">
-          {props.cartography.sites.map((site) => (
+          {sites.map((site) => (
             <PaintedSiteMarker
               key={site.siteId}
               site={site}
               sheet={props.cartography.sheet}
               actionable={actions.has(site.siteId)}
+              {...(notes.has(site.siteId) && { note: notes.get(site.siteId)! })}
               selected={site.siteId === props.selectedSiteId}
               onSelectSite={props.onSelectSite}
             />
