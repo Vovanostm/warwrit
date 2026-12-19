@@ -8,11 +8,11 @@ export const journeyEn = {
   'journey.payroll.allocate': 'Allocate in order · {amount} crowns',
   'journey.payroll.target': 'Allocate for {name} · {amount} crowns',
   'journey.payroll.access':
-    'Allocation requires a local paying wallet. Cash is issued when the recipient’s wallet is accessible. Otherwise an accepted allocation is reserved awaiting handover.',
+    'The party and paying wallet must be in the same place, with an available company member there. If the recipient’s wallet is not accessible, the amount remains reserved and is not yet counted as paid.',
   'journey.payroll.recorded-refreshing':
-    'Wage allocation recorded. {payment}. Checking the company ledger.',
+    'Wage allocation recorded. {payment}. Updating the payroll details in Company.',
   'journey.payroll.recorded-unavailable':
-    'Wage allocation recorded. {payment}. Could not refresh the company ledger.',
-  'journey.payroll.recorded': 'Wage allocation recorded. {payment}. Company ledger refreshed.',
+    'Wage allocation recorded. {payment}. Could not update Company · Payroll.',
+  'journey.payroll.recorded': 'Wage allocation recorded. {payment}. Company · Payroll updated.',
   'journey.payroll.wallet-place': 'Wallet location — {place}.',
 } as const;

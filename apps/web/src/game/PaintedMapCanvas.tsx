@@ -42,6 +42,7 @@ type PaintedMapProps = {
   readonly companyId: string;
   readonly cartography: PaintedCartography;
   readonly sites: readonly MapSite[];
+  readonly roadSightings?: WorldSurroundingsDto['roadSightings'];
   readonly selectedSiteId?: string | null;
   readonly questTargets: readonly ContractTerrainTargetMarker[];
   readonly current: WorldFreeMovementV2ResponseDto | null;
@@ -61,6 +62,7 @@ type PaintedMapRefs = {
   readonly revealMask: MapRef<SVGImageElement | null>;
   readonly visibleFrontier: MapRef<SVGPathElement | null>;
   readonly party: MapRef<SVGGElement | null>;
+  readonly position: MapRef<{ readonly x: number; readonly y: number } | undefined>;
   readonly camera: MapRef<MapView | undefined>;
   readonly zoomTarget: MapRef<MapView | undefined>;
   readonly cartographyView: MapRef<ReturnType<typeof createCartographyView> | undefined>;
@@ -73,10 +75,11 @@ type MapFrameContext = {
   readonly camera: MapRef<MapView | undefined>;
   readonly zoomTarget: MapRef<MapView | undefined>;
   readonly party: MapRef<SVGGElement | null>;
+  readonly position: MapRef<{ readonly x: number; readonly y: number } | undefined>;
   readonly movement: ReturnType<typeof bindMapPanKeys>;
   readonly drag: ReturnType<typeof bindMapPanDrag>;
   readonly updateView: (view: MapView) => void;
-  readonly updateSiteMarkerScale: () => void;
+  readonly updateSiteMarkerScale: () => number;
   readonly lastLayout: MapRef<number>;
 };
 
@@ -108,11 +111,13 @@ function updateMapPartyFrame(context: MapFrameContext, now: number) {
   );
   const party = context.party.current;
   if (!point || !party) {
+    context.position.current = undefined;
     if (party) party.setAttribute('visibility', 'hidden');
     context.latest.current.onPosition?.(null);
     return;
   }
   const position = toPixel(point, context.latest.current.cartography.sheet);
+  context.position.current = position;
   party.setAttribute('transform', `translate(${position.x} ${position.y})`);
   party.setAttribute('visibility', 'visible');
   context.latest.current.onPosition?.({
@@ -126,8 +131,79 @@ function advancePaintedMapFrame(context: MapFrameContext, now: number, elapsed: 
   updateMapPartyFrame(context, now);
   if (now - context.lastLayout.current > 180) {
     context.lastLayout.current = now;
-    context.updateSiteMarkerScale();
+    const scale = context.updateSiteMarkerScale();
+    updateRoadSightingLayout(context.svg, context.latest.current, context.position.current, scale);
     layoutMapLabels(context.svg, (context.camera.current?.width ?? 0) > 2304);
+  }
+}
+
+function updateRoadSightingLayout(
+  svg: SVGSVGElement,
+  latest: PaintedMapProps,
+  player: { readonly x: number; readonly y: number } | undefined,
+  scale: number,
+) {
+  const sightings = svg.querySelectorAll<SVGGElement>('.painted-road-sighting');
+  if (sightings.length === 0) return;
+  const safeScale = Math.max(0.0001, scale);
+  const obstacles = [
+    ...(player ? [player] : []),
+    ...latest.cartography.sites.map(({ point }) => toPixel(point, latest.cartography.sheet)),
+  ];
+  const placed: { readonly x: number; readonly y: number }[] = [];
+  const offsets = [
+    [-38, -28],
+    [38, -28],
+    [-38, 28],
+    [38, 28],
+    [0, -44],
+    [0, 44],
+    [-52, 0],
+    [52, 0],
+  ] as const;
+  for (const [index, marker] of Array.from(sightings).entries()) {
+    const anchorX = Number(marker.dataset['x']);
+    const anchorY = Number(marker.dataset['y']);
+    const nearObstacle = obstacles.some(
+      (obstacle) => Math.hypot(anchorX - obstacle.x, anchorY - obstacle.y) * safeScale < 42,
+    );
+    const nearAnother = placed.some(
+      (other) => Math.hypot(anchorX - other.x, anchorY - other.y) * safeScale < 34,
+    );
+    let display = { x: anchorX, y: anchorY };
+    if (nearObstacle || nearAnother) {
+      const candidates = offsets.map(([x, y]) => ({
+        x: anchorX + x / safeScale,
+        y: anchorY + y / safeScale,
+      }));
+      display =
+        candidates.find(
+          (candidate) =>
+            obstacles.every(
+              (obstacle) =>
+                Math.hypot(candidate.x - obstacle.x, candidate.y - obstacle.y) * safeScale >= 34,
+            ) &&
+            placed.every(
+              (other) => Math.hypot(candidate.x - other.x, candidate.y - other.y) * safeScale >= 34,
+            ),
+        ) ?? candidates[index % candidates.length]!;
+    }
+    placed.push(display);
+    const dx = display.x - anchorX;
+    const dy = display.y - anchorY;
+    const tether = marker.querySelector<SVGLineElement>('.road-sighting-tether');
+    if (tether) {
+      tether.setAttribute('x1', String(-dx * safeScale));
+      tether.setAttribute('y1', String(-dy * safeScale));
+      tether.setAttribute('x2', '0');
+      tether.setAttribute('y2', '0');
+      tether.setAttribute('visibility', dx || dy ? 'visible' : 'hidden');
+    }
+    marker.dataset['overlap'] = String(Boolean(dx || dy));
+    marker.setAttribute(
+      'transform',
+      `translate(${display.x} ${display.y}) scale(${1 / safeScale})`,
+    );
   }
 }
 
@@ -140,7 +216,8 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
   if (!svg || !tiles || !knowledge || !reveal || !frontier) return undefined;
 
   const updateSiteMarkerScale = () => {
-    const scale = 1 / (svg.getScreenCTM()?.a ?? 1);
+    const screenScale = Math.max(0.0001, Math.abs(svg.getScreenCTM()?.a ?? 1));
+    const scale = 1 / screenScale;
     for (const marker of svg.querySelectorAll<SVGGElement>(
       '.painted-site, .painted-quest-target, [data-terrain-target]',
     ))
@@ -148,6 +225,7 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
         'transform',
         `translate(${marker.dataset['x']} ${marker.dataset['y']}) scale(${scale})`,
       );
+    return screenScale;
   };
   const updateView = (view: MapView) => {
     refs.camera.current = boundedMapView(view, refs.latest.current.cartography.sheet);
@@ -256,6 +334,7 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
     camera: refs.camera,
     zoomTarget: refs.zoomTarget,
     party: refs.party,
+    position: refs.position,
     movement,
     drag,
     updateView,
@@ -479,6 +558,47 @@ function PaintedTerrainGoal({
   );
 }
 
+function PaintedRoadSighting({
+  sighting,
+  sheet,
+}: {
+  readonly sighting: NonNullable<WorldSurroundingsDto['roadSightings']>[number];
+  readonly sheet: PaintedCartography['sheet'];
+}) {
+  const name = sighting.kind === 'PATROL' ? 'Дозор' : 'Вооружённый отряд';
+  const state = sighting.state === 'MOVING' ? 'движется' : 'стоит';
+  const position = toPixel(sighting.point, sheet);
+  return (
+    <g
+      className="painted-road-sighting"
+      data-kind={sighting.kind}
+      data-overlap="false"
+      data-x={position.x}
+      data-y={position.y}
+      transform={`translate(${position.x} ${position.y})`}
+      role="img"
+      aria-label={name}
+      aria-description={state}
+      style={{ pointerEvents: 'none' }}
+    >
+      <title>{`${name} · ${state}`}</title>
+      <line className="road-sighting-tether" visibility="hidden" />
+      <circle className="road-sighting-disc" r="13" />
+      <use
+        className="map-icon"
+        href={mapIconHref(sighting.kind === 'PATROL' ? 'patrol' : 'bandits')}
+        x="-10"
+        y="-10"
+        width="20"
+        height="20"
+      />
+      <text className="road-sighting-label" textAnchor="middle" y="23">
+        {name} · {state}
+      </text>
+    </g>
+  );
+}
+
 function PaintedQuestTarget({
   target,
   sheet,
@@ -519,6 +639,7 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
     revealMask: { current: null },
     visibleFrontier: { current: null },
     party: { current: null },
+    position: { current: undefined },
     camera: { current: undefined },
     zoomTarget: { current: undefined },
     cartographyView: { current: undefined },
@@ -632,6 +753,15 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
         </g>
         <PaintedRoute current={props.current} sheet={props.cartography.sheet} />
         <PaintedTerrainGoal current={props.current} cartography={props.cartography} />
+        <g className="painted-map-road-sightings">
+          {props.roadSightings?.map((sighting) => (
+            <PaintedRoadSighting
+              key={sighting.id}
+              sighting={sighting}
+              sheet={props.cartography.sheet}
+            />
+          ))}
+        </g>
         <g ref={party} className="painted-map-party" visibility="hidden" aria-label="Ваш отряд">
           <circle r="15" />
           <use href={mapIconHref('company')} x="-12" y="-12" width="24" height="24" />

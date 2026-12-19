@@ -221,6 +221,49 @@
   filter: drop-shadow(0 1px 2px #1b1710);
 }
 
+.painted-road-sighting {
+  pointer-events: none;
+}
+
+.painted-road-sighting .road-sighting-disc {
+  fill: rgb(28 24 18 / 92%);
+  stroke: #cbb98e;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.painted-road-sighting .road-sighting-tether {
+  stroke: #d3c09a;
+  stroke-dasharray: 2 2;
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.painted-road-sighting .map-icon {
+  color: #e0cfa1;
+  fill: currentColor;
+  stroke: none;
+  pointer-events: none;
+}
+
+.painted-road-sighting .road-sighting-label {
+  fill: #f0e4cc;
+  paint-order: stroke;
+  stroke: rgb(20 18 15 / 94%);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  font:
+    600 10px Georgia,
+    'Times New Roman',
+    serif;
+  pointer-events: none;
+}
+
+.painted-road-sighting[data-overlap='true'] .road-sighting-label {
+  visibility: hidden;
+}
+
 .painted-map-error {
   position: absolute;
   right: 0.8rem;

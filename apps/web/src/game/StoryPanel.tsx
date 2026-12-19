@@ -20,7 +20,7 @@ type Scope = { readonly accountId: string; readonly companyId: string };
 type StoredAttempt = { readonly scope: Scope; readonly body: string };
 type ReadResult =
   | { readonly kind: 'READY'; readonly story: StoryReadResponseDto }
-  | { readonly kind: 'ERROR'; readonly message: string };
+  | { readonly kind: 'UNAVAILABLE' | 'ERROR'; readonly message: string };
 type PostResult =
   | { readonly kind: 'ACCEPTED'; readonly response: Extract<StoryCommandResponseDto, { ok: true }> }
   | {
@@ -117,7 +117,7 @@ async function readStory(): Promise<ReadResult> {
     if (response.status === 409)
       return { kind: 'ERROR', message: lookup(`${mission}ui.not-at-place`)! };
     if (response.status === 404)
-      return { kind: 'ERROR', message: lookup(`${mission}ui.unavailable`)! };
+      return { kind: 'UNAVAILABLE', message: lookup(`${mission}ui.prerequisite`)! };
     if (response.status === 401)
       return { kind: 'ERROR', message: lookup(`${mission}ui.unauthenticated`)! };
     if (!response.ok) return { kind: 'ERROR', message: lookup(`${mission}ui.error`)! };
@@ -324,15 +324,16 @@ export function StoryPanel(props: {
   const [invalidPending, setInvalidPending] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const [canRetryRead, setCanRetryRead] = useState(false);
+  const applyRead = (result: ReadResult) => {
+    setCanRetryRead(result.kind === 'ERROR');
+    setStory(result.kind === 'READY' ? result.story : null);
+    setMessage(result.kind === 'READY' ? '' : result.message);
+  };
   const refresh = async () => {
-    const result = await readStory();
-    if (result.kind === 'READY') {
-      setStory(result.story);
-      setMessage('');
-    } else {
-      setStory(null);
-      setMessage(result.message);
-    }
+    setCanRetryRead(false);
+    setMessage(lookup(`${mission}ui.loading`)!);
+    applyRead(await readStory());
   };
 
   useEffect(() => {
@@ -352,11 +353,7 @@ export function StoryPanel(props: {
       setMessage(lookup(`${mission}ui.retry-blocked`)!);
     }
     void readStory().then((result) => {
-      if (!live) return;
-      if (result.kind === 'READY') {
-        setStory(result.story);
-        setMessage('');
-      } else setMessage(result.message);
+      if (live) applyRead(result);
     });
     return () => {
       live = false;
@@ -449,9 +446,10 @@ export function StoryPanel(props: {
 
   const lineIds = story?.visibleLineIds ?? [];
   const journalLineIds = lineIds.filter((lineId) => lineId.startsWith('journal-'));
-  const title = story
-    ? lookup(`${mission}${story.sceneId === 'LATE' ? 'LATE' : story.sceneId}.title`)
-    : undefined;
+  const title =
+    story && story.availability !== 'NOT_YET_AVAILABLE'
+      ? lookup(`${mission}${story.sceneId}.title`)
+      : lookup(`${mission}ui.panel-title`);
   return (
     <section className="story-panel" aria-label={lookup(`${mission}journal.title`)!}>
       <header className="story-header">
@@ -465,7 +463,12 @@ export function StoryPanel(props: {
           {message}
         </p>
       )}
-      {story && (
+      {story?.availability === 'NOT_YET_AVAILABLE' && (
+        <p className="story-status story-locked-state" role="status">
+          {lookup(`${mission}ui.locked`)}
+        </p>
+      )}
+      {story && story.availability !== 'NOT_YET_AVAILABLE' && (
         <>
           {story.sceneId === 'S00' && lineIds.includes('brief') && (
             <p className="story-brief">{lineText(story.sceneId, 'brief')}</p>
@@ -568,7 +571,7 @@ export function StoryPanel(props: {
           {lookup(`${mission}ui.retry-command`)}
         </button>
       )}
-      {!story && !pendingBody && (
+      {canRetryRead && !story && !pendingBody && (
         <button className="story-retry" type="button" onClick={() => void refresh()}>
           {lookup(`${mission}ui.retry-read`)}
         </button>

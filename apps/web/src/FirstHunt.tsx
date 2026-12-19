@@ -371,6 +371,7 @@ export function FirstHunt(
   }, [pendingJoinPollKey, refresh, notifyEncounterDiscovered]);
 
   const huntId = props.scope.instanceId ?? FIRST_HUNT_INSTANCE_ID;
+  const waitingForNight = nightHunt(huntId) && props.lightPhase === 'DAY';
   const huntText = {
     terms: lookup(`contract.${huntId}.terms`),
     title: lookup(`contract.${huntId}.title`) ?? 'Охота',
@@ -640,14 +641,16 @@ export function FirstHunt(
               <button
                 className="primary-action button-action"
                 type="button"
-                disabled={actionsDisabled}
+                disabled={actionsDisabled || waitingForNight}
                 onClick={() => void submit('JOIN')}
               >
-                {contract.repeatAvailable
-                  ? 'Вступить в бой снова'
-                  : contract.instanceId === WHOSE_WOLVES_INSTANCE_ID
-                    ? 'Убить стаю'
-                    : 'Вступить в бой'}
+                {waitingForNight
+                  ? 'Вступить в бой после заката'
+                  : contract.repeatAvailable
+                    ? 'Вступить в бой снова'
+                    : contract.instanceId === WHOSE_WOLVES_INSTANCE_ID
+                      ? 'Убить стаю'
+                      : 'Вступить в бой'}
               </button>
             )}
             {contract.instanceId === WHOSE_WOLVES_INSTANCE_ID &&

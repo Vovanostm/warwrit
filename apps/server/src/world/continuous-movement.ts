@@ -24,7 +24,7 @@ import {
   isContinuousPointWalkable,
   isContinuousRegionVersion,
   createCampaignClock,
-  findTravelPath,
+  searchTravelPath,
   parseCompanyCommand,
   positionAt,
   isDangerousRouteContract,
@@ -91,7 +91,10 @@ function movementNow(time: TrustedMovementTime): Date {
 }
 
 export class MovementRejection extends Error {
-  constructor(readonly code: RejectionCode) {
+  constructor(
+    readonly code: RejectionCode,
+    readonly approach?: WorldFreeMovementV2RejectionDto['approach'],
+  ) {
     super(code);
   }
 }
@@ -1002,13 +1005,14 @@ export async function executeContinuousMovement(
       }
       const field = worldNavigationField(region);
       if (!isContinuousPointWalkable(field, goal)) throw new MovementRejection('TARGET_BLOCKED');
-      const path = findTravelPath(
+      const { path, approach } = searchTravelPath(
         field,
         { xFp: Number(from.xMicroFp) / 65536, zFp: Number(from.zMicroFp) / 65536 },
         goal,
         allowedSegment,
       );
-      if (!path || path.length < 2) throw new MovementRejection('NO_PATH');
+      if (!path || path.length < 2)
+        throw new MovementRejection('NO_PATH', !prior && site ? approach : undefined);
       const rescueProfileIds = ['ci.m1.stretcher-and-sword.01', 'ci.m1.man-by-road.01'] as const;
       const guests: { readonly personId: string; readonly travelMode?: 'ON_FOOT' | 'STRETCHER' }[] =
         [];
@@ -1259,7 +1263,15 @@ export async function handleContinuousMovementPost(
                   ? 409
                   : 422,
         )
-        .send({ schemaVersion: 2, result: 'REJECTED', commandId: input.commandId, code });
+        .send({
+          schemaVersion: 2,
+          result: 'REJECTED',
+          commandId: input.commandId,
+          code,
+          ...(code === 'MAP_INFORMATION_REQUIRED' &&
+            error instanceof MovementRejection &&
+            error.approach && { approach: error.approach }),
+        });
     }
     throw error;
   }

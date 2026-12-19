@@ -12,7 +12,7 @@ type PrimaryIntent = Extract<Intent, { type: 'attack' | 'move' | 'defend' | 'wai
 type PrimaryIntentType = PrimaryIntent['type'];
 type Cost = Readonly<{ actionPointCost: number; staminaCost: number }>;
 
-const actions: readonly Readonly<{
+export const primaryCommands: readonly Readonly<{
   label: string;
   icon: CombatIconName;
   intent: PrimaryIntentType;
@@ -92,7 +92,7 @@ export function EncounterCommandDesk({
       <div className="battle-command-group">
         <small>ПРИКАЗЫ · {targetLabel}</small>
         <div className="combat-lab-actions">
-          {actions.map((action) => (
+          {primaryCommands.map((action) => (
             <PrimaryCommand
               key={action.intent}
               action={action}
@@ -242,7 +242,7 @@ function PrimaryCommand({
   destinationLabel,
   onAct,
 }: {
-  action: (typeof actions)[number];
+  action: (typeof primaryCommands)[number];
   reason: string;
   cost: Cost | undefined;
   targetId: string;

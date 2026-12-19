@@ -148,3 +148,45 @@ it('renders a previously fetched campaign date without a tag', () => {
 
   expect(markup).toContain('Видели в день 2 · такт 1');
 });
+
+it('shows only supplied road sightings as named, noninteractive markers and clears omitted sightings', () => {
+  const sightings = [
+    { id: 'watch-1', kind: 'PATROL' as const, point, state: 'MOVING' as const },
+    {
+      id: 'scout-1',
+      kind: 'ARMED_GROUP' as const,
+      point: { xMicroFp: '131072', zMicroFp: '65536' },
+      state: 'IDLE' as const,
+    },
+  ];
+  const render = (roadSightings?: typeof sightings) =>
+    renderToStaticMarkup(
+      <PaintedMapCanvas
+        companyId="company-1"
+        questTargets={[]}
+        cartography={cartography}
+        sites={[]}
+        current={null}
+        clock={{ serverMs: 0, receivedAt: 0 }}
+        night={false}
+        onRefreshCartography={() => undefined}
+        onMove={() => undefined}
+        onSelectSite={() => undefined}
+        {...(roadSightings === undefined ? {} : { roadSightings })}
+      />,
+    );
+
+  const visible = render(sightings);
+  expect(visible).toContain('aria-label="Дозор"');
+  expect(visible).toContain('aria-label="Вооружённый отряд"');
+  expect(visible).toContain('aria-description="движется"');
+  expect(visible).toContain('aria-description="стоит"');
+  expect(visible).toContain('#patrol"');
+  expect(visible).toContain('#bandits"');
+  expect(visible.match(/class="painted-road-sighting"/gu)).toHaveLength(2);
+  expect(visible).not.toContain('role="button"');
+  expect(visible).not.toContain('враг');
+
+  const cleared = render();
+  expect(cleared).not.toContain('class="painted-road-sighting"');
+});

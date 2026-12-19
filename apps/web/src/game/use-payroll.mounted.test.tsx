@@ -272,7 +272,7 @@ it('shows the restored targeted payee, amount, and campaign deadline through con
   });
 
   expect(host.textContent).toContain(
-    'Распределение жалованья записано. 9,17 кр. · выбранному получателю Rell. Книга компании обновлена.',
+    'Распределение жалованья записано. 9,17 кр. · выбранному получателю Rell. Сведения в разделе «Жалованье» отряда обновлены.',
   );
   expect(sessionStorage.getItem('warwrit:payroll-attempt:account-a:company-a')).toBeNull();
 });
@@ -294,8 +294,10 @@ it('shows an unavailable initial book and retries its readback from the panel', 
     }),
   );
   const host = await mount('account-a', 'company-a', undefined, 'panel');
-  expect(host.textContent).toContain('Жалованье не обновлено. Обновите отряд и попробуйте снова.');
-  expect(host.textContent).toContain('Обновить книгу');
+  expect(host.textContent).toContain(
+    'Не удалось обновить сведения о жалованье. Попробуйте ещё раз в разделе «Отряд» → «Жалованье».',
+  );
+  expect(host.textContent).toContain('Обновить сведения о жалованье');
 
   await act(async () => {
     host
@@ -306,7 +308,7 @@ it('shows an unavailable initial book and retries its readback from the panel', 
 
   expect(reads).toBe(2);
   expect(host.textContent).toContain('19');
-  expect(host.textContent).not.toContain('Загружаем книгу жалованья');
+  expect(host.textContent).not.toContain('Загружаем сведения о жалованье');
 });
 
 it('keeps a confirmed payment terminal when its following book readback fails', async () => {
@@ -354,8 +356,8 @@ it('keeps a confirmed payment terminal when its following book readback fails', 
   const host = await mount('account-a', 'company-a', undefined, 'panel');
   expect(host.textContent).toContain('Распределить для Rell');
   expect(host.textContent).toContain('Место кошелька — Северный Двор.');
-  expect(host.textContent).toContain('Для распределения нужен местный кошелёк.');
-  expect(host.textContent).toContain('Иначе принятая сумма резервируется и ждёт выдачи.');
+  expect(host.textContent).toContain('отряд и кошелёк должны быть в одном месте');
+  expect(host.textContent).toContain('сумма останется в резерве и пока не считается выданной.');
   expect(host.textContent).not.toContain('Получатель: Rell');
 
   await act(async () => {
@@ -367,10 +369,10 @@ it('keeps a confirmed payment terminal when its following book readback fails', 
   });
 
   expect(host.textContent).toContain(
-    'Распределение жалованья записано. 0,000019 кр. · по очереди. Книгу компании не удалось обновить.',
+    'Распределение жалованья записано. 0,000019 кр. · по очереди. Не удалось обновить раздел «Жалованье» отряда.',
   );
   expect(host.textContent).not.toContain('Повторите эту же выплату');
-  expect(host.textContent).toContain('Обновить книгу');
+  expect(host.textContent).toContain('Обновить сведения о жалованье');
   expect(host.textContent).not.toContain('Выплата 19 кр. ещё не подтверждена.');
   expect(sessionStorage.getItem('warwrit:payroll-attempt:account-a:company-a')).toBeNull();
 });

@@ -30,13 +30,15 @@ const report = (reportId = 'report-a') => ({
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 
-function mount(scope = scopeA) {
+function mount(scope = scopeA, ended = false) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
   return act(async () =>
-    root?.render(<ReturnReport scope={scope} companyCharacters={companyCharacters} />),
+    root?.render(
+      <ReturnReport scope={scope} companyRunEnded={ended} companyCharacters={companyCharacters} />,
+    ),
   );
 }
 
@@ -207,21 +209,26 @@ it('retries a failed read and does not acknowledge the empty result', async () =
 
 it('shows only granted report facts, then acknowledges on explicit close', async () => {
   const requests: { url: string; init?: RequestInit }[] = [];
+  const returnReport = { ...report(), elapsedDays: '2.75' };
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     requests.push({ url: input, ...(init ? { init } : {}) });
     return input.endsWith('/ack')
       ? Response.json({ ok: true, duplicate: true })
-      : Response.json({ report: report() });
+      : Response.json({ report: returnReport });
   });
 
   await mount();
 
   expect(container?.textContent).toContain('Пока вас не было');
+  expect(container?.textContent).toContain('Прошло дней2,75');
   expect(container?.textContent).toContain('Учтён расход пайков5 пайков');
   expect(container?.textContent).toContain('2,5 кр.');
   expect(container?.textContent).toContain('1 кр.');
   expect(container?.textContent).toContain('Сейчас не выплачено жалованья0,5 кр.');
   expect(container?.textContent).toContain('Прочие долги компании0,7 кр.');
+  expect(container?.textContent).toContain(
+    'Откройте «Отряд» → «Жалованье», чтобы узнать срок выплаты. Когда он наступит, там же будет указано, где взять деньги.',
+  );
   expect(container?.textContent).toContain('В сумму вошёл расход пайков из более раннего периода');
   expect(container?.textContent).toContain('Мора · Прозвище принято.');
   expect(container?.textContent).toContain('Произошло событие в компании.');
@@ -310,4 +317,12 @@ it('aborts and ignores an older company read when the scope changes', async () =
   );
   expect(container?.textContent).toContain('Прошло дней77');
   expect(container?.textContent).not.toContain('Прошло дней11');
+});
+
+it('reports the final balance without sending an ended company back to payroll', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ report: report() }));
+  await mount(scopeA, true);
+  expect(container?.textContent).toContain('Путь компании завершён');
+  expect(container?.textContent).toContain('0,5 кр.');
+  expect(container?.textContent).not.toContain('узнать срок выплаты');
 });

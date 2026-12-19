@@ -14,10 +14,11 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Continue task 2.3 on Соколы after the first payment.
+**Next deliverable.** Finish the treatment check in 2.3 with a naturally
+eligible patient. Соколы [completed the rescue and second payment](CAMPAIGN-DEPTH.md#paid-company-run).
 Preserve the two loss worlds and keep natural time separate from historical QA runs.
 The [campaign depth plan](CAMPAIGN-DEPTH.md#1-two-paid-jobs-with-one-company)
-starts at this checkpoint and separates the first pilot from longer experiments.
+separates the first pilot from longer experiments.
 
 [30 acceptance traces](../engineering/BETA-TRACES.md) connect each review
 finding to its retest, evidence and numbered work here. Caravan escorts
@@ -261,6 +262,8 @@ human comprehension remain open.
       naturally eligible company for that check. Complete «Пропавший разведчик»
       from Каменный Брод through return and handover. Restart mid-quest and
       after payment. Compare people, custody, location, balance and next action.
+      [19 December run](CAMPAIGN-DEPTH.md#paid-company-run) covers both restarts,
+      payroll, rest to full health and a dropped handover reply. The party had no treatable wound.
 - [x] **2.4 A bad outcome.** Withdraw through a legal exit or lose a fight in a
       separate world. Preserve casualties and equipment, deny unearned proof,
       then verify the lawful retry, succession or terminal state. Keep the

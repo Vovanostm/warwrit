@@ -257,6 +257,8 @@ export interface WorldFreeMovementV2ResponseDto {
 }
 
 export interface WorldFreeMovementV2RejectionDto {
+  /** Optional known road stop on MAP_INFORMATION_REQUIRED. Never an accepted order. */
+  readonly approach?: { readonly xFp: number; readonly zFp: number };
   readonly schemaVersion: 2;
   readonly result: 'REJECTED';
   readonly commandId: string | null;
@@ -365,6 +367,13 @@ export interface WorldSurroundingsDto {
     readonly companyName: string;
     readonly siteId: string;
     readonly memberCount: number;
+  }[];
+  /** Painted map sightings, filtered by current sight. No predicted positions. */
+  readonly roadSightings?: readonly {
+    readonly id: string;
+    readonly kind: 'PATROL' | 'ARMED_GROUP';
+    readonly point: { readonly xMicroFp: string; readonly zMicroFp: string };
+    readonly state: 'MOVING' | 'IDLE';
   }[];
   /** Hostile world entities standing at the observer's site, as seen now. */
   readonly observedHostiles: readonly {

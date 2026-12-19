@@ -11,6 +11,7 @@ import type {
 
 const harness = vi.hoisted(() => ({
   observers: [] as Array<Record<string, (...args: never[]) => void>>,
+  selectUnit: undefined as ((unitId: string) => void) | undefined,
   stop: vi.fn(),
 }));
 
@@ -26,18 +27,30 @@ vi.mock('./connection.js', () => ({
 }));
 
 vi.mock('../combat-lab/BattleView.js', () => ({
-  BattleView: ({ children, statusNotice }: { children?: ReactNode; statusNotice?: ReactNode }) => (
-    <>
-      {children}
-      {statusNotice}
-    </>
-  ),
+  BattleView: ({
+    children,
+    statusNotice,
+    onSelectUnit,
+  }: {
+    children?: ReactNode;
+    statusNotice?: ReactNode;
+    onSelectUnit?: (unitId: string) => void;
+  }) => {
+    harness.selectUnit = onSelectUnit;
+    return (
+      <>
+        {children}
+        {statusNotice}
+      </>
+    );
+  },
 }));
 
 import { EncounterPanel } from '../EncounterPanel.js';
 import { encounterCommandAttemptStorageKey } from './command-attempt-storage.js';
 
 const scope = { accountId: 'account-a', companyId: 'company-a' };
+const guideKey = 'warwrit:first-order-guide:v1:account-a:company-a';
 const encounterId = '11111111-1111-4111-8111-111111111111';
 const projection: EncounterPublicProjectionDto = {
   version: 1,
@@ -55,6 +68,20 @@ const projection: EncounterPublicProjectionDto = {
       q: 0,
       r: 0,
       health: 10,
+      status: 'active',
+    },
+  ],
+};
+const projectionWithTarget: EncounterPublicProjectionDto = {
+  ...projection,
+  units: [
+    ...projection.units,
+    {
+      id: 'enemy-a',
+      sideId: 'raiders',
+      q: 1,
+      r: 0,
+      health: 8,
       status: 'active',
     },
   ],
@@ -110,7 +137,9 @@ describe('EncounterPanel command recovery', () => {
     container?.remove();
     container = undefined;
     sessionStorage.clear();
+    localStorage.clear();
     harness.observers.length = 0;
+    harness.selectUnit = undefined;
     harness.stop.mockClear();
   });
 
@@ -151,6 +180,103 @@ describe('EncounterPanel command recovery', () => {
         intent: { type: 'use-skill', skillId: 'shield-brace', targetId: 'fighter-a' },
       }),
     );
+  });
+
+  it('finishes first-order coaching only after an accepted legal action', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.setItem(
+      guideKey,
+      JSON.stringify({ version: 1, status: 'active', step: 2, hidden: false }),
+    );
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    const sender = vi.fn(async (command: EncounterCommandDto) => response(command));
+    await connectCurrentPanel(sender, projection, {
+      ...grant,
+      actorActions: {
+        activationId: 'activation-a',
+        actorId: 'fighter-a',
+        permittedIntents: ['wait'],
+      },
+    });
+    expect(container.textContent).toContain('Наведите на «Завершить ход»');
+    const wait = container.querySelector<HTMLButtonElement>('[aria-label="Завершить ход"]');
+    expect(wait?.disabled).toBe(false);
+    await act(async () => {
+      wait!.click();
+      await Promise.resolve();
+    });
+    expect(sender).toHaveBeenCalledWith(expect.objectContaining({ intent: { type: 'wait' } }));
+    expect(container.textContent).not.toContain('Продолжить подсказку');
+    expect(localStorage.getItem(guideKey)).toContain('complete');
+  });
+
+  it('does not advance coaching when a status message displaces the guide', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.setItem(
+      guideKey,
+      JSON.stringify({ version: 1, status: 'active', step: 0, hidden: false }),
+    );
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    const sender = vi.fn(async (command: EncounterCommandDto) => response(command));
+    await connectCurrentPanel(sender, projectionWithTarget);
+    const observer = harness.observers.at(-1)!;
+
+    await act(async () => observer['onError']!('Сводка временно устарела.' as never));
+    expect(container.textContent).not.toContain('ПЕРВЫЙ ХОД');
+    act(() => harness.selectUnit?.('fighter-a'));
+    expect(localStorage.getItem(guideKey)).toContain('"step":0');
+
+    await act(async () => observer['onProjection']!(projectionWithTarget as never));
+    act(() => harness.selectUnit?.('fighter-a'));
+    expect(localStorage.getItem(guideKey)).toContain('"step":1');
+    await act(async () => observer['onError']!('Сводка временно устарела.' as never));
+    act(() => harness.selectUnit?.('enemy-a'));
+    expect(localStorage.getItem(guideKey)).toContain('"step":1');
+  });
+
+  it('does not complete coaching for an accepted action chosen while the guide is displaced', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.setItem(
+      guideKey,
+      JSON.stringify({ version: 1, status: 'active', step: 2, hidden: false }),
+    );
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    const sender = vi.fn(async (command: EncounterCommandDto) => response(command));
+    await connectCurrentPanel(sender, projection, {
+      ...grant,
+      actorActions: {
+        activationId: 'activation-a',
+        actorId: 'fighter-a',
+        permittedIntents: ['wait'],
+      },
+    });
+    const observer = harness.observers.at(-1)!;
+    await act(async () => observer['onError']!('Сводка временно устарела.' as never));
+    expect(container.textContent).not.toContain('ПЕРВЫЙ ХОД');
+    const wait = container.querySelector<HTMLButtonElement>('[aria-label="Завершить ход"]');
+    expect(wait?.disabled).toBe(false);
+    await act(async () => {
+      wait!.click();
+      await Promise.resolve();
+    });
+    expect(sender).toHaveBeenCalledWith(expect.objectContaining({ intent: { type: 'wait' } }));
+    expect(localStorage.getItem(guideKey)).toContain('"step":2');
+    expect(localStorage.getItem(guideKey)).not.toContain('complete');
   });
 
   it('lets a failed battle check rediscover that the company has already left combat', async () => {

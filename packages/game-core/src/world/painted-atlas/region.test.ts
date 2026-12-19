@@ -5,6 +5,7 @@ import {
   compileMovementPlan,
   continuousSurfaceAt,
   findTravelPath,
+  searchTravelPath,
   isContinuousPointWalkable,
   positionAt,
   readContinuousMovementPlan,
@@ -218,4 +219,23 @@ it('maps company positions to the selected edition without crossing atlas frames
       CONTINUOUS_WORLD_REGION,
     ),
   ).toEqual({ xMicroFp: '100', zMicroFp: '200' });
+});
+
+it('suggests only a nearer reachable road station from the failed restricted search', () => {
+  const start = paintedAtlasPoint([2691, 1379]);
+  const goal = paintedAtlasPoint([3072, 1454]);
+  const limit = paintedAtlasPoint([2980, 1415]).xFp;
+  const known = (a: typeof start, b: typeof start) => a.xFp <= limit && b.xFp <= limit;
+  const result = searchTravelPath(field, start, goal, known);
+  expect(result.path).toBeUndefined();
+  expect(result.approach).toBeDefined();
+  const station = result.approach!;
+  expect(station.xFp).toBeLessThanOrEqual(limit);
+  expect(station.xFp).toBeGreaterThan(start.xFp);
+  expect(field.roadPoints).toContainEqual(station);
+  expect(findTravelPath(field, start, station, known)).toBeDefined();
+  expect(searchTravelPath(field, start, goal, () => false)).toEqual({});
+  expect(searchTravelPath(field, start, goal, () => true)).toEqual({
+    path: findTravelPath(field, start, goal),
+  });
 });

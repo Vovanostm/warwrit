@@ -96,6 +96,33 @@ it('renders only server-visible lines and stores the exact command before postin
   expect(stored.body).toBe(JSON.stringify(request));
 });
 
+it('keeps a locked story neutral and separate from a failed network check', async () => {
+  const locked = {
+    ...read,
+    availability: 'NOT_YET_AVAILABLE',
+    visibleLineIds: ['title', 'brief', '01', 'accept'],
+    availableChoices: ['accept'],
+  } satisfies StoryReadResponseDto;
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(locked))));
+  await mount();
+  expect(host!.querySelector('.story-header h3')!.textContent).toBe('История у Кондрата');
+  expect(host!.textContent).toContain('Загляните к Кондрату на рассвете.');
+  expect(host!.textContent).not.toContain('Кто выдал тайник');
+  expect(host!.textContent).not.toContain('О зерне у мельницы знали трое.');
+  expect(host!.querySelector('.story-choices')).toBeNull();
+
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  await reloadPanel();
+  expect(host!.querySelector('.story-header h3')!.textContent).toBe('История у Кондрата');
+  expect(host!.textContent).toContain('Не удалось проверить историю. Повторите запрос.');
+  expect(host!.textContent).not.toContain('Загляните к Кондрату на рассвете.');
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+  await act(async () => host!.querySelector<HTMLButtonElement>('.story-retry')!.click());
+  expect(host!.textContent).toContain('«Когда молчит мельница»');
+  expect(host!.textContent).not.toContain('Кто выдал тайник');
+  expect(host!.querySelector('.story-retry')).toBeNull();
+});
+
 it("asks who is groaning before referring to Ulita's son", async () => {
   const ulita = {
     ...read,

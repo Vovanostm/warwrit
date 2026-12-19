@@ -16,8 +16,9 @@ import {
 } from './encounter/connection.js';
 import { BattleView } from './combat-lab/BattleView.js';
 import { toEncounterBattlePresentation } from './encounter/battle-presentation.js';
-import { EncounterCommandDesk } from './encounter/EncounterCommandDesk.js';
+import { EncounterCommandDesk, primaryCommands } from './encounter/EncounterCommandDesk.js';
 import { EncounterLiveLane } from './encounter/EncounterLiveLane.js';
+import { FirstOrderGuide, useFirstOrderGuide } from './encounter/FirstOrderGuide.js';
 import { inspectEncounterUnit } from './encounter/selection.js';
 import { encounterUnitLabel } from './encounter/unit-label.js';
 import { LeadershipChoice } from './encounter/LeadershipChoice.js';
@@ -98,6 +99,7 @@ export function EncounterPanel(props: {
   const [selectedTargetId, setSelectedTargetId] = useState('');
   const [destinationKey, setDestinationKey] = useState('');
   const [connectionGeneration, setConnectionGeneration] = useState(0);
+  const firstOrderGuide = useFirstOrderGuide(props.scope);
   const projectionRef = useRef<EncounterPublicProjectionDto | undefined>(undefined);
   const grantRef = useRef<EncounterControlGrantDto | undefined>(undefined);
   const commandSenderRef = useRef<EncounterCommandSender | undefined>(undefined);
@@ -312,6 +314,11 @@ export function EncounterPanel(props: {
   }, [isFullscreen, scopedState?.status]);
 
   const pendingCommand = scopedState?.pendingCommand;
+  const canShowFirstOrderGuide =
+    canIssue &&
+    scopedState?.message === undefined &&
+    pendingCommand === undefined &&
+    currentGrant?.selfAfk !== true;
   const waitingForOwnControl =
     projection?.status === 'active' &&
     actorUnitId !== null &&
@@ -373,6 +380,22 @@ export function EncounterPanel(props: {
   };
   const retreatHexes = tactical?.retreatHexes ?? [];
   const canMove = conditionAllows('move');
+  const available = {
+    attack:
+      Boolean(selectedTarget) && (!tactical || Boolean(attackPreview)) && conditionAllows('attack'),
+    move: destination !== null && (!tactical || Boolean(movePreview)) && canMove,
+    defend: conditionAllows('defend'),
+    wait: conditionAllows('wait'),
+    retreat:
+      conditionAllows('retreat') &&
+      retreatHexes.some(({ q, r }) => q === actorUnit?.q && r === actorUnit?.r),
+  };
+  const firstLegalAction = primaryCommands.find(({ intent }) => available[intent])?.label;
+  const isActiveFirstOrderGuideVisible =
+    canShowFirstOrderGuide &&
+    firstLegalAction !== undefined &&
+    firstOrderGuide.progress.status === 'active' &&
+    !firstOrderGuide.progress.hidden;
 
   const leadershipChoice =
     projection?.status === 'resolved' ? (
@@ -460,7 +483,14 @@ export function EncounterPanel(props: {
             <BattleView
               view={presentation}
               terminalNotice={leadershipChoice}
-              statusNotice={liveLane}
+              statusNotice={
+                <>
+                  {liveLane}
+                  {canShowFirstOrderGuide && firstLegalAction && (
+                    <FirstOrderGuide guide={firstOrderGuide} legalAction={firstLegalAction} />
+                  )}
+                </>
+              }
               {...(props.onReturn
                 ? { onContinue: () => props.onReturn?.(presentation.returnToHunt === true) }
                 : {})}
@@ -476,6 +506,19 @@ export function EncounterPanel(props: {
               }
               busy={scopedState?.commandPending === true}
               onSelectUnit={(unitId) => {
+                if (isActiveFirstOrderGuideVisible && unitId === actorUnitId)
+                  firstOrderGuide.actorFound();
+                if (
+                  isActiveFirstOrderGuideVisible &&
+                  actorUnit &&
+                  projection.units.some(
+                    (unit) =>
+                      unit.id === unitId &&
+                      unit.status === 'active' &&
+                      unit.sideId !== actorUnit.sideId,
+                  )
+                )
+                  firstOrderGuide.targetInspected();
                 const selection = inspectEncounterUnit(
                   unitId,
                   new Set(attackTargets.map((unit) => unit.id)),
@@ -548,20 +591,11 @@ export function EncounterPanel(props: {
                   }
                   {...(attackPreview ? { attackCost: attackPreview } : {})}
                   {...(movePreview ? { moveCost: movePreview } : {})}
-                  attackAllowed={
-                    Boolean(selectedTarget) &&
-                    (!tactical || Boolean(attackPreview)) &&
-                    conditionAllows('attack')
-                  }
-                  moveAllowed={
-                    destination !== null && (!tactical || Boolean(movePreview)) && canMove
-                  }
-                  defendAllowed={conditionAllows('defend')}
-                  waitAllowed={conditionAllows('wait')}
-                  retreatAllowed={
-                    conditionAllows('retreat') &&
-                    retreatHexes.some(({ q, r }) => q === actorUnit?.q && r === actorUnit?.r)
-                  }
+                  attackAllowed={available.attack}
+                  moveAllowed={available.move}
+                  defendAllowed={available.defend}
+                  waitAllowed={available.wait}
+                  retreatAllowed={available.retreat}
                   {...(retreatHexes.length
                     ? {
                         retreatChoices: {
@@ -692,6 +726,13 @@ export function EncounterPanel(props: {
     const sender = commandSenderRef.current;
     const generation = commandGeneration.current;
     const retry = 'commandId' in intentOrCommand;
+    const guideVisibleAtChoice =
+      !retry &&
+      canShowFirstOrderGuide &&
+      firstLegalAction !== undefined &&
+      firstOrderGuide.progress.status === 'active' &&
+      !firstOrderGuide.progress.hidden &&
+      firstOrderGuide.progress.step === 2;
     const command = createEncounterCommand({
       value: intentOrCommand,
       projection,
@@ -773,6 +814,7 @@ export function EncounterPanel(props: {
         }));
         return;
       }
+      if (response.status === 'accepted' && guideVisibleAtChoice) firstOrderGuide.actionAccepted();
       pendingCommandRef.current = undefined;
       pendingAttemptRef.current = undefined;
       setState((current) => {

@@ -143,3 +143,86 @@ it('releases a matching terminal path refusal and permits subsequent reads', asy
   expect(controls.unknown).toBe(false);
   expect(localStorage.getItem('warwrit.continuous.owner.company')).toBeNull();
 });
+
+const siteOrder = {
+  kind: 'MOVE_TO',
+  mapEdition: 'porechye-atlas-lab-v1',
+  target: { kind: 'SITE', siteId: 'staraya-melnitsa' },
+} as const;
+
+async function fogRefusal(approach: unknown) {
+  const commands: { commandId: string; action: { target: { kind: string } } }[] = [];
+  const reading = { ...projection };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url, init: RequestInit) => {
+      if (init.method !== 'POST') return Response.json(reading);
+      const command = JSON.parse(String(init.body));
+      commands.push(command);
+      if (command.action.target.kind === 'SITE')
+        return Response.json(
+          {
+            schemaVersion: 2,
+            result: 'REJECTED',
+            code: 'MAP_INFORMATION_REQUIRED',
+            commandId: command.commandId,
+            approach,
+          },
+          { status: 422 },
+        );
+      return Response.json({ ...reading, commandId: command.commandId });
+    }),
+  );
+  await mount();
+  await act(async () => controls.send(siteOrder));
+  return { commands, reading };
+}
+
+it('only sends an offered stop as a new terrain order after explicit confirmation', async () => {
+  const point = { xFp: 40, zFp: 70 };
+  const { commands } = await fogRefusal(point);
+  expect(controls.approach).toMatchObject({ ...point, siteId: siteOrder.target.siteId });
+  expect(localStorage.getItem('warwrit.continuous.owner.company')).toBeNull();
+  act(() => controls.cancelApproach());
+  expect(controls.approach).toBeUndefined();
+  expect(commands).toHaveLength(1);
+  await act(async () => controls.send(siteOrder));
+  await act(async () => {
+    controls.confirmApproach();
+    controls.confirmApproach();
+  });
+  expect(commands).toHaveLength(3);
+  expect(commands[2]!.commandId).not.toEqual(commands[1]!.commandId);
+  expect(commands[2]).toMatchObject({
+    expectedPublicRevision: '1',
+    expectedMovementEpoch: '1',
+    action: { ...siteOrder, target: { kind: 'TERRAIN', ...point } },
+  });
+  expect(controls.approach).toBeUndefined();
+});
+
+it.each(['publicRevision', 'movementEpoch'] as const)(
+  'drops an offer on a changed %s',
+  async (field) => {
+    const { commands, reading } = await fogRefusal({ xFp: 10, zFp: 50 });
+    expect(controls.approach).toBeDefined();
+    reading[field] = '2';
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(controls.approach).toBeUndefined();
+    act(() => controls.confirmApproach());
+    expect(commands).toHaveLength(1);
+  },
+);
+
+it.each([undefined, { xFp: '10', zFp: 0 }, { xFp: 5, zFp: 0.5 }])(
+  'keeps ordinary fog guidance for an absent or invalid stop %j',
+  async (point) => {
+    const { commands } = await fogRefusal(point);
+    expect(controls.message).toMatch(/не разведана/);
+    expect(controls.unknown).toBe(false);
+    expect(controls.approach).toBeUndefined();
+    expect(commands).toHaveLength(1);
+  },
+);

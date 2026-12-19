@@ -12,10 +12,16 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 const movement = vi.hoisted(() => ({
   mode: 'STATIONARY_SITE' as string | null,
   revision: '0',
+  approach: undefined as
+    { siteId: string; mapEdition: string; xFp: number; zFp: number } | undefined,
+  confirmApproach: vi.fn(),
+  cancelApproach: vi.fn(),
+  goal: null as { readonly xMicroFp: string; readonly zMicroFp: string } | null,
 }));
 const paintedMap = vi.hoisted(() => ({ enabled: false }));
 const surroundingsState = vi.hoisted(() => ({
   stale: false,
+  sightings: [] as NonNullable<WorldSurroundingsDto['roadSightings']>,
   observerSiteId: 'severny-dvor' as string | null,
   observedHostiles: [] as {
     entityId: string;
@@ -26,10 +32,17 @@ const surroundingsState = vi.hoisted(() => ({
 }));
 vi.mock('./continuous-movement.js', () => ({
   useContinuousMovement: () => ({
+    approach: movement.approach,
+    confirmApproach: movement.confirmApproach,
+    cancelApproach: movement.cancelApproach,
     current:
       movement.mode === null
         ? null
-        : { mode: movement.mode, plan: null, publicRevision: movement.revision },
+        : {
+            mode: movement.mode,
+            plan: movement.goal ? { goal: movement.goal, arrivesAtMs: '999999999' } : null,
+            publicRevision: movement.revision,
+          },
     clock: { current: { serverMs: 0, receivedAt: 0 } },
   }),
 }));
@@ -45,8 +58,17 @@ vi.mock('./ContinuousMapCanvas.js', () => ({
   ),
 }));
 vi.mock('./PaintedMapCanvas.js', () => ({
-  PaintedMapCanvas: ({ onSelectSite }: { onSelectSite: (id: string) => void }) => (
-    <button onClick={() => onSelectSite('bereznyak')}>Выбрать Березняк на карте</button>
+  PaintedMapCanvas: ({
+    onSelectSite,
+    questTargets,
+  }: {
+    onSelectSite: (id: string) => void;
+    questTargets: { label: string }[];
+  }) => (
+    <>
+      <button onClick={() => onSelectSite('bereznyak')}>Выбрать Березняк на карте</button>
+      <output data-testid="markers">{questTargets.map(({ label }) => label).join(',')}</output>
+    </>
   ),
 }));
 vi.mock('./PlaceScene.js', () => ({
@@ -67,12 +89,30 @@ vi.mock('./surroundings.js', async (original) => ({
         light: { phase: 'DAY', msIntoPhase: '0', phaseMs: '600000' },
         observerSiteId: surroundingsState.observerSiteId,
         observedCompanies: [],
+        roadSightings: surroundingsState.sightings,
         observedHostiles: surroundingsState.observedHostiles,
         map: {
           regionVersion: 'test',
           regionName: 'Поречье',
           edges: [],
-          ...(paintedMap.enabled ? { cartography: { mapEdition: 'test' } } : { continuous: {} }),
+          ...(paintedMap.enabled
+            ? {
+                cartography: {
+                  mapEdition: 'test',
+                  sites: [
+                    { siteId: 'kamenny-brod', point: { xMicroFp: '13107200', zMicroFp: '0' } },
+                  ],
+                },
+              }
+            : {
+                continuous: {
+                  sites: [
+                    { siteId: 'severny-dvor', anchorFp: { xFp: 0, zFp: 0 } },
+                    { siteId: 'bereznyak', anchorFp: { xFp: 100, zFp: 0 } },
+                    { siteId: 'kamenny-brod', anchorFp: { xFp: 200, zFp: 0 } },
+                  ],
+                },
+              }),
           sites: [
             {
               siteId: 'severny-dvor',
@@ -131,8 +171,13 @@ afterEach(() => {
   cleanup = undefined;
   movement.mode = 'STATIONARY_SITE';
   movement.revision = '0';
+  movement.goal = null;
+  movement.approach = undefined;
+  movement.confirmApproach.mockClear();
+  movement.cancelApproach.mockClear();
   paintedMap.enabled = false;
   surroundingsState.stale = false;
+  surroundingsState.sightings = [];
   surroundingsState.observerSiteId = 'severny-dvor';
   surroundingsState.observedHostiles = [];
   vi.useRealTimers();
@@ -309,12 +354,60 @@ it('keeps Place at the actual settlement after a distant map selection', async (
   await ui.click('Выбрать Березняк на карте');
   expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Путь');
   expect(ui.element.querySelector('[aria-label^="Локация:"]')).toBeNull();
-  expect(ui.element.textContent).toContain('Выбрано на карте: Березняк');
+  expect(ui.element.textContent).toContain('На карте выбрано: Березняк');
   await ui.click('Поручения и услуги');
   expect(ui.element.querySelector('[aria-label^="Локация:"]')?.getAttribute('aria-label')).toBe(
     'Локация: Северный Двор',
   );
   expect(ui.element.querySelector('.place-panel h2')?.textContent).toBe('Северный Двор');
+});
+
+it.each([true, false])(
+  'labels the accepted travel destination separately from a later map selection (painted %s)',
+  async (painted) => {
+    paintedMap.enabled = painted;
+    movement.mode = 'MOVING';
+    movement.goal = { xMicroFp: '13107200', zMicroFp: '0' };
+    const ui = await mount();
+    await ui.click('Выбрать Березняк на карте');
+    expect(ui.element.textContent).toContain('Цель перехода — Каменный Брод.');
+    expect(ui.element.textContent).toContain('На карте выбрано: Березняк');
+    expect(ui.element.textContent).toContain('Отряд движется.');
+  },
+);
+
+it('marks a known road offer only in its own map edition and waits for the captain', async () => {
+  paintedMap.enabled = true;
+  movement.approach = { siteId: 'kamenny-brod', mapEdition: 'old', xFp: 11, zFp: 7 };
+  const ui = await mount();
+  expect(ui.element.textContent).not.toContain('Идти до отметки');
+  movement.approach.mapEdition = 'test';
+  await ui.rerender({});
+  expect(ui.element.querySelector('[data-testid="markers"]')?.textContent).toBe('Место остановки');
+  expect(ui.element.querySelector('[aria-label="Разведка пути"]')?.textContent).toContain(
+    'Каменный Брод',
+  );
+  expect(movement.confirmApproach).not.toHaveBeenCalled();
+  await ui.click('Идти до отметки');
+  expect(movement.confirmApproach).toHaveBeenCalledOnce();
+});
+
+it('clears observed road groups on lost contact, including when a poll stalls', async () => {
+  vi.useFakeTimers();
+  paintedMap.enabled = true;
+  surroundingsState.sightings = [
+    { id: 'watch', kind: 'PATROL', state: 'IDLE', point: { xMicroFp: '0', zMicroFp: '0' } },
+  ];
+  const ui = await mount();
+  expect(ui.element.textContent).toContain('Дозор на стоянке');
+  surroundingsState.stale = true;
+  await ui.rerender({});
+  expect(ui.element.textContent).not.toContain('Дозор');
+  surroundingsState.stale = false;
+  await ui.rerender({});
+  expect(ui.element.textContent).toContain('Дозор');
+  await act(async () => vi.advanceTimersByTimeAsync(18_000));
+  expect(ui.element.textContent).not.toContain('Дозор');
 });
 
 it('keeps the battle recovery action above a contract awaiting its active battle', async () => {
@@ -387,4 +480,95 @@ it.each([false, true])('keeps Place closed until arrival agrees (painted=%s)', a
     vi.advanceTimersByTime(15_000);
   });
   expect(onRefreshWorld).toHaveBeenCalledTimes(2);
+});
+
+it('reviews only present field fighters and actual equipped hands before a painted departure', async () => {
+  paintedMap.enabled = true;
+  const fighters = ['Лада', 'Иван', 'Запасной', 'Павший'].map((name, index) => ({
+    name,
+    characterId: name,
+    nicknameTextKey: null,
+    perkIds: [],
+    knownStatus: 'AVAILABLE' as const,
+    inFieldParty: index !== 2,
+  }));
+  const blade = {
+    itemId: 'blade',
+    definitionId: 'sword',
+    quantity: 1,
+    currentCondition: 100,
+    maximumCondition: 100,
+    carrierCharacterId: 'Лада',
+    equippedBy: 'Лада',
+    slot: 'MAIN_HAND' as const,
+    requiresOffHand: 'shield',
+  };
+  const holdings = {
+    cashQ: '700000000',
+    wallets: [],
+    fieldCamp: false,
+    wagesOwedQ: '0',
+    wagesDueQ: '0',
+    people: fighters.map(({ characterId }) => ({
+      characterId,
+      fallen: characterId === 'Павший',
+      currentHealth: 55,
+      maximumHealth: 100,
+      currentStamina: 60,
+      maximumStamina: 100,
+      conditions: [],
+    })),
+    supplies: { rations: 4, people: 2, days: 2.5 },
+    items: [blade, { ...blade, itemId: 'carried', carrierCharacterId: 'Иван', equippedBy: null }],
+  };
+  const ui = await mount({ company: { ...props.company, characters: fighters }, holdings });
+  const review = () => ui.element.querySelector('.departure-review');
+  expect(review()?.textContent).toContain('Лада · Меч · возьмите щит');
+  expect(review()?.textContent).toContain('Иван · без оружия');
+  expect(review()?.textContent).not.toMatch(/Запасной|Павший/);
+  expect(review()?.textContent).toContain('2,5 дн.');
+  expect(review()?.textContent).toContain('Цена пайков · Амбар');
+  await ui.rerender({
+    holdings: {
+      ...holdings,
+      items: [
+        ...holdings.items,
+        { ...blade, itemId: 'shield', definitionId: 'shield', slot: 'OFF_HAND' },
+      ],
+    },
+  });
+  expect(review()?.textContent).toContain('Лада · Меч · Щит');
+  expect(review()?.textContent).not.toContain('возьмите щит');
+  await ui.click('Снарядить отряд');
+  expect(ui.element.querySelector('.company-panel')?.closest('[hidden]')).toBeNull();
+  movement.mode = 'MOVING';
+  await ui.rerender({});
+  expect(review()).toBeNull();
+  movement.mode = 'STATIONARY_SITE';
+  await ui.rerender({ holdings: undefined });
+  expect(review()).toBeNull();
+});
+
+it('does not send a fallen company back for supplies, recovery or a new watch posting', async () => {
+  const ui = await mount({
+    company: { ...props.company, runStatus: 'GAME_OVER' },
+    holdings: {
+      cashQ: '800000000',
+      wallets: [],
+      items: [],
+      people: [],
+      fieldCamp: false,
+      wagesOwedQ: '0',
+      wagesDueQ: '0',
+      supplies: { people: 0, rations: 27, days: 0 },
+    },
+    onGuardServiceCommand: vi.fn(),
+  });
+  await ui.click('Отряд');
+  const roster = ui.element.querySelector('.company-panel');
+  expect(roster?.textContent).toContain('Путь компании завершён');
+  expect(roster?.textContent).toContain('800 кр.');
+  expect(roster?.textContent).not.toMatch(
+    /для 0 чел|Купить припасы|Назначьте бойцу отдых|Служба в караульне/,
+  );
 });

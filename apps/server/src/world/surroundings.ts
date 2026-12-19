@@ -1,3 +1,4 @@
+import { visibleRoadGroups } from './road-sightings.js';
 import { readPaintedCartography } from './cartography.js';
 import { PAINTED_GAME_WORLD_ID } from './map-context.js';
 import {
@@ -109,6 +110,12 @@ export function registerWorldSurroundingsRoute(
         observerSiteId,
         observedCompanies,
         observedHostiles,
+        ...(painted && {
+          roadSightings: visibleRoadGroups(
+            painted.cartography.visible,
+            Number(painted.observedAtMs) - Number(clock.epochMs),
+          ),
+        }),
       };
       return response;
     });

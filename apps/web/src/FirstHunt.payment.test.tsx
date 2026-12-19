@@ -319,3 +319,62 @@ it('shows outsiders that an already-admitted hunt is closed to new helpers', asy
   expect(host.textContent).toContain('Выберите другое поручение.');
   expect(host.textContent).not.toContain('Вступить добровольным помощником');
 });
+
+it.each(['ci.m1.sheepfold.01', 'ci.m1.mill-beast.01'] as const)(
+  'waits for night before opening %s to a fresh join without submitting it automatically',
+  async (instanceId) => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const scope = { accountId: 'owner', companyId: 'company', instanceId };
+    const previous = wolfHuntView(false);
+    const active = { ...previous.contract! };
+    delete active.terminal;
+    const available: FirstHuntReadResponseDto = {
+      ...previous,
+      contract: {
+        ...active,
+        instanceId,
+        knownState: 'ACTIVE',
+        yourJoinIntent: false,
+        yourProof: null,
+        encounterId: null,
+      },
+    };
+    const posts = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: unknown, init?: RequestInit) => {
+        if (init?.method === 'POST') posts();
+        return Response.json(available);
+      }),
+    );
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    const render = (lightPhase: 'DAY' | 'NIGHT') =>
+      act(async () =>
+        root!.render(
+          <FirstHunt
+            scope={scope}
+            location="bereznyak"
+            visit={null}
+            canVisit
+            lightPhase={lightPhase}
+            onVisitIssuer={() => {}}
+            onJournal={() => {}}
+            onUnauthorized={() => {}}
+          />,
+        ),
+      );
+    const join = () =>
+      [...host.querySelectorAll('button')].find((button) =>
+        button.textContent?.startsWith('Вступить в бой'),
+      );
+    await render('DAY');
+    expect(join()?.disabled).toBe(true);
+    await render('NIGHT');
+    expect(join()?.disabled).toBe(false);
+    await render('DAY');
+    expect(join()?.disabled).toBe(true);
+    expect(posts).not.toHaveBeenCalled();
+  },
+);

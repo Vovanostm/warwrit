@@ -21,7 +21,9 @@ import { SupplyShop } from './SupplyShop.js';
 import { EquipmentTrader } from './EquipmentTrader.js';
 import { CoursePanel } from './CoursePanel.js';
 import { CompanyPanel } from './CompanyPanel.js';
-import { formatCrowns, itemLabel, siteKindLabel } from './format.js';
+import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
+import { portraitForFighter } from '../combat-lab/sprite-art.js';
+import { formatCrowns, formatTickDuration, itemLabel, siteKindLabel } from './format.js';
 import {
   estimatedLight,
   estimatedTick,
@@ -201,12 +203,50 @@ export function GameShell(props: {
     props.world.party?.movementVersion !== 1 &&
     !legacyRoute &&
     (!execution || execution.phase === 'COMPLETE');
+  // Positions are observations, never extrapolate them along a hidden path.
+  const sightAge = Math.max(0, Math.floor((now - reading.receivedAt) / 1000));
+  const roadSightings =
+    paintedPlayable && !surroundings.stale && sightAge < 18
+      ? (reading.dto.roadSightings ?? [])
+      : [];
   const tick = estimatedTick(reading, now);
   const light = estimatedLight(reading, now);
   const msPerTick = Number(reading.dto.campaign.msPerTick);
   const ticksPerDay = Number(reading.dto.campaign.ticksPerDay);
   const siteName = (siteId: string) =>
     map.sites.find((site) => site.siteId === siteId)?.name ?? siteId;
+  const approach =
+    paintedPlayable && movement.approach?.mapEdition === cartography?.mapEdition
+      ? movement.approach
+      : undefined;
+  const approachSite = approach && map.sites.find((site) => site.siteId === approach.siteId);
+  const markedTargets =
+    approach &&
+    !terrainQuestTargets.some(
+      (target) =>
+        target.mapEdition === approach.mapEdition &&
+        target.xFp === approach.xFp &&
+        target.zFp === approach.zFp,
+    )
+      ? [
+          ...terrainQuestTargets,
+          {
+            label: 'Место остановки',
+            mapEdition: approach.mapEdition,
+            xFp: approach.xFp,
+            zFp: approach.zFp,
+          },
+        ]
+      : terrainQuestTargets;
+  const travelTimeMs =
+    movement.clock.current.serverMs + performance.now() - movement.clock.current.receivedAt;
+  const secondsRemaining = Math.ceil(
+    (Number(movement.current?.plan?.arrivesAtMs ?? 0) - travelTimeMs) / 1000,
+  );
+  const acceptedDestination =
+    movement.current?.mode === 'MOVING' && movement.current.plan
+      ? namedSiteAtPoint(map, movement.current.plan.goal)
+      : undefined;
 
   const reachable = new Set(travelling ? [] : departures.map((departure) => departure.toSiteId));
   const plannedEdgeIds = travelling
@@ -247,6 +287,13 @@ export function GameShell(props: {
     setBuildingVisit({ siteId, building });
     setTab('place');
     requestAnimationFrame(() => document.getElementById('place-contracts')?.focus());
+  };
+  const canBuySupplies =
+    props.company.runStatus === 'ACTIVE' &&
+    Boolean(currentSite) &&
+    ['kamenny-brod', 'bereznyak', 'severny-dvor', 'tikhaya-gat'].includes(party?.location ?? '');
+  const openSupplies = () => {
+    if (canBuySupplies && currentSite) visitIssuer(currentSite.siteId, supplyBuilding);
   };
   const openJournal = () => {
     setBuildingVisit(null);
@@ -398,14 +445,21 @@ export function GameShell(props: {
               onRefreshCartography={surroundings.refresh}
               sites={map.sites}
               selectedSiteId={focusSiteId}
-              questTargets={terrainQuestTargets}
+              questTargets={markedTargets}
+              roadSightings={roadSightings}
               current={movement.current}
               clock={movement.clock.current}
               night={light.phase === 'NIGHT'}
               onPosition={(point) => {
                 soundPoint.current = point;
               }}
-              onMove={movement.send}
+              onMove={(action) => {
+                if (action.kind === 'MOVE_TO') {
+                  setFocusSiteId(action.target.kind === 'SITE' ? action.target.siteId : null);
+                  setTab('travel');
+                }
+                movement.send(action);
+              }}
               onSelectSite={selectSite}
             />
           ) : continuousPlayable && map.continuous ? (
@@ -490,17 +544,17 @@ export function GameShell(props: {
             {paintedPlayable || (continuousPlayable && map.continuous) ? (
               <section className="panel travel-panel" aria-label="Путешествие">
                 <h2 className="panel-title">Путь</h2>
-                {selectedSite && selectedSite.siteId !== currentSite?.siteId && (
-                  <p className="state-note">Выбрано на карте: {selectedSite.name}</p>
-                )}
+                {selectedSite &&
+                  selectedSite.siteId !== currentSite?.siteId &&
+                  selectedSite.siteId !== acceptedDestination?.siteId &&
+                  selectedSite.siteId !== approachSite?.siteId && (
+                    <p className="state-note">На карте выбрано: {selectedSite.name}</p>
+                  )}
                 <p className="travel-status">
                   {movement.current?.mode === 'MOVING'
-                    ? Number(movement.current.plan?.arrivesAtMs ?? 0) <=
-                      movement.clock.current.serverMs +
-                        performance.now() -
-                        movement.clock.current.receivedAt
+                    ? secondsRemaining <= 0
                       ? 'Прибываем…'
-                      : `Отряд движется. Осталось ${Math.max(0, Math.ceil((Number(movement.current.plan?.arrivesAtMs ?? 0) - (movement.clock.current.serverMs + performance.now() - movement.clock.current.receivedAt)) / 1000))} с.`
+                      : `Отряд движется. Осталось ${formatTickDuration(secondsRemaining, 1000)}.`
                     : movement.current?.mode === 'STATIONARY_SITE'
                       ? currentSite
                         ? `Вы здесь — ${currentSite.name}.`
@@ -509,15 +563,29 @@ export function GameShell(props: {
                         ? 'Отряд остановился в местности.'
                         : 'Сверяем положение отряда…'}
                 </p>
+                {movement.current?.mode === 'MOVING' && movement.current.plan && (
+                  <p className="state-note">
+                    Цель перехода — {acceptedDestination?.name ?? 'точка на местности'}.
+                  </p>
+                )}
+                {roadSightings.length > 0 && (
+                  <section className="road-observation" aria-label="Замечены на дороге">
+                    <h3 className="panel-subtitle">
+                      На дороге · {sightAge ? `${sightAge} с назад` : 'только что'}
+                    </h3>
+                    {roadSightings.map(({ id, kind, state }) => (
+                      <p key={id}>
+                        {kind === 'PATROL' ? 'Дозор' : 'Вооружённый отряд'}{' '}
+                        {state === 'MOVING' ? 'в пути' : 'на стоянке'}
+                      </p>
+                    ))}
+                  </section>
+                )}
                 {map.continuous && (
                   <MovementTerrain
                     current={movement.current}
                     region={map.continuous}
-                    serverMs={
-                      movement.clock.current.serverMs +
-                      performance.now() -
-                      movement.clock.current.receivedAt
-                    }
+                    serverMs={travelTimeMs}
                   />
                 )}
                 {movement.current?.mode === 'MOVING' && (
@@ -535,6 +603,24 @@ export function GameShell(props: {
                     Повторить сохранённый приказ
                   </button>
                 )}
+                {approach && (
+                  <div role="group" aria-label="Разведка пути">
+                    <p role="status">
+                      {approachSite && <>Цель перехода — {approachSite.name}. </>}Дальше дорога не
+                      разведана. Дойти до отметки и остановиться?
+                    </p>
+                    <button
+                      className="action"
+                      disabled={movement.busy || movement.unknown}
+                      onClick={movement.confirmApproach}
+                    >
+                      Идти до отметки
+                    </button>
+                    <button className="action" onClick={movement.cancelApproach}>
+                      Отмена
+                    </button>
+                  </div>
+                )}
                 {movement.message && (
                   <p className="travel-error" role="alert">
                     {movement.message}
@@ -545,6 +631,17 @@ export function GameShell(props: {
                     {currentSite.kind === 'LANDMARK' ? 'Осмотреть место' : 'Поручения и услуги'}
                   </button>
                 )}
+                {paintedPlayable &&
+                  currentSite &&
+                  props.holdings &&
+                  props.company.runStatus === 'ACTIVE' && (
+                    <DepartureReview
+                      company={props.company}
+                      holdings={props.holdings}
+                      onRoster={() => setTab('company')}
+                      {...(canBuySupplies && { onSupplies: openSupplies, venue: supplyVenueName })}
+                    />
+                  )}
                 <p className="state-note">
                   Нажмите правой кнопкой по земле или поселению. Новый приказ меняет цель из
                   текущего положения.
@@ -633,9 +730,28 @@ export function GameShell(props: {
                         onClick={() => setStoryOpen((open) => !open)}
                       >
                         {lookup(
-                          `story.sm.m1.cache-disclosure.01.ui.${storyOpen ? 'close' : 'open'}`,
+                          `story.sm.m1.cache-disclosure.01.ui.${storyOpen ? 'hide' : 'open'}`,
                         )}
                       </button>
+                    )}
+                  {storyOpen &&
+                    currentSite?.siteId === 'severny-dvor' &&
+                    canVisit &&
+                    !contractVisit &&
+                    party?.location === 'severny-dvor' && (
+                      <div id="cache-disclosure-story">
+                        <StoryPanel
+                          key={`${props.freeMovementScope.accountId}:${props.freeMovementScope.companyId}`}
+                          scope={props.freeMovementScope}
+                          onRefreshCompany={props.onRefreshCompany}
+                          onClose={() => {
+                            setStoryOpen(false);
+                            requestAnimationFrame(() =>
+                              document.getElementById('story-entry')?.focus(),
+                            );
+                          }}
+                        />
+                      </div>
                     )}
                   {!travelling && party?.location === currentSite.siteId && (
                     <div className="camp-row">
@@ -727,6 +843,7 @@ export function GameShell(props: {
                 />
               )}
               {props.placeSlot({
+                lightPhase: light.phase,
                 visit: contractVisit,
                 onPlaceFacts: setPlaceFacts,
                 onTerrainTargets: setTerrainQuestTargets,
@@ -735,25 +852,6 @@ export function GameShell(props: {
                 onJournal: openJournal,
                 ...(objectiveTravel && { objectiveTravel }),
               })}
-              {storyOpen &&
-                currentSite?.siteId === 'severny-dvor' &&
-                canVisit &&
-                !contractVisit &&
-                party?.location === 'severny-dvor' && (
-                  <div id="cache-disclosure-story">
-                    <StoryPanel
-                      key={`${props.freeMovementScope.accountId}:${props.freeMovementScope.companyId}`}
-                      scope={props.freeMovementScope}
-                      onRefreshCompany={props.onRefreshCompany}
-                      onClose={() => {
-                        setStoryOpen(false);
-                        requestAnimationFrame(() =>
-                          document.getElementById('story-entry')?.focus(),
-                        );
-                      }}
-                    />
-                  </div>
-                )}
             </div>
           </div>
           <div hidden={tab !== 'company'}>
@@ -790,19 +888,12 @@ export function GameShell(props: {
               ticksPerDay={ticksPerDay}
               msPerTick={msPerTick}
               supplyVenueName={supplyVenueName}
-              canBuySupplies={
-                props.company.runStatus === 'ACTIVE' &&
-                canVisit &&
-                ['kamenny-brod', 'bereznyak', 'severny-dvor', 'tikhaya-gat'].includes(
-                  party?.location ?? '',
-                )
-              }
+              payrollSiteId={currentSite?.siteId ?? null}
+              canBuySupplies={canBuySupplies}
               {...(currentSite?.siteId === 'kamenny-brod' && {
                 onVisitWatch: () => visitIssuer('kamenny-brod', 'watch'),
               })}
-              onBuySupplies={() => {
-                if (party) visitIssuer(party.location, supplyBuilding);
-              }}
+              onBuySupplies={openSupplies}
               equipBusy={props.equipBusy}
               travelling={travelling}
               companyActionPending={props.companyActionPending}
@@ -1014,4 +1105,93 @@ function partyMarker(
     return { at: { kind: 'SITE', siteId: at }, label };
   }
   return { at: { kind: 'SITE', siteId: party.location }, label };
+}
+
+function namedSiteAtPoint(
+  map: WorldSurroundingsDto['map'],
+  point: { readonly xMicroFp: string; readonly zMicroFp: string },
+) {
+  const continuous = map.continuous?.sites.find(
+    ({ anchorFp }) =>
+      String(anchorFp.xFp * 65_536) === point.xMicroFp &&
+      String(anchorFp.zFp * 65_536) === point.zMicroFp,
+  );
+  const charted = map.cartography?.sites.find(
+    ({ point: sitePoint }) =>
+      sitePoint.xMicroFp === point.xMicroFp && sitePoint.zMicroFp === point.zMicroFp,
+  );
+  const siteId = continuous?.siteId ?? charted?.siteId;
+  return map.sites.find((site) => site.siteId === siteId);
+}
+
+function DepartureReview({
+  company,
+  holdings,
+  onRoster,
+  onSupplies,
+  venue,
+}: {
+  company: CompanySummaryDto;
+  holdings: CompanyHoldingsDto;
+  onRoster: () => void;
+  onSupplies?: () => void;
+  venue?: string;
+}) {
+  const members = company.characters.filter(
+    ({ characterId, inFieldParty, knownStatus }) =>
+      inFieldParty &&
+      knownStatus === 'AVAILABLE' &&
+      holdings.people.some((person) => person.characterId === characterId && !person.fallen),
+  );
+  if (!members.length) return null;
+  const { supplies } = holdings;
+  return (
+    <section className="departure-review" aria-label="Перед выходом">
+      <h3 className="panel-subtitle">Перед выходом</h3>
+      {members.map(({ characterId, name, appearance }) => {
+        const resting =
+          holdings.people.find((person) => person.characterId === characterId)?.recovery
+            ?.assignment === 'RECOVERY';
+        const gear = holdings.items.filter((item) => item.equippedBy === characterId);
+        const weapon = gear.find((item) => item.slot === 'MAIN_HAND');
+        const shield = gear.find((item) => item.slot === 'OFF_HAND');
+        const missing =
+          weapon?.requiresOffHand && shield?.definitionId !== weapon.requiresOffHand
+            ? itemLabel(weapon.requiresOffHand).toLowerCase()
+            : undefined;
+        return (
+          <p key={characterId} className="departure-fighter">
+            {appearance && <PortraitArt art={portraitForFighter(appearance)} />}
+            <span>
+              <strong>{name}</strong>
+              {resting && <span className="person-warning"> · на восстановлении</span>} ·{' '}
+              {weapon ? (
+                itemLabel(weapon.definitionId)
+              ) : (
+                <span className="person-warning">без оружия</span>
+              )}
+              {shield && <> · {itemLabel(shield.definitionId)}</>}
+              {missing && <span className="person-warning"> · возьмите {missing}</span>}
+            </span>
+          </p>
+        );
+      })}
+      {supplies && (
+        <p>
+          Целых пайков: {supplies.rations}. С учётом открытых хватит примерно на{' '}
+          {supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} дн.
+        </p>
+      )}
+      <div>
+        <button type="button" className="quiet-action" onClick={onRoster}>
+          Снарядить отряд
+        </button>
+        {onSupplies && (
+          <button type="button" className="quiet-action" onClick={onSupplies}>
+            Цена пайков · {venue}
+          </button>
+        )}
+      </div>
+    </section>
+  );
 }

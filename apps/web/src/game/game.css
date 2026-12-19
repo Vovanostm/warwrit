@@ -1424,6 +1424,7 @@
   color: var(--gold);
 }
 
+.departure-fighter .battle-portrait,
 .person-name .battle-portrait,
 .recruit-offer .battle-portrait {
   position: relative;
@@ -1437,13 +1438,88 @@
   border-radius: 4px;
 }
 
-:is(.person-name, .recruit-offer, .development-inner) .battle-portrait-art {
+:is(.person-name, .recruit-offer, .development-inner, .departure-fighter) .battle-portrait-art {
   position: absolute;
   inset: 0;
 }
 
-:is(.person-name, .recruit-offer, .development-inner) .battle-portrait svg {
+:is(.person-name, .recruit-offer, .development-inner, .departure-fighter) .battle-portrait svg {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.travel-panel .road-observation {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 2px solid #c1a676;
+  background: #c1a6760e;
+}
+
+.travel-panel .road-observation p {
+  margin: 0.25rem 0 0;
+  color: #eee1cb;
+}
+
+.encounter-panel--fullscreen .battle-information-surface > .first-order-guide {
+  position: static;
+  grid-template-columns: auto 1fr;
+}
+
+.first-order-guide > :is(small, p, button:only-child) {
+  grid-column: 1 / -1;
+}
+
+.encounter-panel--fullscreen
+  .battle-information-surface
+  > :is(.battle-target-forecast, .battle-inspected-unit) {
+  flex: none;
+  overflow: visible;
+}
+
+.travel-panel .departure-review {
+  margin-block: 0.9rem;
+  padding-block: 0.7rem;
+  border-block: 1px solid var(--line);
+}
+
+.departure-review p {
+  margin: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+
+.departure-review > div {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.65rem;
+}
+
+.departure-review .panel-subtitle {
+  margin-top: 0;
+}
+.departure-fighter {
+  display: flex;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.departure-fighter .battle-portrait {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+}
+
+.departure-review .quiet-action,
+.contract-message .quiet-action {
+  flex: 1 1 auto;
+  margin-top: 0;
+  border: 1px solid var(--bronze);
+  padding: 0.48rem 0.4rem;
+  font-size: 0.85rem;
+}
+.departure-review .quiet-action:hover,
+.contract-message .quiet-action:hover {
+  border-color: var(--gold);
+  background: #c1a6760e;
 }

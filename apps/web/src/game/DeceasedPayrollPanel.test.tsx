@@ -39,14 +39,18 @@ let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 const refresh = vi.fn();
 
-function mount() {
+function mount(runStatus: 'ACTIVE' | 'GAME_OVER' = 'ACTIVE') {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
   return act(async () =>
     root?.render(
-      <DeceasedPayrollPanel accountId={accountId} company={company} onRefresh={refresh} />,
+      <DeceasedPayrollPanel
+        accountId={accountId}
+        company={{ ...company, runStatus }}
+        onRefresh={refresh}
+      />,
     ),
   );
 }
@@ -239,4 +243,12 @@ it('shows the locality restriction and disables transfer away from Kamenny Brod'
     'Чтобы передать деньги родным, остановитесь в Каменном Броде.',
   );
   expect(button('Выплатить родным').disabled).toBe(true);
+});
+
+it('keeps final family claims readable without suggesting a journey after game over', async () => {
+  vi.stubGlobal('fetch', async () => Response.json(quote({ local: false })));
+  await mount('GAME_OVER');
+  expect(container?.textContent).toContain('Степан');
+  expect(container?.textContent).toContain('3,25 кр.');
+  expect(container?.textContent).not.toMatch(/Каменном Броде|Выплатить родным/);
 });

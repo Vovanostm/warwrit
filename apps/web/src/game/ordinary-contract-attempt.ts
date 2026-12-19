@@ -37,6 +37,9 @@ const REJECTION_CODES = new Set([
   'ALTERNATIVE_CHOSEN',
   'CONDITION_NOT_MET',
   'INSUFFICIENT_FUNDS',
+  'INSUFFICIENT_PURCHASE_FUNDS',
+  'OUT_OF_STOCK',
+  'CAPACITY',
 ]);
 
 function isDecimal(value: unknown): value is string {

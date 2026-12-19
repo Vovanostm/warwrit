@@ -75,6 +75,7 @@ export async function readPaintedCartography(
   );
   return {
     companyId,
+    observedAtMs: movement.serverTimeMs,
     cartography: { ...cartography, mapEdition: PAINTED_ATLAS_REGION.mapEdition },
   };
 }
@@ -189,7 +190,12 @@ export async function executePaintedMovement(
         (['NO_PATH', 'OUT_OF_BOUNDS', 'ROUTE_TOO_COMPLEX'].includes(error.code) ||
           (error.code === 'TARGET_BLOCKED' && input.action.target.kind === 'SITE'))
       )
-        throw new MovementRejection('MAP_INFORMATION_REQUIRED');
+        throw new MovementRejection(
+          'MAP_INFORMATION_REQUIRED',
+          error.code === 'NO_PATH' && input.action.target.kind === 'SITE'
+            ? error.approach
+            : undefined,
+        );
       throw error;
     }
   });

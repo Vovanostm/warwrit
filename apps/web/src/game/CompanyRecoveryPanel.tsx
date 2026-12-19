@@ -80,6 +80,7 @@ export function CompanyRecoveryPanel(props: {
     }
   }
 
+  if (props.company.runStatus === 'GAME_OVER' && !pending) return null;
   return (
     <section className="company-care company-recovery" aria-label="Восстановление отряда">
       <h3 className="panel-subtitle">Восстановление</h3>

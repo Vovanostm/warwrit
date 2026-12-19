@@ -81,6 +81,7 @@ function contractOutcomeTextKey(
 }
 
 export function ReturnReport(props: {
+  readonly companyRunEnded?: boolean;
   readonly scope: Scope;
   readonly companyCharacters: readonly { readonly characterId: string; readonly name: string }[];
 }) {
@@ -303,6 +304,13 @@ export function ReturnReport(props: {
                 <dd>{formatCrowns(visibleState.report.debt.currentQ)} кр.</dd>
               </div>
             </dl>
+            <p className="return-report-note">
+              {props.companyRunEnded
+                ? 'Путь компании завершён. В «Отряде» остались записи о бойцах, припасах и деньгах.'
+                : BigInt(visibleState.report.wages.currentOwedQ) > 0n
+                  ? 'Откройте «Отряд» → «Жалованье», чтобы узнать срок выплаты. Когда он наступит, там же будет указано, где взять деньги.'
+                  : 'Откройте «Отряд», чтобы проверить, кому нужен отдых или лечение.'}
+            </p>
             {visibleState.report.includesLateFoodSettlement && (
               <p className="return-report-note">
                 В сумму вошёл расход пайков из более раннего периода.

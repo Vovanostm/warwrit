@@ -9,6 +9,15 @@ requests.
 
 ## Unreleased
 
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Made the next departure
+  easier to plan, added visible road groups and optional first-turn guidance,
+  and fixed contract, payroll, daylight and defeat feedback. Changed
+  `packages/{game-core,protocol}`, `apps/{server,web}`, the player guide
+  and beta tasks. [Campaign evidence](docs/work-packages/CAMPAIGN-DEPTH.md#paid-company-run)
+  covers the 80-crown replay, recovery and a separate night defeat.
+  241 focused tests, 28 PostgreSQL cases, scoped lint, types and builds
+  passed. Natural wound care and an uninterrupted fresh run remain open.
+
 - 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Charted the bridge road,
   added a peaceful return from the wolf hunt and opened two leads in the
   rye case. Updated core, server, web, map labels and quest wiki. Fixed an

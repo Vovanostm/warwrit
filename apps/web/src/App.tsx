@@ -1807,6 +1807,7 @@ export function App() {
             <ReturnReport
               key={`${scope.accountId}\u0000${scope.companyId}`}
               scope={scope}
+              companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
               companyCharacters={journey.company.characters}
             />
             <Suspense

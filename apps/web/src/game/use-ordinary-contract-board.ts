@@ -18,7 +18,7 @@ import { formatCrowns } from './format.js';
 const REFRESH_MS = 15_000;
 
 const REJECTION_TEXT: Readonly<Record<string, string>> = {
-  STALE_REVISION: 'Контракт только что изменился. Обновили сведения — попробуйте ещё раз.',
+  STALE_REVISION: 'Поручение изменилось. Сверьте условия, прежде чем продолжить.',
   NOT_AVAILABLE: 'Это действие сейчас недоступно.',
   NOT_A_PARTICIPANT: 'Сначала возьмите контракт или помогите его владельцу.',
   WRONG_PLACE: 'Отряд должен стоять в нужном месте.',
@@ -131,6 +131,7 @@ type SendContext = {
   readonly generation: { readonly current: number };
   readonly sendingRef: { current: boolean };
   readonly setAttemptState: (state: AttemptState) => void;
+  readonly setMessageFor: (id: string) => void;
   readonly setBusy: (busy: boolean) => void;
   readonly setMessage: (message: string | undefined) => void;
   readonly onUnauthorized: () => void;
@@ -158,6 +159,7 @@ function createSender(input: SendContext) {
       return;
     }
     if (!availability.canSend) return;
+    input.setMessageFor(requested.instanceId);
     const prepared = prepareOrdinaryContractAttempt({
       scope: input.scope,
       pending: input.pendingAttempt,
@@ -227,6 +229,9 @@ export function useOrdinaryContractBoard(input: {
   currentScopeKey.current = scopeKey;
   const generation = useRef(0);
   const sendingRef = useRef(false);
+  const latestRead = useRef(0);
+  const [readFailed, setReadFailed] = useState(false);
+  const [messageFor, setMessageFor] = useState<string>();
   const [board, setBoard] = useState<OrdinaryContractBoardDto | undefined>();
   const [boardScopeKey, setBoardScopeKey] = useState('');
   const [busy, setBusy] = useState(false);
@@ -238,9 +243,16 @@ export function useOrdinaryContractBoard(input: {
   onPlaceFacts.current = input.onPlaceFacts;
 
   const refresh = useCallback(async () => {
+    const readId = ++latestRead.current;
     const requestGeneration = generation.current;
     const next = await readBoard();
-    if (requestGeneration !== generation.current || scopeKey !== currentScopeKey.current) return;
+    if (
+      readId !== latestRead.current ||
+      requestGeneration !== generation.current ||
+      scopeKey !== currentScopeKey.current
+    )
+      return;
+    setReadFailed(!next);
     if (next === 'unauthorized') input.onUnauthorized();
     else if (next) {
       setBoard(next);
@@ -254,6 +266,8 @@ export function useOrdinaryContractBoard(input: {
     const loaded = loadAttemptState(input.scope);
     setBoard(undefined);
     setBoardScopeKey('');
+    setReadFailed(false);
+    setMessageFor(loaded.attempt?.command.instanceId);
     setAttemptState(loaded);
     setMessage(loaded.message);
     sendingRef.current = false;
@@ -287,6 +301,7 @@ export function useOrdinaryContractBoard(input: {
     generation,
     sendingRef,
     setAttemptState,
+    setMessageFor,
     setBusy,
     setMessage,
     onUnauthorized: input.onUnauthorized,
@@ -297,8 +312,11 @@ export function useOrdinaryContractBoard(input: {
   return {
     board: boardScopeKey === scopeKey ? board : undefined,
     busy,
-    commandBusy: commandAvailability.commandsBusy,
-    message,
+    commandBusy: commandAvailability.commandsBusy || readFailed,
+    readFailed: attemptState.scopeKey === scopeKey && readFailed,
+    refresh,
+    messageFor,
+    message: attemptState.scopeKey === scopeKey ? message : undefined,
     pending,
     send,
   };

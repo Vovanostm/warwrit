@@ -202,11 +202,13 @@ export function DeceasedPayrollPanel(props: {
       )}
       {quote && (
         <>
-          <p className="state-note">
-            {quote.local
-              ? 'Невыплаченное жалованье погибших можно один раз передать их родным. Деньги уйдут из казны отряда.'
-              : 'Чтобы передать деньги родным, остановитесь в Каменном Броде.'}
-          </p>
+          {props.company.runStatus !== 'GAME_OVER' && quote.people.length > 0 && (
+            <p className="state-note">
+              {quote.local
+                ? 'Невыплаченное жалованье погибших можно один раз передать их родным. Деньги уйдут из казны отряда.'
+                : 'Чтобы передать деньги родным, остановитесь в Каменном Броде.'}
+            </p>
+          )}
           {quote.people.length === 0 ? (
             <p className="state-note">
               Нет известного невыплаченного жалованья погибших участников.
@@ -221,56 +223,59 @@ export function DeceasedPayrollPanel(props: {
                       <strong>{person.name}</strong>
                       <span>{formatCrowns(person.amountQ)} кр.</span>
                     </div>
-                    {confirming && !pending ? (
-                      <div
-                        className="deceased-payroll-confirm"
-                        role="group"
-                        aria-label={`Подтвердить выплату семье ${person.name}`}
-                      >
-                        <p>
-                          Передать родным {formatCrowns(person.amountQ)} кр.? Выплату нельзя
-                          повторить, деньги уйдут из казны отряда.
-                        </p>
-                        <div>
-                          <button
-                            type="button"
-                            className="action"
-                            disabled={busy || !quote.local || props.company.runStatus !== 'ACTIVE'}
-                            onClick={() => confirm(person)}
-                          >
-                            Подтвердить выплату
-                          </button>
-                          <button
-                            type="button"
-                            className="quiet-action"
-                            disabled={busy}
-                            onClick={() => setConfirmCharacterId(undefined)}
-                          >
-                            Отмена
-                          </button>
+                    {props.company.runStatus !== 'GAME_OVER' &&
+                      (confirming && !pending ? (
+                        <div
+                          className="deceased-payroll-confirm"
+                          role="group"
+                          aria-label={`Подтвердить выплату семье ${person.name}`}
+                        >
+                          <p>
+                            Передать родным {formatCrowns(person.amountQ)} кр.? Выплату нельзя
+                            повторить, деньги уйдут из казны отряда.
+                          </p>
+                          <div>
+                            <button
+                              type="button"
+                              className="action"
+                              disabled={
+                                busy || !quote.local || props.company.runStatus !== 'ACTIVE'
+                              }
+                              onClick={() => confirm(person)}
+                            >
+                              Подтвердить выплату
+                            </button>
+                            <button
+                              type="button"
+                              className="quiet-action"
+                              disabled={busy}
+                              onClick={() => setConfirmCharacterId(undefined)}
+                            >
+                              Отмена
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="quiet-action"
-                        disabled={
-                          busy ||
-                          Boolean(pending) ||
-                          !quote.local ||
-                          props.company.runStatus !== 'ACTIVE'
-                        }
-                        onClick={() => setConfirmCharacterId(person.characterId)}
-                      >
-                        Выплатить родным
-                      </button>
-                    )}
+                      ) : (
+                        <button
+                          type="button"
+                          className="quiet-action"
+                          disabled={
+                            busy ||
+                            Boolean(pending) ||
+                            !quote.local ||
+                            props.company.runStatus !== 'ACTIVE'
+                          }
+                          onClick={() => setConfirmCharacterId(person.characterId)}
+                        >
+                          Выплатить родным
+                        </button>
+                      ))}
                   </li>
                 );
               })}
             </ul>
           )}
-          {!quote.local && quote.people.length > 0 && (
+          {props.company.runStatus !== 'GAME_OVER' && !quote.local && quote.people.length > 0 && (
             <p className="state-note">Выплата доступна только в Каменном Броде.</p>
           )}
         </>

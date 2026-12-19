@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type {
   WorldFreeMovementV2RequestDto,
+  WorldFreeMovementV2RejectionDto,
   WorldFreeMovementV2ResponseDto,
 } from '@warwrit/protocol';
 import type { FreeMovementScope } from '../world-free-movement-attempt.js';
@@ -163,12 +164,20 @@ const messageFor = (code: string) =>
       'Часть пути ещё не разведана. Нажмите правой кнопкой по знакомому участку ближе к цели и попробуйте снова после остановки.',
   })[code] ?? 'Не удалось принять приказ.';
 
+type Approach = NonNullable<WorldFreeMovementV2RejectionDto['approach']> & {
+  siteId: string;
+  mapEdition: string;
+  revision: string;
+  epoch: string;
+};
+
 export function useContinuousMovement(
   scope: FreeMovementScope,
   onRefreshWorld: () => void,
   enabled = true,
 ) {
   const [current, setCurrent] = useState<WorldFreeMovementV2ResponseDto | null>(null);
+  const [approach, setApproach] = useState<Approach>();
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [unknown, setUnknown] = useState(false);
@@ -180,6 +189,7 @@ export function useContinuousMovement(
   refreshRef.current = onRefreshWorld;
   const clock = useRef({ serverMs: 0, receivedAt: 0 });
   useEffect(() => {
+    setApproach(undefined);
     if (!enabled) {
       setCurrent(null);
       currentRef.current = null;
@@ -223,6 +233,14 @@ export function useContinuousMovement(
         ),
         receivedAt,
       };
+      setApproach((offer) =>
+        offer &&
+        offer.epoch === v.movementEpoch &&
+        offer.revision === v.publicRevision &&
+        v.mode !== 'MOVING'
+          ? offer
+          : undefined,
+      );
       currentRef.current = v;
       setCurrent(v);
       if (wasMoving && v.mode !== 'MOVING') refreshRef.current();
@@ -271,6 +289,7 @@ export function useContinuousMovement(
         }
       }
 
+      setApproach(undefined);
       sending = true;
       setBusy(true);
       setMessage(undefined);
@@ -316,12 +335,31 @@ export function useContinuousMovement(
           )
         )
           throw new Error('unknown response');
+        const request = pending.current;
         localStorage.removeItem(storageKey);
         pending.current = null;
         setUnknown(false);
         if (v) {
           apply(v, sent);
           refreshRef.current();
+        } else if (
+          body.code === 'MAP_INFORMATION_REQUIRED' &&
+          request.action.kind === 'MOVE_TO' &&
+          request.action.target.kind === 'SITE' &&
+          Number.isSafeInteger(body.approach?.xFp) &&
+          Number.isSafeInteger(body.approach?.zFp) &&
+          currentRef.current?.publicRevision === request.expectedPublicRevision &&
+          currentRef.current.movementEpoch === request.expectedMovementEpoch &&
+          currentRef.current.mode !== 'MOVING'
+        ) {
+          setApproach({
+            siteId: request.action.target.siteId,
+            mapEdition: request.action.mapEdition,
+            revision: request.expectedPublicRevision,
+            epoch: request.expectedMovementEpoch,
+            xFp: body.approach.xFp,
+            zFp: body.approach.zFp,
+          });
         } else setMessage(messageFor(body.code));
       } catch {
         if (live && !abort.signal.aborted) {
@@ -368,6 +406,28 @@ export function useContinuousMovement(
   }, [scope.accountId, scope.companyId, enabled]);
   return {
     current,
+    approach,
+    cancelApproach: () => setApproach(undefined),
+    confirmApproach: () => {
+      if (
+        !approach ||
+        busy ||
+        unknown ||
+        currentRef.current?.publicRevision !== approach.revision ||
+        currentRef.current.movementEpoch !== approach.epoch ||
+        pending.current
+      )
+        return;
+      controls.current?.send({
+        kind: 'MOVE_TO',
+        mapEdition: approach.mapEdition,
+        target: {
+          kind: 'TERRAIN',
+          xFp: approach.xFp,
+          zFp: approach.zFp,
+        },
+      });
+    },
     message,
     busy,
     unknown,

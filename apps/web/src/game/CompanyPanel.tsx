@@ -36,6 +36,8 @@ export function CompanyPanel(props: {
   readonly refreshMessage?: string;
   readonly company: CompanySummaryDto;
   readonly holdings: CompanyHoldingsDto | undefined;
+  /** Confirmed current site for payroll access; null means the party is not at a known site. */
+  readonly payrollSiteId?: string | null | undefined;
   readonly ticksPerDay: number;
   readonly msPerTick: number;
   readonly supplyVenueName: string;
@@ -127,31 +129,33 @@ export function CompanyPanel(props: {
           )}
         </section>
       )}
-      <div className="supply-summary">
-        <h3>Припасы</h3>
-        {holdings?.supplies && (
-          <p>
-            Целых пайков: {holdings.supplies.rations}. Еды хватит примерно на{' '}
-            {holdings.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} дн. для{' '}
-            {holdings.supplies.people} чел.
+      {company.runStatus !== 'GAME_OVER' && (
+        <div className="supply-summary">
+          <h3>Припасы</h3>
+          {holdings?.supplies && (
+            <p>
+              Целых пайков: {holdings.supplies.rations}. Еды хватит примерно на{' '}
+              {holdings.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} дн. для{' '}
+              {holdings.supplies.people} чел.
+            </p>
+          )}
+          <p className="state-note">
+            Срок учитывает уже открытые пайки. Один паёк кормит одного человека один игровой день (6
+            часов реального времени).
           </p>
-        )}
-        <p className="state-note">
-          Срок учитывает уже открытые пайки. Один паёк кормит одного человека один игровой день (6
-          часов реального времени).
-        </p>
-        <button
-          type="button"
-          className="action"
-          disabled={!props.canBuySupplies}
-          onClick={props.onBuySupplies}
-        >
-          Купить припасы → {props.supplyVenueName}
-        </button>
-        {!props.canBuySupplies && (
-          <p className="state-note">Для покупки остановитесь в поселении и зайдите на базар.</p>
-        )}
-      </div>
+          <button
+            type="button"
+            className="action"
+            disabled={!props.canBuySupplies}
+            onClick={props.onBuySupplies}
+          >
+            Купить припасы → {props.supplyVenueName}
+          </button>
+          {!props.canBuySupplies && (
+            <p className="state-note">Припасы продают на базаре, а в Северном Дворе — в амбаре.</p>
+          )}
+        </div>
+      )}
       {props.travelling && (
         <p className="state-note">
           Чтобы сменить снаряжение, остановите отряд или дождитесь прибытия.
@@ -299,7 +303,7 @@ export function CompanyPanel(props: {
             ticksPerDay={props.ticksPerDay}
             onRefresh={props.onRefreshItems}
           />
-          {props.onGuardServiceCommand && (
+          {company.runStatus !== 'GAME_OVER' && props.onGuardServiceCommand && (
             <GuardServicePanel
               key={`guard-service:${props.accountId}:${company.companyId}`}
               company={company}
@@ -364,6 +368,7 @@ export function CompanyPanel(props: {
             accountId={props.accountId}
             company={company}
             holdings={holdings}
+            payrollSiteId={props.payrollSiteId}
             ticksPerDay={props.ticksPerDay}
             onRefresh={props.onRefreshItems}
           />

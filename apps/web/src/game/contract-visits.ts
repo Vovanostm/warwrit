@@ -175,6 +175,7 @@ export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): C
 }
 
 export interface ContractVisitProps {
+  readonly lightPhase?: 'DAY' | 'NIGHT';
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
   readonly onTerrainTargets?: (targets: readonly ContractTerrainTargetMarker[]) => void;
   readonly visit: ContractVisit | null;

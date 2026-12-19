@@ -7,10 +7,10 @@ different road, protect a particular veteran and return tomorrow to see what
 happened. Another company should be able to discover part of that outcome for
 itself. Test those promises in Серое Поречье before expanding the world.
 
-**Start with [1A](#1-two-paid-jobs-with-one-company).** The shortest useful
-result is a player who can leave Березняк after the hunt, recover, find Ивашка,
-get him home and choose the next job without coaching. The first design
-experiment after that is one contested crossing, seen by two companies.
+**[Local return run](#paid-company-run).** Соколы brought Ивашка home and
+collected the second payment. Next, check care with a genuinely injured
+company and repeat from first entry on one build. The first crossing
+experiment shows road traffic within sight. Intervention rules remain open.
 
 ## Scope and evidence
 
@@ -82,7 +82,7 @@ and skip the change. Estimate later batches from these actual delivery times.
 [Beta 2.1–2.4 and 5.1–5.4](BETA-READINESS.md) · [Run record](../engineering/WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026)
 · Traces 1–12, 20–23, 29–30 · Campaign integration owner
 
-- [ ] **1A. Recover the paid company.** On an isolated copy, locate Соколы
+- [x] **1A. Recover the paid company.** On an isolated copy, locate Соколы
       by world and owner. Its earlier checkpoint was three survivors,
       840 crowns after payment and no eligible wound. Record the actual
       revision, time, purses, arrears, open rations, health, kit and next
@@ -479,4 +479,166 @@ SQL, browser and unaided player evidence.
 
 **Planning checkpoint.** Local plan written against `16f2e781`. No new game
 code, balance, schema, player run or release decision. Runtime checks NOT_RUN.
-Comparative preference and natural-time return NOT_MEASURED. Next action is 1A.
+Comparative preference and natural-time return were NOT_MEASURED at the planning checkpoint.
+
+### First departure follow-up · 19 December
+
+1B–D implementation contract. On the paid copy, an absent party has 220 crowns
+due and a company wallet in Северный Двор. Show where a payroll order can be
+issued and why rest may be required without a wound. Use the confirmed stop
+and published source location. Keep uncertain payment retries available.
+Show the accepted destination separately from map inspection. Keep a locked
+story response next to its toggle and distinguish retryable failures.
+
+For a **known named site** with no known route on the painted map, the
+movement server may return a single road point with the existing fog refusal.
+Use only stations reachable through charted or explored cells. Prefer the
+station closest to the requested point that improves on current distance.
+Do not reveal hidden routes, hidden sites, obstacles or timings. No suggestion
+for unrecognized targets, an active movement order or no useful progress.
+The refusal rolls back. The travel panel offers a marked stop and cancellation.
+Only confirmation creates a fresh terrain order, subject to all normal checks.
+Dismiss on changed scope, route epoch, public revision or a new command.
+Verify a known marker without a road, hidden marker, cancel, confirmation,
+rejection, stale state and retry. A fully charted crossing goes directly.
+Unchanged V2 success, older clients and stored routes remain compatible.
+
+**After a loss (1B, 3A).** A closed company still showed a food estimate for
+zero people and directions to go shopping or settle claims. Keep its saved
+money, supplies, names and pending receipts visible. Suppress advice to
+start a new order. Check the return report and roster after re-entry.
+
+**Night hunts (1D, 3A).** On the sheepfold and mill offers the day button
+sent a known-invalid JOIN. Use the existing light estimate to show when the
+hunt opens and gate fresh joins during daylight. Leave unknown-time readers
+and receipt recovery compatible. Never auto-join at dusk. The server still
+checks the clock. Verify a daylight refusal, dusk transition and a player
+order during the hunt.
+
+**First order (1D).** Offer a three-step guide only during an owned, connected
+turn. Select the active portrait, inspect a rival and give one order available
+in the current grant. Hide and resume locally per account and company. A
+rejection, timeout or unrelated update cannot award completion. Dismissal is
+optional. A pending command, reconnect or return to control takes precedence.
+
+**Before departure (1D).** While stopped at a known place on the painted
+map, show current food runway including open portions, equipped hands and
+missing equipment for present, available party members. Keep reserve and
+fallen people out. Offer the roster and, at a supplier, the local quote.
+Use confirmed company holdings only. Show actual cost at the shop before
+purchase. No speculative route price, new order, extra modal or forced kit.
+When moving, yield the space to travel. Test empty and incomplete hands,
+equipped gear, reserves, missing data and a real stop.
+
+**Contract conflicts (1C).** If another company takes the job or finishes a
+step first, keep the refusal at the affected card. Offer the journal from
+the venue. A missing card still needs a visible fallback. Read the current
+board before offering a fresh decision. Discard slower earlier reads. Never
+promise a successful refresh on a failed read or auto-resubmit the action.
+Keep an uncertain handover recoverable even when the board read fails.
+Test a stale revision, competing claim, reordered reads and a lost reply.
+
+### Read-only road sightings · 2B
+
+Local experiment on the painted campaign map. The outbound scout journey is
+the quiet control. On the way back a captain can notice a watch patrol on the
+bridge road and armed scouts on the southern approach. Existing stop, redirect
+and continue controls remain the only orders. Sighting alone cannot change a
+route, authorize combat, expose a hunt, pay a reward or grant map knowledge.
+
+- Two fixed round trips use distinct versioned identities and the persisted
+  campaign clock. Use normal path costs and exact movement plans, pause to
+  check the bridge or watch the road, then return to the start. Read position
+  from elapsed simulation time, including time away. These groups have no
+  mutable inventory, casualties or combat admission. A changed schedule needs
+  a new version. Any future interception needs durable mutable group state.
+- The server checks each actual point against the same current sight mask as
+  the observer's painted map. A purchased road and explored land grant no
+  contact. Expose only a local identifier, recognizable kind, observed point
+  and moving/stopped state. No destination, home, future path or hostile intent.
+  A stale read clears contacts. No last sighting is saved in this experiment.
+- The travel panel names the observed group and state. Reuse the map's
+  existing patrol and band symbols. Keep them distinct from accepted orders,
+  ignore pointer hits and remove them when sight is lost. No lab session,
+  worker, new client clock, schema migration or change to stored V1 routes.
+- Verify unseen versus visible observers, identical position after restart
+  at the same time, progress without a client, dwell, return, loss of sight,
+  omitted fields on old responses and a real journey. Measure useful choices
+  separately from a marker appearing. Balance and forced contact stay open.
+
+### Paid company run
+
+19 December 2026 · `codex/beta-readiness-plan` · local working tree on
+`3ba18577` then `67eae292` with the charted bridge. Isolated retained
+PostgreSQL copy, local Dex, Chrome 1440 × 900. Natural time, no clock edits.
+The [first payout](../engineering/WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026)
+preceded this run. Changes landed during play. This was an operator check.
+
+| Trace                | Action and result                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1A · return          | Соколы at Березняк, day 12 tick 30. First departure expected public revision 42. The absence report covered 10.994 days, 33 rations used and 219.88 crowns accrued. Current unpaid 220.60, of which 220 due. Treasury 840. Лада 0, Mora and Rell 50 each. Four whole rations plus open portions covered about 2.3 days for three. Two medical and two repair kits.                                                                                                    |
+| 1B · triage          | Mora 60/100, spear and gambeson. Лада 48/100, sword, shield, helmet and gambeson. Rell 52/100, sword, shield and gambeson. No eligible wound. At Северный Двор the initial rest estimates were 14m24s, 18m43s and 17m17s respectively. No additional rations forecast.                                                                                                                                                                                                |
+| 1B · pay             | Remote allocation was disabled. At Северный Двор the company distributed 220. After reload each companion had 160, the treasury 620 and arrears zero. Day 13 accrual remained outstanding. The final history groups each recipient's deadlines newest first.                                                                                                                                                                                                          |
+| 1C · destination     | Stopped on the way to Каменный Брод, redirected towards Северный Двор and then back to the ford. The travel panel followed the accepted goal. At the guardhouse accepted «Пропавший разведчик». «Выступить» went directly to Тихая Гать on the charted road. The partial route was exercised separately with a known mill marker in SQL and UI tests.                                                                                                                 |
+| 1C · custody         | Searched the bank and found Ивашка Рябой wounded. Restarted the application server, signed back in and saw him still with the party. Returned to Каменный Брод. «Встретиться · Караульня →» opened Гордей. Before delivery, contract revision 2, one person in custody, issuer 160, treasury 620.                                                                                                                                                                     |
+| 1C · uncertain reply | Dropped the first successful delivery response after the server committed. «Повторить» sent an identical body. Parsed responses were equal. After a second server restart the journal showed paid, revision 3, zero custody, issuer 80, one delivery reward receipt and one 80-crown transfer. Treasury 700, purses 0/160/160. «Свежие следы на дороге» was available for 40. The offer was left open.                                                                |
+| 1D · screens         | Северный Двор returned the missing mill prerequisite. The alternate dawn lock and failed request were tested separately. Guide reload and resume used a 1366 × 768 battle fixture. The separate campaign hunt below covered a live order.                                                                                                                                                                                                                             |
+| 2A–B · road          | Both directions had a 547.78 s planned duration on day 12. Outbound ticks 86–111 included a development reconnect and a reload. No continuous quiet interval measured. On the return build the party observed a moving and stopped armed group and the patrol, then lost contact without a forced stop. Separate PostgreSQL observers saw a patrol at the ford and no group at Березняк. This does not measure changed decisions or prove persistent contact history. |
+
+**Rest and next departure (1B, 1D).** Back at Северный Двор, the granary
+quoted 4 crowns per ration, 40 for ten. No purchase. Assigned Mora to rest
+at day 12 tick 176. At 70 health the remaining forecast was 10m48s. Reopened
+at 92 and checked again at 99. At tick 216 she reached 100/100, matching
+40 ticks of 21.6 s. Returned her to the field and reloaded. At tick 217
+the roster still showed 100/100 in service, 4 whole rations, about 2.1 days
+of food, 4.34 accrued and zero overdue. Revision 140, treasury 700, purses
+0/160/160 and the same single scout payment. The new departure view also
+identified her as resting while assigned.
+
+**Separate night hunt (1D, 3A).** On the same isolated stand, quick entry
+for local company 2 showed three unarmed fighters. After equipping their
+own gear, the review showed two swords with shields and one spear. Accepted
+«Волки у овчарни» at the elder's house. Daytime JOIN returned 409. With the
+fix, the button stayed disabled until the light changed, then enabled in
+place. The operator chose to join. No automatic order.
+
+In round one, selected Rell in initiative, hid and resumed the guide, then
+inspected Wolf 1 at one hex. The [live forecast](../engineering/evidence/campaign-20261219/first-order.jpg)
+showed 65% and a 3 AP, 12 stamina attack. Submitted it via the attack button.
+AP fell from 4 to 1 and stamina from 80 to 68. The guide closed. The wolf
+still had 40 health and 10 armor. The close camera cropped the acting
+fighter, and the guide left only the top of the forecast visible without
+scrolling. Keep both issues open for the next combat layout pass.
+
+**Loss, not a balance sample.** While inspecting results the operator missed
+the turn deadline. Inactivity handling took over. A request to return did
+not produce another observed manual command. The company lost all three in
+round six. The journal closed with 800 crowns unchanged and no trophy.
+After re-entry the roster retained all three deaths, equipment, 27 rations
+and two family claims of 0.21 each. No shopping or travel-to-pay prompt
+remained. This is separate from Соколы. Repeat an uninterrupted attack,
+defense and retreat before judging the encounter.
+
+**Evidence.** [Departure](../engineering/evidence/campaign-20261219/departure.jpg)
+and [crossing](../engineering/evidence/campaign-20261219/crossing.jpg) are
+campaign screenshots. Local captures and logs are in `output/depth/`.
+PostgreSQL runs used disposable databases separate from both player saves.
+The conflict, stale board, missing material, alternate story availability
+and isolated treatment scenarios do not represent additional player runs.
+
+**Verification and handoff.** 241 focused checks across 28 files passed,
+including interrupted commands, guide visibility, dusk transitions, contract
+competition, payroll, travel, sight and recovery. PostgreSQL passed 20 cases
+in world routes and scout delivery plus eight selected care and recovery
+cases in the company executor. Core and protocol builds, server and web type
+checks, scoped lint, formatting and the web production build passed. Vite
+still warns about the 8 MB main chunk. No schema or persisted order changes.
+
+1B remains open for natural treatment. 1C has an end-to-end handover, with
+fog and competing claim evidence from tests only. Retest both in Chrome.
+1D needs fresh provider entry through both jobs on one build. 2B does not
+yet record historical sightings or admit combat. Next test an eligible
+patient, then play the sheepfold again without a missed turn. Verify the
+close camera and forecast together. Full suites, external invitation and
+deployment NOT_RUN. Player preference, road choice frequency and capacity
+NOT_MEASURED. No beta decision.

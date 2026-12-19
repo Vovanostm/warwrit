@@ -604,10 +604,35 @@ export function findTravelPath(
   goal: PointFp,
   allowedSegment?: (from: PointFp, to: PointFp) => boolean,
 ): readonly PointFp[] | undefined {
+  return searchTravelPath(field, start, goal, allowedSegment).path;
+}
+
+type TravelSearch = {
+  readonly path?: readonly PointFp[];
+  readonly approach?: PointFp;
+};
+
+/** A failed restricted search can still identify a reachable station on a known road. */
+export function searchTravelPath(
+  field: NavigationField,
+  start: PointFp,
+  goal: PointFp,
+  allowedSegment?: (from: PointFp, to: PointFp) => boolean,
+): TravelSearch {
   if (!isContinuousPointWalkable(field, start) || !isContinuousPointWalkable(field, goal))
-    return undefined;
-  if (start.xFp === goal.xFp && start.zFp === goal.zFp) return Object.freeze([start]);
+    return {};
+  if (start.xFp === goal.xFp && start.zFp === goal.zFp) return { path: Object.freeze([start]) };
   if (field.exactGeometry) return findExactTravelPath(field, start, goal, allowedSegment);
+  const path = findGridTravelPath(field, start, goal, allowedSegment);
+  return path ? { path } : {};
+}
+
+function findGridTravelPath(
+  field: NavigationField,
+  start: PointFp,
+  goal: PointFp,
+  allowedSegment?: (from: PointFp, to: PointFp) => boolean,
+): readonly PointFp[] | undefined {
   const connectors = (point: PointFp) =>
     nearbyGridNodes(field, point)
       .filter((node) => {
@@ -979,7 +1004,7 @@ function findExactTravelPath(
   start: PointFp,
   goal: PointFp,
   allowedSegment?: (from: PointFp, to: PointFp) => boolean,
-): readonly PointFp[] | undefined {
+): TravelSearch {
   const graph = prepareExactSearchGraph(field, start, goal);
   const { gridCount, roadPoints, point } = graph;
   const total = gridCount + roadPoints.length,
@@ -1050,7 +1075,23 @@ function findExactTravelPath(
     }
     relaxNeighbors(current);
   }
-  return chooseExactShortcut(field, start, goal, bestPath, allowedSegment);
+  const path = chooseExactShortcut(field, start, goal, bestPath, allowedSegment);
+  if (path) return { path };
+  if (!allowedSegment || !field.roadPoints) return {};
+  // On exhaustion, closed contains only nodes reached via permitted edges.
+  // Exclude temporary projections onto roads and keep authored order on ties.
+  const distance = (p: PointFp) => (p.xFp - goal.xFp) ** 2 + (p.zFp - goal.zFp) ** 2;
+  let closest = distance(start);
+  let approach: PointFp | undefined;
+  for (const [index, station] of field.roadPoints.entries()) {
+    if (!closed[gridCount + index]) continue;
+    const remaining = distance(station);
+    if (remaining > 0 && remaining < closest) {
+      closest = remaining;
+      approach = { xFp: station.xFp, zFp: station.zFp };
+    }
+  }
+  return approach ? { approach } : {};
 }
 
 function chooseExactShortcut(

@@ -80,7 +80,8 @@ describe('ordinary contract command recovery', () => {
     let firstBody: string | undefined;
     let postCount = 0;
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.method !== 'POST') return jsonResponse(200, board);
+      if (init?.method !== 'POST')
+        return postCount === 1 ? jsonResponse(503, {}) : jsonResponse(200, board);
       postCount += 1;
       const body = String(init.body);
       if (postCount === 1) {
@@ -125,6 +126,7 @@ describe('ordinary contract command recovery', () => {
       await Promise.resolve();
     });
     expect(container.textContent).toContain('Повтор');
+    expect(container.textContent).toContain('Не удалось обновить поручения');
     const retry = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Повторить'),
     );
@@ -136,6 +138,87 @@ describe('ordinary contract command recovery', () => {
     });
     expect(postCount).toBe(2);
     expect(sessionStorage.getItem(ordinaryContractAttemptStorageKey(scope))).toBeNull();
+  });
+
+  it('keeps a claim conflict by the offer and ignores a slower pre-claim read', async () => {
+    const offer = {
+      ...board.contracts[0]!,
+      yourRole: 'NONE',
+      state: 'OFFERED',
+      canAccept: true,
+      canWithdraw: false,
+    } as const;
+    const taken = {
+      ...offer,
+      revision: '2',
+      state: 'ACTIVE',
+      canAccept: false,
+      canHelp: true,
+    } as const;
+    const offers = { schemaVersion: 1, contracts: [offer] };
+    let releaseSlowRead!: (value: Response) => void;
+    let reads = 0;
+    let posts = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts++;
+          const command = JSON.parse(String(init.body)) as OrdinaryContractCommandDto;
+          return jsonResponse(409, {
+            schemaVersion: 1,
+            commandId: command.commandId,
+            ok: false,
+            code: 'STALE_REVISION',
+          });
+        }
+        reads++;
+        if (reads === 1) return jsonResponse(200, offers);
+        if (reads === 2)
+          return new Promise<Response>((resolve) => {
+            releaseSlowRead = resolve;
+          });
+        if (reads === 3) return jsonResponse(503, {});
+        return jsonResponse(200, { schemaVersion: 1, contracts: [taken] });
+      }),
+    );
+    const journal = vi.fn();
+    const props = {
+      scope,
+      siteId: 'bereznyak',
+      visit: { siteId: 'bereznyak', building: 'market' as const },
+      canVisit: true,
+      onVisitIssuer: vi.fn(),
+      onJournal: journal,
+      onUnauthorized: vi.fn(),
+      onRewardPaid: vi.fn(),
+    };
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    const render = (refreshKey: number) =>
+      act(async () => {
+        root!.render(<ContractBoard {...props} refreshKey={refreshKey} />);
+      });
+    await render(0);
+    await render(1);
+    const button = (text: string) =>
+      [...container!.querySelectorAll('button')].find((item) => item.textContent === text);
+    await act(async () => button('Договориться и взять поручение')!.click());
+    expect(container.querySelector('.contract-card [role=status]')?.textContent).toContain(
+      'Поручение изменилось',
+    );
+    expect(container.textContent).toContain('Не удалось обновить поручения');
+    expect(button('Договориться и взять поручение')?.disabled).toBe(true);
+    expect(sessionStorage.getItem(ordinaryContractAttemptStorageKey(scope))).toBeNull();
+    await act(async () => button('Обновить поручения')!.click());
+    await act(async () => releaseSlowRead(jsonResponse(200, offers)));
+    expect(container.textContent).toContain('Поручение уже взял другой отряд');
+    expect(button('Договориться и взять поручение')).toBeUndefined();
+    expect(button('Предложить помощь')?.disabled).toBe(false);
+    await act(async () => button('К журналу отряда')!.click());
+    expect(journal).toHaveBeenCalledOnce();
+    expect(posts).toBe(1);
   });
 
   it('does not let a late response from an unmounted scope clear its pending attempt', async () => {

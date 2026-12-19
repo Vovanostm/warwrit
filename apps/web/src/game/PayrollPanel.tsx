@@ -13,6 +13,7 @@ type Props = {
   readonly accountId: string;
   readonly company: CompanySummaryDto;
   readonly holdings: CompanyHoldingsDto | undefined;
+  readonly payrollSiteId?: string | null | undefined;
   readonly ticksPerDay: number;
   readonly onRefresh: () => void;
 };
@@ -26,7 +27,9 @@ export function PayrollPanel(props: Props) {
         <h3 className="panel-subtitle">Жалованье</h3>
         <p className="state-note" role="status">
           {state.message ??
-            (state.fresh ? 'Книга жалованья пока недоступна.' : 'Загружаем книгу жалованья…')}
+            (state.fresh
+              ? 'Сведения о жалованье пока недоступны.'
+              : 'Загружаем сведения о жалованье…')}
         </p>
         <button
           type="button"
@@ -34,7 +37,7 @@ export function PayrollPanel(props: Props) {
           disabled={state.busy}
           onClick={() => void state.refresh()}
         >
-          Обновить книгу
+          Обновить сведения о жалованье
         </button>
       </section>
     );
@@ -65,6 +68,7 @@ export function PayrollPanel(props: Props) {
   });
   const canAct =
     (props.company.runStatus === 'ACTIVE' || Boolean(pending)) && state.fresh && !state.busy;
+  const hasPayableClaims = rows.some(({ dueAmountQ }) => BigInt(dueAmountQ) > 0n);
   const pay = (poolId: string, amountQ: string, mode: 'DEFAULT' | 'TARGETED', payeeId?: string) =>
     void state.pay({ poolId, amountQ, mode, ...(payeeId === undefined ? {} : { payeeId }) });
 
@@ -77,14 +81,14 @@ export function PayrollPanel(props: Props) {
       </p>
       {payroll.claims.some((claim) => BigInt(claim.pendingQ) > 0n) && (
         <p className="state-note">
-          Часть жалованья ждёт выдачи:{' '}
+          Зарезервировано, но ещё не выдано:{' '}
           {formatCrowns(
             payroll.claims.reduce((sum, claim) => sum + BigInt(claim.pendingQ), 0n).toString(),
           )}{' '}
           кр.
         </p>
       )}
-      <p className="state-note">{lookup('journey.payroll.access')}</p>
+      {hasPayableClaims && <p className="state-note">{lookup('journey.payroll.access')}</p>}
       {pending ? (
         <div className="payroll-pending" role="status">
           <p>
@@ -119,6 +123,7 @@ export function PayrollPanel(props: Props) {
                 )?.name ?? 'Кошелёк участника')
               : 'Казна компании';
             const walletSiteId = pool.location['siteId'];
+            const accessMessage = payrollAccessMessage(pool, props.payrollSiteId);
             return (
               <div className="payroll-pool" key={pool.poolId}>
                 <div className="payroll-pool-head">
@@ -127,7 +132,7 @@ export function PayrollPanel(props: Props) {
                     Свободно {formatCrowns(pool.spendableQ)} кр.
                   </span>
                 </div>
-                {pool.location.kind === 'AT' && walletSiteId && (
+                {BigInt(dueAmountQ) > 0n && pool.location.kind === 'AT' && walletSiteId && (
                   <p className="state-note">
                     {lookup('journey.payroll.wallet-place').replace(
                       '{place}',
@@ -135,12 +140,15 @@ export function PayrollPanel(props: Props) {
                     )}
                   </p>
                 )}
+                {BigInt(dueAmountQ) > 0n && accessMessage && (
+                  <p className="state-note">{accessMessage}</p>
+                )}
                 {BigInt(dueAmountQ) > 0n && BigInt(paymentLimitQ) > 0n ? (
                   <>
                     <button
                       type="button"
                       className="quiet-action"
-                      disabled={!canAct}
+                      disabled={!canAct || Boolean(accessMessage)}
                       onClick={() => pay(pool.poolId, paymentLimitQ, 'DEFAULT')}
                     >
                       {lookup('journey.payroll.allocate').replace(
@@ -163,7 +171,7 @@ export function PayrollPanel(props: Props) {
                           <button
                             type="button"
                             className="quiet-action"
-                            disabled={!canAct}
+                            disabled={!canAct || Boolean(accessMessage)}
                             onClick={() =>
                               pay(pool.poolId, targetLimitQ.toString(), 'TARGETED', payee.id)
                             }
@@ -198,23 +206,59 @@ export function PayrollPanel(props: Props) {
           disabled={state.busy}
           onClick={() => void state.refresh()}
         >
-          Обновить книгу
+          Обновить сведения о жалованье
         </button>
       )}
       <ul className="payroll-history" aria-label="История жалованья">
-        {payroll.claims.map((claim) => (
-          <li key={claim.claimId}>
-            <span>
-              {payrollPayeeName(claim.payee.id, claim.payee.kind, props.company)} · срок:{' '}
-              {payrollDeadline(claim.dueAt, props.ticksPerDay)}
-            </span>
-            <span className="payroll-history-balance">
-              Выдано {formatCrowns(claim.cashPaidQ)} кр. · ожидает {formatCrowns(claim.pendingQ)}{' '}
-              кр. · долг {formatCrowns(claim.unsecuredQ)} кр.
-            </span>
-          </li>
-        ))}
+        {[...payroll.claims]
+          .sort((a, b) => comparePayrollHistory(a, b, props.company))
+          .map((claim) => (
+            <li key={claim.claimId}>
+              <span>
+                {payrollPayeeName(claim.payee.id, claim.payee.kind, props.company)} · срок:{' '}
+                {payrollDeadline(claim.dueAt, props.ticksPerDay)}
+              </span>
+              <span className="payroll-history-balance">
+                Выдано {formatCrowns(claim.cashPaidQ)} кр. · зарезервировано{' '}
+                {formatCrowns(claim.pendingQ)} кр. · долг {formatCrowns(claim.unsecuredQ)} кр.
+              </span>
+            </li>
+          ))}
       </ul>
     </section>
   );
+}
+
+function comparePayrollHistory(
+  a: NonNullable<CompanyHoldingsDto['payroll']>['claims'][number],
+  b: NonNullable<CompanyHoldingsDto['payroll']>['claims'][number],
+  company: CompanySummaryDto,
+) {
+  const aName = payrollPayeeName(a.payee.id, a.payee.kind, company);
+  const bName = payrollPayeeName(b.payee.id, b.payee.kind, company);
+  const byName = aName.localeCompare(bName, 'ru');
+  if (byName !== 0) return byName;
+  const byId = a.payee.id.localeCompare(b.payee.id, 'ru');
+  if (byId !== 0) return byId;
+  const aDue = BigInt(a.dueAt);
+  const bDue = BigInt(b.dueAt);
+  if (aDue !== bDue) return aDue > bDue ? -1 : 1;
+  return a.claimId.localeCompare(b.claimId, 'ru');
+}
+
+function payrollAccessMessage(
+  pool: NonNullable<CompanyHoldingsDto['payroll']>['pools'][number],
+  payrollSiteId: string | null | undefined,
+): string | undefined {
+  if (payrollSiteId === undefined) return undefined;
+  if (payrollSiteId === null)
+    return 'Отряд сейчас не стоит в поселении. Для выплаты доберитесь до кошелька.';
+  if (pool.location.kind !== 'AT')
+    return 'Кошелёк ещё в пути. Проверьте его местонахождение после остановки.';
+  const walletSiteId = pool.location['siteId'];
+  if (typeof walletSiteId !== 'string')
+    return 'Место кошелька пока неизвестно. Обновите «Жалованье» в «Отряде».';
+  return walletSiteId !== payrollSiteId
+    ? 'Отряд и кошелёк сейчас в разных поселениях. Для выплаты доберитесь до кошелька.'
+    : undefined;
 }

@@ -65,14 +65,15 @@ export function ContractBoard(
     readonly onRewardPaid: () => void;
   },
 ) {
-  const { board, busy, commandBusy, message, pending, send } = useOrdinaryContractBoard({
-    scope: props.scope,
-    siteId: props.siteId,
-    refreshKey: props.refreshKey,
-    onUnauthorized: props.onUnauthorized,
-    onRewardPaid: props.onRewardPaid,
-    ...(props.onPlaceFacts ? { onPlaceFacts: props.onPlaceFacts } : {}),
-  });
+  const { board, busy, commandBusy, message, messageFor, readFailed, refresh, pending, send } =
+    useOrdinaryContractBoard({
+      scope: props.scope,
+      siteId: props.siteId,
+      refreshKey: props.refreshKey,
+      onUnauthorized: props.onUnauthorized,
+      onRewardPaid: props.onRewardPaid,
+      ...(props.onPlaceFacts ? { onPlaceFacts: props.onPlaceFacts } : {}),
+    });
   useEffect(() => {
     props.onTerrainTargets?.(contractTerrainTargetMarkers(board));
   }, [board, props.onTerrainTargets]);
@@ -90,17 +91,18 @@ export function ContractBoard(
     stepId,
   });
 
-  if (!board) return null;
+  if (!board && !readFailed && !message) return null;
+  const contracts = board?.contracts ?? [];
   const visit = props.visit;
   const visible =
     visit === null
-      ? board.contracts.filter(
+      ? contracts.filter(
           (contract) =>
             contract.yourRole !== 'NONE' ||
             (contract.state !== 'COMPLETED' && contract.yourCargo.length > 0) ||
             (contract.state !== 'COMPLETED' && contract.issuerLocation.siteId === props.siteId),
         )
-      : board.contracts.filter(
+      : contracts.filter(
           (contract) =>
             visitingIssuer(visit, contract.instanceId, contract.issuerLocation.siteId) ||
             (contract.yourRole !== 'NONE' &&
@@ -111,30 +113,51 @@ export function ContractBoard(
                     oldMillVisit(visit, step.location.siteId)),
               )),
         );
-  if (visible.length === 0 && !message) return null;
+  if (visible.length === 0 && !message && !readFailed) return null;
+  const notice = message && (
+    <p className="contract-message" role="status">
+      {message}
+      {pending ? (
+        <button
+          type="button"
+          className="gear-action"
+          disabled={busy}
+          onClick={() => void send(pending, true)}
+        >
+          Повторить
+        </button>
+      ) : (
+        visit && (
+          <button type="button" className="quiet-action" onClick={props.onJournal}>
+            К журналу отряда
+          </button>
+        )
+      )}
+    </p>
+  );
 
   return (
     <section className="contract-board" aria-label="Контракты">
       <h3>{props.visit ? 'Местные поручения' : 'Поручения'}</h3>
-      {message && (
-        <p className="contract-message" role="status">
-          {message}
-          {pending && (
-            <button
-              type="button"
-              className="gear-action"
-              disabled={busy}
-              onClick={() => void send(pending, true)}
-            >
-              Повторить
-            </button>
-          )}
+      {readFailed && (
+        <p className="contract-message" role="alert">
+          Не удалось обновить поручения.
+          <button
+            type="button"
+            className="quiet-action"
+            disabled={busy}
+            onClick={() => void refresh()}
+          >
+            Обновить поручения
+          </button>
         </p>
       )}
+      {!visible.some((contract) => contract.instanceId === messageFor) && notice}
       {visible.map((contract) => (
         <ContractConversation
           key={contract.instanceId}
           contract={contract}
+          notice={contract.instanceId === messageFor ? notice : null}
           currentSiteId={props.siteId}
           visit={props.visit}
           {...(props.rations === undefined ? {} : { rations: props.rations })}
@@ -154,6 +177,7 @@ export function ContractBoard(
 /** Render established offer/state; callbacks alone submit the existing commands. */
 type ConversationProps = ContractVisitProps & {
   readonly contract: OrdinaryContractDto;
+  readonly notice?: ReactNode;
   readonly currentSiteId: string | null;
   readonly rations?: number;
   readonly campRecruitment?: ReactNode;
@@ -296,9 +320,11 @@ export function ContractConversation(props: ConversationProps) {
       ) : (
         <p className="contract-brief">{brief}</p>
       )}
-      {atIssuer && contract.yourRole === 'NONE' && contract.canHelp && !contract.canAccept && (
-        <p className="state-note">Поручение уже взял другой отряд.</p>
-      )}
+      {props.notice}
+      {atIssuer &&
+        contract.yourRole === 'NONE' &&
+        contract.state === 'ACTIVE' &&
+        !contract.canAccept && <p className="state-note">Поручение уже взял другой отряд.</p>}
       {atIssuer && (contract.canAccept || contract.canHelp) && (
         <button
           type="button"
@@ -558,6 +584,7 @@ function ContractLead(props: ConversationProps) {
           {formatCrowns(contract.rewardQ)} кр.{contract.deadlineTicks ? ' · один день' : ''}
         </p>
       )}
+      {props.notice}
       <p className="state-note">Узнайте условия у заказчика.</p>
       {building && (
         <button
