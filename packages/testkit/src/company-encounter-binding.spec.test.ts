@@ -260,6 +260,7 @@ describe('G05 — whole-candidate real participant binding', () => {
       };
 
       const binding = prepareEncounterBinding(f.sources, f.request, evidence);
+      expect(binding.schemaVersion).toBe(1);
       expect(
         createCombatReceiptJournal(binding, f.sources[0]!.root.lifecycle.companyId).binding.version,
       ).toBe(FIRST_HUNT_WORLD_BINDING_VERSION);
@@ -576,7 +577,8 @@ describe('G05 — whole-candidate real participant binding', () => {
     );
     if (begun.kind !== 'PREPARED' || begun.binding.version !== FIRST_HUNT_WORLD_BINDING_VERSION)
       throw new Error('Expected hunt');
-    const binding = { ...begun.binding, schemaVersion: 2 as const };
+    const binding = begun.binding;
+    expect(binding.schemaVersion).toBe(2);
     const stored = reload(begun.next);
     const active = stored.encounter.active!;
     for (const version of [1, 2, 3]) {

@@ -448,7 +448,7 @@ export function prepareEncounterBinding(
   } as const;
   return evidence.version === FIRST_HUNT_WORLD_BINDING_VERSION
     ? ownPhysical({
-        schemaVersion: 1,
+        schemaVersion: setup.schemaVersion === 3 ? 2 : 1,
         version: FIRST_HUNT_WORLD_BINDING_VERSION,
         ...fields,
         worldParticipants: Object.freeze(worldParticipants),

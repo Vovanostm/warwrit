@@ -737,13 +737,13 @@ and replayed kernel states are evidence. No new player fields or commands.
       mismatched company data or tampering without partial writes. Check
       death, an untouched fighter, damage, existing low health, stamina
       recovery, persistence and retry. The journal and company must agree.
-- [ ] Enable the new schema in server admission only after the reader
+- [x] Enable the new schema in server admission only after the reader
       supports both. Keep SQL binding family 2 and its existing shape,
       company snapshot envelope, combat V6, replay bytes and public forecasts.
       Existing battles finish with their frozen schema. Never rewrite a
       completed battle or award guessed health. Rollback must retain the
       dual reader until all schema 2 encounters finish.
-- [ ] Enter a hunt, act, withdraw or finish, wait for terminal settlement,
+- [x] Enter a hunt, act, withdraw or finish, wait for terminal settlement,
       reload the company and compare health, stamina, gear and deaths with
       the log. Verify SQL replay and retry apply the result once. If a
       connection drops, resume the same encounter. No changes to the time,
@@ -760,3 +760,34 @@ omission in the full-journal validator that treated a V6 combatant as V2.
 The writer still emits schema 1 at this checkpoint. The five focused
 suites passed (113 tests), along with the core build, testkit type check
 and scoped ESLint. SQL and campaign activation follow separately.
+
+**Writer and campaign check.** Local changes over reader `897f300e`.
+New world admissions with setup 3 write schema 2. PostgreSQL showed
+binding family 2, schema 2, setup 3 and bridge V6. The reader commit
+is the rollback point. Existing saves and already admitted fights keep
+their original behavior.
+
+Chrome 159, 1440 × 900, isolated PostgreSQL and Dex, ordinary sign-in.
+Каменные лисы waited for dusk without QA time controls. At «Волки у
+овчарни» all three entered at 100 health and 100 stamina in the company,
+60 and 80 on the field. Seven orders, four free strikes, one hit, all
+three withdrew. No proof or reward. The 22-event log and the roster
+agreed after terminal settlement and again after restarting the server.
+
+| Fighter | Action and result | Saved health / stamina |
+| --- | --- | --- |
+| Mora | Walk two cells, wolf missed | 100 / 92 |
+| Яромир | Walk two cells, lost 4 health and 18 armor | 96 / 92 |
+| Rell | Rank-one Упор щитом, walk two cells, two misses | 100 / 80 |
+
+All nine pieces of equipment remained equipped. Rell retained his technique
+and defense practice at level 7. Cash stayed at 800. Local captures in
+`output/vitals/` include `hunt-equipped`, `shield-*`, `combat-log`,
+`settled`, `restart` and `restart-brace`. No manual mid-order disconnect
+in this run. Eligible wound treatment NOT_RUN. Balance NOT_MEASURED.
+
+Core and testkit builds, 59 binding tests, server and testkit type checks
+and scoped ESLint passed. Eleven isolated PostgreSQL cases passed, including
+the V6 hunt profiles, two-company withdrawal with both untouched and hurt
+survivors, unchanged aggregates on a second effects pass, proof races,
+replay and a death with a durable leadership choice. Full suites NOT_RUN.

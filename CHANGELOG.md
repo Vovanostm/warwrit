@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. New hunts preserve
+  health and stamina above combat limits. Updated game-core, testkit,
+  server integration checks and the combat guide. [Fresh hunt and restart](docs/work-packages/M1-CAMPAIGN-BATTLE.md#lasting-health-and-stamina-after-a-hunt)
+  matched the log. 59 focused and 11 PostgreSQL tests passed. Existing
+  encounters retain their original settlement. Treatment remains open.
+
 - 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Added a compatible
   [hunt settlement reader](docs/work-packages/M1-CAMPAIGN-BATTLE.md#lasting-health-and-stamina-after-a-hunt)
   in `packages/game-core` with `packages/testkit` checks for lasting

@@ -9,7 +9,7 @@ itself. Test those promises in Серое Поречье before expanding the wo
 
 **[Local return run](#paid-company-run).** Соколы brought Ивашка home and
 collected the second payment. The [withdrawal runs](#orders-and-recovery-in-play)
-covered light wounds and exposed a lasting health loss on battle entry. The first crossing
+exposed a loss on battle entry, now [fixed for new hunts](M1-CAMPAIGN-BATTLE.md#lasting-health-and-stamina-after-a-hunt). The first crossing
 experiment shows road traffic within sight. Intervention rules remain open.
 
 ## Scope and evidence
@@ -798,19 +798,12 @@ These runs measure neither natural pacing nor comparative win rates.
   layout fit all 299 px at both 844 × 390 and 740 × 360. Checked the
   button callback and 1366 × 768. Mixed casualties retain the loss counts.
 
-**Open · lasting health (1B).** Rell had 100/100 before the riverbank
-battle and took only 5 health damage, yet returned with 55/100.
-[Projection](../../packages/game-core/src/company/combat-projection.ts)
-bounds health at 60 and base stamina at 80. The [initial receipt](../../packages/game-core/src/company/combat-physical.ts)
-writes both capped values into lasting vitals. A first encounter can
-therefore cost 40 health before damage. The campaign guide flags this.
-No rule or data change in this batch. Decide how the two scales should
-relate before changing new encounters. Keeping a 60-point fight and
-carrying back the damage delta preserves current hit thresholds. Raising
-the combat maximum changes survivability and the wound thresholds. Test
-untouched, damaged and dead fighters, interrupted settlement, a repeated
-receipt, frozen encounters, replay and restart under the chosen version.
-Do not infer past damage or credit old saves from present health.
+**Earlier defect · lasting health (1B).** Rell had 100/100 before the
+riverbank battle, took five damage and returned with 55/100. The original
+admission spent the difference between the two health scales. The
+[versioned fix and fresh run](M1-CAMPAIGN-BATTLE.md#lasting-health-and-stamina-after-a-hunt)
+retain tactical ceilings and carry actual changes back to the company.
+No retroactive credit. Treatment with an eligible patient remains open.
 
 **Checks.** 166 focused tests across 16 files, scoped ESLint and formatting,
 server and web type checks, and the production web build. The main bundle

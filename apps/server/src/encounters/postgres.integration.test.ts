@@ -5548,11 +5548,22 @@ it.skipIf(connectionString === undefined)(
         });
         expect(joined.statusCode, joined.body).toBe(200);
       }
-      const { encounter_id: encounterId } = await database
+      const admission = await database
         .selectFrom('encounter_admissions')
-        .select('encounter_id')
+        .select(['encounter_id', 'binding', 'binding_version'])
         .where('world_id', '=', worldId)
         .executeTakeFirstOrThrow();
+      const encounterId = admission.encounter_id;
+      const binding = admission.binding as combat.FrozenEncounterBinding;
+      expect(admission.binding_version).toBe(2);
+      expect(binding).toMatchObject({
+        schemaVersion: 2,
+        version: combat.FIRST_HUNT_WORLD_BINDING_VERSION,
+        setup: {
+          schemaVersion: 3,
+          rulesetId: combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+        },
+      });
       const retreats = new Set<string>();
       for (let step = 0; step < 40; step += 1) {
         const wakes = await listDueEncounterAiWakes(database, new Date(Date.now() + 60_000));
@@ -5644,6 +5655,33 @@ it.skipIf(connectionString === undefined)(
       expect(company.every(({ health }) => health > 0)).toBe(true);
       expect(await verifyEncounterReplay(database, encounterId)).toBe(true);
       expect(await applyPendingFirstHuntTerminalEffects(database)).toContain(encounterId);
+      const readSurvivors = () =>
+        Promise.all(
+          actors.map(({ companyId }) =>
+            database.transaction().execute((tx) => loadCompanyAggregate(tx, worldId, companyId)),
+          ),
+        );
+      const saved = await readSurvivors();
+      let untouched = 0;
+      for (const unit of company) {
+        const participant = binding.participants.find(({ unitId }) => unitId === unit.id)!;
+        const { projection, vitals, companyId } = participant;
+        const ownerIndex = actors.findIndex((actor) => actor.companyId === companyId);
+        const survivor = saved[ownerIndex]?.economy.physical?.vitals.find(
+          (entry) => entry.characterId === projection.characterId,
+        );
+        const damage = projection.current.health - unit.health;
+        if (damage === 0) untouched++;
+        expect(survivor).toMatchObject({
+          currentHealth: vitals.currentHealth - damage,
+          currentStamina: vitals.currentStamina - (projection.current.stamina - unit.stamina),
+        });
+      }
+      expect(untouched).toBeGreaterThan(0);
+      expect(untouched).toBeLessThan(company.length);
+      expect(await applyPendingFirstHuntTerminalEffects(database)).not.toContain(encounterId);
+      expect(await readSurvivors()).toEqual(saved);
+      expect(await verifyEncounterReplay(database, encounterId)).toBe(true);
       for (const { headers } of actors) {
         const active = await app.inject({ method: 'GET', url: '/encounters/active', headers });
         expect(active.statusCode, active.body).toBe(200);
