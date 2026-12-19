@@ -1456,6 +1456,17 @@
   background: #c1a6760e;
 }
 
+.travel-panel .road-observation .panel-subtitle {
+  margin-top: 0;
+}
+.travel-panel .road-observation .action {
+  margin: 0.6rem 0;
+}
+.travel-panel .road-observation small {
+  display: block;
+  line-height: 1.4;
+}
+
 .travel-panel .road-observation p {
   margin: 0.25rem 0 0;
   color: #eee1cb;

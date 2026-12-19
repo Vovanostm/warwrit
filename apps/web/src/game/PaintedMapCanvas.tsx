@@ -199,7 +199,6 @@ function updateRoadSightingLayout(
       tether.setAttribute('y2', '0');
       tether.setAttribute('visibility', dx || dy ? 'visible' : 'hidden');
     }
-    marker.dataset['overlap'] = String(Boolean(dx || dy));
     marker.setAttribute(
       'transform',
       `translate(${display.x} ${display.y}) scale(${1 / safeScale})`,
@@ -572,7 +571,6 @@ function PaintedRoadSighting({
     <g
       className="painted-road-sighting"
       data-kind={sighting.kind}
-      data-overlap="false"
       data-x={position.x}
       data-y={position.y}
       transform={`translate(${position.x} ${position.y})`}
@@ -583,6 +581,7 @@ function PaintedRoadSighting({
     >
       <title>{`${name} · ${state}`}</title>
       <line className="road-sighting-tether" visibility="hidden" />
+      <line className="site-leader" />
       <circle className="road-sighting-disc" r="13" />
       <use
         className="map-icon"
@@ -592,7 +591,7 @@ function PaintedRoadSighting({
         width="20"
         height="20"
       />
-      <text className="road-sighting-label" textAnchor="middle" y="23">
+      <text key={state} className="site-label" data-major="true" textAnchor="middle" y="-29">
         {name} · {state}
       </text>
     </g>

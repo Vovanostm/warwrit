@@ -170,7 +170,8 @@
     serif;
 }
 
-.painted-site .site-leader {
+.painted-site .site-leader,
+.painted-road-sighting .site-leader {
   stroke: #d0b981;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
@@ -247,7 +248,7 @@
   pointer-events: none;
 }
 
-.painted-road-sighting .road-sighting-label {
+.painted-road-sighting .site-label {
   fill: #f0e4cc;
   paint-order: stroke;
   stroke: rgb(20 18 15 / 94%);
@@ -258,10 +259,6 @@
     'Times New Roman',
     serif;
   pointer-events: none;
-}
-
-.painted-road-sighting[data-overlap='true'] .road-sighting-label {
-  visibility: hidden;
 }
 
 .painted-map-error {

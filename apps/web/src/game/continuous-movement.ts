@@ -60,6 +60,15 @@ export function readContinuousMovement(value: unknown): WorldFreeMovementV2Respo
   )
     return undefined;
   if ((v.mode === 'MOVING') !== (v.plan !== null)) return undefined;
+  if (
+    v.haltedJourney !== undefined &&
+    (v.mode !== 'STATIONARY_TERRAIN' ||
+      typeof v.haltedJourney?.siteId !== 'string' ||
+      !v.haltedJourney.siteId ||
+      !decimal(v.haltedJourney.remainingMs) ||
+      v.haltedJourney.remainingMs === '0')
+  )
+    return undefined;
   if (v.plan) {
     const p = v.plan;
     const polygon = p.navigationVersion === 'polygon-v1';

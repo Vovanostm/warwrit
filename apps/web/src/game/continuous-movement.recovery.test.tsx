@@ -2,7 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useContinuousMovement } from './continuous-movement.js';
+import { readContinuousMovement, useContinuousMovement } from './continuous-movement.js';
 
 const scope = { accountId: 'owner', companyId: 'company' };
 const projection = {
@@ -15,6 +15,20 @@ const projection = {
   mode: 'STATIONARY_SITE',
   plan: null,
 };
+it('accepts old snapshots and only accepts a valid interrupted trip on stationary ground', () => {
+  const stopped = { ...projection, mode: 'STATIONARY_TERRAIN' };
+  const haltedJourney = { siteId: 'tikhaya-gat', remainingMs: '455000' };
+  expect(readContinuousMovement(stopped)).toEqual(stopped);
+  expect(readContinuousMovement({ ...stopped, haltedJourney })?.haltedJourney).toEqual(
+    haltedJourney,
+  );
+  expect(readContinuousMovement({ ...projection, haltedJourney })).toBeUndefined();
+  for (const remainingMs of ['-12', '0', 'NaN', 100])
+    expect(
+      readContinuousMovement({ ...stopped, haltedJourney: { ...haltedJourney, remainingMs } }),
+    ).toBeUndefined();
+});
+
 let root: Root | undefined;
 let controls: ReturnType<typeof useContinuousMovement>;
 function Harness() {

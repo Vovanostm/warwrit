@@ -100,7 +100,7 @@ export function layoutMapLabels(
     viewport: map.getBoundingClientRect(),
     blockers: [
       ...map.querySelectorAll<SVGGraphicsElement>(
-        '.site-hit, .group-hit, .marker-halo, .observed text',
+        '.site-hit, .group-hit, .marker-halo, .observed text, .road-sighting-disc, .painted-map-party circle',
       ),
     ]
       .filter((element) => getComputedStyle(element).visibility !== 'hidden')

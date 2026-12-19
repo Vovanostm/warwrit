@@ -1,3 +1,4 @@
+import { readContinuousMovementProjection } from './continuous-movement.js';
 import { registerCartographyMap, grantCompanyMap } from '../world-lab/cartography-store.js';
 import { knownSiteSnapshot } from '../world-lab/cartography-field.js';
 import { sql } from 'kysely';
@@ -6,6 +7,7 @@ import { PAINTED_ATLAS_SHEET, PAINTED_ATLAS_REGION, PAINTED_ATLAS_SITES } from '
 import type {
   FirstHuntReadResponseDto,
   WorldSurroundingsDto,
+  WorldFreeMovementV2RequestDto,
   WorldFreeMovementV2ResponseDto,
 } from '@warwrit/protocol';
 import { createHash, randomUUID } from 'node:crypto';
@@ -3670,33 +3672,80 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
           currentlyVisible: false,
         });
         expect((await readMap()).revision).toBe(map.revision);
-        const movement = await actor.app.inject({
-          method: 'GET',
-          url: '/world/free-movement',
-          headers: actor.ownerHeaders,
-        });
-        const current = movement.json<WorldFreeMovementV2ResponseDto>();
-        const route = await actor.app.inject({
-          method: 'POST',
-          url: '/world/free-movement',
-          headers: actor.ownerHeaders,
-          payload: {
-            schemaVersion: 2,
-            commandId: randomUUID(),
-            expectedPublicRevision: current.publicRevision,
-            expectedMovementEpoch: current.movementEpoch,
-            action: {
-              kind: 'MOVE_TO',
-              mapEdition: map.mapEdition,
-              target: { kind: 'SITE', siteId: 'tikhaya-gat' },
+        const readMovement = async () => {
+          const result = await actor.app.inject({
+            method: 'GET',
+            url: '/world/free-movement',
+            headers: actor.ownerHeaders,
+          });
+          expect(result.statusCode, result.body).toBe(200);
+          return result.json<WorldFreeMovementV2ResponseDto>();
+        };
+        const order = async (
+          state: WorldFreeMovementV2ResponseDto,
+          action: WorldFreeMovementV2RequestDto['action'],
+        ) => {
+          const result = await actor.app.inject({
+            method: 'POST',
+            url: '/world/free-movement',
+            headers: actor.ownerHeaders,
+            payload: {
+              schemaVersion: 2,
+              commandId: randomUUID(),
+              expectedPublicRevision: state.publicRevision,
+              expectedMovementEpoch: state.movementEpoch,
+              action,
             },
-          },
+          });
+          expect(result.statusCode, result.body).toBe(200);
+          return result.json<WorldFreeMovementV2ResponseDto>();
+        };
+        const current = await readMovement();
+        const moving = await order(current, {
+          kind: 'MOVE_TO',
+          mapEdition: map.mapEdition,
+          target: { kind: 'SITE', siteId: 'tikhaya-gat' },
         });
-        expect(route.statusCode, route.body).toBe(200);
-        expect(route.json()).toMatchObject({
+        expect(moving).toMatchObject({
           mode: 'MOVING',
           plan: { goal: map.sites.find((site) => site.siteId === 'tikhaya-gat')!.point },
         });
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({ qa_offset_ms: '21600' })
+          .where('world_id', '=', actor.worldId)
+          .execute();
+        const halted = await order(moving, { kind: 'STOP' });
+        expect(halted.mode).toBe('STATIONARY_TERRAIN');
+        expect(halted.plan).toBeNull();
+        expect(halted).not.toHaveProperty('haltedJourney');
+        const beforeWait = await readMovement();
+        expect(beforeWait.haltedJourney).toEqual({
+          siteId: 'tikhaya-gat',
+          remainingMs: String(BigInt(moving.plan!.arrivesAtMs) - BigInt(halted.serverTimeMs)),
+        });
+        const observer = await readContinuousMovementProjection(
+          db,
+          actor.worldId,
+          actor.companyId,
+          PAINTED_ATLAS_REGION,
+        );
+        expect(observer.movement).not.toHaveProperty('haltedJourney');
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({ qa_offset_ms: '43200' })
+          .where('world_id', '=', actor.worldId)
+          .execute();
+        const waited = await readMovement();
+        expect(waited.haltedJourney).toEqual(beforeWait.haltedJourney);
+        const resumed = await order(waited, {
+          kind: 'MOVE_TO',
+          mapEdition: map.mapEdition,
+          target: { kind: 'SITE', siteId: waited.haltedJourney!.siteId },
+        });
+        expect(resumed.plan).toMatchObject({ from: halted.point, goal: moving.plan!.goal });
+        expect(BigInt(resumed.movementEpoch)).toBeGreaterThan(BigInt(waited.movementEpoch));
+        expect(await readMovement()).not.toHaveProperty('haltedJourney');
       } finally {
         for (const table of [
           'company_exploration_chunks',

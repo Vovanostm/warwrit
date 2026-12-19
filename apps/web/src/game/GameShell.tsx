@@ -1,4 +1,5 @@
 import { WorldAmbience } from './WorldAmbience.js';
+import { ROAD_SIGHT_MAX_AGE_MS, RoadObservation } from './RoadObservation.js';
 import { MovementTerrain } from './MovementTerrain.js';
 import { ContinuousMapCanvas } from './ContinuousMapCanvas.js';
 import { PaintedMapCanvas } from './PaintedMapCanvas.js';
@@ -205,10 +206,8 @@ export function GameShell(props: {
     (!execution || execution.phase === 'COMPLETE');
   // Positions are observations, never extrapolate them along a hidden path.
   const sightAge = Math.max(0, Math.floor((now - reading.receivedAt) / 1000));
-  const roadSightings =
-    paintedPlayable && !surroundings.stale && sightAge < 18
-      ? (reading.dto.roadSightings ?? [])
-      : [];
+  const freshSight = !surroundings.stale && now - reading.receivedAt < ROAD_SIGHT_MAX_AGE_MS;
+  const roadSightings = paintedPlayable && freshSight ? (reading.dto.roadSightings ?? []) : [];
   const tick = estimatedTick(reading, now);
   const light = estimatedLight(reading, now);
   const msPerTick = Number(reading.dto.campaign.msPerTick);
@@ -248,6 +247,11 @@ export function GameShell(props: {
       ? namedSiteAtPoint(map, movement.current.plan.goal)
       : undefined;
 
+  const halt =
+    paintedPlayable && movement.current?.mode === 'STATIONARY_TERRAIN'
+      ? movement.current.haltedJourney
+      : undefined;
+  const resumeSite = halt && map.sites.find((site) => site.siteId === halt.siteId);
   const reachable = new Set(travelling ? [] : departures.map((departure) => departure.toSiteId));
   const plannedEdgeIds = travelling
     ? (execution?.edgeIds ?? legacyRoute?.edgeIds ?? [])
@@ -547,6 +551,7 @@ export function GameShell(props: {
                 {selectedSite &&
                   selectedSite.siteId !== currentSite?.siteId &&
                   selectedSite.siteId !== acceptedDestination?.siteId &&
+                  selectedSite.siteId !== resumeSite?.siteId &&
                   selectedSite.siteId !== approachSite?.siteId && (
                     <p className="state-note">На карте выбрано: {selectedSite.name}</p>
                   )}
@@ -560,7 +565,7 @@ export function GameShell(props: {
                         ? `Вы здесь — ${currentSite.name}.`
                         : 'Отряд в поселении.'
                       : movement.current
-                        ? 'Отряд остановился в местности.'
+                        ? 'Отряд остановился.'
                         : 'Сверяем положение отряда…'}
                 </p>
                 {movement.current?.mode === 'MOVING' && movement.current.plan && (
@@ -568,17 +573,46 @@ export function GameShell(props: {
                     Цель перехода — {acceptedDestination?.name ?? 'точка на местности'}.
                   </p>
                 )}
-                {roadSightings.length > 0 && (
-                  <section className="road-observation" aria-label="Замечены на дороге">
-                    <h3 className="panel-subtitle">
-                      На дороге · {sightAge ? `${sightAge} с назад` : 'только что'}
-                    </h3>
-                    {roadSightings.map(({ id, kind, state }) => (
-                      <p key={id}>
-                        {kind === 'PATROL' ? 'Дозор' : 'Вооружённый отряд'}{' '}
-                        {state === 'MOVING' ? 'в пути' : 'на стоянке'}
-                      </p>
-                    ))}
+                <RoadObservation
+                  key={props.company.companyId}
+                  sightings={roadSightings}
+                  age={sightAge}
+                  observedAt={Number(reading.dto.serverTimeMs)}
+                  movement={movement.current}
+                  canOrder={
+                    !movement.busy && !movement.unknown && props.company.runStatus === 'ACTIVE'
+                  }
+                  onWalk={(xFp, zFp) => {
+                    if (!cartography) return;
+                    setFocusSiteId(null);
+                    movement.send({
+                      kind: 'MOVE_TO',
+                      mapEdition: cartography.mapEdition,
+                      target: { kind: 'TERRAIN', xFp, zFp },
+                    });
+                  }}
+                />
+                {halt && !roadSightings.length && (
+                  <p className="state-note">
+                    {!freshSight
+                      ? 'Пока не удалось осмотреть дорогу.'
+                      : 'Дозора и вооружённых людей не видно.'}
+                  </p>
+                )}
+                {halt && resumeSite && (
+                  <section aria-label="Прерванный переход">
+                    <p className="state-note">
+                      По прежнему пути ещё около {formatTickDuration(Number(halt.remainingMs), 1)}.{' '}
+                      {freshSight && lightMargin(Number(halt.remainingMs), light)}
+                    </p>
+                    <button
+                      type="button"
+                      className="action"
+                      disabled={!objectiveTravel || props.company.runStatus !== 'ACTIVE'}
+                      onClick={() => objectiveTravel?.start(resumeSite.siteId)}
+                    >
+                      Продолжить путь · {resumeSite.name} →
+                    </button>
                   </section>
                 )}
                 {map.continuous && (
@@ -591,10 +625,10 @@ export function GameShell(props: {
                 {movement.current?.mode === 'MOVING' && (
                   <button
                     className="action"
-                    disabled={movement.busy}
+                    disabled={movement.busy || movement.unknown}
                     onClick={() => movement.send({ kind: 'STOP' })}
                   >
-                    Остановиться
+                    {roadSightings.length ? 'Остановиться и понаблюдать' : 'Остановиться'}
                   </button>
                 )}
                 {movement.busy && <p role="status">Отправляем приказ…</p>}
@@ -1105,6 +1139,15 @@ function partyMarker(
     return { at: { kind: 'SITE', siteId: at }, label };
   }
   return { at: { kind: 'SITE', siteId: party.location }, label };
+}
+
+function lightMargin(remainingMs: number, light: ReturnType<typeof estimatedLight>) {
+  const spareSeconds = Math.floor((light.msLeft - remainingMs) / 1000);
+  if (light.phase === 'NIGHT')
+    return spareSeconds > 0 ? 'Пока успеваете до рассвета.' : 'В пути рассветёт.';
+  return spareSeconds > 0
+    ? `Чтобы прийти засветло, можно ждать ещё ${formatTickDuration(spareSeconds, 1000)}.`
+    : 'В пути вас застанет ночь.';
 }
 
 function namedSiteAtPoint(

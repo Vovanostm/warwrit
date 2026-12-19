@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. A captain can stop to
+  watch road traffic, judge daylight, visit the observed ground or resume
+  a saved destination. Updated protocol, server, web, map labels and fog
+  guide. [Crossing results](docs/work-packages/M1-FREE-MOVEMENT.md#local-crossing-results)
+  cover Chrome travel and restart, 36 focused tests and four PostgreSQL
+  cases. Travel used QA time advances. No forced encounter or pursuit.
+
 - 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Made the next departure
   easier to plan, added visible road groups and optional first-turn guidance,
   and fixed contract, payroll, daylight and defeat feedback. Changed

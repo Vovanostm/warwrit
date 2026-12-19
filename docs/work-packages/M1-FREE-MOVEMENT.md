@@ -1,5 +1,75 @@
 # Free global-map movement — implementation assignment
 
+## Watch the road and resume a journey — 2026-12-19
+
+[Campaign 2B–C](CAMPAIGN-DEPTH.md#2-a-road-where-the-player-changes-plans).
+On `53927e3f` the bridge patrol and armed party have visible positions but
+stopping to watch clears the route from the interface. A captain should
+be able to judge whether to spend daylight, inspect the ground where a
+group was seen, or keep the original destination after stopping.
+
+1. With the painted map open, continue by doing nothing. Show where a
+   fresh sighting lies relative to the party. At a halt compare successive
+   visible readings to tell whether the distance closed or grew. Drop the
+   comparison on lost sight, a stale read, a long gap or a different halt.
+   When a fresh observation shows nobody at a halt, say so. A stale
+   reading cannot prove the road empty. Reserve the party's disc and
+   text in map label layout. Never infer intent or expose a hidden
+   itinerary. No automatic stop.
+2. Use the normal stop order, including keyboard stops. On a halted journey
+   to a site show the previous destination, estimated time left on the old
+   route and whether daylight would last. Wait at real campaign cost, reload
+   and restart. Resume issues a fresh site order from the actual position.
+   An alternative is to walk to a sighting's fixed ground point, replacing
+   the old destination. Make that cost clear before sending. No pursuit,
+   combat, conversation, loot or simulated danger. Map orders remain available.
+3. The server's owned movement read projects an optional stopped site and
+   remaining duration from the saved execution and stop boundary. Protocol
+   owns the optional shape. No new storage or replay semantics. Omit for
+   terrain orders, arrival, legacy routes and other observers. The web
+   travel panel resolves only known sites. It uses existing sight expiry,
+   light and movement clocks and STOP/MOVE_TO. All orders still check
+   authority, revision, terrain, fog and supplies. Block duplicate controls
+   while pending or uncertain, retain exact retry and recalculate after
+   refusal. No automatic retry to a new goal.
+4. Verify the stopped route and new epoch through PostgreSQL. Cover stale
+   observations, changing distance, unknown targets, retry and daylight in
+   web tests. Inspect the bridge in Chrome, halt, reconnect, resume and
+   deliberately divert on a separate leg. Compare the cost of waiting with
+   immediate departure. No forced interception or campaign speed changes.
+
+### Local crossing results
+
+Chrome at 1440 × 900 on the local painted campaign, three unarmed travellers,
+test company login and a disposable PostgreSQL world. Used the QA clock for
+long legs and wall time while watching. After an unsupported five-tick QA
+step failed, resumed the same save with the supported steps. Local evidence
+in `output/road-halt/` spans successive UI revisions.
+
+- The night patrol left sight just after the stop. Added explicit feedback
+  for a fresh empty reading and separate wording on stale data. Restarted
+  the API and signed back in. The previous destination Тихая Гать and
+  7 min 34 s of travel remained. Resuming gave the company a new plan
+  (`ford.log`, `resume.log`).
+- At the southern approach chose the armed group's observed position.
+  After the party arrived on the ground the group was northwest of it.
+  No pursuit, attack or automatic continuation (`divert.log`, `11-arrived.jpg`).
+  Ordered Тихая Гать again. Pressed S. The old leg held at 1 min 20 s
+  while the estimated margin before dark fell from 48 to 41 seconds.
+  Resumed and verified arrival after a QA advance (`finish.log`).
+- Fixed a collision between road and site text using the same measured
+  layout for both. On the way back checked the armed group label against
+  the party, site hits, labels and group disc at two zooms (`labels.log`,
+  `17-layout-0.jpg`, `17-layout-1.jpg`). Reopened the halt and reached
+  Каменный Брод (`return.log`).
+- 36 focused tests and four PostgreSQL cases passed. The owner read
+  retained its estimate while waiting. The observer projection omitted it.
+  A new order started from the stopped point. Protocol build, web and
+  server typechecks, targeted lint, formatting and wording check passed.
+  Full suites and forced contact NOT_RUN. Uninterrupted real-time pacing
+  and player preference NOT_MEASURED. Next compare a direct timed delivery
+  with one interrupted to scout. A new plan may differ from the estimate.
+
 ## Refresh the atlas during travel — 2026-11-30
 
 Start a normal route on the painted atlas, then pan into newly explored

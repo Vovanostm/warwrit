@@ -164,7 +164,7 @@ it('shows only supplied road sightings as named, noninteractive markers and clea
       <PaintedMapCanvas
         companyId="company-1"
         questTargets={[]}
-        cartography={cartography}
+        cartography={{ ...cartography, sites: [] }}
         sites={[]}
         current={null}
         clock={{ serverMs: 0, receivedAt: 0 }}
@@ -184,6 +184,8 @@ it('shows only supplied road sightings as named, noninteractive markers and clea
   expect(visible).toContain('#patrol"');
   expect(visible).toContain('#bandits"');
   expect(visible.match(/class="painted-road-sighting"/gu)).toHaveLength(2);
+  expect(visible.match(/class="site-label" data-major="true"/gu)).toHaveLength(2);
+  expect(visible.match(/class="site-leader"/gu)).toHaveLength(2);
   expect(visible).not.toContain('role="button"');
   expect(visible).not.toContain('враг');
 

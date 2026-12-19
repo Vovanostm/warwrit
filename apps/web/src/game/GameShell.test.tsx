@@ -12,6 +12,9 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 const movement = vi.hoisted(() => ({
   mode: 'STATIONARY_SITE' as string | null,
   revision: '0',
+  haltedJourney: undefined as { siteId: string; remainingMs: string } | undefined,
+  send: vi.fn(),
+  unknown: false,
   approach: undefined as
     { siteId: string; mapEdition: string; xFp: number; zFp: number } | undefined,
   confirmApproach: vi.fn(),
@@ -21,6 +24,7 @@ const movement = vi.hoisted(() => ({
 const paintedMap = vi.hoisted(() => ({ enabled: false }));
 const surroundingsState = vi.hoisted(() => ({
   stale: false,
+  observedAt: '0',
   sightings: [] as NonNullable<WorldSurroundingsDto['roadSightings']>,
   observerSiteId: 'severny-dvor' as string | null,
   observedHostiles: [] as {
@@ -33,6 +37,8 @@ const surroundingsState = vi.hoisted(() => ({
 vi.mock('./continuous-movement.js', () => ({
   useContinuousMovement: () => ({
     approach: movement.approach,
+    send: movement.send,
+    unknown: movement.unknown,
     confirmApproach: movement.confirmApproach,
     cancelApproach: movement.cancelApproach,
     current:
@@ -40,6 +46,9 @@ vi.mock('./continuous-movement.js', () => ({
         ? null
         : {
             mode: movement.mode,
+            point: { xMicroFp: '0', zMicroFp: '0' },
+            movementEpoch: '3',
+            haltedJourney: movement.haltedJourney,
             plan: movement.goal ? { goal: movement.goal, arrivesAtMs: '999999999' } : null,
             publicRevision: movement.revision,
           },
@@ -84,7 +93,7 @@ vi.mock('./surroundings.js', async (original) => ({
       receivedAt: 0,
       dto: {
         schemaVersion: 1,
-        serverTimeMs: '0',
+        serverTimeMs: surroundingsState.observedAt,
         campaign: { tick: '0', ticksPerDay: '1000', msPerTick: '21600' },
         light: { phase: 'DAY', msIntoPhase: '0', phaseMs: '600000' },
         observerSiteId: surroundingsState.observerSiteId,
@@ -172,6 +181,10 @@ afterEach(() => {
   movement.mode = 'STATIONARY_SITE';
   movement.revision = '0';
   movement.goal = null;
+  movement.haltedJourney = undefined;
+  movement.unknown = false;
+  movement.send.mockClear();
+  surroundingsState.observedAt = '0';
   movement.approach = undefined;
   movement.confirmApproach.mockClear();
   movement.cancelApproach.mockClear();
@@ -390,6 +403,86 @@ it('marks a known road offer only in its own map edition and waits for the capta
   expect(movement.confirmApproach).not.toHaveBeenCalled();
   await ui.click('Идти до отметки');
   expect(movement.confirmApproach).toHaveBeenCalledOnce();
+});
+
+it('halts only on request, watches successive sightings and walks to a fixed point', async () => {
+  vi.useFakeTimers();
+  paintedMap.enabled = true;
+  movement.mode = 'MOVING';
+  const sight = (x: number) => ({
+    id: 'group',
+    kind: 'ARMED_GROUP' as const,
+    state: 'MOVING' as const,
+    point: { xMicroFp: String(x * 65_536), zMicroFp: '-6553600' },
+  });
+  surroundingsState.sightings = [sight(100)];
+  const ui = await mount();
+  expect(ui.element.textContent).toContain('к юго-востоку');
+  expect(movement.send).not.toHaveBeenCalled();
+  await ui.click('Остановиться и понаблюдать');
+  expect(movement.send).toHaveBeenCalledWith({ kind: 'STOP' });
+  movement.mode = 'STATIONARY_TERRAIN';
+  await ui.rerender({});
+  surroundingsState.observedAt = '15000';
+  surroundingsState.sightings = [sight(50)];
+  await ui.rerender({});
+  expect(ui.element.textContent).toContain('стал ближе');
+  surroundingsState.observedAt = '30000';
+  surroundingsState.sightings = [sight(85.7)];
+  await ui.rerender({});
+  expect(ui.element.textContent).toContain('отошёл дальше');
+  await ui.click('К месту, где видели отряд →');
+  expect(movement.send).toHaveBeenLastCalledWith({
+    kind: 'MOVE_TO',
+    mapEdition: 'test',
+    target: { kind: 'TERRAIN', xFp: 86, zFp: -100 },
+  });
+  surroundingsState.observedAt = '60000';
+  surroundingsState.sightings = [sight(20)];
+  await ui.rerender({});
+  expect(ui.element.textContent).not.toContain('стал ближе');
+  surroundingsState.stale = true;
+  await ui.rerender({});
+  expect(ui.element.textContent).not.toContain('К месту, где видели');
+  surroundingsState.observedAt = '61000';
+  surroundingsState.stale = false;
+  surroundingsState.sightings = [sight(100)];
+  await ui.rerender({});
+  expect(ui.element.textContent).not.toContain('отошёл дальше');
+});
+
+it('recalls a charted destination and spends daylight without consuming the halted leg', async () => {
+  vi.useFakeTimers();
+  paintedMap.enabled = true;
+  movement.mode = 'STATIONARY_TERRAIN';
+  movement.haltedJourney = { siteId: 'kamenny-brod', remainingMs: '595000' };
+  const ui = await mount();
+  const resume = 'Продолжить путь · Каменный Брод →';
+  expect(ui.element.textContent).toContain('можно ждать ещё 5 с');
+  await act(async () => vi.advanceTimersByTimeAsync(6000));
+  expect(ui.element.textContent).toContain('В пути вас застанет ночь');
+  expect(ui.element.textContent).toContain('9 мин 55 с');
+  expect(movement.send).not.toHaveBeenCalled();
+  movement.unknown = true;
+  await ui.rerender({});
+  await ui.click(resume);
+  expect(movement.send).not.toHaveBeenCalled();
+  movement.unknown = false;
+  await ui.rerender({});
+  await ui.click(resume);
+  expect(movement.send).toHaveBeenCalledWith({
+    kind: 'MOVE_TO',
+    mapEdition: 'test',
+    target: { kind: 'SITE', siteId: 'kamenny-brod' },
+  });
+  surroundingsState.stale = true;
+  await ui.rerender({});
+  expect(ui.element.textContent).not.toContain('В пути вас застанет ночь');
+  expect(ui.element.textContent).not.toContain('Дозора и вооружённых людей не видно.');
+  expect(ui.element.textContent).toContain('Пока не удалось осмотреть дорогу.');
+  movement.haltedJourney = { siteId: 'hidden', remainingMs: '25000' };
+  await ui.rerender({});
+  expect(ui.element.textContent).not.toContain('Продолжить путь');
 });
 
 it('clears observed road groups on lost contact, including when a poll stalls', async () => {

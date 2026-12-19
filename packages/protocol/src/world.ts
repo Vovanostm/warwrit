@@ -214,6 +214,11 @@ export interface WorldFreeMovementV2ResponseDto {
   readonly worldTick: string;
   readonly mode: 'STATIONARY_TERRAIN' | 'STATIONARY_SITE' | 'MOVING';
   readonly point: WorldPointMicroFpDto;
+  /** Owner read only. Time left on the interrupted site order, before replanning. */
+  readonly haltedJourney?: {
+    readonly siteId: string;
+    readonly remainingMs: string;
+  };
   /** Surface at the server-projected anchor; absent on retained historical receipts. */
   readonly surface?: {
     readonly terrainId: string;

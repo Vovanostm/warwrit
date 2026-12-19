@@ -769,6 +769,22 @@ export async function readContinuousMovementSnapshot(
       );
       await persistDueContinuousMovementRoute(tx, settled);
     }
+    // Only the owner can recall a previous destination. Never add it to observer projections.
+    const stopped = settled.stored;
+    if (
+      region.mapEdition === PAINTED_ATLAS_REGION_VERSION &&
+      response.mode === 'STATIONARY_TERRAIN' &&
+      stopped?.status === 'STOPPED' &&
+      stopped.execution.siteId &&
+      stopped.lastBoundaryMs !== undefined
+    ) {
+      const remaining = BigInt(stopped.execution.plan.arrivesAtMs) - BigInt(stopped.lastBoundaryMs);
+      if (remaining > 0n)
+        return {
+          ...response,
+          haltedJourney: { siteId: stopped.execution.siteId, remainingMs: String(remaining) },
+        };
+    }
     return response;
   });
 }
