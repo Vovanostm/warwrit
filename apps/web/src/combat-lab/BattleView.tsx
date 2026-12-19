@@ -9,7 +9,7 @@ import { BattleForecast } from './BattleForecast.js';
 import { BattleInitiative } from './BattleInitiative.js';
 import { BattleOutcome } from './BattleOutcome.js';
 import { BattleSkills } from './BattleSkills.js';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { BattleViewProps } from './battle-view-props.js';
 import { fromCombatLabView, isBattlePresentationView } from './battle-presentation.js';
 
@@ -31,6 +31,7 @@ export function BattleView(props: BattleViewProps) {
     menu,
     terminalNotice,
     statusNotice,
+    guideNotice,
     onRestart,
     onEditor,
     onContinue,
@@ -92,6 +93,18 @@ export function BattleView(props: BattleViewProps) {
     hoveredTarget,
     selectedSkillId,
   );
+  const informationRef = useRef<HTMLElement>(null);
+  // A new target or order starts at its forecast, even after reading the previous unit's stats.
+  useLayoutEffect(() => {
+    if (informationRef.current) informationRef.current.scrollTop = 0;
+  }, [
+    inspected?.id,
+    forecastAttack?.targetId,
+    forecastMove?.to.q,
+    forecastMove?.to.r,
+    selectedSkillId,
+    view.viewRevision,
+  ]);
 
   return (
     <section
@@ -181,19 +194,21 @@ export function BattleView(props: BattleViewProps) {
             onPointerMove={() => setTooltipInput('pointer')}
             onKeyDownCapture={() => setTooltipInput('keyboard')}
           >
-            <BattleGuidance
-              view={view}
-              status={status}
-              reachUnit={reachUnit}
-              reach={reach}
-              reachNote={reachNote}
-              selectedSkillId={selectedSkillId}
-            />
+            {guideNotice ?? (
+              <BattleGuidance
+                view={view}
+                status={status}
+                reachUnit={reachUnit}
+                reach={reach}
+                reachNote={reachNote}
+                selectedSkillId={selectedSkillId}
+              />
+            )}
             <div className="battle-command-area">
               {children ?? <p>Приказы доступны в управлении боем.</p>}
             </div>
             {onAct && !view.skills?.length && !onSelectSkill ? (
-              <BattleHelp />
+              <BattleHelp>{props.helpAction}</BattleHelp>
             ) : (
               <BattleSkills
                 view={view}
@@ -204,6 +219,7 @@ export function BattleView(props: BattleViewProps) {
             )}
           </div>
           <section
+            ref={informationRef}
             className="battle-information-surface"
             aria-label="Прогноз и осмотр"
             tabIndex={0}

@@ -43,7 +43,7 @@ export function BattleForecast({
       <SkillForecast view={view} forecastSkill={forecastSkill} />
       {(forecastAttack || forecastMove) && (
         <aside
-          className={`battle-target-forecast${forecastMove ? ' battle-move-forecast' : ''}`}
+          className={`battle-target-forecast ${forecastMove ? 'battle-move-forecast' : 'battle-attack-forecast'}`}
           aria-label="Предпросмотр действия"
         >
           {forecastAttack && (
@@ -58,13 +58,13 @@ export function BattleForecast({
           />
           {forecastAttack && (
             <footer>
-              <span>Атака</span>
+              <span>ПКМ — атаковать</span>
               <b>
                 {forecastAttack.actionPointCost} ОД · {forecastAttack.staminaCost} сил
               </b>
             </footer>
           )}
-          <small>ПКМ — {forecastMove ? 'идти' : 'атаковать'}</small>
+          {forecastMove && <small>ПКМ — идти</small>}
         </aside>
       )}
     </>
@@ -72,49 +72,31 @@ export function BattleForecast({
 }
 
 function AttackDetails({ forecastAttack }: Pick<Props, 'forecastAttack'>) {
+  if (!forecastAttack) return null;
+  const { hitChance, damage } = forecastAttack;
   return (
-    <>
-      {' '}
-      {forecastAttack && (
-        <>
-          <div className="battle-chance-row">
-            <div
-              className="battle-chance-ring"
-              style={{
-                background: `conic-gradient(#d3bb7e ${forecastAttack.hitChance}%, #3d5052 0)`,
-              }}
-            >
-              <strong>
-                {forecastAttack.hitChance}
-                <small>%</small>
-              </strong>
-            </div>
-            <div>
-              <b>Попадание</b>
-              <span>
-                Промах <strong>{100 - forecastAttack.hitChance}%</strong>
-              </span>
-            </div>
+    <div className="battle-attack-summary">
+      <div
+        className="battle-chance-ring"
+        style={{ background: `conic-gradient(#785424 ${hitChance}%, #ac9878 0)` }}
+      >
+        <strong aria-label={`Шанс попадания ${hitChance}%`}>{hitChance}%</strong>
+      </div>
+      {damage ? (
+        <div className="battle-damage-channels">
+          <div>
+            <Icon name="health" />
+            Урон здоровью<strong>{damageRange(damage.health)}</strong>
           </div>
-          <span className="battle-sr-only">Шанс попадания {forecastAttack.hitChance}%</span>
-          {forecastAttack.damage && (
-            <div className="battle-damage-channels">
-              <div>
-                <Icon name="health" />
-                <strong>{damageRange(forecastAttack.damage.health)}</strong>
-                <small>здоровье</small>
-              </div>
-              <div>
-                <Icon name="armor" />
-                <strong>{damageRange(forecastAttack.damage.armor)}</strong>
-                <small>броня</small>
-              </div>
-            </div>
-          )}
-          <small>При попадании{!forecastAttack.damage && ' · урон недоступен'}</small>
-        </>
+          <div>
+            <Icon name="armor" />
+            Урон броне<strong>{damageRange(damage.armor)}</strong>
+          </div>
+        </div>
+      ) : (
+        <span>Ожидаемый урон недоступен</span>
       )}
-    </>
+    </div>
   );
 }
 
@@ -135,6 +117,11 @@ function MoveDetails({
               {forecastMove.actionPointCost} ОД · {forecastMove.staminaCost} сил
             </strong>
           </div>
+          {!forecastMove.reactions?.length && (forecastMove.reactionCount ?? 0) > 0 && (
+            <div className="battle-danger-warning">
+              <strong>Свободных ударов при отходе — {forecastMove.reactionCount}</strong>
+            </div>
+          )}
           {view.activation?.actionPoints?.maximum !== undefined && (
             <div
               className="battle-move-pips"

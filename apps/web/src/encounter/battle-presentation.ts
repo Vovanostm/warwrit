@@ -109,6 +109,10 @@ export function toEncounterBattlePresentation(
         ? {
             id: projection.activationId,
             actorId: projection.actorUnitId,
+            ...(projection.status === 'active' &&
+              controlledIds.has(projection.actorUnitId) &&
+              !matchingGrant?.selfAfk &&
+              projection.deadlineAt && { deadlineAt: projection.deadlineAt }),
             ...(tactical ? { actionPoints: { current: tactical.actionPoints } } : {}),
           }
         : null,

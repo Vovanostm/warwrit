@@ -11,6 +11,7 @@ import type {
 
 const harness = vi.hoisted(() => ({
   observers: [] as Array<Record<string, (...args: never[]) => void>>,
+  selectHex: undefined as ((hex: { q: number; r: number }) => void) | undefined,
   selectUnit: undefined as ((unitId: string) => void) | undefined,
   stop: vi.fn(),
 }));
@@ -30,17 +31,23 @@ vi.mock('../combat-lab/BattleView.js', () => ({
   BattleView: ({
     children,
     statusNotice,
+    guideNotice,
     onSelectUnit,
+    onSelectHex,
   }: {
     children?: ReactNode;
     statusNotice?: ReactNode;
+    guideNotice?: ReactNode;
+    onSelectHex?: (hex: { q: number; r: number }) => void;
     onSelectUnit?: (unitId: string) => void;
   }) => {
     harness.selectUnit = onSelectUnit;
+    harness.selectHex = onSelectHex;
     return (
       <>
         {children}
         {statusNotice}
+        {guideNotice}
       </>
     );
   },
@@ -140,6 +147,7 @@ describe('EncounterPanel command recovery', () => {
     localStorage.clear();
     harness.observers.length = 0;
     harness.selectUnit = undefined;
+    harness.selectHex = undefined;
     harness.stop.mockClear();
   });
 
@@ -203,9 +211,14 @@ describe('EncounterPanel command recovery', () => {
         permittedIntents: ['wait'],
       },
     });
-    expect(container.textContent).toContain('Наведите на «Завершить ход»');
+    expect(container.textContent).toContain('Нажмите «Завершить ход»');
     const wait = container.querySelector<HTMLButtonElement>('[aria-label="Завершить ход"]');
     expect(wait?.disabled).toBe(false);
+    expect(wait?.dataset['suggested']).toBe('true');
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Защищаться"]')?.disabled).toBe(
+      true,
+    );
+    expect(container.textContent).not.toContain('Переноска и спасение');
     await act(async () => {
       wait!.click();
       await Promise.resolve();
@@ -372,6 +385,78 @@ describe('EncounterPanel command recovery', () => {
     });
     expect(retrySender).toHaveBeenCalledWith(sentCommand);
     expect(sessionStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it('offers orders for the chosen enemy or path without silently switching targets', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.setItem(
+      guideKey,
+      JSON.stringify({ version: 1, status: 'active', step: 2, hidden: false }),
+    );
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    const sender = vi.fn(async (command: EncounterCommandDto) => response(command));
+    const exit = { q: -1, r: 0 };
+    const damage = { minimum: 2, maximum: 3 };
+    const tactical = {
+      activationId: 'activation-a',
+      actorId: 'fighter-a',
+      actionPoints: 4,
+      stamina: 80,
+      retreatHexes: [exit],
+      moves: [
+        {
+          to: exit,
+          path: [exit],
+          actionPointCost: 1,
+          staminaCost: 4,
+          fireDamage: 0,
+          reactionCount: 1,
+        },
+      ],
+      attacks: [
+        {
+          targetId: 'enemy-a',
+          hitChance: 60,
+          actionPointCost: 3,
+          staminaCost: 12,
+          damage: { health: damage, armor: damage },
+        },
+      ],
+    };
+    await connectCurrentPanel(sender, projectionWithTarget, { ...grant, tactical });
+    const button = (label: string) =>
+      container!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    const attack = button('Атаковать');
+    const move = button('Переместиться');
+    expect(move.disabled).toBe(true);
+    expect(attack.disabled).toBe(true);
+    act(() => harness.selectUnit?.('enemy-a'));
+    expect(attack.dataset['suggested']).toBe('true');
+    act(() => button('Клетка отхода (-1, 0)').click());
+    expect(container.textContent).toContain('ПРИКАЗЫ · Клетка отхода (-1, 0)');
+    expect(move.dataset['suggested']).toBe('true');
+    expect(attack.disabled).toBe(true);
+    act(() => harness.selectHex?.({ q: 8, r: 8 }));
+    expect(move.disabled).toBe(true);
+    act(() => harness.selectHex?.(exit));
+    act(() => harness.selectUnit?.('enemy-a'));
+    expect(move.disabled).toBe(true);
+    expect(attack.disabled).toBe(false);
+    expect(sender).not.toHaveBeenCalled();
+    await act(async () => attack.click());
+    expect(sender.mock.calls[0]?.[0].intent).toEqual({ type: 'attack', targetId: 'enemy-a' });
+    const activationId = 'activation-b';
+    await connectCurrentPanel(
+      sender,
+      { ...projectionWithTarget, activationId },
+      { ...grant, tactical: { ...tactical, activationId } },
+    );
+    expect(button('Атаковать').disabled).toBe(true);
   });
 
   it('previews a reachable retreat cell before either explicit battle order', async () => {

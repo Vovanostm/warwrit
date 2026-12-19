@@ -9,6 +9,15 @@ requests.
 
 ## Unreleased
 
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Keep both fighters,
+  the timer and the first order in view. Campaign orders now require a
+  chosen target or cell for attacks and moves, reject unaffordable defense
+  in the server preview and warn about free strikes. Updated `apps/server`,
+  `apps/web` and the [combat guide](docs/wiki/combat-guide.md).
+  [Campaign checks](docs/work-packages/CAMPAIGN-DEPTH.md#orders-and-recovery-in-play)
+  cover withdrawal, rest, payroll, 166 tests and the web build. Some world
+  time was accelerated. Lasting health loss on battle entry remains open.
+
 - 2026-12-19, `codex/beta-readiness-plan` — LOCAL. A captain can stop to
   watch road traffic, judge daylight, visit the observed ground or resume
   a saved destination. Updated protocol, server, web, map labels and fog

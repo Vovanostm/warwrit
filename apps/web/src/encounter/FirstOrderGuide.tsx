@@ -84,37 +84,36 @@ export function FirstOrderGuide({
   const { progress } = guide;
   if (progress.status === 'complete') return null;
 
+  if (progress.status === 'new' || progress.hidden) {
+    const start = progress.status === 'new';
+    return (
+      <button type="button" className="battle-control" onClick={start ? guide.start : guide.resume}>
+        {start ? 'Подсказки первого хода' : 'Продолжить подсказку'}
+      </button>
+    );
+  }
+
   return (
-    <div className="encounter-live-lane first-order-guide">
-      {progress.status === 'new' ? (
-        <button type="button" className="battle-control" onClick={guide.start}>
-          Подсказки первого хода
+    <div className="battle-order-guidance first-order-guide">
+      <small>ПЕРВЫЙ ХОД · {progress.step + 1}/3</small>
+      <p role="status">
+        {progress.step === 2
+          ? `Нажмите «${legalAction}» или отдайте другой приказ.`
+          : steps[progress.step]}
+      </p>
+      <div className="first-order-guide-actions">
+        <button type="button" className="battle-control" onClick={guide.hide}>
+          Скрыть
         </button>
-      ) : progress.hidden ? (
-        <button type="button" className="battle-control" onClick={guide.resume}>
-          Продолжить подсказку
+        <button type="button" className="battle-control" onClick={guide.dismiss}>
+          Больше не показывать
         </button>
-      ) : (
-        <>
-          <small>ПЕРВЫЙ ХОД · {progress.step + 1}/3</small>
-          <p role="status">
-            {progress.step === 2
-              ? `Наведите на «${legalAction}» внизу. Проверьте цену и выберите приказ.`
-              : steps[progress.step]}
-          </p>
-          <button type="button" className="battle-control" onClick={guide.hide}>
-            Скрыть
-          </button>
-          <button type="button" className="battle-control" onClick={guide.dismiss}>
-            Больше не показывать
-          </button>
-        </>
-      )}
+      </div>
     </div>
   );
 }
 
 const steps = [
-  'Нажмите на портрет в светлой рамке. Камера покажет, чей сейчас ход.',
-  'Наведите на противника, чтобы увидеть прогноз. Нажмите на него для осмотра.',
+  'Нажмите на портрет в светлой рамке.',
+  'Нажмите на врага в очереди или на поле.',
 ] as const;

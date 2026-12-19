@@ -8,8 +8,8 @@ happened. Another company should be able to discover part of that outcome for
 itself. Test those promises in Серое Поречье before expanding the world.
 
 **[Local return run](#paid-company-run).** Соколы brought Ивашка home and
-collected the second payment. Next, check care with a genuinely injured
-company and repeat from first entry on one build. The first crossing
+collected the second payment. The [withdrawal runs](#orders-and-recovery-in-play)
+covered light wounds and exposed a lasting health loss on battle entry. The first crossing
 experiment shows road traffic within sight. Intervention rules remain open.
 
 ## Scope and evidence
@@ -608,7 +608,7 @@ showed 65% and a 3 AP, 12 stamina attack. Submitted it via the attack button.
 AP fell from 4 to 1 and stamina from 80 to 68. The guide closed. The wolf
 still had 40 health and 10 armor. The close camera cropped the acting
 fighter, and the guide left only the top of the forecast visible without
-scrolling. Keep both issues open for the next combat layout pass.
+scrolling. The [later run](#orders-and-recovery-in-play) checks both fixes.
 
 **Loss, not a balance sample.** While inspecting results the operator missed
 the turn deadline. Inactivity handling took over. A request to return did
@@ -642,3 +642,181 @@ patient, then play the sheepfold again without a missed turn. Verify the
 close camera and forecast together. Full suites, external invitation and
 deployment NOT_RUN. Player preference, road choice frequency and capacity
 NOT_MEASURED. No beta decision.
+
+## First attack in view
+
+**1D and 3A · presentation contract.** In the [sheepfold run](#paid-company-run)
+at `53927e3f`, the captain lost sight of the swordsman while inspecting the
+wolf. Reading the damage and stamina cost required scrolling past the guide.
+The captain should be able to check both fighters, the forecast and the
+order before spending a point.
+
+1. Click an initiative portrait during play. The sprite scene fits the
+   inspected unit and current active fighter between the measured HUD bands,
+   including their visible figures and marker space. Use only units in
+   the current presentation. With no actor, fit the inspected unit alone.
+   Reuse the same bounds on resize. Keep the existing projection, manual
+   pan and zoom, Home overview, hover behavior and activation handoff.
+   A portrait click never orders an attack.
+2. Open, hide and resume first-turn coaching. During an ordinary connected
+   turn, the target name, hit chance, health and armor damage when supplied,
+   AP and stamina cost must remain readable together without scrolling.
+   Leave the inspection details accessible. Keep commands, help, retreat
+   cells and connection warnings reachable. Retry and inactivity controls
+   take precedence over coaching. Preserve company-scoped guide progress
+   on reload. Only dismissal or a confirmed visible final step completes it.
+3. Check both changes together in Chrome at 1440 × 900 and 1366 × 768,
+   then inspect a smaller landscape using the existing desktop layout.
+   Check a diagonal attack, a distant selection, hover, resize, Home and
+   the first submitted order. Keep fixture and live outcomes separate.
+
+`apps/web/src/combat-lab` owns framing and HUD layout. `EncounterPanel` and
+`encounter/FirstOrderGuide` own tutorial visibility. Reuse the existing view,
+order validation and server replies. No hidden target lookup, new commands,
+balance, storage format, game clock, replay or restart semantics change.
+
+**Turn deadline.** The previous operator missed a 30-second activation.
+The client computed the remaining time but hid its only label in fullscreen.
+Show remaining whole seconds beside «Ваш ход» on the acting card for a
+connected, current, personally controlled activation with a server deadline.
+Mark the last five seconds, clamp at zero, and remove the countdown on
+handoff, disconnect, AFK or resolution. A new deadline replaces the old
+one. The server alone ends the turn. The local clock gives an estimate
+and must never submit a command. Isolate the tick from the scene. Check
+zero, renewal, loss of control and absence in lab play without a deadline.
+
+**Desktop and landscape check.** Chrome 159, local changes over `4ebf475d`.
+A presentation fixture placed a swordsman one diagonal hex above a wolf
+and two more wolves at opposite edges. Checked a first portrait click,
+a distant target, pan, wheel, Home, resize, help, hiding the guide,
+reload, resuming and dismissal. The acting card counts down independently.
+At 1440 × 900, 1366 × 768, 1024 × 576 and 844 × 390, the attack footer
+ended at y = 827, 699, 523 and 337, inside panels ending at 893, 761,
+569 and 383 respectively. The three order steps leave the forecast usable.
+The narrowest view still has small text and icons. Physical phones NOT_RUN.
+
+Scrolling through inspection and selecting a different portrait used to
+leave the next forecast 116 px above the visible area. The new selection
+returned to scroll offset zero in Chrome. The targeting ring, damage and
+cost use the same projected attack. The suggested order has a gold border
+and no automatic execution. Inactive coaching now sits beside help so the
+normal range legend remains available. The [earlier frame](../engineering/evidence/campaign-20261219/first-order.jpg)
+documents the defect. Local fixture captures are under `output/depth/final-*`.
+
+**Follow-up · unaffordable defense.** In the riverbank run below, after a
+3 AP attack, «Защищаться» remained enabled at 1 AP. The test kept trying
+the available button until timeout. The combat engine requires the full
+defense price and rejected it. Never offer an unaffordable defense as a
+legal order or a tutorial suggestion. The authenticated server projection
+in `encounters/access.ts` should remove that intent using the active
+ruleset, remaining AP and actor stamina. Keep the existing private grant
+shape, always allow waiting, preserve condition restrictions and publish
+no extra fields. Do not infer the cause of an absent action from the count
+of allowed intents. Test the exact boundary, a partial turn after attack,
+low stamina and an actual transition to a different fighter. Verify the
+server still decides every submitted command. No changes to rules or saves.
+
+**Follow-up · the price of leaving.** A two-cell withdrawal at the sheepfold
+showed 2 AP and 8 stamina. The captain also took three free attacks. The
+private campaign preview contains only a reaction count. Show that count
+next to the path cost before the player commits. Do not invent attackers,
+odds or damage. Preserve the detailed lab rows when supplied. Zero or absent
+counts must not raise a false warning. Test both representations and check
+the next withdrawal through normal controls.
+
+**Follow-up · choose the order target.** On the second withdrawal, the
+forecast showed a selected exit while «Приказы» still named a wolf. The
+panel also auto-selected the first available destination, allowing a move
+to a different cell after inspecting a blocked one. In campaign combat,
+the order heading, suggested button, price and submitted target must agree
+with the explicit selection. Selecting an enemy clears the movement order.
+Selecting a cell clears the attack order. Invalid selections never fall
+back to another target or path. On actor handoff clear the previous choice.
+Keep direct right-click orders and inspection independent of actor ownership.
+Check both directions, an inaccessible cell, no automatic submission and
+the exact payload after selecting an exit. Hover remains a temporary preview.
+
+**Follow-up · withdrawal result.** Three controlled retreats ended with
+«В вашем отряде не осталось бойцов в строю». After a lost campaign hunt
+where everyone on the known company side retreated, keep the defeat and
+actual counts. Explain the withdrawal and point to «Отряд» for health,
+wounds and rest. No inferred healing, settlement, reward or automatic retry.
+Preserve neutral, mixed, joint and lab outcomes. Check the return button
+and a short landscape result before accepting the text.
+
+### Orders and recovery in play
+
+19 December 2026 · local work over `4ebf475d` · Chrome 159, 1440 × 900.
+Operator runs in isolated worlds. All orders used the campaign UI with
+normal server deadlines. The second world used development sign-in and
+QA time advances between battles for travel, dusk, rest and payroll.
+These runs measure neither natural pacing nor comparative win rates.
+
+- **Initial riverbank failure.** In real time, equipped three fighters,
+  accepted «Чьи волки», reached Тихая Гать, inspected the bones and
+  questioned Ефим. The captain's 84% attack showed 8–16 health and 10
+  armor damage. The hit cost the wolf 16 and 10. The operator repeatedly
+  tried the enabled defense at 1 AP. Inactivity handling took over and
+  all three died in round six. The private server grant now filters
+  defense by current ruleset price. The exact price works, one less AP
+  or stamina fails, and waiting remains legal.
+- **Sheepfold, company 1.** With the fix, entered «Волки у овчарни»,
+  found Rell, hid and resumed coaching and inspected the wolf. The 65%
+  attack missed. AP went 4 → 1, stamina 80 → 68. Defense was disabled.
+  End Turn passed to Mora, who defended at 4 AP. The captain walked
+  two cells and withdrew. Mora and Rell followed next round. Nine orders,
+  three survivors, four wolves still standing, no trophy. Practice went
+  to Rell for blades and Mora for defense. After reload they had 53 and
+  46 health respectively, the captain 49. All retained their equipment.
+- **Return to the sheepfold.** Rested all three to 100 and returned them
+  to duty. Rell started the next battle with 6 armor, Mora 0 and the
+  captain 9. Rest had not repaired their gear. Before committing each
+  move the new warning showed 1, 1 and 2 free strikes. The event log
+  confirmed all four. Mora could still withdraw in panic. All escaped in
+  round one with 43, 21 and 29 health respectively. Four light wounds
+  appeared, two on Mora. No bandage was needed. Rest estimates ranged
+  from 20m31s to 28m26s. After 80 QA ticks and re-entry all wounds were
+  gone, health was 100, both medical kits and 27 whole rations remained.
+  Returned all three to duty.
+- **Riverbank, company 2.** On the final selection logic, switched from
+  [Wolf 3](../engineering/evidence/campaign-20261219/first-order-fixed.jpg)
+  to [exit (−3, 0)](../engineering/evidence/campaign-20261219/withdrawal.jpg)
+  and back. The gold border, title, enabled order and forecast changed
+  together. The 83% attack was only previewed. Rell chose the 2 AP,
+  8 stamina descent from +1 to 0. One free strike cost 5 health and 20
+  armor. Three moves and three withdrawals ended the fight. No deaths,
+  no practice, no trophy. The company saw 55, 56 and 57 health and a
+  specific rest restriction naming the purse in Северный Двор.
+- **Day 2.** Company 1 used three more rations, leaving 24. Paid 20 at
+  home. After reload the treasury was 780, both companions had 60 each,
+  zero reserved and zero overdue. Another 0.14 had accrued for day 3.
+  Company 2 still had 800 in Северный Двор and 15.24 overdue. All three
+  payment controls were disabled at Тихая Гать.
+- **Final result copy, fixture only.** A complete withdrawal now explains
+  how to check wounds and rest. The campaign return button was below the
+  visible panel at 844 × 390 (343 px of content in 278 px). The shorter
+  layout fit all 299 px at both 844 × 390 and 740 × 360. Checked the
+  button callback and 1366 × 768. Mixed casualties retain the loss counts.
+
+**Open · lasting health (1B).** Rell had 100/100 before the riverbank
+battle and took only 5 health damage, yet returned with 55/100.
+[Projection](../../packages/game-core/src/company/combat-projection.ts)
+bounds health at 60 and base stamina at 80. The [initial receipt](../../packages/game-core/src/company/combat-physical.ts)
+writes both capped values into lasting vitals. A first encounter can
+therefore cost 40 health before damage. The campaign guide flags this.
+No rule or data change in this batch. Decide how the two scales should
+relate before changing new encounters. Keeping a 60-point fight and
+carrying back the damage delta preserves current hit thresholds. Raising
+the combat maximum changes survivability and the wound thresholds. Test
+untouched, damaged and dead fighters, interrupted settlement, a repeated
+receipt, frozen encounters, replay and restart under the chosen version.
+Do not infer past damage or credit old saves from present health.
+
+**Checks.** 166 focused tests across 16 files, scoped ESLint and formatting,
+server and web type checks, and the production web build. The main bundle
+still triggers Vite's size warning. Local traces are in `output/depth/`
+under `river-*`, `fold-*`, `withdraw-*`, `orders-*`, `day2-*` and
+`result-fixed-*`. The QA worlds were stopped with volumes retained.
+Eligible treatment with a provider, a fresh two-job restart run on this
+build, physical phones and full suites NOT_RUN. Relative balance and player
+preference NOT_MEASURED. 1B, 1D and 3A remain open.

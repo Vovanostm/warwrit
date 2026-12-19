@@ -242,6 +242,7 @@
   overflow: hidden;
 }
 .battle-view .battle-initiative-tip {
+  top: min(156px, 22vh);
   background: var(--battle-panel);
   border-color: var(--hud-edge);
 }
@@ -307,6 +308,14 @@
   margin: 0;
   font-size: var(--hud-small);
   color: var(--battle-muted);
+}
+.battle-turn-timer {
+  color: var(--battle-gold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.battle-turn-timer[data-urgent] {
+  color: #ff9976;
 }
 .battle-view .battle-card-main {
   display: grid;
@@ -410,7 +419,7 @@
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
-  gap: 3px clamp(4px, 0.65vw, 10px);
+  gap: 1px clamp(4px, 0.65vw, 10px);
   padding: 3px clamp(4px, 0.75vw, 12px);
 }
 .battle-view .battle-command-group,
@@ -423,9 +432,110 @@
   gap: 3px 8px;
   font-size: var(--hud-small);
 }
+.battle-view .battle-order-guidance.first-order-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  min-width: 0;
+  gap: 0 6px;
+  line-height: 1.15;
+}
+.battle-view .first-order-guide > small {
+  grid-column: 1;
+  grid-row: 1;
+}
+.battle-view .first-order-guide > p {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.battle-view .battle-control--icon[data-suggested] {
+  border-color: var(--battle-gold);
+  box-shadow:
+    0 0 0 1px #17130e,
+    0 0 6px #e7ce9680;
+}
+.battle-view .first-order-guide-actions {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+}
+.battle-view .first-order-guide-actions > .battle-control {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 1px 5px;
+  font-size: var(--hud-small);
+  line-height: 1.15;
+  white-space: normal;
+}
 .battle-view .battle-range-legend {
   min-height: 0;
   font-size: inherit;
+}
+
+.battle-attack-forecast {
+  display: grid;
+  gap: 4px;
+  font-size: clamp(10px, 0.95vw, 14px);
+  line-height: 1.15;
+}
+.battle-attack-forecast .battle-forecast-heading {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font:
+    bold 1.15em/1.1 Georgia,
+    serif;
+}
+.battle-attack-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+.battle-chance-ring {
+  flex: none;
+  width: 3.6em;
+  aspect-ratio: 1;
+  padding: 3px;
+  border-radius: 50%;
+}
+.battle-chance-ring strong {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border-radius: 50%;
+  background: #30261b;
+  font-size: 1.2em;
+}
+.battle-damage-channels {
+  flex: 1;
+}
+.battle-damage-channels > div {
+  display: grid;
+  grid-template-columns: 1.1em 1fr auto;
+  align-items: center;
+  gap: 0.4em;
+  line-height: 1.45;
+}
+.battle-damage-channels svg {
+  width: 100%;
+  height: 1em;
+  stroke: currentColor;
+}
+.battle-attack-forecast footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px;
+  border-block: 1px solid #5b432f66;
+  padding-block: 3px;
 }
 .battle-view .battle-command-group > small,
 .battle-view .battle-ability-dock > small {
@@ -505,6 +615,7 @@
 }
 
 .battle-view .battle-information-surface {
+  overflow-anchor: none;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -537,12 +648,13 @@
     .battle-path,
     .battle-path-terrain,
     .battle-forecast-heading,
-    .battle-chance-row b,
     .battle-card-header
   ) {
   color: inherit;
 }
 .battle-view .battle-information-surface .battle-danger-warning {
+  background: #b94a181a;
+  padding: 3px 6px;
   color: #761f0c;
 }
 .battle-view .battle-information-surface .battle-chance-ring strong {

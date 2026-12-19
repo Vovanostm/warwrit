@@ -238,6 +238,10 @@ function actorActions(
   )
     return {};
   const capabilities = actor.capabilities;
+  const { defend } = combat.combatRules(state.rulesetId);
+  const canPayDefense =
+    state.activation.remainingActionPoints >= defend.actionPointCost &&
+    actor.stamina >= defend.staminaCost;
   return {
     actorActions: {
       activationId: state.activation.id,
@@ -247,6 +251,7 @@ function actorActions(
           (intent) =>
             intent === 'wait' ||
             (capabilities[intent] &&
+              (intent !== 'defend' || canPayDefense) &&
               (!combat.isCombatPanicked(state, actor) || intent === 'retreat')),
         ),
         ...(state.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||

@@ -25,6 +25,7 @@ export const primaryCommands: readonly Readonly<{
 ];
 
 export function EncounterCommandDesk({
+  suggestedIntent,
   technique,
   techniqueTarget,
   targetLabel,
@@ -47,6 +48,7 @@ export function EncounterCommandDesk({
   busy,
   onAct,
 }: {
+  readonly suggestedIntent?: PrimaryIntentType | undefined;
   readonly technique?: EncounterTacticalPreviewDto['technique'];
   readonly techniqueTarget?: { id: string; name: string } | undefined;
   readonly targetLabel: string;
@@ -90,12 +92,13 @@ export function EncounterCommandDesk({
   return (
     <section className="combat-lab-controls" aria-label="Приказы текущего участника">
       <div className="battle-command-group">
-        <small>ПРИКАЗЫ · {targetLabel}</small>
+        <small>ПРИКАЗЫ · {destination ? destinationLabel : targetLabel}</small>
         <div className="combat-lab-actions">
           {primaryCommands.map((action) => (
             <PrimaryCommand
               key={action.intent}
               action={action}
+              suggested={action.intent === suggestedIntent}
               reason={commandReason(busy, allowed[action.intent])}
               cost={
                 action.intent === 'attack'
@@ -233,6 +236,7 @@ function commandReason(busy: boolean, allowed: boolean) {
 }
 
 function PrimaryCommand({
+  suggested,
   action,
   reason,
   cost,
@@ -242,6 +246,7 @@ function PrimaryCommand({
   destinationLabel,
   onAct,
 }: {
+  suggested: boolean;
   action: (typeof primaryCommands)[number];
   reason: string;
   cost: Cost | undefined;
@@ -260,11 +265,15 @@ function PrimaryCommand({
         className="battle-control battle-control--icon"
         type="button"
         aria-label={label}
+        data-suggested={(suggested && enabled) || undefined}
         aria-disabled={!enabled}
         onClick={() => {
           if (command !== null) onAct(command);
         }}
-        title={reason || (intent === 'move' ? destinationLabel : targetLabel)}
+        title={
+          reason ||
+          (intent === 'move' ? destinationLabel : intent === 'attack' ? targetLabel : label)
+        }
         disabled={!enabled}
       >
         <CombatIcon name={icon} />

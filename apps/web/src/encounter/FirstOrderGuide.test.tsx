@@ -59,9 +59,9 @@ it('keeps the first-order guide optional and resumes the saved step for the same
   click('Подсказки первого хода');
   expect(host!.textContent).toContain('Нажмите на портрет в светлой рамке');
   click('found actor');
-  expect(host!.textContent).toContain('Наведите на противника');
+  expect(host!.textContent).toContain('Нажмите на врага');
   click('inspected target');
-  expect(host!.textContent).toContain('Наведите на «Защищаться»');
+  expect(host!.textContent).toContain('Нажмите «Защищаться»');
   click('Скрыть');
   expect(host!.textContent).toContain('Продолжить подсказку');
   click('accepted action');
@@ -71,7 +71,7 @@ it('keeps the first-order guide optional and resumes the saved step for the same
   render();
   expect(host!.textContent).toContain('Продолжить подсказку');
   click('Продолжить подсказку');
-  expect(host!.textContent).toContain('Наведите на «Защищаться»');
+  expect(host!.textContent).toContain('Нажмите «Защищаться»');
   click('accepted action');
   expect(host!.textContent).not.toContain('Подсказки первого хода');
 
@@ -83,5 +83,6 @@ it('lets the player dismiss the optional guide', () => {
   render();
   click('Подсказки первого хода');
   click('Больше не показывать');
-  expect(host!.querySelector('.encounter-live-lane')).toBeNull();
+  expect(host!.textContent).not.toContain('ПЕРВЫЙ ХОД');
+  expect(host!.textContent).not.toContain('Продолжить подсказку');
 });

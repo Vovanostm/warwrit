@@ -63,11 +63,16 @@ function outcomeDescription(view: BattlePresentationView) {
   if ((view.sides?.length ?? 0) > 2) return 'Бой завершён.';
   if (view.viewerSideKnown === false)
     return 'Победившая сторона определена; принадлежность вашей компании неизвестна.';
-  return view.outcome?.winnerSideId === view.controlledSideId
-    ? 'У противника не осталось бойцов в строю.'
-    : view.otherCompanyUnitIds?.length
-      ? 'В вашей роте и у союзников не осталось бойцов в строю.'
-      : 'В вашем отряде не осталось бойцов в строю.';
+  if (view.outcome?.winnerSideId === view.controlledSideId)
+    return 'У противника не осталось бойцов в строю.';
+  if (view.otherCompanyUnitIds?.length)
+    return 'В вашей роте и у союзников не осталось бойцов в строю.';
+  if (view.returnToHunt && view.outcome?.winnerSideId) {
+    const party = view.units.filter((unit) => unit.sideId === view.controlledSideId);
+    if (party.length && party.every((unit) => unit.status === 'retreated'))
+      return 'Весь отряд отступил. Откройте «Отряд», чтобы осмотреть раны и назначить отдых.';
+  }
+  return 'В вашем отряде не осталось бойцов в строю.';
 }
 
 function outcomeSideIds(view: BattlePresentationView): string[] {

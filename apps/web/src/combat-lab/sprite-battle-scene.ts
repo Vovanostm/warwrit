@@ -76,6 +76,7 @@ import {
   battleCameraLimits,
   battlePainting,
   campaignActivationFrameSubjects,
+  portraitFrameSubjects,
   motionFrameSubjects,
 } from './battle-framing.js';
 import { mountBattleFieldVitals } from './battle-field-vitals.js';
@@ -1561,7 +1562,10 @@ export async function mountSpriteBattleScene(
       height: viewport.height,
       safeTop,
       safeBottom,
-      badge: focusedId && actorMarker ? { width: actorMarker.width, height: 34 } : undefined,
+      badge:
+        !fullField && actorMarker && units.some((unit) => unit.id === actorMarker?.descriptor.id)
+          ? { width: actorMarker.width, height: 34 }
+          : undefined,
       elevation: CAMERA_ELEVATION,
     });
     if (!frame || !fullField) return frame;
@@ -1669,9 +1673,9 @@ export async function mountSpriteBattleScene(
   };
   let focusedId: string | null = null;
   const focusUnit = (id: string) => {
-    const unit = currentView.units.find((candidate) => candidate.id === id);
-    if (!unit) return;
-    const bounds = overviewBounds([unit], false);
+    const subjects = portraitFrameSubjects(currentView, id);
+    if (!subjects.length) return;
+    const bounds = overviewBounds(subjects, false, true);
     if (!bounds) return;
     camera.fit(bounds, 0);
     focusedId = id;

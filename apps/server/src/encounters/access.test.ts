@@ -242,6 +242,22 @@ describe('public encounter projection', () => {
       permittedIntents: expect.arrayContaining(['attack', 'defend', 'wait', 'autoplay']),
     });
     expect(grant5?.actorActions?.permittedIntents).not.toContain('move');
+    const defense = combat.combatRules(v5.state.rulesetId).defend;
+    for (const [ap, stamina, affordable] of [
+      [defense.actionPointCost, defense.staminaCost, true],
+      [defense.actionPointCost - 1, defense.staminaCost, false],
+      [defense.actionPointCost, defense.staminaCost - 1, false],
+    ] as const) {
+      const state = {
+        ...v5.state,
+        activation: { ...v5.state.activation!, remainingActionPoints: ap },
+        units: v5.state.units.map((unit) => (unit.id === v5Actor ? { ...unit, stamina } : unit)),
+      };
+      const intents = toEncounterControlGrant({ ...v5, state }, { unit_ids: [v5Actor] })
+        ?.actorActions?.permittedIntents;
+      expect(intents).toContain('wait');
+      expect(intents?.includes('defend')).toBe(affordable);
+    }
     expect(grant5?.tactical?.attacks).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

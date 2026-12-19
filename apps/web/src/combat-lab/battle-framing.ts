@@ -16,6 +16,19 @@ export function campaignActivationFrameSubjects(
   return nearest ? [...allies, nearest] : allies;
 }
 
+/** Pair a clicked portrait with the current actor for inspection. */
+export function portraitFrameSubjects(
+  view: Pick<BattlePresentationView, 'activation' | 'units'>,
+  inspectedId: string,
+): Unit[] {
+  const presented = view.units.find((unit) => unit.id === inspectedId);
+  if (!presented) return [];
+  const actor = view.units.find(
+    (unit) => unit.id === view.activation?.actorId && unit.status === 'active',
+  );
+  return actor && actor.id !== presented.id ? [actor, presented] : [presented];
+}
+
 /** Stable field identity, distinct from the changing activation order. */
 export function battleUnitMarker(units: readonly { id: string }[], id: string) {
   const index = units.findIndex((unit) => unit.id === id);

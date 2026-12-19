@@ -92,6 +92,7 @@ export type BattlePresentationView = Omit<
   readonly activation: {
     readonly id: string;
     readonly actorId: string;
+    readonly deadlineAt?: string;
     readonly actionPoints?: Readonly<{ current: number; maximum?: number }>;
   } | null;
 };

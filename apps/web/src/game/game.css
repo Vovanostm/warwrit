@@ -652,7 +652,6 @@
 
 .encounter-panel--fullscreen .encounter-panel-heading,
 .encounter-panel--fullscreen .encounter-summary,
-.encounter-panel--fullscreen .encounter-turn,
 .encounter-panel--fullscreen .encounter-roster {
   display: none;
 }
@@ -683,6 +682,22 @@
 .encounter-panel--fullscreen .battle-terminal-overlays > .leadership-choice {
   font-size: 1rem;
   line-height: normal;
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .encounter-panel--fullscreen .battle-terminal-overlays {
+    top: 50%;
+    max-height: calc(100% - 1rem);
+    transform: translate(-50%, -50%);
+  }
+
+  .encounter-panel--fullscreen .battle-outcome-panel {
+    padding-block: 12px;
+  }
+
+  .encounter-panel--fullscreen .battle-outcome-sides {
+    margin-block: 10px;
+  }
 }
 
 .encounter-panel--fullscreen > .encounter-live-lane {
@@ -780,7 +795,7 @@
   padding-block: 2px 6px;
 }
 
-.encounter-panel--fullscreen .battle-dock-orders {
+.encounter-panel--fullscreen .battle-view .battle-dock-orders {
   margin-block: 0;
 }
 
@@ -798,6 +813,10 @@
 }
 
 .encounter-panel--fullscreen .battle-help-slot > button {
+  min-width: 0;
+  padding-inline: 5px;
+  font-size: var(--hud-small);
+  line-height: 1.15;
   min-height: 24px;
   padding-block: 2px;
 }
@@ -1470,15 +1489,6 @@
 .travel-panel .road-observation p {
   margin: 0.25rem 0 0;
   color: #eee1cb;
-}
-
-.encounter-panel--fullscreen .battle-information-surface > .first-order-guide {
-  position: static;
-  grid-template-columns: auto 1fr;
-}
-
-.first-order-guide > :is(small, p, button:only-child) {
-  grid-column: 1 / -1;
 }
 
 .encounter-panel--fullscreen

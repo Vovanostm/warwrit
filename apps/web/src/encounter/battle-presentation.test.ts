@@ -165,6 +165,24 @@ function grant(revision = projection.revision): EncounterControlGrantDto {
   };
 }
 
+it('shows a deadline only for the current player’s live manual turn', () => {
+  const deadlineAt = '2026-12-19T13:00:30.000Z';
+  const deadline = (
+    control: EncounterControlGrantDto | undefined,
+    turn: Partial<EncounterPublicProjectionDto> = {},
+  ) =>
+    toEncounterBattlePresentation({ ...projection, deadlineAt, ...turn }, control, (u) => u.id)
+      .activation?.deadlineAt;
+
+  expect(deadline(grant())).toBe(deadlineAt);
+  expect(deadline(undefined)).toBeUndefined();
+  expect(deadline(grant(7))).toBeUndefined();
+  expect(deadline({ ...grant(), selfAfk: true })).toBeUndefined();
+  expect(deadline(grant(), { actorUnitId: 'world.wolf.leader.01' })).toBeUndefined();
+  expect(deadline(grant(), { deadlineAt: null })).toBeUndefined();
+  expect(deadline(grant(), { status: 'resolved' })).toBeUndefined();
+});
+
 it('renders a combatant, target and both losses in the same action order', () => {
   const [actor, target] = projection.units;
   const otherWolf = { ...target!, id: 'world.wolf.other' };
@@ -474,6 +492,42 @@ it('shows escaped living objectives in the persistent battle result without clai
       [terminal.units[0]!.id],
     ).outcomeNote,
   ).toBeUndefined();
+});
+
+it('explains a full campaign withdrawal and leaves mixed casualties explicit', () => {
+  const [ours, enemy] = projection.units;
+  const fighter = { ...ours!, status: 'retreated' as const, sideId: 'first-hunt-companies' };
+  const result = (status: 'dead' | 'retreated') => {
+    const view = toEncounterBattlePresentation(
+      {
+        ...projection,
+        status: 'resolved',
+        activationId: null,
+        actorUnitId: null,
+        outcome: { reason: 'last-side-standing', winnerSideId: enemy!.sideId },
+        units: [fighter, { ...fighter, id: 'companion', status }, enemy!],
+      },
+      undefined,
+      label,
+      [fighter.id, 'companion'],
+    );
+    return renderToStaticMarkup(
+      createElement(BattleOutcome, {
+        view,
+        busy: false,
+        onRestart: undefined,
+        onEditor: undefined,
+        onContinue: () => {},
+      }),
+    );
+  };
+  const withdrawn = result('retreated');
+  expect(withdrawn).toContain('Поражение');
+  expect(withdrawn).toContain('Весь отряд отступил');
+  expect(withdrawn).toContain('назначить отдых');
+  expect(withdrawn).toContain('К поручению');
+  expect(withdrawn).not.toContain('Трофей');
+  expect(result('dead')).not.toContain('Весь отряд отступил');
 });
 
 it('carries observed identity only for known members of the viewer’s company', () => {

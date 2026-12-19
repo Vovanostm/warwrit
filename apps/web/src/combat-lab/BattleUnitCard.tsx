@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { portraitForUnit, spriteMirror, type Facing, type StaticSpriteArt } from './sprite-art.js';
 import { battleSideLabel, poolLabels, unitStatus } from './battle-hud-format.js';
@@ -288,10 +289,30 @@ function UnitCardHeader({
   return (
     <div className="battle-card-header">
       <span>{cardHeading(view, unit, actor)}</span>
+      {actor && view.activation?.deadlineAt && (
+        <TurnTimer key={view.activation.deadlineAt} deadlineAt={view.activation.deadlineAt} />
+      )}
       {!actor && unit && (
         <small className="battle-inspection-scroll-cue">↓ Ресурсы и состояния ниже</small>
       )}
     </div>
+  );
+}
+
+function TurnTimer({ deadlineAt }: { deadlineAt: string }) {
+  const deadline = Date.parse(deadlineAt);
+  const [now, setNow] = useState(() => Date.now());
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+  useEffect(() => {
+    if (!seconds) return;
+    const timer = setTimeout(() => setNow(Date.now()), deadline - now - (seconds - 1) * 1000);
+    return () => clearTimeout(timer);
+  }, [deadline, now, seconds]);
+  if (!Number.isFinite(seconds)) return null;
+  return (
+    <strong role="timer" className="battle-turn-timer" data-urgent={seconds <= 5 || undefined}>
+      Осталось {seconds} с
+    </strong>
   );
 }
 

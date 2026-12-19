@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { CombatIcon } from './CombatIcon.js';
 
 const orders = [
@@ -17,11 +17,11 @@ const orders = [
   ],
 ] as const;
 
-export function BattleHelp() {
+export function BattleHelp({ children }: { children?: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <div className="battle-ability-dock battle-help-slot">
-      <small>СПРАВКА</small>
+      {children ?? <small>СПРАВКА</small>}
       <button
         type="button"
         className="battle-control"

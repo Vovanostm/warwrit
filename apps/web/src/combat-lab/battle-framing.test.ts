@@ -5,6 +5,7 @@ import {
   battlePainting,
   battleFrameBounds,
   campaignActivationFrameSubjects,
+  portraitFrameSubjects,
   motionFrameSubjects,
 } from './battle-framing.js';
 import { CAMERA_ELEVATION, mountThreeQuarterCamera } from '../renderer/three-quarter-camera.js';
@@ -238,6 +239,23 @@ it('frames the living company and the relevant opponent on either turn', () => {
     campaignActivationFrameSubjects({ ...view, activation: { id: 'turn-two', actorId: party.id } }),
   ).toEqual([distantParty, party, closerOtherSide]);
   expect(campaignActivationFrameSubjects({ ...view, activation: null })).toEqual([]);
+});
+
+it('keeps the active fighter and clicked campaign portrait in the focus bounds', () => {
+  const actor = {
+    id: 'actor',
+    sideId: 'company',
+    position: { q: 1, r: 0 },
+    status: 'active',
+    pools: {},
+  } as const;
+  const enemy = { ...actor, id: 'enemy', sideId: 'wolves', position: { q: 2, r: 0 } };
+  const view = { activation: { id: 'turn-one', actorId: actor.id }, units: [actor, enemy] };
+
+  expect(portraitFrameSubjects(view, enemy.id)).toEqual([actor, enemy]);
+  expect(portraitFrameSubjects(view, actor.id)).toEqual([actor]);
+  expect(portraitFrameSubjects({ ...view, activation: null }, enemy.id)).toEqual([enemy]);
+  expect(portraitFrameSubjects(view, 'missing')).toEqual([]);
 });
 
 it('keeps a distant company and the moving wolf’s whole route in one frame', () => {
