@@ -101,8 +101,15 @@ export type EncounterPositionEvidence = EncounterPositionEvidenceBase &
       }
   );
 
+/** Schema 1 writes absolute pools. Schema 2 retains the excess above tactical caps. */
+export function supportsBindingSchema(schema: unknown, version: unknown, setupSchema: unknown) {
+  return (
+    schema === 1 ||
+    (schema === 2 && version === FIRST_HUNT_WORLD_BINDING_VERSION && setupSchema === 3)
+  );
+}
+
 type FrozenBindingBase = {
-  readonly schemaVersion: 1;
   readonly bindingId: string;
   readonly worldId: string;
   readonly sourceId: string;
@@ -135,10 +142,12 @@ type FrozenBindingBase = {
 
 export type FrozenEncounterBinding =
   | (FrozenBindingBase & {
+      readonly schemaVersion: 1;
       readonly version: typeof ENCOUNTER_BINDING_VERSION;
       readonly worldParticipants?: never;
     })
   | (FrozenBindingBase & {
+      readonly schemaVersion: 1 | 2;
       readonly version: typeof FIRST_HUNT_WORLD_BINDING_VERSION;
       readonly worldParticipants: readonly EncounterWorldParticipant[];
     });

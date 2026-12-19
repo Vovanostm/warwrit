@@ -707,3 +707,56 @@ NOT_MEASURED. The browser and isolated stand were stopped. The repair
 worktree `painted-36-combat-stability-20261130` retains the terminal and
 day/night captures in `output/multi8-foreground/` and the trace and summary
 in `output/multi8-foreground-final/`.
+
+## Lasting health and stamina after a hunt
+
+19 December 2026 · [Campaign trace 1B](CAMPAIGN-DEPTH.md#orders-and-recovery-in-play)
+· [Kernel and replay](../architecture/0002-deterministic-combat-kernel.md)
+
+A captain should be able to explain a survivor's condition from the orders
+and blows in the log. At Тихая Гать Rell took five damage, yet a 100/100
+fighter returned at 55/100. The first receipt spent the difference between
+the physical pool and the tactical ceiling. Stamina has the same fault.
+
+Keep combat, wound thresholds, initiative, RNG, AI and armor unchanged.
+The company owns lasting health and stamina. On each new V6 campaign hunt
+freeze binding schema 2 at admission. For each survivor, use the admitted
+company value plus the change from the initial tactical value. A fighter
+who started at 100, fought at 60 and escaped at 55 returns at 95. Starting
+at 45 and escaping at 40 yields 40. Zero tactical health is always zero.
+An untouched fighter keeps their full health. Stamina includes both costs
+and actual tactical recovery. Neither pool can exceed the physical maximum.
+The tactical ceiling still limits what can be used in a fight. Do not spend
+or restore the difference on each receipt. Compare the expected preceding
+values before accepting any new delta. Only the authenticated frozen binding
+and replayed kernel states are evidence. No new player fields or commands.
+
+- [x] In game-core validate the stored schema and projection on load, keep
+      schema 1 settlement exactly as before, and use one conversion for
+      initial, adjacent and whole-journal reads. Reject unknown combinations,
+      mismatched company data or tampering without partial writes. Check
+      death, an untouched fighter, damage, existing low health, stamina
+      recovery, persistence and retry. The journal and company must agree.
+- [ ] Enable the new schema in server admission only after the reader
+      supports both. Keep SQL binding family 2 and its existing shape,
+      company snapshot envelope, combat V6, replay bytes and public forecasts.
+      Existing battles finish with their frozen schema. Never rewrite a
+      completed battle or award guessed health. Rollback must retain the
+      dual reader until all schema 2 encounters finish.
+- [ ] Enter a hunt, act, withdraw or finish, wait for terminal settlement,
+      reload the company and compare health, stamina, gear and deaths with
+      the log. Verify SQL replay and retry apply the result once. If a
+      connection drops, resume the same encounter. No changes to the time,
+      payment or inventory authorities. Update the player guide with the
+      proven case. A separate treatment decision still requires a real wound.
+
+**Reader checkpoint.** Local changes over `6a077f45`. A deterministic
+V6 fight checks each receipt against physical values including the first
+hit, stamina use and recovery, a previously wounded participant and lethal
+damage. Replaying a serialized journal produces the same physical state
+at the first hit and at death. A changed prior health is refused. Active
+bindings with schemas 1 and 2 load, schema 3 is rejected. Fixed an older
+omission in the full-journal validator that treated a V6 combatant as V2.
+The writer still emits schema 1 at this checkpoint. The five focused
+suites passed (113 tests), along with the core build, testkit type check
+and scoped ESLint. SQL and campaign activation follow separately.

@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Added a compatible
+  [hunt settlement reader](docs/work-packages/M1-CAMPAIGN-BATTLE.md#lasting-health-and-stamina-after-a-hunt)
+  in `packages/game-core` with `packages/testkit` checks for lasting
+  damage, recovery and replay. 113 tests, core build, testkit types and
+  lint passed. New writes and live verification follow separately.
+
 - 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Keep both fighters,
   the timer and the first order in view. Campaign orders now require a
   chosen target or cell for attacks and moves, reject unaffordable defense

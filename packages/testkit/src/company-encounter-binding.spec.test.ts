@@ -9,6 +9,10 @@ import {
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   applyCombatCommand,
+  chooseAiCommand,
+  applyCombatInitialReceipt,
+  applyCombatPhysicalReceipt,
+  prepareCombatPhysicalEffects,
   battleId,
   canonicalCombatState,
   canonicalJson,
@@ -525,6 +529,132 @@ describe('G05 — whole-candidate real participant binding', () => {
       ),
     };
     expect(() => prepareEncounterBinding(f.sources, f.request, duplicatedMember)).toThrow();
+  });
+
+  it('carries only actual V6 losses into a new company while old saves use absolute pools', () => {
+    const f = fixture();
+    const companyId = f.root.lifecycle.companyId;
+    const leader = f.root.physical.vitals.find((v) => v.characterId === 'a-leader')!;
+    Reflect.set(leader, 'currentHealth', 100);
+    const evidence: EncounterPositionEvidence = {
+      ...f.evidence,
+      version: FIRST_HUNT_WORLD_BINDING_VERSION,
+      setup: { ...f.evidence.setup, schemaVersion: 3, rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID },
+      parties: [f.party],
+      worldParticipants: [
+        {
+          entityId: 'world-raider',
+          sourceId: 'raider-genesis',
+          unitId: unitId('world-raider'),
+          sideId: f.evidence.setup.sides[1]!.id,
+          position: { q: 0, r: 0 },
+          weaponId: 'raider',
+          moralePolicy: 'human',
+          attributes: {
+            accuracy: 100,
+            armor: 100,
+            defense: 95,
+            health: 100,
+            initiative: 80,
+            morale: 100,
+            stamina: 100,
+          },
+          initialPools: { health: 100, armor: 100, stamina: 100, morale: 100 },
+        },
+      ],
+    };
+    const begun = prepareBeginCombatAggregate(
+      {
+        economy: f.root,
+        learning: createCompanyLearningState(),
+        social: createSocialState(),
+        encounter: createCombatEncounterApplication(),
+      },
+      [f.sources[0]!],
+      f.request,
+      evidence,
+    );
+    if (begun.kind !== 'PREPARED' || begun.binding.version !== FIRST_HUNT_WORLD_BINDING_VERSION)
+      throw new Error('Expected hunt');
+    const binding = { ...begun.binding, schemaVersion: 2 as const };
+    const stored = reload(begun.next);
+    const active = stored.encounter.active!;
+    for (const version of [1, 2, 3]) {
+      const saved = { ...binding, schemaVersion: version };
+      const read = () =>
+        readCompanyCombatAggregateState({
+          ...stored,
+          encounter: {
+            ...stored.encounter,
+            active: { ...active, binding: saved, bindingDigest: canonicalJson(saved) },
+          },
+        });
+      if (version === 3) expect(read).toThrow(TypeError);
+      else expect(read().encounter.active?.binding).toEqual(saved);
+    }
+    const legacy = applyCombatInitialReceipt(f.root, { ...binding, schemaVersion: 1 }, companyId);
+    const vitals = (root: typeof f.root) =>
+      root.physical.vitals.find((v) => v.characterId === 'a-leader')!;
+    expect(vitals(legacy)).toMatchObject({ currentHealth: 60, currentStamina: 80 });
+    let root = applyCombatInitialReceipt(f.root, binding, companyId);
+    expect(vitals(root)).toEqual(leader);
+    expect(root.physical.vitals.find((v) => v.characterId === 'a-worker-0')?.currentHealth).toBe(
+      37,
+    );
+    let journal = createCombatReceiptJournal(binding, companyId);
+    const append = (transition: CombatTransition, action: CombatCommand | null) => {
+      const packet = receiptPacket({ ...f, binding, journal }, transition, action);
+      journal = prepareCombatReceipt(journal, packet.request, packet.context).journal;
+    };
+    append(binding.initial, null);
+    let state = binding.initial.state;
+    let hit = false,
+      recovered = false,
+      spent = false;
+    for (let i = 0; i < 60 && state.status === 'active'; i++) {
+      const cmd = chooseAiCommand(state);
+      const result = applyCombatCommand(state, cmd);
+      if (!result.ok) throw new Error(result.error.code);
+      append({ state: result.state, events: result.events }, cmd);
+      const before = vitals(root);
+      if (i === 0) {
+        const drifted = reload(root);
+        Reflect.set(vitals(drifted), 'currentHealth', 99);
+        expect(() =>
+          applyCombatPhysicalReceipt(drifted, binding, companyId, state, result.state),
+        ).toThrow('INVALID_SOURCE');
+        expect(vitals(drifted).currentHealth).toBe(99);
+      }
+      root = applyCombatPhysicalReceipt(root, binding, companyId, state, result.state);
+      const after = vitals(root);
+      const unit = result.state.units.find((u) => u.id === 'a-leader-unit')!;
+      const injured = result.state.units.find((u) => u.id === 'a-worker-0-unit')!;
+      expect(root.physical.vitals.find((v) => v.characterId === 'a-worker-0')?.currentHealth).toBe(
+        injured.health,
+      );
+      if (!hit && unit.health < 60 && unit.health > 0) {
+        expect(prepareCombatPhysicalEffects(f.root, reload(journal)).root.physical).toEqual(
+          root.physical,
+        );
+      }
+      expect(after.currentHealth).toBe(unit.health === 0 ? 0 : unit.health + 40);
+      expect(after.currentStamina).toBe(unit.stamina + 20);
+      hit ||= after.currentHealth > 0 && after.currentHealth < 100;
+      spent ||= after.currentStamina < before.currentStamina;
+      recovered ||= after.currentStamina > before.currentStamina;
+      state = result.state;
+      if (unit.health === 0) break;
+    }
+    expect({ hit, spent, recovered, health: vitals(root).currentHealth }).toEqual({
+      hit: true,
+      spent: true,
+      recovered: true,
+      health: 0,
+    });
+    expect(prepareCombatPhysicalEffects(f.root, reload(journal)).root.physical).toEqual(
+      root.physical,
+    );
+    expect(leader.currentHealth).toBe(100);
   });
 
   it('reads a V6 initial transition that passes all-incapable sides to round limit', () => {

@@ -4,6 +4,7 @@ import { createCombatEncounterApplication } from './combat-aggregate.js';
 import {
   ENCOUNTER_BINDING_VERSION,
   FIRST_HUNT_WORLD_BINDING_VERSION,
+  supportsBindingSchema,
 } from './encounter-binding.js';
 import { assertBattleState } from '../combat/engine.js';
 import { startBattleV2 } from '../combat/runtime-v2.js';
@@ -437,7 +438,6 @@ function bindingShape(value: unknown): boolean {
     (value as Record<string, unknown>)['version'] === FIRST_HUNT_WORLD_BINDING_VERSION;
   if (
     !shape(value, worldBinding ? [...baseKeys, 'worldParticipants'] : baseKeys) ||
-    value['schemaVersion'] !== 1 ||
     (!legacyBinding && !worldBinding) ||
     !isEntityId(value['bindingId']) ||
     !isEntityId(value['worldId']) ||
@@ -448,6 +448,11 @@ function bindingShape(value: unknown): boolean {
     !Array.isArray(value['participants']) ||
     !value['participants'].every(bindingParticipantShape) ||
     !(setupV2Shape(value['setup']) || setupV3Shape(value['setup'])) ||
+    !supportsBindingSchema(
+      value['schemaVersion'],
+      value['version'],
+      (value['setup'] as Record<string, unknown>)['schemaVersion'],
+    ) ||
     !transitionShape(value['initial']) ||
     !bindingVersionsMatch(value) ||
     !Number.isSafeInteger(value['lastAppliedRevision']) ||

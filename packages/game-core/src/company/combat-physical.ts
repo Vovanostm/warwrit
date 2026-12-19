@@ -18,6 +18,31 @@ export interface PreparedCombatPhysicalEffects {
   readonly proposedLastAppliedRevision: number;
 }
 
+// Anchor both receipt paths to the pre-initiative quote. The first activation
+// can already have recovered stamina. A lethal hit always consumes all health.
+function lastingPools(
+  binding: FrozenEncounterBinding,
+  participant: FrozenEncounterBinding['participants'][number],
+  unit: Pick<BattleState['units'][number], 'health' | 'stamina'>,
+) {
+  if (binding.schemaVersion === 1)
+    return { currentHealth: unit.health, currentStamina: unit.stamina };
+  const { vitals, projection } = participant;
+  const healthReserve = vitals.currentHealth - projection.current.health;
+  const staminaReserve = vitals.currentStamina - projection.current.stamina;
+  requirePhysical(
+    binding.schemaVersion === 2 &&
+      projection.schemaVersion === 6 &&
+      projection.current.health === Math.min(vitals.currentHealth, projection.attributes.health) &&
+      projection.current.stamina === Math.min(vitals.currentStamina, projection.attributes.stamina),
+    'INVALID_SOURCE',
+  );
+  return {
+    currentHealth: unit.health === 0 ? 0 : healthReserve + unit.health,
+    currentStamina: staminaReserve + unit.stamina,
+  };
+}
+
 /** Apply only the pool and armor delta between two adjacent, already-verified kernel states. */
 export function applyCombatPhysicalReceipt(
   root: MaterializedCompanyState,
@@ -51,19 +76,19 @@ export function applyCombatPhysicalReceipt(
       continue;
     }
     const vitals = physicalVitals(physical, characterId);
+    const prior = lastingPools(binding, participant, unitBefore);
+    const next = lastingPools(binding, participant, unitAfter);
     requirePhysical(
-      vitals.currentHealth === unitBefore.health &&
-        vitals.currentStamina === unitBefore.stamina &&
-        unitAfter.health <= vitals.maximumHealth &&
-        unitAfter.stamina <= vitals.maximumStamina,
+      vitals.currentHealth === prior.currentHealth &&
+        vitals.currentStamina === prior.currentStamina &&
+        next.currentHealth <= vitals.maximumHealth &&
+        next.currentStamina <= vitals.maximumStamina,
       'INVALID_SOURCE',
     );
     physical = {
       ...physical,
       vitals: physical.vitals.map((entry) =>
-        entry.characterId === characterId
-          ? { ...entry, currentHealth: unitAfter.health, currentStamina: unitAfter.stamina }
-          : entry,
+        entry.characterId === characterId ? { ...entry, ...next } : entry,
       ),
     };
 
@@ -106,7 +131,7 @@ export function applyCombatPhysicalReceipt(
   return { ...root, physical };
 }
 
-/** Persist the authenticated revision-zero pool clamp from the frozen binding. */
+/** Apply the first activation using the policy frozen at admission. */
 export function applyCombatInitialReceipt(
   root: MaterializedCompanyState,
   binding: FrozenEncounterBinding,
@@ -121,18 +146,17 @@ export function applyCombatInitialReceipt(
     const unit = binding.initial.state.units.find((entry) => entry.id === participant.unitId);
     requirePhysical(unit, 'INVALID_SOURCE');
     const vitals = physicalVitals(physical, participant.projection.characterId);
+    const next = lastingPools(binding, participant, unit);
     requirePhysical(
       canonicalJson(vitals) === canonicalJson(participant.vitals) &&
-        unit.health <= vitals.maximumHealth &&
-        unit.stamina <= vitals.maximumStamina,
+        next.currentHealth <= vitals.maximumHealth &&
+        next.currentStamina <= vitals.maximumStamina,
       'INVALID_SOURCE',
     );
     physical = {
       ...physical,
       vitals: physical.vitals.map((entry) =>
-        entry.characterId === participant.projection.characterId
-          ? { ...entry, currentHealth: unit.health, currentStamina: unit.stamina }
-          : entry,
+        entry.characterId === participant.projection.characterId ? { ...entry, ...next } : entry,
       ),
     };
   }
@@ -187,13 +211,11 @@ function validateCompanyBinding(root: MaterializedCompanyState, journal: CombatR
         participant.revision === root.lifecycle.revision &&
         participant.physicalPolicyVersion === root.physical.policyVersion &&
         canonicalJson(
-          participant.projection.schemaVersion === 3 ||
-            participant.projection.schemaVersion === 4 ||
-            participant.projection.schemaVersion === 5
+          participant.projection.schemaVersion !== 2
             ? projectCharacterCombatWithMorale(
                 root,
                 characterId,
-                participant.projection.schemaVersion as 3 | 4 | 5,
+                participant.projection.schemaVersion,
               )
             : projectCharacterCombatWithMorale(root, characterId),
         ) === canonicalJson(participant.projection) &&
@@ -225,20 +247,14 @@ function validateBoundUnits(binding: FrozenEncounterBinding): void {
         unit.weaponId === participant.projection.weapon.profileId &&
         canonicalJson(unit.capabilities ?? null) ===
           canonicalJson(
-            participant.projection.schemaVersion === 3 ||
-              participant.projection.schemaVersion === 4 ||
-              participant.projection.schemaVersion === 5
-              ? participant.projection.capabilities
-              : null,
+            'capabilities' in participant.projection ? participant.projection.capabilities : null,
           ) &&
         canonicalJson(unit.skillRanks ?? null) ===
           canonicalJson(
-            participant.projection.schemaVersion === 4 || participant.projection.schemaVersion === 5
-              ? participant.projection.skillRanks
-              : null,
+            'skillRanks' in participant.projection ? participant.projection.skillRanks : null,
           ) &&
         unit.moralePolicy ===
-          (participant.projection.schemaVersion === 4 || participant.projection.schemaVersion === 5
+          ('moralePolicy' in participant.projection
             ? participant.projection.moralePolicy
             : undefined) &&
         canonicalJson(unit.attributes) === canonicalJson(participant.projection.attributes) &&
@@ -278,12 +294,11 @@ export function prepareCombatPhysicalEffects(
 
     const characterId = participant.projection.characterId;
     const vitals = physicalVitals(physical, characterId);
+    const next = lastingPools(validated.binding, participant, unit);
     physical = {
       ...physical,
       vitals: physical.vitals.map((entry) =>
-        entry.characterId === characterId
-          ? { ...entry, currentHealth: unit.health, currentStamina: unit.stamina }
-          : entry,
+        entry.characterId === characterId ? { ...entry, ...next } : entry,
       ),
     };
 
@@ -324,7 +339,7 @@ export function prepareCombatPhysicalEffects(
     }
     // `vitals` is read above to ensure every bound character has a canonical pool.
     requirePhysical(
-      unit.health <= vitals.maximumHealth && unit.stamina <= vitals.maximumStamina,
+      next.currentHealth <= vitals.maximumHealth && next.currentStamina <= vitals.maximumStamina,
       'INVALID_SOURCE',
     );
   }

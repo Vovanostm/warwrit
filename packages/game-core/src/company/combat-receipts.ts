@@ -7,6 +7,7 @@ import { EconomyViolation, requireEconomy } from './economy-state.js';
 import {
   ENCOUNTER_BINDING_VERSION,
   FIRST_HUNT_WORLD_BINDING_VERSION,
+  supportsBindingSchema,
 } from './encounter-binding.js';
 import type { FrozenEncounterBinding } from './encounter-binding.js';
 import { guardCompanyCommand } from './guards.js';
@@ -61,7 +62,7 @@ export function createCombatReceiptJournal(
       Array.isArray(frozen.worldParticipants));
   requireEconomy(
     supportedBinding &&
-      frozen.schemaVersion === 1 &&
+      supportsBindingSchema(frozen.schemaVersion, frozen.version, frozen.setup.schemaVersion) &&
       id.read(frozen.bindingId) &&
       id.read(frozen.worldId) &&
       id.read(frozen.setup.battleId) &&
