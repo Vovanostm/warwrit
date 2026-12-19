@@ -213,6 +213,8 @@ it('lets the player choose and retry the exact transfer after loss and reload, t
   expect(host.querySelectorAll('[aria-label="Восстановление отряда"]')).toHaveLength(1);
   expect(host.querySelectorAll('[aria-label="Уход за ранами"]')).toHaveLength(1);
   expect(host.querySelectorAll('[aria-label="Жалованье"]')).toHaveLength(1);
+  expect(host.querySelector('ul[aria-label="Обоз"]')?.textContent).toContain('Паёк');
+  expect(host.querySelector('ul[aria-label="Обоз"]')?.textContent).not.toContain('Меч');
   expect(
     [...host.querySelector<HTMLSelectElement>('[aria-label="Вещь для передачи"]')!.options].some(
       (option) => option.textContent?.includes('На земле'),

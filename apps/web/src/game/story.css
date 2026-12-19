@@ -1,5 +1,9 @@
-.story-entry {
-  margin: 1rem 0;
+.quiet-action.story-entry {
+  margin: 0.5rem 0;
+}
+
+.story-header .quiet-action {
+  margin-top: 0;
 }
 
 .story-panel {

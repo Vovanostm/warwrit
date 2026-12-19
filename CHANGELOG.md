@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Named each fighter’s
+  [hunt outcome and family payment](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-came-home-from-the-hunt).
+  Kept abandoned gear out of the wagon and prevented stale
+  [story replies](docs/work-packages/M1-STORY-MISSIONS.md#after-a-refused-story-action).
+  Updated web, server holdings, protocol and combat guide. 124 focused
+  tests, six PostgreSQL cases and a projection check passed. Chrome verified a lost payment
+  reply, restart and cargo. The new outcome layout used a fixture.
+
 - 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Returned interrupted
   sign-ins to the game and kept each new companion recognizable from
   [hiring through battle](docs/work-packages/COMBAT-SKILLS.md#from-first-hire-to-first-order).

@@ -258,6 +258,8 @@ export interface CompanyHoldingsDto {
     readonly maximumCondition: number;
     /** Character carrying the item, or null for party supply / other containers. */
     readonly carrierCharacterId: string | null;
+    /** True only for cargo travelling with the field party. Older servers omit this. */
+    readonly inPartySupply?: boolean;
     readonly equippedBy: string | null;
     /** Definition of a companion item required in the other hand. */
     readonly requiresOffHand?: string;

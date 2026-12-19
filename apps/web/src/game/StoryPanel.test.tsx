@@ -68,6 +68,14 @@ async function reloadPanel() {
   });
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 it('renders only server-visible lines and stores the exact command before posting', async () => {
   const posted: RequestInit[] = [];
   const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -169,6 +177,19 @@ it('names every accusation and the proven confirmation from the active scene', a
   expect(host!.querySelector('.story-choices button')!.textContent).toBe('Рассказать Кондрату.');
 });
 
+it('keeps a damaged saved answer blocked with a visible explanation after reading the scene', async () => {
+  const key = 'warwrit:story-attempt:v1:account-a:company-a';
+  sessionStorage.setItem(key, '{');
+  const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(read));
+  vi.stubGlobal('fetch', fetchMock);
+  await mount();
+  expect(host!.textContent).toContain('Сохранённый запрос повреждён');
+  expect(host!.querySelector<HTMLButtonElement>('.story-choices button')!.disabled).toBe(true);
+  expect(host!.querySelector('.story-retry')).toBeNull();
+  expect(sessionStorage.getItem(key)).toBe('{');
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
+
 it('keeps an unknown response pending and retries the same body', async () => {
   const wrong = new Response(
     JSON.stringify({ schemaVersion: 1, commandId: 'different', ok: true }),
@@ -201,6 +222,7 @@ it('keeps an unknown response pending and retries the same body', async () => {
     sessionStorage.getItem('warwrit:story-attempt:v1:account-a:company-a')!,
   ).body;
   expect(host!.textContent).toContain('Ответ сервера неизвестен');
+  expect(host!.querySelectorAll('.story-status')).toHaveLength(1);
   expect(host!.querySelector<HTMLButtonElement>('.story-choices button')!.disabled).toBe(true);
   await reloadPanel();
   await act(async () => {
@@ -240,6 +262,109 @@ it('keeps the offer actionable after an insufficient-funds rejection', async () 
   );
   expect(host!.querySelector<HTMLButtonElement>('.story-choices button')!.disabled).toBe(false);
   expect(sessionStorage.getItem('warwrit:story-attempt:v1:account-a:company-a')).toBeNull();
+});
+
+it('removes the refused scene while refreshing and shows the mill prerequisite on 404', async () => {
+  const delayedPrerequisite = deferred<Response>();
+  const rejected = Response.json(
+    { schemaVersion: 1, commandId, ok: false, code: 'INSUFFICIENT_FUNDS', story: null },
+    { status: 409 },
+  );
+  const fetchMock = vi
+    .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json(read))
+    .mockResolvedValueOnce(rejected)
+    .mockReturnValueOnce(delayedPrerequisite.promise);
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('crypto', { randomUUID: () => commandId });
+  await mount();
+  await act(async () => {
+    host!.querySelector<HTMLButtonElement>('.story-choices button')!.click();
+    await Promise.resolve();
+  });
+  expect(host!.querySelector('.story-choices')).toBeNull();
+  expect(host!.textContent).toContain(lookup('story.sm.m1.cache-disclosure.01.ui.loading'));
+  await act(async () => {
+    delayedPrerequisite.resolve(new Response(null, { status: 404 }));
+    await Promise.resolve();
+  });
+  expect(host!.textContent).toContain(lookup('story.sm.m1.cache-disclosure.01.ui.prerequisite'));
+  expect(host!.textContent).not.toContain('У Кондрата сейчас не хватает денег');
+  expect(host!.querySelector('.story-choices')).toBeNull();
+});
+
+it('shows the read error and retry after a refused command cannot refresh offline', async () => {
+  const rejected = Response.json(
+    { schemaVersion: 1, commandId, ok: false, code: 'INSUFFICIENT_FUNDS', story: null },
+    { status: 409 },
+  );
+  const fetchMock = vi
+    .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json(read))
+    .mockResolvedValueOnce(rejected)
+    .mockRejectedValueOnce(new Error('offline'));
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('crypto', { randomUUID: () => commandId });
+  await mount();
+  await act(async () => {
+    host!.querySelector<HTMLButtonElement>('.story-choices button')!.click();
+    await Promise.resolve();
+  });
+  expect(host!.textContent).toContain('Не удалось проверить историю. Повторите запрос.');
+  expect(host!.textContent).not.toContain('У Кондрата сейчас не хватает денег');
+  expect(host!.querySelector('.story-retry')?.textContent).toBe(
+    lookup('story.sm.m1.cache-disclosure.01.ui.retry-read'),
+  );
+  expect(host!.querySelector('.story-choices')).toBeNull();
+});
+
+it('does not let a late initial read overwrite an accepted pending command retry', async () => {
+  const delayedInitialRead = deferred<Response>();
+  const request: StoryCommandRequestDto = {
+    schemaVersion: 1,
+    commandId,
+    expectedWorldRevision: '2',
+    expectedCompanyRevision: '4',
+    command: { type: 'ACCEPT' },
+  };
+  const acceptedStory = {
+    ...read,
+    sceneId: 'S01',
+    visibleLineIds: ['sacks'],
+    availableChoices: ['ask-sacks'],
+  } satisfies StoryReadResponseDto;
+  const fetchMock = vi
+    .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+    .mockReturnValueOnce(delayedInitialRead.promise)
+    .mockResolvedValueOnce(
+      Response.json({
+        schemaVersion: 1,
+        commandId,
+        ok: true,
+        story: acceptedStory,
+        rewardPaidQ: null,
+      }),
+    );
+  vi.stubGlobal('fetch', fetchMock);
+  sessionStorage.setItem(
+    'warwrit:story-attempt:v1:account-a:company-a',
+    JSON.stringify({
+      scope: { accountId: 'account-a', companyId: 'company-a' },
+      body: JSON.stringify(request),
+    }),
+  );
+  await mount();
+  await act(async () => {
+    host!.querySelector<HTMLButtonElement>('.story-retry')!.click();
+    await Promise.resolve();
+  });
+  expect(host!.textContent).toContain('Что Улита чинила?');
+  await act(async () => {
+    delayedInitialRead.resolve(Response.json(read));
+    await Promise.resolve();
+  });
+  expect(host!.textContent).toContain('Что Улита чинила?');
+  expect(host!.textContent).not.toContain('Парень вернулся. Теперь бы узнать');
 });
 
 it('refreshes the actionable projection after a stale revision', async () => {

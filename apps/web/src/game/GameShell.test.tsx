@@ -577,8 +577,9 @@ it.each([false, true])('keeps Place closed until arrival agrees (painted=%s)', a
 
 it('reviews only present field fighters and actual equipped hands before a painted departure', async () => {
   paintedMap.enabled = true;
-  const fighters = ['Лада', 'Иван', 'Запасной', 'Павший'].map((name, index) => ({
+  const fighters = ['Лада', 'Иван', 'Запасной', 'Павшая'].map((name, index) => ({
     name,
+    sex: index === 3 || index === 0 ? ('female' as const) : ('male' as const),
     characterId: name,
     nicknameTextKey: null,
     perkIds: [],
@@ -604,12 +605,12 @@ it('reviews only present field fighters and actual equipped hands before a paint
     wagesDueQ: '0',
     people: fighters.map(({ characterId }) => ({
       characterId,
-      fallen: characterId === 'Павший',
-      currentHealth: 55,
+      fallen: characterId === 'Павшая',
+      currentHealth: characterId === 'Иван' ? 100 : 55,
       maximumHealth: 100,
       currentStamina: 60,
       maximumStamina: 100,
-      conditions: [],
+      conditions: characterId === 'Лада' ? ['minor-field-wound'] : [],
     })),
     supplies: { rations: 4, people: 2, days: 2.5 },
     items: [blade, { ...blade, itemId: 'carried', carrierCharacterId: 'Иван', equippedBy: null }],
@@ -617,23 +618,54 @@ it('reviews only present field fighters and actual equipped hands before a paint
   const ui = await mount({ company: { ...props.company, characters: fighters }, holdings });
   const review = () => ui.element.querySelector('.departure-review');
   expect(review()?.textContent).toContain('Лада · Меч · возьмите щит');
+  expect(review()?.textContent).toContain('Здоровье 55/100 · Лёгкая рана');
+  expect(review()?.textContent).not.toContain('Здоровье 100/100');
   expect(review()?.textContent).toContain('Иван · без оружия');
-  expect(review()?.textContent).not.toMatch(/Запасной|Павший/);
+  expect(review()?.textContent).not.toMatch(/Запасной|Павшая/);
   expect(review()?.textContent).toContain('2,5 дн.');
   expect(review()?.textContent).toContain('Цена пайков · Амбар');
+  expect(review()?.textContent).not.toContain('Здесь остались ваши вещи');
   await ui.rerender({
     holdings: {
       ...holdings,
+      transfer: {
+        containers: [
+          { containerId: 'body', kind: 'CORPSE', carrierCharacterId: null, canReceive: false },
+        ],
+        items: [{ itemId: 'lost', containerId: 'body', quantity: 1 }],
+      },
       items: [
         ...holdings.items,
+        {
+          ...blade,
+          itemId: 'lost',
+          carrierCharacterId: null,
+          equippedBy: null,
+          inPartySupply: false,
+        },
+        {
+          ...blade,
+          itemId: 'packed',
+          definitionId: 'ration',
+          carrierCharacterId: null,
+          equippedBy: null,
+          inPartySupply: true,
+        },
         { ...blade, itemId: 'shield', definitionId: 'shield', slot: 'OFF_HAND' },
       ],
     },
   });
   expect(review()?.textContent).toContain('Лада · Меч · Щит');
+  expect(review()?.textContent).toContain('Здесь остались ваши вещи');
   expect(review()?.textContent).not.toContain('возьмите щит');
   await ui.click('Снарядить отряд');
   expect(ui.element.querySelector('.company-panel')?.closest('[hidden]')).toBeNull();
+  const fallen = ui.element.querySelector('.person-dead');
+  expect(fallen?.textContent).toContain('Погибла');
+  expect(fallen?.querySelector('.meter')).toBeNull();
+  expect(ui.element.querySelector('.person-available .meter')).not.toBeNull();
+  expect(ui.element.querySelector('ul[aria-label="Обоз"]')?.textContent).toContain('Паёк');
+  expect(ui.element.querySelector('ul[aria-label="Обоз"]')?.textContent).not.toContain('Меч');
   movement.mode = 'MOVING';
   await ui.rerender({});
   expect(review()).toBeNull();

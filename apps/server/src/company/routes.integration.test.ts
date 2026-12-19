@@ -741,6 +741,12 @@ describe('authenticated company read (PostgreSQL)', () => {
           headers: { cookie: `warwrit_session=${sessionToken}` },
         });
         expect(ownerRead.statusCode).toBe(200);
+        expect(ownerRead.json().holdings.items).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ definitionId: 'ration', inPartySupply: true }),
+            expect.objectContaining({ definitionId: 'sword', inPartySupply: false }),
+          ]),
+        );
         const ownerCompany = ownerRead.json().company as {
           revision: string;
           companyPresentation: { name: string; bannerId: string } | null;

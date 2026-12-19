@@ -448,8 +448,12 @@
   border: 1px solid var(--line);
 }
 
-.person-dead {
-  opacity: 0.55;
+.person-dead .battle-portrait {
+  filter: grayscale(1);
+}
+
+.person-dead .person-status {
+  color: #efa28b;
 }
 
 .person-head {

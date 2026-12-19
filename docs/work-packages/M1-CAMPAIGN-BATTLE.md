@@ -791,3 +791,100 @@ and scoped ESLint passed. Eleven isolated PostgreSQL cases passed, including
 the V6 hunt profiles, two-company withdrawal with both untouched and hurt
 survivors, unchanged aggregates on a second effects pass, proof races,
 replay and a death with a durable leadership choice. Full suites NOT_RUN.
+
+### Who came home from the hunt
+
+**Observed, local 74b566a1.** On the second attempt at «Волки у овчарни»,
+Соловьи used the single-action auto order repeatedly. The result said two
+died and one left. Only the log and later roster explained who. The dead
+still had stamina meters. «Перед выходом» showed a sword and shield for
+the only survivor without mentioning his light wound or 59/100 health.
+
+- After a resolved hunt, show each of the player's fighters by the same
+  portrait and name used in initiative, with the individual outcome.
+  Use only units on the known viewer side excluding other companies.
+  Keep both side totals including allies, neutral spectator results,
+  hunt proof, succession and the existing return button. Use the combat
+  state for the result. Do not promise settlement or quote campaign
+  health from tactical pools. Long names must wrap. Check mixed defeat,
+  full withdrawal, allied casualties and landscape scrolling.
+- After settlement and reload, keep a fallen member's name and portrait
+  readable, with past skills available for inspection. Omit live meters,
+  treatment and equipment advice for the dead. Use the observed sex for
+  Russian status text. Before leaving, show actual missing health and
+  known conditions alongside equipped items for present fighters only.
+  Missing observations must not become invented injuries. Check a living
+  wounded captain, the two fallen companions and a healthy member.
+- Use only existing encounter and owner holdings projections in BattleOutcome,
+  CompanyPanel and DepartureReview. No changes to permissions, commands,
+  injury thresholds, inheritance, inventory or money. Verify a survivor
+  can reach «Жалованье погибших», see a named debt and decide whether
+  to settle it at Каменный Брод. A blocked payment stays blocked.
+
+On a mixed loss, point to the survivor's wounds and fallen comrades'
+pay. Use «Отступили» consistently with the individual outcome. At a remote
+site explain the payment location once, preserving the disabled action.
+
+**Correction after dropping a payment response.** With two identical
+0.41-crown claims the two «Наследство» lines were indistinguishable.
+Once the first transfer committed, only Rell remained in the new quote,
+above an unnamed retry for Kest. Name the deceased in the payroll history
+and retry notice by matching the original character ID in the owner's
+company view. For pending requests the matching public quote can also
+supply the name. Never infer the recipient from row position or amount.
+Keep neutral text for unknown identities. Preserve the request, exact
+money, quote checks and once-only confirmation. Check retry after remount
+when the first recipient is absent from the new quote.
+
+**Correction after leaving the site.** At Северный Двор the transfer
+selector listed five pieces «При погибшем». In Каменный Брод none could
+be picked up, yet all five were still listed under «Обоз». Ownership
+alone cannot establish where an item is. The server already reads each
+owned item's container. Add an optional owner-only flag for an open
+PARTY_SUPPLY carried by this field party, without exposing other container
+IDs or locations. For older payloads show only confirmed cargo from the
+existing local transfer list when available. Do not treat unknown cargo
+as an empty wagon. Keep actual transfer authority, saved item location,
+food and ownership unchanged. Before travel, flag only recoverable local
+items with ground or corpse sources. Direct players to «Передать вещи».
+Check carried, static, loose and remote gear, absent transfer and readback
+after the move. This extends the initial presentation-only scope.
+
+**Local checks over 74b566a1, Chrome 159.** Repeated single-action auto
+orders in a second attempt just before dawn. After four rounds two wolves remained.
+Kest and Rell died. Борис withdrew with a light wound, 59 health and
+78 stamina. No reward. [Survivor on the road](../engineering/evidence/first-company-20261219/survivor.jpg).
+A nearby patrol changed between travelling and standing. At Каменный Брод,
+«Перед выходом» showed the wound, health, sword and shield. Eight other
+jobs had conversation entries. The old hunt still required a return to
+Северный Двор.
+
+Family payments were disabled on the road. At Каменный Брод cancelling
+the confirmation left both debts. The first transfer reached the server
+(HTTP 200) but the browser response was deliberately dropped. After
+reload and exact retry the treasury remained at 799.59, down 0.41 for
+Kest. Paying Rell's family left 799.18. After restarting API and web,
+both history rows showed their names, 0.41 paid and zero debt. Борис
+remained on assigned rest, up from 59 to 61. The return report showed
+the second 0.41 since the intervening login. Neither kit was spent.
+The [corrected cargo and accounts](../engineering/evidence/first-company-20261219/cargo-final.jpg)
+show 27 rations and two kits of each kind. No remote equipment appeared.
+
+**Evidence limits.** The [new result panel](../engineering/evidence/first-company-20261219/result-final.jpg)
+was mounted separately with the observed outcomes at 1440 × 900 and
+740 × 360. A 48-character name wrapped without horizontal overflow
+and the return control worked after scrolling. The fight itself preceded
+the display fix. Named retry and the local pickup reminder were checked
+in mounted tests. No new in-game pickup or paid chapel treatment.
+No inference about balance from a single automated defeat.
+
+The initial cargo assertions targeted the recovery list, which shares
+the same styling. Labeled the wagon list and checked it directly. The
+eight focused suites passed 124 tests. Six isolated PostgreSQL route
+and recruitment scenarios passed. One selected ground-source projection
+check ran in the integration harness, with 27 unrelated cases skipped.
+Logs in `output/vitals/cargo-*`. Full suite NOT_RUN. Next check a severe
+wound in a surviving fighter with a company physician and a local wallet.
+
+Web production build, protocol build, web and server type checks and
+scoped lint passed. Vite still warns about an 8 MB main chunk.

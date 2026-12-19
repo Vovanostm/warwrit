@@ -6,7 +6,7 @@ import type {
   StoryReadResponseDto,
 } from '@warwrit/protocol';
 import { isStoryCommandRequest } from '@warwrit/protocol';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { lookup } from '../i18n/index.js';
 import { NpcPortrait } from './NpcPortrait.js';
 import './story.css';
@@ -323,21 +323,24 @@ export function StoryPanel(props: {
   const [pendingBody, setPendingBody] = useState<string | null>(null);
   const [invalidPending, setInvalidPending] = useState(false);
   const [busy, setBusy] = useState(false);
+  const readSequence = useRef(0);
 
   const [canRetryRead, setCanRetryRead] = useState(false);
-  const applyRead = (result: ReadResult) => {
+  const applyRead = (result: ReadResult, readyMessage = '') => {
     setCanRetryRead(result.kind === 'ERROR');
     setStory(result.kind === 'READY' ? result.story : null);
-    setMessage(result.kind === 'READY' ? '' : result.message);
+    setMessage(result.kind === 'READY' ? readyMessage : result.message);
   };
-  const refresh = async () => {
+  const refresh = async (readyMessage = '') => {
+    const sequence = ++readSequence.current;
+    setStory(null);
     setCanRetryRead(false);
     setMessage(lookup(`${mission}ui.loading`)!);
-    applyRead(await readStory());
+    const result = await readStory();
+    if (sequence === readSequence.current) applyRead(result, readyMessage);
   };
 
   useEffect(() => {
-    let live = true;
     try {
       const raw = sessionStorage.getItem(key);
       if (raw) {
@@ -352,11 +355,12 @@ export function StoryPanel(props: {
       setInvalidPending(true);
       setMessage(lookup(`${mission}ui.retry-blocked`)!);
     }
+    const sequence = ++readSequence.current;
     void readStory().then((result) => {
-      if (live) applyRead(result);
+      if (sequence === readSequence.current) applyRead(result);
     });
     return () => {
-      live = false;
+      readSequence.current += 1;
     };
   }, [key]);
 
@@ -399,6 +403,7 @@ export function StoryPanel(props: {
       return;
     }
     setBusy(true);
+    readSequence.current += 1;
     const result = await postStory(body, request.commandId);
     setBusy(false);
     if (result.kind === 'UNKNOWN') {
@@ -439,9 +444,12 @@ export function StoryPanel(props: {
           : code === 'ALREADY_COMPLETED'
             ? lookup(`${mission}ui.closed`)!
             : lookup(`${mission}ui.error`)!;
-    if (result.response.story) setStory(result.response.story);
-    else await refresh();
-    setMessage(feedback);
+    if (result.response.story) {
+      setStory(result.response.story);
+      setMessage(feedback);
+    } else {
+      await refresh(feedback);
+    }
   };
 
   const lineIds = story?.visibleLineIds ?? [];
@@ -458,9 +466,9 @@ export function StoryPanel(props: {
           {lookup(`${mission}ui.close`)}
         </button>
       </header>
-      {message && (
+      {(invalidPending || message) && (
         <p className="story-status" role="status">
-          {message}
+          {invalidPending ? lookup(`${mission}ui.retry-blocked`) : message}
         </p>
       )}
       {story?.availability === 'NOT_YET_AVAILABLE' && (
@@ -519,7 +527,7 @@ export function StoryPanel(props: {
             !story.publicOutcome.isFinishingCompany && (
               <p className="story-status">{lookup(`${mission}LATE.moved`)}</p>
             )}
-          {pendingBody && (
+          {pendingBody && !busy && !message && !invalidPending && (
             <p className="story-status" role="status">
               {lookup(`${mission}ui.unknown`)}
             </p>

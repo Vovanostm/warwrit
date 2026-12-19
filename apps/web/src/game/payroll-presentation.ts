@@ -11,10 +11,11 @@ const PAYEE_KIND_LABELS: Record<Exclude<PayeeKind, 'CHARACTER' | undefined>, () 
 };
 
 export function payrollPayeeName(payeeId: string, kind: PayeeKind, company: CompanySummaryDto) {
-  if (kind === 'CHARACTER')
-    return (
-      company.characters.find((character) => character.characterId === payeeId)?.name ?? payeeId
-    );
+  if (kind === 'CHARACTER' || kind === 'ESTATE') {
+    const name = company.characters.find((character) => character.characterId === payeeId)?.name;
+    if (kind === 'CHARACTER') return name ?? payeeId;
+    if (name) return `Наследство · ${name}`;
+  }
   return PAYEE_KIND_LABELS[kind ?? 'WORLD']();
 }
 

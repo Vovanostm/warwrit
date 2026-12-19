@@ -23,7 +23,13 @@ import { EquipmentTrader } from './EquipmentTrader.js';
 import { CoursePanel } from './CoursePanel.js';
 import { CompanyPanel } from './CompanyPanel.js';
 import { CompanyPortrait } from './CompanyPortrait.js';
-import { formatCrowns, formatTickDuration, itemLabel, siteKindLabel } from './format.js';
+import {
+  conditionLabel,
+  formatCrowns,
+  formatTickDuration,
+  itemLabel,
+  siteKindLabel,
+} from './format.js';
 import {
   estimatedLight,
   estimatedTick,
@@ -760,7 +766,15 @@ export function GameShell(props: {
                         type="button"
                         aria-expanded={storyOpen}
                         aria-controls="cache-disclosure-story"
-                        onClick={() => setStoryOpen((open) => !open)}
+                        onClick={() => {
+                          setStoryOpen(!storyOpen);
+                          if (!storyOpen)
+                            requestAnimationFrame(() => {
+                              const panel = document.getElementById('cache-disclosure-story');
+                              panel?.scrollIntoView({ block: 'start' });
+                              panel?.focus({ preventScroll: true });
+                            });
+                        }}
                       >
                         {lookup(
                           `story.sm.m1.cache-disclosure.01.ui.${storyOpen ? 'hide' : 'open'}`,
@@ -772,7 +786,7 @@ export function GameShell(props: {
                     canVisit &&
                     !contractVisit &&
                     party?.location === 'severny-dvor' && (
-                      <div id="cache-disclosure-story">
+                      <div id="cache-disclosure-story" tabIndex={-1}>
                         <StoryPanel
                           key={`${props.freeMovementScope.accountId}:${props.freeMovementScope.companyId}`}
                           scope={props.freeMovementScope}
@@ -1186,15 +1200,20 @@ function DepartureReview({
       holdings.people.some((person) => person.characterId === characterId && !person.fallen),
   );
   if (!members.length) return null;
-  const { supplies } = holdings;
+  const { supplies, transfer } = holdings;
+  const canRecoverGear = transfer?.containers.some(
+    (source) =>
+      (source.kind === 'CORPSE' || source.kind === 'GROUND_BUNDLE') &&
+      source.canReceive === false &&
+      transfer.items.some((item) => item.containerId === source.containerId),
+  );
   return (
     <section className="departure-review" aria-label="Перед выходом">
       <h3 className="panel-subtitle">Перед выходом</h3>
       {members.map((member) => {
         const { characterId, name } = member;
-        const resting =
-          holdings.people.find((person) => person.characterId === characterId)?.recovery
-            ?.assignment === 'RECOVERY';
+        const person = holdings.people.find((entry) => entry.characterId === characterId)!;
+        const resting = person.recovery?.assignment === 'RECOVERY';
         const gear = holdings.items.filter((item) => item.equippedBy === characterId);
         const weapon = gear.find((item) => item.slot === 'MAIN_HAND');
         const shield = gear.find((item) => item.slot === 'OFF_HAND');
@@ -1215,10 +1234,29 @@ function DepartureReview({
               )}
               {shield && <> · {itemLabel(shield.definitionId)}</>}
               {missing && <span className="person-warning"> · возьмите {missing}</span>}
+              {person.currentHealth !== null &&
+                person.maximumHealth !== null &&
+                person.currentHealth < person.maximumHealth && (
+                  <span className="person-warning">
+                    {' '}
+                    · Здоровье {person.currentHealth}/{person.maximumHealth}
+                  </span>
+                )}
+              {person.conditions.length > 0 && (
+                <span className="person-warning">
+                  {' '}
+                  · {person.conditions.map(conditionLabel).join(', ')}
+                </span>
+              )}
             </span>
           </p>
         );
       })}
+      {canRecoverGear && (
+        <p className="person-warning">
+          Здесь остались ваши вещи. Чтобы забрать их, откройте «Отряд» → «Передать вещи».
+        </p>
+      )}
       {supplies && (
         <p>
           Целых пайков: {supplies.rations}. С учётом открытых хватит примерно на{' '}

@@ -56,7 +56,16 @@ export function CompanyPanel(props: {
   const { company, holdings } = props;
   const [developing, setDeveloping] = useState<string>();
   const capacity = company.fieldPartyCapacity;
-  const supplies = holdings?.items.filter((item) => item.carrierCharacterId === null) ?? [];
+  const transfer = holdings?.transfer;
+  const supplies =
+    holdings?.items.filter((item) => {
+      if (item.inPartySupply !== undefined) return item.inPartySupply;
+      const source = transfer?.items.find((entry) => entry.itemId === item.itemId);
+      return transfer?.containers.some(
+        (container) =>
+          container.containerId === source?.containerId && container.kind === 'PARTY_SUPPLY',
+      );
+    }) ?? [];
   const battlePractice = company.characters.flatMap(
     ({ characterId, name, knownStatus, lastBattlePractice }) =>
       knownStatus !== 'DEAD' &&
@@ -162,7 +171,7 @@ export function CompanyPanel(props: {
       )}
       <ul className="people">
         {company.characters.map((character) => {
-          const body = holdings?.people.find(
+          const person = holdings?.people.find(
             (entry) => entry.characterId === character.characterId,
           );
           const carried =
@@ -170,7 +179,8 @@ export function CompanyPanel(props: {
             [];
           const mainHand = carried.find((item) => item.equippedBy && item.slot === 'MAIN_HAND');
           const offHand = carried.find((item) => item.equippedBy && item.slot === 'OFF_HAND');
-          const status = body?.fallen ? 'DEAD' : character.knownStatus;
+          const status = person?.fallen ? 'DEAD' : character.knownStatus;
+          const body = status === 'DEAD' ? undefined : person;
           return (
             <li key={character.characterId} className={`person person-${status.toLowerCase()}`}>
               <div className="person-head">
@@ -188,11 +198,13 @@ export function CompanyPanel(props: {
                 <span className="person-status">{rosterStatusLabel(character, status)}</span>
               </div>
               <FullPartyNotice character={character} status={status} />
-              <JoinPartyButton
-                character={character}
-                busy={props.equipBusy}
-                onJoin={props.onJoinFieldParty}
-              />
+              {status !== 'DEAD' && (
+                <JoinPartyButton
+                  character={character}
+                  busy={props.equipBusy}
+                  onJoin={props.onJoinFieldParty}
+                />
+              )}
               {body && body.maximumHealth !== null && (
                 <Meter
                   label="Здоровье"
@@ -238,12 +250,14 @@ export function CompanyPanel(props: {
                           {item.slot === 'HEAD' || item.slot === 'BODY' ? 'надеть' : 'взять'}
                         </button>
                       )}
-                      {item.requiresOffHand && offHand?.definitionId !== item.requiresOffHand && (
-                        <small className="person-warning gear-requirement">
-                          Для боя с этим оружием возьмите и{' '}
-                          {itemLabel(item.requiresOffHand).toLowerCase()}.
-                        </small>
-                      )}
+                      {status !== 'DEAD' &&
+                        item.requiresOffHand &&
+                        offHand?.definitionId !== item.requiresOffHand && (
+                          <small className="person-warning gear-requirement">
+                            Для боя с этим оружием возьмите и{' '}
+                            {itemLabel(item.requiresOffHand).toLowerCase()}.
+                          </small>
+                        )}
                     </li>
                   ))}
                 </ul>
@@ -319,9 +333,13 @@ export function CompanyPanel(props: {
           )}
           <h3 className="panel-subtitle">Обоз</h3>
           {supplies.length === 0 ? (
-            <p className="state-note">Общих припасов нет.</p>
+            <p className="state-note">
+              {!transfer && holdings.items.some((item) => item.inPartySupply === undefined)
+                ? 'Состав обоза пока неизвестен.'
+                : 'Общих припасов нет.'}
+            </p>
           ) : (
-            <ul className="supplies">
+            <ul className="supplies" aria-label="Обоз">
               {supplies.map((item) => (
                 <li key={item.itemId}>
                   <span>
@@ -397,6 +415,7 @@ function nicknameLabel(key: string) {
 type RosterCharacter = CompanySummaryDto['characters'][number];
 
 function rosterStatusLabel(character: RosterCharacter, status: RosterCharacter['knownStatus']) {
+  if (status === 'DEAD' && character.sex === 'female') return 'Погибла';
   return status === 'AVAILABLE' && character.inFieldParty === false
     ? 'В компании'
     : statusLabel(status);

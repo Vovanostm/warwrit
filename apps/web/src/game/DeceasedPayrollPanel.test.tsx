@@ -20,6 +20,13 @@ const company = {
       perkIds: [],
       knownStatus: 'AVAILABLE' as const,
     },
+    {
+      characterId: 'deceased-1',
+      name: 'Степан',
+      nicknameTextKey: null,
+      perkIds: [],
+      knownStatus: 'DEAD' as const,
+    },
   ],
 };
 
@@ -166,7 +173,7 @@ it('preserves and retries the exact command after a 500 response and remount', a
       const request = JSON.parse(String(init?.body));
       return Response.json({ commandId: request.commandId, ok: true, publicRevision: '23' });
     }
-    return Response.json(quote());
+    return Response.json(commands ? quote({ people: quote().people.slice(1) }) : quote());
   });
 
   await mount();
@@ -182,6 +189,9 @@ it('preserves and retries the exact command after a 500 response and remount', a
   await mount();
 
   expect(button('Повторить ту же выплату').disabled).toBe(false);
+  expect(container!.querySelector('.deceased-payroll-people')?.textContent).not.toContain('Степан');
+  expect(container!.querySelector('.deceased-payroll-pending')?.textContent).toContain('Степан');
+  expect(container!.querySelector('.deceased-payroll-pending')?.textContent).not.toContain('Дарья');
   await act(async () => button('Повторить ту же выплату').click());
 
   expect(bodies).toHaveLength(2);

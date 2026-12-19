@@ -40,24 +40,27 @@ export function projectCompanyHoldings(
   const physical = state.economy.physical;
   const payroll = projectPayroll(state.economy, companyId);
   if (!payroll) throw new Error('Company payroll observation unavailable');
-  const carriers = new Map(
-    (physical?.containers ?? []).map((container) => [
-      container.containerId,
-      container.carrier?.kind === 'CHARACTER' ? container.carrier.id : null,
-    ]),
+  const party = state.economy.lifecycle.parties[0];
+  const containers = new Map(
+    (physical?.containers ?? []).map((container) => [container.containerId, container]),
   );
   const items = (physical?.items ?? [])
     .filter((item) => item.tombstone === null && ownedByCompany(item.owner))
     .map((item) => {
       const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId);
+      const container = item.containerId === null ? undefined : containers.get(item.containerId);
       return {
         itemId: item.itemId,
         definitionId: item.definitionId,
         quantity: item.quantity,
         currentCondition: item.currentCondition,
         maximumCondition: item.maximumCondition,
-        carrierCharacterId:
-          item.containerId === null ? null : (carriers.get(item.containerId) ?? null),
+        carrierCharacterId: container?.carrier?.kind === 'CHARACTER' ? container.carrier.id : null,
+        inPartySupply:
+          container?.kind === 'PARTY_SUPPLY' &&
+          container.closed === null &&
+          container.carrier?.kind === 'PARTY' &&
+          container.carrier.id === party?.partyId,
         equippedBy: item.equipped?.characterId ?? null,
         slot: definition?.slot ?? null,
         ...(definition?.requiresOffHand ? { requiresOffHand: definition.requiresOffHand } : {}),
@@ -73,7 +76,6 @@ export function projectCompanyHoldings(
         .map((disposition) => disposition.characterId as string),
     ),
   );
-  const party = state.economy.lifecycle.parties[0];
   const site = party?.location;
   const knownPeople = new Map(
     state.economy.lifecycle.knowledge.characters.map(

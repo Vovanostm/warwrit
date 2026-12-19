@@ -2012,7 +2012,9 @@ it('projects a local world bundle as a source and keeps it out of destination ch
   const memberIds = lifecycle.memberships
     .filter((membership) => membership.companyId === lifecycle.companyId && !membership.endedAt)
     .map((membership) => membership.characterId);
-  const transfer = projectCompanyHoldings(state, lifecycle.companyId, memberIds).transfer;
+  const { transfer, items } = projectCompanyHoldings(state, lifecycle.companyId, memberIds);
+  expect(items.find((item) => item.itemId === 'a-leader-sword')?.inPartySupply).toBe(false);
+  expect(items.find((item) => item.itemId === 'fixture-rations-0')?.inPartySupply).toBe(false);
   expect(transfer?.items).toContainEqual({
     itemId: 'a-leader-sword',
     containerId: 'surrender-ground-bundle',

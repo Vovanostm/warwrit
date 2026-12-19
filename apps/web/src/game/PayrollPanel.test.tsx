@@ -145,6 +145,26 @@ it('leaves same-site access to the server because area and recipients remain aut
   expect(allocationButton()?.disabled).toBe(false);
 });
 
+it('distinguishes known estates without revealing an unknown payee ID', async () => {
+  const claims = ['mora', 'unknown-estate'].map((id) => ({
+    ...holdings.payroll!.claims[0]!,
+    claimId: id,
+    payee: { kind: 'ESTATE' as const, id },
+  }));
+  await mount(
+    'severny-dvor',
+    { ...holdings, payroll: { ...holdings.payroll!, claims } },
+    {
+      ...company,
+      characters: [{ ...company.characters[0]!, knownStatus: 'DEAD' }],
+    },
+  );
+  const history = container!.querySelector('.payroll-history')!.textContent;
+  expect(history).toContain('Наследство · Мора');
+  expect(history).toContain('Наследство · срок');
+  expect(history).not.toContain('unknown-estate');
+});
+
 it('groups payees consistently and orders newer deadlines first within each group', async () => {
   const grouped = {
     ...holdings,

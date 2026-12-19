@@ -71,6 +71,11 @@ export function DeceasedPayrollPanel(props: {
   const visibleState =
     quoteState.scopeKey === scopeKey ? quoteState : { scopeKey, status: 'loading' as const };
   const quote = visibleState.status === 'ready' ? visibleState.quote : undefined;
+  const pendingId = pending?.request.payload.characterId;
+  const pendingName =
+    pendingId &&
+    (props.company.characters.find((person) => person.characterId === pendingId)?.name ??
+      quote?.people.find((person) => person.characterId === pendingId)?.name);
   const message = messageState?.scopeKey === scopeKey ? messageState.text : undefined;
   const setMessage = (text: string) => setMessageState({ scopeKey, text });
 
@@ -275,13 +280,11 @@ export function DeceasedPayrollPanel(props: {
               })}
             </ul>
           )}
-          {props.company.runStatus !== 'GAME_OVER' && !quote.local && quote.people.length > 0 && (
-            <p className="state-note">Выплата доступна только в Каменном Броде.</p>
-          )}
         </>
       )}
       {pending && (
         <div className="deceased-payroll-pending" role="status">
+          {pendingName && <strong>Жалованье · {pendingName}</strong>}
           <p>Ответ о выплате неизвестен. Повторите ту же выплату, чтобы проверить её результат.</p>
           <button type="button" className="action" disabled={busy} onClick={() => void pay()}>
             {busy ? 'Повторяем выплату…' : 'Повторить ту же выплату'}

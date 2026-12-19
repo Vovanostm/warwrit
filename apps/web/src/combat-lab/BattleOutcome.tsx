@@ -1,5 +1,34 @@
 import type { BattlePresentationView } from './battle-presentation.js';
-import { battleSideLabel } from './battle-hud-format.js';
+import { battleSideLabel, unitStatus } from './battle-hud-format.js';
+import { Portrait } from './BattleUnitCard.js';
+
+const femaleStatus = {
+  active: 'В строю',
+  dead: 'Погибла',
+  retreated: 'Отступила',
+  surrendered: 'Сдалась',
+};
+
+function HuntCompany({ view }: { view: BattlePresentationView }) {
+  const fighters = view.units.filter(
+    (unit) => unit.sideId === view.controlledSideId && !view.otherCompanyUnitIds?.includes(unit.id),
+  );
+  if (!fighters.length) return null;
+  return (
+    <ul className="hunt-company" aria-label="Бойцы вашей компании">
+      {fighters.map((unit) => (
+        <li key={unit.id} data-status={unit.status}>
+          <Portrait unit={unit} view={view} />
+          <div>
+            <strong>{unit.name}</strong>
+            <span>{(unit.sex === 'female' ? femaleStatus : unitStatus)[unit.status]}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function BattleOutcome({
   view,
   busy,
@@ -21,6 +50,7 @@ export function BattleOutcome({
           <p>РАУНД {view.round} · БОЙ ЗАВЕРШЁН</p>
           <h2>{outcomeTitle(view)}</h2>
           <small>{outcomeDescription(view)}</small>
+          {view.returnToHunt && view.viewerSideKnown && <HuntCompany view={view} />}
           {view.outcomeNote && <p className="battle-outcome-note">{view.outcomeNote}</p>}
           <div className="battle-outcome-sides">
             {outcomeSideIds(view).map((sideId) => (
@@ -71,6 +101,11 @@ function outcomeDescription(view: BattlePresentationView) {
     const party = view.units.filter((unit) => unit.sideId === view.controlledSideId);
     if (party.length && party.every((unit) => unit.status === 'retreated'))
       return 'Весь отряд отступил. Откройте «Отряд», чтобы осмотреть раны и назначить отдых.';
+    if (
+      party.some((unit) => unit.status === 'retreated') &&
+      party.some((unit) => unit.status === 'dead')
+    )
+      return 'В «Отряде» проверьте раны выживших и жалованье погибших.';
   }
   return 'В вашем отряде не осталось бойцов в строю.';
 }
@@ -107,7 +142,7 @@ function OutcomeSide({ sideId, view }: { sideId: string; view: BattlePresentatio
         Погибли <b>{units.filter((unit) => unit.status === 'dead').length}</b>
       </span>
       <span>
-        Ушли <b>{units.filter((unit) => unit.status === 'retreated').length}</b>
+        Отступили <b>{units.filter((unit) => unit.status === 'retreated').length}</b>
       </span>
       <span>
         Сдались <b>{units.filter((unit) => unit.status === 'surrendered').length}</b>

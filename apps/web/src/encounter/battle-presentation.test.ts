@@ -121,6 +121,9 @@ it('distinguishes the allied company, an own turn without a grant, and all allie
   );
   expect(result).toContain('Ваш отряд и союзники');
   expect(result).toContain('В вашей роте и у союзников не осталось бойцов в строю.');
+  expect(result).toContain('company.fists');
+  expect(result).not.toContain('company.partner');
+  expect(result).not.toContain(wolf!.id);
 });
 
 function grant(revision = projection.revision): EncounterControlGrantDto {
@@ -508,8 +511,11 @@ it('explains a full campaign withdrawal and leaves mixed casualties explicit', (
         units: [fighter, { ...fighter, id: 'companion', status }, enemy!],
       },
       undefined,
-      label,
+      (unit) => (unit.id === 'companion' ? 'Мора' : unit.id === fighter.id ? 'Борис' : 'Волк'),
       [fighter.id, 'companion'],
+      { [fighter.id]: 'male', companion: 'female' },
+      fighter.id,
+      { companion: 'W04F' },
     );
     return renderToStaticMarkup(
       createElement(BattleOutcome, {
@@ -527,7 +533,12 @@ it('explains a full campaign withdrawal and leaves mixed casualties explicit', (
   expect(withdrawn).toContain('назначить отдых');
   expect(withdrawn).toContain('К поручению');
   expect(withdrawn).not.toContain('Трофей');
-  expect(result('dead')).not.toContain('Весь отряд отступил');
+  const mixed = result('dead');
+  expect(mixed).not.toContain('Весь отряд отступил');
+  expect(mixed).toContain('проверьте раны выживших и жалованье погибших');
+  expect(mixed).toContain('data-art="W04F"');
+  expect(mixed).toContain('<strong>Мора</strong><span>Погибла</span>');
+  expect(mixed).toContain('<strong>Борис</strong><span>Отступил</span>');
 });
 
 it('carries observed identity only for known members of the viewer’s company', () => {

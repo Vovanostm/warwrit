@@ -352,3 +352,32 @@ one winner; issuer/company conservation and rollback; reload at partial
 investigation and pending accusation; rescuer/nonrescuer offer and following-night
 eligibility; wrong E02 after F11 retains private confession. No test-count,
 coverage target or catalogue snapshots.
+
+## After a refused story action
+
+At «Место» → «Наводки у Кондрата», choose a reply. If the server refuses
+without a current scene, the old choices become active while a new read is
+in progress. The rejection text can also replace the more specific result
+of that read. Remove the stale scene while waiting. Show the authoritative
+scene with refusal feedback on success, the mill prerequisite on 404,
+or the actual read error and retry if offline. Keep the distinction between
+a missing prerequisite and a valid time lock. Prevent a late initial read
+from overwriting a retried command. Preserve the exact pending request
+through ambiguous results and re-entry. No new choices, story facts,
+payment or server rules. Check delayed reads and retry with mounted
+StoryPanel tests and open the prerequisite through a real company.
+
+Chrome at 844 × 390 clipped the last line of the prerequisite after opening
+the panel. Bring the story heading and reply into view on explicit opening
+and restore focus on close. Keep failed or damaged saved-answer feedback
+visible once, including after a successful read. Never retry a damaged body.
+
+**Local result over 74b566a1.** A second company in Северный Двор
+saw the [mill prerequisite](../engineering/evidence/first-company-20261219/kondrat-fit.jpg).
+At 844 × 390 the reply had ended at y=403. After the fix it ended at
+y=126 and «Вернуться к наводкам» restored keyboard focus. A different
+hunt already attempted by another company was marked unavailable.
+The 16 mounted panel checks passed, including a delayed read after a
+refusal, offline retry, stale initial read, malformed saved command,
+locked state and existing endings. Chrome covered the prerequisite.
+Playing through a new accusation on this build was NOT_RUN.
