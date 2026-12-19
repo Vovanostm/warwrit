@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { type LocalRecruitOfferDto, type LocalRecruitOffersResponseDto } from '@warwrit/protocol';
-import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
-import { portraitForFighter } from '../combat-lab/sprite-art.js';
+import type {
+  CompanySummaryDto,
+  LocalRecruitOfferDto,
+  LocalRecruitOffersResponseDto,
+} from '@warwrit/protocol';
+import { CompanyPortrait } from './CompanyPortrait.js';
 import { conditionLabel, formatCrowns, skillLabel } from './format.js';
 import { orderedSkills } from './skills.js';
 import {
@@ -19,6 +22,7 @@ export function RecruitmentPanel(props: {
   readonly apiBaseUrl: string;
   readonly accountId: string;
   readonly companyId: string;
+  readonly characters: CompanySummaryDto['characters'];
   readonly expectedPublicRevision: string;
   readonly siteId: string;
   readonly atCamp?: boolean;
@@ -157,7 +161,9 @@ export function RecruitmentPanel(props: {
     setStored(undefined);
     setMessage(
       result === 'ACCEPTED'
-        ? `${offerName ?? 'Наёмник'} нанят. Чтобы отправить его в бой, отдельно присоедините к отряду.`
+        ? offerName
+          ? `${offerName} теперь в компании.`
+          : 'Найм подтверждён.'
         : 'Найм отклонён. Сведения об отряде обновлены.',
     );
     if (result === 'ACCEPTED') await refreshRecruitOffers();
@@ -200,13 +206,27 @@ export function RecruitmentPanel(props: {
     await dispatchHire(prepared.attempt, offer?.name);
   }
 
-  if (props.atCamp && loaded && offers.length === 0 && !pending && !message) return null;
+  const reserves = props.characters.filter(
+    (person) =>
+      person.canJoinFieldParty &&
+      !person.fieldPartyFull &&
+      person.inFieldParty === false &&
+      person.knownStatus === 'AVAILABLE',
+  );
+  if (props.atCamp && loaded && offers.length === 0 && !pending && !message && !reserves.length)
+    return null;
   return (
     <section className="panel recruitment-panel" aria-label="Местные наёмники">
       <h3>{props.atCamp ? 'Найм у костра' : 'Найм в трактире'}</h3>
-      <p className="state-note">
-        50 кр. при найме · 10 кр. жалованья в день. Навыки и состояние показаны до оплаты.
-      </p>
+      {!pending && reserves.length > 0 && (
+        <p className="state-note" role="status">
+          В резерве — {reserves.map((person) => person.name).join(', ')}. Откройте «Отряд» и нажмите
+          «Присоединить к отряду».
+        </p>
+      )}
+      {offers.length > 0 && (
+        <p className="state-note">Оружие и доспехи выдайте из своих запасов.</p>
+      )}
       {pending && (
         <div role="status">
           <p className="travel-error">
@@ -234,7 +254,7 @@ export function RecruitmentPanel(props: {
       {offers.map((offer) => (
         <article className="recruit-offer" key={offer.offerId}>
           <h4>
-            {offer.appearance && <PortraitArt art={portraitForFighter(offer.appearance)} />}
+            <CompanyPortrait member={offer} />
             {offer.name}
             {offer.physician ? ' · лекарь' : ''}
           </h4>
@@ -256,7 +276,6 @@ export function RecruitmentPanel(props: {
               ? offer.conditions.map(conditionLabel).join(', ')
               : 'без известных ран'}
           </p>
-          <p>Снаряжение не предлагается.</p>
           <p>
             Найм {formatCrowns(offer.signingQ)} кр. · жалованье{' '}
             {Number(offer.dailyWageMilli) / 1000} кр./день
@@ -289,7 +308,11 @@ function isRecruitOffer(value: unknown): value is LocalRecruitOfferDto {
 }
 
 function hasRecruitOfferIdentity(value: Record<string, unknown>): boolean {
-  return hasRecruitOfferStrings(value) && typeof value['physician'] === 'boolean';
+  return (
+    hasRecruitOfferStrings(value) &&
+    typeof value['physician'] === 'boolean' &&
+    (value['sex'] === undefined || typeof value['sex'] === 'string')
+  );
 }
 
 function hasRecruitOfferStrings(value: Record<string, unknown>): boolean {

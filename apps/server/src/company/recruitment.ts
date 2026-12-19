@@ -378,6 +378,7 @@ function projectRecruitOffer(row: StoredRecruitOffer): LocalRecruitOfferDto {
     offerRevision: row.offer_revision,
     characterId: row.character_id,
     name: candidate.identity.birthName,
+    sex: candidate.identity.sex,
     ...recruitFighterAppearance(row.world_id, row.character_id),
     skills,
     aptitudes,

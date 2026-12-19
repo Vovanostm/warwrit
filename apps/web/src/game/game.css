@@ -1447,6 +1447,27 @@
   color: var(--gold);
 }
 
+.recruitment-panel > h3,
+.recruitment-panel > .state-note,
+.recruit-offer h4,
+.recruit-offer p {
+  margin: 0 0 0.5rem;
+}
+
+.recruit-offer {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.recruit-offer h4 {
+  font:
+    bold 1.1rem Georgia,
+    serif;
+  color: var(--gold);
+}
+
 .departure-fighter .battle-portrait,
 .person-name .battle-portrait,
 .recruit-offer .battle-portrait {

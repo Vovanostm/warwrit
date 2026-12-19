@@ -1691,6 +1691,7 @@ export function App() {
     const recruitmentPanel = (siteId: string, atCamp = false) => (
       <RecruitmentPanel
         apiBaseUrl={apiBaseUrl}
+        characters={journey.company.characters}
         accountId={scope.accountId}
         companyId={journey.company.companyId}
         expectedPublicRevision={journey.company.revision}

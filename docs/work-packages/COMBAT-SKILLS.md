@@ -423,3 +423,39 @@ observed 98 health with the assignment still active. At 100 health and
 100 stamina «Вернуть в строй» returned him to duty. Kest and Rell stayed
 at 92 and 80 stamina. No bandage or physician was needed. Captures
 `rest-start`, `rest-restart`, `rest-finished` and `rest-return`.
+
+### Replacing a fallen companion
+
+At Каменный Брод after the second wolf fight, Василиса had a portrait
+but Ратко did not. The price was repeated above the offers and the
+physician's button was below the visible panel. At the tavern or camp,
+show the same face during recruitment, in reserve and after joining.
+Project the viewed recruit's existing sex alongside their ID and optional
+art. Reuse CompanyPortrait with the same fallback as battle. Keep older
+offers with no known identity text-only. Preserve explicit profiles and
+every previously issued ID. No new portraits, changes to cost, rights,
+commands, inventory, saves or world supply of recruits.
+
+Show actual per-person terms once and explain that equipment comes
+separately. After acceptance name the control for joining. Hiring, joining
+and equipping stay separate. Check a physician and a named spearfighter,
+the pending hire after a lost reply, one charge, roster and departure
+view. A closed offer must never issue an additional hire on retry.
+
+The location refresh after hiring Ратко removed the confirmation. Derive
+the next step from the owner's refreshed roster. List only available
+local reserves the server allows to join now. Remove the hint on joining,
+when full or out of contact. An uncertain command takes priority. Keep
+an empty camp hidden when there is no action. Recheck after remount.
+
+Local Chrome, 19–20 Dec on top of `953cbaec`. After the two family
+payments, Соловьи hired [Ратко and Василиса](../engineering/evidence/first-company-20261219/tavern-new.jpg)
+in turn. The purse went from 799.18 to 749.18 to 699.18 crowns.
+The [last offer](../engineering/evidence/first-company-20261219/vasilisa-hired.jpg)
+disappeared and the [roster](../engineering/evidence/first-company-20261219/vasilisa-reserve.jpg)
+still offered the separate join. On joining, the hint cleared and the two
+appeared unarmed before departure. The current fallback gives Ратко the
+same W01S portrait as the fallen Rell. Names remain necessary. The buyer
+at the bazaar offers no replacement weapons. Check salvage on return.
+83 focused checks, four PostgreSQL cases, scoped lint, types and builds
+passed. The lost hire reply used a simulated network failure.

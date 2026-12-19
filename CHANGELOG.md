@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Kept
+  [tavern recruits](docs/work-packages/COMBAT-SKILLS.md#replacing-a-fallen-companion)
+  recognizable and the next step visible after refresh. Updated recruitment,
+  protocol, web and combat guide. Chrome verified two hires and joins.
+  83 focused checks and four PostgreSQL cases passed. Faces can repeat.
+
 - 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Named each fighter’s
   [hunt outcome and family payment](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-came-home-from-the-hunt).
   Kept abandoned gear out of the wagon and prevented stale

@@ -414,6 +414,7 @@ describe('local recruitment (PostgreSQL)', () => {
         const candidate = offers[0]!.find((offer) => offer.name === name);
         expect(candidate).toMatchObject({
           name,
+          sex,
           signingQ: '50000000',
           physician: appearance === undefined,
         });

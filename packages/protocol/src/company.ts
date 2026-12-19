@@ -490,6 +490,7 @@ export interface LocalRecruitOfferDto {
   readonly offerRevision: string;
   readonly characterId: string;
   readonly name: string;
+  readonly sex?: string;
   readonly appearance?: CompanyFighterAppearanceDto;
   readonly skills: readonly { readonly skillId: string; readonly level: number }[];
   readonly aptitudes: readonly { readonly skillId: string; readonly valueBps: number }[];
