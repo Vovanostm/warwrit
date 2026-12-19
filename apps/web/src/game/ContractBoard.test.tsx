@@ -131,6 +131,26 @@ describe('contract conversation and journal boundaries', () => {
     expect(render(flour, null, 'kamenny-brod')).toContain(
       '>Оставить мальчишкам по шапке муки</button>',
     );
+    const full = {
+      ...herbs.steps[0]!,
+      location: { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' },
+      action: 'DELIVER',
+      stepId: 'return-full-sack',
+      completes: true,
+      blocker: 'WRONG_PLACE',
+    } as const;
+    const fork = render(
+      { ...flour, steps: [...flour.steps, full] },
+      null,
+      'kamenny-brod',
+      undefined,
+      undefined,
+      { sites: new Set(['severny-dvor']), start: () => undefined },
+    );
+    expect(fork).toContain('Как поступить?');
+    expect(fork).toContain('Вернуть Ерёме полный мешок');
+    expect(fork).toContain('Выступить · Северный Двор');
+    expect(fork).not.toContain('Евсей');
   });
 
   it('explains why an available helper cannot take ownership of an active contract', () => {
@@ -398,7 +418,9 @@ describe('contract conversation and journal boundaries', () => {
       },
       null,
     );
-    expect(journal.match(/Вернуть мешок Ерёме/gu)).toHaveLength(1);
+    expect(journal.match(/Отнести Ерёме оставшуюся муку/gu)).toHaveLength(1);
+    expect(journal).not.toContain('Вернуть Ерёме полный мешок');
+    expect(journal).not.toContain('Как поступить?');
   });
 
   it('names the watchhouse and distinguishes the two Empty Watch choices', () => {
@@ -770,6 +792,7 @@ it('shows the scout’s next destination and reveals each scene only when establ
   const atIssuer = render(scout, watch, watch.siteId, undefined, undefined, travel);
   expect(atIssuer).toContain('Гордей расправляет карту');
   expect(atIssuer).toContain('Выступить к цели «Тихая Гать»');
+  expect(atIssuer).toContain('>Выступить · Тихая Гать →</button>');
   expect(atIssuer).not.toContain('Выступить к цели «Каменный Брод»');
   expect(atIssuer).not.toContain('Свои били');
   expect(render(scout, watch, watch.siteId)).not.toContain('Выступить');
@@ -786,6 +809,7 @@ it('shows the scout’s next destination and reveals each scene only when establ
   expect(onBank).toContain('Свои били');
   expect(onBank).toContain('С отрядом: Ивашка Рябой');
   expect(onBank).toContain('Выступить к цели «Каменный Брод»');
+  expect(onBank).toContain('>Выступить · Каменный Брод →</button>');
   expect(onBank).not.toContain('Гордей подхватывает Ивашку');
 
   const delivered: OrdinaryContractDto = {
@@ -879,6 +903,18 @@ it('shows returned sack custody and the saved grain and company knowledge conseq
   );
   expect(activeSackView).toContain('мешок с мукой');
   expect(activeSackView).toContain('один день кампании с момента принятия поручения');
+  expect(activeSackView).not.toContain('Вёз муку из Каменного Брода');
+  expect(render(draggedSack, null, 'kamenny-brod')).not.toContain('Найдите мешок');
+  const offer = render(
+    { ...draggedSack, yourCargo: [], yourRole: 'NONE', state: 'OFFERED', canAccept: true },
+    { siteId: 'severny-dvor', building: 'elder', instanceId: draggedSack.instanceId },
+    'severny-dvor',
+  );
+  expect(offer).toContain('Вёз муку из Каменного Брода');
+  expect(offer).toContain('>— Где потерял?</p>');
+  expect(offer).toContain('Отнесите мешок Ерёме в дом старейшины');
+  expect(offer).not.toContain('Соберите сведения');
+  expect(offer).not.toMatch(/мальчиш|заснул/u);
 
   const withdrawnCargo: OrdinaryContractDto = {
     ...draggedSack,

@@ -439,14 +439,18 @@ export const contractsRu = {
     'Через неделю дверь сарая Агафьи заколотили. Её травы сняли с продажи.',
 
   'contract.ci.m1.dragged-sack.01.title': 'Мешок у дороги',
-  'contract.ci.m1.dragged-sack.01.issuer': 'Ерёма из Северного Двора, ездит с телегой в город',
+  'contract.ci.m1.dragged-sack.01.issuer': 'Ерёма, возчик',
   'contract.ci.m1.dragged-sack.01.brief':
-    'С телеги пропал мешок муки. Найдите и верните его мне в Северный Двор в течение дня после принятия поручения.',
+    'Найдите мешок муки у Каменного Брода и отнесите Ерёме в дом старейшины в Северном Дворе.',
+  'contract.ci.m1.dragged-sack.01.scene':
+    '— Вёз муку из Каменного Брода. Дома пересчитал мешки, одного нет.\n— Где потерял?\n— Знал бы где, сам бы подобрал. Мне к обеду опять в город. Поищите у Брода, я из своих заплачу.',
+  'contract.ci.m1.dragged-sack.01.terms':
+    'Отнесите мешок Ерёме в дом старейшины в Северном Дворе. Если опоздаете, он заберёт муку без платы.',
   'contract.ci.m1.dragged-sack.01.step.trace-flour': 'Проследить полосу муки',
   'contract.ci.m1.dragged-sack.01.step.find-boys': 'Осмотреть ивы у развилки',
   'contract.ci.m1.dragged-sack.01.step.leave-flour': 'Оставить мальчишкам по шапке муки',
-  'contract.ci.m1.dragged-sack.01.step.return-full-sack': 'Вернуть мешок Ерёме',
-  'contract.ci.m1.dragged-sack.01.step.return-short-sack': 'Вернуть мешок Ерёме',
+  'contract.ci.m1.dragged-sack.01.step.return-full-sack': 'Вернуть Ерёме полный мешок',
+  'contract.ci.m1.dragged-sack.01.step.return-short-sack': 'Отнести Ерёме оставшуюся муку',
   'contract.ci.m1.dragged-sack.01.step.return-cargo-after-withdrawal':
     'Вернуть мешок заказчику без выплаты',
   'contract.ci.m1.dragged-sack.01.cargo-return-hint': 'Отнесите мешок заказчику в Северный Двор.',

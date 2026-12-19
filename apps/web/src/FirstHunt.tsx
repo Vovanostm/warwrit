@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  contractCardId,
   issuerBuilding,
   issuerVenue,
   oldMillVisit,
@@ -332,6 +333,14 @@ export function FirstHunt(
   const actionsDisabled = view.status !== 'ready' || view.pending || hasUnresolvedAttempt;
   const pickupTargets = contract?.pickupTargets ?? [];
   const whoseWolves = contract?.whoseWolves;
+  const showWolfFindings =
+    contract?.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
+    whoseWolves &&
+    (whoseWolves.findings.length > 0 ||
+      whoseWolves.outcome === 'PACK_KILLED' ||
+      (whoseWolvesSpared && contract.yourRole === 'OWNER') ||
+      whoseWolves.guideAvailable ||
+      whoseWolves.raidAtTick);
   const canReturnToKondrat = contract && wolfDecisionOpen(contract) && !props.companyRunEnded;
   const nextWolvesFinding = whoseWolves
     ? !whoseWolves.findings.includes('bones-and-fish-guts')
@@ -458,7 +467,13 @@ export function FirstHunt(
               type="button"
               className="quiet-action"
               disabled={!props.canVisit}
-              onClick={() => props.onVisitIssuer(contract.terms.issuerLocation.siteId, building)}
+              onClick={() =>
+                props.onVisitIssuer(
+                  contract.terms.issuerLocation.siteId,
+                  building,
+                  contract.instanceId,
+                )
+              }
             >
               Поговорить →
             </button>
@@ -468,7 +483,12 @@ export function FirstHunt(
     }
   }
   return (
-    <section className="first-hunt" aria-label={`Контракт: ${huntText.title}`}>
+    <section
+      id={contract ? contractCardId(contract.instanceId) : undefined}
+      tabIndex={-1}
+      className="first-hunt"
+      aria-label={`Контракт: ${huntText.title}`}
+    >
       <p className="eyebrow">{nightHunt(huntId) ? 'Ночная охота' : 'Боевой заказ'}</p>
       <h2>{huntText.title}</h2>
       {view.status === 'loading' && view.response === undefined && (
@@ -527,7 +547,10 @@ export function FirstHunt(
             </details>
           )}
           {beforeProof && !contract.issuerRefusedOffer && !whoseWolvesSpared && (
-            <details className="contract-conversation">
+            <details
+              className="contract-conversation"
+              open={props.visit?.instanceId === contract.instanceId && contract.yourRole === 'NONE'}
+            >
               <summary>Как получить награду?</summary>
               <p className={publicProofDefinition ? 'trophy-proof-target' : undefined}>
                 {publicProofDefinition && <TrophyArt definitionId={publicProofDefinition} />}
@@ -536,7 +559,7 @@ export function FirstHunt(
               <p>Всю награду получит тот, кто предъявит трофей.</p>
             </details>
           )}
-          {contract.instanceId === WHOSE_WOLVES_INSTANCE_ID && whoseWolves && (
+          {showWolfFindings && (
             <section className="contract-conversation" aria-label="Находки у Тихой Гати">
               <h3>Что вы узнали</h3>
               {whoseWolves.findings.includes('bones-and-fish-guts') && (
@@ -633,7 +656,11 @@ export function FirstHunt(
             )}
             {!atField &&
               (availableActions.includes('JOIN') || availableActions.includes('PICKUP')) && (
-                <button type="button" className="quiet-action" onClick={props.onJournal}>
+                <button
+                  type="button"
+                  className="quiet-action"
+                  onClick={() => props.onJournal(contract.instanceId)}
+                >
                   Выйти на площадь и продолжить →
                 </button>
               )}
@@ -678,7 +705,13 @@ export function FirstHunt(
                   className="primary-action button-action"
                   type="button"
                   disabled={actionsDisabled || !props.canVisit}
-                  onClick={() => props.onVisitIssuer(contract.terms.issuerLocation.siteId, 'elder')}
+                  onClick={() =>
+                    props.onVisitIssuer(
+                      contract.terms.issuerLocation.siteId,
+                      'elder',
+                      contract.instanceId,
+                    )
+                  }
                 >
                   К Кондрату в дом старейшины →
                 </button>
@@ -763,6 +796,7 @@ export function FirstHunt(
                     props.onVisitIssuer(
                       contract.terms.issuerLocation.siteId,
                       issuerBuilding(contract.instanceId)!,
+                      contract.instanceId,
                     )
                   }
                 >

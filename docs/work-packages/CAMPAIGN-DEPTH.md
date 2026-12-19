@@ -69,7 +69,10 @@ first broken step.
 [two replacements](COMBAT-SKILLS.md#replacing-a-fallen-companion) and
 [repaired their armour](WP-02.4.md#repair-before-the-next-departure).
 The captain could now [hand over his equipment](WP-02.4.md#a-first-item-for-a-recruit).
-This gives traces 5, 6, 21 and 29 a second start from a damaged company.
+On a copy of that save, the recruits went back to the ford. The
+[flour run](M1-QUESTS.md#follow-a-specific-lead) earned 25 crowns and left
+a public shortage. The second company did not hear the boy's testimony.
+This adds a post-defeat run to traces 5–10, 21 and 29.
 The bazaar buyer does not sell replacements. Test the supply of usable
 weapons before changing prices or the starting allowance.
 

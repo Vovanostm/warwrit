@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. The web journal now
+  [opens the chosen contract](docs/work-packages/M1-QUESTS.md#follow-a-specific-lead),
+  separates the flour choices and keeps unresolved replies visible.
+  Updated the guide and campaign trace. 82 focused tests and web build
+  passed. Two companies verified the outcome after restart using QA time.
+  The full-sack return was not replayed in Chrome.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Made
   [armour repair and a recruit’s first handoff](docs/work-packages/WP-02.4.md#repair-before-the-next-departure)
   playable in core, protocol, server and web. Updated the campaign trace

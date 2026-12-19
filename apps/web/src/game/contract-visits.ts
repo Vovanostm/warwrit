@@ -34,7 +34,10 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.fold-bells.01': 'elder',
 };
 
+export const contractCardId = (instanceId: string) => `contract-card-${instanceId}`;
+
 export interface ContractVisit {
+  readonly instanceId?: string;
   readonly siteId: string;
   readonly building: BuildingType;
 }
@@ -180,8 +183,8 @@ export interface ContractVisitProps {
   readonly onTerrainTargets?: (targets: readonly ContractTerrainTargetMarker[]) => void;
   readonly visit: ContractVisit | null;
   readonly canVisit: boolean;
-  readonly onVisitIssuer: (siteId: string, building: BuildingType) => void;
-  readonly onJournal: () => void;
+  readonly onVisitIssuer: (siteId: string, building: BuildingType, instanceId: string) => void;
+  readonly onJournal: (instanceId?: string) => void;
   readonly objectiveTravel?: {
     readonly sites: ReadonlySet<string>;
     readonly start: (siteId: string) => void;

@@ -4,7 +4,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OrdinaryContractBoardDto, OrdinaryContractCommandDto } from '@warwrit/protocol';
 import { ContractBoard } from './ContractBoard.js';
-import { ordinaryContractAttemptStorageKey } from './ordinary-contract-attempt-storage.js';
+import {
+  ordinaryContractAttemptStorageKey,
+  writeOrdinaryContractAttempt,
+} from './ordinary-contract-attempt-storage.js';
 
 const scope = { accountId: 'account-a', companyId: 'company-a' };
 const commandId = '11111111-1111-4111-8111-111111111111';
@@ -74,6 +77,55 @@ describe('ordinary contract command recovery', () => {
     sessionStorage.clear();
     vi.unstubAllGlobals();
   });
+
+  it.each([false, true])(
+    'pins unresolved replies ahead of work, cargo, offers and history (reply lost: %s)',
+    async (lost) => {
+      const active = board.contracts[0]!;
+      const offer = {
+        ...active,
+        yourRole: 'NONE',
+        state: 'OFFERED',
+        instanceId: 'ci.m1.missing-herbs.01',
+        canAccept: true,
+      } as const;
+      const contracts = [
+        { ...active, instanceId: 'ci.m1.cellar-rescue.01', state: 'COMPLETED' },
+        offer,
+        active,
+        { ...offer, instanceId: 'ci.m1.dragged-sack.01', yourCargo: ['dragged-sack.01'] },
+      ] satisfies OrdinaryContractBoardDto['contracts'];
+      if (lost)
+        writeOrdinaryContractAttempt(sessionStorage, scope, {
+          schemaVersion: 1,
+          commandId,
+          instanceId: 'ci.m1.cellar-rescue.01',
+          expectedRevision: '1',
+          type: 'STEP',
+          stepId: 'deliver',
+        });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => jsonResponse(200, { ...board, contracts })),
+      );
+      container = document.createElement('div');
+      root = createRoot(container);
+      await act(async () => renderBoard(root!));
+      const cards = [...container.querySelectorAll('article')];
+      if (lost) {
+        expect(cards[0]?.id).toBe('contract-card-ci.m1.cellar-rescue.01');
+        expect(cards[0]?.querySelector('[role=status] button')?.textContent).toBe('Повторить');
+        return;
+      }
+      expect(cards.map((card) => card.id)).toEqual([
+        'contract-card-ci.m1.road-tracks.01',
+        'contract-card-ci.m1.dragged-sack.01',
+        '',
+        'contract-card-ci.m1.cellar-rescue.01',
+      ]);
+      expect(cards[2]?.textContent).toContain('Поговорить');
+    },
+  );
 
   it('writes before send, keeps a lost committed response across reload, then clears the matching receipt', async () => {
     let storedBodyAtPost: string | null = null;

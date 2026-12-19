@@ -62,6 +62,79 @@ it.each([
   expect(firstHuntGuidance(unpaid, null)).not.toContain(clue);
 });
 
+it('opens the selected hunt lead and accepts only after a deliberate click', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const instanceId = 'ci.m1.wolf-trail.01';
+  const offered = {
+    ...wolfHuntView(false).contract!,
+    knownState: 'OFFERED' as const,
+    yourRole: 'NONE' as const,
+    yourJoinIntent: false,
+    encounterId: null,
+    yourProof: null,
+  };
+  delete offered.terminal;
+  const posts: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method !== 'POST')
+        return new Response(JSON.stringify({ ...wolfHuntView(false), contract: offered }));
+      posts.push(String(init.body));
+      const request = JSON.parse(String(init.body)) as { commandId: string; type: string };
+      return new Response(
+        JSON.stringify({
+          schemaVersion: 1,
+          commandId: request.commandId,
+          ok: true,
+          receiptId: 'accepted-once',
+          publicRevision: '4',
+        }),
+      );
+    }),
+  );
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const onVisitIssuer = vi.fn();
+  const render = (visit: { siteId: string; building: 'elder'; instanceId: string } | null) =>
+    act(async () =>
+      root!.render(
+        <FirstHunt
+          scope={{ accountId: 'owner', companyId: 'company', instanceId }}
+          location="bereznyak"
+          visit={visit}
+          canVisit
+          onVisitIssuer={onVisitIssuer}
+          onJournal={() => {}}
+          onUnauthorized={() => {}}
+        />,
+      ),
+    );
+  const button = (label: string) =>
+    [...host.querySelectorAll('button')].find((node) => node.textContent === label);
+
+  await render(null);
+  expect(button('Поговорить →')).toBeDefined();
+  expect(button('Договориться и взять поручение')).toBeUndefined();
+  expect(posts).toEqual([]);
+  await act(async () => button('Поговорить →')!.click());
+  expect(onVisitIssuer.mock.calls).toEqual([['bereznyak', 'elder', instanceId]]);
+
+  await render({ siteId: 'bereznyak', building: 'elder', instanceId });
+  const proofTerms = [...host.querySelectorAll('details')].find(
+    (details) => details.querySelector('summary')?.textContent === 'Как получить награду?',
+  );
+  expect(proofTerms?.open).toBe(true);
+  expect(proofTerms?.textContent).toContain('покажите добычу заказчику');
+  expect(button('Договориться и взять поручение')).toBeDefined();
+  expect(posts).toEqual([]);
+
+  await act(async () => button('Договориться и взять поручение')!.click());
+  expect(posts).toHaveLength(1);
+  expect(JSON.parse(posts[0]!).type).toBe('ACCEPT');
+});
+
 it.each([false, true])(
   'refreshes the company after confirmed payment, lost reply = %s',
   async (loseReply) => {
@@ -92,20 +165,23 @@ it.each([false, true])(
     document.body.append(host);
     root = createRoot(host);
     const onRewardPaid = vi.fn();
-    await act(async () =>
-      root!.render(
-        <FirstHunt
-          scope={{ accountId: 'owner', companyId: 'company', instanceId: 'ci.m1.wolf-trail.01' }}
-          location="bereznyak"
-          visit={{ siteId: 'bereznyak', building: 'elder' }}
-          canVisit
-          onVisitIssuer={() => {}}
-          onJournal={() => {}}
-          onUnauthorized={() => {}}
-          onRewardPaid={onRewardPaid}
-        />,
-      ),
-    );
+    const onVisitIssuer = vi.fn();
+    const instanceId = 'ci.m1.wolf-trail.01';
+    const render = (inHouse: boolean) =>
+      act(async () =>
+        root!.render(
+          <FirstHunt
+            scope={{ accountId: 'owner', companyId: 'company', instanceId }}
+            location="bereznyak"
+            visit={inHouse ? { siteId: 'bereznyak', building: 'elder', instanceId } : null}
+            canVisit
+            onVisitIssuer={onVisitIssuer}
+            onJournal={() => {}}
+            onUnauthorized={() => {}}
+            onRewardPaid={onRewardPaid}
+          />,
+        ),
+      );
     const click = async (label: string) => {
       const button = [...host.querySelectorAll('button')].find(
         (node) => node.textContent === label,
@@ -113,6 +189,11 @@ it.each([false, true])(
       expect(button).toBeDefined();
       await act(async () => button!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     };
+    await render(false);
+    await click('Вернуться к заказчику · Дом старейшины →');
+    expect(onVisitIssuer.mock.calls).toEqual([['bereznyak', 'elder', instanceId]]);
+    expect(bodies).toHaveLength(0);
+    await render(true);
     await click('Предъявить шкуру вожака');
     if (loseReply) {
       expect(onRewardPaid).not.toHaveBeenCalled();

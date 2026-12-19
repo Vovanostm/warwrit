@@ -2,6 +2,7 @@
   display: block;
   align-self: start;
 }
+.map-frame-visiting > .painted-map-stage,
 .map-frame-visiting > .world-map-canvas,
 .map-frame-visiting > .world-map {
   position: absolute;

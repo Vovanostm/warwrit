@@ -42,17 +42,25 @@ import { WorldMap, type PartyMarker } from './WorldMap.js';
 import { WorldMapCanvas } from './WorldMapCanvas.js';
 import { BUILDINGS, placeBuildings, type BuildingType } from './place-buildings.js';
 import { creatureArt } from '../combat-lab/creature-art.js';
-import type {
-  ContractPlaceFact,
-  ContractTerrainTargetMarker,
-  ContractVisit,
-  ContractVisitProps,
+import {
+  contractCardId,
+  type ContractPlaceFact,
+  type ContractTerrainTargetMarker,
+  type ContractVisit,
+  type ContractVisitProps,
 } from './contract-visits.js';
 import { FreeMovementPanel } from './FreeMovementPanel.js';
 import { StoryPanel } from './StoryPanel.js';
 import { lookup } from '../i18n/index.js';
 import { PlaceScene } from './PlaceScene.js';
 import type { FreeMovementAction, FreeMovementScope } from '../world-free-movement-attempt.js';
+
+function focusContract(instanceId?: string) {
+  const card = instanceId ? document.getElementById(contractCardId(instanceId)) : null;
+  const target = card ?? document.getElementById('place-contracts');
+  target?.scrollIntoView({ block: 'start' });
+  target?.focus({ preventScroll: true });
+}
 
 type GuardCommand = Extract<
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -291,12 +299,12 @@ export function GameShell(props: {
     canEnter && buildingVisit?.siteId === currentSite?.siteId ? buildingVisit : null;
   const supplyBuilding: BuildingType = party?.location === 'severny-dvor' ? 'granary' : 'market';
   const supplyVenueName = BUILDINGS[supplyBuilding].name;
-  const visitIssuer = (siteId: string, building: BuildingType) => {
+  const visitIssuer = (siteId: string, building: BuildingType, instanceId?: string) => {
     if (!canVisit || party?.location !== siteId) return;
     setFocusSiteId(siteId);
-    setBuildingVisit({ siteId, building });
+    setBuildingVisit({ siteId, building, ...(instanceId && { instanceId }) });
     setTab('place');
-    requestAnimationFrame(() => document.getElementById('place-contracts')?.focus());
+    requestAnimationFrame(() => focusContract(instanceId));
   };
   const canBuySupplies =
     props.company.runStatus === 'ACTIVE' &&
@@ -305,9 +313,9 @@ export function GameShell(props: {
   const openSupplies = () => {
     if (canBuySupplies && currentSite) visitIssuer(currentSite.siteId, supplyBuilding);
   };
-  const openJournal = () => {
+  const openJournal = (instanceId?: string) => {
     setBuildingVisit(null);
-    requestAnimationFrame(() => document.getElementById('place-contracts')?.focus());
+    requestAnimationFrame(() => focusContract(instanceId));
   };
   const objectiveMap = paintedPlayable ? cartography : continuousPlayable ? map.continuous : null;
   const objectiveTravel =
@@ -439,11 +447,7 @@ export function GameShell(props: {
                 setBuildingVisit(null);
                 setTab('travel');
               }}
-              onContracts={() => {
-                const target = document.getElementById('place-contracts');
-                target?.scrollIntoView({ behavior: 'auto', block: 'start' });
-                target?.focus({ preventScroll: true });
-              }}
+              onContracts={() => focusContract()}
               onEquipment={() => setTab('company')}
             />
           )}
@@ -860,7 +864,7 @@ export function GameShell(props: {
                   : `Наводки и журнал отряда · ${currentSite?.name ?? (travelling ? 'в пути' : 'на местности')}`}
               </p>
               {contractVisit && (
-                <button type="button" className="quiet-action" onClick={openJournal}>
+                <button type="button" className="quiet-action" onClick={() => openJournal()}>
                   Журнал отряда →
                 </button>
               )}

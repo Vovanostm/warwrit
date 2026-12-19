@@ -3,7 +3,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
-import type { WorldSurroundingsDto } from '@warwrit/protocol';
+import type { OrdinaryContractDto, WorldSurroundingsDto } from '@warwrit/protocol';
+import { ContractConversation } from './ContractBoard.js';
 import { GameShell } from './GameShell.js';
 import type * as SurroundingsModule from './surroundings.js';
 
@@ -223,6 +224,28 @@ async function mount(overrides: Partial<ComponentProps<typeof GameShell>> = {}) 
   };
 }
 
+function lead(instanceId: string): OrdinaryContractDto {
+  return {
+    instanceId,
+    template: 'INVESTIGATE',
+    issuerRoleId: 'village-elder',
+    issuerLocation: { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' },
+    rewardQ: '40000000',
+    revision: '1',
+    yourRole: 'NONE',
+    helperSlot: 'AVAILABLE',
+    state: 'OFFERED',
+    completedByYou: false,
+    canAccept: true,
+    canHelp: false,
+    canWithdraw: false,
+    canReturnCargo: false,
+    yourCustody: [],
+    yourCargo: [],
+    steps: [],
+  };
+}
+
 it('keeps gear feedback in the roster and unresolved commands recoverable across tabs', async () => {
   movement.mode = 'MOVING';
   const retry = vi.fn();
@@ -285,6 +308,72 @@ it('keeps gear feedback in the roster and unresolved commands recoverable across
   await ui.click('Повторить сохранённый приказ');
   expect(retry).toHaveBeenCalledOnce();
 });
+
+it.each([false, true])(
+  'follows the exact lead or falls back to the board (removed: %s)',
+  async (removed) => {
+    const first = lead('ci.m1.stretcher-and-sword.01');
+    const second = lead('ci.m1.mill-worker.01');
+    const commands = vi.fn();
+    const frames: FrameRequestCallback[] = [];
+    const scrollIntoView = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    const frame = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback) => frames.push(callback));
+    try {
+      const ui = await mount({
+        initialTab: 'place',
+        placeSlot: (context) => {
+          const contracts = removed && context.visit ? [first] : [first, second];
+          return contracts.map((contract) => (
+            <ContractConversation
+              key={contract.instanceId}
+              {...context}
+              contract={contract}
+              currentSiteId="severny-dvor"
+              busy={false}
+              onCommand={commands}
+            />
+          ));
+        },
+      });
+      const trigger = ui.element.querySelectorAll<HTMLButtonElement>('.contract-lead button')[1]!;
+      trigger.focus();
+      await act(async () => trigger.click());
+      for (const callback of frames.splice(0)) callback(0);
+      const selected = document.getElementById('contract-card-ci.m1.mill-worker.01');
+      const neighbor = document.getElementById('contract-card-ci.m1.stretcher-and-sword.01')!;
+      expect(neighbor.querySelectorAll('details[open]')).toHaveLength(0);
+      expect(commands).not.toHaveBeenCalled();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+      if (removed) {
+        expect(selected).toBeNull();
+        expect(document.activeElement).toBe(ui.element.querySelector('#place-contracts'));
+        return;
+      }
+      expect(document.activeElement).toBe(selected);
+      expect(selected!.querySelectorAll('details[open]')).toHaveLength(2);
+      const payment = selected!.querySelectorAll('details')[1]!;
+      const summary = payment.querySelector('summary')!;
+      summary.focus();
+      await act(async () => summary.click());
+      await ui.rerender({ company: { ...props.company, revision: '1' } });
+      expect(payment.open).toBe(false);
+      expect(document.activeElement).toBe(summary);
+      expect(frames).toHaveLength(0);
+      expect(commands).not.toHaveBeenCalled();
+    } finally {
+      frame.mockRestore();
+      if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
+  },
+);
 
 it('shows the server repair quote on armor and reflects refreshed protection', async () => {
   const repair = vi.fn();

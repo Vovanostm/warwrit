@@ -411,7 +411,7 @@ Verify travel → stop, rejection → fresh action and lost reply → exact retr
       Teach one order through play, allow skipping and resuming, and explain
       when equipping is legal. A rejected action must leave gear unchanged.
       Retest the enabled travel-time equip button and stale warning on arrival.
-- [ ] **5.3 Job and journal.** Open the selected job at its issuer. Distinguish
+- [ ] **5.3 Job and journal.** [Open the selected job at its issuer](M1-QUESTS.md#follow-a-specific-lead). Distinguish
       alternatives from sequential steps on «Мешок у дороги». Explain the
       mill prerequisite before offering the locked story. Show both known
       paths after Ефим speaks, including the conversation at Кондрат's house.

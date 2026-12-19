@@ -1144,6 +1144,12 @@
   background: rgb(24 21 17 / 92%);
 }
 
+.contract-card:focus,
+.game-side .first-hunt:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
 .contract-card header {
   display: flex;
   justify-content: space-between;
@@ -1224,8 +1230,23 @@
   padding: 0;
 }
 
-.contract-choices li:has(> .gear-action) > span:first-child {
+.contract-choices li:has(> .gear-action:not(.contract-travel)) > span:first-child {
   display: none;
+}
+
+.contract-message button {
+  margin-left: 0.4rem;
+}
+
+.contract-message .gear-action,
+.contract-steps button {
+  min-height: 2rem;
+  padding: 0.35rem 0.65rem;
+  font-size: inherit;
+}
+
+.contract-choices .gear-action {
+  width: 100%;
 }
 
 .contract-step-done > span:first-child {

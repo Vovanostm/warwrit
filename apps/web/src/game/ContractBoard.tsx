@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { lookup } from '../i18n/index.js';
 import { formatCrowns, formatRations } from './format.js';
 import {
+  contractCardId,
   issuerBuilding,
   issuerVenue,
   meetingVenue,
@@ -51,6 +52,13 @@ function stepBlockerText(
     case 'NOT_AVAILABLE':
       return 'недоступно';
   }
+}
+
+function journalPriority(contract: OrdinaryContractDto, noticeId: string | undefined) {
+  if (contract.instanceId === noticeId) return -1;
+  if (contract.yourCargo.length || contract.yourCustody.length) return 0;
+  if (contract.yourRole === 'NONE') return 1;
+  return contract.state === 'ACTIVE' ? 0 : 2;
 }
 
 /** Ordinary contracts offered where the party stands, and those the company has taken. */
@@ -114,6 +122,10 @@ export function ContractBoard(
               )),
         );
   if (visible.length === 0 && !message && !readFailed) return null;
+  if (!visit) {
+    const noticeId = message ? messageFor : pending?.instanceId;
+    visible.sort((a, b) => journalPriority(a, noticeId) - journalPriority(b, noticeId));
+  }
   const notice = message && (
     <p className="contract-message" role="status">
       {message}
@@ -128,7 +140,11 @@ export function ContractBoard(
         </button>
       ) : (
         visit && (
-          <button type="button" className="quiet-action" onClick={props.onJournal}>
+          <button
+            type="button"
+            className="quiet-action"
+            onClick={() => props.onJournal(messageFor)}
+          >
             К журналу отряда
           </button>
         )
@@ -199,18 +215,32 @@ export function ContractConversation(props: ConversationProps) {
     contract.yourCargo.length > 0 &&
     (contract.state === 'EXPIRED' || contract.yourRole === 'NONE');
   if (contract.yourRole === 'NONE' && !atIssuer && !returning) return <ContractLead {...props} />;
+  const selectedOffer =
+    props.visit?.instanceId === contract.instanceId && contract.yourRole === 'NONE';
   const emptyWatch = contract.instanceId === 'ci.m1.empty-watch-record.01';
   const foulWell = contract.instanceId === 'ci.m1.foul-well.01';
   const blueKerchief = contract.instanceId === 'ci.m1.stretcher-and-sword.01';
   const courierContract = contract.steps.some((step) => step.stepId === 'collect-parcel');
-  const isChoice = (step: OrdinaryContractDto['steps'][number]) =>
-    blueKerchief
-      ? step.stepId === 'carry-both' || step.stepId === 'take-only-nastya'
-      : (emptyWatch || foulWell) && step.completes;
   const hasLead = (step: OrdinaryContractDto['steps'][number]) =>
     step.blocker === null || step.blocker === 'WRONG_PLACE';
-  const hideFutureSteps =
-    blueKerchief || emptyWatch || contract.instanceId === 'ci.m1.dragged-sack.01';
+  const sack = contract.instanceId === 'ci.m1.dragged-sack.01';
+  const searchOver =
+    sack &&
+    (contract.yourCargo.length > 0 ||
+      contract.state === 'COMPLETED' ||
+      contract.state === 'EXPIRED');
+  const flourChoice =
+    sack &&
+    contract.state === 'ACTIVE' &&
+    ['leave-flour', 'return-full-sack'].every((id) =>
+      contract.steps.some((step) => step.stepId === id && !step.doneByYou && hasLead(step)),
+    );
+  const isChoice = (step: OrdinaryContractDto['steps'][number]) => {
+    if (flourChoice) return step.stepId === 'leave-flour' || step.stepId === 'return-full-sack';
+    if (blueKerchief) return step.stepId === 'carry-both' || step.stepId === 'take-only-nastya';
+    return (emptyWatch || foulWell) && step.completes;
+  };
+  const hideFutureSteps = blueKerchief || emptyWatch || sack;
   const objectives = contract.steps.filter(
     (step) => step.doneByYou || (!isChoice(step) && (!hideFutureSteps || hasLead(step))),
   );
@@ -219,7 +249,12 @@ export function ContractConversation(props: ConversationProps) {
       ? contract.steps.filter((step) => isChoice(step) && !step.doneByYou && hasLead(step))
       : [];
   return (
-    <article key={contract.instanceId} className="contract-card">
+    <article
+      id={contractCardId(contract.instanceId)}
+      tabIndex={-1}
+      aria-label={title}
+      className="contract-card"
+    >
       <header>
         <h4>{title ?? contract.instanceId}</h4>
         <span className="contract-reward">
@@ -254,7 +289,7 @@ export function ContractConversation(props: ConversationProps) {
       {contract.terminalFindingTextKey && (
         <p className="contract-result">{lookup(contract.terminalFindingTextKey)}</p>
       )}
-      {returning ? null : courierContract && atIssuer && contract.canAccept ? (
+      {returning || searchOver ? null : courierContract && atIssuer && contract.canAccept ? (
         <>
           <p className="contract-brief">{brief}</p>
           <p>{terms}</p>
@@ -266,7 +301,10 @@ export function ContractConversation(props: ConversationProps) {
               Кондрат не поручит вашей компании это дело.
             </p>
           )}
-          <details className="contract-conversation" open={contract.yourRole !== 'NONE'}>
+          <details
+            className="contract-conversation"
+            open={selectedOffer || contract.yourRole !== 'NONE'}
+          >
             <summary>Что произошло?</summary>
             {scene ? (
               scene.split('\n').map((line) => (
@@ -285,7 +323,7 @@ export function ContractConversation(props: ConversationProps) {
               </p>
             )}
           </details>
-          <details className="contract-conversation">
+          <details className="contract-conversation" open={selectedOffer}>
             <summary>Что нужно для оплаты?</summary>
             {blueKerchief ? (
               <p>
@@ -309,8 +347,8 @@ export function ContractConversation(props: ConversationProps) {
                 </p>
                 {!courierContract && (
                   <p>
-                    Награда — {formatCrowns(contract.rewardQ)} кр. тому, кто сдаст результат.
-                    Автоматической доли помощнику нет.
+                    Кто выполнит поручение, тот и получит все {formatCrowns(contract.rewardQ)} кр.
+                    Помощнику отдельной платы нет.
                   </p>
                 )}
               </>
@@ -345,7 +383,9 @@ export function ContractConversation(props: ConversationProps) {
           {choices.length > 0 && (
             <section className="contract-choices" aria-label="Выбор">
               <h5>Как поступить?</h5>
-              {blueKerchief ? (
+              {flourChoice ? (
+                <p>Если поделитесь, в амбаре недосчитаются двух шапок муки.</p>
+              ) : blueKerchief ? (
                 <>
                   <p>
                     С носилками дорога займёт больше времени. На Настю и Луку уйдёт два рациона за
@@ -433,7 +473,7 @@ function CargoReturnGuide(props: ConversationProps) {
           type="button"
           className="quiet-action"
           disabled={!props.canVisit}
-          onClick={() => props.onVisitIssuer(siteId, building)}
+          onClick={() => props.onVisitIssuer(siteId, building, contract.instanceId)}
         >
           Вернуться · {issuerVenue(contract.instanceId)} →
         </button>
@@ -488,12 +528,12 @@ function ContractStep(
         {heading}
         <button
           type="button"
-          className="gear-action"
+          className="gear-action contract-travel"
           aria-label={`Выступить к цели «${siteName(step.location.siteId)}»`}
           disabled={props.busy}
           onClick={() => objectiveTravel.start(step.location.siteId)}
         >
-          Выступить →
+          Выступить · {siteName(step.location.siteId)} →
         </button>
       </li>
     );
@@ -547,7 +587,7 @@ function ContractStep(
           type="button"
           className="quiet-action"
           disabled={!props.canVisit}
-          onClick={() => props.onVisitIssuer(step.location.siteId, building)}
+          onClick={() => props.onVisitIssuer(step.location.siteId, building, contract.instanceId)}
         >
           Встретиться · {meetingVenue(building)} →
         </button>
@@ -557,7 +597,11 @@ function ContractStep(
     return (
       <li>
         {heading}
-        <button type="button" className="quiet-action" onClick={props.onJournal}>
+        <button
+          type="button"
+          className="quiet-action"
+          onClick={() => props.onJournal(contract.instanceId)}
+        >
           Выйти на площадь и продолжить →
         </button>
       </li>
@@ -591,7 +635,9 @@ function ContractLead(props: ConversationProps) {
           type="button"
           className="quiet-action"
           disabled={!props.canVisit}
-          onClick={() => props.onVisitIssuer(contract.issuerLocation.siteId, building)}
+          onClick={() =>
+            props.onVisitIssuer(contract.issuerLocation.siteId, building, contract.instanceId)
+          }
         >
           Поговорить →
         </button>

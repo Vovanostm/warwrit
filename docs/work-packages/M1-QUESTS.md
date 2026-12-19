@@ -12,6 +12,94 @@ Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контен
 twenty cases to player decisions, evidence, later visits and acceptance checks.
 The sample watch dialogue is a draft. Existing approved terms still apply.
 
+## Follow a specific lead
+
+On local `ca8942ea`, Соловьи chose «Девочка в синем платке» at Северный
+Двор. The elder's house showed the mill job and its acceptance button.
+The requested conversation was below the fold. A shared venue can also
+contain a shop or several hunts.
+
+- Carry the visible contract instance through a deliberate visit. Focus
+  and reveal its card once, with the speaker and payment conditions open
+  for a new offer. Keep the same thread for an indoor step, an outdoor
+  continuation and a return with evidence. Accepting, helping, reporting
+  and leaving remain separate commands.
+- GameShell owns navigation. ContractBoard and FirstHunt identify only
+  rendered cards. Keep current site checks, filters, order, refusal and
+  retry handling. Fall back to the board when the target disappears.
+  Opening the building directly still shows the general services. Polls
+  must leave keyboard focus and the reader's disclosures alone.
+- This is temporary web navigation. Reload or reconnect uses the current
+  server board. No changes to saves, access, money, deadlines or knowledge.
+  Check two leads at one venue, a hunt, a missing card, a manual collapse
+  across refresh, keyboard navigation and landscape. Verify the next job
+  from the recovering company's save.
+
+The first Chrome retry showed the painted map below the house. Hide
+its wrapper during a visit as for the other maps. Check the map again
+on exit. «Мешок у дороги» also used the general investigation instruction
+to report information. Give Ерёма his [own conversation](../wiki/economy-quests/m1-quest-texts.md)
+and state the actual hand-in, house, route and one campaign day from
+acceptance. Keep the boys and their testimony private until discovered.
+Name a full sack and the remaining flour separately on the two paid
+routes. Preserve withdrawal and late return without pay. For «Чьи волки»,
+omit the empty findings heading until there is something to tell.
+
+On arrival in Каменный Брод, the sack action sat below four unrelated
+leads (card top at 1647 px on a 900 px screen). Its travel button named
+the destination only to a screen reader. Show the town directly on
+ordinary travel buttons. On the square, keep current work and undelivered
+cargo ahead of new leads and archives, retaining the server's order
+within each group. Leave venue order untouched. No new travel intent
+or automatic action on arrival. Check a fresh read at the ford and a
+return with cargo after reload.
+
+At the willows the journal numbered sharing flour and returning a full
+sack as consecutive tasks. Show the fork only while both alternatives
+are live. Sharing commits a step. Setting out for home only moves the
+company. Handing the sack over remains a separate decision. Compare the
+two actions and the saved entry after sharing. At the market, the
+building's supply button must still reach the shop after a direct visit.
+Once the sack is held, retire the search instruction. After settlement,
+keep the outcome, without another search or fresh payment terms.
+
+The server paid 25 crowns and the browser lost the response. On reload
+the treasury and village knew the result, but the only retry was at
+1273 px below two other leads. Pin the card with a receipt or unresolved
+reply ahead of other work in the journal. Keep the saved request and
+its identity intact. Verify the same body, one payment and no further
+prompt after reconnect.
+
+### Local return with the flour · 20 December 2026
+
+- **Navigation.** Chrome 1440 × 900 on the web changes over `ca8942ea`.
+  [Before](../engineering/evidence/quest-return-20261220/blue-before.jpg)
+  and [after](../engineering/evidence/quest-return-20261220/rescue-after.jpg)
+  choosing Пелагея. Keyboard focus and a closed disclosure survived
+  a poll. [Hunt at 844 × 390](../engineering/evidence/quest-return-20261220/wolf-small.jpg)
+  opened at the title with proof terms expanded. Reading the rest takes
+  a scroll. In the bazaar, «Четыре мешка ржи» opened beyond the shops.
+  «Купить припасы» still returned to the quote.
+- **Play.** In an isolated PostgreSQL copy, Соловьи accepted «Мешок у
+  дороги» with 699.18 crowns. Used the QA clock for 100 ticks per leg.
+  At the ford the card moved from 1647 to 609 px down the screen.
+  Followed the trail, found the boys, [shared flour](../engineering/evidence/quest-return-20261220/sack-fork.jpg)
+  and reloaded. Only the short return remained. Opening the elder's house
+  focused Ерёма. The server paid 25 and the browser dropped the response
+  after HTTP 200. Reload kept the paid state and moved retry from 1273
+  to 773 px after the fix. The replay body matched byte for byte.
+- **After API restart.** [Соловьи](../engineering/evidence/quest-return-20261220/sack-restart.jpg)
+  kept 724.18, the completed job, the public shortage and the boy's
+  testimony. No cargo or further retry. A [second company](../engineering/evidence/quest-return-20261220/sack-other-company.jpg)
+  saw the shortage and other offers. No testimony, payment or private
+  journal entry.
+- **Checks.** 82 focused web tests passed including mounted job, hunt
+  and proof visits, missing card, retry, timing of disclosures and cargo.
+  Scoped lint, formatting, types and web build passed. Existing 8 MB
+  entry chunk warning. Full sack, expiry and shared help in Chrome
+  NOT_RUN here. Natural timing and unaided comprehension NOT_MEASURED.
+  Next follow the mill prerequisite into Кондрат's story.
+
 ## The bridge road and the watch — 2026-12-19
 
 The solo run on `16f2e781` met 11 fog refusals in 22 attempts on the way to
