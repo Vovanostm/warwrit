@@ -479,21 +479,29 @@ describe('authenticated company read (PostgreSQL)', () => {
             name: string;
             sex: string;
             templateId: string;
+            appearance?: string;
           }[];
         };
         companyId = opening.companyId;
         candidateSetId = opening.candidateSetId;
         expect(opening.candidates.length).toBe(3);
         expect(
-          (
-            await createdApp.inject({
-              method: 'POST',
-              url: '/company/opening-options',
-              headers,
-              payload: {},
-            })
-          ).json().opening.candidateSetId,
-        ).toBe(candidateSetId);
+          opening.candidates.map(({ templateId, appearance }) => [templateId, appearance]),
+        ).toEqual([
+          ['front', 'W01S'],
+          ['reach', 'W04F'],
+          ['support', 'W15'],
+        ]);
+        const repeatedOpening = (
+          await createdApp.inject({
+            method: 'POST',
+            url: '/company/opening-options',
+            headers,
+            payload: {},
+          })
+        ).json().opening;
+        expect(repeatedOpening.candidateSetId).toBe(candidateSetId);
+        expect(repeatedOpening.candidates).toEqual(opening.candidates);
 
         const evidenceRow = await database
           .selectFrom('company_opening_options')
@@ -743,6 +751,7 @@ describe('authenticated company read (PostgreSQL)', () => {
             name: string;
             knownStatus: string;
             perkIds: readonly string[];
+            appearance?: string;
           }[];
         };
         expect(ownerCompany).toMatchObject({ companyId, runStatus: 'ACTIVE' });
@@ -755,6 +764,11 @@ describe('authenticated company read (PostgreSQL)', () => {
         expect(ownerCompany.characters.map((character) => character.name)).toEqual(
           expect.arrayContaining(['Alda', opening.candidates[0]!.name]),
         );
+        expect(
+          ownerCompany.characters.find(
+            (character) => character.characterId === opening.candidates[0]!.characterId,
+          )?.appearance,
+        ).toBe(opening.candidates[0]!.appearance);
         expect(
           ownerCompany.characters.every((character) => character.knownStatus === 'AVAILABLE'),
         ).toBe(true);

@@ -1,8 +1,8 @@
 .opening-form {
   position: relative;
   display: grid;
-  gap: 0.9rem;
-  margin-top: 1.25rem;
+  gap: 1.15rem;
+  margin-top: 1.65rem;
 }
 .opening-candidates {
   padding: 0;
@@ -12,23 +12,14 @@
 .opening-candidates legend {
   margin-bottom: 0.5rem;
   color: #e7dece;
+  font:
+    1.24rem Georgia,
+    serif;
 }
 .candidate-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
-}
-.candidate-choice {
-  display: flex;
-  gap: 0.35rem;
-  align-items: flex-start;
-  padding: 0.6rem;
-  border: 1px solid #665541;
-  background: #27231f;
-  cursor: pointer;
-}
-.candidate-choice input {
-  accent-color: #c6a16b;
 }
 .candidate-choice:has(:checked) {
   border-color: #cbab72;
@@ -60,9 +51,107 @@
 }
 .opening-origin {
   margin: 0;
-  color: #aaa69d;
+  grid-column: 2 / -1;
+  color: #c8b697;
 }
 .opening-form > .button-action {
   justify-self: start;
   margin-top: 0;
+}
+.journey-card:has(.opening-form) {
+  width: min(57rem, 100%);
+  padding: clamp(2rem, 4vw, 3.2rem);
+  background:
+    linear-gradient(#201a15a8, #130f0cea),
+    url('../../../assets/art/combat/ui-kit-2026-11-27/wood-dark.webp') center/cover;
+  border-color: #9c8058;
+}
+.journey-card:has(.opening-form) .eyebrow {
+  margin-bottom: 0.6rem;
+  color: #dfb879;
+}
+.opening-captain {
+  display: grid;
+  grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 1rem;
+}
+.opening-form .battle-portrait {
+  position: relative;
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+  overflow: hidden;
+  border: 1px solid #977545;
+  background: #43382b;
+}
+.opening-form .battle-portrait-art {
+  position: absolute;
+  inset: 0;
+}
+.opening-form .battle-portrait svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.opening-captain .battle-portrait {
+  grid-row: span 2;
+  width: 6rem;
+  height: 6rem;
+}
+
+.candidate-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: center;
+  background: #1b1712c9;
+  border: 1px solid #665541;
+  cursor: pointer;
+  gap: 0.45rem;
+  padding: 0.75rem;
+}
+.candidate-choice input {
+  accent-color: #c6a16b;
+  grid-column: 3;
+  grid-row: 1;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.candidate-choice strong {
+  font:
+    bold 1.2rem Georgia,
+    serif;
+  color: #f0d7ae;
+}
+.candidate-choice:focus-within,
+.opening-field input:focus-visible {
+  outline: 2px solid #e8bb73;
+  outline-offset: 2px;
+}
+.candidate-choice:hover:not(:has(:disabled)) {
+  border-color: #d3b889;
+}
+.candidate-details {
+  grid-column: 1 / -1;
+}
+.candidate-details small {
+  line-height: 1.35;
+}
+.candidate-details small:first-child {
+  font-size: 0.95rem;
+  color: #efe5d7;
+}
+.opening-form .state-note,
+.opening-kit {
+  margin: 0;
+  color: #ddc398;
+  line-height: 1.45;
+}
+.opening-kit {
+  color: #cec6bb;
+  font-size: 0.88rem;
+}
+.opening-form > .button-action:disabled {
+  opacity: 0.6;
+  cursor: default;
 }

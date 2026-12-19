@@ -1,6 +1,7 @@
 import type { CompanySummaryDto } from '@warwrit/protocol';
 import { groupedSkills, skillTips } from './skills.js';
 import { bladeSpecialization, skillLabel } from './format.js';
+import { techniqueId } from './techniques.js';
 
 type Fighter = CompanySummaryDto['characters'][number];
 
@@ -21,17 +22,26 @@ export function FighterSkills({
   const blades = fighter.skills.find(({ skillId }) => skillId === 'blades');
   const chosen = fighter.perkIds.map(bladeSpecialization).find(Boolean);
   const available = active && !fallen && fighter.knownStatus === 'AVAILABLE';
-  const offered =
-    active &&
-    !fallen &&
-    fighter.perkChoices?.some(({ skillId }) => !!onDevelop || skillId === 'blades');
-  const heading = offered ? 'Навыки · выберите специализацию' : 'Навыки';
+  const choices = active && !fallen ? (fighter.perkChoices ?? []) : [];
+  const offered = onDevelop ? choices.length > 0 : choices.some((p) => p.skillId === 'blades');
+  const technique = onDevelop && choices.some((p) => techniqueId(p.effect.attribute));
+  const heading = technique
+    ? 'Навыки · можно выбрать один приём навсегда'
+    : offered
+      ? onDevelop
+        ? 'Навыки · доступен выбор'
+        : 'Навыки · выберите специализацию'
+      : 'Навыки';
   return (
     <details className="person-skills">
       <summary aria-label={`${heading} · ${fighter.name}`}>{heading}</summary>
       {onDevelop && !fallen && (
         <button type="button" className="gear-action" onClick={onDevelop}>
-          {offered ? 'Сравнить специализации' : 'Открыть дерево развития'}
+          {technique
+            ? 'Открыть выбор приёма'
+            : offered
+              ? 'Открыть выбор'
+              : 'Открыть дерево развития'}
         </button>
       )}
       <p>Последние известные уровни</p>

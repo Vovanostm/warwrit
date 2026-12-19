@@ -32,3 +32,53 @@
   opacity: 0.6;
   cursor: wait;
 }
+
+.journey-card:has(> a.primary-action) {
+  width: min(64rem, 100%);
+  padding: clamp(2rem, 4vw, 3.75rem) 5% clamp(2rem, 4vw, 3.75rem) min(46%, 29.5rem);
+  border-color: #947552;
+  background: #181611;
+}
+.journey-card:has(> a.primary-action)::before {
+  content: '';
+  position: absolute;
+  inset: 5px 56% 5px 5px;
+  background:
+    linear-gradient(90deg, transparent 54%, #181611 100%),
+    url('../../../assets/art/styles/references/graphic-novel/character.png') 37% center / cover
+      no-repeat;
+}
+.journey-card:has(> a.primary-action) .summary {
+  color: #d3c9b9;
+  margin-top: 1.15rem;
+  line-height: 1.55;
+}
+.login-notice {
+  padding: 0.6rem 0.9rem;
+  border-left: 2px solid #d6ad70;
+  background: #48291e;
+  color: #f5e1c4;
+}
+
+@media (max-height: 480px) {
+  .journey-shell:has(.journey-card > a.primary-action) {
+    padding-top: 0.8rem;
+    gap: 1.15rem;
+  }
+  .journey-card:has(> a.primary-action) {
+    padding-block: 1.6rem;
+    min-height: 0;
+  }
+  .journey-card:has(> a.primary-action) :is(.eyebrow, .summary, .login-notice) {
+    margin: 0 0 0.6rem;
+    line-height: 1.35;
+  }
+  .journey-card:has(> a.primary-action) h1 {
+    font-size: 2rem;
+    margin-bottom: 0.65rem;
+  }
+  .journey-card > a.primary-action {
+    margin-top: 0;
+    min-height: 2.5rem;
+  }
+}

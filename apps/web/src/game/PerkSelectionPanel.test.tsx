@@ -147,6 +147,97 @@ describe('first perk selection', () => {
     expect(sessionStorage.getItem('warwrit:perk-selection:v1:owner:company-a')).toBeNull();
   });
 
+  it('suggests a usable first order per fighter until the player inspects one for comparison', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const previousShow = HTMLDialogElement.prototype.showModal;
+    const previousClose = HTMLDialogElement.prototype.close;
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    HTMLDialogElement.prototype.close = vi.fn();
+    try {
+      const orders = ['shield-brace', 'reach-thrust'].map((attribute) => ({
+        skillId: 'defense',
+        milestone: 3 as const,
+        effect: { attribute, value: 1 },
+        perkId: 'v3-technique-' + attribute,
+      }));
+      const common = { ...summary.characters[0]!, perkChoices: orders };
+      const company = {
+        ...summary,
+        founderId: 'founder',
+        perkCatalogue: orders,
+        characters: [
+          { ...common, sex: 'female', appearance: 'W04F' as const },
+          { ...common, characterId: 'founder', name: 'Борис', sex: 'male' },
+        ],
+      };
+      const items = ['spear', 'sword', 'shield'].map((definitionId, index) => {
+        const owner = index === 0 ? 'mora' : 'founder';
+        return {
+          definitionId,
+          itemId: definitionId,
+          quantity: 1,
+          currentCondition: 10,
+          maximumCondition: 10,
+          equippedBy: owner,
+          carrierCharacterId: owner,
+          slot: index === 2 ? ('OFF_HAND' as const) : ('MAIN_HAND' as const),
+        };
+      });
+      const holdings = {
+        items,
+        people: [],
+        wallets: [],
+        cashQ: '0',
+        wagesDueQ: '0',
+        wagesOwedQ: '0',
+        fieldCamp: false,
+      };
+      container = document.createElement('div');
+      document.body.append(container);
+      root = createRoot(container);
+      const render = (id: string) =>
+        act(async () =>
+          root!.render(
+            <PerkSelectionPanel
+              company={company}
+              accountId="owner"
+              developing={id}
+              onDevelop={vi.fn()}
+              holdings={holdings}
+              onRefresh={vi.fn()}
+            />,
+          ),
+        );
+      const choice = () => container!.querySelector('.perk-confirm')?.textContent;
+      await render('mora');
+      expect(choice()).toContain('Дальний укол');
+      expect(container.querySelector('.development-art image')?.getAttribute('href')).toContain(
+        'female-spear-v1.png',
+      );
+      expect(
+        Array.from(container.querySelectorAll('nav .battle-portrait'), (node) =>
+          node.getAttribute('data-art'),
+        ),
+      ).toEqual(['W04F', 'W01']);
+      await render('founder');
+      expect(choice()).toContain('Упор щитом');
+      expect(container.querySelector('.development-art image')?.getAttribute('href')).toContain(
+        'ink-fighters-2026-10-27/sword.png',
+      );
+      await act(async () =>
+        container!.querySelector<HTMLButtonElement>('[aria-label^="Упор щитом ·"]')!.click(),
+      );
+      await render('mora');
+      expect(choice()).toContain('Упор щитом');
+      expect(container.textContent).toContain('Сейчас оружие не подходит');
+    } finally {
+      await act(async () => root?.unmount());
+      root = undefined;
+      HTMLDialogElement.prototype.showModal = previousShow;
+      HTMLDialogElement.prototype.close = previousClose;
+    }
+  });
+
   it('inspects future perks without spending and retries an early choice with its original milestone', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal(

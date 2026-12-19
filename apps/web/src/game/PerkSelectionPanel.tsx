@@ -186,7 +186,9 @@ export function PerkSelectionPanel(props: {
       if (result.kind === 'ACCEPTED') setAcceptedRevision(attempt.command.expectedPublicRevision);
       setMessage(
         result.kind === 'ACCEPTED'
-          ? 'Специализация выбрана.'
+          ? attempt.command.payload.milestone === 3
+            ? 'Приём изучен.'
+            : 'Специализация выбрана.'
           : result.kind === 'SCOPE'
             ? 'Компания изменилась. Обновите сведения и выберите снова.'
             : rejectionText(result.code),

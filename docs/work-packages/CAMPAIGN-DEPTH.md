@@ -47,6 +47,30 @@ below means the specified journey was demonstrated on an identified build.
   until their replacements are specified. The 60 [quest concepts](../wiki/economy-quests/catalogue.md)
   are a design source, separate from the 29 jobs.
 
+## Work backward from a returning captain
+
+Use the [vision](../wiki/vision.md) to choose outcomes and the
+[30 acceptance traces](../engineering/BETA-TRACES.md) to test them.
+A later row supplies something the earlier row needs. Read from the top
+when deciding what matters. Play from the bottom when looking for the
+first broken step.
+
+| The player can… | What must have happened earlier | Direct check and remaining question | Traces |
+| --- | --- | --- | --- |
+| Return tomorrow to protect someone and take a different job | A remembered fighter, a changed place and a solvent company survive restart | [Two payments](#paid-company-run) establish continuity. Ask a returning player whom they would risk and why. Voluntary return remains unmeasured. | 29–30 |
+| Recognize a veteran and decide whether to pay for recovery | A fight leaves an attributable wound, practice, worn kit or loss. The purse and healer are reachable. | [Hunt settlement](M1-CAMPAIGN-BATTLE.md#lasting-health-and-stamina-after-a-hunt) explains actual loss. Follow a treatment requiring a provider and a costly roster decision next. | 20–22, 28–29 |
+| Choose a tactic and explain the result | The same portrait, equipment and learned order follow a fighter onto readable ground. Movement forecasts agree with the log. | [First order](COMBAT-SKILLS.md#from-first-hire-to-first-order) links shield practice to a real withdrawal. Compare two strategies on the same terrain before adjusting balance. | 5–6, 22–28 |
+| Return to a place that changed because of another company | A named witness, local shortage and persistent consequence make the next offer different. Separate public outcomes from private testimony. | Follow [the mill story](M1-STORY-MISSIONS.md) before rescue, after delivery and as a late observer. Check what work is still possible. | 7–10, 18–20 |
+| Choose a route or abandon it with a reason | An issuer names the place, stakes and evidence. Travel exposes daylight and sightings within the company's knowledge. | [Road crossing](M1-FREE-MOVEMENT.md#local-crossing-results) established observation. Compare avoidance and intervention. Moving trade is outside M1. | 7–8, 11–19 |
+| Know who is coming and what the first trip costs | A named captain hires one or two companions, sees their kit and provisions, then equips them. | Compare the opening quote and [saved roster](COMBAT-SKILLS.md#from-first-hire-to-first-order). Verify a two-person company can find its first viable job without help. | 3–6, 21 |
+| Start or recover the right company | The identity provider grants access and Warwrit restores the matching owner. | [Retry](../engineering/ID01-IDENTITY.md#return-from-an-unfinished-sign-in) covers local interruption. Real invitation delivery and account recovery remain open. | 1–2 |
+
+**Next playtest.** Start with two people. Have the captain decide whether
+to spend the extra 50 crowns, take the first job and explain one order
+without the guide. Follow the first real wound through care, payroll and
+the next offer. Record which detail about a person or place they remember
+on re-entry. Keep prompted runs separate from unaided ones.
+
 ## Delivery order
 
 | Milestone                | Work that must meet in one playable result                                                                    | Decision after playing                                                                                |

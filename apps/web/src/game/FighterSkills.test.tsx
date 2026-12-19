@@ -66,6 +66,45 @@ it('links to an offered choice and local teaching only for the appropriate state
   expect(chosen).toContain('только с клинком в руках');
 });
 
+it('announces permanent technique offers in the modern roster, even alongside a passive fork', () => {
+  const withTree = (member: Fighter) =>
+    renderToStaticMarkup(
+      <FighterSkills
+        fighter={member}
+        fallen={false}
+        active
+        onVisitWatch={undefined}
+        onDevelop={() => undefined}
+      />,
+    );
+  const technique = {
+    skillId: 'defense',
+    milestone: 3,
+    perkId: 'v3-technique-shield-brace',
+    effect: { attribute: 'shield-brace', value: 1 },
+  } as const;
+  const techniqueOnly = withTree({ ...fighter, perkChoices: [technique] });
+  expect(techniqueOnly).toContain('Навыки · можно выбрать один приём навсегда');
+  expect(techniqueOnly).toContain('Открыть выбор приёма');
+  expect(techniqueOnly).not.toContain('Сравнить специализации');
+
+  const mixed = withTree({
+    ...fighter,
+    perkChoices: [
+      technique,
+      {
+        skillId: 'blades',
+        milestone: 25,
+        perkId: 'blades-25-a',
+        effect: { attribute: 'accuracy', value: 3 },
+      },
+    ],
+  });
+  expect(mixed).toContain('Навыки · можно выбрать один приём навсегда');
+  expect(mixed).toContain('Открыть выбор приёма');
+  expect(mixed).not.toContain('Сравнить специализации');
+});
+
 it('reports the milestone in levels without exposing any choice from an older observation', () => {
   const { lastBattlePractice: _report, ...previous } = fighter;
   const html = render({ ...previous, skills: [{ skillId: 'blades', level: 18 }] });

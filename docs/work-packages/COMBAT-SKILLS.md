@@ -275,8 +275,8 @@ the tactical engine but no campaign fighter learns one. The reference
 can be done on a turn. Perceived variety and balance remain hypotheses.
 
 - Open development for a living member. At Defense 3 offer one permanent
-  choice among five rank-one techniques. Both frontline and reach recruits
-  meet this threshold. Command is irrelevant. Show the cost, weapon, range,
+  choice among five rank-one techniques. The captain and frontline recruit
+  meet this threshold. Check the spearfighter's actual level. Show the cost, weapon, range,
   result and permanence before learning. No payment, equipment change, time
   cost or automatic grant. Keep all existing pairs. Test below threshold,
   duplicate choice, changed gear and learning on a non-leader.
@@ -329,3 +329,97 @@ can be done on a turn. Perceived variety and balance remain hypotheses.
       a stationary archer on open ground and behind cover, then test
       whether a second technique creates a useful combination without
       making the first choice automatic.
+
+### From first hire to first order
+
+On a fresh local campaign all three starting members had names but no
+portraits or figures in development. The battle queue can already identify
+them. The earlier six-person fixture used named hires with explicit skins.
+Switching from Mora to Rell before touching any icon also left him looking
+at a spear order that he could not use with his shield.
+
+- [x] At creation show each offered companion's battle portrait and the
+      captain's founder portrait with the existing names, terms and kit.
+      Compare one and two companions. Check a full selection, deselection,
+      required fields, keyboard, small landscape and submit. Keep the
+      server's opening options, retry and save path. Do not invent personal
+      histories or change issued names, items, hiring fees or origin.
+- [x] Share the existing battle identity rule across CompanyOpening,
+      CompanyPanel, DevelopmentSheet and the encounter. An explicit known
+      appearance wins. Otherwise use the known sex, original founder and
+      stable ID with the existing ordered pools. Preserve the founder after
+      succession. Without enough information retain text. Keep owner-only
+      knowledge, the friendly crop, equipment-specific figure and one
+      selection target per fighter. Check reload and compare with combat.
+- [x] On first open and before deliberate inspection, suggest an offered
+      technique usable with this fighter's kit. After an explicit inspection
+      keep the same node across fighters for comparison. Explain permanent
+      technique availability in the roster when the server offers one.
+      Preserve passive forks, legacy blade choices, unknown equipment,
+      refusal and exact retry. Switching or inspecting spends nothing.
+      Confirm one technique and attempt its order in a real hunt.
+
+The server owns observed choices and combat
+orders. Re-read its summary after reconnect. Test unmarked starting fighters,
+named recruits and missing observations in components, then check the
+ordinary creation, equipment, development and hunt path in Chrome.
+
+At entry explain the first and returning visits before leaving for sign-in.
+Only the configured identity provider handles access. Avoid promising
+self-registration or an endless session. Use the same portraits on the
+departure review. A new offer after expiry may have different IDs. If a
+selected face or kit changed, display the renewed choices before submitting,
+retain the names and let the captain confirm again. Replays of pending
+creation must keep their exact original body.
+
+**Correction after live creation review.** On the second account Rell
+and Kest both had the W05 archer face. Distinct random IDs can select
+the same portrait. Neither had a bow. Extend the web-only plan for new
+companies. The server issues candidate IDs scoped to the random company
+ID and a versioned template key, using the existing recruit ID algorithm.
+Derive a cosmetic appearance from those IDs for the opening and observed
+members only. Use W01S for the shield bearer, W04F for the spearfighter
+and W15 for the medic with a raider weapon. Each has all six loadouts.
+The founder stays W01. IDs never grant membership or authorize an order.
+Keep the issued evidence, expiry and retry checks. The protocol adds
+an optional appearance. No new query, stored field, RNG or combat rule.
+Old IDs retain their battle faces, even where an old pair shares a face.
+Check identity across companies, old and pending offers, owner readback,
+two simultaneous candidates, inventory changes and server restart.
+
+On desktop the captain's original canvas left him half as tall as Kest.
+Frame the figure with the measured visible bounds, preserving aspect ratio,
+boots and weapon tips. Prefer the actual ink drawing for a native kit that
+has no separate ready frame. Compare the three starting roles and founder.
+
+**Local result, 2026-12-19, over f7a3cad6.** Chrome 159 with a fresh
+Dex account in an isolated database. At 1440 × 900 the keyboard selection
+changed from one companion (850 crowns, 15 days) to two (800, 10 days).
+The third checkbox was disabled until one was cleared. Checked opening
+at 740 × 360 and development at 844 × 390. No horizontal opening overflow.
+[Борис hired Rell and Kest](../engineering/evidence/first-company-20261219/duo.jpg).
+The company had 800 crowns, 27 whole rations and three opened ones.
+The first test run found that three native kits had no separate ready
+frame. The shared resolver now uses their ink drawings.
+
+[Learned order](../engineering/evidence/first-company-20261219/new-chosen.jpg)
+and [Rell's first turn](../engineering/evidence/first-company-20261219/sally-5-before.jpg)
+show the same face and shield. At «Волки у овчарни» the queue and field
+used W01, W01S and W15. After seven orders all three withdrew. One wolf
+hit Борис for 4 health and 18 armor. Kest and Борис spent 8 stamina each.
+Rell spent 12 on «Упор щитом» and 8 moving, returned with 80 stamina
+and gained defense practice. No payout. This run used the new IDs.
+The earlier Каменные лисы run exposed the original blank figures.
+
+149 focused tests in nine suites, seven PostgreSQL cases (creation,
+recruitment, sign-in), web and server types, scoped lint and web build
+passed. The main bundle still triggers a size warning. Local logs and
+captures in `output/vitals/`. Full suite NOT_RUN. Unaided understanding
+and balance NOT_MEASURED. Old saves can share a face.
+
+**Rest after withdrawal.** Assigned Борис to rest at 96 health, restarted
+the API and web server, reopened «Отряд» after the return report and
+observed 98 health with the assignment still active. At 100 health and
+100 stamina «Вернуть в строй» returned him to duty. Kest and Rell stayed
+at 92 and 80 stamina. No bandage or physician was needed. Captures
+`rest-start`, `rest-restart`, `rest-finished` and `rest-return`.

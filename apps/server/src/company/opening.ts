@@ -20,6 +20,7 @@ import type {
   LifecycleCharacter,
   OpeningEvidence,
 } from '@warwrit/game-core';
+import { rosterId } from './roster-id.js';
 import { MAIN_WORLD_ID } from '@warwrit/protocol';
 
 const startTick = campaignTick('0');
@@ -31,6 +32,22 @@ const openingCandidates = [
   { templateId: 'reach', name: 'Mora', sex: 'female' },
   { templateId: 'support', name: 'Kest', sex: 'male' },
 ] as const;
+
+const portraits = { front: 'W01S', reach: 'W04F', support: 'W15' } as const;
+
+function companionId(companyId: string, templateId: string) {
+  return rosterId('opening-companion-1', companyId, templateId);
+}
+
+// Old offers used independent UUIDs. Keep their IDs and the original battle portraits.
+export function openingAppearances(companyId: string) {
+  return new Map(
+    openingCandidates.map(({ templateId }) => [
+      companionId(companyId, templateId),
+      portraits[templateId],
+    ]),
+  );
+}
 
 export interface IssuedOpeningOption {
   readonly evidence: OpeningEvidence;
@@ -63,7 +80,7 @@ export function issueOpeningOption(
     seed: randomInt(1, 2_147_483_647),
     candidates: openingCandidates.map((candidate) => ({
       ...candidate,
-      characterId: randomUUID(),
+      characterId: companionId(companyId, candidate.templateId),
     })),
     relatives: [],
     contactId,
@@ -73,6 +90,7 @@ export function issueOpeningOption(
 }
 
 export function openingOptionView(evidence: OpeningEvidence) {
+  const appearances = openingAppearances(evidence.companyId);
   const speciesId = COMPANY_CATALOGUE.species.find((entry) => entry.enabled)?.id;
   if (speciesId === undefined) throw new Error('Opening species catalogue is unavailable');
   return {
@@ -107,6 +125,9 @@ export function openingOptionView(evidence: OpeningEvidence) {
       },
       candidates: evidence.candidates.map((candidate) => ({
         characterId: candidate.characterId,
+        ...(appearances.has(candidate.characterId) && {
+          appearance: appearances.get(candidate.characterId)!,
+        }),
         name: candidate.name,
         sex: candidate.sex,
         templateId: candidate.templateId,

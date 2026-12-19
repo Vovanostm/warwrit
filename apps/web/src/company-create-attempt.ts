@@ -45,7 +45,9 @@ export function refreshedCompanyCreatePayload(
         selected !== undefined &&
         candidate.templateId === selected.templateId &&
         candidate.name === selected.name &&
-        candidate.sex === selected.sex,
+        candidate.sex === selected.sex &&
+        candidate.appearance === selected.appearance &&
+        JSON.stringify(candidate.gearIds) === JSON.stringify(selected.gearIds),
     );
     if (matches.length !== 1) {
       throw new Error('Список спутников изменился. Обновите страницу и выберите спутников снова.');

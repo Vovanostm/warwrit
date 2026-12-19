@@ -267,7 +267,32 @@ describe.skipIf(testDatabaseUrl === undefined)('OIDC over PostgreSQL integration
 
     const unavailableProvider = await app!.inject({ method: 'GET', url: '/auth/login' });
     expect(unavailableProvider.statusCode).toBe(503);
+    const navigation = { accept: 'text/html', 'sec-fetch-mode': 'navigate' };
+    const unavailable = await app!.inject({
+      method: 'GET',
+      url: '/auth/login',
+      headers: navigation,
+    });
+    expect(unavailable.statusCode).toBe(302);
+    expect(unavailable.headers.location).toBe(`${publicOrigin}/?login=unavailable`);
+    expect(hasSessionCookie(unavailable)).toBe(false);
     issuerReady = true;
+    const abandoned = await startLogin();
+    const denied = new URLSearchParams({
+      state: abandoned.authorizationUrl.searchParams.get('state')!,
+      error: 'access_denied',
+      error_description: 'private-provider-message',
+    });
+    const canceled = await app!.inject({
+      method: 'GET',
+      url: '/auth/callback?' + denied.toString(),
+      headers: { ...navigation, cookie: abandoned.flowCookie },
+    });
+    expect(canceled.statusCode).toBe(302);
+    expect(canceled.headers.location).toBe(`${publicOrigin}/?login=retry`);
+    expect(canceled.headers['referrer-policy']).toBe('no-referrer');
+    expect(hasSessionCookie(canceled)).toBe(false);
+    expect((await completeLogin(abandoned)).statusCode).toBe(400);
 
     const first = await startLogin();
     const second = await startLogin();

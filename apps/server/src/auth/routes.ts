@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 
 import cookie from '@fastify/cookie';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sql, type Kysely } from 'kysely';
 import * as oidc from 'openid-client';
 
@@ -175,7 +175,23 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
 
   registerLocalCompanyLogin(app, options);
 
-  app.get('/auth/login', async (_request, reply) => {
+  function loginFailure(request: FastifyRequest, reply: FastifyReply, status: 400 | 503) {
+    if (
+      request.headers['sec-fetch-mode'] === 'navigate' &&
+      request.headers.accept?.includes('text/html')
+    ) {
+      const reason = status === 503 ? 'unavailable' : 'retry';
+      return reply
+        .header('cache-control', 'no-store')
+        .header('referrer-policy', 'no-referrer')
+        .redirect(`${config.publicOrigin}/?login=${reason}`);
+    }
+    return reply.code(status).send({
+      error: status === 503 ? 'identity provider unavailable' : 'identity callback rejected',
+    });
+  }
+
+  app.get('/auth/login', async (request, reply) => {
     const state = oidc.randomState();
     const nonce = oidc.randomNonce();
     const codeVerifier = oidc.randomPKCECodeVerifier();
@@ -206,7 +222,7 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
       reply.setCookie(flowCookie, browserBinding, flowCookieOptions(config));
       return reply.redirect(authorizationUrl.href);
     } catch {
-      return reply.code(503).send({ error: 'identity provider unavailable' });
+      return loginFailure(request, reply, 503);
     }
   });
 
@@ -221,7 +237,7 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
         secure: config.secureCookies,
         sameSite: 'lax',
       });
-      return reply.code(400).send({ error: 'identity callback rejected' });
+      return loginFailure(request, reply, 400);
     }
 
     const consumedFlow = await database.transaction().execute(async (transaction) => {
@@ -242,7 +258,7 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
         secure: config.secureCookies,
         sameSite: 'lax',
       });
-      return reply.code(400).send({ error: 'identity callback rejected' });
+      return loginFailure(request, reply, 400);
     }
 
     try {
@@ -262,7 +278,7 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
         typeof claims.sub !== 'string' ||
         claims.sub.length === 0
       ) {
-        return reply.code(400).send({ error: 'identity callback rejected' });
+        return loginFailure(request, reply, 400);
       }
 
       const newSessionToken = await createAccountSession(
@@ -285,7 +301,7 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
         secure: config.secureCookies,
         sameSite: 'lax',
       });
-      return reply.code(400).send({ error: 'identity callback rejected' });
+      return loginFailure(request, reply, 400);
     }
   });
 

@@ -22,8 +22,7 @@ import { SupplyShop } from './SupplyShop.js';
 import { EquipmentTrader } from './EquipmentTrader.js';
 import { CoursePanel } from './CoursePanel.js';
 import { CompanyPanel } from './CompanyPanel.js';
-import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
-import { portraitForFighter } from '../combat-lab/sprite-art.js';
+import { CompanyPortrait } from './CompanyPortrait.js';
 import { formatCrowns, formatTickDuration, itemLabel, siteKindLabel } from './format.js';
 import {
   estimatedLight,
@@ -1191,7 +1190,8 @@ function DepartureReview({
   return (
     <section className="departure-review" aria-label="Перед выходом">
       <h3 className="panel-subtitle">Перед выходом</h3>
-      {members.map(({ characterId, name, appearance }) => {
+      {members.map((member) => {
+        const { characterId, name } = member;
         const resting =
           holdings.people.find((person) => person.characterId === characterId)?.recovery
             ?.assignment === 'RECOVERY';
@@ -1204,7 +1204,7 @@ function DepartureReview({
             : undefined;
         return (
           <p key={characterId} className="departure-fighter">
-            {appearance && <PortraitArt art={portraitForFighter(appearance)} />}
+            <CompanyPortrait member={member} founder={characterId === company.founderId} />
             <span>
               <strong>{name}</strong>
               {resting && <span className="person-warning"> · на восстановлении</span>} ·{' '}

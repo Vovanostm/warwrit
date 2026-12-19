@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CompanyHoldingsDto, CompanyPerkDto, CompanySummaryDto } from '@warwrit/protocol';
-import { PortraitArt } from '../combat-lab/BattleUnitCard.js';
+import { CompanyPortrait } from './CompanyPortrait.js';
 import { CombatIcon, skillIcons, type CombatIconName } from '../combat-lab/CombatIcon.js';
-import { readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
-import { portraitForFighter } from '../combat-lab/sprite-art.js';
+import { fighterStance } from '../combat-lab/sprite-art.js';
+import { companyFighterSkin } from '../combat-lab/fighter-loadouts.js';
 import { itemLabel, skillLabel } from './format.js';
 import { skillTips } from './skills.js';
 import { perkArt } from './perk-art.js';
@@ -149,15 +149,14 @@ export function DevelopmentSheet({
   const catalogue = company.perkCatalogue!;
   const leader = company.leaderId === fighter.characterId;
   const gear = equipment(fighter, holdings);
-  const [inspect, setInspect] = useState(
-    () =>
-      fighter.perkChoices?.find(
-        (p) => techniqueId(p.effect.attribute) && !inactive(p, gear, leader),
-      )?.perkId ??
-      fighter.perkChoices?.toSorted((a, b) => a.milestone - b.milestone)[0]?.perkId ??
-      fighter.perkIds[0] ??
-      catalogue.find((p) => p.milestone === 5)?.perkId,
-  );
+  const [inspected, setInspect] = useState<string>();
+  const inspect =
+    inspected ??
+    fighter.perkChoices?.find((p) => techniqueId(p.effect.attribute) && !inactive(p, gear, leader))
+      ?.perkId ??
+    fighter.perkChoices?.toSorted((a, b) => a.milestone - b.milestone)[0]?.perkId ??
+    fighter.perkIds[0] ??
+    catalogue.find((p) => p.milestone === 5)?.perkId;
   const orders = catalogue.filter((p) => techniqueId(p.effect.attribute));
   const focus = catalogue.find((p) => p.perkId === inspect) ?? catalogue[0]!;
   const pair = catalogue.filter(
@@ -171,7 +170,8 @@ export function DevelopmentSheet({
   const level = (skill: string) => fighter.skills?.find((s) => s.skillId === skill)?.level;
   const observed = level(focus.skillId);
 
-  const art = fighter.appearance && gear.items && readyLoadoutArt(fighter.appearance, gear.weapon);
+  const skin = companyFighterSkin(fighter, fighter.characterId === company.founderId);
+  const art = skin && gear.items && fighterStance(skin, gear.weapon);
   const technique = techniqueId(focus.effect.attribute)
     ? techniques[focus.effect.attribute]
     : undefined;
@@ -216,7 +216,13 @@ export function DevelopmentSheet({
           <div className="development-fighter">
             <small>{leader ? 'Глава отряда' : 'В отряде'}</small>
             <strong title={fighter.name}>{fighter.name}</strong>
-            <div className="development-art">{art && <img alt="" src={art.url} />}</div>
+            <div className="development-art">
+              {art && (
+                <svg aria-hidden="true" viewBox={art.visibleBounds.join(' ')}>
+                  <image href={art.url} width={art.width} height={art.height} />
+                </svg>
+              )}
+            </div>
             <b>
               {!gear.items
                 ? 'Снаряжение неизвестно'
@@ -392,7 +398,10 @@ export function DevelopmentSheet({
                     type="button"
                     className="perk-confirm"
                     disabled={blocked}
-                    onClick={() => onChoose(fighter.characterId, offer)}
+                    onClick={() => {
+                      setInspect(offer.perkId);
+                      onChoose(fighter.characterId, offer);
+                    }}
                   >
                     Выбрать · {label(offer)}
                   </button>
@@ -417,13 +426,11 @@ export function DevelopmentSheet({
                 type="button"
                 key={m.characterId}
                 title={m.name}
-                aria-label={
-                  m.perkChoices?.length ? `${m.name} · Можно выбрать специализацию` : m.name
-                }
+                aria-label={m.perkChoices?.length ? `${m.name} · Доступен выбор` : m.name}
                 aria-pressed={m === fighter}
                 onClick={() => onDevelop(m.characterId)}
               >
-                {m.appearance && <PortraitArt art={portraitForFighter(m.appearance)} face={1} />}
+                <CompanyPortrait member={m} founder={m.characterId === company.founderId} />
                 <span className="perk-member-name">{m.name}</span>
                 {!!m.perkChoices?.length && <span aria-hidden="true">◆</span>}
               </button>

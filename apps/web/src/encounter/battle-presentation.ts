@@ -5,9 +5,7 @@ import type {
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
-import { readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
-import type { LoadoutFighter } from '../combat-lab/fighter-loadouts.js';
-import { fighterIdentityHash } from '../combat-lab/ink-roster.js';
+import { companyFighterSkin, readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
 
 /** Project public encounter facts into the renderer contract, adding quotes only from its matching private grant. */
 export function toEncounterBattlePresentation(
@@ -99,7 +97,7 @@ export function toEncounterBattlePresentation(
       const fighterSkin =
         unit.weaponId !== undefined &&
         base.visualKind === 'human' &&
-        (appearance ?? companyFighterSkin(unit.id, sex, knownFounderId));
+        companyFighterSkin({ characterId: unit.id, sex, appearance }, unit.id === knownFounderId);
       return { ...base, ...(fighterSkin && { fighterSkin }) };
     }),
     sides: encounterSides(projection),
@@ -182,21 +180,6 @@ function campaignUnitFieldLocation(
     return 'gat';
   if (id.startsWith('world.wolf.sheepfold.')) return 'fold';
   return undefined;
-}
-
-// These ordered pools bind saved character IDs to art across encounters and releases.
-const maleCompanySkins = ['W01S', 'W05'] as const;
-const femaleCompanySkins = ['W04F', 'W05F', 'W08'] as const;
-
-function companyFighterSkin(
-  characterId: string,
-  sex: string | undefined,
-  founderId: string | undefined,
-): LoadoutFighter | undefined {
-  if (sex !== 'male' && sex !== 'female') return undefined;
-  if (characterId === founderId) return sex === 'male' ? 'W01' : 'W01F';
-  const skins = sex === 'male' ? maleCompanySkins : femaleCompanySkins;
-  return skins[fighterIdentityHash(characterId) % skins.length];
 }
 
 function numberedUnitNames(

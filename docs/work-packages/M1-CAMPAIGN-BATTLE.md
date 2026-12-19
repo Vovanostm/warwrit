@@ -782,7 +782,7 @@ agreed after terminal settlement and again after restarting the server.
 
 All nine pieces of equipment remained equipped. Rell retained his technique
 and defense practice at level 7. Cash stayed at 800. Local captures in
-`output/vitals/` include `hunt-equipped`, `shield-*`, `combat-log`,
+`output/vitals/` include `training`, `shield-*`, `combat-log`,
 `settled`, `restart` and `restart-brace`. No manual mid-order disconnect
 in this run. Eligible wound treatment NOT_RUN. Balance NOT_MEASURED.
 

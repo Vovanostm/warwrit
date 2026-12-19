@@ -764,13 +764,25 @@ export function App() {
         freshOpening = renewed;
       }
       const request = getOrCreateCompanyCreateAttempt(pendingCreateAttempt, () => {
-        const payload = refreshedCompanyCreatePayload(opening, freshOpening, input);
-        return {
-          schemaVersion: 1,
-          commandId: crypto.randomUUID(),
-          type: 'CreateCompany',
-          payload,
-        };
+        try {
+          const payload = refreshedCompanyCreatePayload(opening, freshOpening, input);
+          return {
+            schemaVersion: 1,
+            commandId: crypto.randomUUID(),
+            type: 'CreateCompany',
+            payload,
+          };
+        } catch (error) {
+          if (freshOpening.candidateSetId === opening.candidateSetId) throw error;
+          setJourney((state) =>
+            state.status === 'company-opening' && state.opening === opening
+              ? { ...state, opening: freshOpening }
+              : state,
+          );
+          throw new Error('Условия изменились. Проверьте снаряжение и выберите спутников снова.', {
+            cause: error,
+          });
+        }
       });
       pendingCreateAccountId.current = accountId;
       setHasPendingCreateAttempt(true);
@@ -1880,13 +1892,11 @@ export function App() {
         {journey.status === 'signed-out' && (
           <>
             <JourneyMessage
-              eyebrow={journey.message ? 'Запрос сохранён' : 'Мир помнит'}
-              title={
-                journey.message ? 'Вернитесь в исходную учётную запись' : 'Начните путь компании'
-              }
+              eyebrow={journey.message ? 'Запрос сохранён' : 'Закрытый тест · Серое Поречье'}
+              title={journey.message ? 'Вернитесь в исходную учётную запись' : 'Рота наёмников'}
               detail={
                 journey.message ??
-                'Войдите через службу учётной записи. При следующем визите защищённый сеанс восстановит ваш вход.'
+                'Войдите с учётной записью участника теста. В первый раз вы назовёте главу компании и выберете спутников. В следующий раз вернётесь к своему отряду.'
               }
             />
             <SignIn apiBaseUrl={apiBaseUrl} onLogin={restoreJourney} />
@@ -1909,8 +1919,8 @@ export function App() {
         {journey.status === 'loading-opening' && (
           <JourneyMessage
             eyebrow="Учётная запись восстановлена"
-            title="Подбираем начало"
-            detail="Запрашиваем проверенные сервером варианты для новой компании."
+            title="Собираем отряд"
+            detail="Узнаём, кто готов идти с вами."
           />
         )}
         {journey.status === 'company-opening' && (

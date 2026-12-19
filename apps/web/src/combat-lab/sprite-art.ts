@@ -199,6 +199,16 @@ export function portraitForUnit(unit: Unit): StaticSpriteArt {
   return hasFighterPortrait(sprite.id) ? portraitForFighter(sprite.id) : sprite;
 }
 
+export function fighterStance(skin: FighterSkin, weaponId: Unit['weaponId']) {
+  const weapon = weaponId ?? (skin === 'W10' ? 'sword-shield' : undefined);
+  const equipped = weapon && readyLoadoutArt(skin, weapon);
+  if (equipped) return equipped;
+  // Some native kits use the original ink drawing instead of a loadout frame.
+  if (!isLoadoutFighter(skin) || !weaponId || weaponId === loadoutFighters[skin].weapon)
+    return { ...art[skin], id: skin };
+  return undefined;
+}
+
 export function spriteForUnit(unit: Unit): StaticSpriteArt {
   const profile = unit.profileId;
   if (unit.visualKind === 'unknown') return UNKNOWN_COMBATANT;
@@ -215,12 +225,8 @@ export function spriteForUnit(unit: Unit): StaticSpriteArt {
     return UNKNOWN_COMBATANT;
   const skin = fighterSkinForUnit(unit);
   if (skin) {
-    const weapon = unit.weaponId ?? (skin === 'W10' ? 'sword-shield' : undefined);
-    const equipped = weapon && readyLoadoutArt(skin, weapon);
-    if (equipped) return equipped;
-    // Legacy scenario JSON can equip a loadout before a matching drawing exists.
-    if (!isLoadoutFighter(skin) || !unit.weaponId || unit.weaponId === loadoutFighters[skin].weapon)
-      return { ...art[skin], id: skin };
+    const stance = fighterStance(skin, unit.weaponId);
+    if (stance) return stance;
   }
   if (unit.weaponId === 'fists') return unit.sex === 'female' ? UNKNOWN_COMBATANT : UNARMED_W01;
   const compatible = unit.weaponId && weaponProfiles[unit.weaponId];

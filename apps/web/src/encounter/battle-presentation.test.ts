@@ -798,7 +798,7 @@ it('uses the female founder portrait and handles absent older founder and sex da
   expect(unknown.units[0]).not.toHaveProperty('fighterSkin');
 });
 
-it.each(['W13', 'W16', 'W17'] as const)(
+it.each(['W01S', 'W04F', 'W13', 'W15', 'W16', 'W17'] as const)(
   'keeps %s across weapon changes only for the owner',
   (skin) => {
     const own = projection.units[0]!;
@@ -824,7 +824,13 @@ it.each(['W13', 'W16', 'W17'] as const)(
         appearances,
       );
       expect(portraitForUnit(units[0]!).id).toBe(skin);
-      expect(spriteForUnit(units[0]!).url).toMatch(new RegExp(`${skin}-${weaponId}-ready\\.webp$`));
+      const expected =
+        skin === 'W01S' && weaponId === 'sword-shield'
+          ? 'portraits/slate.png'
+          : skin === 'W04F' && weaponId === 'spear'
+            ? 'female-spear-v1.png'
+            : `${skin}-${weaponId}-ready.webp`;
+      expect(spriteForUnit(units[0]!).url.endsWith(expected)).toBe(true);
       expect(units[1]).not.toHaveProperty('fighterSkin');
       expect(units[2]).not.toHaveProperty('fighterSkin');
     }

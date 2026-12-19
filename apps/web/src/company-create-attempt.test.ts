@@ -63,6 +63,15 @@ it('renews expired opening IDs without changing the named company or chosen comp
       input,
     ),
   ).toThrow('Начальные условия изменились');
+  for (const change of [{ appearance: 'W01S' as const }, { gearIds: ['spear'] }]) {
+    const changed = {
+      ...fresh,
+      candidates: [fresh.candidates[0]!, { ...fresh.candidates[1]!, ...change }],
+    };
+    expect(() => refreshedCompanyCreatePayload(shown, changed, input)).toThrow(
+      'Список спутников изменился',
+    );
+  }
   expect(() => refreshedCompanyCreatePayload(shown, { ...fresh, candidates: [] }, input)).toThrow(
     'Список спутников изменился',
   );

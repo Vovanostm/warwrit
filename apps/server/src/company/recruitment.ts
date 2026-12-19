@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { rosterId } from './roster-id.js';
 import type { CompanyFighterAppearanceDto, LocalRecruitOfferDto } from '@warwrit/protocol';
 import { sql, type Transaction } from 'kysely';
 import {
@@ -126,10 +126,7 @@ export interface StoredRecruitOffer {
 }
 
 function stableId(worldId: string, key: string): string {
-  const hex = createHash('sha256')
-    .update(`${RECRUIT_POOL_VERSION}:${worldId}:${key}`)
-    .digest('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  return rosterId(RECRUIT_POOL_VERSION, worldId, key);
 }
 
 export function recruitFighterAppearance(

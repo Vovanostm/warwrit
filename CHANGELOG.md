@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Returned interrupted
+  sign-ins to the game and kept each new companion recognizable from
+  [hiring through battle](docs/work-packages/COMBAT-SKILLS.md#from-first-hire-to-first-order).
+  Updated server, protocol, web, campaign goals and player guide.
+  149 focused and seven PostgreSQL checks passed. Chrome confirmed
+  shield practice and recovery across restart. Existing companies retain
+  their faces. Invitation delivery and account recovery remain open.
+
 - 2026-12-19, `codex/beta-readiness-plan` — LOCAL. New hunts preserve
   health and stamina above combat limits. Updated game-core, testkit,
   server integration checks and the combat guide. [Fresh hunt and restart](docs/work-packages/M1-CAMPAIGN-BATTLE.md#lasting-health-and-stamina-after-a-hunt)

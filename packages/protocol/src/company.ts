@@ -61,6 +61,7 @@ export interface CompanyOpeningOptionsResponseDto {
       readonly name: string;
       readonly sex: string;
       readonly templateId: string;
+      readonly appearance?: CompanyFighterAppearanceDto;
       readonly gearIds?: readonly string[];
     }[];
     readonly selection: { readonly minCount: 1; readonly maxCount: 2 };
@@ -98,7 +99,7 @@ export function isBattlePracticeSkill(value: unknown): value is BattlePracticeSk
   );
 }
 
-export type CompanyFighterAppearanceDto = 'W13' | 'W16' | 'W17';
+export type CompanyFighterAppearanceDto = 'W01S' | 'W04F' | 'W13' | 'W15' | 'W16' | 'W17';
 
 export type PerkMilestone = 3 | 5 | 10 | 15 | 25 | 60;
 export interface CompanyPerkDto {

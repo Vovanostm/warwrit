@@ -1,3 +1,4 @@
+import { fighterIdentityHash } from './ink-roster.js';
 import { creatureArt } from './creature-art.js';
 import geometry from '../../../../assets/art/combat/fighter-loadouts/geometry.json';
 import type { AttackTechnique, DrawnPose } from './battle-motion.js';
@@ -34,6 +35,26 @@ export const fixedFighters = {
 } as const satisfies Readonly<Record<string, { name: string; weapon: Weapon; weaponName: string }>>;
 export type LoadoutFighter = keyof typeof loadoutFighters;
 export type FighterSkin = LoadoutFighter | keyof typeof fixedFighters;
+// These ordered pools bind saved character IDs to art across encounters and releases.
+const maleCompanySkins = ['W01S', 'W05'] as const;
+const femaleCompanySkins = ['W04F', 'W05F', 'W08'] as const;
+
+export function companyFighterSkin(
+  {
+    characterId,
+    sex,
+    appearance,
+  }: { characterId?: string; sex?: string | undefined; appearance?: LoadoutFighter | undefined },
+  founder = false,
+): LoadoutFighter | undefined {
+  if (appearance && isLoadoutFighter(appearance)) return appearance;
+  if (sex !== 'male' && sex !== 'female') return undefined;
+  if (founder) return sex === 'male' ? 'W01' : 'W01F';
+  if (!characterId) return undefined;
+  const skins = sex === 'male' ? maleCompanySkins : femaleCompanySkins;
+  return skins[fighterIdentityHash(characterId) % skins.length];
+}
+
 export const isLoadoutFighter = (id: string): id is LoadoutFighter =>
   Object.hasOwn(loadoutFighters, id);
 export const loadoutWeapons = [

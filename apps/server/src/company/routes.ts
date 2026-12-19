@@ -40,7 +40,12 @@ import {
 } from './repository.js';
 import { observeLocalFieldParty } from './observation.js';
 import { readLastBattlePractice } from './battle-practice.js';
-import { createOpeningAggregate, issueOpeningOption, openingOptionView } from './opening.js';
+import {
+  createOpeningAggregate,
+  issueOpeningOption,
+  openingAppearances,
+  openingOptionView,
+} from './opening.js';
 import type { IssuedOpeningOption } from './opening.js';
 import { readWorldClock } from '../world/clock.js';
 import { catchUpStationaryCompany, executeOrdinaryPlayerCompanyCommand } from './executor.js';
@@ -221,6 +226,7 @@ export function registerCompanyRoutes(
         (band) => band.level > (observedLeader?.skills['leadership'] ?? 0),
       );
       const practice = await readLastBattlePractice(transaction, state);
+      const appearances = openingAppearances(companyId);
       const activeMemberIds = new Set(
         state.economy.lifecycle.memberships
           .filter((membership) => membership.companyId === companyId && membership.endedAt === null)
@@ -271,7 +277,9 @@ export function registerCompanyRoutes(
             return {
               characterId: character.characterId,
               name: character.name,
-              ...recruitFighterAppearance(worldId, character.characterId),
+              ...(appearances.has(character.characterId)
+                ? { appearance: appearances.get(character.characterId)! }
+                : recruitFighterAppearance(worldId, character.characterId)),
               sex: observedById.get(character.characterId)?.identity.sex,
               nicknameTextKey: character.nicknameTextKey,
               perkIds: [...character.perkIds],

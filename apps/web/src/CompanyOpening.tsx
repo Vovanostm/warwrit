@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 
 import type { CompanyOpeningOptionsResponseDto } from '@warwrit/protocol';
+import { CompanyPortrait } from './game/CompanyPortrait.js';
 import { itemLabel } from './game/format.js';
 import './company-opening.css';
 
@@ -29,17 +30,18 @@ export function CompanyOpening(props: {
 }) {
   const [name, setName] = useState('');
   const [leaderName, setLeaderName] = useState('');
-  const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>([]);
+  const [selection, setSelection] = useState<string[]>([]);
+  const selectedCandidateIds = selection.filter((id) =>
+    props.opening.candidates.some((candidate) => candidate.characterId === id),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
 
   const toggleCandidate = (candidateId: string) => {
-    setSelectedCandidateIds((selected) =>
-      selected.includes(candidateId)
-        ? selected.filter((id) => id !== candidateId)
-        : selected.length < props.opening.selection.maxCount
-          ? [...selected, candidateId]
-          : selected,
+    setSelection(
+      selectedCandidateIds.includes(candidateId)
+        ? selectedCandidateIds.filter((id) => id !== candidateId)
+        : [...selectedCandidateIds, candidateId],
     );
   };
 
@@ -77,18 +79,40 @@ export function CompanyOpening(props: {
       <div className="journey-message">
         <p className="eyebrow">Новое начало · {props.opening.homeland.label}</p>
         <h1>Соберите компанию</h1>
-        <p className="summary">
-          Выберите одного или двух спутников. Люди приходят со своим снаряжением, но перед боем
-          оружие и броню нужно надеть в разделе «Отряд».
-        </p>
       </div>
-      <StartingSupplies
-        assets={props.opening.startingAssets}
-        companions={selectedCandidateIds.length}
-      />
       <form className="opening-form" onSubmit={(event) => void submit(event)}>
+        <div className="opening-captain">
+          <CompanyPortrait member={props.opening.leaderDefaults} founder />
+          <label className="opening-field">
+            Имя главы
+            <input
+              autoComplete="off"
+              maxLength={48}
+              name="leaderName"
+              required
+              value={leaderName}
+              onChange={(event) => setLeaderName(event.currentTarget.value)}
+              disabled={submitting || props.pendingAttempt}
+            />
+          </label>
+          <label className="opening-field">
+            Название компании
+            <input
+              autoComplete="off"
+              maxLength={64}
+              name="companyName"
+              required
+              value={name}
+              onChange={(event) => setName(event.currentTarget.value)}
+              disabled={submitting || props.pendingAttempt}
+            />
+          </label>
+          <p className="opening-origin">
+            {props.opening.origin.label} · {props.opening.familyStory.label}
+          </p>
+        </div>
         <fieldset className="opening-candidates" disabled={submitting || props.pendingAttempt}>
-          <legend>Кто отправится с вами</legend>
+          <legend>Выберите одного или двух спутников</legend>
           <div className="candidate-list">
             {props.opening.candidates.map((candidate) => {
               const checked = selectedCandidateIds.includes(candidate.characterId);
@@ -101,8 +125,9 @@ export function CompanyOpening(props: {
                     disabled={!checked && full}
                     onChange={() => toggleCandidate(candidate.characterId)}
                   />
-                  <span>
-                    <strong>{candidate.name}</strong>
+                  <CompanyPortrait member={candidate} />
+                  <strong>{candidate.name}</strong>
+                  <span className="candidate-details">
                     <small>
                       {candidateRoles[candidate.templateId] ??
                         (candidate.sex === 'female' ? 'Спутница' : 'Спутник')}
@@ -116,32 +141,12 @@ export function CompanyOpening(props: {
             })}
           </div>
         </fieldset>
-        <label className="opening-field">
-          Имя главы
-          <input
-            autoComplete="off"
-            maxLength={48}
-            name="leaderName"
-            required
-            value={leaderName}
-            onChange={(event) => setLeaderName(event.currentTarget.value)}
-            disabled={submitting || props.pendingAttempt}
-          />
-        </label>
-        <label className="opening-field">
-          Название компании
-          <input
-            autoComplete="off"
-            maxLength={64}
-            name="companyName"
-            required
-            value={name}
-            onChange={(event) => setName(event.currentTarget.value)}
-            disabled={submitting || props.pendingAttempt}
-          />
-        </label>
-        <p className="opening-origin">
-          {props.opening.origin.label} · {props.opening.familyStory.label}
+        <StartingSupplies
+          assets={props.opening.startingAssets}
+          companions={selectedCandidateIds.length}
+        />
+        <p className="opening-kit">
+          Перед первым боем откройте «Отряд». Возьмите оружие и наденьте доспехи.
         </p>
         {error !== undefined && (
           <p className="opening-error" role="alert">

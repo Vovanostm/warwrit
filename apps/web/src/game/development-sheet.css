@@ -132,10 +132,10 @@
   flex: 1;
   min-height: 0;
 }
-.development-art img {
+.development-art svg {
   height: 100%;
   width: 100%;
-  object-fit: contain;
+  padding: 0.6cqw 0;
   filter: drop-shadow(0.3cqw 0.4cqw 0.4cqw #120f0bd9);
 }
 .development-fighter > b {
