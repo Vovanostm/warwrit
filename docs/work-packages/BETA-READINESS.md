@@ -16,6 +16,8 @@ resources and contact with testers require separate authority.
 
 **Next deliverable.** Continue task 2.3 on Соколы after the first payment.
 Preserve the two loss worlds and keep natural time separate from historical QA runs.
+The [campaign depth plan](CAMPAIGN-DEPTH.md#1-two-paid-jobs-with-one-company)
+starts at this checkpoint and separates the first pilot from longer experiments.
 
 [30 acceptance traces](../engineering/BETA-TRACES.md) connect each review
 finding to its retest, evidence and numbered work here. Caravan escorts
@@ -460,8 +462,10 @@ nor a decorative animal closes a campaign task.
 
 ### Campaign depth
 
-- [ ] **5.10 Content.** In [M1 quests](M1-QUESTS.md), reconcile 14 ordinary contracts,
-      five hunts and [one story mission](M1-STORY-MISSIONS.md). For each record
+- [ ] **5.10 Content.** In [M1 quests](M1-QUESTS.md), preserve the original 14 ordinary contracts,
+      five hunts and [one story mission](M1-STORY-MISSIONS.md). Track the
+      [nine additions](CAMPAIGN-DEPTH.md#7-money-investigations-and-a-shared-consequence)
+      separately for the [29-job build](../wiki/economy-quests/available.md). For each record
       entry venue, prerequisites, completion, payment or refusal, saved outcome
       and next action. Use the [campaign plan](QUEST-CAMPAIGN-PLAN.md) to
       stage the investigation and test what each company can know.
@@ -492,7 +496,8 @@ nor a decorative animal closes a campaign task.
 
 **Definition of done** — The owner or an agreed new player can explain the
 goal, an order, a consequence and their next decision without coaching.
-Account for all twenty jobs and both branches of each dilemma. Preserve the
+Account for the original twenty jobs, each addition included in the build
+and both branches of each dilemma. Preserve the
 manual battle, sighting and contact evidence. Record any narrower authorized
 pilot scope separately and leave incomplete M1 tasks open.
 

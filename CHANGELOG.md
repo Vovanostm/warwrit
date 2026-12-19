@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Linked the
+  [campaign depth plan](docs/work-packages/CAMPAIGN-DEPTH.md) from the roadmap
+  and beta checklist. It orders the second departure, road and combat trials,
+  the nine additional jobs and comparative playtests. Checked links, task
+  coverage and formatting. Documentation only. Gameplay and preference untested.
+
 - 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added a delayed raid
   and three paid errands after trophy presentation in core, protocol, server
   and web. Updated the [29-job wiki](docs/wiki/economy-quests/available.md)
