@@ -256,6 +256,8 @@ export interface CompanyHoldingsDto {
     readonly quantity: number;
     readonly currentCondition: number;
     readonly maximumCondition: number;
+    /** Protection after one kit from the local party wagon, when available. */
+    readonly repairTo?: number;
     /** Character carrying the item, or null for party supply / other containers. */
     readonly carrierCharacterId: string | null;
     /** True only for cargo travelling with the field party. Older servers omit this. */
@@ -419,6 +421,8 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly itemId: string;
     readonly slotId: 'HEAD' | 'BODY' | 'MAIN_HAND' | 'OFF_HAND' | 'BELT';
   };
+  /** Spend one local wagon kit. The server selects and verifies the materials. */
+  readonly RepairItem: { readonly itemId: string };
   /** Relocate existing property between accessible containers; the server supplies access evidence. */
   readonly TransferItem: {
     readonly itemId: string;

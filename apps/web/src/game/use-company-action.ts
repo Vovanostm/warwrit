@@ -17,6 +17,7 @@ type Action = Extract<
   {
     type:
       | 'EquipItem'
+      | 'RepairItem'
       | 'BeginFieldCamp'
       | 'EndFieldCamp'
       | 'AcceptSafeService'
@@ -26,6 +27,7 @@ type Action = Extract<
 >;
 const types = [
   'EquipItem',
+  'RepairItem',
   'BeginFieldCamp',
   'EndFieldCamp',
   'AcceptSafeService',
@@ -135,6 +137,13 @@ export function useCompanyAction(
               ? 'Сведения об отряде изменились. Проверьте снаряжение и выберите вещь заново.'
               : 'Снаряжение не изменилось. Проверьте состояние бойца и попробуйте снова.',
         );
+      } else if (completedType === 'RepairItem') {
+        setMessage(
+          result === 'ACCEPTED'
+            ? 'Ремонт подтверждён.'
+            : 'Доспех не изменился. Проверьте его состояние и наличие ремонтного набора.',
+        );
+        onEquipMessage(undefined);
       } else {
         setMessage(
           result === 'ACCEPTED'

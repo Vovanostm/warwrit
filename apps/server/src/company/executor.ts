@@ -14,7 +14,7 @@ import {
 import { observeLocalPayees } from './payroll-observation.js';
 import { payrollCommandIntent } from './payroll-intent.js';
 import type { PayrollRequest } from './payroll-intent.js';
-import { itemTransferAccess } from './item-transfer.js';
+import { itemTransferAccess, prepareItemRepair } from './item-transfer.js';
 import { chapelCareMoneyAccess, prepareCompanyCareFulfillment } from './care.js';
 import {
   foulWellCarePriceQ,
@@ -293,6 +293,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     input.request.type !== 'RenameCompany' &&
     input.request.type !== 'ChoosePerk' &&
     input.request.type !== 'EquipItem' &&
+    input.request.type !== 'RepairItem' &&
     input.request.type !== 'ApplyCare' &&
     input.request.type !== 'TransferItem' &&
     input.request.type !== 'BeginFieldCamp' &&
@@ -398,16 +399,24 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
   )
     return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
 
-  // Equipping needs attested physical access: the server, not the client, states that the
-  // character stands where its own carried container is. game-core checks the rest.
+  // Resolve local access against the locked company after settling movement.
+  const transfer =
+    input.request.type === 'TransferItem'
+      ? itemTransferAccess(state, input.request.payload, clock.tick)
+      : undefined;
+  if (transfer) state = transfer.state;
+  const repair =
+    input.request.type === 'RepairItem'
+      ? prepareItemRepair(state, input.request.payload.itemId, clock.tick)
+      : undefined;
   const equipAccess =
     input.request.type === 'EquipItem'
       ? equipAccessFact(state, input.worldId, companyId, input.request.payload, clock.tick)
-      : input.request.type === 'TransferItem'
-        ? itemTransferAccess(state, input.request.payload, clock.tick)
-        : undefined;
+      : (transfer?.access ?? repair?.access);
   if (
-    (input.request.type === 'EquipItem' || input.request.type === 'TransferItem') &&
+    (input.request.type === 'EquipItem' ||
+      input.request.type === 'TransferItem' ||
+      input.request.type === 'RepairItem') &&
     equipAccess === undefined
   )
     return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
@@ -902,6 +911,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     campaignTick: campaignTick(clock.tick),
     rulesetId: COMPANY_RULESET_ID,
     ...ordinaryCommandIntent(input.request, companyId, {
+      repair,
       partyId: party?.partyId,
       openAgreementId: openCamp?.agreementId,
       meetingEvidenceId,
@@ -1203,6 +1213,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     return rejectRequest(mapDomainError(prepared.error), lifecycle.knowledge.revision);
   if (
     !ordinaryCommandSucceeded(input.request, prepared, {
+      repair,
       partyId: party?.partyId,
       openAgreementId: openCamp?.agreementId,
       meetingEvidenceId,

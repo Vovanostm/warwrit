@@ -83,10 +83,15 @@ it('keeps a refused equip in the roster until a fresh equip succeeds', async () 
   expect(refresh).toHaveBeenCalledTimes(2);
 });
 
-it.each(['EquipItem', 'BeginFieldCamp', 'EndFieldCamp'] as const)(
+it.each(['EquipItem', 'RepairItem', 'BeginFieldCamp', 'EndFieldCamp'] as const)(
   'retains %s after lost reply and reload; retries exact ID/body before refreshing facts',
   async (type) => {
-    const action = type === 'EquipItem' ? request : { ...request, type, payload: {} };
+    const action =
+      type === 'EquipItem'
+        ? request
+        : type === 'RepairItem'
+          ? { ...request, type, payload: { itemId: 'company-item' } }
+          : { ...request, type, payload: {} };
     const bodies: unknown[] = [];
     vi.stubGlobal(
       'fetch',

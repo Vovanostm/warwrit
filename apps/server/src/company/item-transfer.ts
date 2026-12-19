@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { campaignTick, canPerform, PHYSICAL_POLICY_VERSION } from '@warwrit/game-core';
+import {
+  campaignTick,
+  canPerform,
+  COMPANY_CATALOGUE,
+  firstRecruitPack,
+  PHYSICAL_POLICY_VERSION,
+} from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, ItemAccessEvidence } from '@warwrit/game-core';
 import type { OrdinaryPlayerCompanyCommandV2Dto } from '@warwrit/protocol';
 
@@ -58,6 +64,10 @@ export function itemTransferOptions(state: CompanyCombatAggregateState) {
       companyItems.some((item) => item.containerId === container.containerId),
   );
   const sources = [...containers, ...droppedContainers];
+  const materialized = { ...root, physical: root.physical };
+  const firstPacks = people
+    .map((person) => firstRecruitPack(materialized, person.identity.characterId))
+    .filter((pack) => pack !== undefined);
   const containerIds = new Set(sources.map((container) => container.containerId));
   const items = root.physical.items.filter(
     (item) =>
@@ -69,8 +79,9 @@ export function itemTransferOptions(state: CompanyCombatAggregateState) {
   return {
     location,
     operatorId: operator.identity.characterId,
-    containers: sources,
-    destinations: containers,
+    containers: [...sources, ...firstPacks],
+    destinations: [...containers, ...firstPacks],
+    firstPacks,
     items,
   };
 }
@@ -79,7 +90,7 @@ export function itemTransferAccess(
   state: CompanyCombatAggregateState,
   payload: Extract<OrdinaryPlayerCompanyCommandV2Dto, { type: 'TransferItem' }>['payload'],
   atTick: string,
-): ItemAccessEvidence | undefined {
+) {
   const options = itemTransferOptions(state);
   if (
     !options ||
@@ -90,6 +101,113 @@ export function itemTransferAccess(
     !options.destinations.some((container) => container.containerId === payload.toContainerId)
   )
     return undefined;
+  const access = localItemAccess(state, options, atTick, 'TRANSFER', payload.itemId, [
+    payload.fromContainerId,
+    payload.toContainerId,
+  ]);
+  const pack = options.firstPacks.find((entry) => entry.containerId === payload.toContainerId);
+  if (!pack) return { state, access };
+  const physical = state.economy.physical!;
+  // The transfer itself observes the new pack. Rejected drafts are never stored.
+  return {
+    access,
+    state: {
+      ...state,
+      economy: {
+        ...state.economy,
+        physical: { ...physical, containers: [...physical.containers, pack] },
+      },
+    },
+  };
+}
+
+type LocalItems = NonNullable<ReturnType<typeof itemTransferOptions>>;
+
+/** Match the core's container-wide consumption. Never spend another owner's kit. */
+export function repairOptions(state: CompanyCombatAggregateState, local: LocalItems | undefined) {
+  const { lifecycle, physical } = state.economy;
+  if (!local || !physical || lifecycle.company?.runStatus !== 'ACTIVE') return;
+  const wagon = local.destinations.find(
+    (bin) =>
+      bin.kind === 'PARTY_SUPPLY' &&
+      bin.carrier?.kind === 'PARTY' &&
+      bin.custodian.kind === 'COMPANY' &&
+      bin.access === 'COMPANY',
+  );
+  if (!wagon) return;
+  const definition = (id: string) => COMPANY_CATALOGUE.items.find((entry) => entry.id === id);
+  const kits = physical.items.filter(
+    (item) =>
+      item.containerId === wagon.containerId &&
+      item.tombstone === null &&
+      definition(item.definitionId)?.repairArmorPoints !== undefined,
+  );
+  if (
+    !kits.length ||
+    kits.some(
+      (kit) =>
+        kit.owner.kind !== 'COMPANY' ||
+        kit.owner.id !== lifecycle.companyId ||
+        kit.definitionId !== 'repair-unit',
+    )
+  )
+    return;
+  const points = definition('repair-unit')?.repairArmorPoints;
+  if (!points) return;
+  const targets = new Map<string, { containerId: string; repairTo: number }>();
+  for (const item of local.items) {
+    if (
+      item.owner.kind !== 'COMPANY' ||
+      item.owner.id !== lifecycle.companyId ||
+      item.currentCondition >= item.maximumCondition ||
+      definition(item.definitionId)?.maxArmor !== item.maximumCondition
+    )
+      continue;
+    const pack = local.destinations.find((bin) => bin.containerId === item.containerId);
+    if (
+      pack?.kind !== 'CARRIED' ||
+      pack.carrier?.kind !== 'CHARACTER' ||
+      pack.custodian.kind !== 'CHARACTER' ||
+      pack.carrier.id !== pack.custodian.id ||
+      (item.equipped && item.equipped.characterId !== pack.carrier.id)
+    )
+      continue;
+    targets.set(item.itemId, {
+      containerId: pack.containerId,
+      repairTo: Math.min(item.maximumCondition, item.currentCondition + points),
+    });
+  }
+  return { targets, materialsContainerId: wagon.containerId };
+}
+
+export function prepareItemRepair(
+  state: CompanyCombatAggregateState,
+  itemId: string,
+  atTick: string,
+) {
+  const local = itemTransferOptions(state);
+  if (!local) return;
+  const options = repairOptions(state, local);
+  const target = options?.targets.get(itemId);
+  if (!options || !target) return;
+  return {
+    materialsContainerId: options.materialsContainerId,
+    repairTo: target.repairTo,
+    access: localItemAccess(state, local, atTick, 'REPAIR', itemId, [
+      options.materialsContainerId,
+      target.containerId,
+    ]),
+  };
+}
+
+function localItemAccess(
+  state: CompanyCombatAggregateState,
+  options: LocalItems,
+  atTick: string,
+  purpose: 'TRANSFER' | 'REPAIR',
+  itemId: string,
+  containerIds: string[],
+): ItemAccessEvidence {
   return {
     kind: 'ITEM_ACCESS',
     id: randomUUID(),
@@ -102,8 +220,8 @@ export function itemTransferAccess(
     version: PHYSICAL_POLICY_VERSION,
     operatorId: options.operatorId,
     location: options.location,
-    containerIds: [payload.fromContainerId, payload.toContainerId],
-    itemIds: [payload.itemId],
-    purpose: 'TRANSFER',
+    containerIds,
+    itemIds: [itemId],
+    purpose,
   };
 }

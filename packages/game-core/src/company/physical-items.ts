@@ -1,4 +1,5 @@
 import { COMPANY_CATALOGUE } from './definitions.js';
+import { isEntityId } from './values.js';
 import { canonicalJson } from './input.js';
 import { activeMembership, person, sameLocation } from './lifecycle-state.js';
 import {
@@ -691,6 +692,43 @@ function carriedContainer(
     closed: null,
   };
 }
+/** A hire without starting gear receives a pack with the first successful handoff. */
+export function firstRecruitPack(
+  root: MaterializedCompanyState,
+  characterId: string,
+): PhysicalContainer | undefined {
+  const membership = activeMembership(root.lifecycle, characterId);
+  if (
+    root.lifecycle.company?.runStatus !== 'ACTIVE' ||
+    membership?.basis !== 'PAID' ||
+    membership.companyId !== root.lifecycle.companyId
+  )
+    return;
+  const { presence } = person(root.lifecycle, characterId);
+  const party = root.lifecycle.parties.find((entry) => entry.partyId === presence.fieldPartyId);
+  if (
+    presence.availability !== 'AVAILABLE' ||
+    presence.encounterBindingId !== null ||
+    party?.location.kind !== 'AT' ||
+    !sameLocation(presence.location, party.location)
+  )
+    return;
+  const source = 'first-pack-v1';
+  const id = JSON.stringify([source, characterId, 'carry']);
+  if (
+    !isEntityId(id) ||
+    root.physical.containers.some(
+      (bin) =>
+        bin.containerId === id ||
+        (bin.kind === 'CARRIED' &&
+          ((bin.carrier?.kind === 'CHARACTER' && bin.carrier.id === characterId) ||
+            (bin.custodian.kind === 'CHARACTER' && bin.custodian.id === characterId))),
+    )
+  )
+    return;
+  return carriedContainer(root, characterId, source);
+}
+
 export function materializeOpeningItems(
   root: MaterializedCompanyState,
   requirement: Extract<EconomyRequirement, { kind: 'OPENING_NONFINANCIAL' }>,

@@ -15,6 +15,7 @@ export type CompanyRosterCommand = Extract<
       | 'JoinFieldParty'
       | 'SetAssignment'
       | 'EquipItem'
+      | 'RepairItem'
       | 'BeginFieldCamp'
       | 'EndFieldCamp'
       | 'AcceptSafeService'
@@ -99,6 +100,8 @@ function isRosterCommand(
       isCompanyEntityId(payload['itemId']) &&
       ['HEAD', 'BODY', 'MAIN_HAND', 'OFF_HAND', 'BELT'].includes(String(payload['slotId']))
     );
+  if (type === 'RepairItem')
+    return Object.keys(payload).length === 1 && isCompanyEntityId(payload['itemId']);
   if (type === 'SetAssignment')
     return (
       Object.keys(payload).length === 2 &&

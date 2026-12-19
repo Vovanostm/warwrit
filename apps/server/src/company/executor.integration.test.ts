@@ -17,6 +17,7 @@ import {
   parseCompanyCommand,
   preparePartyTravelArrival,
   preparePartyTravelDeparture,
+  projectCharacterCombat,
   readCompanyCombatAggregateState,
   SEROE_PORECHYE,
 } from '@warwrit/game-core';
@@ -35,7 +36,7 @@ import { buildApp } from '../app.js';
 import { companyCareOptions } from './care.js';
 import { loadServerConfig } from '../config.js';
 import { readSupplyShop } from './supplies.js';
-import { itemTransferAccess, itemTransferOptions } from './item-transfer.js';
+import { itemTransferAccess, itemTransferOptions, prepareItemRepair } from './item-transfer.js';
 import { projectCompanyHoldings } from './holdings.js';
 import type { DatabaseSchema } from '../db/database.js';
 import {
@@ -542,6 +543,108 @@ describe('trusted company command executor (PostgreSQL)', () => {
 
 // These are real executor/transaction scenarios: no prepared draft or persistence is mocked.
 describe('ordinary company command executor (PostgreSQL)', () => {
+  it.skipIf(database === undefined)(
+    'repairs eligible company armour once, replays its receipt and rejects stale or unavailable repairs',
+    async () => {
+      await withOrdinaryScenario(async (scenario) => {
+        const physical = scenario.priorState.economy.physical!;
+        const leaderId = scenario.priorState.economy.lifecycle.company!.currentLeaderId!;
+        const coat = physical.items.find(
+          (item) => item.definitionId === 'padded-coat' && item.equipped?.characterId === leaderId,
+        )!;
+        const weapon = physical.items.find(
+          (item) =>
+            item.definitionId === 'sword' &&
+            item.owner.kind === 'CHARACTER' &&
+            item.owner.id === leaderId,
+        )!;
+        const request = ordinaryRequest(scenario, {
+          type: 'RepairItem',
+          payload: { itemId: coat.itemId },
+        });
+        await rejectOrdinaryUnchanged(
+          scenario,
+          ordinaryRequest(scenario, { type: 'RepairItem', payload: { itemId: weapon.itemId } }),
+          'CONTACT_OR_ACCESS_REQUIRED',
+        );
+        await rejectOrdinaryUnchanged(
+          scenario,
+          request,
+          'NOT_AUTHORIZED',
+          scenario.foreignAccountId,
+          403,
+        );
+
+        const first = await executeOrdinary(scenario, request);
+        expect(first, JSON.stringify(first)).toMatchObject({ kind: 'COMMITTED' });
+        expect(await executeOrdinary(scenario, request)).toEqual(first);
+        const stored = await readOrdinaryPersistence(scenario);
+        const combat = projectCharacterCombat(
+          { ...stored.state.economy, physical: stored.state.economy.physical! },
+          leaderId,
+          6,
+        );
+        expect(combat.armor).toContainEqual(
+          expect.objectContaining({ itemId: coat.itemId, currentArmor: 5 }),
+        );
+        expect(
+          stored.state.economy.physical!.items.find((item) => item.itemId === coat.itemId),
+        ).toMatchObject({
+          itemId: coat.itemId,
+          definitionId: 'padded-coat',
+          owner: { kind: 'COMPANY', id: scenario.companyId },
+          containerId: coat.containerId,
+          equipped: coat.equipped,
+          currentCondition: 5,
+          maximumCondition: coat.maximumCondition,
+          tombstone: null,
+        });
+        expect(
+          stored.state.economy.physical!.items.filter((item) => item.itemId === coat.itemId),
+        ).toHaveLength(1);
+        expect(
+          stored.state.economy.physical!.items.filter(
+            (item) => item.definitionId === 'repair-unit' && item.tombstone === null,
+          ),
+        ).toEqual([
+          expect.objectContaining({
+            owner: { kind: 'COMPANY', id: scenario.companyId },
+            quantity: 1,
+            containerId: 'fixture-supply',
+          }),
+        ]);
+        expect(stored.state.economy.finance.wallets).toEqual(
+          scenario.priorState.economy.finance.wallets,
+        );
+        expect(
+          stored.receipts.filter((receipt) => receipt.command_id === request.commandId),
+        ).toHaveLength(1);
+
+        await rejectOrdinaryUnchanged(
+          scenario,
+          ordinaryRequest(scenario, { type: 'RepairItem', payload: { itemId: coat.itemId } }),
+          'STALE_REVISION',
+        );
+      }, withRepairableCompanyCoat);
+
+      await withOrdinaryScenario(
+        async (scenario) => {
+          const leaderId = scenario.priorState.economy.lifecycle.company!.currentLeaderId!;
+          const coat = scenario.priorState.economy.physical!.items.find(
+            (item) =>
+              item.definitionId === 'padded-coat' && item.equipped?.characterId === leaderId,
+          )!;
+          await rejectOrdinaryUnchanged(
+            scenario,
+            ordinaryRequest(scenario, { type: 'RepairItem', payload: { itemId: coat.itemId } }),
+            'CONTACT_OR_ACCESS_REQUIRED',
+          );
+        },
+        (state) => withRepairableCompanyCoat(state, false),
+      );
+    },
+  );
+
   it.skipIf(database === undefined)(
     'moves existing property once between local containers and rejects inaccessible transfers',
     async () => {
@@ -1953,6 +2056,35 @@ describe('ordinary company command executor (PostgreSQL)', () => {
   );
 });
 
+it('caps an armour repair and refuses to draw from a wagon with personal kits', () => {
+  const state = withRepairableCompanyCoat(createDepartureScenario(randomUUID(), '1000').priorState);
+  const { economy } = state;
+  const physical = economy.physical!;
+  const coat = physical.items.find(
+    (item) => item.definitionId === 'padded-coat' && item.owner.kind === 'COMPANY',
+  )!;
+  const kit = physical.items.find((item) => item.definitionId === 'repair-unit')!;
+  const quote = (condition: number, mixed = false) => {
+    const items = physical.items.map((item) =>
+      item === coat ? { ...item, currentCondition: condition } : item,
+    );
+    if (mixed)
+      items.push({
+        ...kit,
+        itemId: 'private-kit',
+        owner: { kind: 'CHARACTER', id: coat.equipped!.characterId },
+      });
+    return prepareItemRepair(
+      { ...state, economy: { ...economy, physical: { ...physical, items } } },
+      coat.itemId,
+      '1000',
+    );
+  };
+  expect(quote(39)?.repairTo).toBe(40);
+  expect(quote(40)).toBeUndefined();
+  expect(quote(39, true)).toBeUndefined();
+});
+
 it('does not issue item transfer access during an active battle', () => {
   const state = withSurrenderGroundSource(createCompanyCombatAggregateFixture().state);
   const activeBattle = {
@@ -2098,6 +2230,75 @@ async function withOrdinaryScenario(
       .execute();
     await cleanupScenario(database, scenario);
   }
+}
+
+function withRepairableCompanyCoat(
+  state: CompanyCombatAggregateState,
+  includeRepairUnit = true,
+): CompanyCombatAggregateState {
+  const physical = state.economy.physical!;
+  const companyId = state.economy.lifecycle.companyId;
+  const leaderId = state.economy.lifecycle.company!.currentLeaderId!;
+  const coat = physical.items.find(
+    (item) => item.definitionId === 'padded-coat' && item.equipped?.characterId === leaderId,
+  );
+  const partyId = state.economy.lifecycle.parties[0]!.partyId;
+  const wagon = physical.containers.find(
+    (container) =>
+      container.kind === 'PARTY_SUPPLY' &&
+      container.carrier?.kind === 'PARTY' &&
+      container.carrier.id === partyId &&
+      container.custodian.kind === 'COMPANY' &&
+      container.custodian.id === companyId &&
+      container.access === 'COMPANY' &&
+      container.closed === null,
+  );
+  if (!coat || !wagon) throw new Error('Repair fixture coat or company wagon is missing');
+  const companyCoat = {
+    ...coat,
+    owner: { kind: 'COMPANY' as const, id: companyId },
+    currentCondition: 0,
+    contentRevision: '2',
+  };
+  const repairUnit = {
+    itemId: 'company-repair-units',
+    definitionId: 'repair-unit',
+    owner: { kind: 'COMPANY' as const, id: companyId },
+    containerId: wagon.containerId,
+    quantity: 2,
+    currentCondition: 10000,
+    maximumCondition: 10000,
+    contentRevision: '1',
+    provenance: { sourceId: 'company-repair-units-source', parentItemId: null, ordinal: 0 },
+    equipped: null,
+    tombstone: null,
+  };
+  const loadout = (source: typeof physical.items) => {
+    const items = source
+      .filter((item) => item.definitionId !== 'repair-unit')
+      .map((item) => {
+        if (item.itemId === coat.itemId) return companyCoat;
+        if (item.itemId === 'a-leader-sword')
+          return { ...item, equipped: { characterId: leaderId, slots: ['MAIN_HAND'] as const } };
+        return item;
+      });
+    if (includeRepairUnit) items.push(repairUnit);
+    return items;
+  };
+  return readCompanyCombatAggregateState({
+    ...state,
+    economy: {
+      ...state.economy,
+      physical: {
+        ...physical,
+        items: loadout(physical.items),
+        knowledge: {
+          ...physical.knowledge,
+          itemSnapshots: loadout(physical.knowledge.itemSnapshots),
+        },
+      },
+    },
+  });
 }
 
 function withSurrenderGroundSource(

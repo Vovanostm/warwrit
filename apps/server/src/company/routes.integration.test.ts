@@ -882,6 +882,28 @@ describe('authenticated company read (PostgreSQL)', () => {
           expect(invalidTransfer.json()).toMatchObject({ code: 'INVALID_COMMAND' });
         }
 
+        for (const payload of [
+          {},
+          { itemId: 'coat', repairUnits: 2 },
+          { itemId: 'coat', materialsContainerId: 'wagon' },
+          { itemId: 'coat', serviceReceiptId: 'paid' },
+        ]) {
+          const invalidRepair = await createdApp.inject({
+            method: 'POST',
+            url: '/company/commands',
+            headers: commandHeaders,
+            payload: {
+              schemaVersion: 2,
+              commandId: `invalid-repair-${accountId}`,
+              expectedPublicRevision: ownerCompany.revision,
+              type: 'RepairItem',
+              payload,
+            },
+          });
+          expect(invalidRepair.statusCode).toBe(400);
+          expect(invalidRepair.json()).toMatchObject({ code: 'INVALID_COMMAND' });
+        }
+
         const malformedPayroll = await createdApp.inject({
           method: 'POST',
           url: '/company/commands',

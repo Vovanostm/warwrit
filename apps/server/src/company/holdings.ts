@@ -7,7 +7,7 @@ import {
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { CompanyHoldingsDto } from '@warwrit/protocol';
 import { projectPayroll } from './payroll-view.js';
-import { itemTransferOptions } from './item-transfer.js';
+import { itemTransferOptions, repairOptions } from './item-transfer.js';
 import { companyCareOptions } from './care.js';
 import { assignmentFunding } from './assignment-funding.js';
 import { recoveryFoodForecast } from './recovery-forecast.js';
@@ -44,17 +44,21 @@ export function projectCompanyHoldings(
   const containers = new Map(
     (physical?.containers ?? []).map((container) => [container.containerId, container]),
   );
+  const accessible = itemTransferOptions(state);
+  const repairs = repairOptions(state, accessible);
   const items = (physical?.items ?? [])
     .filter((item) => item.tombstone === null && ownedByCompany(item.owner))
     .map((item) => {
       const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId);
       const container = item.containerId === null ? undefined : containers.get(item.containerId);
+      const repair = repairs?.targets.get(item.itemId);
       return {
         itemId: item.itemId,
         definitionId: item.definitionId,
         quantity: item.quantity,
         currentCondition: item.currentCondition,
         maximumCondition: item.maximumCondition,
+        ...(repair && { repairTo: repair.repairTo }),
         carrierCharacterId: container?.carrier?.kind === 'CHARACTER' ? container.carrier.id : null,
         inPartySupply:
           container?.kind === 'PARTY_SUPPLY' &&
@@ -207,7 +211,6 @@ export function projectCompanyHoldings(
     people: partyMembers.length,
     days: partyMembers.length ? (rations + openedFood) / partyMembers.length : 0,
   };
-  const accessible = itemTransferOptions(state);
   const destinationIds = new Set(
     accessible?.destinations.map((container) => container.containerId) ?? [],
   );

@@ -20,7 +20,11 @@ function containerName(container: TransferContainer, company: CompanySummaryDto)
   return container.kind === 'PARTY_SUPPLY' ? 'Обоз отряда' : 'Местный контейнер';
 }
 function heldItemName(holdings: CompanyHoldingsDto | undefined, itemId: string) {
-  return itemLabel(holdings?.items.find((entry) => entry.itemId === itemId)?.definitionId ?? '');
+  const item = holdings?.items.find((entry) => entry.itemId === itemId);
+  const name = itemLabel(item?.definitionId ?? '');
+  return item?.slot === 'HEAD' || item?.slot === 'BODY'
+    ? `${name} (${item.currentCondition}/${item.maximumCondition})`
+    : name;
 }
 
 export function ItemTransferPanel(props: {

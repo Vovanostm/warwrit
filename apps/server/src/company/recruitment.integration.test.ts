@@ -10,7 +10,7 @@ import {
   COMPANY_SCHEMA_VERSION,
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
-import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
+import { WORLD_EXPECTED_COMPANY_ID_HEADER, type CompanyReadResponseDto } from '@warwrit/protocol';
 import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
@@ -558,14 +558,11 @@ describe('local recruitment (PostgreSQL)', () => {
           url: '/company',
           headers: headers[winner]!,
         });
-        const companySummary = companyRead.json().company as {
-          revision: string;
-          characters: readonly {
-            characterId: string;
-            canJoinFieldParty: boolean;
-            fieldPartyFull: boolean;
-          }[];
-        };
+        const reserveView = companyRead.json<CompanyReadResponseDto>();
+        const companySummary = reserveView.company!;
+        expect(reserveView.holdings?.transfer?.containers).not.toContainEqual(
+          expect.objectContaining({ carrierCharacterId: hiredCharacter!.identity.characterId }),
+        );
         const reserve = companySummary.characters.find(
           (entry) => entry.characterId === hiredCharacter!.identity.characterId,
         );
@@ -594,18 +591,26 @@ describe('local recruitment (PostgreSQL)', () => {
             (entry) => entry.identity.characterId === hiredCharacter!.identity.characterId,
           )?.presence.fieldPartyId,
         ).toBe(joined?.economy.lifecycle.parties[0]?.partyId);
+        const joinedPhysical = joined?.economy.physical;
+        if (!joined || !joinedPhysical) throw new Error('joined physical state disappeared');
+        const recruitId = hiredCharacter!.identity.characterId;
+        expect(
+          joinedPhysical.containers.some(
+            (container) =>
+              container.kind === 'CARRIED' &&
+              container.carrier?.kind === 'CHARACTER' &&
+              container.carrier.id === recruitId,
+          ),
+        ).toBe(false);
         const fullPartyRead = await app.inject({
           method: 'GET',
           url: '/company',
           headers: headers[winner]!,
         });
-        const fullPartySummary = fullPartyRead.json().company as {
-          characters: readonly {
-            characterId: string;
-            canJoinFieldParty: boolean;
-            fieldPartyFull: boolean;
-          }[];
-        };
+        const fullPartyView = fullPartyRead.json() as CompanyReadResponseDto;
+        if (!fullPartyView.company || !fullPartyView.holdings)
+          throw new Error('joined company view is unavailable');
+        const fullPartySummary = fullPartyView.company;
         expect(
           fullPartySummary.characters.find((entry) => entry.characterId === 'a-worker-1'),
         ).toMatchObject({
@@ -618,6 +623,125 @@ describe('local recruitment (PostgreSQL)', () => {
         expect(reloadedCharacter).toBeDefined();
         if (appearance) expect(reloadedCharacter).toMatchObject({ appearance, inFieldParty: true });
         else expect(reloadedCharacter).not.toHaveProperty('appearance');
+        const transfer = fullPartyView.holdings.transfer;
+        if (!transfer) throw new Error('joined company transfer view is unavailable');
+        const recruitPack = transfer.containers.find(
+          (container) => container.kind === 'CARRIED' && container.carrierCharacterId === recruitId,
+        );
+        expect(recruitPack).toMatchObject({ canReceive: true });
+        const leaderId = joined.economy.lifecycle.company?.currentLeaderId;
+        if (!leaderId) throw new Error('joined company has no field leader');
+        const leaderSword = joinedPhysical.items.find(
+          (item) =>
+            item.tombstone === null &&
+            item.definitionId === 'sword' &&
+            item.owner.kind === 'CHARACTER' &&
+            item.owner.id === leaderId,
+        );
+        if (!leaderSword?.containerId || !recruitPack) {
+          throw new Error('expected accessible leader sword and recruit destination');
+        }
+        expect(
+          transfer.items.some(
+            (item) =>
+              item.itemId === leaderSword.itemId && item.containerId === leaderSword.containerId,
+          ),
+        ).toBe(true);
+        const transferRequest = {
+          schemaVersion: 2,
+          commandId: `first-recruit-pack-transfer-${worldId}`,
+          expectedPublicRevision: fullPartySummary.revision,
+          type: 'TransferItem',
+          payload: {
+            itemId: leaderSword.itemId,
+            quantity: leaderSword.quantity,
+            fromContainerId: leaderSword.containerId,
+            toContainerId: recruitPack.containerId,
+          },
+        };
+        const sendTransfer = (payload: typeof transferRequest) =>
+          app.inject({
+            method: 'POST',
+            url: '/company/commands',
+            headers: headers[winner]!,
+            payload,
+          });
+        const refused = await sendTransfer({
+          ...transferRequest,
+          commandId: `invalid-pack-transfer-${worldId}`,
+          payload: { ...transferRequest.payload, quantity: leaderSword.quantity + 1 },
+        });
+        expect(refused.statusCode, refused.body).toBe(409);
+        const afterRefusal = await database
+          .transaction()
+          .execute((transaction) => loadCompanyAggregate(transaction, worldId, companies[winner]!));
+        expect(afterRefusal?.economy.physical?.containers).not.toContainEqual(
+          expect.objectContaining({ containerId: recruitPack.containerId }),
+        );
+        const handoff = await sendTransfer(transferRequest);
+        expect(handoff.statusCode, JSON.stringify(handoff.json())).toBe(200);
+        const handoffReplay = await sendTransfer(transferRequest);
+        expect(handoffReplay.statusCode, JSON.stringify(handoffReplay.json())).toBe(200);
+        expect(handoffReplay.json()).toEqual(handoff.json());
+        const afterHandoff = await database
+          .transaction()
+          .execute((transaction) => loadCompanyAggregate(transaction, worldId, companies[winner]!));
+        const handedSword = afterHandoff?.economy.physical?.items.filter(
+          (item) => item.itemId === leaderSword.itemId,
+        );
+        expect(handedSword).toHaveLength(1);
+        expect(handedSword?.[0]).toMatchObject({
+          owner: leaderSword.owner,
+          quantity: leaderSword.quantity,
+          containerId: recruitPack.containerId,
+          equipped: null,
+        });
+        const afterHandoffRead = await app.inject({
+          method: 'GET',
+          url: '/company',
+          headers: headers[winner]!,
+        });
+        const afterHandoffView = afterHandoffRead.json() as CompanyReadResponseDto;
+        if (!afterHandoffView.company || !afterHandoffView.holdings?.transfer)
+          throw new Error('company transfer view disappeared after handoff');
+        expect(
+          afterHandoffView.holdings.transfer.containers.filter(
+            (container) =>
+              container.kind === 'CARRIED' && container.carrierCharacterId === recruitId,
+          ),
+        ).toEqual([expect.objectContaining({ containerId: recruitPack.containerId })]);
+        expect(afterHandoffView.holdings.items).toContainEqual(
+          expect.objectContaining({
+            itemId: leaderSword.itemId,
+            carrierCharacterId: recruitId,
+            equippedBy: null,
+          }),
+        );
+        const equip = await app.inject({
+          method: 'POST',
+          url: '/company/commands',
+          headers: headers[winner]!,
+          payload: {
+            schemaVersion: 2,
+            commandId: `equip-first-recruit-pack-${worldId}`,
+            expectedPublicRevision: afterHandoffView.company.revision,
+            type: 'EquipItem',
+            payload: { characterId: recruitId, itemId: leaderSword.itemId, slotId: 'MAIN_HAND' },
+          },
+        });
+        expect(equip.statusCode, JSON.stringify(equip.json())).toBe(200);
+        const afterEquip = await database
+          .transaction()
+          .execute((transaction) => loadCompanyAggregate(transaction, worldId, companies[winner]!));
+        expect(
+          afterEquip?.economy.physical?.items.filter((item) => item.itemId === leaderSword.itemId),
+        ).toEqual([
+          expect.objectContaining({
+            owner: leaderSword.owner,
+            containerId: recruitPack.containerId,
+            equipped: { characterId: recruitId, slots: ['MAIN_HAND'] },
+          }),
+        ]);
         const foreignCompanyRead = await app.inject({
           method: 'GET',
           url: '/company',

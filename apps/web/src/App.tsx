@@ -1746,6 +1746,15 @@ export function App() {
             payload: { characterId, itemId: item.itemId, slotId: item.slot },
           })
         }
+        onRepairItem={(itemId) =>
+          void companyAction.send({
+            schemaVersion: 2,
+            commandId: crypto.randomUUID(),
+            expectedPublicRevision: journey.company.revision,
+            type: 'RepairItem',
+            payload: { itemId },
+          })
+        }
         onJoinFieldParty={(characterId) =>
           void joinFieldParty(scope, journey.company.revision, characterId)
         }

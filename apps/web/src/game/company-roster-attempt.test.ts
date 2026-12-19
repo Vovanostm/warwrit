@@ -53,6 +53,26 @@ describe('company roster command attempts', () => {
     }
   });
 
+  it('accepts a repair command with only an item ID', () => {
+    const valid = createCompanyRosterAttempt(scope, {
+      schemaVersion: 2,
+      commandId: 'repair-command-one',
+      expectedPublicRevision: '7',
+      type: 'RepairItem',
+      payload: { itemId: 'company-item' },
+    });
+    expect(valid.body).toContain('"type":"RepairItem"');
+    expect(() =>
+      createCompanyRosterAttempt(scope, {
+        schemaVersion: 2,
+        commandId: 'repair-command-two',
+        expectedPublicRevision: '7',
+        type: 'RepairItem',
+        payload: { itemId: 'company-item', quantity: 2 },
+      } as never),
+    ).toThrow('Invalid company roster request');
+  });
+
   it('retries a lost guard-service acceptance with the exact saved cohort and quote', async () => {
     const storage = new MemoryStorage();
     const request = {

@@ -93,6 +93,7 @@ export function GameShell(props: {
   readonly equipBusy: boolean;
   readonly equipMessage?: string;
   readonly onEquip: (characterId: string, item: CompanyHoldingsDto['items'][number]) => void;
+  readonly onRepairItem: (itemId: string) => void;
   readonly onJoinFieldParty: (characterId: string) => void;
   readonly joinAttemptPending: boolean;
   readonly joinAttemptMessage?: string;
@@ -951,6 +952,7 @@ export function GameShell(props: {
               onGuardServiceCommand={props.onGuardServiceCommand}
               {...(props.equipMessage === undefined ? {} : { equipMessage: props.equipMessage })}
               onEquip={props.onEquip}
+              onRepairItem={props.onRepairItem}
               onJoinFieldParty={props.onJoinFieldParty}
             />
           </div>
@@ -1215,6 +1217,7 @@ function DepartureReview({
         const person = holdings.people.find((entry) => entry.characterId === characterId)!;
         const resting = person.recovery?.assignment === 'RECOVERY';
         const gear = holdings.items.filter((item) => item.equippedBy === characterId);
+        const armor = gear.filter((item) => item.slot === 'HEAD' || item.slot === 'BODY');
         const weapon = gear.find((item) => item.slot === 'MAIN_HAND');
         const shield = gear.find((item) => item.slot === 'OFF_HAND');
         const missing =
@@ -1234,6 +1237,18 @@ function DepartureReview({
               )}
               {shield && <> · {itemLabel(shield.definitionId)}</>}
               {missing && <span className="person-warning"> · возьмите {missing}</span>}
+              {armor.map((item) => (
+                <span
+                  key={item.itemId}
+                  className={
+                    item.currentCondition < item.maximumCondition ? 'person-warning' : undefined
+                  }
+                >
+                  {' '}
+                  · {itemLabel(item.definitionId)} · Защита {item.currentCondition}/
+                  {item.maximumCondition}
+                </span>
+              ))}
               {person.currentHealth !== null &&
                 person.maximumHealth !== null &&
                 person.currentHealth < person.maximumHealth && (

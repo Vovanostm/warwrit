@@ -99,6 +99,16 @@ it('lets the player choose and retry the exact transfer after loss and reload, t
     wagesDueQ: '0',
     items: [
       {
+        itemId: 'worn-helmet',
+        definitionId: 'simple-helmet',
+        quantity: 1,
+        currentCondition: 0,
+        maximumCondition: 20,
+        carrierCharacterId: 'leader',
+        equippedBy: 'leader',
+        slot: 'HEAD',
+      },
+      {
         itemId: 'rations',
         definitionId: 'ration',
         quantity: 6,
@@ -121,6 +131,7 @@ it('lets the player choose and retry the exact transfer after loss and reload, t
     ],
     transfer: {
       items: [
+        { itemId: 'worn-helmet', containerId: 'pack', quantity: 1 },
         { itemId: 'rations', containerId: 'supply', quantity: 6 },
         { itemId: 'surrendered-sword', containerId: 'ground', quantity: 1 },
       ],
@@ -185,6 +196,7 @@ it('lets the player choose and retry the exact transfer after loss and reload, t
         onBuySupplies={() => {}}
         equipBusy={false}
         onEquip={() => {}}
+        onRepairItem={() => {}}
         onJoinFieldParty={() => {}}
       />,
     );
@@ -215,6 +227,9 @@ it('lets the player choose and retry the exact transfer after loss and reload, t
   expect(host.querySelectorAll('[aria-label="Жалованье"]')).toHaveLength(1);
   expect(host.querySelector('ul[aria-label="Обоз"]')?.textContent).toContain('Паёк');
   expect(host.querySelector('ul[aria-label="Обоз"]')?.textContent).not.toContain('Меч');
+  expect(host.querySelector('[aria-label="Вещь для передачи"]')?.textContent).toContain(
+    'Простой шлем (0/20) · Сумка: Яромир',
+  );
   expect(
     [...host.querySelector<HTMLSelectElement>('[aria-label="Вещь для передачи"]')!.options].some(
       (option) => option.textContent?.includes('На земле'),

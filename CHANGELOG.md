@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Made
+  [armour repair and a recruit’s first handoff](docs/work-packages/WP-02.4.md#repair-before-the-next-departure)
+  playable in core, protocol, server and web. Updated the campaign trace
+  and guide. Chrome verified a lost reply and two existing hires. 109
+  focused checks and 36 integration-suite checks passed. Only wagon kits
+  are supported.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Kept
   [tavern recruits](docs/work-packages/COMBAT-SKILLS.md#replacing-a-fallen-companion)
   recognizable and the next step visible after refresh. Updated recruitment,

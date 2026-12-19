@@ -667,6 +667,8 @@ function parseOrdinaryCompanyCommandV2(
       !['HEAD', 'BODY', 'MAIN_HAND', 'OFF_HAND', 'BELT'].includes(String(payload['slotId']))
     )
       return undefined;
+  } else if (value['type'] === 'RepairItem') {
+    if (Object.keys(payload).length !== 1 || !isEntityId(payload['itemId'])) return undefined;
   } else if (value['type'] === 'TransferItem') {
     if (
       canonicalJson(Object.keys(payload).sort()) !==

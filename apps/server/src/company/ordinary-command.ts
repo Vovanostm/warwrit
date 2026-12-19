@@ -8,6 +8,8 @@ type OrdinaryRequest = Exclude<
 >;
 type PreparedEconomy = Extract<EconomyResult, { kind: 'PREPARED' }>;
 type OrdinaryIds = {
+  readonly repair?:
+    { readonly materialsContainerId: string; readonly repairTo: number } | undefined;
   readonly partyId: string | undefined;
   readonly openAgreementId: string | undefined;
   readonly meetingEvidenceId: string | undefined;
@@ -79,6 +81,15 @@ export function ordinaryCommandIntent(
           itemId: request.payload.itemId,
           slotId: request.payload.slotId,
           accessEvidenceId: ids.accessEvidenceId,
+        },
+      };
+    case 'RepairItem':
+      return {
+        type: request.type,
+        payload: {
+          itemId: request.payload.itemId,
+          materialsContainerId: ids.repair?.materialsContainerId,
+          repairUnits: 1,
         },
       };
     case 'TransferItem':
@@ -229,6 +240,16 @@ function requestedEffectPresent(
       );
     case 'EquipItem':
       return itemEquipped(prepared, request.payload);
+    case 'RepairItem':
+      return (
+        ids.repair !== undefined &&
+        prepared.next.physical?.items.some(
+          (item) =>
+            item.itemId === request.payload.itemId &&
+            item.tombstone === null &&
+            item.currentCondition === ids.repair?.repairTo,
+        ) === true
+      );
     case 'TransferItem':
       return (
         prepared.next.physical?.items.some(

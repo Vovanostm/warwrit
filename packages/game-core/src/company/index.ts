@@ -57,7 +57,7 @@ export {
 } from './physical-types.js';
 export { createCompanyPhysicalState, validatePhysicalState } from './physical-state.js';
 export { availableContainerG } from './physical-state.js';
-export { dropSurrenderedCharacterGear } from './physical-items.js';
+export { dropSurrenderedCharacterGear, firstRecruitPack } from './physical-items.js';
 export { assessPhysicalFoodStock } from './physical-food.js';
 export { remainingRecoveryTicks } from './physical-recovery.js';
 export { materializeCompanyPhysicalState } from './physical-load.js';

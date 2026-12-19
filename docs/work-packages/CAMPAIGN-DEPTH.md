@@ -65,6 +65,14 @@ first broken step.
 | Know who is coming and what the first trip costs | A named captain hires one or two companions, sees their kit and provisions, then equips them. | Compare the opening quote and [saved roster](COMBAT-SKILLS.md#from-first-hire-to-first-order). Verify a two-person company can find its first viable job without help. | 3–6, 21 |
 | Start or recover the right company | The identity provider grants access and Warwrit restores the matching owner. | [Retry](../engineering/ID01-IDENTITY.md#return-from-an-unfinished-sign-in) covers local interruption. Real invitation delivery and account recovery remain open. | 1–2 |
 
+**Return after defeat.** Соловьи paid both families, hired
+[two replacements](COMBAT-SKILLS.md#replacing-a-fallen-companion) and
+[repaired their armour](WP-02.4.md#repair-before-the-next-departure).
+The captain could now [hand over his equipment](WP-02.4.md#a-first-item-for-a-recruit).
+This gives traces 5, 6, 21 and 29 a second start from a damaged company.
+The bazaar buyer does not sell replacements. Test the supply of usable
+weapons before changing prices or the starting allowance.
+
 **Next playtest.** Start with two people. Have the captain decide whether
 to spend the extra 50 crowns, take the first job and explain one order
 without the guide. Follow the first real wound through care, payroll and

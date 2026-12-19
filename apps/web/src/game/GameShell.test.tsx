@@ -172,6 +172,7 @@ const props = {
   onRefreshWorld: () => undefined,
   onRefreshCompany: () => undefined,
   companyReadBusy: false,
+  onRepairItem: () => undefined,
 } as unknown as ComponentProps<typeof GameShell>;
 
 let cleanup: (() => void) | undefined;
@@ -283,6 +284,74 @@ it('keeps gear feedback in the roster and unresolved commands recoverable across
   });
   await ui.click('Повторить сохранённый приказ');
   expect(retry).toHaveBeenCalledOnce();
+});
+
+it('shows the server repair quote on armor and reflects refreshed protection', async () => {
+  const repair = vi.fn();
+  const member = {
+    characterId: 'leader',
+    name: 'Лада',
+    nicknameTextKey: null,
+    knownStatus: 'AVAILABLE' as const,
+    perkIds: [],
+    inFieldParty: true,
+  };
+  const item = {
+    itemId: 'coat',
+    definitionId: 'padded-coat',
+    quantity: 1,
+    currentCondition: 0,
+    maximumCondition: 40,
+    repairTo: 5,
+    carrierCharacterId: 'leader',
+    equippedBy: 'leader',
+    slot: 'BODY' as const,
+  };
+  const holdings = {
+    cashQ: '0',
+    wallets: [],
+    items: [item],
+    people: [
+      {
+        characterId: 'leader',
+        fallen: false,
+        currentHealth: 100,
+        maximumHealth: 100,
+        currentStamina: 100,
+        maximumStamina: 100,
+        conditions: [],
+      },
+    ],
+    fieldCamp: false,
+    wagesOwedQ: '0',
+    wagesDueQ: '0',
+  };
+  const ui = await mount({
+    company: { ...props.company, leaderId: 'leader', characters: [member] },
+    holdings,
+    onRepairItem: repair,
+  });
+  await ui.click('Отряд');
+  const roster = ui.element.querySelector('.company-panel');
+  expect(roster?.textContent).toContain('Защита 0/40');
+  expect(roster?.textContent).toContain('Защита 0/40 → 5/40');
+  expect(roster?.textContent?.match(/Защита 0\/40/gu)).toHaveLength(1);
+  const button = roster?.querySelector<HTMLButtonElement>(
+    'button[aria-label="Стёганка. Починить за один ремонтный набор"]',
+  );
+  expect(button?.textContent).toBe('Починить · 1 набор');
+  await act(async () => button?.click());
+  expect(repair).toHaveBeenCalledWith('coat');
+
+  const { repairTo: _repairTo, ...repairedItem } = item;
+  await ui.rerender({
+    holdings: {
+      ...holdings,
+      items: [{ ...repairedItem, currentCondition: 5 }],
+    },
+  });
+  expect(roster?.textContent).toContain('Защита 5/40');
+  expect(roster?.textContent).not.toContain('Починить · 1 набор');
 });
 
 it('shows only known live hostile art while the fresh observation matches the visited site', async () => {
@@ -613,12 +682,37 @@ it('reviews only present field fighters and actual equipped hands before a paint
       conditions: characterId === 'Лада' ? ['minor-field-wound'] : [],
     })),
     supplies: { rations: 4, people: 2, days: 2.5 },
-    items: [blade, { ...blade, itemId: 'carried', carrierCharacterId: 'Иван', equippedBy: null }],
+    items: [
+      blade,
+      { ...blade, itemId: 'carried', carrierCharacterId: 'Иван', equippedBy: null },
+      {
+        ...blade,
+        itemId: 'helmet-zero',
+        definitionId: 'simple-helmet',
+        carrierCharacterId: 'Лада',
+        equippedBy: 'Лада',
+        slot: 'HEAD' as const,
+        currentCondition: 0,
+        maximumCondition: 40,
+      },
+      {
+        ...blade,
+        itemId: 'coat-damaged',
+        definitionId: 'padded-coat',
+        carrierCharacterId: 'Иван',
+        equippedBy: 'Иван',
+        slot: 'BODY' as const,
+        currentCondition: 12,
+        maximumCondition: 60,
+      },
+    ],
   };
   const ui = await mount({ company: { ...props.company, characters: fighters }, holdings });
   const review = () => ui.element.querySelector('.departure-review');
   expect(review()?.textContent).toContain('Лада · Меч · возьмите щит');
   expect(review()?.textContent).toContain('Здоровье 55/100 · Лёгкая рана');
+  expect(review()?.textContent).toContain('Защита 0/40');
+  expect(review()?.textContent).toContain('Защита 12/60');
   expect(review()?.textContent).not.toContain('Здоровье 100/100');
   expect(review()?.textContent).toContain('Иван · без оружия');
   expect(review()?.textContent).not.toMatch(/Запасной|Павшая/);

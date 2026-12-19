@@ -47,6 +47,7 @@ export function CompanyPanel(props: {
   readonly travelling?: boolean;
   readonly equipMessage?: string;
   readonly onEquip: (characterId: string, item: HeldItem) => void;
+  readonly onRepairItem: (itemId: string) => void;
   readonly onJoinFieldParty: (characterId: string) => void;
   readonly companyActionPending?: boolean;
   readonly companyActionMessage?: string;
@@ -240,6 +241,38 @@ export function CompanyPanel(props: {
                             : ' · в руках'
                           : ''}
                       </span>
+                      {(item.slot === 'HEAD' || item.slot === 'BODY') && (
+                        <div
+                          className={
+                            item.currentCondition < item.maximumCondition
+                              ? 'armor-condition person-warning'
+                              : 'armor-condition'
+                          }
+                        >
+                          <span>
+                            Защита {item.currentCondition}/{item.maximumCondition}
+                            {item.repairTo !== undefined && (
+                              <>
+                                {' '}
+                                → {item.repairTo}/{item.maximumCondition}
+                              </>
+                            )}
+                          </span>
+                          {item.repairTo !== undefined && (
+                            <button
+                              type="button"
+                              className="gear-action"
+                              aria-label={`${itemLabel(item.definitionId)}. Починить за один ремонтный набор`}
+                              disabled={
+                                props.equipBusy || props.travelling || status !== 'AVAILABLE'
+                              }
+                              onClick={() => props.onRepairItem(item.itemId)}
+                            >
+                              Починить · 1 набор
+                            </button>
+                          )}
+                        </div>
+                      )}
                       {item.slot !== null && item.equippedBy === null && status === 'AVAILABLE' && (
                         <button
                           type="button"
