@@ -5,6 +5,7 @@ import type {
   CombatLabTile,
 } from '@warwrit/protocol';
 import { hasConnectedGround } from './field-retreat.js';
+import { hexDistance } from './hex-distance.js';
 import { fieldLaneRows, LANE_HALF_WIDTH } from './field-sites.js';
 
 type Location = CombatLabFieldRecipe['location'];
@@ -84,9 +85,6 @@ const groups: Record<Location, readonly Group[]> = {
     [11, 1, 'dry', ['windfall', 'spruce', 'stump']],
   ],
 };
-
-export const hexDistance = (a: CombatLabHex, b: CombatLabHex) =>
-  Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 
 type Site = { tile: CombatLabTile; index: number; order: number };
 

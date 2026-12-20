@@ -347,6 +347,10 @@ export function EncounterPanel(props: {
   const destination =
     moveDestinations.find(({ q, r }) => q === inspectedHex?.q && r === inspectedHex?.r) ?? null;
   const selectedTarget = attackTargets.find((unit) => unit.id === inspectedUnitId);
+  const inspectedEnemy = projection?.units.find(
+    (unit) =>
+      unit.id === inspectedUnitId && unit.status === 'active' && unit.sideId !== actorUnit?.sideId,
+  );
   const selectHex = (hex: CombatLabHex) => {
     setInspectedUnitId(null);
     setInspectedHex(hex);
@@ -538,11 +542,11 @@ export function EncounterPanel(props: {
                   }
                   targetId={selectedTarget?.id ?? ''}
                   targetLabel={
-                    selectedTarget
-                      ? (presentation.units.find(({ id }) => id === selectedTarget.id)?.name ??
-                        encounterUnitLabel(selectedTarget, ourNames))
-                      : actorUnit?.panicking
-                        ? 'Боец в панике'
+                    actorUnit?.panicking
+                      ? 'Боец в панике'
+                      : inspectedEnemy
+                        ? (presentation.units.find(({ id }) => id === inspectedEnemy.id)?.name ??
+                          encounterUnitLabel(inspectedEnemy, ourNames))
                         : 'Выберите цель'
                   }
                   destination={destination}

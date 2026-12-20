@@ -3,7 +3,7 @@ import {
   M1_DOMAIN_BRIDGE_V3_RULESET_ID,
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
-  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  isBattleSetupV3Ruleset,
 } from './setup-v2.js';
 import { isSpriteS4Ruleset } from './rules.js';
 import { invariant } from '../primitives.js';
@@ -74,7 +74,7 @@ export function canonicalCombatState(state: BattleState): string {
       id: side.id,
       retreatHexes: side.retreatHexes.toSorted(compareHex),
     })),
-    ...(state.rulesetId === 'm1-domain-bridge-v6'
+    ...(isBattleSetupV3Ruleset(state.rulesetId)
       ? {
           parties: state.parties,
           unitParties: state.units
@@ -89,7 +89,7 @@ export function canonicalCombatState(state: BattleState): string {
         ...(state.rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
         state.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
         state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-        state.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+        isBattleSetupV3Ruleset(state.rulesetId)
           ? { capabilities: unit.capabilities }
           : {}),
         ...(isTacticalV3Ruleset(state.rulesetId)

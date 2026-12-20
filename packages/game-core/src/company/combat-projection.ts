@@ -4,6 +4,7 @@ import {
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V7_RULESET_ID,
 } from '../combat/setup-v2.js';
 import { COMBAT_SKILLS } from '../combat/skills.js';
 import type { WeaponId, CombatCapabilities, CombatSkillRanks } from '../combat/types.js';
@@ -109,6 +110,14 @@ export interface CharacterCombatProjectionV6 extends Omit<
   readonly combatRulesetId: typeof M1_DOMAIN_BRIDGE_V6_RULESET_ID;
 }
 
+export interface CharacterCombatProjectionV7 extends Omit<
+  CharacterCombatProjectionV6,
+  'schemaVersion' | 'combatRulesetId'
+> {
+  readonly schemaVersion: 7;
+  readonly combatRulesetId: typeof M1_DOMAIN_BRIDGE_V7_RULESET_ID;
+}
+
 function owned<T>(value: T): T {
   const copy = snapshotJson(value);
   requirePhysical(copy !== undefined, 'INVALID_STATE');
@@ -207,22 +216,24 @@ export function projectCharacterCombat(
 export function projectCharacterCombat(
   root: MaterializedCompanyState,
   characterId: string,
-  version: 3 | 4 | 5 | 6,
+  version: 3 | 4 | 5 | 6 | 7,
 ):
   | CharacterCombatProjectionV3
   | CharacterCombatProjectionV4
   | CharacterCombatProjectionV5
-  | CharacterCombatProjectionV6;
+  | CharacterCombatProjectionV6
+  | CharacterCombatProjectionV7;
 export function projectCharacterCombat(
   root: MaterializedCompanyState,
   characterId: string,
-  version?: 3 | 4 | 5 | 6,
+  version?: 3 | 4 | 5 | 6 | 7,
 ):
   | CharacterCombatProjection
   | CharacterCombatProjectionV3
   | CharacterCombatProjectionV4
   | CharacterCombatProjectionV5
-  | CharacterCombatProjectionV6 {
+  | CharacterCombatProjectionV6
+  | CharacterCombatProjectionV7 {
   const character = person(root.lifecycle, characterId);
   const { kind, weapon } = combatHandLoadout(root, characterId);
   const unarmed = version !== undefined && kind === 'unarmed';
@@ -293,7 +304,7 @@ export function projectCharacterCombat(
       stamina: Math.min(vitals.currentStamina, maximumStamina),
     },
   };
-  if (version === 3 || version === 4 || version === 5 || version === 6) {
+  if (version === 3 || version === 4 || version === 5 || version === 6 || version === 7) {
     const immobile = conditions.some(({ definition }) => definition.id === 'critical-bleed');
     const projected: CharacterCombatProjectionV3 = {
       ...base,
@@ -308,7 +319,7 @@ export function projectCharacterCombat(
       },
       capabilities: { move: !immobile, attack: true, defend: true, retreat: !immobile },
     };
-    if (version === 6) {
+    if (version === 6 || version === 7) {
       const technique = COMBAT_SKILLS.find(
         (skill) =>
           character.perks.includes(`v3-technique-${skill.skillId}`) &&
@@ -316,8 +327,15 @@ export function projectCharacterCombat(
       );
       return owned({
         ...projected,
-        schemaVersion: 6 as const,
-        combatRulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+        ...(version === 7
+          ? {
+              schemaVersion: 7 as const,
+              combatRulesetId: M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+            }
+          : {
+              schemaVersion: 6 as const,
+              combatRulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+            }),
         contributingPerkIds: technique
           ? [...perk.contributingPerkIds, `v3-technique-${technique.skillId}`].sort()
           : perk.contributingPerkIds,

@@ -36,7 +36,7 @@ export function projectCombatLabView(
   combat.invariant(
     state.rulesetId === 'm0-prototype-v1' ||
       state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-      state.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID ||
+      combat.isBattleSetupV3Ruleset(state.rulesetId) ||
       combat.isSpritePrototypeRuleset(state.rulesetId),
     'Unknown combat lab ruleset',
   );
@@ -95,10 +95,9 @@ export function projectCombatLabView(
     return projectBattleEvent(event, ordinal);
   });
   return {
-    version:
-      state.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID
-        ? MULTISIDE_COMBAT_LAB_VERSION
-        : COMBAT_LAB_VERSION,
+    version: combat.isBattleSetupV3Ruleset(state.rulesetId)
+      ? MULTISIDE_COMBAT_LAB_VERSION
+      : COMBAT_LAB_VERSION,
     rulesetId: state.rulesetId as NonNullable<CombatLabView['rulesetId']>,
     ruleHints: {
       hit: {
@@ -122,7 +121,7 @@ export function projectCombatLabView(
     scenarioId:
       combat.isSpritePrototypeRuleset(state.rulesetId) ||
       state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-      state.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID
+      combat.isBattleSetupV3Ruleset(state.rulesetId)
         ? SPRITE_COMBAT_LAB_SCENARIO
         : COMBAT_LAB_SCENARIO,
     ...(battle === undefined ? {} : { battle }),
@@ -290,7 +289,7 @@ function projectSpriteActions(
   if (
     !combat.isSpritePrototypeRuleset(state.rulesetId) &&
     state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
-    state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID
+    !combat.isBattleSetupV3Ruleset(state.rulesetId)
   )
     return {};
   const attackRefusals = projectAttackRefusals(state, controlledSideId);

@@ -1,5 +1,5 @@
 import type { BattleState } from '../combat/types.js';
-import { M1_DOMAIN_BRIDGE_V6_RULESET_ID } from '../combat/setup-v3.js';
+import { isBattleSetupV3Ruleset } from '../combat/setup-v2.js';
 import { canonicalCombatState } from '../combat/replay.js';
 import { canonicalJson, canonicalStateJson, id } from './input.js';
 import { EconomyViolation, recordSource, validateEconomy } from './economy-state.js';
@@ -1250,7 +1250,7 @@ export function prepareFinalizeCombatAggregate(
             },
           }),
         };
-        if (final.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID && unit.status === 'surrendered') {
+        if (isBattleSetupV3Ruleset(final.rulesetId) && unit.status === 'surrendered') {
           const surrenderEvents = journal.receipts.flatMap((receipt) =>
             receipt.transition.events.flatMap((event, ordinal) =>
               event.type === 'unit.surrendered' && event.unitId === participant.unitId

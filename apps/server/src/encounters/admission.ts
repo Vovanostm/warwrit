@@ -16,7 +16,7 @@ import type { Transaction } from 'kysely';
 import type { DatabaseSchema } from '../db/database.js';
 import type { FirstHuntWorldState } from '../contracts/first-hunt-runtime.js';
 import { isAvailableHuntHostile, updateHuntWorldRow } from '../contracts/first-hunt-runtime.js';
-import { initializeHostileGearForNewV6Admission } from '../contracts/first-hunt-gear.js';
+import { initializeHostileGearForAdmission } from '../contracts/first-hunt-gear.js';
 import { persistFirstHuntBinding } from '../contracts/repository.js';
 import { updateCompanyAggregateWithReceipt } from '../company/repository.js';
 import { prepareTrustedCompanyCommand, stableCompanyRequestKey } from '../company/executor.js';
@@ -416,7 +416,7 @@ export async function admitFirstHuntInTransaction(input: {
   const deadlineAt = activatedHostile ? null : new Date(now.getTime() + HUMAN_DEADLINE_MS);
   const aiWakeAt = activatedHostile ? now : null;
 
-  const hostilesWithGear = initializeHostileGearForNewV6Admission({
+  const hostilesWithGear = initializeHostileGearForAdmission({
     world,
     encounterId,
     rulesetId: binding.setup.rulesetId,

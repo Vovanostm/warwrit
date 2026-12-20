@@ -4,12 +4,13 @@ import {
   COMPANY_CATALOGUE,
   HUNT_PROFILES,
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V7_RULESET_ID,
 } from '@warwrit/game-core';
 
 import { readHuntWorldState, type FirstHuntHostileState } from './first-hunt-runtime.js';
 import {
   groundSurrenderedHostileGear,
-  initializeHostileGearForNewV6Admission,
+  initializeHostileGearForAdmission,
   claimHostileGearItems,
   recordHostileGearTerminal,
   reconcileHostileGearPools,
@@ -62,48 +63,51 @@ describe('canonical hostile gear', () => {
     ]);
   });
 
-  it('keeps legacy absent gear absent until a new validated V6 admission', () => {
-    const legacy = world();
-    expect(legacy.hostiles.every((hostile) => hostile.gear === undefined)).toBe(true);
+  it.each([M1_DOMAIN_BRIDGE_V6_RULESET_ID, M1_DOMAIN_BRIDGE_V7_RULESET_ID])(
+    'keeps legacy gear absent until a validated %s admission',
+    (rulesetId) => {
+      const legacy = world();
+      expect(legacy.hostiles.every((hostile) => hostile.gear === undefined)).toBe(true);
 
-    const initialized = initializeHostileGearForNewV6Admission({
-      world: legacy,
-      encounterId,
-      rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
-      location,
-    });
-    expect(
-      initialized.map((hostile) => hostile.gear?.items.map((item) => item.definitionId)),
-    ).toEqual([
-      ['raider-weapon', 'padded-coat'],
-      ['great-weapon', 'padded-coat'],
-      ['bow', 'padded-coat'],
-    ]);
-    expect(initialized[0]!.gear?.items.map((item) => item.currentCondition)).toEqual([10000, 40]);
-    expect(
-      initialized
-        .flatMap((hostile) => hostile.gear!.items)
-        .every((item) =>
-          COMPANY_CATALOGUE.items.some(
-            (definition) => definition.id === item.definitionId && definition.enabled,
-          ),
-        ),
-    ).toBe(true);
-    expect(
-      initializeHostileGearForNewV6Admission({
-        world: { ...legacy, hostiles: initialized },
-        encounterId: 'encounter.hostile-gear.test.02',
-        rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      const initialized = initializeHostileGearForAdmission({
+        world: legacy,
+        encounterId,
+        rulesetId,
         location,
-      }),
-    ).toEqual(initialized);
-  });
+      });
+      expect(
+        initialized.map((hostile) => hostile.gear?.items.map((item) => item.definitionId)),
+      ).toEqual([
+        ['raider-weapon', 'padded-coat'],
+        ['great-weapon', 'padded-coat'],
+        ['bow', 'padded-coat'],
+      ]);
+      expect(initialized[0]!.gear?.items.map((item) => item.currentCondition)).toEqual([10000, 40]);
+      expect(
+        initialized
+          .flatMap((hostile) => hostile.gear!.items)
+          .every((item) =>
+            COMPANY_CATALOGUE.items.some(
+              (definition) => definition.id === item.definitionId && definition.enabled,
+            ),
+          ),
+      ).toBe(true);
+      expect(
+        initializeHostileGearForAdmission({
+          world: { ...legacy, hostiles: initialized },
+          encounterId: 'encounter.hostile-gear.test.02',
+          rulesetId,
+          location,
+        }),
+      ).toEqual(initialized);
+    },
+  );
 
   it('initializes post-retreat armor from its remaining verified pool', () => {
     const raw = rawWorldHostiles();
     const pools = raw[0]!['currentPools'] as Record<string, unknown>;
     raw[0] = { ...raw[0]!, currentPools: { ...pools, armor: 23 } };
-    const initialized = initializeHostileGearForNewV6Admission({
+    const initialized = initializeHostileGearForAdmission({
       world: world(raw),
       encounterId,
       rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
@@ -113,15 +117,15 @@ describe('canonical hostile gear', () => {
     expect(initialized[0]!.gear?.items[1]?.maximumCondition).toBe(40);
   });
 
-  it('rejects non-V6 initialization and leaves beast descriptive gear without loot instances', () => {
+  it('rejects unsupported initialization and leaves beast descriptive gear without loot instances', () => {
     expect(() =>
-      initializeHostileGearForNewV6Admission({
+      initializeHostileGearForAdmission({
         world: world(),
         encounterId,
         rulesetId: 'sprite-prototype-v5',
         location,
       }),
-    ).toThrow('validated V6 admission');
+    ).toThrow('validated V3 combat admission');
 
     const beastProfile = HUNT_PROFILES.find((entry) => entry.instanceId === 'ci.m1.mill-beast.01')!;
     const beastWorld = readHuntWorldState('world.beast-gear.test', beastProfile, {
@@ -141,7 +145,7 @@ describe('canonical hostile gear', () => {
         currentPools: { ...hostile.initialPools },
       })),
     });
-    const initialized = initializeHostileGearForNewV6Admission({
+    const initialized = initializeHostileGearForAdmission({
       world: beastWorld,
       encounterId,
       rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
@@ -169,7 +173,7 @@ describe('canonical hostile gear', () => {
   });
 
   it('grounds the same finite gear once under a world-owned terminal bundle', () => {
-    const initialized = initializeHostileGearForNewV6Admission({
+    const initialized = initializeHostileGearForAdmission({
       world: world(),
       encounterId,
       rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
@@ -218,7 +222,7 @@ describe('canonical hostile gear', () => {
   });
 
   it('reconciles terminal armor damage before surrender drop and keeps the same source on retry', () => {
-    const initialized = initializeHostileGearForNewV6Admission({
+    const initialized = initializeHostileGearForAdmission({
       world: world(),
       encounterId,
       rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
@@ -267,7 +271,7 @@ describe('canonical hostile gear', () => {
   });
 
   it('makes dead gear available at the verified terminal and removes claimed instances once', () => {
-    const initialized = initializeHostileGearForNewV6Admission({
+    const initialized = initializeHostileGearForAdmission({
       world: world(),
       encounterId,
       rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
@@ -317,7 +321,7 @@ describe('canonical hostile gear', () => {
   });
 
   it('rejects forged gear identities and ownership when reading saved hostiles', () => {
-    const initialized = initializeHostileGearForNewV6Admission({
+    const initialized = initializeHostileGearForAdmission({
       world: world(),
       encounterId,
       rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,

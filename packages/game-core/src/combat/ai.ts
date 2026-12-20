@@ -7,9 +7,10 @@ import {
   findPrototypeAttackRoute,
   previewCombatAttacks,
   previewCombatMovement,
-  prototypeLineOfSight,
+  hasWeaponLine,
 } from './sprite-prototype.js';
 import { SPRITE_PROTOTYPE_RULESET_ID } from './types.js';
+import { M1_DOMAIN_BRIDGE_V7_RULESET_ID } from './setup-v2.js';
 import {
   commandId,
   type AiDoctrine,
@@ -177,7 +178,7 @@ function prototypeMovementTowardEnemy(
       distance <= weapon.maximumRange &&
       remainingActionPoints - move.actionPointCost >= weapon.actionPointCost &&
       actor.stamina - move.staminaCost >= weapon.staminaCost &&
-      (actor.weaponId !== 'bow' || prototypeLineOfSight(state, move.to, target.position));
+      hasWeaponLine(state, actor, move.to, target.position);
     return [{ move, index, canAttackAfterMove }];
   });
   const best = prefixes.toSorted(
@@ -232,12 +233,19 @@ function prototypeRetreatCommand(
     : { type: 'wait', ...commandBase(state, 'retreat-wait') };
 }
 
+function usesTerrainPreviews(state: BattleState) {
+  return (
+    state.rulesetId === SPRITE_PROTOTYPE_RULESET_ID ||
+    state.rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID
+  );
+}
+
 function affordableLegacyTarget(
   state: BattleState,
   actor: CombatUnitState,
   weapon: ReturnType<typeof weaponProfile>,
 ): CombatUnitState | undefined {
-  return state.rulesetId === SPRITE_PROTOTYPE_RULESET_ID
+  return usesTerrainPreviews(state)
     ? undefined
     : enemiesOf(state, actor).find((enemy) => {
         const distance = hexDistance(actor.position, enemy.position);
@@ -259,8 +267,7 @@ function survivorRetreatCommand(
   if (isAtRetreatEdge(state, actor)) {
     return { type: 'retreat', ...commandBase(state, 'retreat') };
   }
-  if (state.rulesetId === SPRITE_PROTOTYPE_RULESET_ID)
-    return prototypeRetreatCommand(state, actor, rules);
+  if (usesTerrainPreviews(state)) return prototypeRetreatCommand(state, actor, rules);
   const path = retreatPath(state, actor);
   const steps = Math.min(path?.length ?? 0, availableMoveSteps(state, actor));
   if (path !== undefined && steps > 0) {
@@ -289,7 +296,7 @@ export function chooseAiCommand(
       : undefined;
   if (retreat !== undefined) return retreat;
 
-  if (state.rulesetId === SPRITE_PROTOTYPE_RULESET_ID) {
+  if (usesTerrainPreviews(state)) {
     const attack = previewCombatAttacks(state)[0];
     if (attack !== undefined) {
       return {
@@ -308,10 +315,9 @@ export function chooseAiCommand(
     };
   }
 
-  const movement =
-    state.rulesetId === SPRITE_PROTOTYPE_RULESET_ID
-      ? prototypeMovementTowardEnemy(state, actor)
-      : movementTowardEnemy(state, actor);
+  const movement = usesTerrainPreviews(state)
+    ? prototypeMovementTowardEnemy(state, actor)
+    : movementTowardEnemy(state, actor);
   if (movement !== undefined && combatActionAllowed(state, actor, 'move')) {
     return {
       type: 'move',

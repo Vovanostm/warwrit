@@ -58,7 +58,7 @@ export function toEncounterPublicProjection(
   const tactical =
     state.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
     state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-    state.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID;
+    combat.isBattleSetupV3Ruleset(state.rulesetId);
   const nextRound = tactical ? combat.previewCombatInitiative(state) : undefined;
   const nextRoundInitiative = nextRound
     ? { round: nextRound.round, unitIds: [...nextRound.unitIds] }
@@ -117,7 +117,7 @@ export function toEncounterPublicProjection(
       combat.invariant(
         encounter.state.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
           encounter.state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-          encounter.state.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID ||
+          combat.isBattleSetupV3Ruleset(encounter.state.rulesetId) ||
           unit.status !== 'surrendered',
         'Sprite prototype status cannot enter a V1 encounter projection',
       );
@@ -232,7 +232,7 @@ function actorActions(
     (state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V3_RULESET_ID &&
       state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
       state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
-      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID) ||
+      !combat.isBattleSetupV3Ruleset(state.rulesetId)) ||
     !state.activation ||
     !actor?.capabilities ||
     !ownedIds.includes(actor.id)
@@ -257,7 +257,7 @@ function actorActions(
         ),
         ...(state.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
         state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-        state.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID
+        combat.isBattleSetupV3Ruleset(state.rulesetId)
           ? [
               'autoplay' as const,
               ...(combat.getCombatSkills(state).length && !combat.isCombatPanicked(state, actor)
@@ -285,7 +285,7 @@ function tacticalPreview(
   if (
     (state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
       state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
-      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID) ||
+      !combat.isBattleSetupV3Ruleset(state.rulesetId)) ||
     !activation ||
     !actor ||
     !ownedIds.includes(actor.id)

@@ -1,7 +1,7 @@
 import {
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
-  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  isBattleSetupV3Ruleset,
 } from '../combat/setup-v2.js';
 import type { AttackResolvedEvent, CombatEvent, CombatCommand } from '../combat/types.js';
 import { canonicalJson, id, unsigned } from './input.js';
@@ -711,7 +711,7 @@ function collectReceiptPracticeStrikes(
   const tactical =
     validatedJournal.binding.setup.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
     validatedJournal.binding.setup.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-    validatedJournal.binding.setup.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID;
+    isBattleSetupV3Ruleset(validatedJournal.binding.setup.rulesetId);
   for (const event of practiceAttackEvents(receipt, validatedJournal.binding.setup.rulesetId)) {
     requirePhysical(
       tactical ||
@@ -1102,7 +1102,7 @@ function practiceAttackEvents(
   if (
     ruleset === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
     ruleset === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-    ruleset === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+    isBattleSetupV3Ruleset(ruleset)
   )
     return strikes;
   return receipt.kernelCommand?.type === 'attack' ? strikes.slice(0, 1) : [];

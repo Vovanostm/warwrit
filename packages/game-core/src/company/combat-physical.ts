@@ -32,7 +32,7 @@ function lastingPools(
   const staminaReserve = vitals.currentStamina - projection.current.stamina;
   requirePhysical(
     binding.schemaVersion === 2 &&
-      projection.schemaVersion === 6 &&
+      (projection.schemaVersion === 6 || projection.schemaVersion === 7) &&
       projection.current.health === Math.min(vitals.currentHealth, projection.attributes.health) &&
       projection.current.stamina === Math.min(vitals.currentStamina, projection.attributes.stamina),
     'INVALID_SOURCE',

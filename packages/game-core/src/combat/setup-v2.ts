@@ -25,6 +25,15 @@ export const M1_DOMAIN_BRIDGE_V3_RULESET_ID = 'm1-domain-bridge-v3' as const;
 export const M1_DOMAIN_BRIDGE_V4_RULESET_ID = 'm1-domain-bridge-v4' as const;
 export const M1_DOMAIN_BRIDGE_V5_RULESET_ID = 'm1-domain-bridge-v5' as const;
 export const M1_DOMAIN_BRIDGE_V6_RULESET_ID = 'm1-domain-bridge-v6' as const;
+export const M1_DOMAIN_BRIDGE_V7_RULESET_ID = 'm1-domain-bridge-v7' as const;
+
+export type BattleSetupV3RulesetId =
+  typeof M1_DOMAIN_BRIDGE_V6_RULESET_ID | typeof M1_DOMAIN_BRIDGE_V7_RULESET_ID;
+
+/** Both rulesets retain parties, tactical skills and the same setup schema. */
+export function isBattleSetupV3Ruleset(value: unknown): value is BattleSetupV3RulesetId {
+  return value === M1_DOMAIN_BRIDGE_V6_RULESET_ID || value === M1_DOMAIN_BRIDGE_V7_RULESET_ID;
+}
 
 export function validateCombatCapabilities(
   value: CombatCapabilities | undefined,
@@ -34,7 +43,7 @@ export function validateCombatCapabilities(
     rulesetId !== M1_DOMAIN_BRIDGE_V3_RULESET_ID &&
     rulesetId !== M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
     rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
-    rulesetId !== 'm1-domain-bridge-v6'
+    !isBattleSetupV3Ruleset(rulesetId)
   ) {
     invariant(value === undefined, 'Capabilities require bridge-v3');
     return;

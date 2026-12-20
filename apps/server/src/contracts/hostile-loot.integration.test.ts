@@ -16,10 +16,7 @@ import {
   readHuntWorldState,
   updateHuntWorldRow,
 } from './first-hunt-runtime.js';
-import {
-  initializeHostileGearForNewV6Admission,
-  recordHostileGearTerminal,
-} from './first-hunt-gear.js';
+import { initializeHostileGearForAdmission, recordHostileGearTerminal } from './first-hunt-gear.js';
 
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 type TestDatabase = Kysely<DatabaseSchema>;
@@ -62,7 +59,7 @@ describe('hostile loot routes (isolated PostgreSQL)', () => {
         .where('world_id', '=', worldId)
         .executeTakeFirstOrThrow();
       const genesis = readHuntWorldState(worldId, profile, rawWorld);
-      const initialized = initializeHostileGearForNewV6Admission({
+      const initialized = initializeHostileGearForAdmission({
         world: genesis,
         encounterId,
         rulesetId: combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID,

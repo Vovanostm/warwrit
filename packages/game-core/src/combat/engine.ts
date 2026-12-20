@@ -3,7 +3,7 @@ import {
   M1_DOMAIN_BRIDGE_V3_RULESET_ID,
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
-  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  isBattleSetupV3Ruleset,
   validateCombatCapabilities,
   validatePersistentTacticalInputs,
 } from './setup-v2.js';
@@ -1669,20 +1669,18 @@ export function assertBattleState(state: BattleState): void {
   if (
     state.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
     state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-    state.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+    isBattleSetupV3Ruleset(state.rulesetId)
   )
     validateCombatTiles(state.map);
   const activePositions = new Set<string>();
   const sideIds = new Set(state.sides.map(({ id }) => id));
   invariant(state.sides.length >= 2, 'Battle state must retain at least two sides');
   invariant(
-    state.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
-      ? state.sides.length <= 3
-      : state.sides.length === 2,
+    isBattleSetupV3Ruleset(state.rulesetId) ? state.sides.length <= 3 : state.sides.length === 2,
     'Battle state side count does not match its ruleset',
   );
   invariant(sideIds.size === state.sides.length, 'Battle state sides must be unique');
-  if (state.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID) {
+  if (isBattleSetupV3Ruleset(state.rulesetId)) {
     invariant(
       state.parties !== undefined && state.parties.length > 0,
       'V3 battle state must retain parties',
@@ -1796,17 +1794,17 @@ function assertUnitVersionState(unit: CombatUnitState, { rulesetId, parties }: B
     rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
     rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
     rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-    rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+    isBattleSetupV3Ruleset(rulesetId)
   )
     validateCombatCapabilities(unit.capabilities, rulesetId);
   if (
     rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
     rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-    rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+    isBattleSetupV3Ruleset(rulesetId)
   )
     assertPersistentTacticalUnit(
       unit,
-      rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+      isBattleSetupV3Ruleset(rulesetId)
         ? parties?.find((party) => party.id === unit.partyId)?.kind
         : undefined,
     );

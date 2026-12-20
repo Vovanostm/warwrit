@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added
+  [V7 spear rules and save readers](docs/work-packages/M1-CAMPAIGN-BATTLE.md#a-clear-thrust-in-new-campaign-fights)
+  across core, protocol and server. The web battle panel explains blocked
+  and distant targets. New campaign fights still use V6 at this step.
+  Focused tests, V6 PostgreSQL JOIN, replay, types, Chrome fixtures and
+  web build passed with a bundle size warning. Live V7 play remains open.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a private
   [weapon comparison](docs/work-packages/M1-CAMPAIGN-BATTLE.md#compare-weapons-before-an-order)
   in protocol, server and web so players can review the exact handoff

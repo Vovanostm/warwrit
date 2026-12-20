@@ -4,7 +4,9 @@ import {
   M1_DOMAIN_BRIDGE_V3_RULESET_ID,
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
-  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+  isBattleSetupV3Ruleset,
+  type BattleSetupV3RulesetId,
   type BattleSetupV2,
 } from '../combat/setup-v2.js';
 import type { BattleSetupV3, CombatPartySetupV3 } from '../combat/setup-v3.js';
@@ -24,6 +26,7 @@ import {
   type CharacterCombatMoraleProjectionV4,
   type CharacterCombatMoraleProjectionV5,
   type CharacterCombatMoraleProjectionV6,
+  type CharacterCombatMoraleProjectionV7,
 } from './combat-morale.js';
 import { canPerform, sameLocation, validateLifecycleGraph } from './lifecycle-state.js';
 import type { AtLocation, LifecycleContext } from './lifecycle-types.js';
@@ -50,7 +53,7 @@ export interface EncounterCompanySource {
 export interface EncounterSetupEvidence {
   readonly schemaVersion: 2 | 3;
   readonly battleId: BattleId;
-  readonly rulesetId: BattleSetupV2['rulesetId'] | typeof M1_DOMAIN_BRIDGE_V6_RULESET_ID;
+  readonly rulesetId: BattleSetupV2['rulesetId'] | BattleSetupV3RulesetId;
   readonly seed: number;
   readonly map: CombatMap;
   readonly sides: readonly CombatSideSetup[];
@@ -129,7 +132,8 @@ type FrozenBindingBase = {
       | CharacterCombatMoraleProjectionV3
       | CharacterCombatMoraleProjectionV4
       | CharacterCombatMoraleProjectionV5
-      | CharacterCombatMoraleProjectionV6;
+      | CharacterCombatMoraleProjectionV6
+      | CharacterCombatMoraleProjectionV7;
     readonly vitals: ReturnType<typeof physicalVitals>;
     readonly equipment: readonly ReturnType<
       typeof ownPhysical<MaterializedCompanyState['physical']['items'][number]>
@@ -161,7 +165,7 @@ function isTacticalBridgeRuleset(ruleset: string): boolean {
   return (
     ruleset === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
     ruleset === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-    ruleset === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+    isBattleSetupV3Ruleset(ruleset)
   );
 }
 
@@ -189,10 +193,9 @@ export function prepareEncounterBinding(
       isEntityId(request.bindingId) &&
       evidence.bindingId === request.bindingId &&
       evidence.setup.battleId === request.battleId &&
-      ((evidence.setup.schemaVersion === 3 &&
-        evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID) ||
+      ((evidence.setup.schemaVersion === 3 && isBattleSetupV3Ruleset(evidence.setup.rulesetId)) ||
         (evidence.setup.schemaVersion === 2 &&
-          evidence.setup.rulesetId !== M1_DOMAIN_BRIDGE_V6_RULESET_ID)) &&
+          !isBattleSetupV3Ruleset(evidence.setup.rulesetId))) &&
       evidence.location.kind === 'AT',
     'INVALID_SOURCE',
   );
@@ -248,7 +251,7 @@ export function prepareEncounterBinding(
       const v4 =
         evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
         evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-        evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID;
+        isBattleSetupV3Ruleset(evidence.setup.rulesetId);
       const v3 = evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID || v4;
       requirePhysical(
         v3
@@ -262,13 +265,15 @@ export function prepareEncounterBinding(
         ? projectCharacterCombatWithMorale(
             root,
             characterId,
-            evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID
-              ? 6
-              : evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID
-                ? 5
-                : v4
-                  ? 4
-                  : 3,
+            evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID
+              ? 7
+              : isBattleSetupV3Ruleset(evidence.setup.rulesetId)
+                ? 6
+                : evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID
+                  ? 5
+                  : v4
+                    ? 4
+                    : 3,
           )
         : projectCharacterCombatWithMorale(root, characterId);
       const equipment = root.physical.items.filter(
@@ -320,7 +325,7 @@ export function prepareEncounterBinding(
       (participant) =>
         participant.threatProfile === undefined ||
         (evidence.setup.schemaVersion === 3 &&
-          evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID &&
+          isBattleSetupV3Ruleset(evidence.setup.rulesetId) &&
           participant.threatProfile === 'mill-slam'),
     ),
     'INVALID_SOURCE',
@@ -331,7 +336,9 @@ export function prepareEncounterBinding(
   );
   if (evidence.setup.schemaVersion === 3) {
     requirePhysical(
-      participants.every((participant) => participant.projection.schemaVersion === 6) &&
+      participants.every(
+        (participant) => participant.projection.combatRulesetId === evidence.setup.rulesetId,
+      ) &&
         worldParticipants.every((participant) =>
           ['human', 'beast', 'steady'].includes(participant.moralePolicy ?? ''),
         ),
@@ -347,7 +354,8 @@ export function prepareEncounterBinding(
     initialPools: participant.projection.current,
     ...(participant.projection.schemaVersion === 4 ||
     participant.projection.schemaVersion === 5 ||
-    participant.projection.schemaVersion === 6
+    participant.projection.schemaVersion === 6 ||
+    participant.projection.schemaVersion === 7
       ? {
           skillRanks: participant.projection.skillRanks,
           moralePolicy: participant.projection.moralePolicy,
@@ -356,7 +364,8 @@ export function prepareEncounterBinding(
     ...(participant.projection.schemaVersion === 3 ||
     participant.projection.schemaVersion === 4 ||
     participant.projection.schemaVersion === 5 ||
-    participant.projection.schemaVersion === 6
+    participant.projection.schemaVersion === 6 ||
+    participant.projection.schemaVersion === 7
       ? { capabilities: participant.projection.capabilities }
       : {}),
   }));
@@ -381,7 +390,7 @@ export function prepareEncounterBinding(
   }));
   let setup: BattleSetupV2 | BattleSetupV3;
   let initial: CombatTransition;
-  if (evidence.setup.schemaVersion === 3) {
+  if (isBattleSetupV3Ruleset(evidence.setup.rulesetId)) {
     const parties = new Map<string, CombatPartySetupV3>();
     for (const entry of evidence.parties) {
       const id = playerCombatPartyId(entry.companyId, entry.partyId);
@@ -415,7 +424,7 @@ export function prepareEncounterBinding(
     const v3Setup: BattleSetupV3 = {
       schemaVersion: 3,
       battleId: evidence.setup.battleId,
-      rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      rulesetId: evidence.setup.rulesetId,
       seed: evidence.setup.seed,
       map: evidence.setup.map,
       sides: evidence.setup.sides,

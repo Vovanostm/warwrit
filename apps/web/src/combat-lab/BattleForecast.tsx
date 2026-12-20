@@ -4,6 +4,22 @@ import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { Icon } from './BattleUnitCard.js';
 import { damageRange, poolLabels } from './battle-hud-format.js';
 import { combatSkillReasonText } from './controller.js';
+import { hexDistance } from './hex-distance.js';
+
+function attackPositionHint(actor: Unit, target: Unit) {
+  const reach = actor.weaponReach;
+  if (!reach || target.status !== 'active' || actor.sideId === target.sideId) return undefined;
+  const distance = hexDistance(actor.position, target.position);
+  if (distance > reach.maximumRange) return 'Слишком далеко. Подойдите ближе.';
+  if (
+    distance >= reach.minimumRange &&
+    (actor.weaponId === 'bow' || actor.weaponId === 'spear') &&
+    !reach.cells.some(({ q, r }) => q === target.position.q && r === target.position.r)
+  )
+    return 'Линия до цели перекрыта. Смените позицию.';
+  return undefined;
+}
+
 interface Props {
   view: BattlePresentationView;
   blockedCell: CombatLabHex | undefined;
@@ -28,8 +44,29 @@ export function BattleForecast({
   remainingAP,
   activeActor,
 }: Props) {
+  const positionHint =
+    view.status === 'active' &&
+    view.attackPreview &&
+    activeActor &&
+    !activeActor.panicking &&
+    view.controlledUnitIds.includes(activeActor.id) &&
+    target &&
+    !forecastAttack &&
+    !forecastMove &&
+    !selectedSkillId &&
+    !blockedCell &&
+    attackPositionHint(activeActor, target);
   return (
     <>
+      {positionHint && (
+        <aside
+          className="battle-target-forecast battle-position-hint"
+          aria-label="Почему нельзя атаковать"
+        >
+          <p className="battle-forecast-heading">Обычная атака · {target.name ?? attackId}</p>
+          <p>{positionHint}</p>
+        </aside>
+      )}
       {view.status === 'active' && blockedCell && !selectedSkillId && (
         <aside className="battle-target-forecast" aria-label="Непроходимая клетка">
           <p className="battle-forecast-heading">

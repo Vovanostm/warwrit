@@ -421,7 +421,8 @@ export interface CombatLabView extends CombatLabViewRequest {
     | 'sprite-prototype-v3'
     | 'sprite-prototype-v4'
     | 'm1-domain-bridge-v5'
-    | 'm1-domain-bridge-v6';
+    | 'm1-domain-bridge-v6'
+    | 'm1-domain-bridge-v7';
   readonly status: 'active' | 'resolved';
   readonly round: number;
   readonly nextRoundInitiative?: { readonly round: number; readonly unitIds: readonly string[] };

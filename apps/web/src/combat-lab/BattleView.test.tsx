@@ -777,6 +777,28 @@ it('identifies the selected blocked hex without offering a move forecast', () =>
   expect(html).not.toContain('aria-label="Предпросмотр действия"');
 });
 
+it('distinguishes a screened target from distance and exhausted attack actions', () => {
+  const atRange = (q: number, clear: boolean) =>
+    render({
+      ...view,
+      attackPreview: [],
+      units: view.units.map((unit) =>
+        unit.id === 'W01'
+          ? {
+              ...unit,
+              weaponId: 'spear' as const,
+              weaponReach: { minimumRange: 1, maximumRange: 2, cells: clear ? [{ q, r: 0 }] : [] },
+            }
+          : { ...unit, position: { q, r: 0 } },
+      ),
+    });
+  const blocked = atRange(2, false);
+  expect(blocked).toContain('Линия до цели перекрыта. Смените позицию.');
+  expect(blocked).not.toContain('ПКМ — атаковать');
+  expect(atRange(3, false)).toContain('Слишком далеко. Подойдите ближе.');
+  expect(atRange(2, true)).not.toContain('Почему нельзя атаковать');
+});
+
 it('labels pinned weapon reach as inspection without changing the active fighter', () => {
   const inspected = {
     ...view,

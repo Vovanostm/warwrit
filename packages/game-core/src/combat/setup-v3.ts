@@ -18,7 +18,8 @@ import {
 import {
   validateCombatCapabilities,
   validatePersistentTacticalInputs,
-  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  isBattleSetupV3Ruleset,
+  type BattleSetupV3RulesetId,
   type CombatInitialPoolsV2,
   type CombatUnitSetupV2,
 } from './setup-v2.js';
@@ -36,7 +37,7 @@ export interface CombatUnitSetupV3 extends CombatUnitSetupV2 {
 export interface BattleSetupV3 {
   readonly schemaVersion: typeof COMBAT_V3_SCHEMA_VERSION;
   readonly battleId: BattleId;
-  readonly rulesetId: typeof M1_DOMAIN_BRIDGE_V6_RULESET_ID;
+  readonly rulesetId: BattleSetupV3RulesetId;
   readonly seed: number;
   readonly map: CombatMap;
   readonly sides: readonly CombatSideSetup[];
@@ -77,8 +78,8 @@ export function validateBattleSetupV3(setup: BattleSetupV3): BattleSetupV3 {
     'V3 battle setup schemaVersion must be 3',
   );
   invariant(
-    setup.rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID,
-    'V3 battle setup requires bridge-v6',
+    isBattleSetupV3Ruleset(setup.rulesetId),
+    'V3 battle setup requires bridge-v6 or bridge-v7',
   );
   invariant(setup.battleId.length > 0, 'Battle id must not be empty');
   invariant(Number.isSafeInteger(setup.seed), 'Battle seed must be a safe integer');
@@ -148,7 +149,7 @@ export function validateBattleSetupV3(setup: BattleSetupV3): BattleSetupV3 {
       (M0_WEAPON_IDS as readonly string[]).includes(unit.weaponId) || unit.weaponId === 'fists',
       `Unsupported V3 weapon profile: ${unit.weaponId}`,
     );
-    validateCombatCapabilities(unit.capabilities, M1_DOMAIN_BRIDGE_V6_RULESET_ID);
+    validateCombatCapabilities(unit.capabilities, setup.rulesetId);
     validatePools(unit, party.kind);
   }
   for (const side of setup.sides)

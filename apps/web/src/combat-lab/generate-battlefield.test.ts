@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { hexToWorld, worldToHex } from '../renderer/hex-projection.js';
 import { hasFieldTrack } from './field-track.js';
-import { fieldObstacle, hexDistance, placeFieldObstacles } from './field-obstacles.js';
+import { fieldObstacle, placeFieldObstacles } from './field-obstacles.js';
+import { hexDistance } from './hex-distance.js';
 import { COMBAT_LAB_OBSTACLES } from '@warwrit/protocol';
 import { hasConnectedGround, planRetreatRoutes } from './field-retreat.js';
 import { fieldCatalogue, generateBattlefield } from './generate-battlefield.js';

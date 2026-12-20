@@ -106,6 +106,57 @@ prevents the bow shot at d=2 and d=4 but V6 still allows an ordinary
 spear hit at d=2. The special thrust already tests the line. This violates
 the proposed 3B counterplay. Preserve the old result in existing fights.
 
+### A clear thrust in new campaign fights
+
+The player should be able to take cover from a long spear behind a
+solid obstacle. Use the existing rounded terrain ray for ordinary spear
+attacks under `m1-domain-bridge-v7`, matching the learned thrust. A blocked
+hex or intervening ground above the ray breaks the line. An allied
+fighter on otherwise clear ground still permits second-rank support.
+Adjacent attacks, bows, skills, costs, equipment and initiative stay as
+before. No new command, status, RNG draw, item, map, SQL shape or UI mode.
+
+1. Extend [ADR 0002](../architecture/0002-deterministic-combat-kernel.md)
+   through the existing ruleset field of setup schema 3. Core, company
+   readers and server must understand both versions before the first V7
+   write. Retain the exact version through binding, projection, journal,
+   replay, practice and terminal effects. Keep older fights and diagnostic
+   presets on their own version. Reject mixed evidence. Roll back new writes
+   only to a reader that understands V7 once a V7 encounter exists.
+2. Select V7 only for new campaign admissions. Show legal reach and
+   targets from the same rule used by AI routes and execution. If a
+   blocked attack is submitted, reject with `BLOCKED_LINE_OF_SIGHT` and
+   preserve the whole turn. Reposition for an open line and retry.
+   Reload/reconnect must preserve the rules, reach and remaining actions.
+3. Check V6 and V7 against the same blocked board, a raised middle
+   hex, flat ground, a friendly screen and adjacent contact. Check
+   canonical replay, stored admission and reload, a rejected command,
+   one legal order and the UI reason. Until a new V7 writer is verified,
+   this gap stays open. Do not convert an old fight on resume.
+
+**Reader · 20 December 2026 · LOCAL over `a6432ddd`.** New JOINs still
+use V6 at this step. The combat engine, company state, server and protocol
+read both versions. The same blocked and raised setups replay a legal V6
+hit and reject V7 without changing state. Open, adjacent and screened
+thrusts succeed. Both AI selectors now issue legal V7 orders, including
+the fallback which initially chose the blocked target. The save reader
+refuses a V6 projection in a V7 binding even with a recomputed digest.
+Isolated PostgreSQL confirmed V6 JOIN, access, replay and application
+reconstruction. The focused run found two test problems, an attempted
+write to a frozen fixture and obsolete gear error text. Both were fixed
+and the affected suites passed.
+
+Chrome, controlled V7 boards, 1280 × 720. Inspect the same enemy
+[behind a rock](../engineering/evidence/weapons-20261220/spear-blocked.jpg),
+[too far away](../engineering/evidence/weapons-20261220/spear-distant.jpg)
+and [in the open](../engineering/evidence/weapons-20261220/spear-open.jpg).
+Only the open attack shows 80%, 3 AP and 14 stamina. The web panel reads
+the actor's published reach, while the private preview determines whether
+the order is available. The explanation initially clipped. It now fits
+on [844 × 390](../engineering/evidence/weapons-20261220/spear-narrow.jpg)
+as well. The command desk in these shots is for inspection only. A live
+campaign thrust around an obstacle and comparative role trials remain open.
+
 ## Check the company before confirming readiness
 
 **20 December · over `7f53854c`.** At [the mill](M1-QUESTS.md#a-watch-at-the-mill)

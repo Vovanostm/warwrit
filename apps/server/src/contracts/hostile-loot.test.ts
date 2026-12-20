@@ -12,7 +12,7 @@ import { readHuntWorldState, type FirstHuntHostileState } from './first-hunt-run
 import {
   claimHostileGearItems,
   groundSurrenderedHostileGear,
-  initializeHostileGearForNewV6Admission,
+  initializeHostileGearForAdmission,
   recordHostileGearTerminal,
 } from './first-hunt-gear.js';
 import { prepareHostileLootPickup } from './hostile-loot.js';
@@ -77,7 +77,7 @@ function deadHostile(): FirstHuntHostileState {
       currentPools: { ...hostile.initialPools },
     })),
   });
-  const initialized = initializeHostileGearForNewV6Admission({
+  const initialized = initializeHostileGearForAdmission({
     world,
     encounterId: 'encounter.hostile-loot.test.admission',
     rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,

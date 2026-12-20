@@ -35,7 +35,8 @@ export type CombatRulesetId =
   | 'm1-domain-bridge-v3'
   | 'm1-domain-bridge-v4'
   | 'm1-domain-bridge-v5'
-  | 'm1-domain-bridge-v6';
+  | 'm1-domain-bridge-v6'
+  | 'm1-domain-bridge-v7';
 export type WeaponId = (typeof M0_WEAPON_IDS)[number] | 'fists';
 export interface CombatCapabilities {
   readonly move: boolean;

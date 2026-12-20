@@ -657,6 +657,8 @@
     var(--hud-parchment) center / 280px;
 }
 .battle-view .battle-information-surface :is(.battle-target-forecast, .battle-inspected-unit) {
+  flex: none;
+  overflow: visible;
   position: static;
   transform: none;
   inset: auto;
@@ -702,8 +704,8 @@
   > .battle-empty-inspection {
   display: none;
 }
-.battle-view .battle-information-surface .battle-inspected-unit {
-  overflow: visible;
+.battle-view .battle-position-hint p {
+  margin: 0 0 0.35em;
 }
 .battle-view .battle-information-surface .battle-card-header {
   position: static;

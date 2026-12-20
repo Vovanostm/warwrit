@@ -8,6 +8,7 @@ import {
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V7_RULESET_ID,
   applyCombatCommand,
   chooseAiCommand,
   applyCombatInitialReceipt,
@@ -530,6 +531,40 @@ describe('G05 — whole-candidate real participant binding', () => {
       ),
     };
     expect(() => prepareEncounterBinding(f.sources, f.request, duplicatedMember)).toThrow();
+  });
+
+  it('restores V7 parties and refuses a V6 fighter projection spliced into a V7 fight', () => {
+    const f = fixture();
+    const begun = prepareBeginCombatAggregate(
+      {
+        economy: f.root,
+        learning: createCompanyLearningState(),
+        social: createSocialState(),
+        encounter: createCombatEncounterApplication(),
+      },
+      f.sources,
+      f.request,
+      {
+        ...f.evidence,
+        setup: { ...f.evidence.setup, schemaVersion: 3, rulesetId: M1_DOMAIN_BRIDGE_V7_RULESET_ID },
+      },
+    );
+    if (begun.kind !== 'PREPARED') throw new Error(begun.error);
+    const restored = readCompanyCombatAggregateState(JSON.parse(JSON.stringify(begun.next)));
+    expect(restored).toEqual(begun.next);
+    const mixed = structuredClone(restored);
+    const active = mixed.encounter.active!;
+    const projection = active.binding.participants[0]!.projection;
+    expect(projection).toMatchObject({
+      schemaVersion: 7,
+      combatRulesetId: M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+    });
+    Object.assign(projection, {
+      schemaVersion: 6,
+      combatRulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+    });
+    Reflect.set(active, 'bindingDigest', canonicalJson(active.binding));
+    expect(() => readCompanyCombatAggregateState(mixed)).toThrow(TypeError);
   });
 
   it('carries only actual V6 losses into a new company while old saves use absolute pools', () => {

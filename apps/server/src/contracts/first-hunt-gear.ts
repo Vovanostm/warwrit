@@ -1,8 +1,8 @@
 import {
   COMPANY_CATALOGUE,
   HUNT_PROFILES,
-  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   canonicalJson,
+  isBattleSetupV3Ruleset,
   isEntityId,
   type AtLocation,
   type HuntProfile,
@@ -28,21 +28,21 @@ const HUMANOID_GEAR_DEFINITIONS = Object.freeze({
 } as const);
 
 /**
- * Initialize canonical, world-owned physical gear only at a newly validated V6 admission.
+ * Initialize canonical, world-owned physical gear only at a newly validated V6/V7 admission.
  * Existing/missing gear is retained as-is; reading or replaying an older row never backfills it.
  */
-export function initializeHostileGearForNewV6Admission(input: {
+export function initializeHostileGearForAdmission(input: {
   readonly world: FirstHuntWorldState;
   readonly encounterId: string;
   readonly rulesetId: string;
   readonly location: AtLocation;
 }): readonly FirstHuntHostileState[] {
   if (
-    input.rulesetId !== M1_DOMAIN_BRIDGE_V6_RULESET_ID ||
+    !isBattleSetupV3Ruleset(input.rulesetId) ||
     !isEntityId(input.encounterId) ||
     !isAtLocation(input.location)
   )
-    throw new TypeError('Hostile gear requires a validated V6 admission');
+    throw new TypeError('Hostile gear requires a validated V3 combat admission');
 
   return input.world.hostiles.map((hostile) => {
     if (hostile.gear !== undefined || hostile.currentPools['health'] === 0) return hostile;

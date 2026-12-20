@@ -497,7 +497,7 @@ function chooseEncounterAi(
 ): combat.CombatCommand {
   return state.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
     state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
-    state.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID
+    combat.isBattleSetupV3Ruleset(state.rulesetId)
     ? combat.chooseTacticalCombatCommand(state)
     : combat.chooseAiCommand(state, doctrine);
 }
@@ -1053,7 +1053,7 @@ export async function executeEncounterCommand(
       dto.version === 2 &&
       state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
       state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
-      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID
+      !combat.isBattleSetupV3Ruleset(state.rulesetId)
     )
       return rejected('INVALID_COMMAND');
     const command =
@@ -1410,7 +1410,7 @@ function isCompanyEncounter(encounter: EncounterStoredRow): boolean {
 
 function isPersistentEncounterSetup(setup: EncounterStoredRow['setup']): boolean {
   if (setup.schemaVersion === combat.COMBAT_V3_SCHEMA_VERSION)
-    return setup.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID;
+    return combat.isBattleSetupV3Ruleset(setup.rulesetId);
   return (
     setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION &&
     [

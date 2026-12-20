@@ -6,6 +6,7 @@ import type {
   CharacterCombatProjectionV4,
   CharacterCombatProjectionV5,
   CharacterCombatProjectionV6,
+  CharacterCombatProjectionV7,
 } from './combat-projection.js';
 import { natural } from './input.js';
 import { person } from './lifecycle-state.js';
@@ -71,6 +72,15 @@ export interface CharacterCombatMoraleProjectionV6 extends Omit<
   readonly morale: CombatMoraleSnapshot;
 }
 
+export interface CharacterCombatMoraleProjectionV7 extends Omit<
+  CharacterCombatProjectionV7,
+  'attributes' | 'current'
+> {
+  readonly attributes: CharacterCombatProjectionV7['attributes'] & { readonly morale: number };
+  readonly current: CharacterCombatProjectionV7['current'] & { readonly morale: number };
+  readonly morale: CombatMoraleSnapshot;
+}
+
 /** G04 only: a frozen projection, not encounter admission or a persistent write. */
 export function projectCharacterCombatWithMorale(
   root: MaterializedCompanyState,
@@ -99,22 +109,29 @@ export function projectCharacterCombatWithMorale(
 export function projectCharacterCombatWithMorale(
   root: MaterializedCompanyState,
   characterId: string,
-  version: 3 | 4 | 5 | 6,
+  version: 7,
+): CharacterCombatMoraleProjectionV7;
+export function projectCharacterCombatWithMorale(
+  root: MaterializedCompanyState,
+  characterId: string,
+  version: 3 | 4 | 5 | 6 | 7,
 ):
   | CharacterCombatMoraleProjectionV3
   | CharacterCombatMoraleProjectionV4
   | CharacterCombatMoraleProjectionV5
-  | CharacterCombatMoraleProjectionV6;
+  | CharacterCombatMoraleProjectionV6
+  | CharacterCombatMoraleProjectionV7;
 export function projectCharacterCombatWithMorale(
   root: MaterializedCompanyState,
   characterId: string,
-  version?: 3 | 4 | 5 | 6,
+  version?: 3 | 4 | 5 | 6 | 7,
 ):
   | CharacterCombatMoraleProjection
   | CharacterCombatMoraleProjectionV3
   | CharacterCombatMoraleProjectionV4
   | CharacterCombatMoraleProjectionV5
-  | CharacterCombatMoraleProjectionV6 {
+  | CharacterCombatMoraleProjectionV6
+  | CharacterCombatMoraleProjectionV7 {
   const projection =
     version !== undefined
       ? projectCharacterCombat(root, characterId, version)
@@ -153,7 +170,8 @@ export function projectCharacterCombatWithMorale(
     | CharacterCombatMoraleProjectionV3
     | CharacterCombatMoraleProjectionV4
     | CharacterCombatMoraleProjectionV5
-    | CharacterCombatMoraleProjectionV6;
+    | CharacterCombatMoraleProjectionV6
+    | CharacterCombatMoraleProjectionV7;
 }
 
 /** C01 correction: only the actual tactical change persists, never the nominal aura. */

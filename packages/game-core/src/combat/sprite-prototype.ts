@@ -1,4 +1,5 @@
 import { previewWeaponDamage } from './damage-preview.js';
+import { M1_DOMAIN_BRIDGE_V7_RULESET_ID } from './setup-v2.js';
 import { isSpriteS4Ruleset, SPRITE_PROTOTYPE_FIRE_DAMAGE } from './rules.js';
 import { previewCombatReactions, type CombatReactionPreview } from './reaction.js';
 import { isCombatPanicked } from './rules.js';
@@ -277,7 +278,7 @@ export function findPrototypeAttackRoute(state: BattleState): PrototypeAttackRou
       return (
         distance >= weapon.minimumRange &&
         distance <= weapon.maximumRange &&
-        (actor.weaponId !== 'bow' || prototypeLineOfSight(state, current.hex, candidate.position))
+        hasWeaponLine(state, actor, current.hex, candidate.position)
       );
     });
     if (target !== undefined) {
@@ -363,7 +364,7 @@ function roundedCube(q: number, r: number): Hex {
   return { q: rx, r: rz };
 }
 
-/** Bow rays use rounded axial interpolation; blocked cells or intervening terrain above the ray block. */
+/** A blocked hex or terrain above the ray interrupts the line. Units alone do not. */
 export function prototypeLineOfSight(state: BattleState, from: Hex, to: Hex): boolean {
   const distance = hexDistance(from, to);
   if (distance <= 1) return true;
@@ -377,6 +378,21 @@ export function prototypeLineOfSight(state: BattleState, from: Hex, to: Hex): bo
     const lineHeight = sourceHeight + (targetHeight - sourceHeight) * t;
     if ((tileAt(state, hex)?.height ?? 0) > lineHeight) return false;
   }
+  return true;
+}
+
+/** Use the same attack line at the current position and when planning a move. */
+export function hasWeaponLine(
+  state: BattleState,
+  actor: CombatUnitState,
+  from: Hex,
+  to: Hex,
+): boolean {
+  if (
+    actor.weaponId === 'bow' ||
+    (actor.weaponId === 'spear' && state.rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID)
+  )
+    return prototypeLineOfSight(state, from, to);
   return true;
 }
 
@@ -454,12 +470,13 @@ export function combatWeaponTargetFailure(
     };
   if (
     isPrototype(state) &&
-    (actor.weaponId === 'bow' || threatExecution) &&
-    !prototypeLineOfSight(state, actor.position, target.position)
+    !(threatExecution
+      ? prototypeLineOfSight(state, actor.position, target.position)
+      : hasWeaponLine(state, actor, actor.position, target.position))
   )
     return {
       code: 'BLOCKED_LINE_OF_SIGHT',
-      message: `Target ${targetId} is blocked from bow line of sight`,
+      message: `Target ${targetId} is blocked from ${actor.weaponId === 'spear' ? 'spear' : 'bow'} line of sight`,
     };
   return combatAttackResourceFailure(
     weapon,
@@ -510,7 +527,7 @@ function withinAttackRange(
   return (
     distance >= weapon.minimumRange &&
     distance <= weapon.maximumRange &&
-    (actor.weaponId !== 'bow' || prototypeLineOfSight(state, actor.position, position))
+    hasWeaponLine(state, actor, actor.position, position)
   );
 }
 
