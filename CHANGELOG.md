@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Opened an exit on
+  sheepfold rematches in `game-core`, corrected guard and retreat guidance
+  and removed the unrelated loading title in `web`. [Two Chrome runs](docs/work-packages/M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold),
+  three replays, 20 core and 92 web tests, types, lint and format passed.
+  Travel and rest used QA time. No pilot or release.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Split the release handoff into
   [specialist assignments](docs/engineering/RELEASE_ASSIGNMENTS.md) and aligned
   the beta checklist with the current quest title and new V7 admissions.

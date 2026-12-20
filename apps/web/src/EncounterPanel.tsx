@@ -497,6 +497,7 @@ export function EncounterPanel(props: {
             <BattleView
               key={presentation.sceneKey}
               view={afterBrace ? { ...presentation, afterBrace } : presentation}
+              canRetreat={canIssue && available.retreat}
               terminalNotice={leadershipChoice}
               statusNotice={liveLane}
               guideNotice={guideStep !== undefined ? guide : null}
@@ -565,6 +566,7 @@ export function EncounterPanel(props: {
                 <EncounterCommandDesk
                   suggestedIntent={guideStep === 2 ? firstLegalAction?.intent : undefined}
                   technique={technique}
+                  guarding={actorUnit?.guarding === true}
                   techniqueTarget={
                     techniqueTargetId
                       ? {

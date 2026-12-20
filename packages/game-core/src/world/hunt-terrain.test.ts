@@ -5,9 +5,11 @@ import {
   areBattleSpawnsConnected,
   battleId,
   canonicalJson,
+  chooseTacticalCombatCommand,
   choosePanicCombatCommand,
   commandId,
   hexKey,
+  M1_DOMAIN_BRIDGE_V7_RULESET_ID,
   prototypeLineOfSight,
   prototypeMovementStep,
   sideId,
@@ -28,21 +30,28 @@ import { HUNT_PROFILES } from './hunts.js';
 import { HUNT_BATTLEFIELD_MAPS_V1 } from './hunt-terrain.js';
 
 const whoseWolves = HUNT_PROFILES.find((hunt) => hunt.instanceId === 'ci.m1.whose-wolves.01')!;
+const sheepfold = HUNT_PROFILES.find((hunt) => hunt.instanceId === 'ci.m1.sheepfold.01')!;
 const alliedSideId = sideId('whose-wolves-allied');
 const hostileSideId = sideId('whose-wolves-hostiles');
 
-function pursuitSetup(fighterCount: number, wolfCount: number): BattleSetupV3 {
-  const alliedSlots = whoseWolves.repeatAlliedSlots!;
-  const hostileSlots = whoseWolves.repeatHostileSlots!;
+function pursuitSetup(
+  fighterCount: number,
+  wolfCount: number,
+  profile: typeof whoseWolves,
+  rulesetId: BattleSetupV3['rulesetId'],
+  pack: 'fleeing' | 'attacking',
+): BattleSetupV3 {
+  const alliedSlots = profile.repeatAlliedSlots!;
+  const hostileSlots = profile.repeatHostileSlots!;
   return {
     schemaVersion: COMBAT_V3_SCHEMA_VERSION,
-    battleId: battleId(`whose-wolves-pursuit-${fighterCount}-${wolfCount}`),
-    rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+    battleId: battleId(`${profile.instanceId}-pursuit-${fighterCount}-${wolfCount}-${rulesetId}`),
+    rulesetId,
     seed: 912,
-    map: whoseWolves.combatMap,
+    map: profile.combatMap,
     sides: [
-      { id: alliedSideId, retreatHexes: whoseWolves.retreatHexes.allied },
-      { id: hostileSideId, retreatHexes: whoseWolves.retreatHexes.hostile },
+      { id: alliedSideId, retreatHexes: profile.retreatHexes.allied },
+      { id: hostileSideId, retreatHexes: profile.retreatHexes.hostile },
     ],
     parties: [
       {
@@ -75,7 +84,7 @@ function pursuitSetup(fighterCount: number, wolfCount: number): BattleSetupV3 {
         moralePolicy: 'human' as const,
       })),
       ...Array.from({ length: wolfCount }, (_, index) => {
-        const hostile = whoseWolves.hostiles[index]!;
+        const hostile = profile.hostiles[index]!;
         return {
           id: unitId(hostile.entityId),
           sideId: hostileSideId,
@@ -83,7 +92,10 @@ function pursuitSetup(fighterCount: number, wolfCount: number): BattleSetupV3 {
           position: hostileSlots[index]!,
           weaponId: hostile.weaponId,
           attributes: hostile.attributes,
-          initialPools: { health: 40, armor: 10, stamina: 61, morale: 0 },
+          initialPools:
+            pack === 'fleeing'
+              ? { ...hostile.initialPools, stamina: 61, morale: 0 }
+              : hostile.initialPools,
           capabilities: { move: true, attack: true, defend: true, retreat: true },
           skillRanks: {},
           moralePolicy: 'beast' as const,
@@ -93,27 +105,32 @@ function pursuitSetup(fighterCount: number, wolfCount: number): BattleSetupV3 {
   };
 }
 
-function firstPursuitFlight(fighterCount: number, wolfCount: number): BattleState {
-  let state = startBattleV3(pursuitSetup(fighterCount, wolfCount)).state;
-  for (let index = 0; index < wolfCount; index += 1) {
-    const activation = state.activation;
-    assert.isNotNull(activation, 'Expected a wolf activation before the company');
-    const actor = state.units.find(({ id }) => id === activation.unitId);
-    assert.isDefined(actor, 'Expected the active wolf in battle state');
-    expect(actor.sideId).toBe(hostileSideId);
-    expect(actor.morale).toBe(0);
-
-    const flee = choosePanicCombatCommand(state);
-    assert.isDefined(flee, 'Expected the panicked wolf to choose flight');
-    expect(flee.type).toBe('flee');
-    const result = applyCombatCommand(state, flee);
-    assert.isTrue(result.ok, 'Expected the first flight to be accepted');
+function firstCompanyTurn(setup: BattleSetupV3) {
+  let { state } = startBattleV3(setup);
+  const acted = new Set<string>();
+  while (state.activation) {
+    const actor = state.units.find(({ id }) => id === state.activation?.unitId)!;
+    if (actor.sideId === alliedSideId) break;
+    expect(state.round).toBe(1);
+    acted.add(actor.id);
+    const fleeing = setup.units.find(({ id }) => id === actor.id)!.initialPools?.morale === 0;
+    if (fleeing) expect(actor.morale).toBe(0);
+    const command = fleeing ? choosePanicCombatCommand(state) : chooseTacticalCombatCommand(state);
+    assert.isDefined(command);
+    if (fleeing) expect(command.type).toBe('flee');
+    const result = applyCombatCommand(state, command);
+    assert.isTrue(result.ok);
     state = result.state;
   }
-  const activation = state.activation;
-  assert.isNotNull(activation, 'Expected a company activation after the first wolf flight');
-  expect(state.units.find(({ id }) => id === activation.unitId)?.sideId).toBe(alliedSideId);
+  expect(acted.size).toBe(setup.units.filter((unit) => unit.sideId === hostileSideId).length);
+  assert.isNotNull(state.activation);
   return state;
+}
+
+function firstPursuitFlight(fighterCount: number, wolfCount: number) {
+  return firstCompanyTurn(
+    pursuitSetup(fighterCount, wolfCount, whoseWolves, M1_DOMAIN_BRIDGE_V6_RULESET_ID, 'fleeing'),
+  );
 }
 
 describe('versioned campaign hunt terrain', () => {
@@ -203,6 +220,48 @@ describe('versioned campaign hunt terrain', () => {
       { q: -2, r: 3 },
     ]);
     expect(whoseWolves.repeatHostileSlots).toHaveLength(6);
+  });
+
+  it('keeps the first sheepfold deployment and reorders only the nine repeat slots', () => {
+    expect(sheepfold.alliedSlots).toEqual(FIRST_HUNT_ALLIED_SLOTS);
+    expect(sheepfold.repeatAlliedSlots).toHaveLength(9);
+    expect(sheepfold.repeatAlliedSlots?.map(hexKey).toSorted()).toEqual(
+      FIRST_HUNT_ALLIED_SLOTS.map(hexKey).toSorted(),
+    );
+    expect(sheepfold.repeatAlliedSlots?.[0]).toEqual({ q: -2, r: 0 });
+  });
+
+  it.each([
+    [1, 3],
+    [1, 4],
+    [2, 3],
+    [2, 4],
+    [3, 3],
+    [3, 4],
+  ])('leaves %i fighter(s) a way out after %i sheepfold wolves act', (fighterCount, wolfCount) => {
+    const state = firstCompanyTurn(
+      pursuitSetup(fighterCount, wolfCount, sheepfold, M1_DOMAIN_BRIDGE_V7_RULESET_ID, 'attacking'),
+    );
+    const activation = state.activation!;
+    const exit = previewCombatMovement(state).find(({ to }) =>
+      sheepfold.retreatHexes.allied.some((hex) => hexKey(hex) === hexKey(to)),
+    );
+    assert.isDefined(exit, 'Expected a legal step to the edge');
+    const threatened = (exit.reactions?.length ?? 0) > 0;
+    if (fighterCount === 1) expect(threatened).toBe(true);
+    const step = applyCombatCommand(state, {
+      type: 'move',
+      commandId: commandId('sheepfold-withdraw'),
+      actorId: activation.unitId,
+      activationId: activation.id,
+      to: exit.to,
+    });
+    assert.isTrue(step.ok);
+    expect(
+      step.events.some(
+        (event) => event.type === 'attack.resolved' && event.targetId === activation.unitId,
+      ),
+    ).toBe(threatened);
   });
 
   it.each([

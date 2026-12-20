@@ -1541,6 +1541,41 @@ survival. Use the existing profile and admission path. Try a new JOIN
 from another copy of the loss, compare a first order with the old
 opening and replay the recorded fights after the change.
 
+**Rematch feedback.** On the first live withdrawal the self-targeted brace
+asked for a target after taking effect. At the exit the panicked fighter
+still got directions for running. Back at the village the loading card
+briefly named a different hunt. Use the current actor's guard state and
+private grant in the web command desk and battle view. Explain an active
+guard when the self target is unavailable. At a confirmed exit show
+«Отступить» while the player can issue it. Keep the existing panic guidance
+away from the edge and never infer permission from position alone.
+While the journal loads, show the selected contract or a neutral loading
+state. On return and reload check the title, remaining pack and retry.
+No new command, projection, saved field or automatic order.
+
+**A1–A2 · Local result, 20 December 2026.** The V7 campaign AI left
+an exit in all six fixture openings. With three allies the first mover
+could reach the edge without a free attack. Solo moves drew reactions.
+Both archived defeats still reproduced their saved states in 16 and
+19 commands. The first deployment stayed at (−1,−2).
+
+On two separate PostgreSQL copies, Rell learned the brace, repaired
+his coat and rested at Каменный Брод to 21 morale. Chrome at 1440×900
+used the development company login and accelerated travel, camp and
+night. Combat ran in real time. On attempt 2 at (−2,0), after all
+three wolves acted, the first hit forecast fell from 84% to 64% with
+the brace. Moving to (−3,0) cost 1 AP and drew three attacks. Rell
+panicked but could still retreat with 1 AP left. No one died.
+
+The second run showed the active guard, prompted «Отступить» and
+displayed only «Волки у овчарни» on return. After reload Rell had
+80/100 health, 82 stamina, 13 morale, no wounds and 0/40 coat protection.
+All three wolves remained. The company kept 800 crowns and could retry
+at night or leave to recover. The ten saved commands replayed exactly
+with seed 483272175 and terminal effects applied. Evidence is local in
+`output/beta/b295f9f7/{rematch,confirm}/`. Other parties, devices and
+unaided comprehension remain unmeasured.
+
 ## Can I still strike after a step?
 
 On the approach to the sheepfold gate a shield bearer needs to choose

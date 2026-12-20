@@ -260,9 +260,11 @@ export function BattleView(props: BattleViewProps) {
               <UnitCard unit={inspected} view={view} />
             )}
             <p className="battle-empty-inspection">
-              {activeActor?.panicking
-                ? 'При бегстве боец сам выбирает путь. Если прохода нет, он останется на месте.'
-                : 'Наведите на противника для прогноза удара.'}
+              {props.canRetreat
+                ? 'Боец у края поля. Нажмите «Отступить», чтобы вывести его из боя.'
+                : activeActor?.panicking
+                  ? 'При бегстве боец сам выбирает путь. Если прохода нет, он останется на месте.'
+                  : 'Наведите на противника для прогноза удара.'}
               <br />
               ЛКМ закрепляет осмотр.
             </p>

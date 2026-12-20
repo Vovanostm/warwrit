@@ -28,6 +28,7 @@ export function EncounterCommandDesk({
   suggestedIntent,
   technique,
   techniqueTarget,
+  guarding = false,
   targetLabel,
   targetId,
   destinationLabel,
@@ -53,6 +54,7 @@ export function EncounterCommandDesk({
   readonly suggestedIntent?: PrimaryIntentType | undefined;
   readonly technique?: EncounterTacticalPreviewDto['technique'];
   readonly techniqueTarget?: { id: string; name: string } | undefined;
+  readonly guarding?: boolean;
   readonly targetLabel: string;
   readonly targetId: string;
   readonly destinationLabel: string;
@@ -131,6 +133,7 @@ export function EncounterCommandDesk({
             <TechniqueCommand
               technique={technique}
               target={techniqueTarget}
+              guarding={guarding}
               busy={busy}
               onAct={onAct}
             />
@@ -185,11 +188,13 @@ export function EncounterCommandDesk({
 function TechniqueCommand({
   technique,
   target,
+  guarding,
   busy,
   onAct,
 }: {
   technique: NonNullable<EncounterTacticalPreviewDto['technique']>;
   target: { id: string; name: string } | undefined;
+  guarding: boolean;
   busy: boolean;
   onAct: (intent: Intent) => void;
 }) {
@@ -198,13 +203,17 @@ function TechniqueCommand({
   const preview = targets.find((entry) => entry.targetId === target?.id);
   const reason = busy
     ? 'Ожидаем ответ сервера'
-    : !targets.length
-      ? 'Нет доступной цели. Проверьте дальность, ОД и силы.'
-      : !preview
-        ? skillId === 'rally'
-          ? 'Выберите бойца, у которого упала мораль.'
-          : 'Выберите врага в пределах досягаемости.'
-        : '';
+    : skillId === 'shield-brace' && !preview
+      ? guarding
+        ? 'Боец уже защищается.'
+        : 'Сейчас нельзя поднять щит.'
+      : !targets.length
+        ? 'Нет доступной цели. Проверьте дальность, ОД и силы.'
+        : !preview
+          ? skillId === 'rally'
+            ? 'Выберите бойца, у которого упала мораль.'
+            : 'Выберите врага в пределах досягаемости.'
+          : '';
   const detail =
     preview?.hitChance !== undefined
       ? ` · ${preview.hitChance}%`

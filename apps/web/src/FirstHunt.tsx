@@ -564,6 +564,8 @@ export function FirstHunt(
       );
     }
   }
+  if (view.status === 'loading' && !view.response)
+    return <p className="state-note">Загружаем условия и состояние.</p>;
   return (
     <section
       id={contract ? contractCardId(contract.instanceId) : undefined}
@@ -573,9 +575,6 @@ export function FirstHunt(
     >
       <p className="eyebrow">{nightHunt(huntId) ? 'Ночная охота' : 'Боевой заказ'}</p>
       <h2>{huntText.title}</h2>
-      {view.status === 'loading' && view.response === undefined && (
-        <p className="state-note">Загружаем условия и состояние.</p>
-      )}
       {view.status === 'failed' && (
         <p className="opening-error" role="alert">
           {view.error}

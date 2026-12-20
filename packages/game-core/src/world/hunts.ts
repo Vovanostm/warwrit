@@ -358,6 +358,18 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     proofDefinitionId: 'wolf-pelt-trophy',
     combatMap: HUNT_BATTLEFIELD_MAPS_V1.sheepfold,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
+    // Return through the middle. At the fence a lone fighter can be pinned before acting.
+    repeatAlliedSlots: [
+      { q: -2, r: 0 },
+      { q: -1, r: -1 },
+      { q: -1, r: 0 },
+      { q: -1, r: 1 },
+      { q: -1, r: 2 },
+      { q: -1, r: 3 },
+      { q: -2, r: -1 },
+      { q: -1, r: -2 },
+      { q: -2, r: 1 },
+    ],
     retreatHexes: openRetreat,
     repeatHostileSlots: [
       { q: 0, r: -1 },

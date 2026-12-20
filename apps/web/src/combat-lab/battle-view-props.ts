@@ -22,6 +22,7 @@ export interface BattleViewProps {
   readonly onEditor?: () => void;
   readonly onContinue?: () => void;
   readonly busy?: boolean;
+  readonly canRetreat?: boolean;
   readonly selectedSkillId?: CombatLabSkillId | null;
   readonly onSelectSkill?: (id: CombatLabSkillId) => void;
   readonly skillDisabledReason?: string;
