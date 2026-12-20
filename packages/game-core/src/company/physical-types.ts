@@ -137,6 +137,8 @@ export interface FoodFulfillment {
   readonly toTick: CampaignTick;
   /** Unfed suffix of a stationary catch-up interval; legacy rows omit this and mean zero. */
   readonly uncoveredTickUnits?: string;
+  /** Additional people fed for this entire stock interval on an accepted journey. */
+  readonly travelGuestsV1?: number;
   readonly channel: 'STOCK' | 'PROVIDER';
   /** Inventory rations debited. Provider fulfillment uses its paid interval, not stock units. */
   readonly unitsConsumed: string;

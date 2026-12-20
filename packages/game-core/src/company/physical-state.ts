@@ -836,12 +836,16 @@ function custodyShape(value: unknown): boolean {
     isExactInteger(value['sinceTick'])
   );
 }
+export function validTravelGuests(count: unknown): count is number {
+  return typeof count === 'number' && Number.isInteger(count) && count >= 1 && count <= 8;
+}
+
 function foodShape(value: unknown): boolean {
   return (
     shapeObject(
       value,
       ['sourceId', 'membershipId', 'fromTick', 'toTick', 'channel', 'unitsConsumed'],
-      ['uncoveredTickUnits'],
+      ['uncoveredTickUnits', 'travelGuestsV1'],
     ) &&
     isEntityId(value['sourceId']) &&
     isEntityId(value['membershipId']) &&
@@ -849,6 +853,7 @@ function foodShape(value: unknown): boolean {
     isExactInteger(value['toTick']) &&
     ['STOCK', 'PROVIDER'].includes(value['channel'] as string) &&
     isExactInteger(value['unitsConsumed']) &&
+    (!Object.hasOwn(value, 'travelGuestsV1') || validTravelGuests(value['travelGuestsV1'])) &&
     (!Object.hasOwn(value, 'uncoveredTickUnits') || isExactInteger(value['uncoveredTickUnits']))
   );
 }
@@ -889,10 +894,17 @@ function validateFoodHistory(lifecycle: LifecycleState, physical: CompanyPhysica
       const from = BigInt(entry.fromTick);
       const to = BigInt(entry.toTick);
       const uncovered = BigInt(entry.uncoveredTickUnits ?? '0');
+      if (entry.travelGuestsV1 !== undefined)
+        requirePhysical(
+          entry.channel === 'STOCK' &&
+            entry.uncoveredTickUnits === undefined &&
+            validTravelGuests(entry.travelGuestsV1),
+          'INVALID_STATE',
+        );
       requirePhysical(from >= end, 'INVALID_STATE');
       end = to;
       if (entry.channel === 'STOCK') {
-        demand += (to - from - uncovered) * rate;
+        demand += (to - from - uncovered) * rate * BigInt(1 + (entry.travelGuestsV1 ?? 0));
         debited += BigInt(entry.unitsConsumed);
       } else requirePhysical(entry.unitsConsumed === '0' && uncovered === 0n, 'INVALID_STATE');
     }

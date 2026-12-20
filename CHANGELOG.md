@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a compatible
+  [guest ration reader](docs/work-packages/M1-SUPPLIES.md#feeding-rescued-travellers)
+  in game-core before enabling writes. Core build, 18 server food tests,
+  lint and format passed. No retroactive changes or new charges.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Compared
   [rescue options](docs/work-packages/M1-QUESTS.md#from-the-granary-to-the-rescue)
   side by side, restored the latest personal outcome and respected reduced

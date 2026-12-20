@@ -1,5 +1,41 @@
 # M1 supplies purchase — 2026-10-04
 
+## Feeding rescued travellers
+
+20 December 2026. In the [second job](M1-QUESTS.md#from-the-granary-to-the-rescue)
+the plan priced three mouths, the saved state fed two. The server
+increased the stock forecast but dropped the multiplier from the food
+evidence. The core correctly reconstructed only the base member demand.
+
+- Use the accepted continuous route's passenger count only. For each
+  covered moving interval assign the surcharge once to the same travelling
+  member as the forecast. One to eight guests, one ration per person per
+  campaign day. No added time, service, wage, recovery, item or membership.
+  Leave provider meals, non-moving catch-up and older routes alone.
+- Add optional `travelGuestsV1` to trusted stock evidence and its saved
+  food entry. Absence preserves every old calculation. Validate bounds,
+  channel and coverage. Include the same multiplier in stock settlement
+  and rehydration, carrying fractions into the existing opened ration.
+  Reject invalid inputs or shortages atomically. Keep movement receipts,
+  command and combat replay formats unchanged.
+- Land a compatible reader before enabling the writer. Once a new entry
+  exists that reader is the rollback floor. Older builds reject the new
+  food history. Never strip the count, charge earlier trips retroactively,
+  or edit past receipts. This changes JSON evidence within the existing
+  company snapshot, with no table or SQL schema change.
+- Check a short leg, a whole-ration boundary, stop and retry, departure
+  without guests, malformed history, saved reload and the original save.
+  Compare actual consumed fractions and remaining stock against time.
+  In Chrome use a copy of the fork at the ford. Keep the paid run intact.
+
+The reader over `56a4b2cf` accepts the old half-used ration and a
+versioned half-day shared by two people with one whole ration spent.
+It rejects mismatched remainders, shortfall and invalid guest counts.
+Core build, 18 travel food checks, scoped lint and formatting passed.
+No new records are emitted at this step.
+
+## Original purchasing scope
+
 Owner request: make buying supplies understandable and functional; a new company
 must start with gold and food for at least ten Campaign Days. The first playable
 outcome is Company → Buy supplies → local Bazaar → choose quantity → buy → retained

@@ -728,6 +728,34 @@ describe('departure food preparation', () => {
 });
 
 describe('stationary food recovery', () => {
+  it('reads legacy stock and checks the exact carry of a saved passenger interval', () => {
+    const source = createCompanyCombatAggregateFixture().f.sources[0]!;
+    const { root } = advanceCompanySource(source, '1500', 'guest-history');
+    const physical = root.physical!;
+    const meal = physical.food.find((item) => item.fromTick === '1000' && item.toTick === '1500')!;
+    expect(meal.unitsConsumed).toBe('1');
+    const load = (fields: object, carry: string) =>
+      readCompanyCombatAggregateState({
+        ...departureState(),
+        economy: {
+          ...root,
+          physical: {
+            ...physical,
+            food: physical.food.map((item) => (item === meal ? { ...item, ...fields } : item)),
+            foodCarry: physical.foodCarry.map((entry) =>
+              entry.membershipId === meal.membershipId ? { ...entry, tickUnits: carry } : entry,
+            ),
+          },
+        },
+      });
+    expect(() => load({}, '500')).not.toThrow();
+    expect(() => load({ travelGuestsV1: 1 }, '0')).not.toThrow();
+    expect(() => load({ travelGuestsV1: 1 }, '500')).toThrow();
+    expect(() => load({ travelGuestsV1: 1, uncoveredTickUnits: '1' }, '998')).toThrow();
+    for (const travelGuestsV1 of [0, -1, 0.5, 9, '1', null])
+      expect(() => load({ travelGuestsV1 }, '0')).toThrow();
+  });
+
   it('wraps backed food carry to zero at an exact day boundary without opening another ration', () => {
     const fixture = createCompanyCombatAggregateFixture();
     const halfway = advanceCompanySource(fixture.f.sources[0]!, '1500', 'food-carry-halfway');
