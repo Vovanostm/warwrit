@@ -50,12 +50,19 @@ export function toEncounterBattlePresentation(
   const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
   const unitNames = numberedUnitNames(projection.units, labelForUnit);
-  const fieldLocation = encounterFieldLocation(projection.units);
+  const worldUnits = projection.units.filter(({ id }) => id.startsWith('world.'));
+  const fieldLocation = encounterFieldLocation(worldUnits);
+  // Only these two campaign rosters require night at admission.
+  const startsAtNight =
+    (fieldLocation === 'mill' && worldUnits.every(({ id }) => id === 'world.beast.old-mill.01')) ||
+    (fieldLocation === 'fold' &&
+      worldUnits.every(({ id }) => /^world\.wolf\.sheepfold\.(leader\.01|0[2-4])$/.test(id)));
 
   return {
     sceneKey: `encounter:${projection.encounterId}`,
     label: 'Сражение',
     sceneEnvironment: 'open-field',
+    startsAtNight,
     ...(fieldLocation ? { fieldLocation } : {}),
     ...(preyEscaped
       ? {
@@ -137,9 +144,8 @@ export function toEncounterBattlePresentation(
 }
 
 function encounterFieldLocation(
-  units: EncounterPublicProjectionDto['units'],
+  publicWorldUnits: EncounterPublicProjectionDto['units'],
 ): BattlePresentationView['fieldLocation'] {
-  const publicWorldUnits = units.filter(({ id }) => id.startsWith('world.'));
   if (publicWorldUnits.length === 0) return undefined;
 
   let location: BattlePresentationView['fieldLocation'];

@@ -27,7 +27,7 @@ export function useBattleScene(
   const pendingOverview = useRef(false);
   const [tooltipInput, setTooltipInput] = useState<'pointer' | 'keyboard'>('pointer');
   const [sceneError, setSceneError] = useState('');
-  const [night, setNight] = useState(false);
+  const [night, setNight] = useState(normalizedView.startsAtNight ?? false);
   const [fullGrid, setFullGrid] = useState(false);
   const {
     hoveredTarget,

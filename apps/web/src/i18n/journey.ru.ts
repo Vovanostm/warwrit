@@ -1,4 +1,16 @@
 export const journeyRu = {
+  'journey.offer.price': '{amount} кр.',
+  'journey.offer.story': 'Что произошло?',
+  'journey.offer.terms': 'Что нужно для оплаты?',
+  'journey.offer.payment':
+    'Кто выполнит поручение, тот и получит все {price} Помощнику отдельной платы нет.',
+  'journey.offer.refused': 'Кондрат не поручит вашей компании это дело.',
+  'journey.offer.taken': 'Поручение уже взял другой отряд.',
+  'journey.offer.accept': 'Договориться и взять поручение',
+  'journey.offer.help': 'Предложить помощь',
+  'journey.offer.withdraw': 'Отказаться от поручения',
+  'journey.offer.owner': 'ваш контракт',
+  'journey.offer.helper': 'вы помогаете',
   'journey.hunt.settled': 'поручение выполнено',
   'journey.hunt.settled-guidance': 'Заказчик уже заплатил за этот трофей.',
   'journey.hunt.reward-received': 'Ваш отряд получил {amount} за трофей.',

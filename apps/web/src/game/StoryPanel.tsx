@@ -13,6 +13,15 @@ import './story.css';
 
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
 const mission = 'story.sm.m1.cache-disclosure.01.';
+const interviewActor: Readonly<Record<string, string>> = {
+  S01: 'KONDRAT',
+  S02: 'SENKA',
+  S03: 'ULITA',
+  S04: 'SENKA',
+  S06: 'ULITA',
+  S07: 'KONDRAT',
+  S08: 'KONDRAT',
+};
 const storageKey = (accountId: string, companyId: string) =>
   `warwrit:story-attempt:v1:${encodeURIComponent(accountId)}:${encodeURIComponent(companyId)}`;
 
@@ -260,6 +269,7 @@ function choiceText(choice: StoryChoiceIdDto, story: StoryReadResponseDto): stri
 function choiceCommand(choice: StoryChoiceIdDto): StoryCommandRequestDto['command'] {
   if (choice === 'accept') return { type: 'ACCEPT' };
   if (choice === 'defer') return { type: 'DEFER' };
+  if (choice === 'wait') return { type: 'RETURN' };
   if (choice === 'confirm') return { type: 'CONFIRM' };
   return { type: 'CHOOSE', choiceId: choice };
 }
@@ -292,7 +302,6 @@ function choiceLineId(choice: StoryChoiceIdDto, sceneId: string): string {
     'confront-ulita': 'compare',
     'ask-where-grain': 'ask',
     'open-confrontation': 'next',
-    'open-accusation': '01',
     'accuse-ulita': 'ulita',
     'accuse-senka': 'senka',
     'accuse-kondrat': 'kondrat',
@@ -303,19 +312,28 @@ function choiceLineId(choice: StoryChoiceIdDto, sceneId: string): string {
   return shared[choice] ?? choice;
 }
 
+function alreadyAnswered(story: StoryReadResponseDto, choice: StoryChoiceIdDto): boolean {
+  if (choice === 'inspect-receipts') return story.visibleLineIds.includes('04');
+  if (choice === 'ask-why-cache') return story.visibleLineIds.includes('06');
+  return story.journal.some((fact) => fact.sceneId === story.sceneId && fact.choiceId === choice);
+}
+
 function isChoiceLine(story: StoryReadResponseDto, lineId: string): boolean {
-  if (lineId === 'son' && story.journal.some((fact) => fact.factId === 'F06')) return false;
   if (lineId === 'proof' && story.availableChoices.includes('accuse-ulita')) return true;
   return (
-    story.availableChoices.some((choice) => choiceLineId(choice, story.sceneId) === lineId) ||
+    story.availableChoices.some(
+      (choice) => !alreadyAnswered(story, choice) && choiceLineId(choice, story.sceneId) === lineId,
+    ) ||
     (story.availableChoices.includes('confirm') && lineId === 'commit-proof')
   );
 }
 
 export function StoryPanel(props: {
   readonly scope: Scope;
+  readonly lightPhase?: 'DAY' | 'NIGHT';
   readonly onRefreshCompany: () => void;
   readonly onClose: () => void;
+  readonly onVisitElder: () => void;
 }) {
   const key = storageKey(props.scope.accountId, props.scope.companyId);
   const [story, setStory] = useState<StoryReadResponseDto | null>(null);
@@ -324,21 +342,42 @@ export function StoryPanel(props: {
   const [invalidPending, setInvalidPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const readSequence = useRef(0);
+  const panel = useRef<HTMLElement>(null);
+  const followReply = useRef<'scene' | 'line' | undefined>(undefined);
 
-  const [canRetryRead, setCanRetryRead] = useState(false);
+  useEffect(() => {
+    if (!followReply.current || !panel.current) return;
+    const newScene = followReply.current === 'scene';
+    followReply.current = undefined;
+    const target = newScene
+      ? panel.current
+      : (panel.current.querySelector<HTMLElement>('.story-line:last-child') ?? panel.current);
+    target.scrollIntoView?.({ block: newScene ? 'start' : 'nearest' });
+    target.focus({ preventScroll: true });
+  }, [story, message]);
+
+  const [readIssue, setReadIssue] = useState<'ERROR' | 'UNAVAILABLE'>();
   const applyRead = (result: ReadResult, readyMessage = '') => {
-    setCanRetryRead(result.kind === 'ERROR');
+    setReadIssue(result.kind === 'READY' ? undefined : result.kind);
     setStory(result.kind === 'READY' ? result.story : null);
     setMessage(result.kind === 'READY' ? readyMessage : result.message);
   };
   const refresh = async (readyMessage = '') => {
     const sequence = ++readSequence.current;
     setStory(null);
-    setCanRetryRead(false);
+    setReadIssue(undefined);
     setMessage(lookup(`${mission}ui.loading`)!);
     const result = await readStory();
     if (sequence === readSequence.current) applyRead(result, readyMessage);
   };
+
+  const previousLight = useRef(props.lightPhase);
+  const waitingForDawn = story?.availability === 'NOT_YET_AVAILABLE';
+  useEffect(() => {
+    const dawn = previousLight.current === 'NIGHT' && props.lightPhase === 'DAY';
+    previousLight.current = props.lightPhase;
+    if (dawn && waitingForDawn && !pendingBody && !invalidPending) void refresh();
+  }, [props.lightPhase, waitingForDawn, pendingBody, invalidPending]);
 
   useEffect(() => {
     try {
@@ -407,6 +446,7 @@ export function StoryPanel(props: {
     const result = await postStory(body, request.commandId);
     setBusy(false);
     if (result.kind === 'UNKNOWN') {
+      followReply.current = 'scene';
       setMessage(lookup(`${mission}ui.unknown`)!);
       return;
     }
@@ -430,6 +470,14 @@ export function StoryPanel(props: {
     }
     setPendingBody(null);
     if (result.kind === 'ACCEPTED') {
+      if (request.command.type === 'DEFER') {
+        props.onClose();
+        return;
+      }
+      followReply.current =
+        retry || story?.sceneId !== result.response.story.sceneId || story?.sceneId === 'S07'
+          ? 'scene'
+          : 'line';
       setStory(result.response.story);
       setMessage(result.response.rewardPaidQ ? lookup(`${mission}ui.reward`)! : '');
       if (result.response.rewardPaidQ) props.onRefreshCompany();
@@ -452,26 +500,57 @@ export function StoryPanel(props: {
     }
   };
 
+  const choices = story?.availableChoices.filter((choice) => !alreadyAnswered(story, choice)) ?? [];
+  const repeats = story?.availableChoices.filter((choice) => alreadyAnswered(story, choice)) ?? [];
+  const choiceButton = (choice: StoryChoiceIdDto) => (
+    <button
+      key={choice}
+      type="button"
+      disabled={busy || Boolean(pendingBody) || invalidPending}
+      onClick={() => void send(choice)}
+    >
+      {choiceText(choice, story!)}
+    </button>
+  );
   const lineIds = story?.visibleLineIds ?? [];
   const journalLineIds = lineIds.filter((lineId) => lineId.startsWith('journal-'));
   const title =
     story && story.availability !== 'NOT_YET_AVAILABLE'
-      ? lookup(`${mission}${story.sceneId}.title`)
+      ? interviewActor[story.sceneId]
+        ? lookup(`${mission}ui.actor.${interviewActor[story.sceneId]}`)
+        : lookup(`${mission}${story.sceneId}.title`)
       : lookup(`${mission}ui.panel-title`);
   return (
-    <section className="story-panel" aria-label={lookup(`${mission}journal.title`)!}>
+    <section
+      ref={panel}
+      tabIndex={-1}
+      className="story-panel"
+      aria-label={lookup(`${mission}journal.title`)!}
+    >
       <header className="story-header">
         <h3>{title ?? lookup(`${mission}journal.title`)}</h3>
         <button type="button" className="quiet-action" onClick={props.onClose}>
           {lookup(`${mission}ui.close`)}
         </button>
       </header>
-      {(invalidPending || message) && (
+      {(invalidPending || message || (pendingBody && !busy)) && (
         <p className="story-status" role="status">
-          {invalidPending ? lookup(`${mission}ui.retry-blocked`) : message}
+          {invalidPending
+            ? lookup(`${mission}ui.retry-blocked`)
+            : message || lookup(`${mission}ui.unknown`)}
         </p>
       )}
-      {story?.availability === 'NOT_YET_AVAILABLE' && (
+      {pendingBody && (
+        <button
+          className="story-retry"
+          type="button"
+          disabled={busy || invalidPending}
+          onClick={() => void send(undefined, true)}
+        >
+          {lookup(`${mission}ui.retry-command`)}
+        </button>
+      )}
+      {waitingForDawn && (
         <p className="story-status story-locked-state" role="status">
           {lookup(`${mission}ui.locked`)}
         </p>
@@ -503,6 +582,7 @@ export function StoryPanel(props: {
                 return (
                   <p
                     key={`${lineId}:${index}`}
+                    tabIndex={-1}
                     className={`story-line${warning ? ' story-warning' : ''}`}
                     role={warning ? 'alert' : undefined}
                   >
@@ -527,24 +607,16 @@ export function StoryPanel(props: {
             !story.publicOutcome.isFinishingCompany && (
               <p className="story-status">{lookup(`${mission}LATE.moved`)}</p>
             )}
-          {pendingBody && !busy && !message && !invalidPending && (
-            <p className="story-status" role="status">
-              {lookup(`${mission}ui.unknown`)}
-            </p>
-          )}
-          {story.availableChoices.length > 0 && (
+          {choices.length > 0 && (
             <div className="story-choices" aria-label={lookup(`${mission}journal.title`)!}>
-              {story.availableChoices.map((choice) => (
-                <button
-                  key={choice}
-                  type="button"
-                  disabled={busy || Boolean(pendingBody) || invalidPending}
-                  onClick={() => void send(choice)}
-                >
-                  {choiceText(choice, story)}
-                </button>
-              ))}
+              {choices.map(choiceButton)}
             </div>
+          )}
+          {repeats.length > 0 && (
+            <details className="story-repeat" key={story.sceneId}>
+              <summary>{lookup(`${mission}ui.repeat`)}</summary>
+              <div className="story-choices">{repeats.map(choiceButton)}</div>
+            </details>
           )}
           <details className="story-journal" open={journalLineIds.length > 0 || undefined}>
             <summary>
@@ -569,17 +641,12 @@ export function StoryPanel(props: {
           </details>
         </>
       )}
-      {pendingBody && (
-        <button
-          className="story-retry"
-          type="button"
-          disabled={busy || invalidPending}
-          onClick={() => void send(undefined, true)}
-        >
-          {lookup(`${mission}ui.retry-command`)}
+      {readIssue === 'UNAVAILABLE' && !story && !pendingBody && !invalidPending && (
+        <button type="button" className="action" onClick={props.onVisitElder}>
+          {lookup(`${mission}ui.visit-elder`)}
         </button>
       )}
-      {canRetryRead && !story && !pendingBody && (
+      {(readIssue === 'ERROR' || waitingForDawn) && !pendingBody && !invalidPending && (
         <button className="story-retry" type="button" onClick={() => void refresh()}>
           {lookup(`${mission}ui.retry-read`)}
         </button>

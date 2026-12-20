@@ -303,6 +303,12 @@ export function FirstHunt(
   );
 
   const contract = view.response?.contract;
+  const { onMillHuntInJournal } = props;
+  useEffect(() => {
+    if (contract?.instanceId !== 'ci.m1.mill-beast.01' || contract.yourRole === 'NONE') return;
+    onMillHuntInJournal?.(true);
+    return () => onMillHuntInJournal?.(false);
+  }, [contract?.instanceId, contract?.yourRole, onMillHuntInJournal]);
   useEffect(() => {
     if (!focusRewardReceipt.current || !contract?.rewardReceived || !rewardReceipt.current) return;
     focusRewardReceipt.current = false;
@@ -400,6 +406,16 @@ export function FirstHunt(
     oldMillVisit(props.visit, contract?.terms.objectiveLocation.siteId ?? '');
   const trophy = contract ? HUNT_TROPHIES[contract.instanceId] : '';
   const objective = contract?.terms.objectiveLocation;
+  const travel = props.objectiveTravel;
+  const issuerSite = contract?.terms.issuerLocation.siteId;
+  const travellingToMill =
+    contract?.instanceId === 'ci.m1.mill-beast.01' &&
+    contract.yourRole !== 'NONE' &&
+    contract.knownState === 'ACTIVE' &&
+    contract.terminal?.effects !== 'PENDING' &&
+    !contract.yourJoinIntent &&
+    props.location === issuerSite &&
+    !props.companyRunEnded;
   const battlefield =
     objective &&
     `${locationLabel(objective.siteId)}, ${huntId === 'ci.m1.sheepfold.01' ? 'у овчарни' : areaLabel(objective.areaId)}`;
@@ -541,8 +557,12 @@ export function FirstHunt(
               <summary>Куда идти и что потребуется?</summary>
               <p>
                 Место боя — {battlefield}.
-                {contract.terms.objectiveLocation.siteId !== props.location &&
-                  ' Возьмите провизию в дорогу.'}
+                {travellingToMill &&
+                travel?.mapEdition === 'porechye-atlas-lab-v1' &&
+                !travel.sites.has(contract.terms.objectiveLocation.siteId)
+                  ? ` ${lookup('contract.ci.m1.mill-worker.01.directions')}`
+                  : contract.terms.objectiveLocation.siteId !== props.location &&
+                    ' Возьмите провизию в дорогу.'}
               </p>
             </details>
           )}
@@ -634,6 +654,32 @@ export function FirstHunt(
             </div>
           )}
           <div className="first-hunt-actions">
+            {travellingToMill && objective && travel?.sites.has(objective.siteId) && (
+              <button
+                className="action"
+                type="button"
+                disabled={actionsDisabled}
+                onClick={() => travel.start(objective.siteId)}
+              >
+                Выступить · {locationLabel(objective.siteId)} →
+              </button>
+            )}
+            {!props.companyRunEnded &&
+              contract.knownState === 'PROOF_HELD' &&
+              contract.yourProof?.redemption === 'UNREDEEMED' &&
+              contract.terminal?.effects !== 'PENDING' &&
+              issuerSite &&
+              props.location !== issuerSite &&
+              travel?.sites.has(issuerSite) && (
+                <button
+                  type="button"
+                  className="action"
+                  disabled={actionsDisabled}
+                  onClick={() => travel.start(issuerSite)}
+                >
+                  Вернуться · {locationLabel(issuerSite)} →
+                </button>
+              )}
             {atIssuer && availableActions.includes('ACCEPT') && (
               <button
                 className="primary-action button-action"
@@ -976,7 +1022,7 @@ export function firstHuntGuidance(
         return 'Трофей забрал другой участник охоты. Он получит награду, когда покажет добычу заказчику.';
       return currentSiteId === issuer
         ? `Покажите ${HUNT_TROPHIES[contract.instanceId]} заказчику. Он заплатит ${rewardLabel(contract.terms.rewardQ)}.`
-        : `Отнесите ${HUNT_TROPHIES[contract.instanceId]} заказчику. Он ждёт здесь: ${locationLabel(issuer)}.`;
+        : `Отнесите ${HUNT_TROPHIES[contract.instanceId]} заказчику. Место встречи — ${locationLabel(issuer)}, ${issuerVenue(contract.instanceId)}.`;
     case 'SETTLED':
       if (!contract.rewardReceived) return lookup('journey.hunt.settled-guidance');
       return [

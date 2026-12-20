@@ -135,6 +135,66 @@ it('opens the selected hunt lead and accepts only after a deliberate click', asy
   expect(JSON.parse(posts[0]!).type).toBe('ACCEPT');
 });
 
+it('offers a deliberate return only when the bearer can travel to the issuer', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const instanceId = 'ci.m1.wolf-trail.01';
+  const response = wolfHuntView(false);
+  let contract = response.contract!;
+  const posts: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method === 'POST') posts.push(String(init.body));
+      return new Response(JSON.stringify({ ...response, contract }));
+    }),
+  );
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const start = vi.fn();
+  let sites = new Set(['bereznyak']);
+  const render = (refreshKey: number) =>
+    act(async () =>
+      root!.render(
+        <FirstHunt
+          scope={{ accountId: 'owner', companyId: 'company', instanceId }}
+          location="tikhaya-gat"
+          visit={null}
+          canVisit
+          objectiveTravel={{ sites, start }}
+          onVisitIssuer={() => {}}
+          onJournal={() => {}}
+          onUnauthorized={() => {}}
+          refreshKey={refreshKey}
+        />,
+      ),
+    );
+  const returnToIssuer = () =>
+    [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Вернуться · Березняк →',
+    );
+
+  await render(0);
+  expect(returnToIssuer()).toBeDefined();
+  expect(host.textContent).not.toContain('Предъявить шкуру вожака');
+  expect(start).not.toHaveBeenCalled();
+  expect(posts).toEqual([]);
+  await act(async () => returnToIssuer()!.click());
+  expect(start.mock.calls).toEqual([['bereznyak']]);
+  expect(posts).toEqual([]);
+
+  sites = new Set();
+  await render(1);
+  expect(returnToIssuer()).toBeUndefined();
+
+  sites = new Set(['bereznyak']);
+  contract = { ...contract, yourRole: 'NONE', yourProof: null };
+  await render(2);
+  expect(returnToIssuer()).toBeUndefined();
+  expect(start.mock.calls).toEqual([['bereznyak']]);
+  expect(posts).toEqual([]);
+});
+
 it.each([false, true])(
   'refreshes the company after confirmed payment, lost reply = %s',
   async (loseReply) => {

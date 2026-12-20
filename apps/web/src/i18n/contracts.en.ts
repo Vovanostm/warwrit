@@ -67,11 +67,20 @@ export const contractsEn: Readonly<Partial<Record<keyof typeof contractsRu, stri
 
   'contract.ci.m1.mill-worker.01.title': 'When the Mill Falls Silent',
   'contract.ci.m1.mill-worker.01.issuer': 'Kondrat Ovsyanik, village elder',
+  'contract.ci.m1.mill-worker.01.terms':
+    'Bring Senka back to Severny Dvor alive. Kondrat will pay you at the elder’s house.',
   'contract.ci.m1.mill-worker.01.brief':
     'Senka, our hired lad, went missing at the Old Mill. Our grain was stored there: in the barn the tax collector would find it. The grain is gone too. Never mind the grain — bring the boy back.',
   'contract.ci.m1.mill-worker.01.step.inspect-yard': 'Search the mill yard',
-  'contract.ci.m1.mill-worker.01.step.inspect-yard-at-night': 'Inspect the mill at night',
-  'contract.ci.m1.mill-worker.01.step.ask-keeper': 'Question Frol Zvonar in Tikhaya Gat',
+  'contract.ci.m1.mill-worker.01.step.inspect-yard-at-night': 'Watch the mill at night (optional)',
+  'contract.ci.m1.mill-worker.01.step.ask-keeper': 'Ask Frol Zvonar at the inn in Tikhaya Gat',
+  'contract.ci.m1.mill-worker.01.directions':
+    'Frol gave you directions. Head for the bridge from Tikhaya Gat. Turn west before you cross the river. Look for the burnt mill beyond the mass graves.',
+  'contract.ci.m1.mill-worker.01.hunt':
+    'Senka can’t get out while the beast lives. Ask Frol at the inn in Tikhaya Gat about “The Night Beast at the Mill”. Once the beast is dead, go back for Senka. Only the hunting reward requires a claw.',
+  'contract.ci.m1.mill-worker.01.to-inn': 'Visit Frol at the inn →',
+  'contract.ci.m1.mill-worker.01.to-village': 'Go to Frol · Tikhaya Gat →',
+  'contract.ci.m1.mill-worker.01.action.deliver': 'Bring Senka to Kondrat',
   'contract.ci.m1.mill-worker.01.step.release': 'Get Senka out of the mill',
   'contract.ci.m1.mill-worker.01.step.deliver': 'Bring Senka to Severny Dvor',
   'contract.ci.m1.mill-worker.01.finding.inspect-yard':

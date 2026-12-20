@@ -452,6 +452,7 @@ export function EncounterPanel(props: {
           {!presentation && leadershipChoice}
           {presentation && (
             <BattleView
+              key={presentation.sceneKey}
               view={presentation}
               terminalNotice={leadershipChoice}
               statusNotice={liveLane}

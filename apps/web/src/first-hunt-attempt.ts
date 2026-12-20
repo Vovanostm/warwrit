@@ -206,7 +206,11 @@ export function availableFirstHuntActions(
     contract.encounterId === null
   )
     actions.push('HELP');
-  if (contract.yourRole === 'HELPER' && contract.knownState !== 'ENCOUNTER_ACTIVE')
+  if (
+    contract.yourRole === 'HELPER' &&
+    contract.knownState !== 'ENCOUNTER_ACTIVE' &&
+    contract.knownState !== 'SETTLED'
+  )
     actions.push('LEAVE');
   if (
     contract.yourRole !== 'NONE' &&

@@ -12,6 +12,69 @@ Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контен
 twenty cases to player decisions, evidence, later visits and acceptance checks.
 The sample watch dialogue is a draft. Existing approved terms still apply.
 
+## From Frol to the Old Mill
+
+On local 7de577dc after [finding Kondrat](M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square)
+and accepting, the journal sent Соловьи to the mill twice. It treated a
+night watch as a required step. After speaking to Frol, the mill was
+still off the company's map and the journal gave no directions.
+
+- In ContractBoard show the two independent leads, yard and inn, in
+  either order. Mark the night watch as optional. Keep only one departure
+  for the same yard. Leave the local night action and earned account
+  visible. Remove an unmade watch after release. Hide release and delivery
+  until the server no longer reports missing evidence for each.
+- Frol can give a verbal bearing on the current painted map. Do not mark
+  the ruin, reveal a path through fog, guarantee safe passage or grant
+  exploration. No shortcut until normal travel knows the site.
+- After either a night sighting or both of this company's clues, name
+  the separate hunt and Frol's inn. Explain that only the beast's death
+  matters for rescue. Other companies may intervene. Do not claim a
+  living enemy from a remote location or require delivery of a claw.
+  At the mill the accepted hunt must supersede the trip back to Frol.
+  FirstHunt reports the company's own participation through GameShell
+  while its card is mounted. Link to that journal card, leaving joining,
+  withdrawal and any trophy there. Do not fetch a second hunt snapshot.
+  Keep the actual release and handoff authoritative. No new persistence,
+  changes to rewards, acceptance, custody or combat.
+- Test both clue orders, remote and local watch, release, custody and
+  a different observer. Play from the inn on a save without the mill.
+- A company taking the hunt from Frol can know nothing about the rescue.
+  At the inn, give a participant the same verbal directions if the mill
+  is uncharted or a departure to the known ruin. A hunt participant who
+  holds an unredeemed trophy away from its issuer should see the issuer's
+  venue and a departure if charted. This applies to every hunt with such
+  a trophy. Only the bearer gets that prompt. Keep local hand-in separate.
+  Check no movement or contract action happens automatically.
+- On settlement the helper saw «Отказаться от помощи» beside the paid
+  receipt. End withdrawal prompts with the job. Keep the existing exit
+  from an unfinished hunt after a retreat.
+
+**Local check, 20 December 2026.** Two isolated copies of the same
+campaign, Chrome and PostgreSQL, QA travel and daylight. On the first
+copy Соловьи [lost alone](../engineering/evidence/mill-20261220/mill-after-loss.jpg)
+and could find the repeat after reload. The inactivity timer intervened.
+Do not infer balance. A second company could help the rescue and question
+Frol independently. Joining the already fought hunt was closed.
+
+On the other copy, Frol's directions worked after a rejected order into
+fog. A bridge approach, a turn west and a scouting step past the graves
+revealed the ruin. The [yard journal](../engineering/evidence/mill-20261220/mill-new-guidance.jpg)
+led back to the inn. Соловьи offered hunt assistance in time for the
+[joint night battle](M1-CAMPAIGN-BATTLE.md#light-on-the-two-night-hunts).
+The rescuers [freed Сенька](../engineering/evidence/mill-20261220/senka-released.jpg)
+before the helper took the claw. The rescuers brought him to Kondrat
+and [received 80](../engineering/evidence/mill-20261220/mill-paid.jpg)
+from a starting 800. The helper used the return button, entered the
+inn and presented the claw for [90](../engineering/evidence/mill-20261220/claw-restart.jpg)
+on top of 699.18. Neither received the other's reward. See the
+[story and restart checks](M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square).
+
+The night-watch-only path was checked by rendering the journal. A blocked
+watch can still appear before both clues if another company killed the
+beast. A failed watch condition alone cannot distinguish daylight from
+death. Keep the condition explicit until the observer has firmer evidence.
+
 ## Follow a specific lead
 
 On local `ca8942ea`, Соловьи chose «Девочка в синем платке» at Северный

@@ -345,6 +345,20 @@ it.each([
   );
   expect(presented.sceneEnvironment).toBe('open-field');
   expect(presented.fieldLocation).toBe(fieldLocation);
+  expect(presented.startsAtNight).toBe(_name === 'Sheepfold' || _name === 'Mill beast');
+});
+
+it('keeps the sheepfold night on a repeat and leaves unknown or mixed rosters in daylight', () => {
+  const night = (...ids: string[]) =>
+    toEncounterBattlePresentation(
+      { ...projection, units: ids.map((id) => ({ ...projection.units[1]!, id })) },
+      undefined,
+      label,
+    ).startsAtNight;
+  expect(night('world.wolf.sheepfold.04')).toBe(true);
+  expect(night('world.wolf.sheepfold.unknown')).toBe(false);
+  expect(night('world.beast.old-mill.01', 'world.raider.old-mill.front.01')).toBe(false);
+  expect(night('company.fists')).toBe(false);
 });
 
 it('retains the identified field for moved survivors and leaves unsupported mixes generic', () => {

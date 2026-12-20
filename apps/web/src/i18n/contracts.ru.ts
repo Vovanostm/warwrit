@@ -238,18 +238,29 @@ export const contractsRu = {
 
   'contract.ci.m1.mill-worker.01.title': 'Когда молчит мельница',
   'contract.ci.m1.mill-worker.01.issuer': 'Кондрат Овсяник, староста',
+  'contract.ci.m1.mill-worker.01.terms':
+    'Приведите Сеньку живым в Северный Двор. Кондрат заплатит в доме старейшины.',
   'contract.ci.m1.mill-worker.01.brief':
     'Сенька пропал у Старой мельницы. Мы держали там рожь, чтобы её не забрали сборщики. Сенька её сторожил. Теперь и ржи нет, и его. Зерно ладно. Вы парня верните.',
-  'contract.ci.m1.mill-worker.01.step.inspect-yard': 'Осмотреть двор мельницы',
-  'contract.ci.m1.mill-worker.01.step.inspect-yard-at-night': 'Осмотреть мельницу ночью',
-  'contract.ci.m1.mill-worker.01.step.ask-keeper': 'Расспросить Фрола Звонаря в Тихой Гати',
+  'contract.ci.m1.mill-worker.01.step.inspect-yard': 'Осмотреть двор Старой мельницы',
+  'contract.ci.m1.mill-worker.01.step.inspect-yard-at-night':
+    'Ночной дозор у мельницы (необязательно)',
+  'contract.ci.m1.mill-worker.01.step.ask-keeper':
+    'Расспросить Фрола Звонаря в трактире Тихой Гати',
+  'contract.ci.m1.mill-worker.01.directions':
+    'Фрол показал дорогу. Из Тихой Гати идите к мосту. Не переходя реку, сверните на запад. За Братскими ямами увидите сгоревшую мельницу.',
+  'contract.ci.m1.mill-worker.01.hunt':
+    'Пока зверь жив, Сеньку не вызволить. Об охоте «Ночной зверь у мельницы» спросите Фрола в трактире Тихой Гати. Если зверя уже убили, идите за Сенькой. Коготь нужен только для награды за охоту.',
+  'contract.ci.m1.mill-worker.01.to-inn': 'К Фролу в трактир →',
+  'contract.ci.m1.mill-worker.01.to-village': 'Выступить к Фролу · Тихая Гать →',
+  'contract.ci.m1.mill-worker.01.action.deliver': 'Привести Сеньку к Кондрату',
   'contract.ci.m1.mill-worker.01.step.release': 'Вызволить Сеньку из мельницы',
   'contract.ci.m1.mill-worker.01.step.deliver': 'Привести Сеньку в Северный Двор',
   'contract.ci.m1.mill-worker.01.finding.inspect-yard':
     'Колея гружёной телеги и рассыпанная рожь. Грузили не в одни руки.',
   'contract.ci.m1.mill-worker.01.finding.inspect-yard-at-night': 'У мельницы бродит зверь.',
   'contract.ci.m1.mill-worker.01.condition.inspect-yard-at-night':
-    'осмотреть можно только ночью, пока зверь у мельницы',
+    'в дозор можно выйти только ночью, пока зверь у мельницы',
   'contract.ci.m1.mill-worker.01.finding.ask-keeper':
     'Фрол видел ночью: что-то большое, на четырёх, гнало человека к мельнице.',
   'contract.ci.m1.mill-worker.01.finding.release':

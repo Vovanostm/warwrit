@@ -1,5 +1,14 @@
 .quiet-action.story-entry {
-  margin: 0.5rem 0;
+  margin: 0.5rem 0 0;
+}
+
+.story-entry + .state-note {
+  margin-top: 0;
+}
+
+#cache-disclosure-story:focus {
+  outline: 2px solid #d0b48b;
+  outline-offset: -2px;
 }
 
 .story-header .quiet-action {
@@ -95,4 +104,10 @@
 
 .story-journal small {
   color: #c5bda9;
+}
+
+.story-repeat summary {
+  padding: 0.75rem 0;
+  color: #d0b48b;
+  cursor: pointer;
 }

@@ -413,7 +413,7 @@ Verify travel → stop, rejection → fresh action and lost reply → exact retr
       Retest the enabled travel-time equip button and stale warning on arrival.
 - [ ] **5.3 Job and journal.** [Open the selected job at its issuer](M1-QUESTS.md#follow-a-specific-lead). Distinguish
       alternatives from sequential steps on «Мешок у дороги». Explain the
-      mill prerequisite before offering the locked story. Show both known
+      [mill prerequisite and dawn](M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square) before opening the story. Show both known
       paths after Ефим speaks, including the conversation at Кондрат's house.
       Reload each transition and check the next action remains possible.
 - [ ] **5.4 Bridge crossing.** Repeat Каменный Брод → Тихая Гать with fresh

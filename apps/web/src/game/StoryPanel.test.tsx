@@ -8,6 +8,7 @@ import { lookup } from '../i18n/index.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
+const visitElder = vi.fn();
 const commandId = '11111111-1111-4111-8111-111111111111';
 const read = {
   schemaVersion: 1,
@@ -34,9 +35,10 @@ afterEach(() => {
   sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  visitElder.mockClear();
 });
 
-async function mount(onRefreshCompany = vi.fn()) {
+async function mount(onRefreshCompany = vi.fn(), onClose = vi.fn()) {
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -45,12 +47,13 @@ async function mount(onRefreshCompany = vi.fn()) {
       <StoryPanel
         scope={{ accountId: 'account-a', companyId: 'company-a' }}
         onRefreshCompany={onRefreshCompany}
-        onClose={() => {}}
+        onVisitElder={visitElder}
+        onClose={onClose}
       />,
     );
     await Promise.resolve();
   });
-  return { onRefreshCompany };
+  return { onRefreshCompany, onClose };
 }
 
 async function reloadPanel() {
@@ -61,6 +64,7 @@ async function reloadPanel() {
       <StoryPanel
         scope={{ accountId: 'account-a', companyId: 'company-a' }}
         onRefreshCompany={() => {}}
+        onVisitElder={visitElder}
         onClose={() => {}}
       />,
     );
@@ -104,6 +108,73 @@ it('renders only server-visible lines and stores the exact command before postin
   expect(stored.body).toBe(JSON.stringify(request));
 });
 
+it('keeps Kondrat’s grey patch answer visible with follow-up and repeat choices', async () => {
+  const projection = {
+    ...read,
+    sceneId: 'S01',
+    visibleLineIds: ['sacks', '01', '02', 'tax'],
+    availableChoices: ['ask-sacks', 'ask-tax', 'open-accusation'],
+    journal: [
+      {
+        factId: 'F01',
+        source: { kind: 'ACTOR', actorId: 'KONDRAT' },
+        sceneId: 'S01',
+        choiceId: 'ask-sacks',
+        sourceEventId: 'event-01',
+        learnedAtTick: '5',
+      },
+    ],
+  } satisfies StoryReadResponseDto;
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(projection)));
+  await mount();
+
+  const dialogue = [...host!.querySelectorAll('.story-line')].map((line) => line.textContent);
+  expect(dialogue[0]).toContain('Что Улита чинила?');
+  expect(dialogue[1]).toContain('Мешки рваные. На одном у горловины серая заплата.');
+  const freshChoices = [...host!.querySelectorAll('.story-choices')][0]!;
+  expect([...freshChoices.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+    'Сборщики опять придут?',
+    'Назвать имя Кондрату.',
+  ]);
+  const repeats = host!.querySelector<HTMLDetailsElement>('.story-repeat');
+  expect(repeats?.open).toBe(false);
+  expect(repeats?.querySelector('button')?.textContent).toBe('Что Улита чинила?');
+});
+
+it('rechecks a locked scene once at dawn and waits for the server to open it', async () => {
+  const locked = { ...read, availability: 'NOT_YET_AVAILABLE' };
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(locked))
+    .mockResolvedValueOnce(Response.json(locked))
+    .mockResolvedValueOnce(Response.json(read));
+  vi.stubGlobal('fetch', get);
+  host = document.createElement('div');
+  root = createRoot(host);
+  const render = (lightPhase: 'DAY' | 'NIGHT') =>
+    act(async () =>
+      root!.render(
+        <StoryPanel
+          scope={{ accountId: 'account-a', companyId: 'company-a' }}
+          lightPhase={lightPhase}
+          onRefreshCompany={() => {}}
+          onVisitElder={visitElder}
+          onClose={() => {}}
+        />,
+      ),
+    );
+  await render('NIGHT');
+  await render('DAY');
+  await render('DAY');
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(host.querySelector('.story-choices')).toBeNull();
+  await act(async () => host!.querySelector<HTMLButtonElement>('.story-retry')!.click());
+  expect(host.textContent).toContain('Расспросить троих.');
+  await render('NIGHT');
+  await render('DAY');
+  expect(get.mock.calls.map(([url]) => url)).toEqual(['/api/story', '/api/story', '/api/story']);
+});
+
 it('keeps a locked story neutral and separate from a failed network check', async () => {
   const locked = {
     ...read,
@@ -115,6 +186,7 @@ it('keeps a locked story neutral and separate from a failed network check', asyn
   await mount();
   expect(host!.querySelector('.story-header h3')!.textContent).toBe('История у Кондрата');
   expect(host!.textContent).toContain('Загляните к Кондрату на рассвете.');
+  expect(host!.textContent).not.toContain('К старосте в дом');
   expect(host!.textContent).not.toContain('Кто выдал тайник');
   expect(host!.textContent).not.toContain('О зерне у мельницы знали трое.');
   expect(host!.querySelector('.story-choices')).toBeNull();
@@ -123,10 +195,17 @@ it('keeps a locked story neutral and separate from a failed network check', asyn
   await reloadPanel();
   expect(host!.querySelector('.story-header h3')!.textContent).toBe('История у Кондрата');
   expect(host!.textContent).toContain('Не удалось проверить историю. Повторите запрос.');
+  expect(host!.textContent).not.toContain('К старосте в дом');
   expect(host!.textContent).not.toContain('Загляните к Кондрату на рассвете.');
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
   await act(async () => host!.querySelector<HTMLButtonElement>('.story-retry')!.click());
   expect(host!.textContent).toContain('«Когда молчит мельница»');
+  const elder = [...host!.querySelectorAll('button')].find(
+    (button) => button.textContent === 'К старосте в дом →',
+  );
+  expect(elder).toBeDefined();
+  await act(async () => elder!.click());
+  expect(visitElder).toHaveBeenCalledOnce();
   expect(host!.textContent).not.toContain('Кто выдал тайник');
   expect(host!.querySelector('.story-retry')).toBeNull();
 });
@@ -175,6 +254,49 @@ it('names every accusation and the proven confirmation from the active scene', a
   ]);
   await reloadPanel();
   expect(host!.querySelector('.story-choices button')!.textContent).toBe('Рассказать Кондрату.');
+});
+
+it.each([
+  ['S00', 'defer', 'DEFER'],
+  ['S07', 'wait', 'RETURN'],
+] as const)('leaves %s without naming anyone', async (sceneId, choice, type) => {
+  const scene = { ...read, sceneId, availableChoices: [choice], visibleLineIds: [] };
+  const result =
+    type === 'DEFER'
+      ? read
+      : {
+          ...read,
+          sceneId: 'S01',
+          visibleLineIds: ['sacks'],
+          availableChoices: ['ask-sacks'],
+        };
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(scene))
+    .mockResolvedValueOnce(
+      Response.json({
+        schemaVersion: 1,
+        commandId,
+        ok: true,
+        story: result,
+        rewardPaidQ: null,
+      }),
+    );
+  vi.stubGlobal('crypto', { randomUUID: () => commandId });
+  vi.stubGlobal('fetch', fetchMock);
+  const { onClose } = await mount();
+  await act(async () => host!.querySelector<HTMLButtonElement>('.story-choices button')!.click());
+  expect(JSON.parse(fetchMock.mock.calls[1]![1].body).command).toEqual({ type });
+  if (type === 'DEFER') expect(onClose).toHaveBeenCalledOnce();
+  else expect(host!.textContent).toContain('Что Улита чинила?');
+});
+
+it('keeps a damaged answer visible instead of sending the player back to the mill', async () => {
+  sessionStorage.setItem('warwrit:story-attempt:v1:account-a:company-a', '{');
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 })));
+  await mount();
+  expect(host!.textContent).toContain('Сохранённый запрос повреждён');
+  expect(host!.textContent).not.toContain('К старосте в дом');
 });
 
 it('keeps a damaged saved answer blocked with a visible explanation after reading the scene', async () => {
@@ -311,6 +433,7 @@ it('shows the read error and retry after a refused command cannot refresh offlin
     await Promise.resolve();
   });
   expect(host!.textContent).toContain('Не удалось проверить историю. Повторите запрос.');
+  expect(host!.textContent).not.toContain('К старосте в дом');
   expect(host!.textContent).not.toContain('У Кондрата сейчас не хватает денег');
   expect(host!.querySelector('.story-retry')?.textContent).toBe(
     lookup('story.sm.m1.cache-disclosure.01.ui.retry-read'),

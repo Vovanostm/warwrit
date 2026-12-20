@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Connected the web
+  [mill rescue, hunt and investigation](docs/work-packages/M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square).
+  Fixed night lighting, missing testimony and the return to interviews.
+  Updated guides and campaign traces. 181 focused checks and web build
+  passed. Two companies verified separate payments and knowledge across
+  restart on QA time. Manual fight comparison remains open.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. The web journal now
   [opens the chosen contract](docs/work-packages/M1-QUESTS.md#follow-a-specific-lead),
   separates the flour choices and keeps unresolved replies visible.

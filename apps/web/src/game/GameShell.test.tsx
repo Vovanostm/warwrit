@@ -359,6 +359,9 @@ it.each([false, true])(
       expect(document.activeElement).toBe(selected);
       expect(selected!.querySelectorAll('details[open]')).toHaveLength(2);
       const payment = selected!.querySelectorAll('details')[1]!;
+      expect(payment.textContent).toContain(
+        'Приведите Сеньку живым в Северный Двор. Кондрат заплатит в доме старейшины.',
+      );
       const summary = payment.querySelector('summary')!;
       summary.focus();
       await act(async () => summary.click());

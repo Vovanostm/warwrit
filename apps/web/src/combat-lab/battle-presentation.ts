@@ -60,6 +60,7 @@ export type BattlePresentationView = Omit<
   | 'outcome'
 > & {
   readonly sceneKey: string;
+  readonly startsAtNight?: boolean;
   readonly label: string;
   readonly sourceNote?: string;
   readonly outcomeNote?: string;

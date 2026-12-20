@@ -4,6 +4,35 @@
 three-side editor. This bridge targets the two-sided campaign hunts through
 their ordinary board and map entry. Candidate evidence is recorded below.
 
+## Light on the two night hunts
+
+The [mill investigation](M1-QUESTS.md#from-frol-to-the-old-mill) led to
+a fight after sunset. Chrome showed the daytime field with the moon in
+the campaign header. The renderer initialized every scene in daylight.
+
+- Use the existing public encounter field classification for the two
+  rosters that can only enter at night. The mill beast and the sheepfold
+  pack have that restriction in [hunt profiles](../../packages/game-core/src/world/hunts.ts).
+  Bandits at the same mill do not. Unknown or mixed opponents keep the
+  existing default. Do not query another company's hunt or infer general
+  admission time from a mutable world clock.
+- Seed the first canvas frame and the light toggle together. Preserve
+  the player's choice on later turns. A different encounter gets its
+  own initial light. Reload defaults to the encounter setting. No change
+  to sandbox defaults, visibility, commands, RNG, replay or saved data.
+- Check the two rosters, a remaining wolf, mill raiders, mixed identities,
+  manual change and the next battle. Inspect a live night field and HUD.
+  General fights at either hour would need a stored admission phase.
+
+**Local check, 20 December 2026.** In the [mill run](M1-QUESTS.md#from-frol-to-the-old-mill)
+both companies joined before the first fight. Chrome showed six allies
+and the beast in the [opening night scene](../engineering/evidence/mill-20261220/combined-night.jpg).
+Switched to daylight and back. Single-action automatic orders on both
+clients ended in [round three](../engineering/evidence/mill-20261220/combined-end.jpg).
+Five allies stood and Борис retreated. No allies died. Another company's
+fighters still use generic labels and can share faces. The sheepfold
+check was a projection test. Manual tactical comparison was NOT_RUN.
+
 ## Painted campaign bridge — 2026-11-30
 
 The company prepares its equipment, accepts a hunt from the ordinary board,

@@ -118,10 +118,10 @@ const view: CombatLabView = {
   outcome: null,
 };
 
-const render = (observation = view) =>
+const render = (observation = view, startsAtNight = false) =>
   renderToStaticMarkup(
     <BattleView
-      view={observation}
+      view={startsAtNight ? { ...fromCombatLabView(observation), startsAtNight } : observation}
       selectedUnitId="B001"
       selectedHex={null}
       onSelectUnit={() => {}}
@@ -259,6 +259,13 @@ it('retains fallback inspection, utilities and honestly unavailable ability slot
   expect(html).toContain('Ночная сцена');
   expect(html).toContain('Нет изученных приёмов');
   expect(html).not.toContain('class="battle-ability-slot"');
+});
+
+it('opens a night hunt with the night field and the daylight control', () => {
+  const html = render(view, true);
+  expect(html).toContain('battle-view battle-night');
+  expect(html).toContain('aria-label="Дневной свет"');
+  expect(html).not.toContain('aria-label="Ночная сцена"');
 });
 
 it('does not claim a winner absent a server outcome', () => {

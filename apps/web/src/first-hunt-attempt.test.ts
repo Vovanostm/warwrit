@@ -697,6 +697,7 @@ it('guides a fresh hunt by location and participation before terminal feedback t
   expect(availableFirstHuntActions(admitted, 'kamenny-brod', false)).toEqual([]);
   for (const yourRole of ['OWNER', 'HELPER'] as const) {
     const settled = { ...active, yourRole, knownState: 'SETTLED' as const };
+    expect(availableFirstHuntActions(settled, 'kamenny-brod', false)).toEqual([]);
     expect(firstHuntStateLabel(settled)).toBe('поручение выполнено');
     expect(firstHuntGuidance(settled, 'kamenny-brod')).toBe(
       'Заказчик уже заплатил за этот трофей.',

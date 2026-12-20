@@ -1,4 +1,16 @@
 export const journeyEn = {
+  'journey.offer.price': '{amount} crowns',
+  'journey.offer.story': 'What happened?',
+  'journey.offer.terms': 'How do we get paid?',
+  'journey.offer.payment':
+    'The company that finishes the job gets all {price}. Helpers receive no separate payment.',
+  'journey.offer.refused': 'Kondrat won’t hire your company for this job.',
+  'journey.offer.taken': 'Another company has already taken this job.',
+  'journey.offer.accept': 'Accept the job',
+  'journey.offer.help': 'Offer to help',
+  'journey.offer.withdraw': 'Leave the job',
+  'journey.offer.owner': 'your contract',
+  'journey.offer.helper': 'helping',
   'journey.hunt.settled': 'contract completed',
   'journey.hunt.settled-guidance': 'The issuer already paid for this trophy.',
   'journey.hunt.reward-received': 'Your company received {amount} for the trophy.',

@@ -1179,6 +1179,17 @@
   outline-offset: 3px;
 }
 
+.contract-conversation + .state-note,
+.contract-conversation + .button-action,
+.contract-card > .state-note + .button-action {
+  margin-top: 0.5rem;
+}
+
+.contract-conversation p {
+  margin: 0.35rem 0;
+  line-height: 1.4;
+}
+
 .contract-reward {
   color: #d9b36a;
   white-space: nowrap;
@@ -1210,6 +1221,17 @@
 
 .contract-steps li > span:first-child {
   margin-right: 0.5rem;
+}
+
+.mill-steps {
+  list-style: disc;
+  gap: 0.65rem;
+  line-height: 1.4;
+  margin-bottom: 0.75rem;
+}
+
+.mill-steps .contract-blocker {
+  display: block;
 }
 
 .contract-choices {

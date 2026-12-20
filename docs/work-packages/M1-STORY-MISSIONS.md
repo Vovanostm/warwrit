@@ -24,6 +24,89 @@ to fit an adapter. No new mill visit, combat, herb resolution, services,
 actionable follow-up contracts or extra witnesses. Existing M1 contracts,
 their rewards, V1 content and B1/B3 modules remain unchanged.
 
+## Finding the mill job from the square
+
+After the [flour return](M1-QUESTS.md#follow-a-specific-lead) in Северный
+Двор, «Наводки у Кондрата» looked like an available assignment. A click
+revealed a prerequisite but left the player to find the right conversation.
+
+- Give the closed control a short description of the story sequence.
+  The story opens at dawn after the mill rescue, whoever delivered Сенька.
+  The caption describes the rule. It cannot say that this company must
+  have done the rescue, that it has happened, or that the story is open.
+  Never show the secret or any witness's answers here.
+- GameShell keeps the existing explicit check. StoryPanel may offer a
+  visit to the elder on a confirmed missing prerequisite. Take the player
+  to the existing mill card if visible, otherwise the venue. Close the
+  story before entering so Escape returns to the square. No acceptance
+  or story command. The venue still owns availability and refusals.
+- In the offer, name the person to bring back alive and the house where
+  Kondrat pays. Use the existing localized terms slot. Do not reveal
+  findings, the threat or the rescue route in advance. Use the selected
+  language for the standard offer headings, price, reward rule, active
+  company, refusal and acceptance or assistance controls on that card.
+- A network failure, pending answer, damaged request, dawn lock or late
+  scene is a different state. Keep its existing controls and retries.
+  No new request on page load. No changes to the manuscript, eligibility,
+  stored evidence, payment or legacy timing. Check both locales, keyboard,
+  844 × 390, reload and a second observer. Test dawn and late results in
+  the mounted panel independently.
+- During the return run, a panel left open at night still asked the
+  rescuers to wait in daylight. Recheck a locked scene once on the
+  transition to day and offer an explicit recheck for a missed dawn.
+  Only the server can open the conversation. Never replay a command,
+  accept a case or interrupt an active conversation as the light changes.
+- Keep the square caption true for a late visitor. Inside the story, use
+  the captain's wording for opening the accusation, leaving Kondrat's
+  question in S07. The old button swallowed line 01 of S01 and S06.
+  Keep the question beside the answer after a finding. Group repeat
+  questions separately, still available under the same server guards.
+  Match findings by scene and choice, since the same command moves to
+  Senka and then questions him. For the two inspections without findings
+  use only the answers visible in this scene. Check the grey patch, the
+  repeated interview, the accusation warning and the late account.
+- Returning to Kondrat from a long interview left Chrome showing unrelated
+  jobs below the story. Name the witness even before the first question.
+  Bring the next conversation, warning or ending into view after sending
+  an answer. Keep new replies visible in the same scene. Do not steal
+  focus on a clock refresh.
+- «Ещё расспросим» sent CHOOSE wait, leaving the company stranded in
+  S07. Send the existing RETURN for this button to resume S01 with the
+  same journal. Keep the separate back action on a warning. A confirmed
+  DEFER should close the offer. Preserve a lost response for exact retry.
+  Put the retry beside its status above the dialogue. On receipt, show
+  the payment even when the ending was already visible after reload.
+
+**Local result, 20 December 2026.** Chrome on the working tree from
+`7de577dc`, isolated PostgreSQL and Dex, QA time for travel and light.
+A keyboard visit from the square reached the right offer. Checked the
+[helper's terms](../engineering/evidence/mill-20261220/mill-final-ru-helper.jpg)
+in landscape at 844 × 390 and the main route at 1440 × 900. English
+offer text was checked, full localization remains open. See the
+[two-company hunt and delivery](M1-QUESTS.md#from-frol-to-the-old-mill).
+
+The rescuers waited through the next night. After dawn, reopening the
+panel distinguished them from Соловьи. The automatic dawn recheck was
+tested in a mounted panel. The rescuers obtained F01 and F06–F11.
+They backed out of the [warning](../engineering/evidence/mill-20261220/kondrat-final-warning.jpg),
+resumed interviews, revisited Улита and repeated the
+[patch question](../engineering/evidence/mill-20261220/sack-fixed.jpg).
+The journal stayed at seven. Соловьи deferred and returned later.
+
+Chrome discarded the HTTP 200 after the rescuers confirmed E01.
+Reload showed 920 crowns and an unresolved answer. A byte-identical
+retry confirmed 40 crowns once. After restarting the app server the
+[rescuers](../engineering/evidence/mill-20261220/rescuer-restart.jpg)
+retained 920 and seven findings. [Соловьи](../engineering/evidence/mill-20261220/late-restart.jpg)
+retained 789.18, both public lines and one public note. No testimony,
+second reward or new job came from the late account.
+
+181 checks passed in nine web files, including the story, contract,
+hunt, locale and battle regressions. Scoped ESLint, Prettier, typecheck
+and web build passed. The main bundle still exceeded 8 MB minified.
+The final retry placement above the dialogue has mounted coverage only.
+E02 and E03 in this run were NOT_RUN. Unaided comprehension was NOT_MEASURED.
+
 ## Read the complete false-accusation endings — 2026-11-30
 
 At Северный Двор, investigate «Кто выдал тайник» and confirm an accusation

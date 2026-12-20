@@ -139,6 +139,7 @@ export function GameShell(props: {
   const [freeSiteTargeting, setFreeSiteTargeting] = useState(false);
   const [focusSiteId, setFocusSiteId] = useState<string | null>(null);
   const [placeFacts, setPlaceFacts] = useState<readonly ContractPlaceFact[]>([]);
+  const [millHuntInJournal, setMillHuntInJournal] = useState(false);
   const [terrainQuestTargets, setTerrainQuestTargets] = useState<
     readonly ContractTerrainTargetMarker[]
   >([]);
@@ -321,6 +322,7 @@ export function GameShell(props: {
   const objectiveTravel =
     objectiveMap && movement.current && !movement.busy && !movement.unknown
       ? {
+          mapEdition: objectiveMap.mapEdition,
           sites: new Set(map.sites.map(({ siteId }) => siteId)),
           start: (siteId: string) => {
             setBuildingVisit(null);
@@ -765,26 +767,34 @@ export function GameShell(props: {
                     canVisit &&
                     !contractVisit &&
                     party?.location === 'severny-dvor' && (
-                      <button
-                        id="story-entry"
-                        className="quiet-action story-entry"
-                        type="button"
-                        aria-expanded={storyOpen}
-                        aria-controls="cache-disclosure-story"
-                        onClick={() => {
-                          setStoryOpen(!storyOpen);
-                          if (!storyOpen)
-                            requestAnimationFrame(() => {
-                              const panel = document.getElementById('cache-disclosure-story');
-                              panel?.scrollIntoView({ block: 'start' });
-                              panel?.focus({ preventScroll: true });
-                            });
-                        }}
-                      >
-                        {lookup(
-                          `story.sm.m1.cache-disclosure.01.ui.${storyOpen ? 'hide' : 'open'}`,
+                      <>
+                        <button
+                          id="story-entry"
+                          aria-describedby={storyOpen ? undefined : 'story-sequence'}
+                          className="quiet-action story-entry"
+                          type="button"
+                          aria-expanded={storyOpen}
+                          aria-controls="cache-disclosure-story"
+                          onClick={() => {
+                            setStoryOpen(!storyOpen);
+                            if (!storyOpen)
+                              requestAnimationFrame(() => {
+                                const panel = document.getElementById('cache-disclosure-story');
+                                panel?.scrollIntoView({ block: 'start' });
+                                panel?.focus({ preventScroll: true });
+                              });
+                          }}
+                        >
+                          {lookup(
+                            `story.sm.m1.cache-disclosure.01.ui.${storyOpen ? 'hide' : 'open'}`,
+                          )}
+                        </button>
+                        {!storyOpen && (
+                          <p id="story-sequence" className="state-note">
+                            {lookup('story.sm.m1.cache-disclosure.01.ui.sequence')}
+                          </p>
                         )}
-                      </button>
+                      </>
                     )}
                   {storyOpen &&
                     currentSite?.siteId === 'severny-dvor' &&
@@ -795,7 +805,12 @@ export function GameShell(props: {
                         <StoryPanel
                           key={`${props.freeMovementScope.accountId}:${props.freeMovementScope.companyId}`}
                           scope={props.freeMovementScope}
+                          lightPhase={light.phase}
                           onRefreshCompany={props.onRefreshCompany}
+                          onVisitElder={() => {
+                            setStoryOpen(false);
+                            visitIssuer(currentSite.siteId, 'elder', 'ci.m1.mill-worker.01');
+                          }}
                           onClose={() => {
                             setStoryOpen(false);
                             requestAnimationFrame(() =>
@@ -895,6 +910,8 @@ export function GameShell(props: {
                 />
               )}
               {props.placeSlot({
+                millHuntInJournal,
+                onMillHuntInJournal: setMillHuntInJournal,
                 lightPhase: light.phase,
                 visit: contractVisit,
                 onPlaceFacts: setPlaceFacts,

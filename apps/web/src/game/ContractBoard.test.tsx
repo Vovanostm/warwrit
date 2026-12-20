@@ -51,11 +51,13 @@ function render(
   rations?: number,
   campRecruitment?: ReactNode,
   objectiveTravel?: ContractVisitProps['objectiveTravel'],
+  millHuntInJournal = false,
 ) {
   return renderToStaticMarkup(
     <ContractConversation
       contract={contract}
       currentSiteId={currentSiteId}
+      millHuntInJournal={millHuntInJournal}
       {...(rations === undefined ? {} : { rations })}
       campRecruitment={campRecruitment}
       visit={visit}
@@ -630,6 +632,92 @@ describe('contract conversation and journal boundaries', () => {
     expect(render(rescue, { siteId: 'staraya-melnitsa', building: 'mill' })).toContain(
       'class="gear-action"',
     );
+  });
+
+  it('separates the two Old Mill leads from the optional watch and the hunt', () => {
+    const mill = { siteId: 'staraya-melnitsa', areaId: 'staraya-melnitsa-yard' };
+    const inn = { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' };
+    const elder = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
+    type Step = OrdinaryContractDto['steps'][number];
+    const step = (stepId: string, action: Step['action'], location = mill): Step => ({
+      stepId,
+      action,
+      location,
+      doneByYou: false,
+      blocker: 'WRONG_PLACE',
+      completes: action === 'DELIVER',
+    });
+    const done = (s: Step): Step => ({ ...s, doneByYou: true, blocker: 'ALREADY_DONE' });
+    const yard = step('inspect-yard', 'INSPECT');
+    const keeper = step('ask-keeper', 'ASK', inn);
+    const watch = step('inspect-yard-at-night', 'INSPECT');
+    const release = step('release', 'RELEASE');
+    const deliver = step('deliver', 'DELIVER', elder);
+    const blocked: Step = { ...release, blocker: 'MISSING_EVIDENCE' };
+    const pending: Step = { ...deliver, blocker: 'MISSING_EVIDENCE' };
+    const quest: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.mill-worker.01',
+      template: 'RESCUE',
+      issuerLocation: elder,
+      steps: [yard, watch, keeper, blocked, pending],
+    };
+    const journal = (steps: Step[], known = true, hunting = false) =>
+      render(
+        { ...quest, steps },
+        null,
+        elder.siteId,
+        undefined,
+        undefined,
+        {
+          mapEdition: 'porechye-atlas-lab-v1',
+          sites: new Set(known ? [mill.siteId, inn.siteId] : [inn.siteId]),
+          start: () => undefined,
+        },
+        hunting,
+      );
+    const initial = journal([...quest.steps]);
+    const hint = 'Об охоте «Ночной зверь у мельницы»';
+    const optional = 'Ночной дозор у мельницы (необязательно)';
+    expect(initial.match(/Выступить · Старая мельница →/g)).toHaveLength(1);
+    expect(initial).toContain(optional);
+    expect(initial).not.toContain('Фрол видел ночью');
+    expect(initial).not.toContain('Ночной зверь у мельницы');
+    expect(initial).not.toContain('Вызволить Сеньку');
+    expect(initial).not.toContain('Привести Сеньку');
+    const afterInn = journal([yard, watch, done(keeper), blocked, pending], false);
+    expect(afterInn).toContain('За Братскими ямами');
+    expect(afterInn).not.toContain('Выступить · Старая мельница');
+    expect(afterInn).not.toContain(hint);
+    expect(journal([done(yard), watch, keeper, blocked, pending])).not.toContain(hint);
+    const local = render(
+      {
+        ...quest,
+        steps: [{ ...yard, blocker: null }, { ...watch, blocker: null }, keeper, blocked, pending],
+      },
+      { siteId: mill.siteId, building: 'mill' },
+      mill.siteId,
+    );
+    expect(local).toContain('>' + optional + '</button>');
+    expect(journal([yard, done(watch), keeper, blocked, pending])).toContain(hint);
+    const both = [done(yard), watch, done(keeper), release, pending];
+    expect(journal(both)).toContain(hint);
+    expect(journal(both)).toContain('Выступить к Фролу');
+    expect(journal(both)).not.toContain('За Братскими ямами');
+    expect(journal(both, true, true)).not.toContain('Выступить к Фролу');
+    expect(journal(both, true, true)).toContain('Ночной зверь у мельницы →');
+    const freed = render(
+      {
+        ...quest,
+        steps: [done(yard), watch, done(keeper), done(release), { ...deliver, blocker: null }],
+        yourCustody: ['person.mill-worker.01'],
+      },
+      { siteId: elder.siteId, building: 'elder' },
+      elder.siteId,
+    );
+    expect(freed).not.toContain(optional);
+    expect(freed).not.toContain(hint);
+    expect(freed).toContain('Привести Сеньку к Кондрату');
   });
 
   it('shows a branch-specific result only after its source-backed observation is known', () => {

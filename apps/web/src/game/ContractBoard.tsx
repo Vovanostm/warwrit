@@ -181,6 +181,7 @@ export function ContractBoard(
           canVisit={props.canVisit}
           onVisitIssuer={props.onVisitIssuer}
           onJournal={props.onJournal}
+          millHuntInJournal={props.millHuntInJournal ?? false}
           {...(props.objectiveTravel && { objectiveTravel: props.objectiveTravel })}
           busy={commandBusy}
           onCommand={(type, stepId) => void send(command(contract, type, stepId))}
@@ -209,6 +210,7 @@ export function ContractConversation(props: ConversationProps) {
   const brief = contractText(contract.instanceId, 'brief');
   const scene = lookup(`contract.${contract.instanceId}.scene`);
   const terms = lookup(`contract.${contract.instanceId}.terms`);
+  const price = lookup('journey.offer.price').replace('{amount}', formatCrowns(contract.rewardQ));
   const atIssuer = visitingIssuer(props.visit, contract.instanceId, contract.issuerLocation.siteId);
   const returning =
     contract.state !== 'COMPLETED' &&
@@ -241,9 +243,18 @@ export function ContractConversation(props: ConversationProps) {
     return (emptyWatch || foulWell) && step.completes;
   };
   const hideFutureSteps = blueKerchief || emptyWatch || sack;
-  const objectives = contract.steps.filter(
-    (step) => step.doneByYou || (!isChoice(step) && (!hideFutureSteps || hasLead(step))),
-  );
+  const mill = contract.instanceId === 'ci.m1.mill-worker.01';
+  const release = mill ? contract.steps.find((step) => step.stepId === 'release') : undefined;
+  const released = release?.doneByYou || release?.blocker === 'ALREADY_DONE';
+  const objectives = contract.steps.filter((step) => {
+    if (step.doneByYou) return true;
+    if (mill) {
+      if (step.blocker === 'MISSING_EVIDENCE') return false;
+      if (step.stepId === 'inspect-yard-at-night' && (released || release?.blocker === null))
+        return false;
+    }
+    return !isChoice(step) && (!hideFutureSteps || hasLead(step));
+  });
   const choices =
     contract.state === 'ACTIVE'
       ? contract.steps.filter((step) => isChoice(step) && !step.doneByYou && hasLead(step))
@@ -257,13 +268,12 @@ export function ContractConversation(props: ConversationProps) {
     >
       <header>
         <h4>{title ?? contract.instanceId}</h4>
-        <span className="contract-reward">
-          {returning ? 'Без оплаты' : `${formatCrowns(contract.rewardQ)} кр.`}
-        </span>
+        <span className="contract-reward">{returning ? 'Без оплаты' : price}</span>
       </header>
       <p className="contract-issuer">
         {issuer}, {siteName(contract.issuerLocation.siteId)}
-        {{ OWNER: ' · ваш контракт', HELPER: ' · вы помогаете', NONE: '' }[contract.yourRole]}
+        {contract.yourRole === 'OWNER' && ` · ${lookup('journey.offer.owner')}`}
+        {contract.yourRole === 'HELPER' && ` · ${lookup('journey.offer.helper')}`}
         {contract.state === 'COMPLETED' &&
           (contract.terminalPayout === 'NO_PAYOUT'
             ? ' · выполнен без выплаты'
@@ -298,14 +308,14 @@ export function ContractConversation(props: ConversationProps) {
         <>
           {contract.issuerRefusedOffer && (
             <p className="contract-message" role="status">
-              Кондрат не поручит вашей компании это дело.
+              {lookup('journey.offer.refused')}
             </p>
           )}
           <details
             className="contract-conversation"
             open={selectedOffer || contract.yourRole !== 'NONE'}
           >
-            <summary>Что произошло?</summary>
+            <summary>{lookup('journey.offer.story')}</summary>
             {scene ? (
               scene.split('\n').map((line) => (
                 <p key={line} className="contract-brief">
@@ -324,7 +334,7 @@ export function ContractConversation(props: ConversationProps) {
             )}
           </details>
           <details className="contract-conversation" open={selectedOffer}>
-            <summary>Что нужно для оплаты?</summary>
+            <summary>{lookup('journey.offer.terms')}</summary>
             {blueKerchief ? (
               <p>
                 Верните Настю Пелагее. Кондрат заплатит {formatCrowns(contract.rewardQ)} кр. и
@@ -346,10 +356,7 @@ export function ContractConversation(props: ConversationProps) {
                       : 'Соберите сведения и лично доложите заказчику. Принятые условия и награда фиксированы.')}
                 </p>
                 {!courierContract && (
-                  <p>
-                    Кто выполнит поручение, тот и получит все {formatCrowns(contract.rewardQ)} кр.
-                    Помощнику отдельной платы нет.
-                  </p>
+                  <p>{lookup('journey.offer.payment').replace('{price}', price)}</p>
                 )}
               </>
             )}
@@ -362,7 +369,7 @@ export function ContractConversation(props: ConversationProps) {
       {atIssuer &&
         contract.yourRole === 'NONE' &&
         contract.state === 'ACTIVE' &&
-        !contract.canAccept && <p className="state-note">Поручение уже взял другой отряд.</p>}
+        !contract.canAccept && <p className="state-note">{lookup('journey.offer.taken')}</p>}
       {atIssuer && (contract.canAccept || contract.canHelp) && (
         <button
           type="button"
@@ -370,16 +377,19 @@ export function ContractConversation(props: ConversationProps) {
           disabled={props.busy}
           onClick={() => props.onCommand(contract.canAccept ? 'ACCEPT' : 'HELP', null)}
         >
-          {contract.canAccept ? 'Договориться и взять поручение' : 'Предложить помощь'}
+          {lookup(contract.canAccept ? 'journey.offer.accept' : 'journey.offer.help')}
         </button>
       )}
       {!returning && (contract.yourRole !== 'NONE' || contract.yourCustody.length > 0) && (
         <>
-          <ol className="contract-steps">
+          <ol className={mill ? 'contract-steps mill-steps' : 'contract-steps'}>
             {objectives.map((step) => (
               <ContractStep key={step.stepId} {...props} step={step} />
             ))}
           </ol>
+          {mill && contract.state === 'ACTIVE' && !released && release?.blocker !== null && (
+            <MillLeads {...props} />
+          )}
           {choices.length > 0 && (
             <section className="contract-choices" aria-label="Выбор">
               <h5>Как поступить?</h5>
@@ -430,7 +440,7 @@ export function ContractConversation(props: ConversationProps) {
           disabled={props.busy}
           onClick={() => props.onCommand('WITHDRAW', null)}
         >
-          Отказаться от поручения
+          {lookup('journey.offer.withdraw')}
         </button>
       )}
       {contract.canReturnCargo && atIssuer && (
@@ -458,6 +468,58 @@ export function ContractConversation(props: ConversationProps) {
       )}
       {returning && <CargoReturnGuide {...props} />}
     </article>
+  );
+}
+
+function MillLeads(props: ConversationProps) {
+  const { contract, currentSiteId, objectiveTravel } = props;
+  const observed = (id: string) =>
+    contract.steps.some((step) => step.stepId === id && step.doneByYou);
+  const asked = observed('ask-keeper');
+  if (!observed('inspect-yard-at-night') && !(asked && observed('inspect-yard'))) {
+    return asked &&
+      objectiveTravel?.mapEdition === 'porechye-atlas-lab-v1' &&
+      !objectiveTravel.sites.has('staraya-melnitsa') ? (
+      <p className="contract-finding">{lookup('contract.ci.m1.mill-worker.01.directions')}</p>
+    ) : null;
+  }
+  if (props.millHuntInJournal)
+    return (
+      <button
+        type="button"
+        className="action"
+        onClick={() => props.onJournal('ci.m1.mill-beast.01')}
+      >
+        {lookup('contract.ci.m1.mill-beast.01.title')} →
+      </button>
+    );
+  const village = 'tikhaya-gat';
+  return (
+    <div className="contract-choices">
+      <p>{lookup('contract.ci.m1.mill-worker.01.hunt')}</p>
+      {currentSiteId === village ? (
+        <button
+          type="button"
+          className="action"
+          disabled={!props.canVisit}
+          onClick={() => props.onVisitIssuer(village, 'inn', 'ci.m1.mill-beast.01')}
+        >
+          {lookup('contract.ci.m1.mill-worker.01.to-inn')}
+        </button>
+      ) : (
+        asked &&
+        objectiveTravel?.sites.has(village) && (
+          <button
+            type="button"
+            className="action"
+            disabled={props.busy}
+            onClick={() => objectiveTravel.start(village)}
+          >
+            {lookup('contract.ci.m1.mill-worker.01.to-village')}
+          </button>
+        )
+      )}
+    </div>
   );
 }
 
@@ -518,6 +580,18 @@ function ContractStep(
   const { visit } = props;
   const blocker = stepBlockerText(contract, step);
   const { objectiveTravel } = props;
+  if (
+    step.stepId === 'inspect-yard-at-night' &&
+    step.blocker === 'WRONG_PLACE' &&
+    contract.steps.some(
+      (other) =>
+        other !== step &&
+        !other.doneByYou &&
+        other.location.siteId === step.location.siteId &&
+        other.blocker === 'WRONG_PLACE',
+    )
+  )
+    return <li>{heading}</li>;
   if (
     step.blocker === 'WRONG_PLACE' &&
     step.location.siteId !== props.currentSiteId &&
