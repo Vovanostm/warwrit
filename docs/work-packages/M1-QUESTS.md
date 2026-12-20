@@ -14,6 +14,33 @@ The sample watch dialogue is a draft. Existing approved terms still apply.
 
 ## From Frol to the Old Mill
 
+**Independent source for the hunt.** A captain taking or helping with
+Frol's [hunt](M1-CAMPAIGN-BATTLE.md#two-captains-at-the-mill) has the
+same bearings even without the rescue. Use the mounted mill card to tell
+GameShell whether the hunt is absent, in the journal, or active with
+directions. Keep the rescue's own testimony independent. Show one reminder
+if either source qualifies on the Porechye atlas until personal discovery.
+HELP grants a permanent quest marker without road coverage. A CHART
+quest marker with no visit still needs directions. Keep that marker
+after withdrawal but remove the hunt reminder. Hide the reminder on
+an accepted direct march to the mill or at the mill. A failed hunt read,
+departure from the contract, outstanding join or pending settlement
+cannot supply directions. Check each source alone, both, neither, a
+stop, refresh and discovery. Never award testimony for helping a hunt.
+
+**Local check · 20 December over `8b056dc6`.** Речные вороны had no
+rescue contract. On HELP, leave and HELP again, the map kept the point
+and showed one, zero and one reminders respectively. The captain who
+had already visited saw none. The [first proposed stop](../engineering/evidence/mill-party-20261220/pair-choice.jpg)
+was beyond the bridge on the opposite bank. The helper reached it,
+reopened the journal on terrain and got a second stop on the south
+bank. Sight there cleared the advice. A third order went to the mill.
+The three displayed estimates were 21:28, 21:01 and 1:46. The owner's
+known route took an estimated 12:43. These were estimates with different
+exploration histories. The closest known station can still be a long
+detour. Preserve legal crossings and the captain's option to scout by
+hand. No change to pathfinding or discovery rules.
+
 **Keep the earned bearing with the map.** On `26984fb5` Чёрные дрозды
 could reread Frol's directions in the journal. In «Путь» at Тихая Гать
 the map showed the bridge but the directions disappeared. Let the

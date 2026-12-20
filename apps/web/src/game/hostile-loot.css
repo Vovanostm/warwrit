@@ -42,32 +42,6 @@
   font-size: 0.95rem;
 }
 
-.hostile-loot-destination {
-  display: grid;
-  gap: 0.35rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.hostile-loot-destination select {
-  width: 100%;
-  min-width: 0;
-  padding: 0.5rem;
-  border: 1px solid var(--bronze);
-  background: #171612;
-  color: var(--ink);
-  color-scheme: dark;
-}
-
-.hostile-loot-destination select:focus-visible {
-  outline: 1px solid var(--gold);
-  outline-offset: 2px;
-}
-
-.hostile-loot-destination select:disabled {
-  opacity: 0.55;
-}
-
 .hostile-loot .state-note,
 .hostile-loot-pending p {
   margin: 0;

@@ -8,7 +8,14 @@ import type {
 } from '@warwrit/protocol';
 
 import { CompanyPortrait } from './CompanyPortrait.js';
-import { conditionLabel, formatCrowns, itemLabel, skillLabel, statusLabel } from './format.js';
+import {
+  conditionLabel,
+  formatCrowns,
+  itemLabel,
+  rosterName,
+  skillLabel,
+  statusLabel,
+} from './format.js';
 import { orderedSkills } from './skills.js';
 import { ItemTransferPanel } from './ItemTransferPanel.js';
 import { PayrollPanel } from './PayrollPanel.js';
@@ -236,11 +243,12 @@ export function CompanyPanel(props: {
                     member={character}
                     founder={character.characterId === company.founderId}
                   />
-                  {character.name}
-                  {character.nicknameTextKey && ` · «${nicknameLabel(character.nicknameTextKey)}»`}
-                  {character.characterId === company.leaderId && (
-                    <span className="leader-mark"> · глава</span>
-                  )}
+                  <span>
+                    {rosterName(character)}
+                    {character.characterId === company.leaderId && (
+                      <span className="leader-mark">Глава отряда</span>
+                    )}
+                  </span>
                 </span>
                 <span className="person-status">{rosterStatusLabel(character, status)}</span>
               </div>
@@ -515,10 +523,6 @@ export function CompanyPanel(props: {
       />
     </section>
   );
-}
-
-function nicknameLabel(key: string) {
-  return key === 'nickname.resilient' ? 'Живучий' : key;
 }
 
 type RosterCharacter = CompanySummaryDto['characters'][number];

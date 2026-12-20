@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { classifyCompanyCarePost, readCompanyCareAttempt } from './company-care-attempt.js';
 import { CompanyCarePanel } from './CompanyCarePanel.js';
@@ -18,6 +19,58 @@ const request = {
     resourceItemId: 'medical-unit',
   },
 };
+
+it('counts identical wound notices per fighter without combining different care needs', () => {
+  const wound = { characterId: 'patient', definitionId: 'severe-stable-wound' };
+  const host = document.createElement('div');
+  host.innerHTML = renderToStaticMarkup(
+    createElement(CompanyCarePanel, {
+      accountId: 'account',
+      company: {
+        companyId: 'company',
+        revision: '7',
+        companyPresentation: null,
+        leaderId: 'doctor',
+        runStatus: 'ACTIVE',
+        characters: ['patient', 'doctor'].map((characterId) => ({
+          characterId,
+          name: characterId,
+          nicknameTextKey: null,
+          perkIds: [],
+          knownStatus: 'AVAILABLE' as const,
+        })),
+      },
+      holdings: {
+        cashQ: '0',
+        wallets: [],
+        items: [],
+        people: [],
+        fieldCamp: false,
+        wagesOwedQ: '0',
+        wagesDueQ: '0',
+        care: {
+          treatments: [],
+          readiness: {
+            inBattle: false,
+            waiting: [{ ...wound, conditionId: 'untreated', needs: ['KIT'] }],
+            recovering: [
+              { ...wound, conditionId: 'one' },
+              { ...wound, conditionId: 'two' },
+              { ...wound, conditionId: 'other', characterId: 'doctor' },
+            ],
+            restOnly: [],
+          },
+        },
+      },
+      onRefresh: vi.fn(),
+    }),
+  );
+  expect([...host.querySelectorAll('li strong')].map((entry) => entry.textContent)).toEqual([
+    'patient · Тяжёлая рана',
+    'patient · Тяжёлая рана × 2',
+    'doctor · Тяжёлая рана',
+  ]);
+});
 
 describe('company care command retry', () => {
   it('restores the exact pending request for the same account and company', () => {

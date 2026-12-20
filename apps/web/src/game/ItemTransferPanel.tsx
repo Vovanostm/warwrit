@@ -140,7 +140,7 @@ function TransferForm({
   }
   return (
     <div className="item-transfer-fields">
-      <label className="item-transfer-field">
+      <label className="company-field">
         <span>Вещь</span>
         <select
           aria-label="Вещь для передачи"
@@ -165,7 +165,7 @@ function TransferForm({
           ))}
         </select>
       </label>
-      <label className="item-transfer-field">
+      <label className="company-field">
         <span>Количество</span>
         <input
           aria-label="Количество для передачи"
@@ -177,7 +177,7 @@ function TransferForm({
           onChange={(event) => onSelection({ ...selection, quantity: Number(event.target.value) })}
         />
       </label>
-      <label className="item-transfer-field">
+      <label className="company-field">
         <span>Куда</span>
         <select
           aria-label="Контейнер назначения"

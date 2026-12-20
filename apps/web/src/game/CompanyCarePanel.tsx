@@ -184,7 +184,7 @@ export function CompanyCarePanel(props: {
   } else if (treatment && provider) {
     controls = (
       <div className="company-care-fields">
-        <label>
+        <label className="company-field">
           <span>Раненый</span>
           <select
             aria-label="Раненый"
@@ -202,7 +202,7 @@ export function CompanyCarePanel(props: {
             ))}
           </select>
         </label>
-        <label>
+        <label className="company-field">
           <span>Врач отряда</span>
           <select
             aria-label="Врач отряда"
@@ -219,7 +219,7 @@ export function CompanyCarePanel(props: {
         </label>
         {material && (
           <>
-            <label>
+            <label className="company-field">
               <span>Материал</span>
               <select
                 aria-label="Медицинский набор"
@@ -289,6 +289,17 @@ export function CompanyCarePanel(props: {
         })),
       ]
     : [];
+  const notices: ((typeof wounds)[number] & { count: number })[] = [];
+  for (const wound of wounds) {
+    const same = notices.find(
+      (notice) =>
+        notice.characterId === wound.characterId &&
+        notice.definitionId === wound.definitionId &&
+        notice.advice === wound.advice,
+    );
+    if (same) same.count++;
+    else notices.push({ ...wound, count: 1 });
+  }
   return (
     <section className="company-care" aria-label="Уход за ранами">
       <h3 className="panel-subtitle">Уход за ранами</h3>
@@ -300,11 +311,12 @@ export function CompanyCarePanel(props: {
       {(pending || treatment || wounds.length === 0) && controls}
       {wounds.length > 0 && (
         <ul className="supplies">
-          {wounds.map((wound) => (
+          {notices.map((wound) => (
             <li key={wound.conditionId}>
               <div>
                 <strong>
                   {characterName(wound.characterId)} · {conditionLabel(wound.definitionId)}
+                  {wound.count > 1 && ` × ${wound.count}`}
                 </strong>
                 <p className="state-note">{wound.advice}</p>
               </div>

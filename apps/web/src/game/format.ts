@@ -3,6 +3,16 @@ import type { CompanySummaryDto } from '@warwrit/protocol';
 const Q_PER_CROWN = 1_000_000n;
 const russianQuantity = new Intl.PluralRules('ru-RU');
 
+export function nicknameLabel(key: string) {
+  return key === 'nickname.resilient' ? 'Живучий' : key;
+}
+
+export function rosterName(member: CompanySummaryDto['characters'][number]) {
+  return member.nicknameTextKey
+    ? `${member.name} · «${nicknameLabel(member.nicknameTextKey)}»`
+    : member.name;
+}
+
 export function formatStamina(quantity: number): string {
   const form = russianQuantity.select(quantity);
   return `${quantity} ${form === 'one' ? 'сила' : form === 'few' ? 'силы' : 'сил'}`;

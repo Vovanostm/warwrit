@@ -64,6 +64,8 @@ export function firstHuntCommandError(
     return 'Сейчас бой недоступен. Проверьте, наступила ли ночь, и попробуйте снова.';
   switch (code) {
     case 'STALE_REVISION':
+      if (type === 'JOIN')
+        return 'Приказ не принят. Поручение изменилось. Проверьте, кто идёт в бой, и отдайте приказ заново.';
       return 'Состояние контракта изменилось. Данные обновлены; проверьте условия перед новым действием.';
     case 'TERMS_CHANGED':
       return 'Условия изменились; контракт не принят.';
@@ -96,6 +98,19 @@ function containerLabel(containerId: string): string {
 
 function nightHunt(id: string | undefined) {
   return id === 'ci.m1.sheepfold.01' || id === 'ci.m1.mill-beast.01';
+}
+
+function joinLabel(
+  contract: NonNullable<FirstHuntReadResponseDto['contract']>,
+  waitingForNight: boolean,
+) {
+  if (contract.helperSlot === 'OCCUPIED') {
+    if (waitingForNight) return 'Подтвердить готовность после заката';
+    return contract.repeatAvailable ? 'Снова подтвердить готовность' : 'Подтвердить готовность';
+  }
+  if (waitingForNight) return 'Вступить в бой после заката';
+  if (contract.repeatAvailable) return 'Вступить в бой снова';
+  return contract.instanceId === WHOSE_WOLVES_INSTANCE_ID ? 'Убить стаю' : 'Вступить в бой';
 }
 
 const HUNT_ISSUER_PORTRAITS: Readonly<Record<string, string>> = {
@@ -316,12 +331,21 @@ export function FirstHunt(
     returnedEncounter.current = undefined;
     rewardReceipt.current.focus();
   }, [contract?.encounterId]);
-  const { onMillHuntInJournal } = props;
+  const { onMillHuntChange } = props;
+  const participatingAtMill =
+    contract?.instanceId === 'ci.m1.mill-beast.01' && contract.yourRole !== 'NONE';
+  const millDirections =
+    participatingAtMill &&
+    contract.knownState === 'ACTIVE' &&
+    contract.terminal?.effects !== 'PENDING' &&
+    !contract.yourJoinIntent &&
+    !props.companyRunEnded &&
+    (view.status === 'ready' || (view.status === 'loading' && !view.error));
   useEffect(() => {
-    if (contract?.instanceId !== 'ci.m1.mill-beast.01' || contract.yourRole === 'NONE') return;
-    onMillHuntInJournal?.(true);
-    return () => onMillHuntInJournal?.(false);
-  }, [contract?.instanceId, contract?.yourRole, onMillHuntInJournal]);
+    if (!participatingAtMill) return;
+    onMillHuntChange?.(millDirections ? 'directions' : 'journal');
+    return () => onMillHuntChange?.('absent');
+  }, [participatingAtMill, millDirections, onMillHuntChange]);
   useEffect(() => {
     if (!focusRewardReceipt.current || !contract?.rewardReceived || !rewardReceipt.current) return;
     focusRewardReceipt.current = false;
@@ -421,14 +445,10 @@ export function FirstHunt(
   const objective = contract?.terms.objectiveLocation;
   const travel = props.objectiveTravel;
   const issuerSite = contract?.terms.issuerLocation.siteId;
-  const travellingToMill =
-    contract?.instanceId === 'ci.m1.mill-beast.01' &&
-    contract.yourRole !== 'NONE' &&
-    contract.knownState === 'ACTIVE' &&
-    contract.terminal?.effects !== 'PENDING' &&
-    !contract.yourJoinIntent &&
-    props.location === issuerSite &&
-    !props.companyRunEnded;
+  const travellingToMill = millDirections && props.location !== objective?.siteId;
+  const canHelp = atIssuer && availableActions.includes('HELP');
+  const afterVictory =
+    contract?.knownState === 'PROOF_AVAILABLE' || contract?.knownState === 'PROOF_HELD';
   const battlefield =
     objective &&
     `${locationLabel(objective.siteId)}, ${huntId === 'ci.m1.sheepfold.01' ? 'у овчарни' : areaLabel(objective.areaId)}`;
@@ -498,7 +518,7 @@ export function FirstHunt(
           ) : (
             contract.knownState === 'ACTIVE' && (
               <p className="contract-message">
-                Другая компания взяла поручение. У заказчика можно предложить помощь.
+                Поручение уже взяли. Предложить помощь можно до первого боя.
               </p>
             )
           )}
@@ -510,7 +530,7 @@ export function FirstHunt(
     <section
       id={contract ? contractCardId(contract.instanceId) : undefined}
       tabIndex={-1}
-      className={accepted ? 'first-hunt hunt-orders' : 'first-hunt'}
+      className={accepted || canHelp || afterVictory ? 'first-hunt hunt-orders' : 'first-hunt'}
       aria-label={`Контракт: ${huntText.title}`}
     >
       <p className="eyebrow">{nightHunt(huntId) ? 'Ночная охота' : 'Боевой заказ'}</p>
@@ -546,8 +566,10 @@ export function FirstHunt(
             guidance
           ) : !contract.issuerRefusedOffer && !whoseWolvesSpared ? (
             <>
-              {!accepted && huntText.brief && <p className="contract-brief">{huntText.brief}</p>}
-              {huntText.terms && !contract.encounterId && <p>{huntText.terms}</p>}
+              {!accepted && !afterVictory && huntText.brief && (
+                <p className="contract-brief">{huntText.brief}</p>
+              )}
+              {!afterVictory && huntText.terms && !contract.encounterId && <p>{huntText.terms}</p>}
               {offered || accepted || availableActions.includes('HELP') ? (
                 <>
                   <p>Место боя — {battlefield}.</p>
@@ -568,7 +590,11 @@ export function FirstHunt(
           {beforeProof && !contract.issuerRefusedOffer && !whoseWolvesSpared && (
             <details
               className="contract-conversation"
-              open={props.visit?.instanceId === contract.instanceId && contract.yourRole === 'NONE'}
+              open={
+                !canHelp &&
+                props.visit?.instanceId === contract.instanceId &&
+                contract.yourRole === 'NONE'
+              }
             >
               <summary>
                 {accepted ? 'Слова заказчика и условия оплаты' : 'Как получить награду?'}
@@ -631,7 +657,7 @@ export function FirstHunt(
                     : 'Ваше поручение. Помощников пока нет.'}
             </p>
           )}
-          {!offered && !accepted && (
+          {!offered && !accepted && !canHelp && (
             <dl>
               <dt>Ваша роль</dt>
               <dd>{firstHuntRoleLabel(contract.yourRole)}</dd>
@@ -693,7 +719,7 @@ export function FirstHunt(
                 Договориться и взять поручение
               </button>
             )}
-            {atIssuer && availableActions.includes('HELP') && (
+            {canHelp && (
               <button
                 className="primary-action button-action"
                 type="button"
@@ -720,13 +746,7 @@ export function FirstHunt(
                 disabled={actionsDisabled || waitingForNight}
                 onClick={() => void submit('JOIN')}
               >
-                {waitingForNight
-                  ? 'Вступить в бой после заката'
-                  : contract.repeatAvailable
-                    ? 'Вступить в бой снова'
-                    : contract.instanceId === WHOSE_WOLVES_INSTANCE_ID
-                      ? 'Убить стаю'
-                      : 'Вступить в бой'}
+                {joinLabel(contract, waitingForNight)}
               </button>
             )}
             {contract.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
@@ -799,7 +819,7 @@ export function FirstHunt(
               pickupTargets.length > 0 && (
                 <>
                   {pickupTargets.length > 1 && (
-                    <label>
+                    <label className="company-field">
                       Куда положить добычу
                       <select
                         value={selectedContainerId}
@@ -1005,6 +1025,11 @@ export function firstHuntGuidance(
       ? 'Охота не завершена. Последствия боя сохранены. Попробуйте снова после заката.'
       : 'Дождитесь заката. До темноты проверьте снаряжение отряда.';
   if (contract.repeatAvailable && contract.knownState === 'ACTIVE') {
+    if (
+      contract.helperSlot === 'OCCUPIED' &&
+      currentSiteId === contract.terms.objectiveLocation.siteId
+    )
+      return 'Охота не завершена. Для нового боя оба отряда должны снова подтвердить готовность.';
     const repeatHint =
       contract.instanceId === 'ci.m1.wolf-trail.01'
         ? ' Выживших можно перехватить в середине поля.'
@@ -1027,6 +1052,8 @@ export function firstHuntGuidance(
     case 'ENCOUNTER_ACTIVE':
       return 'Бой идёт. Пока он не закончится, отказаться от поручения нельзя.';
     case 'PROOF_AVAILABLE':
+      if (contract.helperSlot === 'OCCUPIED' && currentSiteId === objective)
+        return `Решите, кто заберёт ${HUNT_TROPHIES[contract.instanceId]}. ${lookup('contract.hunt.payment-rule')}`;
       return currentSiteId === objective
         ? `Заберите ${HUNT_TROPHIES[contract.instanceId]} с места боя.`
         : `Вернитесь к месту боя: ${locationLabel(objective)}.`;
@@ -1082,7 +1109,7 @@ function activeHuntGuidance(
   const issuer = contract.terms.issuerLocation.siteId;
   if (contract.yourRole === 'NONE') {
     return currentSiteId === issuer
-      ? 'Можете предложить помощь заказчику. Награду получит тот, кто принесёт трофей.'
+      ? `Поручение уже взяли. Можете предложить помощь до первого боя. На месте оба отряда должны подтвердить готовность. ${lookup('contract.hunt.payment-rule')}`
       : 'Прибудьте к заказчику, чтобы предложить помощь.';
   }
   const objective = contract.terms.objectiveLocation.siteId;

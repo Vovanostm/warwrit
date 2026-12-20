@@ -75,8 +75,8 @@ export function HuntList(
               <FirstHunt
                 visit={props.visit}
                 returnedEncounterId={props.returnedEncounterId}
-                {...(props.onMillHuntInJournal && {
-                  onMillHuntInJournal: props.onMillHuntInJournal,
+                {...(props.onMillHuntChange && {
+                  onMillHuntChange: props.onMillHuntChange,
                 })}
                 {...(props.lightPhase && { lightPhase: props.lightPhase })}
                 {...(props.restingFighters && { restingFighters: props.restingFighters })}

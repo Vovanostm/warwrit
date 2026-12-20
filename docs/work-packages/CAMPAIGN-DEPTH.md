@@ -126,6 +126,14 @@ continued through two withdrawals and the following payday.
 
 ### From the hunt to payday
 
+**A name earned at the mill.** After surviving on 14/60, Данила accepted
+«Живучий». The roster showed it and the departure review dropped it.
+Use the same name and accepted nickname on both screens, including the
+equipment button's accessible name. Keep the portrait and link keyed to
+the person. Pending and declined offers never grant a name. Separate
+accept and decline controls. Verify the saved name after restart, a
+second fighter without one and keyboard navigation to equipment.
+
 Trace 1B. On a disposable copy of the retreat run at tick 1184 the
 return report listed 11.84 crowns unpaid and suggested the deadline was
 still ahead. The roster required scrolling past gear, care and inventory
@@ -178,6 +186,28 @@ by the implementation. Next, compare fighting with seeking help on the
 same pre-hunt save. Ask an unaided captain to locate the ruin and explain
 which fighter gets the last kit and why. Understanding and balance remain
 NOT_MEASURED.
+
+**Mill comparison · 20 December 2026 over `8b056dc6`.** Traces 7–8,
+11–12, 18, 20–23 and 28–29, partial. [Both companies reached the ruin](M1-QUESTS.md#from-frol-to-the-old-mill)
+and [both versions of the hunt](M1-CAMPAIGN-BATTLE.md#two-captains-at-the-mill)
+ended in victory. On the solo copy Данила dressed his own wound at
+the mill. One kit remained. At Северный Двор he started a 90-minute
+rest. After 250 QA ticks he returned to duty at 100/100, with two
+fewer whole rations. The captain paid Kest 10. The treasury went
+from 1,035 to 1,025, Kest's purse from 60 to 70. Accepted «Живучий».
+After restart Enter on the [departure entry](../engineering/evidence/mill-party-20261220/veteran-road.jpg)
+focused the [same veteran](../engineering/evidence/mill-party-20261220/veteran-final.jpg).
+Checked 40 × 40 portraits at 1280 × 720 and 844 × 390. Healing did
+not repair his helmet or coat. With the QA controls off, another
+restart retained [the new search for Настя](../engineering/evidence/mill-party-20261220/veteran-jobs.jpg)
+and the first instruction to search the ford road.
+
+151 focused web tests, scoped lint, formatting, types and production
+web build passed. Existing bundle warning remains. No server, save,
+combat or route changes. Next, follow «Девочка в синем платке» from
+the ford to the household's debt. Check what the rescuer and another
+company learn, and whether a returning player can explain the cost.
+Voluntary return and unaided play remain NOT_MEASURED.
 
 ## Delivery order
 
@@ -634,6 +664,11 @@ Dismiss on changed scope, route epoch, public revision or a new command.
 Verify a known marker without a road, hidden marker, cancel, confirmation,
 rejection, stale state and retry. A fully charted crossing goes directly.
 Unchanged V2 success, older clients and stored routes remain compatible.
+
+On the mill helper's map the nearest reachable stop was across the river.
+State that only the marked stop is reachable and the route onward is
+unknown. Keep the two choices visually separate from each other and
+the journal. Check cancellation, the proposed detour and Frol's bearing.
 
 **After a loss (1B, 3A).** A closed company still showed a food estimate for
 zero people and directions to go shopping or settle claims. Keep its saved

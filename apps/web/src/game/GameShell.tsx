@@ -29,6 +29,7 @@ import {
   formatCrowns,
   formatTickDuration,
   itemLabel,
+  rosterName,
   siteKindLabel,
 } from './format.js';
 import {
@@ -49,6 +50,7 @@ import {
   type ContractTerrainTargetMarker,
   type ContractVisit,
   type ContractVisitProps,
+  type MillHuntStatus,
 } from './contract-visits.js';
 import { FreeMovementPanel } from './FreeMovementPanel.js';
 import { StoryPanel } from './StoryPanel.js';
@@ -147,7 +149,7 @@ export function GameShell(props: {
   const [freeSiteTargeting, setFreeSiteTargeting] = useState(false);
   const [focusSiteId, setFocusSiteId] = useState<string | null>(null);
   const [placeFacts, setPlaceFacts] = useState<readonly ContractPlaceFact[]>([]);
-  const [millHuntInJournal, setMillHuntInJournal] = useState(false);
+  const [millHunt, setMillHunt] = useState<MillHuntStatus>('absent');
   const [hasMillDirections, setHasMillDirections] = useState(false);
   const [terrainQuestTargets, setTerrainQuestTargets] = useState<
     readonly ContractTerrainTargetMarker[]
@@ -304,6 +306,14 @@ export function GameShell(props: {
   const currentSite = canVisit
     ? map.sites.find((site) => site.siteId === party?.location)
     : undefined;
+  const mill = cartography?.sites.find((site) => site.siteId === 'staraya-melnitsa');
+  const showMillBearing =
+    (hasMillDirections || millHunt === 'directions') &&
+    paintedPlayable &&
+    cartography?.mapEdition === 'porechye-atlas-lab-v1' &&
+    currentSite?.siteId !== 'staraya-melnitsa' &&
+    acceptedDestination?.siteId !== 'staraya-melnitsa' &&
+    (!mill || (mill.source === 'CHART' && mill.questMarker && !mill.visited));
   const selectedSite = map.sites.find((site) => site.siteId === focusSiteId);
   const visiting = tab === 'place' && currentSite;
   const canEnter = Boolean(currentSite);
@@ -705,10 +715,10 @@ export function GameShell(props: {
                   </button>
                 )}
                 {approach && (
-                  <div role="group" aria-label="Разведка пути">
+                  <div className="travel-approach" role="group" aria-label="Разведка пути">
                     <p role="status">
-                      {approachSite && <>Цель перехода — {approachSite.name}. </>}Дальше дорога не
-                      разведана. Дойти до отметки и остановиться?
+                      {approachSite && <>Цель перехода — {approachSite.name}. </>}Путь до цели не
+                      разведан. До отметки можно дойти, но оттуда может не быть прохода.
                     </p>
                     <button
                       className="action"
@@ -727,14 +737,11 @@ export function GameShell(props: {
                     {movement.message}
                   </p>
                 )}
-                {hasMillDirections &&
-                  paintedPlayable &&
-                  cartography?.mapEdition === 'porechye-atlas-lab-v1' &&
-                  !map.sites.some((site) => site.siteId === 'staraya-melnitsa') && (
-                    <aside className="travel-bearing" aria-label="Дорога к Старой мельнице">
-                      {lookup('contract.ci.m1.mill-worker.01.directions')}
-                    </aside>
-                  )}
+                {showMillBearing && (
+                  <aside className="travel-bearing" aria-label="Дорога к Старой мельнице">
+                    {lookup('contract.ci.m1.mill-worker.01.directions')}
+                  </aside>
+                )}
                 {currentSite && (
                   <button
                     type="button"
@@ -978,8 +985,8 @@ export function GameShell(props: {
               )}
               {props.placeSlot({
                 companyRunEnded: archived,
-                millHuntInJournal,
-                onMillHuntInJournal: setMillHuntInJournal,
+                millHuntInJournal: millHunt !== 'absent',
+                onMillHuntChange: setMillHunt,
                 onMillDirections: setHasMillDirections,
                 lightPhase: light.phase,
                 restingFighters: field
@@ -1349,7 +1356,8 @@ function DepartureReview({
     <section className="departure-review" aria-label="Перед выходом">
       <h3 className="panel-subtitle">Перед выходом</h3>
       {members.map((member) => {
-        const { characterId, name } = member;
+        const { characterId } = member;
+        const name = rosterName(member);
         const person = holdings.people.find((entry) => entry.characterId === characterId)!;
         const resting = person.recovery?.assignment === 'RECOVERY';
         const gear = holdings.items.filter((item) => item.equippedBy === characterId);

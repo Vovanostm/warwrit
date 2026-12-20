@@ -246,6 +246,43 @@
   scroll-padding-top: 3rem;
 }
 
+.company-field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.company-field select,
+.company-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--bronze);
+  background: #171612;
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+.company-field select:focus-visible,
+.company-field input:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.company-field select:disabled,
+.company-field input:disabled {
+  opacity: 0.55;
+}
+
+.nickname-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
 .tabs {
   position: sticky;
   top: 0;
@@ -313,6 +350,19 @@
 .travel-transit p {
   margin: 0.3rem 0;
   line-height: 1.45;
+}
+
+.travel-approach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.travel-approach p {
+  margin: 0;
+  flex-basis: 100%;
+  line-height: 1.4;
 }
 
 .travel-bearing {
@@ -479,22 +529,29 @@
 
 .person-head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
   margin-bottom: 0.35rem;
 }
 
 .person-name {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 1.05rem;
 }
 
 .leader-mark {
+  display: block;
+  margin-top: 0.15rem;
   color: var(--gold);
   font-size: 0.8rem;
 }
 
 .person-status {
+  flex-shrink: 0;
   font-size: 0.75rem;
   color: var(--muted);
   text-transform: uppercase;
@@ -1644,6 +1701,7 @@
 .departure-fighter .battle-portrait,
 .person-name .battle-portrait,
 .recruit-offer .battle-portrait {
+  flex: none;
   position: relative;
   display: inline-block;
   width: 2.5rem;
@@ -1747,7 +1805,6 @@
 }
 
 .departure-fighter .battle-portrait {
-  flex: none;
   width: 2rem;
   height: 2rem;
 }

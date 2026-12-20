@@ -495,6 +495,7 @@ describe('FIRST HUNT browser command attempts', () => {
 
   it('retains server rejection feedback after refresh and does not misstate another company’s proof', () => {
     const rejection = firstHuntCommandError('CAPACITY');
+    expect(firstHuntCommandError('STALE_REVISION', 'JOIN')).toContain('отдайте приказ заново');
     expect(rejection).toBe('Для всех участников не хватает места в бою.');
     expect(firstHuntCommandError('INCOMPATIBLE_ACTIVITY')).toBe(
       'Состав компании не может сейчас участвовать в этом действии.',

@@ -7,9 +7,9 @@ import {
   type CompanySummaryDto,
   type ResolveCompanyNicknameRequestDto,
 } from '@warwrit/protocol';
+import { nicknameLabel } from './format.js';
 
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
-const RESILIENT_TEXT = 'nickname.resilient';
 const RESILIENT_REASON = 'nickname.reason.survived_near_death';
 
 type PendingResolution = {
@@ -104,10 +104,6 @@ function isNicknamesDto(value: unknown, companyId: string): value is CompanyNick
   );
 }
 
-function nicknameText(key: string): string {
-  return key === RESILIENT_TEXT ? 'Живучий' : key;
-}
-
 function nicknameReason(key: string): string {
   return key === RESILIENT_REASON
     ? 'После победы у бойца осталось не больше четверти здоровья.'
@@ -115,7 +111,7 @@ function nicknameReason(key: string): string {
 }
 
 function proposalLabel(proposal: CompanyNicknameProposalDto): string {
-  return `${proposal.characterName ?? 'Боец'}: «${nicknameText(proposal.textKey)}»`;
+  return `${proposal.characterName ?? 'Боец'}: «${nicknameLabel(proposal.textKey)}»`;
 }
 
 export function NicknamePanel(props: {
@@ -378,7 +374,7 @@ export function NicknamePanel(props: {
           <ul className="nickname-history">
             {knownHistory.map((entry) => (
               <li key={entry.proposalId}>
-                {entry.characterName ?? 'Боец'}: «{nicknameText(entry.textKey)}» —{' '}
+                {entry.characterName ?? 'Боец'}: «{nicknameLabel(entry.textKey)}» —{' '}
                 {entry.resolution === 'REJECTED' ? 'предложение отклонено' : 'прозвище принято'}.
               </li>
             ))}

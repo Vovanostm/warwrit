@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { FirstHuntReadResponseDto } from '@warwrit/protocol';
 
@@ -47,6 +48,48 @@ function wolfHuntView(paid: boolean): FirstHuntReadResponseDto {
         redemption: paid ? 'REDEEMED' : 'UNREDEEMED',
       },
     },
+  };
+}
+
+function millHuntView(
+  contractOverrides: Partial<NonNullable<FirstHuntReadResponseDto['contract']>> = {},
+): FirstHuntReadResponseDto {
+  const base = wolfHuntView(false).contract!;
+  const { terminal: _terminal, ...activeBase } = base;
+  return {
+    schemaVersion: 1,
+    publicRevision: '3',
+    contract: {
+      ...activeBase,
+      instanceId: 'ci.m1.mill-beast.01',
+      definitionEdition: 'ct.m1.mill-beast.v1',
+      terms: {
+        ...base.terms,
+        profileId: 'ct.m1.mill-beast.v1',
+        issuerId: 'frol',
+        issuerLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+        objectiveLocation: { siteId: 'staraya-melnitsa', areaId: 'staraya-melnitsa-yard' },
+        rewardQ: '90000000',
+      },
+      knownState: 'ACTIVE',
+      yourRole: 'OWNER',
+      yourJoinIntent: false,
+      helperSlot: 'AVAILABLE',
+      encounterId: null,
+      yourProof: null,
+      ...contractOverrides,
+    },
+  };
+}
+
+function firstHuntTestHost() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  return {
+    host,
+    render: async (props: ComponentProps<typeof FirstHunt>) =>
+      act(async () => root!.render(<FirstHunt {...props} />)),
   };
 }
 
@@ -574,3 +617,189 @@ it.each(['ci.m1.sheepfold.01', 'ci.m1.mill-beast.01'] as const)(
     expect(posts).not.toHaveBeenCalled();
   },
 );
+
+it('keeps mill help open only before the first fight and states the single payout', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  let contract = millHuntView({ yourRole: 'NONE' }).contract!;
+  const commands: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method === 'POST') commands.push(String(init.body));
+      return Response.json({ ...millHuntView(), contract });
+    }),
+  );
+  const ui = firstHuntTestHost();
+  const render = (refreshKey: number) =>
+    ui.render({
+      scope: { accountId: 'owner', companyId: 'company', instanceId: 'ci.m1.mill-beast.01' },
+      location: 'tikhaya-gat',
+      visit: { siteId: 'tikhaya-gat', building: 'inn', instanceId: 'ci.m1.mill-beast.01' },
+      canVisit: true,
+      refreshKey,
+      onVisitIssuer: () => {},
+      onJournal: () => {},
+      onUnauthorized: () => {},
+    });
+  const help = () =>
+    [...ui.host.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Предложить помощь',
+    );
+
+  await render(0);
+  expect(help()).toBeDefined();
+  expect(ui.host.querySelector('.contract-reward')?.textContent).toContain('90');
+  expect(ui.host.textContent).toContain('Можете предложить помощь до первого боя.');
+  expect(ui.host.querySelector('[role="status"]')?.textContent).toContain(
+    'Всю награду получает один отряд',
+  );
+  expect(commands).toEqual([]);
+
+  contract = { ...contract, encounterId: 'mill-battle' };
+  await render(1);
+  expect(help()).toBeUndefined();
+  expect(ui.host.textContent).toContain('Выберите другое поручение.');
+  expect(commands).toEqual([]);
+});
+
+it('asks each mill participant to confirm readiness before sending a join', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  let contract = millHuntView({ helperSlot: 'OCCUPIED' }).contract!;
+  const commands: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        commands.push(String(init.body));
+        contract = { ...contract, yourJoinIntent: true };
+        const command = JSON.parse(String(init.body)) as { commandId: string };
+        return Response.json({
+          schemaVersion: 1,
+          commandId: command.commandId,
+          ok: true,
+          receiptId: 'mill-ready',
+          publicRevision: '4',
+        });
+      }
+      return Response.json({ ...millHuntView(), contract });
+    }),
+  );
+  const ui = firstHuntTestHost();
+  const render = (refreshKey: number) =>
+    ui.render({
+      scope: { accountId: 'owner', companyId: 'company', instanceId: 'ci.m1.mill-beast.01' },
+      location: 'staraya-melnitsa',
+      visit: null,
+      canVisit: true,
+      lightPhase: 'NIGHT',
+      refreshKey,
+      onVisitIssuer: () => {},
+      onJournal: () => {},
+      onUnauthorized: () => {},
+    });
+  await render(0);
+  const confirm = [...ui.host.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Подтвердить готовность',
+  );
+  expect(ui.host.textContent).toContain('Бой начнётся, когда оба отряда будут готовы.');
+  expect(confirm).toBeDefined();
+  expect(commands).toEqual([]);
+  await act(async () => confirm!.click());
+  expect(JSON.parse(commands[0]!).type).toBe('JOIN');
+  expect(ui.host.textContent).toContain('Отряд готов к бою. Ожидаем подтверждения помощника.');
+  expect(
+    [...ui.host.querySelectorAll('button')].some(
+      (button) => button.textContent === 'Подтвердить готовность',
+    ),
+  ).toBe(false);
+
+  contract = {
+    ...contract,
+    yourJoinIntent: false,
+    repeatAvailable: true,
+    encounterId: 'mill-battle',
+  };
+  await render(1);
+  const repeat = [...ui.host.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Снова подтвердить готовность',
+  );
+  expect(ui.host.textContent).toContain(
+    'Для нового боя оба отряда должны снова подтвердить готовность.',
+  );
+  expect(repeat).toBeDefined();
+  expect(commands).toHaveLength(1);
+  contract = { ...contract, repeatAvailable: false, knownState: 'PROOF_AVAILABLE' };
+  await render(2);
+  expect(ui.host.textContent).toContain('Решите, кто заберёт коготь зверя.');
+  expect(ui.host.textContent).toContain('Всю награду получает один отряд');
+  expect(ui.host.querySelector('.contract-brief')).toBeNull();
+});
+
+it('exposes mill directions only for its active participant and hides them after failed read or leave', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  let contract = millHuntView().contract!;
+  let fail = false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      if (fail) throw new TypeError('read failed');
+      return Response.json({ ...millHuntView(), contract });
+    }),
+  );
+  const ui = firstHuntTestHost();
+  const onMillHuntChange = vi.fn();
+  const render = (refreshKey: number) =>
+    ui.render({
+      scope: { accountId: 'owner', companyId: 'company', instanceId: 'ci.m1.mill-beast.01' },
+      location: 'tikhaya-gat',
+      visit: null,
+      canVisit: true,
+      refreshKey,
+      onMillHuntChange,
+      onVisitIssuer: () => {},
+      onJournal: () => {},
+      onUnauthorized: () => {},
+    });
+
+  await render(0);
+  expect(onMillHuntChange).toHaveBeenLastCalledWith('directions');
+  fail = true;
+  await render(1);
+  expect(onMillHuntChange).toHaveBeenLastCalledWith('journal');
+  fail = false;
+  contract = { ...contract, yourRole: 'NONE' };
+  await render(2);
+  expect(onMillHuntChange).toHaveBeenLastCalledWith('absent');
+});
+
+it('offers the charted mill destination after a terrain stop', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const contract = millHuntView().contract!;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ ...millHuntView(), contract })),
+  );
+  const ui = firstHuntTestHost();
+  const start = vi.fn();
+  await ui.render({
+    scope: { accountId: 'owner', companyId: 'company', instanceId: 'ci.m1.mill-beast.01' },
+    location: null,
+    visit: null,
+    canVisit: false,
+    objectiveTravel: {
+      mapEdition: 'porechye-atlas-lab-v1',
+      sites: new Set(['staraya-melnitsa']),
+      start,
+    },
+    onVisitIssuer: () => {},
+    onJournal: () => {},
+    onUnauthorized: () => {},
+  });
+  expect(ui.host.textContent).not.toContain('Не переходя реку, сверните на запад');
+  const travel = [...ui.host.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Выступить · Старая мельница →',
+  );
+  expect(travel).toBeDefined();
+  await act(async () => travel!.click());
+  expect(start).toHaveBeenCalledWith('staraya-melnitsa');
+});

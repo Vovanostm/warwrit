@@ -193,6 +193,64 @@ repeat the defeat at 1280 × 720.
 
 ### Before joining a hunt
 
+#### Two captains at the mill
+
+On `8b056dc6` Речные вороны came from Северный Двор with no rescue
+contract. The 720p conversation at Frol showed the reward rule twice and
+put «Предложить помощь» below the fold. It omitted when the offer closes.
+Helping gave the company verbal directions, but switching to «Путь»
+immediately hid them. The other captain already knew the ruin.
+
+- Use the same FirstHunt projection and actions. Tell the visitor that
+  help closes at the first fight, both companies must confirm at the
+  objective and the single reward goes to the presenter. Keep the
+  issuer's story, objective and amount in view. Respect closed, refused,
+  archived, pending and retry states. Do not promise another company's
+  location, readiness or share of payment. On a shared hunt distinguish
+  confirmation from starting alone and keep the night restriction.
+- In the first local pair the second captain confirmed before the
+  contract poll and received a revision refusal. Say the order failed,
+  keep the refreshed choice explicit and never resubmit on a new revision
+  automatically. The pickup and hand-in screens still told the victor
+  to kill the dead beast. Replace the old pitch with custody, the shared
+  prize rule before pickup and the next action. Check both owners.
+- In the journal and on the road support the hunt participant's own
+  [bearing](M1-QUESTS.md#from-frol-to-the-old-mill). Hide on leave
+  or failed read. Once charted, offer the real destination even after a
+  terrain stop. No extra reads, inferred point, fog or authority changes.
+- On separate copies of the saved company compare an attempt alone
+  and with a helper. Check both players before joining, at the objective,
+  when the other captain confirms, after combat and on re-entry. Trace
+  proof custody and payment if earned. Use the same battle controls in
+  both trials. No balance claim from one pair of runs.
+
+**20 December 2026 · Chrome 159, 1280 × 720, local over `8b056dc6`.**
+Copied the same pre-hunt PostgreSQL save twice. Чёрные дрозды started
+with Данила and Kest, protection 41 and 5, 865 crowns and both jobs.
+Used ordinary Dex accounts, the QA clock for travel, dusk and rest,
+and only «Автобой: одно действие» for player orders in both fights.
+No clock changes during combat. The beast started at 150 health and
+30 armour. The world ticks, party positions and rolls were not matched.
+
+| Choice | Fight | Stored outcome on return |
+| --- | --- | --- |
+| Two people alone | 19 orders, [victory in round 5](../engineering/evidence/mill-party-20261220/alone-battle-end.jpg). Данила finished at 14/60, both pieces of armour spent. Kest retained 60/60 and 5 protection. | [Severe wound, 54/100](../engineering/evidence/mill-party-20261220/alone-wounds.jpg). Took the claw first, freed Сенька, collected 90 from Frol and 80 from Kondrat. Both fighters advanced Blades from 5 to 6. |
+| With three from Речные вороны | 29 orders, [victory in round 3](../engineering/evidence/mill-party-20261220/pair-battle-end-q.jpg). All five standing. The helper's Kest finished at 50/60, protection 4 of 40. Both original fighters kept their health and protection. | The helper's Kest returned at 90/100. The owner freed Сенька first and took him home for 80, reaching 945. The helper [presented the claw](../engineering/evidence/mill-party-20261220/pair-hand-in.jpg) for 90, reaching 890 from 800. |
+
+Both captains saw the daytime lock. [At night](../engineering/evidence/mill-party-20261220/pair-ready.jpg)
+the first confirmed and waited. The second order hit HTTP 409 before
+the next poll. The updated card let the helper confirm again and both
+entered one battle. Both initially had a pickup choice. After pickup
+the owner saw that the helper held the claw. After server restart only
+the helper had a hunt payment receipt. Neither could present again.
+The [next contract and payroll](CAMPAIGN-DEPTH.md#from-the-hunt-to-payday)
+were checked on the solo branch. These two examples show different
+costs of victory. Balance and unaided understanding remain NOT_MEASURED.
+The revised refusal and pre-pickup wording have web tests. A second
+simultaneous live JOIN on that wording was NOT_RUN.
+
+#### Night and recovery
+
 On `602e0b88`, Чёрные дрозды accepted the sheepfold hunt by day and
 returned to the square. At 1280 × 720 the first screen ended halfway
 through the role table. The night restriction and battle control were

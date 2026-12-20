@@ -22,7 +22,11 @@ const movement = vi.hoisted(() => ({
   cancelApproach: vi.fn(),
   goal: null as { readonly xMicroFp: string; readonly zMicroFp: string } | null,
 }));
-const paintedMap = vi.hoisted(() => ({ enabled: false, edition: 'test', mill: false }));
+const paintedMap = vi.hoisted(() => ({
+  enabled: false,
+  edition: 'test',
+  mill: null as 'OBSERVED' | 'CHART' | null,
+}));
 const surroundingsState = vi.hoisted(() => ({
   stale: false,
   observedAt: '0',
@@ -115,6 +119,17 @@ vi.mock('./surroundings.js', async (original) => ({
                   mapEdition: paintedMap.edition,
                   sites: [
                     { siteId: 'kamenny-brod', point: { xMicroFp: '13107200', zMicroFp: '0' } },
+                    ...(paintedMap.mill
+                      ? [
+                          {
+                            siteId: 'staraya-melnitsa',
+                            point: { xMicroFp: '19660800', zMicroFp: '0' },
+                            source: paintedMap.mill,
+                            questMarker: true,
+                            visited: false,
+                          },
+                        ]
+                      : []),
                   ],
                 },
               }
@@ -208,7 +223,7 @@ afterEach(() => {
   movement.cancelApproach.mockClear();
   paintedMap.enabled = false;
   paintedMap.edition = 'test';
-  paintedMap.mill = false;
+  paintedMap.mill = null;
   surroundingsState.stale = false;
   surroundingsState.sightings = [];
   surroundingsState.observerSiteId = 'severny-dvor';
@@ -433,7 +448,7 @@ it('keeps an earned bearing on the matching atlas during travel until discovery,
   await act(async () => directions(false));
   expect(bearing()).toBeNull();
   await act(async () => directions(true));
-  paintedMap.mill = true;
+  paintedMap.mill = 'OBSERVED';
   await ui.rerender({});
   expect(bearing()).toBeNull();
   expect(movement.send).not.toHaveBeenCalled();
@@ -446,6 +461,44 @@ it('keeps an earned bearing on the matching atlas during travel until discovery,
   expect(ui.element.querySelector('.game-footer')?.textContent).toContain(
     'стоянка: Старая мельница',
   );
+});
+
+it('keeps one bearing for an unvisited quest marker until the last source is lost or the mill is seen', async () => {
+  paintedMap.enabled = true;
+  paintedMap.edition = 'porechye-atlas-lab-v1';
+  paintedMap.mill = 'CHART';
+  const placeSlot = vi.fn<ComponentProps<typeof GameShell>['placeSlot']>(() => null);
+  const ui = await mount({ placeSlot });
+  const count = () => ui.element.querySelectorAll('.travel-bearing').length;
+  const { onMillDirections: rescue, onMillHuntChange: hunt } = placeSlot.mock.calls.at(-1)![0];
+  expect(count()).toBe(0);
+  await act(async () => hunt!('directions'));
+  expect(count()).toBe(1);
+  await act(async () => hunt!('absent'));
+  expect(count()).toBe(0);
+  await act(async () => {
+    rescue!(true);
+    hunt!('directions');
+  });
+  expect(count()).toBe(1);
+  await act(async () => hunt!('journal'));
+  expect(count()).toBe(1);
+  await act(async () => rescue!(false));
+  expect(count()).toBe(0);
+  await act(async () => hunt!('directions'));
+  movement.mode = 'MOVING';
+  movement.goal = { xMicroFp: '19660800', zMicroFp: '0' };
+  await ui.rerender({});
+  expect(count()).toBe(0);
+  movement.mode = 'STATIONARY_TERRAIN';
+  movement.goal = null;
+  await ui.rerender({});
+  expect(count()).toBe(1);
+  paintedMap.mill = 'OBSERVED';
+  await ui.rerender({});
+  expect(count()).toBe(0);
+  expect(ui.element.querySelector('[data-testid="markers"]')?.textContent).toBe('');
+  expect(movement.send).not.toHaveBeenCalled();
 });
 
 it('shows the server repair quote on armor and reflects refreshed protection', async () => {
@@ -685,6 +738,9 @@ it('marks a known road offer only in its own map edition and waits for the capta
   expect(ui.element.querySelector('[aria-label="Разведка пути"]')?.textContent).toContain(
     'Каменный Брод',
   );
+  expect(ui.element.querySelector('[aria-label="Разведка пути"]')?.textContent).toContain(
+    'оттуда может не быть прохода',
+  );
   expect(movement.confirmApproach).not.toHaveBeenCalled();
   await ui.click('Идти до отметки');
   expect(movement.confirmApproach).toHaveBeenCalledOnce();
@@ -866,7 +922,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
     name,
     sex: index === 3 || index === 0 ? ('female' as const) : ('male' as const),
     characterId: name,
-    nicknameTextKey: null,
+    nicknameTextKey: name === 'Иван' ? 'nickname.resilient' : null,
     perkIds: [],
     knownStatus: 'AVAILABLE' as const,
     inFieldParty: index !== 2,
@@ -943,7 +999,8 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(review()?.textContent).toContain('В обозе нет ремонтных наборов.');
   expect(review()?.textContent).toContain('Защита 12/60');
   expect(review()?.textContent).not.toContain('Здоровье 100/100');
-  expect(review()?.textContent).toContain('Иван · без оружия');
+  expect(review()?.textContent).toContain('Иван · «Живучий» · без оружия');
+  expect(review()?.querySelector('[aria-label="Снаряжение: Иван · «Живучий»"]')).not.toBeNull();
   expect(review()?.textContent).not.toMatch(/Запасной|Павшая/);
   expect(review()?.textContent).toContain('2,5 дн.');
   expect(review()?.textContent).toContain('Цена пайков · Амбар');
@@ -986,6 +1043,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
   const ivan = [...ui.element.querySelectorAll<HTMLElement>('.person')].find((row) =>
     row.textContent?.includes('Иван'),
   )!;
+  expect(ivan.querySelector('.person-name')?.textContent).toContain('Иван · «Живучий»');
   const ivanScroll = vi.fn();
   ivan.scrollIntoView = ivanScroll;
   for (const callback of frames.splice(0)) await act(async () => callback(0));

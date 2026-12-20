@@ -395,7 +395,7 @@ export function HostileLootPanel(props: {
                       · Состояние {item.currentCondition}/{item.maximumCondition}
                     </span>
                   </div>
-                  <label className="hostile-loot-destination">
+                  <label className="company-field">
                     <span>Куда забрать</span>
                     <select
                       aria-label={`Куда забрать: ${itemLabel(item.definitionId)}`}

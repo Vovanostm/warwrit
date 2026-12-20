@@ -189,10 +189,12 @@ export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): C
   });
 }
 
+export type MillHuntStatus = 'absent' | 'journal' | 'directions';
+
 export interface ContractVisitProps {
   readonly companyRunEnded?: boolean;
   readonly millHuntInJournal?: boolean;
-  readonly onMillHuntInJournal?: (present: boolean) => void;
+  readonly onMillHuntChange?: (status: MillHuntStatus) => void;
   readonly onMillDirections?: (knows: boolean) => void;
   readonly lightPhase?: 'DAY' | 'NIGHT';
   readonly restingFighters?: readonly string[];
