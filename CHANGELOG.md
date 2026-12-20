@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Split the release handoff into
+  [specialist assignments](docs/engineering/RELEASE_ASSIGNMENTS.md) and aligned
+  the beta checklist with the current quest title and new V7 admissions.
+  Checked links, job coverage and diff. Planning only.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated the
   [release handoff](docs/engineering/NEXT_SESSION_HANDOFF.md), roadmap and
   beta checklist to separate pilot criteria from the complete private game.

@@ -960,7 +960,7 @@ nor a decorative animal closes a campaign task.
       Check the 11 narrative scenes, including false accusation
       and a late observer. A registered ID alone leaves the row open.
 - [ ] **5.11 Choices.** Compare both endings in separate worlds for «Чьи волки»,
-      «Обход, которого не было», «Грязный колодец» and «Девочка в синем платке».
+      «Четыре мешка ржи», «Грязный колодец» and «Девочка в синем платке».
       Start with the unverified native wolves bounty and delayed raid. Compare
       the spared route's actual guide time. Check delayed camp, healer, travel
       and recruitment effects after reload and from a second company's view.
@@ -997,7 +997,7 @@ pilot scope separately and leave incomplete M1 tasks open.
 ## 6. Protect progress under failure
 
 - [ ] **6.1 Two companies.** Accept explicit helper terms at the encounter, submit
-      an owned V6 order, disconnect a browser and give another legal order after
+      an owned V7 order on a new admission, disconnect and give another legal order after
       control returns. Compare both views. Reject foreign commands, stale grants
       and duplicate claims. Check hidden locations, personal records and private
       outcomes through UI, HTTP and realtime projections.

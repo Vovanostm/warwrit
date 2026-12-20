@@ -20,6 +20,9 @@ for design decisions. Record results there once. The checkboxes below
 are decisions about advancing to the next milestone. All are open on
 the proposed candidate. They do not erase earlier evidence.
 
+The [specialist assignments](RELEASE_ASSIGNMENTS.md) split the work by owner,
+dependency and acceptance check. Begin with A1 when implementation resumes.
+
 ## P0 · Make one build safe to put in front of players
 
 ### A. Resolve the known opening and identify the candidate
@@ -81,7 +84,7 @@ before using a copy. Keep that evidence separate from the fresh run.
   For each, follow the issuer, prerequisite, action, payment or refusal,
   saved consequence and next offer. Cover the 11 narrative scenes,
   a false accusation and a late visitor. Compare both outcomes of
-  «Чьи волки», «Обход, которого не было», «Грязный колодец» and
+  «Чьи волки», «Четыре мешка ржи», «Грязный колодец» and
   «Девочка в синем платке» in separate worlds.
 - [ ] On the same crossing, stop, divert and reconnect. Verify fog,
   sightings and expiry from two companies. Distinguish a patrol, bandits,
