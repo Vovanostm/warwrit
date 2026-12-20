@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { readCompanyCombatAggregateState } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import {
   KAMENNY_BROD_GUARD_COURSE,
   courseProviderWalletId,
@@ -10,7 +10,7 @@ import {
 
 describe('company course source', () => {
   it('materializes only the canonical guard contact and an empty company tuition wallet', () => {
-    const initial = readCompanyCombatAggregateState(createCompanyCombatAggregateFixture().state);
+    const initial = readCompanyCombatAggregateState(createCompanyStateFixture());
     const once = ensureCourseProvider(initial);
     const twice = ensureCourseProvider(once);
     const providerId = KAMENNY_BROD_GUARD_COURSE.providerId;

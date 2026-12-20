@@ -19,7 +19,7 @@ import {
   type CompanyCombatAggregateState,
   type LocationRef,
 } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import type {
   OrdinaryPlayerCompanyCommandV2Dto,
   WorldFreeMovementV2RequestDto,
@@ -1066,7 +1066,7 @@ function createScenario(
 ): Scenario {
   const companyId = randomUUID();
   const accountId = randomUUID();
-  const base = createCompanyCombatAggregateFixture().state;
+  const base = createCompanyStateFixture();
   const lifecycle = base.economy.lifecycle;
   const oldPartyId = lifecycle.parties[0]?.partyId;
   if (!oldPartyId) throw new Error('Fixture party missing');

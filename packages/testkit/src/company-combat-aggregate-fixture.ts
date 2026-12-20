@@ -355,6 +355,25 @@ export function combatContext(
   return context(f.root, request, facts.financeFacts, [], facts.physicalFacts);
 }
 
+function companyState(root: MaterializedCompanyState): CompanyCombatAggregateState {
+  const worker = root.lifecycle.characters.find(
+    (person) => person.identity.characterId === 'a-worker-0',
+  );
+  if (!worker) throw new Error('Expected the fixture worker');
+  delete (worker.aptitudeBySkill as Record<string, number>)['leadership'];
+  return {
+    economy: root,
+    learning: createCompanyLearningState(),
+    social: createSocialState(),
+    encounter: createCombatEncounterApplication(),
+  };
+}
+
+// Contract and roster scenarios need one company before any encounter is bound.
+export function createCompanyStateFixture(): CompanyCombatAggregateState {
+  return companyState(source('a', 10000).root);
+}
+
 export function createCompanyCombatAggregateFixture(
   familySuccessor = false,
   health = 10000,
@@ -369,21 +388,9 @@ export function createCompanyCombatAggregateFixture(
   applications: CombatReceiptApplication[];
 } {
   const f = fixture(health, false, familySuccessor, departureItemCharacterId);
-  for (const root of new Set([f.root, f.sources[0]!.root])) {
-    const worker = root.lifecycle.characters.find(
-      (person) => person.identity.characterId === 'a-worker-0',
-    );
-    if (!worker) throw new Error('Expected the fixture worker');
-    delete (worker.aptitudeBySkill as Record<string, number>)['leadership'];
-  }
+  const state = companyState(f.root);
   const initialJournal = accept(f, f.journal, f.binding.initial, null);
   const journal = nextDefend(f, initialJournal);
-  const state: CompanyCombatAggregateState = {
-    economy: f.root,
-    learning: createCompanyLearningState(),
-    social: createSocialState(),
-    encounter: createCombatEncounterApplication(),
-  };
   const begun = prepareBeginCombatAggregate(state, f.sources, f.request, f.evidence);
   if (begun.kind !== 'PREPARED') throw new Error(`Could not begin aggregate: ${begun.error}`);
   const practiceProfile = {

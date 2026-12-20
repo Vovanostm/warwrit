@@ -12,7 +12,7 @@ import {
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, LocationRef } from '@warwrit/game-core';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER, type CompanyReadResponseDto } from '@warwrit/protocol';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../app.js';
@@ -541,7 +541,7 @@ function serviceCompanyState(
   location: LocationRef = guardLocation,
   purseId = 'purse',
 ): CompanyCombatAggregateState {
-  const fixture = createCompanyCombatAggregateFixture().state;
+  const fixture = createCompanyStateFixture();
   const initial = JSON.parse(
     JSON.stringify(fixture)
       .replaceAll('"world"', JSON.stringify(worldId))

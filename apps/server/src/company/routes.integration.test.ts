@@ -22,7 +22,7 @@ import type {
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
 import { createDatabase } from '../db/database.js';
@@ -66,7 +66,7 @@ describe('authenticated company read (PostgreSQL)', () => {
       const foreignSessionToken = randomUUID();
       const worldId = randomUUID();
       const companyId = randomUUID();
-      const fixture = createCompanyCombatAggregateFixture().state;
+      const fixture = createCompanyStateFixture();
       const state = {
         ...fixture,
         economy: {
@@ -1264,7 +1264,7 @@ describe('authenticated company read (PostgreSQL)', () => {
         // Replace only this already-created integration company's state with the
         // canonical service fixture. Its opening evidence, owner and purse remain
         // the actual values produced by the route above.
-        const payrollSeed = createCompanyCombatAggregateFixture().state;
+        const payrollSeed = createCompanyStateFixture();
         const payrollSeedState = JSON.parse(
           JSON.stringify(payrollSeed)
             .replaceAll('"world"', JSON.stringify(worldId))

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 
 import { companyNicknamesView } from './nickname-routes.js';
 
 describe('company nickname view', () => {
   it('projects only nickname proposals and history the company has observed', () => {
-    const state = createCompanyCombatAggregateFixture().state.economy.lifecycle;
+    const state = createCompanyStateFixture().economy.lifecycle;
     const characterId = state.characters[0]!.identity.characterId;
     const privateProposal = {
       proposalId: 'private-proposal',

@@ -1,140 +1,21 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  COMPANY_CATALOGUE_VERSION,
-  COMPANY_COMMAND_SCHEMA_VERSION,
-  COMPANY_RULESET_ID,
-  COMPANY_SCHEMA_VERSION,
   ordinaryContractProfile,
   readCompanyCombatAggregateState,
   readOrdinaryContractState,
 } from '@warwrit/game-core';
-import type { CompanyCombatAggregateState, ContractPlace, LocationRef } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import type { ContractPlace, LocationRef } from '@warwrit/game-core';
 
-import { buildApp } from '../app.js';
-import { loadServerConfig } from '../config.js';
-import { createDatabase } from '../db/database.js';
+import type { buildApp } from '../app.js';
+import { aggregateAt, contractFixture } from './contract.fixture.js';
 
-const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
-const database = connectionString === undefined ? undefined : createDatabase(connectionString);
+const { database, createApp, seedCompany } = contractFixture();
 const apps: ReturnType<typeof buildApp>[] = [];
 const testRuns: { readonly worldId: string; readonly accountIds: readonly string[] }[] = [];
 const instanceId = 'ci.m1.missing-herbs.01';
 const issuer: ContractPlace = { siteId: 'bereznyak', areaId: 'bereznyak-green' };
 const issuerLocation: LocationRef = { kind: 'AT', ...issuer };
-
-function config() {
-  if (connectionString === undefined) throw new Error('company test database missing');
-  return loadServerConfig({
-    DATABASE_URL: connectionString,
-    OIDC_ISSUER: 'http://127.0.0.1:5557/dex',
-    OIDC_CLIENT_ID: 'warwrit-local',
-    OIDC_CLIENT_SECRET: 'local-only-secret',
-    OIDC_REDIRECT_URI: 'http://127.0.0.1:3107/auth/callback',
-    PUBLIC_ORIGIN: 'http://127.0.0.1:3107',
-    HOST: '127.0.0.1',
-    PORT: '3107',
-  });
-}
-
-function aggregateAt(worldId: string, companyId: string, prefix: string) {
-  const fixture = createCompanyCombatAggregateFixture().state;
-  const replaced = JSON.parse(
-    JSON.stringify(fixture, (_key, value: unknown) => {
-      if (value === 'world') return worldId;
-      if (value === 'a-company') return companyId;
-      if (typeof value === 'string' && value.startsWith('a-')) return `${prefix}-${value.slice(2)}`;
-      return value;
-    }),
-  ) as CompanyCombatAggregateState;
-  const { lifecycle, finance, physical } = replaced.economy;
-  return readCompanyCombatAggregateState({
-    ...replaced,
-    economy: {
-      ...replaced.economy,
-      lifecycle: {
-        ...lifecycle,
-        parties: lifecycle.parties.map((party) => ({ ...party, location: issuerLocation })),
-        characters: lifecycle.characters.map((character) => ({
-          ...character,
-          presence: { ...character.presence, location: issuerLocation },
-        })),
-      },
-      finance: {
-        ...finance,
-        wallets: finance.wallets.map((wallet) =>
-          wallet.owner.kind === 'COMPANY'
-            ? { ...wallet, location: issuerLocation, cashQ: '50000000' }
-            : { ...wallet, location: issuerLocation },
-        ),
-      },
-      physical: physical
-        ? {
-            ...physical,
-            containers: physical.containers.map((container) => ({
-              ...container,
-              location: issuerLocation,
-            })),
-          }
-        : physical,
-    },
-  });
-}
-
-async function seedCompany(input: {
-  readonly worldId: string;
-  readonly companyId: string;
-  readonly accountId: string;
-  readonly sessionToken: string;
-  readonly state: CompanyCombatAggregateState;
-  readonly subject: string;
-}) {
-  if (!database) throw new Error('company test database missing');
-  const lifecycle = input.state.economy.lifecycle;
-  await database
-    .insertInto('identity_accounts')
-    .values({
-      id: input.accountId,
-      issuer: `missing-herbs-${input.worldId}`,
-      subject: input.subject,
-    })
-    .execute();
-  await database
-    .insertInto('identity_sessions')
-    .values({
-      token_digest: createHash('sha256').update(input.sessionToken).digest(),
-      account_id: input.accountId,
-      expires_at: new Date(Date.now() + 60_000),
-    })
-    .execute();
-  await database
-    .insertInto('company_snapshots')
-    .values({
-      world_id: input.worldId,
-      company_id: input.companyId,
-      schema_version: COMPANY_SCHEMA_VERSION,
-      ruleset_id: COMPANY_RULESET_ID,
-      catalogue_version: COMPANY_CATALOGUE_VERSION,
-      command_schema_version: COMPANY_COMMAND_SCHEMA_VERSION,
-      public_revision: lifecycle.knowledge.revision,
-      canonical_revision: lifecycle.revision,
-      state: input.state,
-    })
-    .execute();
-  await database
-    .insertInto('company_account_owners')
-    .values({ world_id: input.worldId, company_id: input.companyId, account_id: input.accountId })
-    .execute();
-}
-
-function createApp(worldId: string) {
-  if (!database) throw new Error('company test database missing');
-  return buildApp({
-    identity: { config: config().identity!, database },
-    company: { database, worldId },
-  });
-}
 
 async function getBoard(app: ReturnType<typeof buildApp>, sessionToken: string) {
   const response = await app.inject({
@@ -286,7 +167,11 @@ describe('missing herbs ordinary contract (isolated PostgreSQL)', () => {
         companyId: ownerCompanyId,
         accountId: ownerId,
         sessionToken: ownerSession,
-        state: aggregateAt(worldId, ownerCompanyId, 'herbs-owner'),
+        issuer: `missing-herbs-${worldId}`,
+        state: aggregateAt(worldId, ownerCompanyId, issuerLocation, {
+          prefix: 'herbs-owner',
+          cashQ: '50000000',
+        }),
         subject: 'owner',
       });
       await seedCompany({
@@ -294,7 +179,11 @@ describe('missing herbs ordinary contract (isolated PostgreSQL)', () => {
         companyId: otherCompanyId,
         accountId: otherId,
         sessionToken: otherSession,
-        state: aggregateAt(worldId, otherCompanyId, 'herbs-other'),
+        issuer: `missing-herbs-${worldId}`,
+        state: aggregateAt(worldId, otherCompanyId, issuerLocation, {
+          prefix: 'herbs-other',
+          cashQ: '50000000',
+        }),
         subject: 'other',
       });
 

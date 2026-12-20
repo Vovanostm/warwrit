@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import * as combat from '@warwrit/game-core';
 import type { ItemInstance, PhysicalContainer } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { isHostileLootPickupRequestDto, WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { Kysely } from 'kysely';
@@ -339,7 +339,7 @@ function createActor(
   const accountId = randomUUID();
   const companyId = randomUUID();
   const sessionToken = randomUUID();
-  const base = createCompanyCombatAggregateFixture().state;
+  const base = createCompanyStateFixture();
   const lifecycle = base.economy.lifecycle;
   const partyId = lifecycle.parties[0]!.partyId;
   const replacements = new Map<string, string>([

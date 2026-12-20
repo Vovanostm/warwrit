@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Shared
+  [contract and company fixtures](docs/engineering/HARNESS_EVAL.md#reuse-scenario-setup--20-december-2026)
+  across server and testkit, reused GameShell setup and updated AGENTS.md.
+  111 PostgreSQL cases and 167 focused tests passed with types, lint
+  and the architecture check. Full suite NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Server encounters now
   [warn a trapped fighter before flight](docs/work-packages/M1-CAMPAIGN-BATTLE.md#when-flight-spends-a-turn-in-place).
   Updated the combat guide. Private projection, types, scoped lint and

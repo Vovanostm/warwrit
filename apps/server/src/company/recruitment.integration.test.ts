@@ -11,7 +11,7 @@ import {
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER, type CompanyReadResponseDto } from '@warwrit/protocol';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
@@ -100,7 +100,7 @@ describe('local recruitment (PostgreSQL)', () => {
         siteId,
         areaId,
       };
-      const fixture = createCompanyCombatAggregateFixture().state;
+      const fixture = createCompanyStateFixture();
       const storedStates = companies.map((companyId) => {
         const source = JSON.parse(
           JSON.stringify(fixture)

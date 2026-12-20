@@ -243,6 +243,70 @@ const props = {
   onRepairItem: () => undefined,
 } as unknown as ComponentProps<typeof GameShell>;
 
+function fieldFighter(name: string, characterId = name) {
+  return {
+    characterId,
+    name,
+    nicknameTextKey: null,
+    knownStatus: 'AVAILABLE' as const,
+    perkIds: [],
+    inFieldParty: true,
+  };
+}
+
+function healthyFighter({ characterId }: { characterId: string }) {
+  return {
+    characterId,
+    fallen: false,
+    currentHealth: 100,
+    maximumHealth: 100,
+    currentStamina: 100,
+    maximumStamina: 100,
+    conditions: [],
+  };
+}
+
+function emptyHoldings() {
+  return { cashQ: '0', wallets: [], fieldCamp: false, wagesOwedQ: '0', wagesDueQ: '0' };
+}
+
+function gear(
+  itemId: string,
+  definitionId: string,
+  carrierCharacterId: string | null,
+  slot: 'MAIN_HAND' | 'OFF_HAND' | 'HEAD' | 'BODY',
+  {
+    packed = false,
+    condition = [100, 100],
+    requiresOffHand,
+  }: {
+    packed?: boolean;
+    condition?: [number, number];
+    requiresOffHand?: string;
+  } = {},
+) {
+  const [currentCondition, maximumCondition] = condition;
+  return {
+    itemId,
+    definitionId,
+    quantity: 1,
+    currentCondition,
+    maximumCondition,
+    carrierCharacterId,
+    equippedBy: packed ? null : carrierCharacterId,
+    slot,
+    ...(requiresOffHand ? { requiresOffHand } : {}),
+  };
+}
+
+function captureFrames() {
+  const frames: FrameRequestCallback[] = [];
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback));
+  return async () => {
+    for (const callback of frames.splice(0)) await act(async () => callback(0));
+  };
+}
+
 let cleanup: (() => void) | undefined;
 afterEach(() => {
   unmount();
@@ -567,14 +631,7 @@ it('keeps one bearing for an unvisited quest marker until the last source is los
 
 it('shows the server repair quote on armor and reflects refreshed protection', async () => {
   const repair = vi.fn();
-  const member = {
-    characterId: 'leader',
-    name: 'Лада',
-    nicknameTextKey: null,
-    knownStatus: 'AVAILABLE' as const,
-    perkIds: [],
-    inFieldParty: true,
-  };
+  const member = fieldFighter('Лада', 'leader');
   const item = {
     itemId: 'coat',
     definitionId: 'padded-coat',
@@ -597,28 +654,14 @@ it('shows the server repair quote on armor and reflects refreshed protection', a
     slot: null,
   };
   const holdings = {
-    cashQ: '0',
-    wallets: [],
+    ...emptyHoldings(),
     items: [
       item,
       { ...kit, inPartySupply: true },
       { ...kit, itemId: 'bag', carrierCharacterId: 'leader', inPartySupply: false },
       { ...kit, itemId: 'ground', inPartySupply: false },
     ],
-    people: [
-      {
-        characterId: 'leader',
-        fallen: false,
-        currentHealth: 100,
-        maximumHealth: 100,
-        currentStamina: 100,
-        maximumStamina: 100,
-        conditions: [],
-      },
-    ],
-    fieldCamp: false,
-    wagesOwedQ: '0',
-    wagesDueQ: '0',
+    people: [healthyFighter(member)],
   };
   const ui = await mount({
     company: { ...props.company, leaderId: 'leader', characters: [member] },
@@ -834,57 +877,14 @@ it('reopens the latest personal outcome without taking the next offer', async ()
 
 it('points to the first field fighter with a carried kit and returns to Path without commands', async () => {
   paintedMap.enabled = true;
-  const fighters = [
-    {
-      characterId: 'lada',
-      name: 'Лада',
-      nicknameTextKey: null,
-      knownStatus: 'AVAILABLE' as const,
-      perkIds: [],
-      inFieldParty: true,
-    },
-    {
-      characterId: 'ivan',
-      name: 'Иван',
-      nicknameTextKey: null,
-      knownStatus: 'AVAILABLE' as const,
-      perkIds: [],
-      inFieldParty: true,
-    },
-  ];
+  const fighters = [fieldFighter('Лада', 'lada'), fieldFighter('Иван', 'ivan')];
   const holdings = {
-    cashQ: '0',
-    wallets: [],
-    people: fighters.map(({ characterId }) => ({
-      characterId,
-      fallen: false,
-      currentHealth: 100,
-      maximumHealth: 100,
-      currentStamina: 100,
-      maximumStamina: 100,
-      conditions: [],
-    })),
-    items: [
-      {
-        itemId: 'ivan-spear',
-        definitionId: 'spear',
-        quantity: 1,
-        currentCondition: 100,
-        maximumCondition: 100,
-        carrierCharacterId: 'ivan',
-        equippedBy: null,
-        slot: 'MAIN_HAND' as const,
-      },
-    ],
-    fieldCamp: false,
-    wagesOwedQ: '0',
-    wagesDueQ: '0',
+    ...emptyHoldings(),
+    people: fighters.map(healthyFighter),
+    items: [gear('ivan-spear', 'spear', 'ivan', 'MAIN_HAND', { packed: true })],
   };
   const command = vi.fn();
-  const frames: FrameRequestCallback[] = [];
-  const frame = vi
-    .spyOn(window, 'requestAnimationFrame')
-    .mockImplementation((callback) => frames.push(callback));
+  const flushFrame = captureFrames();
   const ui = await mount({
     company: { ...props.company, characters: fighters },
     holdings,
@@ -899,7 +899,7 @@ it('points to the first field fighter with a carried kit and returns to Path wit
   const ivan = document.getElementById('roster-card-ivan');
   expect(ivan).not.toBeNull();
   ivan!.scrollIntoView = vi.fn();
-  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  await flushFrame();
   expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Отряд');
   expect(document.activeElement).toBe(ivan);
   expect(ivan?.querySelector('.person-name')?.textContent).toContain('Иван');
@@ -907,13 +907,12 @@ it('points to the first field fighter with a carried kit and returns to Path wit
   await ui.click('Вернуться к подсказкам');
   const toggle = ui.element.querySelector<HTMLElement>('#first-steps-toggle')!;
   toggle.scrollIntoView = vi.fn();
-  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  await flushFrame();
   expect(document.activeElement).toBe(toggle);
   expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Путь');
   expect(ui.element.querySelector('[aria-label="Первые шаги"]')).not.toBeNull();
   expect(command).not.toHaveBeenCalled();
   expect(movement.send).not.toHaveBeenCalled();
-  frame.mockRestore();
 });
 
 it('shows only known live hostile art while the fresh observation matches the visited site', async () => {
@@ -1844,23 +1843,10 @@ it('reviews only present field fighters and actual equipped hands before a paint
     knownStatus: name === 'Запасной' ? ('OUT_OF_CONTACT' as const) : ('AVAILABLE' as const),
     inFieldParty: index !== 2,
   }));
-  const blade = {
-    itemId: 'blade',
-    definitionId: 'sword',
-    quantity: 1,
-    currentCondition: 100,
-    maximumCondition: 100,
-    carrierCharacterId: 'Лада',
-    equippedBy: 'Лада',
-    slot: 'MAIN_HAND' as const,
-    requiresOffHand: 'shield',
-  };
+  const blade = gear('blade', 'sword', 'Лада', 'MAIN_HAND', { requiresOffHand: 'shield' });
   const holdings = {
+    ...emptyHoldings(),
     cashQ: '700000000',
-    wallets: [],
-    fieldCamp: false,
-    wagesOwedQ: '0',
-    wagesDueQ: '0',
     people: fighters.map(({ characterId }) => ({
       characterId,
       fallen: characterId === 'Павшая',
@@ -1907,10 +1893,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
     ],
   };
   const command = vi.fn();
-  const frames: FrameRequestCallback[] = [];
-  const frame = vi
-    .spyOn(window, 'requestAnimationFrame')
-    .mockImplementation((callback) => frames.push(callback));
+  const flushFrame = captureFrames();
   const ui = await mount({
     company: { ...props.company, characters: fighters },
     holdings,
@@ -1987,7 +1970,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(ivan.querySelector('.person-name')?.textContent).toContain('Иван · «Живучий»');
   const ivanScroll = vi.fn();
   ivan.scrollIntoView = ivanScroll;
-  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  await flushFrame();
   expect(document.activeElement).toBe(ivan);
   expect(ivanScroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
   expect(hints('Лада')).toContain('С мечом и щитом +5 к защите');
@@ -1999,16 +1982,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
         ...equippedHoldings.items.filter(
           (item) => item.itemId !== 'blade' && item.itemId !== 'shield',
         ),
-        {
-          itemId: 'spear',
-          definitionId: 'spear',
-          quantity: 1,
-          currentCondition: 100,
-          maximumCondition: 100,
-          carrierCharacterId: 'Лада',
-          equippedBy: 'Лада',
-          slot: 'MAIN_HAND' as const,
-        },
+        gear('spear', 'spear', 'Лада', 'MAIN_HAND'),
       ],
     },
   });
@@ -2029,7 +2003,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
   );
   expect(namedTrigger).not.toBeNull();
   await act(async () => namedTrigger!.click());
-  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  await flushFrame();
   expect(document.activeElement).toBe(lada);
   expect(ladaScroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
   expect(lada.textContent).toBe(ladaText);
@@ -2049,7 +2023,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(ui.element.querySelector('ul[aria-label="Обоз"]')?.textContent).not.toContain('Меч');
   await ui.click('Место');
   await ui.click('Снаряжение отряда →');
-  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  await flushFrame();
   expect(document.activeElement).toBe(lada);
   await ui.rerender({
     holdings: {
@@ -2061,7 +2035,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
   });
   await ui.click('Место');
   await ui.click('Снаряжение отряда →');
-  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  await flushFrame();
   expect(document.activeElement).toBe(ivan);
   const placeSlot = vi.fn<ComponentProps<typeof GameShell>['placeSlot']>(() => null);
   const unwounded = holdings.people.map((person) => ({ ...person, conditions: [] }));
@@ -2122,85 +2096,45 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Отряд');
   expect(ui.element.querySelector('.person .gear-action')).toBeNull();
   expect(ui.element.querySelector('.people')?.textContent).not.toContain('Присоединить к отряду');
-  frame.mockRestore();
 });
 
 it('shows serviceable armour in a fighter’s bag and focuses the next useful equipment card', async () => {
   paintedMap.enabled = true;
   const fighters = ['Старший', 'Без щита', 'С бронёй'].map((name) => ({
-    characterId: name,
-    name,
+    ...fieldFighter(name),
     sex: 'male' as const,
-    nicknameTextKey: null,
-    perkIds: [],
-    knownStatus: 'AVAILABLE' as const,
-    inFieldParty: true,
   }));
-  const item = (
-    itemId: string,
-    definitionId: string,
-    carrierCharacterId: string | null,
-    equippedBy: string | null,
-    slot: 'MAIN_HAND' | 'OFF_HAND' | 'HEAD' | 'BODY',
-    currentCondition = 100,
-    maximumCondition = 100,
-    requiresOffHand?: string,
-  ) => ({
-    itemId,
-    definitionId,
-    quantity: 1,
-    currentCondition,
-    maximumCondition,
-    carrierCharacterId,
-    equippedBy,
-    slot,
-    ...(requiresOffHand ? { requiresOffHand } : {}),
-  });
   const holdings = {
+    ...emptyHoldings(),
     cashQ: '700000000',
-    wallets: [],
-    fieldCamp: false,
-    wagesOwedQ: '0',
-    wagesDueQ: '0',
-    people: fighters.map(({ characterId }) => ({
-      characterId,
-      fallen: false,
-      currentHealth: 100,
-      maximumHealth: 100,
-      currentStamina: 60,
-      maximumStamina: 100,
-      conditions: [],
-    })),
+    people: fighters.map((fighter) => ({ ...healthyFighter(fighter), currentStamina: 60 })),
     items: [
-      item('first-sword', 'sword', 'Старший', 'Старший', 'MAIN_HAND', 100, 100, 'shield'),
-      item('first-shield', 'shield', 'Старший', 'Старший', 'OFF_HAND'),
-      item('worn-coat', 'padded-coat', 'Старший', 'Старший', 'BODY', 30, 40),
-      item('spare-coat', 'padded-coat', 'Старший', null, 'BODY'),
-      item(
-        'missing-shield-sword',
-        'sword',
-        'Без щита',
-        'Без щита',
-        'MAIN_HAND',
-        100,
-        100,
-        'shield',
-      ),
-      item('armoured-sword', 'sword', 'С бронёй', 'С бронёй', 'MAIN_HAND', 100, 100, 'shield'),
-      item('armoured-shield', 'shield', 'С бронёй', 'С бронёй', 'OFF_HAND'),
-      item('packed-helmet', 'simple-helmet', 'С бронёй', null, 'HEAD', 18, 20),
-      item('packed-helmet-copy', 'simple-helmet', 'С бронёй', null, 'HEAD', 20, 20),
-      item('packed-coat', 'padded-coat', 'С бронёй', null, 'BODY', 1, 40),
-      item('broken-armour', 'broken-armour', 'С бронёй', null, 'BODY', 0, 40),
-      item('other-owner', 'other-owner-armour', 'Чужой', null, 'HEAD'),
-      item('wagon-stock', 'wagon-armour', null, null, 'BODY'),
+      gear('first-sword', 'sword', 'Старший', 'MAIN_HAND', { requiresOffHand: 'shield' }),
+      gear('first-shield', 'shield', 'Старший', 'OFF_HAND'),
+      gear('worn-coat', 'padded-coat', 'Старший', 'BODY', { condition: [30, 40] }),
+      gear('spare-coat', 'padded-coat', 'Старший', 'BODY', { packed: true }),
+      gear('missing-shield-sword', 'sword', 'Без щита', 'MAIN_HAND', { requiresOffHand: 'shield' }),
+      gear('armoured-sword', 'sword', 'С бронёй', 'MAIN_HAND', { requiresOffHand: 'shield' }),
+      gear('armoured-shield', 'shield', 'С бронёй', 'OFF_HAND'),
+      gear('packed-helmet', 'simple-helmet', 'С бронёй', 'HEAD', {
+        packed: true,
+        condition: [18, 20],
+      }),
+      gear('packed-helmet-copy', 'simple-helmet', 'С бронёй', 'HEAD', {
+        packed: true,
+        condition: [20, 20],
+      }),
+      gear('packed-coat', 'padded-coat', 'С бронёй', 'BODY', { packed: true, condition: [1, 40] }),
+      gear('broken-armour', 'broken-armour', 'С бронёй', 'BODY', {
+        packed: true,
+        condition: [0, 40],
+      }),
+      gear('other-owner', 'other-owner-armour', 'Чужой', 'HEAD', { packed: true }),
+      gear('wagon-stock', 'wagon-armour', null, 'BODY'),
     ],
   };
   const command = vi.fn();
-  const frames: FrameRequestCallback[] = [];
-  const frame = vi
-    .spyOn(window, 'requestAnimationFrame')
-    .mockImplementation((callback) => frames.push(callback));
+  const flushFrame = captureFrames();
   const hunt = 'ci.m1.sheepfold.01';
   const placeSlot = vi.fn<ComponentProps<typeof GameShell>['placeSlot']>(
     ({ renderHuntEquipment }) => (
@@ -2236,7 +2170,7 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
       person.textContent?.includes(name),
     )!;
     row.scrollIntoView = vi.fn();
-    for (const callback of frames.splice(0)) await act(async () => callback(0));
+    await flushFrame();
     expect(document.activeElement).toBe(row);
   };
   const localCard = ui.element.querySelector<HTMLElement>('.hunt-equipment')!.parentElement!;
@@ -2281,7 +2215,7 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
   expect(ui.element.querySelector('.return-hunt')).toBeNull();
   await act(async () => register(hunt, true));
   await ui.click('← К поручению');
-  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  await flushFrame();
   expect(document.activeElement).toBe(localCard);
   expect(ui.element.querySelector('.return-hunt')).toBeNull();
   await ui.rerender({ companyReadFailed: true });
@@ -2297,9 +2231,9 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
   expect(localCard.textContent).toContain('с одним щитом в бой не пустят');
   expect(localCard.textContent).toContain('будет драться кулаками');
   const incompatible = [
-    { ...item('blade', 'raider-weapon', 'Старший', 'Старший', 'MAIN_HAND'), hands: 1 as const },
-    item('shield', 'shield', 'Старший', 'Старший', 'OFF_HAND'),
-    { ...item('spear', 'spear', 'Старший', null, 'MAIN_HAND'), hands: 2 as const },
+    { ...gear('blade', 'raider-weapon', 'Старший', 'MAIN_HAND'), hands: 1 as const },
+    gear('shield', 'shield', 'Старший', 'OFF_HAND'),
+    { ...gear('spear', 'spear', 'Старший', 'MAIN_HAND', { packed: true }), hands: 2 as const },
   ];
   await ui.rerender({ holdings: { ...holdings, items: incompatible } });
   expect(localCard.textContent).toContain('с этим оружием и щитом в бой не пустят');
@@ -2318,8 +2252,8 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
     holdings: {
       ...holdings,
       items: [
-        item('shield', 'shield', 'Старший', null, 'OFF_HAND'),
-        { ...item('spear', 'spear', 'Старший', 'Старший', 'MAIN_HAND'), hands: 2 },
+        gear('shield', 'shield', 'Старший', 'OFF_HAND', { packed: true }),
+        { ...gear('spear', 'spear', 'Старший', 'MAIN_HAND'), hands: 2 },
       ],
     },
   });
@@ -2331,9 +2265,9 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
     holdings: {
       ...holdings,
       items: [
-        item('blade', 'sword', 'Старший', 'Старший', 'MAIN_HAND', 100, 100, 'shield'),
-        item('wrong', 'other-shield', 'Старший', 'Старший', 'OFF_HAND'),
-        item('carried', 'shield', 'Старший', null, 'OFF_HAND'),
+        gear('blade', 'sword', 'Старший', 'MAIN_HAND', { requiresOffHand: 'shield' }),
+        gear('wrong', 'other-shield', 'Старший', 'OFF_HAND'),
+        gear('carried', 'shield', 'Старший', 'OFF_HAND', { packed: true }),
       ],
     },
   });
@@ -2347,10 +2281,7 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
   await ui.rerender({
     holdings: {
       ...holdings,
-      items: [
-        ...holdings.items,
-        item('missing-shield', 'shield', 'Без щита', 'Без щита', 'OFF_HAND'),
-      ],
+      items: [...holdings.items, gear('missing-shield', 'shield', 'Без щита', 'OFF_HAND')],
     },
   });
   await ui.click('Снарядить отряд');
@@ -2361,7 +2292,6 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
 
   expect(command).not.toHaveBeenCalled();
   expect(movement.send).not.toHaveBeenCalled();
-  frame.mockRestore();
 });
 
 it('does not send a fallen company back for supplies, recovery or a new watch posting', async () => {

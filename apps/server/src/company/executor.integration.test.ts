@@ -28,7 +28,7 @@ import type {
   TrustedTransitSegment,
 } from '@warwrit/game-core';
 import type { OrdinaryPlayerCompanyCommandV2Dto } from '@warwrit/protocol';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createDatabase } from '../db/database.js';
@@ -2135,7 +2135,7 @@ it('caps an armour repair and refuses to draw from a wagon with personal kits', 
 });
 
 it('does not issue item transfer access during an active battle', () => {
-  const state = withSurrenderGroundSource(createCompanyCombatAggregateFixture().state);
+  const state = withSurrenderGroundSource(createCompanyStateFixture());
   const activeBattle = {
     ...state,
     encounter: { ...state.encounter, active: {} },
@@ -2155,7 +2155,7 @@ it('does not issue item transfer access during an active battle', () => {
 });
 
 it('selects a capable operator without hiding the injured owner’s accessible bag', () => {
-  const state = withSurrenderGroundSource(createCompanyCombatAggregateFixture().state);
+  const state = withSurrenderGroundSource(createCompanyStateFixture());
   const partyId = state.economy.lifecycle.parties[0]?.partyId;
   const firstLocalPerson = state.economy.lifecycle.characters.find(
     (character) =>
@@ -2188,7 +2188,7 @@ it('selects a capable operator without hiding the injured owner’s accessible b
 });
 
 it('projects a local world bundle as a source and keeps it out of destination choices', () => {
-  const state = withSurrenderGroundSource(createCompanyCombatAggregateFixture().state);
+  const state = withSurrenderGroundSource(createCompanyStateFixture());
   const lifecycle = state.economy.lifecycle;
   const memberIds = lifecycle.memberships
     .filter((membership) => membership.companyId === lifecycle.companyId && !membership.endedAt)
@@ -2832,7 +2832,7 @@ function createTransitState(): ScenarioBase {
   const companyId = randomUUID();
   const ownerAccountId = randomUUID();
   const foreignAccountId = randomUUID();
-  const base = createCompanyCombatAggregateFixture().state;
+  const base = createCompanyStateFixture();
   const lifecycle = base.economy.lifecycle;
   const partyId = lifecycle.parties[0]?.partyId;
   if (!partyId) throw new Error('Company fixture party missing');

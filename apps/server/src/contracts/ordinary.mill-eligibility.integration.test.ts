@@ -1,24 +1,16 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  COMPANY_CATALOGUE_VERSION,
-  COMPANY_COMMAND_SCHEMA_VERSION,
-  COMPANY_RULESET_ID,
-  COMPANY_SCHEMA_VERSION,
   huntProfile,
   ordinaryContractProfile,
-  readCompanyCombatAggregateState,
   readOrdinaryContractState,
 } from '@warwrit/game-core';
-import type { CompanyCombatAggregateState, ContractPlace, LocationRef } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import type { ContractPlace } from '@warwrit/game-core';
 
-import { buildApp } from '../app.js';
-import { loadServerConfig } from '../config.js';
-import { createDatabase } from '../db/database.js';
+import type { buildApp } from '../app.js';
+import { aggregateAt, contractFixture } from './contract.fixture.js';
 
-const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
-const database = connectionString === undefined ? undefined : createDatabase(connectionString);
+const { database, createApp, seedCompany, setCompanyLocation } = contractFixture();
 const apps: ReturnType<typeof buildApp>[] = [];
 const testRuns: { readonly worldId: string; readonly accountIds: readonly string[] }[] = [];
 const millWorkerId = 'ci.m1.mill-worker.01';
@@ -27,132 +19,6 @@ const millWorkerIssuer: ContractPlace = { siteId: 'severny-dvor', areaId: 'sever
 const millYard: ContractPlace = { siteId: 'staraya-melnitsa', areaId: 'staraya-melnitsa-yard' };
 const keeperPlace: ContractPlace = { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' };
 const millBeast = huntProfile(millBeastId)!;
-
-function config() {
-  if (connectionString === undefined) throw new Error('company test database missing');
-  return loadServerConfig({
-    DATABASE_URL: connectionString,
-    OIDC_ISSUER: 'http://127.0.0.1:5557/dex',
-    OIDC_CLIENT_ID: 'warwrit-local',
-    OIDC_CLIENT_SECRET: 'local-only-secret',
-    OIDC_REDIRECT_URI: 'http://127.0.0.1:3107/auth/callback',
-    PUBLIC_ORIGIN: 'http://127.0.0.1:3107',
-    HOST: '127.0.0.1',
-    PORT: '3107',
-  });
-}
-
-function aggregateAt(worldId: string, companyId: string, prefix: string, place: ContractPlace) {
-  const fixture = createCompanyCombatAggregateFixture().state;
-  const replaced = JSON.parse(
-    JSON.stringify(fixture, (_key, value: unknown) => {
-      if (value === 'world') return worldId;
-      if (value === 'a-company') return companyId;
-      if (typeof value === 'string' && value.startsWith('a-')) return `${prefix}-${value.slice(2)}`;
-      return value;
-    }),
-  ) as CompanyCombatAggregateState;
-  return atPlace(replaced, place);
-}
-
-function atPlace(state: CompanyCombatAggregateState, place: ContractPlace) {
-  const location: LocationRef = { kind: 'AT', ...place };
-  const { lifecycle, finance, physical } = state.economy;
-  return readCompanyCombatAggregateState({
-    ...state,
-    economy: {
-      ...state.economy,
-      lifecycle: {
-        ...lifecycle,
-        parties: lifecycle.parties.map((party) => ({ ...party, location })),
-        characters: lifecycle.characters.map((character) => ({
-          ...character,
-          presence: { ...character.presence, location },
-        })),
-      },
-      finance: {
-        ...finance,
-        wallets: finance.wallets.map((wallet) => ({ ...wallet, location })),
-      },
-      physical: physical
-        ? {
-            ...physical,
-            containers: physical.containers.map((container) => ({ ...container, location })),
-          }
-        : physical,
-    },
-  });
-}
-
-async function seedCompany(input: {
-  readonly worldId: string;
-  readonly companyId: string;
-  readonly accountId: string;
-  readonly sessionToken: string;
-  readonly state: CompanyCombatAggregateState;
-}) {
-  if (!database) throw new Error('company test database missing');
-  const lifecycle = input.state.economy.lifecycle;
-  await database
-    .insertInto('identity_accounts')
-    .values({
-      id: input.accountId,
-      issuer: `mill-eligibility-${input.accountId}`,
-      subject: input.accountId,
-    })
-    .execute();
-  await database
-    .insertInto('identity_sessions')
-    .values({
-      token_digest: createHash('sha256').update(input.sessionToken).digest(),
-      account_id: input.accountId,
-      expires_at: new Date(Date.now() + 60_000),
-    })
-    .execute();
-  await database
-    .insertInto('company_snapshots')
-    .values({
-      world_id: input.worldId,
-      company_id: input.companyId,
-      schema_version: COMPANY_SCHEMA_VERSION,
-      ruleset_id: COMPANY_RULESET_ID,
-      catalogue_version: COMPANY_CATALOGUE_VERSION,
-      command_schema_version: COMPANY_COMMAND_SCHEMA_VERSION,
-      public_revision: lifecycle.knowledge.revision,
-      canonical_revision: lifecycle.revision,
-      state: input.state,
-    })
-    .execute();
-  await database
-    .insertInto('company_account_owners')
-    .values({ world_id: input.worldId, company_id: input.companyId, account_id: input.accountId })
-    .execute();
-}
-
-function createApp(worldId: string) {
-  if (!database) throw new Error('company test database missing');
-  return buildApp({
-    identity: { config: config().identity!, database },
-    company: { database, worldId },
-  });
-}
-
-async function setCompanyPlace(worldId: string, companyId: string, place: ContractPlace) {
-  if (!database) throw new Error('company test database missing');
-  const row = await database
-    .selectFrom('company_snapshots')
-    .select('state')
-    .where('world_id', '=', worldId)
-    .where('company_id', '=', companyId)
-    .executeTakeFirstOrThrow();
-  const state = atPlace(readCompanyCombatAggregateState(row.state), place);
-  await database
-    .updateTable('company_snapshots')
-    .set({ state })
-    .where('world_id', '=', worldId)
-    .where('company_id', '=', companyId)
-    .executeTakeFirstOrThrow();
-}
 
 async function ordinaryBoard(app: ReturnType<typeof buildApp>, sessionToken: string) {
   const response = await app.inject({
@@ -352,15 +218,17 @@ describe('mill worker clues and mill-beast eligibility (isolated PostgreSQL)', (
         worldId,
         companyId: ownerCompanyId,
         accountId: ownerAccountId,
+        issuer: `mill-eligibility-${ownerAccountId}`,
         sessionToken: ownerSession,
-        state: aggregateAt(worldId, ownerCompanyId, 'mill-owner', millWorkerIssuer),
+        state: aggregateAt(worldId, ownerCompanyId, millWorkerIssuer, { prefix: 'mill-owner' }),
       });
       await seedCompany({
         worldId,
         companyId: helperCompanyId,
         accountId: helperAccountId,
+        issuer: `mill-eligibility-${helperAccountId}`,
         sessionToken: helperSession,
-        state: aggregateAt(worldId, helperCompanyId, 'mill-helper', millWorkerIssuer),
+        state: aggregateAt(worldId, helperCompanyId, millWorkerIssuer, { prefix: 'mill-helper' }),
       });
       await database
         .insertInto('world_campaign_clocks')
@@ -386,7 +254,7 @@ describe('mill worker clues and mill-beast eligibility (isolated PostgreSQL)', (
       expect(acceptedWorker.statusCode, acceptedWorker.body).toBe(200);
       expect(acceptedWorker.json()).toMatchObject({ ok: true, revision: '1' });
 
-      await setCompanyPlace(worldId, ownerCompanyId, millYard);
+      await setCompanyLocation(worldId, ownerCompanyId, millYard);
       const inspect = await ordinaryCommand(app, ownerSession, {
         commandId: randomUUID(),
         expectedRevision: '1',
@@ -415,7 +283,7 @@ describe('mill worker clues and mill-beast eligibility (isolated PostgreSQL)', (
       expect(helped.statusCode, helped.body).toBe(200);
       expect(helped.json()).toMatchObject({ ok: true, revision: '3' });
 
-      await setCompanyPlace(worldId, helperCompanyId, keeperPlace);
+      await setCompanyLocation(worldId, helperCompanyId, keeperPlace);
       const helperReport = await ordinaryCommand(app, helperSession, {
         commandId: randomUUID(),
         expectedRevision: '3',
@@ -448,7 +316,7 @@ describe('mill worker clues and mill-beast eligibility (isolated PostgreSQL)', (
         ),
       ).toBe(false);
 
-      await setCompanyPlace(worldId, ownerCompanyId, keeperPlace);
+      await setCompanyLocation(worldId, ownerCompanyId, keeperPlace);
       const ownerReport = await ordinaryCommand(app, ownerSession, {
         commandId: randomUUID(),
         expectedRevision: '4',
@@ -487,7 +355,7 @@ describe('mill worker clues and mill-beast eligibility (isolated PostgreSQL)', (
       expect(acceptedBeast.statusCode, acceptedBeast.body).toBe(200);
       expect(acceptedBeast.json()).toMatchObject({ ok: true, publicRevision: '1' });
 
-      await setCompanyPlace(worldId, ownerCompanyId, millBeast.objectiveLocation);
+      await setCompanyLocation(worldId, ownerCompanyId, millBeast.objectiveLocation);
       const beforeDayJoin = await companySnapshot(worldId, ownerCompanyId);
       const joinCommandId = randomUUID();
       const dayJoin = await millBeastCommand(app, ownerSession, {

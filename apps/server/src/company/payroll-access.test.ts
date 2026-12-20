@@ -15,7 +15,7 @@ import type {
   EconomyContext,
   EconomyReceipt,
 } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { prepareStationaryFoodFacts } from './travel-food.js';
 import { preparePayrollAccess } from './payroll-access.js';
 import { observeLocalPayees } from './payroll-observation.js';
@@ -38,7 +38,7 @@ function input(root: CompanyEconomyState, commandId = 'payroll') {
 }
 
 function fixture() {
-  const aggregate = createCompanyCombatAggregateFixture().state;
+  const aggregate = createCompanyStateFixture();
   const physical = aggregate.economy.physical!;
   const containers = physical.containers.map((container) =>
     container.containerId === 'fixture-supply'

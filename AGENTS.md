@@ -111,7 +111,9 @@ Delegate only on explicit owner request. Use only
 `gpt-6-luna` for subagents. If unavailable, continue locally. Follow
 [team guidance](docs/engineering/AGENT_TEAM.md) when delegating. Assign one
 writer per shared path, with named resources, acceptance criteria and an
-integration owner. Delegates return diffs. The branch owner commits.
+integration owner. Delegate a complete outcome and reuse its session.
+One owner runs each check. Return the diff, result and unresolved risks.
+The branch owner commits.
 Publication readiness permits two active writing worktrees at most. Keep
 parked work and downloads in persistent directories.
 
@@ -123,7 +125,13 @@ parked work and downloads in persistent directories.
 - Run [focused tests and lint](docs/engineering/LOCAL_DEVELOPMENT.md#focused-checks)
   for affected code. Reuse unchanged results. Test database changes with real
   SQL on isolated resources.
-  Add regressions for concrete risks. Docs-only changes need no game tests.
+- Name the failure a regression would catch. Extend the nearest scenario
+  and [reuse fixtures](docs/engineering/LOCAL_DEVELOPMENT.md#focused-checks).
+  Share repeated setup, keep the decisive inputs and assertions visible.
+  Parameterize equivalent cases. Skip duplicate checks across layers
+  unless a boundary adds a distinct risk. Docs-only edits need no game tests.
+- Keep full logs in `output/`. Read the failing case and a short summary.
+  Recheck only changed assumptions. Reuse earlier findings and captures.
 - Run heavy checks serially. Retry an overlapped timeout once in isolation.
   Otherwise diagnose failures before retrying. Distinguish product defects,
   environment issues, invalid checks and missing evidence. Preserve assertions.

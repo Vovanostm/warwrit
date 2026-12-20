@@ -10,7 +10,7 @@ import {
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
@@ -279,7 +279,7 @@ describe('local guard retraining (PostgreSQL)', () => {
 });
 
 function retrainingCompanyState(worldId: string, companyId: string): CompanyCombatAggregateState {
-  const fixture = createCompanyCombatAggregateFixture().state;
+  const fixture = createCompanyStateFixture();
   const replaced = JSON.parse(
     JSON.stringify(fixture)
       .replaceAll('"world"', JSON.stringify(worldId))

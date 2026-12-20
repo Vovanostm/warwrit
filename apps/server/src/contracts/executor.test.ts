@@ -12,7 +12,7 @@ import {
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { FirstHuntCommandDto } from '@warwrit/protocol';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -437,7 +437,7 @@ describe('ordinary hunt proof presentation', () => {
 });
 
 function pickupState(capacityG: number): CompanyCombatAggregateState {
-  const state = createCompanyCombatAggregateFixture().state;
+  const state = createCompanyStateFixture();
   const lifecycle = state.economy.lifecycle;
   const physical = state.economy.physical;
   if (!physical) throw new Error('Company fixture physical state missing');
@@ -490,7 +490,7 @@ function ordinaryProofState(
   profile = HUNT_PROFILES.find((entry) => entry.instanceId !== FIRST_HUNT_INSTANCE_ID)!,
 ) {
   const sourceId = 'encounter:ordinary-proof-test:terminal';
-  const state = createCompanyCombatAggregateFixture().state;
+  const state = createCompanyStateFixture();
   const lifecycle = state.economy.lifecycle;
   const physical = state.economy.physical;
   if (!physical) throw new Error('Company fixture physical state missing');

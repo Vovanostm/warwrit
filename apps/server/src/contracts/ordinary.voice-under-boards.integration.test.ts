@@ -1,10 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  COMPANY_CATALOGUE_VERSION,
-  COMPANY_COMMAND_SCHEMA_VERSION,
-  COMPANY_RULESET_ID,
-  COMPANY_SCHEMA_VERSION,
   MILL_DESCENT_KIT_INITIAL_STOCK,
   MILL_DESCENT_KIT_PRICE_Q,
   ordinaryContractGenesis,
@@ -13,69 +9,26 @@ import {
   prepareOrdinaryContractCommand,
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
-import type { CompanyCombatAggregateState, ContractPlace } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import type { ContractPlace } from '@warwrit/game-core';
 
-import { buildApp } from '../app.js';
-import { loadServerConfig } from '../config.js';
-import { createDatabase } from '../db/database.js';
+import type { buildApp } from '../app.js';
 import { ensureFirstHuntGenesis } from './first-hunt-runtime.js';
+import { aggregateAt, contractFixture } from './contract.fixture.js';
 
-const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
-const database = connectionString === undefined ? undefined : createDatabase(connectionString);
+const { database, createApp, seedCompany, setCompanyLocation } = contractFixture();
 const apps: ReturnType<typeof buildApp>[] = [];
 const testScopes: { readonly worldId: string; readonly accountIds: string[] }[] = [];
 const issuer: ContractPlace = { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' };
 
-function config() {
-  if (connectionString === undefined) throw new Error('company test database missing');
-  return loadServerConfig({
-    DATABASE_URL: connectionString,
-    OIDC_ISSUER: 'http://127.0.0.1:5557/dex',
-    OIDC_CLIENT_ID: 'warwrit-local',
-    OIDC_CLIENT_SECRET: 'local-only-secret',
-    OIDC_REDIRECT_URI: 'http://127.0.0.1:3107/auth/callback',
-    PUBLIC_ORIGIN: 'http://127.0.0.1:3107',
-    HOST: '127.0.0.1',
-    PORT: '3107',
-  });
-}
-
-function aggregateAt(worldId: string, companyId: string, place: ContractPlace) {
-  const fixture = createCompanyCombatAggregateFixture().state;
-  const replacements = new Map([
-    [String(fixture.economy.lifecycle.worldId), worldId],
-    [String(fixture.economy.lifecycle.companyId), companyId],
-  ]);
-  const replaced = JSON.parse(
-    JSON.stringify(fixture, (_key, value: unknown) =>
-      typeof value === 'string' ? (replacements.get(value) ?? value) : value,
-    ),
-  ) as CompanyCombatAggregateState;
-  const location = { kind: 'AT' as const, ...place };
-  const party = replaced.economy.lifecycle.parties[0]!;
-  const physical = replaced.economy.physical;
+function companyWithRations(worldId: string, companyId: string, place: ContractPlace) {
+  const state = aggregateAt(worldId, companyId, place, { cashQ: '50000000' });
+  const party = state.economy.lifecycle.parties[0]!;
+  const physical = state.economy.physical;
   if (!physical) throw new Error('Fixture physical state is missing');
   return readCompanyCombatAggregateState({
-    ...replaced,
+    ...state,
     economy: {
-      ...replaced.economy,
-      lifecycle: {
-        ...replaced.economy.lifecycle,
-        parties: replaced.economy.lifecycle.parties.map((entry) => ({ ...entry, location })),
-        characters: replaced.economy.lifecycle.characters.map((entry) => ({
-          ...entry,
-          presence: { ...entry.presence, location },
-        })),
-      },
-      finance: {
-        ...replaced.economy.finance,
-        wallets: replaced.economy.finance.wallets.map((wallet) =>
-          wallet.owner.kind === 'COMPANY'
-            ? { ...wallet, location, cashQ: '50000000' }
-            : { ...wallet, location },
-        ),
-      },
+      ...state.economy,
       physical: {
         ...physical,
         items: physical.items.map((item) =>
@@ -89,105 +42,10 @@ function aggregateAt(worldId: string, companyId: string, place: ContractPlace) {
                 carrier: { kind: 'PARTY' as const, id: party.partyId },
               }
             : {}),
-          location,
         })),
       },
     },
   });
-}
-
-async function seedCompany(input: {
-  readonly worldId: string;
-  readonly companyId: string;
-  readonly accountId: string;
-  readonly sessionToken: string;
-  readonly state: CompanyCombatAggregateState;
-}) {
-  if (!database) throw new Error('company test database missing');
-  const lifecycle = input.state.economy.lifecycle;
-  await database
-    .insertInto('identity_accounts')
-    .values({ id: input.accountId, issuer: 'http://127.0.0.1:5557/dex', subject: input.accountId })
-    .execute();
-  await database
-    .insertInto('identity_sessions')
-    .values({
-      token_digest: createHash('sha256').update(input.sessionToken).digest(),
-      account_id: input.accountId,
-      expires_at: new Date(Date.now() + 60_000),
-    })
-    .execute();
-  await database
-    .insertInto('company_snapshots')
-    .values({
-      world_id: input.worldId,
-      company_id: input.companyId,
-      schema_version: COMPANY_SCHEMA_VERSION,
-      ruleset_id: COMPANY_RULESET_ID,
-      catalogue_version: COMPANY_CATALOGUE_VERSION,
-      command_schema_version: COMPANY_COMMAND_SCHEMA_VERSION,
-      public_revision: lifecycle.knowledge.revision,
-      canonical_revision: lifecycle.revision,
-      state: input.state,
-    })
-    .execute();
-  await database
-    .insertInto('company_account_owners')
-    .values({ world_id: input.worldId, company_id: input.companyId, account_id: input.accountId })
-    .execute();
-}
-
-function createApp(worldId: string) {
-  if (!database) throw new Error('company test database missing');
-  return buildApp({
-    identity: { config: config().identity!, database },
-    company: { database, worldId },
-  });
-}
-
-async function setCompanyPlace(worldId: string, companyId: string, place: ContractPlace) {
-  if (!database) throw new Error('company test database missing');
-  const previous = await database
-    .selectFrom('company_snapshots')
-    .select('state')
-    .where('world_id', '=', worldId)
-    .where('company_id', '=', companyId)
-    .executeTakeFirstOrThrow();
-  const state = readCompanyCombatAggregateState(previous.state);
-  const location = { kind: 'AT' as const, ...place };
-  const next = readCompanyCombatAggregateState({
-    ...state,
-    economy: {
-      ...state.economy,
-      lifecycle: {
-        ...state.economy.lifecycle,
-        parties: state.economy.lifecycle.parties.map((party) => ({ ...party, location })),
-        characters: state.economy.lifecycle.characters.map((person) => ({
-          ...person,
-          presence: { ...person.presence, location },
-        })),
-      },
-      finance: {
-        ...state.economy.finance,
-        wallets: state.economy.finance.wallets.map((wallet) => ({ ...wallet, location })),
-      },
-      physical: state.economy.physical
-        ? {
-            ...state.economy.physical,
-            containers: state.economy.physical.containers.map((container) => ({
-              ...container,
-              location,
-            })),
-          }
-        : undefined,
-    },
-  });
-  await database
-    .updateTable('company_snapshots')
-    .set({ state: next })
-    .where('world_id', '=', worldId)
-    .where('company_id', '=', companyId)
-    .executeTakeFirstOrThrow();
 }
 
 async function step(
@@ -301,7 +159,7 @@ describe('ordinary rescue battle gates (isolated PostgreSQL)', () => {
         companyId,
         accountId,
         sessionToken,
-        state: aggregateAt(worldId, companyId, issuer),
+        state: companyWithRations(worldId, companyId, issuer),
       });
       await database
         .insertInto('world_campaign_clocks')
@@ -358,7 +216,7 @@ describe('ordinary rescue battle gates (isolated PostgreSQL)', () => {
         .set({ hostiles: JSON.stringify(hostiles) })
         .where('world_id', '=', worldId)
         .executeTakeFirstOrThrow();
-      await setCompanyPlace(worldId, companyId, {
+      await setCompanyLocation(worldId, companyId, {
         siteId: 'staraya-melnitsa',
         areaId: 'staraya-melnitsa-yard',
       });
@@ -418,7 +276,7 @@ describe('ordinary rescue battle gates (isolated PostgreSQL)', () => {
         companyId: strangerCompanyId,
         accountId: strangerAccountId,
         sessionToken: strangerSessionToken,
-        state: aggregateAt(worldId, strangerCompanyId, issuer),
+        state: companyWithRations(worldId, strangerCompanyId, issuer),
       });
       testScope.accountIds.push(strangerAccountId);
 
@@ -627,7 +485,7 @@ describe('ordinary rescue battle gates (isolated PostgreSQL)', () => {
           .execute(),
       ).toEqual(companyReceiptsAfterHelp);
 
-      await setCompanyPlace(worldId, companyId, issuer);
+      await setCompanyLocation(worldId, companyId, issuer);
       const companyAtIssuer = await database
         .selectFrom('company_snapshots')
         .select('state')
@@ -797,7 +655,7 @@ describe('voice-under-boards kit purchase (isolated PostgreSQL)', () => {
         companyId,
         accountId,
         sessionToken,
-        state: aggregateAt(worldId, companyId, issuer),
+        state: companyWithRations(worldId, companyId, issuer),
       });
       await database
         .insertInto('world_campaign_clocks')
@@ -901,7 +759,7 @@ describe('voice-under-boards kit purchase (isolated PostgreSQL)', () => {
         .where('world_id', '=', worldId)
         .executeTakeFirstOrThrow();
       const mill = { siteId: 'staraya-melnitsa', areaId: 'staraya-melnitsa-yard' };
-      await setCompanyPlace(worldId, companyId, mill);
+      await setCompanyLocation(worldId, companyId, mill);
       const cellar = await step(app, sessionToken, randomUUID(), bought.revision, 'inspect-cellar');
       const tracks = await step(app, sessionToken, randomUUID(), cellar.revision, 'inspect-tracks');
       const releaseCommandId = randomUUID();
@@ -927,7 +785,7 @@ describe('voice-under-boards kit purchase (isolated PostgreSQL)', () => {
         causeId: 'QUIET_MILL_RESCUE',
       });
 
-      await setCompanyPlace(worldId, companyId, issuer);
+      await setCompanyLocation(worldId, companyId, issuer);
       const delivered = await step(
         app,
         sessionToken,

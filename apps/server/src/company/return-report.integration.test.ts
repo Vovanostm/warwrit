@@ -18,7 +18,7 @@ import {
   WHOSE_WOLVES_INSTANCE_ID,
   RAID_CAMP_INSTANCE_ID,
 } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -69,7 +69,7 @@ describe('company return report (PostgreSQL)', () => {
       });
       apps.push(app);
 
-      const fixture = createCompanyCombatAggregateFixture().state;
+      const fixture = createCompanyStateFixture();
       const serialized = JSON.stringify(fixture)
         .replaceAll('"world"', JSON.stringify(worldId))
         .replaceAll('"a-company"', JSON.stringify(companyId));

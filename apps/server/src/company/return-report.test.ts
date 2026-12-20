@@ -1,6 +1,6 @@
 import { campaignTick, moneyQ } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, OrdinaryContractState } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { describe, expect, it } from 'vitest';
 import {
   accruedReturnReportWagesQ,
@@ -24,7 +24,7 @@ import type { FoulWellOutcome } from '../contracts/foul-well-state.js';
 function withState(
   update: (state: CompanyCombatAggregateState) => CompanyCombatAggregateState,
 ): CompanyCombatAggregateState {
-  return update(createCompanyCombatAggregateFixture().state);
+  return update(createCompanyStateFixture());
 }
 
 describe('company return report facts', () => {

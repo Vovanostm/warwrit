@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readCompanyCombatAggregateState } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from './company-combat-aggregate-fixture.js';
+import { createCompanyStateFixture } from './company-combat-aggregate-fixture.js';
 
 describe('persisted company learning finance compatibility', () => {
   it('reads legacy learning obligation and effect fields', () => {
-    const state = createCompanyCombatAggregateFixture().state;
+    const state = createCompanyStateFixture();
     const finance = state.economy.finance;
     const pool = finance.pools.find((entry) => entry.poolId === 'local');
     expect(pool).toBeDefined();

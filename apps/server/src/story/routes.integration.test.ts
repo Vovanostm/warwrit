@@ -19,7 +19,7 @@ import type {
   StoryCommandResponseDto,
   StoryReadResponseDto,
 } from '@warwrit/protocol';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../app.js';
@@ -57,7 +57,7 @@ function companyFixture(
   companyId: string,
   withoutFood = false,
 ): CompanyCombatAggregateState {
-  const base = createCompanyCombatAggregateFixture().state;
+  const base = createCompanyStateFixture();
   const lifecycle = base.economy.lifecycle;
   const basePartyId = lifecycle.parties[0]?.partyId;
   if (!basePartyId) throw new Error('Company fixture party missing');
@@ -284,7 +284,7 @@ async function makeScenario(
       expires_at: new Date(Date.now() + 60 * 60_000),
     })
     .execute();
-  const startingTick = createCompanyCombatAggregateFixture().state.economy.lifecycle.campaignTick;
+  const startingTick = createCompanyStateFixture().economy.lifecycle.campaignTick;
   await seedOrdinaryDelivery(worldId, ownerA.companyId, walletQ, simulationAtMs, startingTick);
   const config = loadServerConfig({
     DATABASE_URL: connectionString,

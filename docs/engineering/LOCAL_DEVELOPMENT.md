@@ -485,7 +485,22 @@ hand current-game checkpoint changes to the game integrator.
 
 ## Focused checks
 
-Use these while editing; the full gate above runs once on the final tree.
+Start with the nearest scenario that can fail for the reported reason.
+Change the input and keep the expected result in the test. For a variation
+of the same behavior, add a row to the existing case. Use the smallest
+fixture that crosses the boundary under test.
+
+| Need | Reuse |
+| --- | --- |
+| Company before combat | [`createCompanyStateFixture()`](../../packages/testkit/src/company-combat-aggregate-fixture.ts) returns a fresh aggregate. Use the full combat fixture for bindings, journals and receipts. |
+| Server contract and real SQL | [`contractFixture()` and `aggregateAt()`](../../apps/server/src/contracts/contract.fixture.ts) provide a per-file pool, app factory, account seeding and relocation. Set cash, ID prefix, identity or clock only where relevant. Close apps and the pool in the suite teardown. |
+| Web roster or equipment | [GameShell](../../apps/web/src/game/GameShell.test.tsx) has local fighter, gear and frame helpers. Keep web inputs at the protocol boundary. |
+| Hunt opening | [Hunt terrain](../../packages/game-core/src/world/hunt-terrain.test.ts) uses the profile’s slots and actual activations. One fighter may issue several commands. |
+
+Server helpers shared between suites use `*.fixture.ts` under `src/`.
+They are excluded from the production build. Keep one-off setup local.
+Run only affected checks. Capture verbose output under `output/` and
+inspect the summary and relevant failures.
 
 ```bash
 pnpm agent:preflight                                  # checkout identity for start/resume/handoff

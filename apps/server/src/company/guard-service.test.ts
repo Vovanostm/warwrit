@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { courseProviderWalletId, KAMENNY_BROD_GUARD_COURSE } from './courses.js';
 import {
   guardServiceOfferId,
@@ -9,7 +9,7 @@ import {
 } from './guard-service.js';
 
 function localCompany() {
-  const base = createCompanyCombatAggregateFixture().state;
+  const base = createCompanyStateFixture();
   const location = KAMENNY_BROD_GUARD_COURSE.location;
   const partyId = base.economy.lifecycle.parties[0]!.partyId;
   const members = new Set(

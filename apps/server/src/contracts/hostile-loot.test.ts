@@ -5,7 +5,7 @@ import {
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import type { HostileLootPickupRequestDto } from '@warwrit/protocol';
 
 import { readHuntWorldState, type FirstHuntHostileState } from './first-hunt-runtime.js';
@@ -24,7 +24,7 @@ const terminalRevision = 9;
 const atObjective = { kind: 'AT' as const, ...profile.objectiveLocation };
 
 function stateAtObjective() {
-  const initial = createCompanyCombatAggregateFixture().state;
+  const initial = createCompanyStateFixture();
   const lifecycle = initial.economy.lifecycle;
   const characters = lifecycle.characters.map((character) => ({
     ...character,

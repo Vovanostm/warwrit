@@ -53,7 +53,7 @@ import type {
   WorldTravelRequestDto,
   WorldTravelV2ResponseDto,
 } from '@warwrit/protocol';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { Kysely, Transaction } from 'kysely';
 
@@ -173,7 +173,7 @@ describe('stored world route executions', () => {
 
 describe('delayed travel food source selection', () => {
   it('uses stocked party rations when an earlier-sorting carried container is empty', () => {
-    const initial = createCompanyCombatAggregateFixture().state;
+    const initial = createCompanyStateFixture();
     const root = initial.economy;
     const physical = root.physical;
     if (!physical) throw new Error('Travel fixture physical state missing');
@@ -3052,7 +3052,7 @@ function makeSyntheticCompany(
   const sessionToken = randomUUID();
   const foreignSessionToken = randomUUID();
   const partyId = randomUUID();
-  const base = createCompanyCombatAggregateFixture().state;
+  const base = createCompanyStateFixture();
   const baseLifecycle = base.economy.lifecycle;
   const basePartyId = baseLifecycle.parties[0]?.partyId;
   if (basePartyId === undefined) throw new Error('Travel fixture party missing');

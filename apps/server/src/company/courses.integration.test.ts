@@ -11,7 +11,7 @@ import {
   skillLevel,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { type CompanyCourseResponseDto, WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
@@ -373,7 +373,7 @@ function courseCompanyState(
   leaderBladesLevel = 0,
   cashQ = '20000000',
 ): CompanyCombatAggregateState {
-  const fixture = createCompanyCombatAggregateFixture().state;
+  const fixture = createCompanyStateFixture();
   const idsReplaced = JSON.parse(
     JSON.stringify(fixture)
       .replaceAll('"world"', JSON.stringify(worldId))

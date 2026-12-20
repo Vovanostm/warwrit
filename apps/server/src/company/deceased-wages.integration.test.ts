@@ -25,7 +25,7 @@ import {
   type LifecycleEvidence,
   type PhysicalEvidence,
 } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyCombatAggregateFixture, createCompanyStateFixture } from '@warwrit/testkit';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { createDatabase } from '../db/database.js';
 import { buildApp } from '../app.js';
@@ -119,7 +119,7 @@ function partyAtKeepingDeadBodies(
 }
 
 function rootAtKamennyBrod(): CompanyEconomyState {
-  const root = createCompanyCombatAggregateFixture().state.economy;
+  const root = createCompanyStateFixture().economy;
   const membership = root.lifecycle.memberships.find(
     (candidate) => candidate.characterId === 'a-worker-0',
   )!;

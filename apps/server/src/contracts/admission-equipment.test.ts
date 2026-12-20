@@ -1,10 +1,10 @@
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { expect, it } from 'vitest';
 
 import { firstHuntOwnEquipmentRejection } from './routes.js';
 
 it('reports only an incomplete weapon pair on the requesting company, while allowing unarmed members', () => {
-  const valid = createCompanyCombatAggregateFixture().state;
+  const valid = createCompanyStateFixture();
   const companyId = valid.economy.lifecycle.companyId;
   const physical = valid.economy.physical;
   if (!physical) throw new Error('company fixture has no physical state');
