@@ -1,104 +1,196 @@
-# Warwrit beta implementation handoff
+# Warwrit release plan and implementation handoff
 
-**17 December 2026 · Local implementation branch · Continue stage 2.**
-The [roadmap](ROADMAP.md) leads to the [plan and definitions of done](../work-packages/BETA-READINESS.md).
-Use that checklist for live status. Use [acceptance traces](BETA-TRACES.md)
-for retests and the [player review](PLAYER_REVIEW_2026-12-16.md) for prior evidence.
+20 December 2026 · Planning baseline `09e0f9a3` · Local alpha · Invitations on hold
 
-## Start the next session
+**The outcome.** A captain returns to protect a veteran, takes a different
+route because the world changed and can still earn a living after the
+authored jobs run out. Another company can discover the consequences.
 
-Copy this request into the implementation session when ready. It scopes the
-Sol 6.2 selection to this assignment. The file itself grants no permission.
+The [approved scope](../wiki/m1-spec.md#18-battle-brothers-направление-и-этапы--2026-10-03)
+is a private persistent world for 10–20 concurrent invitees. Keep the
+authored map, shared time, up to six field fighters per company, practice
+and training, and one war between duchies with recoverable settlements.
+M1 is an intermediate milestone. Public signup, PvP, a second region and
+a procedural world are outside this plan.
 
-> Continue stage 2 of docs/work-packages/BETA-READINESS.md locally.
-> Follow docs/engineering/NEXT_SESSION_HANDOFF.md. Use gpt-6.2-sol subagents
-> for independent work on this assignment, overriding the usual Luna setting.
-> Start at 2.3 with Соколы and the latest WLC-08 beta hunt evidence.
-> Keep the same company through two payments. Preserve saves and
-> cleanup. Keep GitHub writes, merges, deployment, automation and tester
-> contact outside this request. Return the result, proof and next open task.
+**How to use this plan.** Work in the order below. Use the linked
+[beta checklist](../work-packages/BETA-READINESS.md) for access, safety
+and pilot status and the [campaign plan](../work-packages/CAMPAIGN-DEPTH.md)
+for design decisions. Record results there once. The checkboxes below
+are decisions about advancing to the next milestone. All are open on
+the proposed candidate. They do not erase earlier evidence.
 
-## Current checkout
+## P0 · Make one build safe to put in front of players
 
-On `codex/beta-readiness-plan` the local assembly is `7d3c102d`. The readiness
-and equipment corrections are in `5cb8031a`. Check the current branch, HEAD,
-tree and dirty state before editing. [Stage 1](../work-packages/BETA-READINESS.md#local-assembly--17-december)
-records the source decisions. Reuse those findings unless an input changes.
-Do not reapply the candidate. A direct replacement from its tree brings back
-91 retired files and removes the beta plan.
+### A. Resolve the known opening and identify the candidate
 
-Read [the hunt record](WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026).
-Keep each Compose project and its volume isolated. A clean checkout's
-`pnpm local:play` creates a separate world. The primary checkout has a custom
-`.env`. Preserve it. Use [local setup](LOCAL_DEVELOPMENT.md) with separate
-ports for any additional world.
+**Owner** combat and integration. **Traces** 23–29. **Start here.**
 
-The paid save lives in local Compose project `warwrit-beta-7d3c102d-c`.
-All three projects were stopped with volumes retained. From the original
-checkout, check ports 58440–58444 and the launcher settings, then run
-`bash output/beta/7d3c102d/play3.sh` (local only). Use ordinary Dex, fixture
-account one. Verify Соколы at Березняк, 840 crowns and «Волчья тропа»
-complete before proceeding. Account one in another project is another save.
-Keep the original volumes and the primary checkout's `.env` intact.
+- [ ] Review the pending [sheepfold rematch](../work-packages/M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold)
+  in `hunts.ts` and `hunt-terrain.test.ts`. Preserve the original loss.
+  On a copy, learn the brace, recover, return after sunset and enter
+  through the contract. Inspect the first owned turn after all wolves act.
+  If eligible, brace, check the new odds, move to the edge and attempt
+  retreat. Record injuries, equipment, quest status and the next legal
+  action. A costly escape is valid. An unavoidable lost turn caused by
+  deployment needs another pass.
+- [ ] Compare one, two and three fighters against three and four wolves
+  using the existing fixture. Keep first attempts and archived setups
+  unchanged. Replay both old losses. The two solo fixture cases passed
+  locally. The live withdrawal is still open.
+- [ ] **Exit.** Resolve or isolate the pending change, then identify one
+  reproducible candidate by commit, tree, schema, content and replay
+  version. Launch with [ordinary local setup](LOCAL_DEVELOPMENT.md).
+  Keep a fresh world and a separate loss world. Never overwrite either
+  with a fixture. If the candidate changes, repeat affected journeys.
 
-## Sol 6.2 assignments
+For historical diagnosis only, the [earlier paid hunt](WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026)
+used local Compose project `warwrit-beta-7d3c102d-c`. Preserve its volume.
+Verify Соколы at Березняк with 840 crowns and «Волчья тропа» complete
+before using a copy. Keep that evidence separate from the fresh run.
 
-For this assignment use [warwrit_beta_assets](../../.codex/agents/warwrit_beta_assets.toml)
-for retired paths, [warwrit_beta_quests](../../.codex/agents/warwrit_beta_quests.toml)
-for quest parity and [warwrit_beta_persistence](../../.codex/agents/warwrit_beta_persistence.toml)
-for migrations and replay. All three are read-only. If the host loaded roles
-before registration, use `agent_type="default"` and tell the reader to apply
-its profile. For edits use `"worker"`. Supply `model="gpt-6.2-sol"`,
-`fork_turns="none"`, explicit `reasoning_effort` and a self-contained brief
-when using the generic roles. If Sol is unavailable,
-continue locally and report the limitation. These effort choices are starting
-recommendations. No latency or quality comparison has been measured.
+### B. Prove a new captain can earn a second payment
 
-| Effort            | Delegate                                                                   | Return                                                                                 |
-| ----------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Medium            | A bounded comparison, reproduction or existing test run                    | Exact revision, observation, evidence path and gap                                     |
-| High by default   | One playable fix, cross-package trace or independent review                | Scoped diff or counterexample, focused checks, next affected action                    |
-| Xhigh selectively | An unresolved migration, ownership, receipt, replay or visibility conflict | Competing explanations, smallest discriminating test, safe recovery and remaining risk |
+**Owner** identity and campaign. **Depends on** A. **Traces** 1–12, 19–25, 29–30.
 
-Use one editor at a time alongside the parent, in separate writing worktrees.
-Parallelize independent reads. Keep one writer per path and one validation
-owner per revision. The parent owns shared exports, schema, lockfile, status
-and changelog unless explicitly reassigned. Run heavy checks serially.
-See [assignment guidance](AGENT_TEAM.md#assignment-and-scheduling).
+- [ ] Test a valid invitation, expiry, cancellation, recovery, logout
+  and account switch. Confirm the right company returns and another
+  account sees none of its private data. Use local identity for internal
+  work while provider and recovery decisions remain open.
+- [ ] Follow [one company through two payments](BETA-TRACES.md#one-company-two-payments).
+  Create the captain, compare one hire with two, equip, buy food and
+  leave Северный Двор. Complete «Волчья тропа» manually. Present the
+  proof, check the payment, treat eligible wounds and pay due wages.
+  Rescue Ивашка in «Пропавший разведчик». Restart during custody,
+  deliver to Гордей, restart again and choose the next viable job.
+- [ ] Capture actual elapsed time, longest idle stretch, first order,
+  food, damage, repair costs, wages, purse changes and net income.
+  Compare an ordinary job with the 20–30 minute pacing aim. Keep battle
+  length flexible. Separate accelerated or assisted evidence.
+- [ ] **Exit.** Both payments reconcile exactly once on this build.
+  The same captain can resume unaided by the developer's tools.
+  Verify refusal, defeat, succession or terminal loss on a separate run.
+  Human comprehension is measured in E.
 
-### Example delegated edit after the integrated baseline
+### C. Accept the playable M1 content and presentation
 
-> Checkout `<absolute worktree>`, expected HEAD `<sha>`, base `<sha>`. Verify cwd,
-> branch, dirty state and applicable instructions first. Task 3.1, trace 23.
-> Delegated editor, Sol 6.2 high. Own only apps/web/src/App.tsx, FirstHunt.tsx,
-> first-hunt-attempt.ts and first-hunt-attempt.test.ts under that same directory.
-> Remove the runtime game-core imports using the existing public contract.
-> Keep old retry keys and server ownership of eligibility and rewards.
-> If a public field is missing, return the exact gap to the parent.
-> Run `pnpm exec vitest run apps/web/src/first-hunt-attempt.test.ts`
-> and `pnpm --filter @warwrit/web typecheck` in your checkout. No shared DB,
-> service launch, commit, further delegation or publication. Preserve others'
-> work. Return the diff, changed paths, results and first unverified action.
+**Owner** quests, combat and UI. **Depends on** A. Use B to prioritize fixes.
+**Traces** 3–15, 17–19, 21–29.
 
-Before dispatch, substitute actual paths and revisions and confirm ownership.
-For later tasks use the same brief with the relevant player action, trace,
-write set, resources and stopping condition. Reissue those details on follow-up.
+- [ ] Reconcile the [original twenty and nine additions](../wiki/economy-quests/available.md).
+  For each, follow the issuer, prerequisite, action, payment or refusal,
+  saved consequence and next offer. Cover the 11 narrative scenes,
+  a false accusation and a late visitor. Compare both outcomes of
+  «Чьи волки», «Обход, которого не было», «Грязный колодец» and
+  «Девочка в синем платке» in separate worlds.
+- [ ] On the same crossing, stop, divert and reconnect. Verify fog,
+  sightings and expiry from two companies. Distinguish a patrol, bandits,
+  animal signs and the night threat. Keep contact decisions open until
+  demonstrated. Trace 16, moving caravans, is deferred beyond M1.
+- [ ] Compare two tactics and a withdrawal on open ground and at a
+  choke point. Check six facing directions, target changes, attack impact,
+  forecast versus logged damage, turn ownership and visible exits.
+  Inspect equipment, skills, result, journal and return by day and night
+  at 1280×720, 1440×900 and scaled 844×390. Check reduced motion.
+  Resolve misleading terrain, clipped controls and obsolete portraits
+  against the [battle art criteria](../work-packages/BATTLE-LANDSCAPE.md).
+- [ ] **Exit.** Each in-scope route has a recorded outcome or an explicit
+  gap. Full M1 acceptance requires every applicable criterion to pass.
+  A narrower pilot may exercise a named subset agreed with the owner.
+  Keep excluded content visibly open.
 
-## Integration owner's readback
+### D. Rehearse failure and recovery
 
-Use [the continuous journey](BETA-TRACES.md#one-company-two-payments) for
-recovery, wages and «Пропавший разведчик». The paid company had no treatable
-wound. Record that refusal and use a separate eligible company for treatment
-if needed. Stop a failed run at the first unexplained transition,
-preserve the save and assign the smallest fix. Keep the two original builds'
-scores separate from this result.
+**Owner** server, persistence and operations. **Depends on** A and a working
+route from B. **Traces** 1–2, 12, 19–21, 23–24, 28–30 and beta stages 6–7.
 
-For task 3.1, the parent runs `pnpm check:architecture` and compares remaining
-violations with the baseline. Repeat trace 23 by changing gear after readiness,
-recovering at the board and giving a legal order. Check account switching,
-a lost reply and «Чьи волки». Reuse unchanged focused tests.
-Record the [run](BETA-TRACES.md#record-a-run), remaining blocker and next task
-in the plan. A local commit closes only the demonstrated scope.
+- [ ] Interrupt a shared battle, restore the right controller and reject
+  stale or foreign orders. Drop a successful reply and race proof claims.
+  Check one lawful effect and no private information leaks.
+- [ ] Upgrade a retained 0025 copy. Restore a candidate backup into a
+  second database, compare before time advances, issue a real command
+  and restart. Record recovery time, last recoverable action, replay
+  compatibility and a safe rollback or forward repair.
+- [ ] Rehearse production access with debug routes and QA time disabled.
+  Check readiness through dependency failure. Measure active frame
+  intervals on MacBook Chrome against the 60 FPS target through movement,
+  night, re-entry and battles up to 36 figures. Rehearse cohort load
+  on equivalent 2-core/4 GB resources with an external load generator.
+- [ ] **Exit.** Read [the release checks](../work-packages/BETA-READINESS.md#6-protect-progress-under-failure)
+  against the exact build. Hold for data loss, duplicate value, leaked
+  knowledge, failed restore, blocked progress, inaccessible critical
+  controls or unmet device requirements. Limit invitations to demonstrated
+  capacity. Agree on access, save policy, support and how to stop admission.
 
-For earlier restart observations see the [dated handoff](https://github.com/Vovanostm/warwrit/blob/4a9c3af93a21170bda32556398e6c8ebbf02bde7/docs/engineering/NEXT_SESSION_HANDOFF.md)
-and [M1 acceptance](WLC_08_ACCEPTANCE.md).
+### E. Decide whether to expand beyond a private pilot
+
+**Owner** release owner and observer. **Depends on** B, scoped C, D and
+explicit approval for participation. **Traces** all 30, with exclusions shown.
+
+- [ ] Proposed pilot of 3–5 invitees including a co-op pair, a newcomer
+  and a Battle Brothers veteran. Give a goal without a walkthrough.
+  Observe guided and skipped starts, then a return on another day.
+  Separate a scheduled return from someone choosing to play again.
+- [ ] Count starters reaching first order, first pay, second departure,
+  second pay and return. Keep dropouts in the denominator. Record the
+  first request for help, the decision remembered and why each player stopped.
+- [ ] **Exit.** Stop immediately for an integrity failure. Fix the earliest
+  repeated player block and retry with a fresh player. Decide to hold,
+  repeat or expand with reasons. A pilot cannot establish long-term retention.
+
+## P1 · Make repeated play worth choosing
+
+Begin with the weakest observed decision from B–E. F1 and F2 can run
+independently. Use their cues and counters in F3. F4 needs a saved
+outcome from B. F5 needs a verified payment and a second observer. These experiments can
+run internally while access decisions are pending. Keep each change only
+when it changes a player's choice and preserves a credible alternative.
+
+| Order and owner | Playable change | Evidence to advance |
+| --- | --- | --- |
+| F1 · World and encounter | Compare a quiet crossing, avoiding a known threat and approaching it. Define pursuit, escape, offline behavior and competing joins before enabling contact. | The captain changes route for a reason, pays a visible time or supply cost and resumes in the correct place. Two approaches to one threat produce one lawful encounter. |
+| F2 · Combat and progression | Try shield, spear, bow and heavy weapon on both fields. Compare the current one-of-five choice with a proposed second compatible technique earned through practice. Keep earned choices on old saves. | Demonstrate a turn helped by each role and a counterexample. Record training time, fee, AP, stamina and losses. Reject a combination that is always best. |
+| F3 · Creatures, quests and art | Give an existing opponent a readable tell, a counter and a site-specific objective. Connect witness testimony or tracks to preparation and a field-guide entry. | A player changes kit or tactics because of the clue. The cue, animation, hit, log and later account agree. A reskin alone earns no new role. |
+| F4 · Company and narrative | Carry a witnessed deed, wound or loss into a veteran's identity, care, wages and succession. Show only what each company could know. | On return the player recognizes a fighter and makes a costly choice about keeping, treating or replacing them. Another company sees the public consequence only. |
+| F5 · Economy and content | Trace a shortage through price, supply, work and recovery. Prototype funded repeatable work when one-off jobs are exhausted. | A late arrival has viable work. Repeating an old claim pays nothing. A genuinely new job has a new source, budget and outcome. |
+
+Use [the implementation map](../work-packages/CAMPAIGN-DEPTH.md#implementation-handoff)
+for file ownership. Resolve new product rules in their owning specifications
+before implementing them. Keep one writer per path and one check owner.
+Prioritize product code, reuse [fixtures](LOCAL_DEVELOPMENT.md#focused-checks)
+and run the smallest functional or end-to-end check that exposes the risk.
+
+## P2 · Finish the private sandbox
+
+- [ ] **G. A company can survive a long campaign.** After F4–F5, compare
+  independent hunting with paid service. At campaign days 30, 60 and 100,
+  record income, changing roster, setbacks, ambitions and a viable late
+  start. Include companies lost along the way. A simulated clock measures
+  world state. Observe actual return behavior separately.
+- [ ] **H. The war has a lasting, recoverable outcome.** After ordinary work
+  sustains the region, specify the [war between duchies](../wiki/mechanics/crisis-season.md).
+  Decide triggers, deadlines, authority, interrupted jobs and rebuilding costs.
+  Exercise different settlements and outcomes. Two companies contribute,
+  an absent company returns and a newcomer arrives. Verify one change of
+  control, persistent losses, a public record and recovery through play.
+- [ ] **I. Release decision.** Repeat B–D for affected paths on the final
+  candidate. Close M1 gaps, demonstrate G–H and rehearse the intended
+  10–20 concurrent invitees. Review unresolved risks and support ownership.
+  Release requires a separate owner decision. This plan authorizes no
+  outreach, publication, automation or deployment.
+
+## How to judge progress
+
+Use the [30 traces](BETA-TRACES.md) and [original 0–5 rubric](PLAYER_REVIEW_2026-12-16.md#acceptance-scorecard).
+Record build, action, observed outcome after return, evidence type and
+next failure [once per run](BETA-TRACES.md#record-a-run). Mark missing
+checks `NOT_RUN`, missing measurements `NOT_MEASURED` and excluded work
+`DEFERRED`. Show the assessed denominator. Never present a partial total
+as a score out of 150. The old 49/150 and 77/150 describe other builds.
+
+For [comparative playtests](../work-packages/CAMPAIGN-DEPTH.md#10-comparison-and-beta-decision),
+alternate play order and give equal active time. Compare hiring, equipment,
+a paid route, a costly fight and spending the reward against Battle Brothers
+and Wartales. Use XCOM for combat feedback and The Witcher for investigation
+clarity. Record which game players choose to continue and why, including
+ties, dropouts and experience. Report shared-world consequences separately.

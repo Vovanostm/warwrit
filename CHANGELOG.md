@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated the
+  [release handoff](docs/engineering/NEXT_SESSION_HANDOFF.md), roadmap and
+  beta checklist to separate pilot criteria from the complete private game.
+  Links, trace coverage and diff checked. Docs only. No release decision.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Shortened testing guidance in
   `AGENTS.md` to prioritize product code and fixture reuse. Diff check passed. Docs only.
 

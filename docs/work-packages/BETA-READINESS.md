@@ -2,8 +2,9 @@
 
 **2026-12-20 · Local campaign assembled · Stage 5 in progress · Invitations on hold**
 
-[Next session handoff](../engineering/NEXT_SESSION_HANDOFF.md) includes the
-implementation prompt, Sol 6.2 assignments and recommended reasoning effort.
+Use the [release plan](../engineering/NEXT_SESSION_HANDOFF.md) for the next
+playable change, pilot prerequisites and the first complete private release.
+This checklist owns beta results.
 
 Can a new player lead the same company through two contracts,
 explain what changed and want to come back
@@ -14,9 +15,10 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Compare the [guided first job](#from-the-bag-to-the-ford)
-with an uncoached first order in the pilot. The same company completed
-[the rescue](M1-QUESTS.md#from-the-granary-to-the-rescue).
+**Next deliverable.** Resolve the [sheepfold rematch](M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold)
+and identify the candidate for the two-payment run. In the pilot compare the
+[guided first job](#from-the-bag-to-the-ford) with an uncoached first order.
+The company in the guided run completed [the rescue](M1-QUESTS.md#from-the-granary-to-the-rescue).
 [Passenger food](M1-SUPPLIES.md#feeding-rescued-travellers) was verified
 on a copy with both travellers. Repeat the
 bridge crossing without coaching and compare both companies' observations.

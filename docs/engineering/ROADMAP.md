@@ -1,3 +1,4 @@
+- [ ] [Release plan — local alpha, closed pilot and persistent private world](NEXT_SESSION_HANDOFF.md)
 - [ ] [Closed beta readiness — integration, architecture, cleanup, player checks and pilot](../work-packages/BETA-READINESS.md)
 - [ ] [Campaign depth — first return, living roads, tactical builds and comparative playtests](../work-packages/CAMPAIGN-DEPTH.md)
 - [x] [Combat orders, skills and player guide](../work-packages/COMBAT-SKILLS.md)
