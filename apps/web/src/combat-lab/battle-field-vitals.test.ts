@@ -22,12 +22,13 @@ class Element {
 }
 
 it.each([
-  [undefined, 1],
-  [Math.PI / 6, 1],
-  [Math.PI / 6, 1.6],
+  [undefined, 1, undefined],
+  [Math.PI / 6, 1, undefined],
+  [Math.PI / 6, 1.6, undefined],
+  [Math.PI / 6, 1.6, 'fold'],
 ] as const)(
-  'keeps painted vitals 56x16 with a four-pixel gap and the 30px scaled switch (%s, scale %s)',
-  (elevation, fighterScale) => {
+  'keeps strips 56x16 and switches to markers when figures or campaign cells are too small (%s, scale %s, %s)',
+  (elevation, fighterScale, fieldLocation) => {
     const pitch = elevation ?? (50 * Math.PI) / 180;
     const engine = new NullEngine({
       renderWidth: 800,
@@ -70,6 +71,7 @@ it.each([
     };
     const view = {
       status: 'active',
+      fieldLocation,
       controlledSideId: 'human',
       units: [unit],
       activation: { actorId: 'u' },
@@ -84,15 +86,16 @@ it.each([
     const vitals = mountBattleFieldVitals(canvas, scene, vi.fn(), elevation, fighterScale);
     try {
       vitals.update(view);
-      for (const pixels of [31, 29, 19, 18]) {
+      for (const pixels of [31, 29, 24, 23, 19, 18]) {
         const distance = 600 / (2 * Math.tan(0.4) * pixels);
         camera.position.set(0, distance * Math.sin(pitch), -distance * Math.cos(pitch));
         camera.setTarget(Vector3.Zero());
         scene.render();
         const mesh = scene.getMeshByName('unit-vitals:u')!;
         expect(mesh.rotation.x).toBeCloseTo(pitch, 12);
-        expect(toggle).toHaveBeenLastCalledWith('battle-overview', pixels * fighterScale < 30);
-        expect(mesh.isEnabled()).toBe(pixels * fighterScale >= 30);
+        const compact = fieldLocation ? pixels <= 23 : pixels * fighterScale < 30;
+        expect(toggle).toHaveBeenLastCalledWith('battle-overview', compact);
+        expect(mesh.isEnabled()).toBe(!compact);
         const world = mesh.computeWorldMatrix(true);
         const project = (point: Vector3) =>
           Vector3.Project(

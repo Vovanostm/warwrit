@@ -75,7 +75,7 @@ import {
   portraitFrameSubjects,
   motionFrameSubjects,
 } from './battle-framing.js';
-import { mountBattleFieldVitals } from './battle-field-vitals.js';
+import { MIN_VITAL_PIXELS_PER_WORLD_UNIT, mountBattleFieldVitals } from './battle-field-vitals.js';
 import { createBattleCellGrid, type BattleCellStyle } from '../renderer/battle-cell-grid.js';
 
 const millFieldUrl = new URL(
@@ -1562,6 +1562,15 @@ export async function mountSpriteBattleScene(
     minZ: Math.min(...projectedField.map((point) => point.z)),
     maxZ: Math.max(...projectedField.map((point) => point.z)),
   };
+  const usesCampaignCamera = () =>
+    currentView.sceneEnvironment === 'open-field' && currentView.viewerSideKnown;
+  // Full-field limits stay registered to the painting. Only crop the opening
+  // when the overview leaves less than a health strip per cell.
+  const compactCampaign = () =>
+    !!fieldPainting &&
+    !currentView.frameAllUnits &&
+    usesCampaignCamera() &&
+    canvas.clientHeight / (2 * cameraLimits.maxZoom) < MIN_VITAL_PIXELS_PER_WORLD_UNIT;
   // fallow-ignore-next-line complexity
   const overviewBounds = (
     units = currentView.units,
@@ -1592,7 +1601,10 @@ export async function mountSpriteBattleScene(
       safeTop,
       safeBottom,
       badge:
-        !fullField && actorMarker && units.some((unit) => unit.id === actorMarker?.descriptor.id)
+        !fullField &&
+        !compactCampaign() &&
+        actorMarker &&
+        units.some((unit) => unit.id === actorMarker?.descriptor.id)
           ? { width: actorMarker.width, height: 34 }
           : undefined,
       elevation: CAMERA_ELEVATION,
@@ -1659,8 +1671,6 @@ export async function mountSpriteBattleScene(
       perspective.targetX + (terrain.apron.position.x - perspective.targetX) * apronScale;
     return frame;
   };
-  const usesCampaignCamera = () =>
-    currentView.sceneEnvironment === 'open-field' && currentView.viewerSideKnown;
   let overview = false;
   const frameBattle = () => {
     const frameAllUnits =
@@ -1674,7 +1684,7 @@ export async function mountSpriteBattleScene(
         : campaignSubjects.length
           ? campaignSubjects
           : initialFrameUnits(currentView),
-      overview || (!!fieldPainting && !currentView.frameAllUnits),
+      overview || (!!fieldPainting && !currentView.frameAllUnits && !compactCampaign()),
       false,
       gates,
     );

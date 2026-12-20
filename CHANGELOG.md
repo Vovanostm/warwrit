@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated the
+  [landscape battle camera and orders](docs/work-packages/M1-CAMPAIGN-BATTLE.md#reading-a-fight-on-a-short-screen)
+  under `apps/web/src` to separate crowded fighters and keep exits
+  reachable. Live Chrome confirmed portrait focus, Home and timed return.
+  Mounted controls passed 24 layouts. Focused tests, lint and web build
+  passed with a chunk warning. Native touch NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Server encounters now
   quote reachable enemies privately and apply the AFK deadline on
   consecutive turns. The [battle HUD and guide](docs/work-packages/M1-CAMPAIGN-BATTLE.md#expired-turns-and-a-return-to-manual-orders)

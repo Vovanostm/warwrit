@@ -8,6 +8,7 @@ import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { CAMERA_ELEVATION as DEFAULT_ELEVATION } from '../renderer/three-quarter-camera.js';
 import { battleSideLabel } from './battle-hud-format.js';
 import { battleSideColor } from './battle-side-color.js';
+import { BATTLE_LAYOUT } from './battle-layout.js';
 import { battleUnitMarker } from './battle-framing.js';
 import { spriteForUnit, spriteScale } from './sprite-art.js';
 import { unitVitalPools } from './unit-vitals.js';
@@ -16,6 +17,8 @@ import './battle-field-vitals.css';
 const COLORS = ['#a7b98a', '#abc2ca'] as const;
 const WIDTH = 56;
 const HEIGHT = 16;
+// Leave four CSS pixels between the ends of two neighbouring health strips.
+export const MIN_VITAL_PIXELS_PER_WORLD_UNIT = (WIDTH + 4) / BATTLE_LAYOUT.spacing;
 
 function drawPools(texture: DynamicTexture, unit: Unit, element: HTMLElement, sideColor: string) {
   const context = texture.getContext() as unknown as CanvasRenderingContext2D;
@@ -136,6 +139,8 @@ export function mountBattleFieldVitals(
     const headHeight = (art.footY - art.visibleBounds[1]) * spriteScale(art) * fighterScale;
     return { element, texture, mesh, source, portrait, headHeight };
   };
+  const figureMinimum = 30 / fighterScale;
+  let stripMinimum = figureMinimum;
   const strips = new Map<string, ReturnType<typeof makeStrip>>();
   function remove(id: string) {
     const strip = strips.get(id);
@@ -157,8 +162,9 @@ export function mountBattleFieldVitals(
     const overview = isOverviewScale(
       reference,
       projected,
-      (canvas.clientHeight * fighterScale) / scene.getEngine().getRenderHeight(),
+      canvas.clientHeight / scene.getEngine().getRenderHeight(),
       UP,
+      stripMinimum,
     );
     canvas.closest('.battle-view')?.classList.toggle('battle-overview', overview);
     for (const [id, { mesh, source, portrait, headHeight }] of entries) {
@@ -184,6 +190,10 @@ export function mountBattleFieldVitals(
   return {
     remove,
     update(view: BattlePresentationView) {
+      stripMinimum =
+        view.fieldLocation && !view.frameAllUnits
+          ? Math.max(figureMinimum, MIN_VITAL_PIXELS_PER_WORLD_UNIT)
+          : figureMinimum;
       layer.hidden = view.status !== 'active';
       const active = new Set(
         view.units.filter((unit) => unit.status === 'active').map((unit) => unit.id),
@@ -238,7 +248,9 @@ function isOverviewScale(
   project: (point: Vector3) => Vector3,
   pixelScale: number,
   UP: Vector3,
+  stripMinimum: number,
 ) {
   if (!foot) return false;
-  return project(foot.add(UP)).subtract(project(foot)).length() * pixelScale < 30;
+  const pixelsPerWorld = project(foot.add(UP)).subtract(project(foot)).length() * pixelScale;
+  return pixelsPerWorld < stripMinimum;
 }

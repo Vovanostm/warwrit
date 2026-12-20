@@ -1023,6 +1023,70 @@ the campaign renderer. These are display fixtures. No new orders. The
 wide field still makes fighters hard to distinguish in landscape.
 Full suite NOT_RUN. Logs in `output/vitals/v7-*`.
 
+### Reading a fight on a short screen
+
+The painted yard opens at the same scale as Home. In the 844 × 390
+sheepfold run the seven foot markers cover the fighters' bodies.
+At entry and on resize, use the measured space between the queue and
+orders to fit the company and current threat on a short campaign screen.
+Keep the active fighter and nearest attacker identifiable. Keep the
+entire painted field registered to its hexes and reachable via Home.
+Preserve manual inspection, motion, desktop composition, explicit
+all-unit lab framing and retreat markers. No new layout, orders, data
+or authority. Compare the same recorded turn in Chrome at both landscape
+sizes and desktop. Inspect a portrait, return Home and resize.
+
+**LOCAL over `be10ada1`.** Fit the standing fighters and gate labels
+when the entire painting would leave less than 60 CSS pixels per hex
+across. The same threshold keeps letters at the fighters' feet until
+the 56 px health strips have a four-pixel gap. The overhead name can
+yield its reserved row in a crowded rank. The active ring and queue stay.
+The first trial reserved that row, which left almost no gain at 740.
+The next trial let two strips cover the rank behind. Both were discarded.
+
+Mounted revision 8 of the second sheepfold fight in Chrome. At 844 × 390
+the top edges of markers A, B and C fell at y=195, 171 and 147. Home
+restored 194, 178 and 162. Checked the seven letters at 740 × 360,
+portrait focus on the active fighter and the painted field with health
+strips at 1440 × 900. Seven suites passed 125 checks, including the
+marker transition at 23 and 24 pixels per world unit. Scoped lint and
+production build passed with the existing chunk warning. See
+`output/vitals/v7-yardfitfinal.log`.
+
+**Live correction.** On the next disposable hunt the extra first-turn
+help button pushed the retreat choices beyond the order frame at
+844 × 390 and below the window at 740 × 360. Keep the four destinations
+on screen alongside the main actions and prices. Keep unavailable cells
+disabled and distinguish selection from issuing a move. Check the first
+turn with and without a learned technique and with guidance available.
+Preserve the field opening and desktop controls.
+
+**Chrome 159 · live copy.** At sunset entered from «Место», selected
+the [short step](../engineering/evidence/sheepfold-20261220/reach-compact.jpg)
+and read both names at 844 and 740. The highlighted queue portrait
+[focused Mora](../engineering/evidence/sheepfold-20261220/fit-close.jpg).
+[Home](../engineering/evidence/sheepfold-20261220/fit-home.jpg) restored
+the overview. Let Mora's timer expire and requested control during the
+captain's skip. [Rell returned with 29 seconds showing](../engineering/evidence/sheepfold-20261220/fit-back.jpg).
+PostgreSQL recorded HUMAN 30 s, AFK 1 s and HUMAN 30 s at epochs 5–7.
+The participant had no pending request and AFK was false. This checks
+the new scheduling rule through the UI. No outcome or balance claim.
+
+**Order layout after the live run.** The help and secondary controls
+now share a column. Reserve the bottom row for retreat. Reused the
+recorded position with mounted controls in Chrome, with and without a
+technique, [tutorial available](../engineering/evidence/sheepfold-20261220/orders-start.jpg)
+and [step three open](../engineering/evidence/sheepfold-20261220/orders-guide.jpg).
+At 667 × 375, 740 × 360, 844 × 390, 960 × 500, 1024 × 500 and 1440 × 900,
+all button centres were reachable within the panel. Selecting the first
+cell invoked the selection callback. The fourth stayed disabled. All 24
+combinations passed. Logs in `output/vitals/orders-{check,final}.log`.
+21 focused order, guide and recovery checks passed, as did the web build
+with the chunk warning. Native touch and a full manual fight NOT_RUN.
+Prettier flags only the existing trace table at the start of
+`CAMPAIGN-DEPTH.md`. Its spacing is outside this change.
+Next compare a spear flank and withdrawal around cover in campaign 3B.
+
 ## Can I still strike after a step?
 
 On the approach to the sheepfold gate a shield bearer needs to choose

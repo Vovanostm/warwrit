@@ -386,7 +386,10 @@ a later origin, funded manifest, custody, loss and arrival contract.
       Compare whole and damaged armor, blocked and open lines, fatigue and
       weapon changes. For each role show one situation where another is better.
       [Weapon comparison, handoff and recovery](M1-CAMPAIGN-BATTLE.md#compare-weapons-before-an-order)
-      covers the roster decision and the ordinary attack forecast. Role trials remain open.
+      covers the roster decision. [Step and strike](M1-CAMPAIGN-BATTLE.md#who-can-i-reach-from-here)
+      compares the spear's legal targets after moving with the forecast.
+      [Short screens](M1-CAMPAIGN-BATTLE.md#reading-a-fight-on-a-short-screen)
+      cover the same turn in landscape. Role trials remain open.
 - [ ] **3C. Earn eight roles.** Test a mobile flanker, formation guard,
       morale support and a creature hunter against those four. Specify a
       distinct legal order, opportunity cost, counter and recognizable enemy
