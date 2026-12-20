@@ -252,6 +252,16 @@ export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): C
 
 export type MillHuntStatus = 'absent' | 'journal' | 'directions';
 
+export type FirstJobReading =
+  | 'loading'
+  | 'retry'
+  | 'pending'
+  | {
+      readonly active?: OrdinaryContractDto;
+      readonly offer?: OrdinaryContractDto;
+      readonly completed?: OrdinaryContractDto;
+    };
+
 export interface ContractVisitProps {
   readonly terrainStopEpoch?: string;
   readonly campaignClock?: { readonly tick: number; readonly msPerTick: number };
@@ -267,6 +277,7 @@ export interface ContractVisitProps {
   readonly canVisit: boolean;
   readonly onLocalHunt?: (instanceId: string, visible: boolean) => void;
   readonly renderHuntEquipment?: (instanceId: string) => ReactNode;
+  readonly onFirstJob?: (reading: FirstJobReading) => void;
   readonly onVisitIssuer: (siteId: string, building: BuildingType, instanceId: string) => void;
   readonly onJournal: (instanceId?: string) => void;
   readonly objectiveTravel?: {

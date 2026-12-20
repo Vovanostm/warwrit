@@ -14,10 +14,10 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Check an uncoached first order against the
-[guided departure](#a-coat-on-the-road). The [timed flour run](M1-QUESTS.md#follow-a-specific-lead)
-reached the next offer. Repeat the bridge crossing and compare both
-companies' observations before choosing the next fight.
+**Next deliverable.** Compare the [guided first job](#from-the-bag-to-the-ford)
+with an uncoached first order in the pilot. Follow the same company
+into the rescue and compare the consequences on return. Repeat the
+bridge crossing without coaching and compare both companies' observations.
 [Local access recovery](../engineering/ID01-IDENTITY.md) has evidence.
 Provider recovery and the invitation path still require an owner decision.
 [First battle transfers](#reuse-the-drawing-under-the-pointer) now include the campaign.
@@ -757,6 +757,92 @@ logout and a different account led to separate companies.
 302 focused tests, web build, lint and formatting passed. Chunk warning
 remains. Unaided learning and a skipped start in the pilot NOT_MEASURED.
 
+### First orders on the road
+
+20 December, traces 4–7. In Chrome a new captain and Kest opened the right
+bags, but the game gave no short route from that first order to an actual
+paying job. Test whether a voluntary guide on «Путь» helps players do this
+themselves. Unassisted results need a pilot.
+
+- Offer «Первые шаги» beside the route heading. Ignore it, hide it, resume
+  or reload. Store only the preference for this account and company in
+  this browser. Blocked storage must leave play available. Hide on game over.
+- At a stop, point to a usable item in an available field fighter's bag.
+  Open the existing roster card. Explain «взять» and «надеть» there, then
+  lead back to «Путь». Recompute from holdings after confirmation. No
+  invented item, mandatory loadout or roadside exception. Leave the job
+  link available even with unarmed fighters. Failed reads and uncertain
+  commands lead to the existing recovery control.
+- ContractBoard supplies the current ordinary journal entry to GameShell.
+  Use the company's own outstanding cargo, rescue or active work before
+  a local offer. Open a known offer at its issuer, or focus the accepted
+  card. Teach travel from that card, action on arrival and how to verify
+  payment. Keep alternatives open. Show a completed result separately
+  from a possible next job. Never count another company's pay as ours.
+  No new knowledge, quest, timer, command, reward or combat rule.
+- Check two accounts, saved visibility, keyboard focus, a failed read,
+  departure and return. Check narrow landscape, active and completed work,
+  unpaid outcomes and an empty journal. Only existing controls send orders.
+  No changes to the battle lesson or identity provider.
+
+The first Chrome build sent a two-person company to the mill rescue
+while Ерёма was still looking for his flour. Prefer a simple delivery,
+then an investigation, then other work. This changes only the suggested
+conversation. On the road, the title alone did not say what to do on
+arrival. Show the single available objective from the journal, including
+the known place when relevant. With multiple options, direct the player
+to compare them. Do not select a branch or advertise a locked step.
+Keep stop, scout and recovery controls ahead of the guide.
+
+#### From the bag to the ford
+
+Chrome 159, built web over `4bd92cb6`, local Dex, fresh migrated
+PostgreSQL, ordinary clock. Two operator-controlled accounts started
+in Северный Двор. These are guided checks. Pilot results NOT_MEASURED.
+
+- Крайний дозор took Kest for 50 crowns. Keyboard focus moved from
+  his card to the return link, then to the weapon. Enter equipped it.
+  The guide next pointed to Степан, then his shield and finally a coat.
+  «Скрыть» survived reload. «Продолжить подсказки» reopened the guide.
+- Медные кольца hired two companions. At 844 × 390 the captain took a
+  sword and shield without opening the guide. It then suggested
+  [Rell's sword](../engineering/evidence/first-steps-20261220/order-rell.jpg).
+  Returning focused the visible toggle. An interrupted journal request
+  [removed the suggestion for work](../engineering/evidence/first-steps-20261220/order-retry.jpg).
+  «Открыть журнал» led to «Обновить поручения» and the offer returned.
+- Both saw Ерёма's job. The first company opened
+  [his terms](../engineering/evidence/first-steps-20261220/order-terms.jpg)
+  before accepting. The second company's next read offered the mill
+  rescue instead. Opening the journal focused «Мешок у дороги».
+  On the 8 min 28 s outward journey, reload restored the
+  [flour trail and patrol](../engineering/evidence/first-steps-20261220/order-objective.jpg).
+  Kest's [coat stayed in his bag](../engineering/evidence/first-steps-20261220/order-at-road.jpg).
+  The disabled button referenced the reason.
+- At Каменный Брод, Крайний дозор (1280 × 720) followed the link back
+  to Kest. His [coat showed 40/40](../engineering/evidence/first-steps-20261220/order-worn.jpg)
+  after confirmation and the equipment prompt cleared. Following the
+  flour to the willows left [both choices](../engineering/evidence/first-steps-20261220/order-choice.jpg)
+  open. With the full sack the journey home took another 8 min 28 s.
+  «Встретиться · Дом старейшины» led to «Вернуть Ерёме полный мешок».
+  Treasury rose from 850 to 875 crowns. Of four flour receipts, one
+  paid 25,000,000 q. Ерёма retained 25,000,000 q.
+- [After restart](../engineering/evidence/first-steps-20261220/order-restart.jpg)
+  the API and web preview showed the equipped party and the same balance.
+  The guide opened [Пелагея's 90-crown offer](../engineering/evidence/first-steps-20261220/order-pelageya.jpg)
+  without accepting. The square reported the full sack.
+- Медные кольца accepted «Когда молчит мельница». Dropping the successful
+  response after the server applied the order left [a retry](../engineering/evidence/first-steps-20261220/order-retry-accept.jpg)
+  via «Открыть журнал» after reload. Two identical ACCEPT bodies produced
+  one receipt and no payment. After restart the company kept its own
+  mill entry and received none of the flour money.
+
+The local preview briefly returned 500 during service restarts. Reload
+recovered. One GET returned 409 on the road with no visible interruption.
+Its endpoint was not captured. Protocol and web builds, server typecheck,
+395 tests across 46 files and scoped lint passed. Vite still warns about
+chunk size. Live combat NOT_RUN here. See also the
+[shield checks](M1-CAMPAIGN-BATTLE.md#when-a-shield-gets-in-the-way).
+
 ### First session checklist
 
 - [ ] **5.1 Access.** Follow the [identity contract](../engineering/ID01-IDENTITY.md).
@@ -769,8 +855,9 @@ remains. Unaided learning and a skipped start in the pilot NOT_MEASURED.
       Teach one order through play, allow skipping and resuming, and explain
       when equipping is legal. A rejected action must leave gear unchanged.
       [Helper equipment](M1-CAMPAIGN-BATTLE.md#two-companies-before-sunset)
-      was checked through reload and restart at the mill. Retest the enabled
-      travel-time equip button and stale warning on arrival.
+      was checked through reload and restart at the mill.
+      [First orders](#from-the-bag-to-the-ford) covered voluntary guidance,
+      disabled gear on the road and equipping on arrival. Unaided pilot open.
 - [ ] **5.3 Job and journal.** [Open the selected job at its issuer](M1-QUESTS.md#follow-a-specific-lead). Distinguish
       alternatives from sequential steps on «Мешок у дороги». Explain the
       [mill prerequisite and dawn](M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square) before opening the story. Show both known

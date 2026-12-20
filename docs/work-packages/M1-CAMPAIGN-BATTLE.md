@@ -27,6 +27,38 @@ The invitation to confirm readiness in the journal gave no warning.
    the unarmed and incomplete pair warnings, focus, stale data and night
    gate. Keep all existing legal choices.
 
+### When a shield gets in the way
+
+Review on 20 December. A shield in the left hand and a raider weapon in
+the right can both be equipped. The combat projection refuses that set.
+The departure and readiness cards previously treated it as complete.
+Also, taking a shield after a spear puts the spear back in the bag.
+
+Project the weapon's optional hand count from the catalogue through owner
+holdings. Older reads retain the previous advice. Use the same rule in
+the roster, departure and hunt cards. When an equipped one-handed weapon
+takes no companion item, warn about a separate shield. Explain how to
+transfer it away. If a carried weapon uses both hands, it can replace the
+shield. A missing required item in the bag can replace an incorrect one.
+After a transfer or an equipment order check the new reading, including
+the other fighter. Navigation cannot change equipment or admit a party.
+No new command, persisted field, combat rule or replay change.
+
+Chrome 159 on the [first orders run](BETA-READINESS.md#from-the-bag-to-the-ford).
+At 844 × 390, Rell passed his shield to Mora. With the shield alone
+the guide [found her spear](../engineering/evidence/first-steps-20261220/order-mora-guide.jpg).
+Taking it put the shield back in the bag and restored the two-cell
+hint. Checked the [reverse warning](../engineering/evidence/first-steps-20261220/order-mora-reverse.jpg),
+switched back and forth and returned Rell's shield.
+
+At 1280 × 720 Степан passed his shield to Kest, who equipped it with
+a raider weapon. «Путь» and the [roster](../engineering/evidence/first-steps-20261220/order-clash-detail.jpg)
+showed the conflict and the captain's missing shield separately. After
+the transfer back the guide found the captain's shield. Equipping it
+cleared both warnings and the gear survived restart. Pre-JOIN advice
+and replacement of a different shield were checked in tests only.
+No live battle admission or new item definitions in this check.
+
 ### Two companies before sunset
 
 Chrome 159, local Dex and a retained copy of the two companies. Чёрные

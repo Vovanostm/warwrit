@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { OrdinaryContractDto } from '@warwrit/protocol';
-import { ContractConversation } from './ContractBoard.js';
+import { ContractConversation, selectFirstJobReading } from './ContractBoard.js';
 import { contractPlaceFacts } from './contract-visits.js';
 import type { ContractVisit, ContractVisitProps } from './contract-visits.js';
 
@@ -72,6 +72,69 @@ function render(
 }
 
 describe('contract conversation and journal boundaries', () => {
+  const atSite = {
+    pending: undefined,
+    readFailed: false,
+    canVisit: true,
+    siteId: issuerLocation.siteId,
+    companyRunEnded: false,
+  };
+  const completed = { ...herbs, state: 'COMPLETED', completedByYou: true } as const;
+
+  it('suggests a courier before an investigation and a rescue, only at the current issuer', () => {
+    const offer = { ...herbs, state: 'OFFERED', yourRole: 'NONE', canAccept: true } as const;
+    const courier: OrdinaryContractDto = {
+      ...offer,
+      instanceId: 'ci.m1.ferry-nails.01',
+      steps: ['collect-parcel', 'deliver-parcel'].map((stepId) => ({ ...herbs.steps[0]!, stepId })),
+    };
+    const rescue = { ...offer, instanceId: 'ci.m1.mill-worker.01', template: 'RESCUE' } as const;
+    const otherCompany = { ...completed, yourRole: 'NONE', completedByYou: false } as const;
+    const contracts = [rescue, offer, courier];
+    expect(
+      selectFirstJobReading({
+        ...atSite,
+        contracts: [...contracts, herbs, otherCompany, completed],
+      }),
+    ).toEqual({ active: herbs, offer: courier, completed });
+    expect(selectFirstJobReading({ ...atSite, contracts: [rescue, offer] })).toEqual({ offer });
+    expect(selectFirstJobReading({ ...atSite, contracts: [rescue] })).toEqual({ offer: rescue });
+    expect(selectFirstJobReading({ ...atSite, contracts, canVisit: false })).toEqual({});
+    expect(selectFirstJobReading({ ...atSite, contracts, siteId: 'other' })).toEqual({});
+    expect(
+      selectFirstJobReading({ ...atSite, contracts: [{ ...offer, canAccept: false }] }),
+    ).toEqual({});
+    expect(
+      selectFirstJobReading({
+        ...atSite,
+        contracts: [...contracts, herbs, completed],
+        companyRunEnded: true,
+      }),
+    ).toEqual({ completed });
+  });
+
+  it('prioritizes recovery and still finds an outstanding return after a deadline', () => {
+    const empty = { ...atSite, contracts: undefined };
+    const pending = {
+      schemaVersion: 1,
+      commandId: 'pending-command',
+      instanceId: herbs.instanceId,
+      expectedRevision: herbs.revision,
+      type: 'ACCEPT',
+      stepId: null,
+    } as const;
+    expect(selectFirstJobReading({ ...empty, pending, readFailed: true })).toBe('pending');
+    expect(selectFirstJobReading({ ...atSite, contracts: [herbs], readFailed: true })).toBe(
+      'retry',
+    );
+    expect(selectFirstJobReading(empty)).toBe('loading');
+    expect(selectFirstJobReading({ ...atSite, contracts: [] })).toEqual({});
+    const cargo = { ...herbs, state: 'EXPIRED', yourRole: 'NONE', yourCargo: ['parcel'] } as const;
+    expect(
+      selectFirstJobReading({ ...atSite, contracts: [completed, cargo], canVisit: false }),
+    ).toEqual({ active: cargo, completed });
+  });
+
   it('routes to the roadside without naming the stranger or sending the party back to the village', () => {
     const find = {
       ...herbs.steps[0]!,

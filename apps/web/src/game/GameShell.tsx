@@ -22,8 +22,9 @@ import type { WorldTravelAction } from '../world-travel-attempt.js';
 import { SupplyShop } from './SupplyShop.js';
 import { EquipmentTrader } from './EquipmentTrader.js';
 import { CoursePanel } from './CoursePanel.js';
-import { CompanyPanel, rosterCardId, wagonRepairStock } from './CompanyPanel.js';
+import { CompanyPanel, rosterCardId, shieldConflicts, wagonRepairStock } from './CompanyPanel.js';
 import { CompanyPortrait } from './CompanyPortrait.js';
+import { FirstSteps } from './FirstSteps.js';
 import {
   conditionSummary,
   formatCrowns,
@@ -50,6 +51,7 @@ import {
   type ContractTerrainTargetMarker,
   type ContractVisit,
   type ContractVisitProps,
+  type FirstJobReading,
   type MillHuntStatus,
 } from './contract-visits.js';
 import { FreeMovementPanel } from './FreeMovementPanel.js';
@@ -133,8 +135,11 @@ export function GameShell(props: {
   const archived = props.company.runStatus === 'GAME_OVER';
   const [tab, selectTab] = useState<Tab>(archived ? 'company' : (props.initialTab ?? 'travel'));
   const [returnHunt, setReturnHunt] = useState<string>();
+  const [firstJob, setFirstJob] = useState<FirstJobReading>('loading');
+  const [lesson, setLesson] = useState<{ characterId: string; itemId: string }>();
   const sidebar = useRef<HTMLElement>(null);
   const setTab = (next: Tab) => {
+    setLesson(undefined);
     if (sidebar.current) sidebar.current.scrollTop = 0;
     if (next !== 'company') setReturnHunt(undefined);
     selectTab(next);
@@ -404,14 +409,21 @@ export function GameShell(props: {
       props.holdings?.people.some((person) => person.characterId === characterId && !person.fallen),
   );
   const kits = field.map((member) => departureKit(member, props.holdings?.items ?? []));
-  const kitWarnings = kits.filter((kit) => !kit.weapon || kit.missing || kit.packed.length);
+  const firstKit =
+    kits.find((kit) => kit.lessonItem?.slot === 'MAIN_HAND') ??
+    kits.find((kit) => kit.lessonItem?.slot === 'OFF_HAND') ??
+    kits.find((kit) => kit.lessonItem);
+  const firstItem = firstKit?.lessonItem;
+  const kitWarnings = kits.filter(
+    (kit) => !kit.weapon || kit.missing || kit.conflict || kit.packed.length,
+  );
   const damaged = kits.flatMap(({ armor }) =>
     armor.filter((item) => item.currentCondition < item.maximumCondition),
   );
   const openEquipment = (characterId?: string) => {
     const next =
       kits.find((kit) => !kit.weapon) ??
-      kits.find((kit) => kit.missing) ??
+      kits.find((kit) => kit.missing || kit.conflict) ??
       kits.find((kit) => kit.packed.length) ??
       kits[0];
     const id = characterId ?? next?.member.characterId;
@@ -853,6 +865,41 @@ export function GameShell(props: {
                     {movement.message}
                   </p>
                 )}
+                {paintedPlayable && props.company.runStatus === 'ACTIVE' && (
+                  <FirstSteps
+                    key={JSON.stringify([
+                      props.freeMovementScope.accountId,
+                      props.company.companyId,
+                    ])}
+                    accountId={props.freeMovementScope.accountId}
+                    companyId={props.company.companyId}
+                    siteId={currentSite?.siteId}
+                    travelling={travelling}
+                    job={firstJob}
+                    onJournal={openJournal}
+                    onVisitIssuer={visitIssuer}
+                    retryEquipment={
+                      currentSite && props.companyReadFailed ? props.onRefreshCompany : undefined
+                    }
+                    equipment={
+                      currentSite &&
+                      !props.equipBusy &&
+                      !props.companyReadBusy &&
+                      firstKit &&
+                      firstItem
+                        ? {
+                            name: rosterName(firstKit.member),
+                            item: itemLabel(firstItem.definitionId),
+                            open: () => {
+                              const characterId = firstKit.member.characterId;
+                              openEquipment(characterId);
+                              setLesson({ characterId, itemId: firstItem.itemId });
+                            },
+                          }
+                        : undefined
+                    }
+                  />
+                )}
                 {showMillBearing && (
                   <aside className="travel-bearing" aria-label="Дорога к Старой мельнице">
                     {lookup('contract.ci.m1.mill-worker.01.directions')}
@@ -1174,7 +1221,7 @@ export function GameShell(props: {
                     kitWarnings.length > 0 ? (
                     <div className="hunt-equipment">
                       <h3 className="panel-subtitle">Проверить снаряжение</h3>
-                      {kitWarnings.map(({ member, weapon, shield, missing, packed }) => (
+                      {kitWarnings.map(({ member, weapon, shield, missing, conflict, packed }) => (
                         <button
                           className="departure-fighter"
                           type="button"
@@ -1196,6 +1243,12 @@ export function GameShell(props: {
                                 {shield
                                   ? ' · с одним щитом в бой не пустят'
                                   : ' · будет драться кулаками'}
+                              </span>
+                            )}
+                            {conflict && (
+                              <span className="person-warning">
+                                {' '}
+                                · с этим оружием и щитом в бой не пустят
                               </span>
                             )}
                             {missing && (
@@ -1220,6 +1273,7 @@ export function GameShell(props: {
                   .map((member) => member.name),
                 visit: contractVisit,
                 onPlaceFacts: setPlaceFacts,
+                onFirstJob: setFirstJob,
                 onTerrainTargets: setTerrainQuestTargets,
                 canVisit,
                 onVisitIssuer: visitIssuer,
@@ -1282,6 +1336,20 @@ export function GameShell(props: {
             )}
             <CompanyPanel
               accountId={props.freeMovementScope.accountId}
+              {...(lesson &&
+                !archived &&
+                currentSite &&
+                !props.companyReadFailed && {
+                  lesson: {
+                    ...lesson,
+                    onBack: () => {
+                      setTab('travel');
+                      requestAnimationFrame(() =>
+                        focusPanelTarget(document.getElementById('first-steps-toggle')),
+                      );
+                    },
+                  },
+                })}
               onRefreshItems={props.onRefreshCompany}
               refreshBusy={props.companyReadBusy}
               {...(props.companyReadMessage === undefined
@@ -1522,6 +1590,7 @@ function departureKit(
   const armor = gear.filter((item) => item.slot === 'HEAD' || item.slot === 'BODY');
   const weapon = gear.find((item) => item.slot === 'MAIN_HAND');
   const shield = gear.find((item) => item.slot === 'OFF_HAND');
+  const conflict = shieldConflicts(weapon, shield);
   const missing =
     weapon?.requiresOffHand && shield?.definitionId !== weapon.requiresOffHand
       ? itemLabel(weapon.requiresOffHand).toLowerCase()
@@ -1530,18 +1599,24 @@ function departureKit(
     (item) => item.carrierCharacterId === member.characterId && item.equippedBy === null,
   );
   const packed = new Set<string>();
-  if (!weapon) {
+  let lessonItem = missing
+    ? carried.find(
+        (item) => item.slot === 'OFF_HAND' && item.definitionId === weapon?.requiresOffHand,
+      )
+    : undefined;
+  if (!weapon || conflict) {
     for (const item of carried) {
       if (item.slot !== 'MAIN_HAND') continue;
       packed.add(itemLabel(item.definitionId));
-      if (
+      const paired =
         !shield &&
         item.requiresOffHand &&
         carried.some(
           (other) => other.slot === 'OFF_HAND' && other.definitionId === item.requiresOffHand,
-        )
-      )
-        packed.add(itemLabel(item.requiresOffHand));
+        );
+      if (paired && item.requiresOffHand) packed.add(itemLabel(item.requiresOffHand));
+      if (item.hands === 2 || paired || shield?.definitionId === item.requiresOffHand)
+        lessonItem ??= item;
     }
   }
   for (const item of carried) {
@@ -1549,10 +1624,12 @@ function departureKit(
       (item.slot === 'HEAD' || item.slot === 'BODY') &&
       item.currentCondition > 0 &&
       !armor.some((worn) => worn.slot === item.slot)
-    )
+    ) {
       packed.add(itemLabel(item.definitionId));
+      lessonItem ??= item;
+    }
   }
-  return { member, armor, weapon, shield, missing, packed: [...packed] };
+  return { member, armor, weapon, shield, missing, conflict, packed: [...packed], lessonItem };
 }
 
 function DepartureReview({
@@ -1583,7 +1660,7 @@ function DepartureReview({
   return (
     <section className="departure-review" aria-label="Перед выходом">
       <h3 className="panel-subtitle">Перед выходом</h3>
-      {kits.map(({ member, armor, weapon, shield, missing, packed }) => {
+      {kits.map(({ member, armor, weapon, shield, missing, conflict, packed }) => {
         const { characterId } = member;
         const name = rosterName(member);
         const person = holdings.people.find((entry) => entry.characterId === characterId)!;
@@ -1607,6 +1684,9 @@ function DepartureReview({
                 <span className="person-warning">без оружия</span>
               )}
               {shield && <> · {itemLabel(shield.definitionId)}</>}
+              {conflict && (
+                <span className="person-warning"> · с этим оружием и щитом в бой не пустят</span>
+              )}
               {missing && <span className="person-warning"> · возьмите {missing}</span>}
               {armor.map((item) => (
                 <span

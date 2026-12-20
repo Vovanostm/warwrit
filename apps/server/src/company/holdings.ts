@@ -68,6 +68,7 @@ export function projectCompanyHoldings(
         equippedBy: item.equipped?.characterId ?? null,
         slot: definition?.slot ?? null,
         ...(definition?.requiresOffHand ? { requiresOffHand: definition.requiresOffHand } : {}),
+        ...(definition?.hands !== undefined ? { hands: definition.hands } : {}),
       };
     });
 

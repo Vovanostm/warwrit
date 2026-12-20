@@ -269,6 +269,8 @@ export interface CompanyHoldingsDto {
     readonly equippedBy: string | null;
     /** Definition of a companion item required in the other hand. */
     readonly requiresOffHand?: string;
+    /** Number of hands required by the item definition, when specified. */
+    readonly hands?: 1 | 2;
     /** Body slot the item can occupy, or null for supplies. */
     readonly slot: 'HEAD' | 'BODY' | 'MAIN_HAND' | 'OFF_HAND' | 'BELT' | null;
   }[];

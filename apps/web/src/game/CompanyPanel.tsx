@@ -57,9 +57,14 @@ export function wagonRepairStock(holdings: CompanyHoldingsDto) {
   return count ? `Ремонтных наборов в обозе: ${count}.` : 'В обозе нет ремонтных наборов.';
 }
 
+export function shieldConflicts(weapon: HeldItem | undefined, shield: HeldItem | undefined) {
+  return Boolean(shield && weapon?.hands === 1 && !weapon.requiresOffHand);
+}
+
 export const rosterCardId = (characterId: string) => `roster-card-${characterId}`;
 
 export function CompanyPanel(props: {
+  readonly lesson?: { characterId: string; itemId: string; onBack: () => void };
   readonly accountId: string;
   readonly onRefreshItems: () => void;
   readonly refreshBusy?: boolean;
@@ -223,6 +228,10 @@ export function CompanyPanel(props: {
             holdings?.items.filter((item) => item.carrierCharacterId === character.characterId) ??
             [];
           const equipped = carried.filter((item) => item.equippedBy === character.characterId);
+          const lessonItem =
+            props.lesson?.characterId === character.characterId
+              ? carried.find((item) => item.itemId === props.lesson?.itemId)
+              : undefined;
           const mainHand = equipped.find((item) => item.slot === 'MAIN_HAND');
           const offHand = equipped.find((item) => item.slot === 'OFF_HAND');
           const role = weaponRole(equipped.map((item) => item.definitionId));
@@ -263,6 +272,18 @@ export function CompanyPanel(props: {
                 <span className="person-status">{rosterStatusLabel(character, status)}</span>
               </div>
               {actionMember === character.characterId && notice}
+              {lessonItem && status === 'AVAILABLE' && props.lesson && (
+                <div className="kit-lesson">
+                  <p role="status">
+                    {lessonItem.equippedBy === character.characterId
+                      ? 'Готово. Проверьте остальные вещи и снаряжение спутников.'
+                      : `«${itemLabel(lessonItem.definitionId)}» пока в сумке. Нажмите «${lessonItem.slot === 'HEAD' || lessonItem.slot === 'BODY' ? 'надеть' : 'взять'}» рядом с названием.`}
+                  </p>
+                  <button type="button" className="quiet-action" onClick={props.lesson.onBack}>
+                    Вернуться к подсказкам
+                  </button>
+                </div>
+              )}
               {!archived && status === 'AVAILABLE' && (
                 <>
                   {role && <p className="person-role">{role}</p>}
@@ -370,6 +391,15 @@ export function CompanyPanel(props: {
                           </div>
                         )}
                         {!archived &&
+                          status === 'AVAILABLE' &&
+                          item.slot === 'OFF_HAND' &&
+                          !item.equippedBy &&
+                          mainHand?.hands === 2 && (
+                            <small className="person-warning gear-requirement">
+                              Если взять щит, двуручное оружие вернётся в сумку.
+                            </small>
+                          )}
+                        {!archived &&
                           status !== 'DEAD' &&
                           item.requiresOffHand &&
                           offHand?.definitionId !== item.requiresOffHand && (
@@ -400,10 +430,18 @@ export function CompanyPanel(props: {
                     (item.slot === 'HEAD' || item.slot === 'BODY') &&
                     item.currentCondition < item.maximumCondition,
                 ) && <p className="repair-stock">{repairStock}</p>}
+              {!archived && status === 'AVAILABLE' && shieldConflicts(mainHand, offHand) && (
+                <p className="person-warning">
+                  С этим оружием и щитом в бой не пустят. Смените оружие или уберите щит в обоз
+                  через «Передать вещи».
+                </p>
+              )}
               {!archived && body && status === 'AVAILABLE' && !mainHand && (
                 <p className="person-warning">
                   {offHand
-                    ? 'Возьмите меч вместе со щитом.'
+                    ? carried.some((item) => item.slot === 'MAIN_HAND' && item.hands === 2)
+                      ? 'Возьмёте двуручное оружие — щит вернётся в сумку.'
+                      : 'С одним щитом в бой не пустят. Возьмите меч или передайте щит.'
                     : 'Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.'}
                 </p>
               )}

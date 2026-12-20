@@ -236,8 +236,8 @@ const props = {
 
 let cleanup: (() => void) | undefined;
 afterEach(() => {
-  cleanup?.();
-  cleanup = undefined;
+  unmount();
+  localStorage.clear();
   movement.mode = 'STATIONARY_SITE';
   movement.revision = '0';
   movement.goal = null;
@@ -287,6 +287,11 @@ async function mount(overrides: Partial<ComponentProps<typeof GameShell>> = {}) 
       await act(async () => button!.click());
     },
   };
+}
+
+function unmount() {
+  cleanup?.();
+  cleanup = undefined;
 }
 
 function lead(instanceId: string): OrdinaryContractDto {
@@ -661,6 +666,172 @@ it('shows the server repair quote on armor and reflects refreshed protection', a
   expect(roster?.textContent).not.toContain('не защищает');
   expect(roster?.textContent).toContain('В обозе нет ремонтных наборов.');
   expect(roster?.textContent).not.toContain('Починить · 1 набор');
+});
+
+it('saves the guide preference per account and company across hide and reload', async () => {
+  paintedMap.enabled = true;
+  const firstScope = { accountId: 'guide-account', companyId: 'guide-company' };
+  const sharedProps = {
+    freeMovementScope: firstScope,
+    company: { ...props.company, companyId: firstScope.companyId },
+  };
+  let ui = await mount(sharedProps);
+  expect(ui.element.querySelector('[aria-label="Первые шаги"]')).toBeNull();
+  await ui.click('Первые шаги');
+  expect(ui.element.querySelector('[aria-label="Первые шаги"]')).not.toBeNull();
+  await ui.click('Скрыть');
+  expect(ui.element.querySelector('[aria-label="Первые шаги"]')).toBeNull();
+  expect(ui.element.textContent).toContain('Продолжить подсказки');
+
+  unmount();
+  ui = await mount(sharedProps);
+  expect(ui.element.querySelector('[aria-label="Первые шаги"]')).toBeNull();
+  expect(ui.element.textContent).toContain('Продолжить подсказки');
+  await ui.click('Продолжить подсказки');
+  expect(ui.element.querySelector('[aria-label="Первые шаги"]')).not.toBeNull();
+
+  for (const freeMovementScope of [
+    { accountId: firstScope.accountId, companyId: 'another-company' },
+    { accountId: 'another-account', companyId: firstScope.companyId },
+  ]) {
+    unmount();
+    ui = await mount({
+      freeMovementScope,
+      company: { ...props.company, companyId: freeMovementScope.companyId },
+    });
+    expect(ui.element.querySelector('#first-steps-toggle')?.textContent).toBe('Первые шаги');
+    await ui.click('Первые шаги');
+    expect(ui.element.querySelector('[aria-label="Первые шаги"]')).not.toBeNull();
+  }
+});
+
+it('guides only known steps, keeps alternatives open and distinguishes payment from completion', async () => {
+  paintedMap.enabled = true;
+  const placeSlot = vi.fn((_context: Parameters<typeof props.placeSlot>[0]) => null);
+  const ui = await mount({ placeSlot });
+  const update = placeSlot.mock.calls.at(-1)![0].onFirstJob!;
+  await ui.click('Первые шаги');
+  const guide = () => ui.element.querySelector('[aria-label="Первые шаги"]')?.textContent;
+  const offer = lead('ci.m1.dragged-sack.01');
+  const trail = {
+    stepId: 'trace-flour',
+    action: 'INSPECT',
+    location: { siteId: 'kamenny-brod', areaId: 'ford' },
+    doneByYou: false,
+    blocker: 'WRONG_PLACE',
+    completes: false,
+  } as const;
+  const boys = {
+    ...trail,
+    stepId: 'find-boys',
+    action: 'SEARCH',
+    blocker: 'MISSING_EVIDENCE',
+  } as const;
+  const active = { ...offer, state: 'ACTIVE', yourRole: 'OWNER', steps: [trail, boys] } as const;
+  await act(async () => update({ active, offer }));
+  expect(guide()).toContain('Каменный Брод · Проследить полосу муки');
+  expect(guide()).not.toContain('К заказчику');
+  expect(guide()).not.toContain('Осмотреть ивы');
+  await act(async () =>
+    update({ active: { ...active, steps: [trail, { ...boys, blocker: null }] } }),
+  );
+  expect(guide()).toContain('сравните варианты');
+  expect(guide()).not.toContain('Проследить полосу');
+  const completed = { ...active, state: 'COMPLETED' } as const;
+  await act(async () => update({ completed }));
+  expect(guide()).toContain('другим отрядом');
+  expect(guide()).not.toContain('получил');
+  await act(async () => update({ completed: { ...completed, terminalPayout: 'NO_PAYOUT' } }));
+  expect(guide()).toContain('без оплаты');
+  await act(async () => update({ completed: { ...completed, completedByYou: true } }));
+  expect(guide()).toContain('отряд получил 40 кр.');
+  await act(async () => update('retry'));
+  expect(guide()).toContain('Открыть журнал');
+  expect(guide()).not.toContain('отряд получил');
+});
+
+it('points to the first field fighter with a carried kit and returns to Path without commands', async () => {
+  paintedMap.enabled = true;
+  const fighters = [
+    {
+      characterId: 'lada',
+      name: 'Лада',
+      nicknameTextKey: null,
+      knownStatus: 'AVAILABLE' as const,
+      perkIds: [],
+      inFieldParty: true,
+    },
+    {
+      characterId: 'ivan',
+      name: 'Иван',
+      nicknameTextKey: null,
+      knownStatus: 'AVAILABLE' as const,
+      perkIds: [],
+      inFieldParty: true,
+    },
+  ];
+  const holdings = {
+    cashQ: '0',
+    wallets: [],
+    people: fighters.map(({ characterId }) => ({
+      characterId,
+      fallen: false,
+      currentHealth: 100,
+      maximumHealth: 100,
+      currentStamina: 100,
+      maximumStamina: 100,
+      conditions: [],
+    })),
+    items: [
+      {
+        itemId: 'ivan-spear',
+        definitionId: 'spear',
+        quantity: 1,
+        currentCondition: 100,
+        maximumCondition: 100,
+        carrierCharacterId: 'ivan',
+        equippedBy: null,
+        slot: 'MAIN_HAND' as const,
+      },
+    ],
+    fieldCamp: false,
+    wagesOwedQ: '0',
+    wagesDueQ: '0',
+  };
+  const command = vi.fn();
+  const frames: FrameRequestCallback[] = [];
+  const frame = vi
+    .spyOn(window, 'requestAnimationFrame')
+    .mockImplementation((callback) => frames.push(callback));
+  const ui = await mount({
+    company: { ...props.company, characters: fighters },
+    holdings,
+    onEquip: command,
+    onJoinFieldParty: command,
+    onTravel: command,
+  });
+  await ui.click('Первые шаги');
+  expect(ui.element.querySelector('[aria-label="Первые шаги"]')).not.toBeNull();
+  expect(ui.element.textContent).toContain('К снаряжению · Иван');
+  await ui.click('К снаряжению · Иван');
+  const ivan = document.getElementById('roster-card-ivan');
+  expect(ivan).not.toBeNull();
+  ivan!.scrollIntoView = vi.fn();
+  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Отряд');
+  expect(document.activeElement).toBe(ivan);
+  expect(ivan?.querySelector('.person-name')?.textContent).toContain('Иван');
+  expect(ivan?.textContent).toContain('Вернуться к подсказкам');
+  await ui.click('Вернуться к подсказкам');
+  const toggle = ui.element.querySelector<HTMLElement>('#first-steps-toggle')!;
+  toggle.scrollIntoView = vi.fn();
+  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  expect(document.activeElement).toBe(toggle);
+  expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Путь');
+  expect(ui.element.querySelector('[aria-label="Первые шаги"]')).not.toBeNull();
+  expect(command).not.toHaveBeenCalled();
+  expect(movement.send).not.toHaveBeenCalled();
+  frame.mockRestore();
 });
 
 it('shows only known live hostile art while the fresh observation matches the visited site', async () => {
@@ -1965,6 +2136,49 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
   });
   expect(localCard.textContent).toContain('с одним щитом в бой не пустят');
   expect(localCard.textContent).toContain('будет драться кулаками');
+  const incompatible = [
+    { ...item('blade', 'raider-weapon', 'Старший', 'Старший', 'MAIN_HAND'), hands: 1 as const },
+    item('shield', 'shield', 'Старший', 'Старший', 'OFF_HAND'),
+    { ...item('spear', 'spear', 'Старший', null, 'MAIN_HAND'), hands: 2 as const },
+  ];
+  await ui.rerender({ holdings: { ...holdings, items: incompatible } });
+  expect(localCard.textContent).toContain('с этим оружием и щитом в бой не пустят');
+  expect(ui.element.querySelector('.departure-review')?.textContent).toContain(
+    'с этим оружием и щитом в бой не пустят',
+  );
+  expect(ui.element.querySelector('.person')?.textContent).toContain('уберите щит в обоз');
+  await ui.click('Путь');
+  await ui.click('Первые шаги');
+  const tip = () => ui.element.querySelector('.first-steps')?.textContent;
+  expect(tip()).toContain('В сумке — копьё');
+  await ui.rerender({ holdings: { ...holdings, items: incompatible.slice(1) } });
+  expect(tip()).toContain('В сумке — копьё');
+  expect(ui.element.querySelector('.person')?.textContent).toContain('щит вернётся в сумку');
+  await ui.rerender({
+    holdings: {
+      ...holdings,
+      items: [
+        item('shield', 'shield', 'Старший', null, 'OFF_HAND'),
+        { ...item('spear', 'spear', 'Старший', 'Старший', 'MAIN_HAND'), hands: 2 },
+      ],
+    },
+  });
+  expect(ui.element.querySelector('.person')?.textContent).toContain(
+    'двуручное оружие вернётся в сумку',
+  );
+  expect(localCard.textContent).not.toContain('с этим оружием и щитом в бой не пустят');
+  await ui.rerender({
+    holdings: {
+      ...holdings,
+      items: [
+        item('blade', 'sword', 'Старший', 'Старший', 'MAIN_HAND', 100, 100, 'shield'),
+        item('wrong', 'other-shield', 'Старший', 'Старший', 'OFF_HAND'),
+        item('carried', 'shield', 'Старший', null, 'OFF_HAND'),
+      ],
+    },
+  });
+  expect(tip()).toContain('В сумке — щит');
+  await ui.click('Скрыть');
   await ui.rerender({ holdings });
   await ui.click('Путь');
   await ui.click('Снарядить отряд');

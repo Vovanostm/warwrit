@@ -2057,3 +2057,46 @@
   border-color: var(--gold);
   background: #c1a6760e;
 }
+
+.first-steps,
+.kit-lesson {
+  margin-block: 0.4rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.first-steps:has(section),
+.kit-lesson {
+  padding: 0.6rem 0.75rem;
+  background: #292319;
+  border-inline-start: 2px solid var(--bronze);
+}
+
+.first-steps .panel-subtitle {
+  margin: 0;
+  line-height: 2rem;
+}
+
+.first-steps p,
+.kit-lesson p {
+  margin: 0.3rem 0;
+  line-height: 1.35;
+}
+
+.first-steps .quiet-action,
+.kit-lesson .quiet-action {
+  margin: 0;
+  padding: 0.3rem 0;
+  min-height: 2rem;
+  color: var(--gold);
+}
+
+.first-steps > [aria-expanded='true'] {
+  float: right;
+}
+
+.first-steps .gear-action {
+  padding: 0.4rem 0.65rem;
+  min-height: 2rem;
+  font-size: 0.9rem;
+}

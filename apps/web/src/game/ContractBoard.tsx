@@ -18,6 +18,7 @@ import {
   hasCompanyRecord,
   knowsMillDirections,
   type ContractVisitProps,
+  type FirstJobReading,
 } from './contract-visits.js';
 import { useOrdinaryContractBoard } from './use-ordinary-contract-board.js';
 
@@ -33,6 +34,56 @@ const conditionText = (instanceId: string, stepId: string) =>
   lookup(`contract.${instanceId}.condition.${stepId}`);
 const personName = (personId: string) =>
   lookup(personId) ?? lookup(`person.${personId}`) ?? 'Спутник';
+
+export function selectFirstJobReading(input: {
+  readonly contracts: readonly OrdinaryContractDto[] | undefined;
+  readonly pending: OrdinaryContractCommandDto | undefined;
+  readonly readFailed: boolean;
+  readonly canVisit: boolean;
+  readonly siteId: string | null;
+  readonly companyRunEnded: boolean;
+}): FirstJobReading {
+  if (input.pending) return 'pending';
+  if (input.readFailed) return 'retry';
+  if (!input.contracts) return 'loading';
+
+  const active = input.companyRunEnded
+    ? undefined
+    : (input.contracts.find(
+        (contract) => contract.yourRole !== 'NONE' && contract.state === 'ACTIVE',
+      ) ??
+      input.contracts.find(
+        (contract) =>
+          contract.state !== 'COMPLETED' &&
+          (contract.yourCustody.length > 0 || contract.yourCargo.length > 0),
+      ));
+  const offers = input.contracts.filter(
+    (contract) =>
+      !input.companyRunEnded &&
+      input.canVisit &&
+      input.siteId !== null &&
+      contract.issuerLocation.siteId === input.siteId &&
+      contract.yourRole === 'NONE' &&
+      contract.state === 'OFFERED' &&
+      contract.canAccept &&
+      issuerBuilding(contract.instanceId) !== undefined,
+  );
+  const isCourier = (contract: OrdinaryContractDto) =>
+    contract.steps.some((step) => step.stepId === 'collect-parcel') &&
+    contract.steps.some((step) => step.stepId === 'deliver-parcel');
+  const offer =
+    offers.find(isCourier) ??
+    offers.find((contract) => contract.template === 'INVESTIGATE') ??
+    offers[0];
+  const completed = input.contracts.find(
+    (contract) => contract.state === 'COMPLETED' && hasCompanyRecord(contract),
+  );
+  return {
+    ...(active ? { active } : {}),
+    ...(offer ? { offer } : {}),
+    ...(completed ? { completed } : {}),
+  };
+}
 
 function stepBlockerText(
   contract: OrdinaryContractDto,
@@ -125,8 +176,28 @@ export function ContractBoard(
     stepId,
   });
 
-  if (!board && !readFailed && !message) return null;
   const contracts = board?.contracts ?? [];
+  useEffect(() => {
+    props.onFirstJob?.(
+      selectFirstJobReading({
+        contracts: board?.contracts,
+        pending,
+        readFailed,
+        canVisit: props.canVisit,
+        siteId: props.siteId,
+        companyRunEnded: Boolean(props.companyRunEnded),
+      }),
+    );
+  }, [
+    board,
+    pending,
+    readFailed,
+    props.canVisit,
+    props.companyRunEnded,
+    props.onFirstJob,
+    props.siteId,
+  ]);
+  if (!board && !readFailed && !message) return null;
   const herbalistExiled = contracts.some(
     ({ publicConsequences: result }) =>
       result?.kind === 'FOUL_WELL' && result.herbalist === 'EXILED',

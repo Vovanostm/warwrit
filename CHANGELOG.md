@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added optional
+  [first orders](docs/work-packages/BETA-READINESS.md#from-the-bag-to-the-ford)
+  from the roster to a paid job in web and the guide. Server and protocol
+  expose weapon hand count to warn about incompatible shields. Two Chrome
+  companies, lost reply, restart, 395 tests, builds, types and lint passed.
+  No live fight or uncoached pilot in this run.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a
   [pre-battle equipment check](docs/work-packages/M1-CAMPAIGN-BATTLE.md#check-the-company-before-confirming-readiness)
   to web hunt cards and the guide. Return from the roster after equipping.
