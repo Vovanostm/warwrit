@@ -572,6 +572,94 @@ Paid handover, a second-company read of the private clue and a full new
 browser journey after the editor-base update were NOT_RUN on this branch.
 Full M1 player acceptance remains open.
 
+### The well and the roadside
+
+On 20 December, after the herb theft, the journal named Сидор before
+discovery, listed both deliveries twice and sent a company already in
+Березняк back to the village. On the painted map its label covered the
+village name. The player should be able to follow a lead, understand
+the cost of each route and recognise what changed after reporting.
+
+1. Accept the rescue and investigate the well. Only show earned findings
+   and current leads. Do not name the man before meeting him. After the
+   graves, point to Фрол, then offer both replies at the chapel. Reopen
+   each outcome from copies of one save. Check the reporter's care price
+   against another company's and the shop before and after seven days.
+   The chapel currently claims services are unavailable during the report.
+   At Каменный Брод show the company's local quote even without a patient.
+   Open the existing wound panel without spending money. Refresh the quote
+   on the unpaid report. Only a valid local wound, provider and payment
+   can authorize treatment. A distant chapel cannot replace a missing kit.
+   The observer reached town while its purse still recorded Северный Двор.
+   For both quote and purchase reuse the supply shop's consumed opening
+   evidence for that account, company, party and local wallet. A quote
+   must not move any balance. Persist location with accepted care only.
+   Keep the market open across exile. When the board reports herbs removed,
+   disable the selected medical kit even if the last shop quote still has
+   stock. Keep rations selectable and the exact retry of a pending purchase.
+2. From the journal, order normal travel to the marked point on the matching
+   map. Never substitute its parent village. Show arrival, a stopped route
+   or a refused move through existing travel controls. Keep the point and
+   village legible. At the point choose a 300-tick rest or a return trip
+   for a stretcher. Check the early rest refusal and the return to the marker.
+3. While Агафья is present, deliver to her for 25 crowns from Сидор.
+   After exile, an accepted rescue can collect the stretcher in the village
+   and finish outside for zero. Withdrawal must leave the carrier's unpaid
+   return visible even after exile. No new offer. Verify custody, retry,
+   payment and restart. Preserve the actual ending if the village later changes.
+   In a fourth run a captain withdrew during rest. After the handover
+   the card vanished because the carrier no longer held the contract.
+   Keep that company's completed delivery in its journal and village
+   memory using its own confirmed final step. Hide it from bystanders.
+   At the open herbalist's door point to the bazaar for medical kits.
+4. The late visitor saw an empty panel at both issuers. If all their jobs
+   are closed and the board is current, say so and show one local offer
+   the server says this company can take elsewhere. Use the existing
+   conversation link. Do not accept on the player's behalf, infer stock,
+   reveal a private resolution or recommend a job after a failed read.
+
+The server's ordinary board projects the existing gates, company facts,
+custody and venues. The web journal, place facts and painted map consume
+that projection. No new commands, economy, stored rules or migration.
+Movement and quest checks remain authoritative. A failed board read or
+interrupted submission uses existing refresh and receipt recovery.
+
+#### Four roadside returns on 20 December
+
+Chrome 159 on successive local changes over `da8081eb`, 1280 × 720
+and 1440 × 900. Isolated PostgreSQL copies of one [chapel decision](../engineering/evidence/well-20261220/well-choice.jpg).
+Чёрные дрозды had 1,065 crowns, knew what Фрол saw and had taken the
+rescue. The journal led to the [roadside](../engineering/evidence/well-20261220/well-now.jpg).
+At the bend the [choice](../engineering/evidence/well-20261220/well-ways.jpg)
+quoted 1 h 48 min for the stop or a round trip for a stretcher. QA time
+advanced travel, rest and the seven-day wait. The board now refreshes
+on terrain arrival even when both locations have no settlement ID.
+The map uses the same label placement for the marker and village.
+
+| Report and route | What the captain saw | Saved result |
+| --- | --- | --- |
+| Graves, stretcher | The [price changed in the open chapel](../engineering/evidence/well-20261220/well-ten.jpg) from 5 to 10. The wound panel opened without charging. Сидор [paid at the herbalist's](../engineering/evidence/well-20261220/well-paid-reload.jpg). | 1,090 crowns after restart. Сидор kept 0, the chapel contract kept 240. |
+| Graves, walk then withdraw during rest | Continued after rest and handed him to Агафья. Reopened the [unpaid record](../engineering/evidence/well-20261220/well-withdrawn-end.jpg) after correcting the journal filter. | 1,065 crowns. Сидор kept 25. |
+| Accusation, walk after exile | Received 120 and spent 5 on one medical kit. Restarted during [rest](../engineering/evidence/well-20261220/well-rest.jpg). Continued and delivered outside. | 1,180 crowns. Сидор kept 25, the chapel contract kept 120. |
+| Accusation, stretcher after exile | Left the market open. At seven days the medical option changed from 12 to zero and the purchase button disabled. Rations remained selectable. Fetched the stretcher in the square. [Delivery](../engineering/evidence/well-20261220/well-reopened.jpg) and [stock](../engineering/evidence/well-20261220/well-exiled-market.jpg) survived restart. | 1,185 crowns. Сидор kept 25. All four runs ended with zero passengers. |
+
+Before the fix, the market still offered 11 kits after exile on the
+walking run. The server refused the purchase without a debit. The late
+visitor initially lost the chapel quote after travel and saw another
+company's closed job. After the fixes it saw [5 crowns](../engineering/evidence/well-20261220/well-five.jpg),
+the open herbalist and [a different lead](../engineering/evidence/well-20261220/well-late-lead.jpg).
+It could open [Тихон's terms](../engineering/evidence/well-20261220/well-late-offer.jpg)
+without accepting or seeing the other company's handover.
+
+193 focused tests and 38 PostgreSQL tests passed. SQL covered early
+continuation, withdrawal before exile, exact retries, payment rollback,
+carried purse evidence and a 10-crown debit. Both Chrome captains were
+healthy at the chapel. Actual wound treatment on these saves was NOT_RUN.
+Scoped lint, formatting, types and builds passed. The large web bundle
+warning remains. Unaided understanding and the real wait's effect on
+player choice are NOT_MEASURED. Next, follow the late visitor's lead
+through «Чужая расписка» and compare who learns of the forgery.
+
 ### Roadside and outdoor quest actions
 
 Take «Человек на обочине» from Агафья, reach Сидор at the marked roadside

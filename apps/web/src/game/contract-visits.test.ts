@@ -202,11 +202,23 @@ describe('contract terrain targets', () => {
     expect(contractTerrainTargetMarkers(board())).toEqual([
       {
         label: 'Человек на обочине',
+        instanceId: 'ci.m1.man-by-road.01',
+        atTarget: true,
         mapEdition: 'porechye-atlas-lab-v1',
         xFp: -2548,
         zFp: 1127,
       },
     ]);
+  });
+
+  it('distinguishes travel from a rest at the marker and drops future and spent leads', () => {
+    const step = board().contracts[0]!.steps[0]!;
+    const markers = (blocker: typeof step.blocker) =>
+      contractTerrainTargetMarkers(board({ steps: [{ ...step, blocker }] }));
+    expect(markers('WRONG_PLACE')[0]?.atTarget).toBe(false);
+    expect(markers('CONDITION_NOT_MET')[0]?.atTarget).toBe(true);
+    expect(markers('MISSING_EVIDENCE')).toEqual([]);
+    expect(markers('ALREADY_DONE')).toEqual([]);
   });
 
   it('hides private, completed, done, and mutually excluded targets', () => {

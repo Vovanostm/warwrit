@@ -72,6 +72,95 @@ function render(
 }
 
 describe('contract conversation and journal boundaries', () => {
+  it('routes to the roadside without naming the stranger or sending the party back to the village', () => {
+    const find = {
+      ...herbs.steps[0]!,
+      stepId: 'find-sidor',
+      action: 'SEARCH',
+      terrainTarget: { mapEdition: 'painted', xFp: -2548, zFp: 1127, radiusFp: 128 },
+      blocker: 'WRONG_PLACE',
+    } as const;
+    const rescue: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.man-by-road.01',
+      template: 'RESCUE',
+      steps: [find, { ...find, stepId: 'walk-with-stops', blocker: 'MISSING_EVIDENCE' }],
+    };
+    const travel = {
+      mapEdition: 'painted',
+      sites: new Set(['bereznyak']),
+      start: () => undefined,
+      startTerrain: () => undefined,
+    };
+    const at = (site: string | null, options: ContractVisitProps['objectiveTravel']) =>
+      render(rescue, null, site, undefined, undefined, options);
+    for (const site of ['bereznyak', 'kamenny-brod', null]) {
+      const journal = at(site, travel);
+      expect(journal).toContain('К отметке на дороге');
+      expect(journal).not.toMatch(/Сидор|Выступить · Березняк|нужно быть в Березняке/);
+    }
+    expect(at(null, { ...travel, mapEdition: 'other' })).not.toMatch(
+      /К отметке на дороге|Выступить/,
+    );
+    const moving = at(null, {
+      ...travel,
+      terrainDestination: { instanceId: rescue.instanceId, progress: 'В пути ещё 2 мин' },
+    });
+    expect(moving).toContain('В пути ещё 2 мин');
+    expect(moving).not.toContain('К отметке на дороге');
+  });
+
+  it('quotes the accepted rest and keeps a blocked continuation read-only even at the estimated end', () => {
+    const rest = {
+      ...herbs.steps[0]!,
+      stepId: 'continue-after-rest',
+      action: 'REST',
+      restDurationTicks: '300',
+    } as const;
+    const view = (steps: OrdinaryContractDto['steps'], tick = 100) =>
+      renderToStaticMarkup(
+        <ContractConversation
+          contract={{ ...herbs, instanceId: 'ci.m1.man-by-road.01', template: 'RESCUE', steps }}
+          currentSiteId={null}
+          visit={null}
+          canVisit={false}
+          busy={false}
+          campaignClock={{ tick, msPerTick: 21600 }}
+          onCommand={() => undefined}
+          onVisitIssuer={() => undefined}
+          onJournal={() => undefined}
+        />,
+      );
+    expect(
+      view([
+        { ...rest, stepId: 'walk-with-stops' },
+        { ...rest, blocker: 'MISSING_EVIDENCE' },
+      ]),
+    ).toContain('1 ч 48 мин');
+    const waiting = [{ ...rest, restUntilTick: '200', blocker: 'CONDITION_NOT_MET' as const }];
+    expect(view(waiting)).toContain('36 мин 00 с');
+    expect(view(waiting, 201)).toContain('Проверяем');
+    expect(view(waiting, 201)).not.toContain('>Продолжить путь после отдыха</button>');
+    expect(view([rest])).toContain('>Продолжить путь после отдыха</button>');
+  });
+
+  it('remembers the paid and unpaid rescues separately and never attributes payment to the herbalist', () => {
+    const completed = {
+      ...herbs,
+      instanceId: 'ci.m1.man-by-road.01',
+      state: 'COMPLETED',
+      template: 'RESCUE',
+      canWithdraw: false,
+      steps: [],
+    } as const;
+    const unpaid = { ...completed, terminalPayout: 'NO_PAYOUT' } as const;
+    const paid = { ...completed, completedByYou: true, terminalPayout: 'PAID' } as const;
+    expect(render(paid, null)).toContain('Сидор отсчитывает вам деньги из короба');
+    expect(render(unpaid, null)).not.toContain('последнюю связку');
+    expect(contractPlaceFacts([unpaid])[0]?.text).toContain('довели до Березняка');
+    expect(contractPlaceFacts([paid])[0]?.text).toContain('у печи');
+  });
+
   it('offers outdoor quest choices in the journal only when the server allows the step', () => {
     const road = {
       stepId: 'walk-with-stops',
@@ -293,7 +382,9 @@ describe('contract conversation and journal boundaries', () => {
 
   it('does not invite an early hand-in, then routes an evidenced report to its issuer', () => {
     const journal = render(herbs, null);
-    expect(journal).toContain('сначала предыдущие шаги');
+    expect(journal).toContain('Осмотреть луг (только днём)');
+    expect(journal).not.toContain('Рассказать Агафье');
+    expect(journal).not.toContain('сначала предыдущие шаги');
     expect(journal).not.toContain('Встретиться');
     const ready: OrdinaryContractDto = { ...herbs, steps: [{ ...herbs.steps[1]!, blocker: null }] };
     expect(render(ready, null)).toContain('Встретиться');
@@ -624,6 +715,19 @@ describe('contract conversation and journal boundaries', () => {
     );
     expect(early).toContain('Можно вернуться в Березняк и осмотреть овраг.');
     expect(early).not.toContain('Рассказать Никону про овраг');
+    const graves = { ...truth, stepId: 'search-ravine', completes: false, doneByYou: true };
+    const afterSearch = render(
+      { ...well, steps: [graves, { ...truth, blocker: 'MISSING_EVIDENCE' }, well.steps[1]!] },
+      visit,
+      chapel.siteId,
+    );
+    expect(afterSearch).toContain('расспросить Фрола Звонаря');
+    expect(afterSearch).not.toContain('осмотреть овраг');
+    expect(
+      contractPlaceFacts([
+        { ...well, state: 'COMPLETED', steps: [{ ...truth, doneByYou: true }] },
+      ])[0]?.text,
+    ).toContain('о могилах над родником');
 
     const choice = render(well, visit, chapel.siteId);
     expect(choice).toContain('Если обвините Агафью, Никон заплатит 120 кр.');

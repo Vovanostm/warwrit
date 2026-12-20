@@ -421,6 +421,18 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
   )
     return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
 
+  if (
+    input.request.type === 'SetAssignment' ||
+    (input.request.type === 'ApplyCare' && input.request.payload.mode === 'CHAPEL')
+  ) {
+    const carriedPurse = await readCarriedSupplyPurse(
+      input.transaction,
+      input.worldId,
+      companyId,
+      input.accountId,
+    );
+    state = locateCarriedCompanyPurse(state, carriedPurse);
+  }
   let chapelCareAccess: ReturnType<typeof chapelCareMoneyAccess>;
   let preparedCareFulfillment: ReturnType<typeof prepareCompanyCareFulfillment>;
   if (input.request.type === 'ApplyCare' && input.request.payload.mode === 'CHAPEL') {
@@ -467,15 +479,6 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       .executeTakeFirstOrThrow();
   }
 
-  if (input.request.type === 'SetAssignment') {
-    const carriedPurse = await readCarriedSupplyPurse(
-      input.transaction,
-      input.worldId,
-      companyId,
-      input.accountId,
-    );
-    state = locateCarriedCompanyPurse(state, carriedPurse);
-  }
   const assignmentEvidence =
     input.request.type === 'SetAssignment'
       ? prepareLocalAssignmentEvidence(

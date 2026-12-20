@@ -20,7 +20,7 @@ const rejectionText: Record<string, string> = {
     'Запас или состояние отряда изменились. Данные обновлены — выберите покупку снова.',
   INSUFFICIENT_FUNDS: 'Недостаточно свободного золота.',
   CAPACITY: 'Обоз перегружен. Купите меньше товара.',
-  OUT_OF_STOCK: 'У торговца не хватает выбранного товара. Выберите меньше.',
+  OUT_OF_STOCK: 'У торговца не хватает товара. Проверьте, сколько осталось.',
   CONTACT_OR_ACCESS_REQUIRED: 'Отряд должен находиться в этом поселении.',
   INSUFFICIENT_ITEMS: 'Не хватает еды для уже прошедшего времени. Покупка не выполнена.',
 };
@@ -29,11 +29,14 @@ type SupplyShopProps = {
   readonly company: CompanySummaryDto;
   readonly holdings: CompanyHoldingsDto | undefined;
   readonly siteId: string;
+  readonly herbsRemoved?: boolean;
   readonly venueName: string;
   readonly onPurchased: () => void;
 };
 export function SupplyShop(props: SupplyShopProps) {
-  const [shop, setShop] = useState<SupplyShopDto>();
+  const [lastQuote, setShop] = useState<SupplyShopDto>();
+  const shop =
+    props.herbsRemoved && lastQuote ? { ...lastQuote, herbalistMedicalUnits: 0 } : lastQuote;
   const [quantity, setQuantity] = useState(10);
   const [goodId, setGoodId] = useState<'RATION' | 'MEDICAL_UNIT'>('RATION');
   const [message, setMessage] = useState<string>();
@@ -159,7 +162,7 @@ function supplyError(error: unknown): string {
 function purchaseMessage(result: SupplyPurchaseResult, attempt: Purchase): string {
   if (result.ok)
     return attempt.payload.goodId === 'MEDICAL_UNIT'
-      ? `Покупка завершена. ${attempt.payload.quantity} медицинских наборов теперь в обозе.`
+      ? `В обоз добавлены медицинские наборы · ${attempt.payload.quantity} шт.`
       : `Покупка завершена. ${formatRations(attempt.payload.quantity)} теперь в обозе.`;
   return rejectionText[result.code] ?? 'Покупка отклонена. Данные отряда обновлены.';
 }
@@ -211,7 +214,7 @@ function SupplyShopDetails(panel: ShopDetailsProps) {
   return (
     <>
       {panel.props.siteId === 'bereznyak' && (
-        <label>
+        <label className="supply-good">
           Товар
           <select
             value={panel.goodId}
@@ -230,26 +233,32 @@ function SupplyShopDetails(panel: ShopDetailsProps) {
           </select>
         </label>
       )}
-      <p>
-        {panel.goodId === 'RATION'
-          ? `${formatCrowns(shop.rationPriceQ)} кр. за рацион · в наличии ${shop.rations}`
-          : `${formatCrowns(shop.medicalUnitPriceQ)} кр. за набор · в наличии ${medicalStock}`}
-      </p>
-      <p>Доступное золото: {formatCrowns(shop.availableCashQ ?? '0')} кр.</p>
-      <CurrentSupplies supplies={panel.props.holdings?.supplies} />
-      <label className="supply-quantity">
-        Количество {panel.goodId === 'RATION' ? 'рационов' : 'медицинских наборов'}
-        <input
-          type="number"
-          min="1"
-          max={Math.min(100, panel.quote.stock)}
-          step="1"
-          value={panel.quantity}
-          disabled={panel.quote.inputDisabled}
-          onChange={(event) => panel.setQuantity(Number(event.target.value))}
-        />
-      </label>
-      <PurchaseTotals quote={panel.quote} />
+      {panel.goodId === 'MEDICAL_UNIT' && medicalStock === 0 && !panel.quote.inputDisabled ? (
+        <p role="status">Наборов нет. Можно купить рационы.</p>
+      ) : (
+        <>
+          <p>
+            {panel.goodId === 'RATION'
+              ? `${formatCrowns(shop.rationPriceQ)} кр. за рацион · в наличии ${shop.rations}`
+              : `${formatCrowns(shop.medicalUnitPriceQ)} кр. за набор · в наличии ${medicalStock}`}
+          </p>
+          <p>Доступное золото: {formatCrowns(shop.availableCashQ ?? '0')} кр.</p>
+          <CurrentSupplies supplies={panel.props.holdings?.supplies} />
+          <label className="supply-quantity">
+            Количество {panel.goodId === 'RATION' ? 'рационов' : 'медицинских наборов'}
+            <input
+              type="number"
+              min="1"
+              max={Math.min(100, panel.quote.stock)}
+              step="1"
+              value={panel.quantity}
+              disabled={panel.quote.inputDisabled}
+              onChange={(event) => panel.setQuantity(Number(event.target.value))}
+            />
+          </label>
+          <PurchaseTotals quote={panel.quote} />
+        </>
+      )}
     </>
   );
 }
@@ -286,8 +295,11 @@ function PendingPurchase(props: { readonly attempt: Purchase | undefined }) {
   if (!props.attempt) return null;
   return (
     <p className="state-note">
-      Незавершённая покупка: {formatRations(props.attempt.payload.quantity)}. Сначала уточним её
-      результат.
+      Незавершённая покупка:{' '}
+      {props.attempt.payload.goodId === 'MEDICAL_UNIT'
+        ? `медицинские наборы, ${props.attempt.payload.quantity} шт`
+        : formatRations(props.attempt.payload.quantity)}
+      . Сначала уточним её результат.
     </p>
   );
 }

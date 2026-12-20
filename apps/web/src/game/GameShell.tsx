@@ -208,6 +208,12 @@ export function GameShell(props: {
     return () => clearInterval(id);
   }, [travelling, travelBusy, freeRoute, onRefreshFreeMovement, onRefreshWorld]);
 
+  const atChapel = buildingVisit?.siteId === 'kamenny-brod' && buildingVisit.building === 'chapel';
+  const { onRefreshCompany } = props;
+  useEffect(() => {
+    if (atChapel) onRefreshCompany();
+  }, [atChapel, onRefreshCompany]);
+
   if (surroundings.status === 'loading') {
     return <div className="game-loading">Разворачиваем карту…</div>;
   }
@@ -269,10 +275,21 @@ export function GameShell(props: {
     (Number(movement.current?.plan?.arrivesAtMs ?? 0) - travelTimeMs) / 1000,
   );
   const remaining = secondsRemaining > 0 ? formatTickDuration(secondsRemaining, 1000) : null;
-  const acceptedDestination =
-    movement.current?.mode === 'MOVING' && movement.current.plan
-      ? namedSiteAtPoint(map, movement.current.plan.goal)
-      : undefined;
+  const goal = movement.current?.mode === 'MOVING' ? movement.current.plan?.goal : undefined;
+  const acceptedDestination = goal && namedSiteAtPoint(map, goal);
+  const questDestination =
+    goal &&
+    terrainQuestTargets.find(
+      (target) =>
+        target.mapEdition === cartography?.mapEdition &&
+        String(target.xFp * 65_536) === goal.xMicroFp &&
+        String(target.zFp * 65_536) === goal.zMicroFp,
+    );
+  const roadside =
+    movement.current?.mode === 'STATIONARY_TERRAIN' &&
+    terrainQuestTargets.find(
+      (target) => target.atTarget && target.mapEdition === cartography?.mapEdition,
+    );
 
   const halt =
     paintedPlayable && movement.current?.mode === 'STATIONARY_TERRAIN'
@@ -374,6 +391,22 @@ export function GameShell(props: {
       ? {
           mapEdition: objectiveMap.mapEdition,
           sites: new Set(map.sites.map(({ siteId }) => siteId)),
+          ...(questDestination?.instanceId && {
+            terrainDestination: {
+              instanceId: questDestination.instanceId,
+              progress: remaining ? `В пути ещё ${remaining}` : 'Прибываем…',
+            },
+          }),
+          startTerrain: (xFp: number, zFp: number) => {
+            setBuildingVisit(null);
+            setFocusSiteId(null);
+            setTab('travel');
+            movement.send({
+              kind: 'MOVE_TO',
+              mapEdition: objectiveMap.mapEdition,
+              target: { kind: 'TERRAIN', xFp, zFp },
+            });
+          },
           ...(acceptedDestination && {
             destination: {
               siteId: acceptedDestination.siteId,
@@ -507,6 +540,19 @@ export function GameShell(props: {
                 setTab('travel');
               }}
               onContracts={() => focusContract()}
+              {...(atChapel &&
+                props.holdings?.care?.chapelService &&
+                !props.companyReadBusy && {
+                  chapel: {
+                    priceQ: props.holdings.care.chapelService.priceQ,
+                    onCare: () => {
+                      setTab('company');
+                      requestAnimationFrame(() =>
+                        focusPanelTarget(document.getElementById('company-care')),
+                      );
+                    },
+                  },
+                })}
               onEquipment={() => {
                 const piece = damaged.find((item) => item.currentCondition === 0) ?? damaged[0];
                 openEquipment(piece?.equippedBy ?? undefined);
@@ -647,7 +693,8 @@ export function GameShell(props: {
                 </p>
                 {movement.current?.mode === 'MOVING' && movement.current.plan && (
                   <p className="state-note">
-                    Цель перехода — {acceptedDestination?.name ?? 'точка на местности'}.
+                    Цель перехода —{' '}
+                    {acceptedDestination?.name ?? questDestination?.label ?? 'точка на местности'}.
                   </p>
                 )}
                 <RoadObservation
@@ -659,15 +706,7 @@ export function GameShell(props: {
                   canOrder={
                     !movement.busy && !movement.unknown && props.company.runStatus === 'ACTIVE'
                   }
-                  onWalk={(xFp, zFp) => {
-                    if (!cartography) return;
-                    setFocusSiteId(null);
-                    movement.send({
-                      kind: 'MOVE_TO',
-                      mapEdition: cartography.mapEdition,
-                      target: { kind: 'TERRAIN', xFp, zFp },
-                    });
-                  }}
+                  onWalk={(xFp, zFp) => objectiveTravel?.startTerrain(xFp, zFp)}
                 />
                 {halt && !roadSightings.length && (
                   <p className="state-note">
@@ -741,6 +780,15 @@ export function GameShell(props: {
                   <aside className="travel-bearing" aria-label="Дорога к Старой мельнице">
                     {lookup('contract.ci.m1.mill-worker.01.directions')}
                   </aside>
+                )}
+                {roadside && (
+                  <button
+                    type="button"
+                    className="action"
+                    onClick={() => openJournal(roadside.instanceId)}
+                  >
+                    К поручению «{roadside.label}» →
+                  </button>
                 )}
                 {currentSite && (
                   <button
@@ -947,9 +995,15 @@ export function GameShell(props: {
                 {archived
                   ? 'Журнал компании'
                   : contractVisit
-                    ? contractVisit.siteId === 'staraya-melnitsa'
-                      ? 'Двор мельницы'
-                      : `Разговоры · ${BUILDINGS[contractVisit.building].name}`
+                    ? placeFacts.some(
+                        (fact) =>
+                          fact.siteId === contractVisit.siteId &&
+                          fact.closedBuilding === contractVisit.building,
+                      )
+                      ? `${BUILDINGS[contractVisit.building].name} · закрыто`
+                      : contractVisit.siteId === 'staraya-melnitsa'
+                        ? 'Двор мельницы'
+                        : `Разговоры · ${BUILDINGS[contractVisit.building].name}`
                     : `Наводки и журнал отряда · ${currentSite?.name ?? (travelling ? 'в пути' : 'на местности')}`}
               </p>
               {contractVisit && (
@@ -963,6 +1017,9 @@ export function GameShell(props: {
                   company={props.company}
                   holdings={props.holdings}
                   siteId={contractVisit.siteId}
+                  herbsRemoved={placeFacts.some(
+                    (fact) => fact.siteId === contractVisit.siteId && fact.herbsRemoved,
+                  )}
                   venueName={supplyVenueName}
                   onPurchased={props.onRefreshWorld}
                 />
@@ -984,6 +1041,10 @@ export function GameShell(props: {
                 />
               )}
               {props.placeSlot({
+                ...(movement.current?.mode === 'STATIONARY_TERRAIN' && {
+                  terrainStopEpoch: movement.current.movementEpoch,
+                }),
+                campaignClock: { tick, msPerTick },
                 companyRunEnded: archived,
                 millHuntInJournal: millHunt !== 'absent',
                 onMillHuntChange: setMillHunt,

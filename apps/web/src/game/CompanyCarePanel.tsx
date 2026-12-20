@@ -305,7 +305,10 @@ export function CompanyCarePanel(props: {
       <h3 className="panel-subtitle">Уход за ранами</h3>
       {(treatment || pending || Boolean(readiness?.waiting.length)) && (
         <p className="state-note">
-          На перевязку нужен один набор. После перевязки рана заживает во время отдыха.
+          {props.holdings.care?.chapelService
+            ? 'Можно потратить один набор или заплатить часовне.'
+            : 'На перевязку нужен один набор.'}{' '}
+          После перевязки рана заживает во время отдыха.
         </p>
       )}
       {(pending || treatment || wounds.length === 0) && controls}

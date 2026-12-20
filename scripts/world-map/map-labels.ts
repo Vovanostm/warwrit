@@ -100,14 +100,14 @@ export function layoutMapLabels(
     viewport: map.getBoundingClientRect(),
     blockers: [
       ...map.querySelectorAll<SVGGraphicsElement>(
-        '.site-hit, .group-hit, .marker-halo, .observed text, .road-sighting-disc, .painted-map-party circle',
+        '.site-hit, .group-hit, .marker-halo, .quest-target-halo, .observed text, .road-sighting-disc, .painted-map-party circle',
       ),
     ]
       .filter((element) => getComputedStyle(element).visibility !== 'hidden')
       .map((element) => element.getBoundingClientRect()),
     placed: [],
   };
-  const labels = [...map.querySelectorAll<SVGTextElement>('.site-label')].sort(
+  const labels = [...map.querySelectorAll<SVGTextElement>('.site-label, .quest-target-label')].sort(
     (a, b) => priority(a, focusedSiteId) - priority(b, focusedSiteId),
   );
   for (const label of labels) {

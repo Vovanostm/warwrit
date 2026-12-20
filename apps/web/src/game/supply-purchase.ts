@@ -71,6 +71,7 @@ export function supplyPurchaseQuote(
       : `${valid ? quantity : 'медицинские наборы'} шт.`;
   let buttonText = goodId === 'RATION' ? 'Выберите количество пайков' : 'Выберите число наборов';
   if (!shop) buttonText = 'Цена пока недоступна';
+  else if (goodId === 'MEDICAL_UNIT' && !stock) buttonText = 'Нет в продаже';
   else if (valid) buttonText = `Купить ${quantityLabel} · ${formatCrowns(costQ)} кр.`;
   if (pending) buttonText = 'Повторить эту же покупку';
   if (!active && !pending) buttonText = 'Компания завершила свой путь';

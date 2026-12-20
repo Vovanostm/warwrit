@@ -47,9 +47,12 @@ export interface ContractPlaceFact {
   readonly siteId: string;
   readonly text: string;
   readonly closedBuilding?: BuildingType;
+  readonly herbsRemoved?: true;
 }
 
 export interface ContractTerrainTargetMarker {
+  readonly instanceId?: string;
+  readonly atTarget?: boolean;
   readonly label: string;
   readonly mapEdition: string;
   readonly xFp: number;
@@ -83,12 +86,14 @@ export function contractTerrainTargetMarkers(
       if (
         !target ||
         step.doneByYou ||
-        step.blocker === 'NOT_A_PARTICIPANT' ||
-        step.blocker === 'ALTERNATIVE_CHOSEN' ||
-        step.blocker === 'NOT_AVAILABLE'
+        (step.blocker !== null &&
+          step.blocker !== 'WRONG_PLACE' &&
+          step.blocker !== 'CONDITION_NOT_MET')
       )
         continue;
       markers.set(`${target.mapEdition}:${target.xFp}:${target.zFp}`, {
+        instanceId: contract.instanceId,
+        atTarget: step.blocker !== 'WRONG_PLACE',
         label: lookup(`contract.${contract.instanceId}.title`) ?? contract.instanceId,
         mapEdition: target.mapEdition,
         xFp: target.xFp,
@@ -99,16 +104,34 @@ export function contractTerrainTargetMarkers(
   return [...markers.values()];
 }
 
-/** Authored completion line, if any: `contract.<id>.done`. */
-const completedFact = (instanceId: string) => lookup(`contract.${instanceId}.done`);
+/** A rescuer can finish a handover after giving up the contract and its fee. */
+export function hasCompanyRecord(contract: OrdinaryContractDto) {
+  return (
+    contract.yourRole !== 'NONE' ||
+    (contract.template === 'RESCUE' &&
+      contract.state === 'COMPLETED' &&
+      contract.steps.some((step) => step.completes && step.doneByYou))
+  );
+}
+
+function completedFact(contract: OrdinaryContractDto) {
+  const { instanceId, steps } = contract;
+  if (instanceId === 'ci.m1.foul-well.01') {
+    const report = steps.find((step) => step.completes && step.doneByYou);
+    return report && lookup(`contract.${instanceId}.done.${report.stepId}`);
+  }
+  if (instanceId === 'ci.m1.man-by-road.01' && contract.terminalPayout === 'NO_PAYOUT')
+    return lookup(`contract.${instanceId}.done.unpaid`);
+  return lookup(`contract.${instanceId}.done`);
+}
 
 /** Only established, company-known completion; never general prosperity or a new witness. */
 export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): ContractPlaceFact[] {
   return contracts.flatMap((contract) => {
     const facts: ContractPlaceFact[] = [];
-    const completion = completedFact(contract.instanceId);
+    const completion = completedFact(contract);
     if (
-      contract.yourRole !== 'NONE' &&
+      hasCompanyRecord(contract) &&
       contract.state === 'COMPLETED' &&
       !(
         contract.instanceId === 'ci.m1.stretcher-and-sword.01' &&
@@ -169,6 +192,7 @@ export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): C
             siteId: suffix === 'chapel-care' ? contract.issuerLocation.siteId : 'bereznyak',
             text,
             ...(textKey === 'herbalist-exiled' && { closedBuilding: 'herbalist' as const }),
+            ...(textKey === 'herbs-removed' && { herbsRemoved: true as const }),
           });
       }
     }
@@ -201,6 +225,8 @@ export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): C
 export type MillHuntStatus = 'absent' | 'journal' | 'directions';
 
 export interface ContractVisitProps {
+  readonly terrainStopEpoch?: string;
+  readonly campaignClock?: { readonly tick: number; readonly msPerTick: number };
   readonly companyRunEnded?: boolean;
   readonly millHuntInJournal?: boolean;
   readonly onMillHuntChange?: (status: MillHuntStatus) => void;
@@ -218,6 +244,8 @@ export interface ContractVisitProps {
     readonly sites: ReadonlySet<string>;
     readonly destination?: { readonly siteId: string; readonly progress: string };
     readonly start: (siteId: string) => void;
+    readonly startTerrain?: (xFp: number, zFp: number) => void;
+    readonly terrainDestination?: { readonly instanceId: string; readonly progress: string };
   };
 }
 

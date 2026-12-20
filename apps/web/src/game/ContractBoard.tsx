@@ -5,7 +5,7 @@ import type { OrdinaryContractAttemptScope } from './ordinary-contract-attempt-s
 
 import { useEffect, type ReactNode } from 'react';
 import { lookup } from '../i18n/index.js';
-import { formatCrowns, formatRations } from './format.js';
+import { formatCrowns, formatRations, formatTickDuration } from './format.js';
 import {
   contractCardId,
   issuerBuilding,
@@ -15,6 +15,7 @@ import {
   oldMillVisit,
   visitingIssuer,
   contractTerrainTargetMarkers,
+  hasCompanyRecord,
   knowsMillDirections,
   type ContractVisitProps,
 } from './contract-visits.js';
@@ -73,16 +74,17 @@ export function ContractBoard(
     readonly campRecruitment?: ReactNode;
     readonly refreshKey: number;
     readonly onUnauthorized: () => void;
-    readonly onRewardPaid: () => void;
+    readonly onSettlement: () => void;
   },
 ) {
   const { board, busy, commandBusy, message, messageFor, readFailed, refresh, pending, send } =
     useOrdinaryContractBoard({
       scope: props.scope,
       siteId: props.siteId,
+      terrainStopEpoch: props.terrainStopEpoch,
       refreshKey: props.refreshKey,
       onUnauthorized: props.onUnauthorized,
-      onRewardPaid: props.onRewardPaid,
+      onSettlement: props.onSettlement,
       ...(props.onPlaceFacts ? { onPlaceFacts: props.onPlaceFacts } : {}),
     });
   useEffect(() => {
@@ -110,12 +112,18 @@ export function ContractBoard(
 
   if (!board && !readFailed && !message) return null;
   const contracts = board?.contracts ?? [];
+  const herbalistExiled = contracts.some(
+    ({ publicConsequences: result }) =>
+      result?.kind === 'FOUL_WELL' && result.herbalist === 'EXILED',
+  );
   const visit = props.companyRunEnded ? null : props.visit;
-  const visible =
-    visit === null
+  const closed = herbalistExiled && visit?.siteId === 'bereznyak' && visit.building === 'herbalist';
+  const visible = closed
+    ? []
+    : visit === null
       ? contracts.filter(
           (contract) =>
-            contract.yourRole !== 'NONE' ||
+            hasCompanyRecord(contract) ||
             contract.yourCustody.length > 0 ||
             (contract.state !== 'COMPLETED' && contract.yourCargo.length > 0) ||
             (!props.companyRunEnded &&
@@ -124,21 +132,65 @@ export function ContractBoard(
         )
       : contracts.filter(
           (contract) =>
-            visitingIssuer(visit, contract.instanceId, contract.issuerLocation.siteId) ||
-            (contract.yourRole !== 'NONE' &&
-              contract.steps.some(
-                (step) =>
-                  step.location.siteId === visit.siteId &&
-                  (ordinaryStepVenue(contract.instanceId, step) === visit.building ||
-                    oldMillVisit(visit, step.location.siteId)),
-              )),
+            (contract.state !== 'COMPLETED' || hasCompanyRecord(contract)) &&
+            (visitingIssuer(visit, contract.instanceId, contract.issuerLocation.siteId) ||
+              (contract.yourRole !== 'NONE' &&
+                contract.steps.some(
+                  (step) =>
+                    (contract.state !== 'COMPLETED' || !step.doneByYou) &&
+                    step.location.siteId === visit.siteId &&
+                    (ordinaryStepVenue(contract.instanceId, step) === visit.building ||
+                      oldMillVisit(visit, step.location.siteId)),
+                ))),
         );
-  if (visible.length === 0 && !message && !readFailed) return null;
-  if (!visit) {
-    const noticeId = message ? messageFor : pending?.instanceId;
-    visible.sort((a, b) => journalPriority(a, noticeId) - journalPriority(b, noticeId));
+  const showNotice =
+    message &&
+    (!visit ||
+      !messageFor ||
+      pending ||
+      visible.some((contract) => contract.instanceId === messageFor));
+  if (visible.length === 0 && !showNotice && !readFailed) {
+    if (!board || !visit || closed || !props.canVisit || props.siteId !== visit.siteId) return null;
+    const speaker =
+      visit.siteId === 'bereznyak' && visit.building === 'herbalist'
+        ? 'Агафьи'
+        : visit.siteId === 'kamenny-brod' && visit.building === 'chapel'
+          ? 'отца Никона'
+          : null;
+    if (!speaker) return null;
+    const lead = contracts.find(
+      (contract) =>
+        contract.issuerLocation.siteId === visit.siteId &&
+        contract.state === 'OFFERED' &&
+        contract.canAccept &&
+        issuerBuilding(contract.instanceId) !== undefined,
+    );
+    return (
+      <>
+        <p className="state-note">У {speaker} сейчас нет для вас поручений.</p>
+        {lead && (
+          <ContractLead
+            instanceId={lead.instanceId}
+            siteId={visit.siteId}
+            title={contractText(lead.instanceId, 'title') ?? lead.instanceId}
+            issuer={contractText(lead.instanceId, 'issuer')}
+            rewardQ={lead.rewardQ}
+            detail={lead.deadlineTicks ? 'Срок — один день' : undefined}
+            canVisit={!commandBusy}
+            onVisitIssuer={props.onVisitIssuer}
+          />
+        )}
+      </>
+    );
   }
-  const notice = message && (
+  const noticeId = message ? messageFor : pending?.instanceId;
+  if (!visit) {
+    visible.sort((a, b) => journalPriority(a, noticeId) - journalPriority(b, noticeId));
+  } else {
+    const selected = noticeId ?? visit.instanceId;
+    visible.sort((a, b) => Number(b.instanceId === selected) - Number(a.instanceId === selected));
+  }
+  const notice = showNotice && (
     <p className="contract-message" role="status">
       {message}
       {pending ? (
@@ -185,6 +237,8 @@ export function ContractBoard(
         <ContractConversation
           key={contract.instanceId}
           contract={contract}
+          herbalistExiled={herbalistExiled}
+          {...(props.campaignClock && { campaignClock: props.campaignClock })}
           notice={contract.instanceId === messageFor ? notice : null}
           currentSiteId={props.siteId}
           companyRunEnded={Boolean(props.companyRunEnded)}
@@ -207,6 +261,7 @@ export function ContractBoard(
 /** Render established offer/state; callbacks alone submit the existing commands. */
 type ConversationProps = ContractVisitProps & {
   readonly contract: OrdinaryContractDto;
+  readonly herbalistExiled?: boolean;
   readonly notice?: ReactNode;
   readonly currentSiteId: string | null;
   readonly rations?: number;
@@ -232,7 +287,11 @@ export function ContractConversation(props: ConversationProps) {
     contract.yourCargo.length > 0 &&
     (contract.state === 'EXPIRED' || contract.yourRole === 'NONE');
   const unpaidReturn = contract.yourRole === 'NONE' && contract.yourCustody.length > 0;
-  if (!archived && contract.yourRole === 'NONE' && !atIssuer && !returning && !unpaidReturn) {
+  const roadside = contract.instanceId === 'ci.m1.man-by-road.01';
+  const exiledReturn = roadside && props.herbalistExiled && contract.state === 'ACTIVE';
+  if (exiledReturn && contract.yourRole === 'NONE' && !unpaidReturn) return null;
+  const recorded = hasCompanyRecord(contract);
+  if (!archived && !recorded && !atIssuer && !returning && !unpaidReturn) {
     return (
       <ContractLead
         instanceId={contract.instanceId}
@@ -262,12 +321,21 @@ export function ContractConversation(props: ConversationProps) {
     props.visit?.instanceId === contract.instanceId && contract.yourRole === 'NONE';
   const emptyWatch = contract.instanceId === 'ci.m1.empty-watch-record.01';
   const foulWell = contract.instanceId === 'ci.m1.foul-well.01';
+  const herbs = contract.instanceId === 'ci.m1.missing-herbs.01';
+  const hasLead = (step: OrdinaryContractDto['steps'][number]) =>
+    step.blocker === null || step.blocker === 'WRONG_PLACE';
+  const rest = roadside
+    ? contract.steps.find((step) => step.stepId === 'continue-after-rest')
+    : undefined;
+  const transportChoice =
+    roadside &&
+    contract.steps.some(
+      (step) => step.stepId === 'walk-with-stops' && !step.doneByYou && hasLead(step),
+    );
   const blueKerchief = contract.instanceId === 'ci.m1.stretcher-and-sword.01';
   const foundTravellers =
     blueKerchief && contract.steps.some((step) => step.stepId === 'search-road' && step.doneByYou);
   const courierContract = contract.steps.some((step) => step.stepId === 'collect-parcel');
-  const hasLead = (step: OrdinaryContractDto['steps'][number]) =>
-    step.blocker === null || step.blocker === 'WRONG_PLACE';
   const sack = contract.instanceId === 'ci.m1.dragged-sack.01';
   const searchOver =
     sack &&
@@ -287,17 +355,31 @@ export function ContractConversation(props: ConversationProps) {
       contract.steps.some((step) => step.stepId === id && !step.doneByYou && hasLead(step)),
     );
   const isChoice = (step: OrdinaryContractDto['steps'][number]) => {
+    if (transportChoice)
+      return step.stepId === 'walk-with-stops' || step.stepId === 'fetch-stretcher';
     if (flourChoice) return step.stepId === 'leave-flour' || step.stepId === 'return-full-sack';
     if (blueKerchief) return step.stepId === 'carry-both' || step.stepId === 'take-only-nastya';
     return (emptyWatch || foulWell) && step.completes;
   };
-  const hideFutureSteps = blueKerchief || emptyWatch || sack;
+  const hideFutureSteps = blueKerchief || emptyWatch || sack || foulWell || roadside || herbs;
   const mill = contract.instanceId === 'ci.m1.mill-worker.01';
   const release = mill ? contract.steps.find((step) => step.stepId === 'release') : undefined;
   const released = release?.doneByYou || release?.blocker === 'ALREADY_DONE';
   const objectives = contract.steps.filter((step) => {
     if (step.doneByYou) return true;
     if (archived) return false;
+    if (
+      roadside &&
+      step.completes &&
+      step.blocker === 'WRONG_PLACE' &&
+      (step.venue === 'OUTDOORS') !== Boolean(props.herbalistExiled)
+    )
+      return false;
+    if (
+      (step === rest || (herbs && step.stepId === 'inspect-green')) &&
+      step.blocker === 'CONDITION_NOT_MET'
+    )
+      return true;
     if (mill) {
       if (step.blocker === 'MISSING_EVIDENCE') return false;
       if (step.stepId === 'inspect-yard-at-night' && (released || release?.blocker === null))
@@ -327,7 +409,7 @@ export function ContractConversation(props: ConversationProps) {
       <header>
         <h4>{title ?? contract.instanceId}</h4>
         <span className="contract-reward">
-          {returning || unpaidReturn || contract.terminalPayout === 'NO_PAYOUT'
+          {returning || unpaidReturn || exiledReturn || contract.terminalPayout === 'NO_PAYOUT'
             ? 'Без оплаты'
             : price}
         </span>
@@ -352,6 +434,7 @@ export function ContractConversation(props: ConversationProps) {
         )}
       {!archived &&
         !blueKerchief &&
+        !roadside &&
         contract.yourRole === 'NONE' &&
         contract.template === 'RESCUE' &&
         contract.steps.some(
@@ -364,13 +447,33 @@ export function ContractConversation(props: ConversationProps) {
       {foundTravellers && contract.terminalPayout === 'NO_PAYOUT' && (
         <p className="contract-result">Настя дома. Кондрат ничего не заплатил.</p>
       )}
+      {roadside && contract.completedByYou && (
+        <p className="contract-result contract-brief">
+          {lookup('contract.ci.m1.man-by-road.01.paid')}
+        </p>
+      )}
+      {exiledReturn && (
+        <p className="state-note">
+          Агафью выслали. Доведите раненого до площади в Березняке. Платы не будет.
+        </p>
+      )}
+      {roadside && unpaidReturn && !exiledReturn && (
+        <p className="state-note">
+          Вы отказались от поручения. Доведите Сидора до Агафьи без оплаты.
+        </p>
+      )}
       {contract.terminalFindingTextKey && (
         <p className="contract-result">{lookup(contract.terminalFindingTextKey)}</p>
       )}
       {!archived && unpaidReturn && blueKerchief && (
         <p className="state-note">Вы отказались от поручения. Теперь за спасение не заплатят.</p>
       )}
-      {hideOffer ? null : foundTravellers ? (
+      {hideOffer ? null : (roadside || foulWell || herbs) && recorded ? (
+        <details className="contract-conversation">
+          <summary>{foulWell ? 'Разговор с отцом Никоном' : 'Разговор с Агафьей'}</summary>
+          <p className="contract-brief">{brief}</p>
+        </details>
+      ) : foundTravellers ? (
         <details className="contract-conversation">
           <summary>Разговор с Пелагеей и Кондратом</summary>
           <p className="contract-brief">{brief}</p>
@@ -389,7 +492,7 @@ export function ContractConversation(props: ConversationProps) {
           )}
           <details
             className="contract-conversation"
-            open={selectedOffer || contract.yourRole !== 'NONE'}
+            open={selectedOffer || roadside || foulWell || contract.yourRole !== 'NONE'}
           >
             <summary>{lookup('journey.offer.story')}</summary>
             {scene ? (
@@ -423,6 +526,8 @@ export function ContractConversation(props: ConversationProps) {
               </p>
             ) : foulWell ? (
               <p>Никон заплатит {formatCrowns(contract.rewardQ)} кр., если вы обвините травницу.</p>
+            ) : roadside ? (
+              <p>Доведите раненого до Агафьи. Он сам заплатит вам {price}.</p>
             ) : (
               <>
                 <p>
@@ -457,7 +562,7 @@ export function ContractConversation(props: ConversationProps) {
           {lookup(contract.canAccept ? 'journey.offer.accept' : 'journey.offer.help')}
         </button>
       )}
-      {!returning && (contract.yourRole !== 'NONE' || contract.yourCustody.length > 0) && (
+      {!returning && (recorded || contract.yourCustody.length > 0) && (
         <>
           <ol className={mill ? 'contract-steps mill-steps' : 'contract-steps'}>
             {objectives.map((step) => (
@@ -471,8 +576,15 @@ export function ContractConversation(props: ConversationProps) {
             release?.blocker !== null && <MillLeads {...props} />}
           {choices.length > 0 && (
             <section className="contract-choices" aria-label="Выбор">
-              <h5>Как поступить?</h5>
-              {flourChoice ? (
+              <h5>{foulWell && !atIssuer ? 'Что сказать Никону?' : 'Как поступить?'}</h5>
+              {transportChoice ? (
+                <p>
+                  {rest?.restDurationTicks && props.campaignClock
+                    ? `Пешком придётся сделать привал на ${formatTickDuration(Number(rest.restDurationTicks), props.campaignClock.msPerTick)}. `
+                    : 'Пешком придётся сделать привал. '}
+                  За носилками надо сходить в Березняк и вернуться к Сидору.
+                </p>
+              ) : flourChoice ? (
                 <p>Если поделитесь, в амбаре недосчитаются двух шапок муки.</p>
               ) : blueKerchief ? (
                 <>
@@ -484,9 +596,13 @@ export function ContractConversation(props: ConversationProps) {
                   Если обвините Агафью, Никон заплатит {formatCrowns(contract.rewardQ)} кр.{' '}
                   {choices.length > 1
                     ? 'За рассказ про овраг выплаты не будет.'
-                    : props.currentSiteId === 'bereznyak'
-                      ? 'Можно сперва осмотреть овраг.'
-                      : 'Можно вернуться в Березняк и осмотреть овраг.'}
+                    : contract.steps.some(
+                          (step) => step.stepId === 'search-ravine' && step.doneByYou,
+                        )
+                      ? 'О могилах можно расспросить Фрола Звонаря в Березняке.'
+                      : props.currentSiteId === 'bereznyak'
+                        ? 'Можно сперва осмотреть овраг.'
+                        : 'Можно вернуться в Березняк и осмотреть овраг.'}
                 </p>
               ) : (
                 <p>
@@ -494,11 +610,17 @@ export function ContractConversation(props: ConversationProps) {
                   бросить мешок в реку, поручение завершится без выплаты.
                 </p>
               )}
-              <ul className="contract-steps">
-                {choices.map((step) => (
-                  <ContractStep key={step.stepId} {...props} step={step} />
-                ))}
-              </ul>
+              {foulWell && !atIssuer ? (
+                <ul className="contract-steps">
+                  <ContractStep {...props} step={choices[0]!} travelLabel="Дать ответ в часовне" />
+                </ul>
+              ) : (
+                <ul className="contract-steps">
+                  {choices.map((step) => (
+                    <ContractStep key={step.stepId} {...props} step={step} />
+                  ))}
+                </ul>
+              )}
             </section>
           )}
         </>
@@ -519,7 +641,7 @@ export function ContractConversation(props: ConversationProps) {
           {lookup('journey.offer.withdraw')}
         </button>
       )}
-      {!archived && contract.canWithdraw && contract.yourCustody.length > 0 && (
+      {!archived && !exiledReturn && contract.canWithdraw && contract.yourCustody.length > 0 && (
         <p className="contract-custody">После отказа придётся довести спасённых без оплаты.</p>
       )}
       {contract.canReturnCargo && atIssuer && (
@@ -633,7 +755,10 @@ function CargoReturnGuide(props: ConversationProps) {
 }
 
 function ContractStep(
-  props: ConversationProps & { readonly step: OrdinaryContractDto['steps'][number] },
+  props: ConversationProps & {
+    readonly step: OrdinaryContractDto['steps'][number];
+    readonly travelLabel?: string;
+  },
 ) {
   const { contract, step } = props;
   const showSack =
@@ -645,7 +770,7 @@ function ContractStep(
   const finding = step.findingTextKey
     ? lookup(step.findingTextKey)
     : findingText(contract.instanceId, step.stepId);
-  const heading = <span>{label ?? step.stepId}</span>;
+  const heading = <span>{props.travelLabel ?? label ?? step.stepId}</span>;
   if (step.doneByYou)
     return (
       <li className="contract-step-done">
@@ -663,6 +788,42 @@ function ContractStep(
   if (contract.state !== 'ACTIVE' && !followUp) return <li>{heading}</li>;
   const { visit } = props;
   const { objectiveTravel } = props;
+  if (step.terrainTarget && step.blocker === 'WRONG_PLACE') {
+    const target = step.terrainTarget;
+    const travel = objectiveTravel?.mapEdition === target.mapEdition ? objectiveTravel : undefined;
+    return (
+      <li>
+        {heading}
+        {travel?.terrainDestination?.instanceId === contract.instanceId ? (
+          <span className="contract-enroute">{travel.terrainDestination.progress}</span>
+        ) : travel?.startTerrain ? (
+          <button
+            type="button"
+            className="gear-action contract-travel"
+            disabled={props.busy}
+            onClick={() => travel.startTerrain?.(target.xFp, target.zFp)}
+          >
+            К отметке на дороге →
+          </button>
+        ) : (
+          <span className="contract-blocker">Ищите отметку на дороге у Березняка.</span>
+        )}
+      </li>
+    );
+  }
+  if (step.restUntilTick && step.blocker === 'CONDITION_NOT_MET' && props.campaignClock) {
+    const remaining = Number(step.restUntilTick) - props.campaignClock.tick;
+    return (
+      <li>
+        {heading}
+        <span className="contract-enroute" role="status">
+          {remaining > 0
+            ? `Сидор отдыхает. Осталось около ${formatTickDuration(remaining, props.campaignClock.msPerTick)}.`
+            : 'Проверяем, готов ли Сидор идти…'}
+        </span>
+      </li>
+    );
+  }
   const askForDirections =
     contract.instanceId === 'ci.m1.mill-worker.01' &&
     step.stepId === 'inspect-yard' &&
@@ -733,7 +894,9 @@ function ContractStep(
       step.action === 'DELIVER';
     const choiceCost = lookup(`contract.${contract.instanceId}.cost.${step.stepId}`);
     const action =
-      unpaidRescue && contract.instanceId !== 'ci.m1.stretcher-and-sword.01'
+      unpaidRescue &&
+      contract.instanceId !== 'ci.m1.stretcher-and-sword.01' &&
+      contract.instanceId !== 'ci.m1.man-by-road.01'
         ? 'Отвести человека заказчику без выплаты'
         : (authoredAction ??
           (step.completes && !alternativeEnding && venue !== 'OUTDOORS'

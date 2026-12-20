@@ -1799,7 +1799,7 @@ export function App() {
               }
               refreshKey={contractRefreshGeneration}
               onUnauthorized={onContractUnauthorized}
-              onRewardPaid={refreshAfterContractReward}
+              onSettlement={refreshAfterContractReward}
             />
             <FirstHunt
               {...contractVisit}

@@ -621,9 +621,10 @@ function PaintedQuestTarget({
       role="img"
       aria-label={`${target.label}: место на дороге`}
     >
+      <line className="site-leader" visibility="hidden" />
       <circle className="quest-target-halo" r="17" />
       <path className="quest-target-mark" d="M 0 -11 L 8 0 L 0 11 L -8 0 Z" />
-      <text className="quest-target-label" textAnchor="middle" y="-22">
+      <text className="quest-target-label" data-major="true" textAnchor="middle" y="-22">
         {target.label}
       </text>
     </g>

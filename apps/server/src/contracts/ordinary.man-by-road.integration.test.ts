@@ -182,6 +182,9 @@ async function getBoard(app: ReturnType<typeof buildApp>, sessionToken: string) 
         readonly doneByYou: boolean;
         readonly blocker: string | null;
         readonly findingTextKey?: string;
+        readonly venue?: 'OUTDOORS';
+        readonly restDurationTicks?: string;
+        readonly restUntilTick?: string;
       }[];
     }[];
   };
@@ -193,7 +196,7 @@ async function contractCommand(
   input: {
     readonly commandId: string;
     readonly expectedRevision: string;
-    readonly type: 'ACCEPT' | 'STEP';
+    readonly type: 'ACCEPT' | 'STEP' | 'WITHDRAW';
     readonly stepId: string | null;
     readonly expectedStatus?: number;
   },
@@ -460,9 +463,9 @@ it.skipIf(database === undefined)(
 );
 
 describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
-  it.skipIf(database === undefined)(
-    'keeps an accepted living rescue in custody and delivers without payment after exile matures',
-    async () => {
+  it.skipIf(database === undefined).each([false, true])(
+    'retains roadside custody through exile, rest, outdoor return and replay (withdrawn: %s)',
+    async (withdrawn) => {
       if (!database) throw new Error('company test database missing');
       const worldId = randomUUID();
       const ownerId = randomUUID();
@@ -546,6 +549,22 @@ describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
         stepId: 'walk-with-stops',
       });
       expect(walking).toMatchObject({ ok: true, revision: '3', rewardQ: null });
+      if (withdrawn) {
+        expect(
+          await contractCommand(app, ownerSession, {
+            commandId: randomUUID(),
+            expectedRevision: '3',
+            type: 'WITHDRAW',
+            stepId: null,
+          }),
+        ).toMatchObject({ ok: true, revision: '4', rewardQ: null });
+      }
+      const preRest = (await getBoard(app, ownerSession)).contracts
+        .find((contract) => contract.instanceId === roadsideInstanceId)
+        ?.steps.find((step) => step.stepId === 'continue-after-rest');
+      expect(preRest?.restDurationTicks).toBe('300');
+      expect(preRest).not.toHaveProperty('restUntilTick');
+      const rev = (value: number) => String(withdrawn ? value + 1 : value);
 
       const held = await database
         .selectFrom('ordinary_contracts')
@@ -569,11 +588,30 @@ describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
 
       const restStarted = await contractCommand(app, ownerSession, {
         commandId: randomUUID(),
-        expectedRevision: '3',
+        expectedRevision: rev(3),
         type: 'STEP',
         stepId: 'rest-with-sidor',
       });
-      expect(restStarted).toMatchObject({ ok: true, revision: '4', rewardQ: null });
+      expect(restStarted).toMatchObject({ ok: true, revision: rev(4), rewardQ: null });
+      const restingBoard = await getBoard(app, ownerSession);
+      const continueAfterRest = restingBoard.contracts
+        .find((contract) => contract.instanceId === roadsideInstanceId)
+        ?.steps.find((step) => step.stepId === 'continue-after-rest');
+      expect(continueAfterRest).toMatchObject({ restDurationTicks: '300', restUntilTick: '1300' });
+      const otherRest = (await getBoard(app, otherSession)).contracts
+        .find((contract) => contract.instanceId === roadsideInstanceId)
+        ?.steps.find((step) => step.stepId === 'continue-after-rest');
+      expect(otherRest?.restDurationTicks).toBeUndefined();
+      expect(otherRest?.restUntilTick).toBeUndefined();
+      expect(
+        await contractCommand(app, ownerSession, {
+          commandId: randomUUID(),
+          expectedRevision: rev(4),
+          type: 'STEP',
+          stepId: 'continue-after-rest',
+          expectedStatus: 409,
+        }),
+      ).toMatchObject({ ok: false, code: 'CONDITION_NOT_MET' });
       await database
         .updateTable('world_campaign_clocks')
         .set({ qa_offset_ms: String(300 * tickDurationMs) })
@@ -581,11 +619,11 @@ describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
         .executeTakeFirstOrThrow();
       const restComplete = await contractCommand(app, ownerSession, {
         commandId: randomUUID(),
-        expectedRevision: '4',
+        expectedRevision: rev(4),
         type: 'STEP',
         stepId: 'continue-after-rest',
       });
-      expect(restComplete).toMatchObject({ ok: true, revision: '5', rewardQ: null });
+      expect(restComplete).toMatchObject({ ok: true, revision: rev(5), rewardQ: null });
 
       const exileAtTick = '1300';
       const foulWellSourceId = 'sidor-integration-foul-well-accusation';
@@ -621,6 +659,25 @@ describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
         .where('world_id', '=', worldId)
         .executeTakeFirstOrThrow();
 
+      const awayBoard = await getBoard(app, ownerSession);
+      const awayRescue = awayBoard.contracts.find(
+        (contract) => contract.instanceId === roadsideInstanceId,
+      )!;
+      expect(awayRescue.steps.find((step) => step.stepId === 'fetch-stretcher')?.venue).toBe(
+        'OUTDOORS',
+      );
+      expect(awayRescue.steps.find((step) => step.stepId === 'arrive-on-foot')?.blocker).toBe(
+        'WRONG_PLACE',
+      );
+      expect(
+        awayRescue.steps.find((step) => step.stepId === 'deliver-on-foot-after-exile')?.blocker,
+      ).toBe('WRONG_PLACE');
+      expect(
+        (await getBoard(app, otherSession)).contracts.some(
+          (contract) => contract.instanceId === roadsideInstanceId,
+        ),
+      ).toBe(false);
+
       await setCompanyLocation(worldId, ownerCompanyId, issuerLocation);
       const exiledBoard = await getBoard(app, ownerSession);
       const activeRescue = exiledBoard.contracts.find(
@@ -628,6 +685,9 @@ describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
       )!;
       expect(activeRescue).toMatchObject({ state: 'ACTIVE', canAccept: false });
       expect(activeRescue.yourCustody).toEqual(['person.sidor']);
+      expect(activeRescue.steps.find((step) => step.stepId === 'fetch-stretcher')?.venue).toBe(
+        'OUTDOORS',
+      );
       expect(activeRescue.steps.find((step) => step.stepId === 'arrive-on-foot')?.blocker).toBe(
         'CONDITION_NOT_MET',
       );
@@ -637,7 +697,7 @@ describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
 
       const deniedNormalDelivery = await contractCommand(app, ownerSession, {
         commandId: randomUUID(),
-        expectedRevision: '5',
+        expectedRevision: rev(5),
         type: 'STEP',
         stepId: 'arrive-on-foot',
         expectedStatus: 409,
@@ -647,11 +707,11 @@ describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
       const deliveryCommandId = randomUUID();
       const delivery = await contractCommand(app, ownerSession, {
         commandId: deliveryCommandId,
-        expectedRevision: '5',
+        expectedRevision: rev(5),
         type: 'STEP',
         stepId: 'deliver-on-foot-after-exile',
       });
-      expect(delivery).toMatchObject({ ok: true, revision: '6', rewardQ: null });
+      expect(delivery).toMatchObject({ ok: true, revision: rev(6), rewardQ: null });
       const paidRescue = await database
         .selectFrom('ordinary_contracts')
         .select(['wallet_q', 'state'])
@@ -678,9 +738,17 @@ describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
       expect(
         ownerAfterReload.contracts.find((contract) => contract.instanceId === roadsideInstanceId),
       ).toMatchObject({ state: 'COMPLETED', terminalPayout: 'NO_PAYOUT', yourCustody: [] });
+      expect(
+        ownerAfterReload.contracts
+          .find((contract) => contract.instanceId === roadsideInstanceId)
+          ?.steps.find((step) => step.stepId === 'deliver-on-foot-after-exile'),
+      ).toMatchObject({
+        doneByYou: true,
+        findingTextKey: 'contract.ci.m1.man-by-road.01.result.man-by-road.exile-delivery',
+      });
       const replay = await contractCommand(reloadedApp, ownerSession, {
         commandId: deliveryCommandId,
-        expectedRevision: '5',
+        expectedRevision: rev(5),
         type: 'STEP',
         stepId: 'deliver-on-foot-after-exile',
       });
@@ -694,7 +762,7 @@ describe('roadside rescue after Agafya exile (isolated PostgreSQL)', () => {
       expect(replayedRescue.wallet_q).toBe(paidRescue.wallet_q);
       expect(
         readOrdinaryContractState(roadside, replayedRescue.state, roadside.definitionId).revision,
-      ).toBe('6');
+      ).toBe(rev(6));
 
       const foreignRescue = (await getBoard(reloadedApp, otherSession)).contracts.find(
         (contract) => contract.instanceId === roadsideInstanceId,

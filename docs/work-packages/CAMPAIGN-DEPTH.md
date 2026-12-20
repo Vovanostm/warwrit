@@ -216,6 +216,17 @@ and a new fighter in the field party. Next compare the well endings
 and their effect on care and Сидор's rescue. Keep unaided understanding
 and long-term balance open.
 
+**From the well to the next offer · 20 December over `da8081eb`.**
+Traces 8, 10, 20 and 21, partial. [Four roadside returns](M1-QUESTS.md#the-well-and-the-roadside)
+covered a paid stretcher, a withdrawal during rest and both routes after
+exile. The choice at the chapel changed the cost of care for one company
+or the village supply of medical kits for everyone. A late visitor found
+[work with Тихон](../engineering/evidence/well-20261220/well-late-offer.jpg)
+without seeing the rescuer's testimony. Next, follow «Чужая расписка»
+from that offer through both city witnesses and the return to Тихон.
+Check which facts the journal gives away and how a player distinguishes
+the collector's claim from evidence.
+
 ## Delivery order
 
 | Milestone                | Work that must meet in one playable result                                                                    | Decision after playing                                                                                |

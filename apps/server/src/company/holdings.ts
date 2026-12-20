@@ -17,7 +17,7 @@ export function projectCompanyHoldings(
   state: CompanyCombatAggregateState,
   companyId: string,
   memberIds: readonly string[],
-  chapelPriceQ?: string,
+  care: NonNullable<CompanyHoldingsDto['care']> = companyCareOptions(state),
 ): CompanyHoldingsDto {
   const characterIds = new Set<string>(memberIds);
   const ownedByCompany = (owner: { readonly kind: string; readonly id: string }) =>
@@ -215,7 +215,7 @@ export function projectCompanyHoldings(
     accessible?.destinations.map((container) => container.containerId) ?? [],
   );
   return {
-    care: companyCareOptions(state, chapelPriceQ),
+    care,
     ...(accessible
       ? {
           transfer: {

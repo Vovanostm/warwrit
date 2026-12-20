@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Connected the
+  [well and roadside rescue](docs/work-packages/M1-QUESTS.md#the-well-and-the-roadside)
+  across server, protocol, web journal, map and [guide](docs/wiki/economy-quests/available.md).
+  Fixed carried funds for chapel care, stale medical stock and lost
+  unpaid handovers. Four Chrome returns, two companies, restarts,
+  193 focused tests, 38 PostgreSQL tests, lint, formatting, types and
+  builds passed. QA clock used. Bundle warning and unaided play remain open.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Restored
   [rescue returns](docs/work-packages/M1-QUESTS.md#bringing-nastya-home)
   after withdrawal in game-core, server and web. Prevented split

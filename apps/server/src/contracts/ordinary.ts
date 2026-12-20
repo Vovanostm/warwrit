@@ -399,6 +399,18 @@ export function contractView(
       : companyId && companyId === state.helperCompanyId
         ? 'HELPER'
         : 'NONE';
+  const activeRoadsideOwnerOrCarrier =
+    profile.instanceId === 'ci.m1.man-by-road.01' &&
+    projectedState.outcome === null &&
+    companyId !== undefined &&
+    (role === 'OWNER' ||
+      (state.lastWithdrawal?.companyId === companyId &&
+        state.custody.some((entry) => entry.companyId === companyId)));
+  const roadsideRestStart = activeRoadsideOwnerOrCarrier
+    ? state.facts.find(
+        (fact) => fact.companyId === companyId && fact.slotId === 'man-by-road-rest-started',
+      )
+    : undefined;
   const atIssuer =
     standingAt?.siteId === terms.issuerPlace.siteId &&
     standingAt.areaId === terms.issuerPlace.areaId;
@@ -644,7 +656,27 @@ export function contractView(
           stepId: step.stepId,
           action: step.action,
           location: step.place,
-          ...(profile.outdoorStepIds?.includes(step.stepId) ? { venue: 'OUTDOORS' as const } : {}),
+          ...(profile.outdoorStepIds?.includes(step.stepId) ||
+          (profile.instanceId === 'ci.m1.man-by-road.01' &&
+            step.stepId === 'fetch-stretcher' &&
+            gates.HERBALIST_EXILED)
+            ? { venue: 'OUTDOORS' as const }
+            : {}),
+          ...(step.stepId === 'continue-after-rest' &&
+          activeRoadsideOwnerOrCarrier &&
+          step.minElapsedTicksSinceSlot
+            ? {
+                restDurationTicks: step.minElapsedTicksSinceSlot.ticks,
+                ...(roadsideRestStart
+                  ? {
+                      restUntilTick: (
+                        BigInt(roadsideRestStart.atTick) +
+                        BigInt(step.minElapsedTicksSinceSlot.ticks)
+                      ).toString(),
+                    }
+                  : {}),
+              }
+            : {}),
           ...(step.terrainTarget ? { terrainTarget: { ...step.terrainTarget } } : {}),
           doneByYou,
           ...(doneByYou && step.resultTextKey !== undefined
@@ -1166,11 +1198,14 @@ export function registerOrdinaryContractRoutes(
             readOrdinaryContractState(priorProfile, priorRow.state, priorRow.profile_id).outcome,
           );
         }
+        if (state.outcome === null && state.ownerCompanyId === null && !prerequisiteMet) continue;
+        // A closed doorway must not hide an accepted rescue or the carrier's unpaid return.
         if (
-          state.ownerCompanyId === null &&
+          profile.instanceId === 'ci.m1.man-by-road.01' &&
           state.outcome === null &&
-          (!prerequisiteMet ||
-            (profile.instanceId === 'ci.m1.man-by-road.01' && !gates.HERBALIST_PRESENT))
+          !gates.HERBALIST_PRESENT &&
+          state.ownerCompanyId !== companyId &&
+          !state.custody.some((entry) => entry.companyId === companyId)
         )
           continue;
         if (row.wallet_id !== (state.acceptedTerms?.walletId ?? profileVersion.walletId))

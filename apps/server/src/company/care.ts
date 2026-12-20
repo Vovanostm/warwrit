@@ -87,6 +87,26 @@ export function companyCareOptions(
   const readiness = { inBattle: Boolean(state.encounter.active), waiting, recovering, restOnly };
   if (readiness.inBattle) return { treatments: [], readiness };
 
+  const party = root.lifecycle.parties.length === 1 ? root.lifecycle.parties[0] : undefined;
+  const pool = root.finance.pools.find((entry) => entry.poolId === 'local');
+  const wallet = pool && root.finance.wallets.find((entry) => entry.walletId === pool.walletId);
+  const chapelService =
+    chapelPriceQ !== undefined &&
+    party?.location.kind === 'AT' &&
+    party.location.siteId === 'kamenny-brod' &&
+    party.location.areaId === 'kamenny-brod-market' &&
+    wallet &&
+    wallet.location.siteId === party.location.siteId &&
+    wallet.location.areaId === party.location.areaId
+      ? {
+          priceQ: chapelPriceQ,
+          availableCashQ: (
+            BigInt(wallet.cashQ) - reservedQ(root.finance, wallet.walletId)
+          ).toString(),
+          payee: 'father-nikon' as const,
+        }
+      : undefined;
+
   const members = new Set<string>(
     root.lifecycle.memberships
       .filter((entry) => entry.companyId === root.lifecycle.companyId && entry.endedAt === null)
@@ -212,11 +232,12 @@ export function companyCareOptions(
         return [];
       return [{ itemId: item.itemId, definitionId: item.definitionId, quantity: item.quantity }];
     });
-    if (providers.length === 0 || (materials.length === 0 && chapelPriceQ === undefined)) {
+    const localChapel = chapelService && party && sameAtPlace(party.location, location);
+    if (providers.length === 0 || (materials.length === 0 && !localChapel)) {
       if (canExplain) {
         const needs: Waiting['needs'][number][] = [];
         if (providers.length === 0) needs.push('PHYSICIAN');
-        if (materials.length === 0) needs.push('KIT');
+        if (materials.length === 0 && !localChapel) needs.push('KIT');
         waiting.push({ ...wound, needs });
       }
       return [];
@@ -231,28 +252,6 @@ export function companyCareOptions(
     ];
   });
 
-  const party = root.lifecycle.parties.length === 1 ? root.lifecycle.parties[0] : undefined;
-  const chapelService =
-    chapelPriceQ !== undefined &&
-    party?.location.kind === 'AT' &&
-    party.location.siteId === 'kamenny-brod' &&
-    party.location.areaId === 'kamenny-brod-market' &&
-    treatments.length > 0
-      ? (() => {
-          const pool = root.finance.pools.find((entry) => entry.poolId === 'local');
-          const wallet =
-            pool && root.finance.wallets.find((entry) => entry.walletId === pool.walletId);
-          return wallet
-            ? {
-                priceQ: chapelPriceQ,
-                availableCashQ: (
-                  BigInt(wallet.cashQ) - reservedQ(root.finance, wallet.walletId)
-                ).toString(),
-                payee: 'father-nikon' as const,
-              }
-            : undefined;
-        })()
-      : undefined;
   return { treatments, readiness, ...(chapelService ? { chapelService } : {}) };
 }
 

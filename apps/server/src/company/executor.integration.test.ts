@@ -1018,6 +1018,22 @@ describe('ordinary company command executor (PostgreSQL)', () => {
               restOnly: [],
             });
             const lifecycle = observed.state.economy.lifecycle;
+            const withoutKit = companyCareOptions(
+              {
+                ...observed.state,
+                economy: {
+                  ...observed.state.economy,
+                  physical: {
+                    ...physical,
+                    items: physical.items.filter((item) => item.itemId !== 'care-medical-unit'),
+                  },
+                },
+              },
+              '5000000',
+            );
+            expect(withoutKit.chapelService).toBeUndefined();
+            expect(withoutKit.treatments).toHaveLength(0);
+            expect(withoutKit.readiness?.waiting[0]?.needs).toEqual(['KIT']);
             const withoutHelp = companyCareOptions({
               ...observed.state,
               economy: {
@@ -1385,6 +1401,11 @@ describe('ordinary company command executor (PostgreSQL)', () => {
           const committed = await executeOrdinary(scenario, request, scenario.ownerAccountId);
           expect(committed.kind).toBe('COMMITTED');
           const after = await readOrdinaryPersistence(scenario);
+          const localCare = companyCareOptions(after.state, priceQ);
+          expect(localCare.chapelService?.priceQ).toBe(priceQ);
+          expect(localCare.treatments.some((wound) => wound.conditionId === 'care-instance')).toBe(
+            false,
+          );
           expect(
             after.state.economy.finance.wallets.find((entry) => entry.walletId === purse.walletId)!
               .cashQ,
@@ -1635,9 +1656,15 @@ describe('ordinary company command executor (PostgreSQL)', () => {
     },
   );
 
-  it.skipIf(database === undefined).each(['missing', 'other-party', 'carried'] as const)(
-    'assigns recovery after travel only with the current party carried-purse evidence (%s)',
-    async (proof) => {
+  it
+    .skipIf(database === undefined)
+    .each(
+      (['missing', 'other-party', 'carried'] as const).flatMap((proof) =>
+        (['recovery', 'chapel'] as const).map((service) => ({ proof, service })),
+      ),
+    )(
+    'authorizes $service after travel only with the current party carried-purse evidence ($proof)',
+    async ({ proof, service }) => {
       const openingId = randomUUID();
       const walletId = `${openingId}:company-purse`;
       await withOrdinaryScenario(
@@ -1647,6 +1674,12 @@ describe('ordinary company command executor (PostgreSQL)', () => {
           const party = lifecycle.parties[0]!;
           const characterId = lifecycle.company!.currentLeaderId!;
           try {
+            if (service === 'chapel')
+              await seedFoulWellOutcome(
+                scenario.worldId,
+                scenario.companyId,
+                'foul-well-truth-reported',
+              );
             if (proof !== 'missing')
               await database
                 .insertInto('company_opening_options')
@@ -1667,10 +1700,23 @@ describe('ordinary company command executor (PostgreSQL)', () => {
                   consumed_request_key: 'test-opening-request',
                 })
                 .execute();
-            const request = ordinaryRequest(scenario, {
-              type: 'SetAssignment',
-              payload: { characterId, assignment: 'RECOVERY' },
-            });
+            const request =
+              service === 'chapel'
+                ? ordinaryRequest(scenario, {
+                    type: 'ApplyCare',
+                    payload: {
+                      characterId: scenario.priorState.economy.physical!.conditions.find(
+                        (entry) => entry.conditionId === 'care-instance',
+                      )!.characterId,
+                      conditionId: 'care-instance',
+                      providerId: characterId,
+                      mode: 'CHAPEL',
+                    },
+                  })
+                : ordinaryRequest(scenario, {
+                    type: 'SetAssignment',
+                    payload: { characterId, assignment: 'RECOVERY' },
+                  });
             if (proof !== 'carried') {
               await rejectOrdinaryUnchanged(scenario, request, 'CONTACT_OR_ACCESS_REQUIRED');
               return;
@@ -1680,19 +1726,21 @@ describe('ordinary company command executor (PostgreSQL)', () => {
               response: { commandId: request.commandId, ok: true },
             });
             const stored = await readOrdinaryPersistence(scenario);
-            expect(
-              stored.state.economy.lifecycle.characters.find(
-                (person) => person.identity.characterId === characterId,
-              )?.presence.assignment,
-            ).toBe('RECOVERY');
+            if (service === 'recovery')
+              expect(
+                stored.state.economy.lifecycle.characters.find(
+                  (person) => person.identity.characterId === characterId,
+                )?.presence.assignment,
+              ).toBe('RECOVERY');
             const purse = stored.state.economy.finance.wallets.find(
               (wallet) => wallet.walletId === walletId,
             )!;
             expect(purse.location).toEqual(party.location);
-            expect(purse.cashQ).toBe(
-              scenario.priorState.economy.finance.wallets.find(
-                (wallet) => wallet.walletId === walletId,
-              )!.cashQ,
+            const beforeQ = scenario.priorState.economy.finance.wallets.find(
+              (wallet) => wallet.walletId === walletId,
+            )!.cashQ;
+            expect(BigInt(purse.cashQ)).toBe(
+              BigInt(beforeQ) - (service === 'chapel' ? 10_000_000n : 0n),
             );
             expect(await executeOrdinary(scenario, request)).toMatchObject({
               kind: 'COMMITTED',
@@ -1706,7 +1754,8 @@ describe('ordinary company command executor (PostgreSQL)', () => {
               .execute();
           }
         },
-        (state) => {
+        (initial) => {
+          const state = service === 'chapel' ? withCareAtChapel(initial) : initial;
           const finance = state.economy.finance;
           const pool = finance.pools.find((entry) => entry.poolId === 'local')!;
           return {

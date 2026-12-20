@@ -49,7 +49,8 @@ import {
 import type { IssuedOpeningOption } from './opening.js';
 import { readWorldClock } from '../world/clock.js';
 import { catchUpStationaryCompany, executeOrdinaryPlayerCompanyCommand } from './executor.js';
-import { readSupplyShop } from './supplies.js';
+import { locateCarriedCompanyPurse, readCarriedSupplyPurse, readSupplyShop } from './supplies.js';
+import { companyCareOptions } from './care.js';
 import { registerGuardServiceRoute } from './guard-service.js';
 import { parsePayDeceasedWagesRequest } from './deceased-wages-routes.js';
 import { executePayDeceasedWages } from './deceased-wages.js';
@@ -191,13 +192,21 @@ export function registerCompanyRoutes(
         state.economy.lifecycle.parties.length === 1
           ? state.economy.lifecycle.parties[0]
           : undefined;
-      const foulWellOutcome = await readFoulWellOutcome(transaction, worldId);
-      const chapelCarePriceQ = foulWellCarePriceQ(foulWellOutcome, companyId);
+      let chapelPriceQ: string | undefined;
+      let careState = state;
+      if (party?.location.kind === 'AT' && party.location.siteId === 'kamenny-brod') {
+        chapelPriceQ = foulWellCarePriceQ(
+          await readFoulWellOutcome(transaction, worldId),
+          companyId,
+        );
+        const carried = await readCarriedSupplyPurse(transaction, worldId, companyId, accountId);
+        careState = locateCarriedCompanyPurse(state, carried);
+      }
       const holdings = projectCompanyHoldings(
         state,
         companyId,
         view.characters.map((character) => character.characterId),
-        chapelCarePriceQ,
+        companyCareOptions(careState, chapelPriceQ),
       );
       // Holdings already exposes witnessed deaths from this company's completed encounters.
       const fallen = new Set(

@@ -4,6 +4,55 @@ import { expect, it } from 'vitest';
 import { PlaceScene } from './PlaceScene.js';
 import { placeBuildings } from './place-buildings.js';
 
+it('offers the local chapel quote and the wound panel without offering a purchase in the scene', () => {
+  const scene = renderToStaticMarkup(
+    <PlaceScene
+      siteId="kamenny-brod"
+      name="Каменный Брод"
+      kind="CITY"
+      night={false}
+      canEnter
+      inside="chapel"
+      onInside={() => {}}
+      onMap={() => {}}
+      onEquipment={() => {}}
+      onContracts={() => {}}
+      chapel={{ priceQ: '10000000', onCare: () => {} }}
+    />,
+  );
+  expect(scene).toContain('Перевязка — 10 кр.');
+  expect(scene).toContain('Уход за ранами →');
+  expect(scene).not.toMatch(/Службы пока недоступны|Заплатить/);
+});
+
+it('keeps the exiled herbalist’s door inspectable without promising entry or a conversation', () => {
+  const scene = renderToStaticMarkup(
+    <PlaceScene
+      siteId="bereznyak"
+      name="Березняк"
+      kind="VILLAGE"
+      night={false}
+      canEnter
+      inside="herbalist"
+      onInside={() => {}}
+      onMap={() => {}}
+      onEquipment={() => {}}
+      onContracts={() => {}}
+      facts={[
+        {
+          instanceId: 'well',
+          siteId: 'bereznyak',
+          closedBuilding: 'herbalist',
+          text: 'У двери доски.',
+        },
+      ]}
+    />,
+  );
+  expect(scene).toContain('Осмотреть: Травник (закрыто)');
+  expect(scene).toContain('У двери доски.');
+  expect(scene).not.toMatch(/Войти: Травник|Поручения и действия|Входы доступны/);
+});
+
 it.each([
   ['staraya-melnitsa', 'LANDMARK', 'mill', 1536 / 640, '← Во двор'],
   ['tikhaya-gat', 'VILLAGE', 'forge', 1536 / 1024, '← На площадь'],

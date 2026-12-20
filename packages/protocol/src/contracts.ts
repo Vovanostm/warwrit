@@ -466,6 +466,9 @@ export interface OrdinaryContractDto {
       readonly zFp: number;
       readonly radiusFp: number;
     };
+    /** Campaign ticks from the accepted rest terms and the viewer's own recorded stop. */
+    readonly restDurationTicks?: string;
+    readonly restUntilTick?: string;
     readonly doneByYou: boolean;
     /** Localized clue/outcome key, present only after this company records the result. */
     readonly findingTextKey?: string;

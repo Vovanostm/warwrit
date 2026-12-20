@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { OrdinaryContractDto, WorldSurroundingsDto } from '@warwrit/protocol';
-import { ContractConversation } from './ContractBoard.js';
+import { ContractBoard, ContractConversation } from './ContractBoard.js';
 import { GameShell } from './GameShell.js';
 import type * as SurroundingsModule from './surroundings.js';
 
@@ -726,6 +726,76 @@ it.each([true, false])(
     expect(route?.textContent).toBe('');
   },
 );
+
+it('sends the painted roadside coordinates once, then opens the journal only on confirmed arrival', async () => {
+  paintedMap.enabled = true;
+  const instanceId = 'ci.m1.man-by-road.01';
+  const target = { mapEdition: 'test', xFp: -2548, zFp: 1127, radiusFp: 128 };
+  const contract: OrdinaryContractDto = {
+    ...lead(instanceId),
+    state: 'ACTIVE',
+    yourRole: 'OWNER',
+    canAccept: false,
+    steps: [
+      {
+        stepId: 'find-sidor',
+        action: 'SEARCH',
+        terrainTarget: target,
+        location: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+        doneByYou: false,
+        blocker: 'WRONG_PLACE',
+        completes: false,
+      },
+    ],
+  };
+  const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({
+      schemaVersion: 1,
+      contracts: [
+        movement.mode === 'STATIONARY_TERRAIN'
+          ? { ...contract, steps: [{ ...contract.steps[0]!, blocker: null }] }
+          : contract,
+      ],
+    }),
+  );
+  const onUnauthorized = vi.fn();
+  try {
+    const ui = await mount({
+      initialTab: 'place',
+      placeSlot: (context) => (
+        <ContractBoard
+          {...context}
+          scope={props.freeMovementScope}
+          siteId={null}
+          refreshKey={0}
+          onUnauthorized={onUnauthorized}
+          onSettlement={vi.fn()}
+        />
+      ),
+    });
+    await ui.click('К отметке на дороге →');
+    expect(movement.send).toHaveBeenCalledWith({
+      kind: 'MOVE_TO',
+      mapEdition: 'test',
+      target: { kind: 'TERRAIN', xFp: -2548, zFp: 1127 },
+    });
+    movement.mode = 'MOVING';
+    movement.goal = {
+      xMicroFp: String(target.xFp * 65_536),
+      zMicroFp: String(target.zFp * 65_536),
+    };
+    await ui.rerender({});
+    expect(ui.element.textContent).toContain('Цель перехода — Человек на обочине');
+    expect(ui.element.textContent).not.toContain('К отметке на дороге →');
+    expect(ui.element.textContent).not.toContain('К поручению «Человек на обочине»');
+    movement.mode = 'STATIONARY_TERRAIN';
+    await ui.rerender({});
+    expect(ui.element.textContent).toContain('К поручению «Человек на обочине»');
+    expect(movement.send).toHaveBeenCalledOnce();
+  } finally {
+    read.mockRestore();
+  }
+});
 
 it('marks a known road offer only in its own map edition and waits for the captain', async () => {
   paintedMap.enabled = true;

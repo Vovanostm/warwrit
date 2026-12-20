@@ -66,7 +66,7 @@ function renderBoard(
       onVisitIssuer: () => undefined,
       onJournal: () => undefined,
       onUnauthorized: () => undefined,
-      onRewardPaid: () => undefined,
+      onSettlement: () => undefined,
     }),
   );
 }
@@ -153,7 +153,7 @@ describe('ordinary contract command recovery', () => {
       onVisitIssuer: vi.fn(),
       onJournal: vi.fn(),
       onUnauthorized: vi.fn(),
-      onRewardPaid: vi.fn(),
+      onSettlement: vi.fn(),
       onMillDirections: directions,
     };
     container = document.createElement('div');
@@ -172,6 +172,86 @@ describe('ordinary contract command recovery', () => {
     expect(directions).toHaveBeenLastCalledWith(true);
     await render(3, 'company-b');
     expect(directions).toHaveBeenLastCalledWith(false);
+  });
+
+  it.each([true, false])(
+    'keeps a withdrawn rescue only for the company that delivered (carrier: %s)',
+    async (carrier) => {
+      const rescue: OrdinaryContractBoardDto['contracts'][number] = {
+        ...board.contracts[0]!,
+        instanceId: 'ci.m1.man-by-road.01',
+        template: 'RESCUE',
+        yourRole: 'NONE',
+        state: 'COMPLETED',
+        terminalPayout: 'NO_PAYOUT',
+        canWithdraw: false,
+        steps: [
+          {
+            ...board.contracts[0]!.steps[0]!,
+            action: 'DELIVER',
+            stepId: 'arrive-on-foot',
+            completes: true,
+            doneByYou: carrier,
+            blocker: 'NOT_AVAILABLE',
+          },
+        ],
+      };
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => jsonResponse(200, { ...board, contracts: [rescue] })),
+      );
+      container = document.createElement('div');
+      root = createRoot(container);
+      await act(async () => renderBoard(root!));
+      if (carrier) {
+        expect(container.textContent).toContain('выполнен без выплаты');
+        expect(container.textContent).toContain('Привести Сидора к Агафье');
+        expect(container.querySelector('button')).toBeNull();
+      } else {
+        expect(container.textContent).toBe('');
+      }
+    },
+  );
+
+  it('points a late visitor to a local offer without exposing the rescue or accepting the job', async () => {
+    const offer = {
+      ...board.contracts[0]!,
+      instanceId: 'ci.m1.two-receipts.01',
+      state: 'OFFERED',
+      yourRole: 'NONE',
+      canAccept: true,
+    } as const;
+    const contracts = [
+      { ...offer, instanceId: 'ci.m1.man-by-road.01', state: 'COMPLETED', canAccept: false },
+      { ...offer, instanceId: 'ci.m1.toll-notice.01', canAccept: false },
+      offer,
+    ];
+    const read = vi.fn(async () => jsonResponse(200, { ...board, contracts }));
+    vi.stubGlobal('fetch', read);
+    container = document.createElement('div');
+    root = createRoot(container);
+    const open = vi.fn();
+    await act(async () =>
+      root!.render(
+        <ContractBoard
+          scope={scope}
+          siteId="bereznyak"
+          refreshKey={0}
+          visit={{ siteId: 'bereznyak', building: 'herbalist' }}
+          canVisit
+          onVisitIssuer={open}
+          onJournal={vi.fn()}
+          onUnauthorized={vi.fn()}
+          onSettlement={vi.fn()}
+        />,
+      ),
+    );
+    expect(container.textContent).toContain('У Агафьи сейчас нет для вас поручений');
+    expect(container.textContent).toContain('Чужая расписка');
+    expect(container.textContent).not.toMatch(/Сидор|Человек на обочине|Грамота для косарей/);
+    await act(async () => container!.querySelector('button')!.click());
+    expect(open).toHaveBeenCalledWith('bereznyak', 'elder', offer.instanceId);
+    expect(read).toHaveBeenCalledOnce();
   });
 
   it('keeps only records and a saved retry when a company ends', async () => {
@@ -383,7 +463,7 @@ describe('ordinary contract command recovery', () => {
       onVisitIssuer: vi.fn(),
       onJournal: journal,
       onUnauthorized: vi.fn(),
-      onRewardPaid: vi.fn(),
+      onSettlement: vi.fn(),
     };
     container = document.createElement('div');
     document.body.append(container);

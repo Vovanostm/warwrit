@@ -403,7 +403,7 @@ export function CompanyPanel(props: {
             company={company}
             onRefresh={props.onRefreshItems}
           />
-          <div ref={care} tabIndex={-1}>
+          <div id="company-care" ref={care} tabIndex={-1}>
             <CompanyCarePanel
               accountId={props.accountId}
               company={company}

@@ -94,6 +94,17 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
     expectedPublicRevision: '1',
     payload: { siteId: 'kamenny-brod', shopRevision: '0', quantity: 10 },
   };
+  const empty = { ...shop, siteId: 'bereznyak', herbalistMedicalUnits: 0 };
+  expect(
+    supplyPurchaseQuote(empty, undefined, 1, undefined, false, true, 'MEDICAL_UNIT'),
+  ).toMatchObject({ disabled: true, buttonText: 'Нет в продаже' });
+  const retryKit = {
+    ...pending,
+    payload: { ...pending.payload, siteId: 'bereznyak', goodId: 'MEDICAL_UNIT' as const },
+  };
+  expect(
+    supplyPurchaseQuote(empty, undefined, 1, retryKit, false, true, 'MEDICAL_UNIT'),
+  ).toMatchObject({ disabled: false, buttonText: 'Повторить эту же покупку' });
   expect(supplyPurchaseQuote(undefined, undefined, 10, pending, false, true)).toMatchObject({
     canPurchase: true,
     inputDisabled: true,

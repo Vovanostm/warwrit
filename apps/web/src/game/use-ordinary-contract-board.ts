@@ -83,23 +83,14 @@ function loadAttemptState(scope: OrdinaryContractAttemptScope): AttemptState {
 
 type AttemptStateSettlement = ReturnType<typeof settleOrdinaryContractAttempt>;
 
-function applyAcceptedSettlement(
-  settlement: Extract<AttemptStateSettlement, { readonly kind: 'ACCEPTED' }>,
-  setMessage: (message: string) => void,
-  onRewardPaid: () => void,
-): void {
-  if (settlement.response.rewardQ === null) return;
-  setMessage(`Заказчик заплатил ${formatCrowns(settlement.response.rewardQ)} кр.`);
-  onRewardPaid();
-}
-
 function applyAttemptSettlement(
   settlement: AttemptStateSettlement,
+  command: OrdinaryContractCommandDto,
   scopeKey: string,
   setAttemptState: (state: AttemptState) => void,
   setMessage: (message: string) => void,
   onUnauthorized: () => void,
-  onRewardPaid: () => void,
+  onSettlement: () => void,
 ): boolean {
   switch (settlement.kind) {
     case 'UNAUTHENTICATED':
@@ -117,7 +108,15 @@ function applyAttemptSettlement(
       return true;
     case 'ACCEPTED':
       setAttemptState({ scopeKey, ready: true });
-      applyAcceptedSettlement(settlement, setMessage, onRewardPaid);
+      if (settlement.response.rewardQ !== null) {
+        setMessage(`Получено ${formatCrowns(settlement.response.rewardQ)} кр.`);
+        onSettlement();
+      } else if (
+        command.instanceId === 'ci.m1.foul-well.01' &&
+        command.stepId === 'tell-nikon-about-ravine'
+      ) {
+        onSettlement();
+      }
       return true;
   }
 }
@@ -135,7 +134,7 @@ type SendContext = {
   readonly setBusy: (busy: boolean) => void;
   readonly setMessage: (message: string | undefined) => void;
   readonly onUnauthorized: () => void;
-  readonly onRewardPaid: () => void;
+  readonly onSettlement: () => void;
   readonly refresh: () => Promise<void>;
 };
 
@@ -188,11 +187,12 @@ function createSender(input: SendContext) {
       if (
         !applyAttemptSettlement(
           settlement,
+          attempt.command,
           input.scopeKey,
           input.setAttemptState,
           input.setMessage,
           input.onUnauthorized,
-          input.onRewardPaid,
+          input.onSettlement,
         )
       )
         return;
@@ -219,9 +219,10 @@ function createSender(input: SendContext) {
 export function useOrdinaryContractBoard(input: {
   readonly scope: OrdinaryContractAttemptScope;
   readonly siteId: string | null;
+  readonly terrainStopEpoch: string | undefined;
   readonly refreshKey: number;
   readonly onUnauthorized: () => void;
-  readonly onRewardPaid: () => void;
+  readonly onSettlement: () => void;
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
 }) {
   const scopeKey = `${input.scope.accountId}\u0000${input.scope.companyId}`;
@@ -281,7 +282,7 @@ export function useOrdinaryContractBoard(input: {
     void refresh();
     const id = setInterval(() => void refresh(), REFRESH_MS);
     return () => clearInterval(id);
-  }, [refresh, input.siteId, input.refreshKey]);
+  }, [refresh, input.siteId, input.terrainStopEpoch, input.refreshKey]);
 
   const commandAvailability = ordinaryContractCommandAvailability({
     scopeKey,
@@ -305,7 +306,7 @@ export function useOrdinaryContractBoard(input: {
     setBusy,
     setMessage,
     onUnauthorized: input.onUnauthorized,
-    onRewardPaid: input.onRewardPaid,
+    onSettlement: input.onSettlement,
     refresh,
   });
 

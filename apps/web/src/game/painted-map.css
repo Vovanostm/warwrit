@@ -148,6 +148,13 @@
   transform-origin: 0 0;
 }
 
+.painted-quest-target .site-leader {
+  stroke: #d0b981;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 .painted-quest-target .quest-target-halo {
   fill: rgb(171 99 56 / 22%);
   stroke: #e3c48d;

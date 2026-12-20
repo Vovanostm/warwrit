@@ -199,12 +199,12 @@ export const contractsRu = {
   'contract.ci.m1.man-by-road.01.title': 'Человек на обочине',
   'contract.ci.m1.man-by-road.01.issuer': 'Агафья Сушина, травница',
   'contract.ci.m1.man-by-road.01.brief':
-    'У поворота на Березняк лежит человек. То ли подвернул ногу, то ли хуже. Приведите его ко мне.',
-  'contract.ci.m1.man-by-road.01.step.find-sidor': 'Найти Сидора на дороге к Березняку',
+    'У поворота на Березняк лежит человек. То ли подвернул ногу, то ли хуже. Приведите его ко мне.\n\n— Мальчишки видели: живой, просит воды. А мужиков у нас вербовщики увели.\n— Кто заплатит?\n— Он и заплатит. По говору городской, деньги при нём.',
+  'contract.ci.m1.man-by-road.01.step.find-sidor': 'Найти человека у поворота на Березняк',
   'contract.ci.m1.man-by-road.01.step.walk-with-stops': 'Вести Сидора с остановками',
   'contract.ci.m1.man-by-road.01.step.rest-with-sidor': 'Остановиться и дать Сидору передохнуть',
   'contract.ci.m1.man-by-road.01.step.continue-after-rest': 'Продолжить путь после отдыха',
-  'contract.ci.m1.man-by-road.01.step.fetch-stretcher': 'Сначала принести носилки',
+  'contract.ci.m1.man-by-road.01.step.fetch-stretcher': 'Взять носилки в Березняке',
   'contract.ci.m1.man-by-road.01.step.load-sidor-on-stretcher': 'Положить Сидора на носилки',
   'contract.ci.m1.man-by-road.01.step.arrive-on-foot': 'Привести Сидора к Агафье',
   'contract.ci.m1.man-by-road.01.step.arrive-on-stretcher': 'Доставить Сидора на носилках к Агафье',
@@ -223,7 +223,10 @@ export const contractsRu = {
   'contract.ci.m1.man-by-road.01.condition.deliver-on-stretcher-after-exile':
     'Агафья ещё в Березняке.',
   'contract.ci.m1.man-by-road.01.result.man-by-road.exile-delivery':
-    'Агафью выслали. Сидор жив и в Березняке; за доставку вам не заплатили.',
+    'Агафью выслали. Сидор жив и в Березняке. За доставку вам не заплатили.',
+  'contract.ci.m1.man-by-road.01.paid':
+    'Агафья укладывает Сидора на лавку у печи и заваривает последнюю связку тысячелистника. Сидор отсчитывает вам деньги из короба и засыпает, обняв короб обеими руками.\n\n— Пусть, — говорит Агафья. — Так ему спокойнее.',
+  'contract.ci.m1.man-by-road.01.done.unpaid': 'Сидор жив. Его довели до Березняка.',
   'contract.ci.m1.man-by-road.01.done': 'Сидор спит у печи, обняв короб.',
 
   'contract.ci.m1.lost-scout.01.title': 'Пропавший разведчик',
@@ -421,7 +424,9 @@ export const contractsRu = {
   'contract.ci.m1.foul-well.01.step.ask-frol': 'Расспросить Фрола Звонаря',
   'contract.ci.m1.foul-well.01.step.tell-nikon-about-ravine': 'Рассказать Никону про овраг',
   'contract.ci.m1.foul-well.01.step.name-aghafya': 'Назвать Никону Агафью',
-  'contract.ci.m1.foul-well.01.done': 'Никон знает, кого вы сочли виновным в болезни людей.',
+  'contract.ci.m1.foul-well.01.done.tell-nikon-about-ravine':
+    'Вы рассказали Никону о могилах над родником.',
+  'contract.ci.m1.foul-well.01.done.name-aghafya': 'Вы назвали Никону Агафью.',
   'contract.ci.m1.foul-well.01.result.foul-well.well':
     'У воды сладковатый запах. Выше родника, в овраге, просела земля.',
   'contract.ci.m1.foul-well.01.result.foul-well.aghafya':

@@ -1631,6 +1631,16 @@
   color: var(--muted);
   margin: 0;
 }
+.supply-good {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.supply-good select {
+  width: 100%;
+  min-width: 0;
+  color-scheme: dark;
+}
 .supply-quantity {
   display: flex;
   align-items: center;
@@ -1639,6 +1649,9 @@
 }
 .supply-quantity input {
   width: 80px;
+}
+.supply-good select,
+.supply-quantity input {
   padding: 8px;
   background: #171612;
   border: 1px solid #6a5a43;

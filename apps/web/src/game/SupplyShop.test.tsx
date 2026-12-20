@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+import { SupplyShop } from './SupplyShop.js';
+
+it('removes kits from an open market on exile and keeps rations available', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const read = vi.fn(async () =>
+    Response.json({
+      siteId: 'bereznyak',
+      revision: '2',
+      rations: 300,
+      herbalistMedicalUnits: 12,
+      medicalUnitPriceQ: '5000000',
+      rationPriceQ: '4000000',
+      availableCashQ: '100000000',
+    }),
+  );
+  vi.stubGlobal('fetch', read);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const render = (herbsRemoved: boolean) =>
+    root.render(
+      <SupplyShop
+        siteId="bereznyak"
+        venueName="Базар"
+        herbsRemoved={herbsRemoved}
+        company={{
+          companyId: 'one',
+          revision: '2',
+          companyPresentation: null,
+          leaderId: 'mora',
+          runStatus: 'ACTIVE',
+          characters: [],
+        }}
+        holdings={undefined}
+        onPurchased={vi.fn()}
+      />,
+    );
+  try {
+    await act(async () => render(false));
+    const goods = container.querySelector('select')!;
+    const buy = container.querySelector('button')!;
+    function select(value: string) {
+      goods.value = value;
+      goods.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    act(() => select('MEDICAL_UNIT'));
+    expect(buy.disabled).toBe(false);
+    expect(buy.textContent).toContain('5 кр.');
+    act(() => render(true));
+    expect(goods.selectedOptions[0]?.disabled).toBe(true);
+    expect(buy.disabled).toBe(true);
+    expect(container.textContent).toContain('Наборов нет');
+    expect(container.textContent).not.toContain('Итого');
+    act(() => select('RATION'));
+    expect(buy.disabled).toBe(false);
+    expect(buy.textContent).toContain('1 рацион · 4 кр.');
+    expect(read).toHaveBeenCalledOnce();
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
