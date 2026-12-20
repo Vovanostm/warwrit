@@ -9,6 +9,9 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Shortened testing guidance in
+  `AGENTS.md` to prioritize product code and fixture reuse. Diff check passed. Docs only.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Shared
   [contract and company fixtures](docs/engineering/HARNESS_EVAL.md#reuse-scenario-setup--20-december-2026)
   across server and testkit, reused GameShell setup and updated AGENTS.md.
