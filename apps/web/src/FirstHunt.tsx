@@ -479,6 +479,25 @@ export function FirstHunt(
     whoseWolves?.raidAtTick &&
     props.raidOffered &&
     !props.companyRunEnded;
+  const localHuntVisible =
+    (view.status === 'ready' || (view.status === 'loading' && !view.error)) &&
+    contract != null &&
+    !view.attempt &&
+    !props.companyRunEnded &&
+    props.visit === null &&
+    props.canVisit &&
+    contract.terms.objectiveLocation.siteId === props.location &&
+    ((contract.yourRole === 'NONE' &&
+      contract.knownState === 'OFFERED' &&
+      contract.terms.issuerLocation.siteId === props.location) ||
+      (contract.yourRole !== 'NONE' &&
+        (contract.knownState === 'ACTIVE' || contract.knownState === 'ENCOUNTER_ACTIVE')));
+  const localHuntInstanceId = localHuntVisible && contract ? contract.instanceId : undefined;
+  useEffect(() => {
+    if (!localHuntInstanceId || !props.onLocalHunt) return;
+    props.onLocalHunt(localHuntInstanceId, true);
+    return () => props.onLocalHunt?.(localHuntInstanceId, false);
+  }, [localHuntInstanceId, props.onLocalHunt]);
   const guidance = contract && (
     <p className="state-note" role="status" ref={rewardReceipt} tabIndex={-1}>
       {closed
@@ -527,6 +546,7 @@ export function FirstHunt(
             )
           }
           closed={Boolean(notice)}
+          focusable={Boolean(localHuntInstanceId)}
           canVisit={props.canVisit}
           onVisitIssuer={props.onVisitIssuer}
         >

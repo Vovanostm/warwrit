@@ -835,7 +835,9 @@ nor a decorative animal closes a campaign task.
       a night threat. For each approved behavior record the clue, legal
       choice, consequence and later observation. Use the existing mill beast
       to test day versus night. Keep new hunting rewards, encounter frequency
-      and invented event chains provisional. Measure waiting and decisions on
+      and invented event chains provisional. [The bank and mill watch](M1-QUESTS.md#a-watch-at-the-mill)
+      checked two packs, a local lead, both light changes and a lost read.
+      Measure waiting and decisions on
       three trips before proposing a change in travel speed or content count.
 
 ### Campaign depth

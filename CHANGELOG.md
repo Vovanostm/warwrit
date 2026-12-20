@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Linked
+  [nearby threats](docs/work-packages/M1-QUESTS.md#what-the-company-saw-outside-the-square)
+  to known hunt cards in web and the guide. Refresh at dawn and dusk.
+  Server sightings and service checks now exclude surrendered enemies.
+  Chrome, 411 checks, types, web build and lint passed. Pilot still open.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added private
   [road sightings](docs/work-packages/M1-FREE-MOVEMENT.md#two-views-of-the-bridge)
   to server, migration 0034, protocol, painted map and guide. Keep the

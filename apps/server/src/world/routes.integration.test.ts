@@ -3,7 +3,12 @@ import { registerCartographyMap, grantCompanyMap } from '../world-lab/cartograph
 import { knownSiteSnapshot } from '../world-lab/cartography-field.js';
 import { sql } from 'kysely';
 import { PAINTED_GAME_WORLD_ID } from './map-context.js';
-import { PAINTED_ATLAS_SHEET, PAINTED_ATLAS_REGION, PAINTED_ATLAS_SITES } from '@warwrit/game-core';
+import {
+  PAINTED_ATLAS_SHEET,
+  PAINTED_ATLAS_REGION,
+  PAINTED_ATLAS_SITES,
+  HUNT_PROFILES,
+} from '@warwrit/game-core';
 import type {
   FirstHuntReadResponseDto,
   WorldSurroundingsDto,
@@ -60,7 +65,13 @@ import { loadCompanyAggregate } from '../company/repository.js';
 import { prepareTravelFoodFacts } from '../company/travel-food.js';
 import { startWorldRouteWorker } from './route-worker.js';
 import { processWorldRouteCandidate } from './routes.js';
-import { ensureFirstHuntGenesisInTransaction } from '../contracts/first-hunt-runtime.js';
+import {
+  ensureFirstHuntGenesisInTransaction,
+  ensureHuntGenesisInTransaction,
+  updateHuntWorldRow,
+  type FirstHuntHostileState,
+} from '../contracts/first-hunt-runtime.js';
+import { localSiteHasHostiles } from '../company/local-safe-place.js';
 import { readRouteExecutionEnvelope, storeRouteExecution } from './route-execution.js';
 
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
@@ -4365,6 +4376,129 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
             await sql`delete from ${sql.table(table)} where world_id = ${actor.worldId} and company_id = ${actor.companyId}`.execute(
               db,
             );
+          await cleanupSyntheticCompany(db, actor);
+        }
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'reports only available local hunt hostiles and keeps hidden active hunts unsafe for service',
+    async () => {
+      const db = requireDatabase();
+      const firstHunt = HUNT_PROFILES.find((hunt) => hunt.instanceId === FIRST_HUNT_INSTANCE_ID);
+      const millBeast = HUNT_PROFILES.find((hunt) => hunt.instanceId === 'ci.m1.mill-beast.01');
+      if (!firstHunt || !millBeast) throw new Error('Mill-yard hunt profiles are missing');
+      const worldId = randomUUID();
+      const observer = makeSyntheticCompany(
+        db,
+        connectionString,
+        apps,
+        worldId,
+        firstHunt.objectiveLocation,
+      );
+      const remote = makeSyntheticCompany(
+        db,
+        connectionString,
+        apps,
+        worldId,
+        FIRST_HUNT_ISSUER_LOCATION,
+      );
+      const seeded: SyntheticCompany[] = [];
+
+      const readSurroundings = async (actor: SyntheticCompany) => {
+        const response = await actor.app.inject({
+          method: 'GET',
+          url: '/world/surroundings',
+          headers: actor.ownerHeaders,
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        return response.json<WorldSurroundingsDto>();
+      };
+      const writeHostiles = async (
+        profile: (typeof HUNT_PROFILES)[number],
+        project: (hostiles: readonly FirstHuntHostileState[]) => readonly FirstHuntHostileState[],
+      ) => {
+        await db.transaction().execute(async (transaction) => {
+          const world = await ensureHuntGenesisInTransaction(
+            transaction,
+            observer.worldId,
+            profile,
+          );
+          await updateHuntWorldRow(transaction, world, {
+            revision: (BigInt(world.revision) + 1n).toString(),
+            hostiles: project(world.hostiles),
+          });
+        });
+      };
+      const siteHasHostiles = (siteId: string) =>
+        db
+          .transaction()
+          .execute((transaction) => localSiteHasHostiles(transaction, observer.worldId, siteId));
+
+      try {
+        for (const actor of [observer, remote]) {
+          seeded.push(actor);
+          await seedSyntheticCompany(db, actor);
+        }
+        const dead = (hostile: FirstHuntHostileState) => ({
+          ...hostile,
+          currentPools: { ...hostile.currentPools, health: 0 },
+        });
+        const wounded = firstHunt.hostiles[0]!;
+        await writeHostiles(firstHunt, ([front, heavy, archer]) => [
+          {
+            ...front!,
+            currentPools: { ...front!.currentPools, health: wounded.initialPools['health']! - 1 },
+          },
+          { ...heavy!, disposition: 'surrendered' },
+          dead(archer!),
+        ]);
+        await db
+          .transaction()
+          .execute((transaction) =>
+            ensureHuntGenesisInTransaction(transaction, worldId, millBeast),
+          );
+
+        const atMillByDay = await readSurroundings(observer);
+        expect(atMillByDay.observerSiteId).toBe('staraya-melnitsa');
+        expect(atMillByDay.observedHostiles).toEqual([
+          {
+            entityId: wounded.entityId,
+            siteId: firstHunt.objectiveLocation.siteId,
+            weaponItemId: wounded.weaponItemId,
+            wounded: true,
+          },
+        ]);
+        expect((await readSurroundings(remote)).observedHostiles).toEqual([]);
+        expect(await siteHasHostiles(firstHunt.objectiveLocation.siteId)).toBe(true);
+
+        await writeHostiles(firstHunt, ([front, heavy, archer]) => [dead(front!), heavy!, archer!]);
+        expect((await readSurroundings(observer)).observedHostiles).toEqual([]);
+        // The mill beast stays hidden by day, but still blocks services at its site.
+        expect(await siteHasHostiles(millBeast.objectiveLocation.siteId)).toBe(true);
+
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({ qa_offset_ms: '600000' })
+          .where('world_id', '=', observer.worldId)
+          .executeTakeFirstOrThrow();
+        const atMillByNight = await readSurroundings(observer);
+        expect(atMillByNight.observedHostiles).toMatchObject([
+          {
+            entityId: millBeast.hostiles[0]!.entityId,
+            siteId: millBeast.objectiveLocation.siteId,
+            weaponItemId: millBeast.hostiles[0]!.weaponItemId,
+            wounded: false,
+          },
+        ]);
+        expect(atMillByNight.observedHostiles).toHaveLength(1);
+
+        await writeHostiles(millBeast, (hostiles) => hostiles.map(dead));
+        expect((await readSurroundings(observer)).observedHostiles).toEqual([]);
+        expect(await siteHasHostiles(millBeast.objectiveLocation.siteId)).toBe(false);
+      } finally {
+        for (const actor of seeded.reverse()) {
           await cleanupSyntheticCompany(db, actor);
         }
       }

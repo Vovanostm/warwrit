@@ -33,6 +33,8 @@ const surroundingsState = vi.hoisted(() => ({
   stale: false,
   observedAt: '0',
   requestTime: 0,
+  phase: 'DAY' as 'DAY' | 'NIGHT',
+  msIntoPhase: '0',
   sightings: [] as NonNullable<WorldSurroundingsDto['roadSightings']>,
   lastRoadSightings: undefined as WorldSurroundingsDto['lastRoadSightings'],
   observerSiteId: 'severny-dvor' as string | null,
@@ -110,7 +112,11 @@ vi.mock('./surroundings.js', async (original) => ({
         schemaVersion: 1,
         serverTimeMs: surroundingsState.observedAt,
         campaign: { tick: '0', ticksPerDay: '1000', msPerTick: '21600' },
-        light: { phase: 'DAY', msIntoPhase: '0', phaseMs: '600000' },
+        light: {
+          phase: surroundingsState.phase,
+          msIntoPhase: surroundingsState.msIntoPhase,
+          phaseMs: surroundingsState.phase === 'NIGHT' ? '300000' : '600000',
+        },
         observerSiteId: surroundingsState.observerSiteId,
         observedCompanies: [],
         roadSightings: surroundingsState.sightings,
@@ -240,6 +246,8 @@ afterEach(() => {
   movement.send.mockClear();
   surroundingsState.observedAt = '0';
   surroundingsState.requestTime = 0;
+  surroundingsState.phase = 'DAY';
+  surroundingsState.msIntoPhase = '0';
   movement.approach = undefined;
   movement.scouting = undefined;
   movement.confirmApproach.mockClear();
@@ -690,9 +698,16 @@ it('shows only known live hostile art while the fresh observation matches the vi
 
   expect(ui.element.querySelectorAll('[data-art="B001"]')).toHaveLength(1);
   expect(ui.element.querySelectorAll('.observed-hostile-art')).toHaveLength(1);
-  expect(ui.element.querySelector('.hostiles')?.textContent).toContain('Вожак волчьей стаи');
-  expect(ui.element.querySelector('.hostiles')?.textContent).toContain('Волк');
-  expect(ui.element.querySelector('.hostiles')?.textContent).toContain('ранен');
+  expect(
+    [...ui.element.querySelectorAll('.hostiles li')].map((row) =>
+      [...row.querySelectorAll('span')].map((cell) => cell.textContent),
+    ),
+  ).toEqual([
+    ['Вожак волчьей стаи', 'цел'],
+    ['Волк', 'ранен'],
+    ['Волк', 'цел'],
+    ['Налётчик · меч', 'ранен'],
+  ]);
 
   surroundingsState.stale = true;
   await ui.rerender({});
@@ -802,6 +817,195 @@ it('shows only known live hostile art while the fresh observation matches the vi
   expect(ui.element.querySelector('[data-art="B053"]')).not.toBeNull();
   expect(ui.element.querySelector('.hostiles')?.textContent).toContain('Огромный зверь');
   expect(ui.element.querySelector('.hostiles')?.textContent).toContain('ранен');
+});
+
+it.each([
+  {
+    siteId: 'staraya-melnitsa',
+    kind: 'mill beast',
+    hostiles: [
+      {
+        entityId: 'world.beast.old-mill.01',
+        siteId: 'staraya-melnitsa',
+        weaponItemId: 'beast-claws',
+        wounded: true,
+      },
+    ],
+    art: 'B053',
+    summary: 'Во дворе мельницы',
+    row: 'Огромный зверь',
+  },
+  {
+    siteId: 'severny-dvor',
+    kind: 'night sheepfold',
+    hostiles: [
+      {
+        entityId: 'world.wolf.sheepfold.leader.01',
+        siteId: 'severny-dvor',
+        weaponItemId: 'wolf-fangs',
+        wounded: false,
+      },
+      {
+        entityId: 'world.wolf.sheepfold.02',
+        siteId: 'severny-dvor',
+        weaponItemId: 'wolf-fangs',
+        wounded: true,
+      },
+      {
+        entityId: 'world.wolf.sheepfold.04',
+        siteId: 'severny-dvor',
+        weaponItemId: 'wolf-fangs',
+        wounded: true,
+      },
+    ],
+    art: 'B001',
+    summary: 'У овчарни',
+    row: 'Волки · 2',
+  },
+])('shows fresh $kind sightings at their observed site on a night reading', async (scenario) => {
+  paintedMap.enabled = true;
+  paintedMap.mill = scenario.siteId === 'staraya-melnitsa' ? 'OBSERVED' : null;
+  surroundingsState.phase = 'NIGHT';
+  surroundingsState.msIntoPhase = '120000';
+  surroundingsState.observerSiteId = scenario.siteId;
+  surroundingsState.observedHostiles = scenario.hostiles;
+  const ui = await mount({
+    initialTab: 'place',
+    world: { ...props.world, party: { ...props.world.party!, location: scenario.siteId } },
+  });
+  const local = ui.element.querySelector('.local-sightings');
+  expect(local).not.toBeNull();
+  expect(local?.querySelectorAll('details')).toHaveLength(1);
+  expect(local?.querySelector('summary')?.textContent).toContain(scenario.summary);
+  expect(ui.element.querySelector('.camp-row')?.textContent).toContain('нельзя разбить лагерь');
+  expect(ui.element.querySelector('.camp-row button')).toBeNull();
+  expect(local?.querySelector(`[data-art="${scenario.art}"]`)).not.toBeNull();
+  expect(local?.querySelector('.hostiles')?.textContent).toContain(scenario.row);
+  expect(local?.querySelector('.hostiles')?.textContent).toContain('ранен');
+});
+
+it('drops local sightings on a mismatched site, slow read, phase boundary and stale read, then restores', async () => {
+  vi.useFakeTimers();
+  paintedMap.enabled = true;
+  paintedMap.mill = 'OBSERVED';
+  surroundingsState.phase = 'NIGHT';
+  surroundingsState.msIntoPhase = '299000';
+  surroundingsState.observerSiteId = 'staraya-melnitsa';
+  surroundingsState.observedHostiles = [
+    {
+      entityId: 'world.beast.old-mill.01',
+      siteId: 'staraya-melnitsa',
+      weaponItemId: 'beast-claws',
+      wounded: false,
+    },
+  ];
+  const ui = await mount({
+    initialTab: 'place',
+    world: { ...props.world, party: { ...props.world.party!, location: 'severny-dvor' } },
+  });
+  expect(ui.element.querySelector('.local-sightings')).toBeNull();
+
+  await ui.rerender({
+    world: { ...props.world, party: { ...props.world.party!, location: 'staraya-melnitsa' } },
+  });
+  expect(ui.element.querySelector('.local-sightings')).not.toBeNull();
+  surroundingsState.observedHostiles = [
+    {
+      entityId: 'world.beast.old-mill.01',
+      siteId: 'severny-dvor',
+      weaponItemId: 'beast-claws',
+      wounded: false,
+    },
+  ];
+  await ui.rerender({});
+  expect(ui.element.querySelector('.local-sightings')).toBeNull();
+  surroundingsState.observedHostiles[0]!.siteId = 'staraya-melnitsa';
+  await ui.rerender({});
+  expect(ui.element.querySelector('.local-sightings')).not.toBeNull();
+  surroundingsState.requestTime = -18_001;
+  await ui.rerender({});
+  expect(ui.element.querySelector('.local-sightings')).toBeNull();
+
+  surroundingsState.requestTime = 0;
+  await ui.rerender({});
+  expect(ui.element.querySelector('.local-sightings')).not.toBeNull();
+  surroundingsState.stale = true;
+  await ui.rerender({});
+  expect(ui.element.querySelector('.local-sightings')).toBeNull();
+  expect(ui.element.querySelector('.camp-row button')).toBeNull();
+  expect(ui.element.textContent).toContain('Не удалось осмотреть окрестности');
+  surroundingsState.stale = false;
+  await ui.rerender({});
+  expect(ui.element.querySelector('.local-sightings')).not.toBeNull();
+
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  expect(ui.element.querySelector('.local-sightings')).toBeNull();
+});
+
+it('keeps separate bank groups and focuses the matching journal card from Path', async () => {
+  paintedMap.enabled = true;
+  surroundingsState.observerSiteId = 'tikhaya-gat';
+  surroundingsState.observedHostiles = [
+    {
+      entityId: 'world.wolf.krivonos.leader.01',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'wolf-bite',
+      wounded: false,
+    },
+    {
+      entityId: 'world.wolf.krivonos.02',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'wolf-bite',
+      wounded: true,
+    },
+    {
+      entityId: 'world.wolf.tikhaya-gat.leader.01',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'wolf-bite',
+      wounded: false,
+    },
+    {
+      entityId: 'world.wolf.tikhaya-gat.02',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'wolf-bite',
+      wounded: true,
+    },
+  ];
+  const placeSlot = vi.fn<ComponentProps<typeof GameShell>['placeSlot']>(() => (
+    <div id="contract-card-ci.m1.not-one-pack.01" tabIndex={-1} />
+  ));
+  const ui = await mount({
+    world: { ...props.world, party: { ...props.world.party!, location: 'tikhaya-gat' } },
+    placeSlot,
+  });
+  const local = ui.element.querySelector<HTMLElement>('.local-sightings');
+  expect(local?.querySelectorAll('details')).toHaveLength(2);
+  expect(local?.querySelectorAll('.hostiles li')).toHaveLength(4);
+  expect([...local!.querySelectorAll('summary')].map((summary) => summary.textContent)).toEqual([
+    expect.stringContaining('На берегу'),
+    expect.stringContaining('У мостков'),
+  ]);
+  expect(local?.querySelectorAll('button')).toHaveLength(0);
+
+  local!.scrollIntoView = vi.fn();
+  await ui.click('Осмотреть окрестности');
+  await new Promise(requestAnimationFrame);
+  expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Место');
+  expect(document.activeElement).toBe(local);
+
+  const context = placeSlot.mock.calls.at(-1)![0];
+  expect(context.onLocalHunt).toBeDefined();
+  await act(async () => context.onLocalHunt?.('ci.m1.not-one-pack.01', true));
+  expect(local?.querySelectorAll('button')).toHaveLength(1);
+  expect(local?.querySelector('button')?.textContent).toBe('«Вожак с рваным ухом» →');
+  const card = document.getElementById('contract-card-ci.m1.not-one-pack.01')!;
+  card.scrollIntoView = vi.fn();
+  await ui.click('«Вожак с рваным ухом» →');
+  await new Promise(requestAnimationFrame);
+  expect(document.activeElement).toBe(card);
+
+  await act(async () => context.onLocalHunt?.('ci.m1.not-one-pack.01', false));
+  expect(local?.querySelector('button')).toBeNull();
 });
 
 it('keeps Place at the actual settlement after a distant map selection', async () => {

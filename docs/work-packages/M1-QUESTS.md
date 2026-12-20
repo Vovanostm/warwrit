@@ -12,6 +12,67 @@ Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контен
 twenty cases to player decisions, evidence, later visits and acceptance checks.
 The sample watch dialogue is a draft. Existing approved terms still apply.
 
+## What the company saw outside the square
+
+**20 December · over `70994ea4` · [beta 5.9](BETA-READINESS.md#life-between-settlements).**
+At Тихая Гать the square listed two leaders, seven other wolves and armed
+men under “Враги на месте”. A visitor needs to tell which group they saw,
+where to look and whether they already have a reason to go there.
+
+1. On arrival, use the stationary company's current surroundings. In Путь
+   let the captain inspect the vicinity without moving. In Место separate
+   groups by [authored hunt](../wiki/economy-quests/available.md), name
+   the ground and count only observed survivors. Keep a group's visible
+   leader, equipment and injuries available on inspection. Never infer
+   a missing leader, story finding or quest outcome from the count.
+2. Link only to a matching local offer or participating company's active
+   journal card reported by FirstHunt at this objective. Focus the card.
+   The issuer, orders, refusals, evidence, help and night admission stay
+   there. No new attack, disclosure, reward, save format or replay change.
+   Check two bank packs against the inn offer and the mill hunt on reload.
+3. Use one fresh cut for Place and map contacts. Reject a failed read,
+   a request aged 18 seconds, travel, a mismatched site or elapsed light
+   phase. Do not equate missing data with an empty settlement. Restore on
+   a fresh read. Compare the same mill yard by day and night, including
+   raiders, and check the short landscape view. Keep road memory separate.
+4. [Surrender](M1-CAMPAIGN-BATTLE.md#surrender--owner-decision-2026-11-13)
+   removes the enemy from the field even with health remaining. Apply
+   the existing hunt eligibility predicate to server sightings and local
+   service safety. Exercise dead, surrendered and wounded rows in PostgreSQL.
+   Preserve service restrictions from other hunts, including hidden ones,
+   and leave claims, loot and the stored world untouched.
+5. The first mill watch waited 9.438 seconds after sunset for the next
+   poll. Bring that poll forward to the light boundary. Keep the usual
+   retry interval after a failed read. A camp order beside three visible
+   raiders drew only a generic rejection. Explain why the company cannot
+   pitch camp while a threat is in view. Keep striking camp possible,
+   claim no safety from an empty view and disclose no hidden blockers.
+
+### A watch at the mill
+
+Checked in Chrome 159 on two independent copies of local campaign saves.
+The screenshots of the bank precede the camp change. The mill pair
+shows the current build. No clock commands, hunt order or payment.
+
+| Company and clue | Choice and consequence | Later check |
+| --- | --- | --- |
+| Медный щит, [bank, 844 × 390](../engineering/evidence/grounds-20261220/bank-final.jpg) | Inspect three wolves with the torn ear leader, six near the footbridge and four raiders by the pier. Only the pier had a local lead. | Focus the lead and [speak to Фрол](../engineering/evidence/grounds-20261220/bank-frol2.jpg). His 130-crown offer correctly describes two archers behind two men. Left unclaimed. |
+| Чёрные дрозды leaving the bank for the mill | Continue past an armed group and a patrol. Their [last positions](../engineering/evidence/grounds-20261220/local-mill-patrol.jpg) stay separate from the mill. | No local rows while moving. No new combat or pursuit from the sightings. |
+| Речные вороны, [the same yard at night](../engineering/evidence/grounds-20261220/mill-final-night.jpg), 1280 × 720 | Inspect the beast, open the active helper card. Leave readiness unconfirmed. Lose one [surroundings response](../engineering/evidence/grounds-20261220/mill-final-fail.jpg). | Rows, camp order and sighting link absent during failure. Journal retained. Next poll restored both groups and the link. At [dawn](../engineering/evidence/grounds-20261220/mill-final-day.jpg) only the three raiders remained. Helper readiness was disabled. |
+
+The initial sunset samples were day +594308 ms and night +9438 ms.
+After rescheduling, the last night sample was +288374 ms and the first
+day sample +131 ms. Those are server clock positions from one crossing,
+not a latency guarantee. A camp attempt beside the raiders failed before
+the change. The same saved visitor now sees the reason. Server admission
+still decides if an unseen threat prevents camp.
+
+Local checks passed for 389 focused tests, 22 isolated PostgreSQL cases,
+server and web type checks, web build and changed-file lint. Vite still
+warns about large chunks. The three-trip comparison, independent pilot
+and pursuit rules remain open. Next check what the helper sees before
+confirming with weapons still in the fighters' bags.
+
 ## From the footbridge to the alarm bell
 
 **20 December · over `5f6f7b08`.** Trace jobs 03 and 26 through a paid

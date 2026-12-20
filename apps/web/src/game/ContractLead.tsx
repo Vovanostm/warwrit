@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
-import { issuerBuilding, issuerVenue, type ContractVisitProps } from './contract-visits.js';
+import {
+  contractCardId,
+  issuerBuilding,
+  issuerVenue,
+  type ContractVisitProps,
+} from './contract-visits.js';
 import { formatCrowns } from './format.js';
 
 type LeadProps = Pick<ContractVisitProps, 'canVisit' | 'onVisitIssuer'> & {
@@ -11,13 +16,18 @@ type LeadProps = Pick<ContractVisitProps, 'canVisit' | 'onVisitIssuer'> & {
   readonly detail?: ReactNode;
   readonly children?: ReactNode;
   readonly closed?: boolean;
+  readonly focusable?: boolean;
 };
 
 export function ContractLead(props: LeadProps) {
   const { instanceId, title, issuer } = props;
   const building = issuerBuilding(instanceId);
   return (
-    <article className="contract-card contract-lead" aria-label={title}>
+    <article
+      {...(props.focusable && { id: contractCardId(instanceId), tabIndex: -1 })}
+      className="contract-card contract-lead"
+      aria-label={title}
+    >
       <header>
         <h4>{title}</h4>
         {props.rewardQ !== undefined && (

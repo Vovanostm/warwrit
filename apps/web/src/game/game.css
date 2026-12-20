@@ -622,6 +622,56 @@
   color: var(--gold);
 }
 
+.local-look {
+  padding: 0.6rem 0.8rem 0.2rem;
+  margin-block: 0.8rem;
+  border-left: 2px solid #b77456;
+  background: #b7745610;
+}
+
+.local-look p {
+  margin: 0;
+  color: #ecc3a9;
+}
+
+.local-look .quiet-action {
+  margin-top: 0;
+}
+
+.local-sightings:focus-visible {
+  outline: 1px solid var(--bronze);
+  outline-offset: 3px;
+}
+
+.local-group {
+  border-top: 1px solid var(--line);
+}
+
+.local-group summary {
+  padding: 0.6rem 0;
+  line-height: 1.4;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+
+.local-group summary::marker {
+  color: var(--bronze);
+}
+
+.local-group summary strong {
+  margin-right: 0.45rem;
+  color: var(--gold);
+}
+
+.local-group summary:hover {
+  background: rgb(140 118 80 / 10%);
+}
+
+.local-group .quiet-action {
+  margin: 0 0 0.15rem 0.75rem;
+  padding: 0.35rem 0;
+}
+
 .supplies.hostiles li {
   align-items: center;
   gap: 0.45rem;

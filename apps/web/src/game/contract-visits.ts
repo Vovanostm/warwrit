@@ -264,6 +264,7 @@ export interface ContractVisitProps {
   readonly onTerrainTargets?: (targets: readonly ContractTerrainTargetMarker[]) => void;
   readonly visit: ContractVisit | null;
   readonly canVisit: boolean;
+  readonly onLocalHunt?: (instanceId: string, visible: boolean) => void;
   readonly onVisitIssuer: (siteId: string, building: BuildingType, instanceId: string) => void;
   readonly onJournal: (instanceId?: string) => void;
   readonly objectiveTravel?: {

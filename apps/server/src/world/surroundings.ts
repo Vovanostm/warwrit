@@ -14,7 +14,11 @@ import type { Kysely, Transaction } from 'kysely';
 import { resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { findOwnedCompanyId, loadCompanyAggregate } from '../company/repository.js';
-import { readHuntWorldState, selectHuntWorldRow } from '../contracts/first-hunt-runtime.js';
+import {
+  isAvailableHuntHostile,
+  readHuntWorldState,
+  selectHuntWorldRow,
+} from '../contracts/first-hunt-runtime.js';
 import { readWorldClock, readWorldLight, type WorldClockReading } from './clock.js';
 
 const MS_PER_TICK = '21600';
@@ -176,8 +180,8 @@ async function readObservedHostiles(
     const row = await selectHuntWorldRow(transaction, worldId, hunt, false);
     if (!row) continue;
     for (const hostile of readHuntWorldState(worldId, hunt, row).hostiles) {
+      if (!isAvailableHuntHostile(hostile)) continue;
       const health = hostile.currentPools['health'] ?? 0;
-      if (health <= 0) continue;
       observedHostiles.push({
         entityId: hostile.entityId,
         siteId: observerSiteId,

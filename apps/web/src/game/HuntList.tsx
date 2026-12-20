@@ -92,6 +92,7 @@ export function HuntList(
                 {...(props.restingFighters && { restingFighters: props.restingFighters })}
                 {...(props.objectiveTravel && { objectiveTravel: props.objectiveTravel })}
                 canVisit={props.canVisit}
+                {...(props.onLocalHunt ? { onLocalHunt: props.onLocalHunt } : {})}
                 onJournal={props.onJournal}
                 onVisitIssuer={props.onVisitIssuer}
                 scope={scope}

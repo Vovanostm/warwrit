@@ -6,7 +6,7 @@ import { ContinuousMapCanvas } from './ContinuousMapCanvas.js';
 import { PaintedMapCanvas } from './PaintedMapCanvas.js';
 import { useContinuousMovement } from './continuous-movement.js';
 import './game.css';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type {
   CompanyHoldingsDto,
@@ -43,8 +43,7 @@ import { departureKey, TravelPanel } from './TravelPanel.js';
 import { WorldMap, type PartyMarker } from './WorldMap.js';
 import { WorldMapCanvas } from './WorldMapCanvas.js';
 import { BUILDINGS, type BuildingType } from './place-buildings.js';
-import { creatureArt } from '../combat-lab/creature-art.js';
-import { huntTargetLabel, recognizedWolfPackId } from '../encounter/unit-label.js';
+import { LocalSightings, nearbyKinds } from './LocalSightings.js';
 import {
   contractCardId,
   type ContractPlaceFact,
@@ -150,6 +149,16 @@ export function GameShell(props: {
   const [freeSiteTargeting, setFreeSiteTargeting] = useState(false);
   const [focusSiteId, setFocusSiteId] = useState<string | null>(null);
   const [placeFacts, setPlaceFacts] = useState<readonly ContractPlaceFact[]>([]);
+  const [localHunts, setLocalHunts] = useState<ReadonlySet<string>>(new Set());
+  const onLocalHunt = useCallback((instanceId: string, visible: boolean) => {
+    setLocalHunts((previous) => {
+      if (previous.has(instanceId) === visible) return previous;
+      const next = new Set(previous);
+      if (visible) next.add(instanceId);
+      else next.delete(instanceId);
+      return next;
+    });
+  }, []);
   const [millHunt, setMillHunt] = useState<MillHuntStatus>('absent');
   const [hasMillDirections, setHasMillDirections] = useState(false);
   const [terrainQuestTargets, setTerrainQuestTargets] = useState<
@@ -332,7 +341,6 @@ export function GameShell(props: {
         label: props.company.companyPresentation?.name ?? 'Ваш отряд',
       }
     : partyMarker(props.world, map, tick, props.company);
-  const hostileSiteIds = new Set((reading.dto.observedHostiles ?? []).map((entry) => entry.siteId));
   const canVisit =
     !archived &&
     !travelling &&
@@ -343,6 +351,19 @@ export function GameShell(props: {
   const currentSite = canVisit
     ? map.sites.find((site) => site.siteId === party?.location)
     : undefined;
+  // The request may straddle dawn. Wait for a new observation before showing the yard again.
+  const localSight =
+    freshSight &&
+    currentSite &&
+    reading.dto.observerSiteId === currentSite.siteId &&
+    sightElapsed < Number(reading.dto.light.phaseMs) - Number(reading.dto.light.msIntoPhase);
+  const observedHostiles = localSight
+    ? (reading.dto.observedHostiles ?? []).filter((entry) => entry.siteId === currentSite.siteId)
+    : [];
+  const observedCompanies = localSight
+    ? reading.dto.observedCompanies.filter((entry) => entry.siteId === currentSite.siteId)
+    : [];
+  const hostileSiteIds = new Set(observedHostiles.map((entry) => entry.siteId));
   const mill = cartography?.sites.find((site) => site.siteId === 'staraya-melnitsa');
   const showMillBearing =
     (hasMillDirections || millHunt === 'directions') &&
@@ -617,11 +638,7 @@ export function GameShell(props: {
                 soundPoint.current = point;
               }}
               observations={
-                !surroundings.stale &&
-                canVisit &&
-                reading.dto.observerSiteId === currentSite?.siteId
-                  ? reading.dto
-                  : null
+                localSight ? { ...reading.dto, observedHostiles, observedCompanies } : null
               }
               onMove={(action) => {
                 if (!archived) movement.send(action);
@@ -635,7 +652,7 @@ export function GameShell(props: {
                 map={map}
                 night={light.phase === 'NIGHT'}
                 party={marker}
-                observed={reading.dto.observedCompanies}
+                observed={observedCompanies}
                 hostileSiteIds={hostileSiteIds}
                 reachableSiteIds={reachable}
                 selectedSiteId={selected?.toSiteId ?? focusSiteId}
@@ -656,7 +673,7 @@ export function GameShell(props: {
                     night={light.phase === 'NIGHT'}
                     party={marker}
                     moving={travelling}
-                    observed={reading.dto.observedCompanies}
+                    observed={observedCompanies}
                     hostileSiteIds={hostileSiteIds}
                     reachableSiteIds={reachable}
                     selectedSiteId={selected?.toSiteId ?? focusSiteId}
@@ -835,15 +852,41 @@ export function GameShell(props: {
                     К поручению «{roadside.label}» →
                   </button>
                 )}
+                {observedHostiles.length > 0 && currentSite && (
+                  <div className="local-look">
+                    <p>
+                      {currentSite.name} · {nearbyKinds(observedHostiles)}
+                    </p>
+                    <button
+                      type="button"
+                      className="quiet-action"
+                      onClick={() => {
+                        setBuildingVisit(null);
+                        setTab('place');
+                        requestAnimationFrame(() =>
+                          focusPanelTarget(document.getElementById('local-sightings')),
+                        );
+                      }}
+                    >
+                      Осмотреть окрестности
+                    </button>
+                  </div>
+                )}
                 {currentSite && (
                   <button
                     type="button"
                     className="action"
                     onClick={() =>
-                      currentSite.kind === 'LANDMARK' ? setTab('place') : openJournal()
+                      currentSite.kind === 'LANDMARK' && !observedHostiles.length
+                        ? setTab('place')
+                        : openJournal()
                     }
                   >
-                    {currentSite.kind === 'LANDMARK' ? 'Осмотреть место' : 'Поручения и услуги'}
+                    {currentSite.kind === 'LANDMARK'
+                      ? observedHostiles.length
+                        ? 'Журнал отряда'
+                        : 'Осмотреть место'
+                      : 'Поручения и услуги'}
                   </button>
                 )}
                 {paintedPlayable &&
@@ -1001,6 +1044,8 @@ export function GameShell(props: {
                             Свернуть лагерь
                           </button>
                         </>
+                      ) : !localSight ? null : observedHostiles.length ? (
+                        <p className="state-note">Враги рядом. Здесь нельзя разбить лагерь.</p>
                       ) : (
                         <button
                           type="button"
@@ -1013,13 +1058,21 @@ export function GameShell(props: {
                       )}
                     </div>
                   )}
-                  {!surroundings.stale &&
-                    canVisit &&
-                    reading.dto.observerSiteId === currentSite.siteId && (
-                      <ObservedHostiles observed={reading.dto.observedHostiles ?? []} />
-                    )}
-                  {reading.dto.observerSiteId === currentSite.siteId && (
-                    <ObservedCompanies observed={reading.dto.observedCompanies} />
+                  {localSight ? (
+                    <>
+                      <LocalSightings
+                        observed={observedHostiles}
+                        localHunts={localHunts}
+                        onOpen={focusContract}
+                      />
+                      <ObservedCompanies observed={observedCompanies} />
+                    </>
+                  ) : (
+                    <p className="state-note">
+                      {surroundings.stale
+                        ? 'Не удалось осмотреть окрестности. Попробуем ещё раз.'
+                        : 'Осматриваем окрестности…'}
+                    </p>
                   )}
                 </>
               ) : (
@@ -1094,6 +1147,7 @@ export function GameShell(props: {
                 companyRunEnded: archived,
                 millHuntInJournal: millHunt !== 'absent',
                 onMillHuntChange: setMillHunt,
+                onLocalHunt,
                 onMillDirections: setHasMillDirections,
                 lightPhase: light.phase,
                 restingFighters: field
@@ -1283,77 +1337,6 @@ function ObservedCompanies(props: {
             <span>{entry.memberCount} чел.</span>
           </li>
         ))}
-      </ul>
-    </>
-  );
-}
-
-function hostileLabel(entityId: string, weaponItemId: string): string {
-  const identifiedTarget = huntTargetLabel(entityId);
-  if (identifiedTarget) return identifiedTarget;
-  if (entityId.startsWith('world.wolf.'))
-    return entityId.includes('.leader.') ? 'Вожак волчьей стаи' : 'Волк';
-  if (entityId.startsWith('world.beast.')) return 'Огромный зверь';
-  return `Налётчик · ${itemLabel(weaponItemId).toLowerCase()}`;
-}
-
-function hostileIllustration(entityId: string) {
-  if (recognizedWolfPackId(entityId)) return { id: 'B001', url: creatureArt.B001.url };
-  if (entityId === 'world.beast.old-mill.01') return { id: 'B053', url: creatureArt.B053.url };
-  return undefined;
-}
-
-function ObservedHostiles(props: { readonly observed: WorldSurroundingsDto['observedHostiles'] }) {
-  if (props.observed.length === 0) return null;
-  type Row = (typeof props.observed)[number] & { count: number };
-  const groups = new Map<string, Row[]>();
-  for (const entry of props.observed) {
-    const pack = recognizedWolfPackId(entry.entityId);
-    if (!pack) {
-      groups.set(entry.entityId, [{ ...entry, count: 1 }]);
-      continue;
-    }
-    const rows = groups.get(pack) ?? [];
-    groups.set(pack, rows);
-    if (entry.entityId.endsWith('.leader.01')) {
-      rows.unshift({ ...entry, count: 1 });
-      continue;
-    }
-    const row = rows.find(
-      (candidate) =>
-        !candidate.entityId.endsWith('.leader.01') && candidate.wounded === entry.wounded,
-    );
-    if (row) row.count += 1;
-    else rows.push({ ...entry, count: 1 });
-  }
-  return (
-    <>
-      <h3 className="panel-subtitle panel-subtitle-danger">Враги на месте</h3>
-      <ul className="supplies hostiles">
-        {[...groups.values()].flat().map((entry) => {
-          const art = hostileIllustration(entry.entityId);
-          return (
-            <li key={entry.entityId}>
-              {art && (
-                <img className="observed-hostile-art" data-art={art.id} src={art.url} alt="" />
-              )}
-              <span>
-                {entry.count > 1
-                  ? `Волки · ${entry.count}`
-                  : hostileLabel(entry.entityId, entry.weaponItemId)}
-              </span>
-              <span>
-                {entry.count > 1
-                  ? entry.wounded
-                    ? 'ранены'
-                    : 'целы'
-                  : entry.wounded
-                    ? 'ранен'
-                    : 'цел'}
-              </span>
-            </li>
-          );
-        })}
       </ul>
     </>
   );

@@ -164,6 +164,7 @@ it('opens the selected hunt lead and accepts only after a deliberate click', asy
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
+  const onLocalHunt = vi.fn();
   const onVisitIssuer = vi.fn();
   const render = (visit: { siteId: string; building: 'elder'; instanceId: string } | null) =>
     act(async () =>
@@ -173,6 +174,7 @@ it('opens the selected hunt lead and accepts only after a deliberate click', asy
           location="bereznyak"
           visit={visit}
           canVisit
+          onLocalHunt={onLocalHunt}
           onVisitIssuer={onVisitIssuer}
           onJournal={() => {}}
           onUnauthorized={() => {}}
@@ -183,6 +185,8 @@ it('opens the selected hunt lead and accepts only after a deliberate click', asy
     [...host.querySelectorAll('button')].find((node) => node.textContent === label);
 
   await render(null);
+  expect(onLocalHunt).toHaveBeenLastCalledWith(instanceId, true);
+  expect(host.querySelector('.contract-lead')?.id).toBe(`contract-card-${instanceId}`);
   expect(button('Поговорить →')).toBeDefined();
   expect(host.querySelector('.contract-lead .contract-reward')?.textContent).toContain('кр.');
   expect(host.querySelector('.lead-detail')?.textContent).toContain('Боевой заказ');
@@ -192,6 +196,7 @@ it('opens the selected hunt lead and accepts only after a deliberate click', asy
   expect(onVisitIssuer.mock.calls).toEqual([['bereznyak', 'elder', instanceId]]);
 
   await render({ siteId: 'bereznyak', building: 'elder', instanceId });
+  expect(onLocalHunt).toHaveBeenLastCalledWith(instanceId, false);
   const proofTerms = [...host.querySelectorAll('details')].find(
     (details) => details.querySelector('summary')?.textContent === 'Как получить награду?',
   );

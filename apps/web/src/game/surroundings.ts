@@ -51,6 +51,7 @@ export function useSurroundings(refreshKey: unknown) {
     const load = async () => {
       if (loading || controller.signal.aborted) return;
       loading = true;
+      let delay = POLL_MS;
       if (timer !== undefined) clearTimeout(timer);
       try {
         const requestedAt = performance.now();
@@ -63,6 +64,9 @@ export function useSurroundings(refreshKey: unknown) {
         const body: unknown = await response.json();
         if (controller.signal.aborted) return;
         if (!isSurroundings(body)) throw new Error('surroundings malformed');
+        // At dawn and dusk the local roster can change before the usual poll.
+        const untilChange = Number(body.light.phaseMs) - Number(body.light.msIntoPhase);
+        if (body.observerSiteId && untilChange > 0) delay = Math.min(delay, untilChange);
         latest.current = { dto: body, requestedAt, receivedAt: performance.now() };
         setState({ status: 'ready', reading: latest.current, stale: false });
       } catch {
@@ -74,7 +78,7 @@ export function useSurroundings(refreshKey: unknown) {
         );
       } finally {
         loading = false;
-        if (!controller.signal.aborted) timer = setTimeout(() => void load(), POLL_MS);
+        if (!controller.signal.aborted) timer = setTimeout(() => void load(), delay);
       }
     };
     loadCurrent.current = load;
