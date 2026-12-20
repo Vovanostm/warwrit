@@ -3,9 +3,11 @@
 Use the [eight-stage checklist](../work-packages/BETA-READINESS.md) for task
 status and the [16 December review](PLAYER_REVIEW_2026-12-16.md#acceptance-scorecard)
 for the original question and the full 5/5 test for each row.
-**No integrated run yet.** The review scored checkout A (`bbe34af5`, 49/150)
-and campaign B (`ecd85e7b`, 77/150) on separate saves. Every integrated
-retest below starts as `NOT_RUN`. Baseline filenames refer to the original
+The review scored checkout A (`bbe34af5`, 49/150)
+and campaign B (`ecd85e7b`, 77/150) on separate saves. The
+[integrated run](../work-packages/BETA-READINESS.md#candidate-f1e951fd--20-december-2026)
+records partial retests. Unlisted checks remain `NOT_RUN`.
+Baseline filenames refer to the original
 local `output/review/` captures, with `.jpg` omitted. Source-only and
 unobserved cases are marked explicitly. The tracked review preserves the
 findings when captures are unavailable.

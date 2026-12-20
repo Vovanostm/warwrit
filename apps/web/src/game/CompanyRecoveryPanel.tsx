@@ -57,7 +57,10 @@ export function CompanyRecoveryPanel(props: {
     setBusy(true);
     setMessage(undefined);
     try {
-      const result = await postCompanyRosterAttempt(api, attempt);
+      let rejectionCode: string | undefined;
+      const result = await postCompanyRosterAttempt(api, attempt, undefined, (code) => {
+        rejectionCode = code;
+      });
       if (result === 'UNKNOWN' || result === 'UNAUTHENTICATED') {
         setMessage(
           result === 'UNKNOWN'
@@ -74,7 +77,9 @@ export function CompanyRecoveryPanel(props: {
       setMessage(
         result === 'ACCEPTED'
           ? 'Назначение сохранено.'
-          : 'Приказ отклонён. Обновите сведения и проверьте доступность бойца.',
+          : rejectionCode === 'INSUFFICIENT_ITEMS'
+            ? 'Назначение не изменилось. Отряду не хватило еды за прошедшее время.'
+            : 'Приказ отклонён. Обновите сведения и проверьте доступность бойца.',
       );
       props.onRefresh();
     } finally {

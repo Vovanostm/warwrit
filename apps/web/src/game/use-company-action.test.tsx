@@ -47,13 +47,17 @@ afterEach(async () => {
   if (root) await act(async () => root!.unmount());
   root = undefined;
   sessionStorage.clear();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   refresh.mockClear();
   onEquipMessage.mockClear();
 });
 
-it('keeps a refused equip in the roster until a fresh equip succeeds', async () => {
+it.each([
+  ['STALE_REVISION', 'выберите вещь заново'],
+  ['INSUFFICIENT_ITEMS', 'не хватило еды за прошедшее время'],
+])('explains %s in the roster until a fresh equip succeeds', async (code, message) => {
   const fetcher = vi
     .fn()
     .mockResolvedValueOnce(
@@ -62,7 +66,7 @@ it('keeps a refused equip in the roster until a fresh equip succeeds', async () 
           commandId: request.commandId,
           ok: false,
           publicRevision: '9',
-          code: 'STALE_REVISION',
+          code,
         }),
         { status: 409 },
       ),
@@ -73,7 +77,7 @@ it('keeps a refused equip in the roster until a fresh equip succeeds', async () 
   await act(async () => controls.send(request));
   expect(controls.pending).toBe(false);
   expect(controls.message).toBeUndefined();
-  expect(onEquipMessage).toHaveBeenLastCalledWith(expect.stringContaining('выберите вещь заново'));
+  expect(onEquipMessage).toHaveBeenLastCalledWith(expect.stringContaining(message));
   expect(sessionStorage.getItem(companyRosterAttemptKey(scope, 'EquipItem'))).toBeNull();
   await act(async () =>
     controls.send({ ...request, commandId: 'equip-two', expectedPublicRevision: '9' }),
@@ -115,9 +119,17 @@ it.each(['EquipItem', 'RepairItem', 'BeginFieldCamp', 'EndFieldCamp'] as const)(
         return accepted();
       }),
     );
+    vi.useFakeTimers();
     // A replacement click resolves the occupied slot, never sends a new command.
     await act(async () => controls.send({ ...request, commandId: 'replacement' }));
     expect(bodies).toEqual([JSON.stringify(action), JSON.stringify(action)]);
+    if (type !== 'EquipItem') {
+      expect(controls.message).toBeTruthy();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(6000);
+      });
+      expect(controls.message).toBeUndefined();
+    }
     expect(controls.pending).toBe(false);
     expect(refresh).toHaveBeenCalledExactlyOnceWith(scope);
     expect(sessionStorage.getItem(companyRosterAttemptKey(scope, type))).toBeNull();

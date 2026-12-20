@@ -145,6 +145,68 @@ Old Mill has no shop. No new character, faction or lore is introduced.
 Elapsed food/payroll is settled before purchase; bought stock never funds the
 past. An already starved legacy company can reject this purchase until a separately
 approved recovery policy exists. This cycle does not introduce starvation recovery.
+
+### Returning after the last ration · 20 December 2026
+
+On the restored 0025 company the clock reached day 169. The roster showed
+37 whole rations plus opened food. Equipping a coat, buying more food
+and starting a short trip all failed. The roster suggested trying the
+same item again. Tell the owner why that cannot help.
+
+- Use the confirmed company refusal for equipment, rest and camp. Explain
+  that carried food did not cover elapsed time and the order did not
+  take effect. Distinguish this from stale equipment and an unknown reply.
+  Keep an uncertain command available for exact retry. A repair can also
+  lack materials, so do not ascribe every item refusal to food.
+- After a rejected supply purchase explain why buying now cannot feed
+  the company retroactively. A movement shortage can include the
+  proposed leg or the interval before departure. Describe both without
+  claiming which interval failed.
+- Daylight can hide a threat. If the server refuses a camp without
+  giving a reason, say the company cannot camp here now. Do not reveal
+  an unseen enemy or assume a food shortage.
+- On the fresh journey the successful repair stayed on screen for
+  17 minutes, even in the guardhouse. Dismiss successful confirmations
+  after a short interval. Leave refusals, failed refreshes and pending
+  retries visible.
+- Before an order, the owner should see the last counted stock without
+  a promise of future coverage if the current observation already failed
+  on elapsed food. Pass that exact failure from the stationary observation
+  to the private company response as an optional `supplies.elapsedShortfall`
+  flag. Keep other readers, other failure reasons and older responses
+  unchanged. Do not query another clock, project a debt or save a flag.
+  Use the shared reserve label on the road, roster and shop. Suppress new
+  purchase quotes while short, keeping an uncertain order available for
+  exact retry. A missing flag never authorizes a purchase.
+- Check the refusals and advance warning on a copy after restart,
+  compare cash, items and position and retain the original company.
+  Recovery, clock changes, grants and write-offs require a separate
+  product decision.
+
+**Local result.** On a separate UI restore of the 0034 backup, the
+company stayed at Северный Двор, revision 13, tick 14, with 760 crowns
+and Rell's coat in his bag. After restarting with the change, the road,
+roster and granary labelled the 37 rations as last counted. The shop
+withheld the new order, and the gear, rest and route refusals explained
+the shortage. A refused camp in daylight named no hidden enemy.
+The company snapshot, 12 receipts by count and merchant stock matched
+the untouched restore. The original November volume stayed offline.
+An intermediate launch pointed at the disposable 0025 copy and failed
+on the missing `quest_state` column. All 37 table and sequence checks
+still matched. The successful restart used the migrated UI database.
+See `output/beta/f1e951fd/restore-ui/verified-*` and `shortfall-mobile`.
+
+On a copy of the paid run, Mora's coat went from 5 to 10/40. The
+confirmation cleared after six seconds. The [shop retry](BETA-READINESS.md#candidate-f1e951fd--20-december-2026)
+recovered a dropped reply. The existing PostgreSQL shop journey now
+also checks a long absence. It and 43 focused web cases passed, as
+did the protocol build, server and web type checks, scoped lint and
+format. This feedback only covers a known failure when an observation
+is due or a command was refused. **Progress remains blocked** for the
+restored company pending a recovery rule.
+
+### Supply custody
+
 The consumed opening evidence identifies the unique company field purse and the
 exact party carrying it. Purchases at destinations use only that carried purse
 or an actually local company wallet; other remote wallets stay inaccessible.

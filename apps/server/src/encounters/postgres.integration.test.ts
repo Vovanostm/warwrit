@@ -5082,7 +5082,7 @@ it.skipIf(connectionString === undefined).each([
         expect(
           root?.encounter.active?.binding.participants.every(
             ({ projection }) =>
-              projection.schemaVersion === 6 && projection.combatRulesetId === savedSetup.rulesetId,
+              projection.schemaVersion === 7 && projection.combatRulesetId === savedSetup.rulesetId,
           ),
         ).toBe(true);
         const access = await readEncounterAccess(database, actor.accountId, encounterId);

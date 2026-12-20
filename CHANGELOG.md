@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. [Two payments and two
+  restarts](docs/work-packages/BETA-READINESS.md#candidate-f1e951fd--20-december-2026)
+  verified in normal time. Fixed the new V7 admission check in server
+  encounters. Warned returning companies of [elapsed food shortages](docs/work-packages/M1-SUPPLIES.md#returning-after-the-last-ration--20-december-2026)
+  in protocol, server and web. Cleared stale order confirmations. Chrome
+  on restored saves, targeted PostgreSQL and web tests, types, scoped
+  lint and format passed. Starvation recovery and pilot remain open.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Opened an exit on
   sheepfold rematches in `game-core`, corrected guard and retreat guidance
   and removed the unrelated loading title in `web`. [Two Chrome runs](docs/work-packages/M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold),

@@ -1,7 +1,7 @@
 # Warwrit specialist assignments
 
 20 December 2026 · [Release plan A–I](NEXT_SESSION_HANDOFF.md) · Base `eca72aff`
-on `codex/beta-readiness-plan` · Planning only. Gameplay remains paused.
+on `codex/beta-readiness-plan` · [Candidate and progress](NEXT_SESSION_HANDOFF.md).
 
 ## Team and handoff
 
@@ -25,13 +25,12 @@ exports, migrations, `App.tsx`, `GameShell.tsx` and status documents remain
 with the parent unless explicitly assigned. One writer per path, at most
 two active writing worktrees including the parent.
 
-## First dispatch when implementation resumes
+## First dispatch
 
-The parent protects the two pending files and both archived losses.
-Complete A1, then A2 to freeze the build. While A1 runs, campaign can
-prepare the job ledger, presentation can select shots from existing evidence,
-and durability can identify the retained schema and replay inputs. Use no
-live resources for those three reads.
+A1 and A2 closed on `f1e951fd`. Preserve the archived losses and the
+[two-payment save](../work-packages/BETA-READINESS.md#candidate-f1e951fd--20-december-2026).
+Use a copy for further jobs. D1 is blocked on the offline recovery rule.
+Continue C1 and the live D2 co-op checks independently.
 
 | ID · lead | Start after | Deliverable and stopping check |
 | --- | --- | --- |

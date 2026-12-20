@@ -20,7 +20,7 @@ it('removes kits from an open market on exile and keeps rations available', asyn
   vi.stubGlobal('fetch', read);
   const container = document.createElement('div');
   const root = createRoot(container);
-  const render = (herbsRemoved: boolean) =>
+  const render = (herbsRemoved: boolean, shortfall = false) =>
     root.render(
       <SupplyShop
         siteId="bereznyak"
@@ -43,7 +43,12 @@ it('removes kits from an open market on exile and keeps rations available', asyn
           wagesDueQ: '0',
           people: [],
           items: [],
-          supplies: { people: 2, days: 14.81, rations: 28 },
+          supplies: {
+            people: 2,
+            days: 14.81,
+            rations: 28,
+            ...(shortfall && { elapsedShortfall: true as const }),
+          },
         }}
         onPurchased={vi.fn()}
       />,
@@ -71,6 +76,11 @@ it('removes kits from an open market on exile and keeps rations available', asyn
     act(() => select('RATION'));
     expect(buy.disabled).toBe(false);
     expect(buy.textContent).toContain('1 рацион · 4 кр.');
+    act(() => render(true, true));
+    expect(buy.disabled).toBe(true);
+    expect(container.textContent).toContain('задним числом');
+    expect(container.textContent).not.toContain('дн.');
+    expect(container.textContent).not.toContain('Итого');
     expect(read).toHaveBeenCalledOnce();
   } finally {
     act(() => root.unmount());

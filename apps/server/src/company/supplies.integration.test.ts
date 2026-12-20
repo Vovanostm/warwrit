@@ -360,6 +360,19 @@ it.skipIf(!db)(
       });
       expect(unfunded.json()).toMatchObject({ ok: false, code: 'INSUFFICIENT_FUNDS' });
       expect((await read()).holdings).toEqual(remoteFunds.holdings);
+
+      // An unfed return keeps the saved stock, but cannot promise that many future days.
+      await db
+        .updateTable('world_campaign_clocks')
+        .set({ starting_tick: '168000' })
+        .where('world_id', '=', worldId)
+        .execute();
+      const late = await read();
+      expect(late.company?.revision).toBe(remoteFunds.company?.revision);
+      expect(late.holdings?.supplies).toEqual({
+        ...remoteFunds.holdings?.supplies,
+        elapsedShortfall: true,
+      });
     } finally {
       await app.close();
       await db.deleteFrom('world_route_receipts').where('world_id', '=', worldId).execute();

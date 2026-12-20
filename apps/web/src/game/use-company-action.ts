@@ -34,6 +34,8 @@ const types = [
   'AmendSafeService',
   'EndSafeService',
 ] as const;
+const repaired = 'Доспех починен.';
+const confirmed = 'Приказ выполнен.';
 const unknownMessage = 'Ответ на приказ неизвестен. Повторите сохранённый приказ.';
 const storageMessage = 'Не удалось прочитать или сохранить приказ. Проверьте хранилище браузера.';
 
@@ -74,6 +76,12 @@ export function useCompanyAction(
       setMessage(storageMessage);
     }
   }, [scope?.accountId, scope?.companyId, onEquipMessage]);
+
+  useEffect(() => {
+    if (busy || pending || (message !== repaired && message !== confirmed)) return;
+    const timer = window.setTimeout(() => setMessage(undefined), 6000);
+    return () => window.clearTimeout(timer);
+  }, [busy, pending, message]);
 
   async function execute(request?: Action) {
     const owner = scope;
@@ -128,31 +136,37 @@ export function useCompanyAction(
       );
       if (!clearCompanyRosterAttempt(storage, attempt)) throw new Error('command not cleared');
       setPending(remaining);
+      const shortOfFood = rejectionCode === 'INSUFFICIENT_ITEMS';
       if (completedType === 'EquipItem') {
         setMessage(remaining ? unknownMessage : undefined);
         onEquipMessage(
           result === 'ACCEPTED'
             ? undefined
-            : rejectionCode === 'STALE_REVISION'
-              ? 'Сведения об отряде изменились. Проверьте снаряжение и выберите вещь заново.'
-              : 'Снаряжение не изменилось. Проверьте состояние бойца и попробуйте снова.',
+            : shortOfFood
+              ? 'Отряду не хватило еды за прошедшее время. Снаряжение осталось прежним.'
+              : rejectionCode === 'STALE_REVISION'
+                ? 'Сведения об отряде изменились. Проверьте снаряжение и выберите вещь заново.'
+                : 'Снаряжение не изменилось. Проверьте состояние бойца и попробуйте снова.',
         );
-      } else if (completedType === 'RepairItem') {
-        setMessage(
-          result === 'ACCEPTED'
-            ? 'Ремонт подтверждён.'
-            : 'Доспех не изменился. Проверьте его состояние и наличие ремонтного набора.',
-        );
-        onEquipMessage(undefined);
       } else {
-        setMessage(
-          result === 'ACCEPTED'
-            ? 'Приказ подтверждён.'
-            : rejectionCode === 'STALE_REVISION' &&
-                (completedType === 'AcceptSafeService' || completedType === 'AmendSafeService')
-              ? 'Предложение Гордея изменилось. Проверьте обновлённые сведения о службе и попробуйте снова.'
-              : 'Сервер отклонил приказ. Проверьте сведения отряда; затем можно отдать новый приказ.',
-        );
+        const repair = completedType === 'RepairItem';
+        if (repair) onEquipMessage(undefined);
+        if (remaining) setMessage(unknownMessage);
+        else if (result === 'ACCEPTED') setMessage(repair ? repaired : confirmed);
+        else if (repair)
+          setMessage('Доспех не изменился. Проверьте его состояние и наличие ремонтного набора.');
+        else if (shortOfFood)
+          setMessage('Приказ не выполнен. Отряду не хватило еды за прошедшее время.');
+        else if (completedType === 'BeginFieldCamp' && rejectionCode === 'UNSUPPORTED_ACTION')
+          setMessage('Здесь сейчас нельзя разбить лагерь.');
+        else if (
+          rejectionCode === 'STALE_REVISION' &&
+          (completedType === 'AcceptSafeService' || completedType === 'AmendSafeService')
+        )
+          setMessage(
+            'Предложение Гордея изменилось. Проверьте обновлённые сведения о службе и попробуйте снова.',
+          );
+        else setMessage('Приказ не выполнен. Проверьте сведения об отряде.');
       }
       try {
         await refresh(owner);

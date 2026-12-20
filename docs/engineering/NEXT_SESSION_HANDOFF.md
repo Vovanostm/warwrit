@@ -1,6 +1,6 @@
 # Warwrit release plan and implementation handoff
 
-20 December 2026 · Planning baseline `09e0f9a3` · Local alpha · Invitations on hold
+20 December 2026 · Candidate `f1e951fd` · Local alpha · Invitations on hold
 
 **The outcome.** A captain returns to protect a veteran, takes a different
 route because the world changed and can still earn a living after the
@@ -17,35 +17,30 @@ a procedural world are outside this plan.
 [beta checklist](../work-packages/BETA-READINESS.md) for access, safety
 and pilot status and the [campaign plan](../work-packages/CAMPAIGN-DEPTH.md)
 for design decisions. Record results there once. The checkboxes below
-are decisions about advancing to the next milestone. All are open on
-the proposed candidate. They do not erase earlier evidence.
+are decisions about advancing to the next milestone.
 
 The [specialist assignments](RELEASE_ASSIGNMENTS.md) split the work by owner,
-dependency and acceptance check. Begin with A1 when implementation resumes.
+dependency and acceptance check. A1 and A2 are complete. The [natural-time
+run](../work-packages/BETA-READINESS.md#candidate-f1e951fd--20-december-2026)
+reached both payments. Resolve D1 recovery before inviting players.
 
 ## P0 · Make one build safe to put in front of players
 
 ### A. Resolve the known opening and identify the candidate
 
-**Owner** combat and integration. **Traces** 23–29. **Start here.**
+**Owner** combat and integration. **Traces** 23–29.
 
-- [ ] Review the pending [sheepfold rematch](../work-packages/M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold)
-  in `hunts.ts` and `hunt-terrain.test.ts`. Preserve the original loss.
-  On a copy, learn the brace, recover, return after sunset and enter
-  through the contract. Inspect the first owned turn after all wolves act.
-  If eligible, brace, check the new odds, move to the edge and attempt
-  retreat. Record injuries, equipment, quest status and the next legal
-  action. A costly escape is valid. An unavoidable lost turn caused by
-  deployment needs another pass.
-- [ ] Compare one, two and three fighters against three and four wolves
-  using the existing fixture. Keep first attempts and archived setups
-  unchanged. Replay both old losses. The two solo fixture cases passed
-  locally. The live withdrawal is still open.
-- [ ] **Exit.** Resolve or isolate the pending change, then identify one
-  reproducible candidate by commit, tree, schema, content and replay
-  version. Launch with [ordinary local setup](LOCAL_DEVELOPMENT.md).
-  Keep a fresh world and a separate loss world. Never overwrite either
-  with a fixture. If the candidate changes, repeat affected journeys.
+- [x] [Night rematch](../work-packages/M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold)
+  through the contract on two isolated copies. Brace, walk and retreat
+  on the first owned turn. Confirm the saved consequences after reload.
+- [x] Compare one to three allies against three or four wolves. Check
+  first deployments and reproduce both archived losses and the new exit.
+- [x] Freeze candidate `f1e951fd0826009df22bddeaa615615368b30c8f`,
+  tree `8ced05e49ac1d8a99227d4d453de287c125f0961`, schema 0034,
+  content tree `f919f855f1ad14f19526d14647b8f5436ac0482b`,
+  `world.porechye.atlas-v1`, combat `m1-domain-bridge-v7`.
+  Preserve the two archived losses. Use a separate fresh world for B.
+  Repeat affected journeys on product changes.
 
 For historical diagnosis only, the [earlier paid hunt](WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026)
 used local Compose project `warwrit-beta-7d3c102d-c`. Preserve its volume.
@@ -60,16 +55,20 @@ before using a copy. Keep that evidence separate from the fresh run.
   and account switch. Confirm the right company returns and another
   account sees none of its private data. Use local identity for internal
   work while provider and recovery decisions remain open.
-- [ ] Follow [one company through two payments](BETA-TRACES.md#one-company-two-payments).
+- [x] Follow [one company through two payments](BETA-TRACES.md#one-company-two-payments).
   Create the captain, compare one hire with two, equip, buy food and
   leave Северный Двор. Complete «Волчья тропа» manually. Present the
   proof, check the payment, treat eligible wounds and pay due wages.
   Rescue Ивашка in «Пропавший разведчик». Restart during custody,
   deliver to Гордей, restart again and choose the next viable job.
-- [ ] Capture actual elapsed time, longest idle stretch, first order,
+  No wages were due and the two light wounds needed only rest. Both
+  restarts used the same local build. Browser input was scripted.
+- [x] Capture actual elapsed time, longest idle stretch, first order,
   food, damage, repair costs, wages, purse changes and net income.
   Compare an ordinary job with the 20–30 minute pacing aim. Keep battle
   length flexible. Separate accelerated or assisted evidence.
+  The scout took 20:32. The 15:58 approach to the issuer had no required
+  input. Human engagement during the crossing is still unmeasured.
 - [ ] **Exit.** Both payments reconcile exactly once on this build.
   The same captain can resume unaided by the developer's tools.
   Verify refusal, defeat, succession or terminal loss on a separate run.

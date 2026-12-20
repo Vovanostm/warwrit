@@ -22,7 +22,8 @@ const rejectionText: Record<string, string> = {
   CAPACITY: 'Обоз перегружен. Купите меньше товара.',
   OUT_OF_STOCK: 'У торговца не хватает товара. Проверьте, сколько осталось.',
   CONTACT_OR_ACCESS_REQUIRED: 'Отряд должен находиться в этом поселении.',
-  INSUFFICIENT_ITEMS: 'Не хватает еды для уже прошедшего времени. Покупка не выполнена.',
+  INSUFFICIENT_ITEMS:
+    'Запасов не хватило на прошедшие дни. Новые пайки нельзя выдать задним числом. Деньги остались у отряда.',
 };
 
 type SupplyShopProps = {
@@ -168,6 +169,7 @@ function purchaseMessage(result: SupplyPurchaseResult, attempt: Purchase): strin
   return rejectionText[result.code] ?? 'Покупка отклонена. Данные отряда обновлены.';
 }
 type ShopDetailsProps = {
+  readonly pending: Purchase | undefined;
   readonly props: SupplyShopProps;
   readonly shop: SupplyShopDto | undefined;
   readonly quote: SupplyQuote;
@@ -177,7 +179,6 @@ type ShopDetailsProps = {
   readonly setGoodId: (goodId: 'RATION' | 'MEDICAL_UNIT') => void;
 };
 type ShopPanelProps = ShopDetailsProps & {
-  readonly pending: Purchase | undefined;
   readonly message: string | undefined;
   readonly purchase: () => void;
 };
@@ -246,6 +247,9 @@ function SupplyShopDetails(panel: ShopDetailsProps) {
           </p>
           <p>Доступное золото: {formatCrowns(shop.availableCashQ ?? '0')} кр.</p>
           {supplies && <p>{foodReserve(supplies, panel.props.travelFoodPersons)}</p>}
+          {supplies?.elapsedShortfall && !panel.pending && (
+            <p className="person-warning">Новые пайки нельзя выдать задним числом.</p>
+          )}
           <label className="supply-quantity">
             Количество {panel.goodId === 'RATION' ? 'рационов' : 'медицинских наборов'}
             <input

@@ -242,7 +242,13 @@ export interface CompanyHoldingsDto {
       }[];
     })[];
   };
-  readonly supplies?: { readonly rations: number; readonly people: number; readonly days: number };
+  readonly supplies?: {
+    readonly rations: number;
+    readonly people: number;
+    readonly days: number;
+    /** A stationary observation could not cover elapsed food. Stock is the last saved count. */
+    readonly elapsedShortfall?: true;
+  };
   /** Optional for old response compatibility; missing means no payroll snapshot is available. */
   readonly payroll?: CompanyPayrollDto;
   /** Exact company-owned cash in q units (1 crown = 1,000,000 q); members' purses excluded. */

@@ -50,6 +50,7 @@ export function projectCompanyHoldings(
   companyId: string,
   memberIds: readonly string[],
   care: NonNullable<CompanyHoldingsDto['care']> = companyCareOptions(state),
+  elapsedShortfall?: true,
 ): CompanyHoldingsDto {
   const characterIds = new Set<string>(memberIds);
   const ownedByCompany = (owner: { readonly kind: string; readonly id: string }) =>
@@ -247,6 +248,7 @@ export function projectCompanyHoldings(
     return sum + (usedTicks > 0 ? (dayTicks - usedTicks) / dayTicks : 0);
   }, 0);
   const supplies = {
+    ...(elapsedShortfall && { elapsedShortfall }),
     rations,
     people: partyMembers.length,
     days: partyMembers.length ? (rations + openedFood) / partyMembers.length : 0,

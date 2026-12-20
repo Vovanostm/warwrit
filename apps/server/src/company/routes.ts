@@ -38,7 +38,7 @@ import {
   lockCompanyAggregate,
   saveCompanyAggregate,
 } from './repository.js';
-import { observeLocalFieldParty } from './observation.js';
+import { observeLocalFieldPartyWithSupplies } from './observation.js';
 import { readLastBattlePractice } from './battle-practice.js';
 import {
   createOpeningAggregate,
@@ -180,7 +180,11 @@ export function registerCompanyRoutes(
       if (companyId === undefined) return null;
       const loaded = await lockCompanyAggregate(transaction, worldId, companyId);
       if (loaded === undefined) throw new Error('Owned company snapshot is unavailable');
-      const state = await observeLocalFieldParty(transaction, loaded, new Date());
+      const { state, elapsedShortfall } = await observeLocalFieldPartyWithSupplies(
+        transaction,
+        loaded,
+        new Date(),
+      );
       const view = projectCompanyLifecycle(state.economy.lifecycle, companyId);
       if (view === null) throw new Error('Owned company projection is unavailable');
       // Lifecycle knowledge refreshes only through observations; the owner always knows its
@@ -208,6 +212,7 @@ export function registerCompanyRoutes(
         companyId,
         view.characters.map((character) => character.characterId),
         companyCareOptions(holdingsState, chapelPriceQ),
+        elapsedShortfall,
       );
       // Holdings already exposes witnessed deaths from this company's completed encounters.
       const fallen = new Set(

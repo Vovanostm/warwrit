@@ -15,8 +15,10 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Resolve the [sheepfold rematch](M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold)
-and identify the candidate for the two-payment run. In the pilot compare the
+**Next deliverable.** Resolve offline recovery on the restored save.
+Keep the [two-payment run](#candidate-f1e951fd--20-december-2026) and
+[verified sheepfold rematch](M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold)
+separate. In the pilot compare the
 [guided first job](#from-the-bag-to-the-ford) with an uncoached first order.
 The company in the guided run completed [the rescue](M1-QUESTS.md#from-the-granary-to-the-rescue).
 [Passenger food](M1-SUPPLIES.md#feeding-rescued-travellers) was verified
@@ -861,6 +863,115 @@ Its endpoint was not captured. Protocol and web builds, server typecheck,
 395 tests across 46 files and scoped lint passed. Vite still warns about
 chunk size. Live combat NOT_RUN here. See also the
 [shield checks](M1-CAMPAIGN-BATTLE.md#when-a-shield-gets-in-the-way).
+
+### Candidate f1e951fd · 20 December 2026
+
+Evidence in `output/beta/f1e951fd/`. Keep the fresh ordinary world separate
+from the [accelerated rematch](M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold)
+and disposable integration databases.
+
+- **B1 · Traces 1–2.** Chrome 159, 1440×900, development build with
+  local Dex. During startup the proxy returned 500 before the API listened.
+  «Повторить проверку» recovered. The provider form was in English. A bad
+  fixture password was rejected. Back and fresh sign-in worked. In a separate
+  browser profile the second account saw company creation. Logout and
+  owner sign-in restored «Вольные копья», 788 crowns and the trip in progress.
+  Switching back showed creation again. Isolated PostgreSQL checks included
+  cancellation and expired sessions. External invitation, recovery and
+  production sign-in remain open.
+- **B2 · Traces 3–6.** Compose project `warwrit-beta-f1e951fd-ordinary`,
+  Playground disabled. One hire quoted 850 crowns, 10 daily wages and
+  15 days of food. Two quoted 800, 20 and 10 days. Лавр hired Mora and Kest,
+  equipped eight items and bought three rations. Stock fell from 300 to
+  297, the purse from 800 to 788 and food rose to 11 days.
+- **B2 · Traces 19–21, 24–25 and 29.** Normal time throughout. Chrome
+  issued individual orders through the controls, without autoplay. Departed
+  at 21:18:10 UTC and reached Березняк at 21:25:36. Accepted «Волчья тропа»
+  at 21:26:06. The first attack went through at 21:26:28. Six rounds took
+  nine attacks, six defenses, eight waits and one flight. Three wolves died,
+  Лавр and Kest held and Mora escaped. Picking up the pelt left 788 crowns.
+  Presentation at 21:27:58 raised that to 868 after reload. SQL showed one
+  proof and one redemption. See `ordinary/aim-0`, `strike-0`, `wolf-outcome`,
+  `wolf-proof` and `wolf-paid` for the text and frames.
+- **B2 · Recovery and crossing.** Both standing fighters had 97/100 HP.
+  Mora had 50/100 HP, morale 18 and two light wounds. No bandage was
+  indicated. Accepted «Живучая», spent one kit to restore her coat from
+  0 to 5/40 and assigned rest. On the road from 21:28:53 until arrival
+  was observed at 21:44:51 there was no required input. Samples every
+  36 seconds first showed the option to observe a patrol at 21:40:15.
+  The quiet interval needs human pacing review. Two superseded atlas
+  requests returned 409, subsequent tiles loaded. At Каменный Брод Mora
+  had 95/100 HP, 1:48 left and the same panic risk. Carried food covered
+  10.9 days. Accrued wages were 1.56, none due. See `ordinary/ford-recovery`.
+- **B2 · Traces 7–8, 10–11 and 15.** Accepted «Пропавший разведчик»
+  from Гордей in the guardhouse at 21:45:32. The journal's direct order
+  at 21:45:42 reached Тихая Гать by 21:54:59. Both a patrol and an armed
+  party appeared en route. The bank showed three wolves, six more by
+  the footbridge and four raiders at the pier. Searching at 21:55:20
+  found Ивашка. Restarted API, realtime and web with PostgreSQL left
+  running. Reload restored the wounded scout, his account and the return
+  action. Revision 2, one passenger, two accepted commands, 868 crowns
+  and the issuer's 160 all matched. See `ordinary/bank-restored` and
+  `scout-{found,restored}.log`. Mora had healed to 100/100, with morale
+  still 18. The scout is outside the [two charged rescue profiles](M1-SUPPLIES.md#planning-food-at-the-next-stop).
+- **B2 · Second payment.** Departed at 21:56:17, arrived by 22:05:30,
+  met Гордей and handed over Ивашка at 22:06:04. Elapsed from acceptance
+  was 20:32, within the 20–30 minute aim. The approach from Березняк
+  adds another 15:58. The first departure to second payment took 47:54.
+  Restarted the same services. The paid journal, location, roster and
+  948 crowns returned. SQL retained revision 3, no passenger, one paid
+  delivery and 80 crowns left with the issuer. The first proof was still
+  redeemed once. Treasury reconciled to 900 − 100 signing − 12 food
+  + 80 + 80 = 948, up 148 since hiring. Personal purses were 0/50/50.
+  At tick 139, wages of 2.78 were accruing for day two. None were due.
+  The bazaar offered «Гвозди для парома» for 30. See `ordinary/paid-journal`,
+  `paid-roster`, `scout-paid-restart.log` and `next-offer`. Preserve this
+  world and the separate local backup. No human pilot or natural payday.
+- **C2 · Partial.** Compared the hunt opening at 1280×720 and the aimed
+  attack at 1440×900 with the night withdrawal. The preview named Wolf 2,
+  showed 84% and charged 3 of 4 AP. The next order explained the missing
+  AP. The sheepfold showed the reaction warning, brace effect and retreat
+  result. Six directions at contact, motion settings and the complete
+  viewport matrix still need verification.
+- **C1 · Traces 9–10.** Fourteen isolated PostgreSQL cases passed across
+  the mill gates, night observation, cellar rescue, spared wolves and story
+  routes. These include private testimony, a false accusation, rollback
+  and concurrent completion. Complete Сенька through dawn, a late observer,
+  all 11 scenes, both descents and the paid wolf branch through the delayed
+  raid and job 26 still need direct evidence. See `c1/`.
+- **C1 · Combat and freight.** The new admission fixture still expected
+  V6. Both the saved browser admission and the producer use V7. Corrected
+  that assertion and reran all ten affected PostgreSQL cases. They passed
+  through JOIN and proof, including both bow orders, light changes and
+  the three courier unlocks. The latter reject early acceptance and wrong
+  delivery sites, then return the same paid receipt on retry. «Чьи волки»
+  schedules the raid at +7,000 ticks. The raid itself used a separate
+  pre-aged fixture. Five other cases passed for competing connections and
+  JOINs, notification failure, release and receipt replay. See
+  `c1/encounters.log` and `c1/encounters-v7.log`. Legacy rules unchanged.
+- **D1 · Upgrade and recovery.** An isolated copy of the November 0025
+  volume preserved all 37 business tables and sequences through 0034.
+  A second restore matched all 44 current tables and sequences. Local
+  restore took 0.15 s and migration 0.47 s. See `d1/result.md`. The save
+  had no encounters. V6 archive verification and operational repair remain
+  open. On a separate UI restore, the owner returned to Дозор N01 with
+  760 crowns, but [elapsed food](M1-SUPPLIES.md#returning-after-the-last-ration--20-december-2026)
+  blocked progress. This fails the playable upgrade criterion.
+- **D2 · Partial.** Five isolated PostgreSQL cases passed in
+  `d2/claims-custody.log`. Two companies raced to take one item. One
+  succeeded, the other received `NOT_AVAILABLE`. The item and receipt
+  stayed unique. A separate roadside rescue kept custody private and
+  repeated delivery after reload without another payment. On a copy of
+  the two-payment save with the supply feedback change, accepted the
+  ferry job and collected the package. Dropped a successful one-ration
+  purchase response after commit. Retried from the shop. Both SQL reads
+  showed 944 crowns, 299 merchant rations, 4 crowns with the merchant and
+  two supply receipts including the original opening purchase. See
+  `ordinary/fork-*`. Live co-op, interrupted and foreign orders on the
+  same V7 hunt remain open.
+- **Separate functional checks.** Seventeen PostgreSQL cases passed for
+  identity, movement and the scout. Recreating the application preserved
+  a single delivery, independently of the two live restarts above.
 
 ### First session checklist
 
