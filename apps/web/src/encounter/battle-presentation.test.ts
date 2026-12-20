@@ -373,6 +373,9 @@ it.each([
   );
   expect(presented.sceneEnvironment).toBe('open-field');
   expect(presented.fieldLocation).toBe(fieldLocation);
+  expect(presented.units.filter((unit) => unit.packLeader).map((unit) => unit.id)).toEqual(
+    ids.filter((id) => id.includes('.leader.')),
+  );
   expect(presented.startsAtNight).toBe(_name === 'Sheepfold' || _name === 'Mill beast');
 });
 

@@ -44,6 +44,7 @@ import { WorldMap, type PartyMarker } from './WorldMap.js';
 import { WorldMapCanvas } from './WorldMapCanvas.js';
 import { BUILDINGS, type BuildingType } from './place-buildings.js';
 import { creatureArt } from '../combat-lab/creature-art.js';
+import { huntTargetLabel, recognizedWolfPackId } from '../encounter/unit-label.js';
 import {
   contractCardId,
   type ContractPlaceFact,
@@ -1235,6 +1236,8 @@ function ObservedCompanies(props: {
 }
 
 function hostileLabel(entityId: string, weaponItemId: string): string {
+  const identifiedTarget = huntTargetLabel(entityId);
+  if (identifiedTarget) return identifiedTarget;
   if (entityId.startsWith('world.wolf.'))
     return entityId.includes('.leader.') ? 'Вожак волчьей стаи' : 'Волк';
   if (entityId.startsWith('world.beast.')) return 'Огромный зверь';
@@ -1242,31 +1245,59 @@ function hostileLabel(entityId: string, weaponItemId: string): string {
 }
 
 function hostileIllustration(entityId: string) {
-  if (
-    /^world\.wolf\.(?:bereznyak\.(?:leader\.01|02|03)|krivonos\.(?:leader\.01|02|03)|tikhaya-gat\.(?:leader\.01|0[2-6])|sheepfold\.(?:leader\.01|0[2-4]))$/.test(
-      entityId,
-    )
-  )
-    return { id: 'B001', url: creatureArt.B001.url };
+  if (recognizedWolfPackId(entityId)) return { id: 'B001', url: creatureArt.B001.url };
   if (entityId === 'world.beast.old-mill.01') return { id: 'B053', url: creatureArt.B053.url };
   return undefined;
 }
 
 function ObservedHostiles(props: { readonly observed: WorldSurroundingsDto['observedHostiles'] }) {
   if (props.observed.length === 0) return null;
+  type Row = (typeof props.observed)[number] & { count: number };
+  const groups = new Map<string, Row[]>();
+  for (const entry of props.observed) {
+    const pack = recognizedWolfPackId(entry.entityId);
+    if (!pack) {
+      groups.set(entry.entityId, [{ ...entry, count: 1 }]);
+      continue;
+    }
+    const rows = groups.get(pack) ?? [];
+    groups.set(pack, rows);
+    if (entry.entityId.endsWith('.leader.01')) {
+      rows.unshift({ ...entry, count: 1 });
+      continue;
+    }
+    const row = rows.find(
+      (candidate) =>
+        !candidate.entityId.endsWith('.leader.01') && candidate.wounded === entry.wounded,
+    );
+    if (row) row.count += 1;
+    else rows.push({ ...entry, count: 1 });
+  }
   return (
     <>
       <h3 className="panel-subtitle panel-subtitle-danger">Враги на месте</h3>
       <ul className="supplies hostiles">
-        {props.observed.map((entry) => {
+        {[...groups.values()].flat().map((entry) => {
           const art = hostileIllustration(entry.entityId);
           return (
             <li key={entry.entityId}>
               {art && (
                 <img className="observed-hostile-art" data-art={art.id} src={art.url} alt="" />
               )}
-              <span>{hostileLabel(entry.entityId, entry.weaponItemId)}</span>
-              <span>{entry.wounded ? 'ранен' : 'цел'}</span>
+              <span>
+                {entry.count > 1
+                  ? `Волки · ${entry.count}`
+                  : hostileLabel(entry.entityId, entry.weaponItemId)}
+              </span>
+              <span>
+                {entry.count > 1
+                  ? entry.wounded
+                    ? 'ранены'
+                    : 'целы'
+                  : entry.wounded
+                    ? 'ранен'
+                    : 'цел'}
+              </span>
             </li>
           );
         })}

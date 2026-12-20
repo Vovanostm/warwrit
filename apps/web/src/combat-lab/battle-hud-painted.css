@@ -192,6 +192,24 @@
 .battle-view .initiative-unit .battle-portrait-art {
   inset: 0;
 }
+/* Match the gold chevron on the leader's field shield. Keep the lower edge for effects. */
+.initiative-unit .battle-pack-leader {
+  position: absolute;
+  top: -2px;
+  right: 1px;
+  width: 13px;
+  height: 16px;
+  background: #291d10;
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%);
+  pointer-events: none;
+}
+.initiative-unit .battle-pack-leader::before {
+  content: '';
+  position: absolute;
+  inset: 3px 2px 6px;
+  background: #ffda7c;
+  clip-path: polygon(0 55%, 50% 0, 100% 55%, 100% 100%, 50% 50%, 0 100%);
+}
 /* Effects overlay the art without changing its crop or the button's hit area. */
 .initiative-unit .battle-effects {
   position: absolute;
@@ -677,8 +695,18 @@
 }
 .battle-view .battle-information-surface .battle-card-header {
   position: static;
+  display: flex;
+  flex-wrap: wrap;
+  letter-spacing: normal;
   background: none;
   box-shadow: none;
+}
+.battle-view .battle-information-surface .battle-card-title h2 {
+  font-size: clamp(14px, 1.15vw, 18px);
+  text-align: left;
+}
+.battle-view .battle-information-surface .battle-resource {
+  margin-bottom: 0;
 }
 .battle-view .battle-information-surface .battle-inspection-scroll-cue {
   color: #554738;

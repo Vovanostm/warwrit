@@ -1,4 +1,8 @@
-import type { OrdinaryContractBoardDto, OrdinaryContractDto } from '@warwrit/protocol';
+import type {
+  FirstHuntReadResponseDto,
+  OrdinaryContractBoardDto,
+  OrdinaryContractDto,
+} from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import { BUILDINGS, type BuildingType } from './place-buildings.js';
 
@@ -40,6 +44,29 @@ export interface ContractVisit {
   readonly instanceId?: string;
   readonly siteId: string;
   readonly building: BuildingType;
+}
+
+export function localHuntNews(
+  hunts: readonly FirstHuntReadResponseDto[],
+  visit: ContractVisit | null,
+  location: string | null,
+) {
+  if (location !== 'bereznyak' || visit?.siteId !== location || visit.building !== 'elder')
+    return undefined;
+  const settledByOthers = (id: string) =>
+    hunts.some(
+      ({ contract }) =>
+        contract?.instanceId === id &&
+        contract.knownState === 'SETTLED' &&
+        contract.yourRole === 'NONE',
+    );
+  const tikhon = settledByOthers('ci.m1.wolf-trail.01');
+  const savva = settledByOthers('ci.m1.not-one-pack.01');
+  if (tikhon && savva)
+    return 'Тихону и Савве уже принесли по волчьей шкуре. Оба расплатились с охотниками.';
+  if (tikhon) return 'Тихон уже заплатил за шкуру вожака с деревенского луга.';
+  if (savva) return 'Савве принесли шкуру вожака с рваным ухом. За неё он уже заплатил.';
+  return undefined;
 }
 
 export interface ContractPlaceFact {

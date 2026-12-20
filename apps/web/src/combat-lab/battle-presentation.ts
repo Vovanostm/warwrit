@@ -23,6 +23,7 @@ export type BattlePresentationUnit = Omit<
   'weaponId' | 'pools' | 'initiative' | 'wounds' | 'profileId' | 'threat' | 'guarding'
 > & {
   readonly profileId?: string;
+  readonly packLeader?: boolean;
   readonly fighterSkin?: FighterSkin;
   readonly weaponId?: CombatLabUnit['weaponId'] | 'fists';
   readonly sex?: string;

@@ -471,6 +471,29 @@ it('keeps acting authority independent of the inspected enemy and accepts parent
   expect(html).toContain('Состояние: Волк');
 });
 
+it('marks a pack leader in the queue before inspection, independently of attack range', () => {
+  const base = fromCombatLabView(view);
+  const html = renderToStaticMarkup(
+    <BattleView
+      view={{
+        ...base,
+        attackPreview: [],
+        units: base.units.map((unit) =>
+          unit.id === 'B001' ? { ...unit, packLeader: true, name: 'Вожак с рваным ухом' } : unit,
+        ),
+      }}
+      selectedUnitId={null}
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+    />,
+  );
+  expect(html.match(/class="battle-pack-leader"/g)).toHaveLength(1);
+  expect(html).toContain('Вожак с рваным ухом');
+  expect(html).not.toContain('data-attackable="true"');
+  expect(render()).not.toContain('battle-pack-leader');
+});
+
 it('marks only server-preview enemies attackable while keeping all units inspectable', () => {
   expect(render().match(/data-attackable="true"/g)).toHaveLength(1);
   expect(render({ ...view, attackPreview: [] })).not.toContain('data-attackable="true"');

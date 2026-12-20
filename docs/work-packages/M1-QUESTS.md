@@ -12,6 +12,71 @@ Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контен
 twenty cases to player decisions, evidence, later visits and acceptance checks.
 The sample watch dialogue is a draft. Existing approved terms still apply.
 
+## Two packs at the elder’s house
+
+**20 December · over `9524bead`.** [Jobs 16 and 17](QUEST-CAMPAIGN-PLAN.md).
+In Chrome both employers asked for «шкуру вожака». The two encounters
+already have distinct units and proof IDs. A captain should recognise
+Савва's quarry before committing an attack and know why his neighbour's
+hide will not earn another bounty.
+
+1. Keep the [spoken claim and concealed motive](../wiki/economy-quests/m1-quest-texts.md)
+   separate. In FirstHunt show the torn ear in Савва's price, orders, pickup
+   and presentation. Give participants a route to the bank of Тихая Гать
+   using ContractTravel, including after reload. Respect the current travel
+   grant and pending attempts. Тихон stays on the village green.
+2. Name the exact public Krivonos leader «Вожак с рваным ухом» in observed
+   hostiles and in battle, including inspection, forecasts and events. Check
+   the other leaders, pack mates and unknown units. Chrome showed three
+   indistinguishable queue portraits until hover. Mark each known pack
+   leader in the queue and on the shield beside the field bars before
+   selection. Keep the bars, crop and hit areas fixed. Keep the shared wolf
+   sprite, existing stats, maps, combat rules and replay.
+   At Тихая Гать the sighting filled the panel with thirteen rows. Show
+   each visible pack together, distinguishing its leader from the count
+   of other wolves and preserving wounds. Use only recognised public
+   individuals present in this fresh observation, including partial packs.
+   Keep other enemies separate, using their known battle roles in place of
+   «Налётчик · оружие налётчика». Never infer unseen numbers or an employer.
+   Fit the longer inspection name and four readings at 1280×720. Preserve
+   scrolling to details when an attack forecast takes priority.
+3. At the elder's house let the bearer compare Тихon's unredeemed hide
+   with Савва's description and hear the scripted refusal without submitting
+   a payment. Only the matching PRESENT can redeem each trophy. Reserve
+   Савва's admission for his paid presenter on the saved journal card.
+   Verify wrong proof, retries, the two amounts, another viewer and restart.
+   Keep V1 orders, custody, settlement and receipts authoritative. No new
+   tracking steps or time charges in this pass.
+4. After both payments Чёрные дрозды found only the journal link inside
+   the elder's house. Follow the [late arrival rule](../wiki/economy-quests/shared-world.md).
+   HuntList can report each neighbour's settled hunt to a nonparticipant
+   visiting this building. Leave other available work and journal navigation
+   in place. No prices, company names, personal motives, new reward or
+   remote report. Check one, both, neither, participants and other venues.
+
+### Two returns and a visitor
+
+Local Chrome on 20 December, traces 8–10, 21–24 and 29. One company
+won both fights. The [comparison](../engineering/evidence/packs-20261220/pack-refusal.jpg)
+left the first pelt available for Тихон. The purse went from 860 to 940
+to 1,000 crowns. Restart preserved held proof and then
+[both payments](../engineering/evidence/packs-20261220/pack-paid-restart.jpg).
+A [late visitor](../engineering/evidence/packs-20261220/pack-visitor-after.jpg)
+heard only that both neighbours had paid. In a separate copy after the
+first payment the visitor could still volunteer for Савва. Both captains
+saw their own next order. The [combat guide](../wiki/combat-guide.md#3-поле-боя-и-приказы)
+shows the two leader marks and the separate packs at the bank.
+The mixed observation test now puts a raider between pack members and
+the second leader last on input. Each visible leader heads its own group.
+
+218 focused web tests and 38 encounter PostgreSQL tests passed. Rechecked
+145 affected web tests after ordering and the SQL rejection after adding
+acceptance of Савва's contract. Lint, types, formatting and web build
+passed with the existing bundle warning. QA clock for travel. The proxy
+lost connection during local restarts. No shared finish in this trial,
+no tracking stage added. Unaided recognition NOT_MEASURED. Next compare
+the paid and unpaid outcomes of «Чьи волки» through the seventh day.
+
 ## Bringing Nastya home
 
 **20 December · over `08e10428`.** At Каменный Брод on the painted map

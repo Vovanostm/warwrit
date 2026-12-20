@@ -130,6 +130,7 @@ const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
 };
 
 const followUpHints: Readonly<Record<string, string>> = {
+  'ci.m1.not-one-pack.01': lookup('contract.ci.m1.not-one-pack.01.paid'),
   'ci.m1.toll-post.01': 'В караульне Гордей написал грамоту для косарей из Березняка.',
   'ci.m1.river-camp.01':
     'Фрол принёс в трактир два наконечника с парома. Просил показать их Гордею.',
@@ -143,7 +144,7 @@ const HUNT_TROPHIES = {
   'ci.m1.raid-camp.01': 'знамя с берега',
   'ci.m1.sheepfold.01': 'шкуру вожака',
   'ci.m1.wolf-trail.01': 'шкуру вожака',
-  'ci.m1.not-one-pack.01': 'шкуру вожака',
+  'ci.m1.not-one-pack.01': 'шкуру вожака с рваным ухом',
   [WHOSE_WOLVES_INSTANCE_ID]: 'шкуры волков',
   'ci.m1.mill-beast.01': 'коготь зверя',
 } satisfies Record<NonNullable<FirstHuntReadResponseDto['contract']>['instanceId'], string>;
@@ -462,6 +463,12 @@ export function FirstHunt(
     !whoseWolvesSpared &&
     !contract.issuerRefusedOffer &&
     contract.terminal?.effects !== 'PENDING';
+  const travellingToPack =
+    contract?.instanceId === 'ci.m1.not-one-pack.01' &&
+    accepted &&
+    !contract.yourJoinIntent &&
+    (!contract.encounterId || contract.repeatAvailable) &&
+    props.location !== objective?.siteId;
   const guidance = contract && (
     <p className="state-note" role="status" ref={rewardReceipt} tabIndex={-1}>
       {closed
@@ -683,8 +690,17 @@ export function FirstHunt(
               </span>
             </div>
           )}
+          {atIssuer &&
+            contract.instanceId === 'ci.m1.wolf-trail.01' &&
+            availableActions.includes('PRESENT') &&
+            !hasUnresolvedAttempt && (
+              <details className="contract-conversation">
+                <summary>Спросить Савву, его ли это волк</summary>
+                <p>{lookup('contract.ci.m1.not-one-pack.01.wrong-hide')}</p>
+              </details>
+            )}
           <div className="first-hunt-actions">
-            {travellingToMill && objective && (
+            {(travellingToMill || travellingToPack) && objective && (
               <ContractTravel
                 className="action"
                 travel={travel}
@@ -872,7 +888,11 @@ export function FirstHunt(
                 disabled={actionsDisabled}
                 onClick={() => void submit('PRESENT')}
               >
-                Показать {trophy}
+                {contract.instanceId === 'ci.m1.wolf-trail.01'
+                  ? 'Показать шкуру Тихону'
+                  : contract.instanceId === 'ci.m1.not-one-pack.01'
+                    ? 'Показать Савве шкуру вожака с рваным ухом'
+                    : `Показать ${trophy}`}
               </button>
             )}
             {availableActions.includes('LEAVE') && (
@@ -1113,6 +1133,12 @@ function activeHuntGuidance(
       : 'Прибудьте к заказчику, чтобы предложить помощь.';
   }
   const objective = contract.terms.objectiveLocation.siteId;
+  if (contract.instanceId === 'ci.m1.not-one-pack.01')
+    return currentSiteId !== objective
+      ? 'Ищите стаю Саввы на берегу Тихой Гати.'
+      : contract.helperSlot === 'OCCUPIED'
+        ? 'У вожака рваное ухо. Чтобы напасть, оба отряда должны подтвердить готовность.'
+        : 'Присмотритесь к вожаку. Савва узнает его по рваному уху.';
   if (wolfDecisionOpen(contract))
     return currentSiteId === issuer
       ? 'Кондрат ждёт в доме старейшины. Если расскажете про Ефима, стая останется у Гати. Платы не будет.'

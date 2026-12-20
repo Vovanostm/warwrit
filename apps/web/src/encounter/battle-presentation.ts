@@ -6,6 +6,7 @@ import type {
 } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
 import { companyFighterSkin, readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
+import { recognizedWolfPackId } from './unit-label.js';
 
 /** Project public encounter facts into the renderer contract, adding quotes only from its matching private grant. */
 export function toEncounterBattlePresentation(
@@ -59,7 +60,7 @@ export function toEncounterBattlePresentation(
       : (fieldLocation === 'mill' &&
           worldUnits.every(({ id }) => id === 'world.beast.old-mill.01')) ||
         (fieldLocation === 'fold' &&
-          worldUnits.every(({ id }) => /^world\.wolf\.sheepfold\.(leader\.01|0[2-4])$/.test(id)));
+          worldUnits.every(({ id }) => recognizedWolfPackId(id) === 'sheepfold'));
 
   return {
     sceneKey: `encounter:${projection.encounterId}`,
@@ -173,24 +174,16 @@ function campaignUnitFieldLocation(
     id === 'world.beast.old-mill.01'
   )
     return 'mill';
-  if (
-    id.startsWith('world.raider.toll-post.') ||
-    id === 'world.wolf.bereznyak.leader.01' ||
-    id === 'world.wolf.bereznyak.02' ||
-    id === 'world.wolf.bereznyak.03'
-  )
-    return 'wood';
+  const pack = recognizedWolfPackId(id);
+  if (id.startsWith('world.raider.toll-post.') || pack === 'bereznyak') return 'wood';
   if (
     id.startsWith('world.raider.river-camp.') ||
     id.startsWith('world.raider.raid-camp.') ||
-    id === 'world.wolf.krivonos.leader.01' ||
-    id === 'world.wolf.krivonos.02' ||
-    id === 'world.wolf.krivonos.03' ||
-    id === 'world.wolf.tikhaya-gat.leader.01' ||
-    /^world\.wolf\.tikhaya-gat\.0[2-6]$/.test(id)
+    pack === 'krivonos' ||
+    pack === 'tikhaya-gat'
   )
     return 'gat';
-  if (id.startsWith('world.wolf.sheepfold.')) return 'fold';
+  if (pack === 'sheepfold') return 'fold';
   return undefined;
 }
 
@@ -291,6 +284,10 @@ function presentationUnit(
     ...(unit.incapacitated !== undefined ? { incapacitated: unit.incapacitated } : {}),
     visualKind: visualKind(unit, controlledIds),
     ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),
+    ...(unit.id.endsWith('.leader.01') &&
+      recognizedWolfPackId(unit.id) && {
+        packLeader: true,
+      }),
     ...(unit.id === 'world.beast.old-mill.01' && { profileId: 'B053' }),
     ...(unit.id.startsWith('world.raider.') &&
       /\.front\.\d+$/.test(unit.id) &&

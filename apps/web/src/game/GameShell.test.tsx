@@ -139,6 +139,7 @@ vi.mock('./surroundings.js', async (original) => ({
                     { siteId: 'severny-dvor', anchorFp: { xFp: 0, zFp: 0 } },
                     { siteId: 'bereznyak', anchorFp: { xFp: 100, zFp: 0 } },
                     { siteId: 'kamenny-brod', anchorFp: { xFp: 200, zFp: 0 } },
+                    { siteId: 'tikhaya-gat', anchorFp: { xFp: 150, zFp: 0 } },
                   ],
                 },
               }),
@@ -170,6 +171,14 @@ vi.mock('./surroundings.js', async (original) => ({
               kind: 'VILLAGE',
               danger: 'SAFE',
               q: 2,
+              r: 0,
+            },
+            {
+              siteId: 'tikhaya-gat',
+              name: 'Тихая Гать',
+              kind: 'VILLAGE',
+              danger: 'SAFE',
+              q: 3,
               r: 0,
             },
           ],
@@ -650,6 +659,7 @@ it('shows only known live hostile art while the fresh observation matches the vi
   expect(ui.element.querySelectorAll('[data-art="B001"]')).toHaveLength(1);
   expect(ui.element.querySelectorAll('.observed-hostile-art')).toHaveLength(1);
   expect(ui.element.querySelector('.hostiles')?.textContent).toContain('Вожак волчьей стаи');
+  expect(ui.element.querySelector('.hostiles')?.textContent).toContain('Волк');
   expect(ui.element.querySelector('.hostiles')?.textContent).toContain('ранен');
 
   surroundingsState.stale = true;
@@ -657,22 +667,93 @@ it('shows only known live hostile art while the fresh observation matches the vi
   expect(ui.element.querySelector('.hostiles')).toBeNull();
 
   surroundingsState.stale = false;
+  surroundingsState.observerSiteId = 'tikhaya-gat';
+  surroundingsState.observedHostiles = [
+    {
+      entityId: 'world.wolf.krivonos.leader.01',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'wolf-bite',
+      wounded: false,
+    },
+    {
+      entityId: 'world.raider.river-camp.front.01',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'raider-weapon',
+      wounded: false,
+    },
+    {
+      entityId: 'world.wolf.krivonos.02',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'wolf-bite',
+      wounded: true,
+    },
+    {
+      entityId: 'world.wolf.tikhaya-gat.02',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'wolf-bite',
+      wounded: true,
+    },
+    {
+      entityId: 'world.wolf.tikhaya-gat.03',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'wolf-bite',
+      wounded: false,
+    },
+    {
+      entityId: 'world.wolf.tikhaya-gat.04',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'wolf-bite',
+      wounded: true,
+    },
+    {
+      entityId: 'world.wolf.tikhaya-gat.leader.01',
+      siteId: 'tikhaya-gat',
+      weaponItemId: 'wolf-bite',
+      wounded: false,
+    },
+  ];
+  await ui.rerender({
+    world: { ...props.world, party: { ...props.world.party!, location: 'tikhaya-gat' } },
+  });
+  expect(ui.element.querySelectorAll('[data-art="B001"]')).toHaveLength(5);
+  expect(
+    [...ui.element.querySelectorAll('.hostiles li')].map((row) =>
+      [...row.querySelectorAll('span')].map((cell) => cell.textContent),
+    ),
+  ).toEqual([
+    ['Вожак с рваным ухом', 'цел'],
+    ['Волк', 'ранен'],
+    ['Налётчик с топором', 'цел'],
+    ['Вожак волчьей стаи', 'цел'],
+    ['Волки · 2', 'ранены'],
+    ['Волк', 'цел'],
+  ]);
+
   surroundingsState.observerSiteId = 'severny-dvor';
   await ui.rerender({});
   expect(ui.element.querySelector('.hostiles')).toBeNull();
 
   surroundingsState.observedHostiles = [
     {
-      entityId: 'world.wolf.sheepfold.leader.01',
+      entityId: 'world.wolf.sheepfold.02',
       siteId: 'severny-dvor',
       weaponItemId: 'wolf-fangs',
-      wounded: false,
+      wounded: true,
+    },
+    {
+      entityId: 'world.wolf.sheepfold.04',
+      siteId: 'severny-dvor',
+      weaponItemId: 'wolf-fangs',
+      wounded: true,
     },
   ];
   await ui.rerender({
     world: { ...props.world, party: { ...props.world.party!, location: 'severny-dvor' } },
   });
-  expect(ui.element.querySelector('[data-art="B001"]')).not.toBeNull();
+  expect(ui.element.querySelectorAll('[data-art="B001"]')).toHaveLength(1);
+  expect(ui.element.querySelectorAll('.hostiles li')).toHaveLength(1);
+  expect(ui.element.querySelector('.hostiles')?.textContent).toContain('Волки · 2');
+  expect(ui.element.querySelector('.hostiles')?.textContent).not.toContain('Вожак');
 
   surroundingsState.observerSiteId = 'kamenny-brod';
   surroundingsState.observedHostiles = [

@@ -35,6 +35,18 @@ function drawPools(texture: DynamicTexture, unit: Unit, element: HTMLElement, si
   context.closePath();
   context.fill();
   context.stroke();
+  if (unit.packLeader) {
+    context.beginPath();
+    context.moveTo(5, 16);
+    context.lineTo(11, 10);
+    context.lineTo(17, 16);
+    context.strokeStyle = '#291d10';
+    context.lineWidth = 9;
+    context.stroke();
+    context.strokeStyle = '#ffda7c';
+    context.lineWidth = 5;
+    context.stroke();
+  }
   element.replaceChildren();
   for (const [index, pool] of unitVitalPools(unit).entries()) {
     if (index < COLORS.length) drawPoolBar(context, pool.percent, index);

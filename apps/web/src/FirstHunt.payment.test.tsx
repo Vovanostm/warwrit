@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { FirstHuntReadResponseDto } from '@warwrit/protocol';
 
 import { FirstHunt, firstHuntGuidance } from './FirstHunt.js';
+import { localHuntNews } from './game/contract-visits.js';
 import { createFirstHuntAttempt, saveFirstHuntAttempt } from './first-hunt-attempt.js';
 
 let root: ReturnType<typeof createRoot> | undefined;
@@ -50,6 +51,30 @@ function wolfHuntView(paid: boolean): FirstHuntReadResponseDto {
     },
   };
 }
+
+it('tells late visitors only which neighbours have already paid for their hides', () => {
+  const visiting = { siteId: 'bereznyak', building: 'elder' } as const;
+  const news = (...contracts: NonNullable<FirstHuntReadResponseDto['contract']>[]) =>
+    localHuntNews(
+      contracts.map((contract) => ({ ...wolfHuntView(true), contract })),
+      visiting,
+      'bereznyak',
+    );
+  const owner = wolfHuntView(true).contract!;
+  const guest = { ...owner, yourRole: 'NONE' as const, yourProof: null };
+  delete guest.rewardReceived;
+  const other = { ...guest, instanceId: 'ci.m1.not-one-pack.01' as const };
+  expect(news(owner, { ...other, yourRole: 'HELPER' })).toBeUndefined();
+  expect(news({ ...other, knownState: 'PROOF_HELD' })).toBeUndefined();
+  expect(news(guest)).toContain('Тихон уже заплатил');
+  expect(news(other)).toContain('Савве принесли шкуру');
+  expect(news(guest, other)).toContain('Оба расплатились');
+  expect(news(guest, other)).not.toMatch(/Тихонов луг|крон|отряд получил/);
+  const list = [{ ...wolfHuntView(true), contract: guest }];
+  expect(localHuntNews(list, null, 'bereznyak')).toBeUndefined();
+  expect(localHuntNews(list, visiting, 'tikhaya-gat')).toBeUndefined();
+  expect(localHuntNews(list, { ...visiting, building: 'inn' }, 'bereznyak')).toBeUndefined();
+});
 
 function millHuntView(
   contractOverrides: Partial<NonNullable<FirstHuntReadResponseDto['contract']>> = {},
@@ -260,7 +285,8 @@ it('offers a deliberate return only when the bearer can travel to the issuer', a
 
   await render(0);
   expect(returnToIssuer()).toBeDefined();
-  expect(host.textContent).not.toContain('Показать шкуру вожака');
+  expect(host.textContent).not.toContain('Показать шкуру Тихону');
+  expect(host.textContent).not.toContain('Спросить Савву');
   expect(start).not.toHaveBeenCalled();
   expect(posts).toEqual([]);
   await act(async () => returnToIssuer()!.click());
@@ -343,13 +369,22 @@ it.each([false, true])(
     expect(onVisitIssuer.mock.calls).toEqual([['bereznyak', 'elder', instanceId]]);
     expect(bodies).toHaveLength(0);
     await render(true);
-    await click('Показать шкуру вожака');
+    const compare = host.querySelector('summary')!;
+    expect(compare.textContent).toBe('Спросить Савву, его ли это волк');
+    await act(async () => compare.click());
+    expect(host.querySelector('details[open]')?.textContent).toContain(
+      'Ухо целое. Не мои это волки.',
+    );
+    expect(bodies).toEqual([]);
+    await click('Показать шкуру Тихону');
     if (loseReply) {
       expect(onRewardPaid).not.toHaveBeenCalled();
       await click('Повторить сохранённый запрос');
       expect(bodies[1]).toBe(bodies[0]);
     }
     expect(onRewardPaid).toHaveBeenCalledOnce();
+    expect(host.textContent).not.toContain('Спросить Савву');
+    expect(host.textContent).not.toContain('Тихонов луг');
     expect(host.textContent).toContain('Ваш отряд получил 80 крон за трофей.');
     expect(document.activeElement?.textContent).toBe('Ваш отряд получил 80 крон за трофей.');
     expect(host.textContent).not.toContain('REDEEMED');
@@ -802,4 +837,73 @@ it('offers the charted mill destination after a terrain stop', async () => {
   expect(travel).toBeDefined();
   await act(async () => travel!.click());
   expect(start).toHaveBeenCalledWith('staraya-melnitsa');
+});
+
+it('routes Savva’s party to the bank and reserves his confession for the paid bearer', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const instanceId = 'ci.m1.not-one-pack.01';
+  const base = millHuntView().contract!;
+  const terms = {
+    ...base.terms,
+    profileId: 'ct.m1.not-one-pack.v1',
+    issuerId: 'npc.woodland-village-caller.savva-krivonos.01',
+    issuerLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+    objectiveLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+    rewardQ: '60000000',
+  };
+  let contract: typeof base = { ...base, instanceId, definitionEdition: terms.profileId, terms };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ ...wolfHuntView(false), contract })),
+  );
+  const ui = firstHuntTestHost();
+  const start = vi.fn();
+  const sites = new Set<string>();
+  const render = (refreshKey: number, location = 'bereznyak') =>
+    ui.render({
+      scope: { accountId: 'hunter', companyId: 'pack', instanceId },
+      location,
+      visit: location === 'bereznyak' ? { siteId: location, building: 'elder' } : null,
+      canVisit: true,
+      refreshKey,
+      objectiveTravel: { sites, start },
+      onVisitIssuer: () => {},
+      onJournal: () => {},
+      onUnauthorized: () => {},
+    });
+  const button = (text: string) =>
+    [...ui.host.querySelectorAll('button')].find((node) => node.textContent === text);
+  const depart = 'Выступить · Тихая Гать →';
+  await render(0);
+  expect(ui.host.textContent).toContain('60 крон за шкуру вожака с рваным ухом');
+  expect(button(depart)).toBeUndefined();
+  sites.add('tikhaya-gat');
+  await render(1);
+  expect(start).not.toHaveBeenCalled();
+  await act(async () => button(depart)!.click());
+  expect(start.mock.calls).toEqual([['tikhaya-gat']]);
+  await render(2, 'tikhaya-gat');
+  expect(button(depart)).toBeUndefined();
+  expect(button('Вступить в бой')).toBeDefined();
+  expect(ui.host.textContent).toContain('Савва узнает его по рваному уху');
+  contract = {
+    ...wolfHuntView(false).contract!,
+    instanceId,
+    definitionEdition: terms.profileId,
+    terms,
+  };
+  await render(3);
+  expect(button('Показать Савве шкуру вожака с рваным ухом')).toBeDefined();
+  expect(ui.host.textContent).not.toContain('Тихонов луг');
+  contract = { ...contract, knownState: 'SETTLED', yourProof: null };
+  await render(4);
+  expect(ui.host.textContent).not.toContain('Тихонов луг');
+  contract = {
+    ...contract,
+    rewardReceived: true,
+    yourProof: wolfHuntView(true).contract!.yourProof,
+  };
+  await render(5);
+  expect(ui.host.textContent).toContain('получил 60 крон');
+  expect(ui.host.textContent).toContain('Завтра опять погоню коров на Тихонов луг.');
 });

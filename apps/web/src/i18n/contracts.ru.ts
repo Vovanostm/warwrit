@@ -417,6 +417,10 @@ export const contractsRu = {
   'contract.ci.m1.not-one-pack.01.title': 'Вожак с рваным ухом',
   'contract.ci.m1.not-one-pack.01.brief':
     'Волки опять ходят к моему пастбищу. Это не та стая, что у Тихона: у вожака рваное ухо. Убейте их.',
+  'contract.ci.m1.not-one-pack.01.wrong-hide':
+    'Савва смотрит на шкуры и качает головой. — Ухо целое. Не мои это волки.',
+  'contract.ci.m1.not-one-pack.01.paid':
+    'Савва переворачивает шкуру вожака и трогает пальцем рваное ухо. — Он. Завтра опять погоню коров на Тихонов луг.',
 
   'contract.ci.m1.foul-well.01.title': 'Грязный колодец',
   'contract.ci.m1.foul-well.01.issuer': 'Отец Никон, священник часовни',

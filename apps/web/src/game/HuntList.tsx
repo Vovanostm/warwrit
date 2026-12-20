@@ -4,7 +4,7 @@ import type { CompanySummaryDto, FirstHuntReadResponseDto } from '@warwrit/proto
 
 import { FirstHunt } from '../FirstHunt.js';
 import type { FirstHuntScope } from '../first-hunt-attempt.js';
-import type { ContractVisitProps } from './contract-visits.js';
+import { localHuntNews, type ContractVisitProps } from './contract-visits.js';
 import { HostileLootPanel } from './HostileLootPanel.js';
 
 const REFRESH_MS = 15_000;
@@ -57,8 +57,13 @@ export function HuntList(
     };
   }, [onUnauthorized, props.location, props.refreshKey]);
 
+  const news =
+    props.canVisit &&
+    props.company.runStatus === 'ACTIVE' &&
+    localHuntNews(hunts, props.visit, props.location);
   return (
     <>
+      {news && <p className="state-note">{news}</p>}
       {hunts
         .filter(
           ({ contract }) =>

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { encounterUnitLabel } from './unit-label.js';
+import { encounterUnitLabel, recognizedWolfPackId } from './unit-label.js';
 
 const uuid = '9434760c-5462-4f7f-9862-a3c1001c0001';
 
@@ -31,7 +31,34 @@ it.each([
   ['world.raider.raid-camp.front.02', 'Налётчик с топором'],
   ['world.raider.raid-camp.heavy.01', 'Налётчик с двуручником'],
   ['world.raider.river-camp.bow.02', 'Налётчик-лучник'],
+  ['world.wolf.krivonos.leader.01', 'Вожак с рваным ухом'],
+  ['world.wolf.krivonos.02', 'Волк'],
+  ['world.wolf.bereznyak.leader.01', 'Вожак волков'],
   ['world.wolf.sheepfold.leader.01', 'Вожак волков'],
+  ['world.wolf.unknown.leader.01', 'Вожак волков'],
+  ['world.wolf.unknown.01', 'Волк'],
 ])('names the known threat %s', (id, label) => {
   expect(encounterUnitLabel({ id, sideId: 'first-hunt-hostiles' }, {})).toBe(label);
+});
+
+it.each([
+  ['world.wolf.bereznyak.leader.01', 'bereznyak'],
+  ['world.wolf.bereznyak.02', 'bereznyak'],
+  ['world.wolf.krivonos.03', 'krivonos'],
+  ['world.wolf.tikhaya-gat.06', 'tikhaya-gat'],
+  ['world.wolf.sheepfold.04', 'sheepfold'],
+] as const)('recognizes authored pack member %s', (id, packId) => {
+  expect(recognizedWolfPackId(id)).toBe(packId);
+});
+
+it.each([
+  'world.wolf.bereznyak.04',
+  'world.wolf.bereznyak.06',
+  'world.wolf.krivonos.04',
+  'world.wolf.tikhaya-gat.07',
+  'world.wolf.sheepfold.05',
+  'world.wolf.unknown.01',
+  'world.wolf.bereznyak.bereznyak.02',
+])('does not recognize non-pack wolf ID %s', (id) => {
+  expect(recognizedWolfPackId(id)).toBeUndefined();
 });

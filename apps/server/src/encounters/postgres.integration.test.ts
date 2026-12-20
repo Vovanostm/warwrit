@@ -5389,7 +5389,11 @@ it.skipIf(connectionString === undefined).each([
         reportedSkills.push(...visible.flatMap(({ skills }) => skills as unknown[]));
       }
       expect(reportedSkills).toContainEqual(expect.objectContaining({ skillId: 'archery' }));
-      if (courierId || huntInstanceId === combat.RAID_CAMP_INSTANCE_ID) {
+      if (
+        courierId ||
+        huntInstanceId === combat.RAID_CAMP_INSTANCE_ID ||
+        huntInstanceId === 'ci.m1.not-one-pack.01'
+      ) {
         const courierBoard = async (viewer = owner) => {
           const response = await app.inject({
             method: 'GET',
@@ -5951,14 +5955,18 @@ it.skipIf(connectionString === undefined)(
           expect(contract.json().contract.knownState).toBe('ACTIVE');
           expect(contract.json().contract.pickupTargets).toEqual([]);
         }
-        const readContract = async (actor: FirstHuntJoinActor) =>
-          (
-            await app.inject({
-              method: 'GET',
-              url: '/contracts/first-hunt?instanceId=ci.m1.wolf-trail.01',
-              headers: actor.headers,
-            })
-          ).json();
+        const readContract = async (
+          actor: FirstHuntJoinActor,
+          instanceId = 'ci.m1.wolf-trail.01',
+        ) => {
+          const response = await app.inject({
+            method: 'GET',
+            url: `/contracts/first-hunt?instanceId=${instanceId}`,
+            headers: actor.headers,
+          });
+          expect(response.statusCode, response.body).toBe(200);
+          return response.json();
+        };
         const join = async (
           actor: FirstHuntJoinActor,
           revision: string,
@@ -6184,6 +6192,21 @@ it.skipIf(connectionString === undefined)(
           },
         });
         expect(pickup.statusCode, pickup.body).toBe(200);
+        const savvaId = 'ci.m1.not-one-pack.01';
+        const offer = await readContract(owner, savvaId);
+        const accepted = await app.inject({
+          method: 'POST',
+          url: '/contracts/commands',
+          headers: owner.headers,
+          payload: {
+            schemaVersion: 1,
+            commandId: randomUUID(),
+            expectedPublicRevision: offer.publicRevision,
+            type: 'ACCEPT',
+            payload: { instanceId: savvaId, termsDigest: offer.contract.termsDigest },
+          },
+        });
+        expect(accepted.json(), accepted.body).toMatchObject({ ok: true });
         const held = await readContract(owner);
         const heldCompanyState = await reopened
           .transaction()
@@ -6239,15 +6262,15 @@ it.skipIf(connectionString === undefined)(
               .where('instance_id', '=', 'ci.m1.wolf-trail.01')
               .executeTakeFirstOrThrow(),
           }));
-        const rejectUnusableProof = async (label: string) => {
-          const view = await readContract(owner);
+        const rejectUnusableProof = async (label: string, instanceId = 'ci.m1.wolf-trail.01') => {
+          const view = await readContract(owner, instanceId);
           const before = await proofConservationState();
           const request = {
             schemaVersion: 1,
             commandId: randomUUID(),
             expectedPublicRevision: view.publicRevision,
             type: 'PRESENT',
-            payload: { instanceId: 'ci.m1.wolf-trail.01' },
+            payload: { instanceId },
           } as const;
           const response = await app.inject({
             method: 'POST',
@@ -6269,6 +6292,15 @@ it.skipIf(connectionString === undefined)(
             label,
           ).toEqual([]);
         };
+
+        const savva = await readContract(owner, savvaId);
+        expect(savva.contract).toMatchObject({
+          knownState: 'ACTIVE',
+          yourRole: 'OWNER',
+          yourProof: null,
+        });
+        await rejectUnusableProof('Savva must refuse the Wolf Trail hide', savvaId);
+        expect(await readContract(owner, savvaId)).toEqual(savva);
 
         const wrongProof = combat.readCompanyCombatAggregateState({
           ...heldCompanyState,

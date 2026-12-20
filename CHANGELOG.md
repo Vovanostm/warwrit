@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Distinguished
+  [two wolf hunts](docs/work-packages/M1-QUESTS.md#two-returns-and-a-visitor)
+  in the web journal, sightings and combat. Added local news, the
+  [guide](docs/wiki/combat-guide.md) and server proof checks. Two Chrome
+  payments, restart, observer, 218 web and 38 PostgreSQL tests, lint,
+  types and build passed. QA travel used. Bundle warning remains.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Restored Тихон's
   testimony and [both private report endings](docs/work-packages/M1-QUESTS.md#who-heard-the-report)
   in the web journal and village. Added server projection and web focus
