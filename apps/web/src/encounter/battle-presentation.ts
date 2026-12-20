@@ -40,11 +40,11 @@ export function toEncounterBattlePresentation(
   const resolvedHunt =
     projection.status === 'resolved' && controlledSideId === 'first-hunt-companies';
   const wonHunt = resolvedHunt && projection.outcome?.winnerSideId === controlledSideId;
-  const preyEscaped =
-    wonHunt &&
-    projection.units.some(
-      (unit) => unit.sideId !== controlledSideId && unit.status === 'retreated',
-    );
+  const escaped = wonHunt
+    ? projection.units.filter(
+        (unit) => unit.sideId !== controlledSideId && unit.status === 'retreated',
+      )
+    : [];
   const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
   const unitNames = numberedUnitNames(projection.units, labelForUnit);
@@ -65,10 +65,9 @@ export function toEncounterBattlePresentation(
     sceneEnvironment: 'open-field',
     startsAtNight,
     ...(fieldLocation ? { fieldLocation } : {}),
-    ...(preyEscaped
+    ...(escaped.length
       ? {
-          outcomeNote:
-            'Не все враги погибли. Трофея нет. В карточке поручения проверьте, можно ли продолжить охоту.',
+          outcomeNote: `${escapeSummary(escaped)} Трофея нет. Откройте поручение и проверьте, можно ли продолжить охоту.`,
           huntUnfinished: true,
         }
       : wonHunt &&
@@ -265,6 +264,12 @@ function encounterSides(projection: EncounterPublicProjectionDto) {
       ? { id: side.id, retreatHexes: side.retreatHexes.map((hex) => ({ ...hex })) }
       : { id };
   });
+}
+
+function escapeSummary(escaped: EncounterPublicProjectionDto['units']) {
+  if (escaped.every(({ id }) => recognizedWolfPackId(id)))
+    return escaped.length === 1 ? 'Волк ушёл.' : 'Волки ушли.';
+  return 'Противник отступил.';
 }
 
 function presentationUnit(

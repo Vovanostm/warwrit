@@ -4,6 +4,91 @@
 three-side editor. This bridge targets the two-sided campaign hunts through
 their ordinary board and map entry. Candidate evidence is recorded below.
 
+## Cut off the pack at the footbridge
+
+**20 December · over `0c0f6674`.** Give the captain a chance to move
+and strike a panicked survivor in «Чьи волки». In the [rested company's
+two pursuits](#what-changed-for-the-player) the opening reactions decided
+both battles. Moving only the wolves to the flank left a lone swordsman
+six hexes away after the first flight. In a copy of the saved setup,
+starting the line in the middle let him step to (0,0) and attack at
+(0,1). Waiting should still let the quarry escape.
+
+- After [saved consequences and a fresh JOIN](../wiki/mechanics/retreat.md)
+  at Тихая Гать, use the same nine allied cells, filling from the middle
+  of the bank. Put the first two surviving wolves on the open flank
+  (−2,2) and (−2,3). Leave room for all six. This supersedes the
+  [front pair placement](M1-QUESTS.md#pursuing-the-survivors) for new
+  pursuits here only. Keep the four exits on each side. The farther
+  wolf may get away while the captain deals with the nearer one.
+- The core hunt profile owns the optional allied order. Server admission
+  checks capacity and assigns positions in the existing stable order.
+  Keep the original pools, initiative, panic, terrain, reactions, RNG
+  and command rules. Preserve first fights, «Волчья тропа», every other
+  hunt and frozen setups on reconnect or replay. No new player input,
+  permissions, timer, save field or fee. No proof until all targets die.
+- Check the full roster for collisions, solo and company openings against
+  one and two survivors, a legal move and strike, and a missed opportunity.
+  Check real JOIN retries, replay, physical proof and payment in PostgreSQL.
+  In Chrome resume the same company, issue orders and inspect the outcome
+  and next available action. A legal attack can miss. Do not promise
+  a controllable turn for an exhausted or panicked company.
+
+### Tell an escape from a kill
+
+The captain held position. The only wolf escaped untouched and the
+result led with «Победа». It also explained an imaginary ten-point wound
+when all three fighters still had 60 of 60. In the participant's settled
+two-sided battle view, lead with the unfinished hunt if every opponent
+retreated. Keep the tactical win clear below it and in the log. If some
+died, keep both results in the heading. Name escaped wolves only from
+the public pack list and direct the player to check the order for a retry.
+Never infer the next admission or payment. Preserve lab, observer, draw,
+loss and all-killed cases.
+
+Show actual field health against its public maximum on survivor cards
+when known. Explain how field losses carry over when health is below that
+maximum or the limit is unknown. The guide keeps the worked example.
+Never calculate a roster value from missing starting health. Check a
+full-health escape, mixed result, missing data, allies and deaths in
+BattleOutcome and the encounter projection. Inspect the result, log and
+return button at 1280 × 720 in Chrome. Presentation only.
+
+At 844 × 390 the result covered half the open log and pushed the return
+button below the first view. On short landscape displays tighten the same
+desktop card, keep each number intact and make room for the open log.
+Keep scrolling for longer names, joint parties and succession.
+
+### What happened on the bank
+
+Local Chrome runs on two copies of the six-round save, 20 December.
+The first company rested before the pursuit. The second went back at
+night with Mora still hurt, then rested before the last attack. QA
+advanced recovery and travel time. Traces 21–26 and 29.
+
+| Order | Observed result |
+| --- | --- |
+| Move Мирон between the wolves and the open bank | He hit the nearer animal. It died to his reaction on round two. The other fled. The hunt stayed open without a trophy. |
+| End the next turns in place | [The last wolf escaped unharmed](../engineering/evidence/footbridge-20261220/chase-hold-mobile.jpg). The next admission kept 40 health, 10 armour, 8 morale and the remaining 61 stamina. The field log and return control fit at 1280 × 720, 844 × 390 and 667 × 375 after correcting wrapped digits and the overlapping log. |
+| Rest, return and [step to the centre](../engineering/evidence/footbridge-20261220/bank-final-step.jpg) | The step took 1 AP and 4 stamina. The [sword forecast](../engineering/evidence/footbridge-20261220/bank-final-aim.jpg) quoted 93% for 3 AP and 12 stamina. [Events 5–13](../engineering/evidence/footbridge-20261220/bank-final-log.jpg) showed 16 health and 10 armour lost, then 24 health on departure. All three fighters ended at 60/60. |
+| Take the hides, travel and return to Кондрат | [One payment](../engineering/evidence/footbridge-20261220/chase-pay.jpg) took the treasury from 800 to 880 crowns. After restarting the server the contract was complete, the report remained and there was no second handover. |
+
+Core tests exercise ordinary V6 movement and attacks for one to three
+fighters against one or two zero-morale wolves, plus the same solo
+opening with a wait. The ten-case PostgreSQL matrix passed. In its
+two-company fixture the new escape path left the survivor at 10 health,
+zero armour, 64 stamina and zero morale. The old expectation of 62
+stamina failed. The revised check asserts the actual positions and exact
+pools across attempts, replay and settlement. A diagnostic using legacy
+autoplay produced an invalid path. Current V6 tactical autoplay ran the
+same samples successfully. No change to legacy AI. Retained legacy games
+with that geometry NOT_RUN.
+
+161 focused tests, scoped lint and formatting, three package typechecks
+and web build passed. The main bundle warning remains. Unaided player
+comprehension and frequency of escape loops NOT_MEASURED. Next compare
+the decision with a two-person company that has no guide.
+
 ## Judge a strike before committing
 
 **20 December · over `4a66e007`.** At 1280 × 720 Mora had an 84% chance
@@ -58,12 +143,12 @@ Chrome, local copies of the footbridge save, 20 December. Traces 22–26.
 | Decide whether to use the normal attack in round three | [14 health and no armour](../engineering/evidence/footbridge-20261220/skill-final-9-aim.jpg), 84% for 14 on hit. [Events 56–58](../engineering/evidence/footbridge-20261220/thrust-hit.jpg) record the hit, 14 damage and death in that order. |
 | Open the log after six rounds | In the run without the technique the log opened at event 83. Home reached 20. With the technique the last 64 entries ran from 21 to 84. The 12-entry pursuit showed the start before the first movement and ended with withdrawal and resolution. |
 
-**Open issue.** On the rested branch both pursuit battles ended in round
+**Earlier result, before [the new pursuit](#cut-off-the-pack-at-the-footbridge).**
+On the rested branch both pursuit battles ended in round
 one before the player could give an order. The first wolf moved away
 from Мирон and Rell and died to two free strikes. The second fled, then
 died the same way on the next attempt. This sample demonstrates a
-possible repetitive chase. Compare alternative starting positions and
-available exits for panicked survivors before changing admission or AI.
+possible repetitive chase.
 No claim about frequency or player comprehension. Timed unaided play
 NOT_MEASURED. The 163 focused checks include forecast, delivery order,
 withdrawal, observation and command cases. Scoped lint and formatting passed.

@@ -43,6 +43,8 @@ export interface HuntProfile {
   readonly proofDefinitionId: string;
   readonly combatMap: CombatMap;
   readonly alliedSlots: readonly Hex[];
+  /** Fill the line from the interception point on subsequent attempts. */
+  readonly repeatAlliedSlots?: readonly Hex[];
   /** Subsequent attempts intercept survivors inside the field, away from their exits. */
   readonly repeatHostileSlots?: readonly Hex[];
   readonly retreatHexes: { readonly allied: readonly Hex[]; readonly hostile: readonly Hex[] };
@@ -190,10 +192,21 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     proofDefinitionId: 'wolf-pelt-trophy',
     combatMap: HUNT_BATTLEFIELD_MAPS_V1.whoseWolves,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
-    // The last survivor must pass the front pair, even in a two-person company.
+    // Cover the middle of the bank as the pack breaks from the flank.
+    repeatAlliedSlots: [
+      { q: -1, r: 0 },
+      { q: -1, r: -1 },
+      { q: -1, r: 1 },
+      { q: -1, r: -2 },
+      { q: -2, r: -1 },
+      { q: -2, r: 0 },
+      { q: -2, r: 1 },
+      { q: -1, r: 2 },
+      { q: -1, r: 3 },
+    ],
     repeatHostileSlots: [
-      { q: 0, r: -2 },
-      { q: 0, r: -1 },
+      { q: -2, r: 2 },
+      { q: -2, r: 3 },
       { q: 0, r: 0 },
       { q: 0, r: 1 },
       { q: 1, r: -1 },

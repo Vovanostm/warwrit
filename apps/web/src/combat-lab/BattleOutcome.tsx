@@ -9,6 +9,12 @@ function HuntCompany({
   view: BattlePresentationView;
   fighters: BattlePresentationView['units'];
 }) {
+  const explainHealth = fighters.some(
+    ({ status, pools: { health } }) =>
+      status !== 'dead' &&
+      health &&
+      (health.maximum === undefined || health.current < health.maximum),
+  );
   return (
     <>
       <ul className="hunt-company" aria-label="Бойцы вашей компании">
@@ -24,16 +30,20 @@ function HuntCompany({
                     const pool = unit.pools[key];
                     if (!pool) return null;
                     const title = key === 'health' ? 'Здоровье в конце боя' : 'Остаток брони';
+                    const value =
+                      key === 'health' && pool.maximum !== undefined
+                        ? `${pool.current}/${pool.maximum}`
+                        : pool.current;
                     return (
                       <span
                         key={key}
                         data-resource={key}
                         title={title}
-                        aria-label={`${title}: ${pool.current}`}
+                        aria-label={`${title}: ${value}`}
                         role="img"
                       >
                         <Icon name={key} />
-                        {pool.current}
+                        {value}
                       </span>
                     );
                   })}
@@ -43,10 +53,10 @@ function HuntCompany({
           </li>
         ))}
       </ul>
-      {fighters.some((unit) => unit.status !== 'dead' && unit.pools.health) && (
+      {explainHealth && (
         <small className="hunt-health-note">
-          В бою запас здоровья может быть меньше, чем в «Отряде». Например, если из 60 осталось 50,
-          в «Отряде» из 100 останется 90.
+          В бою запас здоровья может быть меньше, чем в «Отряде». Сколько очков боец потерял в бою,
+          столько он потеряет и в «Отряде».
         </small>
       )}
     </>
@@ -122,7 +132,12 @@ function outcomeTitle(view: BattlePresentationView) {
     return `Победила сторона ${view.sides!.findIndex(({ id }) => id === view.outcome?.winnerSideId) + 1}`;
   if (view.viewerSideKnown === false) return 'Бой завершён';
   if (view.outcome?.winnerSideId !== view.controlledSideId) return 'Поражение';
-  return view.huntUnfinished ? 'Победа · охота не завершена' : 'Победа';
+  if (!view.huntUnfinished) return 'Победа';
+  return view.units.every(
+    (unit) => unit.sideId === view.controlledSideId || unit.status === 'retreated',
+  )
+    ? 'Охота не завершена'
+    : 'Победа · охота не завершена';
 }
 
 function outcomeDescription(view: BattlePresentationView) {
@@ -130,6 +145,7 @@ function outcomeDescription(view: BattlePresentationView) {
   if ((view.sides?.length ?? 0) > 2) return 'Бой завершён.';
   if (view.viewerSideKnown === false)
     return 'Победившая сторона определена; принадлежность вашей компании неизвестна.';
+  if (view.huntUnfinished) return 'Поле за вами.';
   if (view.outcome?.winnerSideId === view.controlledSideId)
     return 'У противника не осталось бойцов в строю.';
   if (view.otherCompanyUnitIds?.length)

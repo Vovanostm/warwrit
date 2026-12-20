@@ -752,7 +752,7 @@
   display: grid;
   gap: 1rem;
   overflow: auto;
-  transform: translateX(-50%);
+  translate: -50% 0;
 }
 
 .encounter-panel--fullscreen .battle-terminal-overlays > .leadership-choice,
@@ -770,19 +770,52 @@
   line-height: normal;
 }
 
+@media (max-width: 1160px) and (orientation: landscape) {
+  .encounter-panel--fullscreen .battle-view:has(.battle-log[open]) .battle-terminal-overlays {
+    left: auto;
+    right: 1rem;
+    width: min(30rem, calc(100% - 12rem));
+    translate: none;
+  }
+
+  .encounter-panel--fullscreen .battle-view:has(.battle-terminal-overlays) .battle-log-content {
+    width: clamp(10rem, calc(100% - 33rem), 320px);
+  }
+}
+
 @media (max-height: 480px) and (orientation: landscape) {
   .encounter-panel--fullscreen .battle-terminal-overlays {
     top: 50%;
     max-height: calc(100% - 1rem);
-    transform: translate(-50%, -50%);
+    transform: translateY(-50%);
   }
 
   .encounter-panel--fullscreen .battle-outcome-panel {
-    padding-block: 12px;
+    padding: 8px 16px;
+  }
+
+  .encounter-panel--fullscreen .battle-outcome-panel h2 {
+    margin: 3px 0;
+    font-size: 23px;
+  }
+
+  .encounter-panel--fullscreen
+    .battle-outcome-panel
+    :is(.hunt-company, .hunt-health-note, .battle-outcome-note) {
+    margin-top: 5px;
+    line-height: 1.25;
   }
 
   .encounter-panel--fullscreen .battle-outcome-sides {
-    margin-block: 10px;
+    margin-block: 5px;
+  }
+
+  .encounter-panel--fullscreen .battle-outcome-sides > div {
+    gap: 2px;
+  }
+
+  .encounter-panel--fullscreen .battle-outcome-sides strong {
+    padding-bottom: 2px;
   }
 }
 

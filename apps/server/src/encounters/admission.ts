@@ -275,8 +275,12 @@ export async function admitFirstHuntInTransaction(input: {
       ).length
     );
   }, 0);
+  const alliedSlots =
+    attemptNo > 1 && profile.repeatAlliedSlots ? profile.repeatAlliedSlots : profile.alliedSlots;
+  const hostileSlots = attemptNo > 1 ? profile.repeatHostileSlots : undefined;
   if (
-    totalMembers > profile.alliedSlots.length ||
+    totalMembers > alliedSlots.length ||
+    (hostileSlots && survivors.length > hostileSlots.length) ||
     totalMembers > 12 ||
     survivors.length > 12 ||
     totalMembers + survivors.length > 36
@@ -304,23 +308,16 @@ export async function admitFirstHuntInTransaction(input: {
       members: members.map((character) => ({
         characterId: character.identity.characterId,
         unitId: combat.unitId(character.identity.characterId),
-        position: profile.alliedSlots[slotIndex++]!,
+        position: alliedSlots[slotIndex++]!,
       })),
     };
   });
-  if (
-    attemptNo > 1 &&
-    profile.repeatHostileSlots &&
-    profile.repeatHostileSlots.length < survivors.length
-  )
-    return undefined;
   const worldParticipants = survivors.map((hostile, index) => ({
     entityId: hostile.entityId,
     sourceId: `first-hunt:${worldId}:${hostile.entityId}:genesis`,
     unitId: combat.unitId(hostile.entityId),
     sideId: hostileSideId,
-    position:
-      attemptNo > 1 ? (profile.repeatHostileSlots?.[index] ?? hostile.position) : hostile.position,
+    position: hostileSlots?.[index] ?? hostile.position,
     weaponId: firstHuntWeaponId(hostile.weaponId),
     attributes: {
       accuracy: hostile.attributes['accuracy']!,

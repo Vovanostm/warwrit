@@ -64,8 +64,9 @@ reject the whole pack because this profile supplied only three slots.
 - The saved retry admitted both wolves. One died and one escaped. On
   attempts four and five the last wolf at (0,0) left before anyone could
   move. Its only adjacent fighter, Mora, was panicked. A two-person
-  company has nobody beside that hex. For new pursuits use the near end
-  of the bank (0,−2) first, beside both leading positions. Ordinary
+  company has nobody beside that hex. The first fix placed the wolf at
+  (0,−2) beside both leading positions. The [revised pursuit](M1-CAMPAIGN-BATTLE.md#cut-off-the-pack-at-the-footbridge)
+  opens on the flank to give the captain a chance to act. Ordinary
   initiative, panic, reaction limits and misses still apply. Fill all six
   survivor positions. This changes new starts only, never a saved fight.
   Check capacity and collisions against every hunt's full roster, both edges

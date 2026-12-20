@@ -529,11 +529,11 @@ it('marks a known winning hunt unfinished when some prey escaped', () => {
     }),
   );
   expect(html).toContain('<h2>Победа · охота не завершена</h2>');
-  expect(html).toContain('Не все враги погибли. Трофея нет.');
+  expect(html).toContain('Противник отступил. Трофея нет.');
   expect(html).toContain('проверьте, можно ли продолжить охоту');
-  expect(html).toContain('Здоровье в конце боя: 18');
+  expect(html).toContain('Здоровье в конце боя: 18/24');
   expect(html).toContain('Остаток брони: 5');
-  expect(html).toContain('из 100 останется 90');
+  expect(html).toContain('Сколько очков боец потерял в бою');
   expect(html).toContain('К поручению');
   expect(html).not.toContain('Последствия боя сохранены');
   expect(html).not.toContain('Сохранённый результат');
@@ -643,6 +643,51 @@ it('explains a full campaign withdrawal and leaves mixed casualties explicit', (
   expect(mixed.match(/aria-label="Остаток брони: 0"/g)).toHaveLength(1);
 });
 
+it.each([
+  [['world.wolf.tikhaya-gat.05'], 'Волк ушёл.'],
+  [['world.wolf.tikhaya-gat.03', 'world.wolf.tikhaya-gat.05'], 'Волки ушли.'],
+  [['world.wolf.unknown.01'], 'Противник отступил.'],
+] as const)('leads with the unfinished hunt when all opponents escaped (%j)', (ids, summary) => {
+  const sideId = 'first-hunt-companies';
+  const hunter = { ...projection.units[0]!, health: 24, sideId };
+  const view = toEncounterBattlePresentation(
+    {
+      ...projection,
+      status: 'resolved',
+      activationId: null,
+      actorUnitId: null,
+      outcome: { reason: 'last-side-standing', winnerSideId: sideId },
+      units: [
+        hunter,
+        ...ids.map((id) => ({
+          ...projection.units[1]!,
+          id,
+          sideId: 'first-hunt-hostiles',
+          status: 'retreated' as const,
+        })),
+      ],
+    },
+    undefined,
+    label,
+    [hunter.id],
+  );
+  const html = renderToStaticMarkup(
+    createElement(BattleOutcome, {
+      view,
+      busy: false,
+      onRestart: undefined,
+      onEditor: undefined,
+      onContinue: () => {},
+    }),
+  );
+  expect(html).toContain('<h2>Охота не завершена</h2>');
+  expect(html).toContain('Поле за вами.');
+  expect(html).toContain(`${summary} Трофея нет.`);
+  expect(html).toContain('Здоровье в конце боя: 24/24');
+  expect(html).not.toContain('hunt-health-note');
+  expect(html).toContain('К поручению');
+});
+
 it('omits allied readings and keeps unknown armour distinct from a broken coat', () => {
   const sideId = 'first-hunt-companies';
   const survivor = { ...projection.units[1]!, id: 'companion', sideId };
@@ -669,6 +714,8 @@ it('omits allied readings and keeps unknown armour distinct from a broken coat',
     }),
   );
   expect(html).toContain('Здоровье в конце боя: 9');
+  expect(html).not.toContain('Здоровье в конце боя: 9/');
+  expect(html).toContain('hunt-health-note');
   expect(html).not.toContain('Остаток брони');
   const fallen = renderToStaticMarkup(
     createElement(BattleOutcome, {
@@ -686,7 +733,7 @@ it('omits allied readings and keeps unknown armour distinct from a broken coat',
   );
   expect(fallen).toContain('К компании');
   expect(fallen).not.toContain('Здоровье в конце боя');
-  expect(fallen).not.toContain('из 100 останется 90');
+  expect(fallen).not.toContain('hunt-health-note');
 });
 
 it('carries observed identity only for known members of the viewer’s company', () => {

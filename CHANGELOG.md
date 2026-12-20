@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Changed core and server
+  [pursuit positions](docs/work-packages/M1-CAMPAIGN-BATTLE.md#cut-off-the-pack-at-the-footbridge)
+  so the captain can intercept the last wolf. Clarified web results and
+  landscape log layout. Updated the [guide](docs/wiki/combat-guide.md).
+  Chrome, restart, 161 focused tests, ten PostgreSQL cases, lint, formatting,
+  writing checks, types and web build passed. QA advanced time. The bundle
+  warning remains. Legacy AI was outside this change.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Compared target health
   with damage and restored [combat log order](docs/work-packages/M1-CAMPAIGN-BATTLE.md#read-the-last-exchange-in-order)
   in the web client. Matched [fighter scale and wounds](docs/work-packages/COMBAT-SKILLS.md#recognise-the-survivor-before-learning-a-technique)

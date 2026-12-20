@@ -77,8 +77,9 @@ players why the bell rang before showing them the guide.
 [the nickname](WP-02.2.md#how-the-company-remembers-a-survivor),
 [rest before pursuit](WP-02.4.md#count-the-wounds-before-pursuit) and
 [the choice of a spear technique](COMBAT-SKILLS.md#recognise-the-survivor-before-learning-a-technique).
-Traces 5–6 and 21–28. Two pursuits ended without a manual turn. Test
-whether a different starting position makes the second fight worthwhile.
+Traces 5–6 and 21–28. In [the revised pursuit](M1-CAMPAIGN-BATTLE.md#what-happened-on-the-bank)
+the captain could close and strike. Waiting let the last wolf escape.
+Check whether a new player spots that opening unaided.
 
 **Return after defeat.** Соловьи paid both families, hired
 [two replacements](COMBAT-SKILLS.md#replacing-a-fallen-companion) and

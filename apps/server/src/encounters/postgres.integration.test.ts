@@ -5362,6 +5362,13 @@ it.skipIf(connectionString === undefined).each([
               .executeTakeFirstOrThrow()
           ).setup as combat.BattleSetupV3;
           const hostileSetup = setup.units.filter((unit) => unit.sideId === 'first-hunt-hostiles');
+          const allies = setup.units.filter((unit) => unit.sideId === 'first-hunt-companies');
+          expect(allies.map((unit) => unit.position)).toEqual(
+            huntProfile.repeatAlliedSlots!.slice(0, allies.length),
+          );
+          expect(hostileSetup.map((unit) => unit.position)).toEqual(
+            huntProfile.repeatHostileSlots!.slice(0, savedSurvivors.length),
+          );
           expect(
             hostileSetup.map((unit) => ({ entityId: unit.id, currentPools: unit.initialPools })),
           ).toEqual(savedSurvivors);
@@ -5386,7 +5393,7 @@ it.skipIf(connectionString === undefined).each([
             expect(savedSurvivors).toEqual([
               {
                 entityId: 'world.wolf.tikhaya-gat.04',
-                currentPools: { health: 10, armor: 0, stamina: 62, morale: 0 },
+                currentPools: { health: 10, armor: 0, stamina: 64, morale: 0 },
               },
             ]);
         }

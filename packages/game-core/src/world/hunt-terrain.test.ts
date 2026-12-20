@@ -1,18 +1,120 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 
 import {
+  applyCombatCommand,
   areBattleSpawnsConnected,
+  battleId,
   canonicalJson,
-  hexDistance,
+  choosePanicCombatCommand,
+  commandId,
   hexKey,
   prototypeLineOfSight,
   prototypeMovementStep,
+  sideId,
+  startBattleV3,
+  unitId,
+  previewCombatAttacks,
+  previewCombatMovement,
   type BattleState,
 } from '../index.js';
+import {
+  COMBAT_V3_SCHEMA_VERSION,
+  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  type BattleSetupV3,
+} from '../combat/setup-v3.js';
 import { validateCombatTiles } from '../combat/setup-validation.js';
-import { FIRST_HUNT_COMBAT_MAP } from './population.js';
+import { FIRST_HUNT_ALLIED_SLOTS, FIRST_HUNT_COMBAT_MAP } from './population.js';
 import { HUNT_PROFILES } from './hunts.js';
 import { HUNT_BATTLEFIELD_MAPS_V1 } from './hunt-terrain.js';
+
+const whoseWolves = HUNT_PROFILES.find((hunt) => hunt.instanceId === 'ci.m1.whose-wolves.01')!;
+const alliedSideId = sideId('whose-wolves-allied');
+const hostileSideId = sideId('whose-wolves-hostiles');
+
+function pursuitSetup(fighterCount: number, wolfCount: number): BattleSetupV3 {
+  const alliedSlots = whoseWolves.repeatAlliedSlots!;
+  const hostileSlots = whoseWolves.repeatHostileSlots!;
+  return {
+    schemaVersion: COMBAT_V3_SCHEMA_VERSION,
+    battleId: battleId(`whose-wolves-pursuit-${fighterCount}-${wolfCount}`),
+    rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+    seed: 912,
+    map: whoseWolves.combatMap,
+    sides: [
+      { id: alliedSideId, retreatHexes: whoseWolves.retreatHexes.allied },
+      { id: hostileSideId, retreatHexes: whoseWolves.retreatHexes.hostile },
+    ],
+    parties: [
+      {
+        id: 'pursuit-company',
+        sideId: alliedSideId,
+        kind: 'player',
+        controllerId: 'company-owner',
+      },
+      { id: 'pursuit-wolves', sideId: hostileSideId, kind: 'npc' },
+    ],
+    units: [
+      ...Array.from({ length: fighterCount }, (_, index) => ({
+        id: unitId(`pursuit-fighter-${index + 1}`),
+        sideId: alliedSideId,
+        partyId: 'pursuit-company',
+        position: alliedSlots[index]!,
+        weaponId: 'sword-shield' as const,
+        attributes: {
+          health: 100,
+          armor: 20,
+          stamina: 90,
+          initiative: 40,
+          accuracy: 80,
+          defense: 10,
+          morale: 70,
+        },
+        initialPools: { health: 100, armor: 20, stamina: 90, morale: 70 },
+        capabilities: { move: true, attack: true, defend: true, retreat: true },
+        skillRanks: {},
+        moralePolicy: 'human' as const,
+      })),
+      ...Array.from({ length: wolfCount }, (_, index) => {
+        const hostile = whoseWolves.hostiles[index]!;
+        return {
+          id: unitId(hostile.entityId),
+          sideId: hostileSideId,
+          partyId: 'pursuit-wolves',
+          position: hostileSlots[index]!,
+          weaponId: hostile.weaponId,
+          attributes: hostile.attributes,
+          initialPools: { health: 40, armor: 10, stamina: 61, morale: 0 },
+          capabilities: { move: true, attack: true, defend: true, retreat: true },
+          skillRanks: {},
+          moralePolicy: 'beast' as const,
+        };
+      }),
+    ],
+  };
+}
+
+function firstPursuitFlight(fighterCount: number, wolfCount: number): BattleState {
+  let state = startBattleV3(pursuitSetup(fighterCount, wolfCount)).state;
+  for (let index = 0; index < wolfCount; index += 1) {
+    const activation = state.activation;
+    assert.isNotNull(activation, 'Expected a wolf activation before the company');
+    const actor = state.units.find(({ id }) => id === activation.unitId);
+    assert.isDefined(actor, 'Expected the active wolf in battle state');
+    expect(actor.sideId).toBe(hostileSideId);
+    expect(actor.morale).toBe(0);
+
+    const flee = choosePanicCombatCommand(state);
+    assert.isDefined(flee, 'Expected the panicked wolf to choose flight');
+    expect(flee.type).toBe('flee');
+    const result = applyCombatCommand(state, flee);
+    assert.isTrue(result.ok, 'Expected the first flight to be accepted');
+    state = result.state;
+  }
+  const activation = state.activation;
+  assert.isNotNull(activation, 'Expected a company activation after the first wolf flight');
+  expect(state.units.find(({ id }) => id === activation.unitId)?.sideId).toBe(alliedSideId);
+  return state;
+}
 
 describe('versioned campaign hunt terrain', () => {
   it('gives each hunt a connected authored field with open alternate lanes', () => {
@@ -23,6 +125,7 @@ describe('versioned campaign hunt terrain', () => {
       serialized.add(canonicalJson(profile.combatMap));
       const positions = [
         ...profile.alliedSlots,
+        ...(profile.repeatAlliedSlots ?? []),
         ...profile.hostiles.map(({ position }) => position),
         ...(profile.repeatHostileSlots ?? []),
         ...profile.retreatHexes.allied,
@@ -68,7 +171,7 @@ describe('versioned campaign hunt terrain', () => {
       expect(slots.length, profile.instanceId).toBeGreaterThanOrEqual(profile.hostiles.length);
       const occupied = new Set(
         [
-          ...profile.alliedSlots,
+          ...(profile.repeatAlliedSlots ?? profile.alliedSlots),
           ...profile.retreatHexes.allied,
           ...profile.retreatHexes.hostile,
           ...profile.combatMap.blocked,
@@ -81,12 +184,92 @@ describe('versioned campaign hunt terrain', () => {
     }
   });
 
-  it('places the last fleeing wolf at the footbridge within reach of both front fighters', () => {
-    const profile = HUNT_PROFILES.find((hunt) => hunt.instanceId === 'ci.m1.whose-wolves.01')!;
-    const lastWolf = profile.repeatHostileSlots![0]!;
-    expect(profile.alliedSlots.slice(0, 2).map((slot) => hexDistance(slot, lastWolf))).toEqual([
-      1, 1,
+  it('keeps the unopened deployment and stages the pursuit line at the footbridge', () => {
+    expect(whoseWolves.alliedSlots).toEqual(FIRST_HUNT_ALLIED_SLOTS);
+    expect(whoseWolves.hostiles.map(({ position }) => position)).toEqual([
+      { q: 2, r: 0 },
+      { q: 2, r: -1 },
+      { q: 2, r: -2 },
+      { q: 3, r: -3 },
+      { q: 3, r: -2 },
+      { q: 3, r: -1 },
     ]);
+    const repeatAlliedSlots = whoseWolves.repeatAlliedSlots ?? [];
+    expect(repeatAlliedSlots.map(hexKey).toSorted()).toEqual(
+      FIRST_HUNT_ALLIED_SLOTS.map(hexKey).toSorted(),
+    );
+    expect(whoseWolves.repeatHostileSlots?.slice(0, 2)).toEqual([
+      { q: -2, r: 2 },
+      { q: -2, r: 3 },
+    ]);
+    expect(whoseWolves.repeatHostileSlots).toHaveLength(6);
+  });
+
+  it.each([
+    { fighterCount: 1, wolfCount: 1 },
+    { fighterCount: 1, wolfCount: 2 },
+    { fighterCount: 2, wolfCount: 1 },
+    { fighterCount: 2, wolfCount: 2 },
+    { fighterCount: 3, wolfCount: 1 },
+    { fighterCount: 3, wolfCount: 2 },
+  ])(
+    'lets $fighterCount fighter(s) move and strike after $wolfCount panicked wolf(s) flee',
+    ({ fighterCount, wolfCount }) => {
+      let state = firstPursuitFlight(fighterCount, wolfCount);
+      const activation = state.activation!;
+      const actorId = activation.unitId;
+      const step = previewCombatMovement(state).find(
+        ({ to }) => hexKey(to) === hexKey({ q: 0, r: 0 }),
+      );
+      assert.isDefined(step, 'Expected a legal step to the middle of the bank');
+
+      const moved = applyCombatCommand(state, {
+        type: 'move',
+        commandId: commandId(`footbridge-step-${fighterCount}-${wolfCount}-${state.revision}`),
+        actorId,
+        activationId: activation.id,
+        to: step.to,
+      });
+      assert.isTrue(moved.ok, 'Expected legal step to succeed');
+      state = moved.state;
+
+      const attack = previewCombatAttacks(state).find((candidate) => {
+        const target = state.units.find(({ id }) => id === candidate.targetId);
+        return (
+          target?.sideId === hostileSideId && hexKey(target.position) === hexKey({ q: 0, r: 1 })
+        );
+      });
+      assert.isDefined(attack, 'Expected a normal melee attack at the footbridge');
+      const struck = applyCombatCommand(state, {
+        type: 'attack',
+        commandId: commandId(`footbridge-strike-${fighterCount}-${wolfCount}-${state.revision}`),
+        actorId,
+        activationId: state.activation!.id,
+        targetId: attack.targetId,
+      });
+      assert.isTrue(struck.ok, 'Expected the normal melee attack to be accepted');
+    },
+  );
+
+  it('lets a panicked wolf leave when the fighter waits', () => {
+    let state = firstPursuitFlight(1, 1);
+    const wolfId = state.units.find(({ sideId: unitSide }) => unitSide === hostileSideId)!.id;
+    const activation = state.activation!;
+    const waited = applyCombatCommand(state, {
+      type: 'wait',
+      commandId: commandId('wait-after-first-wolf-flight'),
+      actorId: activation.unitId,
+      activationId: activation.id,
+    });
+    assert.isTrue(waited.ok, 'Expected wait to advance the turn');
+    state = waited.state;
+    expect(state.activation?.unitId).toBe(wolfId);
+    const flee = choosePanicCombatCommand(state);
+    assert.isDefined(flee, 'Expected the panicked wolf to flee again');
+    expect(flee.type).toBe('flee');
+    const escaped = applyCombatCommand(state, flee);
+    assert.isTrue(escaped.ok, 'Expected the second flight to resolve');
+    expect(escaped.state.units.find(({ id }) => id === wolfId)?.status).toBe('retreated');
   });
 
   it('keeps proofs, living enemies and budgets separate across jobs, including shared issuers', () => {
