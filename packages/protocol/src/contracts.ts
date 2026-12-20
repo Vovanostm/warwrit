@@ -421,6 +421,8 @@ export interface OrdinaryContractDto {
   readonly state: 'OFFERED' | 'ACTIVE' | 'COMPLETED' | 'EXPIRED';
   /** Campaign ticks allowed from acceptance, if the accepted profile has a deadline. */
   readonly deadlineTicks?: string;
+  /** Accepted absolute expiry tick, visible only to an active participant. */
+  readonly deadlineAtTick?: string;
   /** True when the viewer's company received a reward for completing this contract. */
   readonly completedByYou: boolean;
   /** Actual payout policy for the recorded terminal step. */

@@ -230,8 +230,10 @@ describe('contract conversation and journal boundaries', () => {
       completes: true,
       blocker: 'WRONG_PLACE',
     } as const;
+    const found = { ...herbs.steps[0]!, stepId: 'find-boys', doneByYou: true };
+    const carrier = { ...flour, yourCargo: ['dragged-sack.01'] };
     const fork = render(
-      { ...flour, steps: [...flour.steps, full] },
+      { ...carrier, steps: [found, ...flour.steps, full] },
       null,
       'kamenny-brod',
       undefined,
@@ -239,11 +241,12 @@ describe('contract conversation and journal boundaries', () => {
       { sites: new Set(['severny-dvor']), start: () => undefined },
     );
     expect(fork).toContain('Как поступить?');
+    expect(fork).not.toContain('Как нашли мешок');
     expect(fork).toContain('Вернуть Ерёме полный мешок');
     expect(fork).toContain('Выступить · Северный Двор');
     expect(fork).not.toContain('Евсей');
     const onRoad = render(
-      { ...flour, steps: [{ ...flour.steps[0]!, blocker: 'WRONG_PLACE' }, full] },
+      { ...carrier, steps: [found, { ...flour.steps[0]!, blocker: 'WRONG_PLACE' }, full] },
       null,
       null,
       undefined,
@@ -255,6 +258,9 @@ describe('contract conversation and journal boundaries', () => {
       },
     );
     expect(onRoad).toContain('Северный Двор · в пути ещё 3 мин');
+    expect(onRoad).toMatch(
+      /Как нашли мешок[\s\S]*Осмотреть ивы[\s\S]*<\/details>[\s\S]*Как поступить\?/,
+    );
     expect(onRoad).not.toContain('Выступить · Северный Двор');
     expect(onRoad).toContain('Выступить · Каменный Брод');
   });
@@ -1224,6 +1230,26 @@ it('shows returned sack custody and the saved grain and company knowledge conseq
   );
   expect(activeSackView).toContain('мешок с мукой');
   expect(activeSackView).toContain('один день кампании с момента принятия поручения');
+  const timed = (tick: number, overrides: Partial<OrdinaryContractDto> = {}) =>
+    renderToStaticMarkup(
+      <ContractConversation
+        contract={{ ...draggedSack, deadlineAtTick: '1010', ...overrides }}
+        currentSiteId={null}
+        visit={null}
+        canVisit={false}
+        busy={false}
+        campaignClock={{ tick, msPerTick: 21600 }}
+        onCommand={() => undefined}
+        onVisitIssuer={() => undefined}
+        onJournal={() => undefined}
+      />,
+    );
+  expect(timed(510)).toContain('До конца срока около 3 ч 00 мин');
+  expect(timed(1009, { yourRole: 'HELPER' })).toContain('меньше минуты');
+  expect(timed(1010)).toContain('Дождитесь обновления журнала');
+  expect(timed(1010)).not.toContain('срок истёк без выплаты');
+  expect(timed(510, { yourRole: 'NONE' })).not.toContain('До конца срока');
+  expect(timed(1011, { state: 'EXPIRED' })).not.toContain('Дождитесь обновления');
   expect(activeSackView).not.toContain('Вёз муку из Каменного Брода');
   expect(render(draggedSack, null, 'kamenny-brod')).not.toContain('Найдите мешок');
   const offer = render(

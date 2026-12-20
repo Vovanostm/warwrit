@@ -579,6 +579,9 @@ export function contractView(
             ? 'ACTIVE'
             : 'OFFERED',
     ...(deadlineTicks ? { deadlineTicks } : {}),
+    ...(role !== 'NONE' && projectedState.outcome === null && deadlineAtTick !== undefined
+      ? { deadlineAtTick }
+      : {}),
     completedByYou:
       projectedState.outcome?.kind === 'SUCCESS' &&
       projectedState.outcome.companyId === companyId &&

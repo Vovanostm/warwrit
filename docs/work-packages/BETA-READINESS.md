@@ -15,8 +15,9 @@ and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
 **Next deliverable.** Check an uncoached first order against the
-[guided departure](#a-coat-on-the-road). Follow a timed job through
-the journal and back to the issuer.
+[guided departure](#a-coat-on-the-road). The [timed flour run](M1-QUESTS.md#follow-a-specific-lead)
+reached the next offer. Repeat the bridge crossing and compare both
+companies' observations before choosing the next fight.
 [Local access recovery](../engineering/ID01-IDENTITY.md) has evidence.
 Provider recovery and the invitation path still require an owner decision.
 [First battle transfers](#reuse-the-drawing-under-the-pointer) now include the campaign.
@@ -773,6 +774,8 @@ remains. Unaided learning and a skipped start in the pilot NOT_MEASURED.
       [mill prerequisite and dawn](M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square) before opening the story. Show both known
       paths after Ефим speaks, including the conversation at Кондрат's house.
       Reload each transition and check the next action remains possible.
+      The shared-flour branch survived reloads and restarts. One payment,
+      the visible shortage and private testimony were checked with two accounts.
 - [ ] **5.4 Bridge crossing.** Repeat Каменный Брод → Тихая Гать with fresh
       [fog](../wiki/world/fog-of-war.md). Distinguish blocked ground, unknown
       route and a reachable scouting step. Show the selected destination and

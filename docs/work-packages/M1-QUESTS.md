@@ -401,6 +401,71 @@ death. Keep the condition explicit until the observer has firmer evidence.
 
 ## Follow a specific lead
 
+**Time left to return the flour.**
+
+On 20 December, Белые ястребы accepted Ерёма's second lead, reloaded
+and stopped along the road. The journal repeated the original one-day
+limit without saying how much of that day was left. A returning player
+may no longer remember when the company took the job.
+
+Keep the offer's existing terms. For an active participant only, expose
+the accepted absolute `deadlineAtTick` as an optional decimal string on
+`OrdinaryContractDto` from the server's ordinary contract view. Omit it
+for spectators, missing terms, unpaid returns and finished jobs. No new
+clock, save, query or change to money, expiry, custody or command rules.
+In ContractBoard compare the saved cutoff with the existing campaign
+clock and show approximate time left for payment, including the timed
+watch letter. If the estimate has elapsed, explain that the journal
+checks the deadline on its next refresh (every 15 seconds). Only a new server
+read can say the contract expired. Preserve old DTOs, absent clocks,
+retry state and late return. Test the tick before expiry and the boundary,
+unrelated viewers, reload with cargo and both journal choices.
+
+The first [return from the ford](../engineering/evidence/timed-job-20261220/timed-moving.jpg)
+at 1280 × 720 hid the destination and travel estimate below three
+completed findings. At the ford keep those findings open for the
+decision. Once the carrier leaves with the sack, group the completed
+steps under «Как нашли мешок». Keep the remaining step or both live
+choices beside the deadline. The player can reopen the findings with
+the keyboard. Preserve the refusal, expired return and final record.
+
+**20 December · traces 7–8, over `41253f8a`.** Normal campaign time,
+isolated PostgreSQL, Chrome 159. The [second offer](../engineering/evidence/timed-job-20261220/kit-lead.jpg)
+opened Ерёма's terms. Acceptance at tick 35 survived reload. The
+[first estimate](../engineering/evidence/timed-job-20261220/timed-ford.jpg)
+at tick 82 gave 5 h 43 min. Reloaded after the trail, at the
+[willows](../engineering/evidence/timed-job-20261220/timed-fork-reload.jpg)
+and after [sharing](../engineering/evidence/timed-job-20261220/timed-shared.jpg).
+The testimony appeared after sharing. The full-sack option disappeared.
+On the [compact return](../engineering/evidence/timed-job-20261220/timed-compact.jpg)
+Enter showed the findings and Space closed them. Checked the
+[844 × 390 view](../engineering/evidence/timed-job-20261220/timed-compact-small.jpg)
+after scrolling. The [second account](../engineering/evidence/timed-job-20261220/timed-observer.jpg)
+could offer help. Its board response omitted the deadline and had no
+carried sack or completed steps. The owner's response gave tick 1035,
+one sack and three completed steps. [Restart in transit](../engineering/evidence/timed-job-20261220/timed-restart.jpg)
+preserved the route and deadline. At revision 4 SQL showed the sharing
+and testimony facts, 50 crowns with the issuer and no paid receipt.
+
+At tick 113 [the elder's house](../engineering/evidence/timed-job-20261220/timed-issuer.jpg)
+offered only the remaining flour for delivery. At 114 the company
+[received 25 crowns](../engineering/evidence/timed-job-20261220/timed-paid.jpg).
+Both boards reported the shortage. The [other company](../engineering/evidence/timed-job-20261220/timed-public.jpg)
+did not learn that Ерёма fell asleep. Both lost the timer. After
+another server restart the treasury was 875, up from 850, and the
+[completed card](../engineering/evidence/timed-job-20261220/timed-next.jpg)
+had no actions. SQL showed revision 5, success, a short delivery, no
+current holder, 25 crowns with the issuer and one paid receipt of
+25,000,000 q. Opened [Кондрат's next offer](../engineering/evidence/timed-job-20261220/timed-mill.jpg)
+without accepting it.
+
+The unrelated Сидор map check exceeded five seconds under load. It
+passed alone with extra time, then all 351 focused tests passed
+serially with the default timeout. Protocol and web builds, server
+types, lint, formatting and writing passed. Vite chunk warning remains.
+Expiry and helper access have fixture coverage. A live expiry, the
+watch letter and unaided comprehension were not tested in this run.
+
 **Compare offers from the square.** The [two-person start](CAMPAIGN-DEPTH.md#from-the-first-purse-to-the-first-offer)
 showed two of five leads at 720p. Every offer repeated the same instruction.
 Use one web presentation for ordinary work and hunts. Put the quoted

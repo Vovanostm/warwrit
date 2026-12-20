@@ -65,6 +65,21 @@ function journalPriority(contract: OrdinaryContractDto, noticeId: string | undef
   return contract.state === 'ACTIVE' ? 0 : 2;
 }
 
+function deadlineText(contract: OrdinaryContractDto, clock: ContractVisitProps['campaignClock']) {
+  if (
+    contract.state === 'ACTIVE' &&
+    contract.yourRole !== 'NONE' &&
+    contract.deadlineAtTick &&
+    clock
+  ) {
+    const remaining = Number(contract.deadlineAtTick) - clock.tick;
+    if (remaining <= 0) return 'Срок мог истечь. Дождитесь обновления журнала.';
+    if (remaining * clock.msPerTick < 60_000) return 'До конца срока меньше минуты.';
+    return `До конца срока около ${formatTickDuration(remaining, clock.msPerTick)}.`;
+  }
+  return 'Срок — один день кампании с момента принятия поручения.';
+}
+
 /** Ordinary contracts offered where the party stands, and those the company has taken. */
 export function ContractBoard(
   props: ContractVisitProps & {
@@ -402,6 +417,12 @@ export function ContractConversation(props: ConversationProps) {
     !archived && contract.state === 'ACTIVE'
       ? contract.steps.filter((step) => isChoice(step) && !step.doneByYou && hasLead(step))
       : [];
+  const carryingFlour =
+    sack && !archived && contract.state === 'ACTIVE' && contract.yourCargo.length > 0;
+  const groupFindings =
+    carryingFlour && (!props.canVisit || props.currentSiteId !== 'kamenny-brod');
+  const findings = groupFindings ? objectives.filter((step) => step.doneByYou) : [];
+  const nextSteps = groupFindings ? objectives.filter((step) => !step.doneByYou) : objectives;
   return (
     <article
       id={contractCardId(contract.instanceId)}
@@ -433,7 +454,7 @@ export function ContractConversation(props: ConversationProps) {
         contract.deadlineTicks &&
         !returning &&
         (contract.state === 'OFFERED' || contract.state === 'ACTIVE') && (
-          <p className="state-note">Срок — один день кампании с момента принятия поручения.</p>
+          <p className="state-note">{deadlineText(contract, props.campaignClock)}</p>
         )}
       {!archived &&
         !blueKerchief &&
@@ -573,11 +594,26 @@ export function ContractConversation(props: ConversationProps) {
       )}
       {!returning && (recorded || contract.yourCustody.length > 0) && (
         <>
-          <ol className={mill ? 'contract-steps mill-steps' : 'contract-steps'}>
-            {objectives.map((step) => (
-              <ContractStep key={step.stepId} {...props} step={step} />
-            ))}
-          </ol>
+          {findings.length > 0 && (
+            <details className="contract-conversation">
+              <summary>Как нашли мешок</summary>
+              <ol className="contract-steps">
+                {findings.map((step) => (
+                  <ContractStep key={step.stepId} {...props} step={step} />
+                ))}
+              </ol>
+            </details>
+          )}
+          {nextSteps.length > 0 && (
+            <ol
+              className={mill ? 'contract-steps mill-steps' : 'contract-steps'}
+              start={findings.length ? findings.length + 1 : undefined}
+            >
+              {nextSteps.map((step) => (
+                <ContractStep key={step.stepId} {...props} step={step} />
+              ))}
+            </ol>
+          )}
           {!archived &&
             mill &&
             contract.state === 'ACTIVE' &&

@@ -580,6 +580,9 @@ describe('ordinary accepted term projection', () => {
       canWithdraw: false,
       canReturnCargo: true,
     });
+    expect(
+      contractView(draggedSack, state, 'company-a', sackIssuer, gates, false),
+    ).not.toHaveProperty('deadlineAtTick');
     expect(contractView(draggedSack, state, 'company-a', issuer, gates, false)).toMatchObject({
       canReturnCargo: false,
       yourCargo: ['dragged-sack.01'],
@@ -771,22 +774,37 @@ describe('ordinary accepted term projection', () => {
       ],
     });
     const yard = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
-    expect(contractView(draggedSack, state, 'company-a', yard, gates, false, '1009')).toMatchObject(
-      {
-        state: 'ACTIVE',
-        deadlineTicks: '1000',
-        canReturnCargo: false,
-        yourCargo: ['dragged-sack.01'],
-      },
+    const beforeDeadline = contractView(
+      draggedSack,
+      state,
+      'company-a',
+      yard,
+      gates,
+      false,
+      '1009',
     );
-    expect(contractView(draggedSack, state, 'company-a', yard, gates, false, '1010')).toMatchObject(
-      {
-        state: 'EXPIRED',
-        terminalPayout: 'NO_PAYOUT',
-        canReturnCargo: true,
-        yourCargo: ['dragged-sack.01'],
-      },
-    );
+    expect(beforeDeadline).toMatchObject({
+      state: 'ACTIVE',
+      deadlineTicks: '1000',
+      deadlineAtTick: '1010',
+      canReturnCargo: false,
+      yourCargo: ['dragged-sack.01'],
+    });
+    const atDeadline = contractView(draggedSack, state, 'company-a', yard, gates, false, '1010');
+    expect(atDeadline).toMatchObject({
+      state: 'EXPIRED',
+      terminalPayout: 'NO_PAYOUT',
+      canReturnCargo: true,
+      yourCargo: ['dragged-sack.01'],
+    });
+    expect(atDeadline).not.toHaveProperty('deadlineAtTick');
+    const spectator = contractView(draggedSack, state, 'company-b', yard, gates, false, '1009');
+    expect(spectator).toMatchObject({
+      state: 'ACTIVE',
+      canReturnCargo: false,
+      yourCargo: [],
+    });
+    expect(spectator).not.toHaveProperty('deadlineAtTick');
     expect(contractView(draggedSack, state, 'company-b', yard, gates, false, '1010')).toMatchObject(
       {
         state: 'EXPIRED',
@@ -794,6 +812,55 @@ describe('ordinary accepted term projection', () => {
         yourCargo: [],
       },
     );
+  });
+
+  it('projects the accepted deadline to an active helper', () => {
+    const draggedSack = ordinaryContractProfile('ci.m1.dragged-sack.01')!;
+    const accepted = prepareOrdinaryContractCommand(
+      draggedSack,
+      ordinaryContractGenesis(draggedSack),
+      { type: 'ACCEPT' },
+      {
+        companyId: 'company-a',
+        standingAt: draggedSack.issuerPlace,
+        atTick: '10',
+        expectedRevision: '0',
+        sourceEventId: 'accept-deadline-helper',
+        gates,
+        battleStarted: false,
+      },
+    );
+    if (accepted.kind !== 'PREPARED') throw new Error('expected accepted sack contract');
+    const helped = prepareOrdinaryContractCommand(
+      draggedSack,
+      accepted.next,
+      { type: 'HELP' },
+      {
+        companyId: 'company-b',
+        standingAt: draggedSack.issuerPlace,
+        atTick: '11',
+        expectedRevision: accepted.next.revision,
+        sourceEventId: 'help-deadline-contract',
+        gates,
+        battleStarted: false,
+      },
+    );
+    if (helped.kind !== 'PREPARED') throw new Error('expected helper to join sack contract');
+
+    expect(
+      contractView(
+        draggedSack,
+        helped.next,
+        'company-b',
+        draggedSack.issuerPlace,
+        gates,
+        false,
+        '12',
+      ),
+    ).toMatchObject({
+      yourRole: 'HELPER',
+      deadlineAtTick: '1010',
+    });
   });
 
   it('keeps an accepted roadside rescue open but redirects terminal delivery after exile', () => {

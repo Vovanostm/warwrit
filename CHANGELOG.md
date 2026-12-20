@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added participant-only
+  [job deadlines and a shorter return journal](docs/work-packages/M1-QUESTS.md#follow-a-specific-lead)
+  in protocol, server, web and guide. Two Chrome accounts and PostgreSQL
+  confirmed one payment through restart. 351 tests passed serially after
+  one timeout. Builds, types and lint passed. Live expiry NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated the web
   [departure list and roster](docs/work-packages/BETA-READINESS.md#a-coat-on-the-road)
   and combat guide. Show usable bag items, equipped roles and when to
