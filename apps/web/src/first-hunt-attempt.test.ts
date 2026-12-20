@@ -514,8 +514,8 @@ describe('FIRST HUNT browser command attempts', () => {
       knownState: 'PROOF_HELD',
       yourProof: null,
     };
-    expect(firstHuntRoleLabel('OWNER')).toContain('владелец контракта');
-    expect(firstHuntStateLabel(heldByOther)).toBe('трофей удерживается участником');
+    expect(firstHuntRoleLabel('OWNER')).toBe('владелец поручения');
+    expect(firstHuntStateLabel(heldByOther)).toBe('трофей у другого отряда');
     expect(firstHuntGuidance(heldByOther, 'kamenny-brod')).toContain(
       'Трофей забрал другой участник охоты',
     );
@@ -675,16 +675,22 @@ it('guides a fresh hunt by location and participation before terminal feedback t
     yourRole: 'OWNER',
     knownState: 'ACTIVE',
   };
-  expect(firstHuntGuidance(active, 'kamenny-brod')).toContain('Следуйте по доступным маршрутам');
+  expect(firstHuntGuidance(active, 'kamenny-brod')).toContain('Проверьте запас еды');
   expect(firstHuntGuidance(active, 'staraya-melnitsa')).toContain('вступите в бой');
-  expect(firstHuntGuidance({ ...active, yourJoinIntent: true }, 'staraya-melnitsa')).toContain(
-    'Отряд готов к бою',
+  const waiting = { ...active, yourJoinIntent: true, helperSlot: 'OCCUPIED' as const };
+  expect(firstHuntGuidance(waiting, 'staraya-melnitsa')).toContain('Отряд готов к бою');
+  expect(firstHuntGuidance(waiting, 'staraya-melnitsa')).toContain('подтверждения помощника');
+  expect(firstHuntGuidance({ ...waiting, yourRole: 'HELPER' }, 'staraya-melnitsa')).toContain(
+    'кто взял поручение',
+  );
+  expect(firstHuntGuidance({ ...waiting, yourJoinIntent: false }, 'staraya-melnitsa')).toContain(
+    'оба отряда будут готовы',
   );
   expect(firstHuntGuidance({ ...active, knownState: 'ENCOUNTER_ACTIVE' }, null)).toContain(
-    'выйти из контракта до завершения нельзя',
+    'отказаться от поручения нельзя',
   );
   const outsider = { ...active, yourRole: 'NONE' as const };
-  expect(firstHuntGuidance(outsider, 'kamenny-brod')).toContain('Помощь добровольна');
+  expect(firstHuntGuidance(outsider, 'kamenny-brod')).toContain('Можете предложить помощь');
   expect(firstHuntGuidance(outsider, 'staraya-melnitsa')).toContain('Прибудьте к заказчику');
   expect(firstHuntGuidance({ ...outsider, helperSlot: 'OCCUPIED' }, 'kamenny-brod')).toContain(
     'Место помощника занято',
@@ -755,6 +761,16 @@ it('offers a saved hunt repeat, polls fresh consent and discovers only the new b
   expect(shouldPollForFirstHuntActivation(expired)).toBe(false);
   expect(availableFirstHuntActions(expired, 'staraya-melnitsa', false)).toEqual(['JOIN']);
   expect(firstHuntGuidance(expired, 'staraya-melnitsa')).toContain('снова подтвердите готовность');
+  const nightHunt = { ...saved, instanceId: 'ci.m1.mill-beast.01' as const };
+  expect(firstHuntGuidance(nightHunt, 'staraya-melnitsa', 'DAY')).toContain(
+    'Последствия боя сохранены. Попробуйте снова после заката.',
+  );
+  expect(
+    firstHuntGuidance({ ...nightHunt, joinConfirmationExpired: true }, 'staraya-melnitsa', 'DAY'),
+  ).toContain('После заката снова подтвердите готовность');
+  expect(firstHuntGuidance(nightHunt, 'staraya-melnitsa', 'NIGHT')).toContain(
+    'Можно вступить в бой снова',
+  );
   vi.useFakeTimers();
   try {
     const discovered = vi.fn();

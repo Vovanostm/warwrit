@@ -227,7 +227,7 @@ it('shows only granted report facts, then acknowledges on explicit close', async
   expect(container?.textContent).toContain('Сейчас не выплачено жалованья0,5 кр.');
   expect(container?.textContent).toContain('Прочие долги компании0,7 кр.');
   expect(container?.textContent).toContain(
-    'Откройте «Отряд» → «Жалованье», чтобы узнать срок выплаты. Когда он наступит, там же будет указано, где взять деньги.',
+    'Откройте «Отряд» → «Жалованье». Там видно, кому и сколько вы должны и что уже пора выплатить.',
   );
   expect(container?.textContent).toContain('В сумму вошёл расход пайков из более раннего периода');
   expect(container?.textContent).toContain('Мора · Прозвище принято.');
@@ -324,5 +324,5 @@ it('reports the final balance without sending an ended company back to payroll',
   await mount(scopeA, true);
   expect(container?.textContent).toContain('Путь компании завершён');
   expect(container?.textContent).toContain('0,5 кр.');
-  expect(container?.textContent).not.toContain('узнать срок выплаты');
+  expect(container?.textContent).not.toContain('«Отряд» → «Жалованье»');
 });

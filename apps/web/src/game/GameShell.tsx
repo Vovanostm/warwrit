@@ -1,3 +1,4 @@
+import { focusPanelTarget } from './panel-focus.js';
 import { WorldAmbience } from './WorldAmbience.js';
 import { ROAD_SIGHT_MAX_AGE_MS, RoadObservation } from './RoadObservation.js';
 import { MovementTerrain } from './MovementTerrain.js';
@@ -54,15 +55,6 @@ import { StoryPanel } from './StoryPanel.js';
 import { lookup } from '../i18n/index.js';
 import { PlaceScene } from './PlaceScene.js';
 import type { FreeMovementAction, FreeMovementScope } from '../world-free-movement-attempt.js';
-
-function focusPanelTarget(target: HTMLElement | null) {
-  if (!target || target.closest('[hidden]')) return;
-  // Keep the map and clocks in view when the sidebar scrolls independently.
-  const side = target.closest('.game-side');
-  const options = side && side.scrollHeight > side.clientHeight ? { container: 'nearest' } : {};
-  target.scrollIntoView({ block: 'start', ...options });
-  target.focus({ preventScroll: true });
-}
 
 function focusContract(instanceId?: string) {
   const card = instanceId ? document.getElementById(contractCardId(instanceId)) : null;
@@ -974,6 +966,15 @@ export function GameShell(props: {
                 millHuntInJournal,
                 onMillHuntInJournal: setMillHuntInJournal,
                 lightPhase: light.phase,
+                restingFighters: field
+                  .filter(({ characterId }) =>
+                    props.holdings?.people.some(
+                      (person) =>
+                        person.characterId === characterId &&
+                        person.recovery?.assignment === 'RECOVERY',
+                    ),
+                  )
+                  .map((member) => member.name),
                 visit: contractVisit,
                 onPlaceFacts: setPlaceFacts,
                 onTerrainTargets: setTerrainQuestTargets,

@@ -79,6 +79,7 @@ export function HuntList(
                   onMillHuntInJournal: props.onMillHuntInJournal,
                 })}
                 {...(props.lightPhase && { lightPhase: props.lightPhase })}
+                {...(props.restingFighters && { restingFighters: props.restingFighters })}
                 {...(props.objectiveTravel && { objectiveTravel: props.objectiveTravel })}
                 canVisit={props.canVisit}
                 onJournal={props.onJournal}

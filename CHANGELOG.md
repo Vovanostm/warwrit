@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated web
+  [hunt cards](docs/work-packages/M1-CAMPAIGN-BATTLE.md#before-joining-a-hunt),
+  roster shortcuts, [payroll and the next lead](docs/work-packages/CAMPAIGN-DEPTH.md#from-the-hunt-to-payday)
+  and [combat guide](docs/wiki/combat-guide.md). Resting fighters still
+  fight. Chrome withdrawals, restart, QA payday, 134 web tests, lint,
+  types and build passed. Bundle warning remains. Balance and unaided
+  play are unmeasured.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Made [first hire,
   equipment and offers](docs/work-packages/CAMPAIGN-DEPTH.md#from-the-first-purse-to-the-first-offer)
   easier to compare and reach in web. Showed the confirmed route in the

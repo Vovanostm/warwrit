@@ -191,6 +191,68 @@ animation prevents automatic framing. Keep the zoom and centre when
 they still fit. Check all four corners after shrinking the bounds and
 repeat the defeat at 1280 × 720.
 
+### Before joining a hunt
+
+On `602e0b88`, Чёрные дрозды accepted the sheepfold hunt by day and
+returned to the square. At 1280 × 720 the first screen ended halfway
+through the role table. The night restriction and battle control were
+below the fold. Waiting at the square for night is a deliberate choice
+that costs time, wages and provisions.
+
+- On an accepted hunt show where to go, the tactical warning, who
+  is helping, what pays and whether the company can fight. Keep the
+  issuer's story and the payment rule available to reread. Preserve the
+  full conversation before acceptance and the findings at Тихая Гать.
+- FirstHunt uses the existing private role, helper slot, join intent,
+  confirmation expiry, location, light phase and outcome. Label a repeat
+  separately. A failed or pending attempt still owns the retry button.
+  Refresh and sunrise must never send a command. Keep the first action
+  in view without reordering keyboard focus or auto-joining.
+- On a copy of the paid save, check the square before and after sunset,
+  early withdrawal, consequences, rest and the next offer after re-entry.
+  Exercise owner, helper, expired intent, archived and payment branches.
+  No new rules, clock, persistence or inference about unseen enemies.
+- In the withdrawal run both fighters had a rest estimate but no named
+  wound. Offer the existing roster shortcut whenever the server supplies
+  a recovery forecast for a living person. Keep it for wounds and assigned
+  rest. Hide it in the archive. Check focus and absence without observations.
+- Both resting fighters joined the repeat hunt. Before a fresh JOIN warn
+  that rest keeps a fighter in the party and can still put them in battle.
+  Use the owner's observed, living, available field roster only. Show the
+  names on the first and later hunt cards and remove them when they return
+  to field duty. Never infer another company's health or change admission.
+  Check expiry at dawn and retry after the previous outcome was saved.
+- At 1280 × 720 the second fighter's remaining rest was below the visible
+  panel after following the shortcut. Remove duplicate paragraph and grid
+  spacing so a captain can read the wound and both estimates together in
+  this two-person case. Keep controls accessible with longer lists.
+
+**20 December 2026 · Chrome 159, local changes over `602e0b88`.**
+On a separate PostgreSQL copy of the paid two-person save, [daylight](../engineering/evidence/retreat-20261220/retreat-day-card.jpg)
+left the disabled action in view at 1280 × 720. The captain could reread
+the issuer's terms. At [nightfall](../engineering/evidence/retreat-20261220/retreat-night-card.jpg)
+the same action became available. A deliberate click entered the fight.
+No clock changes during either hunt.
+
+Данила and Kest each moved to the edge and withdrew in round one.
+[Kest's preview](../engineering/evidence/retreat-20261220/retreat-plan-3.jpg)
+showed two free strikes, 2 AP and 8 stamina for the route. He left with
+56/60 battle health and 22 armour. The roster showed 96/100, both fighters
+at 88/100 stamina, no conditions and rest estimates of 43 and 86 seconds.
+One repair kit restored 22 → 27 armour. Both had been assigned rest.
+
+On the repeat both went into battle. Both withdrew again. Kest came
+back with 63/100, no remaining armour protection and a light wound.
+The captain returned to field duty after reaching 100/100. At restart
+Kest was still resting at 80/100. PostgreSQL showed two applied admissions,
+no hunt payout and the original sack payment. Rest preserves the party
+slot. The combat aggregate restores the assignment after battle and
+physical recovery excludes bound fighters. The [updated warning](../engineering/evidence/retreat-20261220/repeat-warning-final.jpg)
+named only Kest. Repeat action and warning also checked at 1440 × 900
+and 844 × 390 with scrolling. See [care, pay and the next offer](CAMPAIGN-DEPTH.md#from-the-hunt-to-payday).
+Helper readiness and expiry were checked in web tests. A second human,
+balance and unaided comprehension were NOT_MEASURED.
+
 ### From sunset to the company archive
 
 **After the last death.** The [two-person run](CAMPAIGN-DEPTH.md#from-the-first-purse-to-the-first-offer)

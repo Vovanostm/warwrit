@@ -505,7 +505,7 @@ it('shows outsiders that an already-admitted hunt is closed to new helpers', asy
   await render(true);
   expect(host.textContent).toContain('принят другой компанией');
   expect(host.textContent).toContain('Выберите другое поручение.');
-  expect(host.textContent).not.toContain('Вступить добровольным помощником');
+  expect(host.textContent).not.toContain('Предложить помощь');
 });
 
 it.each(['ci.m1.sheepfold.01', 'ci.m1.mill-beast.01'] as const)(
@@ -538,7 +538,7 @@ it.each(['ci.m1.sheepfold.01', 'ci.m1.mill-beast.01'] as const)(
     const host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
-    const render = (lightPhase: 'DAY' | 'NIGHT') =>
+    const render = (lightPhase: 'DAY' | 'NIGHT', restingFighters: string[] = []) =>
       act(async () =>
         root!.render(
           <FirstHunt
@@ -547,6 +547,7 @@ it.each(['ci.m1.sheepfold.01', 'ci.m1.mill-beast.01'] as const)(
             visit={null}
             canVisit
             lightPhase={lightPhase}
+            restingFighters={restingFighters}
             onVisitIssuer={() => {}}
             onJournal={() => {}}
             onUnauthorized={() => {}}
@@ -559,9 +560,16 @@ it.each(['ci.m1.sheepfold.01', 'ci.m1.mill-beast.01'] as const)(
       );
     await render('DAY');
     expect(join()?.disabled).toBe(true);
-    await render('NIGHT');
+    expect(host.textContent).toContain('Дождитесь заката');
+    expect(host.textContent).toContain('Помощников пока нет');
+    expect(host.querySelector('details')?.open).toBe(false);
+    expect(host.querySelector('details')?.textContent).toContain('Всю награду получает один отряд');
+    await render('NIGHT', ['Кест', 'Релл']);
     expect(join()?.disabled).toBe(false);
+    expect(host.textContent).toContain('На отдыхе: Кест, Релл');
+    expect(host.textContent).toContain('Стемнело. Можно вступить в бой.');
     await render('DAY');
+    expect(host.textContent).not.toContain('На отдыхе:');
     expect(join()?.disabled).toBe(true);
     expect(posts).not.toHaveBeenCalled();
   },

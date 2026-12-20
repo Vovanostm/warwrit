@@ -74,6 +74,8 @@ export const contractsEn: Readonly<Partial<Record<keyof typeof contractsRu, stri
   'contract.ci.m1.mill-worker.01.step.inspect-yard': 'Search the mill yard',
   'contract.ci.m1.mill-worker.01.step.inspect-yard-at-night': 'Watch the mill at night (optional)',
   'contract.ci.m1.mill-worker.01.step.ask-keeper': 'Ask Frol Zvonar at the inn in Tikhaya Gat',
+  'contract.ci.m1.mill-worker.01.ask-directions':
+    'The Old Mill is missing from your map. Ask Frol for directions.',
   'contract.ci.m1.mill-worker.01.directions':
     'Frol gave you directions. Head for the bridge from Tikhaya Gat. Turn west before you cross the river. Look for the burnt mill beyond the mass graves.',
   'contract.ci.m1.mill-worker.01.hunt':

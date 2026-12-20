@@ -1,3 +1,4 @@
+import { focusPanelTarget } from './panel-focus.js';
 import { useRef, useState } from 'react';
 import type { ContractVisitProps } from './contract-visits.js';
 import type {
@@ -60,10 +61,13 @@ export function CompanyPanel(props: {
 }) {
   const { company, holdings } = props;
   const care = useRef<HTMLDivElement>(null);
+  const payroll = useRef<HTMLDivElement>(null);
   const needsCare = holdings?.people.some(
     (person) =>
       !person.fallen &&
-      (person.conditions.length > 0 || person.recovery?.assignment === 'RECOVERY'),
+      (person.conditions.length > 0 ||
+        person.recovery?.assignment === 'RECOVERY' ||
+        person.recovery?.forecast !== undefined),
   );
   const [developing, setDeveloping] = useState<string>();
   const [actionMember, setActionMember] = useState<string>();
@@ -97,15 +101,14 @@ export function CompanyPanel(props: {
     <section className="panel company-panel" aria-label="Компания">
       <h2 className="panel-title">Отряд</h2>
       {needsCare && company.runStatus === 'ACTIVE' && (
-        <button
-          type="button"
-          className="action"
-          onClick={() => {
-            care.current?.scrollIntoView({ block: 'start' });
-            care.current?.focus({ preventScroll: true });
-          }}
-        >
+        <button type="button" className="action" onClick={() => focusPanelTarget(care.current)}>
           Уход за ранами и отдых ↓
+        </button>
+      )}
+      {!archived && holdings && holdings.wagesOwedQ !== '0' && (
+        <button type="button" className="action" onClick={() => focusPanelTarget(payroll.current)}>
+          Жалованье
+          {holdings.wagesDueQ !== '0' && ` · к выплате ${formatCrowns(holdings.wagesDueQ)} кр.`} ↓
         </button>
       )}
       <PerkSelectionPanel
@@ -439,11 +442,11 @@ export function CompanyPanel(props: {
             </li>
             {holdings.wagesOwedQ !== '0' && (
               <li>
-                <span>Жалованье к выплате</span>
+                <span>Не выдано</span>
                 <span>
                   {formatCrowns(holdings.wagesOwedQ)} кр.
                   {holdings.wagesDueQ !== '0'
-                    ? ` · из них просрочено ${formatCrowns(holdings.wagesDueQ)}`
+                    ? ` · к выплате ${formatCrowns(holdings.wagesDueQ)} кр.`
                     : ' · срок в конце дня'}
                 </span>
               </li>
@@ -462,14 +465,16 @@ export function CompanyPanel(props: {
                 </li>
               ))}
           </ul>
-          <PayrollPanel
-            accountId={props.accountId}
-            company={company}
-            holdings={holdings}
-            payrollSiteId={props.payrollSiteId}
-            ticksPerDay={props.ticksPerDay}
-            onRefresh={props.onRefreshItems}
-          />
+          <div ref={payroll} tabIndex={-1}>
+            <PayrollPanel
+              accountId={props.accountId}
+              company={company}
+              holdings={holdings}
+              payrollSiteId={props.payrollSiteId}
+              ticksPerDay={props.ticksPerDay}
+              onRefresh={props.onRefreshItems}
+            />
+          </div>
           <DeceasedPayrollPanel
             key={`deceased-payroll:${props.accountId}:${company.companyId}`}
             accountId={props.accountId}

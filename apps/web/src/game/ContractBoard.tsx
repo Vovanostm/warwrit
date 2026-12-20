@@ -619,8 +619,22 @@ function ContractStep(
   if (contract.state !== 'ACTIVE' && !(contract.state === 'COMPLETED' && step.blocker === null))
     return <li>{heading}</li>;
   const { visit } = props;
-  const blocker = stepBlockerText(contract, step);
   const { objectiveTravel } = props;
+  const askForDirections =
+    contract.instanceId === 'ci.m1.mill-worker.01' &&
+    step.stepId === 'inspect-yard' &&
+    step.blocker === 'WRONG_PLACE' &&
+    objectiveTravel?.mapEdition === 'porechye-atlas-lab-v1' &&
+    !objectiveTravel.sites.has(step.location.siteId) &&
+    contract.steps.some(
+      (lead) =>
+        lead.stepId === 'ask-keeper' &&
+        !lead.doneByYou &&
+        (lead.blocker === null || lead.blocker === 'WRONG_PLACE'),
+    );
+  const blocker = askForDirections
+    ? lookup('contract.ci.m1.mill-worker.01.ask-directions')
+    : stepBlockerText(contract, step);
   if (
     step.stepId === 'inspect-yard-at-night' &&
     step.blocker === 'WRONG_PLACE' &&

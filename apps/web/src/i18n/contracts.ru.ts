@@ -247,6 +247,8 @@ export const contractsRu = {
     'Ночной дозор у мельницы (необязательно)',
   'contract.ci.m1.mill-worker.01.step.ask-keeper':
     'Расспросить Фрола Звонаря в трактире Тихой Гати',
+  'contract.ci.m1.mill-worker.01.ask-directions':
+    'Старой мельницы пока нет на карте. Спросите дорогу у Фрола.',
   'contract.ci.m1.mill-worker.01.directions':
     'Фрол показал дорогу. Из Тихой Гати идите к мосту. Не переходя реку, сверните на запад. За Братскими ямами увидите сгоревшую мельницу.',
   'contract.ci.m1.mill-worker.01.hunt':

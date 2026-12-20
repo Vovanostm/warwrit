@@ -14,6 +14,21 @@ The sample watch dialogue is a draft. Existing approved terms still apply.
 
 ## From Frol to the Old Mill
 
+**Uncharted yard.** On the [payday copy](CAMPAIGN-DEPTH.md#from-the-hunt-to-payday)
+the first lead said to be at the mill, absent from the map, while the
+only travel action led elsewhere. Tell the captain Frol knows the way
+if the painted map lacks the ruin and this company still has the inn
+question open. Keep the actual bearings behind the conversation. Place a
+step's travel or meeting button below its full label. In Тихая Гать the
+last word had wrapped onto the button line with a gap of nearly 50 px.
+Check before and after the conversation, known ruin and a restart.
+
+On 20 December Чёрные дрозды followed the [inn lead](../engineering/evidence/retreat-20261220/retreat-frol.jpg)
+in Chrome. The first step named Frol. Talking to him replaced the
+prompt with his account and [directions after restart](../engineering/evidence/retreat-20261220/retreat-clue.jpg).
+The mill remained off the map. The saved contract had the acceptance
+and human report facts. A known ruin was checked in a web test.
+
 On local 7de577dc after [finding Kondrat](M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square)
 and accepting, the journal sent Соловьи to the mill twice. It treated a
 night watch as a required step. After speaking to Frol, the mill was

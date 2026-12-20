@@ -923,6 +923,46 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(ui.element.querySelector('.person-available .meter')).not.toBeNull();
   expect(ui.element.querySelector('ul[aria-label="Обоз"]')?.textContent).toContain('Паёк');
   expect(ui.element.querySelector('ul[aria-label="Обоз"]')?.textContent).not.toContain('Меч');
+  const placeSlot = vi.fn<ComponentProps<typeof GameShell>['placeSlot']>(() => null);
+  const unwounded = holdings.people.map((person) => ({ ...person, conditions: [] }));
+  await ui.rerender({ placeSlot, holdings: { ...holdings, people: unwounded } });
+  expect(ui.element.textContent).not.toContain('Уход за ранами и отдых ↓');
+  await ui.rerender({
+    holdings: {
+      ...holdings,
+      people: unwounded.map((person) => ({
+        ...person,
+        recovery: {
+          assignment: 'FIELD',
+          canRest: true,
+          canReturnToField: false,
+          forecast: { ticks: 4 },
+        },
+      })),
+    },
+  });
+  await ui.click('Уход за ранами и отдых ↓');
+  expect(document.activeElement).toBe(care);
+  expect(placeSlot.mock.calls.at(-1)?.[0].restingFighters).toEqual([]);
+  await ui.rerender({
+    holdings: {
+      ...holdings,
+      people: unwounded.map((person) => ({
+        ...person,
+        recovery: { assignment: 'RECOVERY', canRest: false, canReturnToField: true },
+      })),
+    },
+  });
+  expect(placeSlot.mock.calls.at(-1)?.[0].restingFighters).toEqual(['Лада', 'Иван']);
+  await ui.rerender({ holdings: { ...holdings, wagesOwedQ: '11840000', wagesDueQ: '10000000' } });
+  const payroll = ui.element.querySelector('[aria-label="Жалованье"]')!.parentElement!;
+  payroll.scrollIntoView = vi.fn();
+  Object.defineProperty(payroll.closest('.game-side'), 'scrollHeight', { value: 1200 });
+  await ui.click('Жалованье · к выплате 10 кр. ↓');
+  expect(document.activeElement).toBe(payroll);
+  expect(payroll.scrollIntoView).toHaveBeenCalledWith({ block: 'start', container: 'nearest' });
+  expect(command).not.toHaveBeenCalled();
+  await ui.rerender({ holdings });
   movement.mode = 'MOVING';
   await ui.rerender({});
   expect(review()).toBeNull();

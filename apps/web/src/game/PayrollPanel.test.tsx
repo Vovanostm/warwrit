@@ -120,6 +120,23 @@ it('blocks a known remote company wallet and names the site needed for payroll',
   expect(allocationButton()?.disabled).toBe(true);
 });
 
+it('distinguishes reserved wages from the outstanding amount a captain can allocate', async () => {
+  const payroll = holdings.payroll!;
+  await mount('severny-dvor', {
+    ...holdings,
+    payroll: {
+      ...payroll,
+      payableQ: '17000000',
+      duePayableQ: '17000000',
+      claims: [{ ...payroll.claims[0]!, pendingQ: '5000000', unsecuredQ: '17000000' }],
+    },
+  });
+  expect(container?.textContent).toContain('К выплате сейчас — 22 кр.');
+  expect(container?.textContent).toContain('Зарезервировано, но ещё не выдано: 5 кр.');
+  expect(container?.textContent).toContain('Осталось распределить 17 кр.');
+  expect(allocationButton()?.textContent).toContain('17 кр.');
+});
+
 it('blocks payroll while the party has no confirmed site', async () => {
   await mount(null);
 

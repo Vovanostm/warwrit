@@ -76,8 +76,14 @@ export function PayrollPanel(props: Props) {
     <section className="payroll-panel" aria-label="Жалованье">
       <h3 className="panel-subtitle">Жалованье</h3>
       <p className="state-note">
-        Долг: {formatCrowns(payroll.owedQ)} кр. · к сроку, включая ожидание:{' '}
-        {formatCrowns(payroll.dueQ)} кр. · просрочено: {formatCrowns(payroll.duePayableQ)} кр.
+        {payroll.owedQ === '0'
+          ? 'Долгов по жалованью нет.'
+          : `Не выдано ${formatCrowns(payroll.owedQ)} кр.`}
+        {payroll.dueQ !== '0' && (
+          <strong> К выплате сейчас — {formatCrowns(payroll.dueQ)} кр.</strong>
+        )}
+        {payroll.dueQ !== payroll.duePayableQ &&
+          ` Осталось распределить ${formatCrowns(payroll.duePayableQ)} кр.`}
       </p>
       {payroll.claims.some((claim) => BigInt(claim.pendingQ) > 0n) && (
         <p className="state-note">

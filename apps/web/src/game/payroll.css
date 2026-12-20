@@ -8,6 +8,20 @@
   margin-top: 0.3rem;
 }
 
+.payroll-panel > .state-note {
+  margin: 0.45rem 0;
+  color: #bfb4a3;
+}
+
+.payroll-panel .state-note strong {
+  color: var(--ink);
+}
+
+.payroll-pool .state-note,
+.payroll-pool .quiet-action {
+  margin: 0;
+}
+
 .payroll-pool {
   display: grid;
   gap: 0.35rem;

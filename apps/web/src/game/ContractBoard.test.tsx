@@ -701,6 +701,10 @@ describe('contract conversation and journal boundaries', () => {
         hunting,
       );
     const initial = journal([...quest.steps]);
+    const uncharted = journal([...quest.steps], false);
+    expect(uncharted).toContain('Спросите дорогу у Фрола');
+    expect(uncharted).not.toContain('За Братскими ямами');
+    expect(initial).not.toContain('Спросите дорогу у Фрола');
     const hint = 'Об охоте «Ночной зверь у мельницы»';
     const optional = 'Ночной дозор у мельницы (необязательно)';
     expect(initial.match(/Выступить · Старая мельница →/g)).toHaveLength(1);
@@ -711,6 +715,7 @@ describe('contract conversation and journal boundaries', () => {
     expect(initial).not.toContain('Привести Сеньку');
     const afterInn = journal([yard, watch, done(keeper), blocked, pending], false);
     expect(afterInn).toContain('За Братскими ямами');
+    expect(afterInn).not.toContain('Спросите дорогу у Фрола');
     expect(afterInn).not.toContain('Выступить · Старая мельница');
     expect(afterInn).not.toContain(hint);
     expect(journal([done(yard), watch, keeper, blocked, pending])).not.toContain(hint);

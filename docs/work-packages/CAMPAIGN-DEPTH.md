@@ -121,9 +121,52 @@ kept all six equipped items and 875 crowns after restart, then
 The [other company](M1-FREE-MOVEMENT.md#after-the-last-observer-is-gone)
 could still visit the elder. The run covers guided use and recovery of
 saved state. Unaided comprehension and voluntary return are NOT_MEASURED.
-Care and payroll with a survivor in this pair are NOT_RUN. Next, try
-withdrawing before panic on a separate copy of the paid save. Keep the
-original defeat.
+The original defeat remains intact. A [copy of the paid save](M1-CAMPAIGN-BATTLE.md#before-joining-a-hunt)
+continued through two withdrawals and the following payday.
+
+### From the hunt to payday
+
+Trace 1B. On a disposable copy of the retreat run at tick 1184 the
+return report listed 11.84 crowns unpaid and suggested the deadline was
+still ahead. The roster required scrolling past gear, care and inventory
+to discover that 10 crowns were already due. The report knows the unpaid
+total only. Point to the roster without assuming the deadline. Give a
+captain with unpaid wages a keyboard-accessible shortcut to «Жалованье».
+Use the existing holdings and payroll projections. Separate all unpaid
+wages, the part due including reservations and the part still requiring
+allocation. Keep wallet access, history, saved retries and archive rules.
+Navigation never pays. Check a reservation, unavailable funds, one targeted
+payment, both purses, debt after restart and the next offer.
+After paying, the shorter history made the jump scroll the document
+167 px and hide the tabs at 1280 × 720. Reuse the equipment and journal
+focus rule for care and wages. Scroll just the side panel on desktop
+and allow normal document scrolling on short landscape screens.
+
+**20 December 2026 · local over `602e0b88`.** After the normal-clock
+restart, made a separate disposable QA copy. The [care shortcut](../engineering/evidence/retreat-20261220/retreat-rest-focus.jpg)
+showed Kest's light wound, no need for bandages, 87/100 and 9 min 22 s
+remaining. Advanced the QA world from 184 to 1184 using its own controls.
+The report counted two rations. Stock fell from 28 to 26, with both
+bandage kits and one repair kit still present. Kest reached 100/100
+without a wound and returned to field duty by explicit order.
+
+At 1191 the [payroll shortcut](../engineering/evidence/retreat-20261220/retreat-due.jpg)
+showed 11.91 outstanding and 10 due. A targeted order in Северный Двор
+changed the treasury from 875 to 865 and Kest's purse from 50 to 60.
+One PostgreSQL `CompanyPayrollPaid` event had one CASH allocation of
+10,000,000 q. No reservation. The pair accepted «Когда молчит мельница»
+for 80 and followed the [inn lead](M1-QUESTS.md#from-frol-to-the-old-mill).
+Another 100 QA ticks covered the trip. Restarted with time controls
+disabled. At [1306](../engineering/evidence/retreat-20261220/retreat-restart-paid.jpg)
+both purses matched, day two was paid and 3.06 was accruing for day three.
+The map and tabs stayed visible after the shortcut. Checked 844 × 390 too.
+
+134 focused web tests, scoped lint, format, types and production web
+build passed. Bundle warning remains. No combat or save rules changed.
+Unreachable wallet and reservations covered in web tests on this change.
+Heavy wound treatment on this pair and rescue completion on this copy
+NOT_RUN. Next, test whether an unaided captain can follow the bearings,
+judge damaged armour and decide whether to risk another night hunt.
 
 ## Delivery order
 

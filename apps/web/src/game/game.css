@@ -871,6 +871,35 @@
   font-size: 0.92rem;
 }
 
+.game-side .hunt-orders p,
+.game-side .hunt-orders .contract-conversation {
+  margin: 0.45rem 0;
+}
+
+.game-side .hunt-orders .eyebrow {
+  margin-top: 0;
+  font-size: 0.72rem;
+}
+
+.hunt-orders .first-hunt-issuer,
+.hunt-orders .hunt-party {
+  color: #bfb4a3;
+}
+
+.hunt-orders .first-hunt-issuer p {
+  margin-top: 0;
+}
+
+.game-side .hunt-orders .contract-conversation {
+  padding-bottom: 0.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.game-side .hunt-orders .state-note {
+  color: var(--ink);
+  margin-bottom: 0.8rem;
+}
+
 .game-side .first-hunt dl {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -890,6 +919,21 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.game-side .first-hunt-actions button {
+  margin-top: 0;
+}
+
+.game-side .first-hunt-actions button:disabled {
+  border-color: var(--line);
+  background: #25221e;
+  color: #bfb4a3;
+  cursor: not-allowed;
+}
+
+.game-side .first-hunt .contract-reward {
+  white-space: normal;
 }
 
 .map-hostiles circle {
@@ -1316,6 +1360,11 @@
   min-height: 2rem;
   padding: 0.35rem 0.65rem;
   font-size: inherit;
+}
+
+.contract-steps li > span + button {
+  display: block;
+  margin: 0.3rem 0 0;
 }
 
 .contract-choices .gear-action {

@@ -182,6 +182,7 @@ export interface ContractVisitProps {
   readonly millHuntInJournal?: boolean;
   readonly onMillHuntInJournal?: (present: boolean) => void;
   readonly lightPhase?: 'DAY' | 'NIGHT';
+  readonly restingFighters?: readonly string[];
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
   readonly onTerrainTargets?: (targets: readonly ContractTerrainTargetMarker[]) => void;
   readonly visit: ContractVisit | null;
