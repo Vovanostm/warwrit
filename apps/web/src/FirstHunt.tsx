@@ -324,6 +324,8 @@ export function FirstHunt(
   );
 
   const contract = view.response?.contract;
+  const readUsable = view.status === 'ready' || (view.status === 'loading' && !view.error);
+  const hasUnresolvedAttempt = view.attempt !== undefined;
   useEffect(() => {
     if (
       !returnedEncounter.current ||
@@ -343,7 +345,7 @@ export function FirstHunt(
     contract.terminal?.effects !== 'PENDING' &&
     !contract.yourJoinIntent &&
     !props.companyRunEnded &&
-    (view.status === 'ready' || (view.status === 'loading' && !view.error));
+    readUsable;
   useEffect(() => {
     if (!participatingAtMill) return;
     onMillHuntChange?.(millDirections ? 'directions' : 'journal');
@@ -375,7 +377,6 @@ export function FirstHunt(
           ...(ordinaryOwnerCanWithdraw ? (['LEAVE'] as const) : []),
         ]
       : [];
-  const hasUnresolvedAttempt = view.attempt !== undefined;
   const actionsDisabled = view.status !== 'ready' || view.pending || hasUnresolvedAttempt;
   const pickupTargets = contract?.pickupTargets ?? [];
   const whoseWolves = contract?.whoseWolves;
@@ -480,7 +481,7 @@ export function FirstHunt(
     props.raidOffered &&
     !props.companyRunEnded;
   const localHuntVisible =
-    (view.status === 'ready' || (view.status === 'loading' && !view.error)) &&
+    readUsable &&
     contract != null &&
     !view.attempt &&
     !props.companyRunEnded &&
@@ -814,14 +815,21 @@ export function FirstHunt(
                 </button>
               )}
             {atField && availableActions.includes('JOIN') && (
-              <button
-                className="primary-action button-action"
-                type="button"
-                disabled={actionsDisabled || waitingForNight}
-                onClick={() => void submit('JOIN')}
-              >
-                {joinLabel(contract, waitingForNight)}
-              </button>
+              <>
+                {readUsable &&
+                  !view.pending &&
+                  !hasUnresolvedAttempt &&
+                  props.canVisit &&
+                  props.renderHuntEquipment?.(contract.instanceId)}
+                <button
+                  className="primary-action button-action"
+                  type="button"
+                  disabled={actionsDisabled || waitingForNight}
+                  onClick={() => void submit('JOIN')}
+                >
+                  {joinLabel(contract, waitingForNight)}
+                </button>
+              </>
             )}
             {canReturnToKondrat &&
               !atIssuer &&

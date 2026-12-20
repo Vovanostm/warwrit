@@ -1143,6 +1143,23 @@
   margin-top: 0;
 }
 
+.return-hunt {
+  flex: 0 0 auto;
+  color: var(--gold);
+  border-color: var(--bronze);
+  font-size: 0.88rem;
+}
+
+.hunt-equipment {
+  width: 100%;
+  border-block: 1px solid var(--line);
+  padding-block: 0.3rem;
+}
+
+.hunt-equipment .panel-subtitle {
+  margin: 0.2rem 0 0.4rem;
+}
+
 .game-side .first-hunt-actions .contract-enroute {
   flex-basis: 100%;
 }

@@ -1492,6 +1492,7 @@ export function App() {
     readonly refresh: number;
     readonly worldRevision: string;
     readonly busy: boolean;
+    readonly failed?: true;
     readonly message: string;
   }>();
   const activeCompanyRead =
@@ -1556,6 +1557,7 @@ export function App() {
           setCompanyRead({
             ...read,
             busy: false,
+            failed: true,
             message:
               'Не удалось обновить состояние. Показаны последние сведения; проверьте связь и повторите обновление.',
           });
@@ -1748,6 +1750,7 @@ export function App() {
         onRefreshWorld={refreshWorldForShell}
         onRefreshCompany={refreshCompanyForShell}
         companyReadBusy={companyReadBusy}
+        companyReadFailed={activeCompanyRead?.failed === true}
         {...(activeCompanyRead ? { companyReadMessage: activeCompanyRead.message } : {})}
         onRefreshFreeMovement={refreshFreeMovementForShell}
         onFreeMovement={(action) => startFreeMovement(action, journey.freeMovement, scope)}

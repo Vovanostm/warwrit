@@ -768,7 +768,9 @@ remains. Unaided learning and a skipped start in the pilot NOT_MEASURED.
       Let the player see missing gear and the impact of hiring before leaving.
       Teach one order through play, allow skipping and resuming, and explain
       when equipping is legal. A rejected action must leave gear unchanged.
-      Retest the enabled travel-time equip button and stale warning on arrival.
+      [Helper equipment](M1-CAMPAIGN-BATTLE.md#two-companies-before-sunset)
+      was checked through reload and restart at the mill. Retest the enabled
+      travel-time equip button and stale warning on arrival.
 - [ ] **5.3 Job and journal.** [Open the selected job at its issuer](M1-QUESTS.md#follow-a-specific-lead). Distinguish
       alternatives from sequential steps on «Мешок у дороги». Explain the
       [mill prerequisite and dawn](M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square) before opening the story. Show both known

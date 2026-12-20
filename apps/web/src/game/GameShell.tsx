@@ -90,6 +90,7 @@ export function GameShell(props: {
   readonly onRefreshCompany: () => void;
   readonly companyReadBusy: boolean;
   readonly companyReadMessage?: string;
+  readonly companyReadFailed?: boolean;
   readonly onRefreshFreeMovement: () => void;
   readonly onFreeMovement: (action: FreeMovementAction) => void;
   readonly onRetryFreeMovement: () => void;
@@ -131,9 +132,11 @@ export function GameShell(props: {
   const soundPoint = useRef<{ xFp: number; zFp: number } | null>(null);
   const archived = props.company.runStatus === 'GAME_OVER';
   const [tab, selectTab] = useState<Tab>(archived ? 'company' : (props.initialTab ?? 'travel'));
+  const [returnHunt, setReturnHunt] = useState<string>();
   const sidebar = useRef<HTMLElement>(null);
   const setTab = (next: Tab) => {
     if (sidebar.current) sidebar.current.scrollTop = 0;
+    if (next !== 'company') setReturnHunt(undefined);
     selectTab(next);
   };
   useEffect(() => {
@@ -182,6 +185,7 @@ export function GameShell(props: {
 
   useEffect(() => {
     setBuildingVisit(null);
+    setReturnHunt(undefined);
   }, [party?.location, travelling, movement.current?.mode]);
 
   const placeRefreshRequired =
@@ -400,6 +404,7 @@ export function GameShell(props: {
       props.holdings?.people.some((person) => person.characterId === characterId && !person.fallen),
   );
   const kits = field.map((member) => departureKit(member, props.holdings?.items ?? []));
+  const kitWarnings = kits.filter((kit) => !kit.weapon || kit.missing || kit.packed.length);
   const damaged = kits.flatMap(({ armor }) =>
     armor.filter((item) => item.currentCondition < item.maximumCondition),
   );
@@ -706,6 +711,16 @@ export function GameShell(props: {
             <TabButton tab="company" current={tab} onSelect={setTab}>
               Отряд
             </TabButton>
+            {returnHunt && tab === 'company' && currentSite && localHunts.has(returnHunt) && (
+              <button
+                type="button"
+                className="tab return-hunt"
+                title={lookup(`contract.${returnHunt}.title`)}
+                onClick={() => openJournal(returnHunt)}
+              >
+                ← К поручению
+              </button>
+            )}
           </nav>
           <div hidden={tab !== 'travel'}>
             {archived ? null : paintedPlayable || (continuousPlayable && map.continuous) ? (
@@ -1148,6 +1163,50 @@ export function GameShell(props: {
                 millHuntInJournal: millHunt !== 'absent',
                 onMillHuntChange: setMillHunt,
                 onLocalHunt,
+                renderHuntEquipment: (instanceId) =>
+                  props.companyReadFailed ? (
+                    <button className="quiet-action" type="button" onClick={props.onRefreshCompany}>
+                      Не удалось проверить снаряжение. Повторить
+                    </button>
+                  ) : currentSite &&
+                    !props.companyReadBusy &&
+                    !props.equipBusy &&
+                    kitWarnings.length > 0 ? (
+                    <div className="hunt-equipment">
+                      <h3 className="panel-subtitle">Проверить снаряжение</h3>
+                      {kitWarnings.map(({ member, weapon, shield, missing, packed }) => (
+                        <button
+                          className="departure-fighter"
+                          type="button"
+                          key={member.characterId}
+                          onClick={() => {
+                            setBuildingVisit(null);
+                            setReturnHunt(instanceId);
+                            openEquipment(member.characterId);
+                          }}
+                        >
+                          <CompanyPortrait
+                            member={member}
+                            founder={member.characterId === props.company.founderId}
+                          />
+                          <span>
+                            <strong>{rosterName(member)}</strong>
+                            {!weapon && (
+                              <span className="person-warning">
+                                {shield
+                                  ? ' · с одним щитом в бой не пустят'
+                                  : ' · будет драться кулаками'}
+                              </span>
+                            )}
+                            {missing && (
+                              <span className="person-warning"> · для боя возьмите {missing}</span>
+                            )}
+                            {packed.length > 0 && <span> · В сумке: {packed.join(', ')}</span>}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null,
                 onMillDirections: setHasMillDirections,
                 lightPhase: light.phase,
                 restingFighters: field

@@ -658,6 +658,53 @@ it.each(['ci.m1.sheepfold.01', 'ci.m1.mill-beast.01'] as const)(
   },
 );
 
+it('offers the helper a company equipment slot before a daylight hunt join without submitting', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const instanceId = 'ci.m1.mill-beast.01';
+  const contract = millHuntView({
+    yourRole: 'HELPER',
+    knownState: 'ACTIVE',
+    yourJoinIntent: false,
+    encounterId: null,
+    helperSlot: 'OCCUPIED',
+  }).contract!;
+  const posts = vi.fn();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method === 'POST') posts();
+      return Response.json({ ...millHuntView(), contract });
+    }),
+  );
+  const ui = firstHuntTestHost();
+  const renderHuntEquipment = vi.fn((id: string) => (
+    <button type="button" data-equipment-for={id}>
+      Проверить снаряжение
+    </button>
+  ));
+  await ui.render({
+    scope: { accountId: 'helper', companyId: 'company', instanceId },
+    location: 'staraya-melnitsa',
+    visit: null,
+    canVisit: true,
+    lightPhase: 'DAY',
+    renderHuntEquipment,
+    onVisitIssuer: () => {},
+    onJournal: () => {},
+    onUnauthorized: () => {},
+  });
+
+  const equipment = ui.host.querySelector<HTMLButtonElement>('[data-equipment-for]');
+  const join = [...ui.host.querySelectorAll('button')].find((button) =>
+    button.textContent?.startsWith('Подтвердить готовность после заката'),
+  );
+  expect(equipment?.dataset['equipmentFor']).toBe(instanceId);
+  expect(join?.disabled).toBe(true);
+  expect(equipment!.compareDocumentPosition(join!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(renderHuntEquipment).toHaveBeenCalledWith(instanceId);
+  expect(posts).not.toHaveBeenCalled();
+});
+
 it('keeps mill help open only before the first fight and states the single payout', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   let contract = millHuntView({ yourRole: 'NONE' }).contract!;

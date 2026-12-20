@@ -70,8 +70,8 @@ still decides if an unseen threat prevents camp.
 Local checks passed for 389 focused tests, 22 isolated PostgreSQL cases,
 server and web type checks, web build and changed-file lint. Vite still
 warns about large chunks. The three-trip comparison, independent pilot
-and pursuit rules remain open. Next check what the helper sees before
-confirming with weapons still in the fighters' bags.
+and pursuit rules remain open. [The next watch](M1-CAMPAIGN-BATTLE.md#two-companies-before-sunset)
+covered the helper's weapons and the other company's arrival.
 
 ## From the footbridge to the alarm bell
 

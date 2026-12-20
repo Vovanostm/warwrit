@@ -93,6 +93,9 @@ export function HuntList(
                 {...(props.objectiveTravel && { objectiveTravel: props.objectiveTravel })}
                 canVisit={props.canVisit}
                 {...(props.onLocalHunt ? { onLocalHunt: props.onLocalHunt } : {})}
+                {...(props.renderHuntEquipment
+                  ? { renderHuntEquipment: props.renderHuntEquipment }
+                  : {})}
                 onJournal={props.onJournal}
                 onVisitIssuer={props.onVisitIssuer}
                 scope={scope}

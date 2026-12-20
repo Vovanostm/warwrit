@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a
+  [pre-battle equipment check](docs/work-packages/M1-CAMPAIGN-BATTLE.md#check-the-company-before-confirming-readiness)
+  to web hunt cards and the guide. Return from the roster after equipping.
+  Two Chrome companies, restart, 390 tests, build, types and lint passed.
+  No combat or pilot in this check.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Linked
   [nearby threats](docs/work-packages/M1-QUESTS.md#what-the-company-saw-outside-the-square)
   to known hunt cards in web and the guide. Refresh at dawn and dusk.

@@ -4,6 +4,59 @@
 three-side editor. This bridge targets the two-sided campaign hunts through
 their ordinary board and map entry. Candidate evidence is recorded below.
 
+## Check the company before confirming readiness
+
+**20 December · over `7f53854c`.** At [the mill](M1-QUESTS.md#a-watch-at-the-mill)
+the helper had three weapons in bags. The travel review showed the gap.
+The invitation to confirm readiness in the journal gave no warning.
+
+1. At the objective, use the same field members and equipment as the
+   departure review. Before the owner's or helper's available JOIN,
+   including a repeat or while waiting for night, identify any fighter
+   without a weapon, missing a required off-hand item or carrying usable
+   gear for an empty slot. Show only the company's own information. No
+   advice on unknown holdings, dead fighters, reserves or a pending order.
+2. Select a name to open the existing roster card. Allow deliberate
+   equipment changes through the existing command and recovery UI. Keep
+   a direct way back to that hunt while still there. Drop the shortcut on
+   leaving the roster or losing the card. Recalculate from current gear
+   on return and reload. Never equip or confirm readiness by navigating.
+3. GameShell owns selection and the temporary return target. FirstHunt
+   and HuntList use the existing visit context. No new fetch, stored
+   state, admission rule or replay change. Check the helper in Chrome,
+   the unarmed and incomplete pair warnings, focus, stale data and night
+   gate. Keep all existing legal choices.
+
+### Two companies before sunset
+
+Chrome 159, local Dex and a retained copy of the two companies. Чёрные
+дрозды followed the accepted order from the bank for a displayed 12 min
+42 s, through a patrol and a moving armed group. Речные вороны waited
+at the mill. At [the second sunset](../engineering/evidence/grounds-20261220/mill-both-night.jpg)
+the new sample was 151 ms into the night, after a day sample at 594187 ms.
+The helper could see two visitors at the mill. The owner's card carried
+no warning about the helper's private kit.
+
+- At 844 × 390, selecting Мирон in the journal focused [his equipment](../engineering/evidence/grounds-20261220/mill-kit-shield.jpg).
+  Equipping a sword alone [showed the missing shield](../engineering/evidence/grounds-20261220/mill-kit-half2.jpg).
+  The first implementation also lost the return shortcut because the card
+  briefly withdrew during the revision change. Now the shortcut waits for
+  the same local card to reappear. A tab or location change clears selection.
+- Took the shield and returned directly to the same order. Only his
+  packed helmet and coat remained on the list. Put both on. At 1280 × 720
+  [two fighters still had empty hands](../engineering/evidence/grounds-20261220/mill-kit-night.jpg).
+  Equipped each from their own bag and returned twice. Warnings went from
+  two to one to zero. Confirming readiness remained a separate choice.
+- Restarted the API and preview, reloaded and dismissed the return report.
+  [Eight equipped items](../engineering/evidence/grounds-20261220/mill-kit-reload.jpg)
+  persisted. Opening the [helper order](../engineering/evidence/grounds-20261220/mill-kit-restart.jpg)
+  showed no stale warning. No JOIN or equipment change from navigation.
+  Combat and payment NOT_RUN in this check. The next comparison needs
+  an uncoached player to assess the warnings under time pressure.
+
+Focused web and gear tests, web build, types and lint passed. Vite's
+chunk warning remains. No server, command or database changes in this step.
+
 ## Cut off the pack at the footbridge
 
 **20 December · over `0c0f6674`.** Give the captain a chance to move

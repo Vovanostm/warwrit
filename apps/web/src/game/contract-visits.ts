@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type {
   FirstHuntReadResponseDto,
   OrdinaryContractBoardDto,
@@ -265,6 +266,7 @@ export interface ContractVisitProps {
   readonly visit: ContractVisit | null;
   readonly canVisit: boolean;
   readonly onLocalHunt?: (instanceId: string, visible: boolean) => void;
+  readonly renderHuntEquipment?: (instanceId: string) => ReactNode;
   readonly onVisitIssuer: (siteId: string, building: BuildingType, instanceId: string) => void;
   readonly onJournal: (instanceId?: string) => void;
   readonly objectiveTravel?: {

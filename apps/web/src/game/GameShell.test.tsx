@@ -1897,7 +1897,16 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
   const frame = vi
     .spyOn(window, 'requestAnimationFrame')
     .mockImplementation((callback) => frames.push(callback));
+  const hunt = 'ci.m1.sheepfold.01';
+  const placeSlot = vi.fn<ComponentProps<typeof GameShell>['placeSlot']>(
+    ({ renderHuntEquipment }) => (
+      <section id={`contract-card-${hunt}`} tabIndex={-1}>
+        {renderHuntEquipment?.(hunt)}
+      </section>
+    ),
+  );
   const ui = await mount({
+    placeSlot,
     company: { ...props.company, characters: fighters },
     holdings,
     onEquip: command,
@@ -1926,6 +1935,38 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
     for (const callback of frames.splice(0)) await act(async () => callback(0));
     expect(document.activeElement).toBe(row);
   };
+  const localCard = ui.element.querySelector<HTMLElement>('.hunt-equipment')!.parentElement!;
+  const register = placeSlot.mock.calls.at(-1)![0].onLocalHunt!;
+  await act(async () => register(hunt, true));
+  await ui.click('Место');
+  expect(localCard.textContent).toContain('для боя возьмите щит');
+  expect(localCard.textContent).toContain('Простой шлем, Стёганка');
+  expect(localCard.textContent).not.toMatch(/Старший|other-owner|wagon-armour/);
+  localCard.scrollIntoView = vi.fn();
+  await act(async () => localCard.querySelector('button')!.click());
+  await focusRoster('Без щита');
+  // Equipping refreshes the world revision before the location and card catch up.
+  await act(async () => register(hunt, false));
+  expect(ui.element.querySelector('.return-hunt')).toBeNull();
+  await act(async () => register(hunt, true));
+  await ui.click('← К поручению');
+  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  expect(document.activeElement).toBe(localCard);
+  expect(ui.element.querySelector('.return-hunt')).toBeNull();
+  await ui.rerender({ companyReadFailed: true });
+  expect(localCard.textContent).toContain('Не удалось проверить снаряжение');
+  expect(localCard.textContent).not.toContain('Без щита');
+  await ui.rerender({
+    companyReadFailed: false,
+    holdings: {
+      ...holdings,
+      items: holdings.items.filter((gear) => gear.slot !== 'MAIN_HAND'),
+    },
+  });
+  expect(localCard.textContent).toContain('с одним щитом в бой не пустят');
+  expect(localCard.textContent).toContain('будет драться кулаками');
+  await ui.rerender({ holdings });
+  await ui.click('Путь');
   await ui.click('Снарядить отряд');
   await focusRoster('Без щита');
   await ui.click('Путь');
