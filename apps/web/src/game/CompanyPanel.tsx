@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { ContractVisitProps } from './contract-visits.js';
 import type {
   CompanyHoldingsDto,
   CompanySummaryDto,
@@ -37,6 +38,7 @@ export function CompanyPanel(props: {
   readonly holdings: CompanyHoldingsDto | undefined;
   /** Confirmed current site for payroll access; null means the party is not at a known site. */
   readonly payrollSiteId?: string | null | undefined;
+  readonly objectiveTravel?: ContractVisitProps['objectiveTravel'];
   readonly ticksPerDay: number;
   readonly msPerTick: number;
   readonly supplyVenueName: string;
@@ -55,6 +57,12 @@ export function CompanyPanel(props: {
   readonly onGuardServiceCommand?: (request: GuardCommand) => Promise<unknown>;
 }) {
   const { company, holdings } = props;
+  const care = useRef<HTMLDivElement>(null);
+  const needsCare = holdings?.people.some(
+    (person) =>
+      !person.fallen &&
+      (person.conditions.length > 0 || person.recovery?.assignment === 'RECOVERY'),
+  );
   const [developing, setDeveloping] = useState<string>();
   const capacity = company.fieldPartyCapacity;
   const transfer = holdings?.transfer;
@@ -78,6 +86,18 @@ export function CompanyPanel(props: {
   return (
     <section className="panel company-panel" aria-label="Компания">
       <h2 className="panel-title">Отряд</h2>
+      {needsCare && company.runStatus === 'ACTIVE' && (
+        <button
+          type="button"
+          className="action"
+          onClick={() => {
+            care.current?.scrollIntoView({ block: 'start' });
+            care.current?.focus({ preventScroll: true });
+          }}
+        >
+          Уход за ранами и отдых ↓
+        </button>
+      )}
       <PerkSelectionPanel
         key={`perk-selection:${props.accountId}:${company.companyId}`}
         accountId={props.accountId}
@@ -325,24 +345,28 @@ export function CompanyPanel(props: {
             company={company}
             onRefresh={props.onRefreshItems}
           />
-          <CompanyCarePanel
-            accountId={props.accountId}
-            company={company}
-            holdings={holdings}
-            onRefresh={props.onRefreshItems}
-          />
-          <CompanyRecoveryPanel
-            key={`${props.accountId}:${company.companyId}`}
-            accountId={props.accountId}
-            company={company}
-            holdings={holdings}
-            onRefresh={props.onRefreshItems}
-            msPerTick={props.msPerTick}
-            refreshBusy={props.refreshBusy ?? false}
-            {...(props.refreshMessage === undefined
-              ? {}
-              : { refreshMessage: props.refreshMessage })}
-          />
+          <div ref={care} tabIndex={-1}>
+            <CompanyCarePanel
+              accountId={props.accountId}
+              company={company}
+              holdings={holdings}
+              onRefresh={props.onRefreshItems}
+            />
+            <CompanyRecoveryPanel
+              key={`${props.accountId}:${company.companyId}`}
+              objectiveTravel={props.objectiveTravel}
+              currentSiteId={props.payrollSiteId}
+              accountId={props.accountId}
+              company={company}
+              holdings={holdings}
+              onRefresh={props.onRefreshItems}
+              msPerTick={props.msPerTick}
+              refreshBusy={props.refreshBusy ?? false}
+              {...(props.refreshMessage === undefined
+                ? {}
+                : { refreshMessage: props.refreshMessage })}
+            />
+          </div>
           <RetrainingPanel
             key={`retraining:${props.accountId}:${company.companyId}`}
             accountId={props.accountId}

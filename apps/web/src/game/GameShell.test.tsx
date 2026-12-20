@@ -846,6 +846,11 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(review()?.textContent).not.toContain('возьмите щит');
   await ui.click('Снарядить отряд');
   expect(ui.element.querySelector('.company-panel')?.closest('[hidden]')).toBeNull();
+  const care = ui.element.querySelector('[aria-label="Уход за ранами"]')!.parentElement!;
+  care.scrollIntoView = vi.fn();
+  await ui.click('Уход за ранами и отдых ↓');
+  expect(care.scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+  expect(document.activeElement).toBe(care);
   const fallen = ui.element.querySelector('.person-dead');
   expect(fallen?.textContent).toContain('Погибла');
   expect(fallen?.querySelector('.meter')).toBeNull();
@@ -858,6 +863,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
   movement.mode = 'STATIONARY_SITE';
   await ui.rerender({ holdings: undefined });
   expect(review()).toBeNull();
+  expect(ui.element.textContent).not.toContain('Уход за ранами и отдых ↓');
 });
 
 it('does not send a fallen company back for supplies, recovery or a new watch posting', async () => {
@@ -880,6 +886,6 @@ it('does not send a fallen company back for supplies, recovery or a new watch po
   expect(roster?.textContent).toContain('Путь компании завершён');
   expect(roster?.textContent).toContain('800 кр.');
   expect(roster?.textContent).not.toMatch(
-    /для 0 чел|Купить припасы|Назначьте бойцу отдых|Служба в караульне/,
+    /для 0 чел|Купить припасы|Уход за ранами и отдых|На отдыхе боец|Служба в караульне/,
   );
 });

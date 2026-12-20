@@ -958,6 +958,11 @@ export function GameShell(props: {
               msPerTick={msPerTick}
               supplyVenueName={supplyVenueName}
               payrollSiteId={currentSite?.siteId ?? null}
+              {...(currentSite &&
+                objectiveTravel &&
+                !travelBusy &&
+                !props.companyActionPending &&
+                !props.equipBusy && { objectiveTravel })}
               canBuySupplies={canBuySupplies}
               {...(currentSite?.siteId === 'kamenny-brod' && {
                 onVisitWatch: () => visitIssuer('kamenny-brod', 'watch'),

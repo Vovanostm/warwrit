@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a roster shortcut,
+  self-care label, travel to the required wallet and named rest retries in
+  the [recovery panels](docs/work-packages/WP-02.4.md#rest-after-a-severe-wound).
+  Updated the guide and campaign trace. 39 focused checks and web build
+  passed. Chrome verified healing, family payments and the next delivery
+  after restart on QA time. Paid care remains untested on this route.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Connected the web
   [mill rescue, hunt and investigation](docs/work-packages/M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square).
   Fixed night lighting, missing testimony and the return to interviews.

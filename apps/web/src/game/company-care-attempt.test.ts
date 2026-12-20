@@ -88,7 +88,7 @@ describe('company care command retry', () => {
               conditionId: 'wound-instance',
               definitionId: 'WOUND-HEAVY',
               careDefinitionId: 'CARE-WOUND',
-              providers: [{ characterId: 'doctor' }],
+              providers: [{ characterId: 'doctor' }, { characterId: 'patient' }],
               materials: [{ itemId: 'medical-unit', definitionId: 'MEDICAL', quantity: 1 }],
             },
           ],
@@ -103,6 +103,11 @@ describe('company care command retry', () => {
     try {
       await act(async () => root.render(createElement(CompanyCarePanel, props)));
       expect(host.querySelector('button')?.textContent).toBe('Перевязать');
+      const providers = host.querySelectorAll('[aria-label="Врач отряда"] option');
+      expect([...providers].map((option) => option.textContent)).toEqual([
+        'doctor',
+        'patient · перевяжет себя',
+      ]);
       await act(async () => host.querySelector('button')!.click());
       expect(post).toHaveBeenCalledTimes(1);
       const firstBody = post.mock.calls[0]![1]?.body;

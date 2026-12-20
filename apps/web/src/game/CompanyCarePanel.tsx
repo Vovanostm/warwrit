@@ -206,6 +206,7 @@ export function CompanyCarePanel(props: {
             {treatment.providers.map((entry) => (
               <option key={entry.characterId} value={entry.characterId}>
                 {characterName(entry.characterId)}
+                {entry.characterId === treatment.characterId && ' · перевяжет себя'}
               </option>
             ))}
           </select>
@@ -268,7 +269,13 @@ export function CompanyCarePanel(props: {
         })),
         ...readiness.recovering.map((wound) => ({
           ...wound,
-          advice: 'Рана перевязана. Для заживления нужны отдых, еда и время.',
+          advice: props.holdings.people.some(
+            (person) =>
+              person.characterId === wound.characterId &&
+              person.recovery?.assignment === 'RECOVERY',
+          )
+            ? 'Рана перевязана. Боец отдыхает.'
+            : 'Рана перевязана. Назначьте отдых в разделе «Восстановление» и проверьте запас еды.',
         })),
         ...readiness.restOnly.map((wound) => ({
           ...wound,
