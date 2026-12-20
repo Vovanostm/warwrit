@@ -209,6 +209,13 @@ the ford to the household's debt. Check what the rescuer and another
 company learn, and whether a returning player can explain the cost.
 Voluntary return and unaided play remain NOT_MEASURED.
 
+**After the ford · 20 December over `08e10428`.** Traces 8, 10, 20
+and 21, partial. [Four returns](M1-QUESTS.md#four-local-returns-on-20-december)
+covered both paid decisions, two withdrawals, the second company's view
+and a new fighter in the field party. Next compare the well endings
+and their effect on care and Сидор's rescue. Keep unaided understanding
+and long-term balance open.
+
 ## Delivery order
 
 | Milestone                | Work that must meet in one playable result                                                                    | Decision after playing                                                                                |

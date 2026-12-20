@@ -73,12 +73,17 @@ export function contractTerrainTargetMarkers(
 ): ContractTerrainTargetMarker[] {
   const markers = new Map<string, ContractTerrainTargetMarker>();
   for (const contract of board?.contracts ?? []) {
-    if (contract.yourRole === 'NONE' || contract.state === 'COMPLETED') continue;
+    if (
+      (contract.yourRole === 'NONE' && !contract.yourCustody.length) ||
+      contract.state === 'COMPLETED'
+    )
+      continue;
     for (const step of contract.steps) {
       const target = step.terrainTarget;
       if (
         !target ||
         step.doneByYou ||
+        step.blocker === 'NOT_A_PARTICIPANT' ||
         step.blocker === 'ALTERNATIVE_CHOSEN' ||
         step.blocker === 'NOT_AVAILABLE'
       )
@@ -105,6 +110,10 @@ export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): C
     if (
       contract.yourRole !== 'NONE' &&
       contract.state === 'COMPLETED' &&
+      !(
+        contract.instanceId === 'ci.m1.stretcher-and-sword.01' &&
+        contract.terminalPayout === 'NO_PAYOUT'
+      ) &&
       completion !== undefined
     ) {
       facts.push({

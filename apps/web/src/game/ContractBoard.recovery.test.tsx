@@ -49,12 +49,17 @@ function jsonResponse(status: number, value: unknown): Response {
   return { status, ok: status >= 200 && status < 300, json: async () => value } as Response;
 }
 
-function renderBoard(root: Root, attemptScope = scope, companyRunEnded = false) {
+function renderBoard(
+  root: Root,
+  attemptScope = scope,
+  companyRunEnded = false,
+  siteId = 'bereznyak',
+) {
   root.render(
     createElement(ContractBoard, {
       scope: attemptScope,
       companyRunEnded,
-      siteId: 'bereznyak',
+      siteId,
       refreshKey: 0,
       visit: null,
       canVisit: true,
@@ -77,6 +82,38 @@ describe('ordinary contract command recovery', () => {
     container = undefined;
     sessionStorage.clear();
     vi.unstubAllGlobals();
+  });
+
+  it('retains the next local pickup after withdrawal with one traveller', async () => {
+    const base = board.contracts[0]!;
+    const held = {
+      ...base,
+      instanceId: 'ci.m1.stretcher-and-sword.01',
+      template: 'RESCUE',
+      issuerLocation: { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' },
+      yourRole: 'NONE',
+      yourCustody: ['person.luka.01'],
+      canWithdraw: false,
+      steps: [
+        {
+          ...base.steps[0]!,
+          action: 'SEARCH',
+          stepId: 'pick-up-nastya',
+          location: { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' },
+        },
+      ],
+    } satisfies OrdinaryContractBoardDto['contracts'][number];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(200, { ...board, contracts: [held] })),
+    );
+    container = document.createElement('div');
+    root = createRoot(container);
+    await act(async () => renderBoard(root!, scope, false, 'kamenny-brod'));
+    expect(container.textContent).toContain('С отрядом: Лука');
+    expect(container.textContent).toContain('Без оплаты');
+    expect(container.textContent).toContain('Поднять Настю на носилки');
+    expect(container.textContent).not.toContain('Отказаться от поручения');
   });
 
   it('drops the mill bearing on a failed reread and when the new company lacks the testimony', async () => {

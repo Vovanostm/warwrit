@@ -467,8 +467,9 @@ export function contractView(
       (step) =>
         step.postCompletion === true &&
         state.outcome?.companyId === companyId &&
-        standingAt?.siteId === step.place.siteId &&
-        standingAt.areaId === step.place.areaId &&
+        // The company knows where it left Luka. Only the local inspection earns the finding.
+        (step.stepId === 'inspect-return-road' ||
+          (standingAt?.siteId === step.place.siteId && standingAt.areaId === step.place.areaId)) &&
         step.requires.every((slotId) =>
           state.facts.some((fact) => fact.companyId === companyId && fact.slotId === slotId),
         ),
@@ -601,7 +602,8 @@ export function contractView(
       projectedState.outcome === null &&
       state.ownerCompanyId !== null &&
       state.ownerCompanyId !== companyId &&
-      profile.allowHelper !== false &&
+      !state.custody.some((entry) => entry.companyId === companyId) &&
+      (state.acceptedTerms?.allowHelper ?? profile.allowHelper ?? true) &&
       state.helperCompanyId === null &&
       atIssuer,
     canWithdraw:

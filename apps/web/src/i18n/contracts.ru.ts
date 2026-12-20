@@ -492,30 +492,37 @@ export const contractsRu = {
     'Настя, ей семь лет, ушла за хворостом к броду и третий день не возвращается. Найдите её.\n\n— Мы звали её до темноты. Никто не ответил.\n— Как её узнать?\n— На ней мой синий платок. Такого больше ни у кого нет.\n\nКондрат: — Верните девочку. Заплачу я и запишу Пелагее в долг.',
   'contract.ci.m1.stretcher-and-sword.01.step.search-road': 'Обыскать дорогу к броду',
   'contract.ci.m1.stretcher-and-sword.01.step.carry-both': 'Нести обоих',
+  'contract.ci.m1.stretcher-and-sword.01.cost.carry-both':
+    'С носилками идти в два с лишним раза дольше. На двоих — два рациона в день.',
+  'contract.ci.m1.stretcher-and-sword.01.cost.take-only-nastya':
+    'Обычный шаг. На Настю уйдёт один рацион в день. Раненый Лука останется у брода.',
   'contract.ci.m1.stretcher-and-sword.01.step.pick-up-nastya': 'Поднять Настю на носилки',
   'contract.ci.m1.stretcher-and-sword.01.step.take-only-nastya': 'Взять только Настю',
   'contract.ci.m1.stretcher-and-sword.01.step.deliver-nastya': 'Передать Настю Пелагее',
-  'contract.ci.m1.stretcher-and-sword.01.step.deliver-luka': 'Передать Луку Кондрату',
+  'contract.ci.m1.stretcher-and-sword.01.step.deliver-luka': 'Отнести Луку к нашему костру',
   'contract.ci.m1.stretcher-and-sword.01.step.deliver-only-nastya': 'Передать Настю Пелагее',
-  'contract.ci.m1.stretcher-and-sword.01.step.inspect-return-road': 'Осмотреть дорогу у брода',
+  'contract.ci.m1.stretcher-and-sword.01.step.inspect-return-road': 'Поискать Луку у брода',
   'contract.ci.m1.stretcher-and-sword.01.step.inspect-luka-at-camp': 'Оглядеться у костра',
-  'contract.ci.m1.stretcher-and-sword.01.done': 'Пелагея забрала Настю и записала помощь в долг.',
+  'contract.ci.m1.stretcher-and-sword.01.condition.inspect-luka-at-camp':
+    'Загляните к костру в Северном Дворе через три дня после возвращения.',
+  'contract.ci.m1.stretcher-and-sword.01.done':
+    'Настя дома. Кондрат записал плату за её спасение в долг Пелагее.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.child-and-luka-found':
     'На дороге к броду раненый ополченец из Полесского герцогства несёт девочку в синем платке. У Насти жар, она почти не открывает глаза. Раненый называет себя Лукой.\n\n— Я нёс её к людям. Дальше идти не могу.\n— В деревню мне нельзя, там повесят. Возьмите её.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.carry-both':
     'Вы укладываете Луку на носилки.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.nastya-recovered':
-    'Настя теперь на носилках. Отнесите обоих в Северный Двор.',
+    'Настя на вторых носилках.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.take-only-nastya':
     'Вы берёте Настю на руки. Лука остаётся у брода.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.nastya-delivered':
     'Пелагея забирает Настю и только потом замечает чужака на носилках. — А это кто?',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.both-delivered':
-    'Кондрат отсчитывает вам деньги и записывает выплату в долг Пелагее.',
+    'Лука остаётся у костра. Кондрат отсчитывает деньги и записывает их Пелагее в долг.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.luka-recruit-offer':
     'Через несколько дней Лука садится к вашему костру, не спрашивая, и кладёт меч на землю рукоятью к вам. — Домой мне дороги нет. А вам, я смотрю, люди нужны. Ест он молча и быстро, как едят в отряде.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.only-nastya-delivered':
-    'Пелагея прижимает дочь к себе и никак не может развязать на ней свой синий платок. — Живая, — повторяет она. — Живая.',
+    'Пелагея прижимает дочь к себе и никак не может развязать на ней свой синий платок. — Живая, — повторяет она. — Живая.\n\nКондрат платит вам и записывает сумму в долг Пелагее.',
   'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.luka-death-observed':
     lukaDeathObserved,
   'contract.ci.m1.stretcher-and-sword.01.report.luka-rescued':

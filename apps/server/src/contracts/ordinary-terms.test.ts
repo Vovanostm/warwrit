@@ -93,6 +93,24 @@ describe('ordinary accepted term projection', () => {
     expect(view.steps.find(({ stepId }) => stepId === 'deliver-only-nastya')).toMatchObject({
       doneByYou: true,
     });
+    const road = (viewer: string, place: typeof issuer) =>
+      contractView(rescue, state, viewer, place, gates, false, '101').steps.find(
+        (step) => step.stepId === 'inspect-return-road',
+      );
+    expect(road('stranger', issuer)).toBeUndefined();
+    expect(road('company-a', rescue.issuerPlace)).toMatchObject({
+      blocker: 'WRONG_PLACE',
+      doneByYou: false,
+    });
+    expect(road('company-a', rescue.issuerPlace)?.findingTextKey).toBeUndefined();
+    expect(road('company-a', issuer)).toMatchObject({ blocker: null, doneByYou: false });
+    advance('inspect-return-road', 'observed');
+    expect(road('company-a', rescue.issuerPlace)).toMatchObject({
+      doneByYou: true,
+      findingTextKey:
+        'contract.ci.m1.stretcher-and-sword.01.result.stretcher-and-sword.luka-death-observed',
+    });
+    expect(road('stranger', issuer)).toBeUndefined();
     for (const id of ['pick-up-nastya', 'deliver-nastya', 'deliver-luka']) {
       const step = view.steps.find(({ stepId }) => stepId === id);
       expect(step?.doneByYou).toBe(false);

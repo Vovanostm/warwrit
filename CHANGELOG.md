@@ -9,6 +9,15 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Restored
+  [rescue returns](docs/work-packages/M1-QUESTS.md#bringing-nastya-home)
+  after withdrawal in game-core, server and web. Prevented split
+  custody, kept older saves playable and clarified the two routes in
+  the journal and [guide](docs/wiki/economy-quests/available.md).
+  Four Chrome returns, restart, 163 focused tests, eight PostgreSQL
+  tests, lint, formatting, types and builds passed. Old split saves
+  were reconstructed. Bundle warning remains. Unaided play unmeasured.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Clarified
   [shared hunts](docs/work-packages/M1-CAMPAIGN-BATTLE.md#two-captains-at-the-mill)
   in the web journal and map. Kept nicknames on departure and grouped

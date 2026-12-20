@@ -346,8 +346,11 @@ describe('contract conversation and journal boundaries', () => {
     const found = render(rescue, null, ford.siteId, 27);
     expect(found).toContain('>Нести обоих</button>');
     expect(found).toContain('>Взять только Настю</button>');
+    expect(found).toContain('За возвращение Насти Кондрат даст 90 кр.');
+    expect(found).toContain('в два с лишним раза дольше');
+    expect(found).not.toMatch(/мёртвым|костру|нанять/);
     expect(found).toContain('два рациона');
-    expect(found).toContain('Раненый Лука тогда останется у брода.');
+    expect(found).toContain('Раненый Лука останется у брода.');
     expect(found).toContain('В обозе 27 рационов.');
 
     const left = render(
@@ -365,6 +368,60 @@ describe('contract conversation and journal boundaries', () => {
     );
     expect(left).toContain('С отрядом: Настя');
     expect(left).not.toContain('Нести обоих');
+  });
+
+  it('keeps the unpaid return in the journal and the paid road visit separate', () => {
+    const ford = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
+    const village = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
+    const travel = { sites: new Set([ford.siteId, village.siteId]), start: () => undefined };
+    const delivery = {
+      ...herbs.steps[0]!,
+      action: 'DELIVER',
+      location: village,
+      stepId: 'deliver-luka',
+      completes: true,
+    } as const;
+    const rescue: OrdinaryContractDto = {
+      ...herbs,
+      instanceId: 'ci.m1.stretcher-and-sword.01',
+      template: 'RESCUE',
+      issuerLocation: village,
+      yourRole: 'NONE',
+      canWithdraw: false,
+      yourCustody: ['person.luka.01'],
+      steps: [delivery],
+    };
+    const handover = render(rescue, { siteId: village.siteId, building: 'elder' }, village.siteId);
+    expect(handover).toContain('Отнести Луку к нашему костру');
+    expect(handover).toContain('Без оплаты');
+    expect(handover).not.toMatch(/Луку Кондрату|Отвести человека|Договориться и взять/);
+    const unpaid = {
+      ...rescue,
+      yourRole: 'OWNER',
+      state: 'COMPLETED',
+      terminalPayout: 'NO_PAYOUT',
+      yourCustody: [],
+      steps: [],
+    } as const;
+    expect(contractPlaceFacts([unpaid])).toEqual([]);
+    const inspect = {
+      ...herbs.steps[0]!,
+      stepId: 'inspect-return-road',
+      location: ford,
+      blocker: 'WRONG_PLACE',
+    } as const;
+    const paid = {
+      ...unpaid,
+      terminalPayout: 'PAID',
+      completedByYou: true,
+      steps: [inspect],
+    } as const;
+    const journal = render(paid, null, village.siteId, undefined, undefined, travel);
+    expect(journal).toContain('Выступить · Каменный Брод');
+    expect(journal).not.toMatch(/мёртвым|костру|>Поискать Луку у брода<\/button>/);
+    const local = render({ ...paid, steps: [{ ...inspect, blocker: null }] }, null, ford.siteId);
+    expect(local).toContain('>Поискать Луку у брода</button>');
+    expect(local).not.toContain('мёртвым');
   });
 
   it('has a camp hiring entry only after the rescued Luka has been observed', () => {
@@ -385,6 +442,13 @@ describe('contract conversation and journal boundaries', () => {
       state: 'COMPLETED',
       steps: [campStep],
     };
+    const waiting = render(
+      { ...rescued, steps: [{ ...campStep, blocker: 'CONDITION_NOT_MET' }] },
+      null,
+      village.siteId,
+    );
+    expect(waiting).toContain('через три дня');
+    expect(waiting).not.toMatch(/Оглядеться у костра|Найм у костра/);
     const hiring = <h3>Найм у костра</h3>;
     expect(render(rescued, null, village.siteId, undefined, hiring)).not.toContain('Найм у костра');
     expect(

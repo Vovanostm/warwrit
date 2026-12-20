@@ -12,6 +12,79 @@ Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контен
 twenty cases to player decisions, evidence, later visits and acceptance checks.
 The sample watch dialogue is a draft. Existing approved terms still apply.
 
+## Bringing Nastya home
+
+**20 December · over `08e10428`.** At Каменный Брод on the painted map
+Чёрные дрозды chose «Нести обоих». Only Лука went onto the first
+stretcher. Withdrawing then hid the card and left no lawful command to
+pick up Настя or finish the return. The original conversation pushed both
+choices below the 1280×720 view. The final action incorrectly promised
+to hand Лука to Кондрат.
+
+1. Keep the [offer](../wiki/economy-quests/m1-quest-texts.md) available
+   for rereading. After searching, put the encounter and both costs together.
+   The same route with two stretchers takes over twice as long. The guests
+   need two daily rations versus one. Server movement still prices each
+   actual order. Keep the second pickup explicit and verify custody after
+   reconnect. Кондрат pays 90 once at the last handover on either paid
+   branch and records Пелагея's debt. No household balance is simulated.
+2. Keep the [shared rescue](../wiki/economy-quests/shared-world.md)
+   together. The first carrier chooses the branch. A helper cannot take the
+   other traveller, repeat a pickup after handover or recover pay by rejoining
+   with a dependent. After withdrawal, keep the holder's journal, directions
+   and only the steps needed to finish the return without pay. Include
+   Сидор's required rest. Reject other companies, stale commands, missing
+   proof, early rest and wrong places. A refused command keeps custody.
+3. Use the existing V1 accepted steps, company facts and withdrawal record
+   in game-core ordinary command validation and server board projection.
+   This repairs paths through already stored steps, including partial saves.
+   No receipt rewrite, migration, new command, combat replay or client grant.
+   The web board uses server blockers and its existing pending retry.
+   Check cash, guest count and journal after travel and restart. Keep camp
+   and road observations private until the company performs them locally.
+   Compare the two returns from the same save and try the stranded save.
+4. After the paid child-only return the company knows where it left Лука.
+   Offer the existing march to Каменный Брод from the completed journal
+   entry if charted. Show only a search until the local inspection succeeds.
+   Keep the resulting finding when leaving. The camp is still local. Check
+   the other company, a remote attempt, arrival and the observed result.
+5. Older V1 commands could put Лука and Настя in different companies.
+   Preserve those carriers. The company holding Настя settles its own
+   existing terms. Only Лука’s carrier can release him in Северный Двор
+   using the existing delivery. Either order must clear both passengers.
+   His separate return cannot replace the outcome, add debt or pay again.
+   Do not generate a new death observation for a man taken from the road.
+   Keep already committed observations and receipts. Check both orders on
+   reconstructed V1 rows. No live split save was identified.
+
+### Four local returns on 20 December
+
+Chrome at 1280 × 720, painted atlas, copies from one road search on
+`08e10428`. The updated [choice](../engineering/evidence/kerchief-20261220/scarf-compare.jpg)
+shows both costs together when scrolled into view. Travel estimates are
+from the confirmed route. QA time advanced the journeys and camp wait.
+
+| Choice | Observed in play | PostgreSQL after return |
+| --- | --- | --- |
+| Both | 19 min 03 s. Two pickups, two handovers. At three days the camp inspection offered Лука for 50 plus 10 per day. After restart he was in reserve. Added him to the [field party](../engineering/evidence/kerchief-20261220/scarf-departure.jpg) without a weapon. | 1,025 → 1,115 → 1,065 crowns. One paid receipt and audit event, empty issuer wallet, debt fact and one consumed offer. |
+| Only Настя | 8 min 27 s. [Return to the ford](../engineering/evidence/kerchief-20261220/scarf-ford-lead.jpg) appeared after payment. Only the local search revealed what happened to Лука. | 1,025 → 1,115 crowns. One paid receipt and audit event, empty issuer wallet, debt fact, separate observation and no hire. |
+| Withdraw after Лука | Restarted with the stranded save. The journal again offered the second pickup. Returned both in the elder's house. | Company kept 1,025 and issuer kept 90. No payment or debt fact. |
+| Withdraw after both pickups | The same route and handovers remained available. The [closed card](../engineering/evidence/kerchief-20261220/scarf-no-pay.jpg) showed no payment. | Same unpaid result. All four copies ended with zero passengers. |
+
+A [second company](../engineering/evidence/kerchief-20261220/scarf-other.jpg)
+at the elder's house saw the job was closed and the public flour result.
+It had no account of the debt, camp, hire or road finding. The two
+carrier orders on old split saves and Сидор's rest after withdrawal
+are domain checks only. The late visitor arrived after hiring.
+Pre-hire privacy in Chrome, a fresh start and all four moral pairs
+together are NOT_RUN here. Unaided comprehension and the exact food
+difference are NOT_MEASURED. The food rates come from movement rules.
+
+163 focused tests and eight PostgreSQL tests passed, along with scoped
+lint and formatting, three package typechecks and builds. Web bundle
+size warning remains. Next, compare both well decisions and try to
+bring Сидор home after each. Check the cost of care with each company.
+
 ## From Frol to the Old Mill
 
 **Independent source for the hunt.** A captain taking or helping with

@@ -617,6 +617,139 @@ describe('ordinary contract transitions', () => {
     });
   });
 
+  function sharedRescue() {
+    const rescue = ordinaryContractProfile('ci.m1.stretcher-and-sword.01')!;
+    const village = rescue.issuerPlace;
+
+    const attempt = (
+      state: OrdinaryContractState,
+      companyId: string,
+      place: ContractPlace,
+      action: string,
+    ) =>
+      prepareOrdinaryContractCommand(
+        rescue,
+        state,
+        action === 'ACCEPT' || action === 'HELP' || action === 'WITHDRAW'
+          ? { type: action }
+          : { type: 'STEP', stepId: action },
+        {
+          companyId,
+          standingAt: place,
+          atTick: '10',
+          expectedRevision: state.revision,
+          sourceEventId: 'rescue-' + state.revision,
+          gates,
+        },
+      );
+
+    let state = ordinaryContractGenesis(rescue);
+    for (const [companyId, place, action] of [
+      ['owner', village, 'ACCEPT'],
+      ['helper', village, 'HELP'],
+      ['owner', CITY, 'search-road'],
+      ['helper', CITY, 'search-road'],
+    ] as const)
+      state = prepared(attempt(state, companyId, place, action)).next;
+    return { rescue, village, state, attempt };
+  }
+
+  it.each(['owner', 'helper'])(
+    'keeps the unpaid return possible when the %s holds only Luka',
+    (holder) => {
+      const other = holder === 'owner' ? 'helper' : 'owner';
+      const { rescue, village, state: found, attempt: run } = sharedRescue();
+      let state = found;
+      const attempt = (companyId: string, place: ContractPlace, action: string) =>
+        run(state, companyId, place, action);
+      const advance = (companyId: string, place: ContractPlace, action: string) => {
+        const result = prepared(attempt(companyId, place, action));
+        expect(result.payout).toBeNull();
+        state = readOrdinaryContractState(rescue, JSON.parse(JSON.stringify(result.next)));
+      };
+      advance(holder, CITY, 'carry-both');
+      expect(attempt(other, CITY, 'take-only-nastya').kind).toBe('REJECTED');
+      advance(holder, CITY, 'WITHDRAW');
+      expect(attempt(holder, village, 'HELP').kind).toBe('REJECTED');
+      expect(attempt('outsider', CITY, 'pick-up-nastya')).toMatchObject({
+        code: 'NOT_A_PARTICIPANT',
+      });
+      expect(attempt(holder, CITY, 'take-only-nastya').kind).toBe('REJECTED');
+      expect(attempt(holder, village, 'pick-up-nastya')).toMatchObject({ code: 'WRONG_PLACE' });
+      expect(attempt(holder, village, 'deliver-luka')).toMatchObject({ code: 'MISSING_EVIDENCE' });
+      advance(holder, CITY, 'pick-up-nastya');
+      expect(ordinaryCustodyTravelLoads(state, holder).map((load) => load.travelMode)).toEqual([
+        'STRETCHER',
+        'STRETCHER',
+      ]);
+      advance(holder, village, 'deliver-nastya');
+      expect(attempt(other, CITY, 'take-only-nastya').kind).toBe('REJECTED');
+      advance(holder, village, 'deliver-luka');
+      expect(state.custody).toEqual([]);
+      expect(state.outcome).toMatchObject({ companyId: holder, payoutPolicy: 'NO_PAYOUT' });
+      expect(state.facts.map((fact) => fact.slotId)).not.toContain(
+        'stretcher-pelageya-debt-recorded',
+      );
+      expect(attempt(holder, village, 'deliver-luka').kind).toBe('REJECTED');
+    },
+  );
+
+  it('still pays the returning helper who left before taking custody', () => {
+    const { state: found, village, attempt } = sharedRescue();
+    const left = prepared(attempt(found, 'helper', CITY, 'WITHDRAW')).next;
+    const back = prepared(attempt(left, 'helper', village, 'HELP')).next;
+    const carrying = prepared(attempt(back, 'helper', CITY, 'take-only-nastya')).next;
+    expect(attempt(carrying, 'owner', CITY, 'carry-both').kind).toBe('REJECTED');
+    expect(prepared(attempt(carrying, 'helper', village, 'deliver-only-nastya')).payout).toEqual({
+      companyId: 'helper',
+      rewardQ: '90000000',
+    });
+  });
+
+  it.each([true, false])(
+    'releases both carriers in old split saves, Luka first: %s',
+    (lukaFirst) => {
+      const { rescue, village, state: found, attempt: run } = sharedRescue();
+      let state = found;
+      const attempt = (companyId: string, place: ContractPlace, action: string) =>
+        run(state, companyId, place, action);
+      const child = prepared(attempt('helper', CITY, 'take-only-nastya')).next;
+      const luka = prepared(attempt('owner', CITY, 'carry-both')).next;
+      // Reconstruct the two successful pickups previously allowed on the same road.
+      state = readOrdinaryContractState(rescue, {
+        ...luka,
+        revision: '6',
+        custody: [...luka.custody, ...child.custody],
+        facts: [
+          ...luka.facts,
+          ...child.facts
+            .slice(state.facts.length)
+            .map((f) => ({ ...f, sourceEventId: 'legacy-5' })),
+        ],
+      });
+      const returnLuka = () => {
+        const outcome = state.outcome;
+        expect(attempt('owner', CITY, 'deliver-luka')).toMatchObject({ code: 'WRONG_PLACE' });
+        expect(attempt('helper', village, 'deliver-luka').kind).toBe('REJECTED');
+        const result = prepared(attempt('owner', village, 'deliver-luka'));
+        expect(result.payout).toBeNull();
+        state = readOrdinaryContractState(rescue, result.next);
+        expect(state.outcome).toEqual(outcome);
+        expect(attempt('owner', village, 'deliver-luka').kind).toBe('REJECTED');
+      };
+      if (lukaFirst) returnLuka();
+      const paid = prepared(attempt('helper', village, 'deliver-only-nastya'));
+      expect(paid.payout).toEqual({ companyId: 'helper', rewardQ: '90000000' });
+      state = readOrdinaryContractState(rescue, paid.next);
+      if (!lukaFirst) returnLuka();
+      expect(state.custody).toEqual([]);
+      expect(
+        state.facts.filter((f) => f.slotId === 'stretcher-pelageya-debt-recorded'),
+      ).toHaveLength(1);
+      expect(attempt('helper', CITY, 'inspect-return-road').kind).toBe('REJECTED');
+    },
+  );
+
   it('keeps all company custody available to food accounting, including guests without a travel mode', () => {
     const state = {
       ...ordinaryContractGenesis(profile),
@@ -697,6 +830,33 @@ describe('ordinary contract transitions', () => {
     expect(ordinaryCustodyTravelLoads(state, 'road-company')).toEqual([
       { personId: 'person.sidor', travelMode: 'ON_FOOT' },
     ]);
+    const withdrawn = prepared(
+      prepareOrdinaryContractCommand(
+        roadside,
+        state,
+        { type: 'WITHDRAW' },
+        {
+          companyId: 'road-company',
+          standingAt: null,
+          terrainPosition: position,
+          atTick: '13',
+          expectedRevision: state.revision,
+          sourceEventId: 'withdraw-sidor',
+          gates,
+        },
+      ),
+    ).next;
+    const resting = take(withdrawn, 'rest-with-sidor', '20', null);
+    expect(actRoadside(resting, 'STEP', 'continue-after-rest', '319', null)).toMatchObject({
+      kind: 'REJECTED',
+      code: 'CONDITION_NOT_MET',
+    });
+    const rested = take(resting, 'continue-after-rest', '320', null);
+    expect(actRoadside(rested, 'STEP', 'arrive-on-foot', '320', issuer)).toMatchObject({
+      kind: 'PREPARED',
+      payout: null,
+      next: { custody: [], outcome: { payoutPolicy: 'NO_PAYOUT' } },
+    });
     expect(actRoadside(state, 'STEP', 'fetch-stretcher', '13', issuer)).toMatchObject({
       kind: 'REJECTED',
       code: 'NOT_AVAILABLE',

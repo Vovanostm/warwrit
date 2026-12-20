@@ -1470,21 +1470,52 @@ export function companyHoldsSlot(
   return state.facts.some((fact) => fact.companyId === companyId && fact.slotId === slotId);
 }
 
-function isWithdrawnCustodyDelivery(
+// Before the single-carrier check, two companies could choose opposite branches.
+// The child’s carrier settles the contract. Luka’s carrier still owes a physical return.
+function separateLukaReturn(
+  state: OrdinaryContractState,
+  companyId: string,
+  step: OrdinaryStepDefinition,
+) {
+  return (
+    step.stepId === 'deliver-luka' &&
+    state.instanceId === 'ci.m1.stretcher-and-sword.01' &&
+    state.custody.some(
+      (entry) => entry.personId === 'person.luka.01' && entry.companyId === companyId,
+    ) &&
+    companyHoldsSlot(state, companyId, 'stretcher-luka-carried') &&
+    state.facts.some(
+      (fact) => fact.slotId === 'stretcher-child-only' && fact.companyId !== companyId,
+    )
+  );
+}
+
+function isWithdrawnRescueStep(
   state: OrdinaryContractState,
   companyId: string,
   step: OrdinaryStepDefinition,
 ): boolean {
-  const personId = step.needsCustodyOf;
-  return (
-    personId !== undefined &&
-    step.action === 'DELIVER' &&
-    step.completes === true &&
-    state.acceptedTerms !== null &&
-    state.lastWithdrawal !== null &&
-    (state.ownerCompanyId === null || state.lastWithdrawal.companyId === companyId) &&
-    state.custody.some((entry) => entry.personId === personId && entry.companyId === companyId)
-  );
+  if (
+    state.ownerCompanyId === companyId ||
+    state.helperCompanyId === companyId ||
+    state.acceptedTerms?.template !== 'RESCUE' ||
+    state.lastWithdrawal?.companyId !== companyId ||
+    !state.custody.some((entry) => entry.companyId === companyId)
+  )
+    return false;
+  if (step.action === 'DELIVER')
+    return state.custody.some(
+      (entry) => entry.companyId === companyId && entry.personId === step.needsCustodyOf,
+    );
+  // Required intermediate steps retain their original location, evidence and time gates.
+  if (state.instanceId === 'ci.m1.stretcher-and-sword.01')
+    return (
+      step.stepId === 'pick-up-nastya' &&
+      state.custody.some(
+        (entry) => entry.companyId === companyId && entry.personId === 'person.luka.01',
+      )
+    );
+  return state.instanceId === 'ci.m1.man-by-road.01' && step.action === 'REST';
 }
 
 /** Copied, company-scoped burdens that the continuous movement adapter retains in route plans. */
@@ -1518,14 +1549,21 @@ export function ordinaryStepBlocker(
     state.outcome?.kind === 'EXPIRED' &&
     step.returnsCargoAfterWithdrawal === true &&
     state.ownerCompanyId === companyId;
-  const withdrawnCustodyDelivery = isWithdrawnCustodyDelivery(state, companyId, step);
+  const withdrawnRescueStep = isWithdrawnRescueStep(state, companyId, step);
   if (
     companyId !== state.ownerCompanyId &&
     companyId !== state.helperCompanyId &&
     !step.returnsCargoAfterWithdrawal &&
-    !withdrawnCustodyDelivery
+    !withdrawnRescueStep
   )
     return 'NOT_A_PARTICIPANT';
+  if (separateLukaReturn(state, companyId, step))
+    return samePlace(context.standingAt, step.place) ? null : 'WRONG_PLACE';
+  if (
+    step.stepId === 'inspect-return-road' &&
+    state.facts.some((fact) => fact.slotId === 'stretcher-luka-carried')
+  )
+    return 'NOT_AVAILABLE';
   if (
     state.outcome !== null &&
     !expiredReturn &&
@@ -1539,6 +1577,9 @@ export function ordinaryStepBlocker(
     state.custody.some((entry) => entry.personId === step.takesCustodyOf)
   )
     return 'ALREADY_DONE';
+  // One company must finish the whole rescue, even between the two handovers.
+  if (step.takesCustodyOf && state.custody.some((entry) => entry.companyId !== companyId))
+    return 'NOT_AVAILABLE';
   if (
     step.takesCargoId !== undefined &&
     state.cargoCustody.some((entry) => entry.cargoId === step.takesCargoId)
@@ -1668,6 +1709,7 @@ export function prepareOrdinaryContractCommand(
           state.custody.length === 0
         : state.ownerCompanyId !== null &&
           state.helperCompanyId === null &&
+          !state.custody.some((entry) => entry.companyId === context.companyId) &&
           state.ownerCompanyId !== context.companyId &&
           (state.acceptedTerms?.allowHelper ?? profile.allowHelper ?? true);
     if (!open) return { kind: 'REJECTED', code: 'NOT_AVAILABLE' };
@@ -1695,7 +1737,7 @@ export function prepareOrdinaryContractCommand(
     (entry) => entry.stepId === command.stepId,
   );
   if (!step) return { kind: 'REJECTED', code: 'NOT_AVAILABLE' };
-  const withdrawnCustodyDelivery = isWithdrawnCustodyDelivery(state, context.companyId, step);
+  const withdrawnRescueStep = isWithdrawnRescueStep(state, context.companyId, step);
   const expired = contractDeadlinePassed(state, context.atTick);
   if (expired && !step.returnsCargoAfterWithdrawal)
     return { kind: 'REJECTED', code: 'NOT_AVAILABLE' };
@@ -1727,6 +1769,19 @@ export function prepareOrdinaryContractCommand(
             },
           ],
     );
+  if (separateLukaReturn(state, context.companyId, step))
+    return {
+      kind: 'PREPARED',
+      payout: null,
+      next: freeze({
+        ...state,
+        revision,
+        custody,
+        facts: [...state.facts, fact('stretcher-luka-delivered')],
+        acceptedTerms:
+          state.ownerCompanyId === null && custody.length === 0 ? null : state.acceptedTerms,
+      }),
+    };
   const cargoCustody = state.cargoCustody
     .filter((entry) => entry.cargoId !== step.deliversCargoId)
     .concat(
@@ -1760,7 +1815,7 @@ export function prepareOrdinaryContractCommand(
       step.completes &&
       state.outcome === null &&
       step.payoutPolicy !== 'NO_PAYOUT' &&
-      !withdrawnCustodyDelivery
+      !withdrawnRescueStep
         ? { companyId: context.companyId, rewardQ: state.acceptedTerms?.rewardQ ?? profile.rewardQ }
         : null,
     next: freeze({
@@ -1769,6 +1824,7 @@ export function prepareOrdinaryContractCommand(
       facts: [
         ...state.facts,
         ...step.produces
+          .filter((slotId) => !withdrawnRescueStep || slotId !== 'stretcher-pelageya-debt-recorded')
           .filter((slotId) => !companyHoldsSlot(state, context.companyId, slotId))
           .map(fact),
       ],
@@ -1788,13 +1844,13 @@ export function prepareOrdinaryContractCommand(
               companyId: context.companyId,
               sourceEventId: context.sourceEventId,
               atTick: context.atTick,
-              ...(withdrawnCustodyDelivery || step.payoutPolicy === 'NO_PAYOUT'
+              ...(withdrawnRescueStep || step.payoutPolicy === 'NO_PAYOUT'
                 ? { payoutPolicy: 'NO_PAYOUT' as const }
                 : {}),
             }
         : state.outcome,
       acceptedTerms:
-        step.completes && withdrawnCustodyDelivery && state.ownerCompanyId === null
+        step.completes && withdrawnRescueStep && state.ownerCompanyId === null
           ? null
           : state.acceptedTerms,
     }),

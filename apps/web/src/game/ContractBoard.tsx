@@ -116,9 +116,8 @@ export function ContractBoard(
       ? contracts.filter(
           (contract) =>
             contract.yourRole !== 'NONE' ||
-            (contract.state !== 'COMPLETED' &&
-              (contract.yourCargo.length > 0 ||
-                (props.companyRunEnded && contract.yourCustody.length > 0))) ||
+            contract.yourCustody.length > 0 ||
+            (contract.state !== 'COMPLETED' && contract.yourCargo.length > 0) ||
             (!props.companyRunEnded &&
               contract.state !== 'COMPLETED' &&
               contract.issuerLocation.siteId === props.siteId),
@@ -232,7 +231,8 @@ export function ContractConversation(props: ConversationProps) {
     contract.state !== 'COMPLETED' &&
     contract.yourCargo.length > 0 &&
     (contract.state === 'EXPIRED' || contract.yourRole === 'NONE');
-  if (!archived && contract.yourRole === 'NONE' && !atIssuer && !returning) {
+  const unpaidReturn = contract.yourRole === 'NONE' && contract.yourCustody.length > 0;
+  if (!archived && contract.yourRole === 'NONE' && !atIssuer && !returning && !unpaidReturn) {
     return (
       <ContractLead
         instanceId={contract.instanceId}
@@ -263,6 +263,8 @@ export function ContractConversation(props: ConversationProps) {
   const emptyWatch = contract.instanceId === 'ci.m1.empty-watch-record.01';
   const foulWell = contract.instanceId === 'ci.m1.foul-well.01';
   const blueKerchief = contract.instanceId === 'ci.m1.stretcher-and-sword.01';
+  const foundTravellers =
+    blueKerchief && contract.steps.some((step) => step.stepId === 'search-road' && step.doneByYou);
   const courierContract = contract.steps.some((step) => step.stepId === 'collect-parcel');
   const hasLead = (step: OrdinaryContractDto['steps'][number]) =>
     step.blocker === null || step.blocker === 'WRONG_PLACE';
@@ -272,6 +274,12 @@ export function ContractConversation(props: ConversationProps) {
     (contract.yourCargo.length > 0 ||
       contract.state === 'COMPLETED' ||
       contract.state === 'EXPIRED');
+  const hideOffer =
+    archived ||
+    returning ||
+    searchOver ||
+    unpaidReturn ||
+    (blueKerchief && contract.state === 'COMPLETED' && !foundTravellers);
   const flourChoice =
     sack &&
     contract.state === 'ACTIVE' &&
@@ -295,6 +303,14 @@ export function ContractConversation(props: ConversationProps) {
       if (step.stepId === 'inspect-yard-at-night' && (released || release?.blocker === null))
         return false;
     }
+    if (unpaidReturn)
+      return hasLead(step) || (step.action === 'REST' && step.blocker === 'CONDITION_NOT_MET');
+    if (
+      blueKerchief &&
+      step.stepId === 'inspect-luka-at-camp' &&
+      step.blocker === 'CONDITION_NOT_MET'
+    )
+      return true;
     return !isChoice(step) && (!hideFutureSteps || hasLead(step));
   });
   const choices =
@@ -310,7 +326,11 @@ export function ContractConversation(props: ConversationProps) {
     >
       <header>
         <h4>{title ?? contract.instanceId}</h4>
-        <span className="contract-reward">{returning ? 'Без оплаты' : price}</span>
+        <span className="contract-reward">
+          {returning || unpaidReturn || contract.terminalPayout === 'NO_PAYOUT'
+            ? 'Без оплаты'
+            : price}
+        </span>
       </header>
       <p className="contract-issuer">
         {issuer}, {siteName(contract.issuerLocation.siteId)}
@@ -331,6 +351,7 @@ export function ContractConversation(props: ConversationProps) {
           <p className="state-note">Срок — один день кампании с момента принятия поручения.</p>
         )}
       {!archived &&
+        !blueKerchief &&
         contract.yourRole === 'NONE' &&
         contract.template === 'RESCUE' &&
         contract.steps.some(
@@ -340,12 +361,21 @@ export function ContractConversation(props: ConversationProps) {
             Верните человека заказчику; за этот возврат платить не будут.
           </p>
         )}
+      {foundTravellers && contract.terminalPayout === 'NO_PAYOUT' && (
+        <p className="contract-result">Настя дома. Кондрат ничего не заплатил.</p>
+      )}
       {contract.terminalFindingTextKey && (
         <p className="contract-result">{lookup(contract.terminalFindingTextKey)}</p>
       )}
-      {archived || returning || searchOver ? null : courierContract &&
-        atIssuer &&
-        contract.canAccept ? (
+      {!archived && unpaidReturn && blueKerchief && (
+        <p className="state-note">Вы отказались от поручения. Теперь за спасение не заплатят.</p>
+      )}
+      {hideOffer ? null : foundTravellers ? (
+        <details className="contract-conversation">
+          <summary>Разговор с Пелагеей и Кондратом</summary>
+          <p className="contract-brief">{brief}</p>
+        </details>
+      ) : courierContract && atIssuer && contract.canAccept ? (
         <>
           <p className="contract-brief">{brief}</p>
           <p>{terms}</p>
@@ -415,6 +445,7 @@ export function ContractConversation(props: ConversationProps) {
       {atIssuer &&
         contract.yourRole === 'NONE' &&
         contract.state === 'ACTIVE' &&
+        !unpaidReturn &&
         !contract.canAccept && <p className="state-note">{lookup('journey.offer.taken')}</p>}
       {atIssuer && (contract.canAccept || contract.canHelp) && (
         <button
@@ -445,11 +476,7 @@ export function ContractConversation(props: ConversationProps) {
                 <p>Если поделитесь, в амбаре недосчитаются двух шапок муки.</p>
               ) : blueKerchief ? (
                 <>
-                  <p>
-                    С носилками дорога займёт больше времени. На Настю и Луку уйдёт два рациона за
-                    день пути. С одной Настей можно идти обычным шагом и тратить на неё один рацион
-                    в день. Раненый Лука тогда останется у брода.
-                  </p>
+                  <p>За возвращение Насти Кондрат даст {price} и запишет их Пелагее в долг.</p>
                   {props.rations !== undefined && <p>В обозе {formatRations(props.rations)}.</p>}
                 </>
               ) : foulWell ? (
@@ -491,6 +518,9 @@ export function ContractConversation(props: ConversationProps) {
         >
           {lookup('journey.offer.withdraw')}
         </button>
+      )}
+      {!archived && contract.canWithdraw && contract.yourCustody.length > 0 && (
+        <p className="contract-custody">После отказа придётся довести спасённых без оплаты.</p>
       )}
       {contract.canReturnCargo && atIssuer && (
         <button
@@ -623,8 +653,14 @@ function ContractStep(
         {finding && <span className="contract-finding">{finding}</span>}
       </li>
     );
-  if (contract.state !== 'ACTIVE' && !(contract.state === 'COMPLETED' && step.blocker === null))
-    return <li>{heading}</li>;
+  if (contract.state === 'COMPLETED' && step.blocker === 'CONDITION_NOT_MET')
+    return <li>{conditionText(contract.instanceId, step.stepId) ?? heading}</li>;
+  const followUp =
+    contract.state === 'COMPLETED' &&
+    (step.blocker === null ||
+      (step.blocker === 'WRONG_PLACE' &&
+        (step.stepId === 'inspect-return-road' || step.stepId === 'deliver-luka')));
+  if (contract.state !== 'ACTIVE' && !followUp) return <li>{heading}</li>;
   const { visit } = props;
   const { objectiveTravel } = props;
   const askForDirections =
@@ -695,12 +731,14 @@ function ContractStep(
       contract.yourRole === 'NONE' &&
       contract.template === 'RESCUE' &&
       step.action === 'DELIVER';
-    const action = unpaidRescue
-      ? 'Отвести человека заказчику без выплаты'
-      : (authoredAction ??
-        (step.completes && !alternativeEnding && venue !== 'OUTDOORS'
-          ? 'Передать результат заказчику'
-          : (label ?? 'Продолжить')));
+    const choiceCost = lookup(`contract.${contract.instanceId}.cost.${step.stepId}`);
+    const action =
+      unpaidRescue && contract.instanceId !== 'ci.m1.stretcher-and-sword.01'
+        ? 'Отвести человека заказчику без выплаты'
+        : (authoredAction ??
+          (step.completes && !alternativeEnding && venue !== 'OUTDOORS'
+            ? 'Передать результат заказчику'
+            : (label ?? 'Продолжить')));
     return (
       <li>
         {action !== label && heading}
@@ -712,6 +750,7 @@ function ContractStep(
         >
           {action}
         </button>
+        {choiceCost && <span className="contract-choice-cost">{choiceCost}</span>}
       </li>
     );
   }
