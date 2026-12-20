@@ -189,7 +189,7 @@ it('preserves the optional movement attack affordability flag and rejects malfor
   );
 });
 
-it('validates optional ordinary attack follow-up data while retaining older grants', () => {
+it('validates optional action costs and retains older grants', () => {
   const move = {
     to: { q: 1, r: 0 },
     path: [{ q: 1, r: 0 }],
@@ -222,15 +222,22 @@ it('validates optional ordinary attack follow-up data while retaining older gran
       moves: [{ ...move, attackAffordableAfter: false }],
     }),
   ).toBe(true);
+  expect(
+    isEncounterTacticalPreviewDto({
+      ...grant,
+      defendCost: { actionPointCost: 2, staminaCost: 12 },
+    }),
+  ).toBe(true);
 
-  for (const ordinaryAttackCost of [
-    { actionPointCost: -1, staminaCost: 18 },
-    { actionPointCost: 1.5, staminaCost: 18 },
-    { actionPointCost: 3, staminaCost: Number.MAX_SAFE_INTEGER + 1 },
-    { actionPointCost: 3, staminaCost: 18, extra: true },
-    { actionPointCost: 3 },
-  ])
-    expect(isEncounterTacticalPreviewDto({ ...grant, ordinaryAttackCost })).toBe(false);
+  for (const key of ['ordinaryAttackCost', 'defendCost'] as const)
+    for (const invalid of [
+      { actionPointCost: -1, staminaCost: 18 },
+      { actionPointCost: 1.5, staminaCost: 18 },
+      { actionPointCost: 3, staminaCost: Number.MAX_SAFE_INTEGER + 1 },
+      { actionPointCost: 3, staminaCost: 18, extra: true },
+      { actionPointCost: 3 },
+    ])
+      expect(isEncounterTacticalPreviewDto({ ...grant, [key]: invalid })).toBe(false);
 
   for (const [attackAffordableAfter, attackTargetIdsAfter] of [
     [false, ['wolf-1']],

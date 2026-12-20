@@ -13,6 +13,7 @@ const harness = vi.hoisted(() => ({
   observers: [] as Array<Record<string, (...args: never[]) => void>>,
   selectHex: undefined as ((hex: { q: number; r: number }) => void) | undefined,
   selectUnit: undefined as ((unitId: string) => void) | undefined,
+  approachHex: undefined as { q: number; r: number } | undefined,
   stop: vi.fn(),
 }));
 
@@ -36,6 +37,7 @@ vi.mock('../combat-lab/BattleView.js', () => ({
     onContinue,
     onSelectUnit,
     onSelectHex,
+    approachHex,
   }: {
     children?: ReactNode;
     statusNotice?: ReactNode;
@@ -44,9 +46,11 @@ vi.mock('../combat-lab/BattleView.js', () => ({
     onContinue?: () => void;
     onSelectHex?: (hex: { q: number; r: number }) => void;
     onSelectUnit?: (unitId: string) => void;
+    approachHex?: { q: number; r: number };
   }) => {
     harness.selectUnit = onSelectUnit;
     harness.selectHex = onSelectHex;
+    harness.approachHex = approachHex;
     return (
       <>
         {children}
@@ -154,6 +158,7 @@ describe('EncounterPanel command recovery', () => {
     harness.observers.length = 0;
     harness.selectUnit = undefined;
     harness.selectHex = undefined;
+    harness.approachHex = undefined;
     harness.stop.mockClear();
     vi.unstubAllGlobals();
     vi.useRealTimers();
@@ -661,6 +666,123 @@ describe('EncounterPanel command recovery', () => {
       { ...grant, tactical: { ...tactical, activationId } },
     );
     expect(button('Атаковать').disabled).toBe(true);
+  });
+
+  it('offers the current quoted approach for the inspected enemy and waits for an explicit move', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    const sender = vi.fn(async (command: EncounterCommandDto) => response(command));
+    const approach = { q: -2, r: -1 };
+    const tactical = {
+      activationId: 'activation-a',
+      actorId: 'fighter-a',
+      actionPoints: 4,
+      stamina: 80,
+      moves: [
+        {
+          to: approach,
+          path: [approach],
+          actionPointCost: 1,
+          staminaCost: 4,
+          fireDamage: 0,
+          reactionCount: 1,
+          attackAffordableAfter: true,
+          attackTargetIdsAfter: ['enemy-a'],
+        },
+      ],
+      attacks: [],
+    };
+    const approachProjection: EncounterPublicProjectionDto = {
+      ...projectionWithTarget,
+      units: [
+        { ...projectionWithTarget.units[0]!, q: -1, r: -2 },
+        { ...projectionWithTarget.units[1]!, q: 0, r: -1 },
+      ],
+    };
+
+    await connectCurrentPanel(sender, approachProjection, { ...grant, tactical });
+    act(() => harness.selectUnit?.('enemy-a'));
+    expect(harness.approachHex).toEqual(approach);
+    expect(sender).not.toHaveBeenCalled();
+
+    act(() => harness.selectUnit?.('missing-enemy'));
+    expect(harness.approachHex).toBeUndefined();
+    act(() => harness.selectUnit?.('enemy-a'));
+    expect(harness.approachHex).toEqual(approach);
+
+    const observer = harness.observers.at(-1)!;
+    await act(async () => observer['onStatus']!('reconnecting' as never));
+    expect(harness.approachHex).toBeUndefined();
+
+    const currentProjection = { ...approachProjection, revision: approachProjection.revision + 1 };
+    await connectCurrentPanel(sender, currentProjection, { ...grant, tactical });
+    act(() => harness.selectUnit?.('enemy-a'));
+    expect(harness.approachHex).toBeUndefined();
+
+    const currentGrant = { ...grant, revision: currentProjection.revision };
+    await connectCurrentPanel(sender, currentProjection, {
+      ...currentGrant,
+      tactical: {
+        ...tactical,
+        attacks: [
+          {
+            targetId: 'enemy-a',
+            hitChance: 60,
+            actionPointCost: 3,
+            staminaCost: 12,
+            damage: {
+              health: { minimum: 2, maximum: 3 },
+              armor: { minimum: 2, maximum: 3 },
+            },
+          },
+        ],
+      },
+    });
+    act(() => harness.selectUnit?.('enemy-a'));
+    expect(harness.approachHex).toBeUndefined();
+
+    await connectCurrentPanel(sender, currentProjection, {
+      ...currentGrant,
+      controllableUnitIds: [],
+      tactical,
+    });
+    act(() => harness.selectUnit?.('enemy-a'));
+    expect(harness.approachHex).toBeUndefined();
+
+    for (const intent of ['move', 'attack'] as const) {
+      await connectCurrentPanel(sender, currentProjection, {
+        ...currentGrant,
+        actorActions: {
+          actorId: tactical.actorId,
+          activationId: tactical.activationId,
+          permittedIntents: [intent],
+        },
+        tactical,
+      });
+      expect(harness.approachHex).toBeUndefined();
+    }
+
+    await connectCurrentPanel(sender, currentProjection, { ...currentGrant, tactical });
+    act(() => harness.selectUnit?.('enemy-a'));
+    expect(harness.approachHex).toEqual(approach);
+
+    await act(async () => harness.selectHex?.(harness.approachHex!));
+    expect(harness.approachHex).toBeUndefined();
+    expect(sender).not.toHaveBeenCalled();
+    await act(async () =>
+      container!.querySelector<HTMLButtonElement>('button[aria-label="Переместиться"]')!.click(),
+    );
+    expect(sender).toHaveBeenCalledTimes(1);
+    expect(sender.mock.calls[0]?.[0]).toMatchObject({
+      expectedRevision: currentProjection.revision,
+      actorId: 'fighter-a',
+      intent: { type: 'move', to: approach },
+    });
   });
 
   it('previews a reachable retreat cell before either explicit battle order', async () => {

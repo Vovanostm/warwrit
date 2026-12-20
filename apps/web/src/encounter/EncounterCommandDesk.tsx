@@ -33,6 +33,7 @@ export function EncounterCommandDesk({
   destinationLabel,
   destination,
   attackCost,
+  defendCost,
   moveCost,
   moveAllowed,
   attackAllowed,
@@ -56,6 +57,7 @@ export function EncounterCommandDesk({
   readonly destinationLabel: string;
   readonly destination: Readonly<{ q: number; r: number }> | null;
   readonly attackCost?: Cost;
+  readonly defendCost?: Cost;
   readonly moveCost?: Cost;
   readonly moveAllowed: boolean;
   readonly attackAllowed: boolean;
@@ -88,6 +90,13 @@ export function EncounterCommandDesk({
     'retarget-threat': false,
     'execute-threat': false,
   };
+  const costs: Record<PrimaryIntentType, Cost | undefined> = {
+    attack: attackCost,
+    move: moveCost,
+    defend: defendCost,
+    wait: undefined,
+    retreat: undefined,
+  };
   const panicOrder = [];
   if (!retreatAllowed && fleeAllowed)
     panicOrder.push('«Бежать» — попытаться уйти к выходу. Враги могут ударить вслед.');
@@ -104,13 +113,7 @@ export function EncounterCommandDesk({
               action={action}
               suggested={action.intent === suggestedIntent}
               reason={commandReason(busy, allowed[action.intent])}
-              cost={
-                action.intent === 'attack'
-                  ? attackCost
-                  : action.intent === 'move'
-                    ? moveCost
-                    : undefined
-              }
+              cost={costs[action.intent]}
               targetId={targetId}
               targetLabel={targetLabel}
               destination={destination}
@@ -263,20 +266,24 @@ function PrimaryCommand({
   const { label, icon, intent } = action;
   const command = reason ? null : primaryCommandPayload(intent, targetId, destination);
   const enabled = command !== null;
+  const explainDefense = intent === 'defend' && cost !== undefined;
   return (
     <div className="battle-command battle-control-slot">
       <button
         className="battle-control battle-control--icon"
         type="button"
         aria-label={label}
+        aria-describedby={explainDefense ? 'defend-tooltip' : undefined}
         data-suggested={(suggested && enabled) || undefined}
         aria-disabled={!enabled}
         onClick={() => {
           if (command !== null) onAct(command);
         }}
         title={
-          reason ||
-          (intent === 'move' ? destinationLabel : intent === 'attack' ? targetLabel : label)
+          explainDefense
+            ? undefined
+            : reason ||
+              (intent === 'move' ? destinationLabel : intent === 'attack' ? targetLabel : label)
         }
         disabled={!enabled}
       >
@@ -284,6 +291,13 @@ function PrimaryCommand({
       </button>
       <span className="battle-command-label">{intent === 'move' ? destinationLabel : label}</span>
       {cost && <BattleCost cost={cost} />}
+      {explainDefense && (
+        <span className="battle-command-tooltip" role="tooltip" id="defend-tooltip">
+          <strong>Защищаться</strong>
+          <span>Боец завершит ход. До своего следующего хода он получит меньше урона.</span>
+          {reason && <small>{reason}</small>}
+        </span>
+      )}
       {reason && <small className="battle-command-reason">{reason}</small>}
     </div>
   );

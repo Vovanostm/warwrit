@@ -19,7 +19,7 @@ import { toEncounterBattlePresentation } from './encounter/battle-presentation.j
 import { EncounterCommandDesk, primaryCommands } from './encounter/EncounterCommandDesk.js';
 import { EncounterLiveLane } from './encounter/EncounterLiveLane.js';
 import { FirstOrderGuide, useFirstOrderGuide } from './encounter/FirstOrderGuide.js';
-import { inspectEncounterUnit } from './encounter/selection.js';
+import { attackApproach, inspectEncounterUnit } from './encounter/selection.js';
 import { encounterUnitLabel } from './encounter/unit-label.js';
 import { LeadershipChoice } from './encounter/LeadershipChoice.js';
 import {
@@ -359,6 +359,17 @@ export function EncounterPanel(props: {
   };
   const retreatHexes = tactical?.retreatHexes ?? [];
   const canMove = conditionAllows('move');
+  const approachHex =
+    canIssue &&
+    canMove &&
+    conditionAllows('attack') &&
+    actorUnit &&
+    !actorUnit.panicking &&
+    tactical &&
+    inspectedEnemy &&
+    !attackPreview
+      ? attackApproach(tactical.moves, inspectedEnemy.id, actorUnit.health)
+      : undefined;
   const available = {
     attack:
       Boolean(selectedTarget) && (!tactical || Boolean(attackPreview)) && conditionAllows('attack'),
@@ -483,6 +494,7 @@ export function EncounterPanel(props: {
                   : selectedUnitId
               }
               selectedHex={inspectedHex}
+              approachHex={approachHex}
               busy={scopedState?.commandPending === true}
               onSelectUnit={(unitId) => {
                 if (guideStep !== undefined && unitId === actorUnitId) firstOrderGuide.actorFound();
@@ -562,6 +574,7 @@ export function EncounterPanel(props: {
                         : 'Выберите клетку'
                   }
                   {...(attackCost ? { attackCost } : {})}
+                  {...(presentation.defendCost && { defendCost: presentation.defendCost })}
                   {...(movePreview ? { moveCost: movePreview } : {})}
                   attackAllowed={available.attack}
                   moveAllowed={available.move}

@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a
+  [route preview for screened enemies](docs/work-packages/M1-CAMPAIGN-BATTLE.md#find-a-line-around-the-fence)
+  and private defense price readers to web and protocol. Focused
+  tests, types, lint and four mounted Chrome sizes passed. The server
+  still sends the earlier fields at this step.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Matched
   [overview markers to movement forecasts](docs/work-packages/M1-CAMPAIGN-BATTLE.md#which-wolf-is-it)
   in the web battle HUD and guide so similar opponents are identifiable.

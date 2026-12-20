@@ -1,5 +1,33 @@
 import { expect, it } from 'vitest';
-import { inspectEncounterUnit } from './selection.js';
+import { attackApproach, inspectEncounterUnit } from './selection.js';
+
+it('compares approaches to one enemy without changing the order of the private quotes', () => {
+  const step = {
+    to: { q: -2, r: -1 },
+    path: [{ q: -2, r: -1 }],
+    actionPointCost: 1,
+    staminaCost: 4,
+    reactionCount: 1,
+    fireDamage: 0,
+    attackAffordableAfter: true,
+    attackTargetIdsAfter: ['wolf'],
+  };
+  const alternate = { ...step, to: { q: -1, r: 0 } };
+  for (const other of [
+    { ...alternate, attackTargetIdsAfter: ['different'] },
+    { ...alternate, attackAffordableAfter: false },
+    { ...alternate, reactionCount: 0, fireDamage: 8 },
+    { ...alternate, reactionCount: 2 },
+    { ...alternate, fireDamage: 1 },
+    { ...alternate, actionPointCost: 2 },
+    { ...alternate, staminaCost: 5 },
+  ]) {
+    expect(attackApproach(Object.freeze([other, step]), 'wolf', 8)).toEqual(step.to);
+  }
+  expect(attackApproach([step, alternate], 'wolf', 8)).toEqual(step.to);
+  expect(attackApproach([step, alternate], 'missing', 8)).toBeUndefined();
+  expect(attackApproach([{ ...step, fireDamage: 8 }], 'wolf', 8)).toBeUndefined();
+});
 
 it('pins an inspected enemy without changing the authorized actor selection', () => {
   expect(inspectEncounterUnit('enemy', 'company-unit')).toEqual({

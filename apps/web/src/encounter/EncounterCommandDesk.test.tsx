@@ -19,11 +19,12 @@ const base = {
   onAct: () => {},
 };
 
-it('renders shared icon commands with only server-provided attack and movement costs', () => {
+it('renders shared icon commands with only server-provided prices', () => {
   const html = renderToStaticMarkup(
     <EncounterCommandDesk
       {...base}
       attackCost={{ actionPointCost: 2, staminaCost: 3 }}
+      defendCost={{ actionPointCost: 2, staminaCost: 8 }}
       moveCost={{ actionPointCost: 1, staminaCost: 2 }}
     />,
   );
@@ -36,7 +37,21 @@ it('renders shared icon commands with only server-provided attack and movement c
   expect(html).toContain('role="group" aria-label="Дополнительные приказы"');
   expect(html).toContain('aria-label="2 ОД · 3 силы"');
   expect(html).toContain('aria-label="1 ОД · 2 силы"');
+  expect(html).toContain('aria-label="2 ОД · 8 сил"');
+  expect(html).toContain('Боец завершит ход.');
   expect(html).not.toContain('aria-label="Бежать"');
+});
+
+it('keeps the defense price visible without granting the order', () => {
+  const html = renderToStaticMarkup(
+    <EncounterCommandDesk
+      {...base}
+      defendAllowed={false}
+      defendCost={{ actionPointCost: 3, staminaCost: 9 }}
+    />,
+  );
+  expect(html).toMatch(/aria-label="Защищаться"[^>]* disabled=""/);
+  expect(html).toContain('aria-label="3 ОД · 9 сил"');
 });
 
 it('shows legacy commands without inventing attack or movement prices', () => {

@@ -291,6 +291,7 @@ it('keeps post-move reach private to the current actor and resolves only active 
   const tactical = {
     ...base.tactical!,
     ordinaryAttackCost: { actionPointCost: 3, staminaCost: 14 },
+    defendCost: { actionPointCost: 2, staminaCost: 8 },
     moves: [
       {
         ...base.tactical!.moves[0]!,
@@ -302,6 +303,7 @@ it('keeps post-move reach private to the current actor and resolves only active 
   const control = { ...base, tactical };
   const view = toEncounterBattlePresentation(projection, control, label);
   expect(view.ordinaryAttackCost).toEqual(tactical.ordinaryAttackCost);
+  expect(view.defendCost).toEqual(tactical.defendCost);
   expect(view.movementPreview?.[0]?.attackTargetIdsAfter).toEqual(['world.wolf.leader.01']);
   for (const invalid of [
     { ...control, revision: projection.revision - 1 },
@@ -311,6 +313,7 @@ it('keeps post-move reach private to the current actor and resolves only active 
   ]) {
     const hidden = toEncounterBattlePresentation(projection, invalid, label);
     expect(hidden.ordinaryAttackCost).toBeUndefined();
+    expect(hidden.defendCost).toBeUndefined();
     expect(hidden.movementPreview).toBeUndefined();
   }
 });

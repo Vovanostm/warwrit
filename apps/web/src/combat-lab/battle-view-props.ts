@@ -7,6 +7,7 @@ export interface BattleViewProps {
   readonly view: BattlePresentationView | CombatLabView;
   readonly selectedUnitId: string | null;
   readonly selectedHex: CombatLabHex | null;
+  readonly approachHex?: CombatLabHex | undefined;
   readonly onSelectUnit: (id: string) => void;
   readonly onSelectHex: (hex: CombatLabHex) => void;
   readonly children?: ReactNode;

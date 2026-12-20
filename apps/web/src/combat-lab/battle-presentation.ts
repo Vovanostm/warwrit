@@ -87,6 +87,7 @@ export type BattlePresentationView = Omit<
   readonly events?: CombatLabView['events'];
   readonly omittedEventPrefix?: number;
   readonly ordinaryAttackCost?: EncounterTacticalPreviewDto['ordinaryAttackCost'];
+  readonly defendCost?: EncounterTacticalPreviewDto['defendCost'];
   readonly movementPreview?: readonly (Omit<MovementPreview, 'reactions'> & {
     readonly attackTargetIdsAfter?: readonly string[];
     readonly reactionCount?: number;

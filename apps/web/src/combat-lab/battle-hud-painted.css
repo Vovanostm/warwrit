@@ -772,6 +772,18 @@
 .battle-view .battle-position-hint p {
   margin: 0 0 0.35em;
 }
+.battle-view .battle-position-hint .battle-control {
+  pointer-events: auto;
+  min-height: 28px;
+  padding: 3px 8px;
+}
+@media (max-height: 520px) {
+  .battle-view .battle-position-hint p {
+    font:
+      11px/1.15 Arial,
+      sans-serif;
+  }
+}
 .battle-view .battle-information-surface .battle-card-header {
   position: static;
   display: flex;

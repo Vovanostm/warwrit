@@ -103,15 +103,18 @@ export type EncounterCommandDto = EncounterCommandBase &
       }
   );
 
+export interface EncounterActionCostDto {
+  readonly actionPointCost: number;
+  readonly staminaCost: number;
+}
+
 export interface EncounterTacticalPreviewDto {
   readonly activationId: string;
   readonly actorId: string;
   readonly actionPoints: number;
   readonly stamina: number;
-  readonly ordinaryAttackCost?: Readonly<{
-    readonly actionPointCost: number;
-    readonly staminaCost: number;
-  }>;
+  readonly ordinaryAttackCost?: EncounterActionCostDto;
+  readonly defendCost?: EncounterActionCostDto;
   readonly technique?: {
     readonly skillId: EncounterSkillId;
     readonly actionPointCost: number;
@@ -404,7 +407,7 @@ export function isEncounterTacticalPreviewDto(
     item.length === count &&
     item.every(reaction) &&
     new Set(item.map((entry) => entry['attackerId'])).size === item.length;
-  const ordinaryAttackCost = (item: unknown): boolean =>
+  const cost = (item: unknown): boolean =>
     exact(item, ['actionPointCost', 'staminaCost']) &&
     natural(item['actionPointCost']) &&
     natural(item['staminaCost']);
@@ -438,12 +441,13 @@ export function isEncounterTacticalPreviewDto(
       ...(isRecord(value) && Object.hasOwn(value, 'ordinaryAttackCost')
         ? ['ordinaryAttackCost']
         : []),
+      ...(isRecord(value) && Object.hasOwn(value, 'defendCost') ? ['defendCost'] : []),
       ...(isRecord(value) && Object.hasOwn(value, 'technique') ? ['technique'] : []),
       ...(isRecord(value) && Object.hasOwn(value, 'retreatHexes') ? ['retreatHexes'] : []),
     ]) &&
     (!Object.hasOwn(value, 'technique') || technique(value['technique'])) &&
-    (!Object.hasOwn(value, 'ordinaryAttackCost') ||
-      ordinaryAttackCost(value['ordinaryAttackCost'])) &&
+    (!Object.hasOwn(value, 'ordinaryAttackCost') || cost(value['ordinaryAttackCost'])) &&
+    (!Object.hasOwn(value, 'defendCost') || cost(value['defendCost'])) &&
     (!Object.hasOwn(value, 'retreatHexes') ||
       (Array.isArray(value['retreatHexes']) && value['retreatHexes'].every(hex))) &&
     isId(value['activationId']) &&

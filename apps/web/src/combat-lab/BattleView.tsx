@@ -23,6 +23,7 @@ export function BattleView(props: BattleViewProps) {
   const {
     selectedUnitId,
     selectedHex,
+    approachHex,
     onSelectUnit,
     onSelectHex,
     onAct,
@@ -233,6 +234,11 @@ export function BattleView(props: BattleViewProps) {
             {statusNotice}
             <BattleForecast
               view={view}
+              onPreviewApproach={
+                approachHex && !busy && target?.id === selectedUnitId
+                  ? () => onSelectHex(approachHex)
+                  : undefined
+              }
               blockedCell={blockedCell}
               selectedSkillId={selectedSkillId}
               forecastSkill={forecastSkill}

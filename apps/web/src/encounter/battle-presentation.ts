@@ -135,6 +135,7 @@ export function toEncounterBattlePresentation(
     ...(tactical
       ? {
           ...(tactical.ordinaryAttackCost && { ordinaryAttackCost: tactical.ordinaryAttackCost }),
+          ...(tactical.defendCost && { defendCost: tactical.defendCost }),
           attackPreview: tactical.attacks.map((attack) => ({
             targetId: attack.targetId,
             hitChance: attack.hitChance,

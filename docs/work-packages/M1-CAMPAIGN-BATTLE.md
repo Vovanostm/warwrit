@@ -1216,6 +1216,76 @@ roster and do not guarantee a persistent letter if the roster order
 changes. Live sign-in and native touch with this last change NOT_RUN.
 Next compare holding a lane with stepping around cover in campaign 3B.
 
+### Find a line around the fence
+
+20 December · campaign 3B over `bb23c1e3`. In the saved sheepfold
+at revision 8, Mora at (−1, −2) cannot thrust at Волк 2 on (0, −1).
+The fence at (0, −2) screens the wolf. The existing message says to
+change position. Finding the one affordable approach during a 30-second
+turn requires checking the cells individually.
+
+- Inspect an enemy outside ordinary reach or behind cover. After the
+  player selects it, offer «Показать путь» only when a current private
+  move names this specific enemy among affordable ordinary attacks.
+  A hover by itself, a target already in reach, a selected skill, panic,
+  skipped turns, missing control, a pending command and old or disconnected
+  grants must not expose the shortcut.
+- The campaign panel uses only published moves and both permissions.
+  Show one example path. Prefer fewer free strikes, then lower fire damage,
+  then lower AP and stamina cost, then the original order. This heuristic
+  cannot promise safety. Skip certainly lethal fire. No client ray casting.
+- The forecast button uses the same hex selection as a field click.
+  Replace target inspection with the quoted path, risks and next targets.
+  Spend nothing until «Переместиться». The player can choose another
+  target, cell or order. After movement, read the new grant before any
+  attack. No automatic attack, command change, storage or rule change.
+  Reconnect and activation changes use existing selection and grant checks.
+- Test the panel, mounted button and compact layout. Check that changing
+  target or losing permission removes the shortcut and preview emits no
+  command. Compare with a real campaign step and a separate spear order
+  against the screened wolf after repositioning.
+
+### What can I still do after moving?
+
+Campaign 3B · over `bb23c1e3`. The [longer route](../engineering/evidence/sheepfold-20261220/risk-far.jpg)
+leaves 2 AP. It rules out a spear attack, but ordinary defense is
+still affordable. The shield button gives no price, and «Без удара»
+can look like a lost turn. Help a fighter plan where to stop and hold.
+
+- Add optional `defendCost` to the acting owner's private tactical
+  quote, with the same exact AP and stamina shape as the ordinary
+  attack price. Read the stored ruleset. Omit for panic or missing
+  capability. Show the cost even if a resource is short. The existing
+  allowed intents remain the sole authority for the button.
+- Project the cost through matching private views only. On the shield
+  command show the quote and explain that ordinary defense protects
+  this fighter and ends the turn. Distinguish the learned shield brace.
+  When a selected route leaves no ordinary attack, show whether the
+  remaining AP and stamina cover defense. Never advise it after certain
+  death. Injuries or panic can still prevent an order on arrival.
+- Keep old grants valid without inventing costs. Ship protocol and web
+  readers before enabling server output. Use the existing activation,
+  invalidation and selection rules. No command, storage, replay, balance
+  or price changes. Test partial, invalid, stale and foreign quotes, both
+  resource boundaries, compact screens and a real hold after a move.
+
+**Reader checks for both choices.** The protocol build and 18 tests
+passed. The web run passed 145 tests, type checking and scoped lint.
+The recovery test originally expected revision 4 after the refreshed
+grant at 5. Corrected the expected revision and verified the explicit
+move used 5. Neither target inspection nor route selection sent an order.
+
+Mounted the actual campaign panel in Chrome 159 with the saved private
+quote plus a 2 AP, 8 stamina defense price. Replaced only the connection.
+At 1440 × 900, 844 × 390, 740 × 360 and 667 × 375, hovering over Волк 2
+gave no path button. Selecting it exposed the obstruction and button.
+The button selected the one-step path to both wolves without moving.
+Selecting the exit instead showed the shortfall for attacking and enough
+for defense. The shield tooltip fit each viewport. Selecting Волк 1
+restored direct attack. Reconnecting removed the path button. No
+commands emitted. See `output/vitals/v7-line2.log`. Server emission
+and the live comparison follow separately.
+
 ## Can I still strike after a step?
 
 On the approach to the sheepfold gate a shield bearer needs to choose

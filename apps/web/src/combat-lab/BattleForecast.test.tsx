@@ -81,6 +81,7 @@ it('explains a missed thrust before and after the step and names reachable targe
       status: 'active',
       activation: { actorId: actor.id, id: 'turn', actionPoints: { current: ap } },
       ordinaryAttackCost: { actionPointCost: 3, staminaCost: 14 },
+      defendCost: { actionPointCost: 2, staminaCost: 8 },
       controlledUnitIds: [actor.id],
       units: [active, enemy, second],
       attackPreview: [],
@@ -118,7 +119,13 @@ it('explains a missed thrust before and after the step and names reachable targe
   expect(render(3, 18, true)).toContain('Для удара нужно 3 ОД. Останется 2 ОД.');
   expect(render(3, 17, true)).toContain('Для удара нужно 3 ОД и 14 сил.');
   expect(render(4, 18, true, [])).toContain('С этой клетки врага не достать.');
+  expect(render(4, 18, true, [])).toContain('На защиту хватит.');
+  expect(render(3, 12, true)).toContain('На защиту хватит.');
+  expect(render(3, 11, true)).toContain('На защиту не хватит сил.');
+  expect(render(2, 12, true)).toContain('На защиту не хватит ОД.');
+  expect(render(2, 11, true)).toContain('На защиту не хватит ОД и сил.');
   const forecast = render(4, 18, true, [enemy.id, second.id]);
+  expect(forecast).not.toContain('На защиту');
   expect(forecast).toContain('В пределах удара —');
   expect(forecast).toContain('aria-label="Метка B">B</span>Волк 1');
   expect(forecast).toContain('aria-label="Метка C">C</span>Волк 2');

@@ -42,6 +42,7 @@ function attackHint(view: BattlePresentationView, actor: Unit, target: Unit) {
 
 interface Props {
   view: BattlePresentationView;
+  onPreviewApproach?: (() => void) | undefined;
   blockedCell: CombatLabHex | undefined;
   selectedSkillId: CombatLabSkillId | null;
   forecastSkill: NonNullable<BattlePresentationView['skillPreview']>[number] | undefined;
@@ -54,6 +55,7 @@ interface Props {
 }
 export function BattleForecast({
   view,
+  onPreviewApproach,
   blockedCell,
   selectedSkillId,
   forecastSkill,
@@ -85,6 +87,11 @@ export function BattleForecast({
         >
           <p className="battle-forecast-heading">Обычная атака · {target.name ?? attackId}</p>
           <p>{positionHint}</p>
+          {onPreviewApproach && (
+            <button type="button" className="battle-control" onClick={onPreviewApproach}>
+              Показать путь
+            </button>
+          )}
         </aside>
       )}
       {view.status === 'active' && blockedCell && !selectedSkillId && (
@@ -209,6 +216,21 @@ function followUpHint(
   );
 }
 
+function defenseBudgetHint(
+  cost: BattlePresentationView['defendCost'],
+  move: NonNullable<Props['forecastMove']>,
+  remainingAP: number | undefined,
+  stamina: number | undefined,
+) {
+  if (!cost || remainingAP === undefined || stamina === undefined) return null;
+  if (move.attackAffordableAfter && move.attackTargetIdsAfter?.length !== 0) return null;
+  const shortAP = remainingAP < cost.actionPointCost;
+  const tired = stamina - move.staminaCost < cost.staminaCost;
+  if (!shortAP && !tired) return ' На защиту хватит.';
+  if (shortAP && tired) return ' На защиту не хватит ОД и сил.';
+  return shortAP ? ' На защиту не хватит ОД.' : ' На защиту не хватит сил.';
+}
+
 type Reaction = NonNullable<NonNullable<Props['forecastMove']>['reactions']>[number];
 
 function ReactionDamage({ damage }: Pick<Reaction, 'damage'>) {
@@ -278,7 +300,15 @@ function MoveDetails({
             </div>
           ) : null}
           {!lethalFire && forecastMove.attackAffordableAfter !== undefined && (
-            <p className="battle-follow-up">{followUpHint(view, activeActor, forecastMove)}</p>
+            <p className="battle-follow-up">
+              {followUpHint(view, activeActor, forecastMove)}
+              {defenseBudgetHint(
+                view.defendCost,
+                forecastMove,
+                remainingAP,
+                activeActor?.pools.stamina?.current,
+              )}
+            </p>
           )}
           {strikes && strikes.length > 1 && (
             <>
