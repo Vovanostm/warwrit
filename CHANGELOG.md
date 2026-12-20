@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Tightened web FirstHunt
+  spacing so the [sheepfold offer](docs/work-packages/M1-CAMPAIGN-BATTLE.md#night-and-recovery)
+  shows both actions at 1280 × 720. Chrome keyboard and reload, 79 tests,
+  lint, formatting and build passed. No unaided pilot. Bundle warning remains.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Broke eight
   [battle dependency cycles](docs/work-packages/BETA-READINESS.md#battle-and-save-compatibility)
   in protocol and web. Moved cross-package checks to root and testkit.

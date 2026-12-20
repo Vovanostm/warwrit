@@ -547,7 +547,7 @@ export function FirstHunt(
     <section
       id={contract ? contractCardId(contract.instanceId) : undefined}
       tabIndex={-1}
-      className={accepted || canHelp || afterVictory ? 'first-hunt hunt-orders' : 'first-hunt'}
+      className="first-hunt"
       aria-label={`Контракт: ${huntText.title}`}
     >
       <p className="eyebrow">{nightHunt(huntId) ? 'Ночная охота' : 'Боевой заказ'}</p>

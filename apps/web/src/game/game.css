@@ -963,43 +963,47 @@
   white-space: normal;
 }
 
+.game-side .first-hunt {
+  padding-block: 0.75rem;
+}
+
 .game-side .first-hunt h2 {
-  margin: 0.2rem 0 0.6rem;
+  margin: 0.2rem 0 0.4rem;
   font-family: Georgia, 'Times New Roman', serif;
   font-weight: 400;
   font-size: 1.3rem;
 }
 
 .game-side .first-hunt p {
-  line-height: 1.45;
+  margin: 0.35rem 0;
+  line-height: 1.4;
   font-size: 0.92rem;
 }
 
-.game-side .hunt-orders p,
-.game-side .hunt-orders .contract-conversation {
-  margin: 0.45rem 0;
-}
-
-.game-side .hunt-orders .eyebrow {
+.game-side .first-hunt .eyebrow {
   margin-top: 0;
   font-size: 0.72rem;
 }
 
-.hunt-orders .first-hunt-issuer,
-.hunt-orders .hunt-party {
+.first-hunt .first-hunt-issuer,
+.first-hunt .hunt-party {
   color: #bfb4a3;
 }
 
-.hunt-orders .first-hunt-issuer p {
-  margin-top: 0;
+.first-hunt .first-hunt-issuer p {
+  margin: 0;
 }
 
-.game-side .hunt-orders .contract-conversation {
-  padding-bottom: 0.25rem;
+.game-side .first-hunt .contract-conversation {
+  margin: 0.35rem 0;
   border-top: 1px solid var(--line);
 }
 
-.game-side .hunt-orders .state-note {
+.game-side .first-hunt .contract-conversation summary {
+  padding-block: 0.35rem;
+}
+
+.game-side .first-hunt .state-note {
   color: var(--ink);
   margin-bottom: 0.8rem;
 }

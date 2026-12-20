@@ -400,6 +400,30 @@ simultaneous live JOIN on that wording was NOT_RUN.
 
 #### Night and recovery
 
+**Before signing · 20 December, over `74ec067f`.** At 1280 × 720,
+«Путь» → «Поручения и услуги» → «Волки у овчарни» → «Поговорить»
+focused Ерёма's story at the top of the panel. The first button started
+at y=681 with two pixels left in the panel. A captain could read the
+price and miss the way to accept.
+
+Use the existing compact spacing for hunt orders throughout FirstHunt.
+Keep the story, number of wolves, time restriction, ground, trophy, price,
+payment rule and complete primary action together on this desktop view.
+Keep details expanded on direct entry. Preserve reading order, visible
+keyboard focus, scroll access on short displays and all server gates.
+Verify both wolf offers in the same house, one acceptance and reload
+by day. No change to knowledge, orders, timing, eligibility or money.
+
+Chrome on an ordinary local company showed [both actions](../engineering/evidence/sheepfold-20261220/terms-final.jpg)
+at y=573–670 inside the 683 px lower edge. «Чьи волки» kept its own
+80-crown terms. At 844 × 390 focusing the action scrolled it into view.
+One delayed Enter did not accept the order. Reopening the offer and
+using Tab twice and Enter on the identified sheepfold action succeeded.
+[Reload in daylight](../engineering/evidence/sheepfold-20261220/terms-return.jpg)
+kept the 65-crown order and disabled battle until sunset. No clock
+advance. 79 hunt and board tests, lint, formatting and web build passed.
+Unaided discovery remains NOT_MEASURED.
+
 On `602e0b88`, Чёрные дрозды accepted the sheepfold hunt by day and
 returned to the square. At 1280 × 720 the first screen ended halfway
 through the role table. The night restriction and battle control were
