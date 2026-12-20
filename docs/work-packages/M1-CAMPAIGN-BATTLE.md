@@ -1087,6 +1087,57 @@ Prettier flags only the existing trace table at the start of
 `CAMPAIGN-DEPTH.md`. Its spacing is outside this change.
 Next compare a spear flank and withdrawal around cover in campaign 3B.
 
+### Who can hit me if I leave?
+
+20 December 2026 · [Campaign depth 3B](CAMPAIGN-DEPTH.md#3-tactical-roles-and-terrain)
+over `c23ba2e9`. In the sheepfold the owner saw a count on both routes.
+It did not identify which wolf could strike before the step. The core
+already [quotes departure attacks](../wiki/mechanics/zone-of-control.md).
+Compare who threatens a withdrawal, what a shield changes and whether
+to hold position. A preview never sends an order or consumes a reaction.
+
+1. Core must bound the possible health and armor loss on hit, including
+   an earlier miss that leaves armor intact. Compare against execution
+   and preserve the original state, RNG, replay and order of reactions.
+   The displayed chance is for the current condition of the mover.
+   An earlier wound or morale loss may change a later chance.
+2. Extend each private tactical move with optional `reactions` in core
+   order. Each contains only `attackerId`, `hitChance`, and `damage` with
+   health and armor ranges. The length matches `reactionCount`. Validate
+   exact fields, unique IDs, percentages and ordered ranges. Ship strict
+   protocol and web readers before server emission. Preserve count-only
+   grants and the public board. No new command, stored field or migration.
+3. Use only a matching owner grant and visible active enemies. Show
+   the count, first attacker and risk before the follow-up. Let the player
+   inspect all attackers in order and see conditional loss ranges. Never
+   promise survival. Fall back to the count for unknown identities.
+   Refresh on a new turn or reconnect. Hide private advice while skipping.
+4. Check a safe step, single and multiple attackers, fire, stale and
+   foreign readings, malformed ranges and a mixed hit/miss. Inspect the
+   route and retreat controls in Chrome on desktop and short screens.
+   Compare the recorded sheepfold move to its logged outcome. Separate
+   fixture, recorded and live evidence.
+
+**Reader and simulation checks.** A V7 departure against two enemies
+exposed a low armor ceiling. The first attacker missed (98 against 5%).
+The second hit (18 against 95%) and broke all 20 armor. The old estimate
+assumed damage from the first blow. The player forecast now also bounds
+the second hit against intact armor. Tactical AI still reads the original
+movement values, preserving its decisions. The focused run passed 46 core
+checks, including spear lines and AI, 18 protocol checks and 134 web
+checks. Core and protocol builds and core and web type checks passed.
+
+**Mounted view.** Used the saved sheepfold position before command nine
+with the core preview added to the private grant. Added a second attacker
+and fire only as layout fixtures. In the first design the second row
+pushed the next action below the fold. The revised summary shows the
+attackers and chances first, with a separate breakdown for multiple
+hits. At 1440 × 900, 844 × 390, 740 × 360 and 667 × 375, all 12 combinations
+kept the follow-up at least 15 px above the bottom with no horizontal
+overflow. See the [two-attacker fixture](../engineering/evidence/sheepfold-20261220/risk-fixture.jpg)
+and `output/vitals/v7-riskui5.log`. Native touch NOT_RUN.
+Next verify server emission and the live owner's view.
+
 ## Can I still strike after a step?
 
 On the approach to the sheepfold gate a shield bearer needs to choose

@@ -247,3 +247,65 @@ it('validates optional ordinary attack follow-up data while retaining older gran
       }),
     ).toBe(false);
 });
+
+it('validates ordered movement reactions and retains count-only grants', () => {
+  const move = {
+    to: { q: 1, r: 0 },
+    path: [{ q: 1, r: 0 }],
+    actionPointCost: 1,
+    staminaCost: 2,
+    fireDamage: 0,
+    reactionCount: 2,
+  };
+  const grant = {
+    actorId: 'hero',
+    activationId: 'turn',
+    actionPoints: 4,
+    stamina: 50,
+    moves: [move],
+    attacks: [],
+  };
+  const firstReaction = {
+    attackerId: 'wolf-1',
+    hitChance: 45,
+    damage: { health: { minimum: 0, maximum: 8 }, armor: { minimum: 0, maximum: 5 } },
+  };
+  const secondReaction = {
+    attackerId: 'wolf-2',
+    hitChance: 75,
+    damage: { health: { minimum: 3, maximum: 11 }, armor: { minimum: 0, maximum: 4 } },
+  };
+
+  expect(isEncounterTacticalPreviewDto(grant)).toBe(true);
+  expect(
+    isEncounterTacticalPreviewDto({
+      ...grant,
+      moves: [{ ...move, reactions: [firstReaction, secondReaction] }],
+    }),
+  ).toBe(true);
+  expect(
+    isEncounterTacticalPreviewDto({
+      ...grant,
+      moves: [{ ...move, reactionCount: 0, reactions: [] }],
+    }),
+  ).toBe(true);
+
+  for (const reactions of [
+    [firstReaction],
+    [firstReaction, { ...secondReaction, attackerId: firstReaction.attackerId }],
+    [{ ...firstReaction, hitChance: 101 }, secondReaction],
+    [
+      { ...firstReaction, damage: { ...firstReaction.damage, health: { minimum: 9, maximum: 8 } } },
+      secondReaction,
+    ],
+    [
+      { ...firstReaction, damage: { ...firstReaction.damage, armor: { minimum: 0 } } },
+      secondReaction,
+    ],
+    [{ ...firstReaction, hidden: true }, secondReaction],
+    [{ ...firstReaction, attackerId: '' }, secondReaction],
+  ])
+    expect(isEncounterTacticalPreviewDto({ ...grant, moves: [{ ...move, reactions }] })).toBe(
+      false,
+    );
+});

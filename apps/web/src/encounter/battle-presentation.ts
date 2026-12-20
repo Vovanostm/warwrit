@@ -49,6 +49,10 @@ export function toEncounterBattlePresentation(
     ? undefined
     : matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
+  const activeEnemy = (id: string) => {
+    const unit = unitsById.get(id);
+    return unit?.status === 'active' && unit.sideId !== controlledSideId;
+  };
   const unitNames = numberedUnitNames(projection.units, labelForUnit);
   const worldUnits = projection.units.filter(({ id }) => id.startsWith('world.'));
   const fieldLocation = encounterFieldLocation(worldUnits);
@@ -145,14 +149,14 @@ export function toEncounterBattlePresentation(
             staminaCost: move.staminaCost,
             fireDamage: move.fireDamage,
             reactionCount: move.reactionCount,
+            ...(move.reactions?.every(({ attackerId }) => activeEnemy(attackerId)) && {
+              reactions: move.reactions,
+            }),
             ...(move.attackAffordableAfter === undefined
               ? {}
               : { attackAffordableAfter: move.attackAffordableAfter }),
             ...(move.attackTargetIdsAfter && {
-              attackTargetIdsAfter: move.attackTargetIdsAfter.filter((id) => {
-                const target = unitsById.get(id);
-                return target?.status === 'active' && target.sideId !== controlledSideId;
-              }),
+              attackTargetIdsAfter: move.attackTargetIdsAfter.filter(activeEnemy),
             }),
           })),
         }

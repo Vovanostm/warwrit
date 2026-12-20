@@ -552,6 +552,22 @@
 .battle-damage-channels tbody th {
   text-align: left;
 }
+.battle-reaction,
+.battle-reaction-damage {
+  display: flex;
+  align-items: baseline;
+  gap: 0 0.6em;
+  font-variant-numeric: tabular-nums;
+}
+.battle-reaction {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.battle-reaction-damage > span {
+  white-space: nowrap;
+}
+.battle-reaction-damage svg,
 .battle-damage-channels svg {
   width: 1.1em;
   height: 1em;
@@ -691,15 +707,27 @@
 }
 @media (max-height: 520px) {
   .battle-view .battle-information-surface .battle-move-forecast {
-    font-size: 11px;
-    line-height: 1.2;
+    font:
+      11px/1.15 Arial,
+      sans-serif;
     overflow-wrap: anywhere;
   }
   .battle-view .battle-move-ap strong {
     font-size: 12px;
   }
   .battle-view .battle-information-surface .battle-danger-warning {
-    padding: 2px 3px;
+    padding: 1px 2px;
+  }
+  .battle-view .battle-move-forecast p.battle-reaction {
+    margin: 1px 0;
+  }
+  .battle-view .battle-reaction-damage svg {
+    width: 1em;
+    margin-right: 1px;
+  }
+  .battle-view .battle-reaction,
+  .battle-view .battle-reaction-damage {
+    gap: 0 3px;
   }
   .battle-view .battle-move-forecast :is(p, .battle-move-pips) {
     margin: 2px 0;

@@ -315,6 +315,45 @@ it('keeps post-move reach private to the current actor and resolves only active 
   }
 });
 
+it('keeps only complete, current departure forecasts from visible hostile attackers', () => {
+  const base = grant();
+  const { damage, hitChance, targetId } = base.tactical!.attacks[0]!;
+  const forecast = (ids: string[]) => ({
+    ...base,
+    tactical: {
+      ...base.tactical!,
+      moves: [
+        {
+          ...base.tactical!.moves[0]!,
+          reactionCount: ids.length,
+          reactions: ids.map((attackerId) => ({ attackerId, hitChance, damage })),
+        },
+      ],
+    },
+  });
+  const read = (control: EncounterControlGrantDto) =>
+    toEncounterBattlePresentation(projection, control, label).movementPreview?.[0];
+  const control = forecast([targetId]);
+  expect(read(control)?.reactions).toEqual([{ attackerId: targetId, hitChance, damage }]);
+  for (const id of ['unknown', 'company.fists']) {
+    const move = read(forecast([targetId, id]));
+    expect(move?.reactionCount).toBe(2);
+    expect(move?.reactions).toBeUndefined();
+  }
+  const fallen = {
+    ...projection,
+    units: projection.units.map((unit) =>
+      unit.id === targetId ? { ...unit, status: 'dead' as const } : unit,
+    ),
+  };
+  expect(
+    toEncounterBattlePresentation(fallen, control, label).movementPreview?.[0]?.reactions,
+  ).toBeUndefined();
+  expect(read({ ...control, revision: 7 })).toBeUndefined();
+  expect(read({ ...control, selfAfk: true })).toBeUndefined();
+  expect(read({ ...control, controllableUnitIds: [] })).toBeUndefined();
+});
+
 it('preserves movement attack affordability only from the matching control grant', () => {
   const control = grant();
   const move = control.tactical!.moves[0]!;

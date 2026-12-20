@@ -133,6 +133,14 @@ export interface EncounterTacticalPreviewDto {
     readonly reactionCount: number;
     readonly attackAffordableAfter?: boolean;
     readonly attackTargetIdsAfter?: readonly string[];
+    readonly reactions?: readonly {
+      readonly attackerId: string;
+      readonly hitChance: number;
+      readonly damage: {
+        readonly health: { readonly minimum: number; readonly maximum: number };
+        readonly armor: { readonly minimum: number; readonly maximum: number };
+      };
+    }[];
   }[];
   readonly attacks: readonly {
     readonly targetId: string;
@@ -382,6 +390,20 @@ export function isEncounterTacticalPreviewDto(
     natural(item['minimum']) &&
     natural(item['maximum']) &&
     item['minimum'] <= item['maximum'];
+  const damage = (item: unknown): boolean =>
+    exact(item, ['health', 'armor']) && range(item['health']) && range(item['armor']);
+  const reaction = (item: unknown): item is Record<string, unknown> =>
+    exact(item, ['attackerId', 'hitChance', 'damage']) &&
+    isId(item['attackerId']) &&
+    natural(item['hitChance']) &&
+    item['hitChance'] <= 100 &&
+    damage(item['damage']);
+  const reactions = (item: unknown, count: unknown): boolean =>
+    natural(count) &&
+    Array.isArray(item) &&
+    item.length === count &&
+    item.every(reaction) &&
+    new Set(item.map((entry) => entry['attackerId'])).size === item.length;
   const ordinaryAttackCost = (item: unknown): boolean =>
     exact(item, ['actionPointCost', 'staminaCost']) &&
     natural(item['actionPointCost']) &&
@@ -444,12 +466,15 @@ export function isEncounterTacticalPreviewDto(
           ...(isRecord(move) && Object.hasOwn(move, 'attackTargetIdsAfter')
             ? ['attackTargetIdsAfter']
             : []),
+          ...(isRecord(move) && Object.hasOwn(move, 'reactions') ? ['reactions'] : []),
         ]) &&
         (!Object.hasOwn(move, 'attackAffordableAfter') ||
           typeof move['attackAffordableAfter'] === 'boolean') &&
         (!Object.hasOwn(move, 'attackTargetIdsAfter') ||
           (move['attackAffordableAfter'] === true &&
             attackTargetIds(move['attackTargetIdsAfter']))) &&
+        (!Object.hasOwn(move, 'reactions') ||
+          reactions(move['reactions'], move['reactionCount'])) &&
         hex(move['to']) &&
         Array.isArray(move['path']) &&
         move['path'].length > 0 &&
@@ -465,9 +490,7 @@ export function isEncounterTacticalPreviewDto(
         isId(attack['targetId']) &&
         ['hitChance', 'actionPointCost', 'staminaCost'].every((key) => natural(attack[key])) &&
         (attack['hitChance'] as number) <= 100 &&
-        exact(attack['damage'], ['health', 'armor']) &&
-        range(attack['damage']['health']) &&
-        range(attack['damage']['armor']),
+        damage(attack['damage']),
     )
   );
 }

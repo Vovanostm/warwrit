@@ -10,6 +10,7 @@ import {
   createHexagon,
   previewCombatAttacks,
   previewCombatMovement,
+  previewCombatMovementAttackAffordability,
   SPRITE_PROTOTYPE_RULESET_ID,
   SPRITE_PROTOTYPE_V2_RULESET_ID,
   SPRITE_PROTOTYPE_V3_RULESET_ID,
@@ -30,6 +31,7 @@ import {
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   type BattleSetupV3,
 } from './setup-v3.js';
+import { M1_DOMAIN_BRIDGE_V7_RULESET_ID } from './setup-v2.js';
 import { replayCombat } from './replay.js';
 
 function setup(
@@ -520,6 +522,71 @@ describe('sprite S4 public combat transitions', () => {
       (move) => move.to.q === -1 && move.to.r === 0,
     )!.reactions![0]!;
     expect(shield.damage.health.maximum).toBeLessThan(plain.damage.health.maximum);
+  });
+  it('keeps AI reaction bounds intact while display bounds cover a miss before an intact-armor hit', () => {
+    const base = reactionSetup();
+    const mover = {
+      ...base.units[0]!,
+      attributes: { ...base.units[0]!.attributes, armor: 20, defense: 66 },
+    };
+    const first = { ...base.units[1]!, attributes: { ...base.units[1]!.attributes, accuracy: 1 } };
+    const second = {
+      ...first,
+      id: unitId('c'),
+      position: { q: 0, r: 1 },
+      attributes: { ...first.attributes, accuracy: 200 },
+    };
+    const source: BattleSetupV3 = {
+      schemaVersion: COMBAT_V3_SCHEMA_VERSION,
+      battleId: base.battleId,
+      seed: 13,
+      rulesetId: M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+      map: base.map,
+      sides: base.sides,
+      parties: [
+        { id: 'party-a', sideId: mover.sideId, kind: 'player', controllerId: 'captain' },
+        { id: 'party-b', sideId: first.sideId, kind: 'npc' },
+      ],
+      units: [mover, first, second].map((unit) => ({
+        ...unit,
+        partyId: unit.sideId === mover.sideId ? 'party-a' : 'party-b',
+        initialPools: {
+          health: unit.attributes.health,
+          armor: unit.attributes.armor,
+          stamina: unit.attributes.stamina,
+          morale: unit.attributes.morale,
+        },
+        capabilities: { move: true, attack: true, defend: true, retreat: true },
+        skillRanks: {},
+      })),
+    };
+    const state = startBattleV3(source).state;
+    const aiPreview = previewCombatMovement(state).find(
+      (move) => move.to.q === -1 && move.to.r === 0,
+    )!;
+    const displayPreview = previewCombatMovementAttackAffordability(state).find(
+      (move) => move.to.q === -1 && move.to.r === 0,
+    )!;
+
+    expect(aiPreview.reactions).toHaveLength(2);
+    expect(aiPreview.reactions![0]!.hitChance).toBe(5);
+    expect(aiPreview.reactions![1]!.hitChance).toBe(95);
+    expect(aiPreview.reactions![1]!.damage.armor.maximum).toBeLessThan(20);
+    expect(displayPreview.reactions![1]!.damage.armor.maximum).toBe(20);
+    expect(displayPreview.reactions![1]!.damage.health.maximum).toBe(
+      aiPreview.reactions![1]!.damage.health.maximum,
+    );
+
+    const result = applyCombatCommand(state, act(state, { type: 'move', to: { q: -1, r: 0 } }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error.code);
+    const reactions = result.events.filter((event) => event.type === 'attack.resolved');
+    const damage = result.events.find((event) => event.type === 'unit.damaged');
+    expect(reactions.map(({ attackerId, hit, roll }) => ({ attackerId, hit, roll }))).toEqual([
+      { attackerId: unitId('b'), hit: false, roll: 98 },
+      { attackerId: unitId('c'), hit: true, roll: 18 },
+    ]);
+    expect(damage).toMatchObject({ unitId: unitId('a'), armorDamage: 20 });
   });
   it('never permits surrender to only beasts', () => {
     const source = setup({ panic: 'human', blocked: true });

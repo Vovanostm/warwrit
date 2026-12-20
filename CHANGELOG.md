@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Corrected
+  [armor risk on withdrawal](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-can-hit-me-if-i-leave)
+  in game-core player forecasts and added protocol and web readers.
+  Core, protocol and web checks and 12 Chrome layouts passed.
+  Server emission follows separately. Native touch NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated the
   [landscape battle camera and orders](docs/work-packages/M1-CAMPAIGN-BATTLE.md#reading-a-fight-on-a-short-screen)
   under `apps/web/src` to separate crowded fighters and keep exits

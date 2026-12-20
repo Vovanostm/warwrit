@@ -303,6 +303,26 @@ export function previewCombatMovement(state: BattleState): readonly CombatMoveme
   return movementField(state);
 }
 
+/** AI orders depend on the original ranges. A player must also see the risk
+ * when earlier strikes miss and a later hit lands on intact armor. */
+function displayReactions(
+  state: BattleState,
+  mover: CombatUnitState,
+  reactions: readonly CombatReactionPreview[],
+): readonly CombatReactionPreview[] {
+  const rules = combatRules(state.rulesetId);
+  return reactions.map((reaction, index) => {
+    if (index === 0) return reaction;
+    const attacker = state.units.find(({ id }) => id === reaction.attackerId);
+    invariant(attacker !== undefined, 'Reaction requires an attacker');
+    const weapon = weaponProfile(rules, attacker.weaponId);
+    const { maximum } = previewWeaponDamage(mover, weapon, rules).armor;
+    const { damage } = reaction;
+    if (maximum <= damage.armor.maximum) return reaction;
+    return { ...reaction, damage: { ...damage, armor: { ...damage.armor, maximum } } };
+  });
+}
+
 /** Nominal post-path resource quote; survival, reaction RNG and targets are separate. */
 export function previewCombatMovementAttackAffordability(
   state: BattleState,
@@ -314,6 +334,9 @@ export function previewCombatMovementAttackAffordability(
   const actionPoints = state.activation.remainingActionPoints;
   return previewCombatMovement(state).map((movement) => ({
     ...movement,
+    ...(movement.reactions === undefined || movement.reactions.length < 2
+      ? {}
+      : { reactions: displayReactions(state, actor, movement.reactions) }),
     attackAffordableAfter:
       capable &&
       combatAttackResourceFailure(

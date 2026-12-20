@@ -162,7 +162,36 @@ it('shows detailed lab reactions once when available', () => {
     reactions: [{ attackerId: actor.id, hitChance: 64, damage }],
   });
   expect(html.match(/battle-danger-warning/g)).toHaveLength(1);
-  expect(html).toContain('Щитник: 64% · здоровье 2–3 / броня 4');
+  expect(html).toContain('Свободный удар');
+  expect(html).toContain('Щитник · 64%');
+  expect(html).toContain('Здоровье −2–3');
+  expect(html).toContain('Броня −4');
+  expect(html).toContain('Урон указан при попадании');
+  expect(html).not.toContain('≈');
+});
+
+it('marks later chances as estimates and keeps the risk ahead of follow-up advice', () => {
+  const damage = { health: { minimum: 1, maximum: 3 }, armor: { minimum: 0, maximum: 2 } };
+  const html = renderTerrainForecast({
+    ...step,
+    reactionCount: 2,
+    fireDamage: 5,
+    reactions: [
+      { attackerId: actor.id, hitChance: 60, damage },
+      { attackerId: 'unavailable-name', hitChance: 50, damage },
+    ],
+    attackAffordableAfter: true,
+  });
+  expect(html).toContain('Огонь: −5 здоровья.');
+  expect(html).toContain('Удары при отходе · 2');
+  expect(html).toContain('Урон при попадании');
+  expect(html.match(/Здоровье −1–3/g)).toHaveLength(2);
+  expect(html).not.toContain('unavailable-name');
+  expect(html).toContain('Щитник · 60%');
+  expect(html).toContain('Противник · ≈50%');
+  expect(html.indexOf('60%')).toBeLessThan(html.indexOf('≈50%'));
+  expect(html.indexOf('≈50%')).toBeLessThan(html.indexOf('На удар хватит'));
+  expect(html).toContain('может измениться шанс попадания');
 });
 
 it('shows destination height, climbs and mud from the quoted path', () => {

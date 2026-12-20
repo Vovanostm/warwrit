@@ -186,12 +186,29 @@ function followUpHint(
   return `В пределах удара — ${targets.join(', ')}.`;
 }
 
+type Reaction = NonNullable<NonNullable<Props['forecastMove']>['reactions']>[number];
+
+function ReactionDamage({ damage }: Pick<Reaction, 'damage'>) {
+  return (
+    <span className="battle-reaction-damage">
+      {(['health', 'armor'] as const).map((key) => (
+        <span key={key} aria-label={`${poolLabels[key]} −${damageRange(damage[key])}`} role="img">
+          <Icon name={key} />
+          {damageRange(damage[key])}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function MoveDetails({
   forecastMove,
   view,
   remainingAP,
   activeActor,
 }: Pick<Props, 'forecastMove' | 'view' | 'remainingAP' | 'activeActor'>) {
+  const strikes = forecastMove?.reactions;
+  const attacker = (id: string) => view.units.find((unit) => unit.id === id)?.name ?? 'Противник';
   const lethalFire =
     activeActor?.pools.health?.current !== undefined &&
     (forecastMove?.fireDamage ?? 0) >= activeActor.pools.health.current;
@@ -206,28 +223,6 @@ function MoveDetails({
               {forecastMove.actionPointCost} ОД · {formatStamina(forecastMove.staminaCost)}
             </strong>
           </div>
-          {!forecastMove.reactions?.length && (forecastMove.reactionCount ?? 0) > 0 && (
-            <div className="battle-danger-warning">
-              <strong>Свободных ударов при отходе — {forecastMove.reactionCount}</strong>
-            </div>
-          )}
-          {(forecastMove.reactions?.length ?? 0) > 0 && (
-            <div className="battle-danger-warning">
-              <strong>Свободные удары при отходе</strong>
-              {forecastMove.reactions?.map((reaction) => (
-                <p key={reaction.attackerId}>
-                  {view.units.find((unit) => unit.id === reaction.attackerId)?.name ??
-                    reaction.attackerId}
-                  : {reaction.hitChance}% · здоровье {damageRange(reaction.damage.health)} / броня{' '}
-                  {damageRange(reaction.damage.armor)}
-                </p>
-              ))}
-              <small>
-                При попадании; последующие удары могут пробить ослабленную броню. Выживший продолжит
-                путь.
-              </small>
-            </div>
-          )}
           {(forecastMove.fireDamage ?? 0) > 0 && (
             <p className="battle-danger-warning">
               {lethalFire
@@ -235,8 +230,47 @@ function MoveDetails({
                 : `Огонь: −${forecastMove.fireDamage} здоровья.`}
             </p>
           )}
+          {strikes?.length ? (
+            <div className="battle-danger-warning">
+              <strong>
+                {strikes.length === 1 ? 'Свободный удар' : `Удары при отходе · ${strikes.length}`}
+              </strong>
+              {strikes.map(({ attackerId, hitChance, damage }, index) => (
+                <p key={attackerId} className="battle-reaction">
+                  <span>
+                    {attacker(attackerId)} · {index > 0 && '≈'}
+                    {hitChance}%
+                  </span>
+                  {strikes.length === 1 && <ReactionDamage damage={damage} />}
+                </p>
+              ))}
+            </div>
+          ) : forecastMove.reactionCount ? (
+            <div className="battle-danger-warning">
+              <strong>Свободных ударов при отходе — {forecastMove.reactionCount}</strong>
+            </div>
+          ) : null}
           {!lethalFire && forecastMove.attackAffordableAfter !== undefined && (
             <p className="battle-follow-up">{followUpHint(view, activeActor, forecastMove)}</p>
+          )}
+          {strikes && strikes.length > 1 && (
+            <>
+              <strong>Урон при попадании</strong>
+              {strikes.map(({ attackerId, damage }) => (
+                <p key={attackerId} className="battle-reaction">
+                  <span>{attacker(attackerId)}</span>
+                  <ReactionDamage damage={damage} />
+                </p>
+              ))}
+            </>
+          )}
+          {!!strikes?.length && (
+            <small>
+              {strikes.length === 1 && 'Урон указан при попадании. '}
+              Если боец выживет, он продолжит путь.
+              {strikes.length > 1 &&
+                ' После первого удара может измениться шанс попадания. Повреждённая броня защитит хуже.'}
+            </small>
           )}
           {view.activation?.actionPoints?.maximum !== undefined && (
             <div
