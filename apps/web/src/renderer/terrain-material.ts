@@ -1,5 +1,9 @@
-import type { Scene } from '@babylonjs/core';
-import { Color3, RawTexture, ShaderMaterial, Texture, Vector2 } from '@babylonjs/core';
+import type { Scene } from '@babylonjs/core/scene';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector2 } from '@babylonjs/core/Maths/math.vector';
 import type { WorldContinuousMapDto } from '@warwrit/protocol';
 import { MAP_ART } from './art.js';
 

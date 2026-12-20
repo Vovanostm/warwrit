@@ -1,11 +1,9 @@
-import {
-  Color3,
-  MeshBuilder,
-  StandardMaterial,
-  Texture,
-  Vector3,
-  type Scene,
-} from '@babylonjs/core';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import type { Scene } from '@babylonjs/core/scene';
 import type { CombatLabHex } from '@warwrit/protocol';
 import fringeUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/yard-fringe.png';
 import { CAMERA_ELEVATION as DEFAULT_ELEVATION } from '../renderer/three-quarter-camera.js';

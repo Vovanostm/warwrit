@@ -1,4 +1,8 @@
-import { Color3, Mesh, StandardMaterial, VertexData, type Scene } from '@babylonjs/core';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
 
 type BattleFoot = Readonly<{ x: number; y: number; z: number }>;
 

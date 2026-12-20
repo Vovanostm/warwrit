@@ -1,4 +1,8 @@
-import { Color3, Mesh, ShaderMaterial, VertexData, type Scene } from '@babylonjs/core';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
 
 /** Quiet ink-wash contacts on the same terrain triangles; no lights baked into mirrored art. */
 export function createMapShadows(scene: Scene, heightAt: (x: number, z: number) => number) {

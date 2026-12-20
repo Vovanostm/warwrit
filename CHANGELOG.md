@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Reduced [login and map downloads](docs/work-packages/BETA-READINESS.md#first-map-and-rendering-cost--20-december-2026)
+  in the web renderer and combat scenes. Chrome, 373 tests, lint, formatting,
+  architecture and build passed. Timed fight ended in defeat. Final terrain
+  checked separately. Continuous map without WebGL still needs recovery.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Tightened web FirstHunt
   spacing so the [sheepfold offer](docs/work-packages/M1-CAMPAIGN-BATTLE.md#night-and-recovery)
   shows both actions at 1280 × 720. Chrome keyboard and reload, 79 tests,

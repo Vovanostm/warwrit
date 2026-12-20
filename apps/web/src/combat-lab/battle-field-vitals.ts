@@ -1,12 +1,9 @@
-import {
-  Color3,
-  DynamicTexture,
-  MeshBuilder,
-  Matrix,
-  StandardMaterial,
-  Vector3,
-  type Scene,
-} from '@babylonjs/core';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import type { Scene } from '@babylonjs/core/scene';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { CAMERA_ELEVATION as DEFAULT_ELEVATION } from '../renderer/three-quarter-camera.js';
 import { battleSideLabel } from './battle-hud-format.js';

@@ -1,4 +1,7 @@
-import { Mesh, Vector3, VertexData, type Scene } from '@babylonjs/core';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
 import type { WorldContinuousMapDto } from '@warwrit/protocol';
 import { insidePolygon } from './map-geography.js';
 

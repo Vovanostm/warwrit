@@ -1,16 +1,12 @@
-import {
-  Color3,
-  Mesh,
-  MeshBuilder,
-  ShaderMaterial,
-  StandardMaterial,
-  Texture,
-  Vector2,
-  Vector3,
-  Vector4,
-  VertexData,
-  type Scene,
-} from '@babylonjs/core';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import type { Scene } from '@babylonjs/core/scene';
 import type { CombatLabHex, CombatLabTile } from '@warwrit/protocol';
 import bankUrl from '../../../../assets/art/combat/mill-generator/rock-bank.webp';
 import dampGrass from '../../../../assets/art/combat/mill-generator/damp-grass.webp';
@@ -279,7 +275,8 @@ export function mountBattleTerrain(
   }
   const earthTextures = {
     base: dirtTexture,
-    detail: textureFor(cobbleDetail, scene, textures),
+    // Only procedural fields sample paving. Keep the sampler bound on painted fields.
+    detail: composition?.paintedField ? dirtTexture : textureFor(cobbleDetail, scene, textures),
     bank: textureFor(bankUrl, scene, textures),
   };
   const site = composition ?? {
@@ -357,19 +354,23 @@ export function mountBattleTerrain(
   scorchMaterial.disableLighting = true;
   scorchMaterial.diffuseColor = new Color3(0.14, 0.12, 0.11);
   scorchMaterial.specularColor = Color3.Black();
-  const emberMaterials = [fireUrl, fireCrescentUrl, fireStubsUrl].map((url, index) => {
+  const emberUrls = [fireUrl, fireCrescentUrl, fireStubsUrl];
+  const emberMaterials = new Map<number, StandardMaterial>();
+  const emberMaterial = (index: number) => {
+    const existing = emberMaterials.get(index);
+    if (existing) return existing;
     const material = new StandardMaterial(`battle-ground:fire-embers:${index}`, scene);
-    material.diffuseTexture = textureFor(url, scene, textures, true);
+    material.diffuseTexture = textureFor(emberUrls[index]!, scene, textures, true);
     material.useAlphaFromDiffuseTexture = true;
     material.disableLighting = true;
     material.linkEmissiveWithDiffuse = true;
     material.specularColor = Color3.Black();
     material.backFaceCulling = false;
     material.disableDepthWrite = true;
+    emberMaterials.set(index, material);
     return material;
-  });
+  };
   const rubbleMaterial = new StandardMaterial('battle-ground:rubble-ink', scene);
-  rubbleMaterial.diffuseTexture = textureFor(rubbleUrl, scene, textures, true);
   rubbleMaterial.useAlphaFromDiffuseTexture = true;
   rubbleMaterial.disableLighting = true;
   rubbleMaterial.linkEmissiveWithDiffuse = true;
@@ -423,6 +424,8 @@ export function mountBattleTerrain(
         obstacleShadows.push((night) =>
           shadow.update({ x: point.x, y: groundY, z: point.z }, rubbleWidth * 1.12, true, night),
         );
+      } else {
+        material.diffuseTexture = textureFor(rubbleUrl, scene, textures, true);
       }
       rubble.material = material;
       rubble.isPickable = false;
@@ -459,7 +462,7 @@ export function mountBattleTerrain(
         groundY + ((0.36 * emberScale) / 0.86) * Math.cos(CAMERA_ELEVATION),
         point.z + ((-0.42 + 0.36 * Math.sin(CAMERA_ELEVATION)) * emberScale) / 0.86,
       );
-      ember.material = emberMaterials[variant % emberMaterials.length]!;
+      ember.material = emberMaterial(variant % emberUrls.length);
       ember.isPickable = false;
       ember.renderingGroupId = 0;
       ember.metadata = ground.metadata;
@@ -487,7 +490,7 @@ export function mountBattleTerrain(
     const ink = light.rubble.multiply(new Color3(0.84, 0.8, 0.73));
     for (const material of landmarkMaterials.values()) material.emissiveColor = ink;
     for (const updateShadow of obstacleShadows) updateShadow(night);
-    for (const material of emberMaterials) material.emissiveColor = light.embers;
+    for (const material of emberMaterials.values()) material.emissiveColor = light.embers;
   };
   setNight(initialNight);
   return { apron, terrainByHex, setNight };

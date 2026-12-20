@@ -1,4 +1,6 @@
-import { Mesh, VertexData, type Scene } from '@babylonjs/core';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
 
 type InkPatch = { points: readonly (readonly [number, number])[]; color: readonly number[] };
 

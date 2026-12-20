@@ -1,22 +1,16 @@
-import {
-  Color3,
-  Color4,
-  DynamicTexture,
-  HemisphericLight,
-  Mesh,
-  MeshBuilder,
-  Matrix,
-  type PickingInfo,
-  Scene,
-  StandardMaterial,
-  Texture,
-  Vector2,
-  Vector3,
-  Vector4,
-  VertexBuffer,
-  VertexData,
-  type AbstractMesh,
-} from '@babylonjs/core';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import type { PickingInfo } from '@babylonjs/core/Collisions/pickingInfo';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Matrix, Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Scene } from '@babylonjs/core/scene';
 import type {
   CombatLabAction,
   CombatLabHex,

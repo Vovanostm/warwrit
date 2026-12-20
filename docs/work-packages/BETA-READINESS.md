@@ -382,6 +382,83 @@ and populated legacy finance arrays through the public aggregate reader.
 **Definition of done** — No unexplained missing assets, broken saves or lost tool entry points.
 Stop when remaining candidates have consumers or no demonstrated benefit.
 
+### First map and rendering cost · 20 December 2026
+
+At `a167a12f`, the production login entry includes 2,535 Babylon sources
+out of 3,210 in the source map. The painted world uses SVG. Both WebGL
+map alternatives and settlement depth enter through GameShell. The
+encounter panel checks for an active fight on company entry, even on a
+quiet road. Deferring that check risks losing a timed turn.
+
+Web renderer and combat scene owners should import only the Babylon
+modules in use, including runtime registrations for picking and textures.
+Keep synchronous scene ownership, camera, shaders, fallbacks and recovery.
+Keep the existing encounter check. No dependency, protocol, save or asset
+change. Compare the same production preview and Chrome viewport with
+cache disabled. Check signed-out sign-in availability, close the return
+report, select Тихая Гать on the painted map, inspect first settlement
+depth and a playable fight. Check failure without WebGL. Separate transfer
+from build sizes and map selection from first paint. Revert any saving
+that leaves missing visuals, broken input or delayed recovery.
+
+The sheepfold opening also transferred 6,070,877 bytes for three ember
+PNGs with no burning hex. Bind a texture when the first matching tile
+uses it, retaining the coordinate-based variant, reuse and night tint.
+Apply the same rule to generic rubble underneath named obstacles. Check
+empty, repeated and mixed variants in the terrain renderer. Keep all
+originals and the same scene lifetime. The painted shader skips the
+procedural paving branch. Bind the existing dirt texture to its unused
+sampler and retain paving for procedural ground. Check an actual field with and
+without flames separately from campaign balance.
+
+**Local observations.** On Chrome 159 at 1280 × 720, Vite production
+preview, cache disabled, same machine and local server origin. JavaScript
+bytes sum completed script resource transfers. Times are three successful
+cold navigations per route. Login ended at visible «Войти». Company
+entry included closing «Пока вас не было», a visible party and an actual
+click on [Тихая Гать](../engineering/evidence/first-map-20261220/bench-lean-map.jpg)
+with selected state. Two separate routes exclude time typing credentials.
+
+| Observation                                   |              Before |     Modular imports |
+| --------------------------------------------- | ------------------: | ------------------: |
+| Sign-in JS, bytes                             |           1,868,126 |             623,605 |
+| Sign-in, ms                                   |       273, 174, 165 |         116, 70, 81 |
+| Company and map JS, bytes                     |           1,991,107 |             748,025 |
+| Selection, ms                                 | 1,958, 1,210, 1,315 | 1,782, 1,196, 1,113 |
+| Battle click to visible board, ms, one sample |               1,457 |               1,488 |
+
+Discarded a wrong-origin preview (report POST 403) and a run in which
+no report appeared. Company measurements straddle equipping nine items
+and dusk. The second world was copied locally before joining. Treat
+timings as observations only. The sample does not establish a battle
+speedup. Both openings showed four wolves, a 60% [forecast](../engineering/evidence/first-map-20261220/bench-lean-hover.jpg)
+and a right-click attack. The second inspection ran past the deadline,
+then ended in round-six defeat. Leadership GET 404 cleared the choice
+after all three died. No balance conclusion. No automated campaign run.
+
+The modular build transferred 35,369,616 resource bytes during battle
+entry. The baseline browser buffer filled at 250 resources, so its
+corresponding total is NOT_MEASURED. After the additional terrain change,
+an isolated production render of the [quiet field](../engineering/evidence/first-map-20261220/render-quiet.jpg)
+requested none of the three ember PNGs, paving or generic rubble. These
+five requests accounted for 11,491,995 bytes on the earlier field. The
+[fire variant](../engineering/evidence/first-map-20261220/render-fire.jpg)
+loaded and drew all three ember images. Final campaign battle transfer
+NOT_MEASURED. Final main chunk 2,288.63 kB, 623.28 kB gzip, 279 Babylon
+sources. Vite still warns. 373 focused tests, including the camera with
+explicit ground material, lint, formatting, architecture and build passed.
+Repeated the four terrain cases after the paving change.
+
+The server returns observer-specific painted cartography in the painted
+world and a continuous region elsewhere. GameShell keeps V1 parties,
+legacy routes and unfinished route executions on WorldMapCanvas.
+Chrome rendered village depth and the painted campaign. In an isolated
+old road view at 40% progress the party and route remained visible.
+Mouse selection in WebGL and keyboard selection in the SVG fallback
+both chose Березняк. This was a renderer fixture, not a restored save.
+The continuous hill fixture rendered with working destination labels,
+but disabling WebGL left only a reload alert. Keep all three renderers.
+
 ### Source cleanup · 17 December 2026
 
 Start at `5ccdbae3`. Preserve the same player actions, refusal and retry

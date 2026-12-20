@@ -1,14 +1,12 @@
-import {
-  Color3,
-  Mesh,
-  StandardMaterial,
-  ShaderMaterial,
-  Vector3,
-  VertexBuffer,
-  VertexData,
-  type Material,
-  type Scene,
-} from '@babylonjs/core';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import type { Material } from '@babylonjs/core/Materials/material';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
 import type { CombatLabHex } from '@warwrit/protocol';
 import { createBattleSurface, type BattleTerrainCell } from './battle-terrain.js';
 

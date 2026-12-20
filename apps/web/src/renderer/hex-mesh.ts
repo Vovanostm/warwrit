@@ -1,4 +1,6 @@
-import { MeshBuilder, type Mesh, type Scene } from '@babylonjs/core';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import type { Scene } from '@babylonjs/core/scene';
 
 /** The disc starts at 0° in XY; these rotations put pointy-top corners in XZ. */
 export function createHexDisc(name: string, radius: number, scene: Scene): Mesh {

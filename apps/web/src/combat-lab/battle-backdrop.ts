@@ -1,4 +1,7 @@
-import { Color3, ShaderMaterial, type Scene, type Texture } from '@babylonjs/core';
+import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import type { Scene } from '@babylonjs/core/scene';
 
 /** The authored place fades into its ground continuation rather than ending at a rectangle. */
 export function createBattleBackdropMaterial(scene: Scene, texture: Texture) {
