@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Corrected [fighter assets and local launch instructions](docs/work-packages/BETA-READINESS.md#match-the-release-to-its-sources)
+  in the manifest, validator, README, environment example and development guide.
+  Matched 427 packed frames against the build. Content, lint, formatting and
+  script checks passed. No binaries removed. Fresh bootstrap NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Reused [battle drawings](docs/work-packages/BETA-READINESS.md#reuse-the-drawing-under-the-pointer)
   in the web renderer. Fixed [keyboard focus](docs/work-packages/M1-CAMPAIGN-BATTLE.md#keep-keyboard-control-on-the-field)
   and deferred the absence report on rejoin. Updated the guide. Chrome,

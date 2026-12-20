@@ -1,6 +1,6 @@
 # Warwrit closed beta readiness
 
-**2026-12-20 · Local campaign assembled · Stage 4 in progress · Invitations on hold**
+**2026-12-20 · Local campaign assembled · Stage 5 in progress · Invitations on hold**
 
 [Next session handoff](../engineering/NEXT_SESSION_HANDOFF.md) includes the
 implementation prompt, Sol 6.2 assignments and recommended reasoning effort.
@@ -14,7 +14,10 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Finish the asset and launch checks in stage 4.
+**Next deliverable.** Repeat the first hire, missing gear and first order
+on one fresh company, then follow a job from its lead through the journal.
+[Local access recovery](../engineering/ID01-IDENTITY.md) has evidence.
+Provider recovery and the invitation path still require an owner decision.
 [First battle transfers](#reuse-the-drawing-under-the-pointer) now include the campaign.
 The [second departure](../engineering/WLC_08_ACCEPTANCE.md#second-departure-and-care)
 and separate treatment checks are recorded.
@@ -370,12 +373,12 @@ and populated legacy finance arrays through the public aggregate reader.
       load to usable map, transferred bytes and first battle entry. Defer costly
       optional assets only where the trace shows a benefit. Compare the same
       route and device, including first use after deferral.
-- [ ] **4.3 Code and assets.** Investigate findings from `pnpm check:dead-code`. Check dynamic
+- [x] **4.3 Code and assets.** Investigate findings from `pnpm check:dead-code`. Check dynamic
       paths, packers, manifests, editors, licenses, tests, saved versions and
       replay consumers. Delete confirmed orphans in reversible groups. Run
       `pnpm validate:content`, build and open affected scenes. Preserve selected
       art references, migrations, recovery refs, owner saves and evidence.
-- [ ] **4.4 Workflow.** Keep one ordinary launch instruction, protected tool
+- [x] **4.4 Workflow.** Keep one ordinary launch instruction, protected tool
       instructions and one owning page per feature. Replace contradictory active
       directions with links. Leave dated evidence in place. Record what was
       removed, why, and any measured change in shipped size or startup time.
@@ -612,7 +615,50 @@ passed. No new browser journey or startup measurement. Logs are local
 under `output/refactor/`.
 
 The remaining eight cycles and three test imports from that check are
-[resolved locally](#battle-and-save-compatibility). Stage 4 remains open.
+[resolved locally](#battle-and-save-compatibility).
+
+### Match the release to its sources
+
+The build at `6a903dd0` emitted 593 distinct PNG and WebP files.
+The catalogue still labelled six older fighter drawings as current.
+Keep the original files for provenance and authoring. Correct the
+standing drawings under their existing profile IDs, link the actual
+portrait and creature consumers and keep the packed frames under their
+existing sheet and geometry records. Check every packed frame and
+catalogued combat raster against emitted bytes. Keep HUD icons, which
+Vite may inline. No game rules, save IDs or shipped art change.
+
+Point a new developer to one ordinary local launch. Preserve manual
+configuration for existing worktrees and the protected map and combat
+tools. Check the actual launcher, routes, defaults and stop behavior.
+Keep older acceptance records dated.
+
+**Local result · 20 December.** Fallow reported no unresolved findings.
+It still warns about the retained renderer-spike directory and five
+references to the shared clean script. The build contained no identical
+raster pairs. All 427 [packed frames](../../assets/art/combat/fighter-loadouts/README.md)
+match sheet keys, geometry keys and emitted bytes. The 90 combat rasters
+in the corrected [catalogue](../../assets/manifest.json) match emitted
+files too. These sets overlap. W02, W04, W05 and W08 now refer to their
+ink roster drawings, W03 and W06 to the ready poses used on the field
+and in the queue. The original drawings remain with their provenance.
+No binary was removed. The icon URLs remain in CombatIcon.
+
+Checking creature-art.ts first exposed a false positive where the old
+validator treated several lines surrounding a frame template as one
+path. The new check reads single-line quoted paths. A mixed template
+fixture passed, then adding an uncatalogued literal failed as expected.
+Content validation passed with 197 assets and zero content JSON documents.
+This count does not measure story completeness.
+
+The [ordinary launch](../engineering/LOCAL_DEVELOPMENT.md#start-a-fresh-local-game-and-playground)
+is now `pnpm local:play`. Removed contradictory fresh-checkout advice
+and the obsolete preview worktree from active instructions. Kept manual
+setup, the dated playtest and separate protected routes. The launcher
+uses Compose down without deleting volumes. The parsed environment
+template is identical, including the painted world. Checked script syntax,
+route selection, lint, formatting and links. Fresh bootstrap NOT_RUN in
+the configured checkout. No runtime or payload change from this step.
 
 ## 5. Finish content and polish the player journey
 

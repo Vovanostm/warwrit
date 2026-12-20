@@ -62,7 +62,8 @@ Manual development publishes PostgreSQL on `POSTGRES_PORT` (`55432` in `.env.exa
 
 ## Environment contract
 
-Local overrides live in one root `.env` file, normally created from `.env.example`.
+The [local launcher](#start-a-fresh-local-game-and-playground) generates a root
+`.env` from `.env.example`. Existing manual setups keep their own root file.
 
 - the server watch process loads `../../.env` through Node's `--env-file-if-exists` flag;
 - Vite uses the repository root as its `envDir`;
@@ -100,13 +101,8 @@ visit closes on departure or location change. The journal uses place names or
 travel/terrain labels, not raw coordinates. Existing server access checks remain
 unchanged. Related travel contract: [M1 world travel](../work-packages/M1-WORLD-TRAVEL.md).
 
-The painted-atlas preview on5259 is a separate unpublished checkout at
-`/Users/vovanostm/.codex/worktrees/local-painted-login/warwrit`, with its own
-retained local configuration. Its map/combat WIP and private world are outside
-this PR; no painted assets, migration0018 or game rules are delivered here.
-This clean-main slice uses main's existing continuous renderer. Earlier actual
-browser creation/re-entry for all4 and Каменный Брод versus selected Тихая Гать
-are preview evidence; fresh exact-main checks/review/CI are recorded in CURRENT_PLAN.
+For the ordinary painted campaign use the [local launcher](#start-a-fresh-local-game-and-playground).
+Keep earlier continuous-world saves with their original configuration.
 
 For the separate networked painted-atlas laboratory:
 
@@ -233,20 +229,24 @@ accumulated report adds its hit counts again and can overflow downstream readers
 Keep prior reports as historical evidence. This optional diagnostic supplements
 required CI and tests.
 
-One local start for the playable alpha (company, world, contracts, encounters):
+### Start a fresh local game and Playground
+
+From a fresh checkout with the pinned toolchain and Docker Compose running,
+start the ordinary game in the foreground.
 
 ```bash
-cp .env.example .env     # once; loopback-only test values
-pnpm install --frozen-lockfile
-pnpm db:up               # PostgreSQL 17 on 127.0.0.1:55432 and Dex on 127.0.0.1:5556
-pnpm db:migrate:up       # applies every pending ordered migration
-pnpm dev                 # builds shared exports, then server :3000, realtime :3110, web :5173
+pnpm local:play
 ```
 
-Open `http://127.0.0.1:5173` (use `127.0.0.1`, not `localhost`: the session
-cookie and OIDC redirect are bound to that origin) and choose **Войти**. The
-local Dex accepts the fixture accounts below; they are public test values for
-this loopback stack only.
+The launcher installs dependencies, selects five loopback ports in
+57000–61999, creates a checkout-specific Compose project, starts PostgreSQL
+and Dex and applies pending migrations. Keep the generated `.env` and
+`output/local-play/dex.yaml`. The launcher refuses changed configuration
+and occupied ports belonging to other services.
+
+Wait for the API and Vite to start. Open the printed `127.0.0.1` URL and
+choose **Войти**. The browser origin must match the Dex callback. These are
+public fixtures for this loopback stack only.
 
 | Account                   | Password              |
 | ------------------------- | --------------------- |
@@ -255,55 +255,46 @@ this loopback stack only.
 
 Use a second browser profile (or a private window) for the second player.
 
-- web: `http://127.0.0.1:5173` (proxies `/api/*` without the prefix,
-  `/auth/callback` and the `/colyseus` realtime socket);
-- server: `http://127.0.0.1:3000`; liveness `/health/live`, readiness
-  `/health/ready` (503 while PostgreSQL is unavailable).
+Ctrl+C stops the foreground processes. Run `pnpm local:play` again to
+resume. To stop the checkout's containers as well, run `pnpm local:play --stop`.
+Both volumes remain available. Deleting the volumes destroys the local world.
 
-Stop with `Ctrl+C` in the `pnpm dev` terminal and `pnpm db:down`; data stays in
-the Compose volumes, so the next `pnpm db:up` returns the same world. To restart
-only the server (persistence check), stop and rerun `pnpm dev`. `docker compose
-down --volumes` deletes the local world and identities irreversibly.
+#### Protected tools
 
-Compose defaults to the checkout directory name. Checkouts with the same final
-folder name share that default, even when their parent paths differ. For concurrent
-campaign stacks, configure a unique `COMPOSE_PROJECT_NAME` and all ports using the
-isolated recipe below.
-
-### Start a fresh local game and Playground
-
-From a fresh release checkout with the pinned toolchain and local Compose
-running, launch the game in the foreground.
-
-```bash
-pnpm local:play
-```
-
-Wait until Vite shows its local URL and the API logs that it is listening.
-Open the printed loopback URL, choose **Войти**, and use a fixture account
-from the table above. The launcher installs dependencies and creates this
-checkout’s database and Dex callback, then applies the migrations. Stop the
-foreground command with Ctrl+C. Run the same command again to resume the same local world. Stop this
-checkout’s containers with `pnpm local:play --stop`. The database and Dex
-volumes remain available for the next launch.
-
-For the protected generator, sign in normally and open `/api/auth/session`
-on the same origin. Copy the `accountId`, stop the foreground command and
-restart with the explicit account grant. Paste the ID when the shell waits
-for input.
+An ordinary launch leaves Playground disabled. To grant one local account
+access, sign in, open `/api/auth/session` on the same origin and copy
+`accountId`. Stop the foreground processes. Run the first command, paste
+the ID and press Enter. Then run the second command.
 
 ```bash
 read -r account_id
 pnpm local:play --playground-account "$account_id"
 ```
 
-Open the printed `/dev/playground/maps` URL in the same browser session.
-Only that account can use the Playground. An ordinary launch leaves the
-Playground disabled. Existing hand-written `.env` setups keep using the
-manual commands below. The launcher refuses to replace them or reuse
-occupied ports owned by another service. The generated `.env` reserves five
-loopback ports in 57000–61999 and a checkout-specific Compose project. The
-matching Dex configuration is in `output/local-play/dex.yaml`.
+On the same origin use `/dev/playground/maps` for the map editor or
+`/dev/playground/combat` for Combat Lab. Use a disposable development world
+for experiments. See [Playground](#developer-playground-wlc-05) for manual grants.
+
+#### Existing manual configuration
+
+For a hand-written `.env`, keep the original project name, ports, database,
+Dex issuer, callback and browser origin. Run the following in that checkout.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm db:up
+pnpm db:migrate:up
+pnpm dev
+```
+
+Open `PUBLIC_ORIGIN`. The web server proxies `/api/*`, `/auth/callback` and
+`/colyseus`. Check the API at `/health/live` and `/health/ready`. Ctrl+C
+then `pnpm dev` restarts the processes. Use `pnpm db:down` to stop the
+containers while retaining data. For parallel manual setups choose a
+unique Compose project and five free ports. The [dated example](#isolated-ordinary-game-worktree--176)
+shows how the settings fit together.
+
+#### Earlier launcher check
 
 Local browser verification on 2026-11-30 used a separate fresh checkout with
 ports 61775–61779. All 32 migrations applied and the ordinary OIDC login
@@ -318,6 +309,10 @@ and retained both volumes. Node syntax, scoped lint and script formatting
 passed. The full game test suite was NOT_RUN.
 
 ### Isolated ordinary-game worktree — #176
+
+Historical manual example for reproducing the November playtest. For a new
+checkout use [the launcher](#start-a-fresh-local-game-and-playground). Never
+replace an existing configuration with the example below.
 
 Prerequisites are the pinned toolchain above, running Colima/Docker Compose and
 GitHub access. Create a new persistent worktree from current main, or clone the
@@ -617,7 +612,10 @@ Use a disposable development database, apply ordinary migrations, then enable
 `PLAYGROUND=1` and `PLAYGROUND_ACCOUNT_IDS` (comma-separated authenticated account
 IDs from `/auth/session`). Keep `NODE_ENV=development` or `test`, a loopback
 `HOST`, complete OIDC settings and exact `PUBLIC_ORIGIN` matching the browser.
-Sign in normally, then open `/dev/playground` (Combat Lab / Map Editor).
+Sign in normally, then open `/dev/playground/combat` or `/dev/playground/maps`.
+The development alias `/dev/playground` redirects to Combat Lab.
+`pnpm dev:combat` checks the exported grant and database settings before
+starting `pnpm dev`. `pnpm dev:map` starts the web process only.
 The server rejects missing/unauthorized sessions and foreign mutation origins.
 No wildcard developer grant or company/identity mutation endpoint is added.
 
@@ -629,7 +627,7 @@ Clone/reset/delete and exact retry share the shell. TTL is fixed at 24 hours;
 tombstones count toward quotas until cleanup. Apply new migration0022 for isolated
 encounter storage. The server-only scope has no public-schema fallback or campaign
 clock/effects. A lost combat response blocks replacement and survives reload/API
-restart; use the exact-retry button. Download/verify replay pins schema2, bridge-v5,
+restart. Use the exact-retry button. Download/verify replay pins the saved schema and ruleset,
 content revision, seed, accepted commands and final digest. Unknown old content
 remains metadata-only until explicitly reset/reconfigured. `COMBAT_LAB=1` is refused.
 [Foundation](DEVELOPER_PLAYGROUND.md) · [Current lab behavior/checks](COMBAT_LAB_CONSOLIDATION.md).

@@ -215,7 +215,7 @@
       "provenance": "assets/art/m1/battle/unit-wolf.json",
       "generatedAt": "2026-10-02T11:59:04.166Z",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
     },
     {
       "id": "art.m1.places.bereznyak",
@@ -1050,53 +1050,53 @@
     },
     {
       "id": "art.combat.w02.sprite",
-      "path": "assets/art/combat/stage1-2026-10-09/roster/w02/sprite.png",
+      "path": "assets/art/combat/ink-roster-2026-10-27/axe-bald.png",
       "kind": "image",
       "source": "codex-image-generation",
       "license": "original work generated for Warwrit; no third-party art",
-      "provenance": "assets/art/combat/stage1-2026-10-09/roster/w02/provenance.json",
+      "provenance": "assets/art/combat/ink-roster-2026-10-27/axe-bald-prompt.txt",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
     },
     {
       "id": "art.combat.w03.sprite",
-      "path": "assets/art/combat/stage1-2026-10-09/roster/w03/sprite.png",
+      "path": "assets/art/combat/fighter-loadouts/frames/W03-great-weapon-ready.webp",
       "kind": "image",
       "source": "codex-image-generation",
       "license": "original work generated for Warwrit; no third-party art",
-      "provenance": "assets/art/combat/stage1-2026-10-09/roster/w03/provenance.json",
+      "provenance": "assets/art/combat/fighter-loadouts/sheets.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/fighter-loadouts.ts"]
     },
     {
       "id": "art.combat.w04.sprite",
-      "path": "assets/art/combat/stage1-2026-10-09/roster/w04/sprite.png",
+      "path": "assets/art/combat/ink-roster-2026-10-27/spear-veteran.png",
       "kind": "image",
       "source": "codex-image-generation",
       "license": "original work generated for Warwrit; no third-party art",
-      "provenance": "assets/art/combat/stage1-2026-10-09/roster/w04/provenance.json",
+      "provenance": "assets/art/combat/ink-roster-2026-10-27/spear-veteran-prompt.txt",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
     },
     {
       "id": "art.combat.w05.sprite",
-      "path": "assets/art/combat/stage1-2026-10-09/roster/w05/sprite.png",
+      "path": "assets/art/combat/ink-roster-2026-10-27/bow-youth.png",
       "kind": "image",
       "source": "codex-image-generation",
       "license": "original work generated for Warwrit; no third-party art",
-      "provenance": "assets/art/combat/stage1-2026-10-09/roster/w05/provenance.json",
+      "provenance": "assets/art/combat/ink-roster-2026-10-27/bow-youth-prompt.txt",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
     },
     {
       "id": "art.combat.w06.sprite",
-      "path": "assets/art/combat/stage1-2026-10-09/roster/w06/sprite.png",
+      "path": "assets/art/combat/fighter-loadouts/frames/W06-raider-ready.webp",
       "kind": "image",
       "source": "codex-image-generation",
       "license": "original work generated for Warwrit; no third-party art",
-      "provenance": "assets/art/combat/stage1-2026-10-09/roster/w06/provenance.json",
+      "provenance": "assets/art/combat/fighter-loadouts/sheets.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/fighter-loadouts.ts"]
     },
     {
       "id": "art.combat.w07.sprite",
@@ -1110,13 +1110,13 @@
     },
     {
       "id": "art.combat.w08.sprite",
-      "path": "assets/art/combat/stage1-2026-10-09/roster/w08/sprite.png",
+      "path": "assets/art/combat/ink-roster-2026-10-27/crossbow-braid.png",
       "kind": "image",
       "source": "codex-image-generation",
       "license": "original work generated for Warwrit; no third-party art",
-      "provenance": "assets/art/combat/stage1-2026-10-09/roster/w08/provenance.json",
+      "provenance": "assets/art/combat/ink-roster-2026-10-27/crossbow-braid-prompt.txt",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
     },
     {
       "id": "art.combat.w09.sprite",
@@ -1146,7 +1146,7 @@
       "license": "original work generated for Warwrit; no third-party art",
       "provenance": "assets/art/combat/stage1-2026-10-09/roster/b002/provenance.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
     },
     {
       "id": "art.combat.b003.sprite",
@@ -1156,7 +1156,7 @@
       "license": "original work generated for Warwrit; no third-party art",
       "provenance": "assets/art/combat/stage1-2026-10-09/roster/b003/provenance.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
     },
     {
       "id": "art.combat.b017.sprite",
@@ -1166,7 +1166,7 @@
       "license": "original work generated for Warwrit; no third-party art",
       "provenance": "assets/art/combat/stage1-2026-10-09/roster/b017/provenance.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
     },
     {
       "id": "art.combat.b019.sprite",
@@ -1176,7 +1176,7 @@
       "license": "original work generated for Warwrit; no third-party art",
       "provenance": "assets/art/combat/stage1-2026-10-09/roster/b019/provenance.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
     },
     {
       "id": "art.combat.b023.sprite-v3",
@@ -1186,7 +1186,7 @@
       "license": "original work generated for Warwrit; no third-party art",
       "provenance": "assets/art/combat/stage1-2026-10-09/roster/b023/provenance-v3.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
     },
     {
       "id": "art.combat.b025.sprite",
@@ -1196,7 +1196,7 @@
       "license": "original work generated for Warwrit; no third-party art",
       "provenance": "assets/art/combat/stage1-2026-10-09/roster/b025/provenance.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
     },
     {
       "id": "art.combat.b030.sprite-v3",
@@ -1206,7 +1206,7 @@
       "license": "original work generated for Warwrit; no third-party art",
       "provenance": "assets/art/combat/stage1-2026-10-09/roster/b030/provenance-v3.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
     },
     {
       "id": "art.combat.b037.sprite-v2",
@@ -1216,7 +1216,7 @@
       "license": "original work generated for Warwrit; no third-party art",
       "provenance": "assets/art/combat/stage1-2026-10-09/roster/b037/provenance-v2.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
     },
     {
       "id": "art.combat.b053.sprite",
@@ -1226,7 +1226,7 @@
       "license": "original work generated for Warwrit; no third-party art",
       "provenance": "assets/art/combat/stage1-2026-10-09/roster/b053/provenance.json",
       "contentRevision": "combat-sprite-current",
-      "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
     },
     {
       "id": "art.combat.w01-unarmed.sprite",
@@ -1237,6 +1237,189 @@
       "provenance": "assets/art/combat/stage1-2026-10-09/roster/w01-unarmed/README.md",
       "contentRevision": "combat-sprite-current",
       "consumers": ["apps/web/src/combat-lab/sprite-art.ts"]
+    },
+    {
+      "id": "art.combat.w01f.sprite",
+      "path": "assets/art/combat/ink-roster-2026-10-27/sword-grey-bob.png",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/ink-roster-2026-10-27/sword-grey-bob-prompt.txt",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
+    },
+    {
+      "id": "art.combat.w04p.sprite",
+      "path": "assets/art/combat/ink-roster-2026-10-27/pike-tall.png",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/ink-roster-2026-10-27/pike-tall-prompt.txt",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
+    },
+    {
+      "id": "art.combat.w05f.sprite",
+      "path": "assets/art/combat/ink-roster-2026-10-27/bow-hood.png",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/ink-roster-2026-10-27/bow-hood-prompt.txt",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
+    },
+    {
+      "id": "art.combat.w11.sprite",
+      "path": "assets/art/combat/ink-roster-2026-10-27/mace-grey.png",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/ink-roster-2026-10-27/mace-grey-prompt.txt",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
+    },
+    {
+      "id": "art.combat.w12.sprite",
+      "path": "assets/art/combat/ink-roster-2026-10-27/falchion-curly.png",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/ink-roster-2026-10-27/falchion-curly-prompt.txt",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
+    },
+    {
+      "id": "art.combat.w04f.sprite",
+      "path": "assets/art/combat/ink-fighters-2026-10-29/female-spear-v1.png",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/ink-fighters-2026-10-29/female-spear-v1-prompt.txt",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
+    },
+    {
+      "id": "art.combat.w01s.sprite",
+      "path": "assets/art/combat/fighter-loadouts/portraits/slate.png",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/fighter-loadouts/README.md",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/ink-roster.ts"]
+    },
+    {
+      "id": "art.combat.w13.sprite",
+      "path": "assets/art/combat/fighter-loadouts/frames/W13-sword-shield-ready.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/fighter-loadouts/sheets.json",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/fighter-loadouts.ts"]
+    },
+    {
+      "id": "art.combat.w14.sprite",
+      "path": "assets/art/combat/fighter-loadouts/frames/W14-raider-ready.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/fighter-loadouts/sheets.json",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/fighter-loadouts.ts"]
+    },
+    {
+      "id": "art.combat.w15.sprite",
+      "path": "assets/art/combat/fighter-loadouts/frames/W15-raider-ready.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/fighter-loadouts/sheets.json",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/fighter-loadouts.ts"]
+    },
+    {
+      "id": "art.combat.w16.sprite",
+      "path": "assets/art/combat/fighter-loadouts/frames/W16-spear-ready.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/fighter-loadouts/sheets.json",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/fighter-loadouts.ts"]
+    },
+    {
+      "id": "art.combat.w17.sprite",
+      "path": "assets/art/combat/fighter-loadouts/frames/W17-sword-shield-ready.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/fighter-loadouts/sheets.json",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/fighter-loadouts.ts"]
+    },
+    {
+      "id": "art.combat.b004.sprite",
+      "path": "assets/art/combat/fighter-loadouts/frames/B004-natural-ready.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/fighter-loadouts/sheets.json",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
+    },
+    {
+      "id": "art.combat.b007.sprite",
+      "path": "assets/art/combat/fighter-loadouts/frames/B007-natural-ready.webp",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/fighter-loadouts/sheets.json",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/creature-art.ts"]
+    },
+    {
+      "id": "art.combat.w01.windup",
+      "path": "assets/art/combat/ink-roster-motion-2026-11-28/windup.png",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/ink-roster-motion-2026-11-28/prompt.txt",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/sword-action-art.ts"]
+    },
+    {
+      "id": "art.combat.w01.strike",
+      "path": "assets/art/combat/ink-roster-motion-2026-11-28/strike.png",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/ink-roster-motion-2026-11-28/prompt.txt",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/sword-action-art.ts"]
+    },
+    {
+      "id": "art.combat.w01.evade",
+      "path": "assets/art/combat/ink-roster-motion-2026-11-28/evade.png",
+      "kind": "image",
+      "source": "codex-image-generation",
+      "license": "original work generated for Warwrit; no third-party art",
+      "provenance": "assets/art/combat/ink-roster-motion-2026-11-28/prompt.txt",
+      "contentRevision": "combat-sprite-current",
+      "consumers": ["apps/web/src/combat-lab/sword-action-art.ts"]
+    },
+    {
+      "id": "art.combat.fighter-loadouts.geometry",
+      "path": "assets/art/combat/fighter-loadouts/geometry.json",
+      "kind": "data",
+      "source": "scripts/art/prepare-fighter-sprites.py",
+      "license": "original work generated for Warwrit",
+      "provenance": "assets/art/combat/fighter-loadouts/sheets.json",
+      "contentRevision": "combat-sprite-current",
+      "consumers": [
+        "apps/web/src/combat-lab/creature-art.ts",
+        "apps/web/src/combat-lab/fighter-loadouts.ts"
+      ]
     },
     {
       "id": "art.combat.b023.fixture",
@@ -1833,13 +2016,16 @@
       "entry": "apps/web/src/EncounterPanel.tsx",
       "consumers": [
         "apps/web/src/combat-lab/sprite-art.ts",
+        "apps/web/src/combat-lab/ink-roster.ts",
+        "apps/web/src/combat-lab/creature-art.ts",
+        "apps/web/src/combat-lab/sword-action-art.ts",
         "apps/web/src/combat-lab/sprite-battle-scene.ts",
         "apps/web/src/combat-lab/battle-terrain.ts",
         "apps/web/src/combat-lab/battle-scenery.ts",
         "apps/web/src/combat-lab/CombatIcon.tsx",
         "apps/web/src/combat-lab/obstacle-art.ts"
       ],
-      "note": "Existing Command desk sprite HUD; measured sprite geometry remains in sprite-art.ts. Unknown combatant is inline SVG."
+      "note": "Standing drawings and HUD icons use the listed consumers. fighter-loadouts.ts selects packed frames by skin, weapon and pose from fighter-loadouts/geometry.json and frames/*.webp. The packer reads sheets.json. Unknown combatants use inline SVG."
     },
     "atlas-v6": {
       "raster": "art.world.atlas-v6",
