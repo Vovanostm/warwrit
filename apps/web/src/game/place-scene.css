@@ -301,7 +301,7 @@
   grid-template-columns: 1.1fr 1fr;
   align-items: center;
   gap: 1.5rem;
-  min-height: 35rem;
+  min-height: clamp(0rem, 100vh - 16rem, 35rem);
   padding: 2rem;
   background: linear-gradient(100deg, #24291f, #171e1b);
 }
@@ -335,6 +335,22 @@
 .place-interior button {
   display: block;
   margin-top: 1rem;
+}
+@media (height <= 480px) and (orientation: landscape) {
+  .place-interior {
+    padding: 1rem;
+  }
+  .place-interior h3 {
+    margin: 0.35rem 0;
+    font-size: 1.6rem;
+  }
+  .place-interior p {
+    margin: 0.5rem 0;
+    line-height: 1.4;
+  }
+  .place-interior button {
+    margin-top: 0.5rem;
+  }
 }
 @media (width < 44rem) {
   .place-scene-header {

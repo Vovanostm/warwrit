@@ -10,6 +10,36 @@ The independent visual critic is read-only. No merge or deployment permission.
 
 ## Observable outcome
 
+### Arrival at the mill and forge
+
+On the 20 December rescue run the overview repeated the same landscape
+in the sidebar, pushing the journal below a 720 px screen. The ruin read
+«Опасное место · опасно», the footer called it a settlement and the exit
+led to a square. Inside, the wheel and roof were squeezed horizontally.
+
+- Keep the panorama in PlaceScene and the danger, camp, visible threats
+  and journal in GameShell. Name the confirmed stop. Distinguish the
+  ruined yard from a village square. Describe visible details without
+  disclosing the yard search, Frol's account or the beast.
+- PlaceDetail crops use percentages of the original painting. Convert
+  both horizontal bounds and the image width by the same layout aspect
+  so SVG uses the original proportions. Preserve entrance positions and
+  authored crops. Check the 2.4 mill and a 1.5 settlement, Escape,
+  journal access and a short landscape viewport. No asset, command,
+  knowledge or save changes.
+
+**Chrome, 20 December, local over `26984fb5`.** The [night overview](../engineering/evidence/bearings-20261220/bearing-mill.jpg)
+showed the three raiders, the beast and the top of the rescue card at
+1280 × 720. [Entering the yard](../engineering/evidence/bearings-20261220/bearing-yard-inside.jpg)
+kept both earned clues visible. Escape restored focus to the yard.
+The [forge](../engineering/evidence/bearings-20261220/bearing-forge-pc.jpg)
+kept the clock and tabs visible. In [844 × 390 landscape](../engineering/evidence/bearings-20261220/bearing-forge-landscape.jpg)
+the image, text and both actions fit together. Tests check the SVG bounds
+against the two source proportions. Other interiors and physical devices
+NOT_RUN.
+
+### Place overview
+
 Select a place on the map, open **Место**, explore its layered ink/wash scene,
 hover or keyboard-focus a building and enter it when the party is physically
 there. Return to the map without sending a movement command. Remote places

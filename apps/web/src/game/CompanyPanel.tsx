@@ -30,6 +30,25 @@ type GuardCommand = Extract<
 
 type HeldItem = CompanyHoldingsDto['items'][number];
 
+function inWagon(item: HeldItem, transfer: CompanyHoldingsDto['transfer']) {
+  if (item.inPartySupply !== undefined) return item.inPartySupply;
+  const source = transfer?.items.find((entry) => entry.itemId === item.itemId);
+  const bin = transfer?.containers.find((entry) => entry.containerId === source?.containerId);
+  return bin && bin.kind === 'PARTY_SUPPLY';
+}
+
+export function wagonRepairStock(holdings: CompanyHoldingsDto) {
+  let count = 0;
+  for (const item of holdings.items) {
+    if (item.definitionId !== 'repair-unit') continue;
+    const stored = inWagon(item, holdings.transfer);
+    if (stored === undefined) return;
+    if (stored) count += item.quantity;
+  }
+  if (!count && holdings.items.some((item) => item.repairTo !== undefined)) return;
+  return count ? `Ремонтных наборов в обозе: ${count}.` : 'В обозе нет ремонтных наборов.';
+}
+
 export const rosterCardId = (characterId: string) => `roster-card-${characterId}`;
 
 export function CompanyPanel(props: {
@@ -80,15 +99,8 @@ export function CompanyPanel(props: {
   const guide = <CompanyFieldGuide accountId={props.accountId} companyId={company.companyId} />;
   const capacity = archived ? undefined : company.fieldPartyCapacity;
   const transfer = holdings?.transfer;
-  const supplies =
-    holdings?.items.filter((item) => {
-      if (item.inPartySupply !== undefined) return item.inPartySupply;
-      const source = transfer?.items.find((entry) => entry.itemId === item.itemId);
-      return transfer?.containers.some(
-        (container) =>
-          container.containerId === source?.containerId && container.kind === 'PARTY_SUPPLY',
-      );
-    }) ?? [];
+  const supplies = holdings?.items.filter((item) => inWagon(item, transfer)) ?? [];
+  const repairStock = holdings && wagonRepairStock(holdings);
   const battlePractice = company.characters.flatMap(
     ({ characterId, name, knownStatus, lastBattlePractice }) =>
       knownStatus !== 'DEAD' &&
@@ -278,6 +290,10 @@ export function CompanyPanel(props: {
                             ? ' · надето'
                             : ' · в руках'
                           : ''}
+                        {(item.slot === 'HEAD' || item.slot === 'BODY') &&
+                          item.currentCondition === 0 && (
+                            <span className="person-warning"> · не защищает</span>
+                          )}
                       </span>
                       {(item.slot === 'HEAD' || item.slot === 'BODY') && (
                         <div
@@ -300,7 +316,7 @@ export function CompanyPanel(props: {
                             <button
                               type="button"
                               className="gear-action"
-                              aria-label={`${itemLabel(item.definitionId)}. Починить за один ремонтный набор`}
+                              aria-label={`${character.name} · ${itemLabel(item.definitionId)}. Починить за один ремонтный набор`}
                               disabled={
                                 props.equipBusy || props.travelling || status !== 'AVAILABLE'
                               }
@@ -340,6 +356,14 @@ export function CompanyPanel(props: {
                   ))}
                 </ul>
               )}
+              {!archived &&
+                status === 'AVAILABLE' &&
+                repairStock &&
+                carried.some(
+                  (item) =>
+                    (item.slot === 'HEAD' || item.slot === 'BODY') &&
+                    item.currentCondition < item.maximumCondition,
+                ) && <p className="repair-stock">{repairStock}</p>}
               {!archived && body && status === 'AVAILABLE' && !mainHand && (
                 <p className="person-warning">
                   {offHand

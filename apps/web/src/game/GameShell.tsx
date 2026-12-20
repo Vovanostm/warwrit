@@ -22,7 +22,7 @@ import type { WorldTravelAction } from '../world-travel-attempt.js';
 import { SupplyShop } from './SupplyShop.js';
 import { EquipmentTrader } from './EquipmentTrader.js';
 import { CoursePanel } from './CoursePanel.js';
-import { CompanyPanel, rosterCardId } from './CompanyPanel.js';
+import { CompanyPanel, rosterCardId, wagonRepairStock } from './CompanyPanel.js';
 import { CompanyPortrait } from './CompanyPortrait.js';
 import {
   conditionLabel,
@@ -41,7 +41,7 @@ import {
 import { departureKey, TravelPanel } from './TravelPanel.js';
 import { WorldMap, type PartyMarker } from './WorldMap.js';
 import { WorldMapCanvas } from './WorldMapCanvas.js';
-import { BUILDINGS, placeBuildings, type BuildingType } from './place-buildings.js';
+import { BUILDINGS, type BuildingType } from './place-buildings.js';
 import { creatureArt } from '../combat-lab/creature-art.js';
 import {
   contractCardId,
@@ -148,6 +148,7 @@ export function GameShell(props: {
   const [focusSiteId, setFocusSiteId] = useState<string | null>(null);
   const [placeFacts, setPlaceFacts] = useState<readonly ContractPlaceFact[]>([]);
   const [millHuntInJournal, setMillHuntInJournal] = useState(false);
+  const [hasMillDirections, setHasMillDirections] = useState(false);
   const [terrainQuestTargets, setTerrainQuestTargets] = useState<
     readonly ContractTerrainTargetMarker[]
   >([]);
@@ -330,6 +331,14 @@ export function GameShell(props: {
       knownStatus === 'AVAILABLE' &&
       props.holdings?.people.some((person) => person.characterId === characterId && !person.fallen),
   );
+  const damaged = field.flatMap(({ characterId }) =>
+    (props.holdings?.items ?? []).filter(
+      (item) =>
+        item.equippedBy === characterId &&
+        (item.slot === 'HEAD' || item.slot === 'BODY') &&
+        item.currentCondition < item.maximumCondition,
+    ),
+  );
   const openEquipment = (characterId?: string) => {
     const unarmed = field.find(
       (member) =>
@@ -488,7 +497,10 @@ export function GameShell(props: {
                 setTab('travel');
               }}
               onContracts={() => focusContract()}
-              onEquipment={() => openEquipment()}
+              onEquipment={() => {
+                const piece = damaged.find((item) => item.currentCondition === 0) ?? damaged[0];
+                openEquipment(piece?.equippedBy ?? undefined);
+              }}
             />
           )}
           {paintedPlayable ? (
@@ -715,6 +727,14 @@ export function GameShell(props: {
                     {movement.message}
                   </p>
                 )}
+                {hasMillDirections &&
+                  paintedPlayable &&
+                  cartography?.mapEdition === 'porechye-atlas-lab-v1' &&
+                  !map.sites.some((site) => site.siteId === 'staraya-melnitsa') && (
+                    <aside className="travel-bearing" aria-label="Дорога к Старой мельнице">
+                      {lookup('contract.ci.m1.mill-worker.01.directions')}
+                    </aside>
+                  )}
                 {currentSite && (
                   <button
                     type="button"
@@ -734,6 +754,7 @@ export function GameShell(props: {
                       company={props.company}
                       holdings={props.holdings}
                       members={field}
+                      repairStock={damaged.length ? wagonRepairStock(props.holdings) : undefined}
                       onRoster={openEquipment}
                       {...(canBuySupplies && { onSupplies: openSupplies, venue: supplyVenueName })}
                     />
@@ -800,17 +821,9 @@ export function GameShell(props: {
             >
               {currentSite ? (
                 <>
-                  {placeBuildings(currentSite.siteId, currentSite.kind).painting && (
-                    <img
-                      className="place-illustration"
-                      src={placeBuildings(currentSite.siteId, currentSite.kind).painting}
-                      alt=""
-                    />
-                  )}
                   <h2 className="panel-title">{currentSite.name}</h2>
                   <p className="place-kind">
-                    {siteKindLabel(currentSite.kind)}
-                    {currentSite.danger === 'DANGEROUS' ? ' · опасно' : ''}
+                    {siteKindLabel(currentSite.kind, currentSite.danger === 'DANGEROUS')}
                   </p>
                   <p className="state-note">Ваш отряд здесь.</p>
                   {currentSite.siteId === 'severny-dvor' &&
@@ -927,7 +940,9 @@ export function GameShell(props: {
                 {archived
                   ? 'Журнал компании'
                   : contractVisit
-                    ? `Разговоры · ${BUILDINGS[contractVisit.building].name}`
+                    ? contractVisit.siteId === 'staraya-melnitsa'
+                      ? 'Двор мельницы'
+                      : `Разговоры · ${BUILDINGS[contractVisit.building].name}`
                     : `Наводки и журнал отряда · ${currentSite?.name ?? (travelling ? 'в пути' : 'на местности')}`}
               </p>
               {contractVisit && (
@@ -965,6 +980,7 @@ export function GameShell(props: {
                 companyRunEnded: archived,
                 millHuntInJournal,
                 onMillHuntInJournal: setMillHuntInJournal,
+                onMillDirections: setHasMillDirections,
                 lightPhase: light.phase,
                 restingFighters: field
                   .filter(({ characterId }) =>
@@ -1086,7 +1102,9 @@ export function GameShell(props: {
               ? 'отряд в пути'
               : movement.current.mode === 'STATIONARY_TERRAIN'
                 ? 'отряд в местности'
-                : 'отряд в поселении'
+                : currentSite
+                  ? `стоянка: ${currentSite.name}`
+                  : 'отряд остановился'
             : travelling && marker?.at.kind === 'ROAD'
               ? `в пути к ${siteName(marker.at.toSiteId)}`
               : party
@@ -1306,6 +1324,7 @@ function DepartureReview({
   company,
   holdings,
   members,
+  repairStock,
   onRoster,
   onSupplies,
   venue,
@@ -1313,6 +1332,7 @@ function DepartureReview({
   company: CompanySummaryDto;
   holdings: CompanyHoldingsDto;
   members: CompanySummaryDto['characters'];
+  repairStock: string | undefined;
   onRoster: (characterId?: string) => void;
   onSupplies?: () => void;
   venue?: string;
@@ -1370,6 +1390,7 @@ function DepartureReview({
                   {' '}
                   · {itemLabel(item.definitionId)} · Защита {item.currentCondition}/
                   {item.maximumCondition}
+                  {item.currentCondition === 0 && ' · не защищает'}
                 </span>
               ))}
               {person.currentHealth !== null &&
@@ -1390,6 +1411,7 @@ function DepartureReview({
           </button>
         );
       })}
+      {repairStock && <p className="repair-stock">{repairStock}</p>}
       {canRecoverGear && (
         <p className="person-warning">
           Здесь остались ваши вещи. Чтобы забрать их, откройте «Отряд» → «Передать вещи».

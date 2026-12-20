@@ -22,7 +22,7 @@ const movement = vi.hoisted(() => ({
   cancelApproach: vi.fn(),
   goal: null as { readonly xMicroFp: string; readonly zMicroFp: string } | null,
 }));
-const paintedMap = vi.hoisted(() => ({ enabled: false }));
+const paintedMap = vi.hoisted(() => ({ enabled: false, edition: 'test', mill: false }));
 const surroundingsState = vi.hoisted(() => ({
   stale: false,
   observedAt: '0',
@@ -82,7 +82,11 @@ vi.mock('./PaintedMapCanvas.js', () => ({
   ),
 }));
 vi.mock('./PlaceScene.js', () => ({
-  PlaceScene: ({ name }: { name: string }) => <section aria-label={`Локация: ${name}`} />,
+  PlaceScene: ({ name, onEquipment }: { name: string; onEquipment: () => void }) => (
+    <section aria-label={`Локация: ${name}`}>
+      <button onClick={onEquipment}>Снаряжение отряда →</button>
+    </section>
+  ),
 }));
 vi.mock('./surroundings.js', async (original) => ({
   ...(await original<typeof SurroundingsModule>()),
@@ -108,7 +112,7 @@ vi.mock('./surroundings.js', async (original) => ({
           ...(paintedMap.enabled
             ? {
                 cartography: {
-                  mapEdition: 'test',
+                  mapEdition: paintedMap.edition,
                   sites: [
                     { siteId: 'kamenny-brod', point: { xMicroFp: '13107200', zMicroFp: '0' } },
                   ],
@@ -124,6 +128,18 @@ vi.mock('./surroundings.js', async (original) => ({
                 },
               }),
           sites: [
+            ...(paintedMap.mill
+              ? [
+                  {
+                    siteId: 'staraya-melnitsa',
+                    name: 'Старая мельница',
+                    kind: 'LANDMARK',
+                    danger: 'DANGEROUS',
+                    q: 3,
+                    r: 0,
+                  },
+                ]
+              : []),
             {
               siteId: 'severny-dvor',
               name: 'Северный Двор',
@@ -191,6 +207,8 @@ afterEach(() => {
   movement.confirmApproach.mockClear();
   movement.cancelApproach.mockClear();
   paintedMap.enabled = false;
+  paintedMap.edition = 'test';
+  paintedMap.mill = false;
   surroundingsState.stale = false;
   surroundingsState.sightings = [];
   surroundingsState.observerSiteId = 'severny-dvor';
@@ -395,6 +413,41 @@ it.each([false, true])(
   },
 );
 
+it('keeps an earned bearing on the matching atlas during travel until discovery, without marking the mill', async () => {
+  paintedMap.enabled = true;
+  const placeSlot = vi.fn<ComponentProps<typeof GameShell>['placeSlot']>(() => null);
+  const ui = await mount({ placeSlot });
+  const bearing = () => ui.element.querySelector('.travel-bearing');
+  const directions = placeSlot.mock.calls.at(-1)![0].onMillDirections!;
+  expect(bearing()).toBeNull();
+  await act(async () => directions(true));
+  expect(bearing()).toBeNull();
+  paintedMap.edition = 'porechye-atlas-lab-v1';
+  movement.mode = 'MOVING';
+  await ui.rerender({});
+  expect(bearing()?.textContent).toContain('Не переходя реку, сверните на запад');
+  expect(ui.element.querySelector('[data-testid="markers"]')?.textContent).toBe('');
+  movement.mode = 'STATIONARY_TERRAIN';
+  await ui.rerender({});
+  expect(bearing()).not.toBeNull();
+  await act(async () => directions(false));
+  expect(bearing()).toBeNull();
+  await act(async () => directions(true));
+  paintedMap.mill = true;
+  await ui.rerender({});
+  expect(bearing()).toBeNull();
+  expect(movement.send).not.toHaveBeenCalled();
+  movement.mode = 'STATIONARY_SITE';
+  await ui.rerender({
+    world: { ...props.world, party: { ...props.world.party!, location: 'staraya-melnitsa' } },
+  });
+  await ui.click('Место');
+  expect(ui.element.querySelector('.place-kind')?.textContent).toBe('Опасное место');
+  expect(ui.element.querySelector('.game-footer')?.textContent).toContain(
+    'стоянка: Старая мельница',
+  );
+});
+
 it('shows the server repair quote on armor and reflects refreshed protection', async () => {
   const repair = vi.fn();
   const member = {
@@ -416,10 +469,25 @@ it('shows the server repair quote on armor and reflects refreshed protection', a
     equippedBy: 'leader',
     slot: 'BODY' as const,
   };
+  const kit = {
+    itemId: 'kit',
+    definitionId: 'repair-unit',
+    quantity: 1,
+    currentCondition: 1,
+    maximumCondition: 1,
+    carrierCharacterId: null,
+    equippedBy: null,
+    slot: null,
+  };
   const holdings = {
     cashQ: '0',
     wallets: [],
-    items: [item],
+    items: [
+      item,
+      { ...kit, inPartySupply: true },
+      { ...kit, itemId: 'bag', carrierCharacterId: 'leader', inPartySupply: false },
+      { ...kit, itemId: 'ground', inPartySupply: false },
+    ],
     people: [
       {
         characterId: 'leader',
@@ -446,9 +514,37 @@ it('shows the server repair quote on armor and reflects refreshed protection', a
   expect(roster?.textContent).toContain('Защита 0/40 → 5/40');
   expect(roster?.textContent?.match(/Защита 0\/40/gu)).toHaveLength(1);
   const button = roster?.querySelector<HTMLButtonElement>(
-    'button[aria-label="Стёганка. Починить за один ремонтный набор"]',
+    'button[aria-label="Лада · Стёганка. Починить за один ремонтный набор"]',
   );
   expect(button?.textContent).toBe('Починить · 1 набор');
+  expect(roster?.textContent).toContain('не защищает');
+  expect(roster?.querySelector('.repair-stock')?.textContent).toBe('Ремонтных наборов в обозе: 1.');
+  movement.mode = 'MOVING';
+  await ui.rerender({});
+  expect(button?.disabled).toBe(true);
+  movement.mode = 'STATIONARY_SITE';
+  await ui.rerender({ equipBusy: true });
+  expect(button?.disabled).toBe(true);
+  await ui.rerender({ equipBusy: false, holdings: { ...holdings, items: [item, kit] } });
+  expect(roster?.querySelector('.repair-stock')).toBeNull();
+  await ui.rerender({
+    holdings: {
+      ...holdings,
+      items: [item, kit],
+      transfer: {
+        containers: [
+          {
+            containerId: 'wagon',
+            kind: 'PARTY_SUPPLY',
+            carrierCharacterId: null,
+            canReceive: true,
+          },
+        ],
+        items: [{ itemId: 'kit', containerId: 'wagon', quantity: 1 }],
+      },
+    },
+  });
+  expect(roster?.querySelector('.repair-stock')?.textContent).toBe('Ремонтных наборов в обозе: 1.');
   await act(async () => button?.click());
   expect(repair).toHaveBeenCalledWith('coat');
 
@@ -460,6 +556,8 @@ it('shows the server repair quote on armor and reflects refreshed protection', a
     },
   });
   expect(roster?.textContent).toContain('Защита 5/40');
+  expect(roster?.textContent).not.toContain('не защищает');
+  expect(roster?.textContent).toContain('В обозе нет ремонтных наборов.');
   expect(roster?.textContent).not.toContain('Починить · 1 набор');
 });
 
@@ -841,7 +939,8 @@ it('reviews only present field fighters and actual equipped hands before a paint
   const review = () => ui.element.querySelector('.departure-review');
   expect(review()?.textContent).toContain('Лада · Меч · возьмите щит');
   expect(review()?.textContent).toContain('Здоровье 55/100 · Лёгкая рана');
-  expect(review()?.textContent).toContain('Защита 0/40');
+  expect(review()?.textContent).toContain('Защита 0/40 · не защищает');
+  expect(review()?.textContent).toContain('В обозе нет ремонтных наборов.');
   expect(review()?.textContent).toContain('Защита 12/60');
   expect(review()?.textContent).not.toContain('Здоровье 100/100');
   expect(review()?.textContent).toContain('Иван · без оружия');
@@ -923,6 +1022,22 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(ui.element.querySelector('.person-available .meter')).not.toBeNull();
   expect(ui.element.querySelector('ul[aria-label="Обоз"]')?.textContent).toContain('Паёк');
   expect(ui.element.querySelector('ul[aria-label="Обоз"]')?.textContent).not.toContain('Меч');
+  await ui.click('Место');
+  await ui.click('Снаряжение отряда →');
+  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  expect(document.activeElement).toBe(lada);
+  await ui.rerender({
+    holdings: {
+      ...holdings,
+      items: holdings.items.map((item) =>
+        item.itemId === 'helmet-zero' ? { ...item, equippedBy: null } : item,
+      ),
+    },
+  });
+  await ui.click('Место');
+  await ui.click('Снаряжение отряда →');
+  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  expect(document.activeElement).toBe(ivan);
   const placeSlot = vi.fn<ComponentProps<typeof GameShell>['placeSlot']>(() => null);
   const unwounded = holdings.people.map((person) => ({ ...person, conditions: [] }));
   await ui.rerender({ placeSlot, holdings: { ...holdings, people: unwounded } });

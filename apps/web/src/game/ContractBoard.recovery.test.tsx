@@ -79,6 +79,64 @@ describe('ordinary contract command recovery', () => {
     vi.unstubAllGlobals();
   });
 
+  it('drops the mill bearing on a failed reread and when the new company lacks the testimony', async () => {
+    const active = board.contracts[0]!;
+    const visit = {
+      ...active.steps[0]!,
+      stepId: 'ask-keeper',
+      action: 'ASK',
+      doneByYou: true,
+    } as const;
+    const rescue = {
+      ...active,
+      instanceId: 'ci.m1.mill-worker.01',
+      template: 'RESCUE',
+      steps: [visit],
+    } satisfies OrdinaryContractBoardDto['contracts'][number];
+    const learned = { ...board, contracts: [rescue] };
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(200, learned))
+        .mockResolvedValueOnce(jsonResponse(503, {}))
+        .mockResolvedValueOnce(jsonResponse(200, learned))
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            ...board,
+            contracts: [{ ...rescue, steps: [{ ...visit, doneByYou: false }] }],
+          }),
+        ),
+    );
+    const directions = vi.fn();
+    const props = {
+      siteId: null,
+      visit: null,
+      canVisit: false,
+      onVisitIssuer: vi.fn(),
+      onJournal: vi.fn(),
+      onUnauthorized: vi.fn(),
+      onRewardPaid: vi.fn(),
+      onMillDirections: directions,
+    };
+    container = document.createElement('div');
+    root = createRoot(container);
+    const render = (refreshKey: number, companyId = scope.companyId) =>
+      act(async () => {
+        root!.render(
+          <ContractBoard {...props} scope={{ ...scope, companyId }} refreshKey={refreshKey} />,
+        );
+      });
+    await render(0);
+    expect(directions).toHaveBeenLastCalledWith(true);
+    await render(1);
+    expect(directions).toHaveBeenLastCalledWith(false);
+    await render(2);
+    expect(directions).toHaveBeenLastCalledWith(true);
+    await render(3, 'company-b');
+    expect(directions).toHaveBeenLastCalledWith(false);
+  });
+
   it('keeps only records and a saved retry when a company ends', async () => {
     const active = board.contracts[0]!;
     const contracts = [

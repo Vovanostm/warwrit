@@ -15,6 +15,7 @@ import {
   oldMillVisit,
   visitingIssuer,
   contractTerrainTargetMarkers,
+  knowsMillDirections,
   type ContractVisitProps,
 } from './contract-visits.js';
 import { useOrdinaryContractBoard } from './use-ordinary-contract-board.js';
@@ -87,6 +88,12 @@ export function ContractBoard(
   useEffect(() => {
     props.onTerrainTargets?.(contractTerrainTargetMarkers(board));
   }, [board, props.onTerrainTargets]);
+  const { onMillDirections } = props;
+  const hasDirections = !readFailed && !props.companyRunEnded && knowsMillDirections(board);
+  useEffect(() => {
+    onMillDirections?.(hasDirections);
+    return () => onMillDirections?.(false);
+  }, [hasDirections, onMillDirections]);
 
   const command = (
     contract: OrdinaryContractDto,

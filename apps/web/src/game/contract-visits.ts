@@ -56,6 +56,18 @@ export interface ContractTerrainTargetMarker {
   readonly zFp: number;
 }
 
+export function knowsMillDirections(board: OrdinaryContractBoardDto | undefined) {
+  return (
+    board?.contracts.some(
+      (contract) =>
+        contract.instanceId === 'ci.m1.mill-worker.01' &&
+        contract.state === 'ACTIVE' &&
+        contract.yourRole !== 'NONE' &&
+        contract.steps.some((step) => step.stepId === 'ask-keeper' && step.doneByYou),
+    ) ?? false
+  );
+}
+
 export function contractTerrainTargetMarkers(
   board: OrdinaryContractBoardDto | undefined,
 ): ContractTerrainTargetMarker[] {
@@ -181,6 +193,7 @@ export interface ContractVisitProps {
   readonly companyRunEnded?: boolean;
   readonly millHuntInJournal?: boolean;
   readonly onMillHuntInJournal?: (present: boolean) => void;
+  readonly onMillDirections?: (knows: boolean) => void;
   readonly lightPhase?: 'DAY' | 'NIGHT';
   readonly restingFighters?: readonly string[];
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;

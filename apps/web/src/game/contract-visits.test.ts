@@ -138,7 +138,7 @@ describe('courier contract meeting points', () => {
 
 import type { OrdinaryContractBoardDto } from '@warwrit/protocol';
 
-import { contractTerrainTargetMarkers } from './contract-visits.js';
+import { contractTerrainTargetMarkers, knowsMillDirections } from './contract-visits.js';
 
 const target = {
   mapEdition: 'porechye-atlas-lab-v1',
@@ -180,6 +180,22 @@ function board(overrides: Partial<OrdinaryContractBoardDto['contracts'][number]>
   };
   return { schemaVersion: 1 as const, contracts: [contract] };
 }
+
+it('requires personal testimony on the active mill rescue for the bearing', () => {
+  const instanceId = 'ci.m1.mill-worker.01';
+  const step = { ...board().contracts[0]!.steps[0]!, stepId: 'ask-keeper', doneByYou: true };
+  const rescue = { instanceId, steps: [step] };
+  expect(knowsMillDirections(board(rescue))).toBe(true);
+  for (const hidden of [
+    undefined,
+    board({ steps: [step] }),
+    board({ ...rescue, yourRole: 'NONE' }),
+    board({ ...rescue, state: 'COMPLETED' }),
+    board({ instanceId, steps: [{ ...step, doneByYou: false }] }),
+    board({ instanceId, steps: [{ ...step, stepId: 'inspect-yard' }] }),
+  ])
+    expect(knowsMillDirections(hidden)).toBe(false);
+});
 
 describe('contract terrain targets', () => {
   it('marks the active roadside target once at its authored painted-map point', () => {

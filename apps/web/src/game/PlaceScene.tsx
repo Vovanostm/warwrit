@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent,
-  type Ref,
-} from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type Ref } from 'react';
 import { PlaceActivity } from './PlaceActivity.js';
 import type { ContractPlaceFact } from './contract-visits.js';
 import { BUILDINGS, placeBuildings, type BuildingType } from './place-buildings.js';
@@ -47,7 +40,12 @@ export function PlaceScene(props: PlaceProps) {
   }
   function enterBuilding(type: BuildingType) {
     props.onInside(type);
-    requestAnimationFrame(() => returnButton.current?.focus());
+    requestAnimationFrame(() => {
+      const back = returnButton.current;
+      back?.focus({ preventScroll: true });
+      back?.closest('.place-interior')?.scrollIntoView({ block: 'nearest' });
+      back?.scrollIntoView({ block: 'nearest' });
+    });
   }
   return (
     <section
@@ -324,11 +322,10 @@ function PlaceBuildingMenu(props: {
 }
 
 const RUIN_VISIT = {
-  name: 'Разрушенная мельница',
-  sign: 'Мельничное колесо',
+  name: 'У колеса',
   interior: 'Мельничный двор',
-  detail: 'Обрушенная кровля, старое колесо и заросший двор. Здесь нужно быть осторожным.',
-  service: 'Сверьтесь с поручениями и видимыми угрозами, прежде чем действовать.',
+  detail: 'Крыша провалилась. Вода всё ещё бежит под колесом. У стены виден дощатый люк.',
+  service: '',
 };
 
 function PlaceVisit(
@@ -342,7 +339,6 @@ function PlaceVisit(
 ) {
   const selected = props.layout.ruined ? RUIN_VISIT : BUILDINGS[props.building.type];
   const supplies = props.siteId === 'severny-dvor' && props.building.type === 'granary';
-  const guardCourse = props.siteId === 'kamenny-brod' && props.building.type === 'watch';
   return (
     <div className="place-interior" aria-label={selected.interior}>
       <PlaceDetail building={props.building} layout={props.layout} />
@@ -354,11 +350,13 @@ function PlaceVisit(
         <p>{props.closedDetail ?? selected.detail}</p>
         {props.closedDetail === undefined && (
           <>
-            <p className="place-service">
-              {supplies
-                ? 'Здесь можно купить походные рационы. Выберите количество в окне припасов.'
-                : selected.service}
-            </p>
+            {(supplies || selected.service) && (
+              <p className="place-service">
+                {supplies
+                  ? 'Здесь можно купить походные рационы. Выберите количество в окне припасов.'
+                  : selected.service}
+              </p>
+            )}
             <VisitAction
               type={props.building.type}
               ruined={props.layout.ruined}
@@ -374,7 +372,7 @@ function PlaceVisit(
           type="button"
           onClick={props.onLeave}
         >
-          ← На площадь
+          {props.layout.ruined ? '← Во двор' : '← На площадь'}
         </button>
       </div>
     </div>
@@ -383,14 +381,15 @@ function PlaceVisit(
 
 function PlaceDetail(props: { readonly building: PaintedBuilding; readonly layout: PlaceLayout }) {
   const [x, y, width, height] = props.building.crop;
+  // Crops are percentages of a non-square painting. Use one scale for both axes.
+  const { aspect, painting } = props.layout;
   return (
     <svg
       className="place-detail place-art"
-      viewBox={`${x} ${y} ${width} ${height}`}
+      viewBox={`${x * aspect} ${y} ${width * aspect} ${height}`}
       aria-hidden="true"
-      style={{ aspectRatio: `${width * props.layout.aspect} / ${height}` } as CSSProperties}
     >
-      <image href={props.layout.painting} width="100" height="100" preserveAspectRatio="none" />
+      <image href={painting} width={100 * aspect} height="100" />
     </svg>
   );
 }
@@ -442,7 +441,7 @@ function PlaceCaption(props: { readonly canEnter: boolean; readonly inside: bool
           : '◇ Вид издали · чтобы войти, прибудьте сюда'}
       </span>
       <span>
-        {props.inside ? 'Esc — на площадь' : 'Выберите вход · на узком экране листайте панораму'}
+        {props.inside ? 'Esc — назад' : 'Выберите вход · на узком экране листайте панораму'}
       </span>
     </footer>
   );

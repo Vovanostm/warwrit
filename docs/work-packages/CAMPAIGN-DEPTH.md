@@ -165,8 +165,19 @@ The map and tabs stayed visible after the shortcut. Checked 844 × 390 too.
 build passed. Bundle warning remains. No combat or save rules changed.
 Unreachable wallet and reservations covered in web tests on this change.
 Heavy wound treatment on this pair and rescue completion on this copy
-NOT_RUN. Next, test whether an unaided captain can follow the bearings,
-judge damaged armour and decide whether to risk another night hunt.
+NOT_RUN.
+
+**Follow-up over `26984fb5` · partial evidence for traces 7, 11–12, 18, 23, 25 and 28.**
+The captain used the [last kit](WP-02.4.md#repair-before-the-next-departure),
+followed [Frol's directions](M1-QUESTS.md#from-frol-to-the-old-mill)
+and took a second job at the inn. Reopened both jobs after server restart.
+On another copy the repaired armour carried into combat and both fighters
+withdrew. 99 focused web tests, scoped lint, formatting, types and web
+build passed. The large bundle warning remains. No rules or saves changed
+by the implementation. Next, compare fighting with seeking help on the
+same pre-hunt save. Ask an unaided captain to locate the ruin and explain
+which fighter gets the last kit and why. Understanding and balance remain
+NOT_MEASURED.
 
 ## Delivery order
 

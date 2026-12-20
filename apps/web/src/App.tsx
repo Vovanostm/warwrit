@@ -1711,6 +1711,7 @@ export function App() {
     );
     return (
       <GameShell
+        key={`${scope.accountId}\u0000${scope.companyId}`}
         company={journey.company}
         {...(journey.returnedEncounterId ? { initialTab: 'place' as const } : {})}
         holdings={journey.holdings}

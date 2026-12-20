@@ -14,6 +14,35 @@ The sample watch dialogue is a draft. Existing approved terms still apply.
 
 ## From Frol to the Old Mill
 
+**Keep the earned bearing with the map.** On `26984fb5` Чёрные дрозды
+could reread Frol's directions in the journal. In «Путь» at Тихая Гать
+the map showed the bridge but the directions disappeared. Let the
+captain consult the same words while plotting short moves and stopping.
+Only a current participant in the active rescue who personally asked
+Frol gets that reminder. Use the existing scoped board read. Keep it
+through movement, clear on withdrawal or completion and hide when the
+painted map knows the ruin. Keep the hunt's own issuer dialogue separate.
+No route, marker, exploration grant, new request or stored preference.
+Check the initial read, an outsider, a changed company, a stop, reload
+and discovery. Compare Frol's account with the actual visible landmarks.
+
+**Local Chrome check, 20 December over `26984fb5`.** After repairing
+Kest, Чёрные дрозды stopped, resumed and [turned west before crossing](../engineering/evidence/bearings-20261220/bearing-turn.jpg).
+The reminder stayed on screen until the mill came into view at
+[Братские ямы](../engineering/evidence/bearings-20261220/bearing-gravesend.jpg).
+Only then did the journal offer direct travel. The yard search gave the cart clue. Back at the inn the captain accepted the separate
+90-crown hunt. PostgreSQL held the human report at 1301 and the cart
+observation at 1397. The night watch was optional and unused.
+After a restart without time controls the rescue still opened the
+[accepted hunt](../engineering/evidence/bearings-20261220/bearing-restored-hunt.jpg).
+
+Used the QA clock for travel on a copy of the paid company. The initial
+read, a failed refresh, retry, another company, missing testimony,
+completion and a different map edition have focused web checks. A failed
+read hides the reminder until a fresh scoped response. Unaided navigation
+NOT_MEASURED. The [place presentation check](M1-LIVING-PLACES.md#arrival-at-the-mill-and-forge)
+covers the corrected mill and forge crops.
+
 **Uncharted yard.** On the [payday copy](CAMPAIGN-DEPTH.md#from-the-hunt-to-payday)
 the first lead said to be at the mill, absent from the map, while the
 only travel action led elsewhere. Tell the captain Frol knows the way

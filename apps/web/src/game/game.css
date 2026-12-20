@@ -315,6 +315,16 @@
   line-height: 1.45;
 }
 
+.travel-bearing {
+  margin: 0.65rem 0;
+  padding-left: 0.7rem;
+  border-left: 2px solid var(--bronze);
+  color: #d6c6a5;
+  font:
+    italic 0.95rem/1.4 Georgia,
+    serif;
+}
+
 .travel-eta {
   color: var(--gold);
   font-variant-numeric: tabular-nums;
@@ -558,6 +568,10 @@
 .supplies.hostiles li {
   align-items: center;
   gap: 0.45rem;
+}
+
+.supplies.hostiles li span:last-child {
+  margin-left: auto;
 }
 
 .observed-hostile-art {
@@ -1075,6 +1089,13 @@
   flex-wrap: wrap;
 }
 
+.company-panel .repair-stock,
+.departure-review .repair-stock {
+  margin: 0.35rem 0;
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+
 .gear-action {
   padding: 0.1rem 0.5rem;
   border: 1px solid var(--bronze);
@@ -1397,15 +1418,6 @@
 .contract-blocker {
   color: var(--muted);
   font-size: 0.78rem;
-}
-
-.place-illustration {
-  display: block;
-  width: calc(100% + 2rem);
-  margin: -1rem -1rem 0.8rem;
-  aspect-ratio: 12 / 5;
-  object-fit: cover;
-  border-bottom: 1px solid var(--line);
 }
 
 /* Cartographic route sizes are CSS pixels, independent of world zoom and DPR. */

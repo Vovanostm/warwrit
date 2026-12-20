@@ -76,15 +76,10 @@ export function statusLabel(
   }
 }
 
-export function siteKindLabel(kind: 'CITY' | 'VILLAGE' | 'LANDMARK'): string {
-  switch (kind) {
-    case 'CITY':
-      return 'Город';
-    case 'VILLAGE':
-      return 'Деревня';
-    case 'LANDMARK':
-      return 'Опасное место';
-  }
+export function siteKindLabel(kind: 'CITY' | 'VILLAGE' | 'LANDMARK', dangerous: boolean): string {
+  if (kind === 'LANDMARK') return dangerous ? 'Опасное место' : 'Ориентир';
+  const settlement = kind === 'CITY' ? 'Город' : 'Деревня';
+  return dangerous ? `${settlement} · опасно` : settlement;
 }
 
 /** Real duration of a campaign interval at the accepted rate (21.6 s per tick). */

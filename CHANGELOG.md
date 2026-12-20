@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Kept [Frol's clue](docs/work-packages/M1-QUESTS.md#from-frol-to-the-old-mill)
+  on the web travel panel, fixed [interior proportions](docs/work-packages/M1-LIVING-PLACES.md#arrival-at-the-mill-and-forge)
+  and showed [repair stock](docs/work-packages/WP-02.4.md#repair-before-the-next-departure)
+  by damaged armour. Updated the combat guide. Chrome, QA travel,
+  restart, night withdrawal, 99 web tests, lint, types and build passed.
+  Bundle warning remains. Unaided play and balance unmeasured.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated web
   [hunt cards](docs/work-packages/M1-CAMPAIGN-BATTLE.md#before-joining-a-hunt),
   roster shortcuts, [payroll and the next lead](docs/work-packages/CAMPAIGN-DEPTH.md#from-the-hunt-to-payday)
