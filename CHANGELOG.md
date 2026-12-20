@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added
+  [post-move targets and attack costs](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-can-i-reach-from-here)
+  to the core preview and the protocol and web readers. Checked resource
+  limits, stale grants and legacy input with focused tests, types and lint.
+  The server still sends the earlier fields at this step.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Enabled
   [spear cover](docs/work-packages/M1-CAMPAIGN-BATTLE.md#a-clear-thrust-in-new-campaign-fights)
   for new server admissions and aligned roster forecasts, skill text

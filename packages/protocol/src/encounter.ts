@@ -108,6 +108,10 @@ export interface EncounterTacticalPreviewDto {
   readonly actorId: string;
   readonly actionPoints: number;
   readonly stamina: number;
+  readonly ordinaryAttackCost?: Readonly<{
+    readonly actionPointCost: number;
+    readonly staminaCost: number;
+  }>;
   readonly technique?: {
     readonly skillId: EncounterSkillId;
     readonly actionPointCost: number;
@@ -128,6 +132,7 @@ export interface EncounterTacticalPreviewDto {
     readonly fireDamage: number;
     readonly reactionCount: number;
     readonly attackAffordableAfter?: boolean;
+    readonly attackTargetIdsAfter?: readonly string[];
   }[];
   readonly attacks: readonly {
     readonly targetId: string;
@@ -377,6 +382,12 @@ export function isEncounterTacticalPreviewDto(
     natural(item['minimum']) &&
     natural(item['maximum']) &&
     item['minimum'] <= item['maximum'];
+  const ordinaryAttackCost = (item: unknown): boolean =>
+    exact(item, ['actionPointCost', 'staminaCost']) &&
+    natural(item['actionPointCost']) &&
+    natural(item['staminaCost']);
+  const attackTargetIds = (item: unknown): boolean =>
+    Array.isArray(item) && item.every(isId) && new Set(item).size === item.length;
   const technique = (item: unknown): boolean =>
     exact(item, ['skillId', 'actionPointCost', 'staminaCost', 'targets']) &&
     COMBAT_LAB_SKILL_IDS.some((id) => id === item['skillId']) &&
@@ -402,10 +413,15 @@ export function isEncounterTacticalPreviewDto(
       'stamina',
       'moves',
       'attacks',
+      ...(isRecord(value) && Object.hasOwn(value, 'ordinaryAttackCost')
+        ? ['ordinaryAttackCost']
+        : []),
       ...(isRecord(value) && Object.hasOwn(value, 'technique') ? ['technique'] : []),
       ...(isRecord(value) && Object.hasOwn(value, 'retreatHexes') ? ['retreatHexes'] : []),
     ]) &&
     (!Object.hasOwn(value, 'technique') || technique(value['technique'])) &&
+    (!Object.hasOwn(value, 'ordinaryAttackCost') ||
+      ordinaryAttackCost(value['ordinaryAttackCost'])) &&
     (!Object.hasOwn(value, 'retreatHexes') ||
       (Array.isArray(value['retreatHexes']) && value['retreatHexes'].every(hex))) &&
     isId(value['activationId']) &&
@@ -425,9 +441,15 @@ export function isEncounterTacticalPreviewDto(
           ...(isRecord(move) && Object.hasOwn(move, 'attackAffordableAfter')
             ? ['attackAffordableAfter']
             : []),
+          ...(isRecord(move) && Object.hasOwn(move, 'attackTargetIdsAfter')
+            ? ['attackTargetIdsAfter']
+            : []),
         ]) &&
         (!Object.hasOwn(move, 'attackAffordableAfter') ||
           typeof move['attackAffordableAfter'] === 'boolean') &&
+        (!Object.hasOwn(move, 'attackTargetIdsAfter') ||
+          (move['attackAffordableAfter'] === true &&
+            attackTargetIds(move['attackTargetIdsAfter']))) &&
         hex(move['to']) &&
         Array.isArray(move['path']) &&
         move['path'].length > 0 &&

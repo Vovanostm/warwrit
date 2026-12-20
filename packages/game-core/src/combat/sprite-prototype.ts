@@ -324,6 +324,30 @@ export function previewCombatMovementAttackAffordability(
   }));
 }
 
+/** Targets at the destination if the fighter survives reactions along the way. */
+export function previewCombatMovementAttacks(
+  state: BattleState,
+): readonly (CombatMovementPreview & {
+  readonly attackAffordableAfter: boolean;
+  readonly attackTargetIdsAfter?: readonly UnitId[];
+})[] {
+  const movements = previewCombatMovementAttackAffordability(state);
+  if (movements.length === 0 || state.activation === null) return movements;
+  const actor = activeActor(state);
+  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const targets = validAttackTargets(state, actor);
+  return movements.map((movement) => {
+    if (!movement.attackAffordableAfter || movement.fireDamage >= actor.health) return movement;
+    const movedActor = { ...actor, position: movement.to };
+    return {
+      ...movement,
+      attackTargetIdsAfter: targets
+        .filter((target) => withinAttackRange(state, movedActor, target.position, weapon))
+        .map(({ id }) => id),
+    };
+  });
+}
+
 export function preparePrototypeMove(
   state: BattleState,
   destination: Hex,

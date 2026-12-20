@@ -898,6 +898,49 @@ NOT_MEASURED player recognition, preference or balance. Next compare
 holding the sheepfold gate with a flank under the same initial conditions,
 then repeat with a second seed. Facing across the full roster remains open.
 
+## Who can I reach from here?
+
+20 December 2026 · [Campaign depth 3B](CAMPAIGN-DEPTH.md#3-tactical-roles-and-terrain)
+over `890a0c4e`. The two wolf maps above expose a missing decision.
+With 17 stamina I can step around the rock but cannot thrust. With 18
+I can strike from the flank, yet another affordable step may leave me
+with nobody in reach. The current two colours convey only affordability.
+
+1. Before moving, inspect a destination on the active fighter's turn.
+   Keep the two cost bands. Show how much AP or stamina the ordinary
+   attack would lack, or which visible enemies would be in reach on
+   arrival. Keep free-strike and fire warnings ahead of any promise.
+   Suppress follow-up advice on a lethal route. No automatic order or
+   choice of target. Try another hex or end the turn.
+2. Select an enemy after moving. If the line is clear but the attack
+   is unaffordable, show required and available resources. Otherwise keep
+   the positioning explanation or the legal hit forecast. Leave selection
+   and learned skills separate. No costs, rolls or receipts on inspection.
+3. Core evaluates from the destination with the existing weapon rules,
+   current occupants and terrain. Server supplies optional `ordinaryAttackCost`
+   (actionPointCost, staminaCost) and each affordable move's
+   `attackTargetIdsAfter` on the owner's private tactical grant only.
+   Ignore unusable or stale readings. Use the existing revision, actor,
+   activation and visibility checks, including after reconnect. The server
+   rechecks every order. No change to combat, storage, replay, public
+   state, diagnostic presets or ownership. Ship the protocol reader before
+   the writer because older clients validate exact keys. Retain the old
+   presentation when fields are absent. Reload an older client on update.
+4. Compare the two sidesteps, an empty line, multiple enemies, 17 vs 18
+   stamina, heavy weapon AP, reaction risk, death, panic, missing control,
+   legacy and malformed grants. Compare the predicted targets with real
+   legal attacks after the step on the same board. Inspect Chrome at
+   desktop and landscape sizes. Keep live campaign results separate.
+
+**Reader · LOCAL.** Protocol tests cover malformed, duplicate and legacy
+data. The core tests compare both stamina thresholds on the two wolf
+maps above and exercise multiple enemies, an empty lane and fatal fire.
+The web adapter discards old revisions, mismatched actors and activations.
+The panel separates a shortfall before a move from one after it. Old
+grants still give the two affordability messages. 17 protocol, 31 core
+and 129 web tests passed, with package builds for protocol and core, web
+types and scoped lint. Server emission and Chrome checks follow separately.
+
 ## Can I still strike after a step?
 
 On the approach to the sheepfold gate a shield bearer needs to choose

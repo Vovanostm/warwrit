@@ -59,6 +59,71 @@ function renderTerrainForecast(options: {
 
 const step = { tiles: [], path: [{ q: 1, r: 0 }], to: { q: 1, r: 0 } };
 
+it('explains a missed thrust before and after the step and names reachable targets without authorizing one', () => {
+  const enemy = {
+    ...actor,
+    id: 'enemy',
+    name: 'Волк 1',
+    sideId: 'hostile',
+    status: 'active' as const,
+    position: { q: 2, r: 0 },
+  };
+  const second = { ...enemy, id: 'second', name: 'Волк 2' };
+  const render = (ap: number, stamina: number, moving: boolean, targets?: readonly string[]) => {
+    const active = {
+      ...actor,
+      sideId: 'allies',
+      weaponId: 'spear' as const,
+      pools: { ...actor.pools, stamina: { current: stamina } },
+      weaponReach: { minimumRange: 1, maximumRange: 2, cells: [enemy.position] },
+    };
+    const view = {
+      status: 'active',
+      activation: { actorId: actor.id, id: 'turn', actionPoints: { current: ap } },
+      ordinaryAttackCost: { actionPointCost: 3, staminaCost: 14 },
+      controlledUnitIds: [actor.id],
+      units: [active, enemy, second],
+      attackPreview: [],
+      map: { tiles: [] },
+    } as unknown as BattlePresentationView;
+    return renderToStaticMarkup(
+      <BattleForecast
+        view={view}
+        activeActor={active}
+        target={moving ? undefined : enemy}
+        blockedCell={undefined}
+        selectedSkillId={null}
+        forecastSkill={undefined}
+        forecastAttack={undefined}
+        forecastMove={
+          moving
+            ? {
+                to: step.to,
+                path: step.path,
+                actionPointCost: 1,
+                staminaCost: 4,
+                reactionCount: 1,
+                attackAffordableAfter: !!targets,
+                ...(targets && { attackTargetIdsAfter: targets }),
+              }
+            : undefined
+        }
+        remainingAP={moving ? ap - 1 : ap}
+        attackId={enemy.id}
+      />,
+    );
+  };
+  expect(render(4, 17, true)).toContain('Для удара нужно 14 сил. Останется 13 сил.');
+  expect(render(3, 13, false)).toContain('Для удара нужно 14 сил. Есть 13 сил.');
+  expect(render(3, 18, true)).toContain('Для удара нужно 3 ОД. Останется 2 ОД.');
+  expect(render(3, 17, true)).toContain('Для удара нужно 3 ОД и 14 сил.');
+  expect(render(4, 18, true, [])).toContain('С этой клетки врага не достать.');
+  const forecast = render(4, 18, true, [enemy.id, second.id]);
+  expect(forecast).toContain('В пределах удара — Волк 1, Волк 2.');
+  expect(forecast).toContain('Свободных ударов при отходе — 1');
+  expect(forecast).not.toContain('ПКМ — атаковать');
+});
+
 it('distinguishes attack resources from a guaranteed target or safe arrival', () => {
   const enough = renderTerrainForecast({ ...step, attackAffordableAfter: true, reactionCount: 1 });
   expect(enough).toContain('На удар хватит ОД и сил.');

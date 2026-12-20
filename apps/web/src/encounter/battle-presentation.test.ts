@@ -272,6 +272,35 @@ it('keeps public observations honest and links only a matching owned quote', () 
   expect(view.events).toBeUndefined();
 });
 
+it('keeps post-move reach private to the current actor and resolves only active visible enemies', () => {
+  const base = grant();
+  const tactical = {
+    ...base.tactical!,
+    ordinaryAttackCost: { actionPointCost: 3, staminaCost: 14 },
+    moves: [
+      {
+        ...base.tactical!.moves[0]!,
+        attackAffordableAfter: true,
+        attackTargetIdsAfter: ['company.fists', 'world.wolf.leader.01', 'unknown'],
+      },
+    ],
+  };
+  const control = { ...base, tactical };
+  const view = toEncounterBattlePresentation(projection, control, label);
+  expect(view.ordinaryAttackCost).toEqual(tactical.ordinaryAttackCost);
+  expect(view.movementPreview?.[0]?.attackTargetIdsAfter).toEqual(['world.wolf.leader.01']);
+  for (const invalid of [
+    { ...control, revision: projection.revision - 1 },
+    { ...control, controllableUnitIds: [] },
+    { ...control, tactical: { ...tactical, activationId: 'old' } },
+    { ...control, tactical: { ...tactical, actorId: 'world.wolf.leader.01' } },
+  ]) {
+    const hidden = toEncounterBattlePresentation(projection, invalid, label);
+    expect(hidden.ordinaryAttackCost).toBeUndefined();
+    expect(hidden.movementPreview).toBeUndefined();
+  }
+});
+
 it('preserves movement attack affordability only from the matching control grant', () => {
   const control = grant();
   const move = control.tactical!.moves[0]!;

@@ -3,6 +3,7 @@ import type {
   CombatLabView,
   EncounterEventLogDto,
   EncounterMotionCueDto,
+  EncounterTacticalPreviewDto,
 } from '@warwrit/protocol';
 import type { FighterSkin } from './fighter-catalog.js';
 
@@ -84,7 +85,9 @@ export type BattlePresentationView = Omit<
   readonly outcome?: CombatLabView['outcome'];
   readonly events?: CombatLabView['events'];
   readonly omittedEventPrefix?: number;
+  readonly ordinaryAttackCost?: EncounterTacticalPreviewDto['ordinaryAttackCost'];
   readonly movementPreview?: readonly (Omit<MovementPreview, 'reactions'> & {
+    readonly attackTargetIdsAfter?: readonly string[];
     readonly reactionCount?: number;
     readonly reactions?: MovementPreview['reactions'];
   })[];

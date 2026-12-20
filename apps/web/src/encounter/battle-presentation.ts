@@ -127,6 +127,7 @@ export function toEncounterBattlePresentation(
         : null,
     ...(tactical
       ? {
+          ...(tactical.ordinaryAttackCost && { ordinaryAttackCost: tactical.ordinaryAttackCost }),
           attackPreview: tactical.attacks.map((attack) => ({
             targetId: attack.targetId,
             hitChance: attack.hitChance,
@@ -144,6 +145,12 @@ export function toEncounterBattlePresentation(
             ...(move.attackAffordableAfter === undefined
               ? {}
               : { attackAffordableAfter: move.attackAffordableAfter }),
+            ...(move.attackTargetIdsAfter && {
+              attackTargetIdsAfter: move.attackTargetIdsAfter.filter((id) => {
+                const target = unitsById.get(id);
+                return target?.status === 'active' && target.sideId !== controlledSideId;
+              }),
+            }),
           })),
         }
       : {}),

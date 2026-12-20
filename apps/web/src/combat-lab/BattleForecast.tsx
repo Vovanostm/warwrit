@@ -6,7 +6,26 @@ import { damageRange, poolLabels } from './battle-hud-format.js';
 import { combatSkillReasonText } from './controller.js';
 import { hexDistance } from './hex-distance.js';
 
-function attackPositionHint(actor: Unit, target: Unit) {
+function attackBudgetHint(view: BattlePresentationView, actor: Unit, move?: Props['forecastMove']) {
+  const cost = view.ordinaryAttackCost;
+  const ap = view.activation?.actionPoints?.current;
+  const stamina = actor.pools.stamina?.current;
+  if (!cost || ap === undefined || stamina === undefined) return undefined;
+  const leftAP = ap - (move?.actionPointCost ?? 0);
+  const leftStamina = stamina - (move?.staminaCost ?? 0);
+  const shortAP = leftAP < cost.actionPointCost;
+  const shortStamina = leftStamina < cost.staminaCost;
+  if (!shortAP && !shortStamina) return undefined;
+  const resources = (points: number, strength: number) =>
+    [shortAP && `${points} ОД`, shortStamina && formatStamina(strength)]
+      .filter(Boolean)
+      .join(' и ');
+  const required = resources(cost.actionPointCost, cost.staminaCost);
+  const available = resources(leftAP, leftStamina);
+  return `Для удара нужно ${required}. ${move ? 'Останется' : 'Есть'} ${available}.`;
+}
+
+function attackHint(view: BattlePresentationView, actor: Unit, target: Unit) {
   const reach = actor.weaponReach;
   if (!reach || target.status !== 'active' || actor.sideId === target.sideId) return undefined;
   const distance = hexDistance(actor.position, target.position);
@@ -17,7 +36,7 @@ function attackPositionHint(actor: Unit, target: Unit) {
     !reach.cells.some(({ q, r }) => q === target.position.q && r === target.position.r)
   )
     return 'Линия до цели перекрыта. Смените позицию.';
-  return undefined;
+  return attackBudgetHint(view, actor);
 }
 
 interface Props {
@@ -55,7 +74,7 @@ export function BattleForecast({
     !forecastMove &&
     !selectedSkillId &&
     !blockedCell &&
-    attackPositionHint(activeActor, target);
+    attackHint(view, activeActor, target);
   return (
     <>
       {positionHint && (
@@ -151,6 +170,22 @@ function AttackDetails({ forecastAttack, target }: Pick<Props, 'forecastAttack' 
   );
 }
 
+function followUpHint(
+  view: BattlePresentationView,
+  actor: Unit | undefined,
+  move: NonNullable<Props['forecastMove']>,
+) {
+  if (!move.attackAffordableAfter)
+    return (actor && attackBudgetHint(view, actor, move)) ?? 'После перехода удар недоступен.';
+  if (!move.attackTargetIdsAfter) return 'На удар хватит ОД и сил.';
+  if (!move.attackTargetIdsAfter.length) return 'С этой клетки врага не достать.';
+  const targets = move.attackTargetIdsAfter.map(
+    (id) => view.units.find((unit) => unit.id === id)?.name,
+  );
+  if (targets.some((name) => !name)) return 'На удар хватит ОД и сил.';
+  return `В пределах удара — ${targets.join(', ')}.`;
+}
+
 function MoveDetails({
   forecastMove,
   view,
@@ -210,11 +245,7 @@ function MoveDetails({
           </p>
           <TerrainRouteDetails view={view} forecastMove={forecastMove} activeActor={activeActor} />
           {!lethalFire && forecastMove.attackAffordableAfter !== undefined && (
-            <p>
-              {forecastMove.attackAffordableAfter
-                ? 'На удар хватит ОД и сил.'
-                : 'После перехода удар недоступен.'}
-            </p>
+            <p className="battle-follow-up">{followUpHint(view, activeActor, forecastMove)}</p>
           )}
           {(forecastMove.reactions?.length ?? 0) > 0 && (
             <div className="battle-danger-warning">

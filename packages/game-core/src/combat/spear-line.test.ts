@@ -10,6 +10,7 @@ import {
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   M1_DOMAIN_BRIDGE_V7_RULESET_ID,
   previewCombatAttacks,
+  previewCombatMovementAttacks,
   previewCombatMovement,
   previewCombatWeaponReach,
   replayCombat,
@@ -214,6 +215,12 @@ describe('bridge-v7 ordinary spear line of sight', () => {
         expect(previewCombatMovement(state)).toContainEqual(
           expect.objectContaining({ to, actionPointCost: 1, staminaCost: 4 }),
         );
+        const predictedStep = previewCombatMovementAttacks(state).find(
+          (movement) => movement.to.q === to.q && movement.to.r === to.r,
+        );
+        expect(predictedStep?.attackAffordableAfter).toBe(stamina === 18);
+        if (stamina === 18) expect(predictedStep?.attackTargetIdsAfter).toEqual([targetId]);
+        else expect(predictedStep).not.toHaveProperty('attackTargetIdsAfter');
         const step: CombatCommand = {
           type: 'move',
           commandId: commandId('spear-step'),
@@ -242,6 +249,67 @@ describe('bridge-v7 ordinary spear line of sight', () => {
       }
     },
   );
+
+  it('reports an empty safe reach or all reachable enemies after each destination', () => {
+    const emptyBase = setup(M1_DOMAIN_BRIDGE_V7_RULESET_ID);
+    const emptySetup: BattleSetupV3 = {
+      ...emptyBase,
+      units: emptyBase.units.map((unit) =>
+        unit.id === targetId ? { ...unit, position: { q: 3, r: 0 } } : unit,
+      ),
+    };
+    const emptyState = startBattleV3(emptySetup).state;
+    const away = previewCombatMovementAttacks(emptyState).find(
+      (movement) => movement.to.q === -1 && movement.to.r === 0,
+    );
+    expect(away?.attackAffordableAfter).toBe(true);
+    expect(away?.attackTargetIdsAfter).toEqual([]);
+
+    const multipleBase = setup(M1_DOMAIN_BRIDGE_V7_RULESET_ID);
+    const multipleSetup: BattleSetupV3 = {
+      ...multipleBase,
+      units: [
+        ...multipleBase.units,
+        {
+          ...multipleBase.units[1]!,
+          id: unitId('target-two'),
+          position: { q: 2, r: 1 },
+        },
+      ],
+    };
+    const multipleState = startBattleV3(multipleSetup).state;
+    const flank = previewCombatMovementAttacks(multipleState).find(
+      (movement) => movement.to.q === 1 && movement.to.r === 0,
+    );
+    expect(flank?.attackAffordableAfter).toBe(true);
+    expect(flank?.attackTargetIdsAfter).toEqual(
+      expect.arrayContaining([targetId, unitId('target-two')]),
+    );
+    expect(flank?.attackTargetIdsAfter).toHaveLength(2);
+  });
+
+  it('omits follow-up targets on a lethal fire route', () => {
+    const base = setup(M1_DOMAIN_BRIDGE_V7_RULESET_ID);
+    const battleSetup: BattleSetupV3 = {
+      ...base,
+      map: { ...base.map, tiles: [{ q: 1, r: 0, height: 0, terrain: 'fire' }] },
+      units: base.units.map((unit) =>
+        unit.id === spearId
+          ? {
+              ...unit,
+              attributes: { ...unit.attributes, health: 1 },
+              initialPools: { ...unit.initialPools, health: 1 },
+            }
+          : unit,
+      ),
+    };
+    const state = startBattleV3(battleSetup).state;
+    const lethal = previewCombatMovementAttacks(state).find(
+      (movement) => movement.to.q === 1 && movement.to.r === 0,
+    );
+    expect(lethal).toMatchObject({ fireDamage: 1, attackAffordableAfter: true });
+    expect(lethal).not.toHaveProperty('attackTargetIdsAfter');
+  });
 
   it('keeps the AI from choosing a spear attack through a blocked line', () => {
     const initial = setup(M1_DOMAIN_BRIDGE_V7_RULESET_ID, { blocked: true });

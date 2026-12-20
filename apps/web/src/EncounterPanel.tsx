@@ -324,6 +324,7 @@ export function EncounterPanel(props: {
     ({ to }) => to.q === inspectedHex?.q && to.r === inspectedHex?.r,
   );
   const attackPreview = tactical?.attacks.find((attack) => attack.targetId === inspectedUnitId);
+  const attackCost = attackPreview ?? tactical?.ordinaryAttackCost;
   const attackTargets =
     actorUnit && projection
       ? projection.units.filter(
@@ -559,7 +560,7 @@ export function EncounterPanel(props: {
                         ? 'Переместиться'
                         : 'Выберите клетку'
                   }
-                  {...(attackPreview ? { attackCost: attackPreview } : {})}
+                  {...(attackCost ? { attackCost } : {})}
                   {...(movePreview ? { moveCost: movePreview } : {})}
                   attackAllowed={available.attack}
                   moveAllowed={available.move}
