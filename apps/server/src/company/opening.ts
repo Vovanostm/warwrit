@@ -91,6 +91,10 @@ export function issueOpeningOption(
 
 export function openingOptionView(evidence: OpeningEvidence) {
   const appearances = openingAppearances(evidence.companyId);
+  const profile = COMPANY_CATALOGUE.openingProfiles.find(
+    (entry) => entry.id === evidence.profileId,
+  );
+  if (!profile) throw new Error('Opening profile is unavailable');
   const speciesId = COMPANY_CATALOGUE.species.find((entry) => entry.enabled)?.id;
   if (speciesId === undefined) throw new Error('Opening species catalogue is unavailable');
   return {
@@ -106,12 +110,10 @@ export function openingOptionView(evidence: OpeningEvidence) {
       startingAssets: {
         crowns: COMPANY_CATALOGUE.origins.find((entry) => entry.id === evidence.originId)!
           .cashCrowns,
-        signingCrowns: COMPANY_CATALOGUE.openingProfiles.find(
-          (entry) => entry.id === evidence.profileId,
-        )!.signingCrowns,
-        rations: COMPANY_CATALOGUE.openingProfiles
-          .find((entry) => entry.id === evidence.profileId)!
-          .sharedItems.find((item) => item.definitionId === 'ration')!.quantity,
+        signingCrowns: profile.signingCrowns,
+        rations: profile.sharedItems.find((item) => item.definitionId === 'ration')!.quantity,
+        dailyWageMilli: profile.dailyWageMilli,
+        leaderGearIds: profile.leaderGearIds,
       },
       selection: { minCount: 1 as const, maxCount: 2 as const },
       availability: { allCanonicalPlayerChoicesOpen: false as const },

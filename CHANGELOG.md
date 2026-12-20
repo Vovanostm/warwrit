@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Made [first hire costs](docs/work-packages/COMBAT-SKILLS.md#know-the-cost-of-the-first-company)
+  and [current wages](docs/work-packages/WP-02.3.md#check-the-agreement-after-hiring)
+  visible across core, protocol, server, web and the guide. Kept names on
+  repricing. Two Chrome accounts, restart, five browser scenarios, 30 tests,
+  three PostgreSQL cases, lint, formatting, writing, types and build passed.
+  Unaided pilot pending. Existing architecture failures and bundle warning remain.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Changed core and server
   [pursuit positions](docs/work-packages/M1-CAMPAIGN-BATTLE.md#cut-off-the-pack-at-the-footbridge)
   so the captain can intercept the last wolf. Clarified web results and

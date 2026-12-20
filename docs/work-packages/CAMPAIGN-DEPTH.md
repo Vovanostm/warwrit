@@ -62,7 +62,7 @@ first broken step.
 | Choose a tactic and explain the result | The same portrait, equipment and learned order follow a fighter onto readable ground. Movement forecasts agree with the log. | [First order](COMBAT-SKILLS.md#from-first-hire-to-first-order) links shield practice to withdrawal. [Three Wolf Trail plans](M1-CAMPAIGN-BATTLE.md#wolf-trail-trials) left different wounds and armour. [Night, panic and defeat](M1-CAMPAIGN-BATTLE.md#from-sunset-to-the-company-archive) trace the result to the roster. [Two sheepfold openings](M1-CAMPAIGN-BATTLE.md#two-ways-out-of-the-sheepfold) produced different losses and a new captain. Check whether a player can predict the risk. | 5–6, 22–28 |
 | Return to a place that changed because of another company | A named witness, local shortage and persistent consequence make the next offer different. Separate public outcomes from private testimony. | [The two-company rescue](M1-QUESTS.md#from-frol-to-the-old-mill) led to [different accounts](M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square) after restart. The late visitor heard about work but received no offer. Check what they choose to do next. | 7–10, 18–20 |
 | Choose a route or abandon it with a reason | An issuer names the place, stakes and evidence. Travel exposes daylight and sightings within the company's knowledge. | [Road crossing](M1-FREE-MOVEMENT.md#local-crossing-results) established observation. Compare avoidance and intervention. Moving trade is outside M1. | 7–8, 11–19 |
-| Know who is coming and what the first trip costs | A named captain hires one or two companions, sees their kit and provisions, then equips them. | Compare the opening quote and [saved roster](COMBAT-SKILLS.md#from-first-hire-to-first-order). Verify a two-person company can find its first viable job without help. | 3–6, 21 |
+| Know who is coming and what the first trip costs | A named captain hires one or two companions, sees their kit and provisions, then equips them. | Compare the [opening quote](COMBAT-SKILLS.md#know-the-cost-of-the-first-company) and [saved roster](WP-02.3.md#check-the-agreement-after-hiring). Verify a two-person company can find its first viable job without help. | 3–6, 21 |
 | Start or recover the right company | The identity provider grants access and Warwrit restores the matching owner. | [Retry](../engineering/ID01-IDENTITY.md#return-from-an-unfinished-sign-in) covers local interruption. Real invitation delivery and account recovery remain open. | 1–2 |
 
 **The same decision a week later.** In [two copies of the footbridge
@@ -99,6 +99,16 @@ the next offer. Record which detail about a person or place they remember
 on re-entry. Keep prompted runs separate from unaided ones.
 
 ### From the first purse to the first offer
+
+**20 December · over `abc99421`.** From the [first choice](COMBAT-SKILLS.md#know-the-cost-of-the-first-company),
+Святослав equipped four pieces and Mora two. Five leads at Северный Двор.
+He spoke to Пелагея and took «Девочка в синем платке». After server restart
+the six equipped items, 850 crowns and [next step at the ford](../engineering/evidence/first-job-20261220/hire-journal.jpg)
+remained. [Another captain](../engineering/evidence/first-job-20261220/hire-other.jpg)
+saw the pair nearby and a chance to help. No second acceptance or
+payment attempted. Guided Chrome check with two local Dex accounts.
+The [two rescue endings](M1-QUESTS.md#four-local-returns-on-20-december)
+were tested separately.
 
 Traces 3–8, 21 and 29. At `43ecba9c` in Chrome at 1280 × 720, «Снарядить
 отряд» showed supplies and development above both unarmed fighters.

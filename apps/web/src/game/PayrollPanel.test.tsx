@@ -112,6 +112,22 @@ function allocationButton() {
   );
 }
 
+it.each([
+  ['12501', 'По договору за день — 12,501 кр.'],
+  ['0', 'По договору за день — 0 кр.'],
+  ['bad', null],
+  [undefined, null],
+] as const)('distinguishes the agreed rate %s from claims due now', async (rate, expected) => {
+  await mount('severny-dvor', {
+    ...holdings,
+    payroll: { ...holdings.payroll!, ...(rate !== undefined && { agreedDailyWageMilli: rate }) },
+  });
+  if (expected) expect(container?.textContent).toContain(expected);
+  else expect(container?.textContent).not.toContain('По договору за день');
+  expect(container?.textContent).toContain('К выплате сейчас — 22 кр.');
+  expect(allocationButton()?.disabled).toBe(false);
+});
+
 it('blocks a known remote company wallet and names the site needed for payroll', async () => {
   await mount('bereznyak');
 

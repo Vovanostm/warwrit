@@ -12,6 +12,7 @@ import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
 import { createDatabase } from '../db/database.js';
 import { executeOrdinaryPlayerCompanyCommand } from './executor.js';
+import { loadCompanyAggregate } from './repository.js';
 
 const connection = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 const db = connection ? createDatabase(connection) : undefined;
@@ -62,7 +63,20 @@ it.skipIf(!db)(
       });
       expect(options.statusCode).toBe(200);
       const opening = (options.json() as CompanyOpeningOptionsResponseDto).opening;
-      expect(opening.startingAssets?.rations).toBe(30);
+
+      expect(opening.startingAssets).toMatchObject({
+        crowns: 900,
+        signingCrowns: 50,
+        rations: 30,
+        dailyWageMilli: '10000',
+        leaderGearIds: ['sword', 'shield', 'simple-helmet', 'padded-coat'],
+      });
+      const startingAssets = opening.startingAssets;
+      if (!startingAssets?.dailyWageMilli || !startingAssets.leaderGearIds)
+        throw new Error('Opening response is missing wage or leader gear terms');
+      const selectedCandidateIds = opening.candidates
+        .slice(0, 2)
+        .map((candidate) => candidate.characterId);
       const create = await app.inject({
         method: 'POST',
         url: '/company/commands',
@@ -78,9 +92,7 @@ it.skipIf(!db)(
             familyStoryId: opening.familyStory.id,
             leaderInput: { ...opening.leaderDefaults, birthName: 'Supply tester' },
             candidateSetId: opening.candidateSetId,
-            selectedCandidateIds: opening.candidates
-              .slice(0, 2)
-              .map((candidate) => candidate.characterId),
+            selectedCandidateIds,
             name: 'Provisioned company',
             bannerId: opening.bannerId,
           },
@@ -93,7 +105,44 @@ it.skipIf(!db)(
         ).json() as CompanyReadResponseDto;
       const initial = await read();
       expect(initial.holdings?.cashQ).toBe('800000000');
+      expect(initial.holdings?.payroll?.agreedDailyWageMilli).toBe('20000');
       expect(initial.holdings?.supplies).toEqual({ people: 3, rations: 30, days: 10 });
+      const createdState = await db
+        .transaction()
+        .execute((transaction) => loadCompanyAggregate(transaction, worldId, opening.companyId));
+      if (!createdState) throw new Error('Created company snapshot is missing');
+      const lifecycle = createdState.economy.lifecycle;
+      const leaderId = lifecycle.company!.currentLeaderId!;
+      const leaderMembership = lifecycle.memberships.find(
+        (membership) => membership.characterId === leaderId,
+      );
+      if (!leaderMembership) throw new Error('Founder membership is missing');
+      expect(leaderMembership.basis).toBe('FOUNDER');
+      expect(
+        createdState.economy.finance.accounts.find(
+          (account) => account.membershipId === leaderMembership.membershipId,
+        )?.schedule,
+      ).toBeNull();
+      const paidMemberships = lifecycle.memberships.filter((membership) =>
+        selectedCandidateIds.includes(membership.characterId),
+      );
+      expect(paidMemberships).toHaveLength(2);
+      for (const membership of paidMemberships) {
+        expect(membership.basis).toBe('PAID');
+        expect(
+          createdState.economy.finance.accounts.find(
+            (account) => account.membershipId === membership.membershipId,
+          )?.schedule?.agreedDailyWageMilli,
+        ).toBe(startingAssets.dailyWageMilli);
+      }
+      expect(initial.company?.leaderId).toBe(leaderId);
+      const carried = initial.holdings?.items.filter(
+        (item) => item.carrierCharacterId === leaderId,
+      );
+      expect(carried?.map((item) => item.definitionId).toSorted()).toEqual(
+        startingAssets.leaderGearIds.toSorted(),
+      );
+      expect(carried?.every((item) => item.equippedBy === null)).toBe(true);
       // Simulate a retained pre-0014 company: POST must work before any shop GET.
       await db.deleteFrom('settlement_supplies').where('world_id', '=', worldId).execute();
       const shop: SupplyShopDto = {

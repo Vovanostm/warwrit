@@ -330,6 +330,66 @@ can be done on a turn. Perceived variety and balance remain hypotheses.
       whether a second technique creates a useful combination without
       making the first choice automatic.
 
+### Know the cost of the first company
+
+**20 December · over `abc99421`.** New captain in Северный Двор, traces
+3–6, 21 and 29. At 1280 × 720 the offer lists each hire's gear but leaves
+out the captain's. Neither the quote nor the confirmation mentions wages.
+At 844 × 390 the selected form is 783 px high. The hiring terms and action
+are below the first screen. Let a player compare one hire with two and
+recognise what to equip before leaving for work.
+
+- Use the issued profile behind [opening](../../packages/game-core/src/company/opening.ts)
+  for the founder's gear and the rate per paid member. Send these as optional
+  `startingAssets.leaderGearIds` and `startingAssets.dailyWageMilli` in the
+  opening response. Keep money exact. The founder earns no wage. Only the
+  signing fee comes out of the starting treasury. Payroll still owns accrual,
+  allocation, payment and due dates.
+- CompanyOpening shows the captain's kit, fee, remaining purse, total daily
+  wages and provisions for the selection. Explain that each fighter needs to
+  put the gear on. Show the shield pair's defence bonus and spear reach
+  only for a matching offered kit. Describe the healer's existing training
+  without promising a skill roll or a successful treatment.
+  Keep the existing origin, family, names and portraits.
+  Keep the same form, tab order, selection limit and leadership hint on
+  short landscape screens. Show the decision and action together. Allow
+  scrolling with larger text, longer translations or a refusal.
+- On renewal compare the offered rate and founder's kit as well as the
+  existing terms. In Chrome a changed quote with the same option ID
+  asked the player to reload and lose both names. Refuse changes before
+  issuing a creation command. Replace the offer in place, keep both names,
+  clear the prior selection and require a new choice. Never
+  invent absent legacy terms, reprice a pending save, send extra command
+  fields or change old receipts, combat, RNG or the starting balance.
+- A dropped response after a real HTTP 201 showed “Failed to fetch”.
+  Tell the player when terms could not be checked before sending, or
+  when the save remains unconfirmed after sending. Replay the same
+  request only for the same account. Verify a fresh read of the company.
+- Exercise one hire, two, deselection, keyboard entry, refreshed terms,
+  a pending retry and old responses. Compare the saved gear, purse and
+  wage agreements in PostgreSQL. In Chrome try the first equipment action,
+  look for a local job and return to the same company after restart.
+  Keep developer-guided use separate from an unaided pilot.
+
+**Local check · Chrome 159, Dex and isolated PostgreSQL.** Compared
+[one hire](../engineering/evidence/first-job-20261220/hire-one.jpg)
+and [two](../engineering/evidence/first-job-20261220/hire-two.jpg).
+Keyboard selection, removal and the third-choice limit worked. At 844 ×
+390 and [667 × 375](../engineering/evidence/first-job-20261220/hire-mini.jpg)
+the button ended at y=360 and 361 respectively. The final hint wraps at
+667. No portrait flow. Changing the rate or kit in the renewal response
+cleared the choice and kept both names. A malformed rate also sent no
+command. Dropped both companies' successful creation replies after commit.
+Each [retry](../engineering/evidence/first-job-20261220/hire-retry.jpg)
+sent the same bytes and charged each hire once. See [the agreed sums](WP-02.3.md#check-the-agreement-after-hiring).
+
+30 focused tests, three PostgreSQL cases, five mocked Chrome scenarios,
+types, scoped lint, format, writing checks and web build passed. Updated
+the stale browser fixture to reach the current map and the strict SQL
+response assertion for the new rate. The web bundle warning persists.
+See [the first job](CAMPAIGN-DEPTH.md#from-the-first-purse-to-the-first-offer)
+for restart evidence. Unaided comprehension NOT_MEASURED.
+
 ### From first hire to first order
 
 **One companion or two.** Before opening a company, show how the

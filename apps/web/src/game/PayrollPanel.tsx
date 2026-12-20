@@ -1,7 +1,7 @@
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
 import './payroll.css';
 import { lookup } from '../i18n/index.js';
-import { formatCrowns } from './format.js';
+import { formatCrowns, formatDailyWage } from './format.js';
 import {
   payrollDeadline,
   payrollPaymentDescription,
@@ -43,6 +43,7 @@ export function PayrollPanel(props: Props) {
     );
 
   const pending = state.pending;
+  const rate = payroll.agreedDailyWageMilli;
   const duePeople = new Set(
     payroll.claims
       .filter(
@@ -87,6 +88,10 @@ export function PayrollPanel(props: Props) {
     <section className="payroll-panel" aria-label="Жалованье">
       <h3 className="panel-subtitle">Жалованье</h3>
       <p className="state-note">
+        {state.fresh &&
+          typeof rate === 'string' &&
+          /^[0-9]+$/u.test(rate) &&
+          `По договору за день — ${formatDailyWage(rate)} кр. `}
         {payroll.owedQ === '0'
           ? 'Долгов по жалованью нет.'
           : `Не выдано ${formatCrowns(payroll.owedQ)} кр.`}

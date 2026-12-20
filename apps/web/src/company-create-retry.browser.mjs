@@ -64,10 +64,17 @@ function createOpening(index) {
 const company = {
   companyId: 'browser-retry-company',
   revision: '1',
+  companyPresentation: { name: 'Ash Company', bannerId: 'banner' },
   leaderId: 'leader-1',
   runStatus: 'ACTIVE',
   characters: [
-    { characterId: 'leader-1', name: 'Mara', nicknameTextKey: null, knownStatus: 'AVAILABLE' },
+    {
+      characterId: 'leader-1',
+      name: 'Mara',
+      perkIds: [],
+      nicknameTextKey: null,
+      knownStatus: 'AVAILABLE',
+    },
   ],
 };
 
@@ -76,20 +83,24 @@ async function runScenario({
   accountIds,
   logoutStatuses = [],
   outcomes,
-  openingCount = 1,
+  openingForRead = () => createOpening(1),
   switchAccountAfterLogout = false,
 }) {
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
+    page.setDefaultTimeout(7500);
     const commandBodies = [];
     let companyReads = 0;
+    let enteredWorld = false;
     let created = false;
     let logoutCalls = 0;
     let openingReads = 0;
     let commandPosts = 0;
     let accountSwitched = false;
 
+    // Secondary game panels must not reach a real account or trigger a session reset.
+    await page.route('**/api/**', (route) => route.fulfill({ status: 503 }));
     await page.route('**/api/auth/session', (route) => {
       const accountId = accountIds[switchAccountAfterLogout && accountSwitched ? 1 : 0];
       return route.fulfill({ status: 200, json: { accountId } });
@@ -100,8 +111,34 @@ async function runScenario({
       if (switchAccountAfterLogout) accountSwitched = true;
       return route.fulfill({ status, json: status === 204 ? undefined : { error: 'Unavailable' } });
     });
+    await page.route('**/api/world/surroundings', (route) =>
+      route.fulfill({
+        json: {
+          schemaVersion: 1,
+          serverTimeMs: '0',
+          campaign: { tick: '0', msPerTick: '20000', ticksPerDay: '1000' },
+          light: { phase: 'DAY', msIntoPhase: '0', phaseMs: '600000' },
+          map: { regionVersion: '1', regionName: 'Marches', sites: [], edges: [] },
+          observedCompanies: [],
+        },
+      }),
+    );
+    await page.route('**/api/world/party', (route) => {
+      enteredWorld = true;
+      return route.fulfill({
+        json: {
+          schemaVersion: 1,
+          worldTick: '0',
+          publicRevision: '1',
+          party: null,
+          route: null,
+          availableDepartures: [],
+        },
+      });
+    });
     await page.route('**/api/company', (route) => {
-      companyReads += 1;
+      // The game shell makes its own reads after the initial company → world transition.
+      if (!enteredWorld) companyReads += 1;
       return route.fulfill({
         status: 200,
         json: { schemaVersion: 1, company: created ? company : null },
@@ -111,7 +148,7 @@ async function runScenario({
       openingReads += 1;
       return route.fulfill({
         status: 200,
-        json: createOpening(Math.min(openingReads, openingCount)),
+        json: openingForRead(openingReads),
       });
     });
     await page.route('**/api/company/commands', async (route) => {
@@ -170,12 +207,12 @@ async function fillCompanyForm(page, companyName) {
 }
 
 async function assertCompanyReady(page) {
-  await page.getByRole('heading', { name: 'Ваша компания' }).waitFor();
+  await page.getByText('Ash Company', { exact: true }).first().waitFor();
   assert.equal(
     await page.getByRole('button', { name: 'Повторить сохранение компании' }).count(),
     0,
   );
-  assert.equal(await page.getByText('Компания восстановлена').count(), 1);
+  await page.getByRole('button', { name: 'Отряд', exact: true }).waitFor();
 }
 
 function assertSameRequest(commandBodies, opening) {
@@ -208,6 +245,7 @@ try {
   try {
     await fillCompanyForm(directRetry.page, 'Ash Company');
     await directRetry.page.getByRole('button', { name: 'Повторить сохранение компании' }).waitFor();
+    assert.match(await directRetry.page.getByRole('alert').innerText(), /Подтверждение не пришло/u);
     await directRetry.page.getByRole('button', { name: 'Повторить сохранение компании' }).click();
     await assertCompanyReady(directRetry.page);
     assertSameRequest(directRetry.commandBodies, createOpening(1));
@@ -274,15 +312,57 @@ try {
     await changedAccount.page.context().close();
   }
 
+  const repriced = await runScenario({
+    name: 'same offer, new wage',
+    accountIds: ['account-a'],
+    openingForRead: (read) => {
+      const offer = createOpening(1);
+      offer.opening.startingAssets = {
+        crowns: 900,
+        signingCrowns: 50,
+        rations: 30,
+        dailyWageMilli: read === 1 ? '10000' : '12501',
+      };
+      return offer;
+    },
+    outcomes: ['accepted'],
+  });
+  try {
+    const { page } = repriced;
+    await fillCompanyForm(page, 'Ash Company');
+    await page.getByText(/Условия изменились/u).waitFor();
+    assert.equal(repriced.commandPosts, 0);
+    assert.equal(
+      await page.getByRole('textbox', { name: 'Название компании' }).inputValue(),
+      'Ash Company',
+    );
+    assert.equal(await page.getByRole('textbox', { name: 'Имя главы' }).inputValue(), 'Mara');
+    const submit = page.getByRole('button', { name: 'Открыть компанию' });
+    assert.equal(await submit.isEnabled(), false);
+    await page.getByRole('checkbox', { name: /Alba/u }).press('Space');
+    await page.getByText('12,501 кр.', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('alert').count(), 0);
+    await submit.click();
+    await assertCompanyReady(page);
+    assert.equal(repriced.commandPosts, 1);
+  } finally {
+    await repriced.page.context().close();
+  }
+
   const refreshedOpening = await runScenario({
     name: 'expired opening',
     accountIds: ['account-a'],
-    openingCount: 2,
+    openingForRead: (read) => createOpening(read <= 2 ? 1 : 2),
     outcomes: ['expired', 'accepted'],
   });
   try {
     await fillCompanyForm(refreshedOpening.page, 'Old Company');
-    await refreshedOpening.page.getByText(/North 2, River/u).waitFor();
+    const page = refreshedOpening.page;
+    await page.getByText(/Не удалось подтвердить условия найма/u).waitFor();
+    await page.getByRole('button', { name: 'Открыть компанию' }).click();
+    await page.getByText(/North 2 · Exiles/u).waitFor();
+    assert.equal(refreshedOpening.commandPosts, 1);
+    assert.equal(await page.getByRole('checkbox', { name: /Alba/u }).isChecked(), false);
     await refreshedOpening.page
       .getByRole('textbox', { name: 'Название компании' })
       .fill('Fresh Company');
@@ -291,7 +371,7 @@ try {
     await refreshedOpening.page.getByRole('button', { name: 'Открыть компанию' }).click();
     await assertCompanyReady(refreshedOpening.page);
     assert.equal(refreshedOpening.commandBodies.length, 2);
-    assert.equal(refreshedOpening.openingReads, 2, '409 must trigger a fresh opening request');
+    assert.equal(refreshedOpening.openingReads, 4, 'each new submission must renew the opening');
     const expiredRequest = JSON.parse(refreshedOpening.commandBodies[0]);
     const freshRequest = JSON.parse(refreshedOpening.commandBodies[1]);
     assert.notEqual(freshRequest.commandId, expiredRequest.commandId);

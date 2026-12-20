@@ -40,7 +40,7 @@ it.each([
         stamina: { current: 100, maximum: 100 },
         conditions: [],
         signingQ: '50000000',
-        dailyWageMilli: '10000',
+        dailyWageMilli: '12501',
         physician: false,
       },
     ];
@@ -77,6 +77,7 @@ it.each([
       (button) => button.textContent?.trim() === 'Нанять →',
     );
     expect(hire).toBeDefined();
+    expect(container.textContent).toContain('жалованье 12,501 кр./день');
     const art = container.querySelector('.recruit-offer [data-art]')?.getAttribute('data-art');
     if (portrait) expect(art).toMatch(portrait);
     else expect(art).toBeUndefined();

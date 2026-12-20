@@ -241,6 +241,7 @@ describe('authenticated company read (PostgreSQL)', () => {
         expect(response.holdings.payroll).toEqual({
           atTick: observed.finance.atTick,
           publicRevision: response.company.revision,
+          agreedDailyWageMilli: '2',
           pools: observed.finance.wallets,
           services: observed.finance.services.map(
             ({ membershipId, poolId, currentAgreedRateMilli, materialSupportOnly }) => ({

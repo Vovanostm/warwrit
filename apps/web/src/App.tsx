@@ -253,6 +253,9 @@ function readOpening(value: unknown): CompanyOpeningOptionsResponseDto['opening'
     isObject(entry) && typeof entry['id'] === 'string' && typeof entry['label'] === 'string';
   const defaults = opening['leaderDefaults'];
   const candidates = opening['candidates'];
+  const assets = opening['startingAssets'];
+  const validKit = (value: unknown) =>
+    value === undefined || (Array.isArray(value) && value.every((id) => typeof id === 'string'));
   if (
     typeof opening['candidateSetId'] !== 'string' ||
     typeof opening['companyId'] !== 'string' ||
@@ -261,6 +264,16 @@ function readOpening(value: unknown): CompanyOpeningOptionsResponseDto['opening'
     !asChoice(opening['culture']) ||
     !asChoice(opening['homeland']) ||
     !asChoice(opening['familyStory']) ||
+    (assets !== undefined &&
+      (!isObject(assets) ||
+        !['crowns', 'signingCrowns', 'rations'].every((key) => {
+          const amount = assets[key];
+          return typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0;
+        }) ||
+        !validKit(assets['leaderGearIds']) ||
+        (assets['dailyWageMilli'] !== undefined &&
+          (typeof assets['dailyWageMilli'] !== 'string' ||
+            !/^[0-9]+$/u.test(assets['dailyWageMilli']))))) ||
     !isObject(defaults) ||
     !['sex', 'birthCultureId', 'birthplaceId', 'originId', 'speciesId', 'bornAt'].every(
       (key) => typeof defaults[key] === 'string',
@@ -274,9 +287,7 @@ function readOpening(value: unknown): CompanyOpeningOptionsResponseDto['opening'
         typeof candidate['name'] !== 'string' ||
         typeof candidate['sex'] !== 'string' ||
         typeof candidate['templateId'] !== 'string' ||
-        (candidate['gearIds'] !== undefined &&
-          (!Array.isArray(candidate['gearIds']) ||
-            candidate['gearIds'].some((id) => typeof id !== 'string'))),
+        !validKit(candidate['gearIds']),
     ) ||
     !isObject(opening['selection']) ||
     opening['selection']['minCount'] !== 1 ||
@@ -297,7 +308,7 @@ function readOpening(value: unknown): CompanyOpeningOptionsResponseDto['opening'
 function rejectionMessage(code: unknown): string {
   switch (code) {
     case 'INVALID_COMMAND':
-      return 'Сервер не подтвердил варианты начала. Ваш выбор сохранён; нажмите «Открыть компанию» ещё раз.';
+      return 'Не удалось подтвердить условия найма. Нажмите «Открыть компанию» ещё раз.';
     case 'NOT_AUTHORIZED':
       return 'Сеанс завершился. Войдите снова, чтобы открыть компанию.';
     case 'CONTACT_OR_ACCESS_REQUIRED':
@@ -689,6 +700,10 @@ export function App() {
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(request),
+      }).catch((cause: unknown) => {
+        throw new Error('Подтверждение не пришло. Повторите сохранение с тем же отрядом.', {
+          cause,
+        });
       });
       if (response.status === 401)
         throw new Error('Сеанс завершился. Войдите снова, чтобы открыть компанию.');
@@ -712,14 +727,14 @@ export function App() {
         }
         throw new Error(rejectionMessage(code));
       }
-      const accepted: unknown = await response.json();
+      const accepted: unknown = await response.json().catch(() => undefined);
       if (
         !isObject(accepted) ||
         accepted['commandId'] !== request.commandId ||
         accepted['ok'] !== true ||
         typeof accepted['publicRevision'] !== 'string'
       ) {
-        throw new Error('Сервер вернул неполное подтверждение сохранения компании.');
+        throw new Error('Не удалось проверить ответ. Повторите сохранение с тем же отрядом.');
       }
       if (
         pendingCreateAttempt.current === request &&
@@ -781,15 +796,17 @@ export function App() {
             payload,
           };
         } catch (error) {
-          if (freshOpening.candidateSetId === opening.candidateSetId) throw error;
           setJourney((state) =>
             state.status === 'company-opening' && state.opening === opening
               ? { ...state, opening: freshOpening }
               : state,
           );
-          throw new Error('Условия изменились. Проверьте снаряжение и выберите спутников снова.', {
-            cause: error,
-          });
+          throw new Error(
+            'Условия изменились. Сверьте плату и снаряжение, затем выберите спутников заново.',
+            {
+              cause: error,
+            },
+          );
         }
       });
       pendingCreateAccountId.current = accountId;
@@ -2011,13 +2028,18 @@ async function renewOpeningForCreate(assertCurrentSession: () => void) {
     cache: 'no-store',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({}),
+  }).catch((cause: unknown) => {
+    throw new Error('Не удалось сверить условия найма. Проверьте связь и попробуйте снова.', {
+      cause,
+    });
   });
   assertCurrentSession();
   if (response.status === 409) return undefined;
   assertOpeningResponse(response);
-  const renewed = readOpening(await response.json());
+  const renewed = readOpening(await response.json().catch(() => undefined));
   assertCurrentSession();
-  if (renewed === undefined) throw new Error('Сервер вернул неполные варианты начала.');
+  if (renewed === undefined)
+    throw new Error('Условия найма пришли не полностью. Попробуйте снова.');
   return renewed;
 }
 function assertOpeningResponse(response: Response) {

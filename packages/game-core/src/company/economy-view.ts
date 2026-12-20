@@ -15,10 +15,21 @@ export function projectCompanyEconomy(state: CompanyEconomyState, observerCompan
   const lifecycle = projectCompanyLifecycle(state.lifecycle, observerCompanyId);
   if (!lifecycle) return null;
   const f = state.finance;
+  // Retain final claims after departure. Only a reported death ends the observed rate.
+  const currentMemberships = new Set<string>(
+    state.lifecycle.memberships
+      .filter((member) => member.companyId === observerCompanyId && member.endedAt === null)
+      .map((member) => member.membershipId),
+  );
+  const agreedDailyWageMilli = f.accounts
+    .filter((a) => a.known && !a.knownDeath && currentMemberships.has(a.membershipId))
+    .reduce((sum, a) => sum + BigInt(wageAt(a, f.processedTick).dailyWageMilli), 0n)
+    .toString();
   return {
     ...lifecycle,
     finance: {
       atTick: f.processedTick,
+      agreedDailyWageMilli,
       wallets: f.pools
         .map((p) => {
           const w = f.wallets.find((w) => w.walletId === p.walletId)!;

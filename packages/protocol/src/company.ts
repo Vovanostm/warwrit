@@ -54,6 +54,8 @@ export interface CompanyOpeningOptionsResponseDto {
       readonly crowns: number;
       readonly signingCrowns: number;
       readonly rations: number;
+      readonly dailyWageMilli?: string;
+      readonly leaderGearIds?: readonly string[];
     };
     readonly leaderDefaults: Omit<CreateCompanyPayloadDto['leaderInput'], 'birthName'>;
     readonly candidates: readonly {
@@ -151,6 +153,8 @@ export interface CompanySummaryDto {
 export interface CompanyPayrollDto {
   readonly atTick: string;
   readonly publicRevision: string;
+  /** Exact current daily wage total for known active agreements, when available. */
+  readonly agreedDailyWageMilli?: string;
   readonly pools: readonly {
     readonly poolId: string;
     readonly walletId: string;

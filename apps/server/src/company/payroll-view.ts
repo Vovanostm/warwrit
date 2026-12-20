@@ -80,6 +80,7 @@ export function projectPayroll(
   return {
     atTick,
     publicRevision: String(view.revision),
+    agreedDailyWageMilli: view.finance.agreedDailyWageMilli,
     pools,
     services,
     claims,

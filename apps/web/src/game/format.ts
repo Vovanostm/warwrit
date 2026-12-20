@@ -39,6 +39,10 @@ export function formatCrowns(cashQ: string): string {
   return `${sign}${whole.toLocaleString('ru-RU')}${fraction ? `,${fraction}` : ''}`;
 }
 
+export function formatDailyWage(rateMilli: string, hires = 1): string {
+  return formatCrowns((BigInt(rateMilli) * BigInt(hires) * 1000n).toString());
+}
+
 const ITEM_LABELS: Readonly<Record<string, string>> = {
   sword: 'Меч',
   shield: 'Щит',

@@ -53,16 +53,35 @@ it('renews expired opening IDs without changing the named company or chosen comp
     name: 'Ash Company',
     leaderInput: { birthName: 'Mara' },
   });
-  expect(() =>
+  const terms = {
+    ...shown.startingAssets!,
+    dailyWageMilli: '10000',
+    leaderGearIds: ['sword', 'shield'],
+  };
+  const priced = { ...shown, startingAssets: terms };
+  expect(
     refreshedCompanyCreatePayload(
-      shown,
-      {
-        ...fresh,
-        startingAssets: { ...fresh.startingAssets!, rations: 6 },
-      },
+      priced,
+      { ...fresh, startingAssets: { ...terms, leaderGearIds: [...terms.leaderGearIds] } },
       input,
     ),
-  ).toThrow('Начальные условия изменились');
+  ).toEqual(payload);
+  for (const change of [
+    { rations: 6 },
+    { dailyWageMilli: '10001' },
+    { leaderGearIds: ['sword'] },
+  ]) {
+    expect(() =>
+      refreshedCompanyCreatePayload(
+        priced,
+        { ...priced, startingAssets: { ...terms, ...change } },
+        input,
+      ),
+    ).toThrow('Начальные условия изменились');
+  }
+  expect(() => refreshedCompanyCreatePayload(priced, fresh, input)).toThrow(
+    'Начальные условия изменились',
+  );
   for (const change of [{ appearance: 'W01S' as const }, { gearIds: ['spear'] }]) {
     const changed = {
       ...fresh,

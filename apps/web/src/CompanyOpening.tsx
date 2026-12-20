@@ -2,16 +2,18 @@ import { useState, type FormEvent } from 'react';
 
 import type { CompanyOpeningOptionsResponseDto } from '@warwrit/protocol';
 import { CompanyPortrait } from './game/CompanyPortrait.js';
-import { itemLabel } from './game/format.js';
+import { formatDailyWage, itemLabel } from './game/format.js';
 import './company-opening.css';
 
-const candidateRoles: Readonly<Record<string, string>> = {
-  front: 'Владеет мечом и щитом',
-  reach: 'Хорошо орудует копьём',
-  support: 'Разбирается в лечении ран',
-};
-
 type Opening = CompanyOpeningOptionsResponseDto['opening'];
+
+function candidateRole({ templateId, gearIds, sex }: Opening['candidates'][number]) {
+  if (templateId === 'support') return 'Умеет лечить раны';
+  if (gearIds?.includes('spear')) return 'Бьёт копьём на две клетки';
+  if (gearIds?.includes('sword') && gearIds.includes('shield'))
+    return 'С мечом и щитом +5 к защите';
+  return sex === 'female' ? 'Спутница' : 'Спутник';
+}
 
 export function CompanyOpening(props: {
   readonly opening: Opening;
@@ -30,19 +32,21 @@ export function CompanyOpening(props: {
 }) {
   const [name, setName] = useState('');
   const [leaderName, setLeaderName] = useState('');
-  const [selection, setSelection] = useState<string[]>([]);
-  const selectedCandidateIds = selection.filter((id) =>
-    props.opening.candidates.some((candidate) => candidate.characterId === id),
-  );
+  // The same server ID can return revised terms. Only carry names across offers.
+  const [selection, setSelection] = useState<{ offer: Opening; ids: string[] }>();
+  const selectedCandidateIds = selection?.offer === props.opening ? selection.ids : [];
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
+  const assets = props.pendingAttempt ? undefined : props.opening.startingAssets;
 
   const toggleCandidate = (candidateId: string) => {
-    setSelection(
-      selectedCandidateIds.includes(candidateId)
+    setError(undefined);
+    setSelection({
+      offer: props.opening,
+      ids: selectedCandidateIds.includes(candidateId)
         ? selectedCandidateIds.filter((id) => id !== candidateId)
         : [...selectedCandidateIds, candidateId],
-    );
+    });
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -110,6 +114,11 @@ export function CompanyOpening(props: {
           <p className="opening-origin">
             {props.opening.origin.label} · {props.opening.familyStory.label}
           </p>
+          {!!assets?.leaderGearIds?.length && (
+            <p className="opening-loadout">
+              <strong>Снаряжение главы</strong> {assets.leaderGearIds.map(itemLabel).join(' · ')}
+            </p>
+          )}
         </div>
         <fieldset className="opening-candidates" disabled={submitting || props.pendingAttempt}>
           <legend>Выберите одного или двух спутников</legend>
@@ -128,10 +137,7 @@ export function CompanyOpening(props: {
                   <CompanyPortrait member={candidate} />
                   <strong>{candidate.name}</strong>
                   <span className="candidate-details">
-                    <small>
-                      {candidateRoles[candidate.templateId] ??
-                        (candidate.sex === 'female' ? 'Спутница' : 'Спутник')}
-                    </small>
+                    <small>{candidateRole(candidate)}</small>
                     {!!candidate.gearIds?.length && (
                       <small>{candidate.gearIds.map(itemLabel).join(' · ')}</small>
                     )}
@@ -141,13 +147,7 @@ export function CompanyOpening(props: {
             })}
           </div>
         </fieldset>
-        {!props.pendingAttempt && (
-          <StartingSupplies
-            assets={props.opening.startingAssets}
-            companions={selectedCandidateIds.length}
-          />
-        )}
-        <p className="opening-kit">Перед выходом на вкладке «Путь» откройте «Снарядить отряд».</p>
+        {assets && <StartingSupplies assets={assets} companions={selectedCandidateIds.length} />}
         {error !== undefined && (
           <p className="opening-error" role="alert">
             {error}
@@ -163,18 +163,23 @@ export function CompanyOpening(props: {
             {submitting ? 'Повторяем сохранение…' : 'Повторить сохранение компании'}
           </button>
         ) : (
-          <button
-            className="primary-action button-action"
-            type="submit"
-            disabled={
-              submitting ||
-              name.trim().length === 0 ||
-              leaderName.trim().length === 0 ||
-              selectedCandidateIds.length < props.opening.selection.minCount
-            }
-          >
-            {submitting ? 'Сохраняем компанию…' : 'Открыть компанию'}
-          </button>
+          <div className="opening-confirm">
+            <p className="opening-kit">
+              Вещи в сумках. Снарядите каждого через «Путь» → «Снарядить отряд».
+            </p>
+            <button
+              className="primary-action button-action"
+              type="submit"
+              disabled={
+                submitting ||
+                name.trim().length === 0 ||
+                leaderName.trim().length === 0 ||
+                selectedCandidateIds.length < props.opening.selection.minCount
+              }
+            >
+              {submitting ? 'Сохраняем компанию…' : 'Открыть компанию'}
+            </button>
+          </div>
         )}
       </form>
     </>
@@ -182,29 +187,40 @@ export function CompanyOpening(props: {
 }
 
 function StartingSupplies(props: {
-  readonly assets: Opening['startingAssets'];
+  readonly assets: NonNullable<Opening['startingAssets']>;
   readonly companions: number;
 }) {
-  if (!props.assets) return null;
-  const { crowns, signingCrowns, rations } = props.assets;
+  const { crowns, signingCrowns, rations, dailyWageMilli } = props.assets;
   const count = props.companions;
   const cost = count * signingCrowns;
   return (
     <div className="opening-quote" aria-live="polite" aria-atomic="true">
       <dl>
         <div>
-          <dt>Найм · {signingCrowns} кр. за человека</dt>
+          <dt>Найм · по {signingCrowns} кр.</dt>
           <dd>{cost} кр.</dd>
         </div>
         <div>
-          <dt>{count ? 'Останется в казне' : 'В казне'}</dt>
+          <dt>{count ? 'В казне после найма' : 'В казне'}</dt>
           <dd>{crowns - cost} кр.</dd>
         </div>
+        {dailyWageMilli !== undefined && (
+          <div>
+            <dt>Жалованье за день</dt>
+            <dd>{formatDailyWage(dailyWageMilli, count)} кр.</dd>
+          </div>
+        )}
         <div>
           <dt>В обозе · {rations} пайков</dt>
           <dd>{count ? `на ${Math.floor(rations / (count + 1))} дн.` : '—'}</dd>
         </div>
       </dl>
+      {count === 0 && dailyWageMilli !== undefined && (
+        <p>
+          Каждому спутнику полагается {formatDailyWage(dailyWageMilli)} кр. в день. Глава не
+          получает жалованья.
+        </p>
+      )}
       {count === 1 && (
         <p>Вдвоём в бою лидерство не развить. Ещё одного бойца можно поискать в трактире.</p>
       )}

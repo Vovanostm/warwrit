@@ -6,7 +6,7 @@ import type {
   LocalRecruitOffersResponseDto,
 } from '@warwrit/protocol';
 import { CompanyPortrait } from './CompanyPortrait.js';
-import { conditionSummary, formatCrowns, skillLabel } from './format.js';
+import { conditionSummary, formatCrowns, formatDailyWage, skillLabel } from './format.js';
 import { orderedSkills } from './skills.js';
 import {
   browserCompanyRosterStorage,
@@ -276,7 +276,7 @@ export function RecruitmentPanel(props: {
           </p>
           <p>
             Найм {formatCrowns(offer.signingQ)} кр. · жалованье{' '}
-            {Number(offer.dailyWageMilli) / 1000} кр./день
+            {formatDailyWage(offer.dailyWageMilli)} кр./день
           </p>
           <button
             type="button"
@@ -314,15 +314,15 @@ function hasRecruitOfferIdentity(value: Record<string, unknown>): boolean {
 }
 
 function hasRecruitOfferStrings(value: Record<string, unknown>): boolean {
-  const stringKeys = [
-    'offerId',
-    'offerRevision',
-    'characterId',
-    'name',
-    'signingQ',
-    'dailyWageMilli',
-  ];
-  return stringKeys.every((key) => typeof value[key] === 'string');
+  return (
+    ['offerId', 'offerRevision', 'characterId', 'name'].every(
+      (key) => typeof value[key] === 'string',
+    ) &&
+    ['signingQ', 'dailyWageMilli'].every((key) => {
+      const amount = value[key];
+      return typeof amount === 'string' && /^[0-9]+$/u.test(amount);
+    })
+  );
 }
 
 function hasRecruitOfferVitals(value: Record<string, unknown>): boolean {
