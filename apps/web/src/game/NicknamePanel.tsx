@@ -110,10 +110,6 @@ function nicknameReason(key: string): string {
     : key;
 }
 
-function proposalLabel(proposal: CompanyNicknameProposalDto): string {
-  return `${proposal.characterName ?? 'Боец'}: «${nicknameLabel(proposal.textKey)}»`;
-}
-
 export function NicknamePanel(props: {
   readonly accountId: string;
   readonly company: CompanySummaryDto;
@@ -135,7 +131,6 @@ export function NicknamePanel(props: {
   useEffect(() => {
     currentScope.current = scopeKey;
     active.current = true;
-    setReadback(undefined);
     setReadback(undefined);
     setMessage(undefined);
     setReadError(undefined);
@@ -288,6 +283,10 @@ export function NicknamePanel(props: {
   }
 
   const knownHistory = (readback?.history ?? []) as readonly NicknameHistoryEntry[];
+  function proposalLabel(entry: CompanyNicknameProposalDto | NicknameHistoryEntry) {
+    const member = company.characters.find((person) => person.characterId === entry.characterId);
+    return `${entry.characterName ?? 'Боец'}: «${nicknameLabel(entry.textKey, member?.sex)}»`;
+  }
   const pendingRequest =
     pending?.accountId === accountId && pending.companyId === company.companyId
       ? pending.request
@@ -374,7 +373,7 @@ export function NicknamePanel(props: {
           <ul className="nickname-history">
             {knownHistory.map((entry) => (
               <li key={entry.proposalId}>
-                {entry.characterName ?? 'Боец'}: «{nicknameLabel(entry.textKey)}» —{' '}
+                {proposalLabel(entry)} —{' '}
                 {entry.resolution === 'REJECTED' ? 'предложение отклонено' : 'прозвище принято'}.
               </li>
             ))}

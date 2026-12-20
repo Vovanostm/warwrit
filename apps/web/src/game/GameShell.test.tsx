@@ -1082,7 +1082,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
     name,
     sex: index === 3 || index === 0 ? ('female' as const) : ('male' as const),
     characterId: name,
-    nicknameTextKey: name === 'Иван' ? 'nickname.resilient' : null,
+    nicknameTextKey: index < 2 ? 'nickname.resilient' : null,
     perkIds: [],
     knownStatus: 'AVAILABLE' as const,
     inFieldParty: index !== 2,
@@ -1153,7 +1153,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
     onToggleCamp: command,
   });
   const review = () => ui.element.querySelector('.departure-review');
-  expect(review()?.textContent).toContain('Лада · Меч · возьмите щит');
+  expect(review()?.textContent).toContain('Лада · «Живучая» · Меч · возьмите щит');
   expect(review()?.textContent).toContain('Здоровье 55/100 · Лёгкая рана');
   expect(review()?.textContent).toContain('Защита 0/40 · не защищает');
   expect(review()?.textContent).toContain('В обозе нет ремонтных наборов.');
@@ -1195,7 +1195,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
       ],
     },
   });
-  expect(review()?.textContent).toContain('Лада · Меч · Щит');
+  expect(review()?.textContent).toContain('Лада · «Живучая» · Меч · Щит');
   expect(review()?.textContent).toContain('Здесь остались ваши вещи');
   expect(review()?.textContent).not.toContain('возьмите щит');
   await ui.click('Снарядить отряд');
@@ -1215,10 +1215,11 @@ it('reviews only present field fighters and actual equipped hands before a paint
     row.textContent?.includes('Лада'),
   )!;
   const ladaText = lada.textContent;
+  expect(lada.querySelector('.person-name')?.textContent).toContain('Лада · «Живучая»');
   const ladaScroll = vi.fn();
   lada.scrollIntoView = ladaScroll;
   const namedTrigger = ui.element.querySelector<HTMLButtonElement>(
-    'button[aria-label="Снаряжение: Лада"]',
+    'button[aria-label="Снаряжение: Лада · «Живучая»"]',
   );
   expect(namedTrigger).not.toBeNull();
   await act(async () => namedTrigger!.click());

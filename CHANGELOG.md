@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Matched the web
+  [survivor nickname](docs/work-packages/WP-02.2.md#how-the-company-remembers-a-survivor)
+  to the observed fighter through acceptance, history and equipment.
+  Updated the combat guide. Chrome reload, 24 tests, lint, formatting
+  and web build passed. Unknown sex retains the previous wording.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Fixed survivor admission,
   pursuit and payment for [Чьи волки](docs/work-packages/M1-QUESTS.md#two-outcomes-on-day-nine)
   across core, server and web. Restored [payroll and rest after travel](docs/work-packages/WP-02.3.md#paying-at-the-next-stop)

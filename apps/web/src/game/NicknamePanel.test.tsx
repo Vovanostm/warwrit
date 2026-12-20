@@ -19,6 +19,7 @@ const company: CompanySummaryDto = {
     {
       characterId: 'mora',
       name: 'Мора',
+      sex: 'female',
       nicknameTextKey: null,
       perkIds: [],
       knownStatus: 'AVAILABLE',
@@ -87,7 +88,7 @@ describe('nickname decisions', () => {
       mount();
       await Promise.resolve();
     });
-    expect(container?.textContent).toContain('Мора: «Живучий»');
+    expect(container?.textContent).toContain('Мора: «Живучая»');
     expect(container?.textContent).toContain(
       'После победы у бойца осталось не больше четверти здоровья.',
     );
@@ -113,13 +114,29 @@ describe('nickname decisions', () => {
     ];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => response(200, { ...nicknames, pending: [], history })),
+      vi.fn(async () =>
+        response(200, {
+          ...nicknames,
+          pending: [],
+          history: [
+            ...history,
+            {
+              ...history[0],
+              proposalId: 'earlier',
+              characterId: 'not-in-roster',
+              resolution: 'ACCEPTED',
+              acceptedAt: '4',
+            },
+          ],
+        }),
+      ),
     );
     await act(async () => {
       mount();
       await Promise.resolve();
     });
-    expect(container?.textContent).toContain('Мора: «Живучий» — предложение отклонено.');
+    expect(container?.textContent).toContain('Мора: «Живучая» — предложение отклонено.');
+    expect(container?.textContent).toContain('Мора: «Живучий» — прозвище принято.');
   });
 
   it('persists and retries the exact unknown decision, then renders server history after reload', async () => {
