@@ -9,6 +9,7 @@ import {
   recordPhysicalSource,
   requirePhysical,
   uniquePhysicalFact,
+  validTravelGuests,
 } from './physical-state.js';
 import type { CompanyFinance, EconomyContext, EconomyRequirement } from './economy-types.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
@@ -389,6 +390,14 @@ export function settleFoodConsumption(
   let physical = recorded.state;
   let finance = root.finance;
   let units = 0n;
+  if (fact.travelGuestsV1 !== undefined)
+    requirePhysical(
+      validTravelGuests(fact.travelGuestsV1) &&
+        fact.channel === 'STOCK' &&
+        fact.location.kind === 'MOVING' &&
+        fact.uncoveredTickUnits === undefined,
+      'INVALID_SOURCE',
+    );
   if (fact.channel === 'STOCK') {
     requirePhysical(
       fact.providerId === undefined &&
@@ -434,7 +443,10 @@ export function settleFoodConsumption(
     );
     const coveredRequirement = {
       ...requirement,
-      tickUnits: (BigInt(requirement.tickUnits) - uncoveredDemand).toString(),
+      tickUnits: (
+        BigInt(requirement.tickUnits) * BigInt(1 + (fact.travelGuestsV1 ?? 0)) -
+        uncoveredDemand
+      ).toString(),
     };
     if (coveredRequirement.tickUnits === '0') {
       requirePhysical(containerIds.length === 0, 'INVALID_SOURCE');
@@ -507,6 +519,7 @@ export function settleFoodConsumption(
           ? { uncoveredTickUnits: fact.uncoveredTickUnits }
           : {}),
         channel: fact.channel,
+        ...(fact.travelGuestsV1 !== undefined && { travelGuestsV1: fact.travelGuestsV1 }),
         unitsConsumed: units.toString(),
       },
     ],

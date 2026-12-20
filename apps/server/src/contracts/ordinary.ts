@@ -55,6 +55,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import { resolveSessionAccount } from '../auth/session.js';
 import { persistContractRewardPayment } from '../company/contract-payout.js';
 import { readCarriedSupplyPurse } from '../company/supplies.js';
+import { CHARGED_RESCUE_PROFILE_IDS } from './rescue-food.js';
 import { grantEmptyWatchOldFordMarker } from './cartography.js';
 import { catchUpStationaryCompany } from '../company/executor.js';
 import {
@@ -423,6 +424,9 @@ export function contractView(
   const outcome = projectedState.outcome;
   const yourOutcome =
     outcome?.kind === 'SUCCESS' && outcome.companyId === companyId ? outcome : undefined;
+  const yourCustody = state.custody
+    .filter((entry) => entry.companyId === companyId)
+    .map((entry) => entry.personId);
   const emptyWatchTerminal =
     profile.instanceId === 'ci.m1.empty-watch-record.01' && state.outcome
       ? emptyWatchTerminalFact(state)
@@ -586,6 +590,9 @@ export function contractView(
       : {}),
     completedByYou: yourOutcome !== undefined && !noPayout,
     ...(yourOutcome && { yourCompletionTick: yourOutcome.atTick }),
+    ...(yourCustody.length > 0 && CHARGED_RESCUE_PROFILE_IDS.includes(profile.instanceId)
+      ? { yourTravelFoodPersons: yourCustody.length }
+      : {}),
     ...(noPayout
       ? { terminalPayout: 'NO_PAYOUT' as const }
       : terminalStep
@@ -702,9 +709,7 @@ export function contractView(
           completes: step.completes === true,
         };
       }),
-    yourCustody: state.custody
-      .filter((entry) => entry.companyId === companyId)
-      .map((entry) => entry.personId),
+    yourCustody,
     yourCargo: state.cargoCustody
       .filter((entry) => entry.companyId === companyId)
       .map((entry) => entry.cargoId),

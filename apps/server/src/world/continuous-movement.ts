@@ -57,6 +57,7 @@ import type {
 } from '@warwrit/protocol';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { prepareCourseInterruption } from '../company/courses.js';
+import { CHARGED_RESCUE_PROFILE_IDS } from '../contracts/rescue-food.js';
 import { readHuntWorldState } from '../contracts/first-hunt-runtime.js';
 import { prepareStationaryFoodFacts } from '../company/travel-food.js';
 import { resolveSessionAccount } from '../auth/session.js';
@@ -1056,10 +1057,9 @@ export async function executeContinuousMovement(
       );
       if (!path || path.length < 2)
         throw new MovementRejection('NO_PATH', !prior && site ? approach : undefined);
-      const rescueProfileIds = ['ci.m1.stretcher-and-sword.01', 'ci.m1.man-by-road.01'] as const;
       const guests: { readonly personId: string; readonly travelMode?: 'ON_FOOT' | 'STRETCHER' }[] =
         [];
-      for (const instanceId of rescueProfileIds) {
+      for (const instanceId of CHARGED_RESCUE_PROFILE_IDS) {
         const profile = ordinaryContractProfile(instanceId);
         if (!profile) throw new TypeError(`Rescue profile ${instanceId} is unavailable`);
         const row = await tx
@@ -1070,23 +1070,7 @@ export async function executeContinuousMovement(
           .executeTakeFirst();
         if (row) {
           const contractState = readOrdinaryContractState(profile, row.state, row.profile_id);
-          const travelLoads = new Map(
-            ordinaryCustodyTravelLoads(contractState, companyId).map((guest) => [
-              guest.personId,
-              guest.travelMode,
-            ]),
-          );
-          guests.push(
-            ...contractState.custody
-              .filter((entry) => entry.companyId === companyId)
-              .map((entry) => {
-                const travelMode = travelLoads.get(entry.personId);
-                return {
-                  personId: entry.personId,
-                  ...(travelMode ? { travelMode } : {}),
-                };
-              }),
-          );
+          guests.push(...ordinaryCustodyTravelLoads(contractState, companyId));
         }
       }
       const originSiteId =

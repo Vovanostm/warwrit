@@ -164,6 +164,17 @@ describe('ordinary accepted term projection', () => {
     const child = prepare(found, 'company-b', journey, 'take-only-nastya');
     if (luka.kind !== 'PREPARED' || child.kind !== 'PREPARED')
       throw new Error('expected retained V1 split pickups');
+    const bothPassengers = prepare(luka.next, 'company-a', journey, 'pick-up-nastya');
+    if (bothPassengers.kind !== 'PREPARED')
+      throw new Error('expected company-a to carry both rescued travellers');
+    expect(
+      contractView(rescue, bothPassengers.next, 'company-a', journey, gates, false)
+        .yourTravelFoodPersons,
+    ).toBe(2);
+    expect(
+      contractView(rescue, bothPassengers.next, 'company-b', journey, gates, false)
+        .yourTravelFoodPersons,
+    ).toBeUndefined();
     state = readOrdinaryContractState(rescue, {
       ...luka.next,
       revision: '6',
@@ -185,6 +196,7 @@ describe('ordinary accepted term projection', () => {
 
     const onJourney = contractView(rescue, state, 'company-a', journey, gates, false);
     expect(onJourney.yourCustody).toEqual(['person.luka.01']);
+    expect(onJourney.yourTravelFoodPersons).toBe(1);
     expect(onJourney).not.toHaveProperty('yourCompletionTick');
     expect(onJourney.steps.find((step) => step.stepId === 'deliver-luka')).toMatchObject({
       blocker: 'WRONG_PLACE',
@@ -205,6 +217,9 @@ describe('ordinary accepted term projection', () => {
     expect(contractView(rescue, state, 'company-a', village, gates, false)).toMatchObject({
       yourCustody: [],
     });
+    expect(
+      contractView(rescue, state, 'company-a', village, gates, false).yourTravelFoodPersons,
+    ).toBeUndefined();
     expect(contractView(rescue, state, 'company-a', village, gates, false)).not.toHaveProperty(
       'yourCompletionTick',
     );
@@ -810,6 +825,7 @@ describe('ordinary accepted term projection', () => {
         canAccept: false,
         canWithdraw: false,
       });
+      expect(holderView.yourTravelFoodPersons).toBeUndefined();
       expect(holderView.steps.find((step) => step.stepId === 'deliver')).toMatchObject({
         blocker: null,
       });

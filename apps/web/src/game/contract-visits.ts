@@ -276,6 +276,7 @@ export type FirstJobReading =
       readonly active?: OrdinaryContractDto;
       readonly offer?: OrdinaryContractDto;
       readonly completed?: OrdinaryContractDto;
+      readonly travelFoodPersons?: number;
     };
 
 export interface ContractVisitProps {

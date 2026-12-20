@@ -34,12 +34,26 @@ it('removes kits from an open market on exile and keeps rations available', asyn
           runStatus: 'ACTIVE',
           characters: [],
         }}
-        holdings={undefined}
+        travelFoodPersons={2}
+        holdings={{
+          cashQ: '100000000',
+          wallets: [],
+          fieldCamp: false,
+          wagesOwedQ: '0',
+          wagesDueQ: '0',
+          people: [],
+          items: [],
+          supplies: { people: 2, days: 14.81, rations: 28 },
+        }}
         onPurchased={vi.fn()}
       />,
     );
   try {
     await act(async () => render(false));
+    expect(container.textContent).toContain('В пути со спасёнными — 7,4 дн.');
+    expect(container.textContent).toContain(
+      'Прибавка на 2 чел. — 5 дн. В пути со спасёнными — 2,5 дн.',
+    );
     const goods = container.querySelector('select')!;
     const buy = container.querySelector('button')!;
     function select(value: string) {

@@ -34,6 +34,86 @@ It rejects mismatched remainders, shortfall and invalid guest counts.
 Core build, 18 travel food checks, scoped lint and formatting passed.
 No new records are emitted at this step.
 
+The writer uses the validated moving party when selecting the member
+and charges the same interval on stop, diversion and arrival. **Rollback
+floor for these saves is `a487c0d2`.** There is no retroactive debit.
+
+Chrome 159, local Dex and PostgreSQL on a copy of the fork before
+committing to either rescue. The paid run stayed in its original database.
+Крайний дозор took both Лука and Настя on stretchers. Two fighters
+already had two rations open. The table totals used fractions of those
+rations in thousandths. Each moving tick cost four, each stationary tick
+two. No extra whole ration was opened on either short trip.
+
+| Saved tick | Used | Action                                                                                 |
+| ---------- | ---: | -------------------------------------------------------------------------------------- |
+| 168        |  336 | [Left the ford](../engineering/evidence/second-job-20261220/food-start.jpg)            |
+| 169        |  340 | [Stopped and restarted](../engineering/evidence/second-job-20261220/food-restored.jpg) |
+| 173        |  348 | Chose to turn back after four stationary ticks                                         |
+| 174        |  352 | Arrived at the ford                                                                    |
+| 188        |  380 | Set out again after fourteen stationary ticks                                          |
+| 189        |  384 | Diverted while moving                                                                  |
+| 190        |  388 | Arrived back at the ford after reloading mid-leg                                       |
+
+The screen clock can run ahead of the last saved interval. Each
+moving interval had exactly one passenger entry for two. The SQL test
+also opens stock and checks consumed portions against both remainders.
+Replaying the stop leaves the entire saved snapshot unchanged.
+
+### Planning food at the next stop
+
+The [return to the ford](../engineering/evidence/second-job-20261220/food-return.jpg)
+gave two fighters and two passengers a departure estimate of 14.8 days.
+That is the party's stationary reserve. Travelling continuously would
+use it in about 7.4 days. Label the base estimate by headcount and give
+the travelling estimate on «Путь» before departure and in «Отряд».
+
+- Share the two existing charged rescue profiles between the server's
+  route planner and private ordinary journal. Project optional
+  `yourTravelFoodPersons` only for the viewer's passengers on those jobs.
+  Sum across the journal, including a separate return after settlement.
+  Clear on failed or uncertain reads. No passenger identities added.
+- In motion only use the confirmed movement plan. Before departure use
+  the private journal, even with hints hidden. With no passenger data
+  show only the labelled party estimate. No new saved fields or commands.
+  The order still checks actual stock and access atomically.
+- Estimate continuous travel days from the existing unrounded party
+  reserve × party size / total mouths. Include opened food. Round only
+  for display. Use the same estimate for carried food and additional
+  days at the shop. Price, quantity and retry rules stay unchanged.
+  Check one and two passengers, another company, handover,
+  re-entry, missing readings, and narrow landscape.
+- On re-entry the report sums only whole stock units opened since the
+  previous baseline. Say what the number counts. A zero is compatible
+  with eating from open rations. Preserve delayed settlement notices.
+
+On the same copy at Каменный Брод, Chrome showed 28 whole rations,
+14.8 days for the two fighters and 7.4 travelling with both passengers.
+With hints hidden at 844 × 390, [departure](../engineering/evidence/second-job-20261220/food-narrow.jpg)
+and [the roster](../engineering/evidence/second-job-20261220/food-reconnect.jpg)
+agreed. Restarting the development server briefly interrupted requests
+with proxy 500s. The passenger estimate cleared while disconnected
+and returned automatically. [Ten rations](../engineering/evidence/second-job-20261220/food-quote-small.jpg)
+cost 40 crowns for 5 days at rest or 2.5 on the road. Enter bought
+them once. The seller's stock went from 300 to 290 and the company
+from 875 to 835 crowns. [After reload](../engineering/evidence/second-job-20261220/food-saved.jpg)
+the company had 38 whole rations, 19.8 days at rest and 9.9 on the road.
+The [return report](../engineering/evidence/second-job-20261220/food-report.jpg)
+showed zero newly opened. At tick 229, 466 thousandths had been used,
+up 78 from tick 190 for two fighters at rest. The two passengers were
+still with the company. No second payment or full-length return attempted
+in this copy. No player preference measured.
+
+Local checks passed on the writer over `a487c0d2`. The 64 food and
+physical checks, 328 web game checks and 38 ordinary contract and
+movement checks include real PostgreSQL in an isolated database.
+An initial test omitted stretcher modes and assumed no whole ration
+would open on a short trip. The corrected test counts both stock and
+unused portions. After simplifying the movement lookup and relabelling
+the report, 42 affected checks passed again. Builds, types, scoped
+lint, format and copy checks passed. The large web bundle warning
+remains. Full suite and uncoached pilot NOT_RUN.
+
 ## Original purchasing scope
 
 Owner request: make buying supplies understandable and functional; a new company

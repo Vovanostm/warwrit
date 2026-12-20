@@ -185,11 +185,17 @@ describe('contract conversation and journal boundaries', () => {
       yourRole: 'NONE' as const,
       completedByYou: false,
       yourCustody: ['person.luka.01'],
+      yourTravelFoodPersons: 1,
     };
     expect(selectFirstJobReading({ ...atSite, contracts: [completed, handover] })).toEqual({
       active: handover,
       completed,
+      travelFoodPersons: 1,
     });
+    const second = { ...herbs, yourCustody: ['person.sidor'], yourTravelFoodPersons: 1 };
+    const contracts = [handover, second, { ...herbs, yourCustody: ['other'] }];
+    expect(selectFirstJobReading({ ...atSite, contracts })).toMatchObject({ travelFoodPersons: 2 });
+    expect(selectFirstJobReading({ ...atSite, contracts, readFailed: true })).toBe('retry');
   });
 
   it('keeps a completed other-company Luka rescue at the elder as a separate unpaid handover', () => {

@@ -16,8 +16,9 @@ resources and contact with testers require separate authority.
 
 **Next deliverable.** Compare the [guided first job](#from-the-bag-to-the-ford)
 with an uncoached first order in the pilot. The same company completed
-[the rescue](M1-QUESTS.md#from-the-granary-to-the-rescue). Verify the
-extra passenger's rations on a retained copy. Repeat the
+[the rescue](M1-QUESTS.md#from-the-granary-to-the-rescue).
+[Passenger food](M1-SUPPLIES.md#feeding-rescued-travellers) was verified
+on a copy with both travellers. Repeat the
 bridge crossing without coaching and compare both companies' observations.
 [Local access recovery](../engineering/ID01-IDENTITY.md) has evidence.
 Provider recovery and the invitation path still require an owner decision.
@@ -794,6 +795,21 @@ arrival. Show the single available objective from the journal, including
 the known place when relevant. With multiple options, direct the player
 to compare them. Do not select a branch or advertise a locked step.
 Keep stop, scout and recovery controls ahead of the guide.
+
+On a diversion, compare the single known site objective with the
+confirmed destination in GameShell. The ford test showed
+[arrival advice on the wrong leg](../engineering/evidence/second-job-20261220/food-diverted.jpg).
+Keep the handover visible and point to the map for a different destination.
+Only promise arrival at a matching site. A map selection is not an order.
+Keep uncertain orders, scouting and terrain targets neutral. Recheck
+after a change of destination, reload and arrival. No stored preference
+or travel command changes.
+
+On the second departure from the ford, selecting Каменный Брод kept
+the arrival hint for Северный Двор. Confirming «Сменить цель»
+[changed the hint](../engineering/evidence/second-job-20261220/food-rerouted.jpg).
+Reload with 13 seconds left preserved it. At the ford it reverted to
+the journal directions. This correction was checked with the guide open.
 
 #### From the bag to the ford
 

@@ -10,6 +10,7 @@ import type {
 import { CompanyPortrait } from './CompanyPortrait.js';
 import {
   conditionSummary,
+  foodReserve,
   formatCrowns,
   itemLabel,
   rosterName,
@@ -65,6 +66,7 @@ export const rosterCardId = (characterId: string) => `roster-card-${characterId}
 
 export function CompanyPanel(props: {
   readonly guestFood?: string | undefined;
+  readonly travelFoodPersons?: number | undefined;
   readonly lesson?: { characterId: string; itemId: string; onBack: () => void };
   readonly accountId: string;
   readonly onRefreshItems: () => void;
@@ -196,17 +198,10 @@ export function CompanyPanel(props: {
       {!archived && (
         <div className="supply-summary">
           <h3>Припасы</h3>
-          {holdings?.supplies && (
-            <p>
-              Целых пайков: {holdings.supplies.rations}. Еды хватит примерно на{' '}
-              {holdings.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} дн. для{' '}
-              {holdings.supplies.people} чел.
-            </p>
-          )}
+          {holdings?.supplies && <p>{foodReserve(holdings.supplies, props.travelFoodPersons)}</p>}
           <p className="state-note">
-            {props.guestFood && `Это запас только для отряда. ${props.guestFood} `}
-            Срок учитывает уже открытые пайки. Один паёк кормит одного человека один игровой день (6
-            часов реального времени).
+            {props.guestFood && `${props.guestFood} `}
+            Один паёк кормит одного человека один игровой день (6 часов реального времени).
           </p>
           <button
             type="button"

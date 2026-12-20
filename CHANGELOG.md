@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Charged
+  [passenger portions](docs/work-packages/M1-SUPPLIES.md#feeding-rescued-travellers)
+  in server and core. Show travel reserves in web using the private
+  protocol view. Corrected diversion hints and the return report.
+  Chrome, PostgreSQL, focused tests, builds and types passed. Keep
+  `a487c0d2` or later for saves with the new food entries.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a compatible
   [guest ration reader](docs/work-packages/M1-SUPPLIES.md#feeding-rescued-travellers)
   in game-core before enabling writes. Core build, 18 server food tests,

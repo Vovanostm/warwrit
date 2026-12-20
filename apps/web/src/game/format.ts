@@ -1,7 +1,28 @@
-import type { CompanySummaryDto } from '@warwrit/protocol';
+import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
 
 const Q_PER_CROWN = 1_000_000n;
 const russianQuantity = new Intl.PluralRules('ru-RU');
+
+export function foodDays(days: number, people: number, guests = 0) {
+  const duration = (value: number) =>
+    value > 0 && value < 0.1
+      ? 'меньше 0,1'
+      : value.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
+  const base = `на ${people} чел. — ${duration(days)} дн.`;
+  if (!guests || !people) return base;
+  const together = (days * people) / (people + guests);
+  return `${base} В пути со спасёнными — ${duration(together)} дн.`;
+}
+
+export function foodReserve(
+  supplies: NonNullable<CompanyHoldingsDto['supplies']>,
+  guests?: number,
+) {
+  const stock = `Целых пайков: ${supplies.rations}.`;
+  return supplies.people
+    ? `${stock} С учётом открытых ${foodDays(supplies.days, supplies.people, guests)}`
+    : stock;
+}
 
 export function nicknameLabel(key: string, sex?: string) {
   if (key !== 'nickname.resilient') return key;

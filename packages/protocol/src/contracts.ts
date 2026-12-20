@@ -427,6 +427,8 @@ export interface OrdinaryContractDto {
   readonly completedByYou: boolean;
   /** Saved completion tick, visible only to the company that settled successfully. */
   readonly yourCompletionTick?: string;
+  /** Rescued people whose food this company will pay while travelling. */
+  readonly yourTravelFoodPersons?: number;
   /** Actual payout policy for the recorded terminal step. */
   readonly terminalPayout?: 'PAID' | 'NO_PAYOUT';
   /** Local result for terminal steps hidden from the ordinary participant step list. */

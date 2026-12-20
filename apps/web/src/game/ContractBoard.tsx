@@ -76,7 +76,9 @@ export function selectFirstJobReading(input: {
     offers.find((contract) => contract.template === 'INVESTIGATE') ??
     offers[0];
   let completed: OrdinaryContractDto | undefined;
+  let travelFoodPersons = 0;
   for (const contract of input.contracts) {
+    travelFoodPersons += contract.yourTravelFoodPersons ?? 0;
     if (contract.state !== 'COMPLETED' || !hasCompanyRecord(contract)) continue;
     if (
       !completed ||
@@ -88,6 +90,7 @@ export function selectFirstJobReading(input: {
     ...(active ? { active } : {}),
     ...(offer ? { offer } : {}),
     ...(completed ? { completed } : {}),
+    ...(travelFoodPersons && !input.companyRunEnded ? { travelFoodPersons } : {}),
   };
 }
 

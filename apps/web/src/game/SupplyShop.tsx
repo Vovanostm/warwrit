@@ -4,7 +4,7 @@ import {
   type CompanySummaryDto,
   type SupplyShopDto,
 } from '@warwrit/protocol';
-import { formatCrowns, formatRations } from './format.js';
+import { foodDays, foodReserve, formatCrowns, formatRations } from './format.js';
 import { readSupplyPurchaseAttempt } from './supply-purchase-attempt.js';
 import {
   sendSupplyPurchase,
@@ -28,6 +28,7 @@ const rejectionText: Record<string, string> = {
 type SupplyShopProps = {
   readonly company: CompanySummaryDto;
   readonly holdings: CompanyHoldingsDto | undefined;
+  readonly travelFoodPersons?: number | undefined;
   readonly siteId: string;
   readonly herbsRemoved?: boolean;
   readonly venueName: string;
@@ -210,6 +211,7 @@ function SupplyShopPanel(panel: ShopPanelProps) {
 function SupplyShopDetails(panel: ShopDetailsProps) {
   const shop = panel.shop;
   if (!shop) return null;
+  const supplies = panel.props.holdings?.supplies;
   const medicalStock = shop.herbalistMedicalUnits;
   return (
     <>
@@ -243,7 +245,7 @@ function SupplyShopDetails(panel: ShopDetailsProps) {
               : `${formatCrowns(shop.medicalUnitPriceQ)} кр. за набор · в наличии ${medicalStock}`}
           </p>
           <p>Доступное золото: {formatCrowns(shop.availableCashQ ?? '0')} кр.</p>
-          <CurrentSupplies supplies={panel.props.holdings?.supplies} />
+          {supplies && <p>{foodReserve(supplies, panel.props.travelFoodPersons)}</p>}
           <label className="supply-quantity">
             Количество {panel.goodId === 'RATION' ? 'рационов' : 'медицинских наборов'}
             <input
@@ -256,29 +258,29 @@ function SupplyShopDetails(panel: ShopDetailsProps) {
               onChange={(event) => panel.setQuantity(Number(event.target.value))}
             />
           </label>
-          <PurchaseTotals quote={panel.quote} />
+          <PurchaseTotals
+            quote={panel.quote}
+            people={supplies?.people ?? 0}
+            travelFoodPersons={panel.props.travelFoodPersons}
+          />
         </>
       )}
     </>
   );
 }
-function CurrentSupplies(props: { readonly supplies: CompanyHoldingsDto['supplies'] }) {
-  if (!props.supplies) return null;
-  return (
-    <p>
-      Целых пайков: {props.supplies.rations}. С учётом открытых еды примерно на{' '}
-      {props.supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} дн.
-    </p>
-  );
-}
-function PurchaseTotals(props: { readonly quote: SupplyQuote }) {
+function PurchaseTotals(props: {
+  readonly quote: SupplyQuote;
+  readonly people: number;
+  readonly travelFoodPersons: number | undefined;
+}) {
   if (props.quote.hideTotals) return null;
   return (
     <>
       {props.quote.goodId === 'RATION' ? (
         <p>
-          Итого {formatCrowns(props.quote.costQ)} кр. · {props.quote.weight} кг · ещё{' '}
-          {props.quote.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} игровых дней.
+          Итого {formatCrowns(props.quote.costQ)} кр. · {props.quote.weight} кг
+          {props.quote.days > 0 &&
+            `. Прибавка ${foodDays(props.quote.days, props.people, props.travelFoodPersons)}`}
         </p>
       ) : (
         <p>

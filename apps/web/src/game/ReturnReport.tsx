@@ -284,7 +284,7 @@ export function ReturnReport(props: {
                 <dd>{visibleState.report.elapsedDays.replace('.', ',')}</dd>
               </div>
               <div>
-                <dt>Учтён расход пайков</dt>
+                <dt>Сколько пайков открыли</dt>
                 <dd>{formatRationCount(visibleState.report.rationsConsumed)}</dd>
               </div>
               <div>

@@ -290,6 +290,8 @@ export interface FoodFulfillmentEvidence extends PhysicalScope {
   readonly containerIds?: readonly string[];
   /** Unfed suffix for stationary catch-up only. */
   readonly uncoveredTickUnits?: CampaignTick;
+  /** From the accepted moving plan, on one member's stock evidence per interval. */
+  readonly travelGuestsV1?: number;
   readonly providerId?: string;
   readonly poolId?: string;
   readonly providerWalletId?: string;

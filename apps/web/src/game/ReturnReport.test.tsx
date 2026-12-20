@@ -221,7 +221,7 @@ it('shows only granted report facts, then acknowledges on explicit close', async
 
   expect(container?.textContent).toContain('Пока вас не было');
   expect(container?.textContent).toContain('Прошло дней2,75');
-  expect(container?.textContent).toContain('Учтён расход пайков5 пайков');
+  expect(container?.textContent).toContain('Сколько пайков открыли5 пайков');
   expect(container?.textContent).toContain('2,5 кр.');
   expect(container?.textContent).toContain('1 кр.');
   expect(container?.textContent).toContain('Сейчас не выплачено жалованья0,5 кр.');

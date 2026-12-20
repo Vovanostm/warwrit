@@ -24,6 +24,7 @@ function preference(key: string): Preference {
 type JobProps = Pick<ContractVisitProps, 'onJournal' | 'onVisitIssuer'> & {
   readonly siteId: string | undefined;
   readonly travelling: boolean;
+  readonly destinationSiteId: string | undefined;
   readonly job: FirstJobReading;
 };
 
@@ -90,7 +91,11 @@ function title(contract: OrdinaryContractDto) {
   return lookup(`contract.${contract.instanceId}.title`) ?? 'Поручение';
 }
 
-function currentOrder(contract: OrdinaryContractDto, travelling: boolean) {
+function currentOrder(
+  contract: OrdinaryContractDto,
+  travelling: boolean,
+  destinationSiteId: string | undefined,
+) {
   if (separateLukaHandover(contract))
     return 'Лука ещё с вами. Отнесите его к костру в Северном Дворе. За это не заплатят.';
   if (contract.yourRole === 'NONE' || contract.state === 'EXPIRED')
@@ -104,11 +109,17 @@ function currentOrder(contract: OrdinaryContractDto, travelling: boolean) {
   const label = lookup(`contract.${contract.instanceId}.step.${step.stepId}`);
   const place = !step.terrainTarget && lookup(`place.${step.location.siteId}.name`);
   const objective = label && place ? `${place} · ${label}` : label;
-  const how = travelling
-    ? 'На месте снова откройте поручение.'
-    : step.blocker === 'WRONG_PLACE'
+  let how =
+    step.blocker === 'WRONG_PLACE'
       ? 'Проверьте в журнале, как добраться до цели.'
       : 'Откройте поручение и выберите действие.';
+  if (travelling) {
+    if (!destinationSiteId || step.terrainTarget) return objective;
+    how =
+      destinationSiteId === step.location.siteId
+        ? 'На месте снова откройте поручение.'
+        : 'Отряд идёт в другое место. Цель перехода можно сменить на карте.';
+  }
   return (
     <>
       {objective && (
@@ -122,7 +133,14 @@ function currentOrder(contract: OrdinaryContractDto, travelling: boolean) {
   );
 }
 
-function JobHint({ job, siteId, travelling, onJournal, onVisitIssuer }: JobProps) {
+function JobHint({
+  job,
+  siteId,
+  travelling,
+  destinationSiteId,
+  onJournal,
+  onVisitIssuer,
+}: JobProps) {
   if (job === 'loading') return <p>Сверяем журнал…</p>;
   if (job === 'retry' || job === 'pending')
     return (
@@ -141,7 +159,7 @@ function JobHint({ job, siteId, travelling, onJournal, onVisitIssuer }: JobProps
   if (active) {
     return (
       <>
-        <p>{currentOrder(active, travelling)}</p>
+        <p>{currentOrder(active, travelling, destinationSiteId)}</p>
         <button type="button" className="gear-action" onClick={() => onJournal(active.instanceId)}>
           В журнале · {title(active)}
         </button>

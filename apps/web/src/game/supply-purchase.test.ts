@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import { readSupplyPurchaseResult, supplyPurchaseQuote } from './supply-purchase.js';
-import { formatRations } from './format.js';
+import { foodReserve, formatRations } from './format.js';
+
+it('distinguishes a little remaining food from an empty wagon', () => {
+  expect(foodReserve({ rations: 0, people: 2, days: 0.08 }, 2)).toContain('меньше 0,1 дн.');
+  expect(foodReserve({ rations: 0, people: 2, days: 0 }, 2)).toContain('— 0 дн.');
+  expect(foodReserve({ rations: 1, people: 0, days: 0 })).toBe('Целых пайков: 1.');
+});
 
 it.each([
   [1, '1 рацион'],

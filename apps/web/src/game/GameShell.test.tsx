@@ -742,6 +742,23 @@ it('guides only known steps, keeps alternatives open and distinguishes payment f
   expect(guide()).toContain('Каменный Брод · Проследить полосу муки');
   expect(guide()).not.toContain('К заказчику');
   expect(guide()).not.toContain('Осмотреть ивы');
+  movement.mode = 'MOVING';
+  movement.goal = { xMicroFp: '13107200', zMicroFp: '0' };
+  await ui.rerender({});
+  await ui.click('Выбрать Березняк на карте');
+  expect(guide()).toContain('На месте снова откройте поручение');
+  movement.goal = { xMicroFp: '6553600', zMicroFp: '0' };
+  await ui.rerender({});
+  expect(guide()).toContain('Отряд идёт в другое место');
+  expect(guide()).toContain('Каменный Брод · Проследить полосу муки');
+  movement.unknown = true;
+  await ui.rerender({});
+  expect(guide()).not.toContain('другое место');
+  expect(guide()).not.toContain('На месте');
+  movement.unknown = false;
+  movement.mode = 'STATIONARY_SITE';
+  movement.goal = null;
+  await ui.rerender({});
   await act(async () =>
     update({ active: { ...active, steps: [trail, { ...boys, blocker: null }] } }),
   );
@@ -1552,22 +1569,50 @@ it('halts only on request, watches successive sightings and walks to a fixed poi
 
 it('quotes the extra daily food only for passengers on the confirmed journey', async () => {
   paintedMap.enabled = true;
+  const placeSlot = vi.fn((_context: Parameters<typeof props.placeSlot>[0]) => null);
+  const ui = await mount({
+    placeSlot,
+    holdings: {
+      cashQ: '0',
+      wallets: [],
+      fieldCamp: false,
+      wagesOwedQ: '0',
+      wagesDueQ: '0',
+      people: [],
+      items: [],
+      supplies: { rations: 28, people: 2, days: 14.81 },
+    },
+  });
+  const update = placeSlot.mock.calls.at(-1)![0].onFirstJob!;
+  await act(async () => update({ travelFoodPersons: 2 }));
+  await ui.click('Отряд');
+  const supply = () => ui.element.querySelector('.supply-summary')?.textContent;
+  expect(supply()).toContain('на 2 чел. — 14,8 дн.');
+  expect(supply()).toContain('В пути со спасёнными — 7,4 дн.');
+  await act(async () => update('pending'));
+  expect(supply()).not.toContain('со спасёнными');
+  await act(async () => update({ travelFoodPersons: 2 }));
+  await ui.click('Путь');
   movement.mode = 'MOVING';
   movement.goal = { xMicroFp: '13107200', zMicroFp: '0' };
   movement.guests = 1;
-  const ui = await mount();
+  await ui.rerender({});
   expect(ui.element.querySelector('.travel-panel')?.textContent).toContain('ещё 1 рацион в день');
   await ui.click('Отряд');
+  expect(supply()).toContain('В пути со спасёнными — 9,9 дн.');
   expect(ui.element.querySelector('.supply-summary')?.textContent).toContain('ещё 1 рацион в день');
   movement.unknown = true;
   await ui.rerender({});
+  expect(supply()).not.toContain('со спасёнными');
   expect(ui.element.textContent).not.toContain('на спасённых');
   movement.unknown = false;
   movement.guests = 2;
   await ui.rerender({});
   expect(ui.element.textContent).toContain('ещё 2 рациона в день');
   movement.mode = 'STATIONARY_SITE';
+  await act(async () => update({}));
   await ui.rerender({});
+  expect(supply()).not.toContain('со спасёнными');
   expect(ui.element.textContent).not.toContain('на спасённых');
 });
 

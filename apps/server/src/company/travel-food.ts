@@ -31,7 +31,7 @@ import type { LocationRef } from '@warwrit/game-core';
 type FoodRequirement = Extract<
   ReturnType<typeof accrueFinance>['requirements'][number],
   { readonly kind: 'FOOD_CONSUMPTION' }
->;
+> & { readonly travelGuestsV1?: number };
 
 export type TravelFoodPreparation =
   | { readonly kind: 'PREPARED'; readonly facts: readonly FoodFulfillmentEvidence[] }
@@ -243,6 +243,9 @@ function prepareStockFoodFacts(
       toTick: requirement.toTick,
       channel: 'STOCK',
       location: access.location,
+      ...(requirement.travelGuestsV1 !== undefined && {
+        travelGuestsV1: requirement.travelGuestsV1,
+      }),
       ...(selectedContainerIds.length === 1 ? { containerId: selectedContainerIds[0] } : {}),
       ...(selectedContainerIds.length > 1 ? { containerIds: selectedContainerIds } : {}),
       ...(uncoveredTickUnits > 0n
@@ -272,7 +275,13 @@ function prepareFoodFacts(
 
   let executionFoodAccess:
     { readonly partyId: string; readonly sites: ReadonlySet<string> } | undefined;
-  let freeMovementAccess: { readonly partyId: string; readonly segmentId: string } | undefined;
+  let freeMovementAccess:
+    | {
+        readonly partyId: string;
+        readonly segmentId: string;
+        readonly memberIds: ReadonlySet<string>;
+      }
+    | undefined;
   let departureFoodAccess: TravelFoodDepartureBoundary | undefined;
   let departurePartyMemberIds: ReadonlySet<string> = new Set();
   if (routeBoundary) {
@@ -335,7 +344,11 @@ function prepareFoodFacts(
         )
       )
         return { kind: 'REJECTED', reason: 'INVALID_STATE' };
-      freeMovementAccess = { partyId: execution.partyId, segmentId: routeBoundary.segmentId };
+      freeMovementAccess = {
+        partyId: execution.partyId,
+        segmentId: routeBoundary.segmentId,
+        memberIds: new Set(members.map((member) => member.identity.characterId)),
+      };
     } else {
       const { execution } = routeBoundary;
       const region = acceptedWorldRegion(execution.regionVersion);
@@ -400,6 +413,7 @@ function prepareFoodFacts(
     requirements,
     lifecycle.memberships,
     additionalFoodPersons,
+    freeMovementAccess?.memberIds,
   );
   if (!requirementsWithGuests) return { kind: 'REJECTED', reason: 'INVALID_STATE' };
   return prepareStockFoodFacts(
@@ -477,16 +491,20 @@ function prepareFoodFacts(
   );
 }
 
-/** Allocate each custody guest's actual food demand to the first active company member. */
+/** Keep forecast and settlement on the same member's opened ration. */
 function addGuestFoodDemand(
   requirements: readonly FoodRequirement[],
   memberships: CompanyCombatAggregateState['economy']['lifecycle']['memberships'],
   guestCount: number,
+  movingMemberIds: ReadonlySet<string> | undefined,
 ): readonly FoodRequirement[] | undefined {
   if (!Number.isSafeInteger(guestCount) || guestCount < 0 || guestCount > 8) return undefined;
   if (guestCount === 0) return requirements;
   const member = memberships
-    .filter((entry) => entry.endedAt === null)
+    .filter(
+      (entry) =>
+        entry.endedAt === null && (!movingMemberIds || movingMemberIds.has(entry.characterId)),
+    )
     .toSorted((left, right) =>
       left.membershipId < right.membershipId ? -1 : left.membershipId > right.membershipId ? 1 : 0,
     )
@@ -502,6 +520,7 @@ function addGuestFoodDemand(
     const additionalTickUnits = interval * BigInt(guestCount) * rate;
     return {
       ...requirement,
+      ...(movingMemberIds && { travelGuestsV1: guestCount }),
       tickUnits: (BigInt(requirement.tickUnits) + additionalTickUnits).toString(),
     };
   });

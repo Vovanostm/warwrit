@@ -27,6 +27,7 @@ import { CompanyPortrait } from './CompanyPortrait.js';
 import { FirstSteps } from './FirstSteps.js';
 import {
   conditionSummary,
+  foodReserve,
   formatCrowns,
   formatRations,
   formatTickDuration,
@@ -315,13 +316,17 @@ export function GameShell(props: {
   const remaining = secondsRemaining > 0 ? formatTickDuration(secondsRemaining, 1000) : null;
   const goal = movement.current?.mode === 'MOVING' ? movement.current.plan?.goal : undefined;
   const acceptedDestination = goal && namedSiteAtPoint(map, goal);
-  const guests =
-    !movement.unknown && !movement.busy && movement.current?.mode === 'MOVING'
-      ? movement.current.plan?.travelModifiers?.additionalFoodPersons
+  const confirmedMovement = !movement.unknown && !movement.busy ? movement.current : null;
+  const travelFoodPersons =
+    confirmedMovement?.mode === 'MOVING'
+      ? confirmedMovement.plan?.travelModifiers?.additionalFoodPersons
+      : confirmedMovement && typeof firstJob === 'object'
+        ? firstJob.travelFoodPersons
+        : undefined;
+  const guestFood =
+    confirmedMovement?.mode === 'MOVING' && travelFoodPersons
+      ? `В пути на спасённых уходит ещё ${formatRations(travelFoodPersons)} в день.`
       : undefined;
-  const guestFood = guests
-    ? `В пути на спасённых уходит ещё ${formatRations(guests)} в день.`
-    : undefined;
   const journalSite = scoutSite ?? acceptedDestination;
   const questDestination =
     goal &&
@@ -884,6 +889,7 @@ export function GameShell(props: {
                     companyId={props.company.companyId}
                     siteId={currentSite?.siteId}
                     travelling={travelling}
+                    destinationSiteId={scoutSite ? undefined : objectiveTravel?.destination?.siteId}
                     job={firstJob}
                     onJournal={openJournal}
                     onVisitIssuer={visitIssuer}
@@ -966,6 +972,7 @@ export function GameShell(props: {
                   props.company.runStatus === 'ACTIVE' && (
                     <DepartureReview
                       company={props.company}
+                      travelFoodPersons={travelFoodPersons}
                       holdings={props.holdings}
                       kits={kits}
                       repairStock={damaged.length ? wagonRepairStock(props.holdings) : undefined}
@@ -1184,6 +1191,7 @@ export function GameShell(props: {
               {contractVisit?.building === supplyBuilding && (
                 <SupplyShop
                   key={`${props.company.companyId}:${contractVisit.siteId}`}
+                  travelFoodPersons={travelFoodPersons}
                   company={props.company}
                   holdings={props.holdings}
                   siteId={contractVisit.siteId}
@@ -1346,6 +1354,7 @@ export function GameShell(props: {
             <CompanyPanel
               accountId={props.freeMovementScope.accountId}
               guestFood={guestFood}
+              travelFoodPersons={travelFoodPersons}
               {...(lesson &&
                 !archived &&
                 currentSite &&
@@ -1644,6 +1653,7 @@ function departureKit(
 
 function DepartureReview({
   company,
+  travelFoodPersons,
   holdings,
   kits,
   repairStock,
@@ -1652,6 +1662,7 @@ function DepartureReview({
   venue,
 }: {
   company: CompanySummaryDto;
+  travelFoodPersons: number | undefined;
   holdings: CompanyHoldingsDto;
   kits: readonly ReturnType<typeof departureKit>[];
   repairStock: string | undefined;
@@ -1735,12 +1746,7 @@ function DepartureReview({
           Здесь остались ваши вещи. Чтобы забрать их, откройте «Отряд» → «Передать вещи».
         </p>
       )}
-      {supplies && (
-        <p>
-          Целых пайков: {supplies.rations}. С учётом открытых хватит примерно на{' '}
-          {supplies.days.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} дн.
-        </p>
-      )}
+      {supplies && <p>{foodReserve(supplies, travelFoodPersons)}</p>}
       <div>
         <button type="button" className="quiet-action" onClick={() => onRoster()}>
           Снарядить отряд
