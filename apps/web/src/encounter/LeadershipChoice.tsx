@@ -77,28 +77,31 @@ export function LeadershipChoice(props: { readonly encounterId: string }) {
   return (
     <div className="leadership-choice" role="alert">
       <h3>Глава компании погиб</h3>
-      <p>
-        Последствия боя ждут вашего решения: кто поведёт компанию дальше. Наследник сам не
-        назначается.
-      </p>
       {view.candidates.length === 0 ? (
-        <p className="state-note">Живых кандидатов нет; сервер завершит путь компании.</p>
+        <p>Принять командование некому. Путь компании окончен.</p>
       ) : (
-        <ul>
-          {view.candidates.map((candidate) => (
-            <li key={candidate.characterId}>
-              <button
-                type="button"
-                className="action action-primary"
-                disabled={busy}
-                onClick={() => void choose(candidate.characterId)}
-              >
-                {candidate.name}
-                {view.chosen?.candidateId === candidate.characterId ? ' · выбран' : ''}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p>
+            {view.chosen
+              ? 'Преемник выбран. Ждём итогов боя.'
+              : 'Выберите, кто возглавит компанию.'}
+          </p>
+          <ul>
+            {view.candidates.map((candidate) => (
+              <li key={candidate.characterId}>
+                <button
+                  type="button"
+                  className="action action-primary"
+                  disabled={busy}
+                  onClick={() => void choose(candidate.characterId)}
+                >
+                  {candidate.name}
+                  {view.chosen?.candidateId === candidate.characterId ? ' · выбран' : ''}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {message && <p className="state-note">{message}</p>}
     </div>

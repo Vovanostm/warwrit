@@ -129,6 +129,7 @@ export function actorBadgePlacement(
   reserved: readonly LabelBox[],
   opening?: LabelBox,
   minimumUp = opening ? -Infinity : badge.up,
+  maximumUp = Infinity,
 ): LabelBox | null {
   const clamp = (value: number, center: number, room: number) =>
     Math.max(center - room, Math.min(center + room, value));
@@ -156,6 +157,7 @@ export function actorBadgePlacement(
       .find(
         (candidate) =>
           candidate.up >= minimumUp &&
+          candidate.up <= maximumUp &&
           (!opening ||
             (badge.halfWidth <= opening.halfWidth && badge.halfHeight <= opening.halfHeight)) &&
           clearOfReservations(candidate, reserved),

@@ -227,6 +227,7 @@ const projectionKeys = [
   'version',
   'encounterId',
   'revision',
+  'admissionLight',
   'status',
   'round',
   'activationId',
@@ -245,6 +246,7 @@ const projectionKeys = [
 ] as const;
 const optionalProjectionKeys = new Set([
   'initiativeOrder',
+  'admissionLight',
   'turnIndex',
   'nextRoundInitiative',
   'outcome',
@@ -283,6 +285,10 @@ function validProjectionTurn(value: Record<string, unknown>): boolean {
     (value['deadlineAt'] === null || typeof value['deadlineAt'] === 'string') &&
     Array.isArray(value['units'])
   );
+}
+
+function validAdmissionLight(value: unknown): boolean {
+  return value === undefined || value === 'DAY' || value === 'NIGHT';
 }
 
 function validInitiativeOrder(value: unknown): boolean {
@@ -423,7 +429,8 @@ export function readEncounterProjection(
     !isRecord(value) ||
     !validProjectionShape(value) ||
     !validProjectionIdentity(value, expectedEncounterId) ||
-    !validProjectionTurn(value)
+    !validProjectionTurn(value) ||
+    !validAdmissionLight(value['admissionLight'])
   )
     return undefined;
   const hasMap = Object.hasOwn(value, 'map');
@@ -461,6 +468,9 @@ export function readEncounterProjection(
     version: 1,
     encounterId: value['encounterId'] as string,
     revision,
+    ...(value['admissionLight'] === 'DAY' || value['admissionLight'] === 'NIGHT'
+      ? { admissionLight: value['admissionLight'] }
+      : {}),
     status: value['status'] as EncounterPublicProjectionDto['status'],
     round: value['round'] as number,
     activationId: value['activationId'] as string | null,
@@ -837,6 +847,9 @@ export function readRoomProjection(
       version: value['version'],
       encounterId: value['encounterId'],
       revision: value['revision'],
+      ...(value['admissionLight'] === '' || value['admissionLight'] === undefined
+        ? {}
+        : { admissionLight: value['admissionLight'] }),
       status: value['status'],
       round: value['round'],
       activationId: nullableRoomString(value, 'activationId'),

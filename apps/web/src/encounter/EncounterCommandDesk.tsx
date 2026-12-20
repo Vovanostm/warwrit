@@ -88,7 +88,11 @@ export function EncounterCommandDesk({
     'retarget-threat': false,
     'execute-threat': false,
   };
-  const messages = [feedback, retreatRequirement].filter(Boolean);
+  const panicOrder = [];
+  if (!retreatAllowed && fleeAllowed)
+    panicOrder.push('«Бежать» — попытаться уйти к выходу. Враги могут ударить вслед.');
+  if (surrenderAllowed) panicOrder.push('Можно сдаться.');
+  const messages = [panicOrder.join(' ') || feedback, retreatRequirement].filter(Boolean);
   return (
     <section className="combat-lab-controls" aria-label="Приказы текущего участника">
       <div className="battle-command-group">

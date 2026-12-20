@@ -30,11 +30,13 @@ function projection(
   revision: number,
   q: number,
   maximumHealth: number | undefined,
+  admissionLight?: 'DAY' | 'NIGHT',
 ): EncounterPublicProjectionDto {
   return {
     version: 1,
     encounterId: '11111111-1111-4111-8111-111111111111',
     revision,
+    ...(admissionLight ? { admissionLight } : {}),
     status: 'active',
     round: 1,
     activationId: '1:human-shield',
@@ -115,6 +117,25 @@ describe('EncounterRoom projection ordering', () => {
       health: 20,
       maximumHealth: 80,
     });
+    room.onDispose();
+  });
+
+  it('reflects explicit admission light and keeps the legacy empty sentinel', async () => {
+    const room = new EncounterRoom({} as never);
+    const encounterId = '11111111-1111-4111-8111-111111111111';
+    room.onCreate({ encounterId });
+    room.clients.push({
+      auth: { accountId: 'owner', tokenDigest: 'token', encounterId },
+      leave: vi.fn(),
+    } as never);
+    vi.mocked(isSessionTokenActive).mockResolvedValue(true);
+    vi.mocked(readEncounterProjection).mockResolvedValue(projection(1, 0, 60, 'NIGHT'));
+    await room.refreshCommittedProjection();
+    expect(room.state.admissionLight).toBe('NIGHT');
+
+    vi.mocked(readEncounterProjection).mockResolvedValue(projection(2, 0, 60));
+    await room.refreshCommittedProjection();
+    expect(room.state.admissionLight).toBe('');
     room.onDispose();
   });
 

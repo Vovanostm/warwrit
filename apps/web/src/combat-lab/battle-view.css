@@ -498,6 +498,18 @@
 .battle-result {
   color: #e0c991;
 }
+.battle-field-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--battle-gold);
+  font:
+    18px Georgia,
+    serif;
+  pointer-events: none;
+}
 .battle-scene-error {
   position: absolute;
   left: 26px;
@@ -694,13 +706,43 @@
 .hunt-company .battle-portrait-art {
   inset: 0;
 }
-.hunt-company div > span {
+.hunt-company li > div > span {
   display: block;
   margin-top: 3px;
   color: #d3c09d;
   font:
     12px system-ui,
     sans-serif;
+}
+.hunt-field-pools,
+.hunt-field-pools span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.hunt-field-pools {
+  gap: 8px;
+  margin-top: 4px;
+  font:
+    600 12px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.hunt-field-pools svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #d78c75;
+  stroke-width: 2.5;
+}
+.hunt-field-pools [data-resource='armor'] svg {
+  stroke: #acc5cf;
+}
+.hunt-health-note {
+  display: block;
+  margin-top: 12px;
+  line-height: 1.4;
+  text-align: left;
 }
 .hunt-company [data-status='dead'] .battle-portrait {
   filter: grayscale(1);

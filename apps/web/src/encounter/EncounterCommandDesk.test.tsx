@@ -48,6 +48,28 @@ it('shows legacy commands without inventing attack or movement prices', () => {
   expect(html).toContain('title="клетка 1, 0"');
 });
 
+it('explains only permitted panic orders and keeps pending actions disabled', () => {
+  const render = (fleeAllowed: boolean, surrenderAllowed: boolean, busy = false) =>
+    renderToStaticMarkup(
+      <EncounterCommandDesk
+        {...base}
+        retreatAllowed={false}
+        fleeAllowed={fleeAllowed}
+        surrenderAllowed={surrenderAllowed}
+        busy={busy}
+        feedback="Остаётся ждать."
+      />,
+    );
+  const flee = render(true, false);
+  expect(flee).toContain('Враги могут ударить вслед.');
+  expect(flee).not.toContain('Можно сдаться.');
+  expect(flee).not.toContain('Остаётся ждать.');
+  expect(render(false, false)).toContain('Остаётся ждать.');
+  expect(render(false, true)).not.toContain('Враги могут ударить вслед.');
+  expect(render(true, true)).toContain('Можно сдаться.');
+  expect(render(true, false, true)).toMatch(/<button[^>]*disabled=""[^>]*>Бежать<\/button>/);
+});
+
 it('disables primary commands when their required target data is absent', () => {
   const html = renderToStaticMarkup(
     <EncounterCommandDesk {...base} targetId="" destination={null} />,

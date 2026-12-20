@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Saved hunt lighting in
+  server migration 0033 and protocol. Fixed web battle startup, panic
+  orders, survivor readings and the no-successor report. Updated the
+  [guide](docs/wiki/combat-guide.md) and [campaign checks](docs/work-packages/M1-CAMPAIGN-BATTLE.md#from-sunset-to-the-company-archive).
+  Chrome, 254 focused tests, 184 SQL tests and web build passed.
+  Unaided play and the full facing comparison remain open.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Fixed misplaced battle
   feedback and the return to [the active hunt](docs/work-packages/M1-CAMPAIGN-BATTLE.md#wolf-trail-trials)
   in web. Corrected Tikhon's brief and updated the combat guide. Chrome

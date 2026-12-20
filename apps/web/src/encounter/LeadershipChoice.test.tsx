@@ -63,6 +63,15 @@ describe('LeadershipChoice polling', () => {
     vi.unstubAllGlobals();
   });
 
+  it('does not ask for a decision when there is no successor', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ ...required, candidates: [] })));
+    await mount();
+    expect(container?.textContent).toContain('Принять командование некому.');
+    expect(container?.textContent).not.toContain('Выберите');
+    expect(container?.querySelector('button')).toBeNull();
+  });
+
   it('clears a stale choice and stops polling after the encounter returns 404', async () => {
     vi.useFakeTimers();
     const fetchMock = vi
@@ -72,6 +81,7 @@ describe('LeadershipChoice polling', () => {
     vi.stubGlobal('fetch', fetchMock);
     await mount();
     expect(container?.textContent).toContain('Глава компании погиб');
+    expect(container?.textContent).toContain('Выберите, кто возглавит компанию.');
 
     await tick();
     expect(container?.textContent).toBe('');
@@ -154,6 +164,7 @@ describe('LeadershipChoice polling', () => {
     await tick();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(container?.textContent).toContain('Ирина · выбран');
+    expect(container?.textContent).not.toContain('Выберите');
     await tick();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });

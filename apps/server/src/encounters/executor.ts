@@ -26,6 +26,7 @@ const HUMAN_POLICY_VERSION = 'first-hunt-human-deadline-v1';
 const AFK_POLICY_VERSION = 'first-hunt-afk-v1';
 export interface EncounterStoredRow {
   readonly world_id?: string;
+  readonly admission_light?: 'DAY' | 'NIGHT' | null;
   readonly id: string;
   readonly schema_version: number;
   readonly setup: combat.BattleSetup | combat.BattleSetupV2 | combat.BattleSetupV3;

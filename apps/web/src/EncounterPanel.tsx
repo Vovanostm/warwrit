@@ -298,6 +298,7 @@ export function EncounterPanel(props: {
   const pendingCommand = scopedState?.pendingCommand;
   const canShowFirstOrderGuide =
     canIssue &&
+    !actorUnit?.panicking &&
     scopedState?.message === undefined &&
     pendingCommand === undefined &&
     currentGrant?.selfAfk !== true;
@@ -536,7 +537,9 @@ export function EncounterPanel(props: {
                     selectedTarget
                       ? (presentation.units.find(({ id }) => id === selectedTarget.id)?.name ??
                         encounterUnitLabel(selectedTarget, ourNames))
-                      : 'Выберите цель'
+                      : actorUnit?.panicking
+                        ? 'Боец в панике'
+                        : 'Выберите цель'
                   }
                   destination={destination}
                   destinationLabel={
@@ -544,7 +547,9 @@ export function EncounterPanel(props: {
                       ? retreatHexes.some(({ q, r }) => q === destination.q && r === destination.r)
                         ? `Клетка отхода (${destination.q}, ${destination.r})`
                         : `клетка ${destination.q}, ${destination.r}`
-                      : 'Выберите клетку'
+                      : actorUnit?.panicking
+                        ? 'Переместиться'
+                        : 'Выберите клетку'
                   }
                   {...(attackPreview ? { attackCost: attackPreview } : {})}
                   {...(movePreview ? { moveCost: movePreview } : {})}
@@ -553,19 +558,21 @@ export function EncounterPanel(props: {
                   defendAllowed={available.defend}
                   waitAllowed={available.wait}
                   retreatAllowed={available.retreat}
-                  {...(retreatHexes.length
-                    ? {
-                        retreatChoices: {
-                          cells: retreatHexes.map((hex) => ({
-                            ...hex,
-                            reachable:
-                              canMove &&
-                              moveDestinations.some(({ q, r }) => q === hex.q && r === hex.r),
-                          })),
-                          onSelect: selectHex,
-                        },
-                      }
-                    : { retreatRequirement: 'Клетки отхода не подтверждены' })}
+                  {...(actorUnit?.panicking
+                    ? {}
+                    : retreatHexes.length
+                      ? {
+                          retreatChoices: {
+                            cells: retreatHexes.map((hex) => ({
+                              ...hex,
+                              reachable:
+                                canMove &&
+                                moveDestinations.some(({ q, r }) => q === hex.q && r === hex.r),
+                            })),
+                            onSelect: selectHex,
+                          },
+                        }
+                      : { retreatRequirement: 'Клетки отхода не подтверждены' })}
                   autoplayAllowed={Boolean(tactical) && conditionAllows('autoplay')}
                   fleeAllowed={Boolean(tactical) && conditionAllows('flee')}
                   surrenderAllowed={Boolean(tactical) && conditionAllows('surrender')}

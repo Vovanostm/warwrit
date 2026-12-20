@@ -1,6 +1,6 @@
 import type { BattlePresentationView } from './battle-presentation.js';
 import { battleSideLabel, unitStatus } from './battle-hud-format.js';
-import { Portrait } from './BattleUnitCard.js';
+import { Icon, Portrait } from './BattleUnitCard.js';
 
 const femaleStatus = {
   active: 'В строю',
@@ -9,23 +9,54 @@ const femaleStatus = {
   surrendered: 'Сдалась',
 };
 
-function HuntCompany({ view }: { view: BattlePresentationView }) {
-  const fighters = view.units.filter(
-    (unit) => unit.sideId === view.controlledSideId && !view.otherCompanyUnitIds?.includes(unit.id),
-  );
-  if (!fighters.length) return null;
+function HuntCompany({
+  view,
+  fighters,
+}: {
+  view: BattlePresentationView;
+  fighters: BattlePresentationView['units'];
+}) {
   return (
-    <ul className="hunt-company" aria-label="Бойцы вашей компании">
-      {fighters.map((unit) => (
-        <li key={unit.id} data-status={unit.status}>
-          <Portrait unit={unit} view={view} />
-          <div>
-            <strong>{unit.name}</strong>
-            <span>{(unit.sex === 'female' ? femaleStatus : unitStatus)[unit.status]}</span>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="hunt-company" aria-label="Бойцы вашей компании">
+        {fighters.map((unit) => (
+          <li key={unit.id} data-status={unit.status}>
+            <Portrait unit={unit} view={view} />
+            <div>
+              <strong>{unit.name}</strong>
+              <span>{(unit.sex === 'female' ? femaleStatus : unitStatus)[unit.status]}</span>
+              {unit.status !== 'dead' && (
+                <div className="hunt-field-pools">
+                  {(['health', 'armor'] as const).map((key) => {
+                    const pool = unit.pools[key];
+                    if (!pool) return null;
+                    const title = key === 'health' ? 'Здоровье в конце боя' : 'Остаток брони';
+                    return (
+                      <span
+                        key={key}
+                        data-resource={key}
+                        title={title}
+                        aria-label={`${title}: ${pool.current}`}
+                        role="img"
+                      >
+                        <Icon name={key} />
+                        {pool.current}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {fighters.some((unit) => unit.status !== 'dead' && unit.pools.health) && (
+        <small className="hunt-health-note">
+          В бою запас здоровья может быть меньше, чем в «Отряде». Например, если из 60 осталось 50,
+          в «Отряде» из 100 останется 90.
+        </small>
+      )}
+    </>
   );
 }
 
@@ -42,6 +73,14 @@ export function BattleOutcome({
   onEditor: (() => void) | undefined;
   onContinue: (() => void) | undefined;
 }) {
+  const fighters =
+    view.status === 'resolved' && view.returnToHunt && view.viewerSideKnown
+      ? view.units.filter(
+          (unit) =>
+            unit.sideId === view.controlledSideId && !view.otherCompanyUnitIds?.includes(unit.id),
+        )
+      : [];
+  const allFallen = fighters.length > 0 && fighters.every((unit) => unit.status === 'dead');
   return (
     <>
       {' '}
@@ -50,7 +89,7 @@ export function BattleOutcome({
           <p>РАУНД {view.round} · БОЙ ЗАВЕРШЁН</p>
           <h2>{outcomeTitle(view)}</h2>
           <small>{outcomeDescription(view)}</small>
-          {view.returnToHunt && view.viewerSideKnown && <HuntCompany view={view} />}
+          {fighters.length > 0 && <HuntCompany view={view} fighters={fighters} />}
           {view.outcomeNote && <p className="battle-outcome-note">{view.outcomeNote}</p>}
           <div className="battle-outcome-sides">
             {outcomeSideIds(view).map((sideId) => (
@@ -60,7 +99,11 @@ export function BattleOutcome({
           <footer>
             {onContinue && (
               <button className="battle-control" type="button" disabled={busy} onClick={onContinue}>
-                {view.returnToHunt ? 'К поручению' : 'Вернуться к отряду'}
+                {allFallen
+                  ? 'К компании'
+                  : view.returnToHunt
+                    ? 'К поручению'
+                    : 'Вернуться к отряду'}
               </button>
             )}
             {onRestart && (

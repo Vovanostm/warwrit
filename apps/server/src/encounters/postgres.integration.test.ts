@@ -3873,8 +3873,10 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           'eventLog',
           'sides',
           'parties',
+          'admissionLight',
         ];
         expect(Object.keys(roomProjection).sort()).toEqual(allowedPublicRoomFields.toSorted());
+        expect(room.state.admissionLight).toBe('');
         for (const privateField of [
           'setup',
           'seed',
@@ -4328,9 +4330,18 @@ it.skipIf(connectionString === undefined)(
   async () => {
     const database = databases[0]!;
     const { owner, helper, worldId, app } = await seedFirstHuntJoinScenario(database, true);
+    const restoreClock = freezeCampaignClock();
+    const setElapsed = (ms: number) =>
+      database
+        .updateTable('world_campaign_clocks')
+        .set({ epoch_ms: String(Date.now() - ms) })
+        .where('world_id', '=', worldId)
+        .executeTakeFirstOrThrow();
     try {
       let lastCommand: Record<string, unknown> | undefined;
       for (const actor of [owner, helper]) {
+        // Both readiness orders fall in the same campaign tick, on opposite sides of sunset.
+        await setElapsed(actor === owner ? 599_999 : 600_000);
         const read = await app.inject({
           method: 'GET',
           url: '/contracts/first-hunt',
@@ -4363,6 +4374,7 @@ it.skipIf(connectionString === undefined)(
         .where('id', '=', admission.encounter_id)
         .executeTakeFirstOrThrow();
       const setup = encounter.setup as unknown as combat.BattleSetupV3;
+      expect(encounter.admission_light).toBe('NIGHT');
       expect(setup.rulesetId).toBe(combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID);
       expect(setup.units).toHaveLength(9);
       expect(setup.units.filter((unit) => unit.weaponId === 'fists')).toHaveLength(1);
@@ -4442,8 +4454,10 @@ it.skipIf(connectionString === undefined)(
       const restarted = buildApp({
         identity: { config: config.identity!, database },
         company: { database, worldId },
+        encounters: { database },
       });
       apps.push(restarted);
+      await setElapsed(900_000);
       if (lastCommand === undefined) throw new Error('JOIN receipt command is missing');
       const replay = await restarted.inject({
         method: 'POST',
@@ -4452,6 +4466,15 @@ it.skipIf(connectionString === undefined)(
         payload: lastCommand,
       });
       expect(replay.statusCode, replay.body).toBe(200);
+      for (const actor of [owner, helper]) {
+        const snapshot = await restarted.inject({
+          method: 'GET',
+          url: `/encounters/${admission.encounter_id}/projection`,
+          headers: actor.headers,
+        });
+        expect(snapshot.statusCode, snapshot.body).toBe(200);
+        expect(snapshot.json().admissionLight).toBe('NIGHT');
+      }
       const after = await database
         .selectFrom('encounters')
         .select(['revision', 'state', 'setup'])
@@ -4463,6 +4486,7 @@ it.skipIf(connectionString === undefined)(
         setup: encounter.setup,
       });
     } finally {
+      restoreClock();
       await cleanupFirstHuntJoinScenario(database, worldId, [owner, helper]);
     }
   },
@@ -4765,6 +4789,7 @@ it.skipIf(connectionString === undefined).each([
     aimed: true,
   },
   { huntName: 'Wolf Trail', huntInstanceId: 'ci.m1.wolf-trail.01', qaOffsetMs: 2160000 },
+  { huntName: 'Wolf Trail', huntInstanceId: 'ci.m1.wolf-trail.01', qaOffsetMs: 650000 },
   { huntName: 'Savva', huntInstanceId: 'ci.m1.not-one-pack.01', qaOffsetMs: 0 },
   {
     huntName: 'Toll Post',
@@ -4878,6 +4903,13 @@ it.skipIf(connectionString === undefined).each([
           },
         });
         expect(refused.json()).toMatchObject({ ok: false, code: 'NOT_AVAILABLE' });
+        expect(
+          await database
+            .selectFrom('encounters')
+            .select('id')
+            .where('world_id', '=', worldId)
+            .execute(),
+        ).toEqual([]);
       }
       await database
         .updateTable('world_campaign_clocks')
@@ -4957,6 +4989,8 @@ it.skipIf(connectionString === undefined).each([
         .executeTakeFirstOrThrow();
       const savedSetup = saved.setup as combat.BattleSetupV3;
       const savedBinding = admission.binding as combat.FrozenEncounterBinding;
+      const expectedLight = qaOffsetMs === 650_000 ? 'NIGHT' : 'DAY';
+      expect(saved.admission_light).toBe(expectedLight);
       expect(saved.schema_version).toBe(3);
       expect(savedSetup.schemaVersion).toBe(3);
       expect(savedSetup.rulesetId).toBe(combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID);
@@ -5002,6 +5036,7 @@ it.skipIf(connectionString === undefined).each([
           ),
         ).toBe(true);
         const access = await readEncounterAccess(database, actor.accountId, encounterId);
+        expect(access?.projection.admissionLight).toBe(expectedLight);
         expect(access?.projection.map).toEqual(huntProfile.combatMap);
         expect(access?.projection.sides).toEqual(savedSetup.sides);
         expect(access?.projection.parties).toEqual(
@@ -5251,6 +5286,9 @@ it.skipIf(connectionString === undefined).each([
         .where('encounter_id', '=', encounterId)
         .executeTakeFirstOrThrow();
       expect(terminal.effects_applied_at).not.toBeNull();
+      expect(
+        (await readEncounterProjection(database, owner.accountId, encounterId))?.admissionLight,
+      ).toBe(expectedLight);
       expect((terminal.binding as combat.FrozenEncounterBinding).setup.rulesetId).toBe(
         combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID,
       );

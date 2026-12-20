@@ -313,6 +313,8 @@ export interface EncounterPublicProjectionDto {
   readonly version: typeof ENCOUNTER_PROTOCOL_VERSION;
   readonly encounterId: string;
   readonly revision: number;
+  /** Public light captured when the encounter was admitted; absent for older encounters. */
+  readonly admissionLight?: 'DAY' | 'NIGHT';
   readonly status: 'active' | 'resolved';
   readonly round: number;
   readonly activationId: string | null;

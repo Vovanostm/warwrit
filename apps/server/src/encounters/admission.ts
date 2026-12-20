@@ -53,6 +53,7 @@ export async function admitFirstHuntInTransaction(input: {
   readonly companyStates: ReadonlyMap<string, CompanyCombatAggregateState>;
   readonly world: FirstHuntWorldState;
   readonly atTick: string;
+  readonly admissionLight: 'DAY' | 'NIGHT';
   readonly now: Date;
 }): Promise<string | undefined> {
   const { transaction, worldId, contract, companyStates, world, atTick, now } = input;
@@ -435,6 +436,7 @@ export async function admitFirstHuntInTransaction(input: {
     .values({
       id: encounterId,
       world_id: worldId,
+      admission_light: input.admissionLight,
       schema_version: binding.setup.schemaVersion,
       setup: binding.setup,
       state: initial.state,

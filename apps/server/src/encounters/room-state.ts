@@ -80,6 +80,8 @@ export const EncounterRoomState = schema(
     eventLog: t.string(),
     sides: t.string(),
     parties: t.string(),
+    /** Append to preserve previous field indices. Older encounters use an empty string. */
+    admissionLight: t.string(),
   },
   'EncounterRoomState',
 );

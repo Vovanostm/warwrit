@@ -213,6 +213,10 @@ describe('three-quarter camera input options', () => {
           fixture.notifyPointer(PointerEventTypes.POINTERUP, 0, 0, x!, y!);
           assertContained();
         }
+        // The battle dock can disappear mid-animation without a canvas resize.
+        Object.assign(bounds, { minX: -5, maxX: 6, minZ: -4, maxZ: 5 });
+        fixture.camera.clampToBounds();
+        assertContained();
         // Very wide window must override even the configured minimum zoom.
         vi.spyOn(fixture.engine, 'getRenderWidth').mockReturnValue(4000);
         TestResizeObserver.latest.callback([], {} as ResizeObserver);

@@ -190,6 +190,53 @@ describe('EncounterPanel command recovery', () => {
     );
   });
 
+  it('offers the granted flee order instead of coaching a panicked fighter to wait or pick an exit', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.setItem(
+      guideKey,
+      JSON.stringify({ version: 1, status: 'active', step: 2, hidden: false }),
+    );
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    const sender = vi.fn(async (command: EncounterCommandDto) => response(command));
+    const turn = { activationId: 'activation-a', actorId: 'fighter-a' };
+    await connectCurrentPanel(
+      sender,
+      {
+        ...projection,
+        units: [{ ...projection.units[0]!, panicking: true }],
+      },
+      {
+        ...grant,
+        actorActions: { ...turn, permittedIntents: ['wait', 'flee'] },
+        tactical: {
+          ...turn,
+          actionPoints: 4,
+          stamina: 60,
+          attacks: [],
+          moves: [],
+          retreatHexes: [{ q: -1, r: 0 }],
+        },
+      },
+    );
+    expect(container.textContent).toContain('Боец в панике');
+    expect(container.textContent).toContain('Враги могут ударить вслед.');
+    expect(container.textContent).not.toMatch(
+      /Выберите (цель|клетку)|Клетки отхода|только завершение хода|Нажмите «Завершить ход»/,
+    );
+    const flee = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Бежать',
+    );
+    await act(async () => flee!.click());
+    expect(sender).toHaveBeenCalledWith(
+      expect.objectContaining({ ...turn, intent: { type: 'flee' } }),
+    );
+  });
+
   it('finishes first-order coaching only after an accepted legal action', async () => {
     (
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }

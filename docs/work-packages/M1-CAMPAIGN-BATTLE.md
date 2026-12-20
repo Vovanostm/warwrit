@@ -97,6 +97,146 @@ timing instrumentation, a second battlefield and the full facing matrix.
 NOT_MEASURED unaided player recognition or preference. Next repeat the
 comparison at a choke point and check the same orders with another seed.
 
+## Panic during withdrawal
+
+After two attempts on the Wolf Trail, Mora had zero morale. Her card
+said she was running, four disabled exits appeared and the feedback
+recommended ending the turn. The server still offered «Бежать».
+
+- In EncounterPanel suppress the first-order lesson while panicked.
+  In EncounterCommandDesk use the current grant for «Бежать» and
+  «Сдаться». Explain the attempt, possible free strikes and the
+  alternative of surrender when available. Skip manual exit choices
+  when the panicked fighter cannot pick a destination. Keep «Отступить»
+  on an exit. A rejected or pending command keeps its normal recovery.
+- No local pathfinding, automatic order or change to morale, escape or
+  death. Test blocked, allowed and busy commands, then check a live
+  retreat with morale at or below 20. When all the company's field
+  fighters die, use «К компании» on return. The refreshed company
+  decides whether play continues or the final report appears.
+- A repeat showed a movement legend for internal escape paths. Omit
+  manual move, attack and technique quotes from the panicked actor's
+  private preview. Keep AP, stamina and exits for an immediate retreat.
+  At defeat the succession notice asked for a choice with zero candidates.
+  Use the owner's leadership response to distinguish no successor, a
+  pending choice and a recorded choice. Keep polling and retry unchanged.
+
+## Inspect survivors before going back
+
+The guarded opening left Mora with no armour and 26 health. The result
+only said she was standing. Her roster then showed 66 health. Before
+taking another hunt, the player needs to know whom to examine.
+
+- In the resolved hunt panel, keep the current portraits, names and
+  status. Show remaining field health and armour for the player's
+  survivors from the same public unit pools. Keep zero distinct from
+  missing information. Do not put an ally in the player's list, infer a
+  wound from a field reading or promise a repair, saved result or payment.
+- Explain the difference in place. The current binding caps a fighter's
+  starting health on the field. Survivors lose the same number of points
+  from their roster health. A fighter at zero dies even with a reserve.
+  [Combat settlement](../../packages/game-core/src/company/combat-physical.ts)
+  remains authoritative. No new read or change to commands or settlement.
+- Check mixed losses, withdrawal, zero armour, missing pools and the
+  return control at 1280 × 720 and 1440 × 900. On return inspect the roster
+  through the existing company refresh. Leave retry and succession intact.
+
+## Light at the start of a hunt
+
+The Wolf Trail trials exposed a daylight field after sunset. Players
+should enter the fight in the light they saw when the last company
+confirmed readiness. Waiting for help does not fix a time of battle.
+
+- Use the locked world clock that authorizes the final JOIN. Save
+  `DAY` or `NIGHT` as `encounters.admission_light` in the same transaction.
+  A rejected order creates nothing. Repeating an accepted one cannot
+  change the light. A rematch takes a fresh reading.
+- Expose optional `admissionLight` to admitted players through the existing
+  HTTP projection and room. Keep time, the QA offset and other companies'
+  knowledge private. Leave setup, binding, replay, visibility, costs and
+  turn deadlines alone. Migration 0033 accepts null for older rows and
+  fixtures. Refuse a downgrade that would discard saved phases.
+- In the browser use this setting for the first frame and light control.
+  An older fight without a reading keeps the two-roster fallback below.
+  A manual switch lasts through orders in this view. Reopening or
+  reconnecting from a fresh page starts with the saved light, even after
+  dawn or a restart. Sandbox lighting stays independent.
+- Check daylight and night on an unrestricted hunt, both participants,
+  refusal, retry, a later clock change, transport and retained saves.
+  Inspect the field and the switch in Chrome on entry and after restart.
+
+The first night draw in Chrome at 1440 × 900 contained the ground
+alone. All six fighters appeared on the next draw, 38 ms later in
+the instrumented run. Wait for Babylon scene readiness before starting
+the render loop. Keep receiving live revisions while loading and let
+the existing scene owner cancel startup when the view closes. Check the
+first canvas draw on both desktop sizes, reload and a real order.
+On a slower reconnect the queue appeared before the canvas. Show a
+loading message until the first draw. Keep the HUD and clock live.
+If Babylon readiness times out, draw the available assets and keep the
+existing error path for a failed mount.
+
+On the next run the active wolf stood below the captain. Its name
+pointed at the captain after the placement search crossed the entire
+rank. Allow room for the actor's vital strip above its head, up to one
+badge height beyond the preferred position. If the gap is blocked,
+retain the ground ring, initiative portrait and acting-unit card. Hide
+the ambiguous name until the rank opens. Test both a strip and a body.
+
+On the no-successor run the last blow removed the order dock. The
+painting shrank to a rectangle surrounded by black while the camera
+kept its old limits during motion. When the measured HUD changes the
+painted bounds, reapply containment even if a player pan or the final
+animation prevents automatic framing. Keep the zoom and centre when
+they still fit. Check all four corners after shrinking the bounds and
+repeat the defeat at 1280 × 720.
+
+### From sunset to the company archive
+
+20 December 2026 · Local Chrome 159, Dex and isolated PostgreSQL over
+`f81e95b5`. Cloned the accepted Wolf Trail hunt before JOIN, then used
+the running world clock for day, dusk and dawn. No time override during
+these fights. Individual Playwright orders and instrumented canvas draws.
+
+- A manual change to night survived the next order. Reload restored day.
+  At night a switch to day lasted until restarting the API and web client
+  and opening the fight again. Another fight stayed dark when reopened
+  after sunrise. The next rematch started in daylight. One timeout during
+  the dawn check excludes it from tactical comparisons.
+- The first canvas draws contained all six figures at
+  [1280 × 720 by night](../engineering/evidence/wolf-20261220/escape-frame0.jpg)
+  and all five remaining figures on a
+  [1440 × 900 daylight rematch](../engineering/evidence/wolf-20261220/rematch-frame0.jpg).
+  The loading notice cleared. These captures exclude the HTML controls.
+  The readiness fallback starts rendering after three seconds of Babylon
+  readiness checks. This limit excludes initial downloads and decoding.
+  NOT_RUN forced GPU timeout or missing sprite.
+- The [guarded victory](../engineering/evidence/wolf-20261220/night-small.jpg)
+  in round four showed Mora at 26 health, 0 armour. The roster showed
+  66/100, one light wound and a 0/40 coat. At 1280 × 720 the result panel
+  used 494 px with no vertical overflow. In a separate mixed withdrawal
+  only Mora and the captain had readings. Rell was marked dead.
+- After a withdrawal and rematch, seven end turns brought Mora to
+  [zero morale](../engineering/evidence/wolf-20261220/escape-panic8.jpg).
+  No action was selected on her behalf. «Бежать» remained available
+  without a move forecast or selectable exit. Three attempts ended in
+  [defeat in round five](../engineering/evidence/wolf-20261220/result-end.jpg).
+  No player autoplay or timeout. Repeated with Home before defeat and
+  resized to 1440 × 900. The ground filled both views. No successor
+  prompt appeared without candidates. «К компании» led to the last
+  report, then «Отряд» showed all three deaths and closed orders.
+
+Migration smoke and all 184 PostgreSQL tests passed. Reran the 38 encounter
+cases after filtering panic previews and appending the room field at the
+end of the schema. Both owners saw night across the sunset boundary,
+retry and app restart. Old saves retained their null phase, invalid
+phases failed, and rollback refused to delete retained readings. The
+254 focused tests in 19 files, lint, formatting, server type check and
+web build passed. The main entry remains about 8 MB minified.
+NOT_MEASURED player recognition, preference or balance. Next compare
+holding the sheepfold gate with a flank under the same initial conditions,
+then repeat with a second seed. Facing across the full roster remains open.
+
 ## Light on the two night hunts
 
 The [mill investigation](M1-QUESTS.md#from-frol-to-the-old-mill) led to

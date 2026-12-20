@@ -50,6 +50,7 @@ export function BattleView(props: BattleViewProps) {
     fullGrid,
     setFullGrid,
     sceneError,
+    fieldVisible,
     hoveredTarget,
     initiativeHover,
     setInitiativePointer,
@@ -119,6 +120,11 @@ export function BattleView(props: BattleViewProps) {
           aria-label="Поле боя с выбором бойца или клетки"
           tabIndex={0}
         />
+        {!fieldVisible && !sceneError && (
+          <p className="battle-field-loading" role="status">
+            Загружаем поле боя…
+          </p>
+        )}
         {sceneError && (
           <p className="battle-scene-error" role="alert">
             {sceneError}
@@ -241,7 +247,9 @@ export function BattleView(props: BattleViewProps) {
               <UnitCard unit={inspected} view={view} />
             )}
             <p className="battle-empty-inspection">
-              Наведите на противника для прогноза удара.
+              {activeActor?.panicking
+                ? 'При бегстве боец сам выбирает путь. Если прохода нет, он останется на месте.'
+                : 'Наведите на противника для прогноза удара.'}
               <br />
               ЛКМ закрепляет осмотр.
             </p>

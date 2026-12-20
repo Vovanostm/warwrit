@@ -126,6 +126,41 @@ describe('encounter projection boundary', () => {
     expect(readEncounterProjection(source, 'another-encounter')).toBeUndefined();
   });
 
+  it('preserves admission light from HTTP and room state while retaining legacy omission', () => {
+    const source = activeProjection();
+    const night = { ...source, admissionLight: 'NIGHT' };
+    expect(readEncounterProjection(night)?.admissionLight).toBe('NIGHT');
+    expect(
+      readRoomProjection(
+        { ...night, units: new Map(night.units.map((unit) => [unit.id, unit])) },
+        source.encounterId,
+      )?.admissionLight,
+    ).toBe('NIGHT');
+
+    expect(readEncounterProjection(source)).not.toHaveProperty('admissionLight');
+    expect(
+      readRoomProjection(
+        {
+          ...source,
+          admissionLight: '',
+          units: new Map(source.units.map((unit) => [unit.id, unit])),
+        },
+        source.encounterId,
+      ),
+    ).not.toHaveProperty('admissionLight');
+    expect(readEncounterProjection({ ...source, admissionLight: 'DUSK' })).toBeUndefined();
+    expect(
+      readRoomProjection(
+        {
+          ...source,
+          admissionLight: 'DUSK',
+          units: new Map(source.units.map((unit) => [unit.id, unit])),
+        },
+        source.encounterId,
+      ),
+    ).toBeUndefined();
+  });
+
   it('copies the persistent encounter HUD facts without inventing resource caps', () => {
     const source = {
       ...activeProjection(),

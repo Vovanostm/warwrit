@@ -27,6 +27,7 @@ export function useBattleScene(
   const pendingOverview = useRef(false);
   const [tooltipInput, setTooltipInput] = useState<'pointer' | 'keyboard'>('pointer');
   const [sceneError, setSceneError] = useState('');
+  const [fieldVisible, setFieldVisible] = useState(false);
   const [night, setNight] = useState(normalizedView.startsAtNight ?? false);
   const [fullGrid, setFullGrid] = useState(false);
   const {
@@ -61,6 +62,8 @@ export function useBattleScene(
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    setFieldVisible(false);
+    setSceneError('');
     setHoveredTarget(null);
     setInitiativePointer(null);
     setInitiativeFocus(null);
@@ -71,6 +74,7 @@ export function useBattleScene(
       selectedUnitId,
       selectedHex,
       {
+        onFirstFrame: () => setFieldVisible(true),
         onSelectUnit: (id) => latestCallbacks.current.onSelectUnit(id),
         onSelectHex: (hex) => latestCallbacks.current.onSelectHex(hex),
         onHover: setHoveredTarget,
@@ -97,7 +101,6 @@ export function useBattleScene(
           pendingOverview.current = false;
           if (pendingFocus.current) readyScene.focusUnit(pendingFocus.current);
           pendingFocus.current = null;
-          setSceneError('');
         }),
       )
       .catch(() => {
@@ -143,6 +146,7 @@ export function useBattleScene(
     fullGrid,
     setFullGrid,
     sceneError,
+    fieldVisible,
     hoveredTarget,
     initiativeHover,
     setInitiativePointer,

@@ -48,6 +48,7 @@ interface EncounterTable {
   readonly activation_epoch: number;
   readonly deadline_at: Generated<Date | null>;
   readonly ai_wake_at: Generated<Date | null>;
+  readonly admission_light: Generated<'DAY' | 'NIGHT' | null>;
   readonly created_at: Generated<Date>;
 }
 

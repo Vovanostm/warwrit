@@ -394,8 +394,8 @@ async function executeContractCommand(input: {
         !(await millBeastUnlocked(transaction, worldId))
       )
         return reject('NOT_AVAILABLE', contract.revision);
-      // A night threat shows itself only in the Light night phase.
-      if (commandType === 'JOIN' && profile.nightOnly && readWorldLight(clock).phase !== 'NIGHT')
+      const admissionLight = readWorldLight(clock).phase;
+      if (commandType === 'JOIN' && profile.nightOnly && admissionLight !== 'NIGHT')
         return reject('NOT_AVAILABLE', contract.revision);
       if (commandType === 'HELP') {
         const admission = await transaction
@@ -961,6 +961,7 @@ async function executeContractCommand(input: {
             companyStates,
             world: worldState,
             atTick: clock.tick,
+            admissionLight,
             now,
           })
         : undefined;

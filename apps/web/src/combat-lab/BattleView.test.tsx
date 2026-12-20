@@ -268,6 +268,19 @@ it('opens a night hunt with the night field and the daylight control', () => {
   expect(html).not.toContain('aria-label="Ночная сцена"');
 });
 
+it('keeps inspection available without inviting a panicked fighter to attack', () => {
+  const html = render({
+    ...view,
+    units: [{ ...view.units[0]!, panicking: true }, view.units[1]!],
+    attackPreview: [],
+    movementPreview: [],
+  });
+  expect(html).toContain('При бегстве боец сам выбирает путь.');
+  expect(html).toContain('ЛКМ закрепляет осмотр.');
+  expect(html).not.toContain('Наведите на противника');
+  expect(render()).toContain('Наведите на противника');
+});
+
 it('does not claim a winner absent a server outcome', () => {
   expect(render()).not.toContain('Победа:');
 });
@@ -297,7 +310,7 @@ it('does not show active stances or a future round after battle resolution', () 
   });
   expect(html).not.toContain('aria-label="Приказы действующему бойцу"');
   expect(html).not.toContain('Готовит тяжёлый удар');
-  expect(html).not.toContain('Паника · бежит');
+  expect(html).not.toContain('aria-label="Паника"');
   expect(html).not.toContain('до следующего хода');
   expect(html).not.toContain('ПОРЯДОК НЕИЗВЕСТЕН');
 });

@@ -361,6 +361,23 @@ it('keeps the sheepfold night on a repeat and leaves unknown or mixed rosters in
   expect(night('company.fists')).toBe(false);
 });
 
+it('uses saved admission light ahead of roster heuristics and defaults old encounters by roster', () => {
+  const nightBeast = {
+    ...projection,
+    units: [{ ...projection.units[1]!, id: 'world.beast.old-mill.01' }],
+  };
+  expect(
+    toEncounterBattlePresentation({ ...nightBeast, admissionLight: 'DAY' }, undefined, label)
+      .startsAtNight,
+  ).toBe(false);
+  expect(
+    toEncounterBattlePresentation({ ...projection, admissionLight: 'NIGHT' }, undefined, label)
+      .startsAtNight,
+  ).toBe(true);
+  expect(toEncounterBattlePresentation(nightBeast, undefined, label).startsAtNight).toBe(true);
+  expect(toEncounterBattlePresentation(projection, undefined, label).startsAtNight).toBe(false);
+});
+
 it('retains the identified field for moved survivors and leaves unsupported mixes generic', () => {
   const survivor = { ...projection.units[1]!, id: 'world.wolf.bereznyak.02', q: -2, r: 3 };
   const presentedSurvivor = toEncounterBattlePresentation(
@@ -478,6 +495,9 @@ it('shows escaped living objectives in the persistent battle result without clai
     }),
   );
   expect(html).toContain('Цель охоты не выполнена');
+  expect(html).toContain('Здоровье в конце боя: 18');
+  expect(html).toContain('Остаток брони: 5');
+  expect(html).toContain('из 100 останется 90');
   expect(html).toContain('К поручению');
   expect(html).not.toContain('Последствия боя сохранены');
   expect(html).not.toContain('Сохранённый результат');
@@ -513,7 +533,12 @@ it('shows escaped living objectives in the persistent battle result without clai
 
 it('explains a full campaign withdrawal and leaves mixed casualties explicit', () => {
   const [ours, enemy] = projection.units;
-  const fighter = { ...ours!, status: 'retreated' as const, sideId: 'first-hunt-companies' };
+  const fighter = {
+    ...ours!,
+    armor: 0,
+    status: 'retreated' as const,
+    sideId: 'first-hunt-companies',
+  };
   const result = (status: 'dead' | 'retreated') => {
     const view = toEncounterBattlePresentation(
       {
@@ -553,6 +578,53 @@ it('explains a full campaign withdrawal and leaves mixed casualties explicit', (
   expect(mixed).toContain('data-art="W04F"');
   expect(mixed).toContain('<strong>Мора</strong><span>Погибла</span>');
   expect(mixed).toContain('<strong>Борис</strong><span>Отступил</span>');
+  expect(mixed.match(/aria-label="Остаток брони: 0"/g)).toHaveLength(1);
+});
+
+it('omits allied readings and keeps unknown armour distinct from a broken coat', () => {
+  const sideId = 'first-hunt-companies';
+  const survivor = { ...projection.units[1]!, id: 'companion', sideId };
+  const view = toEncounterBattlePresentation(
+    {
+      ...projection,
+      status: 'resolved',
+      activationId: null,
+      actorUnitId: null,
+      outcome: { reason: 'last-side-standing', winnerSideId: sideId },
+      units: [survivor, { ...survivor, id: 'ally', armor: 17 }, projection.units[1]!],
+    },
+    undefined,
+    label,
+    [survivor.id],
+  );
+  const html = renderToStaticMarkup(
+    createElement(BattleOutcome, {
+      view,
+      busy: false,
+      onRestart: undefined,
+      onEditor: undefined,
+      onContinue: () => {},
+    }),
+  );
+  expect(html).toContain('Здоровье в конце боя: 9');
+  expect(html).not.toContain('Остаток брони');
+  const fallen = renderToStaticMarkup(
+    createElement(BattleOutcome, {
+      view: {
+        ...view,
+        units: view.units.map((unit) =>
+          unit.id === survivor.id ? { ...unit, status: 'dead' as const } : unit,
+        ),
+      },
+      busy: false,
+      onRestart: undefined,
+      onEditor: undefined,
+      onContinue: () => {},
+    }),
+  );
+  expect(fallen).toContain('К компании');
+  expect(fallen).not.toContain('Здоровье в конце боя');
+  expect(fallen).not.toContain('из 100 останется 90');
 });
 
 it('carries observed identity only for known members of the viewer’s company', () => {

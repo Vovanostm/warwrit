@@ -238,6 +238,7 @@ export class EncounterRoom extends Room<{
     this.state.version = projection.version;
     this.state.encounterId = projection.encounterId;
     this.state.revision = projection.revision;
+    this.state.admissionLight = projection.admissionLight ?? '';
     this.state.status = projection.status;
     this.state.round = projection.round;
     this.state.activationId = projection.activationId ?? '';

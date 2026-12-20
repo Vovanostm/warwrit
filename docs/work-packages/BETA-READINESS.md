@@ -433,12 +433,15 @@ Verify travel → stop, rejection → fresh action and lost reply → exact retr
       passed a scripted hunt. [Wolf Trail trials](M1-CAMPAIGN-BATTLE.md#wolf-trail-trials)
       compared two openings and withdrawal with individual browser orders,
       reload and the 1280 × 720 exit row. Both opening samples passed.
-      Check the very first rendered frame and unaided control in the pilot.
+      [First draws and rematches](M1-CAMPAIGN-BATTLE.md#from-sunset-to-the-company-archive)
+      passed on both viewports. Check unaided control in the pilot.
 - [ ] **5.6 Facing and results.** Apply the [combat trace](../engineering/BETA-TRACES.md#combat-sequence)
       to the integrated renderer. Preserve the final report until dismissed.
       Show who fell, remaining kit and proof eligibility. Remove the stale
       access warning after a legal finish. [Return to the hunt](M1-CAMPAIGN-BATTLE.md#return-to-the-hunt-after-reconnecting)
-      now leaves the summary for ordinary entry. Explain battle and roster health scales.
+      now leaves the summary for ordinary entry. [Survivor readings](M1-CAMPAIGN-BATTLE.md#inspect-survivors-before-going-back)
+      explain the field and roster difference. Panic, defeat and the final
+      company report were exercised. Finish the full facing comparison.
 
 ### Life between settlements
 

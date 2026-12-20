@@ -196,6 +196,7 @@ export async function mountSpriteBattleScene(
   selectedUnitId: string | null,
   selectedHex: CombatLabHex | null,
   callbacks: {
+    readonly onFirstFrame: () => void;
     readonly onSelectUnit: (id: string) => void;
     readonly onSelectHex: (hex: CombatLabHex) => void;
     readonly onHover: (target: BattleFieldTarget | null) => void;
@@ -1244,6 +1245,8 @@ export async function mountSpriteBattleScene(
       reserved,
       labelOpening(foot, pixelsPerWorld),
       minimumUp,
+      // Clear the vital strip, but never point at the fighter in the rank behind.
+      minimumUp + 2 * halfHeight,
     );
     ring.position.copyFrom(occupied);
     ring.position.y += 0.13;
@@ -1790,16 +1793,25 @@ export async function mountSpriteBattleScene(
     engine.resize();
     overviewBounds();
     if (!cameraMoved && !motion) frameDefault();
+    else camera.clampToBounds();
   });
   resizeObserver.observe(canvas);
   for (const band of battleSurface.querySelectorAll('.battle-top-band, .battle-action-dock'))
     resizeObserver.observe(band);
-  engine.runRenderLoop(() => {
-    if (!scene.isDisposed) {
+  // Decoded sprite masks can precede the GPU textures and their shaders.
+  scene.onAfterRenderObservable.addOnce(callbacks.onFirstFrame);
+  const startRendering = () => {
+    if (scene.isDisposed) return;
+    engine.runRenderLoop(() => {
+      if (scene.isDisposed) return;
       playMotionFrame();
       scene.render();
-    }
-  });
+    });
+  };
+  // Babylon's two-minute default can outlast the player's entire turn.
+  scene.onReadyTimeoutDuration = 3000;
+  scene.onReadyTimeoutObservable.addOnce(startRendering);
+  scene.executeWhenReady(startRendering);
 
   let destroyed = false;
   const destroy = () => {

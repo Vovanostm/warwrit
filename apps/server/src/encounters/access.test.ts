@@ -78,6 +78,10 @@ describe('public encounter projection', () => {
     };
 
     const projection = toEncounterPublicProjection(encounter);
+    expect(projection).not.toHaveProperty('admissionLight');
+    expect(toEncounterPublicProjection({ ...encounter, admission_light: null })).not.toHaveProperty(
+      'admissionLight',
+    );
 
     const attack = {
       type: 'attack.resolved' as const,
@@ -268,6 +272,26 @@ describe('public encounter projection', () => {
       ]),
     );
     expect(grant5?.tactical?.retreatHexes).toEqual(FIRST_HUNT_RETREAT_HEXES.allied);
+    const panic = {
+      ...v5.state,
+      units: v5.state.units.map((unit) =>
+        unit.id === v5Actor
+          ? {
+              ...unit,
+              morale: 0,
+              capabilities: { ...unit.capabilities!, move: true, retreat: true },
+            }
+          : unit,
+      ),
+    };
+    const escape = toEncounterControlGrant({ ...v5, state: panic }, { unit_ids: [v5Actor] });
+    expect(escape?.actorActions?.permittedIntents).toContain('flee');
+    expect(escape?.tactical).toMatchObject({
+      moves: [],
+      attacks: [],
+      retreatHexes: FIRST_HUNT_RETREAT_HEXES.allied,
+    });
+    expect(escape?.tactical).not.toHaveProperty('technique');
     expect(toEncounterPublicProjection(v5)).not.toHaveProperty('retreatHexes');
     expect(toEncounterControlGrant(v5, { unit_ids: ['foreign'] })?.tactical).toBeUndefined();
     const surrendered = toEncounterPublicProjection({

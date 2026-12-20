@@ -25,6 +25,7 @@ const campaignMigrations = [
   '0030_herbalist_stock',
   '0031_mill_descent_kits',
   '0032_whose_wolves_quest_state',
+  '0033_encounter_admission_light',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -127,6 +128,58 @@ try {
     '0025_qa_world_clock',
     ...campaignMigrations,
   ]);
+
+  assert.deepEqual((await runMigrations(client, 'down')).applied, [
+    '0033_encounter_admission_light',
+  ]);
+  const admissionLightLegacyEncounterId = '00000000-0000-4000-8000-000000000033';
+  await client.query(
+    `insert into encounters
+      (id, world_id, schema_version, setup, state, revision, status,
+       activation_id, activation_epoch, deadline_at)
+     values ($1, 'migration-smoke-light', 1, '{}'::json, '{}'::json, 0, 'resolved', null, 0, null)`,
+    [admissionLightLegacyEncounterId],
+  );
+  assert.deepEqual((await runMigrations(client, 'up')).applied, ['0033_encounter_admission_light']);
+  const admissionLightLegacyValue = await client.query<{ admission_light: string | null }>(
+    'select admission_light from encounters where id = $1',
+    [admissionLightLegacyEncounterId],
+  );
+  assert.deepEqual(admissionLightLegacyValue.rows, [{ admission_light: null }]);
+  const admissionLightPhaseEncounterId = '00000000-0000-4000-8000-000000000034';
+  await client.query(
+    `insert into encounters
+      (id, world_id, schema_version, setup, state, revision, status,
+       activation_id, activation_epoch, deadline_at, admission_light)
+     values ($1, 'migration-smoke-light', 1, '{}'::json, '{}'::json, 0, 'resolved', null, 0, null, 'NIGHT')`,
+    [admissionLightPhaseEncounterId],
+  );
+  await assert.rejects(
+    client.query("update encounters set admission_light = 'DUSK' where id = $1", [
+      admissionLightPhaseEncounterId,
+    ]),
+    /violates check constraint/u,
+  );
+  await assert.rejects(
+    runMigrations(client, 'down'),
+    /cannot roll back encounter admission light while retained phases exist/u,
+  );
+  const retainedPhase = await client.query<{ admission_light: string | null }>(
+    'select admission_light from encounters where id = $1',
+    [admissionLightPhaseEncounterId],
+  );
+  assert.deepEqual(retainedPhase.rows, [{ admission_light: 'NIGHT' }]);
+  await client.query('delete from encounters where id = $1', [admissionLightPhaseEncounterId]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, [
+    '0033_encounter_admission_light',
+  ]);
+  const retainedLegacyEncounterRow = await client.query<{ id: string }>(
+    'select id from encounters where id = $1',
+    [admissionLightLegacyEncounterId],
+  );
+  assert.deepEqual(retainedLegacyEncounterRow.rows, [{ id: admissionLightLegacyEncounterId }]);
+  await client.query('delete from encounters where id = $1', [admissionLightLegacyEncounterId]);
+  assert.deepEqual((await runMigrations(client, 'up')).applied, ['0033_encounter_admission_light']);
 
   await downAfterRecruitPool();
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0019_world_recruit_pool']);

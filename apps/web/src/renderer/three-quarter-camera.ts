@@ -23,6 +23,8 @@ export interface GroundBounds {
 export interface ThreeQuarterCamera {
   /** Centre and zoom so the bounds fit, plus `margin` world units around them. */
   fit(bounds: GroundBounds, margin: number): void;
+  /** Reapply changed terrain bounds without resetting player input. */
+  clampToBounds(): void;
   dispose(): void;
 }
 
@@ -341,6 +343,7 @@ export function mountThreeQuarterCamera(
   resizeObserver.observe(canvas);
 
   return {
+    clampToBounds: place,
     fit(bounds, margin) {
       clearInput();
       const aspect = engine.getRenderWidth() / Math.max(engine.getRenderHeight(), 1);

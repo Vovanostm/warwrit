@@ -416,6 +416,7 @@
   font-size: 8px;
 }
 .battle-target-forecast,
+.battle-terminal-overlays > .leadership-choice,
 .battle-outcome-panel,
 .battle-log-content,
 .battle-initiative-tip {

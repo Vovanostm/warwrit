@@ -93,6 +93,16 @@ it('places the measured actor badge above neighbouring weapons, bodies and reser
     expect(placed.up - box.up).toBeGreaterThan(placed.halfHeight + box.halfHeight);
 });
 
+it('clears the actor’s vitals but hides a name that would point to a different fighter', () => {
+  const badge = { x: 0, up: 20, halfWidth: 40, halfHeight: 17 };
+  const opening = { x: 0, up: 0, halfWidth: 500, halfHeight: 300 };
+  const strip = { x: 0, up: 10, halfWidth: 28, halfHeight: 8 };
+  const captain = { x: 0, up: 104, halfWidth: 42, halfHeight: 60 };
+  const highest = badge.up + 2 * badge.halfHeight;
+  expect(actorBadgePlacement(badge, [strip], opening, badge.up, highest)?.up).toBeCloseTo(35.08);
+  expect(actorBadgePlacement(badge, [strip, captain], opening, badge.up, highest)).toBeNull();
+});
+
 it('contains the entire badge and recomputes placement when reservation geometry changes', () => {
   const badge = { x: 9.5, up: 4, halfWidth: 2, halfHeight: 0.5 };
   const opening = { x: 5, up: 5, halfWidth: 5, halfHeight: 3 };

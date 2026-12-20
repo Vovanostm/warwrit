@@ -68,6 +68,7 @@ export function toEncounterPublicProjection(
   return {
     version: 1,
     encounterId: encounter.id,
+    ...(encounter.admission_light ? { admissionLight: encounter.admission_light } : {}),
     ...(motion.length ? { motion } : {}),
     ...(events.length ? { eventLog: projectEventLog(events, visible) } : {}),
     revision: encounter.revision,
@@ -290,7 +291,9 @@ function tacticalPreview(
     !ownedIds.includes(actor.id)
   )
     return {};
-  const [technique] = combat.getCombatSkills(state);
+  // Escape uses pathfinding internally. Those steps are not selectable orders.
+  const panicking = combat.isCombatPanicked(state, actor);
+  const [technique] = panicking ? [] : combat.getCombatSkills(state);
   return {
     tactical: {
       ...(technique && {
@@ -315,7 +318,7 @@ function tacticalPreview(
       retreatHexes: (state.sides.find((side) => side.id === actor.sideId)?.retreatHexes ?? [])
         .toSorted(combat.compareHex)
         .map(({ q, r }) => ({ q, r })),
-      moves: combat.previewCombatMovement(state).map((move) => ({
+      moves: (panicking ? [] : combat.previewCombatMovement(state)).map((move) => ({
         to: move.to,
         path: move.path,
         actionPointCost: move.actionPointCost,
@@ -323,7 +326,7 @@ function tacticalPreview(
         fireDamage: move.fireDamage,
         reactionCount: move.reactions?.length ?? 0,
       })),
-      attacks: combat.previewCombatAttacks(state),
+      attacks: panicking ? [] : combat.previewCombatAttacks(state),
     },
   };
 }
@@ -366,7 +369,7 @@ async function encounterRow(
   encounterId: string,
 ): Promise<EncounterStoredRow | undefined> {
   const result = await sql<EncounterStoredRow>`
-    select id, schema_version, setup, state, revision, status,
+    select id, admission_light, schema_version, setup, state, revision, status,
       activation_id, activation_epoch, deadline_at, ai_wake_at
     from encounters where id = ${encounterId}
   `.execute(transaction);
