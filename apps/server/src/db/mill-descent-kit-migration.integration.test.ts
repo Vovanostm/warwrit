@@ -18,6 +18,9 @@ describe('mill descent kit stock migration rollback', () => {
       await client.connect();
 
       expect((await runMigrations(client, 'down')).applied).toEqual([
+        '0034_company_road_observations',
+      ]);
+      expect((await runMigrations(client, 'down')).applied).toEqual([
         '0033_encounter_admission_light',
       ]);
       expect((await runMigrations(client, 'down')).applied).toEqual([
@@ -31,6 +34,10 @@ describe('mill descent kit stock migration rollback', () => {
         '0031_mill_descent_kits',
         '0032_whose_wolves_quest_state',
         '0033_encounter_admission_light',
+        '0034_company_road_observations',
+      ]);
+      expect((await runMigrations(client, 'down')).applied).toEqual([
+        '0034_company_road_observations',
       ]);
       expect((await runMigrations(client, 'down')).applied).toEqual([
         '0033_encounter_admission_light',

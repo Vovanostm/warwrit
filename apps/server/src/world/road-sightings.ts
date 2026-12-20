@@ -1,4 +1,7 @@
 import { compileRoadWatch, roadWatchAt, sightHasCell, worldSightIndex } from '@warwrit/game-core';
+import { sql, type Transaction } from 'kysely';
+import type { DatabaseSchema } from '../db/database.js';
+import type { readPaintedCartography } from './cartography.js';
 import type { WorldSurroundingsDto } from '@warwrit/protocol';
 import { navigationField, sightField } from '../world-lab/cartography-field.js';
 
@@ -27,4 +30,42 @@ export function visibleRoadGroups(
       point,
       state,
     }));
+}
+
+// A night of evidence, measured from the actual sighting, even while disconnected.
+const ROAD_MEMORY_MS = 300_000;
+
+export async function observeRoad(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  painted: Awaited<ReturnType<typeof readPaintedCartography>>,
+) {
+  const { companyId, cartography, clock, hasObserver } = painted;
+  if (!hasObserver) return { roadSightings: [], lastRoadSightings: [] };
+  const roadSightings = visibleRoadGroups(
+    cartography.visible,
+    Number(clock.nowMs) - Number(clock.epochMs),
+  );
+  const expiresAt = (BigInt(clock.nowMs) + BigInt(ROAD_MEMORY_MS)).toString();
+  for (const { kind, point } of roadSightings) {
+    await sql`
+      insert into company_road_observations
+        (world_id, company_id, map_edition, kind, x_micro_fp, z_micro_fp, observed_at_ms, expires_at_ms)
+      values (${worldId}, ${companyId}, ${cartography.mapEdition}, ${kind},
+              ${point.xMicroFp}, ${point.zMicroFp}, ${clock.nowMs}, ${expiresAt})
+      on conflict (world_id, company_id, map_edition, kind) do update set
+        x_micro_fp = excluded.x_micro_fp, z_micro_fp = excluded.z_micro_fp,
+        observed_at_ms = excluded.observed_at_ms, expires_at_ms = excluded.expires_at_ms
+      where company_road_observations.observed_at_ms < excluded.observed_at_ms
+    `.execute(transaction);
+  }
+  const { rows } = await sql<NonNullable<WorldSurroundingsDto['lastRoadSightings']>[number]>`
+    select kind, json_build_object('xMicroFp', x_micro_fp::text, 'zMicroFp', z_micro_fp::text) as point,
+           observed_at_ms::text as "observedAtMs", expires_at_ms::text as "expiresAtMs"
+    from company_road_observations
+    where world_id = ${worldId} and company_id = ${companyId} and map_edition = ${cartography.mapEdition}
+      and observed_at_ms <= ${clock.nowMs} and expires_at_ms > ${clock.nowMs}
+    order by observed_at_ms desc, kind
+  `.execute(transaction);
+  return { roadSightings, lastRoadSightings: rows };
 }

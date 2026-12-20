@@ -162,7 +162,7 @@ it('shows only supplied road sightings as named, noninteractive markers and clea
       state: 'IDLE' as const,
     },
   ];
-  const render = (roadSightings?: typeof sightings) =>
+  const render = (roadSightings?: typeof sightings, remembered = false) =>
     renderToStaticMarkup(
       <PaintedMapCanvas
         companyId="company-1"
@@ -176,6 +176,9 @@ it('shows only supplied road sightings as named, noninteractive markers and clea
         onMove={() => undefined}
         onSelectSite={() => undefined}
         {...(roadSightings === undefined ? {} : { roadSightings })}
+        roadMemories={
+          remembered ? [{ kind: 'PATROL', point, observedAtMs: '500', expiresAtMs: '300500' }] : []
+        }
       />,
     );
 
@@ -191,6 +194,14 @@ it('shows only supplied road sightings as named, noninteractive markers and clea
   expect(visible.match(/class="site-leader"/gu)).toHaveLength(2);
   expect(visible).not.toContain('role="button"');
   expect(visible).not.toContain('враг');
+
+  const memory = render(undefined, true);
+  expect(memory).toContain('data-memory="true"');
+  expect(memory).toContain('aria-label="Видели дозор"');
+  expect(memory).toContain('data-x="800.1" data-y="450.1"');
+  expect(memory).not.toContain('#patrol"');
+  expect(memory).not.toContain('движется');
+  expect(memory).not.toContain('role="button"');
 
   const cleared = render();
   expect(cleared).not.toContain('class="painted-road-sighting"');

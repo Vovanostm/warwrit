@@ -380,6 +380,13 @@ export interface WorldSurroundingsDto {
     readonly point: { readonly xMicroFp: string; readonly zMicroFp: string };
     readonly state: 'MOVING' | 'IDLE';
   }[];
+  /** Latest witnessed points, including live ones. Never extrapolate or issue orders to these. */
+  readonly lastRoadSightings?: readonly {
+    readonly kind: 'PATROL' | 'ARMED_GROUP';
+    readonly point: { readonly xMicroFp: string; readonly zMicroFp: string };
+    readonly observedAtMs: string;
+    readonly expiresAtMs: string;
+  }[];
   /** Hostile world entities standing at the observer's site, as seen now. */
   readonly observedHostiles: readonly {
     readonly entityId: string;

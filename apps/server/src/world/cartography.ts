@@ -27,7 +27,7 @@ import { renderCartographyTile } from '../world-lab/cartography-raster.js';
 import {
   executeContinuousMovement,
   MovementRejection,
-  readContinuousMovementProjection,
+  prepareContinuousMovementProjection,
 } from './continuous-movement.js';
 import { readWorldClock } from './clock.js';
 import { readWorldRouteReceipt } from './repository.js';
@@ -54,22 +54,17 @@ export async function readPaintedCartography(
   const partyId = state?.economy.lifecycle.parties[0]?.partyId;
   if (!state || !partyId) throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
   const lifecycle = state.economy.lifecycle;
-  const movement =
+  const project =
     fieldPartySize(lifecycle, partyId) > 0
-      ? (
-          await readContinuousMovementProjection(
-            transaction,
-            worldId,
-            companyId,
-            PAINTED_ATLAS_REGION,
-          )
-        ).movement
+      ? await prepareContinuousMovementProjection(
+          transaction,
+          worldId,
+          companyId,
+          PAINTED_ATLAS_REGION,
+        )
       : null;
-  const clock = await readWorldClock(
-    transaction,
-    worldId,
-    movement ? new Date(Number(movement.serverTimeMs)) : undefined,
-  );
+  const clock = await readWorldClock(transaction, worldId);
+  const movement = project?.(clock).movement ?? null;
   if (movement)
     await grantAcceptedHuntObjectives(
       transaction,
@@ -87,7 +82,8 @@ export async function readPaintedCartography(
   return {
     companyId,
     observerSiteId: stationarySite(lifecycle),
-    observedAtMs: movement?.serverTimeMs ?? clock.nowMs,
+    clock,
+    hasObserver: movement !== null,
     cartography: { ...cartography, mapEdition: PAINTED_ATLAS_REGION.mapEdition },
   };
 }

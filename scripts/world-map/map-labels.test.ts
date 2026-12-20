@@ -45,3 +45,31 @@ it('places a roadside quest label beside a co-located village label', () => {
   expect(quest.dataset['slot']).not.toBe(village.dataset['slot']);
   expect(quest.leader.style.visibility).toBe('visible');
 });
+
+it('keeps a town name when its date does not fit and restores the date with room', () => {
+  const leader = { style: { visibility: '' }, setAttribute: vi.fn() };
+  const label = {
+    parentElement: {
+      getScreenCTM: () => ({ e: 60, f: 80 }),
+      getAttribute: () => 'tikhaya-gat',
+      querySelector: () => leader,
+    },
+    dataset: { major: 'true', dated: 'true' } as Record<string, string>,
+    style: { visibility: '' },
+    getBBox: () => ({ width: 140, height: 32 }),
+    querySelector: () => ({ getComputedTextLength: () => 80 }),
+    setAttribute: vi.fn(),
+  };
+  let right = 120;
+  const map = {
+    getBoundingClientRect: () => ({ left: 0, top: 0, right, bottom: 160 }),
+    querySelectorAll: (selector: string) => (selector.includes('.site-label') ? [label] : []),
+  } as unknown as SVGSVGElement;
+  layoutMapLabels(map, true, 'tikhaya-gat');
+  expect(label.style.visibility).toBe('visible');
+  expect(label.dataset['nameOnly']).toBe('true');
+  right = 300;
+  layoutMapLabels(map, true, 'tikhaya-gat');
+  expect(label.style.visibility).toBe('visible');
+  expect(label.dataset['nameOnly']).toBeUndefined();
+});

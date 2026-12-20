@@ -1,5 +1,121 @@
 # Free global-map movement — implementation assignment
 
+## Where we last saw the watch
+
+20 December 2026 · [Observed road](BETA-READINESS.md#life-between-settlements)
+and [company knowledge](../wiki/world/fog-of-war.md). On `4f766966` a
+company leaving Тихая Гать saw an armed group. A second company at
+Северный Двор saw none. Once the group leaves sight both captains get
+the same blank road. A captain should be able to point to where their
+own people last saw someone without mistaking that for a live contact.
+
+- On the painted surroundings read, after locking the company, use that
+  party's observation instant and sight mask. Save only visible public
+  positions. Keep the latest per world, company, edition and recognizable
+  kind (one watch and one band in this version). Another group of the same
+  kind would need a separate key. Never sample missed time or update from
+  unseen movement. No map grant, visit, pursuit, economic or combat effect.
+- Migration 0034 adds bounded evidence with a guarded rollback. Older
+  readers ignore it. The optional protocol list `lastRoadSightings` carries
+  kind, fixed point, observedAtMs and expiresAtMs for each unexpired record,
+  including the current sample. The trial lifetime is one night's length
+  (300 seconds), counted from observation. It is a display limit, separate
+  from detection. No living field party means no road report.
+- GameShell shows a fresh live reading in preference to the same memory.
+  On lost sight, delayed or failed refresh, replace it with a dated,
+  stationary sign and a past-tense line in Путь. Give it no action, motion
+  or heading. Keep stop and resume accessible. At expiry remove both
+  historical cues. No historical fallback on legacy replies. Retry via
+  ordinary polling. Re-entry and restart recover only unexpired evidence.
+- Check isolation, exact last point, renewed sight, expiry, older saves
+  and rollback on PostgreSQL. Compare both Chrome readers and payloads,
+  including tab closure and server restart. Check fresh, stale, delayed,
+  expired and mixed contacts in web tests and inspect landscape legibility.
+
+### Keep the road and orders together
+
+At 844 × 390 Chrome put the travel tab below a 26 rem map. The captain
+could see the road or the stop button. Keep the desktop columns on a
+short landscape screen. Switching to Отряд in the first revision put
+the tab row 588 px down the page. Keep those columns on all three tabs
+of the painted map. Scale the bar and side controls, allow the map to
+shrink within the remaining height and scroll the side and visiting
+scene independently. Preserve portrait, battle and the development
+sheet's own viewport scale. Verify the whole road view, stopping, return
+to travel and both kinds of evidence in Chrome.
+
+The same crossing exposed a 6 px company disc beside 26 px strangers
+and a missing destination name. Keep the company emblem at screen size
+as the camera moves. Put a short line to the true position where the
+emblem would cover a site, using the same clearance as road groups.
+Give selected sites first choice of label position. Where a dated label
+does not fit, try the name alone before hiding it. Preserve the full
+title, accessible description and hit area. Test zoom and arriving on top
+of a town, narrow selection, and full label return when space permits.
+
+### Two views of the bridge
+
+20 December, local Chrome 159 and a retained two-company campaign cloned
+onto isolated PostgreSQL. Normal world time. Local Dex. No paid services,
+lab clock, forced contact, scripted enemy spawn or altered road schedule.
+
+- **Northbound.** Медный щит left Тихая Гать with Тихон, Mora and Rell.
+  The first order allowed 47 seconds to wait and arrive by daylight.
+  After stopping, closing Chrome and restarting the server, the readings
+  were 60.404 seconds apart. Both identities continued along their own
+  shifts. The old route had 251 seconds left and daylight only 238.
+  Resumed, restarted again, stopped briefly near the gate and arrived in
+  the dark. During early development a server reload interrupted requests
+  with proxy 500s and stale map tiles returned 409. This leg is unsuitable
+  for continuous timing.
+- **Persistence.** One more closure and restart at Каменный Брод left a
+  gap of 60.106 seconds. The watch moved. The band's previous point,
+  observation instant and expiry stayed identical. In the local captures
+  through tick 324, 156 successful responses on the new protocol covered
+  both companies. All 106 live samples matched the exact scheduled public
+  position, state and identity for that server instant. All 78 historical
+  entries matched a previous sighting by their own reader. The count
+  includes repeated observations. The reference calculation used the
+  persisted world epoch and a fresh compilation of both shifts.
+- **Uninterrupted southbound control.** Каменный Брод → Тихая Гать,
+  day 1, ticks 285–310, same three travellers and 800 crowns. The order
+  allowed 547.779 seconds, including 417.53 on dirt road, 74.18 on bridge
+  and 56.07 over grass. The first arrival response came after 548.182
+  seconds. Across 37 in-transit readings the longest poll gap was 15.163
+  seconds. No order was needed. No live group appeared until 60.47 seconds,
+  when the patrol stood in view. Both groups were visible after dawn at
+  151.07 seconds. From 271.76 to 452.75 seconds the only live report was
+  the armed party moving, then it stopped. The watch's old mark expired.
+  These intervals measure visible changes. They cannot establish an empty
+  road or the value of waiting to an unaided player.
+- **Same tick, different information.** At tick 316
+  [Медный щит](../engineering/evidence/road-20261220/road-first-near.jpg)
+  had only a past sighting near Тихая Гать.
+  [Белые ястребы](../engineering/evidence/road-20261220/road-second-near.jpg)
+  approaching from Северный Двор saw the moving watch and no band.
+  Payloads were 358 ms apart. At 844 × 390
+  [a halt](../engineering/evidence/road-20261220/road-second-halt.jpg)
+  allowed a fixed-point diversion. One deliberately failed surroundings
+  request replaced it with [the previous sighting](../engineering/evidence/road-20261220/road-second-stale.jpg).
+  [Recovery after dark](../engineering/evidence/road-20261220/road-second-reconnected.jpg)
+  restored live observation and the original destination. The flag stayed
+  30 CSS px across wheel zoom. [Roster](../engineering/evidence/road-20261220/road-second-squad-after.jpg),
+  development, village, inn, Escape and return to travel worked. The
+  694 px development sheet retained its own sizing. At the
+  [night arrival](../engineering/evidence/road-20261220/road-second-ford.jpg)
+  the company and patrol occupied the ford together. The 30 px flag,
+  26 px shield and 22 px town disc remained distinct.
+- **Checks.** 328 web, map and atlas tests and 36 isolated PostgreSQL
+  checks passed. An initial test wrongly assumed the patrol would leave
+  the ford's daylight sight. The regression now compares the ford,
+  Березняк and Тихая Гать, then uses real night sight at 610 seconds and
+  rediscovery at 878 seconds. Migration smoke covered upgrade from 0033,
+  empty rollback and refusal with retained evidence. Protocol and web
+  builds, server types and focused lint passed. Vite still warns about
+  large chunks. The uninterrupted leg preceded the flag and label fixes.
+  The screenshots at tick 316 use the final layout. Independent pilot
+  reaction NOT_MEASURED. Matched avoidance and intervention NOT_RUN.
+
 ## Remember where the company arrived
 
 20 December 2026 · [Visits and sightings](../wiki/world/fog-of-war.md).

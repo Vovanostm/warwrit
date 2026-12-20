@@ -1,4 +1,4 @@
-import { visibleRoadGroups } from './road-sightings.js';
+import { observeRoad } from './road-sightings.js';
 import { readPaintedCartography } from './cartography.js';
 import { PAINTED_GAME_WORLD_ID, fieldPartySize, stationarySite } from './map-context.js';
 import {
@@ -68,13 +68,13 @@ export function registerWorldSurroundingsRoute(
     const accountId = await resolveSessionAccount(request, database);
     if (accountId === undefined) return reply.code(401).send({ error: 'authentication required' });
     const body = await database.transaction().execute(async (transaction) => {
-      const clock = await readWorldClock(transaction, worldId);
       const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
       if (worldId === PAINTED_GAME_WORLD_ID && companyId === undefined) return null;
       const painted =
         worldId === PAINTED_GAME_WORLD_ID && companyId !== undefined
           ? await readPaintedCartography(transaction, worldId, accountId, companyId)
           : undefined;
+      const clock = painted?.clock ?? (await readWorldClock(transaction, worldId));
       const observerSiteId = painted
         ? painted.observerSiteId
         : companyId === undefined
@@ -113,12 +113,7 @@ export function registerWorldSurroundingsRoute(
         observerSiteId,
         observedCompanies,
         observedHostiles,
-        ...(painted && {
-          roadSightings: visibleRoadGroups(
-            painted.cartography.visible,
-            Number(painted.observedAtMs) - Number(clock.epochMs),
-          ),
-        }),
+        ...(painted && (await observeRoad(transaction, worldId, painted))),
       };
       return response;
     });

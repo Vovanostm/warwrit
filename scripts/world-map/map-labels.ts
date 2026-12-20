@@ -38,18 +38,13 @@ function labelBox(origin: DOMMatrix, offset: Offset, width: number, extraHeight:
   };
 }
 
-function showLabel(label: SVGTextElement, context: LabelContext): void {
-  const marker = label.parentElement as unknown as SVGGElement;
-  const origin = marker.getScreenCTM();
-  if (!origin) return;
-  // A dated town with a quest note can have three lines. Measure the block once per label.
-  if (label.dataset['textWidth'] === undefined) {
-    const bounds = label.getBBox();
-    label.dataset['textWidth'] = String(bounds.width);
-    label.dataset['extraHeight'] = String(Math.max(0, bounds.height - 18));
-  }
-  const width = Number(label.dataset['textWidth']);
-  const extraHeight = Number(label.dataset['extraHeight']);
+function findSlot(
+  origin: DOMMatrix,
+  width: number,
+  extraHeight: number,
+  previous: number,
+  context: LabelContext,
+) {
   const side = width / 2 + 24;
   const choices: readonly Offset[] = [
     [0, -29 - extraHeight],
@@ -63,17 +58,47 @@ function showLabel(label: SVGTextElement, context: LabelContext): void {
     [0, -58 - extraHeight],
     [0, 63],
   ];
-  const previous = Number(label.dataset['slot'] ?? 0);
   const slots = [previous, ...choices.map((_, i) => i).filter((i) => i !== previous)];
   const slot = slots.find((i) =>
     available(labelBox(origin, choices[i]!, width, extraHeight), context),
   );
+  return slot === undefined ? undefined : { index: slot, offset: choices[slot]! };
+}
+
+function showLabel(label: SVGTextElement, context: LabelContext): void {
+  const marker = label.parentElement as unknown as SVGGElement;
+  const origin = marker.getScreenCTM();
+  if (!origin) return;
+  // A dated town with a quest note can have three lines. Measure the block once per label.
+  if (label.dataset['textWidth'] === undefined) {
+    const bounds = label.getBBox();
+    if (label.dataset['dated']) {
+      const name = label.querySelector('tspan');
+      label.dataset['nameWidth'] = String(name?.getComputedTextLength() ?? bounds.width);
+    }
+    label.dataset['textWidth'] = String(bounds.width);
+    label.dataset['extraHeight'] = String(Math.max(0, bounds.height - 18));
+  }
+  let width = Number(label.dataset['textWidth']);
+  let extraHeight = Number(label.dataset['extraHeight']);
+  const previous = Number(label.dataset['slot'] ?? 0);
+  let slot = findSlot(origin, width, extraHeight, previous, context);
+  if (label.dataset['dated']) {
+    if (slot === undefined) {
+      width = Number(label.dataset['nameWidth']);
+      extraHeight = 0;
+      slot = findSlot(origin, width, extraHeight, previous, context);
+      label.dataset['nameOnly'] = 'true';
+    } else {
+      delete label.dataset['nameOnly'];
+    }
+  }
   const leader = marker.querySelector<SVGLineElement>('.site-leader')!;
   label.style.visibility = slot === undefined ? 'hidden' : 'visible';
   leader.style.visibility = label.style.visibility;
   if (slot === undefined) return;
-  const offset = choices[slot]!;
-  label.dataset['slot'] = String(slot);
+  const offset = slot.offset;
+  label.dataset['slot'] = String(slot.index);
   // Move all lines together, including tspans with their own x origin.
   label.setAttribute('transform', `translate(${offset[0]} 0)`);
   label.setAttribute('y', String(offset[1]));

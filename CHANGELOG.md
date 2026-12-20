@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added private
+  [road sightings](docs/work-packages/M1-FREE-MOVEMENT.md#two-views-of-the-bridge)
+  to server, migration 0034, protocol, painted map and guide. Keep the
+  company flag and controls visible on short screens. Two Chrome accounts,
+  restarts, 364 tests, migration smoke, builds, types and lint passed.
+  Quiet-first pilot and forced contact remain open.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated game-core,
   server, web and guide for [scouting and arrival](docs/work-packages/M1-FREE-MOVEMENT.md#follow-a-scouting-order-to-its-stop).
   Avoid long detours, retain the intended site on reload, save confirmed

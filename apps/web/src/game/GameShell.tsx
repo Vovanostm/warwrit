@@ -238,9 +238,21 @@ export function GameShell(props: {
     !legacyRoute &&
     (!execution || execution.phase === 'COMPLETE');
   // Positions are observations, never extrapolate them along a hidden path.
-  const sightAge = Math.max(0, Math.floor((now - reading.receivedAt) / 1000));
-  const freshSight = !surroundings.stale && now - reading.receivedAt < ROAD_SIGHT_MAX_AGE_MS;
-  const roadSightings = paintedPlayable && freshSight ? (reading.dto.roadSightings ?? []) : [];
+  const sightElapsed = Math.max(0, now - (reading.requestedAt ?? reading.receivedAt));
+  const sightAge = Math.floor(sightElapsed / 1000);
+  const freshSight = !surroundings.stale && sightElapsed < ROAD_SIGHT_MAX_AGE_MS;
+  const watching = paintedPlayable && !archived;
+  const roadSightings = watching && freshSight ? (reading.dto.roadSightings ?? []) : [];
+  // A slow request can make live orders unsafe, but the server may have sampled it just before receipt.
+  const sightTime = Number(reading.dto.serverTimeMs) + Math.max(0, now - reading.receivedAt);
+  const memories = watching
+    ? (reading.dto.lastRoadSightings ?? []).filter(
+        (record) =>
+          Number(record.observedAtMs) <= sightTime &&
+          sightTime < Number(record.expiresAtMs) &&
+          !roadSightings.some(({ kind }) => kind === record.kind),
+      )
+    : [];
   const tick = estimatedTick(reading, now);
   const light = estimatedLight(reading, now);
   const msPerTick = Number(reading.dto.campaign.msPerTick);
@@ -574,7 +586,8 @@ export function GameShell(props: {
               sites={map.sites}
               selectedSiteId={focusSiteId}
               questTargets={archived ? [] : markedTargets}
-              roadSightings={archived ? [] : roadSightings}
+              roadSightings={roadSightings}
+              roadMemories={memories}
               current={movement.current}
               clock={movement.clock.current}
               night={light.phase === 'NIGHT'}
@@ -734,7 +747,13 @@ export function GameShell(props: {
                   }
                   onWalk={(xFp, zFp) => objectiveTravel?.startTerrain(xFp, zFp)}
                 />
-                {halt && !roadSightings.length && (
+                {memories.map(({ kind, observedAtMs }) => (
+                  <p className="road-memory" key={kind}>
+                    {kind === 'PATROL' ? 'Дозор видели' : 'Вооружённый отряд видели'}{' '}
+                    {formatTickDuration(sightTime - Number(observedAtMs), 1)} назад.
+                  </p>
+                ))}
+                {halt && !roadSightings.length && !memories.length && (
                   <p className="state-note">
                     {!freshSight
                       ? 'Пока не удалось осмотреть дорогу.'

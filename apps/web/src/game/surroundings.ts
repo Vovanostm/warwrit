@@ -9,6 +9,8 @@ export interface SurroundingsReading {
   readonly dto: WorldSurroundingsDto;
   /** Local monotonic time when the server reading arrived. */
   readonly receivedAt: number;
+  /** Conservative lower bound on when this observation was made, including a stalled fetch. */
+  readonly requestedAt?: number;
 }
 
 export type SurroundingsState =
@@ -51,6 +53,7 @@ export function useSurroundings(refreshKey: unknown) {
       loading = true;
       if (timer !== undefined) clearTimeout(timer);
       try {
+        const requestedAt = performance.now();
         const response = await fetch(`${apiBaseUrl}/world/surroundings`, {
           credentials: 'same-origin',
           cache: 'no-store',
@@ -60,7 +63,7 @@ export function useSurroundings(refreshKey: unknown) {
         const body: unknown = await response.json();
         if (controller.signal.aborted) return;
         if (!isSurroundings(body)) throw new Error('surroundings malformed');
-        latest.current = { dto: body, receivedAt: performance.now() };
+        latest.current = { dto: body, requestedAt, receivedAt: performance.now() };
         setState({ status: 'ready', reading: latest.current, stale: false });
       } catch {
         if (controller.signal.aborted) return;

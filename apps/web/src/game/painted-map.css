@@ -124,6 +124,10 @@
   pointer-events: auto;
 }
 
+.painted-site [data-name-only] .site-last-seen {
+  display: none;
+}
+
 .painted-site .site-last-seen {
   fill: #e1c58e;
   paint-order: stroke;
@@ -237,6 +241,21 @@
   fill: rgb(28 24 18 / 92%);
   stroke: #cbb98e;
   stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.painted-road-sighting[data-memory] {
+  color: #d7cebb;
+}
+
+.painted-road-sighting[data-memory] .road-sighting-disc {
+  stroke: currentColor;
+  stroke-dasharray: 4 3;
+}
+
+.painted-party-badge .road-sighting-tether {
+  stroke: #ffe29b;
+  stroke-width: 1.75;
   vector-effect: non-scaling-stroke;
 }
 

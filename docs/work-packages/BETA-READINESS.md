@@ -821,6 +821,10 @@ nor a decorative animal closes a campaign task.
       moving between known points. Keep identity and position across tab
       closure and restart. Test sighting, loss of sight and last-known status
       from different positions. Check the authorized payload as well as pixels.
+      [Two views of the bridge](M1-FREE-MOVEMENT.md#two-views-of-the-bridge)
+      verified both shifts, private memories, loss, expiry and restart.
+      The uninterrupted control took 548 seconds and included traffic.
+      A separate quiet-first comparison remains open.
 - [ ] **5.8 One meaningful contact.** Specify detection, pursuit, escape, offline
       behavior and admission in the map contract. Resolve unsettled product
       rules before enabling them. Let one company avoid and another approach

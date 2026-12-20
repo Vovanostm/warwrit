@@ -26,6 +26,7 @@ const campaignMigrations = [
   '0031_mill_descent_kits',
   '0032_whose_wolves_quest_state',
   '0033_encounter_admission_light',
+  '0034_company_road_observations',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -130,6 +131,9 @@ try {
   ]);
 
   assert.deepEqual((await runMigrations(client, 'down')).applied, [
+    '0034_company_road_observations',
+  ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, [
     '0033_encounter_admission_light',
   ]);
   const admissionLightLegacyEncounterId = '00000000-0000-4000-8000-000000000033';
@@ -140,7 +144,13 @@ try {
      values ($1, 'migration-smoke-light', 1, '{}'::json, '{}'::json, 0, 'resolved', null, 0, null)`,
     [admissionLightLegacyEncounterId],
   );
-  assert.deepEqual((await runMigrations(client, 'up')).applied, ['0033_encounter_admission_light']);
+  assert.deepEqual((await runMigrations(client, 'up')).applied, [
+    '0033_encounter_admission_light',
+    '0034_company_road_observations',
+  ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, [
+    '0034_company_road_observations',
+  ]);
   const admissionLightLegacyValue = await client.query<{ admission_light: string | null }>(
     'select admission_light from encounters where id = $1',
     [admissionLightLegacyEncounterId],
@@ -179,7 +189,10 @@ try {
   );
   assert.deepEqual(retainedLegacyEncounterRow.rows, [{ id: admissionLightLegacyEncounterId }]);
   await client.query('delete from encounters where id = $1', [admissionLightLegacyEncounterId]);
-  assert.deepEqual((await runMigrations(client, 'up')).applied, ['0033_encounter_admission_light']);
+  assert.deepEqual((await runMigrations(client, 'up')).applied, [
+    '0033_encounter_admission_light',
+    '0034_company_road_observations',
+  ]);
 
   await downAfterRecruitPool();
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0019_world_recruit_pool']);
@@ -526,6 +539,26 @@ try {
 
     const originalWorldId = company.economy.lifecycle.worldId;
     const originalCompanyId = company.economy.lifecycle.companyId;
+    const roadOwner = [originalWorldId, originalCompanyId];
+    await client.query(
+      `insert into company_road_observations
+         (world_id, company_id, map_edition, kind, x_micro_fp, z_micro_fp, observed_at_ms, expires_at_ms)
+       values ($1, $2, 'test-edition', 'PATROL', -10, 30, 100, 300100)`,
+      roadOwner,
+    );
+    await assert.rejects(runMigrations(client, 'down'), /retained road observations exist/u);
+    assert.deepEqual(
+      (
+        await client.query(
+          'select observed_at_ms::text, x_micro_fp::text from company_road_observations',
+        )
+      ).rows,
+      [{ observed_at_ms: '100', x_micro_fp: '-10' }],
+    );
+    await client.query(
+      'delete from company_road_observations where world_id = $1 and company_id = $2',
+      roadOwner,
+    );
     const original = await client.query<{
       state: unknown;
       ruleset_id: string;

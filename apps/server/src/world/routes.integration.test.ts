@@ -4325,6 +4325,7 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
             observedCompanies: [],
             observedHostiles: [],
             roadSightings: [],
+            lastRoadSightings: [],
           });
           const saved = archive.map.cartography!;
           expect(saved.sites).toEqual(
@@ -4371,11 +4372,13 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
   );
 
   it.skipIf(database === undefined)(
-    'filters painted road sightings to each stationary observer without revealing routes',
+    'keeps a painted road sighting private, fixed out of sight, renewed on rediscovery, and expiring',
     async () => {
       const db = requireDatabase();
       const bereznyak = PAINTED_ATLAS_SITES.find((site) => site.siteId === 'bereznyak');
       if (!bereznyak) throw new Error('painted Bereznyak site missing');
+      const tikhayaGat = PAINTED_ATLAS_SITES.find((site) => site.siteId === 'tikhaya-gat');
+      if (!tikhayaGat) throw new Error('painted Tikhaya Gat site missing');
       const fordObserver = makeSyntheticCompany(
         db,
         connectionString,
@@ -4390,12 +4393,19 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
         PAINTED_GAME_WORLD_ID,
         { siteId: bereznyak.siteId, areaId: bereznyak.areaId },
       );
+      const riverObserver = makeSyntheticCompany(
+        db,
+        connectionString,
+        apps,
+        PAINTED_GAME_WORLD_ID,
+        { siteId: tikhayaGat.siteId, areaId: tikhayaGat.areaId },
+      );
       const previousClock = await db
         .selectFrom('world_campaign_clocks')
         .selectAll()
         .where('world_id', '=', PAINTED_GAME_WORLD_ID)
         .executeTakeFirst();
-      const observers = [fordObserver, villageObserver];
+      const observers = [fordObserver, villageObserver, riverObserver];
       const seeded: SyntheticCompany[] = [];
 
       try {
@@ -4419,17 +4429,34 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
           expect(response.statusCode, response.body).toBe(200);
           return response.json<WorldSurroundingsDto>();
         };
-        const [atFord, atBereznyak] = await Promise.all([
+        const setElapsedMs = async (elapsedMs: number) => {
+          await db
+            .updateTable('world_campaign_clocks')
+            .set({
+              qa_offset_ms: (
+                BigInt(testEpochMs) +
+                BigInt(elapsedMs) -
+                BigInt(Date.now())
+              ).toString(),
+            })
+            .where('world_id', '=', PAINTED_GAME_WORLD_ID)
+            .executeTakeFirstOrThrow();
+        };
+        const [atFord, atBereznyak, atTikhayaGatInitially] = await Promise.all([
           readSurroundings(fordObserver),
           readSurroundings(villageObserver),
+          readSurroundings(riverObserver),
         ]);
         expect(atFord.observerSiteId).toBe('kamenny-brod');
         expect(atBereznyak.observerSiteId).toBe('bereznyak');
         expect(atBereznyak.campaign.tick).toBe(atFord.campaign.tick);
-
+        expect(atBereznyak.roadSightings).toEqual([]);
+        expect(atBereznyak.lastRoadSightings).toEqual([]);
+        expect(atTikhayaGatInitially.observerSiteId).toBe('tikhaya-gat');
         const elapsedMs = Number(BigInt(atFord.serverTimeMs) - BigInt(testEpochMs));
         expect(elapsedMs).toBeGreaterThanOrEqual(0);
         expect(elapsedMs).toBeLessThan(10_000);
+
         const fordSightings = atFord.roadSightings;
         expect(fordSightings).toHaveLength(1);
         const [patrol] = fordSightings ?? [];
@@ -4439,7 +4466,55 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
         expect(patrol).toMatchObject({ id: 'watch-v1', kind: 'PATROL', state: 'MOVING' });
         expect(patrol.point.xMicroFp).toMatch(/^-?\d+$/u);
         expect(patrol.point.zMicroFp).toMatch(/^-?\d+$/u);
-        expect(atBereznyak.roadSightings).toEqual([]);
+        const expectWitnessed = (view: WorldSurroundingsDto, kind: 'PATROL' | 'ARMED_GROUP') => {
+          expect(view.roadSightings).toHaveLength(1);
+          const live = view.roadSightings![0]!;
+          expect(live.kind).toBe(kind);
+          expect(view.lastRoadSightings).toEqual([
+            {
+              kind,
+              point: live.point,
+              observedAtMs: view.serverTimeMs,
+              expiresAtMs: (BigInt(view.serverTimeMs) + 300_000n).toString(),
+            },
+          ]);
+          return live;
+        };
+        expectWitnessed(atFord, 'PATROL');
+        expect(expectWitnessed(atTikhayaGatInitially, 'ARMED_GROUP')).toMatchObject({
+          id: 'group-v1',
+          state: 'MOVING',
+        });
+
+        // Capture the last band sample before night removes it at 600s.
+        await setElapsedMs(580_000);
+        const atTikhayaGat = await readSurroundings(riverObserver);
+        const band = expectWitnessed(atTikhayaGat, 'ARMED_GROUP');
+        expect(band).toMatchObject({ id: 'group-v1', state: 'MOVING' });
+
+        // Night removes the band by 610s; retain its 580s point without extrapolating.
+        await setElapsedMs(610_000);
+        const afterLoss = await readSurroundings(riverObserver);
+        expect(afterLoss.roadSightings).toEqual([]);
+        expect(afterLoss.lastRoadSightings).toEqual(atTikhayaGat.lastRoadSightings);
+        expect((await readSurroundings(riverObserver)).lastRoadSightings).toEqual(
+          afterLoss.lastRoadSightings,
+        );
+
+        // The band re-enters this observer’s night sight before the original 300s expiry.
+        await setElapsedMs(878_000);
+        const renewed = await readSurroundings(riverObserver);
+        const renewedBand = expectWitnessed(renewed, 'ARMED_GROUP');
+        expect(renewedBand.id).toBe(band.id);
+        expect(renewedBand.point).not.toEqual(band.point);
+        expect(BigInt(renewed.serverTimeMs)).toBeLessThan(
+          BigInt(atTikhayaGat.lastRoadSightings![0]!.expiresAtMs),
+        );
+
+        await setElapsedMs(1_200_001);
+        const expired = await readSurroundings(riverObserver);
+        expect(expired.roadSightings).toEqual([]);
+        expect(expired.lastRoadSightings).toEqual([]);
       } finally {
         for (const observer of seeded.reverse()) {
           for (const table of [

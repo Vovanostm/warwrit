@@ -774,7 +774,8 @@ route, authorize combat, expose a hunt, pay a reward or grant map knowledge.
   the observer's painted map. A purchased road and explored land grant no
   contact. Expose only a local identifier, recognizable kind, observed point
   and moving/stopped state. No destination, home, future path or hostile intent.
-  A stale read clears contacts. No last sighting is saved in this experiment.
+  A stale read clears live contacts. The [20 December follow-up](M1-FREE-MOVEMENT.md#where-we-last-saw-the-watch)
+  saves a dated company sighting for five minutes and tests restart.
 - The travel panel names the observed group and state. Reuse the map's
   existing patrol and band symbols. Keep them distinct from accepted orders,
   ignore pointer hits and remove them when sight is lost. No lab session,

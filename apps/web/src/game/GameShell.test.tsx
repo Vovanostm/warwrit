@@ -32,7 +32,9 @@ const paintedMap = vi.hoisted(() => ({
 const surroundingsState = vi.hoisted(() => ({
   stale: false,
   observedAt: '0',
+  requestTime: 0,
   sightings: [] as NonNullable<WorldSurroundingsDto['roadSightings']>,
+  lastRoadSightings: undefined as WorldSurroundingsDto['lastRoadSightings'],
   observerSiteId: 'severny-dvor' as string | null,
   observedHostiles: [] as {
     entityId: string;
@@ -103,6 +105,7 @@ vi.mock('./surroundings.js', async (original) => ({
     stale: surroundingsState.stale,
     reading: {
       receivedAt: 0,
+      requestedAt: surroundingsState.requestTime,
       dto: {
         schemaVersion: 1,
         serverTimeMs: surroundingsState.observedAt,
@@ -111,6 +114,9 @@ vi.mock('./surroundings.js', async (original) => ({
         observerSiteId: surroundingsState.observerSiteId,
         observedCompanies: [],
         roadSightings: surroundingsState.sightings,
+        ...(surroundingsState.lastRoadSightings === undefined
+          ? {}
+          : { lastRoadSightings: surroundingsState.lastRoadSightings }),
         observedHostiles: surroundingsState.observedHostiles,
         map: {
           regionVersion: 'test',
@@ -233,6 +239,7 @@ afterEach(() => {
   movement.unknown = false;
   movement.send.mockClear();
   surroundingsState.observedAt = '0';
+  surroundingsState.requestTime = 0;
   movement.approach = undefined;
   movement.scouting = undefined;
   movement.confirmApproach.mockClear();
@@ -242,6 +249,7 @@ afterEach(() => {
   paintedMap.mill = null;
   surroundingsState.stale = false;
   surroundingsState.sightings = [];
+  surroundingsState.lastRoadSightings = undefined;
   surroundingsState.observerSiteId = 'severny-dvor';
   surroundingsState.observedHostiles = [];
   vi.useRealTimers();
@@ -1152,6 +1160,91 @@ it('clears observed road groups on lost contact, including when a poll stalls', 
   expect(ui.element.textContent).toContain('Дозор');
   await act(async () => vi.advanceTimersByTimeAsync(18_000));
   expect(ui.element.textContent).not.toContain('Дозор');
+});
+
+it('prefers fresh road contacts, then shows dated memory without actions after sight is lost', async () => {
+  vi.useFakeTimers();
+  paintedMap.enabled = true;
+  surroundingsState.observedAt = '10000';
+  surroundingsState.sightings = [
+    { id: 'live-watch', kind: 'PATROL', state: 'IDLE', point: { xMicroFp: '0', zMicroFp: '0' } },
+  ];
+  surroundingsState.lastRoadSightings = [
+    {
+      kind: 'PATROL',
+      point: { xMicroFp: '0', zMicroFp: '0' },
+      observedAtMs: '5000',
+      expiresAtMs: '305000',
+    },
+    {
+      kind: 'ARMED_GROUP',
+      point: { xMicroFp: '6553600', zMicroFp: '-6553600' },
+      observedAtMs: '4000',
+      expiresAtMs: '304000',
+    },
+  ];
+  const ui = await mount();
+  expect(ui.element.querySelector('.road-observation')?.textContent).toContain('Дозор на стоянке');
+  expect(ui.element.querySelector('.road-memory')?.textContent).toContain(
+    'Вооружённый отряд видели',
+  );
+  expect(ui.element.querySelector('.road-memory')?.textContent).not.toContain('Дозор видели');
+
+  surroundingsState.stale = true;
+  await ui.rerender({});
+  expect(ui.element.querySelector('.road-observation')).toBeNull();
+  const memory = ui.element.querySelectorAll('.road-memory');
+  expect(memory).toHaveLength(2);
+  expect(memory[0]?.textContent).toContain('Дозор видели');
+  expect(memory[1]?.textContent).toContain('Вооружённый отряд видели');
+  expect(memory[0]?.textContent).toMatch(/5\s*с/);
+  expect(ui.element.querySelectorAll('.road-memory button')).toHaveLength(0);
+});
+
+it('does not count the wait for a slow response twice against a remembered point', async () => {
+  vi.useFakeTimers();
+  paintedMap.enabled = true;
+  surroundingsState.requestTime = -21_000;
+  surroundingsState.observedAt = '295000';
+  const point = { xMicroFp: '0', zMicroFp: '0' };
+  surroundingsState.sightings = [{ id: 'watch', kind: 'PATROL', state: 'MOVING', point }];
+  surroundingsState.lastRoadSightings = [
+    { kind: 'PATROL', point, observedAtMs: '295000', expiresAtMs: '595000' },
+    { kind: 'ARMED_GROUP', point, observedAtMs: '0', expiresAtMs: '300000' },
+  ];
+  const ui = await mount();
+  expect(ui.element.querySelector('.road-observation')).toBeNull();
+  expect(ui.element.textContent).toContain('Вооружённый отряд видели 4 мин 55 с назад.');
+  await act(async () => vi.advanceTimersByTimeAsync(5000));
+  expect(ui.element.textContent).not.toContain('Вооружённый отряд видели');
+  expect(ui.element.querySelectorAll('.road-memory')).toHaveLength(1);
+});
+
+it('hides expired road memory and does not invent memory for older payloads', async () => {
+  vi.useFakeTimers();
+  paintedMap.enabled = true;
+  surroundingsState.stale = true;
+  surroundingsState.observedAt = '10000';
+  surroundingsState.lastRoadSightings = [
+    {
+      kind: 'ARMED_GROUP',
+      point: { xMicroFp: '6553600', zMicroFp: '0' },
+      observedAtMs: '5000',
+      expiresAtMs: '20000',
+    },
+  ];
+  const ui = await mount();
+  expect(ui.element.querySelector('.road-memory')?.textContent).toContain(
+    'Вооружённый отряд видели',
+  );
+
+  await act(async () => vi.advanceTimersByTimeAsync(10_000));
+  expect(ui.element.querySelector('.road-memory')).toBeNull();
+
+  surroundingsState.lastRoadSightings = undefined;
+  surroundingsState.observedAt = '12000';
+  await ui.rerender({});
+  expect(ui.element.querySelector('.road-memory')).toBeNull();
 });
 
 it('keeps the battle recovery action above a contract awaiting its active battle', async () => {

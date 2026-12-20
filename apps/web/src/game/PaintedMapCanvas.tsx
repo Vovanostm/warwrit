@@ -43,6 +43,7 @@ type PaintedMapProps = {
   readonly cartography: PaintedCartography;
   readonly sites: readonly MapSite[];
   readonly roadSightings?: WorldSurroundingsDto['roadSightings'];
+  readonly roadMemories?: WorldSurroundingsDto['lastRoadSightings'];
   readonly selectedSiteId?: string | null;
   readonly questTargets: readonly ContractTerrainTargetMarker[];
   readonly current: WorldFreeMovementV2ResponseDto | null;
@@ -133,7 +134,11 @@ function advancePaintedMapFrame(context: MapFrameContext, now: number, elapsed: 
     context.lastLayout.current = now;
     const scale = context.updateSiteMarkerScale();
     updateRoadSightingLayout(context.svg, context.latest.current, context.position.current, scale);
-    layoutMapLabels(context.svg, (context.camera.current?.width ?? 0) > 2304);
+    layoutMapLabels(
+      context.svg,
+      (context.camera.current?.width ?? 0) > 2304,
+      context.latest.current.selectedSiteId ?? undefined,
+    );
   }
 }
 
@@ -143,13 +148,14 @@ function updateRoadSightingLayout(
   player: { readonly x: number; readonly y: number } | undefined,
   scale: number,
 ) {
-  const sightings = svg.querySelectorAll<SVGGElement>('.painted-road-sighting');
-  if (sightings.length === 0) return;
+  const markers = Array.from(svg.querySelectorAll<SVGGElement>('.painted-road-sighting'));
+  const badge = player && svg.querySelector<SVGGElement>('.painted-party-badge');
+  if (badge) markers.unshift(badge);
+  if (!markers.length) return;
   const safeScale = Math.max(0.0001, scale);
-  const obstacles = [
-    ...(player ? [player] : []),
-    ...latest.cartography.sites.map(({ point }) => toPixel(point, latest.cartography.sheet)),
-  ];
+  const obstacles = latest.cartography.sites.map(({ point }) =>
+    toPixel(point, latest.cartography.sheet),
+  );
   const placed: { readonly x: number; readonly y: number }[] = [];
   const offsets = [
     [-38, -28],
@@ -161,9 +167,11 @@ function updateRoadSightingLayout(
     [-52, 0],
     [52, 0],
   ] as const;
-  for (const [index, marker] of Array.from(sightings).entries()) {
-    const anchorX = Number(marker.dataset['x']);
-    const anchorY = Number(marker.dataset['y']);
+  for (const [index, marker] of markers.entries()) {
+    // The party parent follows its exact position every frame. Move only the badge within it.
+    const own = marker === badge ? player : undefined;
+    const anchorX = own?.x ?? Number(marker.dataset['x']);
+    const anchorY = own?.y ?? Number(marker.dataset['y']);
     const nearObstacle = obstacles.some(
       (obstacle) => Math.hypot(anchorX - obstacle.x, anchorY - obstacle.y) * safeScale < 42,
     );
@@ -189,6 +197,7 @@ function updateRoadSightingLayout(
         ) ?? candidates[index % candidates.length]!;
     }
     placed.push(display);
+    if (own) obstacles.push(own);
     const dx = display.x - anchorX;
     const dy = display.y - anchorY;
     const tether = marker.querySelector<SVGLineElement>('.road-sighting-tether');
@@ -201,7 +210,7 @@ function updateRoadSightingLayout(
     }
     marker.setAttribute(
       'transform',
-      `translate(${display.x} ${display.y}) scale(${1 / safeScale})`,
+      `translate(${own ? dx : display.x} ${own ? dy : display.y}) scale(${1 / safeScale})`,
     );
   }
 }
@@ -456,6 +465,7 @@ function PaintedSiteMarker({
       <text
         key={`${site.name} · ${lastSeen ?? ''} · ${note ?? ''}`}
         className="site-label"
+        data-dated={lastSeen && !note ? true : undefined}
         data-major={String(
           actionable || site.questMarker === true || ['town', 'village'].includes(site.icon),
         )}
@@ -567,38 +577,58 @@ function PaintedRoadSighting({
   sighting,
   sheet,
 }: {
-  readonly sighting: NonNullable<WorldSurroundingsDto['roadSightings']>[number];
+  readonly sighting: NonNullable<
+    WorldSurroundingsDto['roadSightings' | 'lastRoadSightings']
+  >[number];
   readonly sheet: PaintedCartography['sheet'];
 }) {
   const name = sighting.kind === 'PATROL' ? 'Дозор' : 'Вооружённый отряд';
-  const state = sighting.state === 'MOVING' ? 'движется' : 'стоит';
+  const state =
+    'state' in sighting ? (sighting.state === 'MOVING' ? 'движется' : 'стоит') : undefined;
+  const remembered = state === undefined;
+  const label = remembered
+    ? sighting.kind === 'PATROL'
+      ? 'Видели дозор'
+      : 'Видели отряд'
+    : `${name} · ${state}`;
   const position = toPixel(sighting.point, sheet);
   return (
     <g
       className="painted-road-sighting"
       data-kind={sighting.kind}
+      data-memory={remembered || undefined}
       data-x={position.x}
       data-y={position.y}
       transform={`translate(${position.x} ${position.y})`}
       role="img"
-      aria-label={name}
+      aria-label={remembered ? label : name}
       aria-description={state}
       style={{ pointerEvents: 'none' }}
     >
-      <title>{`${name} · ${state}`}</title>
+      <title>{label}</title>
       <line className="road-sighting-tether" visibility="hidden" />
       <line className="site-leader" />
       <circle className="road-sighting-disc" r="13" />
-      <use
-        className="map-icon"
-        href={mapIconHref(sighting.kind === 'PATROL' ? 'patrol' : 'bandits')}
-        x="-10"
-        y="-10"
-        width="20"
-        height="20"
-      />
+      {remembered ? (
+        <path
+          d="M0 -8 V0 L6 3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      ) : (
+        <use
+          className="map-icon"
+          href={mapIconHref(sighting.kind === 'PATROL' ? 'patrol' : 'bandits')}
+          x="-10"
+          y="-10"
+          width="20"
+          height="20"
+        />
+      )}
       <text key={state} className="site-label" data-major="true" textAnchor="middle" y="-29">
-        {name} · {state}
+        {label}
       </text>
     </g>
   );
@@ -771,10 +801,20 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
               sheet={props.cartography.sheet}
             />
           ))}
+          {props.roadMemories?.map((record) => (
+            <PaintedRoadSighting
+              key={record.kind}
+              sighting={record}
+              sheet={props.cartography.sheet}
+            />
+          ))}
         </g>
         <g ref={party} className="painted-map-party" visibility="hidden" aria-label="Ваш отряд">
-          <circle r="15" />
-          <use href={mapIconHref('company')} x="-12" y="-12" width="24" height="24" />
+          <g className="painted-party-badge">
+            <line className="road-sighting-tether" visibility="hidden" />
+            <circle r="15" />
+            <use href={mapIconHref('company')} x="-12" y="-12" width="24" height="24" />
+          </g>
         </g>
       </svg>
       {tileError && (
