@@ -1,8 +1,12 @@
 import {
   COMPANY_CATALOGUE,
   COMPANY_RULES,
+  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   PHYSICAL_RULES,
+  combatAttackDamage,
+  combatRules,
   remainingRecoveryTicks,
+  weaponProfile,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { CompanyHoldingsDto } from '@warwrit/protocol';
@@ -11,6 +15,34 @@ import { itemTransferOptions, repairOptions } from './item-transfer.js';
 import { companyCareOptions } from './care.js';
 import { assignmentFunding } from './assignment-funding.js';
 import { recoveryFoodForecast } from './recovery-forecast.js';
+
+const ordinaryWeaponRules = combatRules(M1_DOMAIN_BRIDGE_V6_RULESET_ID);
+
+function ordinaryAttack(weaponId: Parameters<typeof weaponProfile>[1]) {
+  const weapon = weaponProfile(ordinaryWeaponRules, weaponId);
+  const minimumDamage = Math.max(1, weapon.baseDamage - weapon.damageVariance);
+  const maximumDamage = weapon.baseDamage + weapon.damageVariance;
+  const againstArmorMinimum = combatAttackDamage(minimumDamage, 40, weapon);
+  const againstArmorMaximum = combatAttackDamage(maximumDamage, 40, weapon);
+  return {
+    minimumRange: weapon.minimumRange,
+    maximumRange: weapon.maximumRange,
+    actionPointCost: weapon.actionPointCost,
+    staminaCost: weapon.staminaCost,
+    minimumDamage,
+    maximumDamage,
+    accuracyModifier: weapon.accuracyModifier,
+    defenseModifier: weapon.defenseModifier,
+    actionPointsPerActivation: ordinaryWeaponRules.actionPointsPerActivation,
+    againstArmor: {
+      armor: 40,
+      minimumHealthDamage: againstArmorMinimum.healthDamage,
+      maximumHealthDamage: againstArmorMaximum.healthDamage,
+      minimumArmorDamage: againstArmorMinimum.armorDamage,
+      maximumArmorDamage: againstArmorMaximum.armorDamage,
+    },
+  };
+}
 
 /** Owner-private read model of money, carried items and bodily state; never sent to other accounts. */
 export function projectCompanyHoldings(
@@ -52,6 +84,12 @@ export function projectCompanyHoldings(
       const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId);
       const container = item.containerId === null ? undefined : containers.get(item.containerId);
       const repair = repairs?.targets.get(item.itemId);
+      const attack =
+        definition?.kind === 'weapon' &&
+        definition.slot === 'MAIN_HAND' &&
+        definition.weaponProfile !== undefined
+          ? ordinaryAttack(definition.weaponProfile)
+          : undefined;
       return {
         itemId: item.itemId,
         definitionId: item.definitionId,
@@ -69,6 +107,7 @@ export function projectCompanyHoldings(
         slot: definition?.slot ?? null,
         ...(definition?.requiresOffHand ? { requiresOffHand: definition.requiresOffHand } : {}),
         ...(definition?.hands !== undefined ? { hands: definition.hands } : {}),
+        ...(attack ? { ordinaryAttack: attack } : {}),
       };
     });
 

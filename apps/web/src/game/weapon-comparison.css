@@ -1,0 +1,56 @@
+.weapon-comparison {
+  margin-top: 0.5rem;
+  font-size: 0.84rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.weapon-comparison summary {
+  padding: 0.4rem 0;
+  color: var(--gold);
+  cursor: pointer;
+}
+.weapon-comparison select {
+  width: 100%;
+  margin: 0 0 0.4rem;
+  padding: 0.32rem;
+  background: var(--panel, #211d18);
+  color: var(--ink);
+  border: 1px solid var(--bronze);
+  font: inherit;
+}
+.weapon-comparison table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: inherit;
+}
+.weapon-comparison :is(th, td) {
+  padding: 0.24rem 0.12rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.weapon-comparison th:first-child {
+  text-align: left;
+  width: 39%;
+}
+.weapon-comparison th[scope='row'],
+.weapon-comparison small {
+  color: var(--muted);
+  font-weight: normal;
+}
+.weapon-comparison thead,
+.weapon-comparison th[colspan] {
+  background: #ad864313;
+  color: var(--gold);
+}
+.weapon-comparison small {
+  display: block;
+  font-size: 0.95em;
+}
+.weapon-comparison p {
+  margin: 0.4rem 0 0;
+}
+.weapon-comparison p:not(.person-warning) {
+  color: var(--muted);
+}

@@ -19,7 +19,7 @@ import {
   weaponRole,
 } from './format.js';
 import { orderedSkills } from './skills.js';
-import { ItemTransferPanel } from './ItemTransferPanel.js';
+import { ItemTransferPanel, type ReviewTransfer } from './ItemTransferPanel.js';
 import { PayrollPanel } from './PayrollPanel.js';
 import { DeceasedPayrollPanel } from './DeceasedPayrollPanel.js';
 import { CompanyCarePanel } from './CompanyCarePanel.js';
@@ -30,6 +30,7 @@ import { PerkSelectionPanel } from './PerkSelectionPanel.js';
 import { NicknamePanel } from './NicknamePanel.js';
 import { GuardServicePanel } from './GuardServicePanel.js';
 import { FighterSkills } from './FighterSkills.js';
+import { WeaponComparison } from './WeaponComparison.js';
 import { CompanyFieldGuide } from './CompanyFieldGuide.js';
 
 type GuardCommand = Extract<
@@ -97,6 +98,7 @@ export function CompanyPanel(props: {
   const { company, holdings, equipmentLocation = 'site' } = props;
   const care = useRef<HTMLDivElement>(null);
   const payroll = useRef<HTMLDivElement>(null);
+  const reviewTransfer = useRef<ReviewTransfer>(null);
   const needsCare = holdings?.people.some(
     (person) =>
       !person.fallen &&
@@ -442,6 +444,18 @@ export function CompanyPanel(props: {
                     : 'Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.'}
                 </p>
               )}
+              {!archived && status === 'AVAILABLE' && character.inFieldParty && holdings && (
+                <WeaponComparison
+                  fighter={character}
+                  company={company}
+                  holdings={holdings}
+                  onTransfer={
+                    equipmentLocation === 'site' && !props.equipBusy && !props.refreshBusy
+                      ? (itemId) => reviewTransfer.current?.(itemId, character.characterId)
+                      : undefined
+                  }
+                />
+              )}
               <FighterSkills
                 fighter={character}
                 onDevelop={
@@ -461,6 +475,7 @@ export function CompanyPanel(props: {
       {holdings && (
         <>
           <ItemTransferPanel
+            ref={reviewTransfer}
             key={`item-transfer:${props.accountId}:${company.companyId}`}
             accountId={props.accountId}
             company={company}

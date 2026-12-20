@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a private
+  [weapon comparison](docs/work-packages/M1-CAMPAIGN-BATTLE.md#compare-weapons-before-an-order)
+  in protocol, server and web so players can review the exact handoff
+  before disarming a companion. Restored eligible loot in the hunt list
+  when another enemy escaped. Updated the combat guide. Chrome reload,
+  isolated PostgreSQL, focused tests, types and web build passed.
+  A mixed escape through pickup in live play remains unverified.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Charged
   [passenger portions](docs/work-packages/M1-SUPPLIES.md#feeding-rescued-travellers)
   in server and core. Show travel reserves in web using the private

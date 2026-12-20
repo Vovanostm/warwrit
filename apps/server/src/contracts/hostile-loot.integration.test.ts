@@ -68,12 +68,14 @@ describe('hostile loot routes (isolated PostgreSQL)', () => {
         rulesetId: combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID,
         location,
       });
+      const archer = initialized.find((hostile) => hostile.weaponId === 'bow')!;
+      const escaped = initialized.find((hostile) => hostile.weaponId === 'great-weapon')!;
       const dead = recordHostileGearTerminal({
         worldId,
         profile,
         hostile: {
-          ...initialized[0]!,
-          currentPools: { ...initialized[0]!.currentPools, health: 0 },
+          ...archer,
+          currentPools: { ...archer.currentPools, health: 0 },
         },
         terminalSourceId,
         terminalRevision: 8,
@@ -89,7 +91,15 @@ describe('hostile loot routes (isolated PostgreSQL)', () => {
             world_id: worldId,
             schema_version: 2,
             setup: {},
-            state: {},
+            state: {
+              status: 'resolved',
+              units: hostiles.map((hostile) => ({
+                id: hostile.entityId,
+                sideId: 'first-hunt-hostiles',
+                health: hostile.currentPools['health'],
+                status: hostile === dead ? 'dead' : 'retreated',
+              })),
+            },
             revision: 8,
             status: 'resolved',
             activation_id: null,
@@ -158,7 +168,11 @@ describe('hostile loot routes (isolated PostgreSQL)', () => {
       expect(Object.keys(wrongQuote.json())).toEqual(['error']);
       const available = await getAvailability(app, profile.instanceId, first);
       expect(available.sources).toHaveLength(1);
+      expect(available.sources[0]?.hostileId).toBe(archer.entityId);
       expect(available.sources[0]?.items).toHaveLength(2);
+      expect(available.sources[0]?.items).toContainEqual(
+        expect.objectContaining({ definitionId: 'bow' }),
+      );
       expect(available.targetContainerIds).toContain('fixture-supply');
       const [loot, nextLoot] = available.sources[0]!.items;
       const requestFor = (
@@ -175,6 +189,13 @@ describe('hostile loot routes (isolated PostgreSQL)', () => {
         itemId,
         toContainerId: 'fixture-supply',
       });
+
+      const held = escaped.gear!.items.find((item) => item.definitionId === 'great-weapon')!;
+      const unavailable = await pickup(app, first, first.companyId, {
+        ...requestFor(first, held.itemId, 'escaped-weapon'),
+        hostileId: escaped.entityId,
+      });
+      expect(unavailable).toMatchObject({ ok: false, code: 'NOT_AVAILABLE' });
 
       const wrongCompany = await pickup(
         app,

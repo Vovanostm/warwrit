@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
 import { itemLabel } from './format.js';
 import { useItemTransfer } from './use-item-transfer.js';
+import { focusPanelTarget } from './panel-focus.js';
 import './item-transfer.css';
 
 type TransferState = ReturnType<typeof useItemTransfer>;
 type TransferContainer = NonNullable<CompanyHoldingsDto['transfer']>['containers'][number];
-type Selection = { itemId: string; destination: string; quantity: number };
+type Selection = { itemId: string; destination: string; quantity: number; revision?: string };
+const emptySelection = { itemId: '', destination: '', quantity: 1 };
+export type ReviewTransfer = (itemId: string, recipientId: string) => void;
 
 function containerName(container: TransferContainer, company: CompanySummaryDto) {
   if (container.kind === 'GROUND_BUNDLE') return 'На земле';
@@ -28,15 +31,36 @@ function heldItemName(holdings: CompanyHoldingsDto | undefined, itemId: string) 
 }
 
 export function ItemTransferPanel(props: {
+  readonly ref?: Ref<ReviewTransfer>;
   readonly accountId: string;
   readonly company: CompanySummaryDto;
   readonly onRefresh: () => void;
 }) {
   const state = useItemTransfer(props.accountId, props.company, props.onRefresh);
-  const [selection, setSelection] = useState<Selection>({
-    itemId: '',
-    destination: '',
-    quantity: 1,
+  const panel = useRef<HTMLElement>(null);
+  const [selection, setSelection] = useState<Selection>(emptySelection);
+  const [unavailable, setUnavailable] = useState(false);
+  useImperativeHandle(props.ref, () => (itemId, recipientId) => {
+    const options = state.reading?.holdings.transfer;
+    const bag = options?.containers.find(
+      (c) => c.kind === 'CARRIED' && c.carrierCharacterId === recipientId && c.canReceive !== false,
+    );
+    const item = options?.items.find((entry) => entry.itemId === itemId);
+    const ready =
+      !state.pending &&
+      !state.busy &&
+      state.reading?.revision === props.company.revision &&
+      item &&
+      bag &&
+      item.containerId !== bag.containerId;
+    if (ready) state.clearMessage();
+    setSelection(
+      ready
+        ? { itemId, destination: bag.containerId, quantity: 1, revision: props.company.revision }
+        : emptySelection,
+    );
+    setUnavailable(!ready && !state.pending && !state.busy);
+    requestAnimationFrame(() => focusPanelTarget(panel.current));
   });
   if (props.company.runStatus === 'GAME_OVER' && !state.pending)
     return state.message ? (
@@ -45,16 +69,29 @@ export function ItemTransferPanel(props: {
       </p>
     ) : null;
   return (
-    <section className="item-transfer" aria-label="Передача вещей">
+    <section ref={panel} tabIndex={-1} className="item-transfer" aria-label="Передача вещей">
       <h3 className="panel-subtitle">Передать вещи</h3>
+      {unavailable && !state.pending && (
+        <p role="status" className="state-note">
+          Не удалось выбрать оружие и сумку. Сверьте список вещей.
+        </p>
+      )}
       {state.pending ? (
         <PendingTransfer state={state} company={props.company} />
       ) : (
         <TransferForm
           state={state}
           company={props.company}
-          selection={selection}
-          onSelection={setSelection}
+          selection={
+            selection.revision !== undefined && selection.revision !== state.reading?.revision
+              ? emptySelection
+              : selection
+          }
+          onSelection={(next) => {
+            state.clearMessage();
+            setUnavailable(false);
+            setSelection(next);
+          }}
         />
       )}
       {state.message && (
@@ -116,6 +153,12 @@ function TransferForm({
     );
   const item = options.items.find((entry) => entry.itemId === selection.itemId);
   const source = options.containers.find((entry) => entry.containerId === item?.containerId);
+  const weapon =
+    item &&
+    holdings.items.find((entry) => entry.itemId === item.itemId && entry.slot === 'MAIN_HAND');
+  const donor =
+    weapon?.equippedBy &&
+    company.characters.find((member) => member.characterId === weapon.equippedBy);
   const recovering = source?.canReceive === false;
   const actionLabel = recovering ? 'Забрать' : 'Передать';
   const busyLabel = recovering ? 'Забираем…' : 'Передаём…';
@@ -193,6 +236,11 @@ function TransferForm({
           ))}
         </select>
       </label>
+      {donor && (
+        <p className="person-warning">
+          {donor.name} останется без оружия. Взять другое можно в поселении.
+        </p>
+      )}
       <button
         className="action"
         disabled={state.busy || !canTransfer || company.runStatus !== 'ACTIVE'}

@@ -271,6 +271,25 @@ export interface CompanyHoldingsDto {
     readonly requiresOffHand?: string;
     /** Number of hands required by the item definition, when specified. */
     readonly hands?: 1 | 2;
+    /** Base ordinary attack from the V6 campaign rules, for comparing owned main-hand weapons. */
+    readonly ordinaryAttack?: {
+      readonly minimumRange: number;
+      readonly maximumRange: number;
+      readonly actionPointCost: number;
+      readonly staminaCost: number;
+      readonly minimumDamage: number;
+      readonly maximumDamage: number;
+      readonly accuracyModifier: number;
+      readonly defenseModifier: number;
+      readonly actionPointsPerActivation: number;
+      readonly againstArmor: {
+        readonly armor: number;
+        readonly minimumHealthDamage: number;
+        readonly maximumHealthDamage: number;
+        readonly minimumArmorDamage: number;
+        readonly maximumArmorDamage: number;
+      };
+    };
     /** Body slot the item can occupy, or null for supplies. */
     readonly slot: 'HEAD' | 'BODY' | 'MAIN_HAND' | 'OFF_HAND' | 'BELT' | null;
   }[];

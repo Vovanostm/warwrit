@@ -106,7 +106,7 @@ export function HuntList(
                 onEncounterDiscovered={props.onEncounterDiscovered}
                 {...(props.onRewardPaid ? { onRewardPaid: props.onRewardPaid } : {})}
               />
-              {contract.terminal?.effects === 'APPLIED' && !contract.terminal.hostileRetreated && (
+              {contract.terminal?.effects === 'APPLIED' && (
                 <HostileLootPanel
                   key={`${props.scope.accountId}:${props.scope.companyId}:${contract.instanceId}`}
                   accountId={props.scope.accountId}

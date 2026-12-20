@@ -4,6 +4,108 @@
 three-side editor. This bridge targets the two-sided campaign hunts through
 their ordinary board and map entry. Candidate evidence is recorded below.
 
+## Compare weapons before an order
+
+20 December 2026 · [Campaign depth 3B](CAMPAIGN-DEPTH.md#3-tactical-roles-and-terrain).
+The roster showed reach for an equipped spear and defense for a complete
+sword and shield. A captain could not compare ordinary attacks before
+moving gear between fighters. Let the player compare the company's
+weapons before committing to a transfer or a hunt.
+
+- In «Отряд», open the comparison on an available fighter's card.
+  Start with the equipped weapon, otherwise the first in the bag.
+  Compare with a different weapon carried by a field fighter or in the
+  wagon. Show who has it and whether a shield is required or displaced.
+  Do not offer remote, abandoned or dead fighters' gear as a ready swap.
+  Only existing transfer and equip commands can move items. Keep the
+  comparison available for planning on the road. No orders on inspection.
+- Server holdings project an optional private `ordinaryAttack` per owned
+  main-hand weapon using the catalogue profile and V6 campaign rules.
+  Include attack AP, stamina, range, raw damage bounds, accuracy and
+  defense modifiers. For a second example use core combatAttackDamage
+  against 40 armor without guarding. Show both health and armor loss
+  for that example instead of making players interpret coefficients. Web
+  compares base values. Explain turn cost and distinguish raw damage
+  from a target forecast. No claim of an open line or hit chance.
+  Keep the existing entry warnings and the live combat preview authoritative.
+- The web comparison uses fresh holdings. Missing older data hides
+  unavailable values. On transfer, re-equip or reload use current
+  ownership and equipment. Keep no persisted selection. No changes
+  to opponent knowledge, combat rules, saves, money or replay.
+- Check all five catalogue profiles, incomplete equipment, a single
+  weapon, a second carrier, wagon, stale selection and absent data.
+  Test keyboard operation, narrow landscape, moving an item and reload.
+  Compare with a legal attack cost in the combat engine. Actual role
+  balance remains a separate field test.
+
+The 844 × 390 trial put two identical swords in different hands.
+After choosing Rell's sword for Mora the transfer list required finding
+that exact sword again among twelve entries. Add a link from the chosen
+column to the existing transfer form at a settlement. Preselect only
+the exact item and the recipient's bag on a matching current reading.
+Focus for review, never submit. An unavailable or stale pairing must
+not leave another order selected. Keep uncertain transfers recoverable.
+Identify a weapon taken out of someone else's hands before confirmation.
+If the fighter carries no weapon, offer a single candidate at a time
+and prefer a spare to disarming a companion. Explain that the sword values
+require a shield even if only the sword is in hand. When a new reading
+changes the revision, discard the proposed handoff before confirmation.
+
+### Recover a weapon after a mixed outcome
+
+The hunt list suppressed the entire equipment panel when even one
+hostile fled. The loot endpoint evaluates each defeated or surrendered
+enemy separately. After applied effects on a visible hunt, allow the
+existing panel to read that list. With no available items it stays
+hidden. An escape never grants a proof, payment or the fleeing fighter's
+gear. Leave pending outcomes, participant scope, pickup receipts and
+container checks alone. Check a bow left by another enemy, an empty
+reply, a pending result and retry. Tell players where to look for bows
+and heavy weapons in the corresponding skill tips without promising a drop.
+
+### Local checks over `3e123560`
+
+- In Chrome with a separate copy of the paid campaign, opened the roster
+  by keyboard at 1280 × 720 and compared the two distinct swords at
+  844 × 390. Reviewed [the captain's sword](../engineering/evidence/weapons-20261220/gear-transfer.jpg)
+  without sending an order. Chose Rell's spare instead and transferred it
+  to Mora. Rell's empty weapon slot offered Mora's spare spear first.
+  Transferred and equipped it. Saw [the missing shield](../engineering/evidence/weapons-20261220/gear-incomplete.jpg)
+  and passed Rell's loose shield to Mora. After equipping and reloading,
+  [the three kits](../engineering/evidence/weapons-20261220/gear-reload.jpg)
+  persisted with 800 crowns. [Mora's comparison](../engineering/evidence/weapons-20261220/gear-final.jpg)
+  shows the cost of switching back. See the [player guide](../wiki/combat-guide.md).
+- The server test compares all five projected weapons against legal
+  adjacent V6 attacks on an unguarded target with 0 and 40 armor.
+  Mounted web tests cover an older reading, absent and remote carriers,
+  an empty hand, exact bag selection, stale data and an unknown response.
+- In the hunt list, mounted checks used a mixed result, pending effects
+  and an empty response. A separate PostgreSQL route fixture returned
+  the dead archer's bow, refused the escaped heavy's weapon and preserved
+  single ownership through competing claims and retry. A live mixed
+  encounter through pickup was NOT_RUN. Next compare the four roles in
+  matched open and obstructed fights. Relative balance is NOT_MEASURED.
+
+### Ordinary attack probes for 3B
+
+V6, two units from the aggregate fixture at (0,0) and (d,0), radius 5,
+flat ground, no skills or guard, 80 stamina. Change only the weapon,
+distance, obstruction or target armor. These are legal attack previews,
+not observed wins. Pairs are health loss and armor loss on hit.
+
+| Kit           | d=1, armor 40 | d=1, armor 5 | Open d=2 / d=4 | At 14 stamina, d=1 |
+| ------------- | ------------- | ------------ | -------------- | ------------------ |
+| Sword, shield | 3–5 / 15–21   | 13–21 / 5    | no / no        | yes                |
+| Spear         | 2–3 / 16–21   | 12–18 / 5    | yes / no       | yes                |
+| Heavy         | 9–12 / 33–40  | 22–32 / 5    | no / no        | no                 |
+| Bow           | 2–4 / 12–18   | 9–17 / 5     | yes / yes      | no                 |
+| Raider        | 3–5 / 14–20   | 12–20 / 5    | no / no        | yes                |
+
+Use 4 starting stamina for 14 on activation. A blocked hex at (1,0)
+prevents the bow shot at d=2 and d=4 but V6 still allows an ordinary
+spear hit at d=2. The special thrust already tests the line. This violates
+the proposed 3B counterplay. Preserve the old result in existing fights.
+
 ## Check the company before confirming readiness
 
 **20 December · over `7f53854c`.** At [the mill](M1-QUESTS.md#a-watch-at-the-mill)
