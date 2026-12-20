@@ -45,7 +45,9 @@ export function toEncounterBattlePresentation(
         (unit) => unit.sideId !== controlledSideId && unit.status === 'retreated',
       )
     : [];
-  const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
+  const tactical = matchingGrant?.selfAfk
+    ? undefined
+    : matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
   const unitNames = numberedUnitNames(projection.units, labelForUnit);
   const worldUnits = projection.units.filter(({ id }) => id.startsWith('world.'));
@@ -80,6 +82,7 @@ export function toEncounterBattlePresentation(
     controlledSideId,
     viewerSideKnown: controlledSideId !== '',
     controlledUnitIds,
+    ...(matchingGrant?.selfAfk && { skippingTurns: true }),
     ...(otherCompanyUnitIds ? { otherCompanyUnitIds } : {}),
     viewRevision: projection.revision,
     ...(projection.motion ? { motion: projection.motion } : {}),

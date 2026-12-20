@@ -7,6 +7,7 @@ import {
   M1_DOMAIN_BRIDGE_V2_RULESET_ID,
 } from '@warwrit/game-core';
 import { describe, expect, it } from 'vitest';
+import { isEncounterTacticalPreviewDto } from '@warwrit/protocol';
 
 import { toEncounterControlGrant, toEncounterPublicProjection } from './access.js';
 import type { EncounterStoredRow } from './executor.js';
@@ -280,8 +281,18 @@ describe('public encounter projection', () => {
           : unit,
       ),
     };
-    const routes = toEncounterControlGrant({ ...v5, state: mobile }, { unit_ids: [v5Actor] })
-      ?.tactical?.moves;
+    const grant = toEncounterControlGrant({ ...v5, state: mobile }, { unit_ids: [v5Actor] });
+    expect(isEncounterTacticalPreviewDto(grant?.tactical)).toBe(true);
+    expect(grant?.tactical?.ordinaryAttackCost).toEqual({ actionPointCost: 3, staminaCost: 16 });
+    const routes = grant?.tactical?.moves;
+    expect(routes?.some((move) => move.attackTargetIdsAfter?.includes(v5Setup.units[1]!.id))).toBe(
+      true,
+    );
+    expect(
+      routes
+        ?.filter((move) => !move.attackAffordableAfter)
+        .every((move) => !move.attackTargetIdsAfter),
+    ).toBe(true);
     expect(routes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ actionPointCost: 1, attackAffordableAfter: true }),
@@ -297,7 +308,9 @@ describe('public encounter projection', () => {
     ).toContainEqual(
       expect.objectContaining({ actionPointCost: 1, staminaCost: 4, attackAffordableAfter: false }),
     );
-    expect(toEncounterPublicProjection({ ...v5, state: mobile })).not.toHaveProperty('tactical');
+    const shared = toEncounterPublicProjection({ ...v5, state: mobile });
+    expect(shared).not.toHaveProperty('tactical');
+    expect(JSON.stringify(shared)).not.toMatch(/attackTargetIdsAfter|ordinaryAttackCost/);
     const panic = {
       ...v5.state,
       units: v5.state.units.map((unit) =>
@@ -318,6 +331,7 @@ describe('public encounter projection', () => {
       retreatHexes: FIRST_HUNT_RETREAT_HEXES.allied,
     });
     expect(escape?.tactical).not.toHaveProperty('technique');
+    expect(escape?.tactical).not.toHaveProperty('ordinaryAttackCost');
     expect(toEncounterPublicProjection(v5)).not.toHaveProperty('retreatHexes');
     expect(toEncounterControlGrant(v5, { unit_ids: ['foreign'] })?.tactical).toBeUndefined();
     const surrendered = toEncounterPublicProjection({

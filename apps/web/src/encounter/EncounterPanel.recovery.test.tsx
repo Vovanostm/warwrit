@@ -159,6 +159,83 @@ describe('EncounterPanel command recovery', () => {
     vi.useRealTimers();
   });
 
+  it('retries resume in the same room and waits for the next manual grant before offering orders', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ version: 1, encounterId, afterEpoch: 6 }));
+    vi.stubGlobal('fetch', fetcher);
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    const sender = vi.fn();
+    await connectCurrentPanel(sender, projection, {
+      ...grant,
+      selfAfk: true,
+      resumeRequestedAfterEpoch: null,
+    });
+    const resume = () => container!.querySelector<HTMLButtonElement>('.encounter-afk button');
+    await act(async () => resume()!.click());
+    expect(container.textContent).toContain('Не удалось вернуть управление');
+    await act(async () => resume()!.click());
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(resume()).toBeNull();
+    expect(container.textContent).toContain('следующий ход вашего бойца');
+    expect(container.querySelector('.combat-lab-controls')).toBeNull();
+    expect(harness.observers).toHaveLength(1);
+    await connectCurrentPanel(
+      sender,
+      { ...projection, revision: 5, activationId: 'next' },
+      { ...grant, revision: 5, selfAfk: false },
+    );
+    expect(container.querySelector('.encounter-afk')).toBeNull();
+    expect(container.querySelector('.combat-lab-controls')).not.toBeNull();
+    expect(sender).not.toHaveBeenCalled();
+  });
+
+  it('does not replace a battle result with a late resume reply', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    let reply!: (value: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      reply = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockReturnValueOnce(pending)
+        .mockResolvedValue(new Response(null, { status: 404 })),
+    );
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    await connectCurrentPanel(vi.fn(), projection, { ...grant, selfAfk: true });
+    await act(async () =>
+      container!.querySelector<HTMLButtonElement>('.encounter-afk button')!.click(),
+    );
+    expect(container.textContent).toContain('Отправляем запрос');
+    await act(async () =>
+      harness.observers[0]!['onProjection']!({
+        ...projection,
+        revision: 5,
+        status: 'resolved',
+        actorUnitId: null,
+        activationId: null,
+      } as never),
+    );
+    await act(async () => reply(Response.json({ version: 1, encounterId, afterEpoch: 6 })));
+    expect(harness.observers).toHaveLength(1);
+    expect(container.textContent).not.toContain('Вернуться к управлению');
+    expect(container.textContent).not.toContain('следующий ход вашего бойца');
+  });
+
   it('waits for the first leadership read and retries before offering a return', async () => {
     (
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }

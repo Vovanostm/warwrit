@@ -60,7 +60,7 @@ it('hides AFK controls after battle resolution but keeps an uncertain command re
     />,
   );
 
-  expect(html).not.toContain('Вы отмечены сервером как бездействующий участник.');
+  expect(html).not.toContain('Время вышло. Ваши бойцы пропускают ходы.');
   expect(html).not.toContain('Вернуться к управлению');
   expect(html).toContain('Повторить команду');
 });
@@ -127,7 +127,7 @@ it('shows active AFK resume progress and the accepted next-turn state', () => {
     );
 
   const pending = renderLane('connected', true, baseGrant);
-  expect(pending).toContain('Вы отмечены сервером как бездействующий участник.');
+  expect(pending).toContain('Время вышло. Ваши бойцы пропускают ходы.');
   expect(pending).toContain('disabled=""');
   expect(pending).toContain('Отправляем запрос…');
 
@@ -139,7 +139,9 @@ it('shows active AFK resume progress and the accepted next-turn state', () => {
     ...baseGrant,
     resumeRequestedAfterEpoch: 5,
   });
-  expect(accepted).toContain('Запрос на возвращение принят; он подействует после следующего хода.');
+  expect(accepted).toContain(
+    'Вы снова сможете отдавать приказы, когда начнётся следующий ход вашего бойца.',
+  );
   expect(accepted).not.toContain('Вернуться к управлению');
 });
 

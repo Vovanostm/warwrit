@@ -294,8 +294,17 @@ function tacticalPreview(
   // Escape uses pathfinding internally. Those steps are not selectable orders.
   const panicking = combat.isCombatPanicked(state, actor);
   const [technique] = panicking ? [] : combat.getCombatSkills(state);
+  const weapon = combat.ordinaryCombatAttackFailure(state, actor)
+    ? undefined
+    : combat.weaponProfile(combat.combatRules(state.rulesetId), actor.weaponId);
   return {
     tactical: {
+      ...(weapon && {
+        ordinaryAttackCost: {
+          actionPointCost: weapon.actionPointCost,
+          staminaCost: weapon.staminaCost,
+        },
+      }),
       ...(technique && {
         technique: {
           skillId: technique.skillId,
@@ -318,17 +327,16 @@ function tacticalPreview(
       retreatHexes: (state.sides.find((side) => side.id === actor.sideId)?.retreatHexes ?? [])
         .toSorted(combat.compareHex)
         .map(({ q, r }) => ({ q, r })),
-      moves: (panicking ? [] : combat.previewCombatMovementAttackAffordability(state)).map(
-        (move) => ({
-          to: move.to,
-          path: move.path,
-          actionPointCost: move.actionPointCost,
-          staminaCost: move.staminaCost,
-          attackAffordableAfter: move.attackAffordableAfter,
-          fireDamage: move.fireDamage,
-          reactionCount: move.reactions?.length ?? 0,
-        }),
-      ),
+      moves: (panicking ? [] : combat.previewCombatMovementAttacks(state)).map((move) => ({
+        to: move.to,
+        path: move.path,
+        actionPointCost: move.actionPointCost,
+        staminaCost: move.staminaCost,
+        attackAffordableAfter: move.attackAffordableAfter,
+        ...(move.attackTargetIdsAfter && { attackTargetIdsAfter: move.attackTargetIdsAfter }),
+        fireDamage: move.fireDamage,
+        reactionCount: move.reactions?.length ?? 0,
+      })),
       attacks: panicking ? [] : combat.previewCombatAttacks(state),
     },
   };

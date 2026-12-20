@@ -186,6 +186,20 @@ it('shows a deadline only for the current player’s live manual turn', () => {
   expect(deadline(grant(), { status: 'resolved' })).toBeUndefined();
 });
 
+it('keeps the AFK fighter on our side without offering a turn or tactical previews', () => {
+  const control = { ...grant(), selfAfk: true };
+  const skipped = toEncounterBattlePresentation(projection, control, label);
+  const card = (view: typeof skipped, index: number) =>
+    renderToStaticMarkup(createElement(UnitCard, { view, actor: true, unit: view.units[index] }));
+  expect(skipped.controlledSideId).toBe('companies');
+  expect(skipped.movementPreview).toBeUndefined();
+  expect(skipped.attackPreview).toBeUndefined();
+  expect(skipped.activation?.actionPoints).toBeUndefined();
+  expect(card(skipped, 0)).toContain('Пропуск хода');
+  expect(card(skipped, 1)).not.toContain('Пропуск хода');
+  expect(card(toEncounterBattlePresentation(projection, grant(), label), 0)).toContain('Ваш ход');
+});
+
 it('renders a combatant, target and both losses in the same action order', () => {
   const [actor, target] = projection.units;
   const otherWolf = { ...target!, id: 'world.wolf.other' };

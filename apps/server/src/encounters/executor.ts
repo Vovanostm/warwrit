@@ -623,13 +623,19 @@ async function controllerFor(
   return result.rows[0];
 }
 
-interface TransitionAuthority {
-  readonly kind: 'account' | 'system_ai' | 'system_timeout';
-  readonly accountId: string | null;
+type TransitionAuthority = {
   readonly digest: Buffer;
   readonly activationPolicyId: string | null;
   readonly campaignTick: string | null;
-}
+} & (
+  | { readonly kind: 'account'; readonly accountId: string }
+  | { readonly kind: 'system_ai'; readonly accountId: null }
+  | {
+      readonly kind: 'system_timeout';
+      readonly accountId: null;
+      readonly timedOutAccountId: string;
+    }
+);
 
 interface ActivationPolicyRow {
   readonly activation_id: string;
@@ -660,6 +666,8 @@ async function persistTransition(
   let deadlineAt = encounter.deadline_at;
   let aiWakeAt = encounter.ai_wake_at;
   let nextPolicy: Omit<ActivationPolicyRow, 'activation_epoch'> | undefined;
+  const timedOutAccountId =
+    authority.kind === 'system_timeout' ? authority.timedOutAccountId : undefined;
   let clearAfkAccountId: string | undefined;
   if (sandbox || result.state.status === 'resolved') {
     deadlineAt = null;
@@ -688,18 +696,12 @@ async function persistTransition(
           !participant.unit_ids.includes(nextActor!)
         )
           return undefined;
-        const resumeRequested =
-          participant.resume_requested_after_epoch !== null &&
-          participant.resume_requested_after_epoch !== undefined;
-        const mode =
-          participant.afk === true &&
-          !(
-            participant.resume_requested_after_epoch !== null &&
-            participant.resume_requested_after_epoch !== undefined &&
-            participant.resume_requested_after_epoch <= encounter.activation_epoch
-          )
-            ? 'AFK'
-            : 'HUMAN';
+        // A timeout also applies to an immediately following turn of the same company.
+        const skipping = participant.afk === true || participant.account_id === timedOutAccountId;
+        const resumeDue =
+          participant.resume_requested_after_epoch != null &&
+          participant.resume_requested_after_epoch <= encounter.activation_epoch;
+        const mode = skipping && !resumeDue ? 'AFK' : 'HUMAN';
         const policyVersion = mode === 'AFK' ? AFK_POLICY_VERSION : HUMAN_POLICY_VERSION;
         const startedAt = new Date();
         const deadline = new Date(
@@ -720,7 +722,7 @@ async function persistTransition(
           timeout_command_id: firstHuntTimeoutCommandId(encounter.id, activationId, policyVersion),
         };
         deadlineAt = deadline;
-        if (resumeRequested) clearAfkAccountId = participant.account_id;
+        if (resumeDue) clearAfkAccountId = participant.account_id;
       } else {
         deadlineAt = new Date(Date.now() + HUMAN_ACTIVATION_DEADLINE_MS);
       }
@@ -730,17 +732,6 @@ async function persistTransition(
     }
   }
 
-  let timedOutAccountId: string | undefined;
-  if (authority.kind === 'system_timeout' && authority.activationPolicyId !== null) {
-    const policy = await transaction
-      .selectFrom('encounter_activation_policies')
-      .select(['account_id', 'unit_id'])
-      .where('encounter_id', '=', encounter.id)
-      .where('activation_id', '=', authority.activationPolicyId)
-      .executeTakeFirst();
-    if (!policy) return undefined;
-    timedOutAccountId = policy.account_id;
-  }
   if (timedOutAccountId !== undefined) {
     await sql`
       update encounter_participants set afk = true
@@ -1371,6 +1362,7 @@ export async function executeEncounterTimeout(
     return persistTransition(transaction, encounter, command, {
       kind: 'system_timeout',
       accountId: null,
+      timedOutAccountId: policy.account_id,
       digest: systemCommandDigest('system_timeout', encounter.id, command),
       activationPolicyId: policy.activation_id,
       campaignTick: tick,

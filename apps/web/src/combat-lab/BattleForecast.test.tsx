@@ -121,6 +121,8 @@ it('explains a missed thrust before and after the step and names reachable targe
   const forecast = render(4, 18, true, [enemy.id, second.id]);
   expect(forecast).toContain('В пределах удара — Волк 1, Волк 2.');
   expect(forecast).toContain('Свободных ударов при отходе — 1');
+  expect(forecast.indexOf('Свободных ударов')).toBeLessThan(forecast.indexOf('В пределах удара'));
+  expect(forecast.indexOf('В пределах удара')).toBeLessThan(forecast.indexOf('клетка'));
   expect(forecast).not.toContain('ПКМ — атаковать');
 });
 

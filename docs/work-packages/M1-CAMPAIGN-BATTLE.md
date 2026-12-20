@@ -941,6 +941,88 @@ grants still give the two affordability messages. 17 protocol, 31 core
 and 129 web tests passed, with package builds for protocol and core, web
 types and scoped lint. Server emission and Chrome checks follow separately.
 
+**Writer · LOCAL over `ab8ad980`.** Update web readers first. Server
+access now projects the original weapon's ordinary cost and the current
+actor's possible targets per route. Foreign grants and shared board data
+exclude these quotes. Panic omits ordinary cost and both order lists
+are empty. The private projection and protocol check passed.
+
+Chrome 159, 1440 × 900. On a migrated copy of an accepted sheepfold
+order, used local development sign-in for company 4, opened the day-three
+return report, closed it and joined at night from «Место». Both routes
+exposed one free attack. [Two steps to the exit](../engineering/evidence/sheepfold-20261220/reach-long.jpg)
+left 2 AP against a 3 AP price. [One step](../engineering/evidence/sheepfold-20261220/reach-short.jpg)
+to (−2,−1) named wolves 1 and 2. Ordered the step. The free attack
+[missed](../engineering/evidence/sheepfold-20261220/reach-moved.jpg).
+The legal initiative targets matched both predictions. Mora retained
+60 health, 40 armor, 76 stamina and 3 AP. During timeout testing the
+company was lost, round six, revision 61. This is a timed return check,
+not evidence of difficulty under continuous manual play.
+
+An earlier QA copy used an epoch later than its exploration cursor,
+which made the sight interval invalid. Set that copy aside. The fresh
+copy retained its clock and required the existing migration 0034 for
+road observations. No source world was modified.
+
+### Expired turns and a return to manual orders
+
+Observed while checking the sheepfold on the writer over `ab8ad980`.
+After the human deadline expired, the actor card said «Ваш ход» and
+the field showed priced routes although the player could issue no order.
+The resume acknowledgement briefly offered the same button again, then
+restarted encounter discovery. The hunt finished while reconnecting.
+
+- Use the matching private grant's `selfAfk` for the whole battle display.
+  Keep the company identity, current actor, public reach and other players'
+  turns. Hide private orders, forecasts and clock while the company skips
+  turns. Show the consequence and a single «Вернуться к управлению».
+  Distinguish sending from acceptance. Preserve uncertain command retry.
+- The server records the current activation epoch. The next activation
+  assigned to this participant restores manual orders. Keep the existing
+  connection on acknowledgement. Only a fresh grant can restore orders.
+  Ignore replies to an earlier encounter or connection. A failed request
+  remains retryable. If combat ends, retain its result. On reconnect
+  recover the request from the saved participant. No timeout, command,
+  battle rule or persistent data change.
+- Check the AFK card against a manual turn and a foreign turn. Reproduce
+  pending, accepted, retry and fresh control, including a late reply after
+  resolution. Look for actual reachable targets in landscape Chrome.
+
+**Landscape correction.** On the same route at 844 × 390 the target names
+ended at y=411, below the parchment at y=383. Keep cost, risks and likely
+targets or shortfall together above route details. Retain the desktop
+controls, path and terrain. Check both choices without scrolling.
+
+**Consecutive turns.** The saved policies on a second disposable hunt
+gave the next owned fighter a 30-second HUMAN deadline while the account
+was already skipping turns. In the server executor, include the current
+timeout owner when choosing the next policy, before writing any changes.
+Use the existing one-second AFK policy unless a saved request is due.
+Leave other participants and existing deadlines alone. Keep the wait,
+receipt, participant update and new deadline in the same transaction.
+Check both branches with consecutive owned turns in PostgreSQL. Existing
+replay data, commands and policy definitions stay unchanged.
+
+**LOCAL checks.** On the second copy in landscape Chrome 159 the captain
+[skipped](../engineering/evidence/sheepfold-20261220/reach-skipped.jpg).
+Pressed «Вернуться к управлению» once. The room stayed open through
+[acknowledgement](../engineering/evidence/sheepfold-20261220/reach-accepted.jpg).
+[Rell had 4 AP and manual orders](../engineering/evidence/sheepfold-20261220/reach-back.jpg).
+PostgreSQL at epoch 7 showed AFK cleared and no pending request. This run
+preceded the deadline fix. Four isolated PostgreSQL checks then passed,
+including the two consecutive policies, matching deadlines, a command
+race, replay and reload. One access test and 132 web tests passed,
+including rejected, retried and late requests. A stalled request times
+out after ten seconds. Web and server types and scoped lint passed.
+
+Mounted the movement panel with two targets, low AP, low stamina and
+fire plus one free attack in Chrome at 740 × 360, 844 × 390 and 1440 × 900.
+The cost, warnings and follow-up fit on all twelve checks. Replayed the
+first eight recorded commands locally to confirm the short route in
+the campaign renderer. These are display fixtures. No new orders. The
+wide field still makes fighters hard to distinguish in landscape.
+Full suite NOT_RUN. Logs in `output/vitals/v7-*`.
+
 ## Can I still strike after a step?
 
 On the approach to the sheepfold gate a shield bearer needs to choose

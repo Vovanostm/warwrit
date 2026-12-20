@@ -2779,109 +2779,145 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
     },
   );
 
-  it.skipIf(connectionString === undefined)(
-    'applies an explicit resume request only when the controller receives a later activation',
-    async () => {
-      const database = databases[0];
-      if (database === undefined) throw new Error('database missing');
-      const accountId = randomUUID();
-      const issuer = `encounter-resume-test-${accountId}`;
-      const encounterId = randomUUID();
-      const setup = createHumanEncounterSetup(encounterId, 2);
-      const initial = startBattleV2(setup);
-      const activation = initial.state.activation;
-      if (activation === null) throw new Error('resume fixture activation is unavailable');
-      const next = combat.applyCombatCommand(initial.state, {
-        type: 'wait',
-        commandId: combat.commandId('resume-order-check'),
-        activationId: activation.id,
-        actorId: activation.unitId,
-      });
-      if (!next.ok || next.state.activation?.unitId !== setup.units[1]?.id)
-        throw new Error('resume fixture must activate its second company member next');
-      const deadlineAt = new Date(Date.now() + 2_000);
-      await database
-        .insertInto('identity_accounts')
-        .values({ id: accountId, issuer, subject: 'resume-owner' })
-        .execute();
-      const worldId = await seedCompanyEncounter({
-        database,
-        accountId,
-        setup,
-        initial,
-        deadlineAt,
-        policyMode: 'AFK',
-      });
-      try {
-        const before = await database
-          .selectFrom('encounter_activation_policies')
-          .select(['mode', 'activation_id'])
-          .where('encounter_id', '=', encounterId)
-          .executeTakeFirstOrThrow();
-        expect(before.mode).toBe('AFK');
-        const requested = await requestEncounterResume(database, accountId, encounterId);
-        expect(requested).toEqual({ version: 1, encounterId, afterEpoch: 1 });
-        const during = await database
-          .selectFrom('encounters')
-          .select(['activation_id', 'activation_epoch', 'revision'])
-          .where('id', '=', encounterId)
-          .executeTakeFirstOrThrow();
-        const stillCurrent = await database
-          .selectFrom('encounter_activation_policies')
-          .select('mode')
-          .where('encounter_id', '=', encounterId)
-          .where('activation_id', '=', activation.id)
-          .executeTakeFirstOrThrow();
-        expect(during).toEqual({ activation_id: activation.id, activation_epoch: 1, revision: 0 });
-        expect(stillCurrent.mode).toBe('AFK');
-
-        const timeoutDueAt = new Date(deadlineAt.getTime() + 1);
-        const timeout = await executeEncounterTimeout(
+  for (const scenario of [
+    {
+      name: 'an AFK controller resumes on request',
+      initialPolicy: 'AFK' as const,
+      requestResume: true,
+      expectedPolicy: 'HUMAN',
+      expectedAfk: false,
+      nextDeadlineMs: 30_000,
+    },
+    {
+      name: 'a HUMAN timeout keeps the next owned fighter AFK',
+      initialPolicy: 'HUMAN' as const,
+      requestResume: false,
+      expectedPolicy: 'AFK',
+      expectedAfk: true,
+      nextDeadlineMs: 1_000,
+    },
+  ]) {
+    it.skipIf(connectionString === undefined)(
+      `applies the next owned fighter policy after a timeout: ${scenario.name}`,
+      async () => {
+        const database = databases[0];
+        if (database === undefined) throw new Error('database missing');
+        const accountId = randomUUID();
+        const issuer = `encounter-resume-test-${accountId}`;
+        const encounterId = randomUUID();
+        const setup = createHumanEncounterSetup(encounterId, 2);
+        const initial = startBattleV2(setup);
+        const activation = initial.state.activation;
+        if (activation === null) throw new Error('resume fixture activation is unavailable');
+        const next = combat.applyCombatCommand(initial.state, {
+          type: 'wait',
+          commandId: combat.commandId('resume-order-check'),
+          activationId: activation.id,
+          actorId: activation.unitId,
+        });
+        if (!next.ok || next.state.activation?.unitId !== setup.units[1]?.id)
+          throw new Error('resume fixture must activate its second company member next');
+        const deadlineAt = new Date(Date.now() + 2_000);
+        await database
+          .insertInto('identity_accounts')
+          .values({ id: accountId, issuer, subject: 'resume-owner' })
+          .execute();
+        const worldId = await seedCompanyEncounter({
           database,
-          {
-            encounterId,
-            revision: 0,
-            activationId: activation.id,
-            activationEpoch: 1,
-            dueAt: deadlineAt,
-          },
-          timeoutDueAt,
-        );
-        expect(timeout).toMatchObject({ status: 'accepted', revision: 1 });
-        const resulting = await sql<{
-          readonly activation_id: string;
-          readonly activation_epoch: number;
-          readonly policy_mode: string;
-          readonly afk: boolean;
-          readonly resume_requested_after_epoch: number | null;
-        }>`
+          accountId,
+          setup,
+          initial,
+          deadlineAt,
+          policyMode: scenario.initialPolicy,
+        });
+        try {
+          const before = await database
+            .selectFrom('encounter_activation_policies')
+            .select(['mode', 'activation_id'])
+            .where('encounter_id', '=', encounterId)
+            .executeTakeFirstOrThrow();
+          expect(before.mode).toBe(scenario.initialPolicy);
+          if (scenario.requestResume) {
+            const requested = await requestEncounterResume(database, accountId, encounterId);
+            expect(requested).toEqual({ version: 1, encounterId, afterEpoch: 1 });
+            const during = await database
+              .selectFrom('encounters')
+              .select(['activation_id', 'activation_epoch', 'revision'])
+              .where('id', '=', encounterId)
+              .executeTakeFirstOrThrow();
+            const stillCurrent = await database
+              .selectFrom('encounter_activation_policies')
+              .select('mode')
+              .where('encounter_id', '=', encounterId)
+              .where('activation_id', '=', activation.id)
+              .executeTakeFirstOrThrow();
+            expect(during).toEqual({
+              activation_id: activation.id,
+              activation_epoch: 1,
+              revision: 0,
+            });
+            expect(stillCurrent.mode).toBe('AFK');
+          }
+
+          const timeoutDueAt = new Date(deadlineAt.getTime() + 1);
+          const timeout = await executeEncounterTimeout(
+            database,
+            {
+              encounterId,
+              revision: 0,
+              activationId: activation.id,
+              activationEpoch: 1,
+              dueAt: deadlineAt,
+            },
+            timeoutDueAt,
+          );
+          expect(timeout).toMatchObject({ status: 'accepted', revision: 1 });
+          const resulting = await sql<{
+            readonly activation_id: string;
+            readonly activation_epoch: number;
+            readonly policy_mode: string;
+            readonly afk: boolean;
+            readonly resume_requested_after_epoch: number | null;
+            readonly policy_started_at: Date;
+            readonly policy_deadline_at: Date;
+            readonly deadline_at: Date;
+          }>`
           select encounter.activation_id, encounter.activation_epoch, policy.mode as policy_mode,
-            participant.afk, participant.resume_requested_after_epoch
+            participant.afk, participant.resume_requested_after_epoch,
+            policy.started_at as policy_started_at, policy.deadline_at as policy_deadline_at,
+            encounter.deadline_at
           from encounters as encounter
           join encounter_activation_policies as policy
             on policy.encounter_id = encounter.id and policy.activation_id = encounter.activation_id
           join encounter_participants as participant on participant.encounter_id = encounter.id
           where encounter.id = ${encounterId}
         `.execute(database);
-        expect(resulting.rows).toEqual([
-          {
+          expect(resulting.rows).toHaveLength(1);
+          const nextPolicy = resulting.rows[0];
+          if (nextPolicy === undefined) throw new Error('next activation policy is unavailable');
+          expect(nextPolicy).toMatchObject({
             activation_id: next.state.activation?.id,
             activation_epoch: 2,
-            policy_mode: 'HUMAN',
-            afk: false,
+            policy_mode: scenario.expectedPolicy,
+            afk: scenario.expectedAfk,
             resume_requested_after_epoch: null,
-          },
-        ]);
-      } finally {
-        await removeEncounterFixture(database, encounterId);
-        await database
-          .deleteFrom('world_campaign_clocks')
-          .where('world_id', '=', worldId)
-          .execute();
-        await database.deleteFrom('identity_accounts').where('id', '=', accountId).execute();
-      }
-    },
-  );
+          });
+          expect(nextPolicy.deadline_at).toEqual(nextPolicy.policy_deadline_at);
+          expect(
+            nextPolicy.policy_deadline_at.getTime() - nextPolicy.policy_started_at.getTime(),
+          ).toBe(scenario.nextDeadlineMs);
+          expect(await verifyEncounterReplay(database, encounterId)).toBe(true);
+        } finally {
+          await removeEncounterFixture(database, encounterId);
+          await database
+            .deleteFrom('world_campaign_clocks')
+            .where('world_id', '=', worldId)
+            .execute();
+          await database.deleteFrom('identity_accounts').where('id', '=', accountId).execute();
+        }
+      },
+    );
+  }
 
   it.skipIf(connectionString === undefined)(
     'executes one scheduled aggressive world-hostile activation and keeps its replay valid',

@@ -201,7 +201,7 @@ function MoveDetails({
       {forecastMove && (
         <>
           <div className="battle-move-ap">
-            <span>цена пути</span>
+            <span>Путь</span>
             <strong>
               {forecastMove.actionPointCost} ОД · {formatStamina(forecastMove.staminaCost)}
             </strong>
@@ -210,6 +210,33 @@ function MoveDetails({
             <div className="battle-danger-warning">
               <strong>Свободных ударов при отходе — {forecastMove.reactionCount}</strong>
             </div>
+          )}
+          {(forecastMove.reactions?.length ?? 0) > 0 && (
+            <div className="battle-danger-warning">
+              <strong>Свободные удары при отходе</strong>
+              {forecastMove.reactions?.map((reaction) => (
+                <p key={reaction.attackerId}>
+                  {view.units.find((unit) => unit.id === reaction.attackerId)?.name ??
+                    reaction.attackerId}
+                  : {reaction.hitChance}% · здоровье {damageRange(reaction.damage.health)} / броня{' '}
+                  {damageRange(reaction.damage.armor)}
+                </p>
+              ))}
+              <small>
+                При попадании; последующие удары могут пробить ослабленную броню. Выживший продолжит
+                путь.
+              </small>
+            </div>
+          )}
+          {(forecastMove.fireDamage ?? 0) > 0 && (
+            <p className="battle-danger-warning">
+              {lethalFire
+                ? 'Боец погибнет на пути и не достигнет клетки.'
+                : `Огонь: −${forecastMove.fireDamage} здоровья.`}
+            </p>
+          )}
+          {!lethalFire && forecastMove.attackAffordableAfter !== undefined && (
+            <p className="battle-follow-up">{followUpHint(view, activeActor, forecastMove)}</p>
           )}
           {view.activation?.actionPoints?.maximum !== undefined && (
             <div
@@ -237,40 +264,13 @@ function MoveDetails({
           <p className="battle-path">
             {forecastMove.path.length}{' '}
             {forecastMove.path.length === 1
-              ? 'клетка пути'
+              ? 'клетка'
               : forecastMove.path.length < 5
-                ? 'клетки пути'
-                : 'клеток пути'}
+                ? 'клетки'
+                : 'клеток'}
             {remainingAP !== undefined && <span>останется {remainingAP} ОД</span>}
           </p>
           <TerrainRouteDetails view={view} forecastMove={forecastMove} activeActor={activeActor} />
-          {!lethalFire && forecastMove.attackAffordableAfter !== undefined && (
-            <p className="battle-follow-up">{followUpHint(view, activeActor, forecastMove)}</p>
-          )}
-          {(forecastMove.reactions?.length ?? 0) > 0 && (
-            <div className="battle-danger-warning">
-              <strong>Свободные удары при отходе</strong>
-              {forecastMove.reactions?.map((reaction) => (
-                <p key={reaction.attackerId}>
-                  {view.units.find((unit) => unit.id === reaction.attackerId)?.name ??
-                    reaction.attackerId}
-                  : {reaction.hitChance}% · здоровье {damageRange(reaction.damage.health)} / броня{' '}
-                  {damageRange(reaction.damage.armor)}
-                </p>
-              ))}
-              <small>
-                При попадании; последующие удары могут пробить ослабленную броню. Выживший продолжит
-                путь.
-              </small>
-            </div>
-          )}
-          {(forecastMove.fireDamage ?? 0) > 0 && (
-            <p className="battle-danger-warning">
-              {lethalFire
-                ? 'Боец погибнет на пути и не достигнет клетки.'
-                : `Огонь: −${forecastMove.fireDamage} здоровья.`}
-            </p>
-          )}
         </>
       )}
     </>

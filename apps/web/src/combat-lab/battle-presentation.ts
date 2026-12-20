@@ -75,6 +75,7 @@ export type BattlePresentationView = Omit<
   readonly controlledSideId: string;
   readonly viewerSideKnown?: boolean;
   readonly controlledUnitIds: readonly string[];
+  readonly skippingTurns?: boolean;
   readonly otherCompanyUnitIds?: readonly string[];
   readonly viewRevision: number;
   readonly motion?: readonly EncounterMotionCueDto[];

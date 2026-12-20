@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Server encounters now
+  quote reachable enemies privately and apply the AFK deadline on
+  consecutive turns. The [battle HUD and guide](docs/work-packages/M1-CAMPAIGN-BATTLE.md#expired-turns-and-a-return-to-manual-orders)
+  show route risks and the return to manual orders. Chrome, focused web,
+  server and PostgreSQL checks, types and lint passed. Live recovery
+  preceded the timer correction. Full suite NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added
   [post-move targets and attack costs](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-can-i-reach-from-here)
   to the core preview and the protocol and web readers. Checked resource

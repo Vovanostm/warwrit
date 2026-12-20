@@ -313,6 +313,7 @@ export function EncounterPanel(props: {
   const tactical =
     projection !== undefined &&
     projection.actorUnitId !== null &&
+    !currentGrant?.selfAfk &&
     currentGrant?.tactical !== undefined &&
     currentGrant.tactical.activationId === projection.activationId &&
     currentGrant.tactical.actorId === actorUnitId
@@ -593,6 +594,7 @@ export function EncounterPanel(props: {
                 />
               )}
               {projection.status === 'active' &&
+                !presentation.skippingTurns &&
                 presentation.viewerSideKnown &&
                 actorUnit &&
                 actorUnit.sideId !== presentation.controlledSideId && (
@@ -802,10 +804,22 @@ export function EncounterPanel(props: {
   }
 
   async function requestResume(): Promise<void> {
+    const generation = commandGeneration.current;
     const projection = projectionRef.current;
     const grant = grantRef.current;
-    if (!projection || !grant || grant.selfAfk !== true || grant.revision !== projection.revision)
+    if (
+      !projection ||
+      projection.status !== 'active' ||
+      grant?.selfAfk !== true ||
+      grant.encounterId !== projection.encounterId ||
+      grant.revision !== projection.revision ||
+      grant.resumeRequestedAfterEpoch != null
+    )
       return;
+    const stillActive = () =>
+      generation === commandGeneration.current &&
+      projectionRef.current?.encounterId === projection.encounterId &&
+      projectionRef.current.status === 'active';
     setState((current) => {
       const { message: _message, ...rest } = current;
       return { ...rest, resumePending: true };
@@ -818,9 +832,11 @@ export function EncounterPanel(props: {
           credentials: 'same-origin',
           cache: 'no-store',
           headers: { 'content-type': 'application/json' },
+          signal: AbortSignal.timeout(10000),
           body: JSON.stringify({ version: 1, encounterId: projection.encounterId }),
         },
       );
+      if (!stillActive()) return;
       if (response.status === 401) {
         unauthorizedRef.current();
         return;
@@ -842,17 +858,24 @@ export function EncounterPanel(props: {
         value.afterEpoch < 0
       )
         throw new Error('Сервер не подтвердил запрос на возвращение в бой.');
+      if (!stillActive()) return;
+      const afterEpoch = value.afterEpoch;
+      // The acknowledgement records a request. The room grants the next manual turn.
       setState((current) => ({
         ...current,
         resumePending: false,
-        message: 'Запрос на возвращение сохранён сервером; он подействует после следующего хода.',
+        ...(current.grant?.selfAfk && {
+          grant: { ...current.grant, resumeRequestedAfterEpoch: afterEpoch },
+        }),
       }));
-      setConnectionGeneration((generation) => generation + 1);
-    } catch (error) {
+    } catch {
+      if (!stillActive()) return;
       setState((current) => ({
         ...current,
         resumePending: false,
-        message: error instanceof Error ? error.message : 'Не удалось запросить возвращение.',
+        ...(current.grant?.selfAfk && {
+          message: 'Не удалось вернуть управление. Попробуйте ещё раз.',
+        }),
       }));
     }
   }

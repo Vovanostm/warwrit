@@ -587,12 +587,12 @@ it('renders path cost, remaining AP and lethal fire only from movement observati
       onSelectHex={() => {}}
     />,
   );
-  expect(html).toContain('2 клетки пути');
+  expect(html).toContain('2 клетки');
   expect(html).toContain('Будет потрачено 2 ОД, останется 1 из 4');
   expect(html.match(/data-ap="spent"/g)).toHaveLength(2);
   expect(html.match(/data-ap="remaining"/g)).toHaveLength(1);
   expect(html.match(/data-ap="empty"/g)).toHaveLength(1);
-  expect(html).toContain('цена пути');
+  expect(html).toContain('Путь');
   expect(html).toContain('останется');
   expect(html).toContain('2 ОД · 3 силы');
   expect(html).toContain('Боец погибнет на пути и не достигнет клетки.');

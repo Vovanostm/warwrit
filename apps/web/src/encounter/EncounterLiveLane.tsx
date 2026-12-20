@@ -108,12 +108,15 @@ function ResumeNotice({
   requestedAfterEpoch: number | null | undefined;
   onResume: () => void;
 }) {
+  const accepted = requestedAfterEpoch !== null && requestedAfterEpoch !== undefined;
   return (
     <div className="encounter-afk" role="status">
-      <p>Вы отмечены сервером как бездействующий участник.</p>
-      {requestedAfterEpoch !== null && requestedAfterEpoch !== undefined ? (
-        <p>Запрос на возвращение принят; он подействует после следующего хода.</p>
-      ) : (
+      <p>
+        {accepted
+          ? 'Вы снова сможете отдавать приказы, когда начнётся следующий ход вашего бойца.'
+          : 'Время вышло. Ваши бойцы пропускают ходы.'}
+      </p>
+      {!accepted && (
         <button
           className="quiet-action"
           type="button"
