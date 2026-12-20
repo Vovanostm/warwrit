@@ -243,9 +243,14 @@
   min-height: 0;
   overflow-y: auto;
   max-height: calc(100vh - 7rem);
+  scroll-padding-top: 3rem;
 }
 
 .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #161514;
   display: flex;
   gap: 0.3rem;
 }
@@ -446,6 +451,12 @@
 .person {
   padding: 0.6rem 0.7rem;
   border: 1px solid var(--line);
+}
+
+.person:focus,
+#place-contracts:focus {
+  outline: 1px solid var(--bronze);
+  outline-offset: -1px;
 }
 
 .person-dead .battle-portrait {
@@ -1162,6 +1173,46 @@
   font-size: 1.05rem;
 }
 
+.contract-lead {
+  padding: 0.65rem 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+#place-contracts > .contract-lead {
+  margin-top: 0.7rem;
+}
+
+.contract-lead h4 {
+  font:
+    bold 1.1rem Georgia,
+    serif;
+}
+
+.contract-lead .contract-issuer {
+  color: #bfb4a3;
+}
+
+.lead-detail {
+  margin: 0.25rem 0 0;
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+
+.contract-lead footer {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.contract-lead footer .quiet-action {
+  flex: none;
+  margin: 0;
+  padding: 0.5rem 0;
+}
+
 .contract-conversation {
   margin: 12px 0;
   border-bottom: 1px solid var(--line);
@@ -1285,6 +1336,13 @@
   display: block;
   color: #e3d3ad;
   font-style: italic;
+}
+
+.contract-enroute {
+  display: block;
+  margin-top: 0.3rem;
+  color: #d3c497;
+  font-variant-numeric: tabular-nums;
 }
 
 .contract-blocker {
@@ -1601,7 +1659,30 @@
 .departure-fighter {
   display: flex;
   align-items: center;
+  width: 100%;
+  margin: 0.3rem 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
   font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.departure-fighter::after {
+  content: '›';
+  margin-left: auto;
+  padding-inline: 0.45rem;
+  color: var(--gold);
+  font-size: 1.25rem;
+}
+
+.departure-fighter:is(:hover, :focus-visible) {
+  background: rgb(140 118 80 / 14%);
+  outline: 1px solid var(--bronze);
 }
 
 .departure-fighter .battle-portrait {

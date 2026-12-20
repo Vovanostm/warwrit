@@ -4180,6 +4180,114 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
   );
 
   it.skipIf(database === undefined)(
+    'keeps known ground without granting sightings or orders to an empty or ended company',
+    async () => {
+      const db = requireDatabase();
+      const atFord = () =>
+        makeSyntheticCompany(
+          db,
+          connectionString,
+          apps,
+          PAINTED_GAME_WORLD_ID,
+          FIRST_HUNT_ISSUER_LOCATION,
+        );
+      const visitor = atFord();
+      const company = atFord();
+      const read = async (actor: SyntheticCompany) => {
+        const response = await actor.app.inject({
+          method: 'GET',
+          url: '/world/surroundings',
+          headers: actor.ownerHeaders,
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        return response.json<WorldSurroundingsDto>();
+      };
+      await seedSyntheticCompany(db, visitor);
+      await seedSyntheticCompany(db, company);
+      try {
+        expect((await read(visitor)).observedCompanies).toEqual([
+          expect.objectContaining({
+            siteId: 'kamenny-brod',
+            memberCount: company.memberIds.length,
+          }),
+        ]);
+        const before = (await read(company)).map.cartography!;
+        expect(before.sites.some((site) => site.currentlyVisible)).toBe(true);
+        const { economy } = company.initial;
+        const { lifecycle } = economy;
+        for (const change of [
+          {
+            characters: lifecycle.characters.map((person) => ({
+              ...person,
+              presence: { ...person.presence, fieldPartyId: null, assignment: 'NONE' },
+            })),
+          },
+          { company: { ...lifecycle.company!, runStatus: 'GAME_OVER' } },
+        ]) {
+          // Keep the old public knowledge and party location for both cases.
+          const state = readCompanyCombatAggregateState({
+            ...company.initial,
+            economy: { ...economy, lifecycle: { ...lifecycle, ...change } },
+          });
+          await db
+            .updateTable('company_snapshots')
+            .set({ state })
+            .where('world_id', '=', company.worldId)
+            .where('company_id', '=', company.companyId)
+            .executeTakeFirstOrThrow();
+          expect((await read(visitor)).observedCompanies).toEqual([]);
+          const archive = await read(company);
+          expect(archive).toMatchObject({
+            observerSiteId: null,
+            observedCompanies: [],
+            observedHostiles: [],
+            roadSightings: [],
+          });
+          const saved = archive.map.cartography!;
+          expect(saved.sites).toEqual(
+            before.sites.map((site) => ({ ...site, currentlyVisible: false })),
+          );
+          expect(saved.revision).toBe(before.revision);
+          expect(saved.explored).toBe(before.explored);
+          expect(saved.charted).toBe(before.charted);
+          expect(Buffer.from(saved.visible, 'base64').every((byte) => byte === 0)).toBe(true);
+          const order = await company.app.inject({
+            method: 'POST',
+            url: '/world/free-movement',
+            headers: company.ownerHeaders,
+            payload: {
+              schemaVersion: 2,
+              commandId: randomUUID(),
+              expectedPublicRevision: lifecycle.knowledge.revision,
+              expectedMovementEpoch: '0',
+              action: {
+                kind: 'MOVE_TO',
+                mapEdition: saved.mapEdition,
+                target: { kind: 'SITE', siteId: 'severny-dvor' },
+              },
+            },
+          });
+          expect(order.statusCode, order.body).toBe(422);
+          expect(order.json()).toMatchObject({ code: 'MOVEMENT_NOT_ALLOWED' });
+        }
+      } finally {
+        for (const actor of [company, visitor]) {
+          for (const table of [
+            'company_exploration_chunks',
+            'company_place_observations',
+            'company_region_knowledge',
+            'company_map_grants',
+          ])
+            await sql`delete from ${sql.table(table)} where world_id = ${actor.worldId} and company_id = ${actor.companyId}`.execute(
+              db,
+            );
+          await cleanupSyntheticCompany(db, actor);
+        }
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
     'filters painted road sightings to each stationary observer without revealing routes',
     async () => {
       const db = requireDatabase();

@@ -21,7 +21,7 @@ import type { WorldTravelAction } from '../world-travel-attempt.js';
 import { SupplyShop } from './SupplyShop.js';
 import { EquipmentTrader } from './EquipmentTrader.js';
 import { CoursePanel } from './CoursePanel.js';
-import { CompanyPanel } from './CompanyPanel.js';
+import { CompanyPanel, rosterCardId } from './CompanyPanel.js';
 import { CompanyPortrait } from './CompanyPortrait.js';
 import {
   conditionLabel,
@@ -55,11 +55,18 @@ import { lookup } from '../i18n/index.js';
 import { PlaceScene } from './PlaceScene.js';
 import type { FreeMovementAction, FreeMovementScope } from '../world-free-movement-attempt.js';
 
+function focusPanelTarget(target: HTMLElement | null) {
+  if (!target || target.closest('[hidden]')) return;
+  // Keep the map and clocks in view when the sidebar scrolls independently.
+  const side = target.closest('.game-side');
+  const options = side && side.scrollHeight > side.clientHeight ? { container: 'nearest' } : {};
+  target.scrollIntoView({ block: 'start', ...options });
+  target.focus({ preventScroll: true });
+}
+
 function focusContract(instanceId?: string) {
   const card = instanceId ? document.getElementById(contractCardId(instanceId)) : null;
-  const target = card ?? document.getElementById('place-contracts');
-  target?.scrollIntoView({ block: 'start' });
-  target?.focus({ preventScroll: true });
+  focusPanelTarget(card ?? document.getElementById('place-contracts'));
 }
 
 type GuardCommand = Extract<
@@ -128,7 +135,16 @@ export function GameShell(props: {
   const party = props.world.party;
   const now = useNow(1000);
   const soundPoint = useRef<{ xFp: number; zFp: number } | null>(null);
-  const [tab, setTab] = useState<Tab>(props.initialTab ?? 'travel');
+  const archived = props.company.runStatus === 'GAME_OVER';
+  const [tab, selectTab] = useState<Tab>(archived ? 'company' : (props.initialTab ?? 'travel'));
+  const sidebar = useRef<HTMLElement>(null);
+  const setTab = (next: Tab) => {
+    if (sidebar.current) sidebar.current.scrollTop = 0;
+    selectTab(next);
+  };
+  useEffect(() => {
+    if (archived) setTab('company');
+  }, [archived]);
   const [selected, setSelected] = useState<WorldAvailableDepartureDto | null>(null);
   const [selectedHex, setSelectedHex] = useState<{ readonly q: number; readonly r: number } | null>(
     null,
@@ -257,6 +273,7 @@ export function GameShell(props: {
   const secondsRemaining = Math.ceil(
     (Number(movement.current?.plan?.arrivesAtMs ?? 0) - travelTimeMs) / 1000,
   );
+  const remaining = secondsRemaining > 0 ? formatTickDuration(secondsRemaining, 1000) : null;
   const acceptedDestination =
     movement.current?.mode === 'MOVING' && movement.current.plan
       ? namedSiteAtPoint(map, movement.current.plan.goal)
@@ -285,6 +302,7 @@ export function GameShell(props: {
     : partyMarker(props.world, map, tick, props.company);
   const hostileSiteIds = new Set((reading.dto.observedHostiles ?? []).map((entry) => entry.siteId));
   const canVisit =
+    !archived &&
     !travelling &&
     Boolean(party) &&
     (paintedPlayable || continuousPlayable
@@ -314,16 +332,43 @@ export function GameShell(props: {
   const openSupplies = () => {
     if (canBuySupplies && currentSite) visitIssuer(currentSite.siteId, supplyBuilding);
   };
+  const field = props.company.characters.filter(
+    ({ characterId, inFieldParty, knownStatus }) =>
+      inFieldParty &&
+      knownStatus === 'AVAILABLE' &&
+      props.holdings?.people.some((person) => person.characterId === characterId && !person.fallen),
+  );
+  const openEquipment = (characterId?: string) => {
+    const unarmed = field.find(
+      (member) =>
+        !props.holdings?.items.some(
+          (item) => item.equippedBy === member.characterId && item.slot === 'MAIN_HAND',
+        ),
+    );
+    const id = characterId ?? unarmed?.characterId ?? field[0]?.characterId;
+    setTab('company');
+    requestAnimationFrame(() => {
+      const card = id ? document.getElementById(rosterCardId(id)) : null;
+      focusPanelTarget(card ?? document.getElementById('company-roster'));
+    });
+  };
   const openJournal = (instanceId?: string) => {
+    setTab('place');
     setBuildingVisit(null);
     requestAnimationFrame(() => focusContract(instanceId));
   };
   const objectiveMap = paintedPlayable ? cartography : continuousPlayable ? map.continuous : null;
   const objectiveTravel =
-    objectiveMap && movement.current && !movement.busy && !movement.unknown
+    !archived && objectiveMap && movement.current && !movement.busy && !movement.unknown
       ? {
           mapEdition: objectiveMap.mapEdition,
           sites: new Set(map.sites.map(({ siteId }) => siteId)),
+          ...(acceptedDestination && {
+            destination: {
+              siteId: acceptedDestination.siteId,
+              progress: `${acceptedDestination.name} · ${remaining ? `в пути ещё ${remaining}` : 'прибываем'}`,
+            },
+          }),
           start: (siteId: string) => {
             setBuildingVisit(null);
             setFocusSiteId(siteId);
@@ -338,6 +383,7 @@ export function GameShell(props: {
       : undefined;
 
   const selectSite = (siteId: string) => {
+    if (archived) return;
     setBuildingVisit(null);
     if (freeSiteTargeting) {
       const site = map.sites.find((entry) => entry.siteId === siteId);
@@ -431,7 +477,7 @@ export function GameShell(props: {
         <section className="game-battle">{props.battleSlot}</section>
       </div>
       <div className="game-main">
-        <div className={`map-frame${visiting ? ' map-frame-visiting' : ''}`}>
+        <div inert={archived} className={`map-frame${visiting ? ' map-frame-visiting' : ''}`}>
           {visiting && (
             <PlaceScene
               key={`${currentSite.siteId}:${travelling}:${party?.location ?? ''}`}
@@ -450,7 +496,7 @@ export function GameShell(props: {
                 setTab('travel');
               }}
               onContracts={() => focusContract()}
-              onEquipment={() => setTab('company')}
+              onEquipment={() => openEquipment()}
             />
           )}
           {paintedPlayable ? (
@@ -461,8 +507,8 @@ export function GameShell(props: {
               onRefreshCartography={surroundings.refresh}
               sites={map.sites}
               selectedSiteId={focusSiteId}
-              questTargets={markedTargets}
-              roadSightings={roadSightings}
+              questTargets={archived ? [] : markedTargets}
+              roadSightings={archived ? [] : roadSightings}
               current={movement.current}
               clock={movement.clock.current}
               night={light.phase === 'NIGHT'}
@@ -470,6 +516,7 @@ export function GameShell(props: {
                 soundPoint.current = point;
               }}
               onMove={(action) => {
+                if (archived) return;
                 if (action.kind === 'MOVE_TO') {
                   setFocusSiteId(action.target.kind === 'SITE' ? action.target.siteId : null);
                   setTab('travel');
@@ -495,7 +542,9 @@ export function GameShell(props: {
                   ? reading.dto
                   : null
               }
-              onMove={movement.send}
+              onMove={(action) => {
+                if (!archived) movement.send(action);
+              }}
               onSelectSite={selectSite}
             />
           ) : (
@@ -538,26 +587,28 @@ export function GameShell(props: {
               />
             </>
           )}
-          <p className="map-legend" hidden={Boolean(visiting)}>
+          <p className="map-legend" hidden={archived || Boolean(visiting)}>
             {map.regionName} · ПКМ — идти · S или пробел — остановиться · колесо — масштаб · ЛКМ —
             двигать карту
           </p>
         </div>
 
-        <aside className="game-side">
+        <aside className="game-side" ref={sidebar}>
           <nav className="tabs" aria-label="Разделы">
-            <TabButton tab="travel" current={tab} onSelect={setTab}>
-              Путь
-            </TabButton>
+            {!archived && (
+              <TabButton tab="travel" current={tab} onSelect={setTab}>
+                Путь
+              </TabButton>
+            )}
             <TabButton tab="place" current={tab} onSelect={setTab}>
-              Место
+              {archived ? 'Журнал' : 'Место'}
             </TabButton>
             <TabButton tab="company" current={tab} onSelect={setTab}>
               Отряд
             </TabButton>
           </nav>
           <div hidden={tab !== 'travel'}>
-            {paintedPlayable || (continuousPlayable && map.continuous) ? (
+            {archived ? null : paintedPlayable || (continuousPlayable && map.continuous) ? (
               <section className="panel travel-panel" aria-label="Путешествие">
                 <h2 className="panel-title">Путь</h2>
                 {selectedSite &&
@@ -569,9 +620,9 @@ export function GameShell(props: {
                   )}
                 <p className="travel-status">
                   {movement.current?.mode === 'MOVING'
-                    ? secondsRemaining <= 0
-                      ? 'Прибываем…'
-                      : `Отряд движется. Осталось ${formatTickDuration(secondsRemaining, 1000)}.`
+                    ? remaining
+                      ? `Отряд движется. Осталось ${remaining}.`
+                      : 'Прибываем…'
                     : movement.current?.mode === 'STATIONARY_SITE'
                       ? currentSite
                         ? `Вы здесь — ${currentSite.name}.`
@@ -673,7 +724,13 @@ export function GameShell(props: {
                   </p>
                 )}
                 {currentSite && (
-                  <button type="button" className="action" onClick={() => setTab('place')}>
+                  <button
+                    type="button"
+                    className="action"
+                    onClick={() =>
+                      currentSite.kind === 'LANDMARK' ? setTab('place') : openJournal()
+                    }
+                  >
                     {currentSite.kind === 'LANDMARK' ? 'Осмотреть место' : 'Поручения и услуги'}
                   </button>
                 )}
@@ -684,7 +741,8 @@ export function GameShell(props: {
                     <DepartureReview
                       company={props.company}
                       holdings={props.holdings}
-                      onRoster={() => setTab('company')}
+                      members={field}
+                      onRoster={openEquipment}
                       {...(canBuySupplies && { onSupplies: openSupplies, venue: supplyVenueName })}
                     />
                   )}
@@ -746,7 +804,7 @@ export function GameShell(props: {
             <section
               className="panel place-panel"
               aria-label="Место"
-              hidden={Boolean(contractVisit)}
+              hidden={archived || Boolean(contractVisit)}
             >
               {currentSite ? (
                 <>
@@ -874,9 +932,11 @@ export function GameShell(props: {
             </section>
             <div id="place-contracts" tabIndex={-1}>
               <p className="state-note">
-                {contractVisit
-                  ? `Разговоры · ${BUILDINGS[contractVisit.building].name}`
-                  : `Наводки и журнал отряда · ${currentSite?.name ?? (travelling ? 'в пути' : 'на местности')}`}
+                {archived
+                  ? 'Журнал компании'
+                  : contractVisit
+                    ? `Разговоры · ${BUILDINGS[contractVisit.building].name}`
+                    : `Наводки и журнал отряда · ${currentSite?.name ?? (travelling ? 'в пути' : 'на местности')}`}
               </p>
               {contractVisit && (
                 <button type="button" className="quiet-action" onClick={() => openJournal()}>
@@ -910,6 +970,7 @@ export function GameShell(props: {
                 />
               )}
               {props.placeSlot({
+                companyRunEnded: archived,
                 millHuntInJournal,
                 onMillHuntInJournal: setMillHuntInJournal,
                 lightPhase: light.phase,
@@ -924,6 +985,36 @@ export function GameShell(props: {
             </div>
           </div>
           <div hidden={tab !== 'company'}>
+            {archived && movement.unknown && (
+              <button
+                type="button"
+                className="action"
+                disabled={movement.busy}
+                onClick={movement.retry}
+              >
+                Повторить сохранённый приказ о движении
+              </button>
+            )}
+            {archived && props.travelPending && (
+              <button
+                type="button"
+                className="action"
+                disabled={props.travelBusy}
+                onClick={props.onRetryTravel}
+              >
+                Повторить сохранённый приказ о переходе
+              </button>
+            )}
+            {archived && props.freeMovementPending && (
+              <button
+                type="button"
+                className="action"
+                disabled={props.travelBusy}
+                onClick={props.onRetryFreeMovement}
+              >
+                Повторить сохранённый приказ на местности
+              </button>
+            )}
             {props.joinAttemptPending && (
               <div role="status" className="travel-error">
                 <p>
@@ -987,17 +1078,19 @@ export function GameShell(props: {
 
       <footer className="game-footer">
         Локальная альфа ·{' '}
-        {movement.current
-          ? movement.current.mode === 'MOVING'
-            ? 'отряд в пути'
-            : movement.current.mode === 'STATIONARY_TERRAIN'
-              ? 'отряд в местности'
-              : 'отряд в поселении'
-          : travelling && marker?.at.kind === 'ROAD'
-            ? `в пути к ${siteName(marker.at.toSiteId)}`
-            : party
-              ? `стоянка: ${siteName(party.location)}`
-              : 'без партии'}
+        {archived
+          ? 'путь компании завершён'
+          : movement.current
+            ? movement.current.mode === 'MOVING'
+              ? 'отряд в пути'
+              : movement.current.mode === 'STATIONARY_TERRAIN'
+                ? 'отряд в местности'
+                : 'отряд в поселении'
+            : travelling && marker?.at.kind === 'ROAD'
+              ? `в пути к ${siteName(marker.at.toSiteId)}`
+              : party
+                ? `стоянка: ${siteName(party.location)}`
+                : 'без партии'}
       </footer>
     </div>
   );
@@ -1211,22 +1304,18 @@ function namedSiteAtPoint(
 function DepartureReview({
   company,
   holdings,
+  members,
   onRoster,
   onSupplies,
   venue,
 }: {
   company: CompanySummaryDto;
   holdings: CompanyHoldingsDto;
-  onRoster: () => void;
+  members: CompanySummaryDto['characters'];
+  onRoster: (characterId?: string) => void;
   onSupplies?: () => void;
   venue?: string;
 }) {
-  const members = company.characters.filter(
-    ({ characterId, inFieldParty, knownStatus }) =>
-      inFieldParty &&
-      knownStatus === 'AVAILABLE' &&
-      holdings.people.some((person) => person.characterId === characterId && !person.fallen),
-  );
   if (!members.length) return null;
   const { supplies, transfer } = holdings;
   const canRecoverGear = transfer?.containers.some(
@@ -1251,9 +1340,16 @@ function DepartureReview({
             ? itemLabel(weapon.requiresOffHand).toLowerCase()
             : undefined;
         return (
-          <p key={characterId} className="departure-fighter">
+          <button
+            type="button"
+            key={characterId}
+            className="departure-fighter"
+            aria-label={`Снаряжение: ${name}`}
+            aria-describedby={`departure-kit-${characterId}`}
+            onClick={() => onRoster(characterId)}
+          >
             <CompanyPortrait member={member} founder={characterId === company.founderId} />
-            <span>
+            <span id={`departure-kit-${characterId}`}>
               <strong>{name}</strong>
               {resting && <span className="person-warning"> · на восстановлении</span>} ·{' '}
               {weapon ? (
@@ -1290,7 +1386,7 @@ function DepartureReview({
                 </span>
               )}
             </span>
-          </p>
+          </button>
         );
       })}
       {canRecoverGear && (
@@ -1305,7 +1401,7 @@ function DepartureReview({
         </p>
       )}
       <div>
-        <button type="button" className="quiet-action" onClick={onRoster}>
+        <button type="button" className="quiet-action" onClick={() => onRoster()}>
           Снарядить отряд
         </button>
         {onSupplies && (

@@ -153,6 +153,21 @@ describe('contract conversation and journal boundaries', () => {
     expect(fork).toContain('Вернуть Ерёме полный мешок');
     expect(fork).toContain('Выступить · Северный Двор');
     expect(fork).not.toContain('Евсей');
+    const onRoad = render(
+      { ...flour, steps: [{ ...flour.steps[0]!, blocker: 'WRONG_PLACE' }, full] },
+      null,
+      null,
+      undefined,
+      undefined,
+      {
+        sites: new Set(['severny-dvor', 'kamenny-brod']),
+        destination: { siteId: 'severny-dvor', progress: 'Северный Двор · в пути ещё 3 мин' },
+        start: () => undefined,
+      },
+    );
+    expect(onRoad).toContain('Северный Двор · в пути ещё 3 мин');
+    expect(onRoad).not.toContain('Выступить · Северный Двор');
+    expect(onRoad).toContain('Выступить · Каменный Брод');
   });
 
   it('explains why an available helper cannot take ownership of an active contract', () => {
@@ -214,6 +229,9 @@ describe('contract conversation and journal boundaries', () => {
     );
     expect(refused).toContain('Кондрат не поручит вашей компании это дело.');
     expect(refused).not.toContain('Договориться и взять поручение');
+    const refusedLead = render(millWorker, null, 'severny-dvor');
+    expect(refusedLead).toContain('Кондрат не поручит вашей компании это дело.');
+    expect(refusedLead).not.toContain('contract-reward');
 
     const { issuerRefusedOffer: _refusal, ...availableContract } = millWorker;
     const available = render(
@@ -257,6 +275,12 @@ describe('contract conversation and journal boundaries', () => {
     };
     const lead = render(offered, null);
     expect(lead).toContain('Поговорить');
+    expect(lead).toContain('40 кр.');
+    expect(lead).toContain('aria-label="Поговорить → «');
+    const claimed = render({ ...offered, state: 'ACTIVE', canAccept: false, canHelp: true }, null);
+    expect(claimed).toContain('Поручение уже взял другой отряд. Можно предложить помощь.');
+    expect(claimed).not.toContain('contract-reward');
+    expect(claimed).not.toContain('Предложить помощь</button>');
     expect(lead).not.toContain('Договориться и взять поручение');
     expect(render(offered, { siteId: 'bereznyak', building: 'forge' })).not.toContain(
       'Договориться и взять поручение',

@@ -116,6 +116,8 @@ it('opens the selected hunt lead and accepts only after a deliberate click', asy
 
   await render(null);
   expect(button('Поговорить →')).toBeDefined();
+  expect(host.querySelector('.contract-lead .contract-reward')?.textContent).toContain('кр.');
+  expect(host.querySelector('.lead-detail')?.textContent).toContain('Боевой заказ');
   expect(button('Договориться и взять поручение')).toBeUndefined();
   expect(posts).toEqual([]);
   await act(async () => button('Поговорить →')!.click());
@@ -191,6 +193,7 @@ it('offers a deliberate return only when the bearer can travel to the issuer', a
   root = createRoot(host);
   const start = vi.fn();
   let sites = new Set(['bereznyak']);
+  let destination: { siteId: string; progress: string } | undefined;
   const render = (refreshKey: number) =>
     act(async () =>
       root!.render(
@@ -199,7 +202,7 @@ it('offers a deliberate return only when the bearer can travel to the issuer', a
           location="tikhaya-gat"
           visit={null}
           canVisit
-          objectiveTravel={{ sites, start }}
+          objectiveTravel={{ sites, start, ...(destination && { destination }) }}
           onVisitIssuer={() => {}}
           onJournal={() => {}}
           onUnauthorized={() => {}}
@@ -221,6 +224,11 @@ it('offers a deliberate return only when the bearer can travel to the issuer', a
   expect(start.mock.calls).toEqual([['bereznyak']]);
   expect(posts).toEqual([]);
 
+  destination = { siteId: 'bereznyak', progress: 'Березняк · в пути ещё 1 мин' };
+  await render(0);
+  expect(returnToIssuer()).toBeUndefined();
+  expect(host.textContent).toContain(destination.progress);
+  destination = undefined;
   sites = new Set();
   await render(1);
   expect(returnToIssuer()).toBeUndefined();
@@ -492,6 +500,7 @@ it('shows outsiders that an already-admitted hunt is closed to new helpers', asy
     );
   await render(false);
   expect(host.textContent).toContain('Выберите другое поручение.');
+  expect(host.querySelector('.contract-reward')).toBeNull();
   expect(host.textContent).not.toContain('Поговорить');
   await render(true);
   expect(host.textContent).toContain('принят другой компанией');

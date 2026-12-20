@@ -82,6 +82,49 @@ without the guide. Follow the first real wound through care, payroll and
 the next offer. Record which detail about a person or place they remember
 on re-entry. Keep prompted runs separate from unaided ones.
 
+### From the first purse to the first offer
+
+Traces 3–8, 21 and 29. At `43ecba9c` in Chrome at 1280 × 720, «Снарядить
+отряд» showed supplies and development above both unarmed fighters.
+«Поручения и услуги» showed the village and the heading below it. Neither
+destination exposed the promised action without scrolling.
+
+1. In the web shell, let the captain open a named field fighter from
+   «Перед выходом». The general equipment action and forge should go to
+   the first unarmed living field fighter, falling back to the first
+   available field fighter and then the roster. Use the same private
+   holdings and roster as the review. Keep refusals in sight and leave
+   equip, repair, transfer and movement restrictions intact.
+2. From a settlement on «Путь», open the local leads and journal even
+   after a previous building visit. Keep the scene and entrances available.
+   Ordinary tabs still reach their section starts. Keep landmark inspection
+   separate. Check keyboard focus, a missing target and a second visit.
+3. Navigation spends nothing and sends no order. Check actual items and
+   payment after refresh and restart using the existing server reads and
+   command retries. No new saved selection, eligibility rule, time change
+   or promise of a safe fight. Compare an assisted run with the unaided
+   playtest separately.
+
+**Local run, 20 December 2026.** Chrome 159 on successive local changes
+over `43ecba9c`, normal clock, isolated PostgreSQL. Two local Dex accounts
+opened [different companies](COMBAT-SKILLS.md#from-first-hire-to-first-order).
+Данила equipped a sword, shield, helmet and coat. The next shortcut landed
+on [Kest's card](../engineering/evidence/first-job-20261220/duo-kest-kit.jpg)
+for his weapon and coat. The forge opened the roster too. A separate
+fixture used keyboard selection and a simulated stale equipment refusal,
+then equipped the item through the server. Ordinary «Место» retained the
+previous conversation. «Поручения и услуги» returned to the list.
+
+The pair [returned the full sack](M1-QUESTS.md#follow-a-specific-lead),
+kept all six equipped items and 875 crowns after restart, then
+[lost the night hunt](M1-CAMPAIGN-BATTLE.md#from-sunset-to-the-company-archive).
+The [other company](M1-FREE-MOVEMENT.md#after-the-last-observer-is-gone)
+could still visit the elder. The run covers guided use and recovery of
+saved state. Unaided comprehension and voluntary return are NOT_MEASURED.
+Care and payroll with a survivor in this pair are NOT_RUN. Next, try
+withdrawing before panic on a separate copy of the paid save. Keep the
+original defeat.
+
 ## Delivery order
 
 | Milestone                | Work that must meet in one playable result                                                                    | Decision after playing                                                                                |

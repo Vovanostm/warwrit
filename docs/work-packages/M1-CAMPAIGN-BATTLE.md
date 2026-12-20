@@ -193,6 +193,35 @@ repeat the defeat at 1280 × 720.
 
 ### From sunset to the company archive
 
+**After the last death.** The [two-person run](CAMPAIGN-DEPTH.md#from-the-first-purse-to-the-first-offer)
+returned to a final report with no successor. Closing it showed movement
+instructions, active camp orders and unclaimed offers. For a confirmed
+`GAME_OVER`, GameShell should open «Отряд», keep the last map as context
+and offer «Журнал» for the company's jobs. Suppress movement, visits,
+camp, new work and fresh journal orders. Preserve recorded findings,
+deaths, balances, debts, prior receipts and retry of already saved requests.
+Read the same owner projections after re-entry. No new ending, succession
+rule, time change, save conversion or deletion. Check reload, map clicks,
+roster, ordinary journal and the ended hunt. Verify another active company
+can still visit the same place.
+
+**Чёрные дрозды · 20 December 2026.** After the first payment, Данила
+defended at the sheepfold. Kest attacked Wolf 2 at a displayed 79%.
+The cost matched the preview, 4 → 1 AP and 80 → 68 stamina. Inspection
+ran into an inactivity takeover. After regaining control the captain
+panicked at 3 health and attempted flight. [Round six](../engineering/evidence/first-job-20261220/duo-hunt-result.jpg)
+ended with two deaths, four wolves standing and no successor. This run
+cannot establish fight balance.
+
+After reload in Chrome 159, [the roster](../engineering/evidence/first-job-20261220/duo-archive-map.jpg)
+showed both deaths before the field guide. The balance was 875 and unpaid
+wages were 0.8. The [journal](../engineering/evidence/first-job-20261220/duo-journal-map.jpg)
+kept the paid job, the boys' story and the closed hunt. Right-click,
+S and space issued no POST. The web tests also cover an in-place transition
+from a visit, a reserve, actions awaiting receipts and report refresh.
+[Server checks](M1-FREE-MOVEMENT.md#after-the-last-observer-is-gone)
+cover what the other company could see.
+
 20 December 2026 · Local Chrome 159, Dex and isolated PostgreSQL over
 `f81e95b5`. Cloned the accepted Wolf Trail hunt before JOIN, then used
 the running world clock for day, dusk and dawn. No time override during

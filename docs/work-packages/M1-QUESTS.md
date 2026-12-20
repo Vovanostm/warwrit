@@ -77,6 +77,48 @@ death. Keep the condition explicit until the observer has firmer evidence.
 
 ## Follow a specific lead
 
+**Compare offers from the square.** The [two-person start](CAMPAIGN-DEPTH.md#from-the-first-purse-to-the-first-offer)
+showed two of five leads at 720p. Every offer repeated the same instruction.
+Use one web presentation for ordinary work and hunts. Put the quoted
+reward by the title, keep the speaker, meeting place, known time limits
+and hunt destination, and distinguish the talk buttons for keyboard and
+screen-reader users. Keep refusals, unavailable places, other companies'
+claims, notices and retry controls visible. Show no price for a refused
+offer. Preserve each board's filtering and order. The conversation remains
+the only way to accept. Verify the fresh board and a second observer
+after a claim, check an already fought hunt and a refused offer.
+
+**Keep the current order clear.** On the return leg with the full sack,
+the journal still offered «Выступить» for both directions. Use the same
+confirmed moving goal as «Путь» for ordinary steps, cargo returns and
+hunts. Replace only the matching destination's button with the name
+and remaining travel time. Keep a deliberate change of direction possible.
+Do not treat a map selection, a halted route or an approach in fog as an
+accepted order. After stopping, arrival or reconnect, use the latest
+movement read. Check the two-way fork, a trophy return and a different
+map selection. No new timer, travel command, discovery or saved UI state.
+
+**Full sack · 20 December 2026.** In Chrome 159, four rows and the next
+heading fit at 1280 × 720. A [second observer at 1440 × 900](../engineering/evidence/first-job-20261220/duo-claimed.jpg)
+saw all five, including the help option without a price. Checked a hunt
+at 844 × 390. Ordinary selection and moving hunt returns also have web
+regressions. On the normal campaign clock Чёрные дрозды took the job at
+tick 20. Both initial travel estimates were 8 min 28 s. A patrol passed
+en route. The [ford journal](../engineering/evidence/first-job-20261220/duo-ford.jpg)
+put the job first at tick 45. At tick 46 the boys were found. Reload
+preserved the sack. On the [return](../engineering/evidence/first-job-20261220/duo-progress.jpg)
+the journal showed 5 min 24 s left to Северный Двор and still allowed
+changing course.
+
+At tick 73 «Вернуть Ерёме полный мешок» paid 25 crowns. PostgreSQL showed
+`SUCCESS`, the full delivery fact, no sharing fact and the sack's company
+custody cleared. The issuer retained 25,000,000 q. One paid receipt and
+one matching company event accounted for the other 25,000,000 q.
+[After restart](../engineering/evidence/first-job-20261220/duo-restored-job.jpg)
+the company still had 875, the paid entry, no carried sack and other work.
+Речные вороны kept 800 and saw «В амбар вернули целый мешок муки.» without
+the boys' account. The earlier shortage below is a separate choice.
+
 On local `ca8942ea`, Соловьи chose «Девочка в синем платке» at Северный
 Двор. The elder's house showed the mill job and its acceptance button.
 The requested conversation was below the fold. A shared venue can also

@@ -178,6 +178,7 @@ export function contractPlaceFacts(contracts: readonly OrdinaryContractDto[]): C
 }
 
 export interface ContractVisitProps {
+  readonly companyRunEnded?: boolean;
   readonly millHuntInJournal?: boolean;
   readonly onMillHuntInJournal?: (present: boolean) => void;
   readonly lightPhase?: 'DAY' | 'NIGHT';
@@ -190,6 +191,7 @@ export interface ContractVisitProps {
   readonly objectiveTravel?: {
     readonly mapEdition?: string;
     readonly sites: ReadonlySet<string>;
+    readonly destination?: { readonly siteId: string; readonly progress: string };
     readonly start: (siteId: string) => void;
   };
 }

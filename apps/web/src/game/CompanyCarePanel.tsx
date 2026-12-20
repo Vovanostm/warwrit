@@ -157,6 +157,12 @@ export function CompanyCarePanel(props: {
     );
   }
 
+  if (props.company.runStatus === 'GAME_OVER' && !pending)
+    return message ? (
+      <p className="state-note" role="status">
+        {message}
+      </p>
+    ) : null;
   let controls = (
     <p className="state-note">
       {readiness?.inBattle

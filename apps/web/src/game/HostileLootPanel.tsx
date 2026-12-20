@@ -314,6 +314,12 @@ export function HostileLootPanel(props: {
     }
   }
 
+  if (props.company.runStatus === 'GAME_OVER' && !pending)
+    return state.message ? (
+      <p className="state-note" role="status">
+        {state.message}
+      </p>
+    ) : null;
   const sources = state.availability?.sources ?? [];
   if (sources.length === 0 && !state.busy && !state.message && !pending) return null;
   if (sources.length === 0 && state.message && !pending)

@@ -332,6 +332,31 @@ can be done on a turn. Perceived variety and balance remain hypotheses.
 
 ### From first hire to first order
 
+**One companion or two.** Before opening a company, show how the
+choice changes the purse, provisions and the captain's battle practice.
+With one companion the captain cannot earn leadership through attacks.
+With two, both subordinates must attack in the same battle. The captain's
+own attacks do not count. Give the smaller company a way forward through
+inn recruitment without promising an available hire. Direct new captains
+to the [equipment shortcut](CAMPAIGN-DEPTH.md#from-the-first-purse-to-the-first-offer).
+Check selection, deselection and a restored attempt against the existing
+quote. Keep server names, fees, training, practice and command payloads.
+At 1280 × 720 the one-companion quote split 850 from its unit in
+the middle of a paragraph. Align the cost, balance and days across
+both selections. Keep the advice separate, announce changes politely
+and do not quote a fresh selection during a saved creation retry.
+
+**20 December · Chrome 159.** Compare [one hire](../engineering/evidence/first-job-20261220/duo-one-final.jpg)
+with [two](../engineering/evidence/first-job-20261220/duo-two-final.jpg).
+Toggling the second checkbox changed signing cost 50 → 100, purse
+850 → 800 and food 15 → 10 days. Чёрные дрозды started with Данила and
+Kest, 28 whole rations and two opened. Речные вороны started with Мирон,
+Mora and Kest, 27 whole and three opened. The inn at Каменный Брод offered
+unarmed hires at 50 plus 10 per day. No additional hire was made.
+The mounted opening check covers deselection and a pending retry. The
+leadership explanation was checked against the practice rule. Learning
+from this copy without help remains NOT_MEASURED.
+
 On a fresh local campaign all three starting members had names but no
 portraits or figures in development. The battle queue can already identify
 them. The earlier six-person fixture used named hires with explicit skins.

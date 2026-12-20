@@ -1,5 +1,40 @@
 # Free global-map movement — implementation assignment
 
+## After the last observer is gone
+
+20 December 2026 · [Company archive](M1-CAMPAIGN-BATTLE.md#from-sunset-to-the-company-archive).
+Речные вороны entered Северный Двор after both Чёрные дрозды died. The
+square still listed the other company with zero people. The saved party
+location outlived its members. The [fog rules](../wiki/world/fog-of-war.md)
+separate remembered ground from live sightings.
+
+- In server surroundings, require a living field member of an active
+  company for both sides of a sighting. Use the actual party assignment
+  and run status. A stationed reserve does not supply eyes for the party.
+  A moving company can still see the road. Only a stationary company may
+  see other companies and enemies at its own site.
+- For an ended or empty party return its existing map, with no live
+  visibility, sightings, new grants or exploration. Use the same rule for
+  tile reads. Reject new continuous movement after the receipt lookup.
+  Keep existing history, ownership, replay and public consequences. No
+  changes to saved data, map editions, protocol or encounter rules.
+- With isolated PostgreSQL, compare two companies at one place, remove
+  the field presence and check both views, old knowledge and fresh orders.
+  In Chrome, reopen both companies and check the archive, the live square,
+  other surviving visitors and public flour outcome after server restart.
+
+**Local result.** At tick 121 after server restart, the
+[living visitor](../engineering/evidence/first-job-20261220/duo-neighbors.jpg)
+saw another three-person company, four wolves and the grain outcome.
+No empty company was listed. The elder still offered the mill job.
+The archive retained its last saved observation at tick 117. The old
+build had continued observing after the defeat at tick 81. No historical
+timestamps were rewritten. Isolated PostgreSQL checks cover an empty
+party and an ended company with members still assigned. Both lost
+current visibility, kept map revision, sites and explored ground and
+received `MOVEMENT_NOT_ALLOWED` on a fresh move. Five painted map and
+14 continuous movement integration checks passed.
+
 ## Watch the road and resume a journey — 2026-12-19
 
 [Campaign 2B–C](CAMPAIGN-DEPTH.md#2-a-road-where-the-player-changes-plans).

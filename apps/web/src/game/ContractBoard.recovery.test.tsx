@@ -49,10 +49,11 @@ function jsonResponse(status: number, value: unknown): Response {
   return { status, ok: status >= 200 && status < 300, json: async () => value } as Response;
 }
 
-function renderBoard(root: Root, attemptScope = scope) {
+function renderBoard(root: Root, attemptScope = scope, companyRunEnded = false) {
   root.render(
     createElement(ContractBoard, {
       scope: attemptScope,
+      companyRunEnded,
       siteId: 'bereznyak',
       refreshKey: 0,
       visit: null,
@@ -76,6 +77,50 @@ describe('ordinary contract command recovery', () => {
     container = undefined;
     sessionStorage.clear();
     vi.unstubAllGlobals();
+  });
+
+  it('keeps only records and a saved retry when a company ends', async () => {
+    const active = board.contracts[0]!;
+    const contracts = [
+      {
+        ...active,
+        instanceId: 'ci.m1.missing-herbs.01',
+        yourRole: 'NONE',
+        state: 'OFFERED',
+        canAccept: true,
+      },
+      { ...active, instanceId: 'ci.m1.cellar-rescue.01' },
+      {
+        ...active,
+        state: 'COMPLETED',
+        completedByYou: true,
+        steps: [{ ...active.steps[0]!, doneByYou: true }],
+      },
+    ] satisfies OrdinaryContractBoardDto['contracts'];
+    writeOrdinaryContractAttempt(sessionStorage, scope, {
+      schemaVersion: 1,
+      commandId,
+      instanceId: active.instanceId,
+      expectedRevision: '1',
+      type: 'STEP',
+      stepId: 'inspect-bank',
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(200, { ...board, contracts })),
+    );
+    container = document.createElement('div');
+    root = createRoot(container);
+    await act(async () => renderBoard(root!, scope, true));
+    expect([...container.querySelectorAll('article')].map((card) => card.id)).toEqual([
+      'contract-card-ci.m1.road-tracks.01',
+      'contract-card-ci.m1.cellar-rescue.01',
+    ]);
+    expect(container.textContent).toContain('выполнен, оплачен вам');
+    expect(container.textContent).toContain('Следы уходят к Старой мельнице');
+    expect([...container.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      'Повторить',
+    ]);
   });
 
   it.each([false, true])(

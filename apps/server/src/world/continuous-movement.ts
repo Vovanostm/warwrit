@@ -1,3 +1,4 @@
+import { fieldPartySize } from './map-context.js';
 import { worldNavigationField } from './navigation-field.js';
 import { readDangerousRouteMembership } from '../contracts/repository.js';
 import { randomUUID } from 'node:crypto';
@@ -870,6 +871,7 @@ export async function executeContinuousMovement(
     const party = state.economy.lifecycle.parties[0];
     if (
       !party ||
+      !fieldPartySize(state.economy.lifecycle, party.partyId) ||
       state.encounter.active ||
       state.economy.finance.maintenance.some((m) => m.kind === 'FIELD_CAMP' && m.endedAt === null)
     )

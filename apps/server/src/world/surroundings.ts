@@ -1,6 +1,6 @@
 import { visibleRoadGroups } from './road-sightings.js';
 import { readPaintedCartography } from './cartography.js';
-import { PAINTED_GAME_WORLD_ID } from './map-context.js';
+import { PAINTED_GAME_WORLD_ID, fieldPartySize, stationarySite } from './map-context.js';
 import {
   compareNavigationOverlays,
   CONTINUOUS_WORLD_REGION,
@@ -71,10 +71,17 @@ export function registerWorldSurroundingsRoute(
       const clock = await readWorldClock(transaction, worldId);
       const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
       if (worldId === PAINTED_GAME_WORLD_ID && companyId === undefined) return null;
-      const observerSiteId =
-        companyId === undefined
+      const painted =
+        worldId === PAINTED_GAME_WORLD_ID && companyId !== undefined
+          ? await readPaintedCartography(transaction, worldId, accountId, companyId)
+          : undefined;
+      const observerSiteId = painted
+        ? painted.observerSiteId
+        : companyId === undefined
           ? null
-          : stationarySite(await loadCompanyAggregate(transaction, worldId, companyId));
+          : stationarySite(
+              (await loadCompanyAggregate(transaction, worldId, companyId))?.economy.lifecycle,
+            );
       const observedCompanies = await readObservedCompanies(
         transaction,
         worldId,
@@ -87,10 +94,6 @@ export function registerWorldSurroundingsRoute(
         observerSiteId,
         clock,
       );
-      const painted =
-        worldId === PAINTED_GAME_WORLD_ID && companyId !== undefined
-          ? await readPaintedCartography(transaction, worldId, accountId, companyId)
-          : undefined;
       const response: WorldSurroundingsDto = {
         schemaVersion: 1,
         serverTimeMs: clock.nowMs,
@@ -151,13 +154,13 @@ async function readObservedCompanies(
         (entry) => entry.location.kind === 'AT' && entry.location.siteId === observerSiteId,
       );
       if (party === undefined) continue;
+      const memberCount = fieldPartySize(state.economy.lifecycle, party.partyId);
+      if (!memberCount) continue;
       const view = projectCompanyLifecycle(state.economy.lifecycle, otherId);
       observedCompanies.push({
         companyName: view?.companyPresentation?.name ?? 'Неизвестная компания',
         siteId: observerSiteId,
-        memberCount: state.economy.lifecycle.characters.filter(
-          (character) => character.presence.fieldPartyId === party.partyId,
-        ).length,
+        memberCount,
       });
     }
   }
@@ -189,11 +192,4 @@ async function readObservedHostiles(
     }
   }
   return observedHostiles;
-}
-
-function stationarySite(state: Awaited<ReturnType<typeof loadCompanyAggregate>>): string | null {
-  const parties = state?.economy.lifecycle.parties ?? [];
-  if (parties.length !== 1) return null;
-  const location = parties[0]?.location;
-  return location?.kind === 'AT' ? location.siteId : null;
 }

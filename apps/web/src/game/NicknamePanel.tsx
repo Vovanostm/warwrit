@@ -296,14 +296,12 @@ export function NicknamePanel(props: {
     pending?.accountId === accountId && pending.companyId === company.companyId
       ? pending.request
       : undefined;
+  const proposals = readback?.pending.filter(
+    (proposal) =>
+      company.runStatus !== 'GAME_OVER' || proposal.proposalId === pendingRequest?.proposalId,
+  );
   if (!readback && !readError) return null;
-  if (
-    readback &&
-    readback.pending.length === 0 &&
-    knownHistory.length === 0 &&
-    !pendingRequest &&
-    !message
-  )
+  if (readback && !proposals?.length && knownHistory.length === 0 && !pendingRequest && !message)
     return null;
 
   return (
@@ -323,7 +321,7 @@ export function NicknamePanel(props: {
           Повторить загрузку
         </button>
       )}
-      {readback?.pending.map((proposal) => {
+      {proposals?.map((proposal) => {
         const retrying = pendingRequest?.proposalId === proposal.proposalId;
         return (
           <div key={proposal.proposalId} className="nickname-proposal">

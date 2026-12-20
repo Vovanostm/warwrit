@@ -31,7 +31,7 @@ import {
 } from './continuous-movement.js';
 import { readWorldClock } from './clock.js';
 import { readWorldRouteReceipt } from './repository.js';
-import { PAINTED_GAME_WORLD_ID } from './map-context.js';
+import { PAINTED_GAME_WORLD_ID, fieldPartySize, stationarySite } from './map-context.js';
 
 /** Ordinary authentication supplies these IDs; no laboratory session or fixture identity is involved. */
 export async function readPaintedCartography(
@@ -52,20 +52,31 @@ export async function readPaintedCartography(
     throw new MovementRejection('NOT_AUTHORIZED');
   const state = await lockCompanyAggregate(transaction, worldId, companyId);
   const partyId = state?.economy.lifecycle.parties[0]?.partyId;
-  if (!partyId) throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
-  const { movement } = await readContinuousMovementProjection(
+  if (!state || !partyId) throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
+  const lifecycle = state.economy.lifecycle;
+  const movement =
+    fieldPartySize(lifecycle, partyId) > 0
+      ? (
+          await readContinuousMovementProjection(
+            transaction,
+            worldId,
+            companyId,
+            PAINTED_ATLAS_REGION,
+          )
+        ).movement
+      : null;
+  const clock = await readWorldClock(
     transaction,
     worldId,
-    companyId,
-    PAINTED_ATLAS_REGION,
+    movement ? new Date(Number(movement.serverTimeMs)) : undefined,
   );
-  const clock = await readWorldClock(transaction, worldId, new Date(Number(movement.serverTimeMs)));
-  await grantAcceptedHuntObjectives(
-    transaction,
-    worldId,
-    companyId,
-    new Date(Number(movement.serverTimeMs)),
-  );
+  if (movement)
+    await grantAcceptedHuntObjectives(
+      transaction,
+      worldId,
+      companyId,
+      new Date(Number(movement.serverTimeMs)),
+    );
   const cartography = await readWorldLabCartography(
     transaction,
     worldId,
@@ -75,7 +86,8 @@ export async function readPaintedCartography(
   );
   return {
     companyId,
-    observedAtMs: movement.serverTimeMs,
+    observerSiteId: stationarySite(lifecycle),
+    observedAtMs: movement?.serverTimeMs ?? clock.nowMs,
     cartography: { ...cartography, mapEdition: PAINTED_ATLAS_REGION.mapEdition },
   };
 }

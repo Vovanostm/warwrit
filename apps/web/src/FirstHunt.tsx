@@ -1,3 +1,5 @@
+import { ContractTravel } from './game/ContractTravel.js';
+import { ContractLead } from './game/ContractLead.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   contractCardId,
@@ -134,7 +136,6 @@ const HUNT_TROPHIES = {
 export function FirstHunt(
   props: ContractVisitProps & {
     readonly scope: FirstHuntScope;
-    readonly companyRunEnded?: boolean;
     readonly location: string | null;
     readonly onUnauthorized: () => void;
     readonly refreshKey?: number;
@@ -464,44 +465,37 @@ export function FirstHunt(
     )
       return null;
     if (contract.yourRole === 'NONE' && !atIssuer) {
-      const building = issuerBuilding(contract.instanceId);
       const notice = outsiderHuntNotice(contract);
+      const quoted = !notice && !contract.issuerRefusedOffer && contract.knownState === 'OFFERED';
       return (
-        <article className="contract-card contract-lead">
-          <h4>{huntText.title}</h4>
-          {!notice && contract.knownState === 'OFFERED' && (
-            <p>
-              {rewardLabel(contract.terms.rewardQ)} ·{' '}
-              {locationLabel(contract.terms.objectiveLocation.siteId)}
-              {nightHunt(huntId) ? ' · только ночью' : ''}
-            </p>
+        <ContractLead
+          instanceId={contract.instanceId}
+          siteId={contract.terms.issuerLocation.siteId}
+          title={huntText.title}
+          issuer={issuerLabel(contract.terms.issuerId)}
+          rewardQ={quoted ? contract.terms.rewardQ : undefined}
+          detail={
+            quoted && (
+              <>
+                {nightHunt(huntId) ? 'Охота · только ночью' : 'Боевой заказ'} ·{' '}
+                {locationLabel(contract.terms.objectiveLocation.siteId)}
+              </>
+            )
+          }
+          closed={Boolean(notice)}
+          canVisit={props.canVisit}
+          onVisitIssuer={props.onVisitIssuer}
+        >
+          {notice || contract.issuerRefusedOffer ? (
+            <p className="contract-message">{notice ?? lookup('journey.offer.refused')}</p>
+          ) : (
+            contract.knownState === 'ACTIVE' && (
+              <p className="contract-message">
+                Другая компания взяла поручение. У заказчика можно предложить помощь.
+              </p>
+            )
           )}
-          <p>
-            {issuerLabel(contract.terms.issuerId)} · {issuerVenue(contract.instanceId)}
-          </p>
-          <p className="state-note">
-            {notice ??
-              (contract.knownState === 'ACTIVE'
-                ? 'Другая компания взяла поручение. У заказчика можно предложить помощь.'
-                : 'Узнайте условия у заказчика.')}
-          </p>
-          {building && !notice && (
-            <button
-              type="button"
-              className="quiet-action"
-              disabled={!props.canVisit}
-              onClick={() =>
-                props.onVisitIssuer(
-                  contract.terms.issuerLocation.siteId,
-                  building,
-                  contract.instanceId,
-                )
-              }
-            >
-              Поговорить →
-            </button>
-          )}
-        </article>
+        </ContractLead>
       );
     }
   }
@@ -661,31 +655,30 @@ export function FirstHunt(
             </div>
           )}
           <div className="first-hunt-actions">
-            {travellingToMill && objective && travel?.sites.has(objective.siteId) && (
-              <button
+            {travellingToMill && objective && (
+              <ContractTravel
                 className="action"
-                type="button"
+                travel={travel}
                 disabled={actionsDisabled}
-                onClick={() => travel.start(objective.siteId)}
+                siteId={objective.siteId}
               >
                 Выступить · {locationLabel(objective.siteId)} →
-              </button>
+              </ContractTravel>
             )}
             {!props.companyRunEnded &&
               contract.knownState === 'PROOF_HELD' &&
               contract.yourProof?.redemption === 'UNREDEEMED' &&
               contract.terminal?.effects !== 'PENDING' &&
               issuerSite &&
-              props.location !== issuerSite &&
-              travel?.sites.has(issuerSite) && (
-                <button
-                  type="button"
+              props.location !== issuerSite && (
+                <ContractTravel
+                  travel={travel}
                   className="action"
                   disabled={actionsDisabled}
-                  onClick={() => travel.start(issuerSite)}
+                  siteId={issuerSite}
                 >
                   Вернуться · {locationLabel(issuerSite)} →
-                </button>
+                </ContractTravel>
               )}
             {atIssuer && availableActions.includes('ACCEPT') && (
               <button
@@ -738,18 +731,15 @@ export function FirstHunt(
               !props.companyRunEnded &&
               !contract.yourJoinIntent &&
               !canReturnToKondrat &&
-              props.location === contract.terms.issuerLocation.siteId &&
-              props.objectiveTravel?.sites.has(contract.terms.objectiveLocation.siteId) && (
-                <button
+              props.location === contract.terms.issuerLocation.siteId && (
+                <ContractTravel
                   className="primary-action button-action"
-                  type="button"
+                  travel={travel}
                   disabled={actionsDisabled}
-                  onClick={() =>
-                    props.objectiveTravel?.start(contract.terms.objectiveLocation.siteId)
-                  }
+                  siteId={contract.terms.objectiveLocation.siteId}
                 >
                   В Тихую Гать →
-                </button>
+                </ContractTravel>
               )}
             {canReturnToKondrat &&
               !atIssuer &&
@@ -769,18 +759,14 @@ export function FirstHunt(
                   К Кондрату в дом старейшины →
                 </button>
               ) : (
-                props.objectiveTravel?.sites.has(contract.terms.issuerLocation.siteId) && (
-                  <button
-                    className="primary-action button-action"
-                    type="button"
-                    disabled={actionsDisabled}
-                    onClick={() =>
-                      props.objectiveTravel?.start(contract.terms.issuerLocation.siteId)
-                    }
-                  >
-                    Вернуться к Кондрату →
-                  </button>
-                )
+                <ContractTravel
+                  className="primary-action button-action"
+                  travel={travel}
+                  disabled={actionsDisabled}
+                  siteId={contract.terms.issuerLocation.siteId}
+                >
+                  Вернуться к Кондрату →
+                </ContractTravel>
               ))}
             {atField && availableActions.includes('OBSERVE') && nextWolvesFinding && (
               <button

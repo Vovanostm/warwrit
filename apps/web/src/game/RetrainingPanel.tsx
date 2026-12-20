@@ -432,7 +432,8 @@ export function RetrainingPanel(props: {
           </button>
         </div>
       )}
-      {(info?.status === 'AVAILABLE' || info?.status === 'COMPLETE') &&
+      {props.company.runStatus !== 'GAME_OVER' &&
+        (info?.status === 'AVAILABLE' || info?.status === 'COMPLETE') &&
         info.learners.length > 0 &&
         !pending &&
         info.learners.map((learner) => (
@@ -502,7 +503,7 @@ export function RetrainingPanel(props: {
               Обновить курс
             </button>
           )}
-          {info.status === 'IN_PROGRESS' && (
+          {props.company.runStatus !== 'GAME_OVER' && info.status === 'IN_PROGRESS' && (
             <button
               type="button"
               className="action action-quiet"

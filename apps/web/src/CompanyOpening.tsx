@@ -141,13 +141,13 @@ export function CompanyOpening(props: {
             })}
           </div>
         </fieldset>
-        <StartingSupplies
-          assets={props.opening.startingAssets}
-          companions={selectedCandidateIds.length}
-        />
-        <p className="opening-kit">
-          Перед первым боем откройте «Отряд». Возьмите оружие и наденьте доспехи.
-        </p>
+        {!props.pendingAttempt && (
+          <StartingSupplies
+            assets={props.opening.startingAssets}
+            companions={selectedCandidateIds.length}
+          />
+        )}
+        <p className="opening-kit">Перед выходом на вкладке «Путь» откройте «Снарядить отряд».</p>
         {error !== undefined && (
           <p className="opening-error" role="alert">
             {error}
@@ -187,16 +187,28 @@ function StartingSupplies(props: {
 }) {
   if (!props.assets) return null;
   const { crowns, signingCrowns, rations } = props.assets;
+  const count = props.companions;
+  const cost = count * signingCrowns;
   return (
-    <p className="state-note">
-      Найм — {signingCrowns} кр. за человека. В обозе {rations} пайков.
-      {props.companions > 0 && (
-        <>
-          {' '}
-          После найма в казне останется {crowns - props.companions * signingCrowns} кр. Еды хватит
-          на {Math.floor(rations / (props.companions + 1))} дн.
-        </>
+    <div className="opening-quote" aria-live="polite" aria-atomic="true">
+      <dl>
+        <div>
+          <dt>Найм · {signingCrowns} кр. за человека</dt>
+          <dd>{cost} кр.</dd>
+        </div>
+        <div>
+          <dt>{count ? 'Останется в казне' : 'В казне'}</dt>
+          <dd>{crowns - cost} кр.</dd>
+        </div>
+        <div>
+          <dt>В обозе · {rations} пайков</dt>
+          <dd>{count ? `на ${Math.floor(rations / (count + 1))} дн.` : '—'}</dd>
+        </div>
+      </dl>
+      {count === 1 && (
+        <p>Вдвоём в бою лидерство не развить. Ещё одного бойца можно поискать в трактире.</p>
       )}
-    </p>
+      {count === 2 && <p>Если оба спутника атакуют в одном бою, глава получит опыт лидерства.</p>}
+    </div>
   );
 }

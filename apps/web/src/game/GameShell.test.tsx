@@ -298,6 +298,10 @@ it('keeps gear feedback in the roster and unresolved commands recoverable across
   expect(roster?.textContent).not.toContain('остановите отряд');
   await ui.click('взять');
   expect(equip).toHaveBeenCalledWith('leader', expect.objectContaining({ itemId: 'blade' }));
+  expect(roster?.querySelector('.person [role="alert"]')?.textContent).toBe(
+    'Снаряжение не изменилось.',
+  );
+  expect(roster?.textContent?.match(/Снаряжение не изменилось\./gu)).toHaveLength(1);
   await ui.click('Место');
   expect(roster?.closest('[hidden]')).not.toBeNull();
   expect(ui.element.querySelector('.game-header')?.textContent).not.toContain('Снаряжение');
@@ -370,6 +374,19 @@ it.each([false, true])(
       expect(document.activeElement).toBe(summary);
       expect(frames).toHaveLength(0);
       expect(commands).not.toHaveBeenCalled();
+
+      await ui.click('Путь');
+      await ui.click('Место');
+      expect(ui.element.querySelector<HTMLElement>('.place-panel')?.hidden).toBe(true);
+      expect(ui.element.querySelector('#place-contracts')?.textContent).toContain('Разговоры ·');
+      await ui.click('Путь');
+      await ui.click('Поручения и услуги');
+      for (const callback of frames.splice(0)) await act(async () => callback(0));
+      const placeContracts = document.getElementById('place-contracts');
+      expect(ui.element.querySelector('.place-panel')?.closest('[hidden]')).toBeNull();
+      expect(placeContracts?.textContent).toContain('Наводки и журнал отряда');
+      expect(document.activeElement).toBe(placeContracts);
+      expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
     } finally {
       frame.mockRestore();
       if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
@@ -542,11 +559,20 @@ it.each([true, false])(
     paintedMap.enabled = painted;
     movement.mode = 'MOVING';
     movement.goal = { xMicroFp: '13107200', zMicroFp: '0' };
-    const ui = await mount();
+    const ui = await mount({
+      placeSlot: ({ objectiveTravel }) => (
+        <output data-testid="journal-route">{objectiveTravel?.destination?.progress}</output>
+      ),
+    });
     await ui.click('Выбрать Березняк на карте');
     expect(ui.element.textContent).toContain('Цель перехода — Каменный Брод.');
     expect(ui.element.textContent).toContain('На карте выбрано: Березняк');
     expect(ui.element.textContent).toContain('Отряд движется.');
+    const route = ui.element.querySelector('[data-testid="journal-route"]');
+    expect(route?.textContent).toContain('Каменный Брод · в пути ещё');
+    movement.mode = 'STATIONARY_TERRAIN';
+    await ui.rerender({});
+    expect(route?.textContent).toBe('');
   },
 );
 
@@ -799,7 +825,19 @@ it('reviews only present field fighters and actual equipped hands before a paint
       },
     ],
   };
-  const ui = await mount({ company: { ...props.company, characters: fighters }, holdings });
+  const command = vi.fn();
+  const frames: FrameRequestCallback[] = [];
+  const frame = vi
+    .spyOn(window, 'requestAnimationFrame')
+    .mockImplementation((callback) => frames.push(callback));
+  const ui = await mount({
+    company: { ...props.company, characters: fighters },
+    holdings,
+    onEquip: command,
+    onJoinFieldParty: command,
+    onTravel: command,
+    onToggleCamp: command,
+  });
   const review = () => ui.element.querySelector('.departure-review');
   expect(review()?.textContent).toContain('Лада · Меч · возьмите щит');
   expect(review()?.textContent).toContain('Здоровье 55/100 · Лёгкая рана');
@@ -846,6 +884,34 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(review()?.textContent).not.toContain('возьмите щит');
   await ui.click('Снарядить отряд');
   expect(ui.element.querySelector('.company-panel')?.closest('[hidden]')).toBeNull();
+  const ivan = [...ui.element.querySelectorAll<HTMLElement>('.person')].find((row) =>
+    row.textContent?.includes('Иван'),
+  )!;
+  const ivanScroll = vi.fn();
+  ivan.scrollIntoView = ivanScroll;
+  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  expect(document.activeElement).toBe(ivan);
+  expect(ivanScroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
+
+  await ui.click('Путь');
+  const lada = [...ui.element.querySelectorAll<HTMLElement>('.person')].find((row) =>
+    row.textContent?.includes('Лада'),
+  )!;
+  const ladaText = lada.textContent;
+  const ladaScroll = vi.fn();
+  lada.scrollIntoView = ladaScroll;
+  const namedTrigger = ui.element.querySelector<HTMLButtonElement>(
+    'button[aria-label="Снаряжение: Лада"]',
+  );
+  expect(namedTrigger).not.toBeNull();
+  await act(async () => namedTrigger!.click());
+  for (const callback of frames.splice(0)) await act(async () => callback(0));
+  expect(document.activeElement).toBe(lada);
+  expect(ladaScroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
+  expect(lada.textContent).toBe(ladaText);
+  expect(command).not.toHaveBeenCalled();
+  expect(movement.send).not.toHaveBeenCalled();
+
   const care = ui.element.querySelector('[aria-label="Уход за ранами"]')!.parentElement!;
   care.scrollIntoView = vi.fn();
   await ui.click('Уход за ранами и отдых ↓');
@@ -864,10 +930,32 @@ it('reviews only present field fighters and actual equipped hands before a paint
   await ui.rerender({ holdings: undefined });
   expect(review()).toBeNull();
   expect(ui.element.textContent).not.toContain('Уход за ранами и отдых ↓');
+  await ui.click('Место');
+  await ui.rerender({
+    company: {
+      ...props.company,
+      runStatus: 'GAME_OVER',
+      characters: fighters.map((fighter) => ({ ...fighter, canJoinFieldParty: true })),
+    },
+    holdings,
+  });
+  expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Отряд');
+  expect(ui.element.querySelector('.person .gear-action')).toBeNull();
+  expect(ui.element.querySelector('.people')?.textContent).not.toContain('Присоединить к отряду');
+  frame.mockRestore();
 });
 
 it('does not send a fallen company back for supplies, recovery or a new watch posting', async () => {
+  const placeSlot = vi.fn(
+    (_context: Parameters<ComponentProps<typeof GameShell>['placeSlot']>[0]) => null,
+  );
+  const retry = vi.fn();
   const ui = await mount({
+    placeSlot,
+    initialTab: 'place',
+    onRetryCompanyAction: retry,
+    companyActionPending: true,
+    companyActionMessage: 'Проверяем сохранённый приказ…',
     company: { ...props.company, runStatus: 'GAME_OVER' },
     holdings: {
       cashQ: '800000000',
@@ -881,11 +969,25 @@ it('does not send a fallen company back for supplies, recovery or a new watch po
     },
     onGuardServiceCommand: vi.fn(),
   });
-  await ui.click('Отряд');
+  expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Отряд');
+  expect(ui.element.querySelector('.tabs')?.textContent).toBe('ЖурналОтряд');
+  expect(ui.element.querySelector('.travel-panel')).toBeNull();
+  expect(ui.element.querySelector('.map-frame')?.hasAttribute('inert')).toBe(true);
+  await ui.click('Повторить сохранённый приказ');
+  expect(retry).toHaveBeenCalledOnce();
   const roster = ui.element.querySelector('.company-panel');
   expect(roster?.textContent).toContain('Путь компании завершён');
   expect(roster?.textContent).toContain('800 кр.');
   expect(roster?.textContent).not.toMatch(
-    /для 0 чел|Купить припасы|Уход за ранами и отдых|На отдыхе боец|Служба в караульне/,
+    /для 0 чел|Купить припасы|Передать вещи|Уход за ранами|На отдыхе боец|Служба в караульне/,
   );
+  await ui.click('Журнал');
+  expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Журнал');
+  expect(ui.element.querySelector('.place-panel')?.hasAttribute('hidden')).toBe(true);
+  expect(ui.element.querySelector('.camp-row')).toBeNull();
+  expect(ui.element.querySelector('#place-contracts')?.closest('[hidden]')).toBeNull();
+  const context = placeSlot.mock.calls.at(-1)?.[0];
+  expect(context).toMatchObject({ companyRunEnded: true, canVisit: false, visit: null });
+  expect(context?.objectiveTravel).toBeUndefined();
+  expect(movement.send).not.toHaveBeenCalled();
 });

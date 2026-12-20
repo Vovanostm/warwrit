@@ -9,6 +9,15 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Made [first hire,
+  equipment and offers](docs/work-packages/CAMPAIGN-DEPTH.md#from-the-first-purse-to-the-first-offer)
+  easier to compare and reach in web. Showed the confirmed route in the
+  journal. Preserved records after defeat and stopped [live server sightings](docs/work-packages/M1-FREE-MOVEMENT.md#after-the-last-observer-is-gone)
+  for empty or ended companies. Updated the guide. Chrome, restart,
+  177 focused tests, 19 PostgreSQL checks, lint, types and both builds
+  passed. The web bundle warning remains. Unaided play and balance
+  are unmeasured.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Aligned the web
   [sheepfold grid and hurdles](docs/work-packages/M1-CAMPAIGN-BATTLE.md#reading-the-gap-and-the-free-strike)
   with the yard. Kept combat feedback beside its target through zoom

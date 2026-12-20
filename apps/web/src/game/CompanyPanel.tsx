@@ -29,6 +29,8 @@ type GuardCommand = Extract<
 
 type HeldItem = CompanyHoldingsDto['items'][number];
 
+export const rosterCardId = (characterId: string) => `roster-card-${characterId}`;
+
 export function CompanyPanel(props: {
   readonly accountId: string;
   readonly onRefreshItems: () => void;
@@ -64,7 +66,15 @@ export function CompanyPanel(props: {
       (person.conditions.length > 0 || person.recovery?.assignment === 'RECOVERY'),
   );
   const [developing, setDeveloping] = useState<string>();
-  const capacity = company.fieldPartyCapacity;
+  const [actionMember, setActionMember] = useState<string>();
+  const notice = props.equipMessage && !props.equipBusy && (
+    <p className="travel-error" role="alert">
+      {props.equipMessage}
+    </p>
+  );
+  const archived = company.runStatus === 'GAME_OVER';
+  const guide = <CompanyFieldGuide accountId={props.accountId} companyId={company.companyId} />;
+  const capacity = archived ? undefined : company.fieldPartyCapacity;
   const transfer = holdings?.transfer;
   const supplies =
     holdings?.items.filter((item) => {
@@ -107,17 +117,13 @@ export function CompanyPanel(props: {
         onDevelop={setDeveloping}
         onRefresh={props.onRefreshItems}
       />
-      <CompanyFieldGuide accountId={props.accountId} companyId={company.companyId} />
-      {company.runStatus === 'GAME_OVER' && (
+      {!archived && guide}
+      {archived && (
         <p className="travel-error" role="alert">
           Путь компании завершён. Запись сохранена, новые приказы закрыты.
         </p>
       )}
-      {props.equipMessage && (
-        <p className="travel-error" role="alert">
-          {props.equipMessage}
-        </p>
-      )}
+      {!company.characters.some(({ characterId }) => characterId === actionMember) && notice}
       {(battlePractice.length > 0 || capacity) && (
         <section className="battle-practice-summary" aria-labelledby="battle-practice-heading">
           <h3 id="battle-practice-heading">
@@ -158,7 +164,7 @@ export function CompanyPanel(props: {
           )}
         </section>
       )}
-      {company.runStatus !== 'GAME_OVER' && (
+      {!archived && (
         <div className="supply-summary">
           <h3>Припасы</h3>
           {holdings?.supplies && (
@@ -185,12 +191,12 @@ export function CompanyPanel(props: {
           )}
         </div>
       )}
-      {props.travelling && (
+      {!archived && props.travelling && (
         <p className="state-note">
           Чтобы сменить снаряжение, остановите отряд или дождитесь прибытия.
         </p>
       )}
-      <ul className="people">
+      <ul className="people" id="company-roster" tabIndex={-1}>
         {company.characters.map((character) => {
           const person = holdings?.people.find(
             (entry) => entry.characterId === character.characterId,
@@ -203,7 +209,12 @@ export function CompanyPanel(props: {
           const status = person?.fallen ? 'DEAD' : character.knownStatus;
           const body = status === 'DEAD' ? undefined : person;
           return (
-            <li key={character.characterId} className={`person person-${status.toLowerCase()}`}>
+            <li
+              key={character.characterId}
+              id={rosterCardId(character.characterId)}
+              tabIndex={-1}
+              className={`person person-${status.toLowerCase()}`}
+            >
               <div className="person-head">
                 <span className="person-name">
                   <CompanyPortrait
@@ -218,12 +229,16 @@ export function CompanyPanel(props: {
                 </span>
                 <span className="person-status">{rosterStatusLabel(character, status)}</span>
               </div>
-              <FullPartyNotice character={character} status={status} />
-              {status !== 'DEAD' && (
+              {actionMember === character.characterId && notice}
+              {!archived && <FullPartyNotice character={character} status={status} />}
+              {!archived && status !== 'DEAD' && (
                 <JoinPartyButton
                   character={character}
                   busy={props.equipBusy}
-                  onJoin={props.onJoinFieldParty}
+                  onJoin={(id) => {
+                    setActionMember(id);
+                    props.onJoinFieldParty(id);
+                  }}
                 />
               )}
               {body && body.maximumHealth !== null && (
@@ -271,14 +286,14 @@ export function CompanyPanel(props: {
                         >
                           <span>
                             Защита {item.currentCondition}/{item.maximumCondition}
-                            {item.repairTo !== undefined && (
+                            {!archived && item.repairTo !== undefined && (
                               <>
                                 {' '}
                                 → {item.repairTo}/{item.maximumCondition}
                               </>
                             )}
                           </span>
-                          {item.repairTo !== undefined && (
+                          {!archived && item.repairTo !== undefined && (
                             <button
                               type="button"
                               className="gear-action"
@@ -293,17 +308,24 @@ export function CompanyPanel(props: {
                           )}
                         </div>
                       )}
-                      {item.slot !== null && item.equippedBy === null && status === 'AVAILABLE' && (
-                        <button
-                          type="button"
-                          className="gear-action"
-                          disabled={props.equipBusy || props.travelling}
-                          onClick={() => props.onEquip(character.characterId, item)}
-                        >
-                          {item.slot === 'HEAD' || item.slot === 'BODY' ? 'надеть' : 'взять'}
-                        </button>
-                      )}
-                      {status !== 'DEAD' &&
+                      {!archived &&
+                        item.slot !== null &&
+                        item.equippedBy === null &&
+                        status === 'AVAILABLE' && (
+                          <button
+                            type="button"
+                            className="gear-action"
+                            disabled={props.equipBusy || props.travelling}
+                            onClick={() => {
+                              setActionMember(character.characterId);
+                              props.onEquip(character.characterId, item);
+                            }}
+                          >
+                            {item.slot === 'HEAD' || item.slot === 'BODY' ? 'надеть' : 'взять'}
+                          </button>
+                        )}
+                      {!archived &&
+                        status !== 'DEAD' &&
                         item.requiresOffHand &&
                         offHand?.definitionId !== item.requiresOffHand && (
                           <small className="person-warning gear-requirement">
@@ -315,7 +337,7 @@ export function CompanyPanel(props: {
                   ))}
                 </ul>
               )}
-              {body && status === 'AVAILABLE' && !mainHand && (
+              {!archived && body && status === 'AVAILABLE' && !mainHand && (
                 <p className="person-warning">
                   {offHand
                     ? 'Возьмите меч вместе со щитом.'
@@ -337,6 +359,7 @@ export function CompanyPanel(props: {
           );
         })}
       </ul>
+      {archived && guide}
       {holdings && (
         <>
           <ItemTransferPanel
@@ -374,7 +397,7 @@ export function CompanyPanel(props: {
             ticksPerDay={props.ticksPerDay}
             onRefresh={props.onRefreshItems}
           />
-          {company.runStatus !== 'GAME_OVER' && props.onGuardServiceCommand && (
+          {!archived && props.onGuardServiceCommand && (
             <GuardServicePanel
               key={`guard-service:${props.accountId}:${company.companyId}`}
               company={company}

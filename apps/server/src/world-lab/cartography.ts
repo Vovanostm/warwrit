@@ -198,14 +198,17 @@ export async function readWorldLabCartography(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   fixture: Pick<WorldLabFixture, 'companyId' | 'partyId'>,
-  movement: WorldFreeMovementV2ResponseDto,
+  movement: WorldFreeMovementV2ResponseDto | null,
   clock: WorldClockReading,
 ): Promise<WorldLabCartographyDto> {
-  await ensureWorldLabCartography(transaction, worldId, fixture, movement.serverTimeMs);
-  await persistWorldLabExploration(transaction, fixture, worldId, movement, {
-    ...clock,
-    nowMs: movement.serverTimeMs,
-  });
+  // Without a field observer the archive has only saved places and map grants.
+  if (movement) {
+    await ensureWorldLabCartography(transaction, worldId, fixture, movement.serverTimeMs);
+    await persistWorldLabExploration(transaction, fixture, worldId, movement, {
+      ...clock,
+      nowMs: movement.serverTimeMs,
+    });
+  }
   const identity = cartographyIdentity(worldId, fixture.companyId);
   const stored = await readCompanyCartography(transaction, identity);
   let charted: Uint8Array = new Uint8Array(stored.exploredBits.length);
@@ -234,15 +237,17 @@ export async function readWorldLabCartography(
     );
     sites.set(site.siteId, { ...site, questMarker: sites.get(site.siteId)?.questMarker === true });
   }
-  const conditions = worldSightConditionsAt(clock.epochMs, movement.serverTimeMs);
-  const visible = worldSightCells(
-    sightField,
-    {
-      xFp: Number(movement.point.xMicroFp) / 65_536,
-      zFp: Number(movement.point.zMicroFp) / 65_536,
-    },
-    conditions,
-  );
+  const conditions = worldSightConditionsAt(clock.epochMs, movement?.serverTimeMs ?? clock.nowMs);
+  const visible = movement
+    ? worldSightCells(
+        sightField,
+        {
+          xFp: Number(movement.point.xMicroFp) / 65_536,
+          zFp: Number(movement.point.zMicroFp) / 65_536,
+        },
+        conditions,
+      )
+    : new Uint8Array(stored.exploredBits.length);
   return {
     schemaVersion: 1,
     revision: stored.revision,

@@ -38,6 +38,12 @@ export function ItemTransferPanel(props: {
     destination: '',
     quantity: 1,
   });
+  if (props.company.runStatus === 'GAME_OVER' && !state.pending)
+    return state.message ? (
+      <p className="state-note" role="status">
+        {state.message}
+      </p>
+    ) : null;
   return (
     <section className="item-transfer" aria-label="Передача вещей">
       <h3 className="panel-subtitle">Передать вещи</h3>
