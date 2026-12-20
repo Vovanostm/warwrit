@@ -1264,13 +1264,38 @@ describe('authenticated company read (PostgreSQL)', () => {
         // canonical service fixture. Its opening evidence, owner and purse remain
         // the actual values produced by the route above.
         const payrollSeed = createCompanyCombatAggregateFixture().state;
-        const payrollState = JSON.parse(
+        const payrollSeedState = JSON.parse(
           JSON.stringify(payrollSeed)
             .replaceAll('"world"', JSON.stringify(worldId))
             .replaceAll('"a-company"', JSON.stringify(companyId))
             .replaceAll('"a-party"', JSON.stringify(evidence.partyId))
             .replaceAll('"purse"', JSON.stringify(`${evidence.id}:company-purse`)),
         ) as typeof payrollSeed;
+        const payrollParty = payrollSeedState.economy.lifecycle.parties.find(
+          (party) => party.partyId === evidence.partyId,
+        );
+        if (!payrollParty || payrollParty.location.kind !== 'AT')
+          throw new Error('payroll fixture party is not at a settlement');
+        const stalePurseLocation = {
+          kind: 'AT' as const,
+          siteId: 'previous-village',
+          areaId: 'previous-yard',
+        };
+        const purseWalletId = `${evidence.id}:company-purse`;
+        const payrollState = {
+          ...payrollSeedState,
+          economy: {
+            ...payrollSeedState.economy,
+            finance: {
+              ...payrollSeedState.economy.finance,
+              wallets: payrollSeedState.economy.finance.wallets.map((wallet) =>
+                wallet.walletId === purseWalletId
+                  ? { ...wallet, location: stalePurseLocation }
+                  : wallet,
+              ),
+            },
+          },
+        };
         await database.transaction().execute(async (transaction) => {
           await transaction
             .deleteFrom('company_receipts')
@@ -1315,13 +1340,29 @@ describe('authenticated company read (PostgreSQL)', () => {
         const payrollRead = await createdApp.inject({ method: 'GET', url: '/company', headers });
         expect(payrollRead.statusCode).toBe(200);
         expect(payrollRead.json().holdings.payroll.atTick).toBe('2000');
+        const projectedLocalPool = payrollRead
+          .json()
+          .holdings.payroll.pools.find((pool: { poolId: string }) => pool.poolId === 'local');
+        expect(projectedLocalPool?.location).toEqual(payrollParty.location);
         expect(BigInt(payrollRead.json().holdings.payroll.duePayableQ)).toBeGreaterThanOrEqual(4n);
         const observedAccrued = await database
           .transaction()
           .execute((transaction) => loadCompanyAggregate(transaction, worldId, companyId!));
         if (!observedAccrued) throw new Error('company snapshot missing after payroll read');
+        expect(
+          observedAccrued.economy.finance.wallets.find(
+            (wallet) => wallet.walletId === purseWalletId,
+          )?.location,
+        ).toEqual(stalePurseLocation);
+        const projectedAccruedEconomy = {
+          ...observedAccrued.economy,
+          finance: {
+            ...observedAccrued.economy.finance,
+            wallets: payrollSeedState.economy.finance.wallets,
+          },
+        };
         expect(payrollRead.json().holdings.payroll).toEqual(
-          projectPayroll(observedAccrued.economy, companyId!),
+          projectPayroll(projectedAccruedEconomy, companyId!),
         );
         expect(observedAccrued.economy.finance.wallets).toEqual(accrued.economy.finance.wallets);
         const paidMembers = observedAccrued.economy.lifecycle.memberships.filter((member) =>
@@ -1512,7 +1553,11 @@ describe('authenticated company read (PostgreSQL)', () => {
         });
         expect(storedPayment.stored.economy.finance.wallets).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({ walletId: `${evidence.id}:company-purse`, cashQ: '98' }),
+            expect.objectContaining({
+              walletId: purseWalletId,
+              cashQ: '98',
+              location: payrollParty.location,
+            }),
             expect.objectContaining({ walletId: 'wallet-worker-0', cashQ: '2' }),
           ]),
         );

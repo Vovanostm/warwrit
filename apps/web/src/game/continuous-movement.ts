@@ -166,7 +166,7 @@ const messageFor = (code: string) =>
     ROUTE_FORBIDDEN: 'Этот путь проходит через опасную область. Используйте разрешённый маршрут.',
     KNOWN_SUPPLY_SHORTAGE: 'Для пути не хватает припасов.',
     MOVEMENT_NOT_ALLOWED: 'Отряд сейчас не может выступить. Проверьте лагерь, бой и занятия.',
-    STALE_REVISION: 'Состояние изменилось. Обновляем карту.',
+    STALE_REVISION: 'Приказ не принят. Проверьте путь и отдайте приказ снова.',
     STALE_MOVEMENT_EPOCH: 'Путь уже изменился. Обновляем карту.',
     MAP_EDITION_MISMATCH: 'Карта обновилась. Перезагрузите страницу.',
     MAP_INFORMATION_REQUIRED:

@@ -44,7 +44,7 @@ export interface BattleSetupV3 {
   readonly units: readonly CombatUnitSetupV3[];
 }
 
-function validatePools(unit: CombatUnitSetupV3): void {
+function validatePools(unit: CombatUnitSetupV3, partyKind: CombatPartySetupV3['kind']): void {
   const { attributes } = unit;
   validateInteger(attributes.health, `${unit.id}.attributes.health`, 1);
   validateInteger(attributes.armor, `${unit.id}.attributes.armor`);
@@ -59,7 +59,8 @@ function validatePools(unit: CombatUnitSetupV3): void {
     ['health', unit.initialPools.health, attributes.health, 1],
     ['armor', unit.initialPools.armor, attributes.armor, 0],
     ['stamina', unit.initialPools.stamina, attributes.stamina, 0],
-    ['morale', unit.initialPools.morale, attributes.morale, 1],
+    // Surviving NPCs keep their last tactical morale, including panic at zero.
+    ['morale', unit.initialPools.morale, attributes.morale, partyKind === 'npc' ? 0 : 1],
   ];
   for (const [name, value, maximum, minimum] of pools) {
     validateInteger(value, `${unit.id}.initialPools.${name}`, minimum);
@@ -148,7 +149,7 @@ export function validateBattleSetupV3(setup: BattleSetupV3): BattleSetupV3 {
       `Unsupported V3 weapon profile: ${unit.weaponId}`,
     );
     validateCombatCapabilities(unit.capabilities, M1_DOMAIN_BRIDGE_V6_RULESET_ID);
-    validatePools(unit);
+    validatePools(unit, party.kind);
   }
   for (const side of setup.sides)
     invariant((unitsPerSide.get(side.id) ?? 0) > 0, `Side ${side.id} must have at least one unit`);

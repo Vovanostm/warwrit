@@ -65,6 +65,13 @@ first broken step.
 | Know who is coming and what the first trip costs | A named captain hires one or two companions, sees their kit and provisions, then equips them. | Compare the opening quote and [saved roster](COMBAT-SKILLS.md#from-first-hire-to-first-order). Verify a two-person company can find its first viable job without help. | 3–6, 21 |
 | Start or recover the right company | The identity provider grants access and Warwrit restores the matching owner. | [Retry](../engineering/ID01-IDENTITY.md#return-from-an-unfinished-sign-in) covers local interruption. Real invitation delivery and account recovery remain open. | 1–2 |
 
+**The same decision a week later.** In [two copies of the footbridge
+save](M1-QUESTS.md#two-outcomes-on-day-nine), the captain could earn 80
+crowns and hear the alarm or give up the money and take a faster route
+home. [Where each purse was](WP-02.3.md#paying-at-the-next-stop) changed
+what companions received. Traces 7–10, 18–24 and 29. Ask returning
+players why the bell rang before showing them the guide.
+
 **Return after defeat.** Соловьи paid both families, hired
 [two replacements](COMBAT-SKILLS.md#replacing-a-fallen-companion) and
 [repaired their armour](WP-02.4.md#repair-before-the-next-departure).

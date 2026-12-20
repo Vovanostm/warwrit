@@ -164,6 +164,35 @@ const siteOrder = {
   target: { kind: 'SITE', siteId: 'staraya-melnitsa' },
 } as const;
 
+it('refreshes after a stale order and waits for the captain to send a new one', async () => {
+  const commands: { commandId: string; expectedPublicRevision: string }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url, init: RequestInit) => {
+      const current = { ...projection, publicRevision: commands.length ? '2' : '1' };
+      if (init.method !== 'POST') return Response.json(current);
+      const command = JSON.parse(String(init.body));
+      commands.push(command);
+      const { commandId } = command;
+      if (commands.length === 1)
+        return Response.json(
+          { schemaVersion: 2, result: 'REJECTED', code: 'STALE_REVISION', commandId },
+          { status: 409 },
+        );
+      return Response.json({ ...current, commandId });
+    }),
+  );
+  await mount();
+  await act(async () => controls.send(siteOrder));
+  expect(commands).toHaveLength(1);
+  expect(controls.message).toMatch(/отдайте приказ снова/);
+  expect(localStorage.getItem('warwrit.continuous.owner.company')).toBeNull();
+  await act(async () => controls.send(siteOrder));
+  expect(commands.map((command) => command.expectedPublicRevision)).toEqual(['1', '2']);
+  expect(commands[1]!.commandId).not.toBe(commands[0]!.commandId);
+  expect(controls.message).toBeUndefined();
+});
+
 async function fogRefusal(approach: unknown) {
   const commands: { commandId: string; action: { target: { kind: string } } }[] = [];
   const reading = { ...projection };

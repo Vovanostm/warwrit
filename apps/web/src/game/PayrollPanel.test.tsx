@@ -137,6 +137,32 @@ it('distinguishes reserved wages from the outstanding amount a captain can alloc
   expect(allocationButton()?.textContent).toContain('17 кр.');
 });
 
+it('shows a distant personal purse once while overdue wages are fully reserved', async () => {
+  const payroll = holdings.payroll!;
+  await mount('tikhaya-gat', {
+    ...holdings,
+    wallets: [{ walletId: 'm', ownerCharacterId: 'mora', siteId: 'severny-dvor', cashQ: '0' }],
+    payroll: {
+      ...payroll,
+      payableQ: '0',
+      duePayableQ: '0',
+      claims: ['first', 'second'].map((claimId) => ({
+        ...payroll.claims[0]!,
+        claimId,
+        pendingQ: '11000000',
+        unsecuredQ: '0',
+      })),
+    },
+  });
+  expect(
+    container?.textContent?.match(/Мора · кошелёк в другом месте — Северный Двор/g),
+  ).toHaveLength(1);
+  expect(container?.textContent).toContain('Деньги отложены');
+  expect(container?.textContent).not.toContain('Просроченного жалованья');
+  expect(container?.textContent).not.toContain('Осталось распределить 0');
+  expect(allocationButton()).toBeUndefined();
+});
+
 it('blocks payroll while the party has no confirmed site', async () => {
   await mount(null);
 

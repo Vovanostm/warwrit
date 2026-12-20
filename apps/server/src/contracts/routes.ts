@@ -34,7 +34,6 @@ import {
   matureWhoseWolvesRaid,
   recordWhoseWolvesFinding,
   refuseNextWhoseWolvesIssuerOffer,
-  settleWhoseWolvesKill,
   whoseWolvesFindingsFor,
   whoseWolvesGuideEntitlement,
   whoseWolvesOfferWasRefused,
@@ -737,17 +736,9 @@ async function executeContractCommand(input: {
           proofContainer.location.areaId !== terms.issuerLocation.areaId
         )
           return reject('NOT_AVAILABLE', contract.revision);
-        const questStateAfterPresentation =
-          profile.instanceId === WHOSE_WOLVES_INSTANCE_ID && worldState.questState
-            ? settleWhoseWolvesKill(worldState.questState, {
-                companyId,
-                sourceEventId: proof.source_id,
-                atTick: clock.tick,
-              })
-            : undefined;
         if (
           profile.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
-          questStateAfterPresentation === undefined
+          worldState.questState?.outcome !== null
         )
           return reject('NOT_AVAILABLE', contract.revision);
         const activeCharacterIds = new Set<string>(
@@ -846,11 +837,6 @@ async function executeContractCommand(input: {
           },
           rewardQ: terms.rewardQ,
         });
-        if (questStateAfterPresentation)
-          await updateHuntWorldRow(transaction, worldState, {
-            revision: (BigInt(worldState.revision) + 1n).toString(),
-            questState: questStateAfterPresentation,
-          });
         const updated = await transaction
           .updateTable('contract_instances')
           .set({ revision: nextRevision })

@@ -419,6 +419,45 @@ it('explains defeat from the controlled side while enemies remain active', () =>
   expect(html).not.toContain('У противника не осталось бойцов в строю.');
 });
 
+it('marks a resolved hunt unfinished without changing the tactical victory', () => {
+  const resolved = {
+    ...fromCombatLabView(view),
+    status: 'resolved' as const,
+    activation: null,
+    outcome: { reason: 'last-side-standing' as const, winnerSideId: 'human' },
+    returnToHunt: true,
+    huntUnfinished: true as const,
+    outcomeNote: 'Не все враги погибли. Трофея нет.',
+  };
+  const html = renderToStaticMarkup(
+    <BattleView
+      view={resolved}
+      selectedUnitId={null}
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+    />,
+  );
+  expect(html).toContain('<h2>Победа · охота не завершена</h2>');
+  expect(html).toContain('Не все враги погибли. Трофея нет.');
+});
+
+it('does not infer an unfinished hunt from a combat-lab retreat', () => {
+  const resolved = {
+    ...view,
+    status: 'resolved' as const,
+    activation: null,
+    outcome: { reason: 'last-side-standing' as const, winnerSideId: 'human' },
+    units: view.units.map((unit) =>
+      unit.sideId === 'opponent' ? { ...unit, status: 'retreated' as const } : unit,
+    ),
+  };
+  const html = render(resolved);
+  expect(html).toContain('<h2>Победа</h2>');
+  expect(html).not.toContain('охота не завершена');
+  expect(html).not.toContain('Трофея нет');
+});
+
 it('keeps terminal outcome neutral when the viewer side is not known', () => {
   const html = renderToStaticMarkup(
     <BattleView

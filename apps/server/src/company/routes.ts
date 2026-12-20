@@ -193,20 +193,21 @@ export function registerCompanyRoutes(
           ? state.economy.lifecycle.parties[0]
           : undefined;
       let chapelPriceQ: string | undefined;
-      let careState = state;
-      if (party?.location.kind === 'AT' && party.location.siteId === 'kamenny-brod') {
-        chapelPriceQ = foulWellCarePriceQ(
-          await readFoulWellOutcome(transaction, worldId),
-          companyId,
-        );
+      let holdingsState = state;
+      if (party?.location.kind === 'AT') {
+        if (party.location.siteId === 'kamenny-brod')
+          chapelPriceQ = foulWellCarePriceQ(
+            await readFoulWellOutcome(transaction, worldId),
+            companyId,
+          );
         const carried = await readCarriedSupplyPurse(transaction, worldId, companyId, accountId);
-        careState = locateCarriedCompanyPurse(state, carried);
+        holdingsState = locateCarriedCompanyPurse(state, carried);
       }
       const holdings = projectCompanyHoldings(
-        state,
+        holdingsState,
         companyId,
         view.characters.map((character) => character.characterId),
-        companyCareOptions(careState, chapelPriceQ),
+        companyCareOptions(holdingsState, chapelPriceQ),
       );
       // Holdings already exposes witnessed deaths from this company's completed encounters.
       const fallen = new Set(

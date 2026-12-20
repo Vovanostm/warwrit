@@ -57,6 +57,10 @@ export function HuntList(
     };
   }, [onUnauthorized, props.location, props.refreshKey]);
 
+  const raidOffered = hunts.some(
+    ({ contract }) =>
+      contract?.instanceId === 'ci.m1.raid-camp.01' && contract.knownState === 'OFFERED',
+  );
   const news =
     props.canVisit &&
     props.company.runStatus === 'ACTIVE' &&
@@ -79,6 +83,7 @@ export function HuntList(
             <div className="hunt-journey" key={contract.instanceId}>
               <FirstHunt
                 visit={props.visit}
+                raidOffered={raidOffered}
                 returnedEncounterId={props.returnedEncounterId}
                 {...(props.onMillHuntChange && {
                   onMillHuntChange: props.onMillHuntChange,

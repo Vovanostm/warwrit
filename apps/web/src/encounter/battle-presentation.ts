@@ -39,15 +39,12 @@ export function toEncounterBattlePresentation(
 
   const resolvedHunt =
     projection.status === 'resolved' && controlledSideId === 'first-hunt-companies';
+  const wonHunt = resolvedHunt && projection.outcome?.winnerSideId === controlledSideId;
   const preyEscaped =
-    resolvedHunt &&
+    wonHunt &&
     projection.units.some(
       (unit) => unit.sideId !== controlledSideId && unit.status === 'retreated',
     );
-  const wonHunt =
-    resolvedHunt &&
-    projection.outcome?.winnerSideId === controlledSideId &&
-    projection.units.every((unit) => unit.sideId === controlledSideId || unit.status === 'dead');
   const tactical = matchingTacticalGrant(projection, matchingGrant, controlledIds);
   const unitsById = new Map(projection.units.map((unit) => [unit.id, unit]));
   const unitNames = numberedUnitNames(projection.units, labelForUnit);
@@ -71,9 +68,13 @@ export function toEncounterBattlePresentation(
     ...(preyEscaped
       ? {
           outcomeNote:
-            'Противники ушли живыми. Цель охоты не выполнена. Проверьте сохранение последствий в карточке контракта.',
+            'Не все враги погибли. Трофея нет. В карточке поручения проверьте, можно ли продолжить охоту.',
+          huntUnfinished: true,
         }
-      : wonHunt
+      : wonHunt &&
+          projection.units.every(
+            (unit) => unit.sideId === controlledSideId || unit.status === 'dead',
+          )
         ? { outcomeNote: 'Трофей можно забрать в карточке поручения после сохранения итогов боя.' }
         : {}),
     ...(resolvedHunt ? { returnToHunt: true } : {}),

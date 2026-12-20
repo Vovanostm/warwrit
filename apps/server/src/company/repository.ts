@@ -7,6 +7,11 @@ import {
   COMPANY_RULESET_ID,
   COMPANY_SCHEMA_VERSION,
   FIRST_HUNT_INSTANCE_ID,
+  WHOSE_WOLVES_INSTANCE_ID,
+  emptyWhoseWolvesQuestState,
+  readWhoseWolvesQuestState,
+  settleWhoseWolvesKill,
+  type WhoseWolvesQuestState,
   entityId,
   huntProfile,
   availableContainerG,
@@ -487,7 +492,7 @@ export async function updateCompanyAggregateWithExternalReceipt(
   const priorLife = previous.economy.lifecycle;
   const nextLife = next.economy.lifecycle;
   validateFirstHuntExternalTransition(previous, next, input);
-  await validateFirstHuntProofClaimInTransaction(
+  const questState = await validateFirstHuntProofClaimInTransaction(
     transaction,
     priorLife.worldId,
     priorLife.companyId,
@@ -557,6 +562,7 @@ export async function updateCompanyAggregateWithExternalReceipt(
     priorLife.worldId,
     priorLife.companyId,
     input,
+    questState,
   );
   await transaction
     .insertInto('company_audit_events')
@@ -753,7 +759,7 @@ async function lockHuntIssuer(
         .executeTakeFirst()
     : transaction
         .selectFrom('world_hunt_states')
-        .select(['wallet_id', 'wallet_q', 'revision'])
+        .select(['wallet_id', 'wallet_q', 'revision', 'quest_state'])
         .where('world_id', '=', worldId)
         .where('instance_id', '=', hunt.instanceId)
         .forUpdate()
@@ -768,7 +774,7 @@ async function validateFirstHuntProofClaimInTransaction(
     readonly transition: FirstHuntExternalCompanyTransition;
     readonly receiptId: string;
   },
-): Promise<void> {
+): Promise<WhoseWolvesQuestState | undefined> {
   const hunt = transitionHunt(input.transition);
   const claim = await transaction
     .selectFrom('world_proof_claims')
@@ -808,7 +814,17 @@ async function validateFirstHuntProofClaimInTransaction(
       BigInt(issuer.wallet_q) < BigInt(input.transition.rewardQ)
     )
       throw new TypeError('FIRST HUNT issuer wallet is not ready for settlement');
+    if (hunt.instanceId === WHOSE_WOLVES_INSTANCE_ID) {
+      if (!('quest_state' in issuer)) throw new TypeError('Missing wolf hunt issuer');
+      const settled = settleWhoseWolvesKill(
+        readWhoseWolvesQuestState(issuer.quest_state ?? emptyWhoseWolvesQuestState()),
+        { companyId, sourceEventId: input.transition.sourceId, atTick: input.transition.atTick },
+      );
+      if (!settled) throw new TypeError('Wolf hunt is not open for settlement');
+      return settled;
+    }
   }
+  return undefined;
 }
 
 async function applyFirstHuntProofClaimInTransaction(
@@ -819,6 +835,7 @@ async function applyFirstHuntProofClaimInTransaction(
     readonly transition: FirstHuntExternalCompanyTransition;
     readonly receiptId: string;
   },
+  questState: WhoseWolvesQuestState | undefined,
 ): Promise<void> {
   const hunt = transitionHunt(input.transition);
   if (input.transition.operation === 'PICKUP') {
@@ -853,7 +870,7 @@ async function applyFirstHuntProofClaimInTransaction(
           .executeTakeFirst()
       : await transaction
           .updateTable('world_hunt_states')
-          .set(debit)
+          .set(questState ? { ...debit, quest_state: questState } : debit)
           .where('world_id', '=', worldId)
           .where('instance_id', '=', hunt.instanceId)
           .where('wallet_id', '=', input.transition.issuerWalletId)

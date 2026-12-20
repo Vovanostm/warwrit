@@ -1475,7 +1475,8 @@ async function executePayrollPayment(input: {
       input.accountId,
     ),
   };
-  const observation = observeLocalPayees(input.state.economy, {
+  const located = locateCarriedCompanyPurse(input.state, scope.carriedPurse);
+  const observation = observeLocalPayees(located.economy, {
     ...scope,
     foodFacts: input.foodFacts,
   });

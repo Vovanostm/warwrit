@@ -65,6 +65,7 @@ export type BattlePresentationView = Omit<
   readonly label: string;
   readonly sourceNote?: string;
   readonly outcomeNote?: string;
+  readonly huntUnfinished?: true;
   readonly returnToHunt?: boolean;
   readonly sceneEnvironment?: 'old-mill' | 'open-field';
   readonly fieldLocation?: NonNullable<CombatLabBattleConfig['map']['recipe']>['location'];

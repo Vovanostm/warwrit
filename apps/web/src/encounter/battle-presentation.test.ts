@@ -502,18 +502,19 @@ it('keeps lab-only provenance on lab views while persistent views use their own 
   );
 });
 
-it('shows escaped living objectives in the persistent battle result without claiming saved effects', () => {
+it('marks a known winning hunt unfinished when some prey escaped', () => {
+  const [hunter, wolf] = projection.units;
   const terminal: EncounterPublicProjectionDto = {
     ...projection,
     status: 'resolved',
     activationId: null,
     actorUnitId: null,
     outcome: { reason: 'last-side-standing', winnerSideId: 'first-hunt-companies' },
-    units: projection.units.map((unit, i) => ({
-      ...unit,
-      sideId: i === 0 ? 'first-hunt-companies' : 'first-hunt-hostiles',
-      status: i === 0 ? 'active' : 'retreated',
-    })),
+    units: [
+      { ...hunter!, sideId: 'first-hunt-companies', status: 'active' },
+      { ...wolf!, id: 'dead-wolf', sideId: 'first-hunt-hostiles', status: 'dead' },
+      { ...wolf!, id: 'escaped-wolf', sideId: 'first-hunt-hostiles', status: 'retreated' },
+    ],
   };
   const view = toEncounterBattlePresentation(terminal, undefined, label, [terminal.units[0]!.id]);
   const html = renderToStaticMarkup(
@@ -525,7 +526,9 @@ it('shows escaped living objectives in the persistent battle result without clai
       onContinue: () => {},
     }),
   );
-  expect(html).toContain('Цель охоты не выполнена');
+  expect(html).toContain('<h2>Победа · охота не завершена</h2>');
+  expect(html).toContain('Не все враги погибли. Трофея нет.');
+  expect(html).toContain('проверьте, можно ли продолжить охоту');
   expect(html).toContain('Здоровье в конце боя: 18');
   expect(html).toContain('Остаток брони: 5');
   expect(html).toContain('из 100 останется 90');
@@ -533,6 +536,9 @@ it('shows escaped living objectives in the persistent battle result without clai
   expect(html).not.toContain('Последствия боя сохранены');
   expect(html).not.toContain('Сохранённый результат');
   expect(toEncounterBattlePresentation(terminal, undefined, label).outcomeNote).toBeUndefined();
+  expect(toEncounterBattlePresentation(terminal, undefined, label)).not.toHaveProperty(
+    'huntUnfinished',
+  );
   const victory = toEncounterBattlePresentation(
     {
       ...terminal,
@@ -545,6 +551,7 @@ it('shows escaped living objectives in the persistent battle result without clai
     [terminal.units[0]!.id],
   );
   expect(victory.returnToHunt).toBe(true);
+  expect(victory.huntUnfinished).toBeUndefined();
   expect(victory.outcomeNote).toContain('после сохранения итогов боя');
   expect(
     toEncounterBattlePresentation(
@@ -554,6 +561,28 @@ it('shows escaped living objectives in the persistent battle result without clai
           ...unit,
           status: unit.sideId === 'first-hunt-companies' ? 'retreated' : 'active',
         })),
+      },
+      undefined,
+      label,
+      [terminal.units[0]!.id],
+    ).outcomeNote,
+  ).toBeUndefined();
+  expect(
+    toEncounterBattlePresentation(
+      {
+        ...terminal,
+        outcome: { reason: 'last-side-standing', winnerSideId: 'first-hunt-hostiles' },
+      },
+      undefined,
+      label,
+      [terminal.units[0]!.id],
+    ).huntUnfinished,
+  ).toBeUndefined();
+  expect(
+    toEncounterBattlePresentation(
+      {
+        ...terminal,
+        outcome: { reason: 'round-limit', winnerSideId: null },
       },
       undefined,
       label,

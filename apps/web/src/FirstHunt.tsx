@@ -130,6 +130,7 @@ const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
 };
 
 const followUpHints: Readonly<Record<string, string>> = {
+  [WHOSE_WOLVES_INSTANCE_ID]: lookup('contract.ci.m1.whose-wolves.01.paid'),
   'ci.m1.not-one-pack.01': lookup('contract.ci.m1.not-one-pack.01.paid'),
   'ci.m1.toll-post.01': 'В караульне Гордей написал грамоту для косарей из Березняка.',
   'ci.m1.river-camp.01':
@@ -152,6 +153,7 @@ const HUNT_TROPHIES = {
 export function FirstHunt(
   props: ContractVisitProps & {
     readonly scope: FirstHuntScope;
+    readonly raidOffered?: boolean;
     readonly location: string | null;
     readonly onUnauthorized: () => void;
     readonly refreshKey?: number;
@@ -464,11 +466,19 @@ export function FirstHunt(
     !contract.issuerRefusedOffer &&
     contract.terminal?.effects !== 'PENDING';
   const travellingToPack =
-    contract?.instanceId === 'ci.m1.not-one-pack.01' &&
+    (contract?.instanceId === 'ci.m1.not-one-pack.01' ||
+      (contract?.instanceId === WHOSE_WOLVES_INSTANCE_ID && !canReturnToKondrat)) &&
     accepted &&
     !contract.yourJoinIntent &&
     (!contract.encounterId || contract.repeatAvailable) &&
     props.location !== objective?.siteId;
+  const followRaid =
+    contract?.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
+    settled &&
+    contract.yourRole !== 'NONE' &&
+    whoseWolves?.raidAtTick &&
+    props.raidOffered &&
+    !props.companyRunEnded;
   const guidance = contract && (
     <p className="state-note" role="status" ref={rewardReceipt} tabIndex={-1}>
       {closed
@@ -625,30 +635,23 @@ export function FirstHunt(
                   Ефим признался: «Да, кормлю. Пока волки тут, люди Обуха к нам ночью не ходят».
                 </p>
               )}
-              {whoseWolves.outcome === 'PACK_KILLED' && (
-                <p>
-                  Стая мертва.
-                  {contract.yourProof?.redemption === 'REDEEMED' &&
-                    ' Кондрат выплатил награду за шкуры.'}
-                </p>
+              {whoseWolves.outcome === 'PACK_KILLED' && !contract.rewardReceived && (
+                <p>Стая мертва. Кондрат заплатил за шкуры.</p>
               )}
               {whoseWolves.outcome === 'PACK_SPARED_AND_EXPOSED' &&
                 contract.yourRole === 'OWNER' && (
-                  <p>
-                    Стая осталась у Тихой Гати. Кондрат не заплатил и откажет вам в следующей
-                    работе.
-                  </p>
+                  <p>{lookup('contract.ci.m1.whose-wolves.01.spared')}</p>
                 )}
               {whoseWolves.guideAvailable && (
                 <p>
-                  Ефим показал вашей компании тропу от Тихой Гати до Северного Двора. По ней вы
-                  доберётесь быстрее: путь займёт на четверть меньше времени.
+                  В камышах через каждые десять шагов торчат ивовые прутья. По тропе Ефима путь из
+                  Тихой Гати в Северный Двор займёт на четверть меньше времени.
                 </p>
               )}
               {whoseWolves.raidAtTick && (
                 <p>
-                  Над Тихой Гатью прозвучал колокол. На мостках нашли следы подкованных сапог. О
-                  налёте расспросите Фрола в трактире Тихой Гати.
+                  Над Тихой Гатью прозвучал колокол. На мостках нашли следы подкованных сапог.
+                  {followRaid && ' О налёте расспросите Фрола в трактире Тихой Гати.'}
                 </p>
               )}
             </section>
@@ -700,6 +703,41 @@ export function FirstHunt(
               </details>
             )}
           <div className="first-hunt-actions">
+            {whoseWolvesSpared &&
+              whoseWolves?.guideAvailable &&
+              !props.companyRunEnded &&
+              issuerSite &&
+              props.location === objective?.siteId && (
+                <ContractTravel
+                  travel={travel}
+                  className="action"
+                  disabled={actionsDisabled}
+                  siteId={issuerSite}
+                >
+                  В Северный Двор по тропе Ефима →
+                </ContractTravel>
+              )}
+            {followRaid &&
+              objective &&
+              (props.location === objective.siteId ? (
+                <button
+                  type="button"
+                  className="action"
+                  disabled={actionsDisabled || !props.canVisit}
+                  onClick={() => props.onVisitIssuer(objective.siteId, 'inn', 'ci.m1.raid-camp.01')}
+                >
+                  К Фролу в трактир →
+                </button>
+              ) : (
+                <ContractTravel
+                  travel={travel}
+                  className="action"
+                  disabled={actionsDisabled}
+                  siteId={objective.siteId}
+                >
+                  В Тихую Гать к Фролу →
+                </ContractTravel>
+              ))}
             {(travellingToMill || travellingToPack) && objective && (
               <ContractTravel
                 className="action"
@@ -765,21 +803,6 @@ export function FirstHunt(
                 {joinLabel(contract, waitingForNight)}
               </button>
             )}
-            {contract.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
-              ordinaryOwnerCanWithdraw &&
-              !props.companyRunEnded &&
-              !contract.yourJoinIntent &&
-              !canReturnToKondrat &&
-              props.location === contract.terms.issuerLocation.siteId && (
-                <ContractTravel
-                  className="primary-action button-action"
-                  travel={travel}
-                  disabled={actionsDisabled}
-                  siteId={contract.terms.objectiveLocation.siteId}
-                >
-                  В Тихую Гать →
-                </ContractTravel>
-              )}
             {canReturnToKondrat &&
               !atIssuer &&
               (props.location === contract.terms.issuerLocation.siteId ? (
@@ -968,8 +991,7 @@ export function firstHuntStateLabel(
   contract: NonNullable<FirstHuntReadResponseDto['contract']>,
 ): string {
   if (contract.issuerRefusedOffer) return 'заказчик отказал';
-  if (contract.whoseWolves?.outcome === 'PACK_SPARED_AND_EXPOSED')
-    return 'стая оставлена, решение сохранено';
+  if (contract.whoseWolves?.outcome === 'PACK_SPARED_AND_EXPOSED') return 'стая жива';
   if (contract.terminal?.effects === 'PENDING') return 'бой завершён, сохраняем последствия';
   if (contract.terminal?.hostileRetreated && contract.knownState === 'ACTIVE')
     return 'охота не завершена';
@@ -1015,8 +1037,15 @@ export function firstHuntGuidance(
 ): string {
   if (contract.issuerRefusedOffer)
     return 'Кондрат отказал в работе: «Работу ищите в другом месте».';
-  if (contract.whoseWolves?.outcome === 'PACK_SPARED_AND_EXPOSED')
-    return 'Стая осталась у Тихой Гати; продолжить охоту по этому контракту нельзя.';
+  if (contract.whoseWolves?.outcome === 'PACK_SPARED_AND_EXPOSED') {
+    if (contract.yourRole !== 'OWNER') return 'Охота окончена. За волков никто не получил платы.';
+    const { deniedOfferInstanceId, issuerRefusalPending } = contract.whoseWolves;
+    const denied = deniedOfferInstanceId && lookup(`contract.${deniedOfferInstanceId}.title`);
+    if (denied) return `Кондрат не заплатил за охоту и отказал вам в поручении «${denied}».`;
+    return issuerRefusalPending
+      ? 'Кондрат не заплатил за охоту. Следующее поручение он вам не даст.'
+      : 'Кондрат не заплатил за охоту.';
+  }
   const notice = outsiderHuntNotice(contract);
   if (notice) return notice;
   if (contract.terminal?.effects === 'PENDING')
@@ -1050,6 +1079,10 @@ export function firstHuntGuidance(
       currentSiteId === contract.terms.objectiveLocation.siteId
     )
       return 'Охота не завершена. Для нового боя оба отряда должны снова подтвердить готовность.';
+    if (contract.instanceId === WHOSE_WOLVES_INSTANCE_ID && contract.terminal?.hostileRetreated)
+      return currentSiteId === contract.terms.objectiveLocation.siteId
+        ? 'Не все волки погибли. Перехватите уцелевших у мостков. За шкуры Кондрат заплатит, когда вся стая будет убита.'
+        : 'Часть стаи ушла. Вернитесь за волками к мосткам Тихой Гати.';
     const repeatHint =
       contract.instanceId === 'ci.m1.wolf-trail.01'
         ? ' Выживших можно перехватить в середине поля.'
@@ -1142,14 +1175,16 @@ function activeHuntGuidance(
   if (wolfDecisionOpen(contract))
     return currentSiteId === issuer
       ? 'Кондрат ждёт в доме старейшины. Если расскажете про Ефима, стая останется у Гати. Платы не будет.'
-      : `За шкуры Кондрат даст ${rewardLabel(contract.terms.rewardQ)}. Можно оставить стаю и рассказать ему про Ефима в Северном Дворе. Тогда он не заплатит.`;
+      : `За шкуры Кондрат даст ${rewardLabel(contract.terms.rewardQ)}. До начала боя можно оставить стаю и рассказать ему про Ефима в Северном Дворе. Тогда он не заплатит.`;
   if (
     contract.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
     contract.yourRole === 'OWNER' &&
     !contract.encounterId
   )
     return currentSiteId === objective
-      ? 'Можно напасть сразу или сперва осмотреться у мостков.'
+      ? contract.whoseWolves?.findings.includes('bones-and-fish-guts')
+        ? 'Расспросите пастуха Ефима о рыбьих потрохах. После начала боя пощадить стаю уже не получится.'
+        : 'Можно напасть сразу или сперва осмотреться у мостков.'
       : 'Ступайте к мосткам в Тихой Гати. Там держится стая.';
   if (
     currentSiteId === objective &&

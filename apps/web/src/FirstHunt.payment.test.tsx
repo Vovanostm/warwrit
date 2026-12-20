@@ -907,3 +907,118 @@ it('routes Savva’s party to the bank and reserves his confession for the paid 
   expect(ui.host.textContent).toContain('получил 60 крон');
   expect(ui.host.textContent).toContain('Завтра опять погоню коров на Тихонов луг.');
 });
+
+function wolfDecisionJournal() {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const instanceId = 'ci.m1.whose-wolves.01';
+  const base = millHuntView().contract!;
+  let contract: typeof base = {
+    ...base,
+    instanceId,
+    definitionEdition: 'ct.m1.whose-wolves.v1',
+    terms: {
+      ...base.terms,
+      profileId: 'ct.m1.whose-wolves.v1',
+      issuerId: 'npc.kondrat-ovsyanik.severny-dvor.01',
+      issuerLocation: { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' },
+      objectiveLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+      rewardQ: '80000000',
+    },
+    yourRole: 'HELPER',
+    whoseWolves: { findings: [] },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ ...millHuntView(), contract })),
+  );
+  const ui = firstHuntTestHost();
+  const start = vi.fn();
+  const onVisitIssuer = vi.fn();
+  const sites = new Set(['tikhaya-gat']);
+  const render = (refreshKey: number, raidOffered = false, location = 'severny-dvor') =>
+    ui.render({
+      scope: { accountId: 'hunter', companyId: 'shields', instanceId },
+      location,
+      visit: null,
+      canVisit: true,
+      refreshKey,
+      raidOffered,
+      objectiveTravel: { sites, start },
+      onVisitIssuer,
+      onJournal: () => {},
+      onUnauthorized: () => {},
+    });
+  const button = (text: string) =>
+    [...ui.host.querySelectorAll('button')].find((node) => node.textContent === text);
+  return {
+    ui,
+    sites,
+    start,
+    render,
+    button,
+    onVisitIssuer,
+    update: (next: Partial<typeof contract>) => {
+      contract = { ...contract, ...next };
+    },
+  };
+}
+
+it('offers Efim’s one-way route and records which job the captain lost', async () => {
+  const { ui, sites, start, render, button, update } = wolfDecisionJournal();
+  const route = 'В Северный Двор по тропе Ефима →';
+  const spared = { outcome: 'PACK_SPARED_AND_EXPOSED' as const, findings: [] };
+  sites.add('severny-dvor');
+  update({ whoseWolves: spared });
+  await render(0, false, 'tikhaya-gat');
+  expect(ui.host.textContent).not.toMatch(/ивовые прутья|Волков ему жалко/);
+  expect(button(route)).toBeUndefined();
+  const guide = { ...spared, guideAvailable: true };
+  update({ yourRole: 'OWNER', whoseWolves: { ...guide, issuerRefusalPending: true } });
+  await render(1);
+  expect(ui.host.textContent).toContain('Следующее поручение он вам не даст');
+  expect(button(route)).toBeUndefined();
+  update({ whoseWolves: { ...guide, deniedOfferInstanceId: 'ci.m1.mill-worker.01' } });
+  await render(2, false, 'tikhaya-gat');
+  expect(ui.host.textContent).toContain('отказал вам в поручении «Когда молчит мельница»');
+  expect(ui.host.textContent).not.toContain('Следующее поручение');
+  expect(start).not.toHaveBeenCalled();
+  await act(async () => button(route)!.click());
+  expect(start.mock.calls).toEqual([['severny-dvor']]);
+  sites.clear();
+  await render(3, false, 'tikhaya-gat');
+  expect(button(route)).toBeUndefined();
+});
+
+it('links the paid wolf hunt to Frol only after the bell and while the raid offer is open', async () => {
+  const { ui, sites, start, render, button, onVisitIssuer, update } = wolfDecisionJournal();
+  await render(0);
+  expect(button('Выступить · Тихая Гать →')).toBeDefined();
+  expect(ui.host.textContent).not.toContain('Ефима');
+  update({
+    encounterId: 'wolves',
+    knownState: 'SETTLED',
+    whoseWolves: { findings: [], outcome: 'PACK_KILLED' },
+  });
+  await render(1, true);
+  expect(ui.host.textContent).not.toMatch(/овец было две|колокол|к Фролу/);
+  update({ rewardReceived: true });
+  await render(2);
+  expect(ui.host.textContent).toContain('А овец было две.');
+  expect(ui.host.textContent).not.toContain('следы подкованных сапог');
+  update({
+    whoseWolves: { findings: [], outcome: 'PACK_KILLED', raidAtTick: '8052' },
+  });
+  await render(3, true);
+  expect(start).not.toHaveBeenCalled();
+  await act(async () => button('В Тихую Гать к Фролу →')!.click());
+  expect(start.mock.calls).toEqual([['tikhaya-gat']]);
+  sites.clear();
+  await render(4, true);
+  expect(button('В Тихую Гать к Фролу →')).toBeUndefined();
+  await render(5, true, 'tikhaya-gat');
+  await act(async () => button('К Фролу в трактир →')!.click());
+  expect(onVisitIssuer.mock.calls).toEqual([['tikhaya-gat', 'inn', 'ci.m1.raid-camp.01']]);
+  await render(6, false, 'tikhaya-gat');
+  expect(ui.host.textContent).toContain('следы подкованных сапог');
+  expect(ui.host.textContent).not.toContain('Фрол');
+});

@@ -190,10 +190,14 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     proofDefinitionId: 'wolf-pelt-trophy',
     combatMap: HUNT_BATTLEFIELD_MAPS_V1.whoseWolves,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
+    // The last survivor must pass the front pair, even in a two-person company.
     repeatHostileSlots: [
-      { q: 0, r: 0 },
+      { q: 0, r: -2 },
       { q: 0, r: -1 },
+      { q: 0, r: 0 },
       { q: 0, r: 1 },
+      { q: 1, r: -1 },
+      { q: 1, r: 0 },
     ],
     retreatHexes: openRetreat,
     hostiles: [

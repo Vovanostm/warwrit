@@ -243,7 +243,20 @@ describe('FIRST HUNT browser command attempts', () => {
       ...wolves,
       whoseWolves: { findings: ['bones-and-fish-guts', 'efim-feeds-the-pack'] as const },
     };
-    expect(firstHuntGuidance(informed, 'tikhaya-gat')).toContain('оставить стаю');
+    const bones = { ...wolves, whoseWolves: { findings: ['bones-and-fish-guts'] as const } };
+    expect(firstHuntGuidance(bones, 'tikhaya-gat')).toContain('Расспросите пастуха Ефима');
+    expect(firstHuntGuidance(bones, 'tikhaya-gat')).not.toContain('люди Обуха');
+    expect(firstHuntGuidance(informed, 'tikhaya-gat')).toContain(
+      'До начала боя можно оставить стаю',
+    );
+    const pursuit = {
+      ...informed,
+      encounterId: 'first',
+      repeatAvailable: true,
+      terminal: { effects: 'APPLIED' as const, hostileRetreated: true },
+    };
+    expect(firstHuntGuidance(pursuit, 'tikhaya-gat')).toContain('Перехватите уцелевших у мостков');
+    expect(firstHuntGuidance(pursuit, 'severny-dvor')).not.toContain('оставить стаю');
     expect(firstHuntGuidance(informed, 'severny-dvor')).toContain('доме старейшины');
     expect(firstHuntGuidance(wolves, 'tikhaya-gat')).not.toContain('Ефима');
     expect(firstHuntGuidance({ ...informed, yourRole: 'HELPER' }, 'tikhaya-gat')).not.toContain(

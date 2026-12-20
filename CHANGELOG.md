@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Fixed survivor admission,
+  pursuit and payment for [Чьи волки](docs/work-packages/M1-QUESTS.md#two-outcomes-on-day-nine)
+  across core, server and web. Restored [payroll and rest after travel](docs/work-packages/WP-02.3.md#paying-at-the-next-stop)
+  and updated the [guide](docs/wiki/combat-guide.md). Both Chrome endings,
+  restarts, 251 focused tests, 41 PostgreSQL cases, the revised ten-case
+  hunt matrix, lint, formatting, types and web build passed. QA advanced
+  time. Personal wallet transport and the large bundle warning remain open.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Distinguished
   [two wolf hunts](docs/work-packages/M1-QUESTS.md#two-returns-and-a-visitor)
   in the web journal, sightings and combat. Added local news, the

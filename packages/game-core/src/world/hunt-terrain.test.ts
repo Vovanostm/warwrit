@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   areBattleSpawnsConnected,
   canonicalJson,
+  hexDistance,
   hexKey,
   prototypeLineOfSight,
   prototypeMovementStep,
@@ -58,6 +59,34 @@ describe('versioned campaign hunt terrain', () => {
     }
 
     expect(serialized.size).toBe(HUNT_PROFILES.length);
+  });
+
+  it('can intercept every survivor even when the entire company withdrew', () => {
+    for (const profile of HUNT_PROFILES) {
+      const slots = profile.repeatHostileSlots;
+      if (!slots) continue;
+      expect(slots.length, profile.instanceId).toBeGreaterThanOrEqual(profile.hostiles.length);
+      const occupied = new Set(
+        [
+          ...profile.alliedSlots,
+          ...profile.retreatHexes.allied,
+          ...profile.retreatHexes.hostile,
+          ...profile.combatMap.blocked,
+        ].map(hexKey),
+      );
+      for (const slot of slots) {
+        expect(occupied.has(hexKey(slot)), profile.instanceId).toBe(false);
+        occupied.add(hexKey(slot));
+      }
+    }
+  });
+
+  it('places the last fleeing wolf at the footbridge within reach of both front fighters', () => {
+    const profile = HUNT_PROFILES.find((hunt) => hunt.instanceId === 'ci.m1.whose-wolves.01')!;
+    const lastWolf = profile.repeatHostileSlots![0]!;
+    expect(profile.alliedSlots.slice(0, 2).map((slot) => hexDistance(slot, lastWolf))).toEqual([
+      1, 1,
+    ]);
   });
 
   it('keeps proofs, living enemies and budgets separate across jobs, including shared issuers', () => {

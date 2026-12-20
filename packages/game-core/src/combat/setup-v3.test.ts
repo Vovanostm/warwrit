@@ -149,6 +149,33 @@ function threeSideV6SetupWithOneCapableFighter(): BattleSetupV3 {
 }
 
 describe('combat setup schema 3', () => {
+  it('replays a panicked survivor at zero morale without lowering the player floor', () => {
+    const base = twoUnitV6Setup();
+    const [player, npc] = base.units;
+    const survivor = {
+      ...npc!,
+      moralePolicy: 'beast' as const,
+      initialPools: { health: 24, armor: 0, stamina: 30, morale: 0 },
+    };
+    const setup = { ...base, units: [player!, survivor] };
+    const initial = startBattleV3(setup).state;
+    expect(initial.units[1]).toMatchObject({ health: 24, morale: 0 });
+    const replay = replayCombat({ schemaVersion: 3, setup, commands: [] });
+    expect(canonicalCombatState(replay.state)).toBe(canonicalCombatState(initial));
+    for (const [index, morale] of [
+      [0, 0],
+      [1, -1],
+      [1, 71],
+    ] as const) {
+      const unit = setup.units[index]!;
+      const units = setup.units.with(index, {
+        ...unit,
+        initialPools: { ...unit.initialPools, morale },
+      });
+      expect(() => validateBattleSetupV3({ ...setup, units })).toThrow(/initialPools.morale/);
+    }
+  });
+
   it('binds a single player technique, consumes its cost and rejects a repeat', () => {
     const base = twoUnitV6Setup();
     const [player, npc] = base.units;

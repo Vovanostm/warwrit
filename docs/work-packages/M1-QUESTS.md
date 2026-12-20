@@ -12,6 +12,120 @@ Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контен
 twenty cases to player decisions, evidence, later visits and acceptance checks.
 The sample watch dialogue is a draft. Existing approved terms still apply.
 
+## From the footbridge to the alarm bell
+
+**20 December · over `5f6f7b08`.** Trace jobs 03 and 26 through a paid
+return and a later raid. In the first Chrome fight four wolves died,
+including the leader, and two fled. The victory headline and a request
+to check persistence left the captain to guess whether any hides were due.
+
+1. Make the field result and the job result readable together. For a known
+   company winning a hunt with escaped prey, keep the tactical win, mark
+   the hunt unfinished in the headline and explain the missing trophy.
+   Direct players to the order to check if pursuit is possible. Use only
+   public terminal facts in encounter presentation and BattleOutcome.
+   No promises of a rematch, no guesses for observers, lab matches,
+   defeats or draws. Check a full win, mixed escape and ordinary results.
+2. In FirstHunt reflect the last earned clue and the cost of committing
+   to combat. The bones lead to Ефим. The owner can still attack or
+   return with both findings until battle starts. Do not promise that
+   return after battle. If survivors can be hunted again, show why and
+   where. Let the helpers and returning participants follow the same route
+   as the owner where authorised. Preserve unresolved orders and fees.
+3. After presentation, check the single payment, early acknowledgment,
+   late report, reload, second company and actual offer at Фрол's inn.
+   Use [the existing maturity rule](#чьи-волки--delayed-raid-in-the-return-report)
+   and the shared world offer. A rumour grants no reserved claim. Keep
+   personal evidence, guide and the private report with their recipients.
+   Preserve the old report cursor, V1 combat, command IDs and saved state.
+
+4. In the paid journal show [Кондрат counting the hides](../wiki/economy-quests/m1-quest-texts.md)
+   only to the bearer. Keep the public outcome distinct. The day-nine
+   journal named Фрол but offered only a refresh. When the raid is known
+   and HuntList still sees an open offer, provide directions from this
+   journal to the bank, then a direct visit to the inn. Recheck the offer
+   there. Hide this lead on acceptance, closure or a missing grant.
+   The first departure after pickup was refused as stale. Tell the
+   captain to check the route and reissue the order. Never resend a
+   rejected move automatically.
+
+### Pursuing the survivors
+
+On attempt two Rell hit a fleeing wolf. On the third JOIN the server
+returned HTTP 500. The live animal had 24 health and zero morale, which
+battle setup rejected. With four to six survivors admission could also
+reject the whole pack because this profile supplied only three slots.
+
+- Preserve exact [survivor pools](../wiki/mechanics/retreat.md) from
+  PostgreSQL. V3 setup can admit NPC current morale zero, retaining the
+  positive maximum, player floor and existing panic rule. Reject negatives
+  and dead units. This extends valid inputs only. No changes to V1/V2,
+  existing valid replays, commands, RNG, stored schema or outcomes.
+- The saved retry admitted both wolves. One died and one escaped. On
+  attempts four and five the last wolf at (0,0) left before anyone could
+  move. Its only adjacent fighter, Mora, was panicked. A two-person
+  company has nobody beside that hex. For new pursuits use the near end
+  of the bank (0,−2) first, beside both leading positions. Ordinary
+  initiative, panic, reaction limits and misses still apply. Fill all six
+  survivor positions. This changes new starts only, never a saved fight.
+  Check capacity and collisions against every hunt's full roster, both edges
+  and allied slots. First attempts and recorded setup positions stay fixed.
+- Retry the saved command after restart. Check the original two animals,
+  no resurrection, exact pools, a playable pursuit and one payment.
+  Verify with setup/replay tests, real SQL and the original browser save.
+
+### One debit and one decision
+
+The original PRESENT returned 500 at Северный Двор. The company
+repository had already advanced the issuer wallet. The route then tried
+to update the same hunt row at the old revision. The transaction rolled
+back, leaving the hides with the company and all 80 crowns with Кондрат.
+On retry derive the kill and due tick from the locked issuer state,
+validated claimant, proof source and command time in the company repository.
+Write it with the debit under one revision check. The route still refuses
+a settled outcome. Preserve the existing transaction for custody, money,
+contract, receipt and audit. No client-supplied outcome or second write.
+Check rollback, a saved retry, one paid receipt and the due raid.
+
+### The way back through the reeds
+
+On a copy at the same fork, the company told Кондрат about Ефим and
+lost the mill offer. The journal still predicted another refusal, repeated
+the outcome three times and had no way to take the promised path.
+
+- Use the approved reply and willow markers in the owner's account.
+  Distinguish a pending refusal from the named offer already refused.
+  Resolve its translated title only from the owner's reported ID. Preserve
+  the public ending. No second penalty, new grants or changes to travel.
+- Offer the existing site order from Тихая Гать only to the informed
+  captain with a known destination. The server applies the quarter saving
+  in that direction only. Check both directions against the pre-decision
+  return, then the day-nine report, delayed offer and remaining cash.
+
+### Two outcomes on day nine
+
+Local Chrome, 20 December. Белые щиты began both paths with 800 crowns,
+three fighters and two findings. QA advanced travel, rest and seven days
+in separate databases. Combat orders used the normal controls.
+
+| What the captain did | Saved result | A week later |
+| --- | --- | --- |
+| Killed the pack | Retried the failed JOIN with two exact survivors. The last wolf fell to reactions on attempt six. Retried the refused presentation after rollback. One trophy redeemed, treasury 880, issuer 80 → 0, hunt revision 8 → 9 at tick 1052. | After early acknowledgement the [bell](../engineering/evidence/footbridge-20261220/raid-restart.jpg) rang at 8052, revision 10. The report survived server restart, then cleared on acknowledgement. Another company had no private report. The captain reached [Фрол](../engineering/evidence/footbridge-20261220/raid-frol.jpg), accepted the 95-crown job and the lead disappeared. |
+| Told Кондрат | No fight or payment. The report named Ефим. Кондрат refused «Когда молчит мельница». The journal remembered that refusal after restart. | No raid in the report or world. The [guided return](../engineering/evidence/footbridge-20261220/mercy-guide.jpg) took 721.066 seconds against 961.421 before the decision. The outward journey still took 961.421. Treasury 800 before wages. |
+
+The paid company repaired two pieces, rested two fighters and took the
+[bank fight](../engineering/evidence/footbridge-20261220/bell-opening.jpg).
+Holding position and striking only within reach lost all three in round
+six. Reload showed an archived company with orders closed. One scripted
+loss cannot establish difficulty. Victory over the raiders in this
+browser run NOT_RUN. Next compare a prepared advance and withdrawal.
+
+The two-company PostgreSQL case reached the trophy on the third fight.
+It checks exact escape pools, replay, no premature proof, refusal without
+issuer funds, one debit, one credit, one receipt and the 7,000-tick delay.
+The browser loaded the hunt board as well as the report. Report-only
+evidence comes from the isolated server tests. Unaided play NOT_MEASURED.
+
 ## Two packs at the elder’s house
 
 **20 December · over `9524bead`.** [Jobs 16 and 17](QUEST-CAMPAIGN-PLAN.md).

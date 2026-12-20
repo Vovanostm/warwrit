@@ -128,7 +128,8 @@ function outcomeTitle(view: BattlePresentationView) {
   if ((view.sides?.length ?? 0) > 2 && view.outcome?.winnerSideId)
     return `Победила сторона ${view.sides!.findIndex(({ id }) => id === view.outcome?.winnerSideId) + 1}`;
   if (view.viewerSideKnown === false) return 'Бой завершён';
-  return view.outcome?.winnerSideId === view.controlledSideId ? 'Победа' : 'Поражение';
+  if (view.outcome?.winnerSideId !== view.controlledSideId) return 'Поражение';
+  return view.huntUnfinished ? 'Победа · охота не завершена' : 'Победа';
 }
 
 function outcomeDescription(view: BattlePresentationView) {

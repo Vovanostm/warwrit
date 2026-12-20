@@ -43,6 +43,16 @@ export function PayrollPanel(props: Props) {
     );
 
   const pending = state.pending;
+  const duePeople = new Set(
+    payroll.claims
+      .filter(
+        (claim) =>
+          claim.payee.kind === 'CHARACTER' &&
+          BigInt(claim.dueAt) <= BigInt(payroll.atTick) &&
+          (BigInt(claim.pendingQ) > 0n || BigInt(claim.unsecuredQ) > 0n),
+      )
+      .map((claim) => claim.payee.id),
+  );
   const rows = payroll.pools.map((pool) => {
     const due = payroll.claims.filter(
       (claim) => claim.poolId === pool.poolId && BigInt(claim.dueAt) <= BigInt(payroll.atTick),
@@ -58,6 +68,7 @@ export function PayrollPanel(props: Props) {
     const dueAmountQ = due.reduce((sum, claim) => sum + BigInt(claim.unsecuredQ), 0n);
     return {
       pool,
+      hasHeldWages: due.some((claim) => BigInt(claim.pendingQ) > 0n),
       dueAmountQ: dueAmountQ.toString(),
       paymentLimitQ: (dueAmountQ < BigInt(pool.spendableQ)
         ? dueAmountQ
@@ -83,6 +94,7 @@ export function PayrollPanel(props: Props) {
           <strong> К выплате сейчас — {formatCrowns(payroll.dueQ)} кр.</strong>
         )}
         {payroll.dueQ !== payroll.duePayableQ &&
+          hasPayableClaims &&
           ` Осталось распределить ${formatCrowns(payroll.duePayableQ)} кр.`}
       </p>
       {payroll.claims.some((claim) => BigInt(claim.pendingQ) > 0n) && (
@@ -95,6 +107,24 @@ export function PayrollPanel(props: Props) {
         </p>
       )}
       {hasPayableClaims && <p className="state-note">{lookup('journey.payroll.access')}</p>}
+      {props.payrollSiteId &&
+        props.holdings?.wallets.map(({ walletId, ownerCharacterId, siteId }) => {
+          if (
+            !ownerCharacterId ||
+            !duePeople.has(ownerCharacterId) ||
+            siteId === props.payrollSiteId
+          )
+            return null;
+          const place = siteId && lookup(`place.${siteId}.name`);
+          const person = props.company.characters.find(
+            (entry) => entry.characterId === ownerCharacterId,
+          );
+          return place && person ? (
+            <p className="state-note" key={walletId}>
+              {person.name} · кошелёк в другом месте — {place}.
+            </p>
+          ) : null;
+        })}
       {pending ? (
         <div className="payroll-pending" role="status">
           <p>
@@ -119,7 +149,7 @@ export function PayrollPanel(props: Props) {
         </div>
       ) : (
         <div className="payroll-pools">
-          {rows.map(({ pool, dueAmountQ, paymentLimitQ, payees }) => {
+          {rows.map(({ pool, dueAmountQ, paymentLimitQ, payees, hasHeldWages }) => {
             const wallet = props.holdings?.wallets.find(
               (entry) => entry.walletId === pool.walletId,
             );
@@ -192,6 +222,8 @@ export function PayrollPanel(props: Props) {
                   </>
                 ) : BigInt(dueAmountQ) > 0n ? (
                   <p className="state-note">В этом кошельке нет свободных денег для выплаты.</p>
+                ) : hasHeldWages ? (
+                  <p className="state-note">Деньги отложены. Жалованье ещё не выдано.</p>
                 ) : (
                   <p className="state-note">Просроченного жалованья для этого кошелька нет.</p>
                 )}
