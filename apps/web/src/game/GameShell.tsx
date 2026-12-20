@@ -25,7 +25,7 @@ import { CoursePanel } from './CoursePanel.js';
 import { CompanyPanel, rosterCardId, wagonRepairStock } from './CompanyPanel.js';
 import { CompanyPortrait } from './CompanyPortrait.js';
 import {
-  conditionLabel,
+  conditionSummary,
   formatCrowns,
   formatTickDuration,
   itemLabel,
@@ -1502,10 +1502,7 @@ function DepartureReview({
                   </span>
                 )}
               {person.conditions.length > 0 && (
-                <span className="person-warning">
-                  {' '}
-                  · {person.conditions.map(conditionLabel).join(', ')}
-                </span>
+                <span className="person-warning"> · {conditionSummary(person.conditions)}</span>
               )}
             </span>
           </button>

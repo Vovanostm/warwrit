@@ -9,7 +9,7 @@ import type {
 
 import { CompanyPortrait } from './CompanyPortrait.js';
 import {
-  conditionLabel,
+  conditionSummary,
   formatCrowns,
   itemLabel,
   rosterName,
@@ -281,9 +281,7 @@ export function CompanyPanel(props: {
                 />
               )}
               {body && body.conditions.length > 0 && (
-                <p className="person-conditions">
-                  {body.conditions.map(conditionLabel).join(', ')}
-                </p>
+                <p className="person-conditions">{conditionSummary(body.conditions)}</p>
               )}
               {carried.length > 0 && (
                 <ul className="person-gear">

@@ -2,7 +2,7 @@ import { formatStamina } from '../game/format.js';
 import type { CombatLabHex, CombatLabSkillId } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { Icon } from './BattleUnitCard.js';
-import { damageRange } from './battle-hud-format.js';
+import { damageRange, poolLabels } from './battle-hud-format.js';
 import { combatSkillReasonText } from './controller.js';
 interface Props {
   view: BattlePresentationView;
@@ -48,9 +48,9 @@ export function BattleForecast({
           aria-label="Предпросмотр действия"
         >
           {forecastAttack && (
-            <p className="battle-forecast-heading">Атака · {target?.name ?? attackId}</p>
+            <p className="battle-forecast-heading">Обычная атака · {target?.name ?? attackId}</p>
           )}
-          <AttackDetails forecastAttack={forecastAttack} />
+          <AttackDetails forecastAttack={forecastAttack} target={target} />
           <MoveDetails
             forecastMove={forecastMove}
             view={view}
@@ -72,7 +72,7 @@ export function BattleForecast({
   );
 }
 
-function AttackDetails({ forecastAttack }: Pick<Props, 'forecastAttack'>) {
+function AttackDetails({ forecastAttack, target }: Pick<Props, 'forecastAttack' | 'target'>) {
   if (!forecastAttack) return null;
   const { hitChance, damage } = forecastAttack;
   return (
@@ -84,16 +84,29 @@ function AttackDetails({ forecastAttack }: Pick<Props, 'forecastAttack'>) {
         <strong aria-label={`Шанс попадания ${hitChance}%`}>{hitChance}%</strong>
       </div>
       {damage ? (
-        <div className="battle-damage-channels">
-          <div>
-            <Icon name="health" />
-            Урон здоровью<strong>{damageRange(damage.health)}</strong>
-          </div>
-          <div>
-            <Icon name="armor" />
-            Урон броне<strong>{damageRange(damage.armor)}</strong>
-          </div>
-        </div>
+        <table className="battle-damage-channels" aria-label="Урон при попадании">
+          <thead>
+            <tr>
+              <td />
+              <th scope="col">Сейчас</th>
+              <th scope="col">Урон</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(['health', 'armor'] as const).map((key) => (
+              <tr key={key}>
+                <th scope="row">
+                  <Icon name={key} />
+                  {poolLabels[key]}
+                </th>
+                <td>{target?.pools[key]?.current ?? '—'}</td>
+                <td>
+                  <strong>{damageRange(damage[key])}</strong>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       ) : (
         <span>Ожидаемый урон недоступен</span>
       )}

@@ -161,17 +161,21 @@ it.each([true, false])('keeps chance and costs with damage supplied = %s', (supp
         ...(supplied && { damage }),
       }}
       forecastMove={undefined}
-      target={{ ...actor, id: 'enemy', name: 'Волк' }}
+      target={{ ...actor, id: 'enemy', name: 'Волк', pools: { armor: { current: 0 } } }}
       attackId="enemy"
       remainingAP={1}
       activeActor={actor}
     />,
   );
-  expect(html).toContain('Атака · Волк');
+  expect(html).toContain('Обычная атака · Волк');
   expect(html).toContain(`Шанс попадания ${hitChance}%`);
   expect(html).toContain('1 ОД · 6 сил');
   if (supplied) {
-    expect(html).toContain('3–7');
-    expect(html).toContain('Урон броне<strong>2</strong>');
-  } else expect(html).toContain('урон недоступен');
+    expect(html).toContain('aria-label="Урон при попадании"');
+    expect(html).toContain('Здоровье</th><td>—</td><td><strong>3–7</strong>');
+    expect(html).toContain('Броня</th><td>0</td><td><strong>2</strong>');
+  } else {
+    expect(html).toContain('урон недоступен');
+    expect(html).not.toContain('battle-damage-channels');
+  }
 });

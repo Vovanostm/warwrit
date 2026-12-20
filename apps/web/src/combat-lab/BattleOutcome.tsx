@@ -2,13 +2,6 @@ import type { BattlePresentationView } from './battle-presentation.js';
 import { battleSideLabel, unitStatus } from './battle-hud-format.js';
 import { Icon, Portrait } from './BattleUnitCard.js';
 
-const femaleStatus = {
-  active: 'В строю',
-  dead: 'Погибла',
-  retreated: 'Отступила',
-  surrendered: 'Сдалась',
-};
-
 function HuntCompany({
   view,
   fighters,
@@ -24,7 +17,7 @@ function HuntCompany({
             <Portrait unit={unit} view={view} />
             <div>
               <strong>{unit.name}</strong>
-              <span>{(unit.sex === 'female' ? femaleStatus : unitStatus)[unit.status]}</span>
+              <span>{unitStatus(unit.status, unit.sex)}</span>
               {unit.status !== 'dead' && (
                 <div className="hunt-field-pools">
                   {(['health', 'armor'] as const).map((key) => {

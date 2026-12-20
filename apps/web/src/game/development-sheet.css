@@ -128,24 +128,44 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.development-nickname {
+  color: #ebc784;
+  font-style: italic;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .development-art {
   flex: 1;
   min-height: 0;
+  margin: 0 -0.65cqw 2.3cqw;
+  display: flex;
+  align-items: flex-end;
 }
 .development-art svg {
   height: 100%;
   width: 100%;
-  padding: 0.6cqw 0;
   filter: drop-shadow(0.3cqw 0.4cqw 0.4cqw #120f0bd9);
 }
-.development-fighter > b {
+.development-gear {
+  min-height: 3.4cqw;
+}
+.development-gear > b {
+  display: block;
   color: #f0d7a2;
   font-size: 1.32cqw;
 }
 .development-stats {
   margin: 0.8cqw 0.3cqw 0;
+  min-height: 10.1cqw;
   border-top: 1px solid #8e724a;
   padding-top: 0.45cqw;
+}
+.development-stats .development-wounds {
+  color: #ecaa92;
+  overflow-wrap: anywhere;
+  max-height: 2.6em;
+  overflow: auto;
 }
 .development-stats span {
   display: flex;

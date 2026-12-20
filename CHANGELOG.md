@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Compared target health
+  with damage and restored [combat log order](docs/work-packages/M1-CAMPAIGN-BATTLE.md#read-the-last-exchange-in-order)
+  in the web client. Matched [fighter scale and wounds](docs/work-packages/COMBAT-SKILLS.md#recognise-the-survivor-before-learning-a-technique)
+  across development, departure and recovery. Updated the
+  [guide](docs/wiki/combat-guide.md). Chrome, 163 tests, lint, formatting
+  and web build passed. QA advanced rest. Two pursuits ended before a
+  manual turn. The large web bundle warning persists.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Matched the web
   [survivor nickname](docs/work-packages/WP-02.2.md#how-the-company-remembers-a-survivor)
   to the observed fighter through acceptance, history and equipment.

@@ -1,11 +1,20 @@
 import type { CombatLabEvent } from '@warwrit/protocol';
-import type { BattlePresentationView } from './battle-presentation.js';
-export const unitStatus = {
+import type { BattlePresentationView, Unit } from './battle-presentation.js';
+const statusLabels = {
   active: 'В строю',
   dead: 'Погиб',
   retreated: 'Отступил',
   surrendered: 'Сдался',
 };
+const femaleStatus = {
+  active: 'В строю',
+  dead: 'Погибла',
+  retreated: 'Отступила',
+  surrendered: 'Сдалась',
+};
+export function unitStatus(status: Unit['status'], sex?: string) {
+  return (sex === 'female' ? femaleStatus : statusLabels)[status];
+}
 export const poolLabels = {
   health: 'Здоровье',
   armor: 'Броня',
@@ -56,10 +65,7 @@ const eventLabels: Record<string, string> = {
   'unit.damaged': 'Получен урон',
   'unit.fire-damaged': 'Урон от огня',
   'unit.wounded': 'Ранение',
-  'unit.died': 'Погиб',
   'unit.defended': 'Защита',
-  'unit.retreated': 'Отступил',
-  'unit.surrendered': 'Сдался',
   'threat.prepared': 'Готовит тяжёлый удар',
   'threat.retargeted': 'Изменил цель тяжёлого удара',
   'threat.cancelled': 'Тяжёлый удар отменён',
@@ -114,8 +120,19 @@ function eventDamage(event: Event): string {
   const armor = event.armorDamage ? ` · броня −${event.armorDamage}` : '';
   return health + armor;
 }
+const departures: Partial<Record<Event['type'], Unit['status']>> = {
+  'unit.died': 'dead',
+  'unit.retreated': 'retreated',
+  'unit.surrendered': 'surrendered',
+};
 export function eventText(view: BattlePresentationView, event: Event): string {
   if (event.type === 'skill.used') return eventSkill(view, event);
+  const departure = departures[event.type];
+  if (departure) {
+    const unit = view.units.find(({ id }) => id === event.unitId);
+    const label = unitStatus(departure, unit?.sex);
+    return unit ? `${label} · ${unit.name ?? unit.id}` : label;
+  }
   const subject = eventSubject(view, event);
   return `${eventLabels[event.type] ?? 'Событие'}${subject ? ` · ${subject}` : ''}${eventOutcome(event)}${eventDamage(event)}`;
 }

@@ -70,6 +70,18 @@ export function conditionLabel(definitionId: string): string {
   return CONDITION_LABELS[definitionId] ?? definitionId;
 }
 
+export function conditionSummary(definitionIds: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const definitionId of definitionIds)
+    counts.set(definitionId, (counts.get(definitionId) ?? 0) + 1);
+  return [...counts]
+    .map(([definitionId, count]) => {
+      const label = conditionLabel(definitionId);
+      return count > 1 ? `${label} × ${count}` : label;
+    })
+    .join(', ');
+}
+
 export function statusLabel(
   status: CompanySummaryDto['characters'][number]['knownStatus'],
 ): string {

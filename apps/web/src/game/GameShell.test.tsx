@@ -1111,7 +1111,9 @@ it('reviews only present field fighters and actual equipped hands before a paint
       maximumHealth: 100,
       currentStamina: 60,
       maximumStamina: 100,
-      conditions: characterId === 'Лада' ? ['minor-field-wound'] : [],
+      conditions: ['Лада', 'Иван'].includes(characterId)
+        ? ['minor-field-wound', 'minor-field-wound']
+        : [],
     })),
     supplies: { rations: 4, people: 2, days: 2.5 },
     items: [
@@ -1154,7 +1156,8 @@ it('reviews only present field fighters and actual equipped hands before a paint
   });
   const review = () => ui.element.querySelector('.departure-review');
   expect(review()?.textContent).toContain('Лада · «Живучая» · Меч · возьмите щит');
-  expect(review()?.textContent).toContain('Здоровье 55/100 · Лёгкая рана');
+  expect(review()?.textContent).toContain('Здоровье 55/100 · Лёгкая рана × 2');
+  expect(review()?.textContent?.match(/Лёгкая рана × 2/gu)).toHaveLength(2);
   expect(review()?.textContent).toContain('Защита 0/40 · не защищает');
   expect(review()?.textContent).toContain('В обозе нет ремонтных наборов.');
   expect(review()?.textContent).toContain('Защита 12/60');
@@ -1216,6 +1219,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
   )!;
   const ladaText = lada.textContent;
   expect(lada.querySelector('.person-name')?.textContent).toContain('Лада · «Живучая»');
+  expect(ladaText).toContain('Лёгкая рана × 2');
   const ladaScroll = vi.fn();
   lada.scrollIntoView = ladaScroll;
   const namedTrigger = ui.element.querySelector<HTMLButtonElement>(

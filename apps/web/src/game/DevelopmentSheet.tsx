@@ -4,7 +4,7 @@ import { CompanyPortrait } from './CompanyPortrait.js';
 import { CombatIcon, skillIcons, type CombatIconName } from '../combat-lab/CombatIcon.js';
 import { fighterStance } from '../combat-lab/sprite-art.js';
 import { companyFighterSkin } from '../combat-lab/fighter-loadouts.js';
-import { itemLabel, skillLabel } from './format.js';
+import { conditionSummary, itemLabel, nicknameLabel, rosterName, skillLabel } from './format.js';
 import { skillTips } from './skills.js';
 import { perkArt } from './perk-art.js';
 import { techniques, techniqueId } from './techniques.js';
@@ -149,6 +149,7 @@ export function DevelopmentSheet({
   const catalogue = company.perkCatalogue!;
   const leader = company.leaderId === fighter.characterId;
   const gear = equipment(fighter, holdings);
+  const healthNotes = conditionSummary(gear.body?.conditions ?? []);
   const [inspected, setInspect] = useState<string>();
   const inspect =
     inspected ??
@@ -215,28 +216,47 @@ export function DevelopmentSheet({
         <div className="development-pages">
           <div className="development-fighter">
             <small>{leader ? 'Глава отряда' : 'В отряде'}</small>
-            <strong title={fighter.name}>{fighter.name}</strong>
+            <strong title={rosterName(fighter)}>{fighter.name}</strong>
+            {fighter.nicknameTextKey && (
+              <span className="development-nickname">
+                «{nicknameLabel(fighter.nicknameTextKey, fighter.sex)}»
+              </span>
+            )}
             <div className="development-art">
               {art && (
-                <svg aria-hidden="true" viewBox={art.visibleBounds.join(' ')}>
+                <svg
+                  aria-hidden="true"
+                  viewBox={art.visibleBounds.join(' ')}
+                  preserveAspectRatio="xMidYMax meet"
+                  style={{ maxHeight: `${(14 * art.visibleBounds[3]) / art.bodyHeight}cqw` }}
+                >
                   <image href={art.url} width={art.width} height={art.height} />
                 </svg>
               )}
             </div>
-            <b>
-              {!gear.items
-                ? 'Снаряжение неизвестно'
-                : gear.main
-                  ? itemLabel(gear.main.definitionId) + (gear.shield ? ' и щит' : '')
-                  : 'Без оружия'}
-            </b>
-            {gear.coat && (
-              <span>
-                {itemLabel(gear.coat.definitionId)} · {gear.coat.currentCondition}/
-                {gear.coat.maximumCondition}
-              </span>
-            )}
+            <div className="development-gear">
+              <b>
+                {!gear.items
+                  ? 'Снаряжение неизвестно'
+                  : gear.main
+                    ? itemLabel(gear.main.definitionId) + (gear.shield ? ' и щит' : '')
+                    : 'Без оружия'}
+              </b>
+              {gear.coat && (
+                <span>
+                  {itemLabel(gear.coat.definitionId)} · {gear.coat.currentCondition}/
+                  {gear.coat.maximumCondition}
+                </span>
+              )}
+            </div>
             <div className="development-stats">
+              <span>
+                Здоровье
+                <b>
+                  {gear.body?.currentHealth ?? '—'}
+                  {gear.body?.maximumHealth != null && `/${gear.body.maximumHealth}`}
+                </b>
+              </span>
               <span>
                 Силы <b>{gear.body?.currentStamina ?? '—'}</b>
               </span>
@@ -246,6 +266,7 @@ export function DevelopmentSheet({
               <span>
                 Учёность <b>{level('scholarship') ?? '—'}</b>
               </span>
+              {healthNotes && <p className="development-wounds">{healthNotes}</p>}
             </div>
           </div>
           <div className="development-tree">
@@ -425,8 +446,10 @@ export function DevelopmentSheet({
               <button
                 type="button"
                 key={m.characterId}
-                title={m.name}
-                aria-label={m.perkChoices?.length ? `${m.name} · Доступен выбор` : m.name}
+                title={rosterName(m)}
+                aria-label={
+                  m.perkChoices?.length ? `${rosterName(m)} · Доступен выбор` : rosterName(m)
+                }
                 aria-pressed={m === fighter}
                 onClick={() => onDevelop(m.characterId)}
               >

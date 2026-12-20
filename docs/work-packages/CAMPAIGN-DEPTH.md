@@ -72,6 +72,14 @@ home. [Where each purse was](WP-02.3.md#paying-at-the-next-stop) changed
 what companions received. Traces 7–10, 18–24 and 29. Ask returning
 players why the bell rang before showing them the guide.
 
+**A veteran worth keeping.** On separate copies of the same save, check
+[the attack and the log](M1-CAMPAIGN-BATTLE.md#what-changed-for-the-player),
+[the nickname](WP-02.2.md#how-the-company-remembers-a-survivor),
+[rest before pursuit](WP-02.4.md#count-the-wounds-before-pursuit) and
+[the choice of a spear technique](COMBAT-SKILLS.md#recognise-the-survivor-before-learning-a-technique).
+Traces 5–6 and 21–28. Two pursuits ended without a manual turn. Test
+whether a different starting position makes the second fight worthwhile.
+
 **Return after defeat.** Соловьи paid both families, hired
 [two replacements](COMBAT-SKILLS.md#replacing-a-fallen-companion) and
 [repaired their armour](WP-02.4.md#repair-before-the-next-departure).

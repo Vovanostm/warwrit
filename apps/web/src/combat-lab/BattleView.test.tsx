@@ -193,6 +193,42 @@ it('labels named gates from actual retreat cells in a three-side battle', () => 
   ]);
 });
 
+it('reads the observed log across revisions in order and names the fallen fighter consistently', () => {
+  const events = (['battle.started', 'round.started', 'unit.died', 'battle.resolved'] as const).map(
+    (type, index) => ({
+      type,
+      id: String(index),
+      revision: Math.floor(index / 2),
+      ordinal: index % 2,
+      unitId: type === 'unit.died' ? 'W01' : null,
+      targetId: null,
+      hit: null,
+      healthDamage: null,
+      armorDamage: null,
+    }),
+  );
+  const base = fromCombatLabView(view);
+  const html = renderToStaticMarkup(
+    <BattleView
+      view={{
+        ...base,
+        eventLog: { events, omittedEventPrefix: 0 },
+        units: base.units.map((unit) =>
+          unit.id === 'W01' ? { ...unit, sex: 'female', name: 'Мора', status: 'dead' } : unit,
+        ),
+      }}
+      selectedUnitId={null}
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+    />,
+  );
+  expect(html).toContain(
+    '<li>Бой начался</li><li>Новый раунд</li><li>Погибла · Мора</li><li>Бой завершён</li>',
+  );
+  expect(html).toContain('Мора · Погибла');
+});
+
 it('shows the approved command desk from observed resources and server attack previews', () => {
   const html = render();
   for (const text of [
@@ -759,8 +795,7 @@ it('labels pinned weapon reach as inspection without changing the active fighter
     />,
   );
   expect(html).toContain('Дальность выбранного оружия');
-  expect(html).toContain('Волк · ');
-  expect(html).toContain('1–2');
+  expect(html).toContain('Волк · дальность атаки 1–2 клетки');
   expect(html).toContain(' · осмотр');
   expect(html).toContain('Ход: Щитник');
 });
@@ -833,6 +868,29 @@ it('does not show an unavailable forecast or departed combatant in the live queu
   });
   expect(html).not.toContain('data-unit-id="B001"');
   expect(html).not.toContain('aria-label="Прогноз следующего раунда"');
+});
+
+it('compares the selected wolf’s current pools with damage before the full inspection', () => {
+  const html = render({
+    ...view,
+    attackPreview: [
+      {
+        targetId: 'B001',
+        hitChance: 68,
+        actionPointCost: 2,
+        staminaCost: 1,
+        damage: { health: { minimum: 3, maximum: 7 }, armor: { minimum: 0, maximum: 0 } },
+      },
+    ],
+  });
+  const forecast = html.slice(
+    html.indexOf('aria-label="Предпросмотр действия"'),
+    html.indexOf('aria-label="Состояние: Волк"'),
+  );
+  expect(forecast).toContain('Шанс попадания 68%');
+  expect(forecast).toContain('Здоровье</th><td>22</td><td><strong>3–7</strong>');
+  expect(forecast).toContain('Броня</th><td>0</td><td><strong>0</strong>');
+  expect(forecast).toContain('2 ОД · 1 сила');
 });
 
 it('shows one actor card without a duplicate inspection or neutral terrain badge', () => {

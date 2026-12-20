@@ -49,7 +49,7 @@ it('retains a lost assignment across remount and refuses an opposite order until
         maximumHealth: 100,
         currentStamina: 80,
         maximumStamina: 100,
-        conditions: ['severe'],
+        conditions: ['severe-stable-wound', 'severe-stable-wound'],
         recovery: {
           assignment: 'FIELD',
           canRest: true,
@@ -90,6 +90,7 @@ it('retains a lost assignment across remount and refuses an opposite order until
       (entry) => entry.textContent?.trim() === label,
     )!;
   expect(container.textContent).toContain('Потребуется около 20 мин 31 с отдыха.');
+  expect(container.textContent).toContain('Тяжёлая рана × 2');
   expect(container.textContent).toContain('Новых пайков потребуется на весь отряд — 0.');
   await act(async () => button('Назначить отдых').click());
   expect(bodies).toHaveLength(1);
@@ -171,7 +172,7 @@ it('offers one trip to a known shared wallet site without auto-start or posting'
       maximumHealth: 100,
       currentStamina: 80,
       maximumStamina: 100,
-      conditions: ['severe'],
+      conditions: ['severe-stable-wound', 'severe-stable-wound'],
       recovery: {
         assignment: 'FIELD' as const,
         canRest: false,
@@ -203,6 +204,7 @@ it('offers one trip to a known shared wallet site without auto-start or posting'
     );
   const charted = new Set(['kamenny-brod']);
   await render(charted);
+  expect(container.textContent?.split('Тяжёлая рана × 2')).toHaveLength(3);
   const travelButtons = () =>
     [...container!.querySelectorAll('button')].filter(
       (button) => button.textContent?.trim() === 'Выступить · Каменный Брод →',

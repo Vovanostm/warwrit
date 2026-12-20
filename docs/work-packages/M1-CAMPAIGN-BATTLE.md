@@ -4,6 +4,70 @@
 three-side editor. This bridge targets the two-sided campaign hunts through
 their ordinary board and map entry. Candidate evidence is recorded below.
 
+## Judge a strike before committing
+
+**20 December · over `4a66e007`.** At 1280 × 720 Mora had an 84% chance
+to deal 14 damage to the pack leader. The inspection pane cut through
+the line showing its 14 remaining health. A player deciding whether to
+spend 3 AP and 14 stamina should see those figures together.
+
+- On hover or selection in BattleForecast, compare the targeted unit's
+  current public health and armour with the attack preview's damage on
+  hit. Keep the chance, cost, target and instruction in the first view.
+  Distinguish zero from missing data. Never promise a kill, derive private
+  stats or substitute a pinned unit for the hovered target.
+- Keep the detailed inspection reachable below in the same parchment
+  pane, with a legible cue. Leave movement, skills, refusal messages,
+  keyboard scrolling, revision reset and camera controls intact.
+- Check zero armour, different ranges, unknown readings and absent
+  estimates in focused tests. Check a pinned target, inspection and the
+  next order in Chrome at 1280 × 720 and 1440 × 900. Web presentation
+  only. No new battle rule, save, timer, replay or command.
+
+In the same opening with a trained spear, the tooltip quoted 95% while
+the parchment showed 80%. These are separate orders against the same
+wolf. Label the ordinary attack explicitly. Name the inspected fighter's
+attack reach above the orders so the wolf's reach of one cannot be
+mistaken for the spear's distance of two. Keep the explicit server
+preview for each command. Check a legal thrust and a nearer target.
+
+## Read the last exchange in order
+
+**20 December · over `4a66e007`.** In both pursuits at the footbridge
+the web log numbered the end of battle before the start. The public
+projection already checks chronological order across and within revisions.
+Render it unchanged. Keep the bounded prefix visible and continue numbering
+after it. Open at the latest exchange so a captain need not scroll past 60
+events to check the last strike. Allow reading earlier entries without
+moving the camera or issuing orders. Keep the [existing log contract](../wiki/battlefield-test-maps.md#журнал-боя-в-кампании),
+roster links and lab ordering. Verify the last casualty, a short fight,
+a truncated fight and manual scrolling.
+
+Use the same observed sex for casualty and withdrawal labels on a fighter's
+card, in the log and on the outcome. Keep old readings for unknown sex.
+No change to the server log, hidden facts, re-entry, RNG or combat.
+
+### What changed for the player
+
+Chrome, local copies of the footbridge save, 20 December. Traces 22–26.
+
+| Decision | Observed outcome |
+| --- | --- |
+| Pin Wolf 2 in the queue, scroll down for morale, then strike | 40 health, 10 armour, 84%, damage 8–16 and 10, cost 3 AP and 12 stamina. At 1280 × 720 and 1440 × 900 the table and cue fit in the first view. Inspection scrolled separately from the map. |
+| Train before entering the same opening | [The normal attack and the thrust](../engineering/evidence/footbridge-20261220/skill-final-3-technique.jpg) quoted 80% and 95% against the leader. The thrust spent 4 AP and 20 stamina. It took 13 health and 10 armour. One cell away the thrust was disabled for that target. |
+| Decide whether to use the normal attack in round three | [14 health and no armour](../engineering/evidence/footbridge-20261220/skill-final-9-aim.jpg), 84% for 14 on hit. [Events 56–58](../engineering/evidence/footbridge-20261220/thrust-hit.jpg) record the hit, 14 damage and death in that order. |
+| Open the log after six rounds | In the run without the technique the log opened at event 83. Home reached 20. With the technique the last 64 entries ran from 21 to 84. The 12-entry pursuit showed the start before the first movement and ended with withdrawal and resolution. |
+
+**Open issue.** On the rested branch both pursuit battles ended in round
+one before the player could give an order. The first wolf moved away
+from Мирон and Rell and died to two free strikes. The second fled, then
+died the same way on the next attempt. This sample demonstrates a
+possible repetitive chase. Compare alternative starting positions and
+available exits for panicked survivors before changing admission or AI.
+No claim about frequency or player comprehension. Timed unaided play
+NOT_MEASURED. The 163 focused checks include forecast, delivery order,
+withdrawal, observation and command cases. Scoped lint and formatting passed.
+
 ## Reading the first strike on the Wolf Trail
 
 The captain should be able to tell which wolf Rell struck, what the blow

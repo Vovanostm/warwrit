@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import type { ContractVisitProps } from './contract-visits.js';
-import { conditionLabel, formatTickDuration } from './format.js';
+import { conditionSummary, formatTickDuration } from './format.js';
 import './company-recovery.css';
 import {
   clearBrowserCompanyRosterAttempt,
@@ -158,7 +158,7 @@ export function CompanyRecoveryPanel(props: {
                     )}
                   <p className="state-note">
                     {person.conditions.length
-                      ? person.conditions.map(conditionLabel).join(', ')
+                      ? conditionSummary(person.conditions)
                       : 'Известных ран и болезней нет.'}
                   </p>
                   {recovery.forecast && (

@@ -484,3 +484,38 @@ same W01S portrait as the fallen Rell. Names remain necessary. The buyer
 at the bazaar offers no replacement weapons. Check salvage on return.
 83 focused checks, four PostgreSQL cases, scoped lint, types and builds
 passed. The lost hire reply used a simulated network failure.
+
+## Recognise the survivor before learning a technique
+
+**20 December · over `4a66e007`.** After earning «Живучая», Mora lost
+the nickname on opening development. Her spear also made her figure
+about 155 pixels high beside the captain's 264 at 1280 × 720. The sheet
+fit the longest dimension of each drawing to its column. There was no
+health or wound count to connect this decision to the fight.
+
+- In the existing company sheet show the selected fighter's known
+  nickname, health and conditions beside the gear and stamina. Use only
+  that character's observation and the shared condition count. Never
+  translate missing health into zero. Keep the compact portrait button,
+  with the full roster name available on hover, to assistive technology
+  and in pending feedback.
+- Size standing art by measured body height. Fit the full stance and
+  weapon inside the frame without distortion. Reserve the same ground
+  line when switching people. Preserve the battle portrait and owned art.
+- Check switching between sword and spear, injured and healthy, absent
+  information and a return after reload. Inspect a choice, learn it
+  explicitly in the QA campaign, then check it on re-entry. Keep eligibility,
+  prices, character ID, retry and all progression rules unchanged.
+
+**Chrome result.** Switched between [Мирон](../engineering/evidence/footbridge-20261220/crew-0.jpg),
+Rell and [Mora](../engineering/evidence/footbridge-20261220/crew-return.jpg)
+at 1280 × 720. The three SVGs ended at the same y coordinate (393 px).
+The measured body height target is 14% of sheet width, subject to fitting
+the entire weapon. The card and spear fit at 844 × 390 in landscape.
+After confirming «Дальний укол» and reloading, Mora retained the check
+mark, nickname, 54/100 and both wounds. The second character did not
+inherit them. The tester then learned the same order **before** the hunt
+on a different copy and [used it against the leader](M1-CAMPAIGN-BATTLE.md#what-changed-for-the-player).
+The five selection tests include empty observations, restrictions,
+conditional bonuses and retry. A physical phone and every equipment
+combination are NOT_RUN.

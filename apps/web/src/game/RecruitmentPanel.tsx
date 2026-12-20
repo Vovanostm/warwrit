@@ -6,7 +6,7 @@ import type {
   LocalRecruitOffersResponseDto,
 } from '@warwrit/protocol';
 import { CompanyPortrait } from './CompanyPortrait.js';
-import { conditionLabel, formatCrowns, skillLabel } from './format.js';
+import { conditionSummary, formatCrowns, skillLabel } from './format.js';
 import { orderedSkills } from './skills.js';
 import {
   browserCompanyRosterStorage,
@@ -272,9 +272,7 @@ export function RecruitmentPanel(props: {
           </p>
           <p>
             Состояние:{' '}
-            {offer.conditions.length
-              ? offer.conditions.map(conditionLabel).join(', ')
-              : 'без известных ран'}
+            {offer.conditions.length ? conditionSummary(offer.conditions) : 'без известных ран'}
           </p>
           <p>
             Найм {formatCrowns(offer.signingQ)} кр. · жалованье{' '}

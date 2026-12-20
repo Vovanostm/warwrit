@@ -8,6 +8,7 @@ import {
   type OrdinaryPlayerCompanyCommandV2Dto,
 } from '@warwrit/protocol';
 import { DevelopmentSheet, perkEffectLabel } from './DevelopmentSheet.js';
+import { rosterName } from './format.js';
 import './perk-selection-panel.css';
 
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
@@ -257,7 +258,7 @@ export function PerkSelectionPanel(props: {
       {pending && (
         <div className="perk-selection-pending" role="status">
           <p>
-            {pendingCharacter?.name ?? 'Боец'}:{' '}
+            {pendingCharacter ? rosterName(pendingCharacter) : 'Боец'}:{' '}
             {pendingChoice
               ? perkEffectLabel(pendingChoice.effect.attribute, pendingChoice.effect.value)
               : 'выбор специализации'}
@@ -337,7 +338,7 @@ export function PerkSelectionPanel(props: {
           key={character.characterId}
         >
           <p>
-            <strong>{character.name}</strong>
+            <strong>{rosterName(character)}</strong>
           </p>
           <div className="perk-selection-actions">
             {choices.map((choice) => (

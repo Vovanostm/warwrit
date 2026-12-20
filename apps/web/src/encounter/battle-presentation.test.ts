@@ -229,7 +229,9 @@ it('renders a combatant, target and both losses in the same action order', () =>
   const html = renderToStaticMarkup(
     createElement(BattleLog, { view, status: '', selectedUnitId: null, onSelectUnit: () => {} }),
   );
-  expect(html).toContain('События боя (2)');
+  expect(html).toContain('События боя (2 из 11)');
+  expect(html).toContain('Пропущено ранних событий: 9');
+  expect(html).toContain('<ol start="10">');
   const attackText = 'Атака · Релл → Волк 1 · попадание';
   const damageText = 'Получен урон · Волк 1 · здоровье −7 · броня −4';
   expect(html).toContain(attackText);

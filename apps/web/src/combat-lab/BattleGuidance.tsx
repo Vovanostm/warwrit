@@ -36,11 +36,11 @@ export function BattleGuidance({
         <>
           {reach && (
             <span className="battle-weapon-reach" aria-label="Дальность выбранного оружия">
-              {reachUnit?.name ?? reachUnit?.id} ·{' '}
+              {reachUnit?.name ?? reachUnit?.id} · дальность атаки{' '}
               {reach.minimumRange === reach.maximumRange
                 ? reach.maximumRange
                 : `${reach.minimumRange}–${reach.maximumRange}`}{' '}
-              {reach.maximumRange === 1 ? 'гекс' : 'гекса'}
+              {reach.maximumRange === 1 ? 'клетка' : reach.maximumRange < 5 ? 'клетки' : 'клеток'}
               {reachNote && ` · ${reachNote}`}
             </span>
           )}

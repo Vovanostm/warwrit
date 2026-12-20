@@ -166,7 +166,12 @@ describe('first perk selection', () => {
         founderId: 'founder',
         perkCatalogue: orders,
         characters: [
-          { ...common, sex: 'female', appearance: 'W04F' as const },
+          {
+            ...common,
+            sex: 'female',
+            appearance: 'W04F' as const,
+            nicknameTextKey: 'nickname.resilient',
+          },
           { ...common, characterId: 'founder', name: 'Борис', sex: 'male' },
         ],
       };
@@ -185,7 +190,17 @@ describe('first perk selection', () => {
       });
       const holdings = {
         items,
-        people: [],
+        people: [
+          {
+            characterId: 'mora',
+            fallen: false,
+            currentHealth: 54,
+            maximumHealth: 100,
+            currentStamina: 94,
+            maximumStamina: 100,
+            conditions: ['minor-field-wound', 'minor-field-wound'],
+          },
+        ],
         wallets: [],
         cashQ: '0',
         wagesDueQ: '0',
@@ -209,7 +224,14 @@ describe('first perk selection', () => {
           ),
         );
       const choice = () => container!.querySelector('.perk-confirm')?.textContent;
+      const sheet = () => container!.querySelector('.development-fighter')!.textContent;
       await render('mora');
+      expect(sheet()).toContain('«Живучая»');
+      expect(sheet()).toContain('54/100');
+      expect(sheet()).toContain('Лёгкая рана × 2');
+      expect(container.querySelector('nav button')?.getAttribute('aria-label')).toBe(
+        'Мора · «Живучая» · Доступен выбор',
+      );
       expect(choice()).toContain('Дальний укол');
       expect(container.querySelector('.development-art image')?.getAttribute('href')).toContain(
         'female-spear-v1.png',
@@ -220,6 +242,9 @@ describe('first perk selection', () => {
         ),
       ).toEqual(['W04F', 'W01']);
       await render('founder');
+      expect(sheet()).not.toContain('Живучая');
+      expect(sheet()).not.toContain('рана');
+      expect(sheet()).toContain('Здоровье—');
       expect(choice()).toContain('Упор щитом');
       expect(container.querySelector('.development-art image')?.getAttribute('href')).toContain(
         'ink-fighters-2026-10-27/sword.png',
@@ -321,6 +346,7 @@ describe('first perk selection', () => {
       expect(container!.querySelector('.perk-confirm')).toBeNull();
       await click('[aria-label^="Древковое оружие · 10 · Инициатива"]');
       expect(calls).toHaveLength(0);
+      expect(container!.textContent).toContain('Если к началу боя доспех повреждён или его нет.');
       expect(container!.textContent).toContain('Сменить его нельзя');
       await click('.perk-confirm');
       expect(JSON.parse(calls[0]!)).toMatchObject({

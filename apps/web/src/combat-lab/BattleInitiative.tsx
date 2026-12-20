@@ -263,7 +263,7 @@ function InitiativeTooltip({
     <span className="battle-initiative-tip" role="tooltip">
       <strong>{unit.name ?? unit.id}</strong>
       <span>
-        {unitStatus[unit.status]}
+        {unitStatus(unit.status, unit.sex)}
         {unit.initiative === undefined ? '' : ` · инициатива ${unit.initiative}`}
       </span>
       {attackable && <span>Можно атаковать</span>}
