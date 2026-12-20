@@ -1,3 +1,4 @@
+import { formatStamina } from '../game/format.js';
 import type {
   CombatLabCatalog,
   CombatLabCustomUnit,
@@ -72,7 +73,7 @@ function SkillChoice({
         </select>
       </label>
       <span>
-        {skill.actionPointCost} ОД · {skill.staminaCost} сил ·{' '}
+        {skill.actionPointCost} ОД · {formatStamina(skill.staminaCost)} ·{' '}
         {skill.target === 'self' ? (
           'на себя'
         ) : (

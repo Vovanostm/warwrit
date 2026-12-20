@@ -86,6 +86,7 @@ export function EncounterPanel(props: {
   const [inspectedUnitId, setInspectedUnitId] = useState<string | null>(null);
   const [inspectedHex, setInspectedHex] = useState<CombatLabHex | null>(null);
   const [connectionGeneration, setConnectionGeneration] = useState(0);
+  const [clearedEncounter, setClearedEncounter] = useState<string | null>(null);
   const firstOrderGuide = useFirstOrderGuide(props.scope);
   const projectionRef = useRef<EncounterPublicProjectionDto | undefined>(undefined);
   const grantRef = useRef<EncounterControlGrantDto | undefined>(undefined);
@@ -110,6 +111,7 @@ export function EncounterPanel(props: {
       selectedRef.current = next;
       setSelectedUnitId(next);
     };
+    setClearedEncounter(null);
     setState({ ...initialState, scopeKey });
     projectionRef.current = undefined;
     grantRef.current = undefined;
@@ -380,7 +382,7 @@ export function EncounterPanel(props: {
 
   const leadershipChoice =
     projection?.status === 'resolved' ? (
-      <LeadershipChoice encounterId={projection.encounterId} />
+      <LeadershipChoice encounterId={projection.encounterId} onClearance={setClearedEncounter} />
     ) : null;
 
   if (
@@ -459,7 +461,7 @@ export function EncounterPanel(props: {
               statusNotice={liveLane}
               guideNotice={guideStep !== undefined ? guide : null}
               helpAction={guideStep !== undefined ? null : guide}
-              {...(props.onReturn
+              {...(props.onReturn && clearedEncounter === projection.encounterId
                 ? {
                     onContinue: () =>
                       props.onReturn?.(

@@ -250,6 +250,7 @@ it('keeps public observations honest and links only a matching owned quote', () 
     actionPoints: { current: 2 },
   });
   expect(view.movementPreview?.[0]).toMatchObject({ actionPointCost: 1, reactionCount: 0 });
+  expect(view.movementPreview?.[0]).not.toHaveProperty('attackAffordableAfter');
   expect(view.attackPreview?.[0]?.targetId).toBe('world.wolf.leader.01');
   expect(view.units[0]).toMatchObject({
     weaponId: 'fists',
@@ -267,6 +268,33 @@ it('keeps public observations honest and links only a matching owned quote', () 
     threat: { targetId: 'company.fists', targetHex: { q: 0, r: 0 } },
   });
   expect(view.events).toBeUndefined();
+});
+
+it('preserves movement attack affordability only from the matching control grant', () => {
+  const control = grant();
+  const move = control.tactical!.moves[0]!;
+  const withAffordability = (attackAffordableAfter: boolean) =>
+    toEncounterBattlePresentation(
+      {
+        ...projection,
+        revision: control.revision,
+      },
+      {
+        ...control,
+        tactical: {
+          ...control.tactical!,
+          moves: [{ ...move, attackAffordableAfter }],
+        },
+      },
+      label,
+    );
+
+  expect(withAffordability(false).movementPreview?.[0]?.attackAffordableAfter).toBe(false);
+  expect(withAffordability(true).movementPreview?.[0]?.attackAffordableAfter).toBe(true);
+  expect(
+    toEncounterBattlePresentation(projection, grant(projection.revision - 1), label)
+      .movementPreview,
+  ).toBeUndefined();
 });
 
 it.each([

@@ -32,12 +32,16 @@ vi.mock('../combat-lab/BattleView.js', () => ({
     children,
     statusNotice,
     guideNotice,
+    terminalNotice,
+    onContinue,
     onSelectUnit,
     onSelectHex,
   }: {
     children?: ReactNode;
     statusNotice?: ReactNode;
     guideNotice?: ReactNode;
+    terminalNotice?: ReactNode;
+    onContinue?: () => void;
     onSelectHex?: (hex: { q: number; r: number }) => void;
     onSelectUnit?: (unitId: string) => void;
   }) => {
@@ -48,6 +52,8 @@ vi.mock('../combat-lab/BattleView.js', () => ({
         {children}
         {statusNotice}
         {guideNotice}
+        {terminalNotice}
+        {onContinue && <button onClick={onContinue}>Continue</button>}
       </>
     );
   },
@@ -149,6 +155,53 @@ describe('EncounterPanel command recovery', () => {
     harness.selectUnit = undefined;
     harness.selectHex = undefined;
     harness.stop.mockClear();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('waits for the first leadership read and retries before offering a return', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers();
+    let release!: (response: Response) => void;
+    const first = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockReturnValueOnce(first)
+        .mockResolvedValue(new Response(null, { status: 404 })),
+    );
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () =>
+      root!.render(
+        createElement(EncounterPanel, {
+          scope,
+          onUnauthorized: vi.fn(),
+          onReturn: vi.fn(),
+        }),
+      ),
+    );
+    await connectCurrentPanel(vi.fn(), {
+      ...projection,
+      status: 'resolved',
+      actorUnitId: null,
+      activationId: null,
+    });
+    expect(container.textContent).toContain('Проверяем состав');
+    expect(container.textContent).not.toContain('Continue');
+    await act(async () => release(new Response(null, { status: 503 })));
+    expect(container.textContent).toContain('Пробуем снова');
+    expect(container.textContent).not.toContain('Continue');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(container.textContent).toContain('Continue');
   });
 
   it('sends a private equipped shield technique to the acting fighter', async () => {

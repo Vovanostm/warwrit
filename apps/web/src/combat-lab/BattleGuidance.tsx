@@ -52,12 +52,12 @@ export function BattleGuidance({
             )}
             {movementBands.moveAttack && (
               <>
-                <i data-zone="move-attack" aria-hidden="true" /> Дойти и атаковать
+                <i data-zone="move-attack" aria-hidden="true" /> Хватит на удар
               </>
             )}
             {movementBands.movementOnly && (
               <>
-                <i data-zone="move-only" aria-hidden="true" /> Только движение
+                <i data-zone="move-only" aria-hidden="true" /> Без удара
               </>
             )}
             <i data-zone="weapon" aria-hidden="true" /> Оружие

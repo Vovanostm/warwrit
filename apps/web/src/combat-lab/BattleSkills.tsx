@@ -1,3 +1,4 @@
+import { formatStamina } from '../game/format.js';
 import { BattleCost } from './BattleCost.js';
 import { useRef, useState } from 'react';
 import type { CombatLabSkillId } from '@warwrit/protocol';
@@ -58,7 +59,7 @@ export function BattleSkills({ view, selectedSkillId, onSelectSkill, skillDisabl
             {skill.name} · ранг {skill.rank}
           </strong>
           <span>
-            {skill.actionPointCost} ОД · {skill.staminaCost} сил
+            {skill.actionPointCost} ОД · {formatStamina(skill.staminaCost)}
           </span>
           <span>{skill.description}</span>
           <small className={reason ? 'battle-command-reason' : ''}>

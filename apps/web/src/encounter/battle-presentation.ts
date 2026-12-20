@@ -140,6 +140,9 @@ export function toEncounterBattlePresentation(
             staminaCost: move.staminaCost,
             fireDamage: move.fireDamage,
             reactionCount: move.reactionCount,
+            ...(move.attackAffordableAfter === undefined
+              ? {}
+              : { attackAffordableAfter: move.attackAffordableAfter }),
           })),
         }
       : {}),

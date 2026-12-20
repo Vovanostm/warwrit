@@ -122,6 +122,7 @@ export interface EncounterTacticalPreviewDto {
     readonly staminaCost: number;
     readonly fireDamage: number;
     readonly reactionCount: number;
+    readonly attackAffordableAfter?: boolean;
   }[];
   readonly attacks: readonly {
     readonly targetId: string;
@@ -439,7 +440,12 @@ export function isEncounterTacticalPreviewDto(
           'staminaCost',
           'fireDamage',
           'reactionCount',
+          ...(isRecord(move) && Object.hasOwn(move, 'attackAffordableAfter')
+            ? ['attackAffordableAfter']
+            : []),
         ]) &&
+        (!Object.hasOwn(move, 'attackAffordableAfter') ||
+          typeof move['attackAffordableAfter'] === 'boolean') &&
         hex(move['to']) &&
         Array.isArray(move['path']) &&
         move['path'].length > 0 &&

@@ -237,6 +237,97 @@ NOT_MEASURED player recognition, preference or balance. Next compare
 holding the sheepfold gate with a flank under the same initial conditions,
 then repeat with a second seed. Facing across the full roster remains open.
 
+## Can I still strike after a step?
+
+On the approach to the sheepfold gate a shield bearer needs to choose
+between closing one cell and taking a longer path. In the campaign
+every destination uses the generic movement colour, even though the lab
+already distinguishes routes that leave enough AP and stamina to strike.
+
+- Use the existing game-core movement affordability preview in the
+  server's private tactical grant. Keep only the current actor's
+  information. No preview in panic, on a foreign or stale turn, or
+  without control. No extra reads, commands, RNG, replay or save changes.
+- Add optional boolean `attackAffordableAfter` on each move. Validate
+  strictly and preserve it in the encounter adapter. Old or mixed lists
+  retain generic colours. Refresh on movement and reconnect. A selection
+  changes no state. The accepted order remains the authority.
+- Reuse the two movement bands. Describe the selected route in the
+  forecast even without colour. The price covers a normal weapon attack,
+  never a guaranteed target, hit, survival or learned technique. Preserve
+  warnings about free strikes and fire. Check both flag values, old grants,
+  missing control, invalid input and actual orders against the preview.
+- Compare two openings on copies of the accepted night hunt. Inspect
+  actual occupancy and costs before choosing a route. Record casualties,
+  resources and relevant limits before drawing a balance conclusion.
+
+The hold trial left Mora as the only candidate. «К поручению» briefly
+showed the village, then reopened the same result because the server
+still needed a decision. Withhold continuation until the first leadership read for the
+current encounter and owner. Keep it hidden during retry or an outstanding
+choice with candidates. Show a waiting message while the read is pending. A rejected or lost POST must leave the decision recoverable.
+Restore return on a confirmed choice, no candidates or resolution. Check
+reload before the choice, selection, settlement and the saved leader.
+
+### Two ways out of the sheepfold
+
+20 December 2026 · Local Chrome 159, Dex and isolated PostgreSQL over
+`354fc13a`. Copied the accepted «Волки у овчарни» before JOIN and
+advanced the QA world clock to night on each copy. Both V6 setups
+matched apart from battle ID. Seed 483272175, three fighters at 60 health
+and 80 stamina, armour 40/60/40, morale 50. All four wolves moved before
+Mora. The gap (0,−1) and the mud (0,0) were already occupied. Compared
+standing still with a step back diagonally from (−1,−2) to (−2,−1).
+Individual browser orders, no player autoplay or timeout. Attack the first
+legal portrait in initiative order, flee in panic, otherwise end the turn.
+
+- At 1440 × 900 after reload, the [long way](../engineering/evidence/sheepfold-20261220/fold_step-far.jpg)
+  cost 2 AP and 8 stamina. The [short way](../engineering/evidence/sheepfold-20261220/fold_step-near.jpg)
+  cost 1 and 4. Both warned of one free strike. It
+  [missed](../engineering/evidence/sheepfold-20261220/fold_step-moved.jpg).
+  Mora had 3 AP and 76 stamina, enough for the quoted 59% spear attack
+  at 3 and 14. After nine attacks, nine waits and two flights,
+  [round five](../engineering/evidence/sheepfold-20261220/fold_step-end.jpg)
+  ended at revision 59. Rell and one wolf died. Mora and the captain
+  escaped at 9 and 8 health without armour. The roster showed 49/100
+  with light and severe wounds and 48/100 with two light wounds.
+- At 1280 × 720, inspected the exit then held and attacked the same
+  wolf at 59%. Eight attacks, eight waits and three flights ended in
+  round four at revision 52. Four wolves survived. Only Mora escaped
+  at 22 health and zero armour. Neither run earned a pelt or changed
+  the 800 crowns. The captain's death required a successor.
+- Reloaded before naming Mora. Dropped the POST reply after HTTP 202.
+  A read confirmed the choice. Restarted API and web and signed back in.
+  [Mora led at 62/100](../engineering/evidence/sheepfold-20261220/hold-restarted-leader.jpg)
+  with one light wound, coat 0/40 and two dead companions. Repeated the
+  hold at a later night with a delayed initial read and a forced 503.
+  [Retry](../engineering/evidence/sheepfold-20261220/hold-offline.jpg) and
+  [selection](../engineering/evidence/sheepfold-20261220/hold-valid.jpg)
+  offered no premature return. Lost the 202 reply again. The next read
+  [restored return](../engineering/evidence/sheepfold-20261220/hold-confirmed.jpg)
+  to the unfinished hunt. Each database had one choice and applied effects.
+
+**Offline diagnostic.** Starting from the same V6 setup in memory,
+`chooseTacticalCombatCommand` for wolves and the orders above reproduced
+both revisions, casualties and survivor pools. Ran 20 consecutive seeds
+483272175–483272194 for each plan. Also tried targeting the least healthy
+legal wolf, breaking ties by initiative. No changes to saves or replays.
+
+| Opening and target | Fighters alive out of 60 | Field wins out of 20 | All wolves killed |
+| --- | ---: | ---: | ---: |
+| Hold, first legal | 30 | 7 | 2 |
+| Step, first legal | 36 | 6 | 2 |
+| Hold, lowest health | 32 | 4 | 1 |
+| Step, lowest health | 40 | 8 | 3 |
+
+At the second seed holding won the field with a wolf alive. Stepping
+lost with two survivors. A field win alone does not establish a reward.
+The changed orders affect both later rolls and enemy decisions. These
+are scripted kernel results. NOT_MEASURED player preference or balance.
+No changes to combat rules. Ten selected PostgreSQL cases passed, including
+an actual one-AP move followed by a three-AP shot. 210 focused tests
+passed. Full roster facing and uncoached play remain open.
+
 ## Light on the two night hunts
 
 The [mill investigation](M1-QUESTS.md#from-frol-to-the-old-mill) led to

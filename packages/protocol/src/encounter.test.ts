@@ -151,3 +151,40 @@ it('rejects coerced or missing tactical skill identifiers', () => {
       isEncounterCommandDto({ ...base, version: 2, intent: { type: 'use-skill', skillId } }),
     ).toBe(false);
 });
+
+it('preserves the optional movement attack affordability flag and rejects malformed values', () => {
+  const move = {
+    to: { q: 1, r: 0 },
+    path: [{ q: 1, r: 0 }],
+    actionPointCost: 1,
+    staminaCost: 2,
+    fireDamage: 0,
+    reactionCount: 0,
+  };
+  const grant = {
+    actorId: 'hero',
+    activationId: 'turn',
+    actionPoints: 4,
+    stamina: 50,
+    moves: [move],
+    attacks: [],
+  };
+
+  expect(isEncounterTacticalPreviewDto(grant)).toBe(true);
+  expect(
+    isEncounterTacticalPreviewDto({ ...grant, moves: [{ ...move, attackAffordableAfter: false }] }),
+  ).toBe(true);
+  expect(
+    isEncounterTacticalPreviewDto({ ...grant, moves: [{ ...move, attackAffordableAfter: true }] }),
+  ).toBe(true);
+  for (const invalid of [undefined, null, 0, 'true', {}])
+    expect(
+      isEncounterTacticalPreviewDto({
+        ...grant,
+        moves: [{ ...move, attackAffordableAfter: invalid }],
+      }),
+    ).toBe(false);
+  expect(isEncounterTacticalPreviewDto({ ...grant, moves: [{ ...move, hiddenCost: 1 }] })).toBe(
+    false,
+  );
+});

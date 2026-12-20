@@ -33,9 +33,9 @@ it('shows both movement bands only when both server categories are present', () 
   ]);
 
   expect(html).toContain('data-zone="move-attack"');
-  expect(html).toContain('Дойти и атаковать');
+  expect(html).toContain('Хватит на удар');
   expect(html).toContain('data-zone="move-only"');
-  expect(html).toContain('Только движение');
+  expect(html).toContain('Без удара');
   expect(html).toContain('data-zone="weapon"');
   expect(html).not.toContain('data-zone="both"');
 });

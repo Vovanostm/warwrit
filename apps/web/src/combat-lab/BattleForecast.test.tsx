@@ -18,6 +18,8 @@ function renderTerrainForecast(options: {
   readonly path: readonly CombatLabHex[];
   readonly to: CombatLabHex;
   readonly reactionCount?: number;
+  readonly attackAffordableAfter?: boolean;
+  readonly fireDamage?: number;
   readonly reactions?: Move['reactions'];
 }) {
   const view = {
@@ -31,6 +33,10 @@ function renderTerrainForecast(options: {
     path: options.path,
     actionPointCost: 2,
     staminaCost: 8,
+    ...(options.attackAffordableAfter !== undefined && {
+      attackAffordableAfter: options.attackAffordableAfter,
+    }),
+    ...(options.fireDamage !== undefined && { fireDamage: options.fireDamage }),
     ...(options.reactionCount !== undefined && { reactionCount: options.reactionCount }),
     ...(options.reactions && { reactions: options.reactions }),
   } satisfies Move;
@@ -52,6 +58,19 @@ function renderTerrainForecast(options: {
 }
 
 const step = { tiles: [], path: [{ q: 1, r: 0 }], to: { q: 1, r: 0 } };
+
+it('distinguishes attack resources from a guaranteed target or safe arrival', () => {
+  const enough = renderTerrainForecast({ ...step, attackAffordableAfter: true, reactionCount: 1 });
+  expect(enough).toContain('На удар хватит ОД и сил.');
+  expect(enough).toContain('Свободных ударов при отходе — 1');
+  expect(renderTerrainForecast({ ...step, attackAffordableAfter: false })).toContain(
+    'После перехода удар недоступен.',
+  );
+  expect(renderTerrainForecast(step)).not.toMatch(/На удар хватит|удар недоступен/);
+  const lethal = renderTerrainForecast({ ...step, attackAffordableAfter: true, fireDamage: 30 });
+  expect(lethal).not.toContain('На удар хватит');
+  expect(lethal).toContain('Боец погибнет на пути');
+});
 
 it('warns about the campaign reaction count beside the cost without guessing attack details', () => {
   const html = renderTerrainForecast({ ...step, reactionCount: 3 });

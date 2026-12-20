@@ -5114,6 +5114,7 @@ it.skipIf(connectionString === undefined).each([
             return trial.ok && combat.previewCombatAttacks(trial.state).length > 0;
           });
           if (!move) continue;
+          expect(move.attackAffordableAfter).toBe(true);
           controller = actor;
           const moved = await app.inject({
             method: 'POST',
@@ -5140,6 +5141,7 @@ it.skipIf(connectionString === undefined).each([
           });
           const shot = grant.attacks[0]!;
           expect(shot).toMatchObject({ actionPointCost: 3, staminaCost: 16 });
+          expect(grant.moves.every((option) => option.attackAffordableAfter === false)).toBe(true);
           shotRequest = {
             version: 1,
             encounterId,

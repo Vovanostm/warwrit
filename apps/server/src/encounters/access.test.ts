@@ -272,6 +272,32 @@ describe('public encounter projection', () => {
       ]),
     );
     expect(grant5?.tactical?.retreatHexes).toEqual(FIRST_HUNT_RETREAT_HEXES.allied);
+    const mobile = {
+      ...v5.state,
+      units: v5.state.units.map((unit) =>
+        unit.id === v5Actor
+          ? { ...unit, capabilities: { ...unit.capabilities!, move: true } }
+          : unit,
+      ),
+    };
+    const routes = toEncounterControlGrant({ ...v5, state: mobile }, { unit_ids: [v5Actor] })
+      ?.tactical?.moves;
+    expect(routes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ actionPointCost: 1, attackAffordableAfter: true }),
+        expect.objectContaining({ actionPointCost: 2, attackAffordableAfter: false }),
+      ]),
+    );
+    const tired = {
+      ...mobile,
+      units: mobile.units.map((unit) => (unit.id === v5Actor ? { ...unit, stamina: 19 } : unit)),
+    };
+    expect(
+      toEncounterControlGrant({ ...v5, state: tired }, { unit_ids: [v5Actor] })?.tactical?.moves,
+    ).toContainEqual(
+      expect.objectContaining({ actionPointCost: 1, staminaCost: 4, attackAffordableAfter: false }),
+    );
+    expect(toEncounterPublicProjection({ ...v5, state: mobile })).not.toHaveProperty('tactical');
     const panic = {
       ...v5.state,
       units: v5.state.units.map((unit) =>

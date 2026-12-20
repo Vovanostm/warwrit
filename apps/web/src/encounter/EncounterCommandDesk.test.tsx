@@ -34,8 +34,8 @@ it('renders shared icon commands with only server-provided attack and movement c
   expect(html).toContain('aria-label="Завершить ход"');
   expect(html).toContain('Автобой: одно действие');
   expect(html).toContain('role="group" aria-label="Дополнительные приказы"');
-  expect(html).toContain('aria-label="2 ОД · 3 сил"');
-  expect(html).toContain('aria-label="1 ОД · 2 сил"');
+  expect(html).toContain('aria-label="2 ОД · 3 силы"');
+  expect(html).toContain('aria-label="1 ОД · 2 силы"');
   expect(html).not.toContain('aria-label="Бежать"');
 });
 

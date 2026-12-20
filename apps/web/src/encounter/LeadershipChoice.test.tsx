@@ -28,7 +28,7 @@ describe('LeadershipChoice polling', () => {
   let root: Root | undefined;
   let container: HTMLDivElement | undefined;
 
-  async function mount() {
+  async function mount(onClearance = vi.fn()) {
     (
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -36,7 +36,7 @@ describe('LeadershipChoice polling', () => {
     document.body.append(container);
     root = createRoot(container);
     await act(async () => {
-      root!.render(createElement(LeadershipChoice, { encounterId }));
+      root!.render(createElement(LeadershipChoice, { encounterId, onClearance }));
       await Promise.resolve();
     });
   }
@@ -70,6 +70,27 @@ describe('LeadershipChoice polling', () => {
     expect(container?.textContent).toContain('Принять командование некому.');
     expect(container?.textContent).not.toContain('Выберите');
     expect(container?.querySelector('button')).toBeNull();
+  });
+
+  it('keeps the result open after a lost reply until polling confirms the decision', async () => {
+    vi.useFakeTimers();
+    const confirmed = { ...required, chosen: { candidateId: 'candidate-a', mode: 'PERMANENT' } };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(response(required))
+      .mockRejectedValueOnce(new Error('lost reply'))
+      .mockResolvedValue(response(confirmed));
+    vi.stubGlobal('fetch', fetchMock);
+    const cleared = vi.fn();
+    await mount(cleared);
+    expect(cleared).toHaveBeenLastCalledWith(null);
+    await act(async () => container!.querySelector('button')!.click());
+    expect(cleared).toHaveBeenLastCalledWith(null);
+    expect(container?.textContent).toContain('Выбор не подтверждён');
+    await tick();
+    expect(cleared).toHaveBeenLastCalledWith(encounterId);
+    expect(container?.textContent).toContain('Ирина · выбран');
+    expect(container?.textContent).not.toContain('Выбор не подтверждён');
   });
 
   it('clears a stale choice and stops polling after the encounter returns 404', async () => {

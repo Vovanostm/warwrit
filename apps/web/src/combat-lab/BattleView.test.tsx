@@ -496,7 +496,7 @@ it('renders path cost, remaining AP and lethal fire only from movement observati
   expect(html.match(/data-ap="empty"/g)).toHaveLength(1);
   expect(html).toContain('цена пути');
   expect(html).toContain('останется');
-  expect(html).toContain('2 ОД · 3 сил');
+  expect(html).toContain('2 ОД · 3 силы');
   expect(html).toContain('Боец погибнет на пути и не достигнет клетки.');
 });
 

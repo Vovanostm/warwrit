@@ -1,3 +1,4 @@
+import { formatStamina } from '../game/format.js';
 import type { CombatLabHex, CombatLabSkillId } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { Icon } from './BattleUnitCard.js';
@@ -60,7 +61,7 @@ export function BattleForecast({
             <footer>
               <span>ПКМ — атаковать</span>
               <b>
-                {forecastAttack.actionPointCost} ОД · {forecastAttack.staminaCost} сил
+                {forecastAttack.actionPointCost} ОД · {formatStamina(forecastAttack.staminaCost)}
               </b>
             </footer>
           )}
@@ -106,6 +107,9 @@ function MoveDetails({
   remainingAP,
   activeActor,
 }: Pick<Props, 'forecastMove' | 'view' | 'remainingAP' | 'activeActor'>) {
+  const lethalFire =
+    activeActor?.pools.health?.current !== undefined &&
+    (forecastMove?.fireDamage ?? 0) >= activeActor.pools.health.current;
   return (
     <>
       {' '}
@@ -114,7 +118,7 @@ function MoveDetails({
           <div className="battle-move-ap">
             <span>цена пути</span>
             <strong>
-              {forecastMove.actionPointCost} ОД · {forecastMove.staminaCost} сил
+              {forecastMove.actionPointCost} ОД · {formatStamina(forecastMove.staminaCost)}
             </strong>
           </div>
           {!forecastMove.reactions?.length && (forecastMove.reactionCount ?? 0) > 0 && (
@@ -155,6 +159,13 @@ function MoveDetails({
             {remainingAP !== undefined && <span>останется {remainingAP} ОД</span>}
           </p>
           <TerrainRouteDetails view={view} forecastMove={forecastMove} activeActor={activeActor} />
+          {!lethalFire && forecastMove.attackAffordableAfter !== undefined && (
+            <p>
+              {forecastMove.attackAffordableAfter
+                ? 'На удар хватит ОД и сил.'
+                : 'После перехода удар недоступен.'}
+            </p>
+          )}
           {(forecastMove.reactions?.length ?? 0) > 0 && (
             <div className="battle-danger-warning">
               <strong>Свободные удары при отходе</strong>
@@ -174,8 +185,7 @@ function MoveDetails({
           )}
           {(forecastMove.fireDamage ?? 0) > 0 && (
             <p className="battle-danger-warning">
-              {activeActor?.pools.health?.current !== undefined &&
-              (forecastMove.fireDamage ?? 0) >= activeActor.pools.health.current
+              {lethalFire
                 ? 'Боец погибнет на пути и не достигнет клетки.'
                 : `Огонь: −${forecastMove.fireDamage} здоровья.`}
             </p>
@@ -246,7 +256,7 @@ function SkillForecast({ view, forecastSkill }: Pick<Props, 'view' | 'forecastSk
             <p>Сила входящего удара −{forecastSkill.damageReductionPercent}%</p>
           )}
           <p>
-            {forecastSkill.actionPointCost} ОД · {forecastSkill.staminaCost} сил
+            {forecastSkill.actionPointCost} ОД · {formatStamina(forecastSkill.staminaCost)}
           </p>
           <small>
             {forecastSkill.legal

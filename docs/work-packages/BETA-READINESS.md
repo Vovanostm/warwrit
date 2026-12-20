@@ -434,7 +434,9 @@ Verify travel → stop, rejection → fresh action and lost reply → exact retr
       compared two openings and withdrawal with individual browser orders,
       reload and the 1280 × 720 exit row. Both opening samples passed.
       [First draws and rematches](M1-CAMPAIGN-BATTLE.md#from-sunset-to-the-company-archive)
-      passed on both viewports. Check unaided control in the pilot.
+      passed on both viewports. [At the sheepfold](M1-CAMPAIGN-BATTLE.md#two-ways-out-of-the-sheepfold)
+      the short path left enough for a spear strike. A delayed succession
+      check and a lost reply recovered. Check unaided control in the pilot.
 - [ ] **5.6 Facing and results.** Apply the [combat trace](../engineering/BETA-TRACES.md#combat-sequence)
       to the integrated renderer. Preserve the final report until dismissed.
       Show who fell, remaining kit and proof eligibility. Remove the stale

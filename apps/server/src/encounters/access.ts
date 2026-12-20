@@ -318,14 +318,17 @@ function tacticalPreview(
       retreatHexes: (state.sides.find((side) => side.id === actor.sideId)?.retreatHexes ?? [])
         .toSorted(combat.compareHex)
         .map(({ q, r }) => ({ q, r })),
-      moves: (panicking ? [] : combat.previewCombatMovement(state)).map((move) => ({
-        to: move.to,
-        path: move.path,
-        actionPointCost: move.actionPointCost,
-        staminaCost: move.staminaCost,
-        fireDamage: move.fireDamage,
-        reactionCount: move.reactions?.length ?? 0,
-      })),
+      moves: (panicking ? [] : combat.previewCombatMovementAttackAffordability(state)).map(
+        (move) => ({
+          to: move.to,
+          path: move.path,
+          actionPointCost: move.actionPointCost,
+          staminaCost: move.staminaCost,
+          attackAffordableAfter: move.attackAffordableAfter,
+          fireDamage: move.fireDamage,
+          reactionCount: move.reactions?.length ?? 0,
+        }),
+      ),
       attacks: panicking ? [] : combat.previewCombatAttacks(state),
     },
   };

@@ -3,6 +3,11 @@ import type { CompanySummaryDto } from '@warwrit/protocol';
 const Q_PER_CROWN = 1_000_000n;
 const russianQuantity = new Intl.PluralRules('ru-RU');
 
+export function formatStamina(quantity: number): string {
+  const form = russianQuantity.select(quantity);
+  return `${quantity} ${form === 'one' ? 'сила' : form === 'few' ? 'силы' : 'сил'}`;
+}
+
 export function formatRations(quantity: number): string {
   const nouns: Partial<Record<Intl.LDMLPluralRule, string>> = {
     one: 'рацион',

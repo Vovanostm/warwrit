@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added private
+  move and attack costs to the campaign preview across server, protocol
+  and web. Kept the result open through succession checks and lost replies.
+  Updated the [guide](docs/wiki/combat-guide.md) and [sheepfold trials](docs/work-packages/M1-CAMPAIGN-BATTLE.md#two-ways-out-of-the-sheepfold).
+  Chrome, restart, 210 focused tests, 10 selected SQL tests, lint, types
+  and web build passed. Uncoached play and balance remain unmeasured.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Saved hunt lighting in
   server migration 0033 and protocol. Fixed web battle startup, panic
   orders, survivor readings and the no-successor report. Updated the
