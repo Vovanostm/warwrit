@@ -358,7 +358,7 @@ export async function admitFirstHuntInTransaction(input: {
     setup: {
       schemaVersion: combat.COMBAT_V3_SCHEMA_VERSION,
       battleId: combat.battleId(encounterId),
-      rulesetId: combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+      rulesetId: combat.M1_DOMAIN_BRIDGE_V7_RULESET_ID,
       seed: world.seed,
       map: profile.combatMap,
       sides: [

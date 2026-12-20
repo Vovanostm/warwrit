@@ -157,6 +157,52 @@ on [844 × 390](../engineering/evidence/weapons-20261220/spear-narrow.jpg)
 as well. The command desk in these shots is for inspection only. A live
 campaign thrust around an obstacle and comparative role trials remain open.
 
+**Writer · 20 December 2026 · LOCAL.** New campaign JOINs and roster
+comparisons now use V7. Retain reader `100c5efe` or later for any
+installation that has written V7. Preserve saved setups, the editor and
+sandbox presets. There is no migration or change to weapon prices or
+damage. See the [player guide](../wiki/combat-guide.md) and
+[weapon rules](../wiki/mechanics/weapons.md).
+
+On separate PostgreSQL databases, the mixed unarmed admission reloaded
+the V7 setup and all six matching fighter projections. Two incomplete
+loadout checks preserved the chance to complete JOIN. At Wolf Trail all
+six fighters withdrew alive through their own exits. The stored fight
+replayed before and after settlement. Both companies kept the actual
+health and stamina losses, repeated settlement changed nothing, and no
+proof was awarded. The automated withdrawal uses the HTTP routes. It
+does not establish the result of a manual fight. The five weapon
+comparisons match the V7 legal forecasts against 0 and 40 armor.
+
+On the Wolf Trail and Not One Pack maps, use a controlled two-unit
+position mid-fight. Put the spearman at (0,2) and the target at the
+leader's slot (2,0). The obstacle at (1,1) blocks a thrust. Step to
+(1,2) for 1 AP and 4 stamina. With 18 stamina at activation the 3 AP,
+14 stamina attack succeeds and both commands replay. With 17 the move
+still works, the strike is refused for stamina and the post-move state
+is intact. These are authored maps with test fighters. No claim about
+how often a live pack leaves that lane open.
+
+**Matched alternatives · 3B.** On those two fields, use the company
+aggregate fixture, 20 accuracy against an unguarded raider with 5 defense
+and 40 armor at (2,0), no skills. Keep 4 AP and vary only the weapon,
+starting hex and stamina. The V7 engine forecasts agreed with command
+acceptance on all 48 samples. Percentages describe the forecast.
+
+- From (0,2) after the step above, only the spear can attack with 18
+  starting stamina (70%). At 20, the bow also has 70%. Both melee
+  alternatives are out of range.
+- Starting adjacent at (2,1) with 20 stamina, sword and shield have
+  75% for 12 stamina versus the spear's 70% for 14. The heavy weapon
+  trades accuracy (65%) and the entire turn for 33–40 armor damage.
+- From (0,0) with 20 stamina both spear and bow have 70%. From
+  (−1,0) or (−1,1) only the bow can reach. It gets 70% on Wolf Trail,
+  but the higher ground on Not One Pack blocks both shots.
+
+Next measure lane protection, incoming damage and the cost of leaving
+formation through actual campaign turns. These checks cover individual
+orders, not the balance of a whole encounter.
+
 ## Check the company before confirming readiness
 
 **20 December · over `7f53854c`.** At [the mill](M1-QUESTS.md#a-watch-at-the-mill)

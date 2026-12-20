@@ -700,7 +700,7 @@ async function playFirstHuntToVictory(
       url: '/encounters/commands',
       headers: controller.headers,
       payload: {
-        version: state.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID ? 2 : 1,
+        version: combat.isBattleSetupV3Ruleset(state.rulesetId) ? 2 : 1,
         encounterId,
         commandId: randomUUID(),
         expectedRevision: state.revision,
@@ -4375,7 +4375,7 @@ it.skipIf(connectionString === undefined)(
         .executeTakeFirstOrThrow();
       const setup = encounter.setup as unknown as combat.BattleSetupV3;
       expect(encounter.admission_light).toBe('NIGHT');
-      expect(setup.rulesetId).toBe(combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID);
+      expect(setup.rulesetId).toBe(combat.M1_DOMAIN_BRIDGE_V7_RULESET_ID);
       expect(setup.units).toHaveLength(9);
       expect(setup.units.filter((unit) => unit.weaponId === 'fists')).toHaveLength(1);
       expect(setup.units.filter((unit) => unit.capabilities?.move === false)).toHaveLength(1);
@@ -4433,6 +4433,11 @@ it.skipIf(connectionString === undefined)(
         .transaction()
         .execute((transaction) => loadCompanyAggregate(transaction, worldId, owner.companyId));
       expect(saved?.encounter.active?.binding.participants).toHaveLength(6);
+      expect(saved?.encounter.active?.binding.setup.rulesetId).toBe(
+        combat.M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+      );
+      for (const { projection } of saved!.encounter.active!.binding.participants)
+        expect(projection).toMatchObject({ schemaVersion: 7, combatRulesetId: setup.rulesetId });
       const active = await app.inject({
         method: 'GET',
         url: '/encounters/active',
@@ -4814,7 +4819,7 @@ it.skipIf(connectionString === undefined).each([
     qaOffsetMs: 650000,
   },
 ])(
-  'records admitted hunts and round-trips the V6 profile map through real JOIN and terminal proof for $huntName (QA offset $qaOffsetMs)',
+  'records admitted hunts and round-trips the V7 profile map through real JOIN and terminal proof for $huntName (QA offset $qaOffsetMs)',
   async ({ huntInstanceId, qaOffsetMs, aimed = false, fixtureWorld, courierId }) => {
     const database = databases[0]!;
     const huntProfile = combat.HUNT_PROFILES.find(
@@ -5002,7 +5007,7 @@ it.skipIf(connectionString === undefined).each([
       expect(saved.admission_light).toBe(expectedLight);
       expect(saved.schema_version).toBe(3);
       expect(savedSetup.schemaVersion).toBe(3);
-      expect(savedSetup.rulesetId).toBe(combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID);
+      expect(savedSetup.rulesetId).toBe(combat.M1_DOMAIN_BRIDGE_V7_RULESET_ID);
       expect(savedSetup.map).toEqual(huntProfile.combatMap);
       expect(savedBinding.setup.map).toEqual(huntProfile.combatMap);
       expect((saved.state as combat.BattleState).map).toEqual(huntProfile.combatMap);
@@ -5409,7 +5414,7 @@ it.skipIf(connectionString === undefined).each([
         (await readEncounterProjection(database, owner.accountId, encounterId))?.admissionLight,
       ).toBe(expectedLight);
       expect((terminal.binding as combat.FrozenEncounterBinding).setup.rulesetId).toBe(
-        combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+        combat.M1_DOMAIN_BRIDGE_V7_RULESET_ID,
       );
       expect((terminal.binding as combat.FrozenEncounterBinding).setup.map).toEqual(
         huntProfile.combatMap,
@@ -5814,7 +5819,7 @@ it.skipIf(connectionString === undefined)(
         version: combat.FIRST_HUNT_WORLD_BINDING_VERSION,
         setup: {
           schemaVersion: 3,
-          rulesetId: combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+          rulesetId: combat.M1_DOMAIN_BRIDGE_V7_RULESET_ID,
         },
       });
       const retreats = new Set<string>();
@@ -5894,7 +5899,7 @@ it.skipIf(connectionString === undefined)(
         .where('id', '=', encounterId)
         .executeTakeFirstOrThrow();
       const terminal = state as combat.BattleState;
-      expect(terminal.rulesetId).toBe(combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID);
+      expect(terminal.rulesetId).toBe(combat.M1_DOMAIN_BRIDGE_V7_RULESET_ID);
       expect(terminal.outcome?.winnerSideId).toBe('first-hunt-hostiles');
       const company = terminal.units.filter(({ sideId }) => sideId === 'first-hunt-companies');
       expect(company).toHaveLength(6);

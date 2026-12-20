@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Enabled
+  [spear cover](docs/work-packages/M1-CAMPAIGN-BATTLE.md#a-clear-thrust-in-new-campaign-fights)
+  for new server admissions and aligned roster forecasts, skill text
+  and the combat guide. PostgreSQL admission and withdrawal, two hunt
+  maps, focused tests and builds passed. Preserve reader `100c5efe`
+  or later after V7 writes. Manual campaign testing remains open.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added
   [V7 spear rules and save readers](docs/work-packages/M1-CAMPAIGN-BATTLE.md#a-clear-thrust-in-new-campaign-fights)
   across core, protocol and server. The web battle panel explains blocked

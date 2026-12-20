@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   COMPANY_CATALOGUE,
-  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V7_RULESET_ID,
   previewCombatAttacks,
   startBattleV3,
   combatRules,
@@ -13,7 +13,7 @@ import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
 import { projectCompanyHoldings } from './holdings.js';
 
 describe('company holdings ordinary weapon comparison', () => {
-  it('projects all V6 main-hand profiles and armor damage from the combat rules', () => {
+  it('projects all V7 main-hand profiles and armor damage from the combat rules', () => {
     const { state, begun } = createCompanyCombatAggregateFixture();
     const base = begun.next.encounter.active!.binding.setup;
     const companyId = state.economy.lifecycle.companyId;
@@ -45,7 +45,7 @@ describe('company holdings ordinary weapon comparison', () => {
     const projectedWeapons = holdings.items.filter((item) =>
       weaponItems.some((weapon) => weapon.itemId === item.itemId),
     );
-    const rules = combatRules(M1_DOMAIN_BRIDGE_V6_RULESET_ID);
+    const rules = combatRules(M1_DOMAIN_BRIDGE_V7_RULESET_ID);
 
     expect(projectedWeapons).toHaveLength(5);
     for (const item of projectedWeapons) {
@@ -64,7 +64,7 @@ describe('company holdings ordinary weapon comparison', () => {
         const battle = startBattleV3({
           ...base,
           schemaVersion: 3,
-          rulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+          rulesetId: M1_DOMAIN_BRIDGE_V7_RULESET_ID,
           map: { ...base.map, tiles: [] },
           parties: base.sides.map(({ id }) => ({ id, sideId: id, kind: 'npc' })),
           units: base.sides.map(({ id }, index) => {

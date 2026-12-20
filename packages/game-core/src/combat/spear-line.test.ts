@@ -6,9 +6,11 @@ import {
   chooseTacticalCombatCommand,
   commandId,
   createHexagon,
+  HUNT_PROFILES,
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   M1_DOMAIN_BRIDGE_V7_RULESET_ID,
   previewCombatAttacks,
+  previewCombatMovement,
   previewCombatWeaponReach,
   replayCombat,
   sideId,
@@ -176,6 +178,70 @@ describe('bridge-v7 ordinary spear line of sight', () => {
     expect(canAttack(adjacent)).toBe(true);
     expect(applyCombatCommand(adjacent, attack(adjacent)).ok).toBe(true);
   });
+
+  it.each(['ci.m1.wolf-trail.01', 'ci.m1.not-one-pack.01'])(
+    'can step around cover and thrust with exactly 18 stamina on %s',
+    (instanceId) => {
+      const hunt = HUNT_PROFILES.find((profile) => profile.instanceId === instanceId)!;
+      const base = setup(M1_DOMAIN_BRIDGE_V7_RULESET_ID);
+      // Isolate a later position opposite the leader, not the initial deployment.
+      const to = { q: 1, r: 2 };
+      for (const stamina of [17, 18]) {
+        const board: BattleSetupV3 = {
+          ...base,
+          map: hunt.combatMap,
+          sides: [
+            { id: sideId('allies'), retreatHexes: hunt.retreatHexes.allied },
+            { id: sideId('enemies'), retreatHexes: hunt.retreatHexes.hostile },
+          ],
+          units: base.units.map((unit) =>
+            unit.id === spearId
+              ? {
+                  ...unit,
+                  position: { q: 0, r: 2 },
+                  initialPools: { ...unit.initialPools, stamina: stamina - 10 },
+                }
+              : { ...unit, position: hunt.hostiles[0]!.position },
+          ),
+        };
+        const state = startBattleV3(board).state;
+        expect(state.units.find(({ id }) => id === spearId)?.stamina).toBe(stamina);
+        expect(canAttack(state)).toBe(false);
+        expect(applyCombatCommand(state, attack(state))).toMatchObject({
+          ok: false,
+          error: { code: 'BLOCKED_LINE_OF_SIGHT' },
+        });
+        expect(previewCombatMovement(state)).toContainEqual(
+          expect.objectContaining({ to, actionPointCost: 1, staminaCost: 4 }),
+        );
+        const step: CombatCommand = {
+          type: 'move',
+          commandId: commandId('spear-step'),
+          actorId: spearId,
+          activationId: state.activation!.id,
+          to,
+        };
+        const moved = applyCombatCommand(state, step);
+        if (!moved.ok) throw new Error(moved.error.code);
+        expect(moved.state.activation?.remainingActionPoints).toBe(3);
+        expect(canAttack(moved.state)).toBe(stamina === 18);
+        const strike = attack(moved.state);
+        const result = applyCombatCommand(moved.state, strike);
+        if (stamina === 17) {
+          expect(result).toMatchObject({ ok: false, error: { code: 'INSUFFICIENT_STAMINA' } });
+          expect(result.state).toBe(moved.state);
+          continue;
+        }
+        expect(result.ok).toBe(true);
+        expect(
+          verifyCombatReplay(
+            { schemaVersion: 3, setup: board, commands: [step, strike] },
+            result.state,
+          ).matches,
+        ).toBe(true);
+      }
+    },
+  );
 
   it('keeps the AI from choosing a spear attack through a blocked line', () => {
     const initial = setup(M1_DOMAIN_BRIDGE_V7_RULESET_ID, { blocked: true });

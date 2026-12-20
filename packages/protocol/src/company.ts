@@ -271,7 +271,7 @@ export interface CompanyHoldingsDto {
     readonly requiresOffHand?: string;
     /** Number of hands required by the item definition, when specified. */
     readonly hands?: 1 | 2;
-    /** Base ordinary attack from the V6 campaign rules, for comparing owned main-hand weapons. */
+    /** Base ordinary attack from the current campaign rules, for comparing owned main-hand weapons. */
     readonly ordinaryAttack?: {
       readonly minimumRange: number;
       readonly maximumRange: number;

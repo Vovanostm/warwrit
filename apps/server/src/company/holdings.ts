@@ -1,7 +1,7 @@
 import {
   COMPANY_CATALOGUE,
   COMPANY_RULES,
-  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V7_RULESET_ID,
   PHYSICAL_RULES,
   combatAttackDamage,
   combatRules,
@@ -16,7 +16,7 @@ import { companyCareOptions } from './care.js';
 import { assignmentFunding } from './assignment-funding.js';
 import { recoveryFoodForecast } from './recovery-forecast.js';
 
-const ordinaryWeaponRules = combatRules(M1_DOMAIN_BRIDGE_V6_RULESET_ID);
+const ordinaryWeaponRules = combatRules(M1_DOMAIN_BRIDGE_V7_RULESET_ID);
 
 function ordinaryAttack(weaponId: Parameters<typeof weaponProfile>[1]) {
   const weapon = weaponProfile(ordinaryWeaponRules, weaponId);
