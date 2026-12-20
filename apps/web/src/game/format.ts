@@ -14,6 +14,12 @@ export function rosterName(member: CompanySummaryDto['characters'][number]) {
     : member.name;
 }
 
+export function weaponRole(gearIds: readonly string[]) {
+  if (gearIds.includes('spear')) return 'Бьёт копьём на две клетки';
+  if (gearIds.includes('sword') && gearIds.includes('shield')) return 'С мечом и щитом +5 к защите';
+  return undefined;
+}
+
 export function formatStamina(quantity: number): string {
   const form = russianQuantity.select(quantity);
   return `${quantity} ${form === 'one' ? 'сила' : form === 'few' ? 'силы' : 'сил'}`;

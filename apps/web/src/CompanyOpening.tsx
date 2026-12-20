@@ -2,17 +2,14 @@ import { useState, type FormEvent } from 'react';
 
 import type { CompanyOpeningOptionsResponseDto } from '@warwrit/protocol';
 import { CompanyPortrait } from './game/CompanyPortrait.js';
-import { formatDailyWage, itemLabel } from './game/format.js';
+import { formatDailyWage, itemLabel, weaponRole } from './game/format.js';
 import './company-opening.css';
 
 type Opening = CompanyOpeningOptionsResponseDto['opening'];
 
 function candidateRole({ templateId, gearIds, sex }: Opening['candidates'][number]) {
   if (templateId === 'support') return 'Умеет лечить раны';
-  if (gearIds?.includes('spear')) return 'Бьёт копьём на две клетки';
-  if (gearIds?.includes('sword') && gearIds.includes('shield'))
-    return 'С мечом и щитом +5 к защите';
-  return sex === 'female' ? 'Спутница' : 'Спутник';
+  return weaponRole(gearIds ?? []) ?? (sex === 'female' ? 'Спутница' : 'Спутник');
 }
 
 export function CompanyOpening(props: {

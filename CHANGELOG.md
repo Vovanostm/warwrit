@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated the web
+  [departure list and roster](docs/work-packages/BETA-READINESS.md#a-coat-on-the-road)
+  and combat guide. Show usable bag items, equipped roles and when to
+  change gear after a roadside halt. Two Chrome companies, 302 tests,
+  lint, formatting and build passed. Unaided play NOT_MEASURED.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Corrected [fighter assets and local launch instructions](docs/work-packages/BETA-READINESS.md#match-the-release-to-its-sources)
   in the manifest, validator, README, environment example and development guide.
   Matched 427 packed frames against the build. Content, lint, formatting and

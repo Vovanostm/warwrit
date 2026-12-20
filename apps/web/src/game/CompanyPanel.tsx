@@ -15,6 +15,7 @@ import {
   rosterName,
   skillLabel,
   statusLabel,
+  weaponRole,
 } from './format.js';
 import { orderedSkills } from './skills.js';
 import { ItemTransferPanel } from './ItemTransferPanel.js';
@@ -75,7 +76,7 @@ export function CompanyPanel(props: {
   readonly onVisitWatch?: () => void;
   readonly onBuySupplies: () => void;
   readonly equipBusy: boolean;
-  readonly travelling?: boolean;
+  readonly equipmentLocation?: 'moving' | 'terrain' | 'site' | 'checking';
   readonly equipMessage?: string;
   readonly onEquip: (characterId: string, item: HeldItem) => void;
   readonly onRepairItem: (itemId: string) => void;
@@ -85,7 +86,7 @@ export function CompanyPanel(props: {
   readonly onRetryCompanyAction?: () => void;
   readonly onGuardServiceCommand?: (request: GuardCommand) => Promise<unknown>;
 }) {
-  const { company, holdings } = props;
+  const { company, holdings, equipmentLocation = 'site' } = props;
   const care = useRef<HTMLDivElement>(null);
   const payroll = useRef<HTMLDivElement>(null);
   const needsCare = holdings?.people.some(
@@ -213,11 +214,6 @@ export function CompanyPanel(props: {
           )}
         </div>
       )}
-      {!archived && props.travelling && (
-        <p className="state-note">
-          Чтобы сменить снаряжение, остановите отряд или дождитесь прибытия.
-        </p>
-      )}
       <ul className="people" id="company-roster" tabIndex={-1}>
         {company.characters.map((character) => {
           const person = holdings?.people.find(
@@ -226,9 +222,23 @@ export function CompanyPanel(props: {
           const carried =
             holdings?.items.filter((item) => item.carrierCharacterId === character.characterId) ??
             [];
-          const mainHand = carried.find((item) => item.equippedBy && item.slot === 'MAIN_HAND');
-          const offHand = carried.find((item) => item.equippedBy && item.slot === 'OFF_HAND');
+          const equipped = carried.filter((item) => item.equippedBy === character.characterId);
+          const mainHand = equipped.find((item) => item.slot === 'MAIN_HAND');
+          const offHand = equipped.find((item) => item.slot === 'OFF_HAND');
+          const role = weaponRole(equipped.map((item) => item.definitionId));
+          const medicine =
+            character.skills?.find((skill) => skill.skillId === 'medicine')?.level ?? 0;
           const status = person?.fallen ? 'DEAD' : character.knownStatus;
+          const awayFromSite =
+            equipmentLocation === 'moving' ||
+            (equipmentLocation !== 'site' && character.inFieldParty !== false);
+          const gearNoteId =
+            !archived &&
+            status === 'AVAILABLE' &&
+            awayFromSite &&
+            carried.some((item) => item.slot !== null && item.equippedBy === null)
+              ? `gear-location-${character.characterId}`
+              : undefined;
           const body = status === 'DEAD' ? undefined : person;
           return (
             <li
@@ -253,6 +263,14 @@ export function CompanyPanel(props: {
                 <span className="person-status">{rosterStatusLabel(character, status)}</span>
               </div>
               {actionMember === character.characterId && notice}
+              {!archived && status === 'AVAILABLE' && (
+                <>
+                  {role && <p className="person-role">{role}</p>}
+                  {medicine > 0 && (
+                    <p className="person-role">Медицина {medicine} · умеет перевязывать раны</p>
+                  )}
+                </>
+              )}
               {!archived && <FullPartyNotice character={character} status={status} />}
               {!archived && status !== 'DEAD' && (
                 <JoinPartyButton
@@ -285,82 +303,94 @@ export function CompanyPanel(props: {
               )}
               {carried.length > 0 && (
                 <ul className="person-gear">
-                  {carried.map((item) => (
-                    <li key={item.itemId}>
-                      <span className={item.equippedBy ? 'gear-equipped' : 'gear-carried'}>
-                        <TrophyArt definitionId={item.definitionId} />
-                        {itemLabel(item.definitionId)}
-                        {item.quantity > 1 ? ` ×${item.quantity}` : ''}
-                        {item.equippedBy
-                          ? item.slot === 'HEAD' || item.slot === 'BODY'
-                            ? ' · надето'
-                            : ' · в руках'
-                          : ''}
-                        {(item.slot === 'HEAD' || item.slot === 'BODY') &&
-                          item.currentCondition === 0 && (
+                  {carried.map((item) => {
+                    const armor = item.slot === 'HEAD' || item.slot === 'BODY';
+                    const verb = armor ? 'надеть' : 'взять';
+                    return (
+                      <li key={item.itemId}>
+                        <span className={item.equippedBy ? 'gear-equipped' : 'gear-carried'}>
+                          <TrophyArt definitionId={item.definitionId} />
+                          {itemLabel(item.definitionId)}
+                          {item.quantity > 1 ? ` ×${item.quantity}` : ''}
+                          {item.equippedBy ? (armor ? ' · надето' : ' · в руках') : ''}
+                          {armor && item.currentCondition === 0 && (
                             <span className="person-warning"> · не защищает</span>
                           )}
-                      </span>
-                      {(item.slot === 'HEAD' || item.slot === 'BODY') && (
-                        <div
-                          className={
-                            item.currentCondition < item.maximumCondition
-                              ? 'armor-condition person-warning'
-                              : 'armor-condition'
-                          }
-                        >
-                          <span>
-                            Защита {item.currentCondition}/{item.maximumCondition}
-                            {!archived && item.repairTo !== undefined && (
-                              <>
-                                {' '}
-                                → {item.repairTo}/{item.maximumCondition}
-                              </>
-                            )}
-                          </span>
-                          {!archived && item.repairTo !== undefined && (
+                        </span>
+                        {!archived &&
+                          item.slot !== null &&
+                          item.equippedBy === null &&
+                          status === 'AVAILABLE' && (
                             <button
                               type="button"
                               className="gear-action"
-                              aria-label={`${character.name} · ${itemLabel(item.definitionId)}. Починить за один ремонтный набор`}
-                              disabled={
-                                props.equipBusy || props.travelling || status !== 'AVAILABLE'
-                              }
-                              onClick={() => props.onRepairItem(item.itemId)}
+                              aria-label={`${verb} · ${itemLabel(item.definitionId)} · ${rosterName(character)}`}
+                              aria-describedby={gearNoteId}
+                              disabled={props.equipBusy || awayFromSite}
+                              onClick={() => {
+                                setActionMember(character.characterId);
+                                props.onEquip(character.characterId, item);
+                              }}
                             >
-                              Починить · 1 набор
+                              {verb}
                             </button>
                           )}
-                        </div>
-                      )}
-                      {!archived &&
-                        item.slot !== null &&
-                        item.equippedBy === null &&
-                        status === 'AVAILABLE' && (
-                          <button
-                            type="button"
-                            className="gear-action"
-                            disabled={props.equipBusy || props.travelling}
-                            onClick={() => {
-                              setActionMember(character.characterId);
-                              props.onEquip(character.characterId, item);
-                            }}
+                        {armor && (
+                          <div
+                            className={
+                              item.currentCondition < item.maximumCondition
+                                ? 'armor-condition person-warning'
+                                : 'armor-condition'
+                            }
                           >
-                            {item.slot === 'HEAD' || item.slot === 'BODY' ? 'надеть' : 'взять'}
-                          </button>
+                            <span>
+                              Защита {item.currentCondition}/{item.maximumCondition}
+                              {!archived && item.repairTo !== undefined && (
+                                <>
+                                  {' '}
+                                  → {item.repairTo}/{item.maximumCondition}
+                                </>
+                              )}
+                            </span>
+                            {!archived && item.repairTo !== undefined && (
+                              <button
+                                type="button"
+                                className="gear-action"
+                                aria-label={`${character.name} · ${itemLabel(item.definitionId)}. Починить за один ремонтный набор`}
+                                disabled={
+                                  props.equipBusy ||
+                                  equipmentLocation !== 'site' ||
+                                  status !== 'AVAILABLE'
+                                }
+                                onClick={() => props.onRepairItem(item.itemId)}
+                              >
+                                Починить · 1 набор
+                              </button>
+                            )}
+                          </div>
                         )}
-                      {!archived &&
-                        status !== 'DEAD' &&
-                        item.requiresOffHand &&
-                        offHand?.definitionId !== item.requiresOffHand && (
-                          <small className="person-warning gear-requirement">
-                            Для боя с этим оружием возьмите и{' '}
-                            {itemLabel(item.requiresOffHand).toLowerCase()}.
-                          </small>
-                        )}
-                    </li>
-                  ))}
+                        {!archived &&
+                          status !== 'DEAD' &&
+                          item.requiresOffHand &&
+                          offHand?.definitionId !== item.requiresOffHand && (
+                            <small className="person-warning gear-requirement">
+                              Для боя с этим оружием возьмите и{' '}
+                              {itemLabel(item.requiresOffHand).toLowerCase()}.
+                            </small>
+                          )}
+                      </li>
+                    );
+                  })}
                 </ul>
+              )}
+              {gearNoteId && (
+                <p id={gearNoteId} className="person-warning">
+                  {equipmentLocation === 'checking'
+                    ? 'Сверяем положение отряда…'
+                    : equipmentLocation === 'moving'
+                      ? 'Снаряжение можно сменить по прибытии в поселение.'
+                      : 'Здесь сменить снаряжение нельзя. Продолжите путь до поселения.'}
+                </p>
               )}
               {!archived &&
                 status === 'AVAILABLE' &&

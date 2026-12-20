@@ -14,8 +14,9 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Repeat the first hire, missing gear and first order
-on one fresh company, then follow a job from its lead through the journal.
+**Next deliverable.** Check an uncoached first order against the
+[guided departure](#a-coat-on-the-road). Follow a timed job through
+the journal and back to the issuer.
 [Local access recovery](../engineering/ID01-IDENTITY.md) has evidence.
 Provider recovery and the invitation path still require an owner decision.
 [First battle transfers](#reuse-the-drawing-under-the-pointer) now include the campaign.
@@ -664,6 +665,56 @@ the configured checkout. No runtime or payload change from this step.
 
 ### First session and navigation
 
+**Armour in the bag · 20 December.** The departure list reports worn
+armour, but two equipped swords and shields can still leave both coats in
+bags with no warning. On the painted map at a settlement, show «В сумке»
+with the names of serviceable helmets and body armour carried by that
+fighter for empty slots. Omit broken items, duplicates, spares for filled
+slots, other people's property and wagon stock. Keep worn condition,
+repair, resting and injury notices. Use the same observed field roster.
+The first Chrome check listed only armour beside «без оружия» even
+when the fighter carried a sword. Include the carried main hand and
+its matching shield while unarmed. Keep the existing missing-shield
+notice when a weapon is already drawn.
+
+«Снарядить отряд» should first find an unarmed fighter, then a weapon
+missing its required off-hand item, then someone carrying usable armour
+for an empty slot. Otherwise show the first fighter. Explicit portraits
+and the smith's damaged item take precedence. Only open and focus the
+card. Do not spend money, change gear, redirect travel or block departure.
+Let the server's next holdings read remove the warning after equipping.
+Check the second fighter, a spare, a broken item, a refused change and
+reload. CompanyPanel retains the existing command and recovery behavior.
+
+**Read the equipment card.** At 1280 × 720 and 844 × 390 «взять» was
+20 pixels high. «надеть» stretched across a separate line below the
+armour value. The buttons had identical names for every fighter. Align
+the actions beside the items, keep repair and condition together, allow
+wrapping and name the item and fighter for assistive technology. Keep
+actions in visual tab order. Check direct navigation, both viewports,
+a loose coat and an equipped set. Preserve travel and repair restrictions.
+
+At hiring the player sees the advantage of a spear or a sword and shield.
+Carry that line onto the active roster only for the actual equipped set.
+Show the observed positive medicine level beside the healing skill. A
+captain can know medicine too. Never infer a healer from a name or
+weapon. The care panel still decides who is offered for a given wound.
+Use the opening text and owner observations only. Check incomplete kits,
+changing weapons, unknown skills and unavailable people.
+
+**A roadside halt is not a camp.** Correction to 17 December. On the
+way to Каменный Брод, stopping between places enabled «надеть».
+Two attempts left the coat in the bag. The second returned 409
+`CONTACT_OR_ACCESS_REQUIRED`. The executor checks the wearer's location
+(`AT`), while repair requires a local party wagon. Keep the existing
+movement lock for everyone. While halted off site or awaiting a position,
+disable equipment for the field party and disable repair. Preserve an
+identified reserve's separate location. The notice above the roster
+scrolled away before the second coat came into view. Explain the next
+step on the affected card. Check moving, halt, reload, resume, arrival
+and a successful change. Keep unresolved commands recoverable and
+preserve server access checks. No change to movement, receipts or saves.
+
 **Equipment refusal · 17 December.** In the assembled game a 409 during
 equipment changes remained in the header through a paid-work offer and an
 accepted battle order. A second company could click «взять» while moving
@@ -673,6 +724,39 @@ Route a confirmed `EquipItem` refusal to the roster, clear it on success or
 account change and preserve join feedback. Keep unresolved commands in global
 recovery with their original request. The server still decides eligibility.
 Verify travel → stop, rejection → fresh action and lost reply → exact retry.
+
+#### A coat on the road
+
+20 December over `fead723a`, traces 2–7. Guided Chrome 159, built web,
+isolated PostgreSQL and ordinary local Dex. Wrong password, retry,
+logout and a different account led to separate companies.
+
+- Медный щит hired two companions. 800 crowns, about ten days of food.
+  The shortcut found an unarmed fighter, then a missing shield ahead of
+  a loose coat. A simulated stale reply left [Rell's coat in the bag](../engineering/evidence/first-kit-20261220/kit-after-reload.jpg)
+  after reload. Enter opened Rell. After a successful change and a
+  [server restart](../engineering/evidence/first-kit-20261220/kit-restart.jpg)
+  all three coats protected their wearers. A separate malformed reply
+  went through saved-command retry.
+- Белые ястребы hired Mora. [850 crowns, 15 days](../engineering/evidence/first-kit-20261220/kit-new.jpg).
+  Tab and Enter equipped her spear. The next Tab reached her coat.
+  At 844 × 390 both names and the equipment buttons fit after scrolling.
+  The six controls were 32 px high with item and fighter in their names.
+  The captain's defence hint appeared only after taking the shield.
+- Left one coat in the bag on purpose, accepted Ерёма's job and reloaded.
+  After the two actual roadside refusals, repeated the
+  [halt](../engineering/evidence/first-kit-20261220/kit-terrain-note.jpg)
+  on the corrected build. Reload and resume kept the button disabled.
+  A development server restart briefly interrupted reads. The browser
+  recovered the trip and showed [arrival at the ford](../engineering/evidence/first-kit-20261220/kit-at-ford.jpg).
+  The shortcut opened Данила. The restriction cleared, the server accepted
+  the order and the [coat showed 40/40](../engineering/evidence/first-kit-20261220/kit-ford-saved.jpg).
+  Treasury still 850. No travel or equipment command from opening a card.
+
+302 focused tests, web build, lint and formatting passed. Chunk warning
+remains. Unaided learning and a skipped start in the pilot NOT_MEASURED.
+
+### First session checklist
 
 - [ ] **5.1 Access.** Follow the [identity contract](../engineering/ID01-IDENTITY.md).
       Provide the approved invitation or provisioning path, recovery and a

@@ -359,22 +359,17 @@ export function GameShell(props: {
       knownStatus === 'AVAILABLE' &&
       props.holdings?.people.some((person) => person.characterId === characterId && !person.fallen),
   );
-  const damaged = field.flatMap(({ characterId }) =>
-    (props.holdings?.items ?? []).filter(
-      (item) =>
-        item.equippedBy === characterId &&
-        (item.slot === 'HEAD' || item.slot === 'BODY') &&
-        item.currentCondition < item.maximumCondition,
-    ),
+  const kits = field.map((member) => departureKit(member, props.holdings?.items ?? []));
+  const damaged = kits.flatMap(({ armor }) =>
+    armor.filter((item) => item.currentCondition < item.maximumCondition),
   );
   const openEquipment = (characterId?: string) => {
-    const unarmed = field.find(
-      (member) =>
-        !props.holdings?.items.some(
-          (item) => item.equippedBy === member.characterId && item.slot === 'MAIN_HAND',
-        ),
-    );
-    const id = characterId ?? unarmed?.characterId ?? field[0]?.characterId;
+    const next =
+      kits.find((kit) => !kit.weapon) ??
+      kits.find((kit) => kit.missing) ??
+      kits.find((kit) => kit.packed.length) ??
+      kits[0];
+    const id = characterId ?? next?.member.characterId;
     setTab('company');
     requestAnimationFrame(() => {
       const card = id ? document.getElementById(rosterCardId(id)) : null;
@@ -828,7 +823,7 @@ export function GameShell(props: {
                     <DepartureReview
                       company={props.company}
                       holdings={props.holdings}
-                      members={field}
+                      kits={kits}
                       repairStock={damaged.length ? wagonRepairStock(props.holdings) : undefined}
                       onRoster={openEquipment}
                       {...(canBuySupplies && { onSupplies: openSupplies, venue: supplyVenueName })}
@@ -1166,7 +1161,15 @@ export function GameShell(props: {
               })}
               onBuySupplies={openSupplies}
               equipBusy={props.equipBusy}
-              travelling={travelling}
+              equipmentLocation={
+                travelling
+                  ? 'moving'
+                  : movement.current?.mode === 'STATIONARY_TERRAIN'
+                    ? 'terrain'
+                    : canVisit
+                      ? 'site'
+                      : 'checking'
+              }
               companyActionPending={props.companyActionPending}
               {...(props.companyActionMessage === undefined
                 ? {}
@@ -1439,10 +1442,51 @@ function namedSiteAtPoint(
   return map.sites.find((site) => site.siteId === siteId);
 }
 
+function departureKit(
+  member: CompanySummaryDto['characters'][number],
+  items: CompanyHoldingsDto['items'],
+) {
+  const gear = items.filter((item) => item.equippedBy === member.characterId);
+  const armor = gear.filter((item) => item.slot === 'HEAD' || item.slot === 'BODY');
+  const weapon = gear.find((item) => item.slot === 'MAIN_HAND');
+  const shield = gear.find((item) => item.slot === 'OFF_HAND');
+  const missing =
+    weapon?.requiresOffHand && shield?.definitionId !== weapon.requiresOffHand
+      ? itemLabel(weapon.requiresOffHand).toLowerCase()
+      : undefined;
+  const carried = items.filter(
+    (item) => item.carrierCharacterId === member.characterId && item.equippedBy === null,
+  );
+  const packed = new Set<string>();
+  if (!weapon) {
+    for (const item of carried) {
+      if (item.slot !== 'MAIN_HAND') continue;
+      packed.add(itemLabel(item.definitionId));
+      if (
+        !shield &&
+        item.requiresOffHand &&
+        carried.some(
+          (other) => other.slot === 'OFF_HAND' && other.definitionId === item.requiresOffHand,
+        )
+      )
+        packed.add(itemLabel(item.requiresOffHand));
+    }
+  }
+  for (const item of carried) {
+    if (
+      (item.slot === 'HEAD' || item.slot === 'BODY') &&
+      item.currentCondition > 0 &&
+      !armor.some((worn) => worn.slot === item.slot)
+    )
+      packed.add(itemLabel(item.definitionId));
+  }
+  return { member, armor, weapon, shield, missing, packed: [...packed] };
+}
+
 function DepartureReview({
   company,
   holdings,
-  members,
+  kits,
   repairStock,
   onRoster,
   onSupplies,
@@ -1450,13 +1494,13 @@ function DepartureReview({
 }: {
   company: CompanySummaryDto;
   holdings: CompanyHoldingsDto;
-  members: CompanySummaryDto['characters'];
+  kits: readonly ReturnType<typeof departureKit>[];
   repairStock: string | undefined;
   onRoster: (characterId?: string) => void;
   onSupplies?: () => void;
   venue?: string;
 }) {
-  if (!members.length) return null;
+  if (!kits.length) return null;
   const { supplies, transfer } = holdings;
   const canRecoverGear = transfer?.containers.some(
     (source) =>
@@ -1467,19 +1511,11 @@ function DepartureReview({
   return (
     <section className="departure-review" aria-label="Перед выходом">
       <h3 className="panel-subtitle">Перед выходом</h3>
-      {members.map((member) => {
+      {kits.map(({ member, armor, weapon, shield, missing, packed }) => {
         const { characterId } = member;
         const name = rosterName(member);
         const person = holdings.people.find((entry) => entry.characterId === characterId)!;
         const resting = person.recovery?.assignment === 'RECOVERY';
-        const gear = holdings.items.filter((item) => item.equippedBy === characterId);
-        const armor = gear.filter((item) => item.slot === 'HEAD' || item.slot === 'BODY');
-        const weapon = gear.find((item) => item.slot === 'MAIN_HAND');
-        const shield = gear.find((item) => item.slot === 'OFF_HAND');
-        const missing =
-          weapon?.requiresOffHand && shield?.definitionId !== weapon.requiresOffHand
-            ? itemLabel(weapon.requiresOffHand).toLowerCase()
-            : undefined;
         return (
           <button
             type="button"
@@ -1523,6 +1559,9 @@ function DepartureReview({
                 )}
               {person.conditions.length > 0 && (
                 <span className="person-warning"> · {conditionSummary(person.conditions)}</span>
+              )}
+              {packed.length > 0 && (
+                <span className="person-warning"> · В сумке: {packed.join(', ')}</span>
               )}
             </span>
           </button>

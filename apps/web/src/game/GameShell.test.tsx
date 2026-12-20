@@ -292,6 +292,7 @@ function lead(instanceId: string): OrdinaryContractDto {
 }
 
 it('keeps gear feedback in the roster and unresolved commands recoverable across tabs', async () => {
+  paintedMap.enabled = true;
   movement.mode = 'MOVING';
   const retry = vi.fn();
   const equip = vi.fn();
@@ -334,13 +335,29 @@ it('keeps gear feedback in the roster and unresolved commands recoverable across
   });
   await ui.click('Отряд');
   const roster = ui.element.querySelector('.company-panel');
-  expect(roster?.textContent).toContain('остановите отряд');
+  expect(roster?.textContent).toContain('Снаряжение можно сменить по прибытии');
+  expect(roster?.querySelector('[aria-label="взять · Меч · Лада"]')).not.toBeNull();
   expect(roster?.textContent).toContain('Снаряжение не изменилось.');
+  await ui.click('взять');
+  expect(equip).not.toHaveBeenCalled();
+  movement.mode = null;
+  await ui.rerender({});
+  expect(roster?.textContent).toContain('Сверяем положение отряда');
+  await ui.click('взять');
+  expect(equip).not.toHaveBeenCalled();
+  movement.mode = 'STATIONARY_TERRAIN';
+  await ui.rerender({});
+  const reason = roster?.querySelector('.gear-action')?.getAttribute('aria-describedby');
+  expect(roster?.querySelector(`#${reason}`)?.textContent).toContain(
+    'Здесь сменить снаряжение нельзя',
+  );
   await ui.click('взять');
   expect(equip).not.toHaveBeenCalled();
   movement.mode = 'STATIONARY_SITE';
   await ui.rerender({});
-  expect(roster?.textContent).not.toContain('остановите отряд');
+  expect(roster?.textContent).not.toContain('сменить снаряжение');
+  expect(roster?.textContent).not.toContain('по прибытии');
+  expect(roster?.querySelector('.gear-action')?.hasAttribute('aria-describedby')).toBe(false);
   await ui.click('взять');
   expect(equip).toHaveBeenCalledWith('leader', expect.objectContaining({ itemId: 'blade' }));
   expect(roster?.querySelector('.person [role="alert"]')?.textContent).toBe(
@@ -1173,7 +1190,13 @@ it('reviews only present field fighters and actual equipped hands before a paint
     characterId: name,
     nicknameTextKey: index < 2 ? 'nickname.resilient' : null,
     perkIds: [],
-    knownStatus: 'AVAILABLE' as const,
+    skills:
+      name === 'Лада' || name === 'Запасной'
+        ? [{ skillId: 'medicine', level: 3 }]
+        : name === 'Иван'
+          ? [{ skillId: 'medicine', level: 0 }]
+          : [],
+    knownStatus: name === 'Запасной' ? ('OUT_OF_CONTACT' as const) : ('AVAILABLE' as const),
     inFieldParty: index !== 2,
   }));
   const blade = {
@@ -1208,6 +1231,14 @@ it('reviews only present field fighters and actual equipped hands before a paint
     items: [
       blade,
       { ...blade, itemId: 'carried', carrierCharacterId: 'Иван', equippedBy: null },
+      {
+        ...blade,
+        itemId: 'carried-shield',
+        definitionId: 'shield',
+        slot: 'OFF_HAND' as const,
+        carrierCharacterId: 'Иван',
+        equippedBy: null,
+      },
       {
         ...blade,
         itemId: 'helmet-zero',
@@ -1252,40 +1283,53 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(review()?.textContent).toContain('Защита 12/60');
   expect(review()?.textContent).not.toContain('Здоровье 100/100');
   expect(review()?.textContent).toContain('Иван · «Живучий» · без оружия');
-  expect(review()?.querySelector('[aria-label="Снаряжение: Иван · «Живучий»"]')).not.toBeNull();
+  expect(
+    review()?.querySelector('[aria-label="Снаряжение: Иван · «Живучий»"]')?.textContent,
+  ).toContain('В сумке: Меч, Щит');
   expect(review()?.textContent).not.toMatch(/Запасной|Павшая/);
   expect(review()?.textContent).toContain('2,5 дн.');
   expect(review()?.textContent).toContain('Цена пайков · Амбар');
   expect(review()?.textContent).not.toContain('Здесь остались ваши вещи');
-  await ui.rerender({
-    holdings: {
-      ...holdings,
-      transfer: {
-        containers: [
-          { containerId: 'body', kind: 'CORPSE', carrierCharacterId: null, canReceive: false },
-        ],
-        items: [{ itemId: 'lost', containerId: 'body', quantity: 1 }],
-      },
-      items: [
-        ...holdings.items,
-        {
-          ...blade,
-          itemId: 'lost',
-          carrierCharacterId: null,
-          equippedBy: null,
-          inPartySupply: false,
-        },
-        {
-          ...blade,
-          itemId: 'packed',
-          definitionId: 'ration',
-          carrierCharacterId: null,
-          equippedBy: null,
-          inPartySupply: true,
-        },
-        { ...blade, itemId: 'shield', definitionId: 'shield', slot: 'OFF_HAND' },
+  await ui.click('Отряд');
+  const hints = (name: string) => {
+    const person = ui.element.querySelector(`#roster-card-${name}`)!;
+    return [...person.querySelectorAll('.person-role')].map((line) => line.textContent);
+  };
+  expect(hints('Лада')).toContain('Медицина 3 · умеет перевязывать раны');
+  expect(hints('Лада')).not.toContain('С мечом и щитом +5 к защите');
+  expect(hints('Иван')).toEqual([]);
+  expect(hints('Запасной')).toEqual([]);
+  await ui.click('Путь');
+  const equippedHoldings = {
+    ...holdings,
+    transfer: {
+      containers: [
+        { containerId: 'body', kind: 'CORPSE', carrierCharacterId: null, canReceive: false },
       ],
+      items: [{ itemId: 'lost', containerId: 'body', quantity: 1 }],
     },
+    items: [
+      ...holdings.items,
+      {
+        ...blade,
+        itemId: 'lost',
+        carrierCharacterId: null,
+        equippedBy: null,
+        inPartySupply: false,
+      },
+      {
+        ...blade,
+        itemId: 'packed',
+        definitionId: 'ration',
+        carrierCharacterId: null,
+        equippedBy: null,
+        inPartySupply: true,
+      },
+      { ...blade, itemId: 'shield', definitionId: 'shield', slot: 'OFF_HAND' as const },
+    ],
+  };
+  await ui.rerender({
+    holdings: equippedHoldings,
   });
   expect(review()?.textContent).toContain('Лада · «Живучая» · Меч · Щит');
   expect(review()?.textContent).toContain('Здесь остались ваши вещи');
@@ -1301,6 +1345,30 @@ it('reviews only present field fighters and actual equipped hands before a paint
   for (const callback of frames.splice(0)) await act(async () => callback(0));
   expect(document.activeElement).toBe(ivan);
   expect(ivanScroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
+  expect(hints('Лада')).toContain('С мечом и щитом +5 к защите');
+  expect(hints('Лада')).toContain('Медицина 3 · умеет перевязывать раны');
+  await ui.rerender({
+    holdings: {
+      ...equippedHoldings,
+      items: [
+        ...equippedHoldings.items.filter(
+          (item) => item.itemId !== 'blade' && item.itemId !== 'shield',
+        ),
+        {
+          itemId: 'spear',
+          definitionId: 'spear',
+          quantity: 1,
+          currentCondition: 100,
+          maximumCondition: 100,
+          carrierCharacterId: 'Лада',
+          equippedBy: 'Лада',
+          slot: 'MAIN_HAND' as const,
+        },
+      ],
+    },
+  });
+  expect(hints('Лада')).toContain('Бьёт копьём на две клетки');
+  expect(hints('Лада')).not.toContain('С мечом и щитом +5 к защите');
 
   await ui.click('Путь');
   const lada = [...ui.element.querySelectorAll<HTMLElement>('.person')].find((row) =>
@@ -1409,6 +1477,134 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Отряд');
   expect(ui.element.querySelector('.person .gear-action')).toBeNull();
   expect(ui.element.querySelector('.people')?.textContent).not.toContain('Присоединить к отряду');
+  frame.mockRestore();
+});
+
+it('shows serviceable armour in a fighter’s bag and focuses the next useful equipment card', async () => {
+  paintedMap.enabled = true;
+  const fighters = ['Старший', 'Без щита', 'С бронёй'].map((name) => ({
+    characterId: name,
+    name,
+    sex: 'male' as const,
+    nicknameTextKey: null,
+    perkIds: [],
+    knownStatus: 'AVAILABLE' as const,
+    inFieldParty: true,
+  }));
+  const item = (
+    itemId: string,
+    definitionId: string,
+    carrierCharacterId: string | null,
+    equippedBy: string | null,
+    slot: 'MAIN_HAND' | 'OFF_HAND' | 'HEAD' | 'BODY',
+    currentCondition = 100,
+    maximumCondition = 100,
+    requiresOffHand?: string,
+  ) => ({
+    itemId,
+    definitionId,
+    quantity: 1,
+    currentCondition,
+    maximumCondition,
+    carrierCharacterId,
+    equippedBy,
+    slot,
+    ...(requiresOffHand ? { requiresOffHand } : {}),
+  });
+  const holdings = {
+    cashQ: '700000000',
+    wallets: [],
+    fieldCamp: false,
+    wagesOwedQ: '0',
+    wagesDueQ: '0',
+    people: fighters.map(({ characterId }) => ({
+      characterId,
+      fallen: false,
+      currentHealth: 100,
+      maximumHealth: 100,
+      currentStamina: 60,
+      maximumStamina: 100,
+      conditions: [],
+    })),
+    items: [
+      item('first-sword', 'sword', 'Старший', 'Старший', 'MAIN_HAND', 100, 100, 'shield'),
+      item('first-shield', 'shield', 'Старший', 'Старший', 'OFF_HAND'),
+      item('worn-coat', 'padded-coat', 'Старший', 'Старший', 'BODY', 30, 40),
+      item('spare-coat', 'padded-coat', 'Старший', null, 'BODY'),
+      item(
+        'missing-shield-sword',
+        'sword',
+        'Без щита',
+        'Без щита',
+        'MAIN_HAND',
+        100,
+        100,
+        'shield',
+      ),
+      item('armoured-sword', 'sword', 'С бронёй', 'С бронёй', 'MAIN_HAND', 100, 100, 'shield'),
+      item('armoured-shield', 'shield', 'С бронёй', 'С бронёй', 'OFF_HAND'),
+      item('packed-helmet', 'simple-helmet', 'С бронёй', null, 'HEAD', 18, 20),
+      item('packed-helmet-copy', 'simple-helmet', 'С бронёй', null, 'HEAD', 20, 20),
+      item('packed-coat', 'padded-coat', 'С бронёй', null, 'BODY', 1, 40),
+      item('broken-armour', 'broken-armour', 'С бронёй', null, 'BODY', 0, 40),
+      item('other-owner', 'other-owner-armour', 'Чужой', null, 'HEAD'),
+      item('wagon-stock', 'wagon-armour', null, null, 'BODY'),
+    ],
+  };
+  const command = vi.fn();
+  const frames: FrameRequestCallback[] = [];
+  const frame = vi
+    .spyOn(window, 'requestAnimationFrame')
+    .mockImplementation((callback) => frames.push(callback));
+  const ui = await mount({
+    company: { ...props.company, characters: fighters },
+    holdings,
+    onEquip: command,
+    onTravel: command,
+  });
+  const review = ui.element.querySelector('.departure-review')!;
+  const named = (name: string) =>
+    review.querySelector<HTMLButtonElement>(`button[aria-label="Снаряжение: ${name}"]`)!;
+  const first = named('Старший');
+  const packed = named('С бронёй');
+  const packedNote = [...packed.querySelectorAll('.person-warning')].find((node) =>
+    node.textContent?.includes('В сумке'),
+  );
+  expect(packedNote?.textContent).toContain('В сумке');
+  expect(packedNote?.textContent).toContain('Простой шлем');
+  expect(packedNote?.textContent).toContain('Стёганка');
+  expect(packedNote?.textContent?.match(/Простой шлем/gu)).toHaveLength(1);
+  expect(packedNote?.textContent).not.toMatch(/broken-armour|other-owner-armour|wagon-armour/);
+  expect(first.textContent).not.toContain('В сумке');
+
+  const focusRoster = async (name: string) => {
+    const row = [...ui.element.querySelectorAll<HTMLElement>('.person')].find((person) =>
+      person.textContent?.includes(name),
+    )!;
+    row.scrollIntoView = vi.fn();
+    for (const callback of frames.splice(0)) await act(async () => callback(0));
+    expect(document.activeElement).toBe(row);
+  };
+  await ui.click('Снарядить отряд');
+  await focusRoster('Без щита');
+  await ui.click('Путь');
+  await ui.rerender({
+    holdings: {
+      ...holdings,
+      items: [
+        ...holdings.items,
+        item('missing-shield', 'shield', 'Без щита', 'Без щита', 'OFF_HAND'),
+      ],
+    },
+  });
+  await ui.click('Снарядить отряд');
+  await focusRoster('С бронёй');
+  expect(
+    document.activeElement?.querySelector('[aria-label="надеть · Стёганка · С бронёй"]'),
+  ).not.toBeNull();
+
+  expect(command).not.toHaveBeenCalled();
+  expect(movement.send).not.toHaveBeenCalled();
   frame.mockRestore();
 });
 
