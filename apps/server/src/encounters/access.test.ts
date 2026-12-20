@@ -353,6 +353,79 @@ describe('public encounter projection', () => {
     expect(escape?.tactical).not.toHaveProperty('technique');
     expect(escape?.tactical).not.toHaveProperty('ordinaryAttackCost');
     expect(escape?.tactical).not.toHaveProperty('defendCost');
+    expect(escape?.tactical).not.toHaveProperty('fleeBlocked');
+    const panicActor = panic.units.find((unit) => unit.id === v5Actor)!;
+    const trapped = {
+      ...panic,
+      map: {
+        ...panic.map,
+        blocked: panic.map.hexes.filter(
+          (hex) => hex.q !== panicActor.position.q || hex.r !== panicActor.position.r,
+        ),
+      },
+    };
+    const blockedEscape = toEncounterControlGrant(
+      { ...v5, state: trapped },
+      { unit_ids: [v5Actor] },
+    );
+    expect(blockedEscape?.actorActions?.permittedIntents).toContain('flee');
+    expect(blockedEscape?.tactical).toMatchObject({ fleeBlocked: true, moves: [], attacks: [] });
+    expect(isEncounterTacticalPreviewDto(blockedEscape?.tactical)).toBe(true);
+    expect(
+      toEncounterControlGrant({ ...v5, state: trapped }, { unit_ids: ['foreign'] })?.tactical,
+    ).toBeUndefined();
+
+    const exit = FIRST_HUNT_RETREAT_HEXES.allied[0]!;
+    const atExit = {
+      ...panic,
+      units: panic.units.map((unit) => (unit.id === v5Actor ? { ...unit, position: exit } : unit)),
+    };
+    const openExit = toEncounterControlGrant({ ...v5, state: atExit }, { unit_ids: [v5Actor] });
+    expect(openExit?.actorActions?.permittedIntents).toContain('flee');
+    expect(openExit?.tactical).not.toHaveProperty('fleeBlocked');
+
+    const noFleePermission = {
+      ...trapped,
+      units: trapped.units.map((unit) =>
+        unit.id === v5Actor
+          ? { ...unit, capabilities: { ...unit.capabilities!, move: false } }
+          : unit,
+      ),
+    };
+    const noFlee = toEncounterControlGrant(
+      { ...v5, state: noFleePermission },
+      { unit_ids: [v5Actor] },
+    );
+    expect(noFlee?.actorActions?.permittedIntents).not.toContain('flee');
+    expect(noFlee?.tactical).not.toHaveProperty('fleeBlocked');
+
+    const unsafeRoute: combat.BattleState = {
+      ...panic,
+      map: {
+        hexes: [
+          { q: 0, r: 0 },
+          { q: 1, r: 0 },
+          { q: 2, r: 0 },
+        ],
+        blocked: [],
+        tiles: [{ q: 1, r: 0, height: 0, terrain: 'fire' }],
+      },
+      sides: [
+        { id: alliedSide, retreatHexes: [{ q: 2, r: 0 }] },
+        { id: hostileSide, retreatHexes: [] },
+      ],
+      units: panic.units.map((unit) =>
+        unit.id === v5Actor
+          ? { ...unit, position: { q: 0, r: 0 } }
+          : { ...unit, status: 'dead' as const },
+      ),
+    };
+    const exposedActor = unsafeRoute.units.find((unit) => unit.id === v5Actor)!;
+    expect(combat.findCombatEscapePlan(unsafeRoute, exposedActor)).toBeUndefined();
+    expect(combat.findCombatEscapePlan(unsafeRoute, exposedActor, false)).toBeDefined();
+    expect(
+      toEncounterControlGrant({ ...v5, state: unsafeRoute }, { unit_ids: [v5Actor] })?.tactical,
+    ).not.toHaveProperty('fleeBlocked');
     const unableToDefend = {
       ...mobile,
       units: mobile.units.map((unit) =>

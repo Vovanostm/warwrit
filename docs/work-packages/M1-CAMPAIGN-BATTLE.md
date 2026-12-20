@@ -1504,6 +1504,17 @@ Test a trapped actor, a reachable exit, omitted and malformed values,
 lost control and the unchanged command. Inspect the saved turn in
 Chrome, including the smallest landscape size.
 
+**Local result over `73ea6c92`.** The archived first rematch at
+revision 7 produced the flag in Rell’s private grant only. The
+[667×375 panel](../engineering/evidence/sheepfold-20261220/flight-667.jpg)
+shows the lost turn with «Бежать» still enabled. Mounted Chrome also
+passed at 740×360, 844×390 and 1440×900. No automatic order.
+The server projection test distinguishes a sealed exit from standing
+on it, a route through fire, missing permission and a foreign viewer.
+Protocol and web regressions, server and web types, scoped lint and
+format passed. The web build warned about large chunks. Full suite
+and native touch NOT_RUN. Comprehension and balance NOT_MEASURED.
+
 ### Leave room to act at the sheepfold
 
 On two saved solo rematches, three wolves with initiative 55 moved

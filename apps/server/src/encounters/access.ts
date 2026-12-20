@@ -293,6 +293,10 @@ function tacticalPreview(
     return {};
   // Escape uses pathfinding internally. Those steps are not selectable orders.
   const panicking = combat.isCombatPanicked(state, actor);
+  const fleeBlocked =
+    panicking &&
+    combat.combatActionAllowed(state, actor, 'flee') &&
+    combat.findCombatEscapePlan(state, actor, false) === undefined;
   const [technique] = panicking ? [] : combat.getCombatSkills(state);
   const rules = combat.combatRules(state.rulesetId);
   const weapon = combat.ordinaryCombatAttackFailure(state, actor)
@@ -313,6 +317,7 @@ function tacticalPreview(
           staminaCost: weapon.staminaCost,
         },
       }),
+      ...(fleeBlocked ? { fleeBlocked: true as const } : {}),
       ...(technique && {
         technique: {
           skillId: technique.skillId,

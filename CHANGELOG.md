@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Server encounters now
+  [warn a trapped fighter before flight](docs/work-packages/M1-CAMPAIGN-BATTLE.md#when-flight-spends-a-turn-in-place).
+  Updated the combat guide. Private projection, types, scoped lint and
+  four mounted Chrome sizes passed. Native touch NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added
   [shield timing and morale warnings](docs/work-packages/M1-CAMPAIGN-BATTLE.md#raise-the-shield-before-leaving-contact),
   deferred late return reports and taught web and protocol to read blocked
