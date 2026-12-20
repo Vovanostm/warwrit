@@ -1,6 +1,6 @@
 import type { CombatLabHex, EncounterMotionCueDto } from '@warwrit/protocol';
 import { nearestOpponent } from './battle-layout.js';
-import type { Facing } from './sprite-art.js';
+import type { Facing } from './sprite-art-types.js';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 
 type MotionView = Pick<BattlePresentationView, 'sceneKey' | 'viewRevision' | 'motion'> & {

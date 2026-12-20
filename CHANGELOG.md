@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Broke eight
+  [battle dependency cycles](docs/work-packages/BETA-READINESS.md#battle-and-save-compatibility)
+  in protocol and web. Moved cross-package checks to root and testkit.
+  Linked previous treatment evidence. Architecture, types, lint, formatting,
+  build, 534 tests, 52 integration cases, Chrome replay and reconnect passed.
+  Campaign check ended in a timeout loss. QA advanced dusk. Bundle warning remains.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Made [first hire costs](docs/work-packages/COMBAT-SKILLS.md#know-the-cost-of-the-first-company)
   and [current wages](docs/work-packages/WP-02.3.md#check-the-agreement-after-hiring)
   visible across core, protocol, server, web and the guide. Kept names on

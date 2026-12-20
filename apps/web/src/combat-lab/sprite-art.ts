@@ -2,29 +2,11 @@ import { creatureArt } from './creature-art.js';
 import { fighterPortraitBounds, hasFighterPortrait } from './fighter-portraits.js';
 import { inkRoster, inkSpriteId } from './ink-roster.js';
 import type { Unit } from './battle-presentation.js';
-import {
-  isLoadoutFighter,
-  loadoutFighters,
-  readyLoadoutArt,
-  type FighterSkin,
-} from './fighter-loadouts.js';
+import type { StaticSpriteArt, Facing } from './sprite-art-types.js';
+import type { FighterSkin } from './fighter-catalog.js';
+import { isLoadoutFighter, loadoutFighters, readyLoadoutArt } from './fighter-loadouts.js';
 
-export interface StaticSpriteArt {
-  readonly facing: 'LEFT' | 'RIGHT' | 'FRONT';
-  readonly id: string;
-  readonly url: string;
-  /** Gallery measurements in source pixels. Body height excludes weapons and canvas margin. */
-  readonly width: number;
-  readonly height: number;
-  readonly bodyHeight: number;
-  readonly portraitBounds?: readonly [number, number, number, number];
-  readonly footX: number;
-  readonly footY: number;
-  /** Opaque art bounds plus a small source-pixel safety margin; UI never crops anatomy. */
-  readonly visibleBounds: readonly [number, number, number, number];
-}
-
-export type Facing = -1 | 1;
+export type { Facing, StaticSpriteArt } from './sprite-art-types.js';
 
 /** Horizontal scale relative to the source drawing, never the previous frame. */
 export function spriteMirror(art: StaticSpriteArt, face?: Facing): Facing {

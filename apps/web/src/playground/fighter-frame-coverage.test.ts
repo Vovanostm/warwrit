@@ -1,5 +1,4 @@
 import { expect, it, vi } from 'vitest';
-import { COMBAT_SKILLS } from '@warwrit/game-core';
 import type { StaticSpriteArt } from '../combat-lab/sprite-art.js';
 import * as loadoutArt from '../combat-lab/fighter-loadouts.js';
 import { fighterWeapons } from '../combat-lab/fighter-loadouts.js';
@@ -119,28 +118,4 @@ it('queues the exact missing ready stance for a declared alternate kit', () => {
 
 it('exports an empty ready queue for the complete declared roster', () => {
   expect(missingReadyFrameManifest()).toEqual({ schemaVersion: 1, groups: [] });
-});
-
-it('keeps gallery skill compatibility in parity with canonical combat skills', () => {
-  const skillActions = new Set([
-    'shield-brace',
-    'armor-pressure',
-    'reach-thrust',
-    'aimed-shot',
-    'rally',
-  ]);
-  for (const weapon of [
-    'sword-shield',
-    'spear',
-    'bow',
-    'raider',
-    'great-weapon',
-    'fists',
-  ] as const) {
-    const gallerySkills = availableActions(weapon).filter((action) => skillActions.has(action));
-    const canonicalSkills = COMBAT_SKILLS.filter((skill) =>
-      skill.equipment.some((equipped) => equipped === weapon),
-    ).map(({ skillId }) => skillId);
-    expect(new Set(gallerySkills)).toEqual(new Set(canonicalSkills));
-  }
 });

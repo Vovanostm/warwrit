@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
-import { readCompanyCombatAggregateState } from './aggregate-state.js';
-import { isCompanyFinanceShape } from './economy-state.js';
+import { readCompanyCombatAggregateState } from '@warwrit/game-core';
+import { createCompanyCombatAggregateFixture } from './company-combat-aggregate-fixture.js';
 
 describe('persisted company learning finance compatibility', () => {
   it('reads legacy learning obligation and effect fields', () => {
@@ -67,13 +66,14 @@ describe('persisted company learning finance compatibility', () => {
       },
     };
 
+    // The public persisted-state reader runs the finance shape guard before decoding.
+    const empty = { ...finance, learningObligations: [], learningEffects: [] };
     expect(
-      isCompanyFinanceShape({ ...finance, learningObligations: [], learningEffects: [] }),
-    ).toBe(true);
-    expect(isCompanyFinanceShape(legacy.economy.finance)).toBe(true);
-    expect(
-      readCompanyCombatAggregateState(legacy).economy.finance.learningObligations,
-    ).toHaveLength(1);
-    expect(readCompanyCombatAggregateState(legacy).economy.finance.learningEffects).toEqual([]);
+      readCompanyCombatAggregateState({ ...state, economy: { ...state.economy, finance: empty } })
+        .economy.finance,
+    ).toEqual(empty);
+    const restored = readCompanyCombatAggregateState(legacy).economy.finance;
+    expect(restored.learningObligations).toEqual(legacy.economy.finance.learningObligations);
+    expect(restored.learningEffects).toEqual([]);
   });
 });

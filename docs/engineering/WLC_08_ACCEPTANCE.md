@@ -452,6 +452,24 @@ Files below are local under `output/beta/7d3c102d/hunt/`.
   expired tile requests returned 409 and subsequent tiles rendered. During
   restarts the dev proxy briefly returned 500 before the API listened.
 
+### Second departure and care
+
+**20 December · retrospective, local.** The same Соколы save continued
+from [the wolf payment](#beta-hunt--17-december-2026) through
+[the scout's return](../work-packages/CAMPAIGN-DEPTH.md#paid-company-run).
+Ordinary time. From 840 crowns the captain distributed 220, then received
+80 for Ивашка. Both personal purses held 160. After two restarts and
+a repeated handover the treasury held 700 and custody was empty.
+The team rested but had no wound requiring treatment.
+
+In the separate [care runs](../work-packages/WP-02.4.md#rest-after-a-severe-wound),
+Mora received treatment and Борис treated himself after the mill defeat.
+Each used one kit. Борис kept 724.18 crowns at treatment, paid 16.01
+to the families and earned 30 on the next delivery. Restart retained
+738.17, one kit and no wound. QA time advanced travel and healing in
+that run. These checks cover stage 2.3 across revisions. An unaided
+pilot on a single final build remains outstanding.
+
 ### Native hunt outcomes
 
 - On `4f83158b`, the company accepted «Чьи волки» and scouted toward

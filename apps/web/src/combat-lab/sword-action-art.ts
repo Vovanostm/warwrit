@@ -1,4 +1,4 @@
-import type { StaticSpriteArt } from './sprite-art.js';
+import type { StaticSpriteArt } from './sprite-art-types.js';
 
 /** Each frame keeps the same projected body scale even as the knees and torso bend. */
 export const ochreSwordActions = {

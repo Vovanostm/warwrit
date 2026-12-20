@@ -37,6 +37,7 @@ export default defineConfig(({ mode }) => ({
       'apps/**/*.{test,spec}.{ts,tsx}',
       'packages/**/*.{test,spec}.{ts,tsx}',
       'scripts/world-map/*.test.ts',
+      'scripts/tests/*.test.ts',
     ],
     passWithNoTests: false,
     restoreMocks: true,

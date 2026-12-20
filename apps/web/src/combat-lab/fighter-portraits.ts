@@ -1,4 +1,4 @@
-import type { FighterSkin } from './fighter-loadouts.js';
+import type { FighterSkin } from './fighter-catalog.js';
 
 // Mark the stable portrait drawing once in source pixels, independent of stance or equipment.
 // [head centre X, crown Y (hair or helmet), visible eye Y, chin Y].

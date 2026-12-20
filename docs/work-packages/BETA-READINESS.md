@@ -1,6 +1,6 @@
 # Warwrit closed beta readiness
 
-**2026-12-17 · Local campaign assembled · Stage 2 in progress · Invitations on hold**
+**2026-12-20 · Local campaign assembled · Stage 4 in progress · Invitations on hold**
 
 [Next session handoff](../engineering/NEXT_SESSION_HANDOFF.md) includes the
 implementation prompt, Sol 6.2 assignments and recommended reasoning effort.
@@ -14,8 +14,9 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Finish the treatment check in 2.3 with a naturally
-eligible patient. Соколы [completed the rescue and second payment](CAMPAIGN-DEPTH.md#paid-company-run).
+**Next deliverable.** Check [first-load costs and reachable map variants](#4-remove-waste-safely).
+The [second departure](../engineering/WLC_08_ACCEPTANCE.md#second-departure-and-care)
+and separate treatment checks are recorded.
 Preserve the two loss worlds and keep natural time separate from historical QA runs.
 The [campaign depth plan](CAMPAIGN-DEPTH.md#1-two-paid-jobs-with-one-company)
 separates the first pilot from longer experiments.
@@ -244,8 +245,8 @@ The [17 December runs](../engineering/WLC_08_ACCEPTANCE.md#beta-hunt--17-decembe
 proved a loss and succession, then a separate first payment with exact
 request retries and restart. The 2.1 checks span three companies. The
 incomplete kit was on Стражи Ивы, the travel refusal on Белая Ива and the
-paid route and fog refusal on Соколы. The second payment and unaided
-human comprehension remain open.
+paid route and fog refusal on Соколы. The [second payment](CAMPAIGN-DEPTH.md#paid-company-run) followed on 19 December.
+Unaided human comprehension remains open.
 
 - [x] **2.1 First departure.** From ordinary login, name a company, identify
       companions, equip them, buy provisions and find «Волчья тропа» in
@@ -256,7 +257,7 @@ human comprehension remain open.
       compare purse, inventory and journal before and after payment. Reload and
       retry the original request. One proof changes hands and the agreed amount
       is paid once.
-- [ ] **2.3 Second departure.** Treat a genuinely eligible wound with a capable
+- [x] **2.3 Second departure.** Treat a genuinely eligible wound with a capable
       provider, check the cost and supplies, rest and settle due wages.
       If treatment is unavailable, verify the explanation and use another
       naturally eligible company for that check. Complete «Пропавший разведчик»
@@ -264,6 +265,8 @@ human comprehension remain open.
       after payment. Compare people, custody, location, balance and next action.
       [19 December run](CAMPAIGN-DEPTH.md#paid-company-run) covers both restarts,
       payroll, rest to full health and a dropped handover reply. The party had no treatable wound.
+      [Two separate patients](WP-02.4.md#rest-after-a-severe-wound)
+      had severe wounds and spent a kit. The solo return used QA time.
 - [x] **2.4 A bad outcome.** Withdraw through a legal exit or lose a fight in a
       separate world. Preserve casualties and equipment, deny unearned proof,
       then verify the lawful retry, succession or terminal state. Keep the
@@ -284,25 +287,43 @@ authenticates and loads trusted facts. Pure game-core prepares the decision.
 PostgreSQL commits all effects and the receipt atomically. Protocol exposes
 authorized views to web and Colyseus after commit. Keep replay versions intact.
 
-The candidate checker reports three runtime imports, four test files with
-forbidden dependencies and nine source cycle paths. Several cycles involve
-type-only imports. The diagnostics alone establish no runtime crash.
+### Battle and save compatibility
 
-- [ ] **3.1 Hunt identifiers.** Remove web → game-core imports from `App.tsx`,
+On `f56699b9` the checker still identifies three test files and eight
+cycle paths. The previous hunt and server cleanup is [recorded below](#4-remove-waste-safely).
+The diagnostics alone establish no crash. Retain the same fighter, pose,
+hex distances, legal techniques and stored learning records on re-entry.
+
+1. Put the existing motion cue union with the protocol skill and event
+   types. Keep all public exports and wire values. Separate web renderer
+   types and catalogue data from their runtime consumers where needed to
+   break the return imports. Preserve URLs, anchor points, direction,
+   weapon and fallback selection. Check both campaign and lab rendering.
+2. Keep geometry and frame checks in web. Use the root test runner for
+   comparisons requiring both game-core and web, with real exports on
+   both sides. Testkit owns the aggregate fixture and can exercise the
+   public reader, which also runs the private finance shape check.
+   Preserve empty and populated legacy arrays. No new runtime dependency,
+   migration, replay format, command or change to the checker.
+3. Run the package checker, types and focused geometry, motion, gallery,
+   compatibility, campaign and lab tests. Compare a resumed screen with
+   the original. Record gaps separately from the dependency result.
+
+- [x] **3.1 Hunt identifiers.** Remove web → game-core imports from `App.tsx`,
       `FirstHunt.tsx` and `first-hunt-attempt.ts`. Use existing public contract
       IDs from the response or a protocol identifier where a stable default is
       necessary. Keep eligibility and payment on the server. Check first hunt,
       «Чьи волки», account switching and lost-reply recovery with old request keys.
-- [ ] **3.2 Tests.** Keep client checks on public DTOs. Move cross-package checks
+- [x] **3.2 Tests.** Keep client checks on public DTOs. Move cross-package checks
       from `generate-battlefield`, `first-hunt-attempt`, `fighter-frame-coverage`
       and core's `economy-state.compatibility` tests to an allowed consumer
       where necessary. Preserve fixture compatibility and the original assertions.
-- [ ] **3.3 Server dependencies.** Separate shared hunt state types from gear
+- [x] **3.3 Server dependencies.** Separate shared hunt state types from gear
       validation. Remove the guard service's dependency on company routes for
       its options. Keep route registration outside command execution. Verify
       ordinary hunt settlement, guard admission and deceased wage retry against
       PostgreSQL with one debit and no effect on refusal.
-- [ ] **3.4 Battle presentation.** Give shared motion and event DTOs a single
+- [x] **3.4 Battle presentation.** Give shared motion and event DTOs a single
       protocol owner. Separate shared unit, skin and sprite types from the
       loadout, art and presentation consumers. Verify campaign and Lab rendering,
       old replay playback and reconnect with the correct fighter appearance.
@@ -311,6 +332,30 @@ type-only imports. The diagnostics alone establish no runtime crash.
 focused tests. Resolve these dependency violations without weakening the
 checker. Compare the affected actions with stage 2. Keep the current process
 and package boundaries unless a measured problem warrants a new ADR.
+
+**Local result · 20 December, over `f56699b9`.** Unchanged checker passed
+730 files in five workspaces. Moved the motion union beside the existing
+protocol event and skill definitions. The renderer keeps its original
+unit type. Skin data and sprite measurements have separate owners.
+Root tests compare the gallery against core and protocol skills and the
+editor's distance against core for every tile pair. Testkit reads empty
+and populated legacy finance arrays through the public aggregate reader.
+
+- 534 focused unit tests and 52 cases in four integration files passed,
+  including hunt settlement, authenticated reconnect, guard service,
+  deceased wages, Playground isolation and replay. Typechecks for all
+  five packages, scoped lint, formatting and production web build passed.
+  No dead-code findings. Fallow warned about a workspace without a manifest
+  and skipped parent-relative clean scripts. Main chunk 8,050.12 kB,
+  1,866.85 kB gzip. Cold load time NOT_MEASURED.
+- Chrome 159 showed [the mill](../engineering/evidence/first-job-20261220/arch-replay.jpg)
+  after one AI order. Replay matched before and after reload, one receipt.
+  V1 replay was checked in tests only. In the campaign, Серые волки kept
+  nine equipped items through restart. At the sheepfold [reconnecting](../engineering/evidence/first-job-20261220/arch-live.jpg)
+  restored Rell's turn, all three portraits and four wolves. QA advanced
+  ten ticks toward dusk. Missed the order deadline during inspection.
+  The company lost all three in round six. No manual victory or balance
+  inference. The archive retained the deaths. See the [earlier paid hunt](../engineering/WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026).
 
 ## 4. Remove waste safely
 
@@ -380,12 +425,8 @@ The web and protocol run passed 681 tests. Builds, types and scoped lint
 passed. No new browser journey or startup measurement. Logs are local
 under `output/refactor/`.
 
-**Open checks.** Four server import cycles were removed. The architecture
-check still reports eight cycles in battle presentation and protocol types.
-The battlefield, fighter frame and legacy finance tests still import across
-workspace boundaries. These account for both remaining dependency findings
-in the dead-code check. Keep those comparisons when moving them to an
-appropriate test owner. Stage 4 remains open.
+The remaining eight cycles and three test imports from that check are
+[resolved locally](#battle-and-save-compatibility). Stage 4 remains open.
 
 ## 5. Finish content and polish the player journey
 

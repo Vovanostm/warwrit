@@ -85,7 +85,7 @@ const groups: Record<Location, readonly Group[]> = {
   ],
 };
 
-const distance = (a: CombatLabHex, b: CombatLabHex) =>
+export const hexDistance = (a: CombatLabHex, b: CombatLabHex) =>
   Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 
 type Site = { tile: CombatLabTile; index: number; order: number };
@@ -110,11 +110,13 @@ export function placeFieldObstacles(
 
   function suitable(tile: CombatLabTile, ground: Ground) {
     if (ground === 'bank')
-      return tile.height === 0 && tiles.some((t) => t.terrain === 'mud' && distance(tile, t) <= 1);
+      return (
+        tile.height === 0 && tiles.some((t) => t.terrain === 'mud' && hexDistance(tile, t) <= 1)
+      );
     if (tile.terrain !== 'plain') return false;
     if (ground === 'level') return tile.height === 0;
     if (ground === 'slope')
-      return tiles.some((t) => t.height !== tile.height && distance(tile, t) === 1);
+      return tiles.some((t) => t.height !== tile.height && hexDistance(tile, t) === 1);
     return tile.height < 2;
   }
 
@@ -125,14 +127,15 @@ export function placeFieldObstacles(
     neighbour?: CombatLabTile,
   ) {
     const kind = choices === 'fire' ? 'fire' : choices[Math.floor(random() * choices.length)]!;
-    const score = ({ tile, order }: Site) => distance(tile, anchor) + order * 1.65;
+    const score = ({ tile, order }: Site) => hexDistance(tile, anchor) + order * 1.65;
     const candidates = sites
       .filter(
         ({ tile, index }) =>
           !tiles[index]!.blocked &&
           tiles[index]!.terrain !== 'fire' &&
-          distance(tile, anchor) <= 2 &&
-          (!neighbour || (tile.height === neighbour.height && distance(tile, neighbour) === 1)) &&
+          hexDistance(tile, anchor) <= 2 &&
+          (!neighbour ||
+            (tile.height === neighbour.height && hexDistance(tile, neighbour) === 1)) &&
           suitable(tile, ground),
       )
       .sort((a, b) => score(a) - score(b));

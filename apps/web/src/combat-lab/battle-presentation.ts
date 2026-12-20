@@ -4,7 +4,7 @@ import type {
   EncounterEventLogDto,
   EncounterMotionCueDto,
 } from '@warwrit/protocol';
-import type { FighterSkin } from './fighter-loadouts.js';
+import type { FighterSkin } from './fighter-catalog.js';
 
 type CombatLabUnit = CombatLabView['units'][number];
 type MovementPreview = NonNullable<CombatLabView['movementPreview']>[number];

@@ -1,4 +1,4 @@
-import type { StaticSpriteArt } from './sprite-art.js';
+import type { StaticSpriteArt } from './sprite-art-types.js';
 
 import geometry from '../../../../assets/art/combat/fighter-loadouts/geometry.json';
 

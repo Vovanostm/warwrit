@@ -1,5 +1,3 @@
-import type { EncounterMotionCueDto } from './encounter.js';
-
 export const COMBAT_LAB_VERSION = 1 as const;
 export const MULTISIDE_COMBAT_LAB_VERSION = 2 as const;
 export const COMBAT_LAB_SCENARIO = 'm0-3v3-v1' as const;
@@ -366,6 +364,29 @@ export interface CombatLabAttackRefusal {
   readonly required?: { readonly actionPoints: number; readonly stamina: number };
   readonly available?: { readonly actionPoints: number; readonly stamina: number };
 }
+/** Small, public playback cues from the projection's committed revision. */
+export type EncounterMotionCueDto =
+  | {
+      readonly kind: 'move';
+      readonly unitId: string;
+      readonly path: readonly Readonly<{ q: number; r: number }>[];
+    }
+  | {
+      readonly kind: 'attack';
+      readonly unitId: string;
+      readonly targetId: string;
+      readonly hit: boolean;
+      readonly skillId?: CombatLabSkillId;
+    }
+  | {
+      readonly kind: 'gesture';
+      readonly unitId: string;
+      readonly targetId: string;
+      readonly action: 'defend' | 'shield-brace' | 'rally';
+    }
+  | { readonly kind: 'leave'; readonly unitId: string; readonly action: 'retreat' | 'surrender' }
+  | { readonly kind: 'fall'; readonly unitId: string };
+
 export interface CombatLabView extends CombatLabViewRequest {
   readonly motion?: readonly EncounterMotionCueDto[];
   readonly ruleHints?: {
