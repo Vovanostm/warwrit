@@ -2,7 +2,7 @@ import type { CombatLabEvent } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit as BattleUnit } from './battle-presentation.js';
 type FeedbackView = Pick<
   BattlePresentationView,
-  'units' | 'events' | 'viewRevision' | 'skills' | 'motion'
+  'units' | 'events' | 'eventLog' | 'viewRevision' | 'skills' | 'motion'
 >;
 const feedbackText: Partial<Record<CombatLabEvent['type'], string>> = {
   'unit.died': 'ПОГИБ',
@@ -22,6 +22,24 @@ function attackFeedback(event: CombatLabEvent): string {
 function damageFeedback(event: CombatLabEvent): string {
   if ((event.healthDamage ?? 0) > 0) return `ЗДОРОВЬЕ −${event.healthDamage}`;
   return (event.armorDamage ?? 0) > 0 ? `БРОНЯ −${event.armorDamage}` : '';
+}
+function confirmedHit(view: FeedbackView, targetId: string): string {
+  let health = 0;
+  let armor = 0;
+  for (const event of view.eventLog?.events ?? []) {
+    if (
+      event.revision !== view.viewRevision ||
+      event.type !== 'unit.damaged' ||
+      event.unitId !== targetId
+    )
+      continue;
+    health += event.healthDamage ?? 0;
+    armor += event.armorDamage ?? 0;
+  }
+  if (health && armor) return `Здр −${health} · Брн −${armor}`;
+  if (health) return `Здоровье −${health}`;
+  if (armor) return `Броня −${armor}`;
+  return 'ПОПАДАНИЕ';
 }
 function skillFeedback(view: FeedbackView, event: CombatLabEvent): string {
   const fallback = event.skillId
@@ -88,7 +106,10 @@ export function eventFeedback(
   }
   if (previousRevision !== null && view.viewRevision === previousRevision + 1) {
     for (const cue of view.motion ?? []) {
-      if (cue.kind === 'attack') labels.set(cue.targetId, cue.hit ? 'ПОПАДАНИЕ' : 'ПРОМАХ');
+      if (cue.kind === 'attack') {
+        if (cue.hit) labels.set(cue.targetId, confirmedHit(view, cue.targetId));
+        else if (!labels.has(cue.targetId)) labels.set(cue.targetId, 'ПРОМАХ');
+      }
       if (cue.kind === 'gesture' && cue.action === 'rally' && !labels.has(cue.targetId))
         labels.set(cue.targetId, 'ПОДДЕРЖКА');
     }

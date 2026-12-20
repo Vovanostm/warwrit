@@ -127,6 +127,7 @@ it('opens the selected hunt lead and accepts only after a deliberate click', asy
   );
   expect(proofTerms?.open).toBe(true);
   expect(proofTerms?.textContent).toContain('покажите добычу заказчику');
+  expect(proofTerms?.textContent).toContain('Всю награду получает один отряд');
   expect(button('Договориться и взять поручение')).toBeDefined();
   expect(posts).toEqual([]);
 
@@ -134,6 +135,43 @@ it('opens the selected hunt lead and accepts only after a deliberate click', asy
   expect(posts).toHaveLength(1);
   expect(JSON.parse(posts[0]!).type).toBe('ACCEPT');
 });
+
+it.each(['saved-battle', 'another-battle'])(
+  'focuses only the returning encounter once (%s)',
+  async (returnedEncounterId) => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const read = vi.fn(async () => Response.json(wolfHuntView(false)));
+    vi.stubGlobal('fetch', read);
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    const render = (refreshKey: number) =>
+      act(async () =>
+        root!.render(
+          <FirstHunt
+            scope={{ accountId: 'owner', companyId: 'company', instanceId: 'ci.m1.wolf-trail.01' }}
+            location="bereznyak"
+            visit={null}
+            canVisit
+            refreshKey={refreshKey}
+            returnedEncounterId={returnedEncounterId}
+            onVisitIssuer={() => {}}
+            onJournal={() => {}}
+            onUnauthorized={() => {}}
+          />,
+        ),
+      );
+    await render(0);
+    expect(document.activeElement === host.querySelector('[role="status"]')).toBe(
+      returnedEncounterId === 'saved-battle',
+    );
+    const button = host.querySelector('button')!;
+    button.focus();
+    await render(1);
+    expect(document.activeElement).toBe(button);
+    expect(read).toHaveBeenCalledTimes(2);
+  },
+);
 
 it('offers a deliberate return only when the bearer can travel to the issuer', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -176,7 +214,7 @@ it('offers a deliberate return only when the bearer can travel to the issuer', a
 
   await render(0);
   expect(returnToIssuer()).toBeDefined();
-  expect(host.textContent).not.toContain('Предъявить шкуру вожака');
+  expect(host.textContent).not.toContain('Показать шкуру вожака');
   expect(start).not.toHaveBeenCalled();
   expect(posts).toEqual([]);
   await act(async () => returnToIssuer()!.click());
@@ -254,7 +292,7 @@ it.each([false, true])(
     expect(onVisitIssuer.mock.calls).toEqual([['bereznyak', 'elder', instanceId]]);
     expect(bodies).toHaveLength(0);
     await render(true);
-    await click('Предъявить шкуру вожака');
+    await click('Показать шкуру вожака');
     if (loseReply) {
       expect(onRewardPaid).not.toHaveBeenCalled();
       await click('Повторить сохранённый запрос');

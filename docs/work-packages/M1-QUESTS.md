@@ -738,3 +738,17 @@ cards separately. Full campaign balance remains unmeasured.
   solo travel, full CI. NOT_MEASURED human win rates and net income. Next
   play the ferry run with both consignments and normal travel, then compare
   the two wolf outcomes through day seven in separate worlds.
+
+## What Tikhon tells the company
+
+On the Wolf Trail board and after acceptance, Tikhon can mention the
+battle, the wolves and the leader's pelt. Keep the cow and the neighbour's
+dispute out of the public brief in both existing locales, following
+[his account](../wiki/world/porechye.md#волчья-тропа--cim1wolf-trail01).
+The hunt card explains that only the company bringing the trophy gets
+paid. Check the visible offer and re-entry. No hunt or payment rule changes.
+
+20 December 2026 · The [Wolf Trail trial](M1-CAMPAIGN-BATTLE.md#wolf-trail-trials)
+checked the accepted brief and its return after battle. The mounted offer
+showed the payment terms before acceptance. Both existing brief strings
+passed the concealment check. Only the Russian UI was exercised in Chrome.

@@ -138,6 +138,7 @@ export function FirstHunt(
     readonly location: string | null;
     readonly onUnauthorized: () => void;
     readonly refreshKey?: number;
+    readonly returnedEncounterId?: string | undefined;
     readonly onEncounterDiscovered?: () => void;
     readonly onRewardPaid?: () => void;
   },
@@ -146,6 +147,7 @@ export function FirstHunt(
   const [selectedContainerId, setSelectedContainerId] = useState('');
   const rewardReceipt = useRef<HTMLParagraphElement>(null);
   const focusRewardReceipt = useRef(false);
+  const returnedEncounter = useRef(props.returnedEncounterId);
   const generation = useRef(0);
   const unauthorizedRef = useRef(props.onUnauthorized);
   const encounterDiscoveredRef = useRef(props.onEncounterDiscovered);
@@ -303,6 +305,16 @@ export function FirstHunt(
   );
 
   const contract = view.response?.contract;
+  useEffect(() => {
+    if (
+      !returnedEncounter.current ||
+      contract?.encounterId !== returnedEncounter.current ||
+      !rewardReceipt.current
+    )
+      return;
+    returnedEncounter.current = undefined;
+    rewardReceipt.current.focus();
+  }, [contract?.encounterId]);
   const { onMillHuntInJournal } = props;
   useEffect(() => {
     if (contract?.instanceId !== 'ci.m1.mill-beast.01' || contract.yourRole === 'NONE') return;
@@ -423,12 +435,7 @@ export function FirstHunt(
   const settled = contract?.knownState === 'SETTLED';
   const closed = props.companyRunEnded && !settled;
   const guidance = contract && (
-    <p
-      className="state-note"
-      role="status"
-      ref={rewardReceipt}
-      tabIndex={contract.rewardReceived ? -1 : undefined}
-    >
+    <p className="state-note" role="status" ref={rewardReceipt} tabIndex={-1}>
       {closed
         ? 'Путь компании завершён. Запись сохранена, новые приказы закрыты.'
         : firstHuntGuidance(contract, props.location)}
@@ -576,7 +583,7 @@ export function FirstHunt(
                 {publicProofDefinition && <TrophyArt definitionId={publicProofDefinition} />}
                 <span>После победы заберите {trophy} и покажите добычу заказчику.</span>
               </p>
-              <p>Всю награду получит тот, кто предъявит трофей.</p>
+              <p>{lookup('contract.hunt.payment-rule')}</p>
             </details>
           )}
           {showWolfFindings && (
@@ -648,7 +655,7 @@ export function FirstHunt(
                 Трофей находится {containerLabel(contract.yourProof.containerId)} ·{' '}
                 {contract.yourProof.redemption === 'REDEEMED'
                   ? lookup('journey.hunt.redeemed')
-                  : 'ещё не предъявлен'}
+                  : 'заказчик его ещё не видел'}
                 .
               </span>
             </div>
@@ -856,7 +863,7 @@ export function FirstHunt(
                 disabled={actionsDisabled}
                 onClick={() => void submit('PRESENT')}
               >
-                Предъявить {trophy}
+                Показать {trophy}
               </button>
             )}
             {availableActions.includes('LEAVE') && (

@@ -30,6 +30,7 @@ import { acquireCanvasEngine, releaseCanvasEngine } from '../renderer/canvas-eng
 import { mountThreeQuarterCamera } from '../renderer/three-quarter-camera.js';
 import {
   actorBadgePlacement,
+  impactPlacement,
   opaqueSpritePixel,
   eventLabelUp,
   avoidAnchorOverlap,
@@ -878,8 +879,9 @@ export async function mountSpriteBattleScene(
           ? (art.footY - art.visibleBounds[1]) * spriteScale(art) * fighterScale
           : 0.3;
       const pixelsPerWorld = labelPixelScale(point);
-      placement = actorBadgePlacement(
-        { x: point.x, up: up + height + halfHeight + 0.12, halfWidth, halfHeight },
+      placement = impactPlacement(
+        { x: point.x, up: up + height },
+        pixelsPerWorld,
         actorReservations(point, pixelsPerWorld),
         labelOpening(point, pixelsPerWorld),
       );
@@ -895,7 +897,8 @@ export async function mountSpriteBattleScene(
     reserved.push(placement);
     const position = point.add(upAxis.scale(placement.up - up));
     position.x = placement.x;
-    addLabel(scene, eventLabels, text, position, 'event');
+    const label = addLabel(scene, eventLabels, text, position, 'event');
+    label.scaling.set(placement.halfWidth / halfWidth, placement.halfHeight / halfHeight, 1);
   };
 
   const previewMeshes: Mesh[] = [];
@@ -1921,7 +1924,7 @@ function applyActorBadgePlacement(
   badge.computeWorldMatrix(true);
 }
 
-/** One static composite; group zero draws after ground cues and before opaque figures. */
+/** Keep the ring on the ground and the collision-checked name above scenery. */
 function createActorMarker(
   scene: Scene,
   descriptor: NonNullable<ReturnType<typeof markerPlan>['actor']>,
@@ -1991,6 +1994,7 @@ function createActorMarker(
     return mesh;
   };
   const badge = makePlane('actor-chevron-name', badgeTexture);
+  badge.renderingGroupId = 2;
   badge.rotation.x = CAMERA_ELEVATION;
   const ring = makePlane('actor-foot-ring', ringTexture);
   ring.rotation.x = Math.PI / 2;

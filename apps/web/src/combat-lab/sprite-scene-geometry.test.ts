@@ -5,6 +5,7 @@ import {
   eventLabelUp,
   avoidAnchorOverlap,
   actorBadgePlacement,
+  impactPlacement,
   exposedHexSides,
 } from './sprite-scene-geometry.js';
 
@@ -60,6 +61,20 @@ it('shifts a field anchor without changing its horizontal and target coordinates
     y: 100,
     targetY: 280,
   });
+});
+
+it('keeps impact beside the target when the next rank blocks its overhead space', () => {
+  const head = { x: 0, up: 0 };
+  const opening = { ...head, halfWidth: 450, halfHeight: 230 };
+  const strip = { x: 0, up: 12, halfWidth: 28, halfHeight: 8 };
+  const otherFighter = { x: 0, up: 100, halfWidth: 31, halfHeight: 76 };
+  expect(impactPlacement(head, 1, [strip], opening)?.up).toBe(38);
+  const right = impactPlacement(head, 1, [strip, otherFighter], opening)!;
+  expect(right.x - right.halfWidth).toBeGreaterThan(strip.halfWidth);
+  const left = impactPlacement(head, 1, [strip, otherFighter, right], opening)!;
+  expect(left.x).toBe(-right.x);
+  expect(impactPlacement(head, 1, [strip, otherFighter, right, left], opening)).toBeNull();
+  expect(impactPlacement(head, 1, [], { ...opening, halfHeight: 28 })).toBeNull();
 });
 
 it('places the measured actor badge above neighbouring weapons, bodies and reserved labels', () => {

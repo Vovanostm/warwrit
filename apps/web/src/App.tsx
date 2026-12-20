@@ -89,7 +89,7 @@ type JourneyState =
     }
   | {
       readonly status: 'company-ready';
-      readonly initialTab?: 'place';
+      readonly returnedEncounterId?: string;
       readonly session: PlayerSession;
       readonly company: CompanySummaryDto;
       readonly holdings: CompanyHoldingsDto | undefined;
@@ -397,7 +397,11 @@ export function App() {
   }, []);
 
   const restoreJourney = useCallback(
-    async (signal?: AbortSignal, retryCompanyMismatch = true, initialTab?: 'place') => {
+    async (
+      signal?: AbortSignal,
+      retryCompanyMismatch = true,
+      huntReturn?: WorldTravelScope & { readonly encounterId: string },
+    ) => {
       if (signingOut.current) return;
       journeyController.current?.abort();
       const controller = new AbortController();
@@ -521,7 +525,7 @@ export function App() {
           }
           if (worldResponse.status === 403) {
             if (retryCompanyMismatch) {
-              await restoreJourney(signal, false, initialTab);
+              await restoreJourney(signal, false, huntReturn);
               return;
             }
             throw new Error('Сеанс или выбранная компания изменились. Повторите загрузку записи.');
@@ -567,7 +571,7 @@ export function App() {
             if (movementResponse.status !== 409) {
               if (movementResponse.status === 403) {
                 if (retryCompanyMismatch) {
-                  await restoreJourney(signal, false, initialTab);
+                  await restoreJourney(signal, false, huntReturn);
                   return;
                 }
                 throw new Error(
@@ -603,7 +607,11 @@ export function App() {
             : false;
           publish({
             status: 'company-ready',
-            ...(initialTab ? { initialTab } : {}),
+            ...(huntReturn &&
+            matchesCompanyRosterScope(huntReturn, scope) &&
+            company.runStatus !== 'GAME_OVER'
+              ? { returnedEncounterId: huntReturn.encounterId }
+              : {}),
             session,
             company,
             holdings,
@@ -659,7 +667,7 @@ export function App() {
         publish({
           status: 'error',
           message,
-          retry: () => void restoreJourney(undefined, true, initialTab),
+          retry: () => void restoreJourney(undefined, true, huntReturn),
         });
       } finally {
         signal?.removeEventListener('abort', abortFromCaller);
@@ -1704,7 +1712,7 @@ export function App() {
     return (
       <GameShell
         company={journey.company}
-        {...(journey.initialTab ? { initialTab: journey.initialTab } : {})}
+        {...(journey.returnedEncounterId ? { initialTab: 'place' as const } : {})}
         holdings={journey.holdings}
         world={journey.world}
         freeMovement={journey.freeMovement}
@@ -1794,6 +1802,7 @@ export function App() {
             />
             <FirstHunt
               {...contractVisit}
+              returnedEncounterId={journey.returnedEncounterId}
               scope={scope}
               companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
               location={journey.world.party?.location ?? null}
@@ -1813,6 +1822,7 @@ export function App() {
             />
             <HuntList
               {...contractVisit}
+              returnedEncounterId={journey.returnedEncounterId}
               scope={scope}
               company={journey.company}
               location={journey.world.party?.location ?? null}
@@ -1826,12 +1836,14 @@ export function App() {
         )}
         battleSlot={
           <>
-            <ReturnReport
-              key={`${scope.accountId}\u0000${scope.companyId}`}
-              scope={scope}
-              companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
-              companyCharacters={journey.company.characters}
-            />
+            {!journey.returnedEncounterId && (
+              <ReturnReport
+                key={`${scope.accountId}\u0000${scope.companyId}`}
+                scope={scope}
+                companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
+                companyCharacters={journey.company.characters}
+              />
+            )}
             <Suspense
               key={`${scope.accountId}:${scope.companyId}:${encounterGeneration}`}
               fallback={null}
@@ -1858,8 +1870,12 @@ export function App() {
                 scope={scope}
                 onUnauthorized={() => void restoreJourney()}
                 onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
-                onReturn={(returnToHunt) =>
-                  void restoreJourney(undefined, true, returnToHunt ? 'place' : undefined)
+                onReturn={(encounterId) =>
+                  void restoreJourney(
+                    undefined,
+                    true,
+                    encounterId ? { ...scope, encounterId } : undefined,
+                  )
                 }
               />
             </Suspense>

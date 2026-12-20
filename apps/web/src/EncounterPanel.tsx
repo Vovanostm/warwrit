@@ -79,7 +79,7 @@ export function EncounterPanel(props: {
   readonly scope: EncounterScope;
   readonly onUnauthorized: () => void;
   readonly onTerminal?: () => void;
-  readonly onReturn?: (returnToHunt: boolean) => void;
+  readonly onReturn?: (huntEncounterId?: string) => void;
 }) {
   const [state, setState] = useState<EncounterPanelState>(initialState);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
@@ -459,7 +459,12 @@ export function EncounterPanel(props: {
               guideNotice={guideStep !== undefined ? guide : null}
               helpAction={guideStep !== undefined ? null : guide}
               {...(props.onReturn
-                ? { onContinue: () => props.onReturn?.(presentation.returnToHunt === true) }
+                ? {
+                    onContinue: () =>
+                      props.onReturn?.(
+                        presentation.returnToHunt ? projection.encounterId : undefined,
+                      ),
+                  }
                 : {})}
               selectedUnitId={
                 presentation.units.some((unit) => unit.id === inspectedUnitId)

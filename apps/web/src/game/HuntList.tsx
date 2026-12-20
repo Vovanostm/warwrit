@@ -16,6 +16,7 @@ export function HuntList(
     readonly company: CompanySummaryDto;
     readonly location: string | null;
     readonly refreshKey: number;
+    readonly returnedEncounterId?: string | undefined;
     readonly onUnauthorized: () => void;
     readonly onRefreshCompany: () => void;
     readonly onEncounterDiscovered: () => void;
@@ -73,6 +74,7 @@ export function HuntList(
             <div className="hunt-journey" key={contract.instanceId}>
               <FirstHunt
                 visit={props.visit}
+                returnedEncounterId={props.returnedEncounterId}
                 {...(props.onMillHuntInJournal && {
                   onMillHuntInJournal: props.onMillHuntInJournal,
                 })}

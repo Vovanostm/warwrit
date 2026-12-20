@@ -4,6 +4,99 @@
 three-side editor. This bridge targets the two-sided campaign hunts through
 their ordinary board and map entry. Candidate evidence is recorded below.
 
+## Reading the first strike on the Wolf Trail
+
+The captain should be able to tell which wolf Rell struck, what the blow
+cost and what the shield and spear could do instead. At 1280 × 720 the
+first swing took 14 health and 10 armour from Wolf 2. The generic hit
+label floated above the captain, several figures away. The name badge
+placement algorithm searched the whole column above the target.
+
+- Use the confirmed attack cue and its target. On a single new revision,
+  show the health and armour losses from that target's public damage event.
+  Keep miss and hit when no matching amount is public. Re-entry and skipped
+  revisions restore the log without replaying old damage. Keep the existing
+  lab event path. No new commands, authority, saved fields or replay changes.
+- In the web sprite scene try immediately above the vitals, then alongside
+  the target. Avoid silhouettes, other labels and both HUD bands. If crowded,
+  leave the result in the log instead of painting it over another fighter.
+  At both sizes the log pile hid the opening wolf's name. Paint the
+  collision-checked name with other labels above the scenery, leaving the
+  ring on the ground. Preserve the player's camera controls.
+- Test target matching, older events, missing data, armour, misses, crowding
+  and edges. Compare direct attacks and a guarded opening from copies of
+  one equipped company before joining. Check reload, visible orders,
+  retreat focus, result, proof and payment. Keep any timeouts separate.
+
+### Return to the hunt after reconnecting
+
+On the first reload trial «К поручению» opened a second absence report.
+Closing it left the pelt below the other jobs. Treat that explicit return
+as a continuation of play. Pass the finished encounter ID through App's
+session and company refresh. Only the same account and company can return
+to the place tab this way. Leave the absence report cursor alone until
+normal re-entry. Keep the report for a changed owner or company.
+
+Once FirstHunt reads the matching encounter, focus its status and next
+action once. Other offers and subsequent refreshes must not take focus.
+With no match, keep the ordinary journal available. Use the existing
+loading, failure and retry paths. Do not collect, hand in, acknowledge or
+approve anything on navigation. Check a neighbouring job, manual pickup,
+return to Tikhon, one payment and the next ordinary reload.
+
+### Wolf Trail trials
+
+20 December 2026 · Local Chrome and PostgreSQL on the patch over
+`e28d063a`. Quick company 3 equipped both shield bearers and Mora, travelled
+from Северный Двор to Березняк and accepted Tikhon's 80-crown hunt. Used
+the QA clock for travel. Cloned the disposable database before joining.
+World ticks at entry differed. All three plans and the repeat had the same
+saved setup including seed, terrain, gear and pools after excluding
+`battleId`. The real turn timer continued through reload.
+
+The wolves advanced to (0,−1), (0,−2) and (0,0). Rell at (−1,−2)
+could hit Wolf 2. Mora at (−1,−1) could reach more than one enemy.
+The captain held (−1,0). Browser input used individual orders via
+Playwright, with a script to repeat the choice of first attackable
+portrait and end the turn. No player autoplay, timeout or AFK orders.
+Only opponents used server AI. Reload on Rell's turn restored the three
+controlled fighters. Choosing an exit before reload committed no move.
+
+| First order and plan | Account orders | Terminal field pools for Rell / Mora / captain, health · armour · stamina · morale | Saved result |
+| --- | --- | --- | --- |
+| Attack, hold the line | 8 attacks, 10 end turns | 57 · 26 · 80 · 46 / 51 · 4 · 58 · 42 / 56 · 42 · 64 · 46 | Round 4 victory. Roster health 97 / 91 / 96. Mora and captain gained a weapon level. |
+| Defend with Rell, then attack | 1 defence, 8 attacks, 8 end turns | 60 · 40 · 66 · 50 / 26 · 0 · 58 · 26 / 56 · 42 · 64 · 46 | Round 4 victory. Roster health 100 / 66 / 96. Mora gained a spear level and a light wound. Her coat needs repair. |
+| Move to (−3,0) and withdraw one at a time | 3 moves, 3 retreats | 56 · 21 · 72 · 46 / 56 · 21 · 72 · 46 / 56 · 44 · 72 · 46 | All escaped in round 1. Three wolves alive, 800 crowns, [rematch without a pelt](../engineering/evidence/wolf-20261220/exit-back.jpg). |
+
+Rell's [first preview](../engineering/evidence/wolf-20261220/blades-1-aim.jpg)
+quoted 85%, 3 AP and 12 stamina for 8–16 health and 10 armour. Revision 7
+showed [14 and 10 at the target](../engineering/evidence/wolf-20261220/repeat-1-hit.jpg).
+The direct repeat matched through revision 36. Guarding spared Rell in
+this run, but left another wolf alive longer. A changed order also
+changes later rolls and target choices. One seed cannot establish balance.
+Each [exit preview](../engineering/evidence/wolf-20261220/blades-path.jpg)
+quoted 2 AP, 8 stamina and one free strike. All three struck for 4 health.
+
+After the fixes the first wolf's name cleared the logs at
+[1280 × 720](../engineering/evidence/wolf-20261220/exit-first.jpg) and
+[1440 × 900](../engineering/evidence/wolf-20261220/timer-first.jpg).
+Opening samples were taken about 600 ms after joining. All six figures
+were visible. The [last enabled exit](../engineering/evidence/wolf-20261220/blades-focus.jpg)
+ended at y = 661 on the smaller screen with its focus ring intact.
+«К поручению» focused the [matching hunt](../engineering/evidence/wolf-20261220/repeat-back.jpg)
+at both sizes. On the guarded run, collected the pelt and
+[took payment](../engineering/evidence/wolf-20261220/guard-paid.jpg).
+After restarting the API and web server the report appeared on ordinary
+entry. The roster retained Mora's wound, broken coat and 880 crowns.
+
+214 focused tests in 14 files, scoped ESLint, Prettier, types and web
+build passed. The main entry remains about 8 MB minified. In a tight rank
+the log can be the only damage readout. An unrestricted hunt started
+after sunset still uses the default daylight view. NOT_RUN first-frame
+timing instrumentation, a second battlefield and the full facing matrix.
+NOT_MEASURED unaided player recognition or preference. Next repeat the
+comparison at a choke point and check the same orders with another seed.
+
 ## Light on the two night hunts
 
 The [mill investigation](M1-QUESTS.md#from-frol-to-the-old-mill) led to

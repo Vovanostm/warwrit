@@ -100,7 +100,7 @@ export const contractsEn: Readonly<Partial<Record<keyof typeof contractsRu, stri
     'Khariton Obukh’s band is camped at the mill under a cut-down Zhitnoe banner. Bring me the banner. Not his head — the banner.',
   'contract.ci.m1.wolf-trail.01.title': 'The Wolf Trail',
   'contract.ci.m1.wolf-trail.01.brief':
-    'Since the battle the wolves aren’t afraid of people: they ate their fill by the ford. Yesterday they killed a cow in calf. Bring the leader’s pelt so everyone can see it.',
+    'Since the battle the wolves aren’t afraid of people: they ate their fill by the ford. Bring the leader’s pelt so everyone can see it.',
   'contract.ci.m1.mill-beast.01.title': 'The Night Beast at the Mill',
   'contract.ci.m1.mill-beast.01.brief':
     'It came after the battle. Before that, only owls lived at the mill. A lot was buried there, not deep. Kill it and bring me a claw.',

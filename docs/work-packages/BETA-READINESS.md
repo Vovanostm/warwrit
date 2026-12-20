@@ -430,12 +430,15 @@ Verify travel → stop, rejection → fresh action and lost reply → exact retr
       equivalent starts. Check ownership after reconnect and the first camera
       frame on both viewports. Keep the active fighter and target clear of UI.
       [Turn portraits](M1-CAMPAIGN-BATTLE.md#battle-portrait-placement--2026-12-17)
-      passed a scripted hunt. Recheck the lower retreat row at 1280 × 720.
+      passed a scripted hunt. [Wolf Trail trials](M1-CAMPAIGN-BATTLE.md#wolf-trail-trials)
+      compared two openings and withdrawal with individual browser orders,
+      reload and the 1280 × 720 exit row. Both opening samples passed.
+      Check the very first rendered frame and unaided control in the pilot.
 - [ ] **5.6 Facing and results.** Apply the [combat trace](../engineering/BETA-TRACES.md#combat-sequence)
       to the integrated renderer. Preserve the final report until dismissed.
       Show who fell, remaining kit and proof eligibility. Remove the stale
-      access warning after a legal finish. Keep the return summary from
-      covering the next action. Explain battle and roster health scales.
+      access warning after a legal finish. [Return to the hunt](M1-CAMPAIGN-BATTLE.md#return-to-the-hunt-after-reconnecting)
+      now leaves the summary for ordinary entry. Explain battle and roster health scales.
 
 ### Life between settlements
 

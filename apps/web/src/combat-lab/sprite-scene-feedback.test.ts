@@ -93,6 +93,38 @@ it('keeps miss, armor, fire, movement and unavailable subject feedback faithful 
   expect([...feedback([event('unit.died', { targetId: 'missing' })])]).toEqual([]);
 });
 
+it('matches campaign damage to the struck unit and new revision only', () => {
+  const attack = { kind: 'attack', unitId: fighter.id, targetId: target.id, hit: true } as const;
+  const damage = event('unit.damaged', {
+    unitId: target.id,
+    targetId: null,
+    healthDamage: 14,
+    armorDamage: 10,
+  });
+  const view = {
+    units: [fighter, target],
+    viewRevision: 4,
+    motion: [attack],
+    eventLog: {
+      omittedEventPrefix: 5,
+      events: [{ ...damage, revision: 3 }, { ...damage, unitId: fighter.id }, damage],
+    },
+  };
+  expect([...eventFeedback(view, 3)]).toEqual([['target', 'Здр −14 · Брн −10']]);
+  for (const previous of [null, 2, 4]) expect([...eventFeedback(view, previous)]).toEqual([]);
+  const onlyArmor = {
+    ...view,
+    eventLog: { omittedEventPrefix: 0, events: [{ ...damage, healthDamage: 0 }] },
+  };
+  expect(eventFeedback(onlyArmor, 3).get(target.id)).toBe('Броня −10');
+  expect(eventFeedback({ ...view, motion: [{ ...attack, hit: false }] }, 3).get(target.id)).toBe(
+    'ПРОМАХ',
+  );
+  expect(
+    eventFeedback({ ...view, eventLog: { omittedEventPrefix: 0, events: [] } }, 3).get(target.id),
+  ).toBe('ПОПАДАНИЕ');
+});
+
 it('shows ally support from a new rally cue and gives the confirmed event precedence', () => {
   const view = {
     units: [fighter, target],

@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Fixed misplaced battle
+  feedback and the return to [the active hunt](docs/work-packages/M1-CAMPAIGN-BATTLE.md#wolf-trail-trials)
+  in web. Corrected Tikhon's brief and updated the combat guide. Chrome
+  compared two openings and withdrawal on identical setups. 214 focused
+  checks and web build passed. Player preference remains unmeasured.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a roster shortcut,
   self-care label, travel to the required wallet and named rest retries in
   the [recovery panels](docs/work-packages/WP-02.4.md#rest-after-a-severe-wound).
