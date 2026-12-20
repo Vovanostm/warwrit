@@ -1379,6 +1379,157 @@ Vite warned about large chunks. Full suite NOT_RUN.
 Next compare ordinary defense with a learned shield brace
 when the defender actually takes a hit.
 
+### Raise the shield before leaving contact
+
+20 December · [3B](CAMPAIGN-DEPTH.md#3-tactical-roles-and-terrain) and
+[4A](CAMPAIGN-DEPTH.md#4-progression-that-changes-a-turn) over `509fc4a8`.
+Rell can afford two orders at the sheepfold gate. Ordinary defense
+ends his turn. Moving first lets three wolves strike before the shield
+can help. A learned brace leaves him enough time to take the same path.
+In a replay with only the learned rank added, each initial 74% chance
+fell to 54% after bracing. Whether players recognize this option unaided
+is unknown.
+
+On a threatened route, show when «Упор щитом» can come first. Use the
+same owned, connected turn and legal self target as the command desk.
+Compare the sum of both prices with the private AP and stamina quote.
+Keep the current danger, ordinary defense and attack forecasts distinct
+from this alternative. Hide the suggestion on safe and certainly fatal
+routes, during recovery, after spending the order and for other builds.
+Selecting a hex sends nothing. The player can still walk immediately.
+After a brace, wait for the next private quote and let the player
+confirm movement separately. Never manufacture new odds on the client.
+
+Web only, in EncounterPanel and the battle presentation and forecast.
+Keep command validation, protocol, replay, costs, settlement and the
+permanent choice unchanged. Check exact resources and shortages,
+wrong targets, stale control, panic, reconnection, and the refreshed
+forecast at desktop and landscape sizes. Compare a hit with and without
+the skill. Separately try learning it and returning to battle on a copy
+of the surviving company's save.
+
+**Local result.** In a copy of the V7 gate setup, seed 483272175,
+give Rell rank one and repeat twelve orders. At 60 health, 40 armor,
+80 stamina and 4 AP, choose (−3, 1) for 2 AP and 8 stamina.
+
+| Order | Health left | Armor left | Stamina left |
+| --- | ---: | ---: | ---: |
+| Walk, then defend | 37 | 0 | 64 |
+| Walk, then brace | 37 | 0 | 60 |
+| Brace, then walk | 60 | 40 | 60 |
+
+The misses changed subsequent rolls. For a separate comparison hold
+position with seed 483272178. The same roll of 17 cost 4 health and
+20 armor after waiting, 3 and 15 after defense, 2 and 12 after
+bracing. Brace cost four more stamina than defense and left 2 AP.
+These two turns do not establish balance.
+
+In mounted Chrome with the server quotes, compare the [selected path](../engineering/evidence/sheepfold-20261220/brace-route1440.jpg)
+with the [updated odds](../engineering/evidence/sheepfold-20261220/brace-changed1440.jpg).
+The first copy clipped at 667×375. Shorter text fits there and at
+740×360, 844×390 and 1440×900. Preview issued no order. A live
+brace followed by a walk remains open.
+
+### Check morale before a rematch
+
+The copied company lost its last fighter on the next hunt. After two
+deaths, Rell learned «Упор щитом», repaired his coat to 5/40, rested
+until he had 100/100 health and returned to duty. Nothing in that
+sequence or the invitation to fight again showed his known 0 morale.
+The [opening](../engineering/evidence/sheepfold-20261220/brace-start.jpg)
+gave him 1 morale and panic. He could neither brace nor attack.
+
+Use the owner's last observed morale in the roster, development,
+recovery and departure review. At 20 or below, flag a risk of panic
+beside the actual hunt decision, even with a complete loadout. Explain
+the lost orders and let the existing roster shortcut lead to the same
+fighter and back. Keep joining optional. The observation can differ
+from the next battle's value because of the leader, party size,
+the admission floor and events before the first turn. Do not compute
+a tactical value or authorize an order from it.
+
+The [rest estimate](../../packages/game-core/src/company/physical-recovery.ts)
+covers health, stamina and wounds only. Explain that morale needs a
+rest assignment in a stationary field camp with food. A hostile site
+can block camping. No promise of safety, timing, new command or change
+to recovery. Use only observed living fighters in today's company.
+Omit missing values on old reads, preserve zero, suppress stale hunt
+warnings on refresh or failure. Check the boundary, a healthy fully
+equipped fighter, a fallen comrade, recovery and return from the roster.
+
+**Local result.** Two isolated PostgreSQL copies of the same loss.
+Rell had Defense 6, Blades 4, two light wounds, 57/100 health,
+88 stamina, 0 morale and a ruined coat. In Chrome each copy learned
+the permanent brace, healed fully and spent one kit on 5 armor.
+The original company kept its choice. QA time advanced for travel,
+rest and night.
+
+- At Северный Двор, resting without camp left morale at zero.
+  Both attempts to flee spent a turn in place. Rell died in round 3.
+- From the [warning at the hunt](../engineering/evidence/sheepfold-20261220/morale-contract.jpg)
+  the roster opened on Rell and returned focus to the same contract.
+  At Каменный Брод he rested in camp from tick 2831. After two days
+  he had full health and [20 morale](../engineering/evidence/sheepfold-20261220/morale-boundary.jpg).
+  At [21](../engineering/evidence/sheepfold-20261220/morale-21.jpg) the warning cleared.
+  He returned to duty and [faced the same pack](../engineering/evidence/sheepfold-20261220/morale-attack.jpg).
+  Single-order autoplay used brace. After waiting and taking hits he
+  had 40 health, no armor and 13 morale. He panicked and died in round 3.
+
+Both archived V7 fights matched replay exactly (16 and 19 commands,
+seed 483272175). All three wolves acted before Rell. Neither opening
+left a legal step. Check that deployment separately. The warning
+describes risk, and crossing 20 offers no guarantee of surviving a hit.
+
+### When flight spends a turn in place
+
+The three wolves pinned Rell against the fence. In the first rematch
+both «Бежать» commands became waits with no movement. The panel said
+that wolves might strike in pursuit. During panic, an empty manual
+movement list is normal and cannot explain the difference.
+
+On an owned, panicked turn with permission to flee, add an optional
+private `fleeBlocked: true` only if even the unrestricted
+`findCombatEscapePlan(state, actor, false)` finds no route. Every safe
+route is also reachable without the hazard exclusions. This check is
+independent of how far the fighter can afford to go this turn. Never
+promise movement when the flag is absent. Show the cost of the futile
+attempt before the order. Preserve the existing permission to wait,
+try anyway, surrender when offered or retreat immediately on an exit.
+No new pathfinder, public data, policy, combat, receipt or save changes.
+
+Land the strict protocol reader and web feedback before the server
+emitter. Old clients reject unknown preview fields. Update readers
+before enabling the new server and roll back the emitter first.
+Test a trapped actor, a reachable exit, omitted and malformed values,
+lost control and the unchanged command. Inspect the saved turn in
+Chrome, including the smallest landscape size.
+
+### Leave room to act at the sheepfold
+
+On two saved solo rematches, three wolves with initiative 55 moved
+before Rell at 40. The board edge, fence at (0,−2) and three occupied
+neighbors left him at (−1,−2) with no step. Changing only the seed
+from 483272175 through 483272180 gave no route in six of six starts.
+When panicked he could only lose a turn. Treatment alone cannot change
+the geometry.
+
+For new attempts after the first at this yard, let the company return
+from the middle of its own side. Swap the first and eighth allied
+positions in the hunt profile’s existing repeat list mechanism. The
+first fighter starts at (−2,0) with a line back to the edge. This
+retains the other seven positions, both fences, all four enemy
+positions, initiative, enemy behavior and hazards. A fighter still
+risks free attacks when leaving contact. Initial hunts and other sites
+keep their order. Admission already stores explicit positions in V7
+setups. Never reassign existing units on resume or replay. No schema,
+command, reward, morale or random stream changes.
+
+Check all nine slots, one to three allies, a partial and full pack,
+a legal withdrawal and the danger along it. A route is no promise of
+survival. Use the existing profile and admission path. Try a new JOIN
+from another copy of the loss, compare a first order with the old
+opening and replay the recorded fights after the change.
+
 ## Can I still strike after a step?
 
 On the approach to the sheepfold gate a shield bearer needs to choose

@@ -16,6 +16,10 @@
   backdrop-filter: blur(3px);
 }
 
+.return-report-backdrop:not([open]) {
+  display: none;
+}
+
 .return-report-backdrop::backdrop {
   background: transparent;
 }

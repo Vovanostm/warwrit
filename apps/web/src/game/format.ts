@@ -35,6 +35,13 @@ export function rosterName(member: CompanySummaryDto['characters'][number]) {
     : member.name;
 }
 
+// Last observed morale. Leadership, party size and the admission floor can change it in battle.
+export function panicRisk(person: CompanyHoldingsDto['people'][number] | undefined) {
+  return !person?.fallen && person?.currentMorale != null && person.currentMorale <= 20
+    ? `Мораль ${person.currentMorale} · возможна паника`
+    : undefined;
+}
+
 export function weaponRole(gearIds: readonly string[]) {
   if (gearIds.includes('spear')) return 'Бьёт копьём на две клетки';
   if (gearIds.includes('sword') && gearIds.includes('shield')) return 'С мечом и щитом +5 к защите';

@@ -359,6 +359,20 @@ export function EncounterPanel(props: {
   };
   const retreatHexes = tactical?.retreatHexes ?? [];
   const canMove = conditionAllows('move');
+  const afterBrace =
+    canIssue &&
+    canMove &&
+    currentGrant?.actorActions &&
+    actorUnit &&
+    !actorUnit.panicking &&
+    tactical &&
+    technique?.skillId === 'shield-brace' &&
+    technique.targets.some(({ targetId }) => targetId === actorUnit.id)
+      ? {
+          actionPoints: tactical.actionPoints - technique.actionPointCost,
+          stamina: tactical.stamina - technique.staminaCost,
+        }
+      : undefined;
   const approachHex =
     canIssue &&
     canMove &&
@@ -482,7 +496,7 @@ export function EncounterPanel(props: {
           {presentation && (
             <BattleView
               key={presentation.sceneKey}
-              view={presentation}
+              view={afterBrace ? { ...presentation, afterBrace } : presentation}
               terminalNotice={leadershipChoice}
               statusNotice={liveLane}
               guideNotice={guideStep !== undefined ? guide : null}
@@ -605,6 +619,7 @@ export function EncounterPanel(props: {
                       : { retreatRequirement: 'Клетки отхода не подтверждены' })}
                   autoplayAllowed={Boolean(tactical) && conditionAllows('autoplay')}
                   fleeAllowed={Boolean(tactical) && conditionAllows('flee')}
+                  fleeBlocked={actorUnit?.panicking === true && tactical?.fleeBlocked === true}
                   surrenderAllowed={Boolean(tactical) && conditionAllows('surrender')}
                   {...(onlyWait
                     ? { feedback: 'Из основных приказов доступно только завершение хода.' }

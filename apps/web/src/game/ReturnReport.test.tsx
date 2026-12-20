@@ -326,3 +326,53 @@ it('reports the final balance without sending an ended company back to payroll',
   expect(container?.textContent).toContain('0,5 кр.');
   expect(container?.textContent).not.toContain('«Отряд» → «Жалованье»');
 });
+
+it.each(['finish choice', 'leave company'])(
+  'defers a late report behind a choice until the player can %s',
+  async (action) => {
+    const sheet = document.createElement('dialog');
+    sheet.open = true;
+    document.body.append(sheet);
+    const previousShow = HTMLDialogElement.prototype.showModal;
+    const show = vi.fn(function (this: HTMLDialogElement) {
+      this.open = true;
+    });
+    HTMLDialogElement.prototype.showModal = show;
+    const requests: string[] = [];
+    let release!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal('fetch', async (input: string) => {
+      requests.push(input);
+      return input.endsWith('/ack') ? Response.json({ ok: true, duplicate: false }) : pending;
+    });
+    try {
+      await mount();
+      expect(container?.textContent).toContain('Проверяем, что изменилось в компании.');
+      await act(async () => release(Response.json({ report: report() })));
+      const dialog = container!.querySelector('dialog')!;
+      expect(dialog.open).toBe(false);
+      expect(container?.textContent).toContain('Прошло дней2');
+      expect(show).not.toHaveBeenCalled();
+      if (action === 'leave company') {
+        await act(async () => root?.unmount());
+        root = undefined;
+      }
+      await act(async () => sheet.remove());
+      expect(requests).toEqual(['/api/company/return-report']);
+      if (action === 'leave company') {
+        expect(show).not.toHaveBeenCalled();
+        return;
+      }
+      expect(dialog.open).toBe(true);
+      expect(show).toHaveBeenCalledOnce();
+      await act(async () => button('Закрыть сводку').click());
+      expect(requests).toEqual(['/api/company/return-report', '/api/company/return-report/ack']);
+      expect(container?.querySelector('dialog')).toBeNull();
+    } finally {
+      sheet.remove();
+      HTMLDialogElement.prototype.showModal = previousShow;
+    }
+  },
+);

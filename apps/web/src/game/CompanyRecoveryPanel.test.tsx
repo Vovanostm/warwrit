@@ -46,6 +46,7 @@ it('retains a lost assignment across remount and refuses an opposite order until
         characterId: 'mora',
         fallen: false,
         currentHealth: 17,
+        currentMorale: 0,
         maximumHealth: 100,
         currentStamina: 80,
         maximumStamina: 100,
@@ -89,6 +90,8 @@ it('retains a lost assignment across remount and refuses an opposite order until
     [...container!.querySelectorAll('button')].find(
       (entry) => entry.textContent?.trim() === label,
     )!;
+  expect(container.textContent).toContain('Мораль 0 · возможна паника');
+  expect(container.textContent).toContain('Разбейте лагерь');
   expect(container.textContent).toContain('Потребуется около 20 мин 31 с отдыха.');
   expect(container.textContent).toContain('Тяжёлая рана × 2');
   expect(container.textContent).toContain('Новых пайков потребуется на весь отряд — 0.');
@@ -98,8 +101,10 @@ it('retains a lost assignment across remount and refuses an opposite order until
   root = createRoot(container);
   const recovering: CompanyHoldingsDto = {
     ...holdings,
+    fieldCamp: true,
     people: holdings.people.map((person) => ({
       ...person,
+      currentMorale: 20,
       recovery: {
         assignment: 'RECOVERY',
         canRest: false,
@@ -119,6 +124,9 @@ it('retains a lost assignment across remount and refuses an opposite order until
       />,
     ),
   );
+  expect(container.textContent).toContain('Мораль 20 · возможна паника');
+  expect(container.textContent).toContain('по 10 единиц морали за день');
+  expect(container.textContent).not.toContain('Разбейте лагерь');
   expect(container.textContent).toContain('Осталось около 3 мин 36 с отдыха.');
   expect(container.textContent).toContain('Новых пайков потребуется на весь отряд — 2.');
   expect(container.textContent).toContain('Доступной еды на этот срок не хватит.');

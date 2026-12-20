@@ -4,7 +4,14 @@ import { CompanyPortrait } from './CompanyPortrait.js';
 import { CombatIcon, skillIcons, type CombatIconName } from '../combat-lab/CombatIcon.js';
 import { fighterStance } from '../combat-lab/sprite-art.js';
 import { companyFighterSkin } from '../combat-lab/fighter-loadouts.js';
-import { conditionSummary, itemLabel, nicknameLabel, rosterName, skillLabel } from './format.js';
+import {
+  conditionSummary,
+  itemLabel,
+  nicknameLabel,
+  panicRisk,
+  rosterName,
+  skillLabel,
+} from './format.js';
 import { skillTips } from './skills.js';
 import { perkArt } from './perk-art.js';
 import { techniques, techniqueId } from './techniques.js';
@@ -150,6 +157,7 @@ export function DevelopmentSheet({
   const leader = company.leaderId === fighter.characterId;
   const gear = equipment(fighter, holdings);
   const healthNotes = conditionSummary(gear.body?.conditions ?? []);
+  const risk = panicRisk(gear.body);
   const [inspected, setInspect] = useState<string>();
   const inspect =
     inspected ??
@@ -266,6 +274,11 @@ export function DevelopmentSheet({
               <span>
                 Учёность <b>{level('scholarship') ?? '—'}</b>
               </span>
+              {gear.body?.currentMorale != null && !gear.body.fallen && (
+                <span>
+                  Мораль <b>{gear.body.currentMorale}</b>
+                </span>
+              )}
               {healthNotes && <p className="development-wounds">{healthNotes}</p>}
             </div>
           </div>
@@ -370,6 +383,7 @@ export function DevelopmentSheet({
                   {emblem(focus)} <b>{technique.cost}</b>
                 </p>
                 <p>{technique.effect}</p>
+                {risk && <p className="person-warning">В панике боец не сможет применить приём.</p>}
                 <p>
                   {focus.effect.attribute === 'shield-brace'
                     ? 'Нажмите «Упор щитом» рядом с обычными приказами. Выбирать цель не нужно.'

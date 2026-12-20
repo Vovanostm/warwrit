@@ -44,6 +44,7 @@ export function EncounterCommandDesk({
   retreatChoices,
   autoplayAllowed,
   fleeAllowed,
+  fleeBlocked,
   surrenderAllowed,
   feedback,
   busy,
@@ -71,6 +72,7 @@ export function EncounterCommandDesk({
   };
   readonly autoplayAllowed: boolean;
   readonly fleeAllowed: boolean;
+  readonly fleeBlocked?: boolean;
   readonly surrenderAllowed: boolean;
   readonly feedback?: string;
   readonly busy: boolean;
@@ -99,7 +101,11 @@ export function EncounterCommandDesk({
   };
   const panicOrder = [];
   if (!retreatAllowed && fleeAllowed)
-    panicOrder.push('«Бежать» — попытаться уйти к выходу. Враги могут ударить вслед.');
+    panicOrder.push(
+      fleeBlocked
+        ? 'Путь отрезан. По приказу «Бежать» боец останется на месте и потеряет ход.'
+        : '«Бежать» — попытаться уйти к выходу. Враги могут ударить вслед.',
+    );
   if (surrenderAllowed) panicOrder.push('Можно сдаться.');
   const messages = [panicOrder.join(' ') || feedback, retreatRequirement].filter(Boolean);
   return (

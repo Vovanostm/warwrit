@@ -150,6 +150,27 @@ saved state. Unaided comprehension and voluntary return are NOT_MEASURED.
 The original defeat remains intact. A [copy of the paid save](M1-CAMPAIGN-BATTLE.md#before-joining-a-hunt)
 continued through two withdrawals and the following payday.
 
+### Finish the current choice before reading the return report
+
+20 December 2026 · 1B and 4A over `509fc4a8`. In Chrome on a copy of
+the sheepfold defeat, opening Rell's development sheet immediately
+after login left «Выбрать · Упор щитом» behind a late report. The
+report took focus and blocked selection. Let the player finish or
+cancel their existing dialog. Then present the same report, retaining
+loading, retry, explicit dismissal, acknowledgement and account scope.
+Closing the fighter sheet must never acknowledge a report or spend
+a choice. Keep the report hidden and out of keyboard navigation until
+it opens. On navigation away, cancel pending presentation. Change
+only the web ReturnReport and its styles and tests. Verify the initial
+read, a late result while choosing, closing the sheet, explicit
+acknowledgement and leaving before the report appears.
+
+**Local result.** Delayed discovery in Chrome left the [choice usable](../engineering/evidence/sheepfold-20261220/morale-final1440.jpg).
+Escape returned focus to the report without an acknowledgement.
+In the saved run Rell learned the brace before closing the sheet.
+Explicit dismissal acknowledged the report once. Focused tests
+also cover leaving the account view while the report waits.
+
 ### From the hunt to payday
 
 **A name earned at the mill.** After surviving on 14/60, Данила accepted
@@ -391,7 +412,9 @@ a later origin, funded manifest, custody, loss and arrival contract.
       [Short screens](M1-CAMPAIGN-BATTLE.md#reading-a-fight-on-a-short-screen)
       cover the same turn in landscape. [Two V7 openings](M1-CAMPAIGN-BATTLE.md#what-can-i-still-do-after-moving)
       compare stepping around cover and defending at the exit with
-      the same spear fighter. Role trials remain open.
+      the same spear fighter. [Bracing before a step](M1-CAMPAIGN-BATTLE.md#raise-the-shield-before-leaving-contact)
+      compares the shield order with ordinary defense on a hit and a withdrawal.
+      Role trials remain open.
 - [ ] **3C. Earn eight roles.** Test a mobile flanker, formation guard,
       morale support and a creature hunter against those four. Specify a
       distinct legal order, opportunity cost, counter and recognizable enemy
@@ -416,7 +439,9 @@ After 3B · [Skills](COMBAT-SKILLS.md), [reference analysis](../wiki/skill-tree-
 - [ ] **4A. Measure access.** Record practice, levels, lessons, costs, fights
       and elapsed time to first useful choice for a new recruit and a veteran.
       Test all five learned orders from selection through a live turn and
-      settlement. The existing PostgreSQL aimed shot covers only one such path.
+      settlement. Alongside the PostgreSQL aimed shot, [two saved rematches](M1-CAMPAIGN-BATTLE.md#check-morale-before-a-rematch)
+      show a learned brace denied by panic and then used before a loss.
+      Time to a recruit’s first useful choice remains unmeasured.
 - [ ] **4B. Compare two prototypes on isolated saves.** Control uses the current
       single Defense 3 choice. Candidate ties weapon techniques to practiced
       disciplines and offers a separate support or guard choice. Try a spear

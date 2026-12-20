@@ -195,6 +195,7 @@ describe('first perk selection', () => {
             characterId: 'mora',
             fallen: false,
             currentHealth: 54,
+            currentMorale: 0,
             maximumHealth: 100,
             currentStamina: 94,
             maximumStamina: 100,
@@ -228,6 +229,8 @@ describe('first perk selection', () => {
       await render('mora');
       expect(sheet()).toContain('«Живучая»');
       expect(sheet()).toContain('54/100');
+      expect(sheet()).toContain('Мораль 0');
+      expect(container.textContent).toContain('В панике боец не сможет применить приём.');
       expect(sheet()).toContain('Лёгкая рана × 2');
       expect(container.querySelector('nav button')?.getAttribute('aria-label')).toBe(
         'Мора · «Живучая» · Доступен выбор',

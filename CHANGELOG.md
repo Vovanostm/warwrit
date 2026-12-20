@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added
+  [shield timing and morale warnings](docs/work-packages/M1-CAMPAIGN-BATTLE.md#raise-the-shield-before-leaving-contact),
+  deferred late return reports and taught web and protocol to read blocked
+  flight. Updated the combat guide. Two saved losses replayed exactly.
+  Focused tests, Chrome, types, lint and web build passed with a chunk
+  warning. Live brace then move NOT_RUN. The server flag follows separately.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Kept the selected
   [route visible and restored pending battles before the map](docs/work-packages/M1-CAMPAIGN-BATTLE.md#return-to-the-unfinished-battle-first).
   Updated server encounter quotes, web startup, forecasts and combat guide.

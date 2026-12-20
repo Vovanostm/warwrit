@@ -14,6 +14,7 @@ const harness = vi.hoisted(() => ({
   selectHex: undefined as ((hex: { q: number; r: number }) => void) | undefined,
   selectUnit: undefined as ((unitId: string) => void) | undefined,
   approachHex: undefined as { q: number; r: number } | undefined,
+  afterBrace: undefined as { actionPoints: number; stamina: number } | undefined,
   stop: vi.fn(),
 }));
 
@@ -31,6 +32,7 @@ vi.mock('./connection.js', () => ({
 vi.mock('../combat-lab/BattleView.js', () => ({
   BattleView: ({
     children,
+    view,
     statusNotice,
     guideNotice,
     terminalNotice,
@@ -40,6 +42,7 @@ vi.mock('../combat-lab/BattleView.js', () => ({
     approachHex,
   }: {
     children?: ReactNode;
+    view?: { afterBrace?: { actionPoints: number; stamina: number } };
     statusNotice?: ReactNode;
     guideNotice?: ReactNode;
     terminalNotice?: ReactNode;
@@ -51,6 +54,7 @@ vi.mock('../combat-lab/BattleView.js', () => ({
     harness.selectUnit = onSelectUnit;
     harness.selectHex = onSelectHex;
     harness.approachHex = approachHex;
+    harness.afterBrace = view?.afterBrace;
     return (
       <>
         {children}
@@ -159,6 +163,7 @@ describe('EncounterPanel command recovery', () => {
     harness.selectUnit = undefined;
     harness.selectHex = undefined;
     harness.approachHex = undefined;
+    harness.afterBrace = undefined;
     harness.stop.mockClear();
     vi.unstubAllGlobals();
     vi.useRealTimers();
@@ -325,6 +330,67 @@ describe('EncounterPanel command recovery', () => {
     );
   });
 
+  it('shows only the current legal self-brace budget before a move', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => mount(root!));
+    const sender = vi.fn(async (command: EncounterCommandDto) => response(command));
+    const turn = { activationId: 'activation-a', actorId: 'fighter-a' };
+    const technique = {
+      skillId: 'shield-brace' as const,
+      actionPointCost: 2,
+      staminaCost: 12,
+      targets: [{ targetId: 'fighter-a' }],
+    };
+    const tactical = { ...turn, actionPoints: 4, stamina: 60, attacks: [], moves: [], technique };
+    const legalGrant: EncounterControlGrantDto = {
+      ...grant,
+      actorActions: { ...turn, permittedIntents: ['move', 'use-skill'] },
+      tactical,
+    };
+    await connectCurrentPanel(sender, projectionWithTarget, legalGrant);
+    expect(harness.afterBrace).toEqual({ actionPoints: 2, stamina: 48 });
+    const unavailable: EncounterControlGrantDto[] = [
+      { ...legalGrant, actorActions: { ...turn, permittedIntents: ['move'] } },
+      { ...legalGrant, actorActions: { ...turn, permittedIntents: ['use-skill'] } },
+      { ...legalGrant, tactical: { ...tactical, technique: { ...technique, targets: [] } } },
+      { ...legalGrant, tactical: { ...tactical, technique: { ...technique, skillId: 'rally' } } },
+      { ...legalGrant, revision: 3 },
+      { ...legalGrant, selfAfk: true },
+      { ...legalGrant, tactical: { ...tactical, activationId: 'old' } },
+      {
+        ...legalGrant,
+        tactical: { ...tactical, technique: { ...technique, targets: [{ targetId: 'enemy-a' }] } },
+      },
+    ];
+    for (const invalid of unavailable) {
+      await connectCurrentPanel(sender, projectionWithTarget, invalid);
+      expect(harness.afterBrace).toBeUndefined();
+    }
+
+    await connectCurrentPanel(
+      sender,
+      {
+        ...projectionWithTarget,
+        units: projectionWithTarget.units.map((unit) =>
+          unit.id === 'fighter-a' ? { ...unit, panicking: true } : unit,
+        ),
+      },
+      legalGrant,
+    );
+    expect(harness.afterBrace).toBeUndefined();
+
+    await connectCurrentPanel(sender, projectionWithTarget, legalGrant);
+    expect(harness.afterBrace).toEqual({ actionPoints: 2, stamina: 48 });
+    await act(async () => harness.observers.at(-1)!['onStatus']!('reconnecting' as never));
+    expect(harness.afterBrace).toBeUndefined();
+    expect(sender).not.toHaveBeenCalled();
+  });
+
   it('offers the granted flee order instead of coaching a panicked fighter to wait or pick an exit', async () => {
     (
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -339,30 +405,44 @@ describe('EncounterPanel command recovery', () => {
     await act(async () => mount(root!));
     const sender = vi.fn(async (command: EncounterCommandDto) => response(command));
     const turn = { activationId: 'activation-a', actorId: 'fighter-a' };
-    await connectCurrentPanel(
-      sender,
-      {
-        ...projection,
-        units: [{ ...projection.units[0]!, panicking: true }],
-      },
-      {
-        ...grant,
-        actorActions: { ...turn, permittedIntents: ['wait', 'flee'] },
-        tactical: {
-          ...turn,
-          actionPoints: 4,
-          stamina: 60,
-          attacks: [],
-          moves: [],
-          retreatHexes: [{ q: -1, r: 0 }],
+    const connect = (blocked: boolean) =>
+      connectCurrentPanel(
+        sender,
+        {
+          ...projection,
+          units: [{ ...projection.units[0]!, panicking: true }],
         },
-      },
-    );
+        {
+          ...grant,
+          actorActions: { ...turn, permittedIntents: ['wait', 'flee'] },
+          tactical: {
+            ...turn,
+            actionPoints: 4,
+            stamina: 60,
+            attacks: [],
+            moves: [],
+            ...(blocked && { fleeBlocked: true as const }),
+            retreatHexes: [{ q: -1, r: 0 }],
+          },
+        },
+      );
+    await connect(false);
     expect(container.textContent).toContain('Боец в панике');
     expect(container.textContent).toContain('Враги могут ударить вслед.');
     expect(container.textContent).not.toMatch(
       /Выберите (цель|клетку)|Клетки отхода|только завершение хода|Нажмите «Завершить ход»/,
     );
+    await connect(true);
+    expect(container.textContent).toContain('Путь отрезан.');
+    expect(container.textContent).not.toContain('Враги могут ударить вслед.');
+    const observer = harness.observers.at(-1)!;
+    await act(async () => {
+      observer['onControlGrant']!(undefined as never);
+      observer['onCommandSender']!(undefined as never);
+      observer['onStatus']!('reconnecting' as never);
+    });
+    expect(container.textContent).not.toContain('Путь отрезан.');
+    await connect(true);
     const flee = [...container.querySelectorAll('button')].find(
       (button) => button.textContent === 'Бежать',
     );

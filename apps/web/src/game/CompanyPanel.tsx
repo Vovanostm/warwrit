@@ -318,6 +318,14 @@ export function CompanyPanel(props: {
                   kind="stamina"
                 />
               )}
+              {body?.currentMorale != null && body.maximumMorale != null && (
+                <Meter
+                  label="Мораль"
+                  value={body.currentMorale}
+                  max={body.maximumMorale}
+                  kind="morale"
+                />
+              )}
               {body && body.conditions.length > 0 && (
                 <p className="person-conditions">{conditionSummary(body.conditions)}</p>
               )}
@@ -656,7 +664,7 @@ function Meter(props: {
   readonly label: string;
   readonly value: number;
   readonly max: number;
-  readonly kind: 'health' | 'stamina';
+  readonly kind: 'health' | 'stamina' | 'morale';
 }) {
   const ratio = props.max > 0 ? Math.max(0, Math.min(1, props.value / props.max)) : 0;
   return (

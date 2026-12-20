@@ -115,6 +115,8 @@ export interface EncounterTacticalPreviewDto {
   readonly stamina: number;
   readonly ordinaryAttackCost?: EncounterActionCostDto;
   readonly defendCost?: EncounterActionCostDto;
+  /** Even accepting hazards, flight has no path to an exit. An omitted flag gives no guarantee. */
+  readonly fleeBlocked?: true;
   readonly technique?: {
     readonly skillId: EncounterSkillId;
     readonly actionPointCost: number;
@@ -442,12 +444,14 @@ export function isEncounterTacticalPreviewDto(
         ? ['ordinaryAttackCost']
         : []),
       ...(isRecord(value) && Object.hasOwn(value, 'defendCost') ? ['defendCost'] : []),
+      ...(isRecord(value) && Object.hasOwn(value, 'fleeBlocked') ? ['fleeBlocked'] : []),
       ...(isRecord(value) && Object.hasOwn(value, 'technique') ? ['technique'] : []),
       ...(isRecord(value) && Object.hasOwn(value, 'retreatHexes') ? ['retreatHexes'] : []),
     ]) &&
     (!Object.hasOwn(value, 'technique') || technique(value['technique'])) &&
     (!Object.hasOwn(value, 'ordinaryAttackCost') || cost(value['ordinaryAttackCost'])) &&
     (!Object.hasOwn(value, 'defendCost') || cost(value['defendCost'])) &&
+    (!Object.hasOwn(value, 'fleeBlocked') || value['fleeBlocked'] === true) &&
     (!Object.hasOwn(value, 'retreatHexes') ||
       (Array.isArray(value['retreatHexes']) && value['retreatHexes'].every(hex))) &&
     isId(value['activationId']) &&

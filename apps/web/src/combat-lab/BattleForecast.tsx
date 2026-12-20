@@ -1,4 +1,5 @@
 import { formatStamina } from '../game/format.js';
+import { techniques } from '../game/techniques.js';
 import type { CombatLabHex, CombatLabSkillId } from '@warwrit/protocol';
 import { lethalRoute, type BattlePresentationView, type Unit } from './battle-presentation.js';
 import { Icon } from './BattleUnitCard.js';
@@ -252,6 +253,13 @@ function MoveDetails({
       view.units.find((unit) => unit.id === id),
     );
   const lethal = forecastMove && lethalRoute(forecastMove, activeActor?.pools.health?.current);
+  const canBraceFirst =
+    !lethal &&
+    forecastMove &&
+    !!strikes?.length &&
+    view.afterBrace &&
+    view.afterBrace.actionPoints >= forecastMove.actionPointCost &&
+    view.afterBrace.stamina >= forecastMove.staminaCost;
   return (
     <>
       {' '}
@@ -290,8 +298,14 @@ function MoveDetails({
               <strong>Свободных ударов при отходе — {forecastMove.reactionCount}</strong>
             </div>
           ) : null}
+          {canBraceFirst && (
+            <p className="battle-follow-up">
+              «{techniques['shield-brace'].name}» до шага смягчит удар.
+            </p>
+          )}
           {!lethal && forecastMove.attackAffordableAfter !== undefined && (
             <p className="battle-follow-up">
+              {canBraceFirst && <strong>Без приёма · </strong>}
               {followUpHint(view, activeActor, forecastMove)}
               {defenseBudgetHint(
                 view.defendCost,

@@ -609,6 +609,10 @@
   background: #b39a5c;
 }
 
+.meter-morale .meter-fill {
+  background: #81a99b;
+}
+
 .meter-value {
   text-align: right;
   font-variant-numeric: tabular-nums;

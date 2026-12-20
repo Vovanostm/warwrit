@@ -1116,6 +1116,7 @@ it.each([
     row: 'Волки · 2',
   },
 ])('shows fresh $kind sightings at their observed site on a night reading', async (scenario) => {
+  vi.useFakeTimers({ toFake: ['performance'] });
   paintedMap.enabled = true;
   paintedMap.mill = scenario.siteId === 'staraya-melnitsa' ? 'OBSERVED' : null;
   surroundingsState.phase = 'NIGHT';
@@ -1196,6 +1197,7 @@ it('drops local sightings on a mismatched site, slow read, phase boundary and st
 });
 
 it('keeps separate bank groups and focuses the matching journal card from Path', async () => {
+  vi.useFakeTimers({ toFake: ['performance'] });
   paintedMap.enabled = true;
   surroundingsState.observerSiteId = 'tikhaya-gat';
   surroundingsState.observedHostiles = [
@@ -2244,6 +2246,33 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
   expect(localCard.textContent).toContain('для боя возьмите щит');
   expect(localCard.textContent).toContain('Простой шлем, Стёганка');
   expect(localCard.textContent).not.toMatch(/Старший|other-owner|wagon-armour/);
+  const morale = async (value: number | null, fallen = false) => {
+    await ui.rerender({
+      holdings: {
+        ...holdings,
+        people: holdings.people.map((person) =>
+          person.characterId === 'Старший'
+            ? { ...person, currentMorale: value, maximumMorale: 100, fallen }
+            : person,
+        ),
+      },
+    });
+  };
+  await morale(0);
+  expect(localCard.textContent).toContain('Старший · Мораль 0 · возможна паника');
+  expect(localCard.textContent).toContain('не может атаковать или применять приёмы');
+  expect(named('Старший').textContent).toContain('Мораль 0');
+  expect(ui.element.querySelector('.meter-morale')?.textContent).toContain('0/100');
+  await morale(20);
+  expect(localCard.textContent).toContain('Мораль 20 · возможна паника');
+  await morale(21);
+  expect(localCard.textContent).not.toContain('Старший');
+  await morale(0, true);
+  expect(localCard.textContent).not.toContain('Старший');
+  expect(ui.element.querySelector('.meter-morale')).toBeNull();
+  await morale(null);
+  expect(localCard.textContent).not.toContain('возможна паника');
+  expect(command).not.toHaveBeenCalled();
   localCard.scrollIntoView = vi.fn();
   await act(async () => localCard.querySelector('button')!.click());
   await focusRoster('Без щита');

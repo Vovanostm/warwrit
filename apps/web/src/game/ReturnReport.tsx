@@ -159,8 +159,23 @@ export function ReturnReport(props: {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    dialog.showModal?.();
-    return () => dialog.close?.();
+    // A late return report must wait for an open choice, even if React removes its dialog.
+    const showWhenAvailable = () => {
+      if (!dialog.isConnected || document.querySelector('dialog[open]')) return;
+      observer.disconnect();
+      dialog.showModal?.();
+    };
+    const observer = new MutationObserver(showWhenAvailable);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['open'],
+    });
+    showWhenAvailable();
+    return () => {
+      observer.disconnect();
+      if (dialog.open) dialog.close?.();
+    };
   }, [dismissed, scopeKey, visibleState.status]);
 
   if (dismissed || visibleState.status === 'empty' || visibleState.status === 'closed') return null;

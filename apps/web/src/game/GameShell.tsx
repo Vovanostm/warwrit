@@ -32,6 +32,7 @@ import {
   formatRations,
   formatTickDuration,
   itemLabel,
+  panicRisk,
   rosterName,
   siteKindLabel,
 } from './format.js';
@@ -427,9 +428,14 @@ export function GameShell(props: {
     kits.find((kit) => kit.lessonItem?.slot === 'OFF_HAND') ??
     kits.find((kit) => kit.lessonItem);
   const firstItem = firstKit?.lessonItem;
-  const kitWarnings = kits.filter(
-    (kit) => !kit.weapon || kit.missing || kit.conflict || kit.packed.length,
-  );
+  const kitWarnings = kits
+    .map((kit) => ({
+      ...kit,
+      risk: panicRisk(
+        props.holdings?.people.find((person) => person.characterId === kit.member.characterId),
+      ),
+    }))
+    .filter((kit) => kit.risk || !kit.weapon || kit.missing || kit.conflict || kit.packed.length);
   const damaged = kits.flatMap(({ armor }) =>
     armor.filter((item) => item.currentCondition < item.maximumCondition),
   );
@@ -1237,44 +1243,55 @@ export function GameShell(props: {
                     !props.equipBusy &&
                     kitWarnings.length > 0 ? (
                     <div className="hunt-equipment">
-                      <h3 className="panel-subtitle">Проверить снаряжение</h3>
-                      {kitWarnings.map(({ member, weapon, shield, missing, conflict, packed }) => (
-                        <button
-                          className="departure-fighter"
-                          type="button"
-                          key={member.characterId}
-                          onClick={() => {
-                            setBuildingVisit(null);
-                            setReturnHunt(instanceId);
-                            openEquipment(member.characterId);
-                          }}
-                        >
-                          <CompanyPortrait
-                            member={member}
-                            founder={member.characterId === props.company.founderId}
-                          />
-                          <span>
-                            <strong>{rosterName(member)}</strong>
-                            {!weapon && (
-                              <span className="person-warning">
-                                {shield
-                                  ? ' · с одним щитом в бой не пустят'
-                                  : ' · будет драться кулаками'}
-                              </span>
-                            )}
-                            {conflict && (
-                              <span className="person-warning">
-                                {' '}
-                                · с этим оружием и щитом в бой не пустят
-                              </span>
-                            )}
-                            {missing && (
-                              <span className="person-warning"> · для боя возьмите {missing}</span>
-                            )}
-                            {packed.length > 0 && <span> · В сумке: {packed.join(', ')}</span>}
-                          </span>
-                        </button>
-                      ))}
+                      <h3 className="panel-subtitle">Перед боем</h3>
+                      {kitWarnings.some((kit) => kit.risk) && (
+                        <p className="person-warning">
+                          В панике боец не может атаковать или применять приёмы.
+                        </p>
+                      )}
+                      {kitWarnings.map(
+                        ({ member, weapon, shield, missing, conflict, packed, risk }) => (
+                          <button
+                            className="departure-fighter"
+                            type="button"
+                            key={member.characterId}
+                            onClick={() => {
+                              setBuildingVisit(null);
+                              setReturnHunt(instanceId);
+                              openEquipment(member.characterId);
+                            }}
+                          >
+                            <CompanyPortrait
+                              member={member}
+                              founder={member.characterId === props.company.founderId}
+                            />
+                            <span>
+                              <strong>{rosterName(member)}</strong>
+                              {risk && <span className="person-warning"> · {risk}</span>}
+                              {!weapon && (
+                                <span className="person-warning">
+                                  {shield
+                                    ? ' · с одним щитом в бой не пустят'
+                                    : ' · будет драться кулаками'}
+                                </span>
+                              )}
+                              {conflict && (
+                                <span className="person-warning">
+                                  {' '}
+                                  · с этим оружием и щитом в бой не пустят
+                                </span>
+                              )}
+                              {missing && (
+                                <span className="person-warning">
+                                  {' '}
+                                  · для боя возьмите {missing}
+                                </span>
+                              )}
+                              {packed.length > 0 && <span> · В сумке: {packed.join(', ')}</span>}
+                            </span>
+                          </button>
+                        ),
+                      )}
                     </div>
                   ) : null,
                 onMillDirections: setHasMillDirections,
@@ -1686,6 +1703,7 @@ function DepartureReview({
         const name = rosterName(member);
         const person = holdings.people.find((entry) => entry.characterId === characterId)!;
         const resting = person.recovery?.assignment === 'RECOVERY';
+        const risk = panicRisk(person);
         return (
           <button
             type="button"
@@ -1698,6 +1716,7 @@ function DepartureReview({
             <CompanyPortrait member={member} founder={characterId === company.founderId} />
             <span id={`departure-kit-${characterId}`}>
               <strong>{name}</strong>
+              {risk && <span className="person-warning"> · {risk}</span>}
               {resting && <span className="person-warning"> · на восстановлении</span>} ·{' '}
               {weapon ? (
                 itemLabel(weapon.definitionId)

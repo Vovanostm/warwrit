@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import type { ContractVisitProps } from './contract-visits.js';
-import { conditionSummary, formatTickDuration } from './format.js';
+import { conditionSummary, formatTickDuration, panicRisk } from './format.js';
 import './company-recovery.css';
 import {
   clearBrowserCompanyRosterAttempt,
@@ -124,6 +124,14 @@ export function CompanyRecoveryPanel(props: {
           {props.refreshMessage}
         </p>
       )}
+      {props.holdings.people.some((person) => person.recovery && panicRisk(person)) && (
+        <p className="person-warning">
+          В бою при морали 20 и ниже начинается паника.{' '}
+          {!props.holdings.fieldCamp && 'Разбейте лагерь там, где нет врагов. '}В лагере сытый боец
+          на отдыхе восстанавливает по 10 единиц морали за день, до 50. Время на заживление ран
+          считается отдельно.
+        </p>
+      )}
       {!props.holdings.people.some((person) => !person.fallen && person.recovery) && (
         <p className="state-note">Сведения о назначениях пока недоступны. Обновите состояние.</p>
       )}
@@ -132,6 +140,7 @@ export function CompanyRecoveryPanel(props: {
           .filter((person) => !person.fallen && person.recovery)
           .map((person) => {
             const recovery = person.recovery!;
+            const risk = panicRisk(person);
             const name =
               props.company.characters.find((entry) => entry.characterId === person.characterId)
                 ?.name ?? 'Участник';
@@ -149,6 +158,11 @@ export function CompanyRecoveryPanel(props: {
                       ? ` · ${person.currentHealth}/${person.maximumHealth}`
                       : ''}
                   </span>
+                  {person.currentMorale != null && (
+                    <p className={risk ? 'person-warning' : 'state-note'}>
+                      {risk ?? `Мораль ${person.currentMorale}`}
+                    </p>
+                  )}
                   {person.currentStamina !== null &&
                     person.maximumStamina !== null &&
                     person.currentStamina < person.maximumStamina && (

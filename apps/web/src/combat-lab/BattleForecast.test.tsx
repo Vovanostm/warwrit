@@ -21,10 +21,12 @@ function renderTerrainForecast(options: {
   readonly attackAffordableAfter?: boolean;
   readonly fireDamage?: number;
   readonly reactions?: Move['reactions'];
+  readonly afterBrace?: BattlePresentationView['afterBrace'];
 }) {
   const view = {
     status: 'active',
     activation: null,
+    afterBrace: options.afterBrace,
     units: [actor],
     map: { tiles: options.tiles },
   } as unknown as BattlePresentationView;
@@ -152,6 +154,35 @@ it('distinguishes attack resources from a guaranteed target or safe arrival', ()
   const lethal = renderTerrainForecast({ ...step, attackAffordableAfter: true, fireDamage: 30 });
   expect(lethal).not.toContain('На удар хватит');
   expect(lethal).toContain('Боец погибнет на пути');
+});
+
+it('offers a brace before departure only when the quoted route still fits', () => {
+  const damage = { health: { minimum: 2, maximum: 3 }, armor: { minimum: 4, maximum: 4 } };
+  const exposed = {
+    ...step,
+    reactions: [{ attackerId: actor.id, hitChance: 74, damage }],
+    attackAffordableAfter: false,
+  };
+  const afterBrace = { actionPoints: 2, stamina: 8 };
+  const html = renderTerrainForecast({ ...exposed, afterBrace });
+  expect(html).toContain('«Упор щитом» до шага');
+  expect(html.indexOf('74%')).toBeLessThan(html.indexOf('Упор щитом'));
+  expect(html).toContain('Без приёма');
+  for (const route of [
+    exposed,
+    { ...exposed, afterBrace: { actionPoints: 1, stamina: 8 } },
+    { ...exposed, afterBrace: { actionPoints: 2, stamina: 7 } },
+    { ...step, afterBrace, fireDamage: 2 },
+    { ...exposed, afterBrace, fireDamage: 30 },
+    {
+      ...exposed,
+      afterBrace,
+      fireDamage: 28,
+      reactions: [{ ...exposed.reactions[0]!, hitChance: 100 }],
+    },
+  ]) {
+    expect(renderTerrainForecast(route)).not.toMatch(/Упор щитом|Без приёма/);
+  }
 });
 
 it('withholds follow-up advice only when the minimum unavoidable loss is fatal', () => {

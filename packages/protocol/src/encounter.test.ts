@@ -109,6 +109,10 @@ it('validates technique quotes without changing old tactical grants', () => {
   };
   expect(isEncounterTacticalPreviewDto(grant)).toBe(true);
   expect(isEncounterTacticalPreviewDto({ ...grant, technique })).toBe(true);
+  expect(isEncounterTacticalPreviewDto({ ...grant, fleeBlocked: true })).toBe(true);
+  for (const fleeBlocked of [undefined, null, false, 1, 'true']) {
+    expect(isEncounterTacticalPreviewDto({ ...grant, fleeBlocked })).toBe(false);
+  }
   for (const invalid of [
     { skillId: 'other' },
     { staminaCost: -1 },
