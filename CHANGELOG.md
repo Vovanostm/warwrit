@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Connected
+  [private departure forecasts](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-can-hit-me-if-i-leave)
+  in server encounters and updated the combat guide. Chrome and a
+  saved hunt confirmed attacker, chance and cost. Compared four weapons
+  offline. Projection checks, server types, lint and web build passed
+  with a chunk warning. Live multi-attacker withdrawal NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Corrected
   [armor risk on withdrawal](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-can-hit-me-if-i-leave)
   in game-core player forecasts and added protocol and web readers.

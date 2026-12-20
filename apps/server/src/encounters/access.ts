@@ -336,6 +336,7 @@ function tacticalPreview(
         ...(move.attackTargetIdsAfter && { attackTargetIdsAfter: move.attackTargetIdsAfter }),
         fireDamage: move.fireDamage,
         reactionCount: move.reactions?.length ?? 0,
+        ...(move.reactions?.length && { reactions: move.reactions }),
       })),
       attacks: panicking ? [] : combat.previewCombatAttacks(state),
     },

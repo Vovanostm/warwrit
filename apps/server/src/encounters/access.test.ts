@@ -285,6 +285,20 @@ describe('public encounter projection', () => {
     expect(isEncounterTacticalPreviewDto(grant?.tactical)).toBe(true);
     expect(grant?.tactical?.ordinaryAttackCost).toEqual({ actionPointCost: 3, staminaCost: 16 });
     const routes = grant?.tactical?.moves;
+    const risky = routes?.find((move) => move.reactionCount > 0);
+    expect(risky?.reactions).toHaveLength(1);
+    expect(risky?.reactions?.[0]?.attackerId).toBe(v5Setup.units[1]!.id);
+    expect(risky?.reactions).toEqual(
+      combat
+        .previewCombatMovementAttacks(mobile)
+        .find(({ to }) => to.q === risky?.to.q && to.r === risky.to.r)?.reactions,
+    );
+    const safe = routes?.find((move) => move.reactionCount === 0);
+    expect(safe).toBeDefined();
+    expect(safe).not.toHaveProperty('reactions');
+    expect(
+      toEncounterControlGrant({ ...v5, state: mobile }, { unit_ids: ['foreign'] })?.tactical,
+    ).toBeUndefined();
     expect(routes?.some((move) => move.attackTargetIdsAfter?.includes(v5Setup.units[1]!.id))).toBe(
       true,
     );
@@ -310,7 +324,9 @@ describe('public encounter projection', () => {
     );
     const shared = toEncounterPublicProjection({ ...v5, state: mobile });
     expect(shared).not.toHaveProperty('tactical');
-    expect(JSON.stringify(shared)).not.toMatch(/attackTargetIdsAfter|ordinaryAttackCost/);
+    expect(JSON.stringify(shared)).not.toMatch(
+      /attackTargetIdsAfter|ordinaryAttackCost|reactions|reactionCount/,
+    );
     const panic = {
       ...v5.state,
       units: v5.state.units.map((unit) =>

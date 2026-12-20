@@ -1136,7 +1136,44 @@ hits. At 1440 × 900, 844 × 390, 740 × 360 and 667 × 375, all 12 combinations
 kept the follow-up at least 15 px above the bottom with no horizontal
 overflow. See the [two-attacker fixture](../engineering/evidence/sheepfold-20261220/risk-fixture.jpg)
 and `output/vitals/v7-riskui5.log`. Native touch NOT_RUN.
-Next verify server emission and the live owner's view.
+**Server over `b2633475`.** Send nonempty lists only through the
+actor's tactical grant. Eighteen encounter and lab projection tests
+passed, including a safe cell, a departure, a foreign controller and
+absence of private tactics from the public projection. Server types and
+scoped lint passed. No state or replay writer changed.
+
+**Live campaign.** Chrome 159 on the disposable `reach_risk` hunt at
+night. At 1440 × 900 the [exit](../engineering/evidence/sheepfold-20261220/risk-far.jpg)
+and [short move](../engineering/evidence/sheepfold-20261220/risk-near.jpg)
+showed the same attacker, Волк 1 at 80%, 3–5 health and 14–20 armor
+on hit. At [844 × 390](../engineering/evidence/sheepfold-20261220/risk-mobile.jpg)
+the cost, warning, both possible targets and four exit controls fit.
+Clicked «Переместиться» once. [Mora arrived](../engineering/evidence/sheepfold-20261220/risk-move.jpg)
+at (−2, −1) with 3 AP, 76 stamina, 60 health and 40 armor. The saved
+revision 9 event recorded wolf 02, chance 80, roll 95, miss. This also
+matched the separate earlier hunt and its offline replay. The movement
+event summarizes the route first in the log. Execution resolves a free
+strike before paying for the step.
+
+**Same position, different equipment.** On pure copies of revision 8,
+changed only the weapon and current armor. All eight departure chances
+matched execution and the original state stayed intact. One step costs
+1 AP and 4 stamina here. The sword and shield reduce incoming risk but
+leave both wolves out of reach. A heavy attack needs the full turn.
+
+| Weapon           | Wolf hit chance | Ordinary targets after one step |
+| ---------------- | --------------- | ------------------------------- |
+| Sword and shield | 75%             | None                            |
+| Spear            | 80%             | Two                             |
+| Bow              | 85%             | Four                            |
+| Great weapon     | 85%             | Insufficient AP                 |
+
+At 5 armor the same blow costs 12–20 health and 5 armor if it hits.
+These are conditional estimates. The rolls missed. Equipment changes
+were offline comparisons, outside the player's saved inventory. See
+`output/vitals/v7-riskroles.log`. Native touch and live multi-attacker
+withdrawal NOT_RUN. Next connect the names on the forecast to the
+letters on the initiative strip and field. A full 3B trial remains open.
 
 ## Can I still strike after a step?
 
