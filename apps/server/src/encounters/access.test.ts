@@ -258,8 +258,12 @@ describe('public encounter projection', () => {
         activation: { ...v5.state.activation!, remainingActionPoints: ap },
         units: v5.state.units.map((unit) => (unit.id === v5Actor ? { ...unit, stamina } : unit)),
       };
-      const intents = toEncounterControlGrant({ ...v5, state }, { unit_ids: [v5Actor] })
-        ?.actorActions?.permittedIntents;
+      const current = toEncounterControlGrant({ ...v5, state }, { unit_ids: [v5Actor] });
+      expect(current?.tactical?.defendCost).toEqual({
+        actionPointCost: defense.actionPointCost,
+        staminaCost: defense.staminaCost,
+      });
+      const intents = current?.actorActions?.permittedIntents;
       expect(intents).toContain('wait');
       expect(intents?.includes('defend')).toBe(affordable);
     }
@@ -325,7 +329,7 @@ describe('public encounter projection', () => {
     const shared = toEncounterPublicProjection({ ...v5, state: mobile });
     expect(shared).not.toHaveProperty('tactical');
     expect(JSON.stringify(shared)).not.toMatch(
-      /attackTargetIdsAfter|ordinaryAttackCost|reactions|reactionCount/,
+      /attackTargetIdsAfter|ordinaryAttackCost|defendCost|reactions|reactionCount/,
     );
     const panic = {
       ...v5.state,
@@ -348,6 +352,18 @@ describe('public encounter projection', () => {
     });
     expect(escape?.tactical).not.toHaveProperty('technique');
     expect(escape?.tactical).not.toHaveProperty('ordinaryAttackCost');
+    expect(escape?.tactical).not.toHaveProperty('defendCost');
+    const unableToDefend = {
+      ...mobile,
+      units: mobile.units.map((unit) =>
+        unit.id === v5Actor
+          ? { ...unit, capabilities: { ...unit.capabilities!, defend: false } }
+          : unit,
+      ),
+    };
+    expect(
+      toEncounterControlGrant({ ...v5, state: unableToDefend }, { unit_ids: [v5Actor] })?.tactical,
+    ).not.toHaveProperty('defendCost');
     expect(toEncounterPublicProjection(v5)).not.toHaveProperty('retreatHexes');
     expect(toEncounterControlGrant(v5, { unit_ids: ['foreign'] })?.tactical).toBeUndefined();
     const surrendered = toEncounterPublicProjection({

@@ -1286,6 +1286,99 @@ restored direct attack. Reconnecting removed the path button. No
 commands emitted. See `output/vitals/v7-line2.log`. Server emission
 and the live comparison follow separately.
 
+**Keep the chosen enemy while comparing cells.** On the first live run
+in `reach_fence`, selecting Волк 2 and moving the pointer across the
+field to (80, 85) replaced the button with an unrelated movement quote.
+The timer expired while looking for it. In BattleView, keep the button
+at the top of the forecast for the selected enemy, named explicitly.
+Hover must still show the actual cell or fighter under the pointer for
+right-click orders. The existing grant and selection own the shortcut.
+Check the button position across a cell and a different portrait, then
+click through the move, attack and defense alternatives on isolated saves.
+
+The portrait close-up in `reach_spear` also cropped the proposed step
+behind the orders. «Показать путь» should use the existing overview
+camera to reveal the approach, including the attacker on the other side
+of the mover. Keep ordinary field selection and camera controls intact.
+Exclude a route from suggestions and suppress follow-up advice if fire
+and unavoidable damage already exhaust the fighter's health. Count only
+the minimum quoted health loss from guaranteed hits. Voluntary inspection
+and risky moves remain available. No client-side damage simulation.
+
+**20 December · live check over `434dbca7`.** Chrome 159 and two migrated
+PostgreSQL copies of the accepted night hunt. The first copy had a QA
+epoch later than its exploration history. Restored the original epoch
+on the test copies and used the QA offset for night. Both V7 states
+matched through revision 8 apart from battle ID, seed 483272175.
+The [pinned shortcut](../engineering/evidence/sheepfold-20261220/spear-fence.jpg)
+survived pointer travel. No order before «Переместиться». Both routes
+exposed Mora to Волк 1 at 80%, roll 95, miss.
+
+| Choice                                                                             | Revision 9                         | Revision 10                                                                                                            |
+| ---------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [Step around the fence](../engineering/evidence/sheepfold-20261220/guard-path.jpg) | (−2, −1), 3 AP and 76 stamina left | [Spear at Волк 2](../engineering/evidence/sheepfold-20261220/spear-thrust.jpg), 59%, roll 61, missed. 62 stamina left. |
+| [Move to the exit](../engineering/evidence/sheepfold-20261220/guard-exit.jpg)      | (−3, 0), 2 AP and 72 stamina left  | Defend cost 2 AP and 8 stamina. Guarding at 64 stamina, captain took over.                                             |
+
+The second run included the new overview. Subsequent orders used
+one-action autoplay. No timeouts on either comparison. The first fight
+ended with three wolves dead and the leader gone, no trophy. The second
+ended with two company deaths. Nobody attacked Mora during her guard.
+Replayed all 56 and 52 commands respectively to the stored final states.
+These trials cannot establish mitigation or comparative balance.
+
+Mounted all four viewport sizes again. The first overview run timed
+out taking a screenshot. In isolation with a longer capture timeout
+the [short view](../engineering/evidence/sheepfold-20261220/line-final-route740.jpg)
+and three other sizes kept the button fixed while inspecting a second
+portrait and a cell. Mouse activation selected the path. Reconnection
+removed the button. The lab permits guaranteed melee hits, current
+campaign wolves do not. Tested fatal minimum damage, lethal fire and
+near misses separately. Native touch NOT_RUN.
+
+### Return to the unfinished battle first
+
+After defeat in `reach_guard`, the captain and Mora were dead and Rell
+could take command. Reload showed all three at full health while the
+journal asked the player to wait for settlement. On a slow local Vite
+run the browser requested the active encounter 96 s after navigation.
+The successor prompt eventually appeared, then disappeared during a
+second discovery from the journal. This is a startup observation, not a
+production timing or a loss of saved data.
+
+- If the authenticated company read reports `holdings.care.readiness.inBattle`,
+  restore EncounterPanel before requesting the map or mounting the journal,
+  roster or absence report. Show loading, then the current turn, pending
+  decision or retry. A missing flag retains the ordinary startup path.
+- The flag is a routing hint only. The existing active encounter, projection,
+  leadership and command checks still own access. Keep the same scope,
+  appearance, retry, lost session and return behavior. If settlement wins
+  the race, offer a fresh read of the company. Never restore an old roster
+  from the first response. No new endpoint, cached authority or save change.
+- In App, test this branch and the next company read. Re-enter the actual
+  loss before choosing Rell, check that no map opens first, settle and
+  verify the surviving leader, casualties and next action after reload.
+
+**Observed.** Before and after a local API and web restart, Chrome
+restored [Rell's choice](../engineering/evidence/sheepfold-20261220/guard-first-choice.jpg)
+with no world or contract request. Two local starts took 30 and 46
+seconds from the sign-in screen through the prompt. Production latency
+NOT_MEASURED. After naming Rell, one permanent choice and applied effects
+were present in PostgreSQL. «К поручению» returned to the company.
+Fresh login showed Mora and the captain dead, [Rell leading](../engineering/evidence/sheepfold-20261220/guard-training.jpg)
+at 57/100 with two light wounds and a coat at 0/40. The journal offered
+another fight against the three remaining wolves. No new lesson chosen.
+
+The App test initially expected two total company reads. The ordinary
+shell also refreshes after world entry. Verified the first read precedes
+recovery and the second precedes the world request. The race with a
+settlement is covered by the panel test. See `output/vitals/fence-*`
+and `guard-*`. Passed 18 server projection tests, 127 web battle tests
+and 41 recovery checks (including the rerun of the panel suite).
+Scoped lint, server and web type checks and the web build passed.
+Vite warned about large chunks. Full suite NOT_RUN.
+Next compare ordinary defense with a learned shield brace
+when the defender actually takes a hit.
+
 ## Can I still strike after a step?
 
 On the approach to the sheepfold gate a shield bearer needs to choose

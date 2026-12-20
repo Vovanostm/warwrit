@@ -81,6 +81,11 @@ type JourneyState =
   | { readonly status: 'signed-out'; readonly message?: string }
   | { readonly status: 'signing-out' }
   | { readonly status: 'loading-company'; readonly session: PlayerSession }
+  | {
+      readonly status: 'resuming-battle';
+      readonly session: PlayerSession;
+      readonly company: CompanySummaryDto;
+    }
   | { readonly status: 'loading-opening'; readonly session: PlayerSession }
   | {
       readonly status: 'company-opening';
@@ -510,6 +515,12 @@ export function App() {
             resetTransientTravelState(previousScope);
           }
           activeTravelScope.current = scope;
+          // The roster can still show pre-battle health until a successor is chosen.
+          // Let encounter discovery verify the binding before loading the map.
+          if (holdings?.care?.readiness?.inBattle === true) {
+            publish({ status: 'resuming-battle', session, company });
+            return;
+          }
           const worldResponse = await fetch(`${apiBaseUrl}/world/party`, {
             credentials: 'same-origin',
             cache: 'no-store',
@@ -1713,8 +1724,63 @@ export function App() {
     journey.status === 'company-opening' ||
     journey.status === 'company-ready';
 
-  if (journey.status === 'company-ready') {
+  if (journey.status === 'company-ready' || journey.status === 'resuming-battle') {
     const scope = { accountId: journey.session.accountId, companyId: journey.company.companyId };
+    const resuming = journey.status === 'resuming-battle';
+    const battleSlot = (
+      <Suspense
+        key={`${scope.accountId}:${scope.companyId}:${encounterGeneration}`}
+        fallback={resuming ? <p role="status">Открываем поле боя…</p> : null}
+      >
+        <EncounterPanel
+          idleContent={
+            resuming ? undefined : journey.returnedEncounterId ? null : (
+              <ReturnReport
+                scope={scope}
+                companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
+                companyCharacters={journey.company.characters}
+              />
+            )
+          }
+          knownFounderId={journey.company.founderId}
+          unitSexes={Object.fromEntries(
+            journey.company.characters.flatMap((character) =>
+              character.sex ? [[character.characterId, character.sex]] : [],
+            ),
+          )}
+          unitAppearances={Object.fromEntries(
+            journey.company.characters.flatMap((character) =>
+              character.appearance ? [[character.characterId, character.appearance]] : [],
+            ),
+          )}
+          unitNames={Object.fromEntries(
+            journey.company.characters.map((character) => [character.characterId, character.name]),
+          )}
+          scope={scope}
+          onUnauthorized={() => void restoreJourney()}
+          onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
+          onReturn={(encounterId) =>
+            void restoreJourney(
+              undefined,
+              true,
+              encounterId ? { ...scope, encounterId } : undefined,
+            )
+          }
+        />
+      </Suspense>
+    );
+    if (resuming) {
+      return (
+        <main className="game-shell">
+          <div className="game-header">
+            <section className="game-battle">{battleSlot}</section>
+            <button type="button" className="text-action" onClick={() => void signOut()}>
+              Выйти
+            </button>
+          </div>
+        </main>
+      );
+    }
     const recruitmentPanel = (siteId: string, atCamp = false) => (
       <RecruitmentPanel
         apiBaseUrl={apiBaseUrl}
@@ -1855,51 +1921,7 @@ export function App() {
             />
           </>
         )}
-        battleSlot={
-          <Suspense
-            key={`${scope.accountId}:${scope.companyId}:${encounterGeneration}`}
-            fallback={null}
-          >
-            <EncounterPanel
-              idleContent={
-                journey.returnedEncounterId ? null : (
-                  <ReturnReport
-                    scope={scope}
-                    companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
-                    companyCharacters={journey.company.characters}
-                  />
-                )
-              }
-              knownFounderId={journey.company.founderId}
-              unitSexes={Object.fromEntries(
-                journey.company.characters.flatMap((character) =>
-                  character.sex ? [[character.characterId, character.sex]] : [],
-                ),
-              )}
-              unitAppearances={Object.fromEntries(
-                journey.company.characters.flatMap((character) =>
-                  character.appearance ? [[character.characterId, character.appearance]] : [],
-                ),
-              )}
-              unitNames={Object.fromEntries(
-                journey.company.characters.map((character) => [
-                  character.characterId,
-                  character.name,
-                ]),
-              )}
-              scope={scope}
-              onUnauthorized={() => void restoreJourney()}
-              onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
-              onReturn={(encounterId) =>
-                void restoreJourney(
-                  undefined,
-                  true,
-                  encounterId ? { ...scope, encounterId } : undefined,
-                )
-              }
-            />
-          </Suspense>
-        }
+        battleSlot={battleSlot}
       />
     );
   }

@@ -772,8 +772,11 @@
 .battle-view .battle-position-hint p {
   margin: 0 0 0.35em;
 }
-.battle-view .battle-position-hint .battle-control {
-  pointer-events: auto;
+.battle-view .battle-control.battle-approach {
+  flex: none;
+  margin-bottom: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   min-height: 28px;
   padding: 3px 8px;
 }

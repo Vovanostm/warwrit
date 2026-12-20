@@ -107,6 +107,19 @@ export type BattlePresentationView = Omit<
 
 export type Unit = BattlePresentationUnit;
 
+/** Only guaranteed hits contribute to the lower bound. Other blows can miss. */
+export function lethalRoute(
+  move: NonNullable<BattlePresentationView['movementPreview']>[number],
+  health: number | undefined,
+) {
+  if (health === undefined) return false;
+  let loss = move.fireDamage ?? 0;
+  for (const strike of move.reactions ?? []) {
+    if (strike.hitChance === 100) loss += strike.damage.health.minimum;
+  }
+  return loss >= health;
+}
+
 export function isBattlePresentationView(
   view: BattlePresentationView | CombatLabView,
 ): view is BattlePresentationView {

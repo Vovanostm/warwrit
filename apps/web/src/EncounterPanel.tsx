@@ -463,8 +463,15 @@ export function EncounterPanel(props: {
       )}
       {isFullscreen && projection?.status !== 'active' && liveLane}
       {scopedState?.status === 'no-active' && (
-        <p className="encounter-empty">Сохранённая компания сейчас не участвует в бою.</p>
+        <p className="encounter-empty">Отряд больше не участвует в бою.</p>
       )}
+      {!presentation &&
+        props.onReturn &&
+        (scopedState?.status === 'no-active' || scopedState?.status === 'lost-access') && (
+          <button type="button" className="quiet-action" onClick={() => props.onReturn?.()}>
+            Вернуться к отряду
+          </button>
+        )}
       {projection && (
         <>
           <p className="encounter-summary">

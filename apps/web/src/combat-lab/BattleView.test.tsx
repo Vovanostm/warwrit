@@ -799,6 +799,25 @@ it('distinguishes a screened target from distance and exhausted attack actions',
   expect(atRange(2, true)).not.toContain('Почему нельзя атаковать');
 });
 
+it('keeps the approach tied to the selected enemy even while comparing another forecast', () => {
+  const panel = (busy: boolean) =>
+    renderToStaticMarkup(
+      <BattleView
+        view={{ ...view, attackPreview: [] }}
+        selectedUnitId="B001"
+        selectedHex={null}
+        approachHex={{ q: 1, r: 0 }}
+        busy={busy}
+        onSelectUnit={() => {}}
+        onSelectHex={() => {}}
+      />,
+    );
+  const html = panel(false);
+  expect(html).toContain('Показать путь · Волк');
+  expect(html.indexOf('Показать путь')).toBeLessThan(html.indexOf('battle-inspected-unit'));
+  expect(panel(true)).not.toContain('Показать путь');
+});
+
 it('labels pinned weapon reach as inspection without changing the active fighter', () => {
   const inspected = {
     ...view,

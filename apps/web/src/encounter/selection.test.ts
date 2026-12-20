@@ -12,6 +12,15 @@ it('compares approaches to one enemy without changing the order of the private q
     attackAffordableAfter: true,
     attackTargetIdsAfter: ['wolf'],
   };
+  const strike = {
+    attackerId: 'guard',
+    hitChance: 100,
+    damage: { health: { minimum: 8, maximum: 8 }, armor: { minimum: 0, maximum: 0 } },
+  };
+  expect(attackApproach([{ ...step, reactions: [strike] }], 'wolf', 8)).toBeUndefined();
+  expect(
+    attackApproach([{ ...step, reactions: [{ ...strike, hitChance: 95 }] }], 'wolf', 8),
+  ).toEqual(step.to);
   const alternate = { ...step, to: { q: -1, r: 0 } };
   for (const other of [
     { ...alternate, attackTargetIdsAfter: ['different'] },

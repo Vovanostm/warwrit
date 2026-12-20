@@ -232,13 +232,20 @@ export function BattleView(props: BattleViewProps) {
             tabIndex={0}
           >
             {statusNotice}
+            {approachHex && !busy && !selectedSkillId && selectedUnitId && reachUnit && (
+              <button
+                type="button"
+                className="battle-control battle-approach"
+                onClick={() => {
+                  onSelectHex(approachHex);
+                  showOverview();
+                }}
+              >
+                Показать путь · {reachUnit.name}
+              </button>
+            )}
             <BattleForecast
               view={view}
-              onPreviewApproach={
-                approachHex && !busy && target?.id === selectedUnitId
-                  ? () => onSelectHex(approachHex)
-                  : undefined
-              }
               blockedCell={blockedCell}
               selectedSkillId={selectedSkillId}
               forecastSkill={forecastSkill}

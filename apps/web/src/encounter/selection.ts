@@ -1,3 +1,4 @@
+import { lethalRoute } from '../combat-lab/battle-presentation.js';
 import type { EncounterTacticalPreviewDto } from '@warwrit/protocol';
 
 /** One way into ordinary attack range, using only the actor's current quotes. */
@@ -11,7 +12,7 @@ export function attackApproach(
       (move) =>
         move.attackAffordableAfter &&
         move.attackTargetIdsAfter?.includes(targetId) &&
-        move.fireDamage < health,
+        !lethalRoute(move, health),
     )
     .sort(
       (a, b) =>

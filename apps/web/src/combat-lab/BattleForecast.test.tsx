@@ -154,6 +154,26 @@ it('distinguishes attack resources from a guaranteed target or safe arrival', ()
   expect(lethal).toContain('Боец погибнет на пути');
 });
 
+it('withholds follow-up advice only when the minimum unavoidable loss is fatal', () => {
+  const render = (chance: number, minimum: number) =>
+    renderTerrainForecast({
+      ...step,
+      attackAffordableAfter: true,
+      fireDamage: 5,
+      reactions: [
+        {
+          attackerId: 'guard',
+          hitChance: chance,
+          damage: { health: { minimum, maximum: 30 }, armor: { minimum: 0, maximum: 0 } },
+        },
+      ],
+    });
+  expect(render(100, 25)).toContain('Боец погибнет на пути');
+  expect(render(100, 25)).not.toMatch(/На удар хватит|продолжит путь/);
+  expect(render(99, 25)).toContain('На удар хватит');
+  expect(render(100, 24)).toContain('На удар хватит');
+});
+
 it('warns about the campaign reaction count beside the cost without guessing attack details', () => {
   const html = renderTerrainForecast({ ...step, reactionCount: 3 });
   expect(html).toContain('2 ОД · 8 сил');

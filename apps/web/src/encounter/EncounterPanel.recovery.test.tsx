@@ -504,6 +504,26 @@ describe('EncounterPanel command recovery', () => {
     expect(container.textContent).toBe('Пока вас не было');
   });
 
+  it('offers a fresh company read if settlement beats battle recovery', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    const reload = vi.fn();
+    await act(async () =>
+      root!.render(<EncounterPanel scope={scope} onUnauthorized={vi.fn()} onReturn={reload} />),
+    );
+    expect(container.textContent).not.toContain('Вернуться к отряду');
+    await act(async () => harness.observers.at(-1)!['onStatus']!('no-active' as never));
+    const back = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Вернуться к отряду',
+    );
+    expect(back).toBeDefined();
+    expect(reload).not.toHaveBeenCalled();
+    await act(async () => back!.click());
+    expect(reload).toHaveBeenCalledWith();
+  });
+
   it('keeps the absence report and settlement shortcuts out of a reconnecting battle', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     container = document.createElement('div');

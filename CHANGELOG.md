@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Kept the selected
+  [route visible and restored pending battles before the map](docs/work-packages/M1-CAMPAIGN-BATTLE.md#return-to-the-unfinished-battle-first).
+  Updated server encounter quotes, web startup, forecasts and combat guide.
+  Two saved V7 fights replayed exactly. Chrome recovery, focused tests,
+  types, lint and web build passed with a chunk warning. Native touch NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a
   [route preview for screened enemies](docs/work-packages/M1-CAMPAIGN-BATTLE.md#find-a-line-around-the-fence)
   and private defense price readers to web and protocol. Focused

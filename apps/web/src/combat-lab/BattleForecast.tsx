@@ -1,6 +1,6 @@
 import { formatStamina } from '../game/format.js';
 import type { CombatLabHex, CombatLabSkillId } from '@warwrit/protocol';
-import type { BattlePresentationView, Unit } from './battle-presentation.js';
+import { lethalRoute, type BattlePresentationView, type Unit } from './battle-presentation.js';
 import { Icon } from './BattleUnitCard.js';
 import { battleUnitMarker } from './battle-framing.js';
 import { damageRange, poolLabels } from './battle-hud-format.js';
@@ -42,7 +42,6 @@ function attackHint(view: BattlePresentationView, actor: Unit, target: Unit) {
 
 interface Props {
   view: BattlePresentationView;
-  onPreviewApproach?: (() => void) | undefined;
   blockedCell: CombatLabHex | undefined;
   selectedSkillId: CombatLabSkillId | null;
   forecastSkill: NonNullable<BattlePresentationView['skillPreview']>[number] | undefined;
@@ -55,7 +54,6 @@ interface Props {
 }
 export function BattleForecast({
   view,
-  onPreviewApproach,
   blockedCell,
   selectedSkillId,
   forecastSkill,
@@ -87,11 +85,6 @@ export function BattleForecast({
         >
           <p className="battle-forecast-heading">Обычная атака · {target.name ?? attackId}</p>
           <p>{positionHint}</p>
-          {onPreviewApproach && (
-            <button type="button" className="battle-control" onClick={onPreviewApproach}>
-              Показать путь
-            </button>
-          )}
         </aside>
       )}
       {view.status === 'active' && blockedCell && !selectedSkillId && (
@@ -258,9 +251,7 @@ function MoveDetails({
       view,
       view.units.find((unit) => unit.id === id),
     );
-  const lethalFire =
-    activeActor?.pools.health?.current !== undefined &&
-    (forecastMove?.fireDamage ?? 0) >= activeActor.pools.health.current;
+  const lethal = forecastMove && lethalRoute(forecastMove, activeActor?.pools.health?.current);
   return (
     <>
       {' '}
@@ -272,9 +263,9 @@ function MoveDetails({
               {forecastMove.actionPointCost} ОД · {formatStamina(forecastMove.staminaCost)}
             </strong>
           </div>
-          {(forecastMove.fireDamage ?? 0) > 0 && (
+          {(lethal || (forecastMove.fireDamage ?? 0) > 0) && (
             <p className="battle-danger-warning">
-              {lethalFire
+              {lethal
                 ? 'Боец погибнет на пути и не достигнет клетки.'
                 : `Огонь: −${forecastMove.fireDamage} здоровья.`}
             </p>
@@ -299,7 +290,7 @@ function MoveDetails({
               <strong>Свободных ударов при отходе — {forecastMove.reactionCount}</strong>
             </div>
           ) : null}
-          {!lethalFire && forecastMove.attackAffordableAfter !== undefined && (
+          {!lethal && forecastMove.attackAffordableAfter !== undefined && (
             <p className="battle-follow-up">
               {followUpHint(view, activeActor, forecastMove)}
               {defenseBudgetHint(
@@ -321,7 +312,7 @@ function MoveDetails({
               ))}
             </>
           )}
-          {!!strikes?.length && (
+          {!lethal && !!strikes?.length && (
             <small>
               {strikes.length === 1 && 'Урон указан при попадании. '}
               Если боец выживет, он продолжит путь.

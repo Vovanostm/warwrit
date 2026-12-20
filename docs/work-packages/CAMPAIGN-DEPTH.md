@@ -389,7 +389,9 @@ a later origin, funded manifest, custody, loss and arrival contract.
       covers the roster decision. [Step and strike](M1-CAMPAIGN-BATTLE.md#who-can-i-reach-from-here)
       compares the spear's legal targets after moving with the forecast.
       [Short screens](M1-CAMPAIGN-BATTLE.md#reading-a-fight-on-a-short-screen)
-      cover the same turn in landscape. Role trials remain open.
+      cover the same turn in landscape. [Two V7 openings](M1-CAMPAIGN-BATTLE.md#what-can-i-still-do-after-moving)
+      compare stepping around cover and defending at the exit with
+      the same spear fighter. Role trials remain open.
 - [ ] **3C. Earn eight roles.** Test a mobile flanker, formation guard,
       morale support and a creature hunter against those four. Specify a
       distinct legal order, opportunity cost, counter and recognizable enemy
