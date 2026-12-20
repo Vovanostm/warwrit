@@ -118,6 +118,8 @@ vi.mock('./surroundings.js', async (original) => ({
                 cartography: {
                   mapEdition: paintedMap.edition,
                   sites: [
+                    { siteId: 'severny-dvor', point: { xMicroFp: '0', zMicroFp: '0' } },
+                    { siteId: 'bereznyak', point: { xMicroFp: '6553600', zMicroFp: '0' } },
                     { siteId: 'kamenny-brod', point: { xMicroFp: '13107200', zMicroFp: '0' } },
                     ...(paintedMap.mill
                       ? [
@@ -135,6 +137,7 @@ vi.mock('./surroundings.js', async (original) => ({
               }
             : {
                 continuous: {
+                  mapEdition: paintedMap.edition,
                   sites: [
                     { siteId: 'severny-dvor', anchorFp: { xFp: 0, zFp: 0 } },
                     { siteId: 'bereznyak', anchorFp: { xFp: 100, zFp: 0 } },
@@ -787,6 +790,92 @@ it('keeps Place at the actual settlement after a distant map selection', async (
     'Локация: Северный Двор',
   );
   expect(ui.element.querySelector('.place-panel h2')?.textContent).toBe('Северный Двор');
+});
+
+it.each([
+  { painted: true, moving: false },
+  { painted: false, moving: false },
+  { painted: true, moving: true },
+  { painted: false, moving: true },
+])(
+  'offers an explicit destination order beside the selected site (painted=$painted, moving=$moving)',
+  async ({ painted, moving: isMoving }) => {
+    const mapEdition = painted ? 'porechye-atlas-lab-v1' : 'seroe-porechye-continuous-v5';
+    paintedMap.enabled = painted;
+    paintedMap.edition = mapEdition;
+    if (isMoving) {
+      movement.mode = 'MOVING';
+      movement.goal = { xMicroFp: '13107200', zMicroFp: '0' };
+    }
+    const ui = await mount();
+    await ui.click('Выбрать Березняк на карте');
+
+    expect(ui.element.textContent).toContain('На карте выбрано: Березняк');
+    expect(movement.send).not.toHaveBeenCalled();
+    const label = isMoving ? 'Сменить цель · Березняк' : 'Выступить · Березняк';
+    await ui.click(label);
+    expect(movement.send).toHaveBeenCalledOnce();
+    expect(movement.send).toHaveBeenCalledWith({
+      kind: 'MOVE_TO',
+      mapEdition,
+      target: { kind: 'SITE', siteId: 'bereznyak' },
+    });
+  },
+);
+
+it('blocks departure while the last order is unresolved or the map is stale', async () => {
+  paintedMap.enabled = true;
+  const ui = await mount();
+  await ui.click('Выбрать Березняк на карте');
+  movement.unknown = true;
+  await ui.rerender({});
+  await ui.click('Выступить · Березняк');
+  expect(movement.send).not.toHaveBeenCalled();
+
+  movement.unknown = false;
+  surroundingsState.stale = true;
+  await ui.rerender({});
+  await ui.click('Выступить · Березняк');
+  expect(movement.send).not.toHaveBeenCalled();
+
+  surroundingsState.stale = false;
+  await ui.rerender({});
+  await ui.click('Выступить · Березняк');
+  expect(movement.send).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['current site', 'current'],
+  ['accepted destination', 'accepted'],
+  ['resumed destination', 'resumed'],
+  ['approach target', 'approach'],
+] as const)('does not duplicate the %s as a new order', async (_label, target) => {
+  paintedMap.enabled = true;
+  paintedMap.edition = 'porechye-atlas-lab-v1';
+  if (target === 'accepted') {
+    movement.mode = 'MOVING';
+    movement.goal = { xMicroFp: '6553600', zMicroFp: '0' };
+  } else if (target === 'resumed') {
+    movement.mode = 'STATIONARY_TERRAIN';
+    movement.haltedJourney = { siteId: 'bereznyak', remainingMs: '25000' };
+  } else if (target === 'approach') {
+    movement.approach = {
+      siteId: 'bereznyak',
+      mapEdition: 'porechye-atlas-lab-v1',
+      xFp: 100,
+      zFp: 0,
+    };
+  }
+  const ui = await mount(
+    target === 'current'
+      ? { world: { ...props.world, party: { ...props.world.party!, location: 'bereznyak' } } }
+      : {},
+  );
+  await ui.click('Выбрать Березняк на карте');
+  expect(ui.element.textContent).not.toContain('На карте выбрано: Березняк');
+  expect(ui.element.textContent).not.toContain('Выступить · Березняк');
+  expect(ui.element.textContent).not.toContain('Сменить цель · Березняк');
+  expect(movement.send).not.toHaveBeenCalled();
 });
 
 it.each([true, false])(

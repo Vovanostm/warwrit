@@ -588,8 +588,10 @@ export function GameShell(props: {
             />
           ) : continuousPlayable && map.continuous ? (
             <ContinuousMapCanvas
+              key={map.continuous.mapEdition}
               region={map.continuous}
               sites={map.sites}
+              selectedSiteId={focusSiteId}
               current={movement.current}
               clock={movement.clock.current}
               night={light.phase === 'NIGHT'}
@@ -649,8 +651,10 @@ export function GameShell(props: {
             </>
           )}
           <p className="map-legend" hidden={archived || Boolean(visiting)}>
-            {map.regionName} · ПКМ — идти · S или пробел — остановиться · колесо — масштаб · ЛКМ —
-            двигать карту
+            {map.regionName} ·{' '}
+            {paintedPlayable || continuousPlayable
+              ? `ПКМ — идти · ${paintedPlayable ? 'S или пробел' : 'S'} — остановиться · колесо — масштаб · ЛКМ — двигать карту`
+              : 'Выберите поселение, чтобы проложить путь.'}
           </p>
         </div>
 
@@ -677,7 +681,22 @@ export function GameShell(props: {
                   selectedSite.siteId !== acceptedDestination?.siteId &&
                   selectedSite.siteId !== resumeSite?.siteId &&
                   selectedSite.siteId !== approachSite?.siteId && (
-                    <p className="state-note">На карте выбрано: {selectedSite.name}</p>
+                    <>
+                      <p className="state-note">На карте выбрано: {selectedSite.name}</p>
+                      <button
+                        type="button"
+                        className="action action-primary"
+                        disabled={
+                          !objectiveTravel ||
+                          surroundings.stale ||
+                          placeRefreshRequired ||
+                          props.company.runStatus !== 'ACTIVE'
+                        }
+                        onClick={() => objectiveTravel?.start(selectedSite.siteId)}
+                      >
+                        {travelling ? 'Сменить цель' : 'Выступить'} · {selectedSite.name}
+                      </button>
+                    </>
                   )}
                 <p className="travel-status">
                   {movement.current?.mode === 'MOVING'
@@ -816,8 +835,9 @@ export function GameShell(props: {
                     />
                   )}
                 <p className="state-note">
-                  Нажмите правой кнопкой по земле или поселению. Новый приказ меняет цель из
-                  текущего положения.
+                  {travelling
+                    ? 'Чтобы свернуть с пути, выберите другое место и нажмите «Сменить цель».'
+                    : 'Выберите место и нажмите «Выступить». В пути можно сменить цель.'}
                 </p>
               </section>
             ) : (

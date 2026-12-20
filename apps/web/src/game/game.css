@@ -1246,6 +1246,28 @@
   outline: none;
 }
 
+.map-site-list {
+  overflow: auto;
+  line-height: 1.45;
+}
+
+.map-site-list > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.map-site-list .action[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: currentColor;
+  background: rgb(140 118 80 / 14%);
+}
+
+.map-site-list ~ .map-legend {
+  display: none;
+}
+
 .world-map-labels {
   position: absolute;
   inset: 0;

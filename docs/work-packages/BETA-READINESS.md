@@ -14,7 +14,8 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Check [first-load costs and reachable map variants](#4-remove-waste-safely).
+**Next deliverable.** Recheck [first battle transfers](#first-map-and-rendering-cost--20-december-2026)
+on the final terrain build, then finish the asset and launch checks in stage 4.
 The [second departure](../engineering/WLC_08_ACCEPTANCE.md#second-departure-and-care)
 and separate treatment checks are recorded.
 Preserve the two loss worlds and keep natural time separate from historical QA runs.
@@ -359,7 +360,7 @@ and populated legacy finance arrays through the public aggregate reader.
 
 ## 4. Remove waste safely
 
-- [ ] **4.1 Map variants.** Trace `GameShell.tsx` selection through painted,
+- [x] **4.1 Map variants.** Trace `GameShell.tsx` selection through painted,
       continuous, legacy travel and WebGL fallback paths. Try a current world,
       an older in-flight route and unavailable WebGL. Keep every reachable
       compatibility path. Remove an alternative only after its last supported
@@ -458,6 +459,60 @@ Mouse selection in WebGL and keyboard selection in the SVG fallback
 both chose Березняк. This was a renderer fixture, not a restored save.
 The continuous hill fixture rendered with working destination labels,
 but disabling WebGL left only a reload alert. Keep all three renderers.
+
+#### Choose a destination without a right click
+
+On `e9e2f08f`, Enter or a click on Тихая Гать only selected it.
+The next step required a secondary pointer button. In a continuous
+world without WebGL the player could not even select the destination.
+
+1. In GameShell, select a site in either current map. Show an explicit
+   departure or retarget action in «Путь». Selection spends nothing and
+   leaves the active route intact. Confirm with Enter or a click. Keep
+   right-click orders and the separate stop, scouting and resume actions.
+   Name shortcuts only on the map that actually handles them. Space
+   stops on the painted SVG itself, S stops on the continuous map too.
+   The legacy route view selects sites and has no immediate right-click order.
+2. ContinuousMapCanvas on mount failure offers the intersection of
+   named public sites and region anchors. Allow selection only, plus
+   retrying the renderer without an order. No invented terrain, map
+   coordinates, observer data or change to legacy travel.
+3. Use the existing objectiveTravel command with the current edition
+   and SITE target. Disable while loading, stale, awaiting location
+   refresh or resolving a saved command. Never duplicate the current,
+   accepted, halted or approach target. Archived companies cannot move.
+   The server owns travel, costs and arrival. Retry the original request
+   after a lost reply. Reload restores confirmed movement and drops an
+   unconfirmed selection.
+
+Check keyboard and pointer on the painted map, fallback selection and
+retry with WebGL unavailable, retarget versus accepted destination,
+unknown reply and re-entry. No new transport, time or save semantics.
+
+**Local check.** Two local test companies on fresh PostgreSQL, Chrome
+159, 1280 × 720, natural time. Selecting Тихая Гать sent zero orders.
+Enter on «Выступить» sent one. Clicking Березняк left the first route
+intact through reload. «Сменить цель» sent a second order. After server
+restart with WebGL disabled, the [painted map](../engineering/evidence/first-map-20261220/dest-production.jpg)
+still showed the accepted route and a different selection. Reload
+cleared the selection. Final production preview transferred 623,850
+bytes of login JS and 748,290 through company entry. Main chunk
+2,289.74 kB, 623.55 kB gzip. Size warning remains.
+
+On the older continuous world, [choosing Березняк](../engineering/evidence/first-map-20261220/dest-fallback.jpg)
+and retrying the disabled canvas sent zero orders. Enter sent one.
+Reload preserved the [in-flight trip](../engineering/evidence/first-map-20261220/dest-continuous.jpg)
+in a WebGL-capable tab and in the list. Arrival opened access to
+[Березняк's contracts](../engineering/evidence/first-map-20261220/dest-fallback-visit.jpg).
+Continuous world tested in development. Legacy edge travel used the
+separate fixture above. No new V1 save migration check. The list
+supports named sites only. Combat without WebGL was NOT_RUN.
+
+56 map and movement cases passed, including lost-response recovery,
+blocked duplicate orders and retry after mount failure. A party fixture
+initially omitted required fields and failed typecheck. Fixed by copying
+the existing party. Build, architecture, writing, lint and format passed.
+See the [player guide](../wiki/combat-guide.md).
 
 ### Source cleanup · 17 December 2026
 

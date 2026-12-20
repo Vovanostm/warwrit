@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added [keyboard travel and destination changes](docs/work-packages/BETA-READINESS.md#choose-a-destination-without-a-right-click)
+  to the web map and guide. Continuous maps can offer named places without
+  WebGL. Two local companies, restart, 56 tests, lint, formatting, writing,
+  architecture and build passed. Combat still requires WebGL.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Reduced [login and map downloads](docs/work-packages/BETA-READINESS.md#first-map-and-rendering-cost--20-december-2026)
   in the web renderer and combat scenes. Chrome, 373 tests, lint, formatting,
   architecture and build passed. Timed fight ended in defeat. Final terrain
