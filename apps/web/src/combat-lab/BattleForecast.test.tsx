@@ -119,7 +119,15 @@ it('explains a missed thrust before and after the step and names reachable targe
   expect(render(3, 17, true)).toContain('Для удара нужно 3 ОД и 14 сил.');
   expect(render(4, 18, true, [])).toContain('С этой клетки врага не достать.');
   const forecast = render(4, 18, true, [enemy.id, second.id]);
-  expect(forecast).toContain('В пределах удара — Волк 1, Волк 2.');
+  expect(forecast).toContain('В пределах удара —');
+  expect(forecast).toContain('aria-label="Метка B">B</span>Волк 1');
+  expect(forecast).toContain('aria-label="Метка C">C</span>Волк 2');
+  const reversed = render(4, 18, true, [second.id, enemy.id]);
+  expect(reversed.indexOf('Метка C')).toBeLessThan(reversed.indexOf('Метка B'));
+  expect(reversed).toContain('aria-label="Метка C">C</span>Волк 2');
+  const missing = render(4, 18, true, ['unknown']);
+  expect(missing).toContain('На удар хватит ОД и сил.');
+  expect(missing).not.toContain('Метка');
   expect(forecast).toContain('Свободных ударов при отходе — 1');
   expect(forecast.indexOf('Свободных ударов')).toBeLessThan(forecast.indexOf('В пределах удара'));
   expect(forecast.indexOf('В пределах удара')).toBeLessThan(forecast.indexOf('клетка'));
@@ -163,7 +171,7 @@ it('shows detailed lab reactions once when available', () => {
   });
   expect(html.match(/battle-danger-warning/g)).toHaveLength(1);
   expect(html).toContain('Свободный удар');
-  expect(html).toContain('Щитник · 64%');
+  expect(html).toContain('aria-label="Метка A">A</span>Щитник</span> · 64%');
   expect(html).toContain('Здоровье −2–3');
   expect(html).toContain('Броня −4');
   expect(html).toContain('Урон указан при попадании');
@@ -187,7 +195,9 @@ it('marks later chances as estimates and keeps the risk ahead of follow-up advic
   expect(html).toContain('Урон при попадании');
   expect(html.match(/Здоровье −1–3/g)).toHaveLength(2);
   expect(html).not.toContain('unavailable-name');
-  expect(html).toContain('Щитник · 60%');
+  expect(html).toContain('Щитник</span> · 60%');
+  expect(html.match(/Метка A/g)).toHaveLength(2);
+  expect(html).not.toContain('Метка 0');
   expect(html).toContain('Противник · ≈50%');
   expect(html.indexOf('60%')).toBeLessThan(html.indexOf('≈50%'));
   expect(html.indexOf('≈50%')).toBeLessThan(html.indexOf('На удар хватит'));

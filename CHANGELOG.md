@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Matched
+  [overview markers to movement forecasts](docs/work-packages/M1-CAMPAIGN-BATTLE.md#which-wolf-is-it)
+  in the web battle HUD and guide so similar opponents are identifiable.
+  Mounted Chrome layouts, focused tests, types, lint and web build
+  passed with a chunk warning. Native touch NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Connected
   [private departure forecasts](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-can-hit-me-if-i-leave)
   in server encounters and updated the combat guide. Chrome and a

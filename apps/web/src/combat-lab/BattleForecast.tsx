@@ -2,6 +2,7 @@ import { formatStamina } from '../game/format.js';
 import type { CombatLabHex, CombatLabSkillId } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
 import { Icon } from './BattleUnitCard.js';
+import { battleUnitMarker } from './battle-framing.js';
 import { damageRange, poolLabels } from './battle-hud-format.js';
 import { combatSkillReasonText } from './controller.js';
 import { hexDistance } from './hex-distance.js';
@@ -170,6 +171,19 @@ function AttackDetails({ forecastAttack, target }: Pick<Props, 'forecastAttack' 
   );
 }
 
+function routeEnemy(view: BattlePresentationView, unit: Unit | undefined) {
+  if (!unit?.name) return 'Противник';
+  const marker = battleUnitMarker(view.units, unit.id);
+  return (
+    <span className="battle-route-enemy">
+      <span className="battle-route-mark" role="img" aria-label={`Метка ${marker}`}>
+        {marker}
+      </span>
+      {unit.name}
+    </span>
+  );
+}
+
 function followUpHint(
   view: BattlePresentationView,
   actor: Unit | undefined,
@@ -179,11 +193,20 @@ function followUpHint(
     return (actor && attackBudgetHint(view, actor, move)) ?? 'После перехода удар недоступен.';
   if (!move.attackTargetIdsAfter) return 'На удар хватит ОД и сил.';
   if (!move.attackTargetIdsAfter.length) return 'С этой клетки врага не достать.';
-  const targets = move.attackTargetIdsAfter.map(
-    (id) => view.units.find((unit) => unit.id === id)?.name,
+  const targets = move.attackTargetIdsAfter.map((id) => view.units.find((unit) => unit.id === id));
+  if (targets.some((target) => !target?.name)) return 'На удар хватит ОД и сил.';
+  return (
+    <>
+      В пределах удара —{' '}
+      {targets.map((target, index) => (
+        <span key={target?.id}>
+          {index > 0 && ', '}
+          {routeEnemy(view, target)}
+        </span>
+      ))}
+      .
+    </>
   );
-  if (targets.some((name) => !name)) return 'На удар хватит ОД и сил.';
-  return `В пределах удара — ${targets.join(', ')}.`;
 }
 
 type Reaction = NonNullable<NonNullable<Props['forecastMove']>['reactions']>[number];
@@ -208,7 +231,11 @@ function MoveDetails({
   activeActor,
 }: Pick<Props, 'forecastMove' | 'view' | 'remainingAP' | 'activeActor'>) {
   const strikes = forecastMove?.reactions;
-  const attacker = (id: string) => view.units.find((unit) => unit.id === id)?.name ?? 'Противник';
+  const attacker = (id: string) =>
+    routeEnemy(
+      view,
+      view.units.find((unit) => unit.id === id),
+    );
   const lethalFire =
     activeActor?.pools.health?.current !== undefined &&
     (forecastMove?.fireDamage ?? 0) >= activeActor.pools.health.current;

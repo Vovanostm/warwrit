@@ -1175,6 +1175,47 @@ were offline comparisons, outside the player's saved inventory. See
 withdrawal NOT_RUN. Next connect the names on the forecast to the
 letters on the initiative strip and field. A full 3B trial remains open.
 
+### Which wolf is it?
+
+At `a8669107` the [short view](../engineering/evidence/sheepfold-20261220/risk-mobile.jpg)
+shows D and E on the ground and in initiative. The warning calls the
+attacker Волк 1 and the possible targets Волк 1 and Волк 2. Inspecting
+a portrait to identify it replaces the route forecast during a timed turn.
+
+- When overview markers are visible, place the same marker beside each
+  named enemy in the departure warning, damage breakdown and possible
+  targets. Preserve names for accessible reading. Close view keeps the
+  existing plain names. No new controls or camera movements.
+- Use the existing `battleUnitMarker` over the full current roster.
+  Never derive letters from turn order, list of attackers, active subset
+  or a name. Omit keys for missing units and count-only warnings.
+  Keep the existing identity checks, visibility, commands and saves.
+- In `BattleForecast` and the painted HUD check reversed target order,
+  unknown names, both zoom states, a long route and small-screen wrapping.
+  Compare the exact field and initiative labels on the saved sheepfold.
+  Refresh with the view on turn change or reconnect.
+
+**20 December · mounted Chrome 159.** Reused the overview state and
+the roster marker already shared by the field and the initiative strip.
+In the [saved position](../engineering/evidence/sheepfold-20261220/risk-keys.jpg)
+D was the attacker, D and E were in reach. At close zoom the letters
+disappeared with the field markers. Compared each visible forecast
+marker to the field name and the unit ID on the initiative portrait.
+Checked both routes and two additional fixtures with two attackers,
+with and without fire, at four sizes from 667 × 375 to 1440 × 900.
+All 16 fit the follow-up with at least 14 px to spare. No horizontal
+overflow. The 128 focused checks, web types and scoped lint passed.
+
+On the mounted command desk the first exit button selected (−3, 0).
+Changing the route scrolled back to the warning. A stale grant removed
+all forecast markers. Two fixture errors were corrected before this
+check passed. The exit selector needed its full accessible name, and a
+stale grant has no attack array. Logs in `output/vitals/v7-riskmarks.log`
+and `output/vitals/v7-riskdesk3.log`. The labels follow the current
+roster and do not guarantee a persistent letter if the roster order
+changes. Live sign-in and native touch with this last change NOT_RUN.
+Next compare holding a lane with stepping around cover in campaign 3B.
+
 ## Can I still strike after a step?
 
 On the approach to the sheepfold gate a shield bearer needs to choose

@@ -552,6 +552,27 @@
 .battle-damage-channels tbody th {
   text-align: left;
 }
+.battle-route-mark {
+  display: none;
+}
+.battle-overview .battle-route-mark {
+  display: inline-block;
+  min-width: 13px;
+  margin-right: 2px;
+  border: 1px solid #e0a78a;
+  border-radius: 2px;
+  background: #382720;
+  color: #fff5da;
+  font:
+    700 10px/1.1 system-ui,
+    sans-serif;
+  text-align: center;
+}
+.battle-route-enemy {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .battle-reaction,
 .battle-reaction-damage {
   display: flex;
