@@ -227,6 +227,12 @@ from that offer through both city witnesses and the return to Тихон.
 Check which facts the journal gives away and how a player distinguishes
 the collector's claim from evidence.
 
+**Two audiences · 20 December over `4caa3bb2`.** Traces 7, 8, 10 and 20,
+partial. [Both reports](M1-QUESTS.md#who-heard-the-report) paid once and
+survived restart. The other company still had two hunts at the elder's
+house. Next, check whether a captain can distinguish Тихон's pack from
+Савва's through briefing, approach, battle and trophy handover.
+
 ## Delivery order
 
 | Milestone                | Work that must meet in one playable result                                                                    | Decision after playing                                                                                |

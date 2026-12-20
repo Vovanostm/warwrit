@@ -796,6 +796,54 @@ Browser replay and full CI were NOT_RUN in this worktree.
 
 ### Чужая расписка — local meetings
 
+**Late visitor · 20 December, over `4caa3bb2`.** The company followed
+the lead from Агафья's door. On acceptance the journal showed four
+blocked future actions including both answers and skipped Тихон's
+account of the badge. The village repeated the same abstract summary
+for either recipient. The player should be able to trace the six sacks
+from what Тихон says through three findings to a deliberate disclosure.
+
+1. Use the approved exchange at the elder's house. Keep it available in
+   the journal. Show the seal first, then the clerk at the city market,
+   then Гордей at the watchhouse. Name each speaker. A missing finding
+   must not reveal a later answer. Follow the actual route on the atlas.
+2. With all three facts offer one trip back. Show two report buttons
+   only at the elder's house. Both pay the reporting company 60 once.
+   The tax demand remains. Identify who learned the result in that
+   company's village memory after restart. A helper's separate findings
+   and another company's report must not supply a conclusion.
+3. Use the web journal and local text catalogue with the current
+   ordinary board and its retry, venue and payment rules. No command,
+   price, saved step or public fact changes. Check both choices from
+   copies of one save, an early refusal and a separate observer.
+
+#### Who heard the report
+
+Chrome 159, local changes over `4caa3bb2`. Checked [Тихон's account](../engineering/evidence/receipt-20261220/receipt-story.jpg)
+and the [first lead](../engineering/evidence/receipt-20261220/receipt-lead.jpg)
+with Чёрные дрозды after exile. In the other world the late visitor took
+the job, checked the seal, went to the market in Каменный Брод and asked
+Гордей in the watchhouse. One return order led back to the elder.
+The [choice at 1280 × 720](../engineering/evidence/receipt-20261220/receipt-choose.jpg)
+kept both reports and their fee in sight when focused. Used QA travel time.
+
+On two copies of that save, the late visitor told [only Тихон](../engineering/evidence/receipt-20261220/receipt-only-restart.jpg)
+or [both men](../engineering/evidence/receipt-20261220/receipt-both-restart.jpg).
+After each server restart the company kept 860 crowns, up from 800,
+and the village recalled the chosen audience. PostgreSQL showed revision
+5, 60 crowns left in the contract wallet, the three findings and one
+matching report fact. The [other company at the elder's house](../engineering/evidence/receipt-20261220/receipt-observer.jpg)
+saw two hunts and neither the receipt nor the answer.
+
+118 focused tests passed. Early refusal and helper knowledge were checked
+in code. The first run exposed a delayed focus callback crossing between
+jsdom tests. Both tests now wait for the frame and assert its destination.
+Scoped lint, formatting, server types and web build passed. The bundle
+warning remains. Helper play in Chrome was NOT_RUN. Unaided comprehension
+was NOT_MEASURED. Next compare the two wolf hunts offered at this door.
+
+#### Earlier meeting checks
+
 In Березняк, speak to Тихон Бортник at the elder's house and check the
 receipt there. In Каменный Брод, check the collector clerk's book at the
 market meeting point, then ask Гордей about the badge at the watchhouse.

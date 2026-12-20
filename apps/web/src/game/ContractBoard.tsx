@@ -321,6 +321,8 @@ export function ContractConversation(props: ConversationProps) {
     props.visit?.instanceId === contract.instanceId && contract.yourRole === 'NONE';
   const emptyWatch = contract.instanceId === 'ci.m1.empty-watch-record.01';
   const foulWell = contract.instanceId === 'ci.m1.foul-well.01';
+  const receipt = contract.instanceId === 'ci.m1.two-receipts.01';
+  const reportTrip = !atIssuer && (foulWell || receipt);
   const herbs = contract.instanceId === 'ci.m1.missing-herbs.01';
   const hasLead = (step: OrdinaryContractDto['steps'][number]) =>
     step.blocker === null || step.blocker === 'WRONG_PLACE';
@@ -359,9 +361,10 @@ export function ContractConversation(props: ConversationProps) {
       return step.stepId === 'walk-with-stops' || step.stepId === 'fetch-stretcher';
     if (flourChoice) return step.stepId === 'leave-flour' || step.stepId === 'return-full-sack';
     if (blueKerchief) return step.stepId === 'carry-both' || step.stepId === 'take-only-nastya';
-    return (emptyWatch || foulWell) && step.completes;
+    return (emptyWatch || foulWell || receipt) && step.completes;
   };
-  const hideFutureSteps = blueKerchief || emptyWatch || sack || foulWell || roadside || herbs;
+  const hideFutureSteps =
+    blueKerchief || emptyWatch || sack || foulWell || roadside || herbs || receipt;
   const mill = contract.instanceId === 'ci.m1.mill-worker.01';
   const release = mill ? contract.steps.find((step) => step.stepId === 'release') : undefined;
   const released = release?.doneByYou || release?.blocker === 'ALREADY_DONE';
@@ -468,9 +471,15 @@ export function ContractConversation(props: ConversationProps) {
       {!archived && unpaidReturn && blueKerchief && (
         <p className="state-note">Вы отказались от поручения. Теперь за спасение не заплатят.</p>
       )}
-      {hideOffer ? null : (roadside || foulWell || herbs) && recorded ? (
+      {hideOffer ? null : (roadside || foulWell || herbs || receipt) && recorded ? (
         <details className="contract-conversation">
-          <summary>{foulWell ? 'Разговор с отцом Никоном' : 'Разговор с Агафьей'}</summary>
+          <summary>
+            {receipt
+              ? 'Разговор с Тихоном'
+              : foulWell
+                ? 'Разговор с отцом Никоном'
+                : 'Разговор с Агафьей'}
+          </summary>
           <p className="contract-brief">{brief}</p>
         </details>
       ) : foundTravellers ? (
@@ -492,7 +501,7 @@ export function ContractConversation(props: ConversationProps) {
           )}
           <details
             className="contract-conversation"
-            open={selectedOffer || roadside || foulWell || contract.yourRole !== 'NONE'}
+            open={selectedOffer || roadside || foulWell || receipt || contract.yourRole !== 'NONE'}
           >
             <summary>{lookup('journey.offer.story')}</summary>
             {scene ? (
@@ -576,7 +585,15 @@ export function ContractConversation(props: ConversationProps) {
             release?.blocker !== null && <MillLeads {...props} />}
           {choices.length > 0 && (
             <section className="contract-choices" aria-label="Выбор">
-              <h5>{foulWell && !atIssuer ? 'Что сказать Никону?' : 'Как поступить?'}</h5>
+              <h5>
+                {receipt
+                  ? atIssuer
+                    ? 'Кому рассказать об Обухе?'
+                    : 'Вернуться к Тихону'
+                  : foulWell && !atIssuer
+                    ? 'Что сказать Никону?'
+                    : 'Как поступить?'}
+              </h5>
               {transportChoice ? (
                 <p>
                   {rest?.restDurationTicks && props.campaignClock
@@ -584,6 +601,12 @@ export function ContractConversation(props: ConversationProps) {
                     : 'Пешком придётся сделать привал. '}
                   За носилками надо сходить в Березняк и вернуться к Сидору.
                 </p>
+              ) : receipt ? (
+                atIssuer && (
+                  <p>
+                    Тихон заплатит {price} в любом случае. Сборщик по-прежнему требует шесть мешков.
+                  </p>
+                )
               ) : flourChoice ? (
                 <p>Если поделитесь, в амбаре недосчитаются двух шапок муки.</p>
               ) : blueKerchief ? (
@@ -610,9 +633,15 @@ export function ContractConversation(props: ConversationProps) {
                   бросить мешок в реку, поручение завершится без выплаты.
                 </p>
               )}
-              {foulWell && !atIssuer ? (
+              {reportTrip ? (
                 <ul className="contract-steps">
-                  <ContractStep {...props} step={choices[0]!} travelLabel="Дать ответ в часовне" />
+                  <ContractStep
+                    {...props}
+                    step={choices[0]!}
+                    travelLabel={
+                      receipt ? 'Отнести расписку в дом старейшины' : 'Дать ответ в часовне'
+                    }
+                  />
                 </ul>
               ) : (
                 <ul className="contract-steps">

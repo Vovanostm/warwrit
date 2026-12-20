@@ -697,7 +697,11 @@ it('keeps Place at the actual settlement after a distant map selection', async (
   expect(ui.element.querySelector('.tab-active')?.textContent).toBe('Путь');
   expect(ui.element.querySelector('[aria-label^="Локация:"]')).toBeNull();
   expect(ui.element.textContent).toContain('На карте выбрано: Березняк');
+  const journal = ui.element.querySelector<HTMLElement>('#place-contracts')!;
+  journal.scrollIntoView = vi.fn();
   await ui.click('Поручения и услуги');
+  await new Promise(requestAnimationFrame);
+  expect(document.activeElement).toBe(journal);
   expect(ui.element.querySelector('[aria-label^="Локация:"]')?.getAttribute('aria-label')).toBe(
     'Локация: Северный Двор',
   );
@@ -791,6 +795,11 @@ it('sends the painted roadside coordinates once, then opens the journal only on 
     movement.mode = 'STATIONARY_TERRAIN';
     await ui.rerender({});
     expect(ui.element.textContent).toContain('К поручению «Человек на обочине»');
+    const card = ui.element.querySelector<HTMLElement>('.contract-card')!;
+    card.scrollIntoView = vi.fn();
+    await ui.click('К поручению «Человек на обочине» →');
+    await new Promise(requestAnimationFrame);
+    expect(document.activeElement).toBe(card);
     expect(movement.send).toHaveBeenCalledOnce();
   } finally {
     read.mockRestore();

@@ -971,13 +971,15 @@ it('opens Tikhon’s receipt quest and requires the right meeting for each clue 
   };
   expect(render(offered, null)).toContain('Поговорить');
   expect(render(offered, elder)).toContain('Договориться и взять поручение');
+  expect(render(offered, elder)).toContain('Бляха старая, край отбит.');
+  expect(render(offered, elder)).not.toContain('Обуха');
   expect(render(offered, { siteId: town.siteId, building: 'elder' }, town.siteId)).not.toContain(
     'Договориться и взять поручение',
   );
 
   const waypoints = [
     ['inspect-receipt', 'INSPECT', issuerLocation, elder, 'Проверить печать на расписке'],
-    ['ask-ledger', 'ASK', town, market, 'Сверить книгу сборщика в Каменном Броде'],
+    ['ask-ledger', 'ASK', town, market, 'Сверить расписку с книгой сборщика'],
     ['ask-gordey', 'ASK', town, watch, 'Расспросить Гордея Лапу о бляхе'],
     ['report-tikhon', 'REPORT', issuerLocation, elder, 'Рассказать только Тихону'],
     ['report-both', 'REPORT', issuerLocation, elder, 'Рассказать и Тихону, и сборщику'],
@@ -991,6 +993,32 @@ it('opens Tikhon’s receipt quest and requires the right meeting for each clue 
     completes: action === 'REPORT',
   }));
   const active = { ...receipt, steps };
+  const firstLead = render(
+    {
+      ...active,
+      steps: steps.map((step, index) => (index ? { ...step, blocker: 'MISSING_EVIDENCE' } : step)),
+    },
+    elder,
+  );
+  expect(firstLead).toContain('Проверить печать');
+  expect(firstLead).not.toMatch(/Гордея|книгой сборщика|Рассказать только|сначала предыдущие/);
+  const returnTrip = render(
+    {
+      ...active,
+      steps: steps.map((step) =>
+        step.completes
+          ? { ...step, blocker: 'WRONG_PLACE' }
+          : { ...step, doneByYou: true, blocker: 'ALREADY_DONE' },
+      ),
+    },
+    null,
+    town.siteId,
+    undefined,
+    undefined,
+    { sites: new Set(['bereznyak']), start: () => undefined },
+  );
+  expect(returnTrip.match(/Выступить · Березняк/gu)).toHaveLength(1);
+  expect(returnTrip).not.toMatch(/Рассказать только Тихону|Рассказать и Тихону/);
   for (const [stepId, , , venue, label] of waypoints) {
     const action = `>${label}</button>`;
     expect(render(active, venue, venue.siteId)).toContain(action);
@@ -1042,6 +1070,14 @@ it('opens Tikhon’s receipt quest and requires the right meeting for each clue 
     expect(readback).toContain(ending);
     expect(readback).not.toContain(otherEnding);
     expect(readback).toContain('выполнен, оплачен вам');
+    expect(readback).not.toContain(
+      winner === 'report-tikhon' ? 'Рассказать и Тихону' : 'Рассказать только Тихону',
+    );
+    const memory = contractPlaceFacts([finished])[0]?.text;
+    expect(memory).toContain(winner === 'report-tikhon' ? 'только Тихону' : 'Тихон и сборщик');
+    expect(contractPlaceFacts([{ ...finished, yourRole: 'NONE', completedByYou: false }])).toEqual(
+      [],
+    );
   }
 });
 

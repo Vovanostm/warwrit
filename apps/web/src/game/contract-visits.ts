@@ -116,7 +116,7 @@ export function hasCompanyRecord(contract: OrdinaryContractDto) {
 
 function completedFact(contract: OrdinaryContractDto) {
   const { instanceId, steps } = contract;
-  if (instanceId === 'ci.m1.foul-well.01') {
+  if (instanceId === 'ci.m1.foul-well.01' || instanceId === 'ci.m1.two-receipts.01') {
     const report = steps.find((step) => step.completes && step.doneByYou);
     return report && lookup(`contract.${instanceId}.done.${report.stepId}`);
   }

@@ -270,55 +270,69 @@ describe('ordinary accepted term projection', () => {
     expect(stranger.steps.every((step) => step.findingTextKey === undefined)).toBe(true);
   });
 
-  it('shows two-receipts findings only to the company that recorded them', () => {
-    const receipts = ordinaryContractProfile('ci.m1.two-receipts.01')!;
-    const genesis = ordinaryContractGenesis(receipts);
-    const bereznyak = { siteId: 'bereznyak', areaId: 'bereznyak-green' };
-    const accepted = prepareOrdinaryContractCommand(
-      receipts,
-      genesis,
-      { type: 'ACCEPT' },
-      {
-        companyId: 'company-a',
-        standingAt: bereznyak,
-        atTick: '10',
-        expectedRevision: genesis.revision,
-        sourceEventId: 'accept-two-receipts',
-        gates,
-      },
-    );
-    if (accepted.kind !== 'PREPARED') throw new Error('expected accepted receipt inquiry');
-    const beforeClue = contractView(receipts, accepted.next, 'company-a', bereznyak, gates, false);
-    expect(beforeClue.steps.every((step) => step.findingTextKey === undefined)).toBe(true);
-
-    const clue = prepareOrdinaryContractCommand(
-      receipts,
-      accepted.next,
-      { type: 'STEP', stepId: 'inspect-receipt' },
-      {
-        companyId: 'company-a',
-        standingAt: bereznyak,
-        atTick: '11',
-        expectedRevision: accepted.next.revision,
-        sourceEventId: 'inspect-two-receipts',
-        gates,
-      },
-    );
-    if (clue.kind !== 'PREPARED') throw new Error('expected receipt clue');
-    expect(
-      contractView(receipts, clue.next, 'company-a', bereznyak, gates, false).steps.find(
-        (step) => step.stepId === 'inspect-receipt',
-      ),
-    ).toMatchObject({
-      doneByYou: true,
-      findingTextKey: 'contract.ci.m1.two-receipts.01.result.two-receipts.smudged-seal',
-    });
-    expect(
-      contractView(receipts, clue.next, 'company-b', bereznyak, gates, false).steps.every(
-        (step) => step.findingTextKey === undefined,
-      ),
-    ).toBe(true);
-  });
+  it.each([
+    ['helper', 'report-tikhon', 'tikhon-only'],
+    ['owner', 'report-both', 'tikhon-and-collector'],
+  ] as const)(
+    'keeps the receipt findings and %s report private (%s)',
+    (reporter, report, ending) => {
+      const receipts = ordinaryContractProfile('ci.m1.two-receipts.01')!;
+      let state = ordinaryContractGenesis(receipts);
+      const view = (companyId: string) =>
+        contractView(receipts, state, companyId, receipts.issuerPlace, gates, false);
+      const findings = (companyId: string) =>
+        view(companyId).steps.flatMap((step) => (step.findingTextKey ? [step.findingTextKey] : []));
+      const key = (name: string) => `contract.ci.m1.two-receipts.01.result.two-receipts.${name}`;
+      function apply(companyId: string, action: string) {
+        return prepareOrdinaryContractCommand(
+          receipts,
+          state,
+          action === 'ACCEPT' || action === 'HELP'
+            ? { type: action }
+            : { type: 'STEP', stepId: action },
+          {
+            companyId,
+            standingAt:
+              action === 'ask-ledger' || action === 'ask-gordey' ? issuer : receipts.issuerPlace,
+            atTick: String(10 + Number(state.revision)),
+            expectedRevision: state.revision,
+            sourceEventId: `two-receipts-${companyId}-${action}`,
+            gates,
+          },
+        );
+      }
+      function advance(companyId: string, action: string) {
+        const result = apply(companyId, action);
+        if (result.kind !== 'PREPARED') throw new Error(`expected ${action}, got ${result.code}`);
+        state = result.next;
+      }
+      advance('owner', 'ACCEPT');
+      advance('helper', 'HELP');
+      expect(findings('owner')).toEqual([]);
+      advance('owner', 'inspect-receipt');
+      expect(view('owner').steps.find((step) => step.stepId === 'inspect-receipt')).toMatchObject({
+        doneByYou: true,
+        findingTextKey: key('smudged-seal'),
+      });
+      expect(findings('helper')).toEqual([]);
+      expect(apply('helper', 'ask-ledger')).toMatchObject({
+        kind: 'REJECTED',
+        code: 'MISSING_EVIDENCE',
+      });
+      if (reporter === 'helper') advance('helper', 'inspect-receipt');
+      advance(reporter, 'ask-ledger');
+      advance(reporter, 'ask-gordey');
+      const evidence = [key('smudged-seal'), key('empty-ledger'), key('stolen-badge')];
+      expect(findings(reporter)).toEqual(evidence);
+      advance(reporter, report);
+      expect(view(reporter).completedByYou).toBe(true);
+      expect(findings(reporter)).toEqual([...evidence, key(ending)]);
+      const other = reporter === 'helper' ? 'owner' : 'helper';
+      expect(view(other).completedByYou).toBe(false);
+      expect(findings(other)).toEqual(other === 'owner' ? [key('smudged-seal')] : []);
+      expect(findings('stranger')).toEqual([]);
+    },
+  );
 
   it('publishes the resolved empty-watch camp state without publishing its private evidence', () => {
     const emptyWatch = ordinaryContractProfile('ci.m1.empty-watch-record.01')!;

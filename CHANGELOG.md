@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Restored Тихон's
+  testimony and [both private report endings](docs/work-packages/M1-QUESTS.md#who-heard-the-report)
+  in the web journal and village. Added server projection and web focus
+  tests. Two Chrome returns, observer, restarts, 118 focused tests, lint,
+  formatting, types and web build passed. QA travel used. Helper play
+  checked in code. The bundle warning remains.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Connected the
   [well and roadside rescue](docs/work-packages/M1-QUESTS.md#the-well-and-the-roadside)
   across server, protocol, web journal, map and [guide](docs/wiki/economy-quests/available.md).
