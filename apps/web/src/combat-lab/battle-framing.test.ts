@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import {
   battleCameraLimits,
   battlePainting,
+  sheepfoldPainting,
   battleFrameBounds,
   campaignActivationFrameSubjects,
   portraitFrameSubjects,
@@ -305,3 +306,38 @@ it.each([
   expect(art.width + 1e-6).toBeGreaterThanOrEqual((2 * maxZoom * width) / height);
   expect(art.height + 1e-6).toBeGreaterThanOrEqual(2 * maxZoom);
 });
+
+it.each([
+  [1440, 900, 97, 704],
+  [1280, 720, 90, 542],
+  [1280, 720, 90, 704],
+  [915, 412, 60, 290],
+])(
+  'keeps the sheepfold inside the yard and covers the pan area at %s by %s with floor %s/%s',
+  (width, height, safeTop, safeBottom) => {
+    const field = { minX: -9.1, maxX: 9.1, minZ: -8.26, maxZ: 8.82 };
+    const frame = battleFrameBounds({
+      mapBounds: field,
+      figures: [],
+      width,
+      height,
+      safeTop,
+      safeBottom,
+    })!;
+    const { bounds } = battleCameraLimits(frame, width, height, CAMERA_ELEVATION, true);
+    const art = sheepfoldPainting(bounds, field, CAMERA_ELEVATION);
+    const screenX = (x: number) => (0.5 + (x - art.x) / art.width) * 1216;
+    const screenY = (z: number) =>
+      (0.5 - (z * Math.sin(CAMERA_ELEVATION) - art.up) / art.height) * 642;
+    expect(art.width / art.height).toBeCloseTo(1216 / 642);
+    expect(screenX(bounds.minX)).toBeGreaterThanOrEqual(-0.001);
+    expect(screenX(bounds.maxX)).toBeLessThanOrEqual(1216.001);
+    expect(screenY(bounds.maxZ)).toBeGreaterThanOrEqual(-0.001);
+    expect(screenY(bounds.minZ)).toBeLessThanOrEqual(642.001);
+    // Shed posts end at row 146. The right fence starts near column 910.
+    expect(screenY(field.maxZ)).toBeGreaterThan(146);
+    expect(screenY(field.minZ)).toBeLessThan(480);
+    expect(screenX(field.minX)).toBeGreaterThan(140);
+    expect(screenX(field.maxX)).toBeLessThan(910);
+  },
+);

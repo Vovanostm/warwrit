@@ -139,3 +139,24 @@ export function battlePainting(bounds: GroundBounds, elevation: number, aspect: 
     height: width / aspect,
   };
 }
+
+/** The sheepfold's clear yard lies left of centre, below the shed and inside the rounded fence. */
+export function sheepfoldPainting(bounds: GroundBounds, field: GroundBounds, elevation: number) {
+  const sin = Math.sin(elevation);
+  const aspect = 1216 / 642;
+  const x = (field.minX + field.maxX) / 2;
+  const up = ((field.minZ + field.maxZ) * sin) / 2;
+  // Keep the wicket in view and leave room for the right fence to turn inward.
+  const yardX = 0.42;
+  const yardY = 0.49;
+  const width = Math.max(
+    (field.maxX - field.minX) / 0.6,
+    ((field.maxZ - field.minZ) * sin * aspect) / 0.5,
+    (x - bounds.minX) / yardX,
+    (bounds.maxX - x) / (1 - yardX),
+    ((bounds.maxZ * sin - up) * aspect) / yardY,
+    ((up - bounds.minZ * sin) * aspect) / (1 - yardY),
+  );
+  const height = width / aspect;
+  return { x: x + (0.5 - yardX) * width, up: up + (yardY - 0.5) * height, width, height };
+}

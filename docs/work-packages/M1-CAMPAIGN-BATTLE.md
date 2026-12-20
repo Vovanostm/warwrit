@@ -328,6 +328,61 @@ No changes to combat rules. Ten selected PostgreSQL cases passed, including
 an actual one-AP move followed by a three-AP shot. 210 focused tests
 passed. Full roster facing and uncoached play remain open.
 
+### Reading the gap and the free strike
+
+The sheepfold contract tells the player to hold a break in the enclosure.
+The two authoritative blocked cells instead show piles of briars.
+After a step, focusing a wolf from the initiative row magnifies the
+previous «ПРОМАХ» and clips it under that row. The player needs to see
+where the gap is and who just escaped the free strike.
+
+- Use the existing woven hurdle for anonymous sheepfold obstacles in
+  `fieldObstacle`. Keep explicitly authored objects and other fields.
+  Compare the two blocked cells and the gap in the campaign at night
+  and with the grid on. The painted perimeter is scenery. Inspect the
+  four retreat cells before considering any change to the exits.
+  The first full grid at 1440 × 900 put the top rank under the shed
+  and the right edge on the fence. Fit the small campaign field inside
+  the open court of the original 1216 × 642 painting. Keep the four
+  exits and the workshop projection. Contain the camera at every size,
+  including when the dock disappears.
+- In `sprite-battle-scene`, keep the confirmed result attached to the
+  original target through portrait focus, pan, overview and resize.
+  Use the existing screen-size and collision rules again after camera
+  changes. Keep the same texture. If no placement fits, hide it until
+  space returns or the next order replaces it. Check the original
+  missed free strike, a follow-up attack and the next turn at both
+  desktop sizes. Clear the last plaque under the result panel, which
+  covered half the final health loss at 1280 × 720. Keep the event log.
+- Presentation only. No new assets, extra movement restrictions, changed
+  orders, visibility, admission, save format or replay semantics.
+
+20 December 2026 · Local Chrome 159 over `70053860`. Entered the
+accepted hunt on fresh copies at night using the QA clock. Compared
+the [night grid](../engineering/evidence/sheepfold-20261220/court-grid.jpg)
+at 1440 × 900 with the [daylight toggle](../engineering/evidence/sheepfold-20261220/court-day.jpg)
+at 1280 × 720. The grid now clears the shelter and curved fence. Both
+woven panels sit on the blocked cells. The four allied exit centres
+lie on open ground. The wicket remains scenery beyond those cells.
+The [guide](../wiki/combat-guide.md) shows the two updated quotes.
+
+The free strike missed Mora. Her [result stayed below initiative](../engineering/evidence/sheepfold-20261220/court-retarget.jpg)
+after clicking Wolf 1. Drag, resize and Home kept the label near her
+strip. Her own miss appeared above Wolf 1. Ending the turn cleared it.
+The [captain hit Wolf 2](../engineering/evidence/sheepfold-20261220/court-strike.jpg)
+for 9 health and 10 armour, leaving 31/40 and 0. In the crowded overview
+there was no free position for this label. The target card retained both
+readings. A later timeout excludes that run from tactical comparisons.
+
+Repeated the defeat with individual end turns on a separate copy after
+fixing the clipped final damage label. The [last hit in the log](../engineering/evidence/sheepfold-20261220/court-log.jpg)
+cost the captain 24 health. No partial plaque remained under the report
+at either size. «К компании» returned to the archived company's summary.
+75 focused tests across eight files, formatting, lint, web type check and
+production build passed. Existing main chunk warning remains. NOT_RUN
+a new workshop playthrough or every creature facing. NOT_MEASURED how
+quickly a new player distinguishes the mud, the gap and the exit.
+
 ## Light on the two night hunts
 
 The [mill investigation](M1-QUESTS.md#from-frol-to-the-old-mill) led to

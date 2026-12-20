@@ -174,6 +174,7 @@ export function fieldObstacle(
     !(location && location !== 'mill' && millOnly.has(tile.object))
   )
     return tile.object;
+  if (location === 'fold' && tile.blocked && tile.object === undefined) return 'hurdle';
   const wet = tile.terrain === 'mud';
   switch (location) {
     case 'wood':

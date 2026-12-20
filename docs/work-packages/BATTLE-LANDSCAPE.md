@@ -231,6 +231,11 @@ A distant building belongs beyond it. Show the difference at deployment.
 | Sheepfold                                                                 | Move between hurdle lines               | The gap stays passable. Watch the painted perimeter fence against the outer cells.                             | The fence visually seals a playable exit.                                 |
 | Old camp                                                                  | Approach a shelter from two directions  | Two paths split and rejoin. The ground between them can shelter an approach.                                   | Either branch disappears under terrain.                                   |
 
+The [campaign sheepfold](M1-CAMPAIGN-BATTLE.md#reading-the-gap-and-the-free-strike)
+uses a smaller field than the workshop. Its two panels mark blocked
+ground. The playable yard fits inside the painted fence at both tested
+desktop sizes.
+
 These are design checks for the workshop. The six-unit ford is an exercise
 with wildlife. It does not assert that a mixed animal pack fought a historical
 battle. The deserter exercise supplies the human opposition. The campaign

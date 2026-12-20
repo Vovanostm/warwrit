@@ -280,6 +280,10 @@ describe('battlefield generation', () => {
     expect(fieldObstacle(tile, 'mill')).toBe('foundation');
     expect(fieldObstacle({ ...tile, terrain: 'mud' }, 'gat')).toBe('reeds');
     expect(fieldObstacle(tile)).toBe('boulder');
+    expect(fieldObstacle(tile, 'fold')).toBe('hurdle');
+    expect(fieldObstacle({ ...tile, object: 'pen' }, 'fold')).toBe('pen');
+    expect(fieldObstacle({ ...tile, object: 'hurdle' }, 'fold')).toBe('hurdle');
+    expect(fieldObstacle(tile, 'field')).toBe('briar');
     const legacy = { ...tile, object: 'timber' as const };
     expect(fieldObstacle(legacy, 'wood')).toBe('windfall');
     expect(fieldObstacle(legacy, 'mill')).toBe('truss');

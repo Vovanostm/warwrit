@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Aligned the web
+  [sheepfold grid and hurdles](docs/work-packages/M1-CAMPAIGN-BATTLE.md#reading-the-gap-and-the-free-strike)
+  with the yard. Kept combat feedback beside its target through zoom
+  and cleared it under the result. Updated the guide. Chrome at both
+  desktop sizes, 75 focused tests, lint, types and web build passed.
+  Full roster facing and unaided recognition remain open.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added private
   move and attack costs to the campaign preview across server, protocol
   and web. Kept the result open through succession checks and lost replies.

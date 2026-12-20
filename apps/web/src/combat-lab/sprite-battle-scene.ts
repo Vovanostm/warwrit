@@ -76,6 +76,7 @@ import {
   battleFrameBounds,
   battleCameraLimits,
   battlePainting,
+  sheepfoldPainting,
   campaignActivationFrameSubjects,
   portraitFrameSubjects,
   motionFrameSubjects,
@@ -833,15 +834,19 @@ export async function mountSpriteBattleScene(
 
   const upAxis = new Vector3(0, Math.cos(CAMERA_ELEVATION), Math.sin(CAMERA_ELEVATION));
   let renderedEventRevision: number | null = null;
+  const impacts = new Map<Mesh, { foot: Vector3; height: number }>();
+  let impactCameraKey = '';
   const clearEventLabels = () => {
+    impacts.clear();
+    impactCameraKey = '';
     for (const mesh of eventLabels.splice(0)) mesh.dispose(false, true);
   };
   const renderEvents = (view: BattlePresentationView, previousRevision = renderedEventRevision) => {
     if (renderedEventRevision === view.viewRevision) return;
     renderedEventRevision = view.viewRevision;
     clearEventLabels();
+    if (view.status === 'resolved') return;
     const labels = eventFeedback(view, previousRevision);
-    if (view.motion && labels.size) scene.updateTransformMatrix(true);
     const reserved = [...unitMeshes.values(), ...threatLabels, ...actorMarkerLabels]
       .filter((mesh) => mesh.isEnabled())
       .map(labelBox);
@@ -867,39 +872,56 @@ export async function mountSpriteBattleScene(
     const unit = view.units.find(({ id: unitId }) => unitId === id);
     const mesh = unitMeshes.get(id);
     if (!unit || !mesh) return;
-    const halfWidth = text.startsWith('ШАГ') ? 0.475 : 0.675;
-    const halfHeight = labelStyles.event.height / 2;
-    const anchor = eventAnchor(unit, mesh);
-    const point = view.motion ? motionFoot(unit.position) : anchor.point;
-    const up = Vector3.Dot(point, upAxis);
-    let placement: LabelBox | null;
     if (view.motion) {
       const art = spriteForUnit(unit);
       const height =
         unit.status === 'active'
           ? (art.footY - art.visibleBounds[1]) * spriteScale(art) * fighterScale
           : 0.3;
-      const pixelsPerWorld = labelPixelScale(point);
-      placement = impactPlacement(
-        { x: point.x, up: up + height },
-        pixelsPerWorld,
-        actorReservations(point, pixelsPerWorld),
-        labelOpening(point, pixelsPerWorld),
-      );
-    } else {
-      placement = {
-        x: point.x,
-        up: eventLabelUp(point.x, up + anchor.up, halfWidth, reserved),
-        halfWidth,
-        halfHeight,
-      };
+      const foot = motionFoot(unit.position);
+      const label = addLabel(scene, eventLabels, text, foot, 'event');
+      label.setEnabled(false);
+      impacts.set(label, { foot, height });
+      return;
     }
-    if (!placement) return;
-    reserved.push(placement);
-    const position = point.add(upAxis.scale(placement.up - up));
-    position.x = placement.x;
-    const label = addLabel(scene, eventLabels, text, position, 'event');
-    label.scaling.set(placement.halfWidth / halfWidth, placement.halfHeight / halfHeight, 1);
+    const halfWidth = text.startsWith('ШАГ') ? 0.475 : 0.675;
+    const { point, up: offset } = eventAnchor(unit, mesh);
+    const up = Vector3.Dot(point, upAxis);
+    const labelUp = eventLabelUp(point.x, up + offset, halfWidth, reserved);
+    reserved.push({ x: point.x, up: labelUp, halfWidth, halfHeight: labelStyles.event.height / 2 });
+    addLabel(scene, eventLabels, text, point.add(upAxis.scale(labelUp - up)), 'event');
+  };
+
+  // Portrait focus can change the camera without advancing the combat revision.
+  const layoutImpacts = () => {
+    const camera = scene.activeCamera;
+    if (!camera || !impacts.size) return;
+    const key = [
+      camera.getViewMatrix().updateFlag,
+      camera.getProjectionMatrix().updateFlag,
+      canvas.clientWidth,
+      canvas.clientHeight,
+    ].join(':');
+    if (key === impactCameraKey) return;
+    impactCameraKey = key;
+    // Only labels already placed for this camera reserve space.
+    for (const label of impacts.keys()) label.setEnabled(false);
+    for (const [label, { foot, height }] of impacts) {
+      const up = Vector3.Dot(foot, upAxis);
+      const pixelsPerWorld = labelPixelScale(foot);
+      const box = impactPlacement(
+        { x: foot.x, up: up + height },
+        pixelsPerWorld,
+        actorReservations(foot, pixelsPerWorld),
+        labelOpening(foot, pixelsPerWorld),
+      );
+      if (!box) continue;
+      const size = label.getBoundingInfo().boundingBox.extendSize;
+      label.scaling.set(box.halfWidth / size.x, box.halfHeight / size.y, 1);
+      label.position.copyFrom(foot.add(upAxis.scale(box.up - up)));
+      label.position.x = box.x;
+      label.setEnabled(true);
+    }
   };
 
   const previewMeshes: Mesh[] = [];
@@ -1253,7 +1275,10 @@ export async function mountSpriteBattleScene(
     applyActorBadgePlacement(badge, placement, foot, upAxis);
   };
   // Vitals and ground-linked DOM letters must be laid out before reservations are read.
-  scene.onBeforeCameraRenderObservable.add(() => placeActorMarker());
+  scene.onBeforeCameraRenderObservable.add(() => {
+    layoutImpacts();
+    placeActorMarker();
+  });
   const clearActorMarker = () => {
     actorMarker?.dispose();
     actorMarker = null;
@@ -1583,7 +1608,10 @@ export async function mountSpriteBattleScene(
       !!fieldPainting,
     );
     if (fieldPainting) {
-      const painting = battlePainting(limits.bounds, CAMERA_ELEVATION, FIELD_WIDTH / FIELD_HEIGHT);
+      const painting =
+        location === 'fold' && !initialView.frameAllUnits
+          ? sheepfoldPainting(limits.bounds, fieldBounds, CAMERA_ELEVATION)
+          : battlePainting(limits.bounds, CAMERA_ELEVATION, FIELD_WIDTH / FIELD_HEIGHT);
       if (
         track &&
         location &&
@@ -1790,6 +1818,7 @@ export async function mountSpriteBattleScene(
   renderEvents(initialView);
   frameDefault();
   const resizeObserver = new ResizeObserver(() => {
+    impactCameraKey = '';
     engine.resize();
     overviewBounds();
     if (!cameraMoved && !motion) frameDefault();
