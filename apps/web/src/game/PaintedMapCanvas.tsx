@@ -297,7 +297,7 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
     const transform = svg.getScreenCTM();
     if (!transform || !refs.camera.current) return;
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
-    refs.zoomTarget.current = zoomMapView(
+    const target = zoomMapView(
       refs.zoomTarget.current ?? refs.camera.current,
       [
         (point.x - refs.camera.current.x) / refs.camera.current.width,
@@ -306,6 +306,12 @@ function mountPaintedMap(refs: PaintedMapRefs, setTileError: (error: boolean) =>
       wheelPixels(event.deltaY, event.deltaMode, svg.clientHeight),
       refs.latest.current.cartography.sheet,
     );
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      refs.zoomTarget.current = undefined;
+      updateView(target);
+    } else {
+      refs.zoomTarget.current = target;
+    }
   };
   const movementInput = bindPaintedMapInput(svg, ({ clientX, clientY, target }) => {
     const transform = svg.getScreenCTM();

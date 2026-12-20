@@ -64,6 +64,7 @@ export function shieldConflicts(weapon: HeldItem | undefined, shield: HeldItem |
 export const rosterCardId = (characterId: string) => `roster-card-${characterId}`;
 
 export function CompanyPanel(props: {
+  readonly guestFood?: string | undefined;
   readonly lesson?: { characterId: string; itemId: string; onBack: () => void };
   readonly accountId: string;
   readonly onRefreshItems: () => void;
@@ -203,6 +204,7 @@ export function CompanyPanel(props: {
             </p>
           )}
           <p className="state-note">
+            {props.guestFood && `Это запас только для отряда. ${props.guestFood} `}
             Срок учитывает уже открытые пайки. Один паёк кормит одного человека один игровой день (6
             часов реального времени).
           </p>

@@ -1,5 +1,31 @@
 # Free global-map movement — implementation assignment
 
+## Zoom without a camera glide
+
+20 December, [beta 5.13](BETA-READINESS.md#campaign-depth). During the
+return from the ford Chrome recorded 38 changes to the painted map's
+viewBox in one second for a single wheel input with reduced motion on.
+The same sample with the preference off also produced 38 changes.
+
+Use the system preference at each wheel input. In reduced motion apply
+the bounded zoom target immediately, discarding any previous glide.
+Preserve cursor anchoring, tile and sight updates, drag, keyboard input,
+actual travel and the scale of site badges. Keep the existing glide for
+normal motion. On the fallback SVG map suppress the party pulse and the
+party and night transitions. No new setting, saved data or game command.
+Compare the same start, delta and cursor in both modes. Toggle in the
+same tab, zoom back out, and verify that movement and the destination
+survive the change.
+
+In Chrome 159 on the [second job](M1-QUESTS.md#bringing-the-second-job-home),
+1280 × 720, a wheel input of −260 at (400, 370) took the map width from
+2157.08 to 1460.47. The reverse input restored the original width. A
+MutationObserver recorded one viewBox update in each direction with
+reduced motion, 38 in each direction after switching back. The
+[watch and last known position](../engineering/evidence/second-job-20261220/ker-watch.jpg)
+remained legible and the company kept moving home. Counts are SVG writes
+in one second, not a frame rate. Fallback SVG checked in source only.
+
 ## Where we last saw the watch
 
 20 December 2026 · [Observed road](BETA-READINESS.md#life-between-settlements)

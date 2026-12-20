@@ -132,10 +132,26 @@ export function contractTerrainTargetMarkers(
   return [...markers.values()];
 }
 
-/** A rescuer can finish a handover after giving up the contract and its fee. */
+/** In older saves another company could carry Nastya on this same job. */
+export function separateLukaHandover(contract: OrdinaryContractDto) {
+  return (
+    contract.instanceId === 'ci.m1.stretcher-and-sword.01' &&
+    contract.yourCustody.includes('person.luka.01') &&
+    (contract.state === 'COMPLETED' ||
+      (contract.steps.some(
+        (step) =>
+          step.stepId === 'deliver-luka' &&
+          (step.blocker === null || step.blocker === 'WRONG_PLACE'),
+      ) &&
+        !contract.steps.some((step) => step.stepId === 'deliver-nastya' && step.doneByYou)))
+  );
+}
+
+/** A company may still return a person or cargo after giving up its fee. */
 export function hasCompanyRecord(contract: OrdinaryContractDto) {
   return (
     contract.yourRole !== 'NONE' ||
+    (contract.terminalPayout === 'NO_PAYOUT' && contract.yourCompletionTick !== undefined) ||
     (contract.template === 'RESCUE' &&
       contract.state === 'COMPLETED' &&
       contract.steps.some((step) => step.completes && step.doneByYou))

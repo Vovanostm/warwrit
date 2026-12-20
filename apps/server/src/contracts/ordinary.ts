@@ -421,6 +421,8 @@ export function contractView(
       fact.atTick === projectedState.outcome?.atTick,
   );
   const outcome = projectedState.outcome;
+  const yourOutcome =
+    outcome?.kind === 'SUCCESS' && outcome.companyId === companyId ? outcome : undefined;
   const emptyWatchTerminal =
     profile.instanceId === 'ci.m1.empty-watch-record.01' && state.outcome
       ? emptyWatchTerminalFact(state)
@@ -582,10 +584,8 @@ export function contractView(
     ...(role !== 'NONE' && projectedState.outcome === null && deadlineAtTick !== undefined
       ? { deadlineAtTick }
       : {}),
-    completedByYou:
-      projectedState.outcome?.kind === 'SUCCESS' &&
-      projectedState.outcome.companyId === companyId &&
-      !noPayout,
+    completedByYou: yourOutcome !== undefined && !noPayout,
+    ...(yourOutcome && { yourCompletionTick: yourOutcome.atTick }),
     ...(noPayout
       ? { terminalPayout: 'NO_PAYOUT' as const }
       : terminalStep

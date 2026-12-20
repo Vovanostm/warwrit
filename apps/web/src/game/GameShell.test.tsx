@@ -12,6 +12,7 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 const movement = vi.hoisted(() => ({
   mode: 'STATIONARY_SITE' as string | null,
+  guests: 0,
   revision: '0',
   haltedJourney: undefined as { siteId: string; remainingMs: string } | undefined,
   send: vi.fn(),
@@ -61,7 +62,15 @@ vi.mock('./continuous-movement.js', () => ({
             point: { xMicroFp: '0', zMicroFp: '0' },
             movementEpoch: '3',
             haltedJourney: movement.haltedJourney,
-            plan: movement.goal ? { goal: movement.goal, arrivesAtMs: '999999999' } : null,
+            plan: movement.goal
+              ? {
+                  goal: movement.goal,
+                  arrivesAtMs: '999999999',
+                  ...(movement.guests && {
+                    travelModifiers: { additionalFoodPersons: movement.guests },
+                  }),
+                }
+              : null,
             publicRevision: movement.revision,
           },
     clock: { current: { serverMs: 0, receivedAt: 0 } },
@@ -241,6 +250,7 @@ afterEach(() => {
   movement.mode = 'STATIONARY_SITE';
   movement.revision = '0';
   movement.goal = null;
+  movement.guests = 0;
   movement.haltedJourney = undefined;
   movement.unknown = false;
   movement.send.mockClear();
@@ -748,6 +758,61 @@ it('guides only known steps, keeps alternatives open and distinguishes payment f
   await act(async () => update('retry'));
   expect(guide()).toContain('Открыть журнал');
   expect(guide()).not.toContain('отряд получил');
+});
+
+it('reopens the latest personal outcome without taking the next offer', async () => {
+  paintedMap.enabled = true;
+  const onUnauthorized = vi.fn();
+  const first = {
+    ...lead('ci.m1.dragged-sack.01'),
+    state: 'COMPLETED',
+    yourRole: 'OWNER',
+    canAccept: false,
+    completedByYou: true,
+    yourCompletionTick: '98',
+    rewardQ: '25000000',
+  } as const;
+  const rescue = {
+    ...first,
+    instanceId: 'ci.m1.stretcher-and-sword.01',
+    template: 'RESCUE',
+    yourCompletionTick: '105',
+    rewardQ: '90000000',
+  };
+  const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({
+      schemaVersion: 1,
+      contracts: [first, rescue, lead('ci.m1.mill-worker.01')],
+    }),
+  );
+  try {
+    const ui = await mount({
+      placeSlot: (context) => (
+        <ContractBoard
+          {...context}
+          scope={props.freeMovementScope}
+          siteId="severny-dvor"
+          refreshKey={0}
+          onUnauthorized={onUnauthorized}
+          onSettlement={vi.fn()}
+        />
+      ),
+    });
+    await ui.click('Первые шаги');
+    const guide = ui.element.querySelector('[aria-label="Первые шаги"]')?.textContent;
+    expect(guide).toContain('отряд получил 90 кр.');
+    expect(guide).not.toContain('25 кр.');
+    expect(guide).toContain('К заказчику');
+    const card = ui.element.querySelector<HTMLElement>('[aria-label="Девочка в синем платке"]')!;
+    card.scrollIntoView = vi.fn();
+    await ui.click('Итоги поручения');
+    await new Promise(requestAnimationFrame);
+    expect(document.activeElement).toBe(card);
+    expect(read.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    expect(movement.send).not.toHaveBeenCalled();
+  } finally {
+    read.mockRestore();
+  }
 });
 
 it('points to the first field fighter with a carried kit and returns to Path without commands', async () => {
@@ -1483,6 +1548,27 @@ it('halts only on request, watches successive sightings and walks to a fixed poi
   surroundingsState.sightings = [sight(100)];
   await ui.rerender({});
   expect(ui.element.textContent).not.toContain('отошёл дальше');
+});
+
+it('quotes the extra daily food only for passengers on the confirmed journey', async () => {
+  paintedMap.enabled = true;
+  movement.mode = 'MOVING';
+  movement.goal = { xMicroFp: '13107200', zMicroFp: '0' };
+  movement.guests = 1;
+  const ui = await mount();
+  expect(ui.element.querySelector('.travel-panel')?.textContent).toContain('ещё 1 рацион в день');
+  await ui.click('Отряд');
+  expect(ui.element.querySelector('.supply-summary')?.textContent).toContain('ещё 1 рацион в день');
+  movement.unknown = true;
+  await ui.rerender({});
+  expect(ui.element.textContent).not.toContain('на спасённых');
+  movement.unknown = false;
+  movement.guests = 2;
+  await ui.rerender({});
+  expect(ui.element.textContent).toContain('ещё 2 рациона в день');
+  movement.mode = 'STATIONARY_SITE';
+  await ui.rerender({});
+  expect(ui.element.textContent).not.toContain('на спасённых');
 });
 
 it('recalls a charted destination and spends daylight without consuming the halted leg', async () => {

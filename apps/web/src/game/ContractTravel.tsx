@@ -1,10 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { ContractVisitProps } from './contract-visits.js';
 
-type TravelProps = Pick<
-  ComponentProps<'button'>,
-  'children' | 'className' | 'disabled' | 'aria-label'
-> & {
+type TravelProps = Pick<ComponentProps<'button'>, 'children' | 'className' | 'disabled'> & {
   readonly travel: ContractVisitProps['objectiveTravel'];
   readonly siteId: string;
 };

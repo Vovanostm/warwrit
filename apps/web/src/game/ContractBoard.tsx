@@ -16,6 +16,7 @@ import {
   visitingIssuer,
   contractTerrainTargetMarkers,
   hasCompanyRecord,
+  separateLukaHandover,
   knowsMillDirections,
   type ContractVisitProps,
   type FirstJobReading,
@@ -49,13 +50,12 @@ export function selectFirstJobReading(input: {
 
   const active = input.companyRunEnded
     ? undefined
-    : (input.contracts.find(
-        (contract) => contract.yourRole !== 'NONE' && contract.state === 'ACTIVE',
+    : (input.contracts.find((contract) => contract.yourCustody.length > 0) ??
+      input.contracts.find(
+        (contract) => contract.state !== 'COMPLETED' && contract.yourCargo.length > 0,
       ) ??
       input.contracts.find(
-        (contract) =>
-          contract.state !== 'COMPLETED' &&
-          (contract.yourCustody.length > 0 || contract.yourCargo.length > 0),
+        (contract) => contract.yourRole !== 'NONE' && contract.state === 'ACTIVE',
       ));
   const offers = input.contracts.filter(
     (contract) =>
@@ -75,9 +75,15 @@ export function selectFirstJobReading(input: {
     offers.find(isCourier) ??
     offers.find((contract) => contract.template === 'INVESTIGATE') ??
     offers[0];
-  const completed = input.contracts.find(
-    (contract) => contract.state === 'COMPLETED' && hasCompanyRecord(contract),
-  );
+  let completed: OrdinaryContractDto | undefined;
+  for (const contract of input.contracts) {
+    if (contract.state !== 'COMPLETED' || !hasCompanyRecord(contract)) continue;
+    if (
+      !completed ||
+      BigInt(contract.yourCompletionTick ?? -1) > BigInt(completed.yourCompletionTick ?? -1)
+    )
+      completed = contract;
+  }
   return {
     ...(active ? { active } : {}),
     ...(offer ? { offer } : {}),
@@ -218,7 +224,9 @@ export function ContractBoard(
         )
       : contracts.filter(
           (contract) =>
-            (contract.state !== 'COMPLETED' || hasCompanyRecord(contract)) &&
+            (contract.state !== 'COMPLETED' ||
+              hasCompanyRecord(contract) ||
+              contract.yourCustody.length > 0) &&
             (visitingIssuer(visit, contract.instanceId, contract.issuerLocation.siteId) ||
               (contract.yourRole !== 'NONE' &&
                 contract.steps.some(
@@ -372,7 +380,10 @@ export function ContractConversation(props: ConversationProps) {
     contract.state !== 'COMPLETED' &&
     contract.yourCargo.length > 0 &&
     (contract.state === 'EXPIRED' || contract.yourRole === 'NONE');
-  const unpaidReturn = contract.yourRole === 'NONE' && contract.yourCustody.length > 0;
+  const blueKerchief = contract.instanceId === 'ci.m1.stretcher-and-sword.01';
+  const separateReturn = separateLukaHandover(contract);
+  const unpaidReturn =
+    separateReturn || (contract.yourRole === 'NONE' && contract.yourCustody.length > 0);
   const roadside = contract.instanceId === 'ci.m1.man-by-road.01';
   const exiledReturn = roadside && props.herbalistExiled && contract.state === 'ACTIVE';
   if (exiledReturn && contract.yourRole === 'NONE' && !unpaidReturn) return null;
@@ -420,7 +431,6 @@ export function ContractConversation(props: ConversationProps) {
     contract.steps.some(
       (step) => step.stepId === 'walk-with-stops' && !step.doneByYou && hasLead(step),
     );
-  const blueKerchief = contract.instanceId === 'ci.m1.stretcher-and-sword.01';
   const foundTravellers =
     blueKerchief && contract.steps.some((step) => step.stepId === 'search-road' && step.doneByYou);
   const courierContract = contract.steps.some((step) => step.stepId === 'collect-parcel');
@@ -457,6 +467,7 @@ export function ContractConversation(props: ConversationProps) {
   const objectives = contract.steps.filter((step) => {
     if (step.doneByYou) return true;
     if (archived) return false;
+    if (separateReturn) return step.stepId === 'deliver-luka' && hasLead(step);
     if (
       roadside &&
       step.completes &&
@@ -560,7 +571,10 @@ export function ContractConversation(props: ConversationProps) {
       {contract.terminalFindingTextKey && (
         <p className="contract-result">{lookup(contract.terminalFindingTextKey)}</p>
       )}
-      {!archived && unpaidReturn && blueKerchief && (
+      {!archived && separateReturn && (
+        <p className="state-note">Отнесите Луку к костру в Северном Дворе. За это не заплатят.</p>
+      )}
+      {!archived && unpaidReturn && !separateReturn && blueKerchief && (
         <p className="state-note">Вы отказались от поручения. Теперь за спасение не заплатят.</p>
       )}
       {hideOffer ? null : (roadside || foulWell || herbs || receipt) && recorded ? (
@@ -691,7 +705,10 @@ export function ContractConversation(props: ConversationProps) {
             !released &&
             release?.blocker !== null && <MillLeads {...props} />}
           {choices.length > 0 && (
-            <section className="contract-choices" aria-label="Выбор">
+            <section
+              className={blueKerchief ? 'contract-choices rescue-choices' : 'contract-choices'}
+              aria-label="Выбор"
+            >
               <h5>
                 {receipt
                   ? atIssuer
@@ -717,10 +734,11 @@ export function ContractConversation(props: ConversationProps) {
               ) : flourChoice ? (
                 <p>Если поделитесь, в амбаре недосчитаются двух шапок муки.</p>
               ) : blueKerchief ? (
-                <>
-                  <p>За возвращение Насти Кондрат даст {price} и запишет их Пелагее в долг.</p>
-                  {props.rations !== undefined && <p>В обозе {formatRations(props.rations)}.</p>}
-                </>
+                <p>
+                  За возвращение Насти Кондрат даст {price} и запишет их Пелагее в долг. Если несёте
+                  обоих, расчёт после возвращения Луки.
+                  {props.rations !== undefined && ` В обозе ${formatRations(props.rations)}.`}
+                </p>
               ) : foulWell ? (
                 <p>
                   Если обвините Агафью, Никон заплатит {formatCrowns(contract.rewardQ)} кр.{' '}
@@ -998,7 +1016,6 @@ function ContractStep(
         <ContractTravel
           travel={objectiveTravel}
           className="gear-action contract-travel"
-          aria-label={`Выступить к цели «${siteName(step.location.siteId)}»`}
           disabled={props.busy}
           siteId={step.location.siteId}
         >
@@ -1029,6 +1046,7 @@ function ContractStep(
       contract.template === 'RESCUE' &&
       step.action === 'DELIVER';
     const choiceCost = lookup(`contract.${contract.instanceId}.cost.${step.stepId}`);
+    const costId = choiceCost ? `cost-${contract.instanceId}-${step.stepId}` : undefined;
     const action =
       unpaidRescue &&
       contract.instanceId !== 'ci.m1.stretcher-and-sword.01' &&
@@ -1045,11 +1063,16 @@ function ContractStep(
           type="button"
           className="gear-action"
           disabled={props.busy}
+          aria-describedby={costId}
           onClick={() => props.onCommand('STEP', step.stepId)}
         >
           {action}
         </button>
-        {choiceCost && <span className="contract-choice-cost">{choiceCost}</span>}
+        {choiceCost && (
+          <span className="contract-choice-cost" id={costId}>
+            {choiceCost}
+          </span>
+        )}
       </li>
     );
   }

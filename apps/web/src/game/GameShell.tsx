@@ -28,6 +28,7 @@ import { FirstSteps } from './FirstSteps.js';
 import {
   conditionSummary,
   formatCrowns,
+  formatRations,
   formatTickDuration,
   itemLabel,
   rosterName,
@@ -314,6 +315,13 @@ export function GameShell(props: {
   const remaining = secondsRemaining > 0 ? formatTickDuration(secondsRemaining, 1000) : null;
   const goal = movement.current?.mode === 'MOVING' ? movement.current.plan?.goal : undefined;
   const acceptedDestination = goal && namedSiteAtPoint(map, goal);
+  const guests =
+    !movement.unknown && !movement.busy && movement.current?.mode === 'MOVING'
+      ? movement.current.plan?.travelModifiers?.additionalFoodPersons
+      : undefined;
+  const guestFood = guests
+    ? `В пути на спасённых уходит ещё ${formatRations(guests)} в день.`
+    : undefined;
   const journalSite = scoutSite ?? acceptedDestination;
   const questDestination =
     goal &&
@@ -778,6 +786,7 @@ export function GameShell(props: {
                     {scoutSite
                       ? `Разведываем путь. Цель — ${scoutSite.name}. У отметки отряд остановится и будет ждать приказа.`
                       : `Цель перехода — ${acceptedDestination?.name ?? questDestination?.label ?? 'точка на местности'}.`}
+                    {guestFood && ` ${guestFood}`}
                   </p>
                 )}
                 <RoadObservation
@@ -1336,6 +1345,7 @@ export function GameShell(props: {
             )}
             <CompanyPanel
               accountId={props.freeMovementScope.accountId}
+              guestFood={guestFood}
               {...(lesson &&
                 !archived &&
                 currentSite &&

@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Compared
+  [rescue options](docs/work-packages/M1-QUESTS.md#from-the-granary-to-the-rescue)
+  side by side, restored the latest personal outcome and respected reduced
+  motion in web. Added private settlement time to server and protocol.
+  Chrome, restart, 446 tests, builds, types and lint passed. The trip
+  exposed missing food consumption for a rescued passenger.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added optional
   [first orders](docs/work-packages/BETA-READINESS.md#from-the-bag-to-the-ford)
   from the roster to a paid job in web and the guide. Server and protocol

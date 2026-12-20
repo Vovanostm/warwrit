@@ -15,8 +15,9 @@ and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
 **Next deliverable.** Compare the [guided first job](#from-the-bag-to-the-ford)
-with an uncoached first order in the pilot. Follow the same company
-into the rescue and compare the consequences on return. Repeat the
+with an uncoached first order in the pilot. The same company completed
+[the rescue](M1-QUESTS.md#from-the-granary-to-the-rescue). Verify the
+extra passenger's rations on a retained copy. Repeat the
 bridge crossing without coaching and compare both companies' observations.
 [Local access recovery](../engineering/ID01-IDENTITY.md) has evidence.
 Provider recovery and the invitation path still require an owner decision.
@@ -945,6 +946,9 @@ nor a decorative animal closes a campaign task.
       Start with the unverified native wolves bounty and delayed raid. Compare
       the spared route's actual guide time. Check delayed camp, healer, travel
       and recruitment effects after reload and from a second company's view.
+      [Four rescue returns](M1-QUESTS.md#four-local-returns-on-20-december)
+      used QA time. The [child-only return](M1-QUESTS.md#from-the-granary-to-the-rescue)
+      now has ordinary clock and private journal evidence.
 - [ ] **5.12 Company.** Exercise hiring and field assignment, earned loot, transfer
       and sale, reserved wages versus overdue debt, guard entry and exit, kin
       payment and [succession](../architecture/0004-company-identity-succession-boundary.md).
@@ -955,6 +959,8 @@ nor a decorative animal closes a campaign task.
       enemy turns, return to control, visible exits, pending and refused actions,
       issuer names, wallet access and recovery instructions. Test reduced motion
       and scaled landscape. Capture affected views before and after a fix.
+      [Zoom on the painted map](M1-FREE-MOVEMENT.md#zoom-without-a-camera-glide)
+      and the rescue choice were checked on the local build.
       [Screen and copy review, 18 December](../engineering/TEXT_REVIEW_2026-12-18.md)
       documents the two-company walkthrough and open findings. Retest story
       entry, travel and watch evidence before closing this step.

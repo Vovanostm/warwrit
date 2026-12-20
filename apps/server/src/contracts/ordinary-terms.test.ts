@@ -118,6 +118,102 @@ describe('ordinary accepted term projection', () => {
     }
   });
 
+  it('projects the retained V1 separate Luka carrier return after the child carrier settles', () => {
+    const rescue = ordinaryContractProfile('ci.m1.stretcher-and-sword.01')!;
+    const journey = issuer;
+    const village = rescue.issuerPlace;
+    let commandNumber = 0;
+    let state = ordinaryContractGenesis(rescue);
+    const prepare = (
+      from: typeof state,
+      companyId: string,
+      standingAt: typeof issuer,
+      action: string,
+    ) => {
+      const commandNumberForAttempt = commandNumber++;
+      return prepareOrdinaryContractCommand(
+        rescue,
+        from,
+        action === 'ACCEPT' || action === 'HELP'
+          ? { type: action }
+          : { type: 'STEP', stepId: action },
+        {
+          companyId,
+          standingAt,
+          atTick: String(10 + commandNumberForAttempt),
+          expectedRevision: from.revision,
+          sourceEventId: `v1-split-rescue-${commandNumberForAttempt}`,
+          gates,
+          battleStarted: false,
+        },
+      );
+    };
+    const advance = (companyId: string, standingAt: typeof issuer, action: string) => {
+      const result = prepare(state, companyId, standingAt, action);
+      if (result.kind !== 'PREPARED') throw new Error(`expected ${action}: ${result.code}`);
+      state = readOrdinaryContractState(rescue, result.next);
+      return result;
+    };
+
+    advance('company-a', village, 'ACCEPT');
+    advance('company-b', village, 'HELP');
+    advance('company-a', journey, 'search-road');
+    advance('company-b', journey, 'search-road');
+    const found = state;
+    const luka = prepare(found, 'company-a', journey, 'carry-both');
+    const child = prepare(found, 'company-b', journey, 'take-only-nastya');
+    if (luka.kind !== 'PREPARED' || child.kind !== 'PREPARED')
+      throw new Error('expected retained V1 split pickups');
+    state = readOrdinaryContractState(rescue, {
+      ...luka.next,
+      revision: '6',
+      custody: [...luka.next.custody, ...child.next.custody],
+      facts: [
+        ...luka.next.facts,
+        ...child.next.facts
+          .slice(found.facts.length)
+          .map((fact) => ({ ...fact, sourceEventId: 'legacy-v1-split-pickup' })),
+      ],
+    });
+
+    const settlementTick = String(10 + commandNumber);
+    const settlement = prepare(state, 'company-b', village, 'deliver-only-nastya');
+    if (settlement.kind !== 'PREPARED') throw new Error('expected child carrier settlement');
+    expect(settlement.payout).toEqual({ companyId: 'company-b', rewardQ: '90000000' });
+    state = readOrdinaryContractState(rescue, settlement.next);
+    expect(state.outcome).toMatchObject({ kind: 'SUCCESS', companyId: 'company-b' });
+
+    const onJourney = contractView(rescue, state, 'company-a', journey, gates, false);
+    expect(onJourney.yourCustody).toEqual(['person.luka.01']);
+    expect(onJourney).not.toHaveProperty('yourCompletionTick');
+    expect(onJourney.steps.find((step) => step.stepId === 'deliver-luka')).toMatchObject({
+      blocker: 'WRONG_PLACE',
+      doneByYou: false,
+    });
+    const atIssuer = contractView(rescue, state, 'company-a', village, gates, false);
+    expect(atIssuer.steps.find((step) => step.stepId === 'deliver-luka')).toMatchObject({
+      blocker: null,
+      doneByYou: false,
+    });
+
+    const returnedLuka = prepare(state, 'company-a', village, 'deliver-luka');
+    if (returnedLuka.kind !== 'PREPARED') throw new Error('expected retained Luka handover');
+    expect(returnedLuka.payout).toBeNull();
+    const settledOutcome = state.outcome;
+    state = readOrdinaryContractState(rescue, returnedLuka.next);
+    expect(state.outcome).toEqual(settledOutcome);
+    expect(contractView(rescue, state, 'company-a', village, gates, false)).toMatchObject({
+      yourCustody: [],
+    });
+    expect(contractView(rescue, state, 'company-a', village, gates, false)).not.toHaveProperty(
+      'yourCompletionTick',
+    );
+    expect(contractView(rescue, state, 'company-b', village, gates, false)).toMatchObject({
+      yourCustody: [],
+      yourCompletionTick: settlementTick,
+    });
+  });
+
   it('keeps the mowers-or-bandits truth hidden in both sealed tracks editions', () => {
     for (const definitionId of [
       'ct.m1.tracks-over-tracks.kosars.v1',
@@ -474,13 +570,13 @@ describe('ordinary accepted term projection', () => {
       outcome: { kind: 'SUCCESS', companyId: 'company-a', sourceEventId, atTick: '14' },
     });
 
-    expect(
-      contractView(draggedSack, state, 'company-a', issuer, gates, false).publicConsequences,
-    ).toEqual({
+    const ownerView = contractView(draggedSack, state, 'company-a', issuer, gates, false);
+    expect(ownerView.publicConsequences).toEqual({
       kind: 'DRAGGED_SACK',
       northernDvorGrain: 'SHORT_SACK',
       yourCompanyKnowsYeremaSlept: true,
     });
+    expect(ownerView.yourCompletionTick).toBe('14');
     expect(
       contractView(draggedSack, state, 'company-b', issuer, gates, false).publicConsequences,
     ).toEqual({
@@ -488,6 +584,9 @@ describe('ordinary accepted term projection', () => {
       northernDvorGrain: 'SHORT_SACK',
       yourCompanyKnowsYeremaSlept: false,
     });
+    expect(contractView(draggedSack, state, 'company-b', issuer, gates, false)).not.toHaveProperty(
+      'yourCompletionTick',
+    );
   });
 
   it('projects a withdrawn sack return as terminal without payment', () => {
@@ -533,6 +632,7 @@ describe('ordinary accepted term projection', () => {
       state: 'COMPLETED',
       completedByYou: false,
       terminalPayout: 'NO_PAYOUT',
+      yourCompletionTick: '14',
       terminalFindingTextKey:
         'contract.ci.m1.dragged-sack.01.result.dragged-sack.returned-after-withdrawal',
       yourCargo: [],
@@ -541,6 +641,9 @@ describe('ordinary accepted term projection', () => {
         northernDvorGrain: 'FULL_SACK',
       },
     });
+    expect(contractView(draggedSack, state, 'company-b', issuer, gates, false)).not.toHaveProperty(
+      'yourCompletionTick',
+    );
   });
 
   it('offers only the former holder a return action at the issuer while the sack is carried', () => {
@@ -798,6 +901,7 @@ describe('ordinary accepted term projection', () => {
       yourCargo: ['dragged-sack.01'],
     });
     expect(atDeadline).not.toHaveProperty('deadlineAtTick');
+    expect(atDeadline).not.toHaveProperty('yourCompletionTick');
     const spectator = contractView(draggedSack, state, 'company-b', yard, gates, false, '1009');
     expect(spectator).toMatchObject({
       state: 'ACTIVE',

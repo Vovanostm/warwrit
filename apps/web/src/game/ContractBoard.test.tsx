@@ -71,6 +71,13 @@ function render(
   );
 }
 
+function buttonWithText(markup: string, text: string) {
+  const end = markup.indexOf(`>${text}</button>`);
+  if (end < 0) return undefined;
+  const start = markup.lastIndexOf('<button', end);
+  return markup.slice(start, end + text.length + 10);
+}
+
 describe('contract conversation and journal boundaries', () => {
   const atSite = {
     pending: undefined,
@@ -133,6 +140,97 @@ describe('contract conversation and journal boundaries', () => {
     expect(
       selectFirstJobReading({ ...atSite, contracts: [completed, cargo], canVisit: false }),
     ).toEqual({ active: cargo, completed });
+  });
+
+  it('chooses this company’s latest completed job by numeric tick, with untimed and tie fallbacks', () => {
+    const tickNine = { ...completed, instanceId: 'ci.m1.older.01', yourCompletionTick: '9' };
+    const tickTen = { ...completed, instanceId: 'ci.m1.newer.01', yourCompletionTick: '10' };
+    expect(selectFirstJobReading({ ...atSite, contracts: [tickNine, tickTen] })).toEqual({
+      completed: tickTen,
+    });
+
+    const tieFirst = { ...completed, instanceId: 'ci.m1.tie-first.01', yourCompletionTick: '12' };
+    const tieSecond = { ...completed, instanceId: 'ci.m1.tie-second.01', yourCompletionTick: '12' };
+    expect(selectFirstJobReading({ ...atSite, contracts: [tieFirst, tieSecond] })).toEqual({
+      completed: tieFirst,
+    });
+
+    const untimed = { ...completed, instanceId: 'ci.m1.untimed.01' };
+    const anotherCompany = {
+      ...completed,
+      instanceId: 'ci.m1.other-company.01',
+      yourRole: 'NONE' as const,
+      completedByYou: false,
+      yourCompletionTick: '999',
+    };
+    expect(selectFirstJobReading({ ...atSite, contracts: [anotherCompany, untimed] })).toEqual({
+      completed: untimed,
+    });
+    const returned = {
+      ...anotherCompany,
+      instanceId: 'ci.m1.dragged-sack.01',
+      terminalPayout: 'NO_PAYOUT' as const,
+      yourCompletionTick: '20',
+    };
+    expect(selectFirstJobReading({ ...atSite, contracts: [tickTen, returned] })).toEqual({
+      completed: returned,
+    });
+  });
+
+  it('prioritizes custody for a separate Luka handover even after another company completed the job', () => {
+    const handover = {
+      ...completed,
+      instanceId: 'ci.m1.stretcher-and-sword.01',
+      template: 'RESCUE' as const,
+      yourRole: 'NONE' as const,
+      completedByYou: false,
+      yourCustody: ['person.luka.01'],
+    };
+    expect(selectFirstJobReading({ ...atSite, contracts: [completed, handover] })).toEqual({
+      active: handover,
+      completed,
+    });
+  });
+
+  it('keeps a completed other-company Luka rescue at the elder as a separate unpaid handover', () => {
+    const village = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
+    const delivery = {
+      ...herbs.steps[0]!,
+      action: 'DELIVER',
+      location: village,
+      stepId: 'deliver-luka',
+      completes: true,
+    } as const;
+    const completedByAnotherCompany = {
+      ...completed,
+      instanceId: 'ci.m1.stretcher-and-sword.01',
+      template: 'RESCUE' as const,
+      issuerLocation: village,
+      yourRole: 'NONE' as const,
+      completedByYou: false,
+      canWithdraw: false,
+      yourCustody: ['person.luka.01'],
+      steps: [delivery],
+    };
+    const handover = render(
+      completedByAnotherCompany,
+      { siteId: village.siteId, building: 'elder' },
+      village.siteId,
+    );
+    expect(handover).toContain('Отнести Луку к нашему костру');
+    expect(handover).toContain('Без оплаты');
+    expect(handover).not.toMatch(/Луку Кондрату|Договориться и взять поручение/);
+    const early = { ...completedByAnotherCompany, state: 'ACTIVE', yourRole: 'OWNER' } as const;
+    const visit = { siteId: village.siteId, building: 'elder' } as const;
+    expect(render(early, visit, village.siteId)).toContain('Без оплаты');
+    const normal = {
+      ...early,
+      steps: [
+        { ...delivery, stepId: 'deliver-nastya', doneByYou: true, completes: false },
+        delivery,
+      ],
+    };
+    expect(render(normal, visit, village.siteId)).not.toContain('Без оплаты');
   });
 
   it('routes to the roadside without naming the stranger or sending the party back to the village', () => {
@@ -506,6 +604,14 @@ describe('contract conversation and journal boundaries', () => {
     const found = render(rescue, null, ford.siteId, 27);
     expect(found).toContain('>Нести обоих</button>');
     expect(found).toContain('>Взять только Настю</button>');
+    for (const [label, stepId] of [
+      ['Нести обоих', 'carry-both'],
+      ['Взять только Настю', 'take-only-nastya'],
+    ] as const) {
+      const cost = `cost-${rescue.instanceId}-${stepId}`;
+      expect(buttonWithText(found, label)).toContain(`aria-describedby="${cost}"`);
+      expect(found).toContain(`id="${cost}"`);
+    }
     expect(found).toContain('За возвращение Насти Кондрат даст 90 кр.');
     expect(found).toContain('в два с лишним раза дольше');
     expect(found).not.toMatch(/мёртвым|костру|нанять/);
@@ -1181,9 +1287,10 @@ it('shows the scout’s next destination and reveals each scene only when establ
   const travel = { sites: new Set([bank.siteId, guardhouse.siteId]), start: () => undefined };
   const atIssuer = render(scout, watch, watch.siteId, undefined, undefined, travel);
   expect(atIssuer).toContain('Гордей расправляет карту');
-  expect(atIssuer).toContain('Выступить к цели «Тихая Гать»');
-  expect(atIssuer).toContain('>Выступить · Тихая Гать →</button>');
-  expect(atIssuer).not.toContain('Выступить к цели «Каменный Брод»');
+  const toTikhayaGat = buttonWithText(atIssuer, 'Выступить · Тихая Гать →');
+  expect(toTikhayaGat).toBeDefined();
+  expect(toTikhayaGat).not.toContain('aria-label=');
+  expect(atIssuer).not.toContain('Выступить · Каменный Брод →');
   expect(atIssuer).not.toContain('Свои били');
   expect(render(scout, watch, watch.siteId)).not.toContain('Выступить');
 
@@ -1198,8 +1305,9 @@ it('shows the scout’s next destination and reveals each scene only when establ
   const onBank = render(recovered, null, bank.siteId, undefined, undefined, travel);
   expect(onBank).toContain('Свои били');
   expect(onBank).toContain('С отрядом: Ивашка Рябой');
-  expect(onBank).toContain('Выступить к цели «Каменный Брод»');
-  expect(onBank).toContain('>Выступить · Каменный Брод →</button>');
+  const toKamennyBrod = buttonWithText(onBank, 'Выступить · Каменный Брод →');
+  expect(toKamennyBrod).toBeDefined();
+  expect(toKamennyBrod).not.toContain('aria-label=');
   expect(onBank).not.toContain('Гордей подхватывает Ивашку');
 
   const delivered: OrdinaryContractDto = {

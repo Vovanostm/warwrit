@@ -218,6 +218,17 @@
   animation: party-pulse 1.6s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .map-night,
+  .map-party {
+    transition: none;
+  }
+
+  .map-party-moving .map-party-halo {
+    animation: none;
+  }
+}
+
 .map-party-banner {
   fill: #7a2e22;
   stroke: #e8cf8e;
@@ -1655,6 +1666,22 @@
 
 .contract-choices .gear-action {
   width: 100%;
+}
+
+.rescue-choices p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+
+.rescue-choices .contract-steps {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 0.7rem;
+}
+
+.rescue-choices .gear-action {
+  min-height: 2.6em;
+  padding-inline: 0.2rem;
 }
 
 .contract-choice-cost {

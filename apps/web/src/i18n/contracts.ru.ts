@@ -506,7 +506,7 @@ export const contractsRu = {
   'contract.ci.m1.stretcher-and-sword.01.step.search-road': 'Обыскать дорогу к броду',
   'contract.ci.m1.stretcher-and-sword.01.step.carry-both': 'Нести обоих',
   'contract.ci.m1.stretcher-and-sword.01.cost.carry-both':
-    'С носилками идти в два с лишним раза дольше. На двоих — два рациона в день.',
+    'Сперва поднимите Луку, потом Настю. С носилками идти в два с лишним раза дольше. На двоих — два рациона в день.',
   'contract.ci.m1.stretcher-and-sword.01.cost.take-only-nastya':
     'Обычный шаг. На Настю уйдёт один рацион в день. Раненый Лука останется у брода.',
   'contract.ci.m1.stretcher-and-sword.01.step.pick-up-nastya': 'Поднять Настю на носилки',

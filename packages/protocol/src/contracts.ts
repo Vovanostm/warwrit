@@ -425,6 +425,8 @@ export interface OrdinaryContractDto {
   readonly deadlineAtTick?: string;
   /** True when the viewer's company received a reward for completing this contract. */
   readonly completedByYou: boolean;
+  /** Saved completion tick, visible only to the company that settled successfully. */
+  readonly yourCompletionTick?: string;
   /** Actual payout policy for the recorded terminal step. */
   readonly terminalPayout?: 'PAID' | 'NO_PAYOUT';
   /** Local result for terminal steps hidden from the ordinary participant step list. */

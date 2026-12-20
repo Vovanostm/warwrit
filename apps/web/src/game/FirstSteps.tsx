@@ -3,6 +3,7 @@ import type { OrdinaryContractDto } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import {
   issuerBuilding,
+  separateLukaHandover,
   type ContractVisitProps,
   type FirstJobReading,
 } from './contract-visits.js';
@@ -90,6 +91,8 @@ function title(contract: OrdinaryContractDto) {
 }
 
 function currentOrder(contract: OrdinaryContractDto, travelling: boolean) {
+  if (separateLukaHandover(contract))
+    return 'Лука ещё с вами. Отнесите его к костру в Северном Дворе. За это не заплатят.';
   if (contract.yourRole === 'NONE' || contract.state === 'EXPIRED')
     return 'Платы уже не будет. Откройте журнал, чтобы закончить дело.';
   const leads = contract.steps.filter(
@@ -149,14 +152,23 @@ function JobHint({ job, siteId, travelling, onJournal, onVisitIssuer }: JobProps
   return (
     <>
       {completed && (
-        <p>
-          «{title(completed)}» ·{' '}
-          {completed.terminalPayout === 'NO_PAYOUT'
-            ? 'выполнено без оплаты.'
-            : completed.completedByYou
-              ? `отряд получил ${formatCrowns(completed.rewardQ)} кр. Казна указана рядом с названием компании.`
-              : 'выполнено другим отрядом.'}
-        </p>
+        <>
+          <p>
+            «{title(completed)}» ·{' '}
+            {completed.terminalPayout === 'NO_PAYOUT'
+              ? 'выполнено без оплаты.'
+              : completed.completedByYou
+                ? `отряд получил ${formatCrowns(completed.rewardQ)} кр. Казна указана рядом с названием компании.`
+                : 'выполнено другим отрядом.'}
+          </p>
+          <button
+            type="button"
+            className="quiet-action"
+            onClick={() => onJournal(completed.instanceId)}
+          >
+            Итоги поручения
+          </button>
+        </>
       )}
       {offer && building && siteId && siteId === offer.issuerLocation.siteId ? (
         <>

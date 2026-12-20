@@ -12,6 +12,104 @@ Rules: [m1-spec §11](../wiki/m1-spec.md#11-полный-объём-контен
 twenty cases to player decisions, evidence, later visits and acceptance checks.
 The sample watch dialogue is a draft. Existing approved terms still apply.
 
+## Bringing the second job home
+
+20 December, over `b6c488ed`, [beta 5.11 and 5.13](BETA-READINESS.md#campaign-depth).
+Крайний дозор took Пелагея's job after returning a full sack. In Chrome
+the button labelled «Выступить · Каменный Брод» could only be found by
+a different accessible name. The guide picks the first completed journal
+entry in catalogue order. That can keep showing the old 25-crown job
+even after a new settlement. Check the [rescue](../wiki/economy-quests/m1-quest-texts.md)
+from the player's side, including what happens after taking payment.
+
+1. Use the same visible and accessible text on ordinary travel controls.
+   In the journal make the cost and actual sequence of each rescue option
+   clear before committing. Keep either choice voluntary. A failed order
+   or a reload must leave the next step derived from the current board.
+2. Prioritize a person still travelling with the company, including
+   a separate unpaid handover after another company finished. Retain the
+   journey to the right house, then show the next order there. Do not send
+   a new order or suggest a payment for that handover.
+3. Use the saved outcome tick in the ordinary board to show this company's
+   latest settlement, paid or unpaid. Server projects an optional decimal
+   string through protocol for the company that settled only. No other
+   company's timing. Keep board order for ties and older untimed results.
+   Reopen the result from «Путь» to inspect the consequences. A later
+   offer is a separate choice. No new facts, command, price, save or clock.
+4. Check catalogue order against two personal outcomes, a helper, a
+   bystander, a late return and reload. Try the ordinary journey in Chrome.
+   Keep any accelerated timings separate from observed travel.
+
+On the first 1280 × 720 check after search, «Нести обоих» began at
+572 px and «Взять только Настю» at 691 px below the panel edge.
+Give the actions the same row, attach each cost to its own button for
+screen readers and keep the encounter above them. Check the two costs
+together on a short landscape screen with the panel scrolled to the choice.
+
+On old split saves Luka may be due back **before** the other carrier
+returns Настя. When his delivery is available without our own handover
+of Настя, keep it unpaid and ahead of further pickups. Use only the
+company's existing steps and custody, without revealing another carrier.
+
+On the child-only return the roster showed 14.9 days for two while
+the accepted journey included a third eater. In «Путь» and «Отряд»
+quote the additional daily ration rate from the confirmed moving plan.
+Keep the roster's estimate explicitly for the company alone. Clear the
+extra rate on arrival or uncertain movement, and update it on reroute.
+No deduction on the client and no assumption about the next journey.
+
+### From the granary to the rescue
+
+Chrome 159, same two companies as [first orders](BETA-READINESS.md#from-the-bag-to-the-ford).
+Ordinary clock, no travel shortcuts. Builds changed during the journey.
+
+- Крайний дозор took the 90-crown job at 875. The other company saw
+  no private flour completion tick or rescue leads. After reconnection
+  the watch moved out of sight, then [appeared at night](../engineering/evidence/second-job-20261220/ker-night.jpg).
+  The guide opened the active job at Каменный Брод. The search revealed
+  the two travellers.
+- Compare [before](../engineering/evidence/second-job-20261220/ker-found.jpg)
+  with [after](../engineering/evidence/second-job-20261220/ker-together.jpg).
+  The choices align at 523 px and both costs fit without scrolling
+  at 1280 × 720. At [844 × 390](../engineering/evidence/second-job-20261220/ker-short.jpg)
+  the comparison takes 228 px once scrolled into view. Preserved a copy
+  at the decision. Chose only Настя. Enter on the
+  [return order](../engineering/evidence/second-job-20261220/ker-carry.jpg)
+  found by its exact visible name started one journey home.
+- The accepted plan included one extra person. The
+  [road](../engineering/evidence/second-job-20261220/ker-rate.jpg)
+  and [roster](../engineering/evidence/second-job-20261220/ker-roster.jpg)
+  agreed on one extra ration per day. The two fighters still had 28
+  whole rations plus opened food. The guide named Пелагея and the village.
+
+- At the elder's house Настя went back to Пелагея. One 90,000,000 q
+  receipt and one audit event, no passengers, one debt fact, zero left
+  in Кондрат's wallet. After [restart](../engineering/evidence/second-job-20261220/ker-restored.jpg)
+  the company had 965 crowns. «Итоги поручения» focused
+  [the rescue and the lead back to the ford](../engineering/evidence/second-job-20261220/ker-result.jpg).
+  Only the settling company received the two ticks (81, 149) and the
+  road search. The other company saw neither tick nor the private step.
+
+All four accepted legs forecast 508.211 seconds each. From PostgreSQL
+departure to arrival the intervals were 509.115, 508.298, 508.577 and
+508.246 seconds. No rejected movement orders, no stops or battle losses.
+This was one round trip per job on the same road. No silent control or
+independent player. Treasury after hiring went from 850 to 965. At tick
+149 Kest had earned 1.49 of his daily 10, with nothing overdue.
+
+**Food discrepancy.** At tick 125, two open rations had 250 used tick
+units. The accepted plan had one guest. Arrival at tick 148 recorded
+296 instead of 319, exactly one guest's 23 ticks short. Preserve this
+save for compatibility and test the correction on a separate copy.
+
+Protocol and web builds, server types, 446 tests across 48 files, lint,
+changed lines and links passed. Prettier flags pre-existing tables only.
+The new section matches its output. A test stub that changed identity
+on each render caused a timeout and was fixed. The local proxy briefly
+returned 500 during service restarts. A GET 409 during travel had no
+visible effect and its endpoint was not captured. The old split scenario
+uses reconstructed state. Unassisted understanding NOT_MEASURED.
+
 ## What the company saw outside the square
 
 **20 December · over `70994ea4` · [beta 5.9](BETA-READINESS.md#life-between-settlements).**
