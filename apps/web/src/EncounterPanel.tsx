@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { lookup } from './i18n/index.js';
 
 import type {
@@ -71,7 +71,7 @@ function healthLabel(unit: EncounterPublicProjectionDto['units'][number]): strin
 }
 
 export function EncounterPanel(props: {
-  readonly hideWhenIdle?: boolean;
+  readonly idleContent?: ReactNode;
   readonly knownFounderId?: string | undefined;
   readonly unitSexes?: Readonly<Record<string, string>>;
   readonly unitAppearances?: Readonly<Record<string, CompanyFighterAppearanceDto>>;
@@ -385,11 +385,10 @@ export function EncounterPanel(props: {
       <LeadershipChoice encounterId={projection.encounterId} onClearance={setClearedEncounter} />
     ) : null;
 
-  if (
-    props.hideWhenIdle &&
-    (!scopedState || scopedState.status === 'discovering' || scopedState.status === 'no-active')
-  )
-    return null;
+  if (props.idleContent !== undefined) {
+    if (!scopedState || scopedState.status === 'discovering') return null;
+    if (scopedState.status === 'no-active') return props.idleContent;
+  }
 
   const liveLane = isFullscreen ? (
     <EncounterLiveLane
@@ -413,6 +412,9 @@ export function EncounterPanel(props: {
     <section
       className={`encounter-panel${presentation ? ' encounter-panel--fullscreen' : ''}`}
       aria-label="Активное сражение"
+      onKeyDown={(event) => {
+        if (isFullscreen && event.key === 'Escape') event.stopPropagation();
+      }}
     >
       <div className="encounter-panel-heading">
         <div>

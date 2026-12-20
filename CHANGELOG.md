@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Reused [battle drawings](docs/work-packages/BETA-READINESS.md#reuse-the-drawing-under-the-pointer)
+  in the web renderer. Fixed [keyboard focus](docs/work-packages/M1-CAMPAIGN-BATTLE.md#keep-keyboard-control-on-the-field)
+  and deferred the absence report on rejoin. Updated the guide. Chrome,
+  470 focused tests, types, lint, formatting and build passed. Timed QA
+  loss, no measured speedup. Vite chunk warning remains.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added [keyboard travel and destination changes](docs/work-packages/BETA-READINESS.md#choose-a-destination-without-a-right-click)
   to the web map and guide. Continuous maps can offer named places without
   WebGL. Two local companies, restart, 56 tests, lint, formatting, writing,

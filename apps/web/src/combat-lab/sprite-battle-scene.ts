@@ -393,7 +393,11 @@ export async function mountSpriteBattleScene(
     if (!result) {
       // Even at close zoom the ink drawings shrink several times. Select mip levels
       // from the projected texture footprint, independent of camera or load timing.
-      result = new Texture(url, scene, { samplingMode: Texture.TRILINEAR_SAMPLINGMODE });
+      result = new Texture(url, scene, {
+        samplingMode: Texture.TRILINEAR_SAMPLINGMODE,
+        // Upload the exact image used for picking. Scenery still loads by URL.
+        buffer: spriteSources.get(url) ?? null,
+      });
       result.hasAlpha = true;
       textures.set(url, result);
     }

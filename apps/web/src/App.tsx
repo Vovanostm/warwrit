@@ -1853,51 +1853,49 @@ export function App() {
           </>
         )}
         battleSlot={
-          <>
-            {!journey.returnedEncounterId && (
-              <ReturnReport
-                key={`${scope.accountId}\u0000${scope.companyId}`}
-                scope={scope}
-                companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
-                companyCharacters={journey.company.characters}
-              />
-            )}
-            <Suspense
-              key={`${scope.accountId}:${scope.companyId}:${encounterGeneration}`}
-              fallback={null}
-            >
-              <EncounterPanel
-                hideWhenIdle
-                knownFounderId={journey.company.founderId}
-                unitSexes={Object.fromEntries(
-                  journey.company.characters.flatMap((character) =>
-                    character.sex ? [[character.characterId, character.sex]] : [],
-                  ),
-                )}
-                unitAppearances={Object.fromEntries(
-                  journey.company.characters.flatMap((character) =>
-                    character.appearance ? [[character.characterId, character.appearance]] : [],
-                  ),
-                )}
-                unitNames={Object.fromEntries(
-                  journey.company.characters.map((character) => [
-                    character.characterId,
-                    character.name,
-                  ]),
-                )}
-                scope={scope}
-                onUnauthorized={() => void restoreJourney()}
-                onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
-                onReturn={(encounterId) =>
-                  void restoreJourney(
-                    undefined,
-                    true,
-                    encounterId ? { ...scope, encounterId } : undefined,
-                  )
-                }
-              />
-            </Suspense>
-          </>
+          <Suspense
+            key={`${scope.accountId}:${scope.companyId}:${encounterGeneration}`}
+            fallback={null}
+          >
+            <EncounterPanel
+              idleContent={
+                journey.returnedEncounterId ? null : (
+                  <ReturnReport
+                    scope={scope}
+                    companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
+                    companyCharacters={journey.company.characters}
+                  />
+                )
+              }
+              knownFounderId={journey.company.founderId}
+              unitSexes={Object.fromEntries(
+                journey.company.characters.flatMap((character) =>
+                  character.sex ? [[character.characterId, character.sex]] : [],
+                ),
+              )}
+              unitAppearances={Object.fromEntries(
+                journey.company.characters.flatMap((character) =>
+                  character.appearance ? [[character.characterId, character.appearance]] : [],
+                ),
+              )}
+              unitNames={Object.fromEntries(
+                journey.company.characters.map((character) => [
+                  character.characterId,
+                  character.name,
+                ]),
+              )}
+              scope={scope}
+              onUnauthorized={() => void restoreJourney()}
+              onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
+              onReturn={(encounterId) =>
+                void restoreJourney(
+                  undefined,
+                  true,
+                  encounterId ? { ...scope, encounterId } : undefined,
+                )
+              }
+            />
+          </Suspense>
         }
       />
     );

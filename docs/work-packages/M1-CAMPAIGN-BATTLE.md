@@ -66,12 +66,12 @@ The first company rested before the pursuit. The second went back at
 night with Mora still hurt, then rested before the last attack. QA
 advanced recovery and travel time. Traces 21–26 and 29.
 
-| Order | Observed result |
-| --- | --- |
-| Move Мирон between the wolves and the open bank | He hit the nearer animal. It died to his reaction on round two. The other fled. The hunt stayed open without a trophy. |
-| End the next turns in place | [The last wolf escaped unharmed](../engineering/evidence/footbridge-20261220/chase-hold-mobile.jpg). The next admission kept 40 health, 10 armour, 8 morale and the remaining 61 stamina. The field log and return control fit at 1280 × 720, 844 × 390 and 667 × 375 after correcting wrapped digits and the overlapping log. |
+| Order                                                                                                  | Observed result                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Move Мирон between the wolves and the open bank                                                        | He hit the nearer animal. It died to his reaction on round two. The other fled. The hunt stayed open without a trophy.                                                                                                                                                                                                                        |
+| End the next turns in place                                                                            | [The last wolf escaped unharmed](../engineering/evidence/footbridge-20261220/chase-hold-mobile.jpg). The next admission kept 40 health, 10 armour, 8 morale and the remaining 61 stamina. The field log and return control fit at 1280 × 720, 844 × 390 and 667 × 375 after correcting wrapped digits and the overlapping log.                |
 | Rest, return and [step to the centre](../engineering/evidence/footbridge-20261220/bank-final-step.jpg) | The step took 1 AP and 4 stamina. The [sword forecast](../engineering/evidence/footbridge-20261220/bank-final-aim.jpg) quoted 93% for 3 AP and 12 stamina. [Events 5–13](../engineering/evidence/footbridge-20261220/bank-final-log.jpg) showed 16 health and 10 armour lost, then 24 health on departure. All three fighters ended at 60/60. |
-| Take the hides, travel and return to Кондрат | [One payment](../engineering/evidence/footbridge-20261220/chase-pay.jpg) took the treasury from 800 to 880 crowns. After restarting the server the contract was complete, the report remained and there was no second handover. |
+| Take the hides, travel and return to Кондрат                                                           | [One payment](../engineering/evidence/footbridge-20261220/chase-pay.jpg) took the treasury from 800 to 880 crowns. After restarting the server the contract was complete, the report remained and there was no second handover.                                                                                                               |
 
 Core tests exercise ordinary V6 movement and attacks for one to three
 fighters against one or two zero-morale wolves, plus the same solo
@@ -88,6 +88,40 @@ with that geometry NOT_RUN.
 and web build passed. The main bundle warning remains. Unaided player
 comprehension and frequency of escape loops NOT_MEASURED. Next compare
 the decision with a two-person company that has no guide.
+
+## Keep keyboard control on the field
+
+On `a63d70d5` in two sheepfold openings, Shift+Tab from the canvas
+focused «Выйти» behind the field. Enter there could sign out mid-turn.
+While the full-screen encounter or result covers the campaign, keep
+the top bar, company recovery, settlement and map out of keyboard and
+pointer navigation. Keep the report, battle help, retry and succession
+available. Escape from battle help must not leave the building behind
+the battle. When the field closes, restore ordinary campaign access.
+
+Use the existing full-screen state in the web shell styles and contain
+Escape inside EncounterPanel. Describe Tab and Enter in battle help.
+Focus and portrait selection must never issue an order. Keep opt-in
+guidance, existing click controls, the deadline, server commands and
+re-entry unchanged. Check both directions around the battle, a keyboard
+forecast and closing help in Chrome. Check release of controls on return.
+
+**Local check · 20 December.** In Chrome 159 at 1280 × 720, reverse
+Tab from the canvas and forward Tab from the last field control left
+the page controls without reaching the covered campaign. Selecting
+[the wolf by keyboard](../engineering/evidence/battle-entry-20261220/entry-after-target.jpg)
+showed the same 60% chance, 3 AP and 14 stamina. Escape closed
+[help](../engineering/evidence/battle-entry-20261220/entry-after-help.jpg).
+The timed inspection ended in defeat. «К компании» restored the header
+and roster. This was an isolated company, with no battle orders issued.
+
+A separate 1080 × 620 Chrome scene checked W01 and B002 attacking each
+other in all six adjacent directions, alternating hit and miss, facing
+during approach and recovery, then a reduced-motion target switch and
+remount. The changed health read 14/20 without animation. Frame counts
+and captures are local in `output/vitals/contact/`. Closing the projected
+gap does not establish exact weapon contact. Reach, mitigation, lethal
+contact and counters still need their own integrated traces.
 
 ## Judge a strike before committing
 
@@ -136,12 +170,12 @@ No change to the server log, hidden facts, re-entry, RNG or combat.
 
 Chrome, local copies of the footbridge save, 20 December. Traces 22–26.
 
-| Decision | Observed outcome |
-| --- | --- |
-| Pin Wolf 2 in the queue, scroll down for morale, then strike | 40 health, 10 armour, 84%, damage 8–16 and 10, cost 3 AP and 12 stamina. At 1280 × 720 and 1440 × 900 the table and cue fit in the first view. Inspection scrolled separately from the map. |
-| Train before entering the same opening | [The normal attack and the thrust](../engineering/evidence/footbridge-20261220/skill-final-3-technique.jpg) quoted 80% and 95% against the leader. The thrust spent 4 AP and 20 stamina. It took 13 health and 10 armour. One cell away the thrust was disabled for that target. |
-| Decide whether to use the normal attack in round three | [14 health and no armour](../engineering/evidence/footbridge-20261220/skill-final-9-aim.jpg), 84% for 14 on hit. [Events 56–58](../engineering/evidence/footbridge-20261220/thrust-hit.jpg) record the hit, 14 damage and death in that order. |
-| Open the log after six rounds | In the run without the technique the log opened at event 83. Home reached 20. With the technique the last 64 entries ran from 21 to 84. The 12-entry pursuit showed the start before the first movement and ended with withdrawal and resolution. |
+| Decision                                                     | Observed outcome                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pin Wolf 2 in the queue, scroll down for morale, then strike | 40 health, 10 armour, 84%, damage 8–16 and 10, cost 3 AP and 12 stamina. At 1280 × 720 and 1440 × 900 the table and cue fit in the first view. Inspection scrolled separately from the map.                                                                                      |
+| Train before entering the same opening                       | [The normal attack and the thrust](../engineering/evidence/footbridge-20261220/skill-final-3-technique.jpg) quoted 80% and 95% against the leader. The thrust spent 4 AP and 20 stamina. It took 13 health and 10 armour. One cell away the thrust was disabled for that target. |
+| Decide whether to use the normal attack in round three       | [14 health and no armour](../engineering/evidence/footbridge-20261220/skill-final-9-aim.jpg), 84% for 14 on hit. [Events 56–58](../engineering/evidence/footbridge-20261220/thrust-hit.jpg) record the hit, 14 damage and death in that order.                                   |
+| Open the log after six rounds                                | In the run without the technique the log opened at event 83. Home reached 20. With the technique the last 64 entries ran from 21 to 84. The 12-entry pursuit showed the start before the first movement and ended with withdrawal and resolution.                                |
 
 **Earlier result, before [the new pursuit](#cut-off-the-pack-at-the-footbridge).**
 On the rested branch both pursuit battles ended in round
@@ -179,6 +213,27 @@ placement algorithm searched the whole column above the target.
 
 ### Return to the hunt after reconnecting
 
+**Rejoin before reading the absence report.** On a sheepfold reload,
+«Пока вас не было» obscured the timed field and the control for resuming
+play. App must give the ordinary report to EncounterPanel as idle content.
+Only mount it when the current account and company get a successful
+`no-active` reply. Discovery, fight, reconnect, failure, retry and the
+result screen take precedence. Do not fetch or acknowledge the report on
+their behalf. Keep the existing report on ordinary entry including the
+archive. Check a failed lookup then retry, a reconnect with a pending
+report, explicit return to the hunt, and a later entry outside combat.
+
+**Local check · 20 December.** [Before](../engineering/evidence/battle-entry-20261220/entry-reconnect.jpg),
+a room reconnect returned 522 once, then recovered with the report
+covering the field. After restarting with another copy of the same
+opening, [resume control](../engineering/evidence/battle-entry-20261220/entry-resume-final.jpg)
+appeared with no report request, dialog or acknowledgement. Outside
+combat a simulated 503 on discovery showed retry. A successful retry
+then fetched the outstanding report once. An already read archive
+returned an empty report and showed the roster. 470 focused tests,
+web build, lint and types passed. Explicit hunt return on this change
+NOT_RUN. No unaided pilot.
+
 On the first reload trial «К поручению» opened a second absence report.
 Closing it left the pelt below the other jobs. Treat that explicit return
 as a continuation of play. Pass the finished encounter ID through App's
@@ -211,11 +266,11 @@ portrait and end the turn. No player autoplay, timeout or AFK orders.
 Only opponents used server AI. Reload on Rell's turn restored the three
 controlled fighters. Choosing an exit before reload committed no move.
 
-| First order and plan | Account orders | Terminal field pools for Rell / Mora / captain, health · armour · stamina · morale | Saved result |
-| --- | --- | --- | --- |
-| Attack, hold the line | 8 attacks, 10 end turns | 57 · 26 · 80 · 46 / 51 · 4 · 58 · 42 / 56 · 42 · 64 · 46 | Round 4 victory. Roster health 97 / 91 / 96. Mora and captain gained a weapon level. |
-| Defend with Rell, then attack | 1 defence, 8 attacks, 8 end turns | 60 · 40 · 66 · 50 / 26 · 0 · 58 · 26 / 56 · 42 · 64 · 46 | Round 4 victory. Roster health 100 / 66 / 96. Mora gained a spear level and a light wound. Her coat needs repair. |
-| Move to (−3,0) and withdraw one at a time | 3 moves, 3 retreats | 56 · 21 · 72 · 46 / 56 · 21 · 72 · 46 / 56 · 44 · 72 · 46 | All escaped in round 1. Three wolves alive, 800 crowns, [rematch without a pelt](../engineering/evidence/wolf-20261220/exit-back.jpg). |
+| First order and plan                      | Account orders                    | Terminal field pools for Rell / Mora / captain, health · armour · stamina · morale | Saved result                                                                                                                           |
+| ----------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Attack, hold the line                     | 8 attacks, 10 end turns           | 57 · 26 · 80 · 46 / 51 · 4 · 58 · 42 / 56 · 42 · 64 · 46                           | Round 4 victory. Roster health 97 / 91 / 96. Mora and captain gained a weapon level.                                                   |
+| Defend with Rell, then attack             | 1 defence, 8 attacks, 8 end turns | 60 · 40 · 66 · 50 / 26 · 0 · 58 · 26 / 56 · 42 · 64 · 46                           | Round 4 victory. Roster health 100 / 66 / 96. Mora gained a spear level and a light wound. Her coat needs repair.                      |
+| Move to (−3,0) and withdraw one at a time | 3 moves, 3 retreats               | 56 · 21 · 72 · 46 / 56 · 21 · 72 · 46 / 56 · 44 · 72 · 46                          | All escaped in round 1. Three wolves alive, 800 crowns, [rematch without a pelt](../engineering/evidence/wolf-20261220/exit-back.jpg). |
 
 Rell's [first preview](../engineering/evidence/wolf-20261220/blades-1-aim.jpg)
 quoted 85%, 3 AP and 12 stamina for 8–16 health and 10 armour. Revision 7
@@ -381,9 +436,9 @@ and only «Автобой: одно действие» for player orders in both
 No clock changes during combat. The beast started at 150 health and
 30 armour. The world ticks, party positions and rolls were not matched.
 
-| Choice | Fight | Stored outcome on return |
-| --- | --- | --- |
-| Two people alone | 19 orders, [victory in round 5](../engineering/evidence/mill-party-20261220/alone-battle-end.jpg). Данила finished at 14/60, both pieces of armour spent. Kest retained 60/60 and 5 protection. | [Severe wound, 54/100](../engineering/evidence/mill-party-20261220/alone-wounds.jpg). Took the claw first, freed Сенька, collected 90 from Frol and 80 from Kondrat. Both fighters advanced Blades from 5 to 6. |
+| Choice                        | Fight                                                                                                                                                                                                                                    | Stored outcome on return                                                                                                                                                                                                                |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two people alone              | 19 orders, [victory in round 5](../engineering/evidence/mill-party-20261220/alone-battle-end.jpg). Данила finished at 14/60, both pieces of armour spent. Kest retained 60/60 and 5 protection.                                          | [Severe wound, 54/100](../engineering/evidence/mill-party-20261220/alone-wounds.jpg). Took the claw first, freed Сенька, collected 90 from Frol and 80 from Kondrat. Both fighters advanced Blades from 5 to 6.                         |
 | With three from Речные вороны | 29 orders, [victory in round 3](../engineering/evidence/mill-party-20261220/pair-battle-end-q.jpg). All five standing. The helper's Kest finished at 50/60, protection 4 of 40. Both original fighters kept their health and protection. | The helper's Kest returned at 90/100. The owner freed Сенька first and took him home for 80, reaching 945. The helper [presented the claw](../engineering/evidence/mill-party-20261220/pair-hand-in.jpg) for 90, reaching 890 from 800. |
 
 Both captains saw the daytime lock. [At night](../engineering/evidence/mill-party-20261220/pair-ready.jpg)
@@ -635,12 +690,12 @@ both revisions, casualties and survivor pools. Ran 20 consecutive seeds
 483272175–483272194 for each plan. Also tried targeting the least healthy
 legal wolf, breaking ties by initiative. No changes to saves or replays.
 
-| Opening and target | Fighters alive out of 60 | Field wins out of 20 | All wolves killed |
-| --- | ---: | ---: | ---: |
-| Hold, first legal | 30 | 7 | 2 |
-| Step, first legal | 36 | 6 | 2 |
-| Hold, lowest health | 32 | 4 | 1 |
-| Step, lowest health | 40 | 8 | 3 |
+| Opening and target  | Fighters alive out of 60 | Field wins out of 20 | All wolves killed |
+| ------------------- | -----------------------: | -------------------: | ----------------: |
+| Hold, first legal   |                       30 |                    7 |                 2 |
+| Step, first legal   |                       36 |                    6 |                 2 |
+| Hold, lowest health |                       32 |                    4 |                 1 |
+| Step, lowest health |                       40 |                    8 |                 3 |
 
 At the second seed holding won the field with a wolf alive. Stepping
 lost with two survivors. A field win alone does not establish a reward.
@@ -1504,11 +1559,11 @@ Chrome 159, 1440 × 900, isolated PostgreSQL and Dex, ordinary sign-in.
 three withdrew. No proof or reward. The 22-event log and the roster
 agreed after terminal settlement and again after restarting the server.
 
-| Fighter | Action and result | Saved health / stamina |
-| --- | --- | --- |
-| Mora | Walk two cells, wolf missed | 100 / 92 |
-| Яромир | Walk two cells, lost 4 health and 18 armor | 96 / 92 |
-| Rell | Rank-one Упор щитом, walk two cells, two misses | 100 / 80 |
+| Fighter | Action and result                               | Saved health / stamina |
+| ------- | ----------------------------------------------- | ---------------------- |
+| Mora    | Walk two cells, wolf missed                     | 100 / 92               |
+| Яромир  | Walk two cells, lost 4 health and 18 armor      | 96 / 92                |
+| Rell    | Rank-one Упор щитом, walk two cells, two misses | 100 / 80               |
 
 All nine pieces of equipment remained equipped. Rell retained his technique
 and defense practice at level 7. Cash stayed at 800. Local captures in

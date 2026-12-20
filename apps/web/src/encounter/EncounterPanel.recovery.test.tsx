@@ -403,13 +403,14 @@ describe('EncounterPanel command recovery', () => {
       root!.render(
         createElement(EncounterPanel, {
           scope,
-          hideWhenIdle: true,
+          idleContent: <div>Пока вас не было</div>,
           onUnauthorized: () => undefined,
         }),
       ),
     );
     expect(container.textContent).toBe('');
     await act(async () => harness.observers.at(-1)!['onStatus']!('failed' as never));
+    expect(container.textContent).not.toContain('Пока вас не было');
     const retry = [...container.querySelectorAll('button')].find(
       (button) => button.textContent === 'Повторить проверку боя',
     );
@@ -418,7 +419,33 @@ describe('EncounterPanel command recovery', () => {
     expect(harness.stop).toHaveBeenCalledTimes(1);
     expect(harness.observers).toHaveLength(2);
     await act(async () => harness.observers.at(-1)!['onStatus']!('no-active' as never));
-    expect(container.textContent).toBe('');
+    expect(container.textContent).toBe('Пока вас не было');
+  });
+
+  it('keeps the absence report and settlement shortcuts out of a reconnecting battle', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    const settlementShortcut = vi.fn();
+    const Report = vi.fn(() => <div>Пока вас не было</div>);
+    await act(async () =>
+      root!.render(
+        <div onKeyDown={settlementShortcut}>
+          <EncounterPanel scope={scope} onUnauthorized={vi.fn()} idleContent={<Report />} />
+        </div>,
+      ),
+    );
+    const sender = vi.fn();
+    await connectCurrentPanel(sender);
+    await act(async () => harness.observers.at(-1)!['onStatus']!('reconnecting' as never));
+    const panel = container.querySelector('.encounter-panel--fullscreen')!;
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    panel.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(false);
+    expect(settlementShortcut).not.toHaveBeenCalled();
+    expect(Report).not.toHaveBeenCalled();
+    expect(sender).not.toHaveBeenCalled();
   });
 
   it('retains and restores a pending command when its accepted response arrives after unmount', async () => {

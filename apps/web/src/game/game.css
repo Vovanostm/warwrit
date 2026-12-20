@@ -702,6 +702,12 @@
   background: var(--panel);
 }
 
+/* The timed battle covers the campaign, including the sign-out button. */
+.game-shell:has(.encounter-panel--fullscreen) > :not(.game-header),
+.game-header:has(.encounter-panel--fullscreen) > :not(.game-battle) {
+  interactivity: inert;
+}
+
 .game-battle:has(.encounter-panel--fullscreen) {
   position: fixed;
   inset: 0;

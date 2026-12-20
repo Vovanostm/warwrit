@@ -14,8 +14,8 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Recheck [first battle transfers](#first-map-and-rendering-cost--20-december-2026)
-on the final terrain build, then finish the asset and launch checks in stage 4.
+**Next deliverable.** Finish the asset and launch checks in stage 4.
+[First battle transfers](#reuse-the-drawing-under-the-pointer) now include the campaign.
 The [second departure](../engineering/WLC_08_ACCEPTANCE.md#second-departure-and-care)
 and separate treatment checks are recorded.
 Preserve the two loss worlds and keep natural time separate from historical QA runs.
@@ -365,7 +365,7 @@ and populated legacy finance arrays through the public aggregate reader.
       an older in-flight route and unavailable WebGL. Keep every reachable
       compatibility path. Remove an alternative only after its last supported
       consumer is gone.
-- [ ] **4.2 Production payload.** Inspect what ships on first login. The candidate
+- [x] **4.2 Production payload.** Inspect what ships on first login. The candidate
       records a roughly 7.84 MB minified main chunk, 1.79 MB gzip. Measure cold
       load to usable map, transferred bytes and first battle entry. Defer costly
       optional assets only where the trace shows a benefit. Compare the same
@@ -444,11 +444,65 @@ an isolated production render of the [quiet field](../engineering/evidence/first
 requested none of the three ember PNGs, paving or generic rubble. These
 five requests accounted for 11,491,995 bytes on the earlier field. The
 [fire variant](../engineering/evidence/first-map-20261220/render-fire.jpg)
-loaded and drew all three ember images. Final campaign battle transfer
-NOT_MEASURED. Final main chunk 2,288.63 kB, 623.28 kB gzip, 279 Babylon
+loaded and drew all three ember images. Campaign measurements follow below. Main chunk 2,288.63 kB, 623.28 kB gzip, 279 Babylon
 sources. Vite still warns. 373 focused tests, including the camera with
 explicit ground material, lint, formatting, architecture and build passed.
 Repeated the four terrain cases after the paving change.
+
+#### Reuse the drawing under the pointer
+
+On `a63d70d5`, a production render of three fighters and two wolves
+requested 38 drawings twice. With Chrome caching enabled the second
+requests revalidated. With caching disabled they transferred the bodies
+again. The scene already keeps each image to draw an outline and read
+the alpha mask used for selecting a fighter.
+
+Pass that same image to Babylon when creating the scene's texture.
+Keep the original asset URL, mipmaps, transparency and per-scene ownership.
+Ordinary ground art still loads by URL. Failure to load a standing figure
+must stop entry and allow retry. Missing action drawings still fall back
+to the standing figure. Do not retain images across scenes, wait to fetch
+attack poses until a timed order, or change the turn clock or saved state.
+
+Compare first render and actual campaign entry with the same cache setting
+and equipment. Check requests, the planted feet, outlines, target selection,
+motion and a second mount. Report transfer independently of wall time.
+
+**Isolated Chrome check.** A production fixture placed a swordsman, a
+spearman, an archer and two wolves on the sheepfold field at 1280 × 720.
+The four opening JPEGs matched byte for byte. Across fresh contexts the
+asset request count fell from 89 to 51. With cache disabled those requests
+transferred 28,400,153 then 16,715,151 bytes. With normal caching they
+transferred 16,726,539 then 16,715,151 bytes. Most of the second requests
+in the latter case were inexpensive revalidations.
+
+Blocking the wolf drawing stopped the first render. Reloading with the
+wolf restored and the sword strike drawing blocked still allowed selecting
+the wolf, a lunge, recoil and recovery. No campaign commands in this fixture.
+
+**Campaign check.** Chrome 159, production preview, 1280 × 720, one
+local shortcut company with nine equipped items, four disposable copies
+of the same accepted contract. Natural dusk. Count completed resource
+transfers from «Вступить в бой» to the visible board. The 29 action
+drawings are the same in each sample. No quiet field requested embers,
+generic rubble or paving.
+
+| Build and cache         | Action requests | Action bytes | Total bytes | Board, ms |
+| ----------------------- | --------------: | -----------: | ----------: | --------: |
+| `a63d70d5`, disabled    |              58 |   15,509,096 |  27,905,186 |     1,369 |
+| Shared images, disabled |              29 |    7,754,548 |  12,475,568 |     1,386 |
+| `a63d70d5`, normal      |              58 |    7,763,248 |  12,485,475 |     1,107 |
+| Shared images, normal   |              29 |    7,754,548 |  12,617,568 |     1,348 |
+
+Only attribute the action drawing delta to the upload change. The first
+sample straddled dusk and included settlement and portrait requests that
+other samples did not. Background refreshes varied. Normal-cache total
+bytes increased in this sample. No demonstrated speedup. Measurements
+precede the separate change to [report timing](M1-CAMPAIGN-BATTLE.md#return-to-the-hunt-after-reconnecting).
+The final production build still warns at 2,289.67 kB main JS, 623.55 kB
+gzip. No new art or save, replay, activation or combat rule change.
+
+#### Map compatibility
 
 The server returns observer-specific painted cartography in the painted
 world and a continuous region elsewhere. GameShell keeps V1 parties,
