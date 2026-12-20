@@ -1,5 +1,147 @@
 # Free global-map movement — implementation assignment
 
+## Remember where the company arrived
+
+20 December 2026 · [Visits and sightings](../wiki/world/fog-of-war.md).
+After both test companies reached Каменный Брод, both saved observations
+still had empty visit dates. Only World Lab recorded a visit. In the
+campaign a living party's completed move to an actual `AT` location is
+the server's proof of presence. Seeing a site, selecting it, opening a
+panel, accepting a route and stopping nearby are insufficient.
+
+- Use the existing observation writer when settling a painted arrival,
+  even on late catch-up or a subsequent departure. Keep the saved
+  arrival instant, first visit and other companies' observations. No
+  browser assertion, new endpoint, migration or inferred past visits.
+  Leave the lab's explicit visit flow and retained V1 routes alone.
+- Explain the visited marker in its title and accessible description.
+  Keep the separate last sighting date. Check arrival, reload and restart.
+  In PostgreSQL check the stop, actual arrival time and repeated reads.
+  Verify the other company still has only the home chart for Тихая Гать.
+
+## Follow a scouting order to its stop
+
+20 December 2026 · [Bridge check 5.4](BETA-READINESS.md#first-session-checklist)
+and [company knowledge](../wiki/world/fog-of-war.md). On `435ad53d` the
+client discards the scouting offer as soon as the captain confirms.
+The map loses the stop, and the journal can offer the same uncharted
+journey again while the company walks to the marker.
+
+1. Select a known place beyond charted ground. On a stationary fog
+   refusal show only the server's proposed stop. Selecting another
+   place dismisses the proposal. Blocked ground, a missing proposal
+   and a moving party offer no shortcut. On a refused diversion make
+   clear that the accepted march continues. Clear that warning when
+   the order ends. Keep other map orders available.
+2. Confirm one terrain order. In the web travel panel and journal name
+   the intended place and say the company stops at the marker. Keep it
+   drawn during the walk. Keep the hunt distance on a separate line
+   from withdrawing help at 844 × 390. Suppress duplicate departure and let the
+   captain choose another goal. At the marker the next order is manual.
+3. Keep a tab-local display hint for the owning account and company.
+   Match the exact pending command on retry, then the accepted plan,
+   map and point on reload. Resolve names only from the current atlas.
+   Missing storage or unrelated travel falls back to normal terrain
+   feedback. Stop, arrival or an accepted diversion ends the hint.
+   No new commands, save fields, knowledge grants or time and supply rules.
+4. The hex preview builds a path without a painted atlas. Refuse it on
+   the painted world alongside the other legacy routes. Check rejection
+   and legacy compatibility on isolated PostgreSQL. Cover lost replies,
+   selection and reload in web tests. Compare two companies in Chrome
+   on the charted bridge and check the scouting branch separately.
+
+### From the ford at night
+
+Guided local Chrome 159 run at 1280 × 720, two Dex accounts in an
+isolated PostgreSQL campaign. Normal game time. Started on `435ad53d`
+and reloaded the local production build during the trip. Both home
+charts covered 402 cells. Neither company had seen Тихая Гать.
+
+- Медный щит left Северный Двор at tick 129, arrived at Каменный Брод
+  at night and set off for Тихая Гать. The first estimate was 9:07.
+  At the halt the patrol drew closer. [After reload](../engineering/evidence/bridge-20261220/bridge-reload.jpg)
+  the old journey still showed 8:30 and a dawn on the road. Resumed,
+  [turned back](../engineering/evidence/bridge-20261220/bridge-divert.jpg)
+  for the ford and reissued the southbound order. Six accepted orders,
+  zero refusals on that route. [After dawn](../engineering/evidence/bridge-20261220/bridge-dawn.jpg)
+  both armed travellers and patrol were in sight. The second company
+  still had its tick 98 memory of the ford.
+- Tested two deliberate detours twice. [The river](../engineering/evidence/bridge-20261220/bridge-blocked-2.jpg)
+  returned `TARGET_BLOCKED` and [fog](../engineering/evidence/bridge-20261220/bridge-fog-2.jpg)
+  returned `MAP_INFORMATION_REQUIRED`. Four 422s. On the first build
+  the warning could be read as applying to the accepted road. The repeat
+  made clear the party was still marching. Development server restarts
+  interrupted reads briefly. The saved journey survived.
+- While still 37 seconds out, the village was observed without a visit.
+  At tick 180 [arrival](../engineering/evidence/bridge-20261220/bridge-arrive.jpg)
+  cleared the warning and exposed the local services. After an API
+  restart the marker still read «Отряд здесь бывал». SQL showed one
+  visit at the plan deadline. No retroactive visit to Каменный Брод.
+  The travelling company's explored cells rose from 1,258 on the first
+  leg to 2,039. [Белые ястребы](../engineering/evidence/bridge-20261220/bridge-other.jpg)
+  stayed in Северный Двор. Its 1,221 explored cells were byte-identical
+  and Тихая Гать remained a chart entry with no observation. Treasuries
+  stayed at 800 and 875. Exact costs per leg NOT_MEASURED.
+
+### Turn before the bridge
+
+The [mill directions](M1-QUESTS.md#from-frol-to-the-old-mill) tell the
+captain to stay on the south bank. A helper at Тихая Гать was offered
+the opposite bank at (−588, 270), 21:28 away by way of Северный Двор.
+The failed restricted search chose by straight-line distance alone.
+
+- In game-core change only the optional proposal after an exhausted,
+  knowledge-limited search. Use the existing cost to each reachable
+  road station plus the remaining straight-line distance at the map's
+  ordinary grassland pace. This ranks stops without consulting unseen
+  terrain. It is not a forecast or a promise of passage. Require progress
+  toward the goal. Break ties in authored order. On the first trial,
+  even a 20-minute detour was eventually the cheapest remaining option.
+  Bound the walk to the stop by the current straight-line distance at
+  ordinary pace. A limit on the combined estimate removed the usable
+  ford approach in the hunt regression. Allow that bend. Fall back
+  to the existing manual guidance when no station qualifies.
+- Keep all successful routes, timing, plans, saved orders, V1 and receipts
+  intact. No automatic movement. Compare the same departure before and
+  after, verify that the stop is attainable on known roads without a river
+  crossing and check what the journal offers on arrival. Preserve no-offer
+  and direct route checks. A local heuristic may still miss a useful detour.
+
+**Local scouting result.** The fresh company saw no mill hunt at the
+inn. The [hunt needs earlier clues](../wiki/economy-quests/available.md).
+Used a separate copy of the active hunt with the authenticated QA clock
+for travel. Речные вороны offered help, received the marker and tried the
+journal. Selecting the ford dismissed the first proposal with no order.
+The next proposal required confirmation. Both the marker and the intended
+site survived reload, with no second POST. A manual halt cleared them.
+
+- From the same village, the [first route](../engineering/evidence/bridge-20261220/bridge-scout-1.jpg)
+  went north. With the new ranking the [confirmed stop](../engineering/evidence/bridge-20261220/bridge-scout-check.jpg)
+  was (1089, −1053) on the south bank. On the captured knowledge mask,
+  the two compiled legs took 1,289.110 and 301.017 seconds respectively.
+  These are times to different scouting stops, not full trip durations.
+  The party stopped without continuing. Two more short offers advanced
+  west. The [844 × 390 journal](../engineering/evidence/bridge-20261220/bridge-progress2.jpg)
+  kept the estimate apart from withdrawing help.
+- A further 1,239.598-second return across the bridge was proposed on
+  the intermediate build. With the walk limit the same position now
+  gives [manual directions](../engineering/evidence/bridge-20261220/bridge-manual.jpg).
+  Two right-click orders toward the edge of known ground revealed
+  [the mill trail](../engineering/evidence/bridge-20261220/bridge-trail-end.jpg).
+  The journal's direct order then took the party to the mill. Its
+  [daylight card](../engineering/evidence/bridge-20261220/bridge-mill-proof.jpg)
+  held the hunt for sunset. SQL matched the visit to the accepted
+  deadline. No combat or reward in this run.
+- Local checks passed. 312 web and cartography checks, 11 atlas checks
+  and 35 isolated PostgreSQL checks. Core and web builds, server types,
+  scoped lint, writing and changed links passed. Vite still warns about
+  large chunks. The campaign plan has a pre-existing table formatting
+  difference outside the edit. The preview fixture first targeted its
+  own hex and was corrected to use the ford. The final limit passed the
+  original hunt assertion unchanged. Unaided help requests and route
+  preference NOT_MEASURED. Next try the journey without coaching,
+  especially finding the next patch of ground after the road ends.
+
 ## After the last observer is gone
 
 20 December 2026 · [Company archive](M1-CAMPAIGN-BATTLE.md#from-sunset-to-the-company-archive).

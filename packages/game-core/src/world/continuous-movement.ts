@@ -1081,13 +1081,22 @@ function findExactTravelPath(
   // On exhaustion, closed contains only nodes reached via permitted edges.
   // Exclude temporary projections onto roads and keep authored order on ties.
   const distance = (p: PointFp) => (p.xFp - goal.xFp) ** 2 + (p.zFp - goal.zFp) ** 2;
-  let closest = distance(start);
+  const startDistance = distance(start);
+  const walkingSpeed = movementSpeed(field, 'grassland', null);
+  const maxWalk = straightLineTime(start, goal, walkingSpeed);
+  let bestEstimate = Infinity;
   let approach: PointFp | undefined;
   for (const [index, station] of field.roadPoints.entries()) {
     if (!closed[gridCount + index]) continue;
     const remaining = distance(station);
-    if (remaining > 0 && remaining < closest) {
-      closest = remaining;
+    if (remaining <= 0 || remaining >= startDistance) continue;
+    // Include the known walk. A station across the river can look closer
+    // while costing a long detour. Never sample terrain beyond the stop.
+    const walk = cost[gridCount + index]!;
+    if (walk > maxWalk) continue;
+    const estimateUs = walk + straightLineTime(station, goal, walkingSpeed);
+    if (estimateUs < bestEstimate) {
+      bestEstimate = estimateUs;
       approach = { xFp: station.xFp, zFp: station.zFp };
     }
   }
@@ -1684,6 +1693,9 @@ function heuristic(field: NavigationField, node: number, goal: PointFp): number 
   return minimumTravelTime(field, centerByIndex(field, node), goal);
 }
 function minimumTravelTime(field: NavigationField, point: PointFp, goal: PointFp): number {
+  return straightLineTime(point, goal, MAX_PROFILE_SPEED[profileId(field)]);
+}
+function straightLineTime(point: PointFp, goal: PointFp, speedPermille: number): number {
   const dx = BigInt(Math.round((point.xFp - goal.xFp) * MICRO_FP_PER_FP));
   const dz = BigInt(Math.round((point.zFp - goal.zFp) * MICRO_FP_PER_FP));
   const squared = dx * dx + dz * dz;
@@ -1692,9 +1704,7 @@ function minimumTravelTime(field: NavigationField, point: PointFp, goal: PointFp
     roundedDistance * roundedDistance === squared ? roundedDistance : roundedDistance - 1n;
   return Number(
     (distance * 1_000_000_000n) /
-      (BigInt(MICRO_FP_PER_FP) *
-        BigInt(BASE_SPEED_FP_PER_SECOND) *
-        BigInt(MAX_PROFILE_SPEED[profileId(field)])),
+      (BigInt(MICRO_FP_PER_FP) * BigInt(BASE_SPEED_FP_PER_SECOND) * BigInt(speedPermille)),
   );
 }
 export function isContinuousPointWalkable(field: NavigationField, point: PointFp): boolean {

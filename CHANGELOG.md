@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated game-core,
+  server, web and guide for [scouting and arrival](docs/work-packages/M1-FREE-MOVEMENT.md#follow-a-scouting-order-to-its-stop).
+  Avoid long detours, retain the intended site on reload, save confirmed
+  visits and refuse hex previews on the painted map. Two Chrome companies,
+  a separate QA hunt, 358 checks, builds, types and lint passed. No pilot.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added participant-only
   [job deadlines and a shorter return journal](docs/work-packages/M1-QUESTS.md#follow-a-specific-lead)
   in protocol, server, web and guide. Two Chrome accounts and PostgreSQL

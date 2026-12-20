@@ -1,4 +1,5 @@
-import { fieldPartySize } from './map-context.js';
+import { fieldPartySize, PAINTED_GAME_WORLD_ID, stationarySite } from './map-context.js';
+import { recordPaintedPlaceVisit } from '../world-lab/cartography-progress.js';
 import { worldNavigationField } from './navigation-field.js';
 import { readDangerousRouteMembership } from '../contracts/repository.js';
 import { randomUUID } from 'node:crypto';
@@ -610,11 +611,35 @@ async function storeRoute(
     .execute();
 }
 
+async function recordArrivalVisit(
+  transaction: Transaction<DatabaseSchema>,
+  candidate: ReturnType<typeof prepareDueContinuousMovement>,
+) {
+  const lifecycle = candidate.state.economy.lifecycle;
+  if (
+    !candidate.changed ||
+    lifecycle.worldId !== PAINTED_GAME_WORLD_ID ||
+    candidate.stored?.status !== 'ARRIVED'
+  )
+    return;
+  const siteId = stationarySite(lifecycle);
+  if (!siteId) return;
+  const { partyId, plan } = candidate.stored.execution;
+  await recordPaintedPlaceVisit(
+    transaction,
+    lifecycle.worldId,
+    { companyId: lifecycle.companyId, partyId },
+    siteId,
+    plan.arrivesAtMs,
+  );
+}
+
 export async function persistDueContinuousMovementRoute(
   transaction: Transaction<DatabaseSchema>,
   candidate: ReturnType<typeof prepareDueContinuousMovement>,
 ) {
   if (!candidate.changed) return;
+  await recordArrivalVisit(transaction, candidate);
   if (candidate.stored)
     await storeRoute(transaction, candidate.state, candidate.stored, candidate.epoch);
   else if (candidate.legacy) {
@@ -1008,7 +1033,7 @@ export async function executeContinuousMovement(
             response,
             events,
           );
-          if (stored) await storeRoute(tx, current, stored, epoch);
+          if (prior && stored) await storeRoute(tx, current, stored, epoch);
           else await persistDueContinuousMovementRoute(tx, settled);
         } else
           await persistWorldRouteReceipt(tx, {
@@ -1208,6 +1233,8 @@ export async function executeContinuousMovement(
     }
     const response = responseFor(current, stored, epoch, clock, input.commandId, region);
     await persistCandidate(tx, state, current, accountId, input.commandId, key, response, events);
+    // A new order can settle the previous arrival and replace its route in one transaction.
+    await recordArrivalVisit(tx, settled);
     if (stored) await storeRoute(tx, current, stored, epoch);
     return response;
   });

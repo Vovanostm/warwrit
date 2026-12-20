@@ -221,6 +221,38 @@ it('maps company positions to the selected edition without crossing atlas frames
   ).toEqual({ xMicroFp: '100', zMicroFp: '200' });
 });
 
+it('avoids a long trip across the bridge to scout the mill from Tikhaya Gat', () => {
+  const anchor = (id: string) =>
+    PAINTED_ATLAS_REGION.sites.find((site) => site.siteId === id)!.anchorFp;
+  const start = anchor('tikhaya-gat');
+  const goal = anchor('staraya-melnitsa');
+  // Both banks and the crossing are reachable, but the western mill trail is unknown.
+  const known = (a: typeof start, b: typeof start) =>
+    [a, b].every((p) => p.xFp > 1100 || p.zFp > 220);
+  const { approach } = searchTravelPath(field, start, goal, known);
+  expect(approach).toBeDefined();
+  const path = findTravelPath(field, start, approach!, known)!;
+  expect(path.every((p) => p.zFp < 0)).toBe(true);
+  expect(approach!.xFp).toBeLessThan(start.xFp);
+  const plan = compileMovementPlan({
+    field,
+    path,
+    movementEpoch: '1',
+    planId: 'scout',
+    startedAtMs: '0',
+  });
+  expect(plan.speedSpans.some((span) => span.overlayId === 'bridge')).toBe(false);
+  expect(Number(plan.arrivesAtMs)).toBeLessThan(600_000);
+
+  // At the end of the known southern road, the only closer station is
+  // back across the river. Leave the captain free to scout nearby terrain.
+  const end = { xFp: 938, zFp: -1127 };
+  const corridor = (a: typeof start, b: typeof start) =>
+    [a, b].every((p) => p.xFp > 1300 || p.zFp > 220 || (p.xFp >= 900 && p.zFp < -900));
+  expect(findTravelPath(field, end, { xFp: -273, zFp: 532 }, corridor)).toBeDefined();
+  expect(searchTravelPath(field, end, goal, corridor)).toEqual({});
+});
+
 it('suggests only a nearer reachable road station from the failed restricted search', () => {
   const start = paintedAtlasPoint([2691, 1379]);
   const goal = paintedAtlasPoint([3072, 1454]);

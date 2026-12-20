@@ -85,11 +85,14 @@ it('shows dates only for stale observed markers and preserves map controls and s
   );
 
   expect(markup).toContain('aria-label="Старая застава"');
-  expect(markup).toContain('aria-description="Видели в день 4 · такт 230"');
+  expect(markup).toContain('aria-description="Видели в день 4 · такт 230 · Отряд здесь бывал"');
+  expect(markup).toContain(
+    'Старая застава · Видели в день 4 · такт 230 · Отряд здесь бывал</title>',
+  );
   expect(markup).toContain('Видели в день 4 · такт 230');
   expect(markup).toContain('Видели 1 янв. 1970 г., 00:00 UTC');
-  expect(markup).toContain('По карте: Соседний двор');
-  expect(markup).toContain('По наблюдению: Текущий двор');
+  expect(markup).toContain('По карте: Соседний двор</title>');
+  expect(markup).toContain('По наблюдению: Текущий двор</title>');
   expect(markup.match(/class="site-last-seen"/gu)).toHaveLength(2);
   expect(markup).toContain('колесо мыши меняет масштаб');
   expect(markup).toContain('data-visible="false"');

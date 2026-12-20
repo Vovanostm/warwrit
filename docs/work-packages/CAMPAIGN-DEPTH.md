@@ -704,8 +704,9 @@ story response next to its toggle and distinguish retryable failures.
 
 For a **known named site** with no known route on the painted map, the
 movement server may return a single road point with the existing fog refusal.
-Use only stations reachable through charted or explored cells. Prefer the
-station closest to the requested point that improves on current distance.
+Use only stations reachable through charted or explored cells. Apply the
+[20 December detour check](M1-FREE-MOVEMENT.md#turn-before-the-bridge)
+when ranking stops that improve on current distance.
 Do not reveal hidden routes, hidden sites, obstacles or timings. No suggestion
 for unrecognized targets, an active movement order or no useful progress.
 The refusal rolls back. The travel panel offers a marked stop and cancellation.

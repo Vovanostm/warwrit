@@ -248,25 +248,31 @@ export function GameShell(props: {
   const siteName = (siteId: string) =>
     map.sites.find((site) => site.siteId === siteId)?.name ?? siteId;
   const approach =
-    paintedPlayable && movement.approach?.mapEdition === cartography?.mapEdition
+    paintedPlayable &&
+    movement.approach?.mapEdition === cartography?.mapEdition &&
+    (!focusSiteId || focusSiteId === movement.approach?.siteId)
       ? movement.approach
       : undefined;
   const approachSite = approach && map.sites.find((site) => site.siteId === approach.siteId);
+  const scouting =
+    paintedPlayable && movement.scouting?.mapEdition === cartography?.mapEdition
+      ? movement.scouting
+      : undefined;
+  const scoutSite = scouting && map.sites.find((site) => site.siteId === scouting.siteId);
+  const stop = approachSite ? approach : scoutSite ? scouting : undefined;
   const markedTargets =
-    approach &&
+    stop &&
     !terrainQuestTargets.some(
       (target) =>
-        target.mapEdition === approach.mapEdition &&
-        target.xFp === approach.xFp &&
-        target.zFp === approach.zFp,
+        target.mapEdition === stop.mapEdition && target.xFp === stop.xFp && target.zFp === stop.zFp,
     )
       ? [
           ...terrainQuestTargets,
           {
             label: 'Место остановки',
-            mapEdition: approach.mapEdition,
-            xFp: approach.xFp,
-            zFp: approach.zFp,
+            mapEdition: stop.mapEdition,
+            xFp: stop.xFp,
+            zFp: stop.zFp,
           },
         ]
       : terrainQuestTargets;
@@ -278,6 +284,7 @@ export function GameShell(props: {
   const remaining = secondsRemaining > 0 ? formatTickDuration(secondsRemaining, 1000) : null;
   const goal = movement.current?.mode === 'MOVING' ? movement.current.plan?.goal : undefined;
   const acceptedDestination = goal && namedSiteAtPoint(map, goal);
+  const journalSite = scoutSite ?? acceptedDestination;
   const questDestination =
     goal &&
     terrainQuestTargets.find(
@@ -403,10 +410,12 @@ export function GameShell(props: {
               target: { kind: 'TERRAIN', xFp, zFp },
             });
           },
-          ...(acceptedDestination && {
+          ...(journalSite && {
             destination: {
-              siteId: acceptedDestination.siteId,
-              progress: `${acceptedDestination.name} · ${remaining ? `в пути ещё ${remaining}` : 'прибываем'}`,
+              siteId: journalSite.siteId,
+              progress: scoutSite
+                ? `${scoutSite.name} · ${remaining ? `до отметки ещё ${remaining}` : 'у отметки'}`
+                : `${journalSite.name} · ${remaining ? `в пути ещё ${remaining}` : 'прибываем'}`,
             },
           }),
           start: (siteId: string) => {
@@ -424,6 +433,7 @@ export function GameShell(props: {
 
   const selectSite = (siteId: string) => {
     if (archived) return;
+    if (movement.approach && movement.approach.siteId !== siteId) movement.cancelApproach();
     setBuildingVisit(null);
     if (freeSiteTargeting) {
       const site = map.sites.find((entry) => entry.siteId === siteId);
@@ -673,7 +683,7 @@ export function GameShell(props: {
                 <h2 className="panel-title">Путь</h2>
                 {selectedSite &&
                   selectedSite.siteId !== currentSite?.siteId &&
-                  selectedSite.siteId !== acceptedDestination?.siteId &&
+                  selectedSite.siteId !== journalSite?.siteId &&
                   selectedSite.siteId !== resumeSite?.siteId &&
                   selectedSite.siteId !== approachSite?.siteId && (
                     <>
@@ -708,8 +718,9 @@ export function GameShell(props: {
                 </p>
                 {movement.current?.mode === 'MOVING' && movement.current.plan && (
                   <p className="state-note">
-                    Цель перехода —{' '}
-                    {acceptedDestination?.name ?? questDestination?.label ?? 'точка на местности'}.
+                    {scoutSite
+                      ? `Разведываем путь. Цель — ${scoutSite.name}. У отметки отряд остановится и будет ждать приказа.`
+                      : `Цель перехода — ${acceptedDestination?.name ?? questDestination?.label ?? 'точка на местности'}.`}
                   </p>
                 )}
                 <RoadObservation
@@ -768,11 +779,11 @@ export function GameShell(props: {
                     Повторить сохранённый приказ
                   </button>
                 )}
-                {approach && (
+                {approachSite && (
                   <div className="travel-approach" role="group" aria-label="Разведка пути">
                     <p role="status">
-                      {approachSite && <>Цель перехода — {approachSite.name}. </>}Путь до цели не
-                      разведан. До отметки можно дойти, но оттуда может не быть прохода.
+                      Цель перехода — {approachSite.name}. Путь до цели не разведан. До отметки
+                      можно дойти, но оттуда может не быть прохода.
                     </p>
                     <button
                       className="action"

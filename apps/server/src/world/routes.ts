@@ -374,7 +374,8 @@ export function registerWorldRoutes(
         request.method === 'POST' &&
         isRecord(request.body) &&
         request.body['schemaVersion'] === 1;
-      if (path?.startsWith('/world/travel') || oldFreeRead || oldFreePost)
+      const oldFreePreview = path === '/world/free-movement/preview' && request.method === 'POST';
+      if (path?.startsWith('/world/travel') || oldFreeRead || oldFreePost || oldFreePreview)
         return reply.code(409).send({ code: 'MAP_EDITION_MISMATCH' });
     });
   }

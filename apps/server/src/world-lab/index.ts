@@ -31,7 +31,7 @@ import {
   startWorldLabPursuitWorker,
 } from './pursuit.js';
 import { renderCartographyTile } from './cartography-raster.js';
-import { recordWorldLabPlaceVisit } from './cartography-progress.js';
+import { recordPaintedPlaceVisit } from './cartography-progress.js';
 
 const SESSION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 class VisitRejection extends Error {
@@ -431,7 +431,7 @@ export function registerWorldLab(app: FastifyInstance, options: WorldLabOptions)
         const nearest = state.nearbySite;
         if (!nearest || nearest.siteId !== siteId)
           throw new VisitRejection(422, 'place is out of reach');
-        await recordWorldLabPlaceVisit(
+        await recordPaintedPlaceVisit(
           transaction,
           options.worldId,
           auth.fixture,

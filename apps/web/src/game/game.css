@@ -1039,6 +1039,10 @@
   margin-top: 0;
 }
 
+.game-side .first-hunt-actions .contract-enroute {
+  flex-basis: 100%;
+}
+
 .game-side .first-hunt-actions button:disabled {
   border-color: var(--line);
   background: #25221e;

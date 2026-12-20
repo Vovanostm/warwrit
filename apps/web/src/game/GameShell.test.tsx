@@ -18,6 +18,8 @@ const movement = vi.hoisted(() => ({
   unknown: false,
   approach: undefined as
     { siteId: string; mapEdition: string; xFp: number; zFp: number } | undefined,
+  scouting: undefined as
+    { siteId: string; mapEdition: string; xFp: number; zFp: number } | undefined,
   confirmApproach: vi.fn(),
   cancelApproach: vi.fn(),
   goal: null as { readonly xMicroFp: string; readonly zMicroFp: string } | null,
@@ -42,6 +44,7 @@ const surroundingsState = vi.hoisted(() => ({
 vi.mock('./continuous-movement.js', () => ({
   useContinuousMovement: () => ({
     approach: movement.approach,
+    scouting: movement.scouting,
     send: movement.send,
     unknown: movement.unknown,
     confirmApproach: movement.confirmApproach,
@@ -231,6 +234,7 @@ afterEach(() => {
   movement.send.mockClear();
   surroundingsState.observedAt = '0';
   movement.approach = undefined;
+  movement.scouting = undefined;
   movement.confirmApproach.mockClear();
   movement.cancelApproach.mockClear();
   paintedMap.enabled = false;
@@ -1010,6 +1014,46 @@ it('marks a known road offer only in its own map edition and waits for the capta
   expect(movement.confirmApproach).not.toHaveBeenCalled();
   await ui.click('Идти до отметки');
   expect(movement.confirmApproach).toHaveBeenCalledOnce();
+});
+
+it('dismisses the old proposal when a different place is selected', async () => {
+  paintedMap.enabled = true;
+  movement.approach = { siteId: 'kamenny-brod', mapEdition: 'test', xFp: 11, zFp: 7 };
+  const ui = await mount();
+  await ui.click('Выбрать Березняк на карте');
+  expect(movement.cancelApproach).toHaveBeenCalledOnce();
+  expect(ui.element.textContent).not.toContain('Идти до отметки');
+  expect(ui.element.textContent).toContain('Выступить · Березняк');
+  expect(movement.send).not.toHaveBeenCalled();
+});
+
+it('keeps the scouting stop and journal distinct from arrival at the intended site', async () => {
+  paintedMap.enabled = true;
+  movement.mode = 'MOVING';
+  movement.goal = { xMicroFp: '720896', zMicroFp: '458752' };
+  movement.scouting = { siteId: 'bereznyak', mapEdition: 'test', xFp: 11, zFp: 7 };
+  const ui = await mount({
+    placeSlot: ({ objectiveTravel }) => (
+      <output data-testid="journal-route">{objectiveTravel?.destination?.progress}</output>
+    ),
+  });
+  await ui.click('Выбрать Березняк на карте');
+  expect(ui.element.textContent).toContain('Цель — Березняк. У отметки отряд остановится');
+  expect(ui.element.textContent).not.toContain('Сменить цель · Березняк');
+  expect(ui.element.querySelector('[data-testid="markers"]')?.textContent).toBe('Место остановки');
+  expect(ui.element.querySelector('[data-testid="journal-route"]')?.textContent).toContain(
+    'Березняк · до отметки ещё',
+  );
+  movement.scouting.siteId = 'unseen';
+  await ui.rerender({});
+  expect(ui.element.textContent).toContain('Цель перехода — точка на местности.');
+  expect(ui.element.textContent).not.toContain('Место остановки');
+  movement.scouting = undefined;
+  movement.mode = 'STATIONARY_TERRAIN';
+  movement.goal = null;
+  await ui.rerender({});
+  expect(ui.element.textContent).toContain('Выступить · Березняк');
+  expect(movement.send).not.toHaveBeenCalled();
 });
 
 it('halts only on request, watches successive sightings and walks to a fixed point', async () => {

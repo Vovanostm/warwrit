@@ -782,6 +782,9 @@ remains. Unaided learning and a skipped start in the pilot NOT_MEASURED.
       where the current order ends. Stop, divert and reconnect. Verify a second
       company learns nothing from the first company's discoveries. Count
       rejected orders and requests for help on an uncoached repeat.
+      [Two-company crossing](M1-FREE-MOVEMENT.md#from-the-ford-at-night)
+      and [mill scouting](M1-FREE-MOVEMENT.md#turn-before-the-bridge)
+      passed a guided local run. The unaided repeat remains open.
 
 ### Combat and recovery
 

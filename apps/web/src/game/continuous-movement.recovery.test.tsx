@@ -47,6 +47,7 @@ afterEach(async () => {
   localStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  sessionStorage.clear();
 });
 
 it('retains exact movement intent when cleanup fails, then replays it', async () => {
@@ -163,6 +164,54 @@ const siteOrder = {
   mapEdition: 'porechye-atlas-lab-v1',
   target: { kind: 'SITE', siteId: 'staraya-melnitsa' },
 } as const;
+const scoutStop = {
+  siteId: siteOrder.target.siteId,
+  mapEdition: siteOrder.mapEdition,
+  xFp: 40,
+  zFp: 70,
+};
+const movingToScoutStop = {
+  ...projection,
+  publicRevision: '2',
+  movementEpoch: '2',
+  worldTick: '101',
+  mode: 'MOVING' as const,
+  point: { xMicroFp: '65536', zMicroFp: '65536' },
+  plan: {
+    planVersion: 3 as const,
+    navigationVersion: 'polygon-v1' as const,
+    planId: 'scout-plan',
+    mapEdition: scoutStop.mapEdition,
+    speedProfileId: 'default',
+    movementEpoch: '2',
+    from: { xMicroFp: '65536', zMicroFp: '65536' },
+    goal: { xMicroFp: String(scoutStop.xFp * 65_536), zMicroFp: String(scoutStop.zFp * 65_536) },
+    startedAtMs: '1000',
+    totalDurationUs: '1000000',
+    arrivesAtMs: '2000',
+    path: [
+      { xMicroFp: '65536', zMicroFp: '65536' },
+      { xMicroFp: String(scoutStop.xFp * 65_536), zMicroFp: String(scoutStop.zFp * 65_536) },
+    ],
+    dangerAreaIds: [],
+    speedSpans: [
+      {
+        from: { xMicroFp: '65536', zMicroFp: '65536' },
+        to: { xMicroFp: String(scoutStop.xFp * 65_536), zMicroFp: String(scoutStop.zFp * 65_536) },
+        terrainId: 'plain',
+        overlayId: null,
+        speedPermille: 1000,
+        startOffsetUs: '0',
+        endOffsetUs: '1000000',
+        geometry: {
+          segmentIndex: 0,
+          fromT: { numerator: '0', denominator: '1' },
+          toT: { numerator: '1', denominator: '1' },
+        },
+      },
+    ],
+  },
+};
 
 it('refreshes after a stale order and waits for the captain to send a new one', async () => {
   const commands: { commandId: string; expectedPublicRevision: string }[] = [];
@@ -269,3 +318,142 @@ it.each([undefined, { xFp: '10', zFp: 0 }, { xFp: 5, zFp: 0.5 }])(
     expect(commands).toHaveLength(1);
   },
 );
+
+it.each(['TARGET_BLOCKED', 'MAP_INFORMATION_REQUIRED'])(
+  'explains a refused diversion (%s) only until the march ends',
+  async (code) => {
+    let arrived = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url, init: RequestInit) => {
+        if (init.method !== 'POST')
+          return Response.json(arrived ? { ...projection, movementEpoch: '3' } : movingToScoutStop);
+        const { commandId } = JSON.parse(String(init.body));
+        return Response.json(
+          { schemaVersion: 2, result: 'REJECTED', code, commandId },
+          { status: 422 },
+        );
+      }),
+    );
+    await mount();
+    await act(async () => controls.send(siteOrder));
+    expect(controls.message).toContain('Отряд идёт прежним путём');
+    expect(controls.approach).toBeUndefined();
+    arrived = true;
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(controls.message).toBeUndefined();
+  },
+);
+
+async function beginScouting(options: { loseFirstTerrainReply?: boolean } = {}) {
+  const bodies: string[] = [];
+  let reading: Record<string, unknown> = { ...projection };
+  let loseTerrainReply = options.loseFirstTerrainReply ?? false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url, init: RequestInit) => {
+      if (init.method !== 'POST') return Response.json(reading);
+      const body = String(init.body);
+      bodies.push(body);
+      const command = JSON.parse(body);
+      if (command.action.target?.kind === 'SITE')
+        return Response.json(
+          {
+            schemaVersion: 2,
+            result: 'REJECTED',
+            code: 'MAP_INFORMATION_REQUIRED',
+            commandId: command.commandId,
+            approach: { xFp: scoutStop.xFp, zFp: scoutStop.zFp },
+          },
+          { status: 422 },
+        );
+      if (command.action.kind === 'STOP')
+        reading = {
+          ...projection,
+          publicRevision: '3',
+          movementEpoch: '3',
+          worldTick: '102',
+          point: movingToScoutStop.point,
+          mode: 'STATIONARY_TERRAIN',
+        };
+      else if (reading['mode'] === 'MOVING')
+        // A later order to the same coordinates must not inherit the label.
+        reading = {
+          ...movingToScoutStop,
+          publicRevision: '3',
+          movementEpoch: '3',
+          plan: { ...movingToScoutStop.plan, planId: 'new-plan', movementEpoch: '3' },
+        };
+      else {
+        if (loseTerrainReply) {
+          loseTerrainReply = false;
+          throw new Error('reply lost');
+        }
+        reading = { ...movingToScoutStop };
+      }
+      return Response.json({ ...reading, commandId: command.commandId });
+    }),
+  );
+  await mount();
+  await act(async () => controls.send(siteOrder));
+  return bodies;
+}
+
+it('keeps the confirmed scouting stop while moving and restores it after remount', async () => {
+  await beginScouting();
+  await act(async () => controls.confirmApproach());
+  expect(controls.current?.mode).toBe('MOVING');
+  expect(controls.scouting).toMatchObject(scoutStop);
+
+  await act(async () => root!.unmount());
+  root = undefined;
+  await mount();
+  expect(controls.scouting).toMatchObject(scoutStop);
+  expect(controls.current?.plan?.planId).toBe('scout-plan');
+});
+
+it('retries the exact terrain command after a lost reply and then shows its stop', async () => {
+  const bodies = await beginScouting({ loseFirstTerrainReply: true });
+  await act(async () => controls.confirmApproach());
+  expect(controls.unknown).toBe(true);
+  await act(async () => root!.unmount());
+  root = undefined;
+  await mount();
+  expect(bodies).toHaveLength(3);
+  expect(bodies[2]).toBe(bodies[1]);
+  expect(controls.unknown).toBe(false);
+  expect(controls.scouting).toMatchObject(scoutStop);
+});
+
+it.each(['stop', 'replacement order'] as const)(
+  'clears the scouting stop after an accepted %s',
+  async (choice) => {
+    await beginScouting();
+    await act(async () => controls.confirmApproach());
+    expect(controls.scouting).toMatchObject(scoutStop);
+    if (choice === 'stop') await act(async () => controls.send({ kind: 'STOP' }));
+    else
+      await act(async () =>
+        controls.send({
+          kind: 'MOVE_TO',
+          mapEdition: scoutStop.mapEdition,
+          target: { kind: 'TERRAIN', xFp: scoutStop.xFp, zFp: scoutStop.zFp },
+        }),
+      );
+    expect(controls.scouting).toBeUndefined();
+  },
+);
+
+it('can scout with tab storage disabled and falls back to terrain on reload', async () => {
+  vi.stubGlobal('sessionStorage', undefined);
+  await beginScouting();
+  await act(async () => controls.confirmApproach());
+  expect(controls.scouting).toMatchObject(scoutStop);
+  await act(async () => root!.unmount());
+  root = undefined;
+  await mount();
+  expect(controls.current?.mode).toBe('MOVING');
+  expect(controls.scouting).toBeUndefined();
+});

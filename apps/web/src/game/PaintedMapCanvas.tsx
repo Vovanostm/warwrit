@@ -417,6 +417,8 @@ function PaintedSiteMarker({
           }).format(new Date(lastObservedAt.timestamp))} UTC`
       : undefined;
   const sourceLabel = site.source === 'CHART' ? 'По карте' : 'По наблюдению';
+  const visit = site.visited ? 'Отряд здесь бывал' : undefined;
+  const title = lastSeen ? `${site.name} · ${lastSeen}` : `${sourceLabel}: ${site.name}`;
   return (
     <g
       className={`site-marker painted-site${site.visited ? ' site-visited' : ''}`}
@@ -430,7 +432,7 @@ function PaintedSiteMarker({
       tabIndex={actionable ? 0 : undefined}
       aria-label={site.name}
       aria-current={selected || undefined}
-      aria-description={[lastSeen, note].filter(Boolean).join(' · ') || undefined}
+      aria-description={[lastSeen, note, visit].filter(Boolean).join(' · ') || undefined}
       onClick={actionable ? () => onSelectSite(site.siteId) : undefined}
       onKeyDown={
         actionable
@@ -443,7 +445,7 @@ function PaintedSiteMarker({
           : undefined
       }
     >
-      <title>{lastSeen ? `${site.name} · ${lastSeen}` : `${sourceLabel}: ${site.name}`}</title>
+      <title>{visit ? `${title} · ${visit}` : title}</title>
       <circle className="site-hit" r="18" />
       <line className="site-leader" />
       <circle className="site-disc" r="11" />
@@ -510,10 +512,8 @@ function PaintedRoute({
 function PaintedTerrainGoal({
   current,
   cartography,
-}: {
-  readonly current: PaintedMapProps['current'];
-  readonly cartography: PaintedCartography;
-}) {
+  questTargets,
+}: Pick<PaintedMapProps, 'current' | 'cartography' | 'questTargets'>) {
   const plan = current?.plan;
   if (current?.mode !== 'MOVING' || !plan || plan.mapEdition !== cartography.mapEdition)
     return null;
@@ -521,6 +521,12 @@ function PaintedTerrainGoal({
   if (
     cartography.sites.some(
       ({ point }) => point.xMicroFp === goal.xMicroFp && point.zMicroFp === goal.zMicroFp,
+    ) ||
+    questTargets.some(
+      (target) =>
+        target.mapEdition === plan.mapEdition &&
+        String(target.xFp * 65_536) === goal.xMicroFp &&
+        String(target.zFp * 65_536) === goal.zMicroFp,
     )
   )
     return null;
@@ -752,7 +758,11 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
             ))}
         </g>
         <PaintedRoute current={props.current} sheet={props.cartography.sheet} />
-        <PaintedTerrainGoal current={props.current} cartography={props.cartography} />
+        <PaintedTerrainGoal
+          current={props.current}
+          cartography={props.cartography}
+          questTargets={props.questTargets}
+        />
         <g className="painted-map-road-sightings">
           {props.roadSightings?.map((sighting) => (
             <PaintedRoadSighting

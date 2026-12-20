@@ -173,12 +173,15 @@ const messageFor = (code: string) =>
       'Часть пути ещё не разведана. Нажмите правой кнопкой по знакомому участку ближе к цели и попробуйте снова после остановки.',
   })[code] ?? 'Не удалось принять приказ.';
 
-type Approach = NonNullable<WorldFreeMovementV2RejectionDto['approach']> & {
+type ScoutStop = NonNullable<WorldFreeMovementV2RejectionDto['approach']> & {
   siteId: string;
   mapEdition: string;
+};
+type Approach = ScoutStop & {
   revision: string;
   epoch: string;
 };
+type ScoutHint = ScoutStop & { commandId: string; planId?: string };
 
 export function useContinuousMovement(
   scope: FreeMovementScope,
@@ -187,18 +190,23 @@ export function useContinuousMovement(
 ) {
   const [current, setCurrent] = useState<WorldFreeMovementV2ResponseDto | null>(null);
   const [approach, setApproach] = useState<Approach>();
+  const [scouting, setScouting] = useState<ScoutStop>();
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [unknown, setUnknown] = useState(false);
   const currentRef = useRef(current),
     queued = useRef<Action | null>(null),
     pending = useRef<WorldFreeMovementV2RequestDto | null>(null);
-  const controls = useRef<{ send: (a: Action) => void; retry: () => void } | null>(null);
+  const controls = useRef<{
+    send: (a: Action, stop?: ScoutStop) => void;
+    retry: () => void;
+  } | null>(null);
   const refreshRef = useRef(onRefreshWorld);
   refreshRef.current = onRefreshWorld;
   const clock = useRef({ serverMs: 0, receivedAt: 0 });
   useEffect(() => {
     setApproach(undefined);
+    setScouting(undefined);
     if (!enabled) {
       setCurrent(null);
       currentRef.current = null;
@@ -209,6 +217,24 @@ export function useContinuousMovement(
       sending = false;
     const abort = new AbortController(),
       storageKey = `warwrit.continuous.${scope.accountId}.${scope.companyId}`;
+    // The order only authorizes travel to terrain. Keep the captain's intended
+    // site separate from the saved request and from the company's atlas.
+    const hintKey = storageKey + '.scout';
+    let hint: ScoutHint | undefined;
+    try {
+      hint = JSON.parse(sessionStorage.getItem(hintKey) ?? 'null') ?? undefined;
+    } catch {
+      // Scouting works without tab storage.
+    }
+    const remember = (next?: ScoutHint) => {
+      hint = next;
+      try {
+        if (next) sessionStorage.setItem(hintKey, JSON.stringify(next));
+        else sessionStorage.removeItem(hintKey);
+      } catch {
+        // Keep the label for this page only.
+      }
+    };
     setCurrent(null);
     currentRef.current = null;
     clock.current = { serverMs: 0, receivedAt: performance.now() };
@@ -222,7 +248,7 @@ export function useContinuousMovement(
     } catch {
       pending.current = null;
     }
-    const apply = (v: WorldFreeMovementV2ResponseDto, sent: number) => {
+    const apply = (v: WorldFreeMovementV2ResponseDto, sent: number, commandId?: string) => {
       if (!live) return;
       const old = currentRef.current;
       if (
@@ -250,9 +276,32 @@ export function useContinuousMovement(
           ? offer
           : undefined,
       );
+      // An earlier poll may finish while confirmation is still in flight.
+      if (hint && !pending.current) {
+        const plan = v.plan;
+        if (
+          plan &&
+          (hint.planId === plan.planId || (commandId && hint.commandId === commandId)) &&
+          typeof hint.siteId === 'string' &&
+          hint.mapEdition === plan.mapEdition &&
+          Number.isSafeInteger(hint.xFp) &&
+          Number.isSafeInteger(hint.zFp) &&
+          String(hint.xFp * 65_536) === plan.goal.xMicroFp &&
+          String(hint.zFp * 65_536) === plan.goal.zMicroFp
+        ) {
+          if (!hint.planId) remember({ ...hint, planId: plan.planId });
+          setScouting(hint);
+        } else {
+          remember();
+          setScouting(undefined);
+        }
+      }
       currentRef.current = v;
       setCurrent(v);
-      if (wasMoving && v.mode !== 'MOVING') refreshRef.current();
+      if (wasMoving && v.mode !== 'MOVING') {
+        if (!pending.current) setMessage(undefined);
+        refreshRef.current();
+      }
     };
     const read = async () => {
       if (!live || reading || sending || pending.current) return;
@@ -276,7 +325,7 @@ export function useContinuousMovement(
         reading = false;
       }
     };
-    const run = async () => {
+    const run = async (stop?: ScoutStop) => {
       if (!live || sending) return;
       const state = currentRef.current;
       if (!pending.current) {
@@ -296,6 +345,7 @@ export function useContinuousMovement(
           setMessage('Не удалось сохранить приказ перед отправкой.');
           return;
         }
+        if (stop) remember({ ...stop, commandId: pending.current.commandId });
       }
 
       setApproach(undefined);
@@ -349,7 +399,7 @@ export function useContinuousMovement(
         pending.current = null;
         setUnknown(false);
         if (v) {
-          apply(v, sent);
+          apply(v, sent, request.commandId);
           refreshRef.current();
         } else if (
           body.code === 'MAP_INFORMATION_REQUIRED' &&
@@ -369,6 +419,16 @@ export function useContinuousMovement(
             xFp: body.approach.xFp,
             zFp: body.approach.zFp,
           });
+        } else if (
+          currentRef.current?.mode === 'MOVING' &&
+          currentRef.current.movementEpoch === request.expectedMovementEpoch &&
+          (body.code === 'TARGET_BLOCKED' || body.code === 'MAP_INFORMATION_REQUIRED')
+        ) {
+          setMessage(
+            body.code === 'TARGET_BLOCKED'
+              ? 'Там не пройти. Отряд идёт прежним путём.'
+              : 'Новая дорога ещё не разведана. Отряд идёт прежним путём. Выберите точку на знакомой земле ближе к цели.',
+          );
         } else setMessage(messageFor(body.code));
       } catch {
         if (live && !abort.signal.aborted) {
@@ -385,10 +445,10 @@ export function useContinuousMovement(
       }
     };
     controls.current = {
-      send(a) {
+      send(a, stop) {
         queued.current = a;
         // Resolve an uncertain saved command before sending the latest queued goal.
-        void run();
+        void run(stop);
       },
       retry() {
         void run();
@@ -416,6 +476,7 @@ export function useContinuousMovement(
   return {
     current,
     approach,
+    scouting,
     cancelApproach: () => setApproach(undefined),
     confirmApproach: () => {
       if (
@@ -427,15 +488,18 @@ export function useContinuousMovement(
         pending.current
       )
         return;
-      controls.current?.send({
-        kind: 'MOVE_TO',
-        mapEdition: approach.mapEdition,
-        target: {
-          kind: 'TERRAIN',
-          xFp: approach.xFp,
-          zFp: approach.zFp,
+      controls.current?.send(
+        {
+          kind: 'MOVE_TO',
+          mapEdition: approach.mapEdition,
+          target: {
+            kind: 'TERRAIN',
+            xFp: approach.xFp,
+            zFp: approach.zFp,
+          },
         },
-      });
+        approach,
+      );
     },
     message,
     busy,

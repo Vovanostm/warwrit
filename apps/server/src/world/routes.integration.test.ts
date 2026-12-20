@@ -9,6 +9,7 @@ import type {
   WorldSurroundingsDto,
   WorldFreeMovementV2RequestDto,
   WorldFreeMovementV2ResponseDto,
+  WorldFreeMovementPreviewRequestDto,
 } from '@warwrit/protocol';
 import { createHash, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -3650,7 +3651,56 @@ describe('legacy free-movement receipts (PostgreSQL)', () => {
 
 describe('ordinary painted cartography (PostgreSQL)', () => {
   it.skipIf(database === undefined)(
-    'charts the bridge road for a fresh company without granting a visit',
+    'rejects legacy hex previews on the painted map and keeps them available on legacy maps',
+    async () => {
+      const db = requireDatabase();
+      const painted = makeSyntheticCompany(db, connectionString, apps, PAINTED_GAME_WORLD_ID);
+      const legacy = makeSyntheticCompany(db, connectionString, apps);
+      await seedSyntheticCompany(db, painted);
+      await seedSyntheticCompany(db, legacy);
+      try {
+        const legacyRegion = acceptedWorldRegion(WORLD_REGION_VERSION);
+        const destination = legacyRegion?.sites.find(
+          (site) => site.siteId === 'kamenny-brod',
+        )?.coordinate;
+        if (!destination) throw new Error('Legacy preview destination is missing');
+        const previewFor = (actor: SyntheticCompany): WorldFreeMovementPreviewRequestDto => ({
+          schemaVersion: 1,
+          expectedPublicRevision: actor.initial.economy.lifecycle.knowledge.revision,
+          expectedRouteEpoch: '0',
+          destination,
+        });
+
+        const legacyPreview = await legacy.app.inject({
+          method: 'POST',
+          url: '/world/free-movement/preview',
+          headers: legacy.ownerHeaders,
+          payload: previewFor(legacy),
+        });
+        expect(legacyPreview.statusCode, legacyPreview.body).toBe(200);
+        expect(legacyPreview.json()).toMatchObject({
+          schemaVersion: 1,
+          to: destination,
+        });
+        expect(legacyPreview.json().path.at(-1)).toEqual(destination);
+
+        const paintedPreview = await painted.app.inject({
+          method: 'POST',
+          url: '/world/free-movement/preview',
+          headers: painted.ownerHeaders,
+          payload: previewFor(painted),
+        });
+        expect(paintedPreview.statusCode, paintedPreview.body).toBe(409);
+        expect(paintedPreview.json()).toEqual({ code: 'MAP_EDITION_MISMATCH' });
+      } finally {
+        await cleanupSyntheticCompany(db, painted);
+        await cleanupSyntheticCompany(db, legacy);
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'charts the bridge road and records a visit only on settled site arrival',
     async () => {
       const db = requireDatabase();
       const actor = makeSyntheticCompany(db, connectionString, apps, PAINTED_GAME_WORLD_ID);
@@ -3719,6 +3769,7 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
         expect(halted.mode).toBe('STATIONARY_TERRAIN');
         expect(halted.plan).toBeNull();
         expect(halted).not.toHaveProperty('haltedJourney');
+        expect((await readMap()).sites.some((site) => site.visited)).toBe(false);
         const beforeWait = await readMovement();
         expect(beforeWait.haltedJourney).toEqual({
           siteId: 'tikhaya-gat',
@@ -3746,6 +3797,38 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
         expect(resumed.plan).toMatchObject({ from: halted.point, goal: moving.plan!.goal });
         expect(BigInt(resumed.movementEpoch)).toBeGreaterThan(BigInt(waited.movementEpoch));
         expect(await readMovement()).not.toHaveProperty('haltedJourney');
+
+        const arrivalAtMs = resumed.plan!.arrivesAtMs;
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({
+            qa_offset_ms: (BigInt(arrivalAtMs) - BigInt(Date.now()) + 1_000n).toString(),
+          })
+          .where('world_id', '=', actor.worldId)
+          .execute();
+        const arrived = await readMovement();
+        expect(arrived).toMatchObject({ mode: 'STATIONARY_SITE', plan: null });
+        expect(arrived.point).toEqual(resumed.plan!.goal);
+        const atSite = await readMap();
+        expect(atSite.sites.find((site) => site.siteId === 'tikhaya-gat')).toMatchObject({
+          source: 'OBSERVED',
+          visited: true,
+        });
+        const visitTimes = async () =>
+          (
+            await sql`
+          select first_visited_at, last_visited_at from company_place_observations
+          where world_id = ${actor.worldId} and company_id = ${actor.companyId}
+            and site_id = 'tikhaya-gat'
+        `.execute(db)
+          ).rows;
+        const expectedVisit = {
+          first_visited_at: new Date(Number(arrivalAtMs)),
+          last_visited_at: new Date(Number(arrivalAtMs)),
+        };
+        expect(await visitTimes()).toEqual([expectedVisit]);
+        await readMap();
+        expect(await visitTimes()).toEqual([expectedVisit]);
       } finally {
         for (const table of [
           'company_exploration_chunks',
