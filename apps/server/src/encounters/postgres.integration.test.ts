@@ -34,6 +34,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { createDatabase, createDatabaseReadinessProbe } from '../db/database.js';
 import { buildApp } from '../app.js';
+import { lockIdentityAccount } from '../auth/session.js';
 import { loadServerConfig } from '../config.js';
 import { firstHuntTerminalReceiptIdentity, loadCompanyAggregate } from '../company/repository.js';
 import { registerCompanyNicknameRoutes } from '../company/nickname-routes.js';
@@ -7300,12 +7301,34 @@ it.skipIf(connectionString === undefined)(
         expect(view.required).toBe(true);
         expect(view.candidates.length).toBeGreaterThan(0);
         const successorId = view.candidates[0].characterId;
-        const chosen = await restarted.inject({
-          method: 'POST',
-          url: `/encounters/${encounterId}/leadership`,
-          headers: owner.headers,
-          payload: { version: 1, candidateId: successorId, mode: 'PERMANENT' },
+        // Settlement locks the account before the battle. The choice waits behind it, no deadlock.
+        const { choice } = await reopened.transaction().execute(async (settling) => {
+          const { rows } = await sql<{ pid: number }>`select pg_backend_pid() as pid`.execute(
+            settling,
+          );
+          await lockIdentityAccount(settling, owner.accountId);
+          const choice = restarted
+            .inject({
+              method: 'POST',
+              url: `/encounters/${encounterId}/leadership`,
+              headers: owner.headers,
+              payload: { version: 1, candidateId: successorId, mode: 'PERMANENT' },
+            })
+            .then((response) => response);
+          await vi.waitFor(async () => {
+            const waiting = await sql`select 1 from pg_stat_activity
+              where ${rows[0]!.pid} = any(pg_blocking_pids(pid))`.execute(database);
+            expect(waiting.rows).toHaveLength(1);
+          });
+          await settling
+            .selectFrom('encounters')
+            .select('id')
+            .where('id', '=', encounterId)
+            .forUpdate()
+            .execute();
+          return { choice };
         });
+        const chosen = await choice;
         expect(chosen.statusCode, chosen.body).toBe(202);
         expect(
           await reopened

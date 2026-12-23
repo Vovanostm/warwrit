@@ -94,8 +94,9 @@ In order. One owner per item, and a page that owns its details.
    learned the long thrust and the rally, used both in one battle, the page was
    reloaded, and the job paid 55 crowns. The shield brace and the armour strike
    worked too: the strike took 34 armour against 15 to 21 for a plain blow.
-4. **Four companies replayed.** Done on 23 December: 30 campaign days each, no
-   company blocked. Two faults it found are fixed. See section 6.
+4. **Four companies replayed.** Done on 23 December, twice, 30 campaign days
+   each. Every company always had a legal order. Two or three ended nearly or
+   fully broke once work ran out. Three faults it found are fixed. See section 6.
 5. **Honest contract card.** Built: danger, advised number of people, night only,
    pay. Section 5 has the figures.
 6. **A first fight without a road.** Built: the first bounty at Северный Двор is
@@ -191,7 +192,7 @@ it found, and what followed:
 | Nine fights took 105 repair orders                                                     | Fixed: one order can use several kits                       |
 
 **Second replay: build `f152eaf9`, with the bounties and the new skill tree,
-before the last two fixes.** One run per company again.
+before the last three fixes.** The table is the first of two runs.
 
 | 30 campaign days           | Cautious  | Hunters   | Traders    | Late starter, day 20 |
 | -------------------------- | --------- | --------- | ---------- | -------------------- |
@@ -213,8 +214,17 @@ before the last two fixes.** One run per company again.
   on the same machine, so the slowest orders are not a server measurement.
 - **Fixed: a lesson blocked payment.** Trophies, contracts and the wages of the
   dead were refused while someone was learning.
-- **Fixed: nobody left to hire.** New people now arrive. The late starter has not
-  been replayed with them.
+- **Fixed: nobody left to hire.** New people now arrive. This alone gives a late
+  starter no work: in the repeat run it hired a third person and still earned
+  nothing, because no job was left in the world.
+- **Fixed: naming an heir could fail with a server error.** It happened once in a
+  practice run, when the choice met the settlement of the same battle.
+- **The repeat run agrees.** The last bounty was paid on day 11.9, was 12.7. The
+  cautious company won 7 of 7 fights and the hunters 12 of 13. The hunters were
+  wiped out on day 1.5, founded a new company and played on.
+- **A broke company is stuck in practice.** Once it owes wages it cannot pay, the
+  guard house refuses it. The cautious company ended with 2 and 1 crowns. Camp and
+  part payment stay legal, but nothing earns money when the jobs are gone.
 
 The full report, the driver and the evidence index are on the local branch
 `claude/accelerated-playtest-e7a6a6`, in `docs/engineering/PLAYTEST_2026-12-23.md`.
@@ -251,6 +261,8 @@ the contract engine does. Names and facts still need the text and lore pass.
 
 ## 9. Known limits to tell testers or fix
 
+- A company with no money, unpaid wages and no job left cannot recover. It can
+  only move, camp and pay in part. Guard service refuses it until wages are paid.
 - A company escorting rescued people cannot set out without food for the trip.
 - Older fixed roads still refuse a party that runs out of food on the way.
 - When rations run short during an absence, one person can eat the last of them

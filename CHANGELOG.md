@@ -9,6 +9,15 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Naming an heir no longer fails
+  with a server error when the battle settles at the same moment. The two took the
+  account and the battle in opposite order and could deadlock. The choice now
+  takes the account first. The [test plan](docs/work-packages/PUBLIC-TEST.md)
+  records the repeat replay and says that a broke company cannot recover once work
+  runs out. Path: `apps/server/src/encounters/leadership.ts`. Checks: the
+  extended heir test failed before the fix with the same error, and 45 database
+  tests that name heirs or settle battles PASS. Full suite NOT_RUN after this fix.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. New people come to be hired. A
   world had six open recruits, each hired once, so a company that lost two people
   late could not rebuild. A hired person's place now gets a newcomer, one
