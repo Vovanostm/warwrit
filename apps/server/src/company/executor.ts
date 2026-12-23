@@ -5,7 +5,11 @@ import {
 } from '../world/continuous-movement.js';
 import { readPartyRoute } from '../world/repository.js';
 import { randomUUID } from 'node:crypto';
-import { locateCarriedCompanyPurse, readCarriedSupplyPurse } from './supplies.js';
+import {
+  locateCarriedCompanyPurse,
+  locateMemberPurses,
+  readCarriedSupplyPurse,
+} from './supplies.js';
 import {
   ordinaryCommandIntent,
   ordinaryCommandSucceeded,
@@ -420,6 +424,8 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
 
   if (
     input.request.type === 'SetAssignment' ||
+    input.request.type === 'AcceptSafeService' ||
+    input.request.type === 'AmendSafeService' ||
     (input.request.type === 'ApplyCare' && input.request.payload.mode === 'CHAPEL')
   ) {
     const carriedPurse = await readCarriedSupplyPurse(
@@ -1470,7 +1476,7 @@ async function executePayrollPayment(input: {
       input.accountId,
     ),
   };
-  const located = locateCarriedCompanyPurse(input.state, scope.carriedPurse);
+  const located = locateMemberPurses(locateCarriedCompanyPurse(input.state, scope.carriedPurse));
   const observation = observeLocalPayees(located.economy, {
     ...scope,
     foodFacts: input.foodFacts,

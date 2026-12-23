@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Purses travel with their
+  owners. Wages paid away from the founding town now reach people instead of
+  staying set aside, and the paid guard at Каменный Брод accepts a company that
+  has not traded there yet. In `apps/server/src/company/{executor,supplies}.ts`.
+  The guard-service test fails without the change. All 43 payroll and company
+  PostgreSQL cases passed. Wages already stuck settle at the next payment.
+  Chrome NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A company can recover from
   hunger and from defeat. [Past hungry time settles](docs/work-packages/M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)
   before an order, a settlement stays reachable unfed, and exhausted people

@@ -29,6 +29,11 @@ const guardLocation = {
   siteId: 'kamenny-brod',
   areaId: 'kamenny-brod-market',
 };
+const foundingLocation = {
+  kind: 'AT' as const,
+  siteId: 'severny-dvor',
+  areaId: 'severny-dvor-yard',
+};
 
 afterAll(async () => {
   await Promise.all(apps.map((app) => app.close()));
@@ -485,6 +490,17 @@ describe('local guard service (PostgreSQL)', () => {
           },
         });
         expect(paid.statusCode, paid.body).toBe(200);
+        const afterPayday = await readCompanyState(worldId, companyB);
+        expect(
+          afterPayday.economy.finance.claims.find(
+            (claim) => claim.claimId === 'overdue-service-wage',
+          )?.paidQ,
+        ).toBe('1000');
+        expect(
+          afterPayday.economy.finance.reservations.filter(
+            (reservation) => reservation.purpose === 'PENDING_CONFIRMATION',
+          ),
+        ).toEqual([]);
 
         const refreshed = await app.inject({
           method: 'GET',
@@ -581,7 +597,8 @@ function serviceCompanyState(
           : initial.economy.finance.accounts,
         wallets: initial.economy.finance.wallets.map((wallet) => ({
           ...wallet,
-          location: location.kind === 'AT' ? location : guardLocation,
+          // Purses start in the founding town; the people who own them walk on from there.
+          location: location.kind === 'AT' ? location : foundingLocation,
           ...(wallet.walletId === purseId ? { cashQ: moneyQ('20000000') } : {}),
         })),
         reservations: overdueWage

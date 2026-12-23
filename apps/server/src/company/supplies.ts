@@ -109,6 +109,43 @@ export function locateCarriedCompanyPurse(
   };
 }
 
+/** Living party members keep their own purse on them, so wages reach them wherever they stand. */
+export function locateMemberPurses(
+  state: CompanyCombatAggregateState,
+): CompanyCombatAggregateState {
+  const { lifecycle, finance } = state.economy;
+  const party = lifecycle.parties.length === 1 ? lifecycle.parties[0] : undefined;
+  if (party?.location.kind !== 'AT') return state;
+  const location = party.location;
+  const purses = new Set<string>();
+  for (const { identity, presence } of lifecycle.characters) {
+    if (
+      presence.fieldPartyId !== party.partyId ||
+      presence.availability === 'DEAD' ||
+      presence.location.kind !== 'AT' ||
+      presence.location.siteId !== location.siteId ||
+      presence.location.areaId !== location.areaId
+    )
+      continue;
+    const owned = finance.wallets.filter(
+      (wallet) => wallet.owner.kind === 'CHARACTER' && wallet.owner.id === identity.characterId,
+    );
+    if (owned.length === 1) purses.add(owned[0]!.walletId);
+  }
+  return {
+    ...state,
+    economy: {
+      ...state.economy,
+      finance: {
+        ...finance,
+        wallets: finance.wallets.map((wallet) =>
+          purses.has(wallet.walletId) ? { ...wallet, location: { ...location } } : wallet,
+        ),
+      },
+    },
+  };
+}
+
 function validatedCarriedPurse(value: unknown, worldId: string, companyId: string) {
   const evidence = value as
     | {
