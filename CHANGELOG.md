@@ -16,8 +16,9 @@ requests.
   four companies is recorded: nobody was blocked, work lasts about three real
   days, and a company founded on day 20 earned nothing. Paths:
   `apps/server/src/company/recruitment.ts`, `RecruitmentPanel.tsx`,
-  [test plan](docs/work-packages/PUBLIC-TEST.md). Checks: recruit database test,
-  types, lint. The late starter with new recruits NOT_RUN.
+  [test plan](docs/work-packages/PUBLIC-TEST.md). Checks: 204 database
+  tests and the nine-step `scripts/verify.mjs` PASS. The late starter with new
+  recruits NOT_RUN.
 
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A running lesson no longer
   blocks payment. The server refused to settle a waiting company's time while
