@@ -8,13 +8,24 @@ import {
   ordinaryStepVenue,
   visitingIssuer,
 } from './contract-visits.js';
-import { huntAdvice } from './hunt-advice.js';
+import { huntAdvice, huntDifficulty } from './hunt-advice.js';
 
 it.each(HUNT_INSTANCE_IDS)('gives %s a title, an offer, a meeting point and advice', (id) => {
   expect(lookup(`contract.${id}.title`)).toBeTruthy();
   expect(lookup(`contract.${id}.brief`)).toBeTruthy();
   expect(issuerBuilding(id)).toBeDefined();
   expect(huntAdvice(id)).toBeDefined();
+});
+
+it('lists the fight a new company can win before the ones that need help', () => {
+  const yard = HUNT_INSTANCE_IDS.filter((id) => /severny-dvor|sheepfold|whose-wolves/.test(id));
+  expect(yard.toSorted((a, b) => huntDifficulty(a) - huntDifficulty(b))).toEqual([
+    'ci.m1.bounty-severny-dvor.01',
+    'ci.m1.bounty-severny-dvor.02',
+    'ci.m1.bounty-severny-dvor.03',
+    'ci.m1.sheepfold.01',
+    'ci.m1.whose-wolves.01',
+  ]);
 });
 
 describe('T032 quest meeting points', () => {

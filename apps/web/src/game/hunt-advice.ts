@@ -34,3 +34,9 @@ const HUNT_ADVICE: Readonly<Record<string, string>> = {
 };
 
 export const huntAdvice = (instanceId: string): string | undefined => HUNT_ADVICE[instanceId];
+
+/** Easier jobs come first on the board; a job without a measurement goes last. */
+export function huntDifficulty(instanceId: string): number {
+  const step = [TWO, THREE, FOUR, TWO_COMPANIES].indexOf(HUNT_ADVICE[instanceId] ?? '');
+  return step === -1 ? Number.MAX_SAFE_INTEGER : step;
+}

@@ -5,9 +5,16 @@ import type { CompanySummaryDto, FirstHuntReadResponseDto } from '@warwrit/proto
 import { FirstHunt } from '../FirstHunt.js';
 import type { FirstHuntScope } from '../first-hunt-attempt.js';
 import { localHuntNews, type ContractVisitProps } from './contract-visits.js';
+import { huntDifficulty } from './hunt-advice.js';
 import { HostileLootPanel } from './HostileLootPanel.js';
 
 const REFRESH_MS = 15_000;
+
+/** The company's own hunts, then the offers it can most likely win. */
+function boardOrder({ contract }: FirstHuntReadResponseDto) {
+  if (!contract || contract.yourRole !== 'NONE') return -1;
+  return huntDifficulty(contract.instanceId);
+}
 
 /** Hunts after FIRST HUNT: shown where offered, and while the company takes part. */
 export function HuntList(
@@ -76,6 +83,7 @@ export function HuntList(
               (contract.knownState !== 'SETTLED' &&
                 contract.terms.issuerLocation.siteId === props.location)),
         )
+        .sort((a, b) => boardOrder(a) - boardOrder(b))
         .map(({ contract }) => {
           if (!contract) return null;
           const scope = { ...props.scope, instanceId: contract.instanceId };

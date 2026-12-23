@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. The job board lists a
+  company's own hunts first, then offers from the easiest to the ones that need
+  help. New players used to find the opening fight last. Scrollbars are dark and
+  the page declares Russian. Web game tests, typecheck and lint passed. Chrome
+  showed the new order at 1440×900. The map, a place and the job board fit at
+  1280×720, and the map and a place at 844×390.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. The first session takes fewer
   clicks. One button puts on everything still packed, the wage warning appears
   only for people away from the party, and paid days fold away. The absence
