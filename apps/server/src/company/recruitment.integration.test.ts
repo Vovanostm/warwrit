@@ -827,7 +827,7 @@ describe('local recruitment (PostgreSQL)', () => {
         // The hired person's place stays empty until the next arrival, then takes one newcomer.
         await database
           .updateTable('world_campaign_clocks')
-          .set({ epoch_ms: String(Date.now()), starting_tick: '9500' })
+          .set({ epoch_ms: String(Date.now()), starting_tick: '3000' })
           .where('world_id', '=', worldId)
           .executeTakeFirstOrThrow();
         const arrivals = async () =>
@@ -846,6 +846,24 @@ describe('local recruitment (PostgreSQL)', () => {
         expect(newcomer).toMatchObject({ sex, physician: skillId === 'medicine' });
         expect([name, unmarkedName]).not.toContain(newcomer!.name);
         expect(await arrivals()).toEqual(later);
+        const beforeHire = await app.inject({
+          method: 'GET',
+          url: '/company',
+          headers: headers[loser]!,
+        });
+        const newcomerHire = await app.inject({
+          method: 'POST',
+          url: '/company/commands',
+          headers: headers[loser]!,
+          payload: {
+            ...hireRequests[loser]!.payload,
+            commandId: `newcomer-${worldId}`,
+            expectedPublicRevision: beforeHire.json().company.revision,
+            payload: { offerId: newcomer!.offerId, offerRevision: newcomer!.offerRevision },
+          },
+        });
+        expect(newcomerHire.statusCode, newcomerHire.body).toBe(200);
+        expect(await arrivals()).toHaveLength(offerCount - 1);
       } finally {
         await database.transaction().execute(async (transaction) => {
           await transaction
