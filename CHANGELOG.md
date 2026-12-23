@@ -9,6 +9,16 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Better gear changes a fight.
+  Five weapons and six armours of tiers 2 to 4 carry their own numbers into battle,
+  heavy armour costs stamina and initiative, a war axe ignores a raised shield, and
+  a save can hold a named item with two rolled bonuses. Old battles replay
+  unchanged. Nobody can obtain the gear yet: foes and the shop come next. Rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#3-gear-tiers-and-named-items).
+  Paths: `packages/game-core/src/combat/`, `packages/game-core/src/company/named-items.ts`,
+  roster, loot and trader in `apps/web/src/game/`. Checks: unit tests, types, lint
+  PASS. Database tests on the merged branch and a browser view NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A fallen fighter can come back
   from a won battle. If the company still holds the field, half of its fallen are
   found alive with 1 health, a severe wound and one of seven permanent injuries.
