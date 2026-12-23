@@ -283,7 +283,7 @@ describe('gear with numbers of its own', () => {
   }
 
   it.each([
-    ['war-axe', 'raider-weapon', [3, 14, 22, 4, 20, 110, true]],
+    ['war-axe', 'raider-weapon', [3, 14, 24, 4, 20, 110, true]],
     ['war-spear', 'spear', [3, 15, 23, 3, 20, 95]],
     ['knight-sword', 'sword', [3, 12, 26, 4, 25, 85]],
     ['great-sword', 'great-weapon', [4, 20, 36, 5, 40, 140]],
@@ -343,7 +343,7 @@ describe('gear with numbers of its own', () => {
       bonuses: { damage: 4, staminaCost: -3 },
     });
     expect(project(axe).weapon.numbers).toMatchObject({
-      baseDamage: 26,
+      baseDamage: 28,
       staminaCost: 11,
       armorDamagePercent: 110,
     });

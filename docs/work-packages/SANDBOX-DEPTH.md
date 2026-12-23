@@ -208,7 +208,7 @@ ruleset, so a better axe would hit exactly like a poor one.
 
 | Weapon         | Name          | Tier | Class, skill         | Damage |  AP | Stamina | Penetration | Armour damage | Price, resale |
 | -------------- | ------------- | ---: | -------------------- | ------ | --: | ------: | ----------: | ------------: | ------------- |
-| `war-axe`      | Боевой топор  |    2 | raider, blades       | 22 ± 4 |   3 |      14 |         20% |          110% | 60, 12        |
+| `war-axe`      | Боевой топор  |    2 | raider, blades       | 24 ± 4 |   3 |      14 |         20% |          110% | 60, 12        |
 | `war-spear`    | Боевое копьё  |    2 | spear, polearms      | 23 ± 3 |   3 |      15 |         20% |           95% | 55, 11        |
 | `knight-sword` | Рыцарский меч |    3 | sword-shield, blades | 26 ± 4 |   3 |      12 |         25% |           85% | not sold, 30  |
 | `great-sword`  | Большой меч   |    3 | great-weapon, heavy  | 36 ± 5 |   4 |      20 |         40% |          140% | not sold, 35  |
@@ -223,7 +223,20 @@ ruleset, so a better axe would hit exactly like a poor one.
 | `plate-coat`    | Пластинчатый доспех |    4 | body |    115 |         15 |     18 | not sold, 45  |
 | `great-helmet`  | Шлем с личиной      |    4 | head |     60 |          4 |      6 | not sold, 24  |
 
-Numbers are provisional until the balance runner has played them.
+Numbers are provisional. Three opening fighters, 200 automated battles per cell,
+the axe still at 22 damage. These are not human win rates (`NOT_MEASURED`).
+
+| Company gear                  | River camp | Raid camp |
+| ----------------------------- | ---------: | --------: |
+| Tier 1, as at the start       |         2% |       25% |
+| Tier 2 armour, tier 1 weapons |      17.5% |       81% |
+| Tier 1 armour, tier 2 weapons |         0% |       18% |
+| Tier 3 armour, tier 1 weapons |      34.5% |       93% |
+| Tier 3                        |      64.5% |       96% |
+| Tier 4 armour, tier 3 weapons |        89% |       97% |
+
+Armour decides more than weapons. In the tier 2 weapons row one fighter gave up
+a shield for the axe, which cost more than the axe gained, so its damage is now 24.
 
 **Resale** of these items scales with their condition. The price per armour point
 stays under the 0.4 crowns that a point of repair costs, so buying repairs to
@@ -242,7 +255,7 @@ in battle.
 
 ### Steps
 
-- [ ] **3A. Numbers from the item.** Catalogue, optional combat field, burden,
+- [x] **3A. Numbers from the item.** Catalogue, optional combat field, burden,
       named items in the save. Check: a stored battle replays the same, and a
       mail coat changes the next battle.
 - [ ] **3B. Foes wear it and drop it.** Only on new lairs. Check with real SQL:

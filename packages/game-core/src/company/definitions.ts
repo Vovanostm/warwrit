@@ -383,7 +383,7 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
         weaponNumbers: {
           actionPointCost: 3,
           staminaCost: 14,
-          baseDamage: 22,
+          baseDamage: 24,
           damageVariance: 4,
           armorPenetrationPercent: 20,
           armorDamagePercent: 110,

@@ -188,13 +188,13 @@ describe('item weapon numbers', () => {
   });
 
   it.each([
-    ['a war axe ignores a raised shield', 'sword-shield', { ...axe, damageVariance: 0 }, 22],
-    ['a guard without a shield still softens it', 'spear', { ...axe, damageVariance: 0 }, 16],
+    ['a war axe ignores a raised shield', 'sword-shield', { ...axe, damageVariance: 0 }, 24],
+    ['a guard without a shield still softens it', 'spear', { ...axe, damageVariance: 0 }, 18],
     [
       'other weapons are softened by the shield',
       'sword-shield',
       { ...axe, damageVariance: 0, ignoresShieldGuard: undefined },
-      16,
+      18,
     ],
   ] as const)('%s, and the forecast equals the blow', (_, defender, numbers, rawDamage) => {
     const { ignoresShieldGuard, ...plain } = numbers;
