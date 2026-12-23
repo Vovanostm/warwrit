@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. `pnpm check:head [paths]`
+  builds, type-checks and tests HEAD from a clean export. A partly staged commit
+  in the shared checkout did not build while every check in the working tree
+  passed. That commit was amended before publication.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Every battle job says how
   many fighters it needs, because the card showed pay and nothing about odds.
   Figures come from 200 automated battles per party size, not from people.

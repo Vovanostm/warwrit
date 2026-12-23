@@ -514,6 +514,7 @@ pnpm exec vitest run -t "replay" packages/game-core   # tests whose name matches
 pnpm --filter @warwrit/game-core typecheck            # one package
 pnpm exec prettier --check <changed files>
 pnpm check:architecture
+pnpm check:head apps/web                             # HEAD from a clean export; run after a partial commit
 pnpm check:migrations                                 # released migrations unchanged vs origin/main
 pnpm check:changes                                    # new dead code/complexity/duplication vs origin/main
 pnpm exec ast-grep scan <paths>                       # code-shape rules; warnings are known weak spots

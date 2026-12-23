@@ -15,6 +15,7 @@
     "build": "pnpm -r --if-present run build",
     "check:architecture": "node --test scripts/check-architecture.test.mjs && node scripts/check-architecture.mjs",
     "check:changes": "fallow audit --coverage coverage/coverage-final.json",
+    "check:head": "bash scripts/check-head.sh",
     "check:dead-code": "fallow dead-code",
     "check:migrations": "node scripts/check-migrations.mjs",
     "check:patterns": "ast-grep scan && ast-grep test --skip-snapshot-tests",
