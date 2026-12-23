@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   COMPANY_CATALOGUE,
   COMPANY_CATALOGUE_VERSION,
+  RETIRED_PERK_IDS,
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   COMPANY_SCHEMA_VERSION,
@@ -247,7 +248,10 @@ describe('authenticated company read (PostgreSQL)', () => {
         const view = projectCompanyLifecycle(lifecycle, companyId);
         if (view === null) throw new Error('fixture company projection missing');
         const publicPerks = COMPANY_CATALOGUE.perks
-          .filter((perk) => !['medicine', 'scholarship'].includes(perk.skillId))
+          .filter(
+            (perk) =>
+              !['medicine', 'scholarship'].includes(perk.skillId) && !RETIRED_PERK_IDS.has(perk.id),
+          )
           .map(({ id, skillId, milestone, effect, condition }) => ({
             perkId: id,
             skillId,
@@ -1064,14 +1068,13 @@ describe('authenticated company read (PostgreSQL)', () => {
         expect(perkReplay.json()).toEqual(selectedPerk.json());
 
         const afterChoice = perkRead.json().company as CompanySummaryDto;
-        expect(afterChoice.perkCatalogue).toHaveLength(59);
+        expect(afterChoice.perkCatalogue).toHaveLength(51);
         const offers = afterChoice.characters.find(
           (c) => c.characterId === afterChoice.leaderId,
         )!.perkChoices!;
         expect(offers.filter((p) => p.skillId === 'polearms').map((p) => p.perkId)).toEqual([
-          'v2-polearms-5-a',
-          'v2-polearms-5-b',
-          'v2-polearms-10-a',
+          'v4-polearms-5-reach-thrust',
+          'v4-polearms-5-accuracy',
           'v2-polearms-10-b',
         ]);
         expect(offers.some((p) => p.skillId === 'leadership')).toBe(false);

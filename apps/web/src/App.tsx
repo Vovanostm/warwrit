@@ -213,6 +213,9 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
           ))) &&
       (character['perkChoices'] === undefined ||
         (Array.isArray(character['perkChoices']) && character['perkChoices'].every(isPerk))) &&
+      (character['closedPerkIds'] === undefined ||
+        (Array.isArray(character['closedPerkIds']) &&
+          character['closedPerkIds'].every((id) => typeof id === 'string'))) &&
       (character['lastBattlePractice'] === undefined ||
         (Array.isArray(character['lastBattlePractice']) &&
           character['lastBattlePractice'].every(isBattlePracticeSkill))) &&

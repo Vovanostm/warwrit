@@ -319,8 +319,8 @@ export function EncounterPanel(props: {
     currentGrant.tactical.actorId === actorUnitId
       ? currentGrant.tactical
       : undefined;
-  const technique = conditionAllows('use-skill') ? tactical?.technique : undefined;
-  const techniqueTargetId = technique?.skillId === 'shield-brace' ? actorUnitId : inspectedUnitId;
+  const techniques = (conditionAllows('use-skill') && tactical?.techniques) || [];
+  const brace = techniques.find(({ skillId }) => skillId === 'shield-brace');
   const movePreview = tactical?.moves.find(
     ({ to }) => to.q === inspectedHex?.q && to.r === inspectedHex?.r,
   );
@@ -366,11 +366,10 @@ export function EncounterPanel(props: {
     actorUnit &&
     !actorUnit.panicking &&
     tactical &&
-    technique?.skillId === 'shield-brace' &&
-    technique.targets.some(({ targetId }) => targetId === actorUnit.id)
+    brace?.targets.some(({ targetId }) => targetId === actorUnit.id)
       ? {
-          actionPoints: tactical.actionPoints - technique.actionPointCost,
-          stamina: tactical.stamina - technique.staminaCost,
+          actionPoints: tactical.actionPoints - brace.actionPointCost,
+          stamina: tactical.stamina - brace.staminaCost,
         }
       : undefined;
   const approachHex =
@@ -565,18 +564,16 @@ export function EncounterPanel(props: {
               {canIssue && (
                 <EncounterCommandDesk
                   suggestedIntent={guideStep === 2 ? firstLegalAction?.intent : undefined}
-                  technique={technique}
-                  guarding={actorUnit?.guarding === true}
-                  techniqueTarget={
-                    techniqueTargetId
-                      ? {
-                          id: techniqueTargetId,
-                          name:
-                            presentation.units.find((unit) => unit.id === techniqueTargetId)
-                              ?.name ?? (techniqueTargetId === actorUnitId ? 'На себя' : 'Цель'),
-                        }
-                      : undefined
-                  }
+                  techniques={techniques.map((technique) => {
+                    const id = technique === brace ? actorUnitId : inspectedUnitId;
+                    const name = presentation.units.find((unit) => unit.id === id)?.name;
+                    return {
+                      technique,
+                      target: id
+                        ? { id, name: name ?? (id === actorUnitId ? 'На себя' : 'Цель') }
+                        : undefined,
+                    };
+                  })}
                   targetId={selectedTarget?.id ?? ''}
                   targetLabel={
                     actorUnit?.panicking

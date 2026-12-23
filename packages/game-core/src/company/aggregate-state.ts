@@ -18,6 +18,7 @@ import {
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   M1_DOMAIN_BRIDGE_V7_RULESET_ID,
   isBattleSetupV3Ruleset,
+  campaignOrderLimit,
   validCampaignRanks,
   type BattleSetupV2,
 } from '../combat/setup-v2.js';
@@ -29,6 +30,7 @@ import { readSocialState } from './social.js';
 import { validatePhysicalState } from './physical-state.js';
 import { isCompanyPhysicalStateShape, isItemInstanceShape } from './physical-state.js';
 import { isLifecycleStateShape } from './lifecycle-state.js';
+import { perkOrder } from './perk-effects.js';
 import { canonicalRevision, isEntityId, isExactInteger, publicRevision } from './values.js';
 import { MAX_TEXT_LENGTH } from './values.js';
 import {
@@ -1431,7 +1433,7 @@ function tacticalProjectionFieldsShape(
     (rulesetId !== M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
       rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
       !isBattleSetupV3Ruleset(rulesetId)) ||
-    (validCampaignRanks(value['skillRanks'], isBattleSetupV3Ruleset(rulesetId)) &&
+    (validCampaignRanks(value['skillRanks'], campaignOrderLimit(rulesetId)) &&
       ['human', 'beast', 'steady'].includes(value['moralePolicy'] as string))
   );
 }
@@ -1474,13 +1476,10 @@ function projectionVersionShape(value: Record<string, unknown>): boolean {
     ((version !== 6 && version !== 7) ||
       (Array.isArray(value['contributingPerkIds']) &&
         canonicalJson(
-          value['contributingPerkIds'].filter(
-            (id) => typeof id === 'string' && id.startsWith('v3-technique-'),
-          ),
-        ) ===
-          canonicalJson(
-            Object.keys(value['skillRanks'] as object).map((id) => `v3-technique-${id}`),
-          ))) &&
+          value['contributingPerkIds']
+            .flatMap((id) => (typeof id === 'string' ? (perkOrder(id) ?? []) : []))
+            .sort(),
+        ) === canonicalJson(Object.keys(value['skillRanks'] as object).sort()))) &&
     ((version !== 4 && version !== 5 && version !== 6 && version !== 7) ||
       value['moralePolicy'] === 'human')
   );

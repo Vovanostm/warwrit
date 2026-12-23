@@ -84,7 +84,7 @@ it('announces permanent technique offers in the modern roster, even alongside a 
     effect: { attribute: 'shield-brace', value: 1 },
   } as const;
   const techniqueOnly = withTree({ ...fighter, perkChoices: [technique] });
-  expect(techniqueOnly).toContain('Навыки · можно выбрать один приём навсегда');
+  expect(techniqueOnly).toContain('Навыки · можно выучить приём');
   expect(techniqueOnly).toContain('Открыть выбор приёма');
   expect(techniqueOnly).not.toContain('Сравнить специализации');
 
@@ -100,7 +100,7 @@ it('announces permanent technique offers in the modern roster, even alongside a 
       },
     ],
   });
-  expect(mixed).toContain('Навыки · можно выбрать один приём навсегда');
+  expect(mixed).toContain('Навыки · можно выучить приём');
   expect(mixed).toContain('Открыть выбор приёма');
   expect(mixed).not.toContain('Сравнить специализации');
 });

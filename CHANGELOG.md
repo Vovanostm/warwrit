@@ -9,6 +9,15 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A fighter can know two battle
+  orders: one from Defense 3 and one from level 5 of a weapon skill. Each shows
+  its own price, targets and refusal reason. 24 weak options are no longer
+  offered, and their holders keep them. [Skill tree](docs/wiki/skill-tree.md).
+  No migration or new ruleset. Deploy server and web together and reload open
+  tabs. An older server cannot read a save with a `v4-*` choice. In 2,700
+  automated battles per row two orders win 64.0% against 63.3% for one, which is
+  noise. Unit, integration and one browser battle passed. Human play NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Rest in camp restores 25
   morale a day instead of 10, and Каменный Брод gains ten repair kits a day up to 120. In 30 days of accelerated play the hunters rested 19.5 of 20.2 days, and
   two companies bought 109 of 120 kits. Both rules are provisional. No migration:

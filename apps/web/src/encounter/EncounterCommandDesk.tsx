@@ -1,15 +1,15 @@
 import { techniques } from '../game/techniques.js';
-import type {
-  CombatLabHex,
-  EncounterCommandDto,
-  EncounterTacticalPreviewDto,
-} from '@warwrit/protocol';
+import type { CombatLabHex, EncounterCommandDto, EncounterTechniqueDto } from '@warwrit/protocol';
 import { BattleCost } from '../combat-lab/BattleCost.js';
 import { CombatIcon, skillIcons, type CombatIconName } from '../combat-lab/CombatIcon.js';
 
 type Intent = EncounterCommandDto['intent'];
 type PrimaryIntent = Extract<Intent, { type: 'attack' | 'move' | 'defend' | 'wait' | 'retreat' }>;
 type PrimaryIntentType = PrimaryIntent['type'];
+type TechniqueOrder = Readonly<{
+  technique: EncounterTechniqueDto;
+  target: { id: string; name: string } | undefined;
+}>;
 type Cost = Readonly<{ actionPointCost: number; staminaCost: number }>;
 
 export const primaryCommands: readonly Readonly<{
@@ -26,9 +26,7 @@ export const primaryCommands: readonly Readonly<{
 
 export function EncounterCommandDesk({
   suggestedIntent,
-  technique,
-  techniqueTarget,
-  guarding = false,
+  techniques: orders = [],
   targetLabel,
   targetId,
   destinationLabel,
@@ -52,9 +50,8 @@ export function EncounterCommandDesk({
   onAct,
 }: {
   readonly suggestedIntent?: PrimaryIntentType | undefined;
-  readonly technique?: EncounterTacticalPreviewDto['technique'];
-  readonly techniqueTarget?: { id: string; name: string } | undefined;
-  readonly guarding?: boolean;
+  /** Each known order with the figure it would be used on. */
+  readonly techniques?: readonly TechniqueOrder[];
   readonly targetLabel: string;
   readonly targetId: string;
   readonly destinationLabel: string;
@@ -89,7 +86,7 @@ export function EncounterCommandDesk({
     flee: fleeAllowed,
     surrender: surrenderAllowed,
     autoplay: autoplayAllowed,
-    'use-skill': !!technique,
+    'use-skill': orders.length > 0,
     'prepare-threat': false,
     'retarget-threat': false,
     'execute-threat': false,
@@ -129,15 +126,9 @@ export function EncounterCommandDesk({
               onAct={onAct}
             />
           ))}
-          {technique && (
-            <TechniqueCommand
-              technique={technique}
-              target={techniqueTarget}
-              guarding={guarding}
-              busy={busy}
-              onAct={onAct}
-            />
-          )}
+          {orders.map((order) => (
+            <TechniqueCommand key={order.technique.skillId} {...order} busy={busy} onAct={onAct} />
+          ))}
         </div>
       </div>
       <div className="battle-secondary-actions" role="group" aria-label="Дополнительные приказы">
@@ -185,35 +176,38 @@ export function EncounterCommandDesk({
   );
 }
 
+function techniqueRefusal({ skillId, refusal, ...cost }: EncounterTechniqueDto) {
+  switch (refusal) {
+    case 'ACTION_POINTS':
+      return `Не хватает ОД. Нужно ${cost.actionPointCost}.`;
+    case 'STAMINA':
+      return `Не хватает сил. Нужно ${cost.staminaCost}.`;
+    case 'ALREADY_ACTIVE':
+      return 'Боец уже прикрылся щитом.';
+    case 'BLOCKED_LINE':
+      return 'Прямую линию к цели что-то закрывает.';
+    default:
+      return techniques[skillId].none;
+  }
+}
+
 function TechniqueCommand({
   technique,
   target,
-  guarding,
   busy,
   onAct,
-}: {
-  technique: NonNullable<EncounterTacticalPreviewDto['technique']>;
-  target: { id: string; name: string } | undefined;
-  guarding: boolean;
-  busy: boolean;
-  onAct: (intent: Intent) => void;
-}) {
+}: TechniqueOrder & { busy: boolean; onAct: (intent: Intent) => void }) {
   const { skillId, targets } = technique;
-  const { name, range, effect } = techniques[skillId];
+  const { name, range, effect, pick } = techniques[skillId];
+  const tooltipId = `technique-tooltip-${skillId}`;
   const preview = targets.find((entry) => entry.targetId === target?.id);
   const reason = busy
     ? 'Ожидаем ответ сервера'
-    : skillId === 'shield-brace' && !preview
-      ? guarding
-        ? 'Боец уже защищается.'
-        : 'Сейчас нельзя поднять щит.'
-      : !targets.length
-        ? 'Нет доступной цели. Проверьте дальность, ОД и силы.'
-        : !preview
-          ? skillId === 'rally'
-            ? 'Выберите бойца, у которого упала мораль.'
-            : 'Выберите врага в пределах досягаемости.'
-          : '';
+    : !targets.length
+      ? techniqueRefusal(technique)
+      : preview
+        ? ''
+        : pick;
   const detail =
     preview?.hitChance !== undefined
       ? ` · ${preview.hitChance}%`
@@ -228,7 +222,7 @@ function TechniqueCommand({
         className="battle-control battle-control--icon"
         aria-label={`${name} · ${hint}`}
         aria-disabled={!!reason}
-        aria-describedby="technique-tooltip"
+        aria-describedby={tooltipId}
         onClick={() => {
           if (!reason && preview) onAct({ type: 'use-skill', skillId, targetId: preview.targetId });
         }}
@@ -236,7 +230,7 @@ function TechniqueCommand({
         <CombatIcon name={skillIcons[skillId]} />
       </button>
       <BattleCost cost={technique} />
-      <span className="battle-command-tooltip" role="tooltip" id="technique-tooltip">
+      <span className="battle-command-tooltip" role="tooltip" id={tooltipId}>
         <strong>
           {name} · {hint}
         </strong>

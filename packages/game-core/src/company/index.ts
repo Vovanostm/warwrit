@@ -104,6 +104,7 @@ export * from './course-progress.js';
 export { admitPractice } from './practice-admission.js';
 export type { PracticeContext, PracticeEvidence } from './practice-admission.js';
 export * from './perk-effects.js';
+export { fighterPerkTree, openPerkChoices } from './perk-selection.js';
 export * from './social.js';
 export * from './social-bindings.js';
 export * from './social-finance.js';

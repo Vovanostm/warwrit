@@ -147,6 +147,76 @@ describe('first perk selection', () => {
     expect(sessionStorage.getItem('warwrit:perk-selection:v1:owner:company-a')).toBeNull();
   });
 
+  it('shows the pair of an order with its price and counter, and keeps closed options off the tree', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const { showModal, close } = HTMLDialogElement.prototype;
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    HTMLDialogElement.prototype.close = vi.fn();
+    try {
+      const perk = (perkId: string, milestone: 5 | 15, attribute: string, value: number) => ({
+        perkId,
+        milestone,
+        skillId: 'polearms',
+        effect: { attribute, value },
+      });
+      const thrust = perk('v4-polearms-5-reach-thrust', 5, 'reach-thrust', 1);
+      const accuracy = perk('v4-polearms-5-accuracy', 5, 'accuracy', 5);
+      const retired = perk('v2-polearms-5-b', 5, 'maxStamina', 6);
+      const base = {
+        ...summary.characters[0]!,
+        skills: [{ skillId: 'polearms', level: 5 }],
+      };
+      const company: CompanySummaryDto = {
+        ...summary,
+        perkCatalogue: [thrust, accuracy, retired],
+        characters: [
+          { ...base, perkChoices: [thrust, accuracy], closedPerkIds: [retired.perkId] },
+          {
+            ...base,
+            characterId: 'miron',
+            name: 'Мирон',
+            perkIds: [retired.perkId],
+            perkChoices: [],
+            closedPerkIds: [thrust.perkId, accuracy.perkId],
+          },
+        ],
+      };
+      container = document.createElement('div');
+      document.body.append(container);
+      root = createRoot(container);
+      const open = (id: string) =>
+        act(async () =>
+          root!.render(
+            <PerkSelectionPanel
+              accountId="owner"
+              company={company}
+              developing={id}
+              onDevelop={vi.fn()}
+              onRefresh={vi.fn()}
+            />,
+          ),
+        );
+      const options = () =>
+        [...container!.querySelectorAll('.perk-option b')].map((option) => option.textContent);
+      await open('mora');
+      expect(options()).toEqual(['Дальний укол', 'Укол в цель']);
+      const detail = container.querySelector('.development-detail')!;
+      expect(detail.textContent).toContain('4 ОД · 20 сил');
+      expect(detail.textContent).toContain('Врага вплотную так не уколоть.');
+      expect(detail.textContent).toContain('Можно взять одно из двух.');
+      expect(container.textContent).not.toContain('Запас сил');
+      await open('miron');
+      expect(options()).toEqual(['✓ К бою']);
+      expect(container.querySelector('.perk-confirm')).toBeNull();
+      expect(container.textContent).not.toMatch(/v[24]-|reach-thrust|maxStamina/u);
+      await act(async () => root?.unmount());
+      root = undefined;
+    } finally {
+      HTMLDialogElement.prototype.showModal = showModal;
+      HTMLDialogElement.prototype.close = close;
+    }
+  });
+
   it('suggests a usable first order per fighter until the player inspects one for comparison', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     const previousShow = HTMLDialogElement.prototype.showModal;

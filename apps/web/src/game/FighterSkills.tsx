@@ -26,7 +26,7 @@ export function FighterSkills({
   const offered = onDevelop ? choices.length > 0 : choices.some((p) => p.skillId === 'blades');
   const technique = onDevelop && choices.some((p) => techniqueId(p.effect.attribute));
   const heading = technique
-    ? 'Навыки · можно выбрать один приём навсегда'
+    ? 'Навыки · можно выучить приём'
     : offered
       ? onDevelop
         ? 'Навыки · доступен выбор'

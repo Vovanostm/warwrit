@@ -11,7 +11,7 @@ import type { WeaponId, CombatCapabilities, CombatSkillRanks } from '../combat/t
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { snapshotJson } from './input.js';
 import { person, requireLifecycle } from './lifecycle-state.js';
-import { equippedWeaponContext, evaluatePerkEffects } from './perk-effects.js';
+import { equippedWeaponContext, evaluatePerkEffects, perkOrder } from './perk-effects.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
 import {
   activeConditions,
@@ -186,6 +186,27 @@ export function combatHandLoadout(root: MaterializedCompanyState, characterId: s
 }
 
 /**
+ * Orders this fighter can give with the weapon in hand: at most one from Defense 3 and
+ * one from the weapon's own discipline. Bridge-v6 fights know only the Defense 3 order.
+ */
+function knownOrders(
+  perkIds: readonly string[],
+  weapon: Pick<CharacterCombatProjectionV3['weapon'], 'profileId' | 'skillId'>,
+  version: 6 | 7,
+) {
+  return COMBAT_SKILLS.flatMap(({ skillId, equipment }) => {
+    if (!equipment.some((id) => id === weapon.profileId)) return [];
+    const perk = COMPANY_CATALOGUE.perks.find(
+      (entry) =>
+        perkIds.includes(entry.id) &&
+        perkOrder(entry.id) === skillId &&
+        (entry.skillId === 'defense' || (version === 7 && entry.skillId === weapon.skillId)),
+    );
+    return perk ? [{ skillId, perkId: perk.id }] : [];
+  });
+}
+
+/**
  * G03 finite projection only. Morale belongs to G04; placement/binding belongs to G05.
  * Kernel weapon-profile modifiers and kernel wounds are deliberately not materialized here.
  */
@@ -320,11 +341,7 @@ export function projectCharacterCombat(
       capabilities: { move: !immobile, attack: true, defend: true, retreat: !immobile },
     };
     if (version === 6 || version === 7) {
-      const technique = COMBAT_SKILLS.find(
-        (skill) =>
-          character.perks.includes(`v3-technique-${skill.skillId}`) &&
-          skill.equipment.some((id) => id === projected.weapon.profileId),
-      );
+      const orders = knownOrders(character.perks, projected.weapon, version);
       return owned({
         ...projected,
         ...(version === 7
@@ -336,10 +353,11 @@ export function projectCharacterCombat(
               schemaVersion: 6 as const,
               combatRulesetId: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
             }),
-        contributingPerkIds: technique
-          ? [...perk.contributingPerkIds, `v3-technique-${technique.skillId}`].sort()
-          : perk.contributingPerkIds,
-        skillRanks: technique ? { [technique.skillId]: 1 as const } : {},
+        contributingPerkIds: [
+          ...perk.contributingPerkIds,
+          ...orders.map(({ perkId }) => perkId),
+        ].sort(),
+        skillRanks: Object.fromEntries(orders.map(({ skillId }) => [skillId, 1 as const])),
         moralePolicy: 'human' as const,
       });
     }

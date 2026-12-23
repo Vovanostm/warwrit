@@ -141,6 +141,8 @@ export interface CompanySummaryDto {
     readonly lastBattlePractice?: readonly BattlePracticeSkillDto[];
     /** Choice authority derived only from this observer's known level and selected perk IDs. */
     readonly perkChoices?: readonly CompanyPerkDto[];
+    /** Catalogue options this fighter can never take: already learned elsewhere or retired. */
+    readonly closedPerkIds?: readonly string[];
     readonly knownStatus: 'AVAILABLE' | 'IN_ENCOUNTER' | 'OUT_OF_CONTACT' | 'CAPTIVE' | 'DEAD';
     /** The owner knows whether this character travels with the active field party. */
     readonly inFieldParty?: boolean;

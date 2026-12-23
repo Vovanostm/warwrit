@@ -310,16 +310,29 @@ describe('EncounterPanel command recovery', () => {
         stamina: 60,
         attacks: [],
         moves: [],
-        technique: {
-          skillId: 'shield-brace',
-          actionPointCost: 2,
-          staminaCost: 12,
-          targets: [{ targetId: 'fighter-a' }],
-        },
+        techniques: [
+          {
+            skillId: 'armor-pressure',
+            actionPointCost: 4,
+            staminaCost: 22,
+            refusal: 'NO_TARGET',
+            targets: [],
+          },
+          {
+            skillId: 'shield-brace',
+            actionPointCost: 2,
+            staminaCost: 12,
+            targets: [{ targetId: 'fighter-a' }],
+          },
+        ],
       },
     });
     const button = container.querySelector<HTMLButtonElement>('[aria-label^="Упор щитом"]');
     expect(button?.getAttribute('aria-disabled')).toBe('false');
+    const pressure = container.querySelector<HTMLButtonElement>('[aria-label^="Удар по броне"]')!;
+    expect(pressure.getAttribute('aria-label')).toContain('На соседних клетках нет врага.');
+    await act(async () => pressure.click());
+    expect(sender).not.toHaveBeenCalled();
     await act(async () => button!.click());
     expect(sender).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -346,7 +359,14 @@ describe('EncounterPanel command recovery', () => {
       staminaCost: 12,
       targets: [{ targetId: 'fighter-a' }],
     };
-    const tactical = { ...turn, actionPoints: 4, stamina: 60, attacks: [], moves: [], technique };
+    const tactical = {
+      ...turn,
+      actionPoints: 4,
+      stamina: 60,
+      attacks: [],
+      moves: [],
+      techniques: [technique],
+    };
     const legalGrant: EncounterControlGrantDto = {
       ...grant,
       actorActions: { ...turn, permittedIntents: ['move', 'use-skill'] },
@@ -357,14 +377,20 @@ describe('EncounterPanel command recovery', () => {
     const unavailable: EncounterControlGrantDto[] = [
       { ...legalGrant, actorActions: { ...turn, permittedIntents: ['move'] } },
       { ...legalGrant, actorActions: { ...turn, permittedIntents: ['use-skill'] } },
-      { ...legalGrant, tactical: { ...tactical, technique: { ...technique, targets: [] } } },
-      { ...legalGrant, tactical: { ...tactical, technique: { ...technique, skillId: 'rally' } } },
+      { ...legalGrant, tactical: { ...tactical, techniques: [{ ...technique, targets: [] }] } },
+      {
+        ...legalGrant,
+        tactical: { ...tactical, techniques: [{ ...technique, skillId: 'rally' }] },
+      },
       { ...legalGrant, revision: 3 },
       { ...legalGrant, selfAfk: true },
       { ...legalGrant, tactical: { ...tactical, activationId: 'old' } },
       {
         ...legalGrant,
-        tactical: { ...tactical, technique: { ...technique, targets: [{ targetId: 'enemy-a' }] } },
+        tactical: {
+          ...tactical,
+          techniques: [{ ...technique, targets: [{ targetId: 'enemy-a' }] }],
+        },
       },
     ];
     for (const invalid of unavailable) {

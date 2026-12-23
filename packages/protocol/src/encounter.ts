@@ -108,6 +108,27 @@ export interface EncounterActionCostDto {
   readonly staminaCost: number;
 }
 
+export const ENCOUNTER_TECHNIQUE_REFUSALS = [
+  'ACTION_POINTS',
+  'STAMINA',
+  'ALREADY_ACTIVE',
+  'BLOCKED_LINE',
+  'NO_TARGET',
+] as const;
+
+export interface EncounterTechniqueDto {
+  readonly skillId: EncounterSkillId;
+  readonly actionPointCost: number;
+  readonly staminaCost: number;
+  /** Why this order cannot be given now. Present exactly when no target is legal. */
+  readonly refusal?: (typeof ENCOUNTER_TECHNIQUE_REFUSALS)[number];
+  readonly targets: readonly {
+    readonly targetId: string;
+    readonly hitChance?: number;
+    readonly moraleGain?: number;
+  }[];
+}
+
 export interface EncounterTacticalPreviewDto {
   readonly activationId: string;
   readonly actorId: string;
@@ -117,16 +138,8 @@ export interface EncounterTacticalPreviewDto {
   readonly defendCost?: EncounterActionCostDto;
   /** Even accepting hazards, flight has no path to an exit. An omitted flag gives no guarantee. */
   readonly fleeBlocked?: true;
-  readonly technique?: {
-    readonly skillId: EncounterSkillId;
-    readonly actionPointCost: number;
-    readonly staminaCost: number;
-    readonly targets: readonly {
-      readonly targetId: string;
-      readonly hitChance?: number;
-      readonly moraleGain?: number;
-    }[];
-  };
+  /** Every order the acting fighter knows for the weapon in hand, each with its own targets. */
+  readonly techniques?: readonly EncounterTechniqueDto[];
   /** Own side's canonical exit cells; absent on older servers. */
   readonly retreatHexes?: readonly Readonly<{ q: number; r: number }>[];
   readonly moves: readonly {
@@ -415,12 +428,21 @@ export function isEncounterTacticalPreviewDto(
     natural(item['staminaCost']);
   const attackTargetIds = (item: unknown): boolean =>
     Array.isArray(item) && item.every(isId) && new Set(item).size === item.length;
-  const technique = (item: unknown): boolean =>
-    exact(item, ['skillId', 'actionPointCost', 'staminaCost', 'targets']) &&
+  const technique = (item: unknown): item is Record<string, unknown> =>
+    exact(item, [
+      'skillId',
+      'actionPointCost',
+      'staminaCost',
+      'targets',
+      ...(isRecord(item) && Object.hasOwn(item, 'refusal') ? ['refusal'] : []),
+    ]) &&
     COMBAT_LAB_SKILL_IDS.some((id) => id === item['skillId']) &&
     natural(item['actionPointCost']) &&
     natural(item['staminaCost']) &&
     Array.isArray(item['targets']) &&
+    (item['targets'].length === 0
+      ? ENCOUNTER_TECHNIQUE_REFUSALS.some((code) => code === item['refusal'])
+      : !Object.hasOwn(item, 'refusal')) &&
     item['targets'].every(
       (t) =>
         exact(t, [
@@ -432,6 +454,11 @@ export function isEncounterTacticalPreviewDto(
         (!Object.hasOwn(t, 'hitChance') || (natural(t['hitChance']) && t['hitChance'] <= 100)) &&
         (!Object.hasOwn(t, 'moraleGain') || (natural(t['moraleGain']) && t['moraleGain'] <= 100)),
     );
+  const techniques = (items: unknown): boolean =>
+    Array.isArray(items) &&
+    items.length > 0 &&
+    items.every(technique) &&
+    new Set(items.map((item) => item['skillId'])).size === items.length;
   return (
     exact(value, [
       'activationId',
@@ -445,10 +472,10 @@ export function isEncounterTacticalPreviewDto(
         : []),
       ...(isRecord(value) && Object.hasOwn(value, 'defendCost') ? ['defendCost'] : []),
       ...(isRecord(value) && Object.hasOwn(value, 'fleeBlocked') ? ['fleeBlocked'] : []),
-      ...(isRecord(value) && Object.hasOwn(value, 'technique') ? ['technique'] : []),
+      ...(isRecord(value) && Object.hasOwn(value, 'techniques') ? ['techniques'] : []),
       ...(isRecord(value) && Object.hasOwn(value, 'retreatHexes') ? ['retreatHexes'] : []),
     ]) &&
-    (!Object.hasOwn(value, 'technique') || technique(value['technique'])) &&
+    (!Object.hasOwn(value, 'techniques') || techniques(value['techniques'])) &&
     (!Object.hasOwn(value, 'ordinaryAttackCost') || cost(value['ordinaryAttackCost'])) &&
     (!Object.hasOwn(value, 'defendCost') || cost(value['defendCost'])) &&
     (!Object.hasOwn(value, 'fleeBlocked') || value['fleeBlocked'] === true) &&

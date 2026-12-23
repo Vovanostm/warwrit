@@ -370,16 +370,25 @@
   background: #46311f;
   box-shadow: inset 0.28cqw 0 #cc8e44;
 }
-.perk-explanation {
+.perk-explanation:not(:empty) {
   border-top: 1px solid #8a653a;
   margin-top: 0.7cqw;
   padding-top: 0.8cqw;
+}
+/* The price of the choice and its button stay in view while the description scrolls. */
+.perk-decision {
+  position: sticky;
+  bottom: -1.55cqw;
+  margin: 0.7cqw -1.2cqw -1.55cqw;
+  padding: 0.8cqw 1.2cqw 1.2cqw;
+  background: #dcc08d;
+  border-top: 1px solid #8a653a;
 }
 .perk-explanation .perk-warning {
   color: #782e15;
   font-weight: bold;
 }
-.perk-explanation .perk-confirm {
+.perk-decision .perk-confirm {
   background: #50311b;
   color: #ffe4ae;
   border: 1px solid #55391f;

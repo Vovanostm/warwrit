@@ -29,8 +29,11 @@ const rows = [
 ] as const;
 const milestones = [5, 10, 15, 25, 60] as const;
 const effects = new Map<string, [string, CombatIconName, string]>([
-  ['accuracy', ['Точность', 'aim', 'Боец реже промахивается.']],
-  ['initiative', ['Инициатива', 'retreat', 'Помогает опередить врага.']],
+  ['accuracy', ['Точность', 'aim', 'Боец реже промахивается. Шанс попадания не выше 95%.']],
+  [
+    'initiative',
+    ['Инициатива', 'retreat', 'Помогает опередить врага. Самых быстрых так не обогнать.'],
+  ],
   ['defense', ['Защита', 'defend', 'Врагу труднее попасть по бойцу.']],
   ['maxStamina', ['Запас сил', 'move', 'Сил хватит на более долгий бой. Усталость остаётся.']],
   ['startingMorale', ['Мораль отряда', 'rally', 'В начале боя, пока боец командует отрядом.']],
@@ -110,7 +113,8 @@ function inactive(p: Perk, gear: ReturnType<typeof equipment>, leader: boolean) 
   if (p.skillId === 'leadership') return undefined;
   if (!gear.items) return 'Снаряжение неизвестно.';
   if (techniqueId(p.effect.attribute))
-    return techniques[p.effect.attribute].weapons.includes(gear.weapon)
+    return techniques[p.effect.attribute].weapons.includes(gear.weapon) &&
+      (p.skillId === 'defense' || p.skillId === gear.skill)
       ? undefined
       : 'Сейчас оружие не подходит. Приём станет доступен после смены оружия.';
   if (p.skillId !== 'defense' && p.skillId !== gear.skill) return 'Сейчас оружие не подходит.';
@@ -153,7 +157,9 @@ export function DevelopmentSheet({
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
     };
   }, []);
-  const catalogue = company.perkCatalogue!;
+  const catalogue = company.perkCatalogue!.filter(
+    ({ perkId }) => !fighter.closedPerkIds?.includes(perkId),
+  );
   const leader = company.leaderId === fighter.characterId;
   const gear = equipment(fighter, holdings);
   const healthNotes = conditionSummary(gear.body?.conditions ?? []);
@@ -166,8 +172,13 @@ export function DevelopmentSheet({
     fighter.perkChoices?.toSorted((a, b) => a.milestone - b.milestone)[0]?.perkId ??
     fighter.perkIds[0] ??
     catalogue.find((p) => p.milestone === 5)?.perkId;
-  const orders = catalogue.filter((p) => techniqueId(p.effect.attribute));
-  const focus = catalogue.find((p) => p.perkId === inspect) ?? catalogue[0]!;
+  const orders = catalogue.filter((p) => p.milestone === 3);
+  // The next fighter may not have this option. Stay on the same level of the same skill.
+  const wanted = company.perkCatalogue!.find((p) => p.perkId === inspect);
+  const focus =
+    catalogue.find((p) => p.perkId === inspect) ??
+    catalogue.find((p) => p.skillId === wanted?.skillId && p.milestone === wanted.milestone) ??
+    catalogue[0]!;
   const pair = catalogue.filter(
     (p) => p.skillId === focus.skillId && p.milestone === focus.milestone,
   );
@@ -187,7 +198,6 @@ export function DevelopmentSheet({
   const requirement = rows.find(([id]) => id === focus.skillId)?.[3];
   const retrain = focus.skillId === 'blades' && focus.milestone === 25;
   const reason = inactive(focus, gear, leader);
-  const title = technique?.name ?? skillLabel(focus.skillId);
   const applied = new Map<string, number>();
   for (const perk of catalogue) {
     if (
@@ -284,9 +294,9 @@ export function DevelopmentSheet({
           </div>
           <div className="development-tree">
             {orders.length > 0 && (
-              <div className="perk-row technique-row" data-current={!!technique}>
+              <div className="perk-row technique-row" data-current={focus.milestone === 3}>
                 <span className="perk-skill">
-                  Приём <b>1 из {orders.length}</b>
+                  Приёмы <b>Защита 3</b>
                 </span>
                 {orders.map((p) => (
                   <div key={p.perkId} className="perk-pair">
@@ -315,7 +325,7 @@ export function DevelopmentSheet({
               <div
                 className="perk-row"
                 key={skill}
-                data-current={!technique && skill === focus.skillId}
+                data-current={focus.milestone !== 3 && skill === focus.skillId}
               >
                 <div className="perk-skill">
                   <CombatIcon name={icon} />
@@ -327,12 +337,20 @@ export function DevelopmentSheet({
                 )}
                 {milestones.map((m) => {
                   const options = catalogue.filter((p) => p.skillId === skill && p.milestone === m);
-                  if (!options.length) return null;
+                  if (skill === 'leadership' && !options.length) return null;
                   return (
                     <div key={m} className="perk-pair">
                       {options.map((p) => {
                         const state = status(fighter, p);
-                        const hint = `${skillLabel(skill)} · ${m} · ${label(p)} · ${perkArt(p.perkId)?.name ?? title} · ${state}`;
+                        const hint = [
+                          skillLabel(skill),
+                          m,
+                          label(p),
+                          perkArt(p.perkId)?.name,
+                          state,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ');
                         return (
                           <button
                             type="button"
@@ -371,30 +389,14 @@ export function DevelopmentSheet({
           </div>
           <div className="development-detail">
             <small>
-              {technique && 'Защита · '}
               {observed === undefined ? 'Уровень неизвестен' : `Уровень ${observed}`} / Рубеж{' '}
               {focus.milestone}
             </small>
-            <h3>{title}</h3>
-            {technique ? (
-              <div className="technique-description">
-                <p>{technique.range}</p>
-                <p>
-                  {emblem(focus)} <b>{technique.cost}</b>
-                </p>
-                <p>{technique.effect}</p>
-                {risk && <p className="person-warning">В панике боец не сможет применить приём.</p>}
-                <p>
-                  {focus.effect.attribute === 'shield-brace'
-                    ? 'Нажмите «Упор щитом» рядом с обычными приказами. Выбирать цель не нужно.'
-                    : 'В бою нажмите на цель, затем на значок приёма в ряду приказов.'}
-                </p>
-              </div>
-            ) : (
-              <p>{requirement}</p>
-            )}
-            {!technique &&
-              pair.map((p) => (
+            <h3>{skillLabel(focus.skillId)}</h3>
+            {focus.milestone !== 3 && <p>{requirement}</p>}
+            {pair.map((p) => {
+              const order = techniqueId(p.effect.attribute) && techniques[p.effect.attribute];
+              return (
                 <button
                   type="button"
                   key={p.perkId}
@@ -406,13 +408,25 @@ export function DevelopmentSheet({
                   <span>
                     <b>
                       {fighter.perkIds.includes(p.perkId) ? '✓ ' : ''}
-                      {perkArt(p.perkId)?.name}
+                      {order ? order.name : perkArt(p.perkId)?.name}
                     </b>
-                    <strong>{label(p)}</strong>
-                    {p.condition ? conditions[p.condition] : effects.get(p.effect.attribute)?.[2]}
+                    <strong>{order ? order.cost : label(p)}</strong>
+                    {order
+                      ? order.range
+                      : p.condition
+                        ? conditions[p.condition]
+                        : effects.get(p.effect.attribute)?.[2]}
                   </span>
                 </button>
-              ))}
+              );
+            })}
+            {technique && (
+              <div className="technique-description">
+                <p>{technique.effect}</p>
+                <p>{technique.counter}</p>
+                {risk && <p className="person-warning">В панике боец не сможет применить приём.</p>}
+              </div>
+            )}
             <div className="perk-explanation" aria-live="polite">
               {reason && <p className="perk-warning">{reason}</p>}
               {learned ? (
@@ -420,29 +434,9 @@ export function DevelopmentSheet({
                   Выбрано — {label(learned)}.{' '}
                   {retrain ? 'Переучиться можно у Гордея Лапы.' : 'Сменить выбор нельзя.'}
                 </p>
-              ) : offer ? (
-                <>
-                  <p>
-                    {retrain
-                      ? 'Сменить выбор можно на курсе у Гордея Лапы.'
-                      : technique
-                        ? 'Можно выучить один из пяти приёмов. Сменить его нельзя.'
-                        : 'Можно взять один из двух. Сменить его нельзя.'}
-                  </p>
-                  <button
-                    type="button"
-                    className="perk-confirm"
-                    disabled={blocked}
-                    onClick={() => {
-                      setInspect(offer.perkId);
-                      onChoose(fighter.characterId, offer);
-                    }}
-                  >
-                    Выбрать · {label(offer)}
-                  </button>
-                </>
-              ) : (
+              ) : offer ? null : (
                 <p>
+                  {focus.milestone === 15 && 'Здесь можно взять то, что не выбрали на рубеже 5. '}
                   {observed === undefined
                     ? 'Об уровне пока нет сведений.'
                     : observed < focus.milestone
@@ -452,6 +446,25 @@ export function DevelopmentSheet({
                 </p>
               )}
             </div>
+            {offer && !learned && (
+              <div className="perk-decision">
+                <p>
+                  Выбор бесплатный. {pair.length > 1 && 'Можно взять одно из двух. '}
+                  {retrain ? 'Сменить его можно на курсе у Гордея Лапы.' : 'Сменить его нельзя.'}
+                </p>
+                <button
+                  type="button"
+                  className="perk-confirm"
+                  disabled={blocked}
+                  onClick={() => {
+                    setInspect(offer.perkId);
+                    onChoose(fighter.characterId, offer);
+                  }}
+                >
+                  Выбрать · {label(offer)}
+                </button>
+              </div>
+            )}
           </div>
         </div>
         <footer>

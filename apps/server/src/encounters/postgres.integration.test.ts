@@ -22,6 +22,8 @@ import { ensureFirstHuntGenesis } from '../contracts/first-hunt-runtime.js';
 import { contractOwnershipMatches } from '../contracts/routes.js';
 import { Client, CloseCode, type SeatReservation } from '@colyseus/sdk';
 import type {
+  CompanySummaryDto,
+  EncounterCommandDto,
   EncounterCommandResponse,
   EncounterControlGrantDto,
   OrdinaryContractBoardDto,
@@ -4848,6 +4850,288 @@ it.skipIf(connectionString === undefined)(
   },
 );
 
+/** Rearm a party leader and set the learned level and choices on both truth and observation. */
+function trainLeader(
+  actor: FirstHuntJoinActor,
+  weapon: 'spear' | 'bow',
+  levels: Readonly<Record<string, number>>,
+  perks: readonly string[],
+): combat.CompanyCombatAggregateState {
+  const { economy } = actor.initial;
+  const leaderId = economy.lifecycle.company!.currentLeaderId;
+  const physical = economy.physical!;
+  const rearm = (items: typeof physical.items) =>
+    items.map((item) =>
+      item.equipped?.characterId === leaderId && item.definitionId === 'bow'
+        ? { ...item, definitionId: weapon }
+        : item,
+    );
+  const known = economy.lifecycle.knowledge;
+  return combat.readCompanyCombatAggregateState({
+    ...actor.initial,
+    economy: {
+      ...economy,
+      lifecycle: {
+        ...economy.lifecycle,
+        characters: economy.lifecycle.characters.map((person) =>
+          person.identity.characterId === leaderId
+            ? {
+                ...person,
+                perks: [...perks],
+                skills: {
+                  ...person.skills,
+                  ...Object.fromEntries(
+                    Object.entries(levels).map(([id, level]) => [
+                      id,
+                      combat.initialSkillProgress(level, `training-${id}`),
+                    ]),
+                  ),
+                },
+              }
+            : person,
+        ),
+        knowledge: {
+          ...known,
+          characters: known.characters.map((person) =>
+            person.identity.characterId === leaderId
+              ? { ...person, perks: [...perks], skills: { ...person.skills, ...levels } }
+              : person,
+          ),
+        },
+      },
+      physical: {
+        ...physical,
+        items: rearm(physical.items),
+        knowledge: {
+          ...physical.knowledge,
+          itemSnapshots: rearm(physical.knowledge.itemSnapshots),
+        },
+      },
+    },
+  });
+}
+
+it.skipIf(connectionString === undefined)(
+  'lets a spearman learn two orders and use each across a reload beside an old save',
+  async () => {
+    const database = databases[0]!;
+    let identityIndex = 0;
+    const { owner, helper, worldId, app } = await seedFirstHuntJoinScenario(
+      database,
+      false,
+      'world.test.two-orders',
+      true,
+      false,
+      undefined,
+      true,
+      () => `00000000-0000-4000-8000-${String(++identityIndex).padStart(12, '0')}`,
+    );
+    const restoreClock = freezeCampaignClock();
+    try {
+      const retired = ['v3-technique-aimed-shot', 'v2-archery-5-b'];
+      for (const [actor, state] of [
+        [owner, trainLeader(owner, 'spear', { polearms: 5, defense: 3 }, [])],
+        [helper, trainLeader(helper, 'bow', { archery: 5, defense: 3 }, retired)],
+      ] as const)
+        await database
+          .updateTable('company_snapshots')
+          .set({ state })
+          .where('world_id', '=', worldId)
+          .where('company_id', '=', actor.companyId)
+          .executeTakeFirstOrThrow();
+      const readCompany = async (actor: FirstHuntJoinActor) => {
+        const read = await app.inject({ method: 'GET', url: '/company', headers: actor.headers });
+        expect(read.statusCode, read.body).toBe(200);
+        const company = read.json().company as CompanySummaryDto;
+        return {
+          company,
+          leader: company.characters.find((entry) => entry.characterId === company.leaderId)!,
+        };
+      };
+      const choose = async (perkId: string, milestone: number) => {
+        const { company } = await readCompany(owner);
+        return app.inject({
+          method: 'POST',
+          url: '/company/commands',
+          headers: owner.headers,
+          payload: {
+            schemaVersion: 2,
+            commandId: randomUUID(),
+            expectedPublicRevision: company.revision,
+            type: 'ChoosePerk',
+            payload: { characterId: company.leaderId, perkId, milestone },
+          },
+        });
+      };
+      const offered = (await readCompany(owner)).leader.perkChoices!.map(({ perkId }) => perkId);
+      expect(offered).toEqual(
+        expect.arrayContaining([
+          'v3-technique-shield-brace',
+          'v3-technique-rally',
+          'v4-polearms-5-reach-thrust',
+          'v4-polearms-5-accuracy',
+        ]),
+      );
+      expect(offered.some((id) => combat.RETIRED_PERK_IDS.has(id))).toBe(false);
+      for (const [perkId, milestone, status] of [
+        ['v3-technique-reach-thrust', 3, 409],
+        ['v3-technique-rally', 3, 200],
+        ['v4-polearms-5-reach-thrust', 5, 200],
+        ['v4-polearms-5-accuracy', 5, 409],
+      ] as const) {
+        const response = await choose(perkId, milestone);
+        expect(response.statusCode, `${perkId}: ${response.body}`).toBe(status);
+      }
+      const spearman = (await readCompany(owner)).leader;
+      expect(spearman.perkIds).toEqual(['v3-technique-rally', 'v4-polearms-5-reach-thrust']);
+      const veteran = await readCompany(helper);
+      expect(veteran.leader.perkIds).toEqual(retired);
+      expect(veteran.company.perkCatalogue!.map(({ perkId }) => perkId)).toEqual(
+        expect.arrayContaining(retired),
+      );
+      expect(veteran.leader.closedPerkIds).toEqual(
+        expect.arrayContaining(['v3-technique-rally', 'v4-archery-5-aimed-shot']),
+      );
+
+      for (const actor of [owner, helper]) {
+        const board = await app.inject({
+          method: 'GET',
+          url: '/contracts/first-hunt?instanceId=ci.m1.wolf-trail.01',
+          headers: actor.headers,
+        });
+        const joined = await app.inject({
+          method: 'POST',
+          url: '/contracts/commands',
+          headers: actor.headers,
+          payload: {
+            schemaVersion: 1,
+            commandId: randomUUID(),
+            expectedPublicRevision: board.json().publicRevision,
+            type: 'JOIN',
+            payload: { instanceId: 'ci.m1.wolf-trail.01' },
+          },
+        });
+        expect(joined.statusCode, joined.body).toBe(200);
+      }
+      const { encounter_id: encounterId, binding } = await database
+        .selectFrom('encounter_admissions')
+        .select(['encounter_id', 'binding'])
+        .where('world_id', '=', worldId)
+        .executeTakeFirstOrThrow();
+      const participants = (binding as combat.FrozenEncounterBinding).participants;
+      const unitOf = (characterId: string) =>
+        participants.find(({ projection }) => projection.characterId === characterId)!;
+      expect(unitOf(spearman.characterId).projection).toMatchObject({
+        skillRanks: { rally: 1, 'reach-thrust': 1 },
+      });
+      expect(unitOf(veteran.leader.characterId).projection).toMatchObject({
+        skillRanks: { 'aimed-shot': 1 },
+        attributes: { stamina: 84 },
+      });
+
+      const used: string[] = [];
+      for (let step = 0; step < 120 && used.length < 2; step += 1) {
+        // Every step reads through a new connection, as a restarted server would.
+        const reopened = createDatabase(connectionString!);
+        try {
+          const { state: saved } = await reopened
+            .selectFrom('encounters')
+            .select('state')
+            .where('id', '=', encounterId)
+            .executeTakeFirstOrThrow();
+          const state = saved as combat.BattleState;
+          const wakes = (
+            await listDueEncounterAiWakes(reopened, new Date(Date.now() + 60_000))
+          ).filter((wake) => wake.encounterId === encounterId);
+          if (wakes.length) {
+            for (const wake of wakes) await executeEncounterAiWake(reopened, wake);
+            continue;
+          }
+          const activation = state.activation!;
+          const actor = [owner, helper].find(({ companyId }) =>
+            participants.some(
+              (entry) => entry.unitId === activation.unitId && entry.companyId === companyId,
+            ),
+          )!;
+          const tactical = (await readEncounterAccess(reopened, actor.accountId, encounterId))!
+            .controlGrant.tactical!;
+          let intent: EncounterCommandDto['intent'] = { type: 'wait' };
+          if (
+            tactical.actorId === unitOf(spearman.characterId).unitId &&
+            !combat.isCombatPanicked(
+              state,
+              state.units.find(({ id }) => id === tactical.actorId)!,
+            )
+          ) {
+            const [thrust, rally] = tactical.techniques!;
+            expect(thrust).toMatchObject({
+              skillId: 'reach-thrust',
+              actionPointCost: 4,
+              staminaCost: 20,
+            });
+            expect(rally).toMatchObject({ skillId: 'rally', actionPointCost: 2, staminaCost: 14 });
+            const actorSide = state.units.find(({ id }) => id === tactical.actorId)!.sideId;
+            const side = (id: string) => state.units.find((unit) => unit.id === id)!.sideId;
+            expect(thrust!.targets.every(({ targetId }) => side(targetId) !== actorSide)).toBe(
+              true,
+            );
+            expect(rally!.targets.every(({ targetId }) => side(targetId) === actorSide)).toBe(true);
+            if (tactical.actionPoints < 4) expect(thrust!.refusal).toBe('ACTION_POINTS');
+            const next = used.includes('rally') ? thrust! : rally!;
+            if (next.targets[0]) {
+              intent = {
+                type: 'use-skill',
+                skillId: next.skillId,
+                targetId: next.targets[0].targetId,
+              };
+              used.push(next.skillId);
+            }
+          }
+          const response = await app.inject({
+            method: 'POST',
+            url: '/encounters/commands',
+            headers: actor.headers,
+            payload: {
+              version: 2,
+              encounterId,
+              commandId: randomUUID(),
+              expectedRevision: state.revision,
+              activationId: activation.id,
+              actorId: activation.unitId,
+              intent,
+            },
+          });
+          expect(response.json(), response.body).toMatchObject({ status: 'accepted' });
+          if (intent.type === 'use-skill')
+            expect(await verifyEncounterReplay(reopened, encounterId)).toBe(true);
+        } finally {
+          await reopened.destroy();
+        }
+      }
+      expect(used).toEqual(['rally', 'reach-thrust']);
+
+      await playFirstHuntToVictory(database, app, encounterId, [owner, helper]);
+      expect(await applyPendingFirstHuntTerminalEffects(database)).toContain(encounterId);
+      expect(await verifyEncounterReplay(database, encounterId)).toBe(true);
+      for (const [actor, perks] of [
+        [owner, spearman.perkIds],
+        [helper, retired],
+      ] as const) {
+        const root = await database
+          .transaction()
+          .execute((tx) => loadCompanyAggregate(tx, worldId, actor.companyId));
+        expect(root?.encounter.active).toBeNull();
+        expect(root?.encounter.completed).toHaveLength(1);
+        expect((await readCompany(actor)).leader.perkIds).toEqual(perks);
+      }
+    } finally {
+      restoreClock();
+      await cleanupFirstHuntJoinScenario(database, worldId, [owner, helper]);
+    }
+  },
+  60_000,
+);
+
 it.skipIf(connectionString === undefined).each([
   { huntName: 'Wolf Trail', huntInstanceId: 'ci.m1.wolf-trail.01', qaOffsetMs: 0 },
   {
@@ -5023,6 +5307,12 @@ it.skipIf(connectionString === undefined).each([
       };
       for (const actor of [owner, helper]) {
         if (aimed) {
+          await database
+            .updateTable('company_snapshots')
+            .set({ state: trainLeader(actor, 'bow', { archery: 5 }, []) })
+            .where('world_id', '=', worldId)
+            .where('company_id', '=', actor.companyId)
+            .executeTakeFirstOrThrow();
           const readCompany = async () =>
             (await app.inject({ method: 'GET', url: '/company', headers: actor.headers })).json()
               .company;
@@ -5038,8 +5328,8 @@ it.skipIf(connectionString === undefined).each([
               type: 'ChoosePerk',
               payload: {
                 characterId: before.leaderId,
-                perkId: 'v3-technique-aimed-shot',
-                milestone: 3,
+                perkId: 'v4-archery-5-aimed-shot',
+                milestone: 5,
               },
             },
           });
@@ -5047,7 +5337,7 @@ it.skipIf(connectionString === undefined).each([
           expect((await readCompany()).characters).toContainEqual(
             expect.objectContaining({
               characterId: before.leaderId,
-              perkIds: expect.arrayContaining(['v3-technique-aimed-shot']),
+              perkIds: expect.arrayContaining(['v4-archery-5-aimed-shot']),
             }),
           );
         }
@@ -5150,12 +5440,10 @@ it.skipIf(connectionString === undefined).each([
           )
             continue;
           if (aimed) {
-            expect(tactical.technique).toMatchObject({
-              skillId: 'aimed-shot',
-              actionPointCost: 4,
-              staminaCost: 24,
-            });
-            const shot = tactical.technique!.targets[0];
+            expect(tactical.techniques).toMatchObject([
+              { skillId: 'aimed-shot', actionPointCost: 4, staminaCost: 24 },
+            ]);
+            const shot = tactical.techniques![0]!.targets[0];
             if (!shot) continue;
             expect(shot.hitChance).toBeGreaterThan(0);
             controller = actor;

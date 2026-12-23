@@ -5,13 +5,16 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   COMPANY_RULES,
+  RETIRED_PERK_IDS,
   bindOpeningContactReaction,
   canonicalJson,
   canonicalRevision,
   campaignTick,
+  fighterPerkTree,
   isEntityId,
   isExactInteger,
   moneyQ,
+  openPerkChoices,
   parseCompanyCommand,
   prepareCompanyEconomy,
   projectCompanyLifecycle,
@@ -21,6 +24,7 @@ import {
 import type {
   CompanyCommandAcceptedDto,
   CompanyOpeningOptionsResponseDto,
+  CompanyPerkDto,
   CompanyReadResponseDto,
   CreateCompanyRequestDto,
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -71,19 +75,17 @@ import { companyFieldGuideEncounterIds, projectCompanyFieldGuide } from './field
 import { readExpectedCompanyId, type CompanyRoutesOptions } from './request-scope.js';
 export type { CompanyRoutesOptions } from './request-scope.js';
 
-// Keep the full public preview independent of any fighter's private state.
 // No books or discountable provider care are available in the campaign yet.
-const perkCatalogue = COMPANY_CATALOGUE.perks
-  .filter((perk) =>
-    ['blades', 'polearms', 'heavy', 'archery', 'defense', 'leadership'].includes(perk.skillId),
-  )
-  .map(({ id, skillId, milestone, effect, condition }) => ({
-    perkId: id,
-    skillId,
-    milestone,
-    effect,
-    ...(condition && { condition }),
-  }));
+const treeSkills = ['blades', 'polearms', 'heavy', 'archery', 'defense', 'leadership'];
+type CataloguePerk = (typeof COMPANY_CATALOGUE.perks)[number];
+const inTree = (perk: CataloguePerk) => treeSkills.includes(perk.skillId);
+const perkDto = ({ id, skillId, milestone, effect, condition }: CataloguePerk): CompanyPerkDto => ({
+  perkId: id,
+  skillId,
+  milestone,
+  effect,
+  ...(condition && { condition }),
+});
 
 export function registerCompanyRoutes(
   app: FastifyInstance,
@@ -239,6 +241,15 @@ export function registerCompanyRoutes(
       );
       const practice = await readLastBattlePractice(transaction, state);
       const appearances = openingAppearances(companyId);
+      // Current options, plus the retired ones somebody in this company still holds.
+      const perkCatalogue = COMPANY_CATALOGUE.perks
+        .filter(
+          (perk) =>
+            inTree(perk) &&
+            (!RETIRED_PERK_IDS.has(perk.id) ||
+              view.characters.some((character) => character.perkIds.includes(perk.id))),
+        )
+        .map(perkDto);
       const activeMemberIds = new Set(
         state.economy.lifecycle.memberships
           .filter((membership) => membership.companyId === companyId && membership.endedAt === null)
@@ -275,17 +286,18 @@ export function registerCompanyRoutes(
               activeMemberIds.has(character.characterId) &&
               character.knownStatus !== 'DEAD' &&
               !fallen.has(character.characterId);
-            const chosen = perkCatalogue.filter((perk) => character.perkIds.includes(perk.perkId));
             const perkChoices = eligible
-              ? perkCatalogue.filter(
-                  (perk) =>
-                    (character.skills[perk.skillId] ?? 0) >= perk.milestone &&
-                    !chosen.some(
-                      (other) =>
-                        other.skillId === perk.skillId && other.milestone === perk.milestone,
-                    ),
-                )
+              ? openPerkChoices(character.perkIds)
+                  .filter(
+                    (perk) =>
+                      inTree(perk) && (character.skills[perk.skillId] ?? 0) >= perk.milestone,
+                  )
+                  .map(perkDto)
               : [];
+            const readable = new Set(fighterPerkTree(character.perkIds).map(({ id }) => id));
+            const closedPerkIds = perkCatalogue
+              .map(({ perkId }) => perkId)
+              .filter((perkId) => !readable.has(perkId));
             return {
               characterId: character.characterId,
               name: character.name,
@@ -296,6 +308,7 @@ export function registerCompanyRoutes(
               nicknameTextKey: character.nicknameTextKey,
               perkIds: [...character.perkIds],
               ...(perkChoices.length > 0 && { perkChoices }),
+              ...(closedPerkIds.length > 0 && { closedPerkIds }),
               skills: Object.entries(character.skills).map(([skillId, level]) => ({
                 skillId,
                 level,

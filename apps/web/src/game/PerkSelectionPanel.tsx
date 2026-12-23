@@ -9,6 +9,7 @@ import {
 } from '@warwrit/protocol';
 import { DevelopmentSheet, perkEffectLabel } from './DevelopmentSheet.js';
 import { rosterName } from './format.js';
+import { techniqueId } from './techniques.js';
 import './perk-selection-panel.css';
 
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
@@ -187,7 +188,10 @@ export function PerkSelectionPanel(props: {
       if (result.kind === 'ACCEPTED') setAcceptedRevision(attempt.command.expectedPublicRevision);
       setMessage(
         result.kind === 'ACCEPTED'
-          ? attempt.command.payload.milestone === 3
+          ? company.perkCatalogue?.some(
+              ({ perkId, effect }) =>
+                perkId === attempt.command.payload.perkId && techniqueId(effect.attribute),
+            )
             ? 'Приём изучен.'
             : 'Специализация выбрана.'
           : result.kind === 'SCOPE'

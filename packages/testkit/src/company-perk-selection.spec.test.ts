@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   canonicalJson,
+  RETIRED_PERK_IDS,
   entityId,
+  fighterPerkTree,
   prepareCompanyEconomy,
   prepareCompanyLifecycle,
   projectCompanyLifecycle,
@@ -68,26 +70,60 @@ describe('B01 — profile perk selection', () => {
     rejectUnchanged(next, second.cmd, second.ctx, 'INVALID_ARGUMENT');
   });
 
-  it.each([5, 10, 15] as const)(
-    'awards only an earned early pair at %i and retains it on replay',
-    (level) => {
-      const id = `v2-defense-${level}-a`;
-      const low = setSkills(economy([1n, 1n]), { defense: level - 1 });
+  it.each([
+    ['defense', 3, 'v3-technique-rally', 'v3-technique-shield-brace'],
+    ['blades', 5, 'v4-blades-5-armor-pressure', 'v2-blades-5-b'],
+    ['polearms', 5, 'v4-polearms-5-reach-thrust', 'v4-polearms-5-accuracy'],
+    ['archery', 5, 'v4-archery-5-aimed-shot', 'v4-archery-5-accuracy'],
+    ['heavy', 5, 'v2-heavy-5-a', 'v2-heavy-5-b'],
+    ['defense', 5, 'v4-defense-5-initiative', 'v2-defense-5-b'],
+    ['polearms', 15, 'v4-polearms-15-accuracy', 'v4-polearms-15-reach-thrust'],
+  ] as const)(
+    'awards one side of the %s pair at %i and retains it on replay',
+    (skill, level, id, sibling) => {
+      const low = setSkills(economy([1n, 1n]), { [skill]: level - 1 });
       const rejected = choose(low, id, level);
       rejectUnchanged(low, rejected.cmd, rejected.ctx, 'INVALID_ARGUMENT');
-      const state = setSkills(economy([1n, 1n]), { defense: level });
+      const state = setSkills(economy([1n, 1n]), { [skill]: level });
       const known = state.lifecycle.knowledge.characters.find(
         (c) => c.identity.characterId === 'worker-0',
       )!;
-      Object.assign(known, { skills: { ...known.skills, defense: level } });
+      Object.assign(known, { skills: { ...known.skills, [skill]: level } });
       const { cmd, ctx } = choose(state, id, level);
       const { next } = prepared(prepareCompanyEconomy(state, cmd, ctx));
       expect(character(next).perks).toEqual([id]);
       expect(prepared(prepareCompanyEconomy(next, cmd, context(next, cmd))).replayed).toBe(true);
-      const other = choose(next, `v2-defense-${level}-b`, level);
+      const other = choose(next, sibling, level);
       rejectUnchanged(next, other.cmd, other.ctx, 'INVALID_ARGUMENT');
     },
   );
+
+  it.each([
+    ['a retired option', 'v2-blades-15-a', 15, []],
+    ['a retired order', 'v3-technique-reach-thrust', 3, []],
+    [
+      'an order already known from Defense',
+      'v4-polearms-5-reach-thrust',
+      5,
+      ['v3-technique-reach-thrust'],
+    ],
+    ['the level 5 lesson again at level 15', 'v4-blades-15-initiative', 15, ['v2-blades-5-b']],
+  ] as const)('refuses %s', (_, perkId, level, held) => {
+    const state = setSkills(economy([1n, 1n]), { defense: 15, blades: 15, polearms: 15 });
+    Object.assign(character(state), { perks: [...held] });
+    const refused = choose(state, perkId, level);
+    rejectUnchanged(state, refused.cmd, refused.ctx, 'INVALID_ARGUMENT');
+  });
+
+  it('offers the passed-over lesson at level 15 and only the held side of a retired tier', () => {
+    const tier = (held: string[], prefix: RegExp) =>
+      fighterPerkTree(held)
+        .map(({ id }) => id)
+        .filter((id) => prefix.test(id));
+    expect(tier(['v2-blades-5-b'], /-blades-15-/u)).toEqual(['v4-blades-15-armor-pressure']);
+    expect(tier(['v2-blades-15-a'], /-blades-15-/u)).toEqual(['v2-blades-15-a']);
+    expect(tier([], /-(5|10|15)-/u).some((id) => RETIRED_PERK_IDS.has(id))).toBe(false);
+  });
   it('selects at the exact target-skill milestone, records history, and replays once', () => {
     const state = economy([1n, 1n]);
     const input = choose(state, 'leadership-25-a', 25);

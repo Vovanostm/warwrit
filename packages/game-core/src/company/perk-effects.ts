@@ -1,4 +1,4 @@
-import { COMBAT_SKILL_IDS } from '../combat/types.js';
+import { COMBAT_SKILL_IDS, type CombatSkillId } from '../combat/types.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { snapshotJson } from './input.js';
 import { effectiveLeaderId, person, requireLifecycle } from './lifecycle-state.js';
@@ -55,10 +55,10 @@ export type PerkEffectSnapshot = CharacterPerkEffectSnapshot | LeaderGroupPerkEf
 
 const combatAttributes = new Set(['accuracy', 'initiative', 'defense', 'maxStamina']);
 const allowedAttributes: Readonly<Record<string, ReadonlySet<string>>> = {
-  blades: combatAttributes,
-  polearms: combatAttributes,
+  blades: new Set([...combatAttributes, 'armor-pressure']),
+  polearms: new Set([...combatAttributes, 'reach-thrust']),
   heavy: combatAttributes,
-  archery: combatAttributes,
+  archery: new Set([...combatAttributes, 'aimed-shot']),
   defense: new Set(['defense', 'maxStamina', 'initiative', ...COMBAT_SKILL_IDS]),
   medicine: new Set(['careRecoveryBps', 'careCostBps']),
   scholarship: new Set(['studyDurationBps', 'trainingCostBps']),
@@ -72,6 +72,12 @@ const taskAttributes = new Set([
   'trainingCostBps',
   'trainingDurationBps',
 ]);
+
+/** The order a catalogue choice teaches, or undefined for a standing bonus. */
+export function perkOrder(perkId: string): CombatSkillId | undefined {
+  const attribute = COMPANY_CATALOGUE.perks.find((perk) => perk.id === perkId)?.effect.attribute;
+  return COMBAT_SKILL_IDS.find((skillId) => skillId === attribute);
+}
 
 function multiplyBps(current: ExactBps, value: number): ExactBps {
   let numerator = BigInt(current.numerator) * BigInt(value);
@@ -192,8 +198,8 @@ export function evaluatePerkEffects(
   const ids: string[] = [];
   let weaponApplied = false;
   for (const perk of selectedPerks(holder)) {
-    // The v3 slot grants an order at encounter binding, never a stat bonus.
-    if (perk.milestone === 3) continue;
+    // A learned order is bound at encounter admission and never adds a stat bonus.
+    if (perkOrder(perk.id)) continue;
     const { attribute, value } = perk.effect;
     if (
       perk.condition === 'tired' &&

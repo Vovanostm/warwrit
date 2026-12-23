@@ -1804,14 +1804,19 @@ function assertUnitVersionState(unit: CombatUnitState, { rulesetId, parties }: B
   )
     assertPersistentTacticalUnit(
       unit,
+      rulesetId,
       isBattleSetupV3Ruleset(rulesetId)
         ? parties?.find((party) => party.id === unit.partyId)?.kind
         : undefined,
     );
 }
 
-function assertPersistentTacticalUnit(unit: CombatUnitState, party?: 'player' | 'npc'): void {
-  validatePersistentTacticalInputs(unit, party);
+function assertPersistentTacticalUnit(
+  unit: CombatUnitState,
+  rulesetId: string,
+  party?: 'player' | 'npc',
+): void {
+  validatePersistentTacticalInputs(unit, rulesetId, party);
   invariant(
     ['active', 'dead', 'retreated', 'surrendered'].includes(unit.status),
     'Invalid combat status',

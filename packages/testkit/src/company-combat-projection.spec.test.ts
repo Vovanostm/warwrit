@@ -94,6 +94,26 @@ describe('G03 — character/equipment/condition combat projection', () => {
   });
 
   it.each([
+    ['spear', 'v3-technique-rally', 'v4-polearms-5-reach-thrust', ['reach-thrust', 'rally']],
+    ['bow', 'v3-technique-rally', 'v4-archery-5-aimed-shot', ['aimed-shot', 'rally']],
+    ['great-weapon', 'v3-technique-rally', 'v4-blades-5-armor-pressure', ['rally']],
+    ['great-weapon', 'v3-technique-armor-pressure', 'v4-polearms-5-accuracy', ['armor-pressure']],
+  ])('gives a %s fighter the orders that fit it', (weapon, first, second, orders) => {
+    const skills = { defense: 5, blades: 5, polearms: 5, archery: 5 };
+    let state = vitals(character(economy([1n]), skills, [first, second]), 60, 80);
+    state = equip(state, weapon, 'weapon', ['MAIN_HAND', 'OFF_HAND']);
+    const snapshot = projectCharacterCombat(root(state), 'worker-0', 7);
+    expect(snapshot).toMatchObject({ skillRanks: Object.fromEntries(orders.map((id) => [id, 1])) });
+    expect(Object.keys('skillRanks' in snapshot ? snapshot.skillRanks : {})).toHaveLength(
+      orders.length,
+    );
+    // Fights admitted under bridge-v6 keep their single Defense order.
+    expect(projectCharacterCombat(root(state), 'worker-0', 6).skillRanks).toEqual({
+      [first.slice('v3-technique-'.length)]: 1,
+    });
+  });
+
+  it.each([
     { coat: 40, stamina: 41, defense: 7, accuracy: 32 },
     { coat: 39, stamina: 40, defense: 12, accuracy: 38 },
   ])(

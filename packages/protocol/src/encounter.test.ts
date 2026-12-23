@@ -108,7 +108,12 @@ it('validates technique quotes without changing old tactical grants', () => {
     targets: [{ targetId: 'wolf', hitChance: 75 }],
   };
   expect(isEncounterTacticalPreviewDto(grant)).toBe(true);
-  expect(isEncounterTacticalPreviewDto({ ...grant, technique })).toBe(true);
+  const rally = { skillId: 'rally', actionPointCost: 2, staminaCost: 14, targets: [] };
+  const second = { ...rally, refusal: 'NO_TARGET' };
+  expect(isEncounterTacticalPreviewDto({ ...grant, techniques: [technique] })).toBe(true);
+  expect(isEncounterTacticalPreviewDto({ ...grant, techniques: [technique, second] })).toBe(true);
+  for (const techniques of [[], [technique, technique], [rally], [{ ...rally, refusal: 'other' }]])
+    expect(isEncounterTacticalPreviewDto({ ...grant, techniques })).toBe(false);
   expect(isEncounterTacticalPreviewDto({ ...grant, fleeBlocked: true })).toBe(true);
   for (const fleeBlocked of [undefined, null, false, 1, 'true']) {
     expect(isEncounterTacticalPreviewDto({ ...grant, fleeBlocked })).toBe(false);
@@ -118,9 +123,10 @@ it('validates technique quotes without changing old tactical grants', () => {
     { staminaCost: -1 },
     { targets: [{ targetId: 'wolf', hitChance: 101 }] },
     { targets: [{ targetId: 'wolf', roll: 7 }] },
+    { refusal: 'NO_TARGET' },
   ])
     expect(
-      isEncounterTacticalPreviewDto({ ...grant, technique: { ...technique, ...invalid } }),
+      isEncounterTacticalPreviewDto({ ...grant, techniques: [{ ...technique, ...invalid }] }),
     ).toBe(false);
 });
 

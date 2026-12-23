@@ -1,4 +1,4 @@
-import { COMBAT_SKILL_IDS } from '../combat/types.js';
+import { COMBAT_SKILL_IDS, type CombatSkillId } from '../combat/types.js';
 import {
   array,
   bool,
@@ -44,7 +44,7 @@ const perk = object({
   skillId: id,
   milestone: choice(...perkMilestones),
   condition: optional(choice('intact', 'exposed', 'tired')),
-  option: choice('a', 'b', ...COMBAT_SKILL_IDS),
+  option: choice('a', 'b', ...COMBAT_SKILL_IDS, 'accuracy', 'initiative', 'defense'),
   effect,
 });
 const item = object({
@@ -208,6 +208,22 @@ function combatPair(
     };
   });
 }
+type Lesson = readonly [CombatSkillId | 'accuracy' | 'initiative' | 'defense', number];
+/** An order is known or not, so its value is always one. */
+const ORDER = 1;
+function v4Perks(
+  skillId: 'blades' | 'polearms' | 'heavy' | 'archery' | 'defense',
+  milestone: 5 | 15,
+  ...lessons: readonly Lesson[]
+): CompanyCatalogue['perks'] {
+  return lessons.map(([attribute, value]) => ({
+    id: `v4-${skillId}-${milestone}-${attribute}`,
+    skillId,
+    milestone,
+    option: attribute,
+    effect: { attribute, value },
+  }));
+}
 const familyIds = ['no-present-kin', 'adult-sibling-home', 'younger-sibling-home'];
 
 /** Finite data reconstructed from reci8qK8KmIhPzasI, with recuq6OOuKnmc1yJL D09. */
@@ -245,6 +261,17 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
       option: skill,
       effect: { attribute: skill, value: 1 },
     })),
+    // Level 5 opens the weapon's own order or a standing bonus. Level 15 repeats both
+    // lessons, so a fighter can take the one passed over (see fighterPerkTree).
+    ...v4Perks('blades', 5, ['armor-pressure', ORDER]),
+    ...v4Perks('blades', 15, ['armor-pressure', ORDER], ['initiative', 3]),
+    ...v4Perks('polearms', 5, ['reach-thrust', ORDER], ['accuracy', 5]),
+    ...v4Perks('polearms', 15, ['reach-thrust', ORDER], ['accuracy', 5]),
+    ...v4Perks('archery', 5, ['aimed-shot', ORDER], ['accuracy', 5]),
+    ...v4Perks('archery', 15, ['aimed-shot', ORDER], ['accuracy', 5]),
+    ...v4Perks('heavy', 15, ['initiative', 3], ['defense', 2]),
+    ...v4Perks('defense', 5, ['initiative', 3]),
+    ...v4Perks('defense', 15, ['initiative', 3], ['defense', 2]),
     ...combatPair('blades', 5, ['defense', 2], ['initiative', 3]),
     ...combatPair('blades', 10, ['accuracy', 2], ['defense', 5]),
     ...combatPair('blades', 15, ['maxStamina', 4], ['accuracy', 6]),
@@ -587,6 +614,39 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
     { id: 'younger-sibling-home', relativeCount: 1, ageDays: 5475 },
   ],
 });
+/**
+ * Choices nobody can take any more. They stay in the catalogue because saves and
+ * frozen battle inputs still hold them, and they keep working for their holders.
+ */
+export const RETIRED_PERK_IDS: ReadonlySet<string> = new Set([
+  // Weapon orders moved from Defense 3 to level 5 of their own weapon.
+  'v3-technique-armor-pressure',
+  'v3-technique-reach-thrust',
+  'v3-technique-aimed-shot',
+  // Superseded at level 5 and 15 by the v4 pairs. Extra maximum stamina never changed a fight.
+  'v2-blades-5-a',
+  'v2-blades-15-a',
+  'v2-blades-15-b',
+  'v2-polearms-5-a',
+  'v2-polearms-5-b',
+  'v2-polearms-15-a',
+  'v2-polearms-15-b',
+  'v2-heavy-15-a',
+  'v2-heavy-15-b',
+  'v2-archery-5-a',
+  'v2-archery-5-b',
+  'v2-archery-15-a',
+  'v2-archery-15-b',
+  'v2-defense-5-a',
+  'v2-defense-15-a',
+  'v2-defense-15-b',
+  // "Intact coat" bonuses switch off after about one fight and were smaller than their siblings.
+  'v2-blades-10-a',
+  'v2-polearms-10-a',
+  'v2-heavy-10-a',
+  'v2-archery-10-a',
+  'v2-defense-10-a',
+]);
 export const COMPANY_RULES = freezeRegistry({
   id: COMPANY_RULESET_ID,
   productionBalanceApproved: false,

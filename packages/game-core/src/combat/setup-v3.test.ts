@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { battleId, sideId, unitId, commandId } from './types.js';
+import { battleId, sideId, unitId, commandId, type CombatSkillRanks } from './types.js';
 import { applyCombatCommand, assertBattleState } from './engine.js';
 import { canonicalCombatState, replayCombat } from './replay.js';
 import { previewCombatAttacks } from './sprite-prototype.js';
 import { isSpriteS4Ruleset } from './rules.js';
 import { startBattleV3 } from './runtime-v3.js';
+import { M1_DOMAIN_BRIDGE_V7_RULESET_ID } from './setup-v2.js';
 import {
   COMBAT_V3_SCHEMA_VERSION,
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
@@ -218,6 +219,18 @@ describe('combat setup schema 3', () => {
     expect(() =>
       validateBattleSetupV3({ ...setup, units: [player!, { ...npc!, skillRanks: { rally: 1 } }] }),
     ).toThrow('Unmapped campaign skills');
+    const v7 = (skillRanks: CombatSkillRanks) =>
+      validateBattleSetupV3({
+        ...setup,
+        rulesetId: M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+        units: [{ ...player!, skillRanks }, npc!],
+      });
+    expect(() => v7({ rally: 1, 'shield-brace': 1 })).not.toThrow();
+    for (const ranks of [
+      { rally: 1, 'shield-brace': 1, 'armor-pressure': 1 },
+      { rally: 2, 'shield-brace': 1 },
+    ] as const)
+      expect(() => v7(ranks)).toThrow('Unmapped campaign skills');
   });
 
   it('retains three sides and all 36 figures through deterministic replay', () => {

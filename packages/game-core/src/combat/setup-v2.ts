@@ -162,7 +162,7 @@ export function validateBattleSetupV2(setup: BattleSetupV2): BattleSetupV2 {
   for (const unit of setup.units) {
     validateUnitIdentity(unit, unitIds, sideIds);
     if (tactical) {
-      validatePersistentTacticalInputs(unit);
+      validatePersistentTacticalInputs(unit, setup.rulesetId);
     } else {
       invariant(
         unit.trainedMelee === undefined && unit.incorporeal === undefined,
@@ -190,8 +190,17 @@ export function validateBattleSetupV2(setup: BattleSetupV2): BattleSetupV2 {
   return setup;
 }
 
-/** Only new v6 player setups can carry a single learned rank-one action. */
-export function validCampaignRanks(ranks: unknown, allowTechnique: boolean): boolean {
+/**
+ * Learned rank-one orders a player fighter may bring into battle. Bridge-v7 admits one from
+ * Defense and one from the weapon. The kernel already resolves any number of known orders,
+ * so the wider admission changes no stored v7 battle or replay.
+ */
+export function campaignOrderLimit(rulesetId: unknown): 0 | 1 | 2 {
+  if (rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID) return 2;
+  return rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID ? 1 : 0;
+}
+
+export function validCampaignRanks(ranks: unknown, orderLimit: number): boolean {
   if (
     !ranks ||
     typeof ranks !== 'object' ||
@@ -201,20 +210,18 @@ export function validCampaignRanks(ranks: unknown, allowTechnique: boolean): boo
     return false;
   const entries = Object.entries(ranks);
   return (
-    entries.length === 0 ||
-    (allowTechnique &&
-      entries.length === 1 &&
-      COMBAT_SKILL_IDS.some((id) => id === entries[0]![0]) &&
-      entries[0]![1] === 1)
+    entries.length <= orderLimit &&
+    entries.every(([id, rank]) => rank === 1 && COMBAT_SKILL_IDS.some((known) => known === id))
   );
 }
 
 export function validatePersistentTacticalInputs(
   unit: CombatUnitSetup,
+  rulesetId: string,
   party?: 'player' | 'npc',
 ): void {
   invariant(
-    validCampaignRanks(unit.skillRanks, party === 'player'),
+    validCampaignRanks(unit.skillRanks, party === 'player' ? campaignOrderLimit(rulesetId) : 0),
     'Unmapped campaign skills are unavailable',
   );
   invariant(

@@ -4,6 +4,7 @@ import type {
   EncounterControlGrantDto,
   EncounterEventLogDto,
   EncounterPublicProjectionDto,
+  EncounterTechniqueDto,
 } from '@warwrit/protocol';
 import {
   ENCOUNTER_EVENT_LOG_LIMIT,
@@ -275,6 +276,37 @@ function actorActions(
   };
 }
 
+/** Each known order quotes its own cost and targets, or its own reason to be refused. */
+function techniquePreviews(
+  state: combat.BattleState,
+  actor: combat.CombatUnitState,
+  activation: NonNullable<combat.BattleState['activation']>,
+): readonly EncounterTechniqueDto[] {
+  const previews = combat.previewCombatSkills(state);
+  return combat.getCombatSkills(state).map(({ skillId, actionPointCost, staminaCost }) => {
+    const rows = previews.filter((row) => row.skillId === skillId);
+    const targets = rows
+      .filter((row) => row.legal)
+      .map(({ targetId, hitChance, moraleGain }) => ({
+        targetId,
+        ...(hitChance !== undefined && { hitChance }),
+        ...(moraleGain !== undefined && { moraleGain }),
+      }));
+    const refusal = targets.length
+      ? undefined
+      : actor.shieldBraceRank !== undefined && skillId === 'shield-brace'
+        ? 'ALREADY_ACTIVE'
+        : actionPointCost > activation.remainingActionPoints
+          ? 'ACTION_POINTS'
+          : staminaCost > actor.stamina
+            ? 'STAMINA'
+            : rows.some((row) => row.reason === 'BLOCKED_LINE_OF_SIGHT')
+              ? 'BLOCKED_LINE'
+              : 'NO_TARGET';
+    return { skillId, actionPointCost, staminaCost, ...(refusal && { refusal }), targets };
+  });
+}
+
 function tacticalPreview(
   encounter: EncounterStoredRow,
   ownedIds: readonly string[],
@@ -297,7 +329,7 @@ function tacticalPreview(
     panicking &&
     combat.combatActionAllowed(state, actor, 'flee') &&
     combat.findCombatEscapePlan(state, actor, false) === undefined;
-  const [technique] = panicking ? [] : combat.getCombatSkills(state);
+  const techniques = panicking ? [] : techniquePreviews(state, actor, activation);
   const rules = combat.combatRules(state.rulesetId);
   const weapon = combat.ordinaryCombatAttackFailure(state, actor)
     ? undefined
@@ -318,21 +350,7 @@ function tacticalPreview(
         },
       }),
       ...(fleeBlocked ? { fleeBlocked: true as const } : {}),
-      ...(technique && {
-        technique: {
-          skillId: technique.skillId,
-          actionPointCost: technique.actionPointCost,
-          staminaCost: technique.staminaCost,
-          targets: combat
-            .previewCombatSkills(state)
-            .filter((row) => row.legal)
-            .map(({ targetId, hitChance, moraleGain }) => ({
-              targetId,
-              ...(hitChance !== undefined && { hitChance }),
-              ...(moraleGain !== undefined && { moraleGain }),
-            })),
-        },
-      }),
+      ...(techniques.length > 0 && { techniques }),
       activationId: activation.id,
       actorId: actor.id,
       actionPoints: activation.remainingActionPoints,
