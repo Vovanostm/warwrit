@@ -336,3 +336,51 @@ still remembers the parcel you lost.
 - [ ] **5A.** Two companies see different prices for the same order and the same
       bounty for the same lair. Abandoning an order raises prices in that settlement
       alone. Needs the repeat orders of 1C.
+
+## 6. Bands that roam and attack
+
+**Player goal.** See armed men on the southern road, count them, and choose: turn
+back to the village, go around through the wood, or meet them first.
+
+**Today.** Two painted groups walk a fixed timetable. Nobody can meet them, and
+sixteen minutes of road ask for no decision.
+
+### Rules
+
+- **Cause.** A lair that has grown sends out one band. Clearing the lair ends the
+  band. A beaten band is replaced only after the lair's next growth.
+- **Size** never follows the company. The first band is always two axemen, which two
+  people beat in 81 to 94% of simulated fights.
+- **Patrol** is a pure function of world time. It keeps 160 map units away from
+  every settlement.
+- **Seen in advance.** By day a company sees 1,088 units and a band notices it at
+  420, so on a road there are about 100 seconds between the two and another 49
+  before contact. At night the last figure is 29. In night fog both notice at once.
+- **Pursuit** is 15% faster than the company on the same ground. It ends 160 units
+  from a settlement, beyond 600 units, after 20 seconds without sight, after two
+  minutes, or 1,200 units from the band's home.
+- **A company in a settlement is never touched.** Only a player who is online can
+  be noticed.
+- **Closing the tab does not end a pursuit that has begun.** The AI then fights and
+  retreats for the company, as decided on
+  [7 October](../wiki/vision.md#компания-без-игрока).
+- **Attack first** by clicking the band. Contact starts the battle.
+- **The field** is the map that suits the ground under the meeting point.
+- **Reward** is what the band carries. It pays no bounty, because the lair already
+  does. Loot must be taken before leaving, and the screen says so.
+- **Truce.** After a win or an escape no band attacks that company for five
+  minutes, after a retreat for ten, unless the player attacks. After a retreat the
+  company stands at the meeting point and the band walks home.
+- With two companies near, the band takes the nearest one it sees. The other can
+  pass. Joining the fight comes later.
+- A restart continues a pursuit by world time and catches nobody retroactively.
+
+Numbers are provisional.
+
+### Steps
+
+- [ ] **6A.** One band on the southern road instead of the painted scouts: warning,
+      escape, battle in the open field, loot, truce, restart.
+- [ ] **6B.** Bands from every grown lair, wolves off the road at night, an order
+      to follow.
+- [ ] **6C.** Camps of absent players, a second company joining the fight.
