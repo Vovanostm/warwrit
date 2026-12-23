@@ -127,7 +127,7 @@ parked work and downloads in persistent directories.
 - Product code first. Keep tests minimal, prefer E2E or functional tests, and reuse fixtures.
 - Run [focused tests and lint](docs/engineering/LOCAL_DEVELOPMENT.md#focused-checks)
   for affected code. Reuse unchanged results. Test database changes with real
-  SQL on isolated resources. Docs-only edits need no game tests.
+  SQL through `pnpm test:db <slot>`, one slot per writer. Docs-only edits need no game tests.
 - Keep full logs in `output/`. Read the failing case and a short summary.
   Recheck only changed assumptions. Reuse earlier findings and captures.
 - Run heavy checks serially. Retry an overlapped timeout once in isolation.

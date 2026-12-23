@@ -410,7 +410,7 @@ creation: dependencies, package builds and private combat-lab ports in
 `.worktree-ports`, which the `pnpm dev:combat` alias reads. WLC-06 retires the
 DB-free lab: each stand also needs explicit Playground identity, developer allowlist
 and a migrated disposable database. It uses `/dev/playground/combat`.
-[Orca setup and limits](AGENT_TEAM.md#orca-parallel-worktrees--2026-10-18).
+[Orca setup and limits](AGENT_TEAM_HISTORY.md#orca-parallel-worktrees--2026-10-18).
 
 ## Verification pipeline
 
@@ -529,11 +529,17 @@ When company observation/roster-read semantics change, include the existing
 recruitment SQL consumer alongside the affected executor/routes checks:
 
 ```bash
-pnpm exec vitest run --mode integration apps/server/src/company/recruitment.integration.test.ts
+pnpm test:db 1 apps/server/src/company/recruitment.integration.test.ts
+pnpm test:db 1 stop
 ```
 
-Use built public packages and `DATABASE_URL` for an exclusively owned disposable
-PostgreSQL. Existing integration setup creates/migrates its isolated test databases.
+The number is a slot from 1 to 9. Each slot has its own PostgreSQL on port
+56001 to 56009, capped at 700 MB, so concurrent writers never share one. Run one
+slot at a time on a small Docker machine, and never start an uncapped or
+in-memory database. One did exhaust Docker and killed an unrelated container.
+
+Build the public packages first. To use another exclusively owned disposable
+PostgreSQL, set `DATABASE_URL` and pass `--mode integration` to Vitest. Existing integration setup creates/migrates its isolated test databases.
 Normal unit mode skips this scenario. After an observation, load the current
 persisted aggregate before a fixture edit; restoring an old genesis state can
 mismatch the row's newer revisions. [Observed recovery failure](HARNESS_EVAL.md#fresh-recovery-consumer-check).

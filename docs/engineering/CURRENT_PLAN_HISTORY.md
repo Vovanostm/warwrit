@@ -148,7 +148,7 @@ Deployment and automation retain their separate permission requirements.
 The publication-readiness chat continues in its own retained painted-map worktree.
 Its owner's next outcome is the finite player journey; this maintenance assigns
 no writer to that game slice and makes no game-readiness claim.
-[Findings and correction](AGENT_TEAM.md#harness-cleanup--2026-11-04) ·
+[Findings and correction](AGENT_TEAM_HISTORY.md#harness-cleanup--2026-11-04) ·
 [Verification boundary](LOCAL_DEVELOPMENT.md#verification-pipeline).
 Node hook/startup regressions 3/3, scoped lint/format/syntax, plan, new links,
 archive retention and diff checks PASS. Final independent infrastructure review ACCEPT.
@@ -3188,7 +3188,7 @@ owner: «зачем мне верифицировать каждый pr? На э
 ревьюер»; «один issue — один pr»; «сначала общий контракт, идею, потом
 параллелить». PRs the coordinator opens for slices and epic contracts merge when CI,
 `orca-validate.sh` and the tier gates pass for the merged head; `agent:merge-approved` is no longer required; `agent:blocked` stops a PR.
-Epic contract first for new epics. [Owning section](AGENT_TEAM.md#workflow-v3--contract-first-one-issue-per-pr-merge-on-gates--2026-10-19).
+Epic contract first for new epics. [Owning section](AGENT_TEAM_HISTORY.md#workflow-v3--contract-first-one-issue-per-pr-merge-on-gates--2026-10-19).
 
 **PR229 merge stage — 2026-10-19, local main integration; NOT_MERGED:**
 Live `agent:merge-approved` is present. Prior head `35c117e` has successful
@@ -3235,7 +3235,7 @@ per day); **next** — `core-melee-connect` (#225) on lane core after
 **later** — QA hooks for regression journeys, retro per wave. Director
 playtest 2026-10-19 filed #227 (battlefield overview) and #228 (human preset
 for morale/flight/surrender). Mechanics wiki
-reconciled with S4. [Owning section](AGENT_TEAM.md#studio-operating-model--2026-10-19).
+reconciled with S4. [Owning section](AGENT_TEAM_HISTORY.md#studio-operating-model--2026-10-19).
 
 **Orca game-development workflow v2 — 2026-10-19, local/PR pending:**
 Day-one result of the pipeline below: no commit or PR in about 11 hours
@@ -3246,7 +3246,7 @@ evaluator that plays the game plus visual critic, fallback ladder before the
 owner, metric = merged PRs with playable proof per day. `uix-w1-names` (#207)
 split from projection. Wave-1 state at switch: outcome in review; desk and
 projection `needs-owner` → resume under v2; scene planning; log waits.
-[Owning section](AGENT_TEAM.md#game-development-workflow-v2--2026-10-19).
+[Owning section](AGENT_TEAM_HISTORY.md#game-development-workflow-v2--2026-10-19).
 
 **Headless Orca pipeline — 2026-10-18, MERGED (PR221) / RUNNING:**
 PR220 MERGED e001c25. Org MDM policy forbids Codex bypass/never-approval;
@@ -3256,7 +3256,7 @@ Dispatches; smoke commit + worker_done + orca/gh/push probe PASS. Owner runs
 `orca-pipeline-tick.sh --loop 20`; tick 1 started 5 wave-1 planners, tick 2
 moved three slices to plan review and stopped two on slice-plan ownership gaps
 (fixed by ownership rules, branch `claude/orca-ownership-rules`).
-[Owning section](AGENT_TEAM.md#issue-pipeline-in-orca--2026-10-18).
+[Owning section](AGENT_TEAM_HISTORY.md#issue-pipeline-in-orca--2026-10-18).
 
 **Orca issue pipeline — 2026-10-18, MERGED (PR220, e001c25):**
 Owner: implement through Orca orchestration (plan, implement, review, test,
@@ -3266,7 +3266,7 @@ validate/state scripts and GitHub `agent:*` labels (created). First wave-1
 launch failed before any code change (Codex update prompt/lock, permission
 classifier); run_6c8d2ba11d09 blocked. Next: owner fixes Codex CLI/permissions,
 merge this PR, label wave 1 `agent:ready`, start the coordinator.
-[Owning section](AGENT_TEAM.md#issue-pipeline-in-orca--2026-10-18).
+[Owning section](AGENT_TEAM_HISTORY.md#issue-pipeline-in-orca--2026-10-18).
 
 **Orca parallel worktrees — 2026-10-18, MERGED (PR219, 0763bc4):**
 Owner asked to configure Orca for fast, correct parallel agent work. Branch
@@ -3276,7 +3276,7 @@ combat-lab ports per worktree and the `warwrit-orca` coordinator skill
 records, ≤5 writers, gates one at a time). Repo registered in Orca with base
 origin/main. Setup/ports/archive PASS locally; Orca hooks and supervised run
 NOT_RUN until merge (needs owner permission).
-[Owning section](AGENT_TEAM.md#orca-parallel-worktrees--2026-10-18).
+[Owning section](AGENT_TEAM_HISTORY.md#orca-parallel-worktrees--2026-10-18).
 
 **Combat readability — 2026-10-17, MERGED / MAIN JOURNEY PASS:**
 Owner-authorized [PR160](https://github.com/Vovanostm/warwrit/pull/160) MERGED.

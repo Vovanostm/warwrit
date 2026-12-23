@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. `pnpm test:db <slot>` runs
+  database tests on a disposable PostgreSQL capped at 700 MB, after an uncapped
+  one exhausted Docker and killed an unrelated container. Added the Claude Code
+  role `warwrit-implementer`. Dated workflow history moved unchanged from
+  `AGENT_TEAM.md` to [its own page](docs/engineering/AGENT_TEAM_HISTORY.md).
+  The script was tried from a cold start. The role has not been used yet.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Каменный Брод sells [repair
   kits](docs/work-packages/M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026)
   for 2 crowns, 120 per world, so armour can be restored. Adds migration 0035,
@@ -3479,7 +3486,7 @@ requests.
   on session start. Consolidated AGENTS, scoped context/delivery guidance and
   moved superseded CURRENT_PLAN entries into dated history with repaired links.
   Recorded the mission's finite journey, two active writing worktrees and final
-  review correction. [Owning findings and limits](docs/engineering/AGENT_TEAM.md#harness-cleanup--2026-11-04).
+  review correction. [Owning findings and limits](docs/engineering/AGENT_TEAM_HISTORY.md#harness-cleanup--2026-11-04).
   Hook/startup regressions 3/3, scoped ESLint/format/syntax, plan, archive retention,
   new links and diff checks PASS. Final independent source review ACCEPT.
   Owner follow-up authorizes review, publication, merge and local main update.
@@ -5978,7 +5985,7 @@ requests.
   files at most three findings.
 - `orca-pipeline-tick.sh --loop` restarts on a newer script and polls every 10
   minutes; the digest includes the date so a new day wakes one tick.
-- Rationale and sources: [AGENT_TEAM](docs/engineering/AGENT_TEAM.md#pipeline-evidence-review--2026-10-21).
+- Rationale and sources: [AGENT_TEAM](docs/engineering/AGENT_TEAM_HISTORY.md#pipeline-evidence-review--2026-10-21).
   Checks: `bash -n`, Prettier. Effect on throughput NOT_MEASURED.
 
 ### Validate the persistent bow fixture repair — 2026-10-21, PUBLISHED
@@ -6167,7 +6174,7 @@ requests.
 - `claude/orca-pipeline-evidence` (stacked on PR252): owner request to improve
   the pipeline by best agentic practice with proof. Baseline, failure causes,
   sources and expected effects are in
-  [AGENT_TEAM § Pipeline evidence review](docs/engineering/AGENT_TEAM.md#pipeline-evidence-review--2026-10-21).
+  [AGENT_TEAM § Pipeline evidence review](docs/engineering/AGENT_TEAM_HISTORY.md#pipeline-evidence-review--2026-10-21).
 - Event-driven coordinator: `scripts/orca-state-digest.sh` + tick skip when the
   state is unchanged (3-hour heartbeat); the mailbox probe recreates a terminal
   that lost its stable pane.
@@ -7186,7 +7193,7 @@ requests.
   for art and scene), splits multi-issue slices, starts new epics with an epic
   contract PR ([prompt](.agents/skills/warwrit-orca/prompts/epic-contract.md)),
   reports state changes plus a daily digest; tick prompt updated. Diagnosis of
-  v2 and sources in [AGENT_TEAM](docs/engineering/AGENT_TEAM.md#workflow-v3--contract-first-one-issue-per-pr-merge-on-gates--2026-10-19).
+  v2 and sources in [AGENT_TEAM](docs/engineering/AGENT_TEAM_HISTORY.md#workflow-v3--contract-first-one-issue-per-pr-merge-on-gates--2026-10-19).
 
 ### Integrate current main before the approved PR229 merge
 
@@ -7240,7 +7247,7 @@ requests.
 - 2026-10-19, branch `claude/studio-operating-model`, published (PR pending
   owner merge label): owner «продолжай работать автономно, ты — директор
   студии и отвечаешь за качество продукта». Added the
-  [studio operating model](docs/engineering/AGENT_TEAM.md#studio-operating-model--2026-10-19)
+  [studio operating model](docs/engineering/AGENT_TEAM_HISTORY.md#studio-operating-model--2026-10-19)
   (decision rights, cells/lanes, daily digest, quality bar, retro, order of
   work). Director's audit found the mechanics wiki behind the code: zone of
   control, morale/flight/surrender, telegraphed intent and height/mud/fire are
@@ -7314,7 +7321,7 @@ requests.
   [PR221](https://github.com/Vovanostm/warwrit/pull/221) (585af1f). Smoke: setup,
   sandboxed commit, worker_done, orca/gh/git-push probe PASS; first full tick
   NOT_RUN at commit time.
-  [AGENT_TEAM](docs/engineering/AGENT_TEAM.md#issue-pipeline-in-orca--2026-10-18).
+  [AGENT_TEAM](docs/engineering/AGENT_TEAM_HISTORY.md#issue-pipeline-in-orca--2026-10-18).
 
 ### Run issues through an Orca pipeline
 
@@ -7325,7 +7332,7 @@ requests.
   GitHub `agent:*` labels; worker prompt templates; deterministic
   `scripts/orca-validate.sh` and `scripts/orca-issue-state.sh`. First wave
   launch failures and prerequisites recorded in
-  [AGENT_TEAM](docs/engineering/AGENT_TEAM.md#issue-pipeline-in-orca--2026-10-18).
+  [AGENT_TEAM](docs/engineering/AGENT_TEAM_HISTORY.md#issue-pipeline-in-orca--2026-10-18).
   Validate gate PASS on its own branch; end-to-end run NOT_RUN.
   Merged 2026-10-18 with owner approval: [PR220](https://github.com/Vovanostm/warwrit/pull/220),
   merge `e001c25`, CI PASS.
@@ -7338,7 +7345,7 @@ requests.
   command), `.worktreeinclude`, `scripts/orca-setup.sh` (frozen install, package
   builds, private combat-lab ports) and `scripts/orca-archive.sh`;
   `pnpm dev:combat` reads `.worktree-ports`; new `warwrit-orca` coordinator skill.
-  Research and limits in [AGENT_TEAM](docs/engineering/AGENT_TEAM.md#orca-parallel-worktrees--2026-10-18).
+  Research and limits in [AGENT_TEAM](docs/engineering/AGENT_TEAM_HISTORY.md#orca-parallel-worktrees--2026-10-18).
   Setup, dual-port combat lab and archive cleanup PASS on a fresh worktree;
   Orca hook execution and a supervised run NOT_RUN until merged.
   Merged 2026-10-18 with owner approval: [PR219](https://github.com/Vovanostm/warwrit/pull/219),

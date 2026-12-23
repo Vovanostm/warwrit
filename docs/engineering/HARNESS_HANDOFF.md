@@ -8,7 +8,7 @@ Codex's own session handoff; this page does not assign product work or ownership
 ## Historical checkpoint
 
 The September instructions below are retained history. Current work starts in
-[the roadmap](ROADMAP.md). The [2026-11-04 cleanup](AGENT_TEAM.md#harness-cleanup--2026-11-04)
+[the roadmap](ROADMAP.md). The [2026-11-04 cleanup](AGENT_TEAM_HISTORY.md#harness-cleanup--2026-11-04)
 supersedes local audit-on-commit, duplicate Claude gates and automatic remote
 inventory at session start. Do not execute the historical H1/H2 briefs as new work.
 
