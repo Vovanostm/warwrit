@@ -616,7 +616,8 @@ function parseOrdinaryCompanyCommandV2(
       !isExactInteger(payload['shopRevision']) ||
       (Object.hasOwn(payload, 'goodId') &&
         payload['goodId'] !== 'RATION' &&
-        payload['goodId'] !== 'MEDICAL_UNIT') ||
+        payload['goodId'] !== 'MEDICAL_UNIT' &&
+        payload['goodId'] !== 'REPAIR_UNIT') ||
       !Number.isInteger(payload['quantity']) ||
       Number(payload['quantity']) < 1 ||
       Number(payload['quantity']) > 100

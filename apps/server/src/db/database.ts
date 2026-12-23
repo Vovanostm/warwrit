@@ -327,6 +327,7 @@ export interface DatabaseSchema {
     readonly revision: string;
     readonly rations: number;
     readonly herbalist_medical_units: Generated<number>;
+    readonly repair_units_sold: Generated<number>;
     readonly chapel_cash_q: Generated<string>;
     readonly cash_q: string;
   };
@@ -509,7 +510,7 @@ export function createDatabaseReadinessProbe(
         select world_id, item_id, site_id, owner_kind, owner_id, source_id,
           acquired_by_company_id, item from settlement_equipment limit 0
       `.execute(database);
-      await sql`select world_id, site_id, revision, rations, herbalist_medical_units, chapel_cash_q, cash_q from settlement_supplies limit 0`.execute(
+      await sql`select world_id, site_id, revision, rations, herbalist_medical_units, repair_units_sold, chapel_cash_q, cash_q from settlement_supplies limit 0`.execute(
         database,
       );
       await sql`

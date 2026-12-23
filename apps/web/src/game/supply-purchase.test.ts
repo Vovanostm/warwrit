@@ -49,6 +49,8 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
     rations: 300,
     herbalistMedicalUnits: 12,
     medicalUnitPriceQ: '5000000',
+    repairUnits: 3,
+    repairUnitPriceQ: '2000000',
     rationPriceQ: '4000000',
     availableCashQ: '800000000',
   };
@@ -77,6 +79,8 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
         rations: shop.rations,
         herbalistMedicalUnits: shop.herbalistMedicalUnits,
         medicalUnitPriceQ: shop.medicalUnitPriceQ,
+        repairUnits: shop.repairUnits,
+        repairUnitPriceQ: shop.repairUnitPriceQ,
         rationPriceQ: shop.rationPriceQ,
       },
       undefined,
@@ -92,6 +96,12 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
     );
   expect(
     supplyPurchaseQuote({ ...shop, rations: 9 }, undefined, 10, undefined, false, true).canPurchase,
+  ).toBe(false);
+  expect(
+    supplyPurchaseQuote(shop, undefined, 3, undefined, false, true, 'REPAIR_UNIT'),
+  ).toMatchObject({ costQ: '6000000', weight: 0.75, buttonText: 'Купить 3 шт. · 6 кр.' });
+  expect(
+    supplyPurchaseQuote(shop, undefined, 4, undefined, false, true, 'REPAIR_UNIT').canPurchase,
   ).toBe(false);
   const pending = {
     schemaVersion: 2 as const,

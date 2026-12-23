@@ -16,6 +16,7 @@ import {
   prepareCompanyEconomy,
   prepareEquipmentSale,
   equipmentSaleQuote,
+  repairUnitStock,
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
 import type {
@@ -108,6 +109,7 @@ export function registerEquipmentMarketRoutes(
           revision: String(row.revision),
           rations: row.rations,
           herbalistMedicalUnits: row.herbalist_medical_units,
+          repairUnits: repairUnitStock(SITE_ID, row.repair_units_sold),
           chapelCashQ: String(row.chapel_cash_q),
           cashQ: String(row.cash_q),
         };
@@ -372,6 +374,7 @@ export function registerEquipmentMarketRoutes(
           revision: shopRow ? String(shopRow.revision) : '0',
           rations: shopRow?.rations ?? SUPPLY_INITIAL_RATIONS,
           herbalistMedicalUnits: shopRow?.herbalist_medical_units ?? 0,
+          repairUnits: repairUnitStock(SITE_ID, shopRow?.repair_units_sold ?? 0),
           chapelCashQ: shopRow ? String(shopRow.chapel_cash_q) : '0',
           cashQ: shopRow ? String(shopRow.cash_q) : '0',
         };

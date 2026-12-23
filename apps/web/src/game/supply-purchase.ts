@@ -1,6 +1,7 @@
 import type {
   CompanyHoldingsDto,
   OrdinaryPlayerCompanyCommandV2Dto,
+  SupplyGoodId,
   SupplyShopDto,
 } from '@warwrit/protocol';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
@@ -47,6 +48,42 @@ export async function sendSupplyPurchase(
   return readSupplyPurchaseResult(await response.json(), attempt.commandId);
 }
 
+/** What each good is called, weighs and costs at this counter. */
+export const SUPPLY_GOODS: Readonly<
+  Record<
+    SupplyGoodId,
+    {
+      readonly name: string;
+      readonly counted: string;
+      readonly unitsPerKg: number;
+      readonly priceQ: (shop: SupplyShopDto) => string;
+      readonly stock: (shop: SupplyShopDto) => number;
+    }
+  >
+> = {
+  RATION: {
+    name: 'Рацион',
+    counted: 'рационов',
+    unitsPerKg: 2,
+    priceQ: (shop) => shop.rationPriceQ,
+    stock: (shop) => shop.rations,
+  },
+  MEDICAL_UNIT: {
+    name: 'Медицинский набор',
+    counted: 'медицинских наборов',
+    unitsPerKg: 5,
+    priceQ: (shop) => shop.medicalUnitPriceQ,
+    stock: (shop) => shop.herbalistMedicalUnits,
+  },
+  REPAIR_UNIT: {
+    name: 'Ремонтный набор',
+    counted: 'ремонтных наборов',
+    unitsPerKg: 4,
+    priceQ: (shop) => shop.repairUnitPriceQ,
+    stock: (shop) => shop.repairUnits,
+  },
+};
+
 /** Quote and controls fail closed while local funds or stock are unknown. */
 export function supplyPurchaseQuote(
   shop: SupplyShopDto | undefined,
@@ -55,7 +92,7 @@ export function supplyPurchaseQuote(
   pending: SupplyPurchaseAttempt | undefined,
   busy: boolean,
   active: boolean,
-  goodId: 'RATION' | 'MEDICAL_UNIT' = 'RATION',
+  goodId: SupplyGoodId = 'RATION',
 ) {
   const { valid, costQ, affordable, days, stock } = supplyQuantityQuote(
     shop,
@@ -65,13 +102,10 @@ export function supplyPurchaseQuote(
   );
   const canPurchase =
     Boolean(pending) || Boolean(active && shop && valid && quantity <= stock && affordable);
-  const quantityLabel =
-    goodId === 'RATION' && valid
-      ? formatRations(quantity)
-      : `${valid ? quantity : 'медицинские наборы'} шт.`;
+  const quantityLabel = goodId === 'RATION' ? formatRations(quantity) : `${quantity} шт.`;
   let buttonText = goodId === 'RATION' ? 'Выберите количество пайков' : 'Выберите число наборов';
   if (!shop) buttonText = 'Цена пока недоступна';
-  else if (goodId === 'MEDICAL_UNIT' && !stock) buttonText = 'Нет в продаже';
+  else if (goodId !== 'RATION' && !stock) buttonText = 'Нет в продаже';
   else if (valid) buttonText = `Купить ${quantityLabel} · ${formatCrowns(costQ)} кр.`;
   if (pending) buttonText = 'Повторить эту же покупку';
   if (!active && !pending) buttonText = 'Компания завершила свой путь';
@@ -82,7 +116,7 @@ export function supplyPurchaseQuote(
     costQ,
     affordable,
     days,
-    weight: valid ? (goodId === 'RATION' ? quantity / 2 : quantity / 5) : 0,
+    weight: valid ? quantity / SUPPLY_GOODS[goodId].unitsPerKg : 0,
     canPurchase,
     disabled: busy || !canPurchase,
     inputDisabled: busy || Boolean(pending) || !active,
@@ -96,11 +130,12 @@ function supplyQuantityQuote(
   shop: SupplyShopDto | undefined,
   holdings: CompanyHoldingsDto | undefined,
   quantity: number,
-  goodId: 'RATION' | 'MEDICAL_UNIT',
+  goodId: SupplyGoodId,
 ) {
   const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= 100;
-  const unitPrice = goodId === 'RATION' ? shop?.rationPriceQ : shop?.medicalUnitPriceQ;
-  const stock = goodId === 'RATION' ? (shop?.rations ?? 0) : (shop?.herbalistMedicalUnits ?? 0);
+  const good = SUPPLY_GOODS[goodId];
+  const unitPrice = shop && good.priceQ(shop);
+  const stock = shop ? good.stock(shop) : 0;
   const costQ =
     shop && valid && unitPrice ? (BigInt(unitPrice) * BigInt(quantity)).toString() : '0';
   const affordable =

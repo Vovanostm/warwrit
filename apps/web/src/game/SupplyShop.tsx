@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import {
   type CompanyHoldingsDto,
   type CompanySummaryDto,
+  type SupplyGoodId,
   type SupplyShopDto,
 } from '@warwrit/protocol';
 import { foodDays, foodReserve, formatCrowns, formatRations } from './format.js';
 import { readSupplyPurchaseAttempt } from './supply-purchase-attempt.js';
 import {
+  SUPPLY_GOODS,
   sendSupplyPurchase,
   supplyPurchaseQuote,
   type SupplyPurchaseAttempt as Purchase,
@@ -39,7 +41,7 @@ export function SupplyShop(props: SupplyShopProps) {
   const shop =
     props.herbsRemoved && lastQuote ? { ...lastQuote, herbalistMedicalUnits: 0 } : lastQuote;
   const [quantity, setQuantity] = useState(10);
-  const [goodId, setGoodId] = useState<'RATION' | 'MEDICAL_UNIT'>('RATION');
+  const [goodId, setGoodId] = useState<SupplyGoodId>('RATION');
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -140,7 +142,7 @@ function purchaseAttempt(
   props: SupplyShopProps,
   shop: SupplyShopDto,
   quantity: number,
-  goodId: 'RATION' | 'MEDICAL_UNIT',
+  goodId: SupplyGoodId,
 ): Purchase {
   return (
     pending ?? {
@@ -152,7 +154,7 @@ function purchaseAttempt(
         siteId: props.siteId,
         quantity,
         shopRevision: shop.revision,
-        ...(goodId === 'MEDICAL_UNIT' ? { goodId } : {}),
+        ...(goodId === 'RATION' ? {} : { goodId }),
       },
     }
   );
@@ -160,11 +162,17 @@ function purchaseAttempt(
 function supplyError(error: unknown): string {
   return error instanceof Error ? error.message : 'Связь прервалась. Повторите эту же покупку.';
 }
+const isRation = (attempt: Purchase) => (attempt.payload.goodId ?? 'RATION') === 'RATION';
+const boughtGoods = (attempt: Purchase) =>
+  isRation(attempt)
+    ? formatRations(attempt.payload.quantity)
+    : `${SUPPLY_GOODS[attempt.payload.goodId!].counted} — ${attempt.payload.quantity}`;
+
 function purchaseMessage(result: SupplyPurchaseResult, attempt: Purchase): string {
   if (result.ok)
-    return attempt.payload.goodId === 'MEDICAL_UNIT'
-      ? `В обоз добавлены медицинские наборы · ${attempt.payload.quantity} шт.`
-      : `Покупка завершена. ${formatRations(attempt.payload.quantity)} теперь в обозе.`;
+    return isRation(attempt)
+      ? `Покупка завершена. ${formatRations(attempt.payload.quantity)} теперь в обозе.`
+      : `Теперь в обозе: ${boughtGoods(attempt)}.`;
   return rejectionText[result.code] ?? 'Покупка отклонена. Данные отряда обновлены.';
 }
 type ShopDetailsProps = {
@@ -174,8 +182,8 @@ type ShopDetailsProps = {
   readonly quote: SupplyQuote;
   readonly quantity: number;
   readonly setQuantity: (quantity: number) => void;
-  readonly goodId: 'RATION' | 'MEDICAL_UNIT';
-  readonly setGoodId: (goodId: 'RATION' | 'MEDICAL_UNIT') => void;
+  readonly goodId: SupplyGoodId;
+  readonly setGoodId: (goodId: SupplyGoodId) => void;
 };
 type ShopPanelProps = ShopDetailsProps & {
   readonly message: string | undefined;
@@ -188,7 +196,7 @@ function SupplyShopPanel(panel: ShopPanelProps) {
       <h2 className="panel-title">Припасы в дорогу</h2>
       <p className="state-note">
         Один рацион кормит одного человека один игровой день. Медицинский набор позволяет перевязать
-        раненого. Покупка сразу попадает в обоз.
+        раненого, ремонтный — вернуть доспеху 5 единиц прочности. Покупка сразу попадает в обоз.
       </p>
       <SupplyShopDetails {...panel} />
       <PendingPurchase attempt={panel.pending} />
@@ -208,46 +216,55 @@ function SupplyShopPanel(panel: ShopPanelProps) {
     </section>
   );
 }
+/** Besides rations, a counter sells at most one more good. */
+function localGood(siteId: string): 'MEDICAL_UNIT' | 'REPAIR_UNIT' | undefined {
+  if (siteId === 'bereznyak') return 'MEDICAL_UNIT';
+  return siteId === 'kamenny-brod' ? 'REPAIR_UNIT' : undefined;
+}
+
 function SupplyShopDetails(panel: ShopDetailsProps) {
   const shop = panel.shop;
   if (!shop) return null;
   const supplies = panel.props.holdings?.supplies;
-  const medicalStock = shop.herbalistMedicalUnits;
+  const local = localGood(panel.props.siteId);
+  const good = SUPPLY_GOODS[panel.goodId];
+  const stock = good.stock(shop);
   return (
     <>
-      {panel.props.siteId === 'bereznyak' && (
+      {local && (
         <label className="supply-good">
           Товар
           <select
             value={panel.goodId}
             disabled={panel.quote.inputDisabled}
             onChange={(event) => {
-              panel.setGoodId(event.target.value as 'RATION' | 'MEDICAL_UNIT');
+              panel.setGoodId(event.target.value as SupplyGoodId);
               panel.setQuantity(1);
             }}
           >
-            <option value="RATION">
-              Рацион · {formatCrowns(shop.rationPriceQ)} кр. · {shop.rations} шт.
-            </option>
-            <option value="MEDICAL_UNIT" disabled={medicalStock < 1}>
-              Медицинский набор · {formatCrowns(shop.medicalUnitPriceQ)} кр. · {medicalStock} шт.
-            </option>
+            {(['RATION', local] as const).map((id) => {
+              const offer = SUPPLY_GOODS[id];
+              return (
+                <option key={id} value={id} disabled={id !== 'RATION' && offer.stock(shop) < 1}>
+                  {offer.name} · {formatCrowns(offer.priceQ(shop))} кр. · {offer.stock(shop)} шт.
+                </option>
+              );
+            })}
           </select>
         </label>
       )}
-      {panel.goodId === 'MEDICAL_UNIT' && medicalStock === 0 && !panel.quote.inputDisabled ? (
+      {panel.goodId !== 'RATION' && stock === 0 && !panel.quote.inputDisabled ? (
         <p role="status">Наборов нет. Можно купить рационы.</p>
       ) : (
         <>
           <p>
-            {panel.goodId === 'RATION'
-              ? `${formatCrowns(shop.rationPriceQ)} кр. за рацион · в наличии ${shop.rations}`
-              : `${formatCrowns(shop.medicalUnitPriceQ)} кр. за набор · в наличии ${medicalStock}`}
+            {formatCrowns(good.priceQ(shop))} кр. за{' '}
+            {panel.goodId === 'RATION' ? 'рацион' : 'набор'} · в наличии {stock}
           </p>
           <p>Доступное золото: {formatCrowns(shop.availableCashQ ?? '0')} кр.</p>
           {supplies && <p>{foodReserve(supplies, panel.props.travelFoodPersons)}</p>}
           <label className="supply-quantity">
-            Количество {panel.goodId === 'RATION' ? 'рационов' : 'медицинских наборов'}
+            Количество {good.counted}
             <input
               type="number"
               min="1"
@@ -297,11 +314,7 @@ function PendingPurchase(props: { readonly attempt: Purchase | undefined }) {
   if (!props.attempt) return null;
   return (
     <p className="state-note">
-      Незавершённая покупка:{' '}
-      {props.attempt.payload.goodId === 'MEDICAL_UNIT'
-        ? `медицинские наборы, ${props.attempt.payload.quantity} шт`
-        : formatRations(props.attempt.payload.quantity)}
-      . Сначала уточним её результат.
+      Незавершённая покупка: {boughtGoods(props.attempt)}. Сначала уточним её результат.
     </p>
   );
 }

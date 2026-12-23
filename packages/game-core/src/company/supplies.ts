@@ -17,12 +17,38 @@ export const SUPPLY_PRICE_Q = '4000000';
 export const MEDICAL_UNIT_PRICE_Q = '5000000';
 export const SUPPLY_INITIAL_RATIONS = 300;
 export const HERBALIST_INITIAL_MEDICAL_UNITS = 12;
+export const REPAIR_UNIT_PRICE_Q = '2000000';
+const REPAIR_UNIT_SHOP = 'kamenny-brod';
+const REPAIR_UNIT_INITIAL_STOCK = 120;
+
+/** The town's finite kits less those already sold; no other place trades them. */
+export function repairUnitStock(siteId: string, sold: number): number {
+  return siteId === REPAIR_UNIT_SHOP ? Math.max(0, REPAIR_UNIT_INITIAL_STOCK - sold) : 0;
+}
+
+/** One row per thing a settlement sells: where it is kept, its price and its ledger purpose. */
+const SUPPLY_GOODS = {
+  RATION: { unit: 'ration', stock: 'rations', priceQ: SUPPLY_PRICE_Q, purpose: 'FOOD' },
+  MEDICAL_UNIT: {
+    unit: 'medical-unit',
+    stock: 'herbalistMedicalUnits',
+    priceQ: MEDICAL_UNIT_PRICE_Q,
+    purpose: 'CARE',
+  },
+  REPAIR_UNIT: {
+    unit: 'repair-unit',
+    stock: 'repairUnits',
+    priceQ: REPAIR_UNIT_PRICE_Q,
+    purpose: 'REPAIR',
+  },
+} as const;
 export interface SettlementSupplies {
   readonly worldId: string;
   readonly siteId: string;
   readonly revision: string;
   readonly rations: number;
   readonly herbalistMedicalUnits: number;
+  readonly repairUnits: number;
   readonly chapelCashQ: string;
   readonly cashQ: string;
 }
@@ -80,8 +106,8 @@ export function prepareSupplyPurchase(
   carriedPurse?: { readonly walletId: string; readonly partyId: string },
 ): SupplyPurchase {
   const { siteId, quantity, shopRevision } = command.payload;
-  const good = command.payload.goodId ?? 'RATION';
-  const medical = good === 'MEDICAL_UNIT';
+  const goodId = command.payload.goodId ?? 'RATION';
+  const good = SUPPLY_GOODS[goodId];
   const reject = (code: Extract<SupplyPurchase, { kind: 'REJECTED' }>['code']): SupplyPurchase => ({
     kind: 'REJECTED',
     code,
@@ -91,16 +117,14 @@ export function prepareSupplyPurchase(
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100)
     return reject('INVALID_COMMAND');
   if (shopRevision !== shop.revision) return reject('STALE_REVISION');
-  const stock = medical ? shop.herbalistMedicalUnits : shop.rations;
+  const stock = shop[good.stock];
   if (!Number.isSafeInteger(stock) || stock < quantity) return reject('OUT_OF_STOCK');
   const location = party.location;
   const wallet = findSupplyWallet(root, siteId, carriedPurse);
-  if (medical && (siteId !== 'bereznyak' || good !== 'MEDICAL_UNIT'))
-    return reject('INVALID_COMMAND');
-  const unit = COMPANY_CATALOGUE.items.find(
-    (entry) => entry.id === (medical ? 'medical-unit' : 'ration'),
-  )!;
-  const cost = BigInt(medical ? MEDICAL_UNIT_PRICE_Q : SUPPLY_PRICE_Q) * BigInt(quantity);
+  if (goodId === 'MEDICAL_UNIT' && siteId !== 'bereznyak') return reject('INVALID_COMMAND');
+  if (goodId === 'REPAIR_UNIT' && siteId !== REPAIR_UNIT_SHOP) return reject('INVALID_COMMAND');
+  const unit = COMPANY_CATALOGUE.items.find((entry) => entry.id === good.unit)!;
+  const cost = BigInt(good.priceQ) * BigInt(quantity);
   if (!wallet || BigInt(wallet.cashQ) - reservedQ(root.finance, wallet.walletId) < cost)
     return reject('INSUFFICIENT_FUNDS');
   const container = root.physical.containers.find(
@@ -123,7 +147,7 @@ export function prepareSupplyPurchase(
       ...root.physical.items,
       {
         itemId: command.commandId,
-        definitionId: medical ? 'medical-unit' : 'ration',
+        definitionId: good.unit,
         owner: { kind: 'COMPANY' as const, id: root.lifecycle.companyId },
         containerId: container.containerId,
         quantity,
@@ -131,9 +155,10 @@ export function prepareSupplyPurchase(
         maximumCondition: 100,
         contentRevision: '1',
         provenance: {
-          sourceId: medical
-            ? `herbalist:${shop.worldId}:${siteId}`
-            : `supplies:${shop.worldId}:${siteId}`,
+          sourceId:
+            goodId === 'MEDICAL_UNIT'
+              ? `herbalist:${shop.worldId}:${siteId}`
+              : `supplies:${shop.worldId}:${siteId}`,
           parentItemId: null,
           ordinal: 0,
         },
@@ -154,9 +179,7 @@ export function prepareSupplyPurchase(
     shop: {
       ...shop,
       revision: (BigInt(shop.revision) + 1n).toString(),
-      ...(medical
-        ? { herbalistMedicalUnits: shop.herbalistMedicalUnits - quantity }
-        : { rations: shop.rations - quantity }),
+      [good.stock]: stock - quantity,
       cashQ: (BigInt(shop.cashQ) + cost).toString(),
     },
     next: {
@@ -184,7 +207,7 @@ export function prepareSupplyPurchase(
             from: wallet.walletId,
             to: `supplies:${shop.worldId}:${siteId}`,
             amountQ: moneyQ(cost.toString()),
-            purpose: medical ? ('CARE' as const) : ('FOOD' as const),
+            purpose: good.purpose,
             atTick: root.lifecycle.campaignTick,
           },
         ],

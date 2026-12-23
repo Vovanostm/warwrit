@@ -4,6 +4,8 @@ import {
   SUPPLY_INITIAL_RATIONS,
   HERBALIST_INITIAL_MEDICAL_UNITS,
   MEDICAL_UNIT_PRICE_Q,
+  REPAIR_UNIT_PRICE_Q,
+  repairUnitStock,
   supplySpendableCashQ,
 } from '@warwrit/game-core';
 import type { Kysely, Transaction } from 'kysely';
@@ -54,6 +56,8 @@ export async function readSupplyShop(
       rations: row.rations,
       herbalistMedicalUnits: stockRemoved ? 0 : row.herbalist_medical_units,
       medicalUnitPriceQ: MEDICAL_UNIT_PRICE_Q,
+      repairUnits: repairUnitStock(siteId, row.repair_units_sold),
+      repairUnitPriceQ: REPAIR_UNIT_PRICE_Q,
       rationPriceQ: SUPPLY_PRICE_Q,
       availableCashQ: supplySpendableCashQ(company.economy, siteId, carriedPurse),
     };

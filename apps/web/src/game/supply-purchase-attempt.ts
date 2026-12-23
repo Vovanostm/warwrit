@@ -30,8 +30,7 @@ export function readSupplyPurchaseAttempt(stored: string | null): Purchase | und
       !id(payload['siteId']) ||
       !revision(payload['shopRevision']) ||
       (Object.hasOwn(payload, 'goodId') &&
-        payload['goodId'] !== 'RATION' &&
-        payload['goodId'] !== 'MEDICAL_UNIT') ||
+        !['RATION', 'MEDICAL_UNIT', 'REPAIR_UNIT'].includes(payload['goodId'] as string)) ||
       typeof payload['quantity'] !== 'number' ||
       !Number.isInteger(payload['quantity']) ||
       payload['quantity'] < 1 ||

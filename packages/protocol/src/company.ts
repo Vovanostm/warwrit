@@ -417,7 +417,7 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly siteId: string;
     readonly quantity: number;
     readonly shopRevision: string;
-    readonly goodId?: 'RATION' | 'MEDICAL_UNIT';
+    readonly goodId?: SupplyGoodId;
   };
   /** Settle a known deceased member's earned wages to the accepted local external sink. */
   readonly RenameCompany: {
@@ -606,6 +606,9 @@ export type OrdinaryPlayerCompanyCommandV2Dto = {
   };
 }[EnabledOrdinaryPlayerCompanyCommandType];
 
+/** Rations are sold in every settlement, the other goods in one each. */
+export type SupplyGoodId = 'RATION' | 'MEDICAL_UNIT' | 'REPAIR_UNIT';
+
 export interface SupplyShopDto {
   readonly siteId: string;
   readonly revision: string;
@@ -615,4 +618,6 @@ export interface SupplyShopDto {
   readonly rations: number;
   readonly herbalistMedicalUnits: number;
   readonly medicalUnitPriceQ: string;
+  readonly repairUnits: number;
+  readonly repairUnitPriceQ: string;
 }

@@ -36,6 +36,7 @@ export type {
   CompanyCommandAcceptedDto,
   CompanyCommandRejectionDto,
   CompanyHoldingsDto,
+  SupplyGoodId,
   SupplyShopDto,
   CompanyReadResponseDto,
   CompanyRetrainingResponseDto,

@@ -13,6 +13,8 @@ it('removes kits from an open market on exile and keeps rations available', asyn
       rations: 300,
       herbalistMedicalUnits: 12,
       medicalUnitPriceQ: '5000000',
+      repairUnits: 0,
+      repairUnitPriceQ: '2000000',
       rationPriceQ: '4000000',
       availableCashQ: '100000000',
     }),

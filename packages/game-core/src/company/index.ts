@@ -117,6 +117,8 @@ export {
   SUPPLY_INITIAL_RATIONS,
   MEDICAL_UNIT_PRICE_Q,
   HERBALIST_INITIAL_MEDICAL_UNITS,
+  REPAIR_UNIT_PRICE_Q,
+  repairUnitStock,
 } from './supplies.js';
 export type { SettlementSupplies } from './supplies.js';
 export { prepareEquipmentSale, equipmentSaleQuote } from './equipment-sale.js';

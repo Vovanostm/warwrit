@@ -43,6 +43,7 @@ it('exchanges local food for exact cash without mutation and rejects stale, remo
     rations: 300,
     cashQ: '0',
     herbalistMedicalUnits: 0,
+    repairUnits: 0,
     chapelCashQ: '0',
   };
   const order = (quantity: number, siteId = shop.siteId, shopRevision = shop.revision) => {

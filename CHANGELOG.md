@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Каменный Брод sells [repair
+  kits](docs/work-packages/M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026)
+  for 2 crowns, 120 per world, so armour can be restored. Adds migration 0035,
+  `REPAIR_UNIT` in `BuySupplies` and a third row in the shop. Deploy server and
+  web together. Affected PostgreSQL, web and migration checks passed. Price and
+  stock await the owner. Chrome NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Purses travel with their
   owners. Wages paid away from the founding town now reach people instead of
   staying set aside, and the paid guard at Каменный Брод accepts a company that

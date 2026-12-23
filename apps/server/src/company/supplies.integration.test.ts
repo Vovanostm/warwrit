@@ -151,6 +151,8 @@ it.skipIf(!db)(
         rations: 300,
         herbalistMedicalUnits: 0,
         medicalUnitPriceQ: '5000000',
+        repairUnits: 0,
+        repairUnitPriceQ: '2000000',
         rationPriceQ: '4000000',
       };
       const commandHeaders = { ...headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: opening.companyId };
@@ -311,6 +313,50 @@ it.skipIf(!db)(
       expect((await read()).holdings?.supplies?.rations).toBe(
         destination.holdings!.supplies!.rations + 1,
       );
+      // Repair kits come from the town's finite stock; a repeated order buys them once.
+      const fedState = await read();
+      const kitShop = (
+        await app.inject({ method: 'GET', url: '/company/supplies/kamenny-brod', headers })
+      ).json() as SupplyShopDto;
+      expect(kitShop).toMatchObject({ repairUnits: 120, repairUnitPriceQ: '2000000' });
+      const kitOrder = {
+        ...request,
+        commandId: randomUUID(),
+        expectedPublicRevision: fedState.company!.revision,
+        payload: {
+          siteId: 'kamenny-brod',
+          quantity: 8,
+          shopRevision: kitShop.revision,
+          goodId: 'REPAIR_UNIT' as const,
+        },
+      };
+      expect((await send(kitOrder)).json()).toMatchObject({ ok: true });
+      expect((await send(kitOrder)).json()).toMatchObject({ ok: true });
+      const stocked = await read();
+      expect(BigInt(fedState.holdings!.cashQ) - BigInt(stocked.holdings!.cashQ)).toBe(16000000n);
+      const kits = (holdings: typeof stocked.holdings) =>
+        holdings!.items
+          .filter((item) => item.definitionId === 'repair-unit')
+          .reduce((sum, item) => sum + item.quantity, 0);
+      expect(kits(stocked.holdings)).toBe(kits(fedState.holdings) + 8);
+      const kitShopAfter = (
+        await app.inject({ method: 'GET', url: '/company/supplies/kamenny-brod', headers })
+      ).json() as SupplyShopDto;
+      expect(kitShopAfter.repairUnits).toBe(112);
+      expect(
+        (
+          await send({
+            ...kitOrder,
+            commandId: randomUUID(),
+            expectedPublicRevision: stocked.company!.revision,
+            payload: {
+              ...kitOrder.payload,
+              shopRevision: kitShopAfter.revision,
+              goodId: 'MEDICAL_UNIT',
+            },
+          })
+        ).json(),
+      ).toMatchObject({ ok: false, code: 'OUT_OF_STOCK' });
       // Remote company savings are visible in holdings but cannot fund this shop.
       const saved = await db
         .selectFrom('company_snapshots')

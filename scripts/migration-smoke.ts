@@ -27,6 +27,7 @@ const campaignMigrations = [
   '0032_whose_wolves_quest_state',
   '0033_encounter_admission_light',
   '0034_company_road_observations',
+  '0035_repair_kit_sales',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -130,6 +131,7 @@ try {
     ...campaignMigrations,
   ]);
 
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0035_repair_kit_sales']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, [
     '0034_company_road_observations',
   ]);
@@ -147,7 +149,9 @@ try {
   assert.deepEqual((await runMigrations(client, 'up')).applied, [
     '0033_encounter_admission_light',
     '0034_company_road_observations',
+    '0035_repair_kit_sales',
   ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0035_repair_kit_sales']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, [
     '0034_company_road_observations',
   ]);
@@ -192,6 +196,7 @@ try {
   assert.deepEqual((await runMigrations(client, 'up')).applied, [
     '0033_encounter_admission_light',
     '0034_company_road_observations',
+    '0035_repair_kit_sales',
   ]);
 
   await downAfterRecruitPool();
@@ -546,6 +551,14 @@ try {
        values ($1, $2, 'test-edition', 'PATROL', -10, 30, 100, 300100)`,
       roadOwner,
     );
+    await client.query(
+      `insert into settlement_supplies (world_id, site_id, revision, rations, cash_q, repair_units_sold)
+       values ($1, 'kamenny-brod', 1, 300, 0, 2)`,
+      [originalWorldId],
+    );
+    await assert.rejects(runMigrations(client, 'down'), /record of sold repair kits/u);
+    await client.query('delete from settlement_supplies where world_id = $1', [originalWorldId]);
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0035_repair_kit_sales']);
     await assert.rejects(runMigrations(client, 'down'), /retained road observations exist/u);
     assert.deepEqual(
       (
@@ -559,6 +572,7 @@ try {
       'delete from company_road_observations where world_id = $1 and company_id = $2',
       roadOwner,
     );
+    assert.deepEqual((await runMigrations(client, 'up')).applied, ['0035_repair_kit_sales']);
     const original = await client.query<{
       state: unknown;
       ruleset_id: string;

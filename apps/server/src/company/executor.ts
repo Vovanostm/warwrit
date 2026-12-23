@@ -41,6 +41,7 @@ import {
   prepareSupplyPurchase,
   SUPPLY_INITIAL_RATIONS,
   HERBALIST_INITIAL_MEDICAL_UNITS,
+  repairUnitStock,
   campaignTick,
   canonicalJson,
   canonicalRevision,
@@ -787,6 +788,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         herbalistMedicalUnits:
           row?.herbalist_medical_units ??
           (siteId === 'bereznyak' ? HERBALIST_INITIAL_MEDICAL_UNITS : 0),
+        repairUnits: repairUnitStock(siteId, row?.repair_units_sold ?? 0),
         chapelCashQ: row ? String(row.chapel_cash_q) : '0',
         cashQ: row ? String(row.cash_q) : '0',
       },
@@ -794,6 +796,10 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     );
     if (purchase.kind !== 'PREPARED')
       return rejectRequest(purchase.code, lifecycle.knowledge.revision);
+    const goodId = input.request.payload.goodId ?? 'RATION';
+    const repairUnitsSold =
+      (row?.repair_units_sold ?? 0) +
+      (goodId === 'REPAIR_UNIT' ? input.request.payload.quantity : 0);
     const next = readCompanyCombatAggregateState({ ...state, economy: purchase.next });
     const response: CompanyCommandAcceptedDto = {
       commandId: input.request.commandId,
@@ -834,9 +840,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
               commandId: input.request.commandId,
               siteId,
               quantity: input.request.payload.quantity,
-              ...(input.request.payload.goodId === 'MEDICAL_UNIT'
-                ? { goodId: 'MEDICAL_UNIT' }
-                : {}),
+              ...(goodId === 'RATION' ? {} : { goodId }),
               costQ: purchase.costQ,
               shopRevision: purchase.shop.revision,
             },
@@ -852,6 +856,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         revision: purchase.shop.revision,
         rations: purchase.shop.rations,
         herbalist_medical_units: purchase.shop.herbalistMedicalUnits,
+        repair_units_sold: repairUnitsSold,
         chapel_cash_q: purchase.shop.chapelCashQ,
         cash_q: purchase.shop.cashQ,
       })
@@ -860,6 +865,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
           revision: purchase.shop.revision,
           rations: purchase.shop.rations,
           herbalist_medical_units: purchase.shop.herbalistMedicalUnits,
+          repair_units_sold: repairUnitsSold,
           chapel_cash_q: purchase.shop.chapelCashQ,
           cash_q: purchase.shop.cashQ,
         }),

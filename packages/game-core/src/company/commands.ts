@@ -99,7 +99,7 @@ export const COMPANY_COMMAND_INPUTS = freezeRegistry({
     siteId: id,
     quantity: natural(1, 100),
     shopRevision: unsigned,
-    goodId: optional(choice('RATION', 'MEDICAL_UNIT')),
+    goodId: optional(choice('RATION', 'MEDICAL_UNIT', 'REPAIR_UNIT')),
   }),
   Recruit: command('PLAYER', {
     offerId: id,

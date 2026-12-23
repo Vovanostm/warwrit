@@ -234,6 +234,27 @@ people will arrive exhausted.
 a hungry, exhausted walk to a settlement; deceased wages and story payouts.
 Unit tests cover partial meals and separate parties. Chrome NOT_RUN.
 
+### Repair kits for sale · 23 December 2026
+
+**Problem.** A company starts with two kits worth five armour points each and
+could never get another. In 2,700 simulated hunts 71% of survivors left with a
+damaged coat, so armour only wore out.
+
+**Rule (provisional, awaits the owner).** The bazaar at Каменный Брод sells
+repair kits for 2 crowns. The world has 120, with no restocking. A kit weighs
+250 g and goes into the wagon. An empty padded coat takes eight, 16 crowns
+against its 5-crown resale price. Kits are bought like rations and medical
+kits, with the same refusals and exact retry. Repair itself is unchanged.
+
+**Storage.** `settlement_supplies.repair_units_sold` (migration 0035) counts
+sales. Stock is 120 less that count, so existing worlds need no backfill. The
+rollback refuses to drop recorded sales.
+
+**Checked.** PostgreSQL: purchase, repeat, price, stock and refusal of a good
+the town does not sell. Migration up, down and refusal. Chrome NOT_RUN. Human
+view of the price NOT_MEASURED. One order still uses one kit, so a full repair
+takes eight.
+
 ### Supply custody
 
 The consumed opening evidence identifies the unique company field purse and the
