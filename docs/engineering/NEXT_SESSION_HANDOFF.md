@@ -2,6 +2,10 @@
 
 20 December 2026 · Candidate `f1e951fd` · Local alpha · Invitations on hold
 
+> **Start from the [public test plan](../work-packages/PUBLIC-TEST.md).** Since
+> 23 December it owns the order of work, the pass marks and the decisions
+> waiting for the owner. The steps below keep their scope and evidence.
+
 **The outcome.** A captain returns to protect a veteran, takes a different
 route because the world changed and can still earn a living after the
 authored jobs run out. Another company can discover the consequences.
@@ -22,7 +26,8 @@ are decisions about advancing to the next milestone.
 The [specialist assignments](RELEASE_ASSIGNMENTS.md) split the work by owner,
 dependency and acceptance check. A1 and A2 are complete. The [natural-time
 run](../work-packages/BETA-READINESS.md#candidate-f1e951fd--20-december-2026)
-reached both payments. Resolve D1 recovery before inviting players.
+reached both payments. [Recovery from hunger](../work-packages/M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)
+is built and awaits the owner's approval.
 
 ## P0 · Make one build safe to put in front of players
 

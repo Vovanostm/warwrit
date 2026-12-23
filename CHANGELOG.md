@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. One
+  [public test plan](docs/work-packages/PUBLIC-TEST.md) now owns the order of
+  work, the pass marks and the rules waiting for the owner. A
+  [comparison](docs/wiki/genre-pacing.md) with Battle Brothers and similar games
+  gives the reasons. The roadmap, release plan, beta checklist and wiki index
+  link to it. Documents only, no game tests needed.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Paid work lasts longer and
   comes back. Twelve [watch bounties](docs/work-packages/M1-WATCH-BOUNTIES.md)
   pay 560 crowns, and the first is a daylight fight in the founding yard. A

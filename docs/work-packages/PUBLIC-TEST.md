@@ -1,0 +1,213 @@
+# Public test plan
+
+**23 December 2026 · Local branch `codex/beta-readiness-plan` · Invitations on hold**
+
+This page owns the order of work until the first outside players. It replaces
+the ordering in the [release plan](../engineering/NEXT_SESSION_HANDOFF.md) and
+the [beta checklist](BETA-READINESS.md), which keep their recorded evidence.
+
+**Goal.** Six invited strangers can each found a company, earn two payments,
+lose something, come back on another day and still have a reason to continue.
+Nobody helps them.
+
+**Not in this test.** Open signup, PvP, a second region, caravans, the war and
+levels 25 to 60. The scope stays the [approved private world](../wiki/m1-spec.md#18-battle-brothers-направление-и-этапы--2026-10-03).
+
+## 1. Pass marks
+
+Set before invitations. With six starters, count people and never quote a rate.
+
+| Step reached without help             | Pass |
+| ------------------------------------- | ---: |
+| First payment                         |    5 |
+| Second job accepted                   |    4 |
+| Unprompted return within 72 hours     |    3 |
+| Player explains one loss in own words |    4 |
+
+The second job matters most. In the games compared, the large loss comes
+[after the first loop](../wiki/genre-pacing.md#4-why-players-stay-and-why-they-quit).
+
+**Stop admission at once** on lost data, duplicated money or items, leaked
+private knowledge, a failed restore, a company with no legal next action, or
+fewer open jobs than active companies.
+
+## 2. What is ready
+
+| Area                         | State on this branch                                                                                            | Evidence                                                                                                                                 | Open                                         |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Two payments, two restarts   | Verified in natural time, scripted input                                                                        | [Candidate `f1e951fd`](BETA-READINESS.md#candidate-f1e951fd--20-december-2026)                                                           | A person without a script                    |
+| Return after days away       | Hunger settles, walking to a town and buying food work                                                          | [Recovery after hunger](M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)                                                          | Chrome check, owner approval                 |
+| After a wipe                 | The account founds another company                                                                              | [ADR 0004 amendment](../architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends) | Chrome check, owner approval                 |
+| Wages, guard service, armour | Wages arrive anywhere, the guard accepts newcomers, repair kits are sold                                        | [Repair kits](M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026), [changelog](../../CHANGELOG.md)                                    | Chrome check                                 |
+| Shared battles               | One damaged battle no longer stops other payouts. Each battle has its own enemy step                            | [Changelog](../../CHANGELOG.md)                                                                                                          | Live load                                    |
+| Growth                       | Fourth place at Leadership 5, doubled combat experience, weapon orders at level 5, two known orders per fighter | [Skill tree](../wiki/skill-tree.md)                                                                                                      | A two-order battle in Chrome, owner approval |
+| Work to do                   | 29 one-off jobs and 12 bounties. Lost, abandoned and returned jobs open again                                   | [Watch bounties](M1-WATCH-BOUNTIES.md)                                                                                                   | Replay, Chrome check, owner approval         |
+| Hosting                      | Images, backup and restore scripts, invitations, limits and a report button                                     | [Runbook](../engineering/PUBLIC_TEST_RUNBOOK.md)                                                                                         | Final rehearsal, a real host and identity    |
+
+## 3. Rules waiting for the owner
+
+Each is already built under the recommendation, so the test can be rehearsed. Refusing one means changing it back before invitations.
+
+| Rule                                                                                                   | Why                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Hungry time gives no recovery. It causes no death, debt or morale loss, and wages keep accruing        | Cash could not end the old lock. A penalty can be added once people show whether they exploit hunger                               |
+| Exhausted people still arrive                                                                          | Refusing the trip would strand a tired, starving company                                                                           |
+| After a wipe the account starts again with nothing carried over                                        | 57.2% of Battle Brothers players have lost a campaign                                                                              |
+| Fourth place at Leadership 5, double experience for attacks, guards and command cycles                 | At the old rate it took about 149 fights, and the world has nine. A realistic fourth fighter raises simulated wins from 60% to 81% |
+| Weapon orders at level 5, two known orders per fighter, 24 weak options retired for new picks          | Weapon choices were small numbers, and stamina options had no measurable effect                                                    |
+| Twelve one-off watch bounties for 560 crowns, three per settlement                                     | Four companies finish every authored job in one or two evenings                                                                    |
+| A beaten company can leave a hunt, a finished company gives up its place, returned cargo reopens a job | One lost fight removed a job from the world for good                                                                               |
+| A trophy appears when the last foes surrender                                                          | One surrendered foe left the hunt won, unpaid and closed to everyone                                                               |
+| A foe that fled regains its morale before a rematch and keeps its wounds                               | It fled again every time. After 42% of six-fighter wins over Whose wolves the job never ended                                      |
+| Repair kits at 2 crowns, 120 on the shelf and ten more a day                                           | Armour could only wear out, and two companies nearly emptied a fixed stock                                                         |
+| Rest in camp restores 25 morale a day, was 10                                                          | After a lost fight a company waited about one real day per battle. At 25 a night's rest is enough                                  |
+| «Whose wolves», the raider standard, the river camp and the raid camp advise two companies             | Three starting fighters win 1% to 26% of these in simulation                                                                       |
+
+Decisions with no default, needed before a date can be set:
+
+| Decision                                        | Recommendation                                                                             |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Identity provider and account recovery          | One hosted OpenID provider with email recovery. The server never stores passwords or email |
+| Domain and host                                 | The planned 2-core, 4 GB VM. Build the image elsewhere                                     |
+| Save policy                                     | Progress lasts for the test. At most one reset, announced two weeks ahead                  |
+| Push, pull request and merge to `main`          | The branch exists only on one machine. Push first                                          |
+| Regional purse of 1,000 crowns for endless work | Decide after the first round. Twelve bounties cover four companies for about three days    |
+| Release of an idle hunt                         | 3,000 ticks, 18 real hours, after the first round                                          |
+
+## 4. Work before invitations
+
+In order. One owner per item, and a page that owns its details.
+
+1. **Hosting.** Built: images, proxy, backup and restore scripts, invitations,
+   limits, reports. Open: run `scripts/ops/rehearse.sh` on the final commit. Done
+   when a fresh host runs the image from the runbook and restores a backup into a
+   second database.
+2. **Work that lasts.** Built: bounties, leaving lost jobs, returned cargo. Done
+   when a company founded on day 20 finds paid work in the replay.
+3. **Choices that change a turn.** Built: weapon orders and two known orders. Done
+   when a spearman learns a thrust, uses it and a guard order in one battle,
+   reloads and is paid.
+4. **Four companies replayed.** The same four strategies on the new build. Done
+   when no company reaches a state without a legal next action. See section 6.
+5. **Honest contract card.** Built: danger, advised number of people, night only,
+   pay. Section 5 has the figures.
+6. **A first fight without a road.** Built: the first bounty at Северный Двор is
+   two wolves in daylight, open from the start. Before this the first fight came
+   8 minutes 18 seconds after leaving, 7 of them walking, and the local sheepfold
+   was four wolves at night.
+7. **Remind players that time passes without them.** Done in the roster: it
+   names Гордей's service, which covers food, lodging and wages during absence.
+   Next, offer the same service in the other three settlements.
+8. **Chrome journey** on the final build at the three supported sizes, from
+   sign-in to the second job, including a wipe and a return after ten days.
+9. **Owner decisions** from section 3, then push, pull request and invitations.
+
+Between rounds: a decision on each long road, public traces of other companies,
+one chosen ambition. The [comparison](../wiki/genre-pacing.md#5-top-eight-changes)
+gives the reasons.
+
+## 5. How hard the fights are
+
+Automated play on both sides, 200 battles per cell, opening equipment, real maps
+and enemies, commit `25358c5d`. These are not human win rates (`NOT_MEASURED`).
+
+| No  | Job             | Enemies   | 2 people | 3 people | Two companies of 3 |
+| --- | --------------- | --------- | -------: | -------: | -----------------: |
+| 05  | Mill beast      | 1 beast   |     100% |     100% |               100% |
+| 17  | Torn ear        | 3 wolves  |      91% |  98–100% |               100% |
+| 16  | Wolf trail      | 3 wolves  |      56% |     100% |               100% |
+| 21  | Toll post       | 2 raiders |      72% |  95–100% |               100% |
+| 23  | Sheepfold       | 4 wolves  |      11% |   57–62% |               100% |
+| 26  | Raid camp       | 3 raiders |       3% |   24–26% |               100% |
+| 03  | Whose wolves    | 6 wolves  |       0% |   10–19% |               100% |
+| 09  | Raider standard | 3 raiders |       0% |   13–16% |            99–100% |
+| 22  | River camp      | 4 raiders |       0% |     1–2% |            99–100% |
+
+A captain alone won none of 1,800 battles. [Earlier trained runs](M1-QUESTS.md)
+at the river camp with six fighters won 5 and 11 of 24, against 82–100% here.
+Equipment and rule editions differ. Recheck before changing any price.
+
+A trained fourth fighter raises wins to 97% at the sheepfold, 92% at the raid
+camp, 64% at the raider standard, 59% against Whose wolves and 21% at the river
+camp. Every battle job names the smallest party that won at least 80%:
+[`hunt-advice.ts`](../../apps/web/src/game/hunt-advice.ts).
+
+## 6. Accelerated playthroughs
+
+Four scripted companies share one accelerated world and play through the
+public HTTP interface. They find dead ends and money problems. They say
+nothing about fun or comprehension.
+
+**First replay: build `6c2e515a`, before bounties, the new skill tree and the
+last fixes.** Each company played 30 campaign days once, so a difference in
+fights can be chance. Cells read old build → new build.
+
+| 30 campaign days              | Cautious    | Hunters   | Traders   | Late starter |
+| ----------------------------- | ----------- | --------- | --------- | ------------ |
+| Last day with something to do | 6 → 10      | 8 → 18    | 1 → 1     | none → none  |
+| Crowns at the end             | 1013 → 1136 | 798 → 15  | 387 → 383 | 850 → 412    |
+| Fights won                    | 0/1 → 0/1   | 2/4 → 6/9 | none      | none         |
+| Days blocked by hunger        | 0 → 0       | 0 → 0     | 0 → 0     | 12.9 → 0     |
+| Refusals with no way forward  | 0 → 0       | 1 → 0     | 0 → 0     | 12 → 0       |
+
+Hunger, wages, guard service, exhausted travel and repairs worked in play. What
+it found, and what followed:
+
+| Finding                                                                                | Answer                                                      |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Paid work ends by day 10, and a late company gets none                                 | Bounties and returned jobs. Recheck in the next replay      |
+| A surrendered raider made the job unpayable                                            | Fixed: the trophy appears once nobody is left to fight      |
+| Hunters rested 19.5 of 20.2 days, mostly for morale                                    | Camp restores 25 morale a day, was 10                       |
+| Two companies bought 109 of the world's 120 repair kits                                | The shop gains ten kits a day                               |
+| Hunters earned 423 crowns and spent 1,308: wages 591, hiring 350, repair 206, food 116 | Open. Bounties add income. Recheck before changing a price  |
+| Commands slowed from 34 to 378 ms as the hunters' save reached 10.4 MB                 | Battle evidence is now a digest. Recheck in the next replay |
+| Nine fights took 105 repair orders                                                     | Fixed: one order can use several kits                       |
+
+The full report, the driver and the evidence index are on the local branch
+`claude/accelerated-playtest-e7a6a6`, in `docs/engineering/PLAYTEST_2026-12-23.md`.
+
+## 7. Stories to add next
+
+Each closes a thread the current jobs leave open and pays all or nothing, as
+the contract engine does. Names and facts still need the text and lore pass.
+
+| Follow-up             | After             | Paid choice                      | Unpaid choice           | What changes                          |
+| --------------------- | ----------------- | -------------------------------- | ----------------------- | ------------------------------------- |
+| Старый брод           | No 12             | Tell Евсей where the ford is, 30 | Carry a sack across     | The camp under the bridge             |
+| Бляха с отбитым краем | Nos 13 and 21     | Return the badge to Гордей, 40   | Leave it with Тихон     | What the Березняк board says of taxes |
+| Ефим держит слово     | No 03, spared     | Haul the fish waste, 35          | Refuse and warn the inn | Whether wolves return to the bank     |
+| Долг Пелагеи          | No 02             | Carry Кондрат's terms, 25        | Speak for her           | Where Пелагея is found                |
+| Последние люди Обуха  | Nos 09, 21 and 22 | Escort one to Гордей, 45         | Let them leave          | Ends the raider bounties              |
+
+## 8. Running the test
+
+1. **Rounds of six fresh players.** Fix what stops one or two of them, then
+   invite another six. Include a co-op pair, a newcomer to the genre and a
+   Battle Brothers veteran.
+2. **One world per 3–5 companies** until work renews by itself.
+3. **Two fixed windows a day** so that strangers can meet. The world stays open.
+4. **Count from saved receipts:** sign-in, company, equipped, first order, first
+   fight, first payment, second job, first return. Add refusals by code and the
+   last action before leaving. Use anonymous numbers.
+5. **Ask after each session,** first what the player was about to do when they
+   stopped. Six to eight questions in total.
+6. **State the save policy in the invitation.**
+7. **Keep a person on call** for the first evening, with the runbook open.
+
+## 9. Known limits to tell testers or fix
+
+- A company escorting rescued people cannot set out without food for the trip.
+- Older fixed roads still refuse a party that runs out of food on the way.
+- When rations run short during an absence, one person can eat the last of them
+  while another goes hungry. It changes only the hunger shown.
+- A trader has money only from supplies sold there, so the first loot in a new
+  world may find no buyer.
+- About 1,000 ticks of walking without rest, six real hours, exhausts people.
+  The road screen does not warn of it.
+- An ended company has no page. Its record stays in the database.
+- A company's save grows by about 60 KB per game day of play, mostly receipts of
+  what it observed. That is roughly 3.4 MB after 14 real days, or about 25 ms to
+  read and check on a development Mac. Trim old receipts before a longer test or
+  more than ten companies.
+- First visit download size, load with 10 to 20 players and human battle length
+  are `NOT_MEASURED`.

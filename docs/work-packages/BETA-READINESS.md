@@ -2,8 +2,9 @@
 
 **2026-12-20 · Local campaign assembled · Stage 5 in progress · Invitations on hold**
 
-Use the [release plan](../engineering/NEXT_SESSION_HANDOFF.md) for the next
-playable change, pilot prerequisites and the first complete private release.
+The [public test plan](PUBLIC-TEST.md) owns the current order of work and the
+decisions before invitations. The [release plan](../engineering/NEXT_SESSION_HANDOFF.md)
+keeps the longer path to a complete private release.
 This checklist owns beta results.
 
 Can a new player lead the same company through two contracts,
@@ -15,8 +16,9 @@ proposed test format. The owner chooses the cohort, hosting, support window
 and save policy before invitations. Publication, merges, deployment, paid
 resources and contact with testers require separate authority.
 
-**Next deliverable.** Resolve offline recovery on the restored save.
-Keep the [two-payment run](#candidate-f1e951fd--20-december-2026) and
+**Next deliverable.** See the [public test plan](PUBLIC-TEST.md#4-work-before-invitations).
+Offline recovery is [built](M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)
+and awaits approval. Keep the [two-payment run](#candidate-f1e951fd--20-december-2026) and
 [verified sheepfold rematch](M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold)
 separate. In the pilot compare the
 [guided first job](#from-the-bag-to-the-ford) with an uncoached first order.
