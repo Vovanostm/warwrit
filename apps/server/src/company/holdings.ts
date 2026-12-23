@@ -121,7 +121,11 @@ export function projectCompanyHoldings(
         quantity: item.quantity,
         currentCondition: item.currentCondition,
         maximumCondition: item.maximumCondition,
-        ...(repair && { repairTo: repair.repairTo }),
+        ...(repair && { repairTo: repair.repairTo(1) }),
+        ...(repair &&
+          repair.kits > 1 && {
+            repairAll: { kits: repair.kits, repairTo: repair.repairTo(repair.kits) },
+          }),
         carrierCharacterId: container?.carrier?.kind === 'CHARACTER' ? container.carrier.id : null,
         inPartySupply:
           container?.kind === 'PARTY_SUPPLY' &&

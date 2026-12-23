@@ -270,6 +270,8 @@ export interface CompanyHoldingsDto {
     readonly repairTo?: number;
     /** Character carrying the item, or null for party supply / other containers. */
     readonly carrierCharacterId: string | null;
+    /** The fullest single repair the wagon's kits allow, when it takes more than one. */
+    readonly repairAll?: { readonly kits: number; readonly repairTo: number };
     /** True only for cargo travelling with the field party. Older servers omit this. */
     readonly inPartySupply?: boolean;
     readonly equippedBy: string | null;
@@ -453,7 +455,8 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly slotId: 'HEAD' | 'BODY' | 'MAIN_HAND' | 'OFF_HAND' | 'BELT';
   };
   /** Spend one local wagon kit. The server selects and verifies the materials. */
-  readonly RepairItem: { readonly itemId: string };
+  /** `kits` defaults to one. */
+  readonly RepairItem: { readonly itemId: string; readonly kits?: number };
   /** Relocate existing property between accessible containers; the server supplies access evidence. */
   readonly TransferItem: {
     readonly itemId: string;

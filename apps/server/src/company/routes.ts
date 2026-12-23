@@ -692,7 +692,13 @@ function parseOrdinaryCompanyCommandV2(
     )
       return undefined;
   } else if (value['type'] === 'RepairItem') {
-    if (Object.keys(payload).length !== 1 || !isEntityId(payload['itemId'])) return undefined;
+    const { itemId, kits, ...rest } = payload;
+    if (
+      Object.keys(rest).length !== 0 ||
+      !isEntityId(itemId) ||
+      ('kits' in payload && (!Number.isSafeInteger(kits) || Number(kits) < 1))
+    )
+      return undefined;
   } else if (value['type'] === 'TransferItem') {
     if (
       canonicalJson(Object.keys(payload).sort()) !==

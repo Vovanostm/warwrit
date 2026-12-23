@@ -409,7 +409,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
   if (transfer) state = transfer.state;
   const repair =
     input.request.type === 'RepairItem'
-      ? prepareItemRepair(state, input.request.payload.itemId, clock.tick)
+      ? prepareItemRepair(state, input.request.payload, clock.tick)
       : undefined;
   const equipAccess =
     input.request.type === 'EquipItem'

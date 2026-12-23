@@ -91,7 +91,7 @@ export function CompanyPanel(props: {
   readonly equipmentLocation?: 'moving' | 'terrain' | 'site' | 'checking';
   readonly equipMessage?: string;
   readonly onEquip: (characterId: string, item: HeldItem) => void;
-  readonly onRepairItem: (itemId: string) => void;
+  readonly onRepairItem: (itemId: string, kits?: number) => void;
   readonly onJoinFieldParty: (characterId: string) => void;
   readonly companyActionPending?: boolean;
   readonly companyActionMessage?: string;
@@ -409,6 +409,24 @@ export function CompanyPanel(props: {
                                 onClick={() => props.onRepairItem(item.itemId)}
                               >
                                 Починить · 1 набор
+                              </button>
+                            )}
+                            {!archived && item.repairAll && (
+                              <button
+                                type="button"
+                                className="gear-action"
+                                aria-label={`${character.name} · ${itemLabel(item.definitionId)}. Починить до ${item.repairAll.repairTo} из ${item.maximumCondition}, ремонтных наборов: ${item.repairAll.kits}`}
+                                disabled={
+                                  props.equipBusy ||
+                                  equipmentLocation !== 'site' ||
+                                  status !== 'AVAILABLE'
+                                }
+                                onClick={() =>
+                                  props.onRepairItem(item.itemId, item.repairAll?.kits)
+                                }
+                              >
+                                Починить до {item.repairAll.repairTo}/{item.maximumCondition} ·
+                                наборов: {item.repairAll.kits}
                               </button>
                             )}
                           </div>

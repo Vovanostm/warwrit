@@ -9,7 +9,8 @@ type OrdinaryRequest = Exclude<
 type PreparedEconomy = Extract<EconomyResult, { kind: 'PREPARED' }>;
 type OrdinaryIds = {
   readonly repair?:
-    { readonly materialsContainerId: string; readonly repairTo: number } | undefined;
+    | { readonly materialsContainerId: string; readonly kits: number; readonly repairTo: number }
+    | undefined;
   readonly partyId: string | undefined;
   readonly openAgreementId: string | undefined;
   readonly meetingEvidenceId: string | undefined;
@@ -89,7 +90,7 @@ export function ordinaryCommandIntent(
         payload: {
           itemId: request.payload.itemId,
           materialsContainerId: ids.repair?.materialsContainerId,
-          repairUnits: 1,
+          repairUnits: ids.repair?.kits ?? 1,
         },
       };
     case 'TransferItem':

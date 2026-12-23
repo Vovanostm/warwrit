@@ -154,7 +154,11 @@ export function repairOptions(state: CompanyCombatAggregateState, local: LocalIt
     return;
   const points = definition('repair-unit')?.repairArmorPoints;
   if (!points) return;
-  const targets = new Map<string, { containerId: string; repairTo: number }>();
+  const stock = kits.reduce((sum, kit) => sum + kit.quantity, 0);
+  const targets = new Map<
+    string,
+    { containerId: string; kits: number; repairTo: (kits: number) => number }
+  >();
   for (const item of local.items) {
     if (
       item.owner.kind !== 'COMPANY' ||
@@ -174,7 +178,8 @@ export function repairOptions(state: CompanyCombatAggregateState, local: LocalIt
       continue;
     targets.set(item.itemId, {
       containerId: pack.containerId,
-      repairTo: Math.min(item.maximumCondition, item.currentCondition + points),
+      kits: Math.min(stock, Math.ceil((item.maximumCondition - item.currentCondition) / points)),
+      repairTo: (used) => Math.min(item.maximumCondition, item.currentCondition + used * points),
     });
   }
   return { targets, materialsContainerId: wagon.containerId };
@@ -182,17 +187,21 @@ export function repairOptions(state: CompanyCombatAggregateState, local: LocalIt
 
 export function prepareItemRepair(
   state: CompanyCombatAggregateState,
-  itemId: string,
+  {
+    itemId,
+    kits = 1,
+  }: Extract<OrdinaryPlayerCompanyCommandV2Dto, { type: 'RepairItem' }>['payload'],
   atTick: string,
 ) {
   const local = itemTransferOptions(state);
   if (!local) return;
   const options = repairOptions(state, local);
   const target = options?.targets.get(itemId);
-  if (!options || !target) return;
+  if (!options || !target || kits > target.kits) return;
   return {
     materialsContainerId: options.materialsContainerId,
-    repairTo: target.repairTo,
+    kits,
+    repairTo: target.repairTo(kits),
     access: localItemAccess(state, local, atTick, 'REPAIR', itemId, [
       options.materialsContainerId,
       target.containerId,

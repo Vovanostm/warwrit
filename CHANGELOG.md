@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. One armour repair can use
+  [several kits](docs/work-packages/M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026),
+  because a full coat took eight orders. `RepairItem` takes an optional `kits`
+  count and the roster offers the fullest repair the wagon allows. Deploy server
+  and web together. Company command database tests and roster tests passed.
+  Chrome NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A finished battle adds about
   5 KB to a company's save instead of up to 0.8 MB. `combat-aggregate.ts` now
   keeps a SHA-256 digest of the battle's evidence, which is only compared for

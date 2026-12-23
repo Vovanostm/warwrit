@@ -108,7 +108,7 @@ export function GameShell(props: {
   readonly equipBusy: boolean;
   readonly equipMessage?: string;
   readonly onEquip: (characterId: string, item: CompanyHoldingsDto['items'][number]) => void;
-  readonly onRepairItem: (itemId: string) => void;
+  readonly onRepairItem: (itemId: string, kits?: number) => void;
   readonly onJoinFieldParty: (characterId: string) => void;
   readonly joinAttemptPending: boolean;
   readonly joinAttemptMessage?: string;

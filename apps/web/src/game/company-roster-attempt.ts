@@ -101,7 +101,13 @@ function isRosterCommand(
       ['HEAD', 'BODY', 'MAIN_HAND', 'OFF_HAND', 'BELT'].includes(String(payload['slotId']))
     );
   if (type === 'RepairItem')
-    return Object.keys(payload).length === 1 && isCompanyEntityId(payload['itemId']);
+    return (
+      isCompanyEntityId(payload['itemId']) &&
+      (Object.keys(payload).length === 1 ||
+        (Object.keys(payload).length === 2 &&
+          Number.isSafeInteger(payload['kits']) &&
+          Number(payload['kits']) >= 1))
+    );
   if (type === 'SetAssignment')
     return (
       Object.keys(payload).length === 2 &&

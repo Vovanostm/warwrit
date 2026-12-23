@@ -244,16 +244,20 @@ damaged coat, so armour only wore out.
 repair kits for 2 crowns. The world has 120, with no restocking. A kit weighs
 250 g and goes into the wagon. An empty padded coat takes eight, 16 crowns
 against its 5-crown resale price. Kits are bought like rations and medical
-kits, with the same refusals and exact retry. Repair itself is unchanged.
+kits, with the same refusals and exact retry.
+
+**One order, several kits.** `RepairItem` takes an optional `kits` count, one by
+default. The server quotes the fullest repair the wagon allows, and the roster
+offers it beside the one-kit order. An order for more kits than the damage needs
+or the wagon holds is refused and uses none.
 
 **Storage.** `settlement_supplies.repair_units_sold` (migration 0035) counts
 sales. Stock is 120 less that count, so existing worlds need no backfill. The
 rollback refuses to drop recorded sales.
 
 **Checked.** PostgreSQL: purchase, repeat, price, stock and refusal of a good
-the town does not sell. Migration up, down and refusal. Chrome NOT_RUN. Human
-view of the price NOT_MEASURED. One order still uses one kit, so a full repair
-takes eight.
+the town does not sell. Migration up, down and refusal. A two-kit repair and a
+refused three-kit one. Chrome NOT_RUN. Human view of the price NOT_MEASURED.
 
 ### Supply custody
 

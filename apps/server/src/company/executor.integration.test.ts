@@ -627,6 +627,24 @@ describe('ordinary company command executor (PostgreSQL)', () => {
         );
       }, withRepairableCompanyCoat);
 
+      await withOrdinaryScenario(async (scenario) => {
+        const coat = scenario.priorState.economy.physical!.items.find(
+          (item) => item.definitionId === 'padded-coat' && item.owner.kind === 'COMPANY',
+        )!;
+        const order = (kits: number) =>
+          ordinaryRequest(scenario, {
+            type: 'RepairItem',
+            payload: { itemId: coat.itemId, kits },
+          });
+        await rejectOrdinaryUnchanged(scenario, order(3), 'CONTACT_OR_ACCESS_REQUIRED');
+        expect(await executeOrdinary(scenario, order(2))).toMatchObject({ kind: 'COMMITTED' });
+        const { items } = (await readOrdinaryPersistence(scenario)).state.economy.physical!;
+        expect(items.find((item) => item.itemId === coat.itemId)?.currentCondition).toBe(10);
+        expect(
+          items.some((item) => item.definitionId === 'repair-unit' && item.tombstone === null),
+        ).toBe(false);
+      }, withRepairableCompanyCoat);
+
       await withOrdinaryScenario(
         async (scenario) => {
           const leaderId = scenario.priorState.economy.lifecycle.company!.currentLeaderId!;
@@ -2113,9 +2131,13 @@ it('caps an armour repair and refuses to draw from a wagon with personal kits', 
     (item) => item.definitionId === 'padded-coat' && item.owner.kind === 'COMPANY',
   )!;
   const kit = physical.items.find((item) => item.definitionId === 'repair-unit')!;
-  const quote = (condition: number, mixed = false) => {
+  const quote = (condition: number, mixed = false, kits?: number, stock = kit.quantity) => {
     const items = physical.items.map((item) =>
-      item === coat ? { ...item, currentCondition: condition } : item,
+      item === coat
+        ? { ...item, currentCondition: condition }
+        : item === kit
+          ? { ...item, quantity: stock }
+          : item,
     );
     if (mixed)
       items.push({
@@ -2125,13 +2147,18 @@ it('caps an armour repair and refuses to draw from a wagon with personal kits', 
       });
     return prepareItemRepair(
       { ...state, economy: { ...economy, physical: { ...physical, items } } },
-      coat.itemId,
+      { itemId: coat.itemId, ...(kits !== undefined && { kits }) },
       '1000',
     );
   };
   expect(quote(39)?.repairTo).toBe(40);
   expect(quote(40)).toBeUndefined();
   expect(quote(39, true)).toBeUndefined();
+  // One order may use as many kits as the damage and the wagon allow, never more.
+  expect(quote(12, false, 6, 9)).toMatchObject({ kits: 6, repairTo: 40 });
+  expect(quote(12, false, 4, 4)).toMatchObject({ kits: 4, repairTo: 32 });
+  expect(quote(12, false, 7, 9)).toBeUndefined();
+  expect(quote(12, false, 5, 4)).toBeUndefined();
 });
 
 it('does not issue item transfer access during an active battle', () => {

@@ -707,6 +707,22 @@ it('shows the server repair quote on armor and reflects refreshed protection', a
   expect(roster?.querySelector('.repair-stock')?.textContent).toBe('Ремонтных наборов в обозе: 1.');
   await act(async () => button?.click());
   expect(repair).toHaveBeenCalledWith('coat');
+  expect(roster?.textContent).not.toContain('Починить до');
+  await ui.rerender({
+    holdings: {
+      ...holdings,
+      items: [
+        { ...item, repairAll: { kits: 8, repairTo: 40 } },
+        { ...kit, quantity: 9, inPartySupply: true },
+      ],
+    },
+  });
+  const full = roster?.querySelector<HTMLButtonElement>(
+    'button[aria-label="Лада · Стёганка. Починить до 40 из 40, ремонтных наборов: 8"]',
+  );
+  expect(full?.textContent).toBe('Починить до 40/40 · наборов: 8');
+  await act(async () => full?.click());
+  expect(repair).toHaveBeenLastCalledWith('coat', 8);
 
   const { repairTo: _repairTo, ...repairedItem } = item;
   await ui.rerender({
