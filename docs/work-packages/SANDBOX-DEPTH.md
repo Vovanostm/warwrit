@@ -47,6 +47,48 @@ Each step must be playable before the next one starts.
 5. **Renown and settlement memory.** Connects one job to the next.
 6. **Bands that roam and attack.** Makes the road part of the game.
 
+## 2. Survival with permanent injury
+
+**Player goal.** Win a hard fight, find a fallen friend alive under the bodies and
+decide whether a man with one eye still belongs in the front line.
+
+**Today.** Zero health always means death.
+
+### Rules
+
+- A fallen fighter may survive only if their side won and at least one person of
+  the same company still stands on the field. After a retreat, a defeat, the
+  round limit or a wipe, everyone who fell is dead, as now.
+- The chance is 50%, one constant. Battle Brothers takes less, but a company here
+  has three to six people and each death costs more. The roll is a hash of the
+  battle and the fighter, so a retry gives the same answer.
+- A survivor returns with 1 health, a severe wound that needs ordinary care and
+  one permanent injury they do not have yet. With all seven they survive with the
+  wound alone. Gear stays on them with its battle wear.
+- A captain who falls and survives stays captain. No heir is asked for.
+- The result is decided when the battle settles. Combat commands, random numbers
+  and replays do not change.
+
+| ID                      | Name                  | Effect                             |
+| ----------------------- | --------------------- | ---------------------------------- |
+| `injury-lost-eye`       | Потерян глаз          | Accuracy −10                       |
+| `injury-broken-hand`    | Искалеченная кисть    | Accuracy −5                        |
+| `injury-limp`           | Хромота               | Initiative −12                     |
+| `injury-deaf-ear`       | Глухота на одно ухо   | Initiative −5                      |
+| `injury-stiff-shoulder` | Перебитое плечо       | Defence −5                         |
+| `injury-bad-ribs`       | Плохо сросшиеся рёбра | Defence −3                         |
+| `injury-head`           | Травма головы         | Cannot study from books or lessons |
+
+An injury cannot be treated and does not ask for care. The battle result and the
+roster name it and state its effect. An older build cannot read a save with an
+injury, so this only rolls forward.
+
+### Step
+
+- [ ] **2A.** Win with one fighter down, see them alive with the injury in the
+      result and the roster, treat the wound, fight again with the penalty. Check
+      with real SQL, a captain who fell, a retreat and a wipe.
+
 ## 3. Gear tiers and named items
 
 **Player goal.** Beat a dangerous foe, take the mail off its back in the state
