@@ -47,6 +47,73 @@ Each step must be playable before the next one starts.
 5. **Renown and settlement memory.** Connects one job to the next.
 6. **Bands that roam and attack.** Makes the road part of the game.
 
+## 1. Living threats and the renewing board
+
+**Player goal.** Come back after any absence, see which danger grew while you
+were gone, and choose one you can beat for money the village can pay today.
+
+**Today.** 41 jobs, each written by hand and paid once. The last is paid on
+campaign day 12 to 13. After that wages drain every company.
+
+### Rules
+
+- A **lair** is a pack or a camp in one of eight places. It grows by one step a
+  campaign day until its cap, and only while nobody has taken it or fought it.
+  A company that lost there finds the same foes with the same wounds.
+- Foes and pay depend on the place and the lair's age, never on who comes.
+- **Pay follows the foes:** wolf 15, axeman or archer 25, heavy 35, plus 5 for each
+  foe after the first. This repeats the pay of the authored jobs.
+- **The village pays from what the lair costs it.** A lair is created with exactly
+  its own pay, and growth replaces that sum. Untouched money cannot pile up: eight
+  full lairs hold at most 630 crowns. New money enters only when a lair opens or
+  grows, at most 560 crowns a campaign day for the whole world.
+- **Number of lairs** follows the companies active in the last three real days: one
+  each, at least five and at most eight. A cleared place opens again on the next
+  campaign day, so the longest wait is six real hours.
+- **The reward is open to everyone.** Any company may take a lair that has no
+  running battle and no trophy, even when another company took it earlier. The one
+  that starts the fight holds the field. Whoever presents the trophy is paid, once.
+- A trophy that a company keeps for itself does not hold the place closed.
+- The first lairs of each place stay small, so a company of two always has work.
+- The authored bounties already open in an old world stay valid. No new ones open,
+  except the opening fight, and their place gets a lair once they are paid.
+
+| Place        | Payer, where                   | Foes, first → cap         | Pay      |
+| ------------ | ------------------------------ | ------------------------- | -------- |
+| `fold`       | Ерёма, sheepfold by day        | 2 → 3 wolves              | 35 → 55  |
+| `meadow`     | Тихон, Березняк                | 2 → 3 wolves              | 35 → 55  |
+| `landing`    | Фрол, Тихая Гать               | 2 axemen → and a heavy    | 55 → 95  |
+| `gate`       | Гордей, toll field in Березняк | axeman and archer         | 55       |
+| `ferry`      | Фрол, river camp               | axeman, heavy → 2 archers | 65 → 125 |
+| `pack`       | Фрол, the river bank           | 3 → 6 wolves              | 55 → 115 |
+| `night-fold` | Ерёма, sheepfold at night      | 3 → 4 wolves              | 55 → 75  |
+| `stray`      | Тихон, the bank field          | 2 → 3 wolves              | 35 → 55  |
+
+### How it is stored
+
+No new table. The lair's ID carries its place, birth day and step, for example
+`ci.m1.lair-ferry.12.2`, and one pure function rebuilds the whole profile from
+that ID. A reader opens and grows lairs under the campaign clock lock, as
+bounties work today. Growth replaces the untouched rows. A seat, a battle or a
+trophy freezes the lair. Released numbers never change: new gear and foes come
+as new places.
+
+### What the player sees
+
+The board says who is asking, what lives there, how many foes, since when, the pay
+today and how many fighters won at least 80% of simulated battles. If the lair
+grew between reading and accepting, the order is refused and the card refreshes.
+If another company took it over, the card says that the reward is open again.
+
+### Steps
+
+- [ ] **1A. Lairs at the known places.** Fight, lose, let another company win, be
+      paid once, see a new one the next day, restart the server.
+- [ ] **1B. Lairs in the wilds.** Old ruins, bridges and woods of the atlas become
+      places a company can walk to, scout and clear.
+- [ ] **1C. Repeat orders.** One delivery per settlement per campaign day, plus a
+      personal hunt that only its owner may finish.
+
 ## 2. Survival with permanent injury
 
 **Player goal.** Win a hard fight, find a fallen friend alive under the bodies and
