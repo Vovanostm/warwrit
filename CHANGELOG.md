@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A finished battle adds about
+  5 KB to a company's save instead of up to 0.8 MB. `combat-aggregate.ts` now
+  keeps a SHA-256 digest of the battle's evidence, which is only compared for
+  equality on a retry. Older saves still load and retry. Measured on accelerated
+  playtest saves, where four battles took 2.4 of 3.5 MB. The digest test and the
+  combat consequence tests passed. Request time under live load NOT_MEASURED.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. `pnpm test:db <slot>` runs
   database tests on a disposable PostgreSQL capped at 700 MB, after an uncapped
   one exhausted Docker and killed an unrelated container. Added the Claude Code

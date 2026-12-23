@@ -2735,6 +2735,8 @@ describe('G10 — atomic combat company aggregate', () => {
       expect(retry.next).toBe(finalized.next);
     }
     const terminalRecord = finalized.next.encounter.completed[0]!;
+    // Every finished battle stays in the save for good.
+    expect(JSON.stringify(terminalRecord).length).toBeLessThan(5_000);
     expect(readCompanyCombatAggregateState(finalized.next)).toEqual(finalized.next);
     expect(() =>
       readCompanyCombatAggregateState({

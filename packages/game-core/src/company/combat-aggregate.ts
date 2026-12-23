@@ -55,6 +55,7 @@ import type { CombatReceiptJournal } from './combat-receipts.js';
 import { guardCompanyCommand } from './guards.js';
 import type { PracticeContext } from './practice-admission.js';
 import { preparePracticeCredit } from './practice-credit.js';
+import { sha256Hex } from './digest.js';
 import { skillLevel } from './skill-progress.js';
 import { entityId } from './values.js';
 import type { CampaignTick, EntityId } from './values.js';
@@ -923,6 +924,14 @@ export interface FinalizeCombatAggregateInput {
   }[];
 }
 
+const EVIDENCE_DIGEST = 'sha256:';
+/** The full evidence of one battle is up to 0.8 MB. Saves made before 23 December 2026 hold it whole. */
+function evidenceKey(evidence: string): string {
+  return evidence.startsWith(EVIDENCE_DIGEST)
+    ? evidence
+    : `${EVIDENCE_DIGEST}${sha256Hex(evidence)}`;
+}
+
 export function prepareFinalizeCombatAggregate(
   state: CompanyCombatAggregateState,
   input: FinalizeCombatAggregateInput,
@@ -946,36 +955,38 @@ export function prepareFinalizeCombatAggregate(
     const applicationEvidence = input.applications.map(applicationEvidenceDigest);
     const frame = (values: readonly string[]) =>
       `${values.length}|${values.map((value) => `${value.length}:${value}`).join('')}`;
-    const finalizeEvidenceKey = `${canonicalJson({
-      journal: {
-        companyId: journal.companyId,
-        proposedLastAppliedRevision: journal.proposedLastAppliedRevision,
-      },
-      terminal: {
-        ...input.terminal,
-        finalStateCanonical: '',
-        dispositions: input.terminal.dispositions.map(({ missingEntryId, ...entry }) =>
-          missingEntryId === undefined ? entry : { ...entry, missingEntryId },
-        ),
-      },
-      context: semanticContext(input.context),
-      missingLearning: input.missingLearning ?? null,
-      captureLearning: input.captureLearning ?? null,
-      leadership: input.leadership
-        ? {
-            command: input.leadership.command,
-            context: semanticContext(input.leadership.context),
-          }
-        : null,
-      departures: (input.departures ?? []).map((departure) => ({
-        command: departure.command,
-        context: semanticContext(departure.context),
-        learning: departure.learning,
-        financialSocialInputs: departure.financialSocialInputs,
-        knowledge: departure.knowledge,
-        notices: departure.notices,
-      })),
-    })}\nB${frame([canonicalJson(journal.binding)])}\nR${frame(receiptEvidence)}\nA${frame(applicationEvidence)}\nT${input.terminal.finalStateCanonical.length}:${input.terminal.finalStateCanonical}`;
+    const finalizeEvidenceKey = evidenceKey(
+      `${canonicalJson({
+        journal: {
+          companyId: journal.companyId,
+          proposedLastAppliedRevision: journal.proposedLastAppliedRevision,
+        },
+        terminal: {
+          ...input.terminal,
+          finalStateCanonical: '',
+          dispositions: input.terminal.dispositions.map(({ missingEntryId, ...entry }) =>
+            missingEntryId === undefined ? entry : { ...entry, missingEntryId },
+          ),
+        },
+        context: semanticContext(input.context),
+        missingLearning: input.missingLearning ?? null,
+        captureLearning: input.captureLearning ?? null,
+        leadership: input.leadership
+          ? {
+              command: input.leadership.command,
+              context: semanticContext(input.leadership.context),
+            }
+          : null,
+        departures: (input.departures ?? []).map((departure) => ({
+          command: departure.command,
+          context: semanticContext(departure.context),
+          learning: departure.learning,
+          financialSocialInputs: departure.financialSocialInputs,
+          knowledge: departure.knowledge,
+          notices: departure.notices,
+        })),
+      })}\nB${frame([canonicalJson(journal.binding)])}\nR${frame(receiptEvidence)}\nA${frame(applicationEvidence)}\nT${input.terminal.finalStateCanonical.length}:${input.terminal.finalStateCanonical}`,
+    );
     const prior = state.encounter.completed.find(
       (entry) => entry.bindingId === request.payload.bindingId,
     );
@@ -984,7 +995,7 @@ export function prepareFinalizeCombatAggregate(
         prior.finalStateDigest === request.payload.finalStateDigest &&
           prior.outcomeDigest === request.payload.outcomeReceiptId &&
           prior.commandDigest === commandDigest &&
-          prior.finalizeEvidenceKey === finalizeEvidenceKey,
+          evidenceKey(prior.finalizeEvidenceKey) === finalizeEvidenceKey,
         'IDEMPOTENCY_CONFLICT',
       );
       return { kind: 'PREPARED', state, next: state, terminal: prior, replayed: true };
