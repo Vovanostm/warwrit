@@ -1,5 +1,6 @@
 import { ContractTravel } from './game/ContractTravel.js';
 import { ContractLead } from './game/ContractLead.js';
+import { huntAdvice } from './game/hunt-advice.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   contractCardId,
@@ -446,6 +447,7 @@ export function FirstHunt(
     props.visit === null ||
     oldMillVisit(props.visit, contract?.terms.objectiveLocation.siteId ?? '');
   const trophy = contract ? HUNT_TROPHIES[contract.instanceId] : '';
+  const advice = contract && huntAdvice(contract.instanceId);
   const objective = contract?.terms.objectiveLocation;
   const travel = props.objectiveTravel;
   const issuerSite = contract?.terms.issuerLocation.siteId;
@@ -543,6 +545,8 @@ export function FirstHunt(
               <>
                 {nightHunt(huntId) ? 'Охота · только ночью' : 'Боевой заказ'} ·{' '}
                 {locationLabel(contract.terms.objectiveLocation.siteId)}
+                {advice && <br />}
+                {advice}
               </>
             )
           }
@@ -610,6 +614,7 @@ export function FirstHunt(
               {offered || accepted || availableActions.includes('HELP') ? (
                 <>
                   <p>Место боя — {battlefield}.</p>
+                  {advice && !afterVictory && <p>{advice}</p>}
                   <p className="contract-reward">
                     {rewardLabel(contract.terms.rewardQ)} за {trophy}
                   </p>

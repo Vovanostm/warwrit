@@ -190,6 +190,7 @@ it('opens the selected hunt lead and accepts only after a deliberate click', asy
   expect(button('Поговорить →')).toBeDefined();
   expect(host.querySelector('.contract-lead .contract-reward')?.textContent).toContain('кр.');
   expect(host.querySelector('.lead-detail')?.textContent).toContain('Боевой заказ');
+  expect(host.querySelector('.lead-detail')?.textContent).toContain('бойц');
   expect(button('Договориться и взять поручение')).toBeUndefined();
   expect(posts).toEqual([]);
   await act(async () => button('Поговорить →')!.click());

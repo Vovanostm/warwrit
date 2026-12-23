@@ -268,10 +268,10 @@ export interface CompanyHoldingsDto {
     readonly maximumCondition: number;
     /** Protection after one kit from the local party wagon, when available. */
     readonly repairTo?: number;
-    /** Character carrying the item, or null for party supply / other containers. */
-    readonly carrierCharacterId: string | null;
     /** The fullest single repair the wagon's kits allow, when it takes more than one. */
     readonly repairAll?: { readonly kits: number; readonly repairTo: number };
+    /** Character carrying the item, or null for party supply / other containers. */
+    readonly carrierCharacterId: string | null;
     /** True only for cargo travelling with the field party. Older servers omit this. */
     readonly inPartySupply?: boolean;
     readonly equippedBy: string | null;

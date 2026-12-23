@@ -9,6 +9,11 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Every battle job says how
+  many fighters it needs, because the card showed pay and nothing about odds.
+  Figures come from 200 automated battles per party size, not from people.
+  `hunt-advice.ts`, `FirstHunt.tsx`. Hunt panel tests passed. Chrome NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. One armour repair can use
   [several kits](docs/work-packages/M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026),
   because a full coat took eight orders. `RepairItem` takes an optional `kits`
