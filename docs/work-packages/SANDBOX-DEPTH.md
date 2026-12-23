@@ -65,8 +65,8 @@ campaign day 12 to 13. After that wages drain every company.
   foe after the first. This repeats the pay of the authored jobs.
 - **The village pays from what the lair costs it.** A lair is created with exactly
   its own pay, and growth replaces that sum. Untouched money cannot pile up: eight
-  full lairs hold at most 630 crowns. New money enters only when a lair opens or
-  grows, at most 560 crowns a campaign day for the whole world.
+  full lairs hold at most 610 crowns. New money enters only when a lair opens or
+  grows, at most 540 crowns a campaign day for the whole world.
 - **Number of lairs** follows the companies active in the last three real days: one
   each, at least five and at most eight. A cleared place opens again on the next
   campaign day, so the longest wait is six real hours.
@@ -74,14 +74,14 @@ campaign day 12 to 13. After that wages drain every company.
   running battle and no trophy, even when another company took it earlier. The one
   that starts the fight holds the field. Whoever presents the trophy is paid, once.
 - A trophy that a company keeps for itself does not hold the place closed.
-- The first lairs of each place stay small, so a company of two always has work.
+- One place never grows, so a company of two always has a fight it can win.
 - The authored bounties already open in an old world stay valid. No new ones open,
   except the opening fight, and their place gets a lair once they are paid.
 
 | Place        | Payer, where                   | Foes, first → cap         | Pay      |
 | ------------ | ------------------------------ | ------------------------- | -------- |
 | `fold`       | Ерёма, sheepfold by day        | 2 → 3 wolves              | 35 → 55  |
-| `meadow`     | Тихон, Березняк                | 2 → 3 wolves              | 35 → 55  |
+| `meadow`     | Тихон, Березняк                | 2 wolves, never grows     | 35       |
 | `landing`    | Фрол, Тихая Гать               | 2 axemen → and a heavy    | 55 → 95  |
 | `gate`       | Гордей, toll field in Березняк | axeman and archer         | 55       |
 | `ferry`      | Фрол, river camp               | axeman, heavy → 2 archers | 65 → 125 |
@@ -97,6 +97,32 @@ that ID. A reader opens and grows lairs under the campaign clock lock, as
 bounties work today. Growth replaces the untouched rows. A seat, a battle or a
 trophy freezes the lair. Released numbers never change: new gear and foes come
 as new places.
+
+### How hard each lair is
+
+Automated play on both sides, 200 battles per cell, opening gear and morale, real
+fields, commit `db1d8908`. The fourth person is trained. These are not human win
+rates (`NOT_MEASURED`).
+
+| Lair, foes          | Captain and swordsman | Captain and spearman | Three | Four | Advice        |
+| ------------------- | --------------------: | -------------------: | ----: | ---: | ------------- |
+| `fold`, 2 wolves    |                   99% |                  94% |  100% | 100% | two           |
+| `fold`, 3           |                   68% |                  22% |   99% | 100% | three         |
+| `meadow`, 2 wolves  |                   99% |                  98% |  100% | 100% | two           |
+| `stray`, 2 wolves   |                  100% |                  99% |  100% | 100% | two           |
+| `stray`, 3          |                   49% |                  22% |  100% | 100% | three         |
+| `landing`, 2 axemen |                   94% |                  81% |  100% | 100% | two           |
+| `landing`, + heavy  |                    1% |                   0% |   29% |  96% | four          |
+| `gate`, axe and bow |                   68% |                  52% |  100% | 100% | three         |
+| `ferry`, axe, heavy |                   25% |                  21% |   89% | 100% | three         |
+| `ferry`, + bow      |                    1% |                   0% |   46% |  99% | four          |
+| `ferry`, + 2 bows   |                    0% |                   0% |    2% |  58% | two companies |
+| `pack`, 3 wolves    |                   69% |                  39% |  100% | 100% | three         |
+| `pack`, 4           |                   24% |                   3% |   80% |  99% | three         |
+| `pack`, 5           |                    3% |                   0% |   57% |  98% | four          |
+| `pack`, 6           |                    0% |                   0% |   31% |  97% | four          |
+| `night-fold`, 3     |                   68% |                  22% |   99% | 100% | three         |
+| `night-fold`, 4     |                   16% |                   2% |   64% | 100% | four          |
 
 ### What the player sees
 
@@ -222,3 +248,91 @@ in battle.
 - [ ] **3B. Foes wear it and drop it.** Only on new lairs. Check with real SQL:
       loot keeps its condition, is worn and counts in the next fight.
 - [ ] **3C. The shop sells tiers 1 and 2** at Каменный Брод, with a finite shelf.
+
+## 4. Pasts, traits and hidden talents
+
+**Player goal.** Choose between two strangers for reasons, not for the bigger
+number, and find out after a few fights that the cheap shepherd is a born archer.
+
+**Today.** Six written recruits and unnamed newcomers. Every price is the same, the
+stored aptitude is equal for everyone, and nobody has a character.
+
+### Rules
+
+- **Past** is visible at once and sets the starting skills and the price.
+- **Traits:** one for 60% of people, two for 40%, never opposites. Hidden until the
+  person has survived one battle in the company or served three campaign days.
+- **Talent:** one skill that grows faster. Hidden until three survived battles or
+  seven campaign days. Two times out of three it fits the past.
+- **Tryout** before hiring: a fifth of the signing price, at least 5 crowns, paid to
+  the candidate. It shows traits and talent to the paying company only.
+- Price depends on the past alone, so it gives nothing hidden away.
+- The draw happens once and is stored. Hidden facts never reach the browser early.
+- People who are already hired keep their numbers and have no past to show.
+- Company size does not change.
+
+| Past           | Starting skills             | Signing | Daily wage |
+| -------------- | --------------------------- | ------: | ---------: |
+| Беглый холоп   | heavy 2, defence 2          |      20 |          7 |
+| Пастух         | archery 3, defence 2        |      30 |          8 |
+| Писарь         | scholarship 6, leadership 3 |      35 |          8 |
+| Лодочник       | polearms 4, defence 3       |      40 |          9 |
+| Дезертир       | polearms 6, defence 4       |      45 |         10 |
+| Охотник        | archery 6, defence 2        |      60 |         10 |
+| Кузнец         | heavy 6, defence 3          |      65 |         11 |
+| Знахарь        | medicine 6, scholarship 2   |      70 |         12 |
+| Стражник       | blades 5, defence 6         |      80 |         13 |
+| Старый наёмник | blades 8, defence 7         |     120 |         16 |
+
+| Trait pair                    | Effect              |
+| ----------------------------- | ------------------- |
+| Зоркий · Подслеповатый        | Accuracy ±4         |
+| Проворный · Тяжёлый на подъём | Initiative ±4       |
+| Увёртливый · Неуклюжий        | Defence ±3          |
+| Двужильный · Хворый           | Health ±8           |
+| Неробкий · Пугливый           | Starting morale ±10 |
+| Смекалистый · Тугодум         | All practice ±15%   |
+
+Talent: one star practises 25% faster (60% of people), two stars 50% (30%), three
+stars twice as fast (10%). Released trait numbers never change, because a finished
+battle is checked against them. An older build cannot read a person with traits.
+
+### Steps
+
+- [ ] **4A.** Two strangers with different pasts and prices, a paid tryout, the hidden
+      side of the other one shown after a battle. Check that no answer of the server
+      contains a hidden fact before its time, including to a second company.
+
+## 5. Renown and settlement memory
+
+**Player goal.** Notice that people have heard of the company, and that Березняк
+still remembers the parcel you lost.
+
+### Rules
+
+- **Renown** is the sum over paid work of its reward divided by 20 crowns, at least
+  1 a job. An abandoned personal order costs 2 and an expired one 3. It never
+  falls below 0. Leaving a lair costs nothing, because it is open to everyone.
+- **Memory** is the last ten dealings with one settlement: paid +1, abandoned −2,
+  expired −3. Each point moves supply and signing prices there by 1%, at most 10%.
+  At −5 or lower that settlement gives no heavy orders.
+- Both are computed from receipts the server already keeps. No counter is stored.
+- **Pay.** Renown raises personal board orders only. The price is fixed at
+  acceptance. The bounty for a lair is the same for everyone.
+- **Heavy orders** are new generated orders with stronger foes. Simple work, lairs
+  and hiring never close.
+- A company founded after a wipe starts without renown.
+
+| Points | Name          | Personal orders           |
+| -----: | ------------- | ------------------------- |
+|      0 | Безвестные    | as written                |
+|      8 | На слуху      | +5%                       |
+|     25 | Известные     | +10%, heavy orders        |
+|     60 | Именитые      | +15%                      |
+|    120 | Прославленные | +20%, later duchy service |
+
+### Step
+
+- [ ] **5A.** Two companies see different prices for the same order and the same
+      bounty for the same lair. Abandoning an order raises prices in that settlement
+      alone. Needs the repeat orders of 1C.
