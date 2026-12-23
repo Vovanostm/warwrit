@@ -121,6 +121,7 @@ import {
   prepareCourseInterruption,
   prepareCourseStop,
 } from './courses.js';
+import { commitLearningObservation } from './learning-observation.js';
 import {
   guardServiceOfferId,
   prepareGuardServiceMoneyAccess,
@@ -2479,6 +2480,13 @@ export async function catchUpStationaryCompany(input: {
   const party = lifecycle.parties.length === 1 ? lifecycle.parties[0] : undefined;
   if (party?.location.kind !== 'AT') return undefined;
   const commandId = randomUUID();
+  // A running lesson owns the elapsed time: it settles its own progress and tuition with the food.
+  if (previous.learning.tasks.tasks.some((task) => !task.stop && !task.terminal)) {
+    const lesson = courseAdvanceCommand(previous, input.atTick, commandId);
+    return (
+      lesson && commitLearningObservation(input.transaction, previous, lesson, input.requestKind)
+    );
+  }
   const sourceEventId = travelAdvanceSourceEventId(
     lifecycle.worldId,
     lifecycle.companyId,

@@ -15,7 +15,7 @@ export async function commitLearningObservation(
   transaction: Transaction<DatabaseSchema>,
   state: CompanyCombatAggregateState,
   command: CommandOf<'AdvanceCampaign'>,
-  kind: 'COURSE_OBSERVATION' | 'RETRAINING_OBSERVATION',
+  kind: string,
 ) {
   const {
     commandId,

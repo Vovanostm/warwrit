@@ -1,11 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import * as combat from '@warwrit/game-core';
-import type {
-  CompanyOpeningOptionsResponseDto,
-  EncounterLeadershipDto,
-  FirstHuntReadResponseDto,
-  OrdinaryContractBoardDto,
+import {
+  type CompanyCourseResponseDto,
+  type CompanyOpeningOptionsResponseDto,
+  type EncounterLeadershipDto,
+  type FirstHuntReadResponseDto,
+  type OrdinaryContractBoardDto,
+  WORLD_EXPECTED_COMPANY_ID_HEADER,
 } from '@warwrit/protocol';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -336,6 +338,34 @@ async function setTick(worldId: string, tick: number) {
     .executeTakeFirstOrThrow();
 }
 
+async function lesson(app: ReturnType<typeof buildApp>, { headers, companyId }: Company) {
+  const response = await app.inject({
+    method: 'GET',
+    url: '/company/courses/kamenny-brod',
+    headers: { ...headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: companyId },
+  });
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<CompanyCourseResponseDto>().course;
+}
+
+async function startLesson(app: ReturnType<typeof buildApp>, company: Company) {
+  const { courseId, learners, publicRevision } = await lesson(app, company);
+  const { characterId, resourceIds } = learners[0]!;
+  const response = await app.inject({
+    method: 'POST',
+    url: '/company/commands',
+    headers: { ...company.headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: company.companyId },
+    payload: {
+      schemaVersion: 2,
+      commandId: randomUUID(),
+      expectedPublicRevision: publicRevision,
+      type: 'StartLearning',
+      payload: { courseId, characterId, resourceIds },
+    },
+  });
+  expect(response.statusCode, response.body).toBe(200);
+}
+
 async function job(app: ReturnType<typeof buildApp>, company: Company) {
   const response = await app.inject({
     method: 'GET',
@@ -406,7 +436,15 @@ describe.skipIf(database === undefined)('jobs that open again (isolated PostgreS
     await win(app, [next], raiders);
     expect(await huntCommand(app, next, raiders, 'PICKUP')).toMatchObject({ ok: true });
     await setCompanyLocation(worldId, next.companyId, market);
+    // A lesson in the same town neither blocks the payment nor loses its own day.
+    await setTick(worldId, 3000);
+    await startLesson(app, next);
+    await setTick(worldId, 4000);
     expect(await huntCommand(app, next, raiders, 'PRESENT')).toMatchObject({ ok: true });
+    expect(await lesson(app, next)).toMatchObject({
+      status: 'IN_PROGRESS',
+      progress: { acceptedTicks: '1000' },
+    });
     expect(await hunt(app, next, raiders)).toMatchObject({
       knownState: 'SETTLED',
       rewardReceived: true,

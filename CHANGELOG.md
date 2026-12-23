@@ -9,6 +9,15 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A running lesson no longer
+  blocks payment. The server refused to settle a waiting company's time while
+  someone was learning, so a trophy, a contract, a story reward or a dead
+  fighter's wages could not be paid until another order moved the clock. The
+  lesson now settles with that time and keeps its progress. The replay found it.
+  Paths: `apps/server/src/company/executor.ts`, `learning-observation.ts`. Check:
+  `reopened-jobs.integration.test.ts` failed before the fix. The full database
+  suite is in the [test plan](docs/work-packages/PUBLIC-TEST.md).
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. The hosting rehearsal passed
   on the images of `5d875d35`. On the same images a company was founded, won a
   battle over the secure WebSocket, was paid and survived a server restart. A
