@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Rest in camp restores 25
+  morale a day instead of 10, and Каменный Брод gains ten repair kits a day up to 120. In 30 days of accelerated play the hunters rested 19.5 of 20.2 days, and
+  two companies bought 109 of 120 kits. Both rules are provisional. No migration:
+  stock follows from the sales count and the world tick. Affected unit and shop
+  database tests passed. The new pace is NOT_RUN in play.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A closed test can run on one
   small VM. Adds two images, `compose.production.yaml`, backup, restore and
   rehearsal scripts, an invitation list, request limits, a problem report button

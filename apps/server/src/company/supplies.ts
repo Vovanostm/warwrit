@@ -56,7 +56,7 @@ export async function readSupplyShop(
       rations: row.rations,
       herbalistMedicalUnits: stockRemoved ? 0 : row.herbalist_medical_units,
       medicalUnitPriceQ: MEDICAL_UNIT_PRICE_Q,
-      repairUnits: repairUnitStock(siteId, row.repair_units_sold),
+      repairUnits: repairUnitStock(siteId, row.repair_units_sold, clock.tick),
       repairUnitPriceQ: REPAIR_UNIT_PRICE_Q,
       rationPriceQ: SUPPLY_PRICE_Q,
       availableCashQ: supplySpendableCashQ(company.economy, siteId, carriedPurse),

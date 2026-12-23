@@ -1,4 +1,4 @@
-import { COMPANY_CATALOGUE } from './definitions.js';
+import { COMPANY_CATALOGUE, COMPANY_RULES } from './definitions.js';
 import { reservedQ } from './economy-state.js';
 import { requirePartyTransportCapacity } from './physical-items.js';
 import { availableContainerG, validatePhysicalState } from './physical-state.js';
@@ -6,7 +6,7 @@ import { moneyQ, canonicalRevision, publicRevision } from './values.js';
 import type { CompanyCommand } from './commands.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
 
-/** Finite playtest catalogue; no production or automatic stock regeneration. */
+/** Playtest catalogue. Food and medicine are finite; repair kits are restocked daily. */
 export const SUPPLY_SHOPS = Object.freeze([
   'kamenny-brod',
   'bereznyak',
@@ -19,11 +19,14 @@ export const SUPPLY_INITIAL_RATIONS = 300;
 export const HERBALIST_INITIAL_MEDICAL_UNITS = 12;
 export const REPAIR_UNIT_PRICE_Q = '2000000';
 const REPAIR_UNIT_SHOP = 'kamenny-brod';
-const REPAIR_UNIT_INITIAL_STOCK = 120;
+const REPAIR_UNIT_SHELF = 120;
+const REPAIR_UNITS_PER_DAY = 10;
 
-/** The town's finite kits less those already sold; no other place trades them. */
-export function repairUnitStock(siteId: string, sold: number): number {
-  return siteId === REPAIR_UNIT_SHOP ? Math.max(0, REPAIR_UNIT_INITIAL_STOCK - sold) : 0;
+/** A full shelf plus ten kits per campaign day, less those sold; no other place trades them. */
+export function repairUnitStock(siteId: string, sold: number, worldTick: string): number {
+  if (siteId !== REPAIR_UNIT_SHOP) return 0;
+  const made = REPAIR_UNITS_PER_DAY * Number(BigInt(worldTick) / BigInt(COMPANY_RULES.ticksPerDay));
+  return Math.min(REPAIR_UNIT_SHELF, Math.max(0, REPAIR_UNIT_SHELF + made - sold));
 }
 
 /** One row per thing a settlement sells: where it is kept, its price and its ledger purpose. */

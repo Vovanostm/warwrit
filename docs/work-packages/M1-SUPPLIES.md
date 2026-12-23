@@ -241,7 +241,8 @@ could never get another. In 2,700 simulated hunts 71% of survivors left with a
 damaged coat, so armour only wore out.
 
 **Rule (provisional, awaits the owner).** The bazaar at Каменный Брод sells
-repair kits for 2 crowns. The world has 120, with no restocking. A kit weighs
+repair kits for 2 crowns. The shelf holds 120 and gains ten per campaign day,
+because two companies bought 109 in 30 days of accelerated play. A kit weighs
 250 g and goes into the wagon. An empty padded coat takes eight, 16 crowns
 against its 5-crown resale price. Kits are bought like rations and medical
 kits, with the same refusals and exact retry.
@@ -252,7 +253,8 @@ offers it beside the one-kit order. An order for more kits than the damage needs
 or the wagon holds is refused and uses none.
 
 **Storage.** `settlement_supplies.repair_units_sold` (migration 0035) counts
-sales. Stock is 120 less that count, so existing worlds need no backfill. The
+sales. Stock follows from that count and the world tick, so existing worlds need
+no backfill and nothing runs daily. The
 rollback refuses to drop recorded sales.
 
 **Checked.** PostgreSQL: purchase, repeat, price, stock and refusal of a good

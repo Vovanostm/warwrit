@@ -125,7 +125,7 @@ it('retains a lost assignment across remount and refuses an opposite order until
     ),
   );
   expect(container.textContent).toContain('Мораль 20 · возможна паника');
-  expect(container.textContent).toContain('по 10 единиц морали за день');
+  expect(container.textContent).toContain('по 25 единиц морали за день');
   expect(container.textContent).not.toContain('Разбейте лагерь');
   expect(container.textContent).toContain('Осталось около 3 мин 36 с отдыха.');
   expect(container.textContent).toContain('Новых пайков потребуется на весь отряд — 2.');

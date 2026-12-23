@@ -788,7 +788,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         herbalistMedicalUnits:
           row?.herbalist_medical_units ??
           (siteId === 'bereznyak' ? HERBALIST_INITIAL_MEDICAL_UNITS : 0),
-        repairUnits: repairUnitStock(siteId, row?.repair_units_sold ?? 0),
+        repairUnits: repairUnitStock(siteId, row?.repair_units_sold ?? 0, clock.tick),
         chapelCashQ: row ? String(row.chapel_cash_q) : '0',
         cashQ: row ? String(row.cash_q) : '0',
       },
