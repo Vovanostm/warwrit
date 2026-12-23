@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { applyFirstHuntTerminalEffectsInTransaction } from '../contracts/executor.js';
 import { createHash, randomUUID } from 'node:crypto';
+import type * as nodeCrypto from 'node:crypto';
 import { createServer } from 'node:net';
 
 import * as combat from '@warwrit/game-core';
@@ -62,6 +63,34 @@ import { applyPendingFirstHuntTerminalEffects } from './effects.js';
 import { EncounterRoomState } from './room-state.js';
 
 const connectionString = process.env['WARWRIT_ENCOUNTER_DATABASE_URL'];
+
+/** Whether a fallen fighter lives depends on the encounter ID, so a test may ask for a fitting one. */
+const encounterIds = vi.hoisted(() => ({ accept: (_id: string): boolean => true }));
+vi.mock('node:crypto', async (importOriginal) => {
+  const crypto = await importOriginal<typeof nodeCrypto>();
+  const randomUUID: typeof crypto.randomUUID = (options) => {
+    for (let attempt = 0; attempt < 1000; attempt += 1) {
+      const id = crypto.randomUUID(options);
+      if (encounterIds.accept(id)) return id;
+    }
+    throw new Error('No encounter ID fits the requested survival');
+  };
+  return { ...crypto, randomUUID };
+});
+const foundAliveIn = (encounterId: string, characterId: string) =>
+  combat.survivesFall(
+    {
+      battleId: encounterId,
+      status: 'resolved',
+      outcome: { winnerSideId: 'ours' },
+      units: [
+        { id: characterId, sideId: 'ours', health: 0, status: 'dead' },
+        { id: 'companion', sideId: 'ours', health: 1, status: 'active' },
+      ],
+    } as unknown as combat.BattleState,
+    characterId,
+  );
+
 const databases =
   connectionString === undefined
     ? []
@@ -4173,6 +4202,8 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           ...unit,
           partyId: '',
           incapacitated: false,
+          survived: false,
+          injuryId: '',
           panicking: false,
           threatTargetId: '',
           threatDamageMinimum: 0,
@@ -7132,78 +7163,95 @@ it.skipIf(connectionString === undefined)(
   60_000,
 );
 
+/** A two-company wolf hunt that brings the owner's captain down and leaves companions standing. */
+async function seedFallingLeaderHunt(
+  database: (typeof databases)[number],
+  world = 'world.test.wolf-leadership-3',
+) {
+  let identityIndex = 2000;
+  // On the raised wolf trail this seed kills the injured leader and
+  // leaves a living successor. Keep the world separate from retreat tests.
+  const scenario = await seedFirstHuntJoinScenario(
+    database,
+    false,
+    world,
+    true,
+    false,
+    undefined,
+    true,
+    () => `00000000-0000-4000-8000-${String(++identityIndex).padStart(12, '0')}`,
+  );
+  const leaderId = scenario.owner.initial.economy.lifecycle.company!.currentLeaderId;
+  const physical = scenario.owner.initial.economy.physical;
+  if (!physical) throw new Error('FIRST HUNT leader health fixture has no physical state');
+  const setHealth = (vitals: typeof physical.vitals) =>
+    vitals.map((entry) =>
+      entry.characterId === leaderId ? { ...entry, currentHealth: 1 } : entry,
+    );
+  const owner = {
+    ...scenario.owner,
+    initial: combat.readCompanyCombatAggregateState({
+      ...scenario.owner.initial,
+      economy: {
+        ...scenario.owner.initial.economy,
+        physical: {
+          ...physical,
+          vitals: setHealth(physical.vitals),
+          knowledge: {
+            ...physical.knowledge,
+            vitalSnapshots: setHealth(physical.knowledge.vitalSnapshots),
+          },
+        },
+      },
+    }),
+  };
+  await database
+    .updateTable('company_snapshots')
+    .set({ state: owner.initial })
+    .where('world_id', '=', scenario.worldId)
+    .where('company_id', '=', owner.companyId)
+    .executeTakeFirstOrThrow();
+  return { ...scenario, owner, leaderId };
+}
+
+async function joinHunt(
+  app: ReturnType<typeof buildApp>,
+  actors: readonly FirstHuntJoinActor[],
+  instanceId = 'ci.m1.wolf-trail.01',
+) {
+  for (const actor of actors) {
+    const read = await app.inject({
+      method: 'GET',
+      url: `/contracts/first-hunt?instanceId=${instanceId}`,
+      headers: actor.headers,
+    });
+    const joined = await app.inject({
+      method: 'POST',
+      url: '/contracts/commands',
+      headers: actor.headers,
+      payload: {
+        schemaVersion: 1,
+        commandId: randomUUID(),
+        expectedPublicRevision: read.json().publicRevision,
+        type: 'JOIN',
+        payload: { instanceId },
+      },
+    });
+    expect(joined.statusCode, joined.body).toBe(200);
+  }
+}
+
 it.skipIf(connectionString === undefined)(
   'recovers a terminal encounter after a durable leadership choice',
   async () => {
     const database = databases[0]!;
-    let identityIndex = 2000;
-    // On the raised wolf trail this seed kills the injured leader and
-    // leaves a living successor. Keep the world separate from retreat tests.
-    const scenario = await seedFirstHuntJoinScenario(
-      database,
-      false,
-      'world.test.wolf-leadership-3',
-      true,
-      false,
-      undefined,
-      true,
-      () => `00000000-0000-4000-8000-${String(++identityIndex).padStart(12, '0')}`,
-    );
-    const { helper, worldId, app } = scenario;
+    const { owner, helper, worldId, app, leaderId } = await seedFallingLeaderHunt(database);
     let activeApp: ReturnType<typeof buildApp> | undefined = app;
     let reopened: (typeof databases)[number] | undefined;
-    const leaderId = scenario.owner.initial.economy.lifecycle.company!.currentLeaderId;
-    const physical = scenario.owner.initial.economy.physical;
-    if (!physical) throw new Error('FIRST HUNT leader health fixture has no physical state');
-    const setHealth = (vitals: typeof physical.vitals) =>
-      vitals.map((entry) =>
-        entry.characterId === leaderId ? { ...entry, currentHealth: 1 } : entry,
-      );
-    const owner = {
-      ...scenario.owner,
-      initial: combat.readCompanyCombatAggregateState({
-        ...scenario.owner.initial,
-        economy: {
-          ...scenario.owner.initial.economy,
-          physical: {
-            ...physical,
-            vitals: setHealth(physical.vitals),
-            knowledge: {
-              ...physical.knowledge,
-              vitalSnapshots: setHealth(physical.knowledge.vitalSnapshots),
-            },
-          },
-        },
-      }),
-    };
-    await database
-      .updateTable('company_snapshots')
-      .set({ state: owner.initial })
-      .where('world_id', '=', worldId)
-      .where('company_id', '=', owner.companyId)
-      .executeTakeFirstOrThrow();
+    encounterIds.accept = (id) => !foundAliveIn(id, leaderId);
     const restoreClock = freezeCampaignClock();
     try {
-      for (const actor of [owner, helper]) {
-        const read = await app.inject({
-          method: 'GET',
-          url: '/contracts/first-hunt?instanceId=ci.m1.wolf-trail.01',
-          headers: actor.headers,
-        });
-        const joined = await app.inject({
-          method: 'POST',
-          url: '/contracts/commands',
-          headers: actor.headers,
-          payload: {
-            schemaVersion: 1,
-            commandId: randomUUID(),
-            expectedPublicRevision: read.json().publicRevision,
-            type: 'JOIN',
-            payload: { instanceId: 'ci.m1.wolf-trail.01' },
-          },
-        });
-        expect(joined.statusCode, joined.body).toBe(200);
-      }
+      await joinHunt(app, [owner, helper]);
       const admission = await database
         .selectFrom('encounter_admissions')
         .selectAll()
@@ -7446,6 +7494,88 @@ it.skipIf(connectionString === undefined)(
         await activeApp.close();
         apps.splice(apps.indexOf(activeApp), 1);
       }
+      encounterIds.accept = () => true;
+      restoreClock();
+      await cleanupFirstHuntJoinScenario(database, worldId, [owner, helper]);
+    }
+  },
+  60_000,
+);
+
+it.skipIf(connectionString === undefined)(
+  'brings a fallen captain home with a lasting injury and lets the company fight again',
+  async () => {
+    const database = databases[0]!;
+    const { owner, helper, worldId, app, leaderId } = await seedFallingLeaderHunt(database);
+    encounterIds.accept = (id) => foundAliveIn(id, leaderId);
+    const restoreClock = freezeCampaignClock();
+    const read = async (actor: FirstHuntJoinActor, url: string) => {
+      const response = await app.inject({ method: 'GET', url, headers: actor.headers });
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json();
+    };
+    const encounterOf = async (instanceId: string) =>
+      (
+        await database
+          .selectFrom('encounter_admissions')
+          .select('encounter_id')
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', instanceId)
+          .executeTakeFirstOrThrow()
+      ).encounter_id;
+    try {
+      await joinHunt(app, [owner, helper]);
+      const encounterId = await encounterOf('ci.m1.wolf-trail.01');
+      await playFirstHuntToVictory(database, app, encounterId, [owner, helper], true);
+      const outcomeFor = async (actor: FirstHuntJoinActor) =>
+        (await readEncounterProjection(database, actor.accountId, encounterId))?.units.find(
+          (unit) => unit.id === leaderId,
+        );
+      const fallen = await outcomeFor(owner);
+      expect(fallen).toMatchObject({
+        health: 0,
+        status: 'dead',
+        survived: true,
+        injuryId: expect.stringMatching(/^injury-/u),
+      });
+      expect((await read(owner, `/encounters/${encounterId}/leadership`)).required).toBe(false);
+
+      expect(await applyPendingFirstHuntTerminalEffects(database)).toContain(encounterId);
+      expect(await applyPendingFirstHuntTerminalEffects(database)).not.toContain(encounterId);
+      expect(await verifyEncounterReplay(database, encounterId)).toBe(true);
+      // The settled result reads the stored injury, and both companies see the same one.
+      for (const actor of [owner, helper]) expect(await outcomeFor(actor)).toEqual(fallen);
+
+      const roster = await read(owner, '/company');
+      expect(roster.company.leaderId).toBe(leaderId);
+      const person = roster.holdings.people.find(
+        (entry: { characterId: string }) => entry.characterId === leaderId,
+      );
+      expect(person).toMatchObject({ fallen: false, currentHealth: 1 });
+      expect(person.conditions).toEqual(
+        expect.arrayContaining(['severe-stable-wound', fallen!.injuryId]),
+      );
+
+      // The next contract stands on the same ground, so the wounded captain can lead at once.
+      const nextHunt = 'ci.m1.toll-post.01';
+      await database
+        .updateTable('contract_instances')
+        .set({ owner_company_id: owner.companyId, helper_company_id: helper.companyId })
+        .where('world_id', '=', worldId)
+        .where('instance_id', '=', nextHunt)
+        .executeTakeFirstOrThrow();
+      await joinHunt(app, [owner, helper], nextHunt);
+      const secondId = await encounterOf(nextHunt);
+      const next = await readEncounterAccess(database, owner.accountId, secondId);
+      expect(next?.projection.status).toBe('active');
+      expect(next?.controlGrant.controllableUnitIds).toContain(leaderId);
+      const captain = next?.projection.units.find((unit) => unit.id === leaderId);
+      expect(captain).toMatchObject({ status: 'active' });
+      expect(captain).not.toHaveProperty('survived');
+    } finally {
+      encounterIds.accept = () => true;
+      await app.close();
+      apps.splice(apps.indexOf(app), 1);
       restoreClock();
       await cleanupFirstHuntJoinScenario(database, worldId, [owner, helper]);
     }

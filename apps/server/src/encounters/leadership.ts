@@ -54,7 +54,9 @@ async function readLeadership(
 
   const kernel = encounter.state as combat.BattleState;
   const deadUnits = new Set(
-    kernel.units.filter((unit) => unit.health === 0).map((unit) => unit.id),
+    kernel.units
+      .filter((unit) => unit.health === 0 && !combat.survivesFall(kernel, unit.id))
+      .map((unit) => unit.id),
   );
   const ours = active.binding.participants.filter(
     (participant) => participant.companyId === owned.company_id,

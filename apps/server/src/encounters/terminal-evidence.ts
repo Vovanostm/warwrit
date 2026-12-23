@@ -401,7 +401,8 @@ export function prepareFirstHuntTerminalEvidence(input: {
   );
   const leaderDied =
     leaderUnit !== undefined &&
-    kernelState.units.find((unit) => unit.id === leaderUnit.unitId)?.health === 0;
+    kernelState.units.find((unit) => unit.id === leaderUnit.unitId)?.health === 0 &&
+    !combat.survivesFall(kernelState, leaderUnit.unitId);
 
   if (
     (kernelState.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
@@ -430,7 +431,10 @@ export function prepareFirstHuntTerminalEvidence(input: {
         sourceEventId: terminalSourceEventId,
         unitId: participant.unitId,
         characterId: participant.projection.characterId,
-        status: unit.health === 0 ? ('DEAD' as const) : ('PRESENT' as const),
+        status:
+          unit.health === 0 && !combat.survivesFall(kernelState, participant.unitId)
+            ? ('DEAD' as const)
+            : ('PRESENT' as const),
         location: active.binding.location,
       };
     });

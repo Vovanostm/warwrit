@@ -321,6 +321,8 @@ function unitConditionFields(unit: PublicUnit) {
   return {
     guarding: unit.guarding ?? false,
     panicking: unit.panicking ?? false,
+    survived: unit.survived ?? false,
+    injuryId: unit.injuryId ?? '',
   };
 }
 

@@ -104,7 +104,17 @@ const CONDITION_LABELS: Readonly<Record<string, string>> = {
   'severe-stable-wound': 'Тяжёлая рана',
   'critical-bleed': 'Сильное кровотечение',
   'old-impairment': 'Старое увечье',
+  'injury-lost-eye': 'Потерян глаз (точность −10)',
+  'injury-broken-hand': 'Искалеченная кисть (точность −5)',
+  'injury-limp': 'Хромота (инициатива −12)',
+  'injury-deaf-ear': 'Глухота на одно ухо (инициатива −5)',
+  'injury-stiff-shoulder': 'Перебитое плечо (защита −5)',
+  'injury-bad-ribs': 'Плохо сросшиеся рёбра (защита −3)',
+  'injury-head': 'Травма головы (не может учиться по книгам и урокам)',
 };
+
+/** A lasting injury needs neither care nor rest. */
+export const needsHealing = (definitionId: string) => !definitionId.startsWith('injury-');
 
 export function conditionLabel(definitionId: string): string {
   return CONDITION_LABELS[definitionId] ?? definitionId;

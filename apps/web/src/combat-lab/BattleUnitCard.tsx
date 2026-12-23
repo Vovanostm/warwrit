@@ -206,8 +206,15 @@ function WoundState({
     </>
   );
 }
-function StatusState({ unit }: { unit: Unit; view: BattlePresentationView; compact?: boolean }) {
-  return <> {unit.status !== 'active' && <span>{unitStatus(unit.status, unit.sex)}</span>}</>;
+function StatusState({
+  unit,
+  view,
+}: {
+  unit: Unit;
+  view: BattlePresentationView;
+  compact?: boolean;
+}) {
+  return <> {unit.status !== 'active' && <span>{unitStatus(view, unit)}</span>}</>;
 }
 function TerrainState({
   unit,

@@ -9,6 +9,17 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A fallen fighter can come back
+  from a won battle. If the company still holds the field, half of its fallen are
+  found alive with 1 health, a severe wound and one of seven permanent injuries.
+  A captain who survives stays captain. Retreat, defeat and a wipe still kill.
+  During the battle the log says «Упал», because nobody knows yet. Owner decision
+  of 23 December, rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#2-survival-with-permanent-injury).
+  Paths: `packages/game-core/src/company/combat-survival.ts`,
+  `apps/server/src/encounters/`, battle result and roster in `apps/web`. An older
+  build cannot read a save with an injury. Checks: 61 database tests and 2,047 unit
+  tests PASS. A look in the browser NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Naming an heir no longer fails
   with a server error when the battle settles at the same moment. The two took the
   account and the battle in opposite order and could deadlock. The choice now

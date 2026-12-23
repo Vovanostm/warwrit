@@ -178,7 +178,7 @@ injury, so this only rolls forward.
 
 ### Step
 
-- [ ] **2A.** Win with one fighter down, see them alive with the injury in the
+- [x] **2A.** Win with one fighter down, see them alive with the injury in the
       result and the roster, treat the wound, fight again with the penalty. Check
       with real SQL, a captain who fell, a retreat and a wipe.
 

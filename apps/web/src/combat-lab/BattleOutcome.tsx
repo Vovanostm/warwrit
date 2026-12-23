@@ -1,3 +1,4 @@
+import { conditionLabel } from '../game/format.js';
 import type { BattlePresentationView } from './battle-presentation.js';
 import { battleSideLabel, unitStatus } from './battle-hud-format.js';
 import { Icon, Portrait } from './BattleUnitCard.js';
@@ -23,7 +24,8 @@ function HuntCompany({
             <Portrait unit={unit} view={view} />
             <div>
               <strong>{unit.name}</strong>
-              <span>{unitStatus(unit.status, unit.sex)}</span>
+              <span>{unitStatus(view, unit)}</span>
+              {unit.injuryId && <span>{conditionLabel(unit.injuryId)}</span>}
               {unit.status !== 'dead' && (
                 <div className="hunt-field-pools">
                   {(['health', 'armor'] as const).map((key) => {
@@ -177,6 +179,7 @@ function outcomeSideIds(view: BattlePresentationView): string[] {
 
 function OutcomeSide({ sideId, view }: { sideId: string; view: BattlePresentationView }) {
   const units = view.units.filter((unit) => unit.sideId === sideId);
+  const survived = units.filter((unit) => unit.survived).length;
   const label =
     outcomeSideIds(view).length > 2 || view.viewerSideKnown === false
       ? battleSideLabel(view, sideId)
@@ -192,8 +195,13 @@ function OutcomeSide({ sideId, view }: { sideId: string; view: BattlePresentatio
         В строю <b>{units.filter((unit) => unit.status === 'active').length}</b>
       </span>
       <span>
-        Погибли <b>{units.filter((unit) => unit.status === 'dead').length}</b>
+        Погибли <b>{units.filter((unit) => unit.status === 'dead').length - survived}</b>
       </span>
+      {survived > 0 && (
+        <span>
+          Тяжело ранены <b>{survived}</b>
+        </span>
+      )}
       <span>
         Отступили <b>{units.filter((unit) => unit.status === 'retreated').length}</b>
       </span>

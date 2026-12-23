@@ -33,6 +33,9 @@ export type BattlePresentationUnit = Omit<
   readonly initiative?: number;
   readonly wounds?: CombatLabUnit['wounds'];
   readonly guarding?: boolean;
+  /** Fell in a won battle and was found alive, with the injury they keep if any. */
+  readonly survived?: boolean;
+  readonly injuryId?: string;
   readonly threat?: Omit<
     NonNullable<CombatLabUnit['threat']>,
     'range' | 'retargeted' | 'targetHex'

@@ -663,7 +663,9 @@ export function EncounterPanel(props: {
                       {unit.status === 'active'
                         ? healthLabel(unit)
                         : unit.status === 'dead'
-                          ? 'Погиб'
+                          ? unit.survived
+                            ? 'Выжил'
+                            : 'Погиб'
                           : unit.status === 'surrendered'
                             ? 'Сдался'
                             : 'Отступил'}

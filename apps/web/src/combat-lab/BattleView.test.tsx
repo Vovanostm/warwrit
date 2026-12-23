@@ -224,9 +224,9 @@ it('reads the observed log across revisions in order and names the fallen fighte
     />,
   );
   expect(html).toContain(
-    '<li>Бой начался</li><li>Новый раунд</li><li>Погибла · Мора</li><li>Бой завершён</li>',
+    '<li>Бой начался</li><li>Новый раунд</li><li>Упала · Мора</li><li>Бой завершён</li>',
   );
-  expect(html).toContain('Мора · Погибла');
+  expect(html).toContain('Мора · Упала');
 });
 
 it('shows the approved command desk from observed resources and server attack previews', () => {

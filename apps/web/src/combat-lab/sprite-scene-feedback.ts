@@ -5,7 +5,7 @@ type FeedbackView = Pick<
   'units' | 'events' | 'eventLog' | 'viewRevision' | 'skills' | 'motion'
 >;
 const feedbackText: Partial<Record<CombatLabEvent['type'], string>> = {
-  'unit.died': 'ПОГИБ',
+  'unit.died': 'УПАЛ',
   'unit.surrendered': 'СДАЛСЯ',
   'threat.prepared': 'ГОТОВИТ УДАР',
   'threat.retargeted': 'НОВОЕ НАВЕДЕНИЕ',

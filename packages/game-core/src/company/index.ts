@@ -68,6 +68,7 @@ export * from './encounter-binding.js';
 export * from './combat-receipts.js';
 export * from './combat-physical.js';
 export * from './combat-consequences.js';
+export { permanentInjury, survivesFall } from './combat-survival.js';
 export {
   COMBAT_PRACTICE_PROFILE_VERSION,
   FIRST_HUNT_PRACTICE_PROFILE_ID,

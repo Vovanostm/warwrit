@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalJson, projectCharacterCombat } from '@warwrit/game-core';
+import { canPerform, canonicalJson, projectCharacterCombat } from '@warwrit/game-core';
 import type { CompanyEconomyState, EquipmentSlot } from '@warwrit/game-core';
 import { economy } from './company-economy-fixture.js';
 import {
@@ -208,6 +208,33 @@ describe('G03 — character/equipment/condition combat projection', () => {
       },
       current: { health: 60, armor: 0, stamina: 37 },
     });
+  });
+
+  it.each([
+    ['injury-lost-eye', { accuracy: -10 }, true],
+    ['injury-broken-hand', { accuracy: -5 }, true],
+    ['injury-limp', { initiative: -12 }, true],
+    ['injury-deaf-ear', { initiative: -5 }, true],
+    ['injury-stiff-shoulder', { defense: -5 }, true],
+    ['injury-bad-ribs', { defense: -3 }, true],
+    ['injury-head', {}, false],
+  ])('%s changes only its own number', (injury, change, canStudy) => {
+    let healthy = equip(character(economy([1n]), { defense: 25 }), 'spear', 'real-spear', [
+      'MAIN_HAND',
+      'OFF_HAND',
+    ]);
+    healthy = vitals(healthy, 100, 100);
+    const injured = withLoadedConditions(healthy, { 'worker-0': [injury] }, 'lasting');
+    const before = projectCharacterCombat(root(healthy), 'worker-0').attributes;
+    const expected: Record<string, number> = { ...before };
+    for (const [key, amount] of Object.entries(change)) expected[key]! += amount;
+
+    expect(projectCharacterCombat(root(injured), 'worker-0').attributes).toEqual(expected);
+    const person = injured.lifecycle.characters.find(
+      (entry) => entry.identity.characterId === 'worker-0',
+    )!;
+    expect(canPerform(person, 'study')).toBe(canStudy);
+    expect(canPerform(person, 'travel')).toBe(true);
   });
 
   it('fails closed rather than creating a weapon or accepting an incomplete loadout', () => {

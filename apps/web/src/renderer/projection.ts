@@ -58,11 +58,13 @@ const optionalUnitKeys = [
   'incapacitated',
   'threat',
   'weaponReach',
+  'survived',
+  'injuryId',
 ];
 const unitStatuses = ['active', 'dead', 'retreated', 'surrendered'];
 const weaponIds = ['bow', 'great-weapon', 'raider', 'spear', 'sword-shield', 'fists'];
 const unitResourceKeys = ['armor', 'stamina', 'morale'] as const;
-const unitBooleanKeys = ['guarding', 'panicking', 'incapacitated'] as const;
+const unitBooleanKeys = ['guarding', 'panicking', 'incapacitated', 'survived'] as const;
 
 function isSafeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value);
@@ -90,6 +92,11 @@ function validUnitOptionalFields(value: Record<string, unknown>): boolean {
   if (
     Object.hasOwn(value, 'partyId') &&
     (typeof value['partyId'] !== 'string' || value['partyId'].length === 0)
+  )
+    return false;
+  if (
+    Object.hasOwn(value, 'injuryId') &&
+    (typeof value['injuryId'] !== 'string' || value['injuryId'].length === 0)
   )
     return false;
   if (Object.hasOwn(value, 'weaponId') && !weaponIds.includes(value['weaponId'] as string))
@@ -186,6 +193,8 @@ function readUnit(value: unknown): EncounterPublicUnitDto | undefined {
       : {}),
     ...(threat.value === undefined ? {} : { threat: threat.value }),
     ...(weaponReach.value ? { weaponReach: weaponReach.value } : {}),
+    ...(value['survived'] === true ? { survived: true } : {}),
+    ...(Object.hasOwn(value, 'injuryId') ? { injuryId: value['injuryId'] as string } : {}),
     status: status as EncounterPublicUnitDto['status'],
   });
 }
@@ -809,6 +818,8 @@ function copyRoomUnit(key: string, raw: unknown): Record<string, unknown> | unde
           },
         }
       : {}),
+    ...(raw['survived'] === true ? { survived: true } : {}),
+    ...(raw['injuryId'] ? { injuryId: raw['injuryId'] } : {}),
     status: raw['status'],
   };
 }

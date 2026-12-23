@@ -50,9 +50,56 @@ interface BoundParticipant {
   readonly unitIds: readonly string[];
 }
 
+/** Fighters found alive after they fell, by unit, each with the injury they keep if any. */
+type FoundAlive = ReadonlyMap<string, string | undefined>;
+
+/**
+ * Settlement stores the injury with the battle's own source. Until it runs, the same rule names
+ * the injury from the conditions the fighter brought into the battle.
+ */
+function foundAlive(
+  encounter: EncounterStoredRow,
+  roots: readonly combat.CompanyCombatAggregateState[],
+): FoundAlive {
+  const state = encounter.state as combat.BattleState;
+  const sourceEventId = `encounter:${encounter.id}:terminal`;
+  const found = new Map<string, string | undefined>();
+  for (const { economy, encounter: application } of roots) {
+    const conditionsOf = (characterId: string) =>
+      (economy.physical?.conditions ?? []).filter((entry) => entry.characterId === characterId);
+    const binding = application.active?.binding;
+    if (binding?.setup.battleId === encounter.id) {
+      for (const { companyId, unitId, projection } of binding.participants)
+        if (companyId === economy.lifecycle.companyId && combat.survivesFall(state, unitId))
+          found.set(
+            unitId,
+            combat.permanentInjury(
+              encounter.id,
+              unitId,
+              conditionsOf(projection.characterId).map((entry) => entry.definitionId),
+            ),
+          );
+      continue;
+    }
+    // Battles settled before survival existed keep their dead.
+    const settled = application.completed.find(
+      (entry) => entry.terminalSourceEventId === sourceEventId,
+    );
+    for (const { status, unitId, characterId } of settled?.dispositions ?? [])
+      if (status === 'PRESENT' && combat.survivesFall(state, unitId))
+        found.set(
+          unitId,
+          conditionsOf(characterId).find((entry) => entry.sourceEventId === sourceEventId)
+            ?.definitionId,
+        );
+  }
+  return found;
+}
+
 export function toEncounterPublicProjection(
   encounter: EncounterStoredRow,
   events: readonly combat.CombatEvent[] = [],
+  survivors: FoundAlive = new Map(),
 ): EncounterPublicProjectionDto {
   const activation = encounter.state.activation;
   const state = encounter.state as combat.BattleState;
@@ -123,6 +170,7 @@ export function toEncounterPublicProjection(
         'Sprite prototype status cannot enter a V1 encounter projection',
       );
       const reach = tactical ? combat.previewCombatWeaponReach(state, unit.id) : undefined;
+      const injuryId = survivors.get(unit.id);
       const weaponReach = reach
         ? {
             minimumRange: reach.minimumRange,
@@ -160,6 +208,8 @@ export function toEncounterPublicProjection(
             }
           : {}),
         status: unit.status,
+        ...(survivors.has(unit.id) ? { survived: true } : {}),
+        ...(injuryId === undefined ? {} : { injuryId }),
       };
     }),
   };
@@ -510,6 +560,7 @@ async function companyBindingAccess(
     return undefined;
 
   let requestedGrant: EncounterControlGrantDto | undefined;
+  const roots: combat.CompanyCombatAggregateState[] = [];
   const participantAccounts = new Set<string>();
   for (const expected of expectedParticipants) {
     const owner = owners.find((entry) => entry.company_id === expected.companyId);
@@ -531,6 +582,7 @@ async function companyBindingAccess(
       return undefined;
     }
     if (root === undefined || !sameBinding(root, binding)) return undefined;
+    roots.push(root);
 
     if (owner.account_id === accountId && expected.companyId === companyId) {
       requestedGrant = toEncounterControlGrant(encounter, stored);
@@ -538,7 +590,7 @@ async function companyBindingAccess(
   }
   if (requestedGrant === undefined) return undefined;
   return {
-    projection: toEncounterPublicProjection(encounter, events),
+    projection: toEncounterPublicProjection(encounter, events, foundAlive(encounter, roots)),
     controlGrant: requestedGrant,
   };
 }
@@ -632,31 +684,42 @@ export function readEncounterProjection(
 
       const encounter = await encounterRow(transaction, encounterId);
       if (encounter?.status !== 'resolved') return undefined;
-      const participant = await transaction
+      const participants = await transaction
         .selectFrom('encounter_participants')
         .select('account_id')
         .where('encounter_id', '=', encounterId)
-        .where('account_id', '=', accountId)
         .where('admission_source', '=', 'company_binding')
-        .executeTakeFirst();
-      if (!participant) return undefined;
+        .orderBy('account_id')
+        .execute();
+      if (!participants.some((entry) => entry.account_id === accountId)) return undefined;
 
-      let root: combat.CompanyCombatAggregateState | undefined;
-      try {
-        const owner = await ownedCompany(transaction, accountId);
-        if (!owner) return undefined;
-        root = await loadCompanyAggregate(transaction, owner.worldId, owner.companyId);
-      } catch {
-        return undefined;
-      }
-      const completed = root?.encounter.completed.some(
-        (entry) =>
-          entry.terminalRevision === encounter.revision &&
-          entry.terminalSourceEventId === `encounter:${encounterId}:terminal`,
-      );
+      // Every client of the room must receive the same outcome, so each company is read.
+      const roots = new Map<string, combat.CompanyCombatAggregateState>();
+      for (const { account_id: participantId } of participants)
+        try {
+          const owner = await ownedCompany(transaction, participantId);
+          const root =
+            owner && (await loadCompanyAggregate(transaction, owner.worldId, owner.companyId));
+          if (root) roots.set(participantId, root);
+        } catch {
+          // An unreadable partner must not hide the caller's own result.
+        }
+      const completed = roots
+        .get(accountId)
+        ?.encounter.completed.some(
+          (entry) =>
+            entry.terminalRevision === encounter.revision &&
+            entry.terminalSourceEventId === `encounter:${encounterId}:terminal`,
+        );
       if (!completed) return undefined;
       const events = await readVerifiedEncounterEvents(transaction, encounter);
-      return events === false ? undefined : toEncounterPublicProjection(encounter, events);
+      return events === false
+        ? undefined
+        : toEncounterPublicProjection(
+            encounter,
+            events,
+            foundAlive(encounter, [...roots.values()]),
+          );
     });
 }
 

@@ -302,6 +302,8 @@ function presentationUnit(
     ...(unit.partyId !== undefined ? { partyId: unit.partyId } : {}),
     position: { q: unit.q, r: unit.r },
     status: unit.status,
+    ...(unit.survived ? { survived: true } : {}),
+    ...(unit.injuryId !== undefined ? { injuryId: unit.injuryId } : {}),
     ...(unit.incapacitated !== undefined ? { incapacitated: unit.incapacitated } : {}),
     visualKind: visualKind(unit, controlledIds),
     ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),

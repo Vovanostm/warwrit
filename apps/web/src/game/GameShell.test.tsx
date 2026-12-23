@@ -2066,7 +2066,11 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(document.activeElement).toBe(ivan);
   const placeSlot = vi.fn<ComponentProps<typeof GameShell>['placeSlot']>(() => null);
   const unwounded = holdings.people.map((person) => ({ ...person, conditions: [] }));
-  await ui.rerender({ placeSlot, holdings: { ...holdings, people: unwounded } });
+  const maimed = unwounded.map((person) => ({ ...person, conditions: ['injury-lost-eye'] }));
+  await ui.rerender({ placeSlot, holdings: { ...holdings, people: maimed } });
+  expect(ui.element.textContent).toContain('Потерян глаз (точность −10)');
+  expect(ui.element.textContent).not.toContain('Уход за ранами и отдых ↓');
+  await ui.rerender({ holdings: { ...holdings, people: unwounded } });
   expect(ui.element.textContent).not.toContain('Уход за ранами и отдых ↓');
   await ui.rerender({
     holdings: {

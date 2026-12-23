@@ -181,9 +181,16 @@ describe('resilient nickname producer', () => {
       (side) => side.id !== participant.sideId,
     )?.id;
     if (!losingSide) throw new Error('fixture has no opposing side');
+    const fallen = resolvedBattle(before, (unit) => ({ ...unit, health: 0, status: 'dead' }));
     const cases = [
       resolvedBattle(before, undefined, losingSide),
-      resolvedBattle(before, (unit) => ({ ...unit, health: 0, status: 'dead' })),
+      // Nobody of the company holds the field, so the fallen fighter cannot be found alive.
+      {
+        ...fallen,
+        units: fallen.units.map((unit) =>
+          unit.id === participant.unitId ? unit : { ...unit, status: 'retreated' as const },
+        ),
+      },
       resolvedBattle(before, (unit) => ({ ...unit, health: Math.floor(maximumHealth / 4) + 1 })),
     ];
     for (const finalState of cases) {

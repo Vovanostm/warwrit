@@ -6,6 +6,29 @@ import { prepareFirstHuntTerminalEvidence } from './terminal-evidence.js';
 import type { TerminalCommandRow } from './terminal-evidence.js';
 import { prepareEncounterFoodFacts } from '../company/travel-food.js';
 
+/** Three fighters a side, with the enemy leader next to every one of ours. */
+function partiesInContact({ f }: ReturnType<typeof createCompanyCombatAggregateFixture>) {
+  const positions = [
+    [
+      { q: -1, r: 0 },
+      { q: 0, r: -1 },
+      { q: 0, r: 1 },
+    ],
+    [
+      { q: 0, r: 0 },
+      { q: 1, r: -1 },
+      { q: 1, r: 0 },
+    ],
+  ];
+  return f.evidence.parties.map((party, index) => ({
+    ...party,
+    members: party.members.map((member, ordinal) => ({
+      ...member,
+      position: positions[index]![ordinal]!,
+    })),
+  }));
+}
+
 function resolvedBattle(
   killLeader = false,
   retreatVersion?: 3 | 4 | 5,
@@ -59,28 +82,10 @@ function resolvedBattle(
       },
     };
     const sources = [{ ...source, root }, fixture.f.sources[1]!];
-    const positions = [
-      [
-        { q: -1, r: 0 },
-        { q: 0, r: -1 },
-        { q: 0, r: 1 },
-      ],
-      [
-        { q: 0, r: 0 },
-        { q: 1, r: -1 },
-        { q: 1, r: 0 },
-      ],
-    ];
     const evidence = {
       ...fixture.f.evidence,
       setup: { ...fixture.f.evidence.setup, rulesetId: combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID },
-      parties: fixture.f.evidence.parties.map((party, index) => ({
-        ...party,
-        members: party.members.map((member, ordinal) => ({
-          ...member,
-          position: positions[index]![ordinal]!,
-        })),
-      })),
+      parties: partiesInContact(fixture),
     };
     const begun = combat.prepareBeginCombatAggregate(
       { ...fixture.state, economy: root },
@@ -248,6 +253,54 @@ function resolvedBattle(
   return { fixture, state, commandRows };
 }
 
+/** The company wins after the enemy brings the named fighters down one by one. */
+function victoryWithFallen(fallenIds: readonly string[], battleName: string) {
+  const base = createCompanyCombatAggregateFixture();
+  const battleId = combat.battleId(battleName);
+  const begun = combat.prepareBeginCombatAggregate(
+    base.state,
+    base.f.sources,
+    { ...base.f.request, battleId },
+    {
+      ...base.f.evidence,
+      setup: { ...base.f.evidence.setup, battleId },
+      parties: partiesInContact(base),
+    },
+  );
+  if (begun.kind !== 'PREPARED') throw new Error(begun.error);
+  let state = structuredClone(begun.binding.initial.state);
+  const commandRows: TerminalCommandRow[] = [];
+  for (let index = 0; state.status === 'active' && index < 500; index += 1) {
+    const actorId = state.activation!.unitId;
+    const actor = state.units.find((unit) => unit.id === actorId)!;
+    const target = fallenIds
+      .map((id) => state.units.find((unit) => unit.id === `${id}-unit`)!)
+      .find((unit) => unit.health > 0);
+    const base = {
+      commandId: combat.commandId(`victory-${index}`),
+      activationId: state.activation!.id,
+      actorId,
+    };
+    const wait = { ...base, type: 'wait' as const };
+    const command =
+      actor.sideId === 'a-side'
+        ? target
+          ? wait
+          : combat.chooseAiCommand(state, 'aggressive')
+        : target
+          ? { ...base, type: 'attack' as const, targetId: target.id }
+          : wait;
+    const attempted = combat.applyCombatCommand(state, command);
+    const applied = attempted.ok ? command : wait;
+    const transition = attempted.ok ? attempted : combat.applyCombatCommand(state, wait);
+    if (!transition.ok) throw new Error(transition.error.message);
+    state = transition.state;
+    commandRows.push({ revision: state.revision, campaign_tick: '1001', command: applied });
+  }
+  if (state.status !== 'resolved') throw new Error('Combat fixture did not resolve');
+  return { fixture: { ...base, begun }, state, commandRows };
+}
+
 function terminalInput(
   killLeader = false,
   retreatVersion?: 3 | 4 | 5,
@@ -255,13 +308,12 @@ function terminalInput(
   reactionGain = false,
   retreatSurvivor = false,
 ) {
-  const battle = resolvedBattle(
-    killLeader,
-    retreatVersion,
-    leaderHealth,
-    reactionGain,
-    retreatSurvivor,
+  return terminalInputFor(
+    resolvedBattle(killLeader, retreatVersion, leaderHealth, reactionGain, retreatSurvivor),
   );
+}
+
+function terminalInputFor(battle: ReturnType<typeof resolvedBattle>) {
   const active = battle.fixture.begun.binding;
   const companyId = battle.fixture.f.root.lifecycle.companyId;
   const partyId = active.participants.find(
@@ -607,3 +659,75 @@ it('settles hostile retreat without changing the historical combat replay', () =
     }
   }
 }, 15_000);
+
+it('brings a fallen captain and a paid fighter home alive with a wound and a lasting injury', () => {
+  const { battle, input } = terminalInputFor(
+    victoryWithFallen(['a-leader', 'a-worker-0'], 'both-found-2'),
+  );
+  const settled = settleOnce(input);
+  const { lifecycle, finance, physical } = settled.economy;
+  expect(lifecycle.company).toMatchObject({ currentLeaderId: 'a-leader', runStatus: 'ACTIVE' });
+  expect(physical!.containers.some((entry) => entry.kind === 'CORPSE')).toBe(false);
+  for (const characterId of ['a-leader', 'a-worker-0']) {
+    const unitId = `${characterId}-unit`;
+    expect(battle.state.units.find((unit) => unit.id === unitId)?.status).toBe('dead');
+    const person = lifecycle.characters.find((one) => one.identity.characterId === characterId);
+    expect(person?.presence).toMatchObject({
+      availability: 'AVAILABLE',
+      encounterBindingId: null,
+    });
+    expect(physical!.vitals.find((one) => one.characterId === characterId)?.currentHealth).toBe(1);
+    // Wounds taken before the fall come first and stay.
+    expect(conditionsOf(settled, characterId).slice(-2)).toEqual([
+      'severe-stable-wound',
+      combat.permanentInjury('both-found-2', unitId, []),
+    ]);
+    const worn = (state: combat.CompanyCombatAggregateState) =>
+      state.economy
+        .physical!.items.filter((item) => item.equipped?.characterId === characterId)
+        .map((item) => item.itemId);
+    expect(worn(settled)).toEqual(worn(input.previous));
+  }
+  const paid = lifecycle.memberships.find((entry) => entry.characterId === 'a-worker-0')!;
+  expect(paid).toMatchObject({ basis: 'PAID', endedAt: null });
+  expect(
+    finance.accounts.find((entry) => entry.membershipId === paid.membershipId)?.schedule,
+  ).not.toBeNull();
+}, 15_000);
+
+it('buries the fighter whose roll is death beside a captain who lives', () => {
+  const { input } = terminalInputFor(
+    victoryWithFallen(['a-leader', 'a-worker-0'], 'captain-found-1'),
+  );
+  const settled = settleOnce(input);
+  const availability = (characterId: string) =>
+    settled.economy.lifecycle.characters.find((one) => one.identity.characterId === characterId)
+      ?.presence.availability;
+  expect(availability('a-leader')).toBe('AVAILABLE');
+  expect(availability('a-worker-0')).toBe('DEAD');
+  expect(conditionsOf(settled, 'a-worker-0').join()).not.toContain('injury-');
+  expect(
+    settled.economy.physical!.containers.filter((entry) => entry.kind === 'CORPSE'),
+  ).toHaveLength(1);
+}, 15_000);
+
+function conditionsOf(state: combat.CompanyCombatAggregateState, characterId: string) {
+  return state.economy
+    .physical!.conditions.filter((entry) => entry.characterId === characterId)
+    .map((entry) => entry.definitionId);
+}
+
+/** Settle without a leadership choice, and settle again to prove the retry adds nothing. */
+function settleOnce(input: ReturnType<typeof terminalInput>['input']) {
+  const prepared = prepareFirstHuntTerminalEvidence(input);
+  if (prepared.status !== 'READY') throw new Error(prepared.residuals.join(','));
+  const consumed = combat.prepareConsumeCombatAggregate(input.previous, prepared.consume);
+  if (consumed.kind !== 'PREPARED') throw new Error(consumed.error);
+  const finalized = combat.prepareFinalizeCombatAggregate(consumed.next, prepared.finalize);
+  if (finalized.kind !== 'PREPARED') throw new Error(finalized.error);
+  const retry = combat.prepareFinalizeCombatAggregate(finalized.next, prepared.finalize);
+  if (retry.kind !== 'PREPARED') throw new Error(retry.error);
+  expect(retry.replayed).toBe(true);
+  expect(retry.next).toEqual(finalized.next);
+  return finalized.next;
+}

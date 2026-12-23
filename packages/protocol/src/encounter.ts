@@ -292,6 +292,10 @@ export interface EncounterPublicUnitDto {
     readonly cells: readonly Readonly<{ q: number; r: number }>[];
   };
   readonly status: 'active' | 'dead' | 'retreated' | 'surrendered';
+  /** A company fighter counted dead in the battle but found alive after it. */
+  readonly survived?: boolean;
+  /** The lasting injury the survivor keeps, once the battle is resolved. */
+  readonly injuryId?: string;
 }
 
 export const ENCOUNTER_MOTION_CUE_LIMIT = 32;

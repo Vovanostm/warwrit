@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import type { ContractVisitProps } from './contract-visits.js';
-import { conditionSummary, formatTickDuration, panicRisk } from './format.js';
+import { conditionSummary, formatTickDuration, needsHealing, panicRisk } from './format.js';
 import './company-recovery.css';
 import {
   clearBrowserCompanyRosterAttempt,
@@ -97,7 +97,7 @@ export function CompanyRecoveryPanel(props: {
       const { fallen, recovery, conditions, currentHealth, maximumHealth } = person;
       const site = recovery?.requiredWalletSiteId;
       const injured =
-        conditions.length > 0 ||
+        conditions.some(needsHealing) ||
         (currentHealth !== null && maximumHealth !== null && currentHealth < maximumHealth);
       if (
         !fallen &&

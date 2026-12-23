@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { EncounterControlGrantDto, EncounterPublicProjectionDto } from '@warwrit/protocol';
 import { toEncounterBattlePresentation } from './battle-presentation.js';
+import { readEncounterProjection, readRoomProjection } from '../renderer/projection.js';
 import { fromCombatLabView } from '../combat-lab/battle-presentation.js';
 import { battleMotionFrame, planBattleMotion } from '../combat-lab/battle-motion.js';
 import { BattleOutcome } from '../combat-lab/BattleOutcome.js';
@@ -587,6 +588,62 @@ it('keeps lab-only provenance on lab views while persistent views use their own 
   expect(toEncounterBattlePresentation(projection, undefined, label)).not.toHaveProperty(
     'sourceNote',
   );
+});
+
+it('names a fallen survivor and their injury instead of counting them dead', () => {
+  const [hunter, wolf] = projection.units;
+  const fallen = { ...hunter!, sideId: 'first-hunt-companies', health: 0, status: 'dead' as const };
+  const terminal = {
+    ...projection,
+    status: 'resolved' as const,
+    activationId: null,
+    actorUnitId: null,
+    outcome: { reason: 'last-side-standing' as const, winnerSideId: 'first-hunt-companies' },
+    units: [
+      { ...hunter!, sideId: 'first-hunt-companies' },
+      { ...fallen, id: 'found', survived: true, injuryId: 'injury-limp' },
+      { ...fallen, id: 'lost' },
+      { ...wolf!, sideId: 'first-hunt-hostiles', health: 0, status: 'dead' as const },
+    ],
+  };
+  const read = readEncounterProjection(terminal)!;
+  const room = readRoomProjection(
+    {
+      ...terminal,
+      activationId: '',
+      actorUnitId: '',
+      // The room always sends both fields and leaves them empty for everyone else.
+      units: new Map(
+        terminal.units.map((unit) => [unit.id, { survived: false, injuryId: '', ...unit }]),
+      ),
+    },
+    terminal.encounterId,
+  );
+  for (const units of [read.units, room!.units]) {
+    expect(units.map((unit) => unit.survived)).toEqual([undefined, true, undefined, undefined]);
+    expect(units[1]!.injuryId).toBe('injury-limp');
+    expect(units[2]).not.toHaveProperty('injuryId');
+  }
+  const view = toEncounterBattlePresentation(
+    read,
+    undefined,
+    (unit) => unit.id,
+    [hunter!.id, 'found', 'lost'],
+    { found: 'female' },
+  );
+  const html = renderToStaticMarkup(
+    createElement(BattleOutcome, {
+      view,
+      busy: false,
+      onRestart: undefined,
+      onEditor: undefined,
+      onContinue: undefined,
+    }),
+  );
+  expect(html).toContain('<span>Выжила</span><span>Хромота (инициатива −12)</span>');
+  expect(html.match(/<span>Погиб<\/span>/g)).toHaveLength(1);
+  expect(html).toContain('Погибли <b>1</b>');
+  expect(html).toContain('Тяжело ранены <b>1</b>');
 });
 
 it('marks a known winning hunt unfinished when some prey escaped', () => {

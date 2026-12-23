@@ -30,6 +30,7 @@ import type { PhysicalEvidence } from './physical-types.js';
 import { PHYSICAL_POLICY_VERSION } from './physical-types.js';
 import { dropSurrenderedCharacterGear } from './physical-items.js';
 import { deriveCombatReceiptDomainCommands } from './combat-consequences.js';
+import { reviveSurvivor, survivesFall } from './combat-survival.js';
 import { applyCombatInitialReceipt, applyCombatPhysicalReceipt } from './combat-physical.js';
 import { persistentMoraleAfterCombat } from './combat-morale.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
@@ -1243,7 +1244,8 @@ export function prepareFinalizeCombatAggregate(
         root = materialized(next);
       } else {
         requirePhysical(
-          unit.health > 0 && character.presence.availability === 'IN_ENCOUNTER',
+          (unit.health > 0 || survivesFall(final, participant.unitId)) &&
+            character.presence.availability === 'IN_ENCOUNTER',
           'INVALID_SOURCE',
         );
         const previous = active.priorPresence.find((entry) => entry.characterId === characterId);
@@ -1261,6 +1263,28 @@ export function prepareFinalizeCombatAggregate(
             },
           }),
         };
+        if (unit.health === 0) {
+          const falls = journal.receipts.flatMap((receipt) =>
+            receipt.transition.events.flatMap((event, ordinal) =>
+              event.type === 'unit.died' && event.unitId === participant.unitId
+                ? [receipt.sourceEventIds[ordinal]!]
+                : [],
+            ),
+          );
+          requirePhysical(falls.length === 1, 'INVALID_SOURCE');
+          root = reviveSurvivor(
+            root,
+            {
+              battleId: final.battleId,
+              unitId: participant.unitId,
+              characterId,
+              heldConditionIds: character.conditionIds,
+              fallSourceEventId: falls[0]!,
+              terminalSourceEventId: input.terminal.sourceEventId,
+            },
+            input.context,
+          );
+        }
         if (isBattleSetupV3Ruleset(final.rulesetId) && unit.status === 'surrendered') {
           const surrenderEvents = journal.receipts.flatMap((receipt) =>
             receipt.transition.events.flatMap((event, ordinal) =>

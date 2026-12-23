@@ -7,6 +7,7 @@ import {
   parseCompanyCommand,
   prepareCompanyLifecycle,
   readCompanyCombatAggregateState,
+  survivesFall,
 } from '@warwrit/game-core';
 import type {
   BattleState,
@@ -72,7 +73,7 @@ export function proposeResilientNicknames(input: {
     );
     if (
       !unit ||
-      unit.status === 'dead' ||
+      (unit.status === 'dead' && !survivesFall(finalState, unit.id)) ||
       !character ||
       character.presence.availability === 'DEAD' ||
       !vitals ||

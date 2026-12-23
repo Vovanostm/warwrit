@@ -12,7 +12,14 @@ const femaleStatus = {
   retreated: 'Отступила',
   surrendered: 'Сдалась',
 };
-export function unitStatus(status: Unit['status'], sex?: string) {
+/** Until the battle ends nobody knows which of our fallen will be found alive. */
+export function unitStatus(
+  view: Pick<BattlePresentationView, 'status' | 'controlledSideId'>,
+  { status, sex, survived, sideId }: Pick<Unit, 'status' | 'sex' | 'survived' | 'sideId'>,
+) {
+  if (survived) return sex === 'female' ? 'Выжила' : 'Выжил';
+  if (status === 'dead' && view.status === 'active' && sideId === view.controlledSideId)
+    return sex === 'female' ? 'Упала' : 'Упал';
   return (sex === 'female' ? femaleStatus : statusLabels)[status];
 }
 export const poolLabels = {
@@ -130,8 +137,13 @@ export function eventText(view: BattlePresentationView, event: Event): string {
   const departure = departures[event.type];
   if (departure) {
     const unit = view.units.find(({ id }) => id === event.unitId);
-    const label = unitStatus(departure, unit?.sex);
-    return unit ? `${label} · ${unit.name ?? unit.id}` : label;
+    if (!unit) return statusLabels[departure];
+    const label = unit.survived
+      ? unit.sex === 'female'
+        ? 'Упала без сознания'
+        : 'Упал без сознания'
+      : unitStatus(view, { ...unit, status: departure });
+    return `${label} · ${unit.name ?? unit.id}`;
   }
   const subject = eventSubject(view, event);
   return `${eventLabels[event.type] ?? 'Событие'}${subject ? ` · ${subject}` : ''}${eventOutcome(event)}${eventDamage(event)}`;

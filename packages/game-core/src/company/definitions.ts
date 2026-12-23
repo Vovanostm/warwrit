@@ -90,6 +90,7 @@ const condition = object({
   careId: optional(id),
   initiative: natural(-100, 100),
   accuracy: natural(-100, 100),
+  defense: optional(natural(-100, 100)),
   deniedCapabilities: array(
     choice('travel', 'basicWork', 'localDuty', 'lead', 'study'),
     0,
@@ -474,6 +475,24 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
       accuracy: 0,
       deniedCapabilities: [],
     },
+    // What a fallen fighter who survived keeps for life. Nothing treats these.
+    ...(
+      [
+        { id: 'injury-lost-eye', accuracy: -10 },
+        { id: 'injury-broken-hand', accuracy: -5 },
+        { id: 'injury-limp', initiative: -12 },
+        { id: 'injury-deaf-ear', initiative: -5 },
+        { id: 'injury-stiff-shoulder', defense: -5 },
+        { id: 'injury-bad-ribs', defense: -3 },
+        { id: 'injury-head', deniedCapabilities: ['study'] },
+      ] as const
+    ).map((injury) => ({
+      category: 'PERMANENT' as const,
+      initiative: 0,
+      accuracy: 0,
+      deniedCapabilities: [],
+      ...injury,
+    })),
   ],
   bodies: [{ id: 'humanoid', slots: [...EQUIPMENT_SLOTS], beltSlots: 2, capacityG: 30000 }],
   species: [

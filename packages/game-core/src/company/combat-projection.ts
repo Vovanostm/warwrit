@@ -271,6 +271,10 @@ export function projectCharacterCombat(
     (sum, entry) => sum + entry.definition.initiative,
     0,
   );
+  const defenseCondition = conditions.reduce(
+    (sum, entry) => sum + (entry.definition.defense ?? 0),
+    0,
+  );
   const maximumHealth = Math.max(1, BASE_HEALTH);
   const maximumStamina = Math.max(1, BASE_STAMINA + perk.additive.maxStamina);
   const maximumArmor = armor.reduce((sum, entry) => sum + entry.maximumArmor, 0);
@@ -314,7 +318,10 @@ export function projectCharacterCombat(
           accuracyCondition,
       ),
       armor: maximumArmor,
-      defense: Math.max(0, 5 + Math.floor(level('defense') / 4) + perk.additive.defense),
+      defense: Math.max(
+        0,
+        5 + Math.floor(level('defense') / 4) + perk.additive.defense + defenseCondition,
+      ),
       health: maximumHealth,
       initiative: Math.max(1, 40 + perk.additive.initiative + initiativeCondition),
       stamina: maximumStamina,

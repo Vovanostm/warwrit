@@ -19,6 +19,7 @@ import { prepareCombatPhysicalEffects } from './combat-physical.js';
 import type { PreparedCombatPhysicalEffects } from './combat-physical.js';
 import { validateCombatReceiptJournal } from './combat-receipts.js';
 import type { CombatReceiptJournal } from './combat-receipts.js';
+import { survivesFall } from './combat-survival.js';
 import { validateEconomy } from './economy-state.js';
 import { canonicalRevision } from './values.js';
 import { PHYSICAL_POLICY_VERSION } from './physical-types.js';
@@ -82,10 +83,27 @@ function conditionForSeverity(severity: 'minor' | 'severe') {
   return definitions[0]!;
 }
 
+/**
+ * The wound an event leaves, or nothing when it killed. The fact alone tells a survived fall:
+ * a receipt prefix cannot see how the battle ended.
+ */
+function woundSeverity(
+  event: CombatEvent,
+  sourceEventId: string,
+  context: EconomyContext,
+): 'minor' | 'severe' | undefined {
+  if (event.type === 'unit.wounded') return event.severity;
+  if (event.type !== 'unit.died') return undefined;
+  const facts = [...(context.physicalFacts ?? []), ...context.financeFacts].filter(
+    (fact) => fact.sourceEventId === sourceEventId,
+  );
+  return facts.length === 1 && facts[0]!.kind === 'CONDITION_SOURCE' ? 'severe' : undefined;
+}
+
 function applyKernelWound(
   root: MaterializedCompanyState,
   context: EconomyContext,
-  event: Extract<CombatEvent, { type: 'unit.wounded' }>,
+  severity: 'minor' | 'severe',
   characterId: string,
   ordinal: number,
   sourceEventId: string,
@@ -96,7 +114,7 @@ function applyKernelWound(
   );
   const fact = oneFact(matching);
   validatePhysicalScope(fact, context, ordinal, sourceEventId);
-  const definition = conditionForSeverity(event.severity);
+  const definition = conditionForSeverity(severity);
   requirePhysical(
     fact.characterId === characterId && fact.definitionId === definition.id,
     'INVALID_SOURCE',
@@ -152,6 +170,7 @@ export function deriveCombatReceiptDomainEvidence(
       .filter((participant) => participant.companyId === validated.companyId)
       .map((participant) => [participant.unitId, participant.projection.characterId]),
   );
+  const finalState = validated.receipts.at(-1)!.transition.state;
   const physicalFacts: PhysicalEvidence[] = [];
   const financeFacts: FinanceEvidence[] = [];
   for (let ordinal = 0; ordinal < receipt.transition.events.length; ordinal += 1) {
@@ -161,8 +180,14 @@ export function deriveCombatReceiptDomainEvidence(
     const sourceEventId = receipt.sourceEventIds[ordinal];
     requirePhysical(sourceEventId, 'INVALID_STATE');
     const evidenceId = `${sourceEventId}:terminal-consequence`;
-    if (event.type === 'unit.wounded') {
-      const definition = conditionForSeverity(event.severity);
+    const severity =
+      event.type === 'unit.wounded'
+        ? event.severity
+        : event.type === 'unit.died' && survivesFall(finalState, event.unitId)
+          ? ('severe' as const)
+          : undefined;
+    if (severity) {
+      const definition = conditionForSeverity(severity);
       physicalFacts.push({
         id: evidenceId,
         companyId: scope.companyId,
@@ -246,7 +271,8 @@ export function deriveCombatReceiptDomainCommands(
     if (!characterId) continue;
     const sourceEventId = receipt.sourceEventIds[ordinal];
     requirePhysical(sourceEventId !== undefined, 'INVALID_STATE');
-    if (event.type === 'unit.wounded') {
+    const severity = woundSeverity(event, sourceEventId, context);
+    if (severity) {
       const fact = oneFact(
         (context.physicalFacts ?? []).filter(
           (entry): entry is Extract<PhysicalEvidence, { kind: 'CONDITION_SOURCE' }> =>
@@ -254,7 +280,7 @@ export function deriveCombatReceiptDomainCommands(
         ),
       );
       validatePhysicalScope(fact, context, ordinal, sourceEventId);
-      const definition = conditionForSeverity(event.severity);
+      const definition = conditionForSeverity(severity);
       requirePhysical(
         fact.characterId === characterId && fact.definitionId === definition.id,
         'INVALID_SOURCE',
@@ -449,8 +475,9 @@ export function prepareCombatConsequences(
       if (!characterId) continue;
       const sourceEventId = receipt.sourceEventIds[ordinal];
       requirePhysical(sourceEventId !== undefined, 'INVALID_STATE');
-      if (event.type === 'unit.wounded')
-        root = applyKernelWound(root, context, event, characterId, ordinal, sourceEventId);
+      const severity = woundSeverity(event, sourceEventId, context);
+      if (severity)
+        root = applyKernelWound(root, context, severity, characterId, ordinal, sourceEventId);
       else if (event.type === 'unit.died') {
         const outcome = applyKernelDeath(
           root,

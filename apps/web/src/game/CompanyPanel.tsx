@@ -13,6 +13,7 @@ import {
   foodReserve,
   formatCrowns,
   itemLabel,
+  needsHealing,
   rosterName,
   skillLabel,
   statusLabel,
@@ -106,7 +107,7 @@ export function CompanyPanel(props: {
   const needsCare = holdings?.people.some(
     (person) =>
       !person.fallen &&
-      (person.conditions.length > 0 ||
+      (person.conditions.some(needsHealing) ||
         person.recovery?.assignment === 'RECOVERY' ||
         person.recovery?.forecast !== undefined),
   );

@@ -34,6 +34,9 @@ export const EncounterUnitStateSchema = schema(
     weaponReachMinimum: t.number(),
     weaponReachMaximum: t.number(),
     weaponReachCells: t.array(EncounterMapHexStateSchema),
+    /** Append to preserve previous field indices. */
+    survived: t.boolean(),
+    injuryId: t.string(),
   },
   'EncounterUnitState',
 );

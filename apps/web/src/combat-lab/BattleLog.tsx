@@ -61,7 +61,7 @@ export function BattleLog({
               aria-pressed={selectedUnitId === unit.id}
               onClick={() => onSelectUnit(unit.id)}
             >
-              {unit.name ?? unit.id} · {unitStatus(unit.status, unit.sex)}
+              {unit.name ?? unit.id} · {unitStatus(view, unit)}
             </button>
           ))}
         </div>

@@ -161,16 +161,10 @@ async function applyOne(
     const witnessCharacterIds = binding.participants
       .filter((participant) => {
         if (participant.companyId !== companyId) return false;
-        const unit = finalState.units.find((entry) => entry.id === participant.unitId);
         const character = after.economy.lifecycle.characters.find(
           (entry) => entry.identity.characterId === participant.projection.characterId,
         );
-        return (
-          unit !== undefined &&
-          unit.status !== 'dead' &&
-          character !== undefined &&
-          character.presence.availability !== 'DEAD'
-        );
+        return character !== undefined && character.presence.availability !== 'DEAD';
       })
       .map((participant) => participant.projection.characterId);
     await applyTerminalResilientNicknameEffects({
