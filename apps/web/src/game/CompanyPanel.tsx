@@ -217,6 +217,10 @@ export function CompanyPanel(props: {
             {props.guestFood && `${props.guestFood} `}
             Один паёк кормит одного человека один игровой день (6 часов реального времени).
           </p>
+          <p className="state-note">
+            Время идёт и без вас. Перед долгим перерывом примите службу у Гордея в Каменном Броде:
+            он накормит людей и заплатит им жалованье, пока вас нет.
+          </p>
           <button
             type="button"
             className="action"

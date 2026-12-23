@@ -87,6 +87,7 @@ it('explains wages awaiting issue even when payroll has zero overdue payable, th
     );
   });
   expect(container.textContent).toContain('служит Гордею');
+  expect(container.textContent).toContain('даже если вас нет в игре');
   expect(container.textContent).toContain('В списке на выплату — Ратибор');
   expect(container.textContent).toContain('Проверьте выплаты в разделе «Жалованье»');
   expect(container.textContent).toContain(

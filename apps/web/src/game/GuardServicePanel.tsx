@@ -81,7 +81,8 @@ export function GuardServicePanel(props: {
       ) : (
         <>
           <p className="state-note">
-            Пока компания служит Гордею, он обеспечивает её едой, ночлегом и жалованьем.
+            Пока компания служит Гордею, он обеспечивает её едой, ночлегом и жалованьем. Это
+            действует, даже если вас нет в игре.
           </p>
           {wagesDue && (
             <p className="state-note" role="status">
