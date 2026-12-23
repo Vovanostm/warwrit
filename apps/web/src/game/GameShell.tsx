@@ -1,5 +1,6 @@
 import { focusPanelTarget } from './panel-focus.js';
 import { WorldAmbience } from './WorldAmbience.js';
+import { ReportProblem } from '../ops/ReportProblem.js';
 import { ROAD_SIGHT_MAX_AGE_MS, RoadObservation } from './RoadObservation.js';
 import { MovementTerrain } from './MovementTerrain.js';
 import { ContinuousMapCanvas } from './ContinuousMapCanvas.js';
@@ -574,6 +575,7 @@ export function GameShell(props: {
             siteId={currentSite?.siteId ?? null}
           />
           <Clocks tick={tick} ticksPerDay={ticksPerDay} light={light} stale={surroundings.stale} />
+          <ReportProblem screen={tab} />
           <button className="action action-quiet" type="button" onClick={props.onSignOut}>
             Выйти
           </button>

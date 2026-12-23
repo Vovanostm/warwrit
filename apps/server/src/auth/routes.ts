@@ -7,9 +7,9 @@ import * as oidc from 'openid-client';
 
 import type { IdentityConfig } from '../config.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { resolveSessionAccount } from './session.js';
+import { isInvited, readInvitations } from './invitations.js';
+import { resolveSessionAccount, sessionCookie } from './session.js';
 
-const sessionCookie = 'warwrit_session';
 const flowCookie = 'warwrit_oidc_flow';
 const flowLifetimeSeconds = 5 * 60;
 const sessionLifetimeSeconds = 30 * 24 * 60 * 60;
@@ -52,6 +52,12 @@ function flowCookieOptions(config: IdentityConfig) {
 function exactOrigin(request: FastifyRequest): string | undefined {
   const origin = request.headers.origin;
   return typeof origin === 'string' ? origin : undefined;
+}
+
+/** Names the failure for the operator. The error itself can carry identity claims, so it stays out. */
+function logSignInFailure(request: FastifyRequest, event: string, error: unknown): void {
+  const { name, code } = (error ?? {}) as { readonly name?: unknown; readonly code?: unknown };
+  request.log.warn({ event, errorName: name, errorCode: code }, 'Sign-in failed');
 }
 
 async function createOidcConfiguration(config: IdentityConfig): Promise<oidc.Configuration> {
@@ -112,6 +118,26 @@ async function createAccountSession(
   return token;
 }
 
+/** A removed player loses every open session on the next sign-in attempt. Creates nothing. */
+async function revokeAccountSessions(
+  database: Kysely<DatabaseSchema>,
+  issuer: string,
+  subject: string,
+): Promise<void> {
+  await database
+    .updateTable('identity_sessions')
+    .set({ revoked_at: sql<Date>`now()` })
+    .where('account_id', 'in', (accounts) =>
+      accounts
+        .selectFrom('identity_accounts')
+        .select('id')
+        .where('issuer', '=', issuer)
+        .where('subject', '=', subject),
+    )
+    .where('revoked_at', 'is', null)
+    .execute();
+}
+
 function registerLocalCompanyLogin(
   app: FastifyInstance,
   { config, database }: IdentityRoutesOptions,
@@ -149,6 +175,11 @@ function registerLocalCompanyLogin(
 
 export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRoutesOptions): void {
   const { config, database } = options;
+  const { invitedPlayersFile } = config;
+  if (invitedPlayersFile !== undefined)
+    app.addHook('onReady', async () => {
+      await readInvitations(invitedPlayersFile);
+    });
   let oidcConfiguration: Promise<oidc.Configuration> | undefined;
   const getOidcConfiguration = () => {
     if (oidcConfiguration === undefined) {
@@ -175,20 +206,27 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
 
   registerLocalCompanyLogin(app, options);
 
-  function loginFailure(request: FastifyRequest, reply: FastifyReply, status: 400 | 503) {
+  const loginFailures = {
+    400: { reason: 'retry', error: 'identity callback rejected' },
+    403: { reason: 'closed', error: 'invitation required' },
+    503: { reason: 'unavailable', error: 'identity provider unavailable' },
+  } as const;
+  function loginFailure(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    status: keyof typeof loginFailures,
+  ) {
+    const { reason, error } = loginFailures[status];
     if (
       request.headers['sec-fetch-mode'] === 'navigate' &&
       request.headers.accept?.includes('text/html')
     ) {
-      const reason = status === 503 ? 'unavailable' : 'retry';
       return reply
         .header('cache-control', 'no-store')
         .header('referrer-policy', 'no-referrer')
         .redirect(`${config.publicOrigin}/?login=${reason}`);
     }
-    return reply.code(status).send({
-      error: status === 503 ? 'identity provider unavailable' : 'identity callback rejected',
-    });
+    return reply.code(status).send({ error });
   }
 
   app.get('/auth/login', async (request, reply) => {
@@ -202,7 +240,7 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
       const authorizationUrl = oidc.buildAuthorizationUrl(client, {
         redirect_uri: config.redirectUri,
         response_type: 'code',
-        scope: 'openid',
+        scope: invitedPlayersFile === undefined ? 'openid' : 'openid email',
         state,
         nonce,
         code_challenge: codeChallenge,
@@ -221,7 +259,8 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
         .execute();
       reply.setCookie(flowCookie, browserBinding, flowCookieOptions(config));
       return reply.redirect(authorizationUrl.href);
-    } catch {
+    } catch (error) {
+      logSignInFailure(request, 'auth.login.failed', error);
       return loginFailure(request, reply, 503);
     }
   });
@@ -281,6 +320,43 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
         return loginFailure(request, reply, 400);
       }
 
+      if (invitedPlayersFile !== undefined) {
+        const verifiedEmail =
+          claims['email_verified'] === true && typeof claims['email'] === 'string'
+            ? claims['email']
+            : undefined;
+        const invitations = await readInvitations(invitedPlayersFile).catch((error: unknown) => {
+          request.log.error(
+            { err: error, event: 'auth.invitations.unreadable' },
+            'Invited player list cannot be read',
+          );
+          return undefined;
+        });
+        const invited =
+          invitations !== undefined &&
+          isInvited(invitations, {
+            subject: claims.sub,
+            ...(verifiedEmail === undefined ? {} : { verifiedEmail }),
+          });
+        if (!invited) {
+          reply.clearCookie(flowCookie, {
+            path: '/auth',
+            secure: config.secureCookies,
+            sameSite: 'lax',
+          });
+          if (invitations === undefined) return loginFailure(request, reply, 503);
+          await revokeAccountSessions(database, claims.iss, claims.sub);
+          request.log.info(
+            {
+              event: 'auth.invitation.refused',
+              providerSentVerifiedEmail: verifiedEmail !== undefined,
+            },
+            'Sign-in refused: identity is not on the invited list',
+          );
+          return loginFailure(request, reply, 403);
+        }
+      }
+
       const newSessionToken = await createAccountSession(
         database,
         claims.iss,
@@ -295,7 +371,8 @@ export function registerIdentityRoutes(app: FastifyInstance, options: IdentityRo
       });
       reply.setCookie(sessionCookie, newSessionToken, sessionCookieOptions(config));
       return reply.redirect(`${config.publicOrigin}/auth/session`);
-    } catch {
+    } catch (error) {
+      logSignInFailure(request, 'auth.callback.failed', error);
       reply.clearCookie(flowCookie, {
         path: '/auth',
         secure: config.secureCookies,

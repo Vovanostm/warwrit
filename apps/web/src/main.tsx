@@ -2,6 +2,9 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './App.js';
+import { AdmissionClosed } from './ops/AdmissionClosed.js';
+import { GameErrorBoundary } from './ops/GameErrorBoundary.js';
+import { installClientErrorReports } from './ops/player-reports.js';
 import './styles.css';
 
 const Playground = import.meta.env.DEV
@@ -26,20 +29,28 @@ if (rootElement === null) {
   throw new Error('Missing #root element');
 }
 
+installClientErrorReports();
+const admissionClosed = new URLSearchParams(window.location.search).get('login') === 'closed';
+if (admissionClosed) window.history.replaceState(null, '', '/');
+
 createRoot(rootElement).render(
   <StrictMode>
-    {isPlayground && !Playground ? (
-      <main>
-        <h1>Инструмент недоступен</h1>
-        <p>Developer Playground доступен только в разрешённой среде разработки.</p>
-        <a href="/">Вернуться в игру</a>
-      </main>
-    ) : isPlayground && Playground ? (
-      <Suspense fallback={<p>Проверка доступа…</p>}>
-        {isMapEditor && MapEditor ? <MapEditor /> : <Playground />}
-      </Suspense>
-    ) : (
-      <App />
-    )}
+    <GameErrorBoundary>
+      {isPlayground && !Playground ? (
+        <main>
+          <h1>Инструмент недоступен</h1>
+          <p>Developer Playground доступен только в разрешённой среде разработки.</p>
+          <a href="/">Вернуться в игру</a>
+        </main>
+      ) : isPlayground && Playground ? (
+        <Suspense fallback={<p>Проверка доступа…</p>}>
+          {isMapEditor && MapEditor ? <MapEditor /> : <Playground />}
+        </Suspense>
+      ) : admissionClosed ? (
+        <AdmissionClosed />
+      ) : (
+        <App />
+      )}
+    </GameErrorBoundary>
   </StrictMode>,
 );

@@ -18,9 +18,11 @@ import { registerWorldRoutes } from './world/routes.js';
 import { registerOrdinaryContractRoutes } from './contracts/ordinary.js';
 import { registerStoryRoutes } from './story/routes.js';
 import { registerFirstHuntRoutes } from './contracts/routes.js';
-import { createLogger } from './logger.js';
+import { createLogger, RequestLogController } from './logger.js';
 import { registerEncounterRoutes, type EncounterRoutesOptions } from './encounters/routes.js';
 import { registerEncounterRealtime } from './encounters/realtime.js';
+import { registerPlayerReportRoutes } from './ops/player-reports.js';
+import { registerRequestLimits } from './ops/request-limits.js';
 
 // Defined only by the production packaging build; source execution uses runtime guards.
 declare const WARWRIT_PRODUCTION_BUILD: boolean;
@@ -35,6 +37,9 @@ export interface BuildAppOptions {
   readonly company?: CompanyRoutesOptions;
   readonly encounters?: EncounterRoutesOptions;
   readonly encounterRealtime?: { readonly host: string; readonly port: number };
+  readonly buildId?: string;
+  readonly trustedProxies?: readonly string[];
+  readonly requestLimitsEnabled?: true;
 }
 
 const liveResponse: HealthResponse = {
@@ -45,12 +50,26 @@ const liveResponse: HealthResponse = {
 
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const logger = options.logger ?? createLogger();
+  const trustProxy = options.trustedProxies ? [...options.trustedProxies] : false;
   const app =
     logger === false
-      ? fastify({ logger: false })
+      ? fastify({ logger: false, trustProxy })
       : fastify({
           loggerInstance: logger,
+          logController: new RequestLogController(),
+          trustProxy,
         });
+
+  app.setErrorHandler((error, request, reply) => {
+    const status =
+      error instanceof Error && 'statusCode' in error ? Number(error.statusCode) : undefined;
+    if (status !== undefined && status >= 400 && status < 500) return reply.send(error);
+    request.log.error(
+      { err: error, event: 'request.failed', route: request.routeOptions.url },
+      'Request failed',
+    );
+    return reply.code(status ?? 500).send({ error: 'internal server error' });
+  });
 
   if (options.closeDatabase !== undefined) {
     app.addHook('onClose', options.closeDatabase);
@@ -58,6 +77,8 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   app.get('/health/live', async () => liveResponse);
   if (options.identity !== undefined) {
+    if (options.requestLimitsEnabled === true)
+      registerRequestLimits(app, { publicOrigin: options.identity.config.publicOrigin });
     registerIdentityRoutes(app, options.identity);
   }
   if (options.company !== undefined) {
@@ -75,6 +96,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     registerFirstHuntRoutes(app, options.company);
     registerOrdinaryContractRoutes(app, options.company);
     registerStoryRoutes(app, options.company);
+    registerPlayerReportRoutes(app, { ...options.company, buildId: options.buildId ?? 'dev' });
   }
   if (options.encounters !== undefined) {
     if (process.env['NODE_ENV'] === 'production' && options.encounters.fixtureAdmission === true) {
@@ -159,7 +181,7 @@ export async function listenOrClose(
       await app.close();
     } catch (closeError) {
       app.log.error(
-        { error: closeError, event: 'server.listen_cleanup.failed' },
+        { err: closeError, event: 'server.listen_cleanup.failed' },
         'Failed to close Warwrit server after listen failed',
       );
     }

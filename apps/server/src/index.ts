@@ -15,6 +15,11 @@ const closeDatabase =
     ? undefined
     : (): Promise<void> => (databaseClosePromise ??= database.destroy());
 const app = buildApp({
+  ...(config.buildId === undefined ? {} : { buildId: config.buildId }),
+  ...(config.trustedProxies === undefined ? {} : { trustedProxies: config.trustedProxies }),
+  ...(config.requestLimitsEnabled === undefined
+    ? {}
+    : { requestLimitsEnabled: config.requestLimitsEnabled }),
   ...(config.playground === undefined || database === undefined
     ? {}
     : { playground: { ...config.playground, host: config.host, database } }),
@@ -82,6 +87,7 @@ const stopWorldRouteWorker =
 app.log.info(
   {
     address,
+    buildId: config.buildId ?? 'dev',
     event: 'server.listening',
     worldId: config.worldId,
   },

@@ -731,7 +731,8 @@ describe('authenticated story routes (isolated PostgreSQL)', () => {
         headers: headers(owner),
       });
       expect(response.statusCode).toBe(500);
-      expect(response.json().message).toContain('Story world row does not match');
+      // The cause belongs in the server log, never in a player's response.
+      expect(response.json()).toEqual({ error: 'internal server error' });
     },
   );
 });

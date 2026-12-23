@@ -6,7 +6,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 
-const sessionCookie = 'warwrit_session';
+export const sessionCookie = 'warwrit_session';
 
 interface SessionAccountRow {
   readonly account_id: string;

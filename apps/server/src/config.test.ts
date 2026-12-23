@@ -13,6 +13,7 @@ describe('server configuration', () => {
       OIDC_CLIENT_SECRET: 'local-only-secret',
       OIDC_REDIRECT_URI: 'http://127.0.0.1:5173/auth/callback',
       PUBLIC_ORIGIN: 'http://127.0.0.1:5173',
+      INVITED_PLAYERS_FILE: '/run/warwrit/invited-players.txt',
     };
     expect(loadServerConfig(local).identity?.localCompanyLogin).toBe(true);
     for (const NODE_ENV of ['production', 'test', '']) {
@@ -134,6 +135,7 @@ describe('server configuration', () => {
         OIDC_CLIENT_SECRET: 'local-only-secret',
         OIDC_REDIRECT_URI: 'http://127.0.0.1:3107/auth/callback',
         PUBLIC_ORIGIN: 'http://127.0.0.1:3107',
+        INVITED_PLAYERS_FILE: '/run/warwrit/invited-players.txt',
       };
       for (const DATABASE_URL of [undefined, '', ' \t ']) {
         expect(() => loadServerConfig({ ...identity, DATABASE_URL })).toThrow(
@@ -178,7 +180,7 @@ describe('server configuration', () => {
   });
 
   it('permits authenticated encounter runtime configuration in production with fixtures disabled', () => {
-    const config = loadServerConfig({
+    const production = {
       NODE_ENV: 'production',
       HOST: '0.0.0.0',
       PORT: '3000',
@@ -188,10 +190,25 @@ describe('server configuration', () => {
       OIDC_CLIENT_SECRET: 'secret',
       OIDC_REDIRECT_URI: 'https://game.example.test/auth/callback',
       PUBLIC_ORIGIN: 'https://game.example.test',
-    });
+      INVITED_PLAYERS_FILE: '/run/warwrit/invited-players.txt',
+    };
+    const config = loadServerConfig(production);
 
-    expect(config.identity).toBeDefined();
+    expect(config.identity?.invitedPlayersFile).toBe('/run/warwrit/invited-players.txt');
     expect(config.fixtureEncountersEnabled).toBeUndefined();
+    expect(config.requestLimitsEnabled).toBe(true);
+    for (const INVITED_PLAYERS_FILE of [undefined, ' '])
+      expect(() => loadServerConfig({ ...production, INVITED_PLAYERS_FILE })).toThrow(
+        'INVITED_PLAYERS_FILE',
+      );
+  });
+
+  it('accepts only addresses and ranges as trusted proxies', () => {
+    expect(
+      loadServerConfig({ TRUSTED_PROXIES: '10.0.0.2, 10.91.7.0/28, fd00::/64' }).trustedProxies,
+    ).toEqual(['10.0.0.2', '10.91.7.0/28', 'fd00::/64']);
+    for (const TRUSTED_PROXIES of ['1', 'true', 'proxy', '0.0.0.0/0', '10.0.0.0/33', '10.0.0.0/'])
+      expect(() => loadServerConfig({ TRUSTED_PROXIES })).toThrow('TRUSTED_PROXIES');
   });
 
   it('requires database-backed OIDC identity before accepting production configuration', () => {

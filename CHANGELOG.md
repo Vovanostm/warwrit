@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A closed test can run on one
+  small VM. Adds two images, `compose.production.yaml`, backup, restore and
+  rehearsal scripts, an invitation list, request limits, a problem report button
+  and the [runbook](docs/engineering/PUBLIC_TEST_RUNBOOK.md). A server failure no
+  longer sends its cause to the player. An earlier image passed the scripted
+  rehearsal, including a restore with 57 equal tables. The rehearsal of the final
+  image and a battle in the packaged stack are NOT_RUN. Nothing is deployed.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. `pnpm check:head [paths]`
   builds, type-checks and tests HEAD from a clean export. A partly staged commit
   in the shared checkout did not build while every check in the working tree
