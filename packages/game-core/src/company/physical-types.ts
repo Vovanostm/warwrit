@@ -52,6 +52,13 @@ export interface ItemProvenance {
   readonly parentItemId: string | null;
   readonly ordinal: number;
 }
+export type NamedItemBonus =
+  'damage' | 'armorDamagePercent' | 'staminaCost' | 'armorPointsPercent' | 'burdenPercent';
+/** A trophy with a name of its own; both bonuses are signed changes to the definition. */
+export interface NamedItem {
+  readonly nameId: string;
+  readonly bonuses: Readonly<Partial<Record<NamedItemBonus, number>>>;
+}
 export interface ItemInstance {
   readonly itemId: string;
   readonly definitionId: string;
@@ -62,6 +69,7 @@ export interface ItemInstance {
   readonly maximumCondition: number;
   readonly contentRevision: string;
   readonly provenance: ItemProvenance;
+  readonly named?: NamedItem;
   readonly equipped: null | {
     readonly characterId: string;
     readonly slots: readonly EquipmentSlot[];

@@ -26,7 +26,18 @@ describe('company holdings ordinary weapon comparison', () => {
     if (!ownerCharacterId || !physical || !template)
       throw new Error('Company fixture needs a field member and a carried item');
 
-    const weaponDefinitionIds = ['sword', 'spear', 'great-weapon', 'bow', 'raider-weapon'] as const;
+    const weaponDefinitionIds = [
+      'sword',
+      'spear',
+      'great-weapon',
+      'bow',
+      'raider-weapon',
+      'war-axe',
+      'war-spear',
+      'knight-sword',
+      'great-sword',
+      'war-bow',
+    ] as const;
     const weaponItems = weaponDefinitionIds.map((definitionId, index) => ({
       ...template,
       itemId: `holdings-weapon-${index}`,
@@ -47,7 +58,7 @@ describe('company holdings ordinary weapon comparison', () => {
     );
     const rules = combatRules(M1_DOMAIN_BRIDGE_V7_RULESET_ID);
 
-    expect(projectedWeapons).toHaveLength(5);
+    expect(projectedWeapons).toHaveLength(10);
     for (const item of projectedWeapons) {
       const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId);
       if (
@@ -58,6 +69,7 @@ describe('company holdings ordinary weapon comparison', () => {
       )
         throw new Error(`Missing main-hand profile for ${item.definitionId}`);
       const weapon = weaponProfile(rules, definition.weaponProfile);
+      const numbers = definition.weaponNumbers;
       // Compare legal adjacent attacks with the actual campaign forecast, without
       // reimplementing the damage formula in this test.
       function forecast(armor: number) {
@@ -74,6 +86,7 @@ describe('company holdings ordinary weapon comparison', () => {
               partyId: id,
               position: { q: index, r: 0 },
               weaponId: index === 0 ? weapon.id : unit.weaponId,
+              ...(index === 0 && numbers ? { weapon: numbers } : {}),
               attributes: { ...unit.attributes, initiative: index === 0 ? 80 : 1 },
               initialPools: { ...unit.initialPools, armor },
               skillRanks: {},
@@ -95,6 +108,7 @@ describe('company holdings ordinary weapon comparison', () => {
         maximumDamage: unarmored.damage.health.maximum,
         accuracyModifier: weapon.accuracyModifier,
         defenseModifier: weapon.defenseModifier,
+        ...(numbers?.ignoresShieldGuard ? { ignoresShieldGuard: true } : {}),
         actionPointsPerActivation: rules.actionPointsPerActivation,
         againstArmor: {
           armor: 40,
@@ -109,8 +123,39 @@ describe('company holdings ordinary weapon comparison', () => {
     expect(
       projectedWeapons.find((item) => item.definitionId === 'bow')?.ordinaryAttack,
     ).toMatchObject({ actionPointCost: 3 });
+    expect(
+      projectedWeapons.find((item) => item.definitionId === 'war-bow')?.ordinaryAttack,
+    ).toMatchObject({ actionPointCost: 4, staminaCost: 18, minimumDamage: 18, maximumDamage: 26 });
     expect(holdings.items.find((item) => item.definitionId === 'shield')).not.toHaveProperty(
       'ordinaryAttack',
     );
+  });
+
+  it('sends the name, tier and lighter burden of a named coat', () => {
+    const { state } = createCompanyCombatAggregateFixture();
+    const { companyId } = state.economy.lifecycle;
+    const physical = state.economy.physical!;
+    const coat = {
+      ...physical.items[0]!,
+      itemId: 'named-coat',
+      definitionId: 'plate-coat',
+      owner: { kind: 'COMPANY' as const, id: companyId },
+      currentCondition: 90,
+      maximumCondition: 126,
+      equipped: null,
+      named: { nameId: 'warm-stove', bonuses: { armorPointsPercent: 10, burdenPercent: -30 } },
+    };
+    const items = [...physical.items, coat];
+    const holdings = projectCompanyHoldings(
+      { ...state, economy: { ...state.economy, physical: { ...physical, items } } },
+      companyId,
+      [],
+    );
+    expect(holdings.items.find((item) => item.itemId === 'named-coat')).toMatchObject({
+      nameId: 'warm-stove',
+      tier: 4,
+      burden: 12,
+      maximumCondition: 126,
+    });
   });
 });

@@ -45,6 +45,16 @@ export { projectCompanyEconomy, projectEconomyRejection } from './economy-view.j
 export { knownOverdueServiceWageMembers } from './economy-maintenance.js';
 export { observationQualificationRequirements } from './economy-knowledge.js';
 export { quoteCompanyFarewell } from './economy-departure.js';
+export {
+  NAMED_ARMOR_NAME_IDS,
+  NAMED_WEAPON_NAME_IDS,
+  isNamedItemShape,
+  isRolledNamedItem,
+  itemBurden,
+  itemMaximumArmor,
+  itemWeaponNumbers,
+  rollNamedItem,
+} from './named-items.js';
 export type * from './physical-types.js';
 export type * from './physical-root-types.js';
 export {

@@ -45,8 +45,10 @@ export function panicRisk(person: CompanyHoldingsDto['people'][number] | undefin
 }
 
 export function weaponRole(gearIds: readonly string[]) {
-  if (gearIds.includes('spear')) return 'Бьёт копьём на две клетки';
-  if (gearIds.includes('sword') && gearIds.includes('shield')) return 'С мечом и щитом +5 к защите';
+  if (gearIds.includes('spear') || gearIds.includes('war-spear'))
+    return 'Бьёт копьём на две клетки';
+  if ((gearIds.includes('sword') || gearIds.includes('knight-sword')) && gearIds.includes('shield'))
+    return 'С мечом и щитом +5 к защите';
   return undefined;
 }
 
@@ -88,6 +90,17 @@ const ITEM_LABELS: Readonly<Record<string, string>> = {
   'raider-weapon': 'Оружие налётчика',
   'simple-helmet': 'Простой шлем',
   'padded-coat': 'Стёганка',
+  'war-axe': 'Боевой топор',
+  'war-spear': 'Боевое копьё',
+  'knight-sword': 'Рыцарский меч',
+  'great-sword': 'Большой меч',
+  'war-bow': 'Боевой лук',
+  'leather-coat': 'Кожаный доспех',
+  'kettle-helmet': 'Железная шапка',
+  'mail-coat': 'Кольчуга',
+  'mail-helmet': 'Шлем с бармицей',
+  'plate-coat': 'Пластинчатый доспех',
+  'great-helmet': 'Шлем с личиной',
   ration: 'Паёк',
   'medical-unit': 'Перевязочный набор',
   'repair-unit': 'Ремонтный набор',
@@ -97,6 +110,54 @@ const ITEM_LABELS: Readonly<Record<string, string>> = {
 
 export function itemLabel(definitionId: string): string {
   return ITEM_LABELS[definitionId] ?? definitionId;
+}
+
+const ITEM_NAMES: Readonly<Record<string, string>> = {
+  'crooked-nail': 'Кривой гвоздь',
+  'empty-sleeve': 'Пустой рукав',
+  'first-frost': 'Первый мороз',
+  'last-word': 'Последнее слово',
+  'market-day': 'Торговый день',
+  'old-debt': 'Старый долг',
+  'quiet-neighbour': 'Тихий сосед',
+  'road-toll': 'Дорожный сбор',
+  'sharp-tongue': 'Острый язык',
+  'spare-key': 'Запасной ключ',
+  'third-day': 'Третий день',
+  'widows-share': 'Вдовья доля',
+  'dry-road': 'Сухая дорога',
+  'lucky-dent': 'Счастливая вмятина',
+  'oak-door': 'Дубовая дверь',
+  'old-nurse': 'Старая няня',
+  'paid-in-full': 'Плачено сполна',
+  'river-stone': 'Речной камень',
+  'seven-patches': 'Семь заплат',
+  'smiths-daughter': 'Дочь кузнеца',
+  'spare-shirt': 'Запасная рубаха',
+  'strangers-hide': 'Чужая шкура',
+  'stubborn-ox': 'Упрямый вол',
+  'warm-stove': 'Тёплая печь',
+};
+
+/** A named trophy reads as its kind and its own name. */
+export function itemTitle(item: { readonly definitionId: string; readonly nameId?: string }) {
+  const label = itemLabel(item.definitionId);
+  const name = item.nameId === undefined ? undefined : ITEM_NAMES[item.nameId];
+  return name ? `${label} «${name}»` : label;
+}
+
+type HeldItem = CompanyHoldingsDto['items'][number];
+
+export function armorGrade({ tier, burden }: Pick<HeldItem, 'tier' | 'burden'>) {
+  return [tier && `ступень ${tier}`, burden && `тяжесть ${burden}`].filter(Boolean).join(' · ');
+}
+
+/** What the worn armour costs its bearer in the next battle. */
+export function wornBurden(worn: readonly Pick<HeldItem, 'burden'>[]) {
+  const burden = worn.reduce((sum, item) => sum + (item.burden ?? 0), 0);
+  if (!burden) return undefined;
+  const slower = Math.floor(burden / 2);
+  return `Доспех в бою: запас сил −${burden}${slower ? `, инициатива −${slower}` : ''}`;
 }
 
 const CONDITION_LABELS: Readonly<Record<string, string>> = {

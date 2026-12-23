@@ -7,16 +7,23 @@ import {
   M1_DOMAIN_BRIDGE_V7_RULESET_ID,
 } from '../combat/setup-v2.js';
 import { COMBAT_SKILLS } from '../combat/skills.js';
-import type { WeaponId, CombatCapabilities, CombatSkillRanks } from '../combat/types.js';
+import type {
+  WeaponId,
+  CombatCapabilities,
+  CombatSkillRanks,
+  CombatUnitWeapon,
+} from '../combat/types.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { snapshotJson } from './input.js';
 import { person, requireLifecycle } from './lifecycle-state.js';
+import { itemBurden, itemMaximumArmor, itemWeaponNumbers } from './named-items.js';
 import { equippedWeaponContext, evaluatePerkEffects, perkOrder } from './perk-effects.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
 import {
   activeConditions,
   conditionDefinition,
   itemDefinition,
+  physicalItem,
   physicalVitals,
   requirePhysical,
 } from './physical-state.js';
@@ -112,10 +119,12 @@ export interface CharacterCombatProjectionV6 extends Omit<
 
 export interface CharacterCombatProjectionV7 extends Omit<
   CharacterCombatProjectionV6,
-  'schemaVersion' | 'combatRulesetId'
+  'schemaVersion' | 'combatRulesetId' | 'weapon'
 > {
   readonly schemaVersion: 7;
   readonly combatRulesetId: typeof M1_DOMAIN_BRIDGE_V7_RULESET_ID;
+  /** `numbers` is present only for an item that defines its own. */
+  readonly weapon: CharacterCombatProjectionV6['weapon'] & { readonly numbers?: CombatUnitWeapon };
 }
 
 function owned<T>(value: T): T {
@@ -133,8 +142,9 @@ function tacticalProjectionVersion(version: 4 | 5) {
 function equippedArmor(
   root: MaterializedCompanyState,
   characterId: string,
-): readonly CombatArmorProjection[] {
+): { readonly armor: readonly CombatArmorProjection[]; readonly burden: number } {
   const occupied = new Set<ArmorSlot>();
+  let burden = 0;
   const projected: CombatArmorProjection[] = [];
   for (const item of root.physical.items) {
     if (
@@ -148,29 +158,34 @@ function equippedArmor(
       (slot): slot is ArmorSlot => slot === 'HEAD' || slot === 'BODY',
     );
     const slot = armorSlots[0];
+    const maximumArmor = itemMaximumArmor(item);
     requirePhysical(
       definition.kind === 'armor' &&
-        definition.maxArmor !== undefined &&
+        maximumArmor !== undefined &&
         slot !== undefined &&
         armorSlots.length === 1 &&
         item.equipped.slots.length === 1 &&
         definition.slot === slot &&
         !occupied.has(slot) &&
-        item.maximumCondition === definition.maxArmor &&
+        item.maximumCondition === maximumArmor &&
         item.currentCondition >= 0 &&
-        item.currentCondition <= definition.maxArmor,
+        item.currentCondition <= maximumArmor,
       'INVALID_STATE',
     );
     occupied.add(slot);
+    burden += itemBurden(item);
     projected.push({
       itemId: item.itemId,
       definitionId: item.definitionId,
       slot,
-      maximumArmor: definition.maxArmor,
+      maximumArmor,
       currentArmor: item.currentCondition,
     });
   }
-  return projected.sort((a, b) => (a.slot === b.slot ? 0 : a.slot < b.slot ? -1 : 1));
+  return {
+    armor: projected.sort((a, b) => (a.slot === b.slot ? 0 : a.slot < b.slot ? -1 : 1)),
+    burden,
+  };
 }
 
 export function combatHandLoadout(root: MaterializedCompanyState, characterId: string) {
@@ -261,7 +276,7 @@ export function projectCharacterCombat(
   requirePhysical(weapon || unarmed, 'INVALID_STATE');
   const vitals = physicalVitals(root.physical, characterId);
   const perk = evaluatePerkEffects(root, { kind: 'CHARACTER', characterId, task: 'NONE' });
-  const armor = equippedArmor(root, characterId);
+  const { armor, burden } = equippedArmor(root, characterId);
   const conditions = activeConditions(root.physical, characterId)
     .map((instance) => ({ instance, definition: conditionDefinition(instance) }))
     .sort((a, b) => (a.instance.conditionId < b.instance.conditionId ? -1 : 1));
@@ -276,7 +291,7 @@ export function projectCharacterCombat(
     0,
   );
   const maximumHealth = Math.max(1, BASE_HEALTH);
-  const maximumStamina = Math.max(1, BASE_STAMINA + perk.additive.maxStamina);
+  const maximumStamina = Math.max(1, BASE_STAMINA + perk.additive.maxStamina - burden);
   const maximumArmor = armor.reduce((sum, entry) => sum + entry.maximumArmor, 0);
   const currentArmor = armor.reduce((sum, entry) => sum + entry.currentArmor, 0);
   const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === weapon?.definitionId);
@@ -323,7 +338,10 @@ export function projectCharacterCombat(
         5 + Math.floor(level('defense') / 4) + perk.additive.defense + defenseCondition,
       ),
       health: maximumHealth,
-      initiative: Math.max(1, 40 + perk.additive.initiative + initiativeCondition),
+      initiative: Math.max(
+        1,
+        40 + perk.additive.initiative + initiativeCondition - Math.floor(burden / 2),
+      ),
       stamina: maximumStamina,
     },
     current: {
@@ -349,8 +367,13 @@ export function projectCharacterCombat(
     };
     if (version === 6 || version === 7) {
       const orders = knownOrders(character.perks, projected.weapon, version);
+      const numbers =
+        version === 7 && weapon
+          ? itemWeaponNumbers(physicalItem(root.physical, weapon.itemId))
+          : undefined;
       return owned({
         ...projected,
+        ...(numbers ? { weapon: { ...projected.weapon, numbers } } : {}),
         ...(version === 7
           ? {
               schemaVersion: 7 as const,

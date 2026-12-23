@@ -45,6 +45,7 @@ function canonicalUnit(unit: CombatUnitState) {
     sideId: unit.sideId,
     position: unit.position,
     weaponId: unit.weaponId,
+    ...(unit.weapon ? { weapon: unit.weapon } : {}),
     attributes: unit.attributes,
     health: unit.health,
     armor: unit.armor,

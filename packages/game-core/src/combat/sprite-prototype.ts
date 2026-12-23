@@ -11,7 +11,7 @@ import {
   combatHitChance,
   combatRules,
   compareCombatUnitIds,
-  weaponProfile,
+  unitWeapon,
   type WeaponProfile,
 } from './rules.js';
 import {
@@ -255,7 +255,7 @@ function validAttackTargets(
 export function findPrototypeAttackRoute(state: BattleState): PrototypeAttackRoute | undefined {
   if (!isPrototype(state)) return undefined;
   const actor = activeActor(state);
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   const targets = validAttackTargets(state, actor);
   const valid = new Set(state.map.hexes.map(hexKey));
   const obstacles = movementObstacles(state, actor);
@@ -315,7 +315,7 @@ function displayReactions(
     if (index === 0) return reaction;
     const attacker = state.units.find(({ id }) => id === reaction.attackerId);
     invariant(attacker !== undefined, 'Reaction requires an attacker');
-    const weapon = weaponProfile(rules, attacker.weaponId);
+    const weapon = unitWeapon(rules, attacker);
     const { maximum } = previewWeaponDamage(mover, weapon, rules).armor;
     const { damage } = reaction;
     if (maximum <= damage.armor.maximum) return reaction;
@@ -329,7 +329,7 @@ export function previewCombatMovementAttackAffordability(
 ): readonly (CombatMovementPreview & { readonly attackAffordableAfter: boolean })[] {
   if (!isPrototype(state) || state.status !== 'active' || state.activation === null) return [];
   const actor = activeActor(state);
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   const capable = ordinaryCombatAttackFailure(state, actor) === undefined;
   const actionPoints = state.activation.remainingActionPoints;
   return previewCombatMovement(state).map((movement) => ({
@@ -357,7 +357,7 @@ export function previewCombatMovementAttacks(
   const movements = previewCombatMovementAttackAffordability(state);
   if (movements.length === 0 || state.activation === null) return movements;
   const actor = activeActor(state);
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   const targets = validAttackTargets(state, actor);
   return movements.map((movement) => {
     if (!movement.attackAffordableAfter || movement.fireDamage >= actor.health) return movement;
@@ -547,7 +547,7 @@ export function queryCombatWeaponAttack(
       state,
       actor,
       targetId,
-      weaponProfile(combatRules(state.rulesetId), actor.weaponId),
+      unitWeapon(combatRules(state.rulesetId), actor),
     )
   );
 }
@@ -588,7 +588,7 @@ export function previewCombatWeaponReach(
   if (!isPrototype(state) || state.status !== 'active') return undefined;
   const inspected = state.units.find(({ id }) => id === inspectedId);
   if (!inspected || inspected.status !== 'active') return undefined;
-  const weapon = weaponProfile(combatRules(state.rulesetId), inspected.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), inspected);
   const blocked = new Set(state.map.blocked.map(hexKey));
   return {
     minimumRange: weapon.minimumRange,
@@ -607,7 +607,7 @@ export function previewCombatRangedArea(state: BattleState): readonly Hex[] {
   if (!isPrototype(state) || state.status !== 'active' || state.activation === null) return [];
   const actor = activeActor(state);
   if (actor.weaponId !== 'bow') return [];
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   if (!canAffordAttack(state, actor, weapon)) return [];
   const excluded = new Set([
     ...state.map.blocked.map(hexKey),
@@ -631,7 +631,7 @@ export function previewCombatAttacks(state: BattleState): readonly CombatAttackP
   if (!isPrototype(state) || state.status !== 'active' || state.activation === null) return [];
   const actor = activeActor(state);
   const rules = combatRules(state.rulesetId);
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const weapon = unitWeapon(rules, actor);
   if (!canAffordAttack(state, actor, weapon)) return [];
   return validAttackTargets(state, actor)
     .filter((target) => queryCombatWeaponAttack(state, target.id) === undefined)

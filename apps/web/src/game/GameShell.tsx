@@ -33,6 +33,7 @@ import {
   formatRations,
   formatTickDuration,
   itemLabel,
+  itemTitle,
   panicRisk,
   rosterName,
   siteKindLabel,
@@ -921,7 +922,7 @@ export function GameShell(props: {
                       firstItem
                         ? {
                             name: rosterName(firstKit.member),
-                            item: itemLabel(firstItem.definitionId),
+                            item: itemTitle(firstItem),
                             open: () => {
                               const characterId = firstKit.member.characterId;
                               openEquipment(characterId);
@@ -1665,7 +1666,7 @@ function departureKit(
   if (!weapon || conflict) {
     for (const item of carried) {
       if (item.slot !== 'MAIN_HAND') continue;
-      packed.add(itemLabel(item.definitionId));
+      packed.add(itemTitle(item));
       const paired =
         !shield &&
         item.requiresOffHand &&
@@ -1683,7 +1684,7 @@ function departureKit(
       item.currentCondition > 0 &&
       !armor.some((worn) => worn.slot === item.slot)
     ) {
-      packed.add(itemLabel(item.definitionId));
+      packed.add(itemTitle(item));
       lessonItem ??= item;
     }
   }
@@ -1749,11 +1750,7 @@ function DepartureReview({
               <strong>{name}</strong>
               {risk && <span className="person-warning"> · {risk}</span>}
               {resting && <span className="person-warning"> · на восстановлении</span>} ·{' '}
-              {weapon ? (
-                itemLabel(weapon.definitionId)
-              ) : (
-                <span className="person-warning">без оружия</span>
-              )}
+              {weapon ? itemTitle(weapon) : <span className="person-warning">без оружия</span>}
               {shield && <> · {itemLabel(shield.definitionId)}</>}
               {conflict && (
                 <span className="person-warning"> · с этим оружием и щитом в бой не пустят</span>
@@ -1767,8 +1764,7 @@ function DepartureReview({
                   }
                 >
                   {' '}
-                  · {itemLabel(item.definitionId)} · Защита {item.currentCondition}/
-                  {item.maximumCondition}
+                  · {itemTitle(item)} · Защита {item.currentCondition}/{item.maximumCondition}
                   {item.currentCondition === 0 && ' · не защищает'}
                 </span>
               ))}

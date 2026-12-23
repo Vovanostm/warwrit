@@ -640,6 +640,32 @@ it('keeps one bearing for an unvisited quest marker until the last source is los
   expect(movement.send).not.toHaveBeenCalled();
 });
 
+it('shows the name, tier and battle cost of better armour on the roster', async () => {
+  const member = fieldFighter('Лада', 'leader');
+  const worn = {
+    itemId: 'mail',
+    definitionId: 'mail-coat',
+    nameId: 'oak-door',
+    tier: 3 as const,
+    burden: 5,
+    quantity: 1,
+    currentCondition: 50,
+    maximumCondition: 93,
+    carrierCharacterId: 'leader',
+    equippedBy: 'leader',
+    slot: 'BODY' as const,
+  };
+  const ui = await mount({
+    company: { ...props.company, leaderId: 'leader', characters: [member] },
+    holdings: { ...emptyHoldings(), items: [worn], people: [healthyFighter(member)] },
+  });
+  await ui.click('Отряд');
+  const roster = ui.element.querySelector('.company-panel')?.textContent;
+  expect(roster).toContain('Кольчуга «Дубовая дверь» · надето');
+  expect(roster).toContain('Защита 50/93 · ступень 3 · тяжесть 5');
+  expect(roster).toContain('Доспех в бою: запас сил −5, инициатива −2');
+});
+
 it('shows the server repair quote on armor and reflects refreshed protection', async () => {
   const repair = vi.fn();
   const member = fieldFighter('Лада', 'leader');

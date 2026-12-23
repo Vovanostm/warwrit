@@ -8,7 +8,7 @@ import {
   type HostileLootPickupRequestDto,
   type HostileLootPickupResponseDto,
 } from '@warwrit/protocol';
-import { itemLabel } from './format.js';
+import { itemTitle } from './format.js';
 import { encounterUnitLabel } from '../encounter/unit-label.js';
 import './hostile-loot.css';
 
@@ -59,6 +59,7 @@ function readAvailability(value: unknown): HostileLootAvailabilityDto | undefine
           !isRecord(item) ||
           typeof item['itemId'] !== 'string' ||
           typeof item['definitionId'] !== 'string' ||
+          (item['nameId'] !== undefined && typeof item['nameId'] !== 'string') ||
           !Number.isSafeInteger(item['currentCondition']) ||
           !Number.isSafeInteger(item['maximumCondition']),
       );
@@ -342,6 +343,9 @@ export function HostileLootPanel(props: {
   if (sources.length === 0 && !pending && state.busy) return null;
 
   const pendingRequest = pending?.request;
+  const pendingItem = sources
+    .flatMap((source) => source.items)
+    .find((item) => item.itemId === pendingRequest?.itemId);
   const targets = state.availability?.targetContainerIds ?? [];
   /** With a single place to put loot there is nothing to choose. */
   const destinationOf = (itemId: string) =>
@@ -353,13 +357,8 @@ export function HostileLootPanel(props: {
       {pendingRequest ? (
         <div className="hostile-loot-pending" role="status">
           <p>
-            Приказ забрать{' '}
-            {itemLabel(
-              sources
-                .flatMap((source) => source.items)
-                .find((item) => item.itemId === pendingRequest.itemId)?.definitionId ?? '',
-            ) || 'предмет'}{' '}
-            ещё не подтверждён. Сначала повторите его без изменений.
+            Приказ забрать {pendingItem ? itemTitle(pendingItem) : 'предмет'} ещё не подтверждён.
+            Сначала повторите его без изменений.
           </p>
           <button
             className="action"
@@ -394,7 +393,7 @@ export function HostileLootPanel(props: {
               {source.items.map((item) => (
                 <li key={item.itemId}>
                   <div>
-                    <strong>{itemLabel(item.definitionId)}</strong>
+                    <strong>{itemTitle(item)}</strong>
                     <span className="state-note">
                       {' '}
                       · Состояние{' '}
@@ -404,7 +403,7 @@ export function HostileLootPanel(props: {
                   <label className="company-field">
                     <span>Куда забрать</span>
                     <select
-                      aria-label={`Куда забрать: ${itemLabel(item.definitionId)}`}
+                      aria-label={`Куда забрать: ${itemTitle(item)}`}
                       disabled={state.busy || targets.length === 0}
                       value={destinationOf(item.itemId)}
                       onChange={(event) => {

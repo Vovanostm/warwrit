@@ -383,7 +383,7 @@ function tacticalPreview(
   const rules = combat.combatRules(state.rulesetId);
   const weapon = combat.ordinaryCombatAttackFailure(state, actor)
     ? undefined
-    : combat.weaponProfile(rules, actor.weaponId);
+    : combat.unitWeapon(rules, actor);
   return {
     tactical: {
       ...(!panicking &&

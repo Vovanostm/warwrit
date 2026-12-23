@@ -6,7 +6,7 @@ import { fighterStance } from '../combat-lab/sprite-art.js';
 import { companyFighterSkin } from '../combat-lab/fighter-loadouts.js';
 import {
   conditionSummary,
-  itemLabel,
+  itemTitle,
   nicknameLabel,
   panicRisk,
   rosterName,
@@ -81,21 +81,30 @@ function emblem(p: Perk) {
   );
 }
 
+const WEAPON_CLASSES = {
+  sword: 'sword-shield',
+  'knight-sword': 'sword-shield',
+  'raider-weapon': 'raider',
+  'war-axe': 'raider',
+  bow: 'bow',
+  'war-bow': 'bow',
+  spear: 'spear',
+  'war-spear': 'spear',
+  'great-weapon': 'great-weapon',
+  'great-sword': 'great-weapon',
+} as const;
+
+function weaponClass(definitionId: string | undefined, shield: boolean | undefined) {
+  const known = Object.entries(WEAPON_CLASSES).find(([id]) => id === definitionId)?.[1];
+  return known === undefined || (known === 'sword-shield' && !shield) ? 'fists' : known;
+}
+
 function equipment(fighter: Fighter, holdings: CompanyHoldingsDto | undefined) {
   const items = holdings?.items.filter((i) => i.equippedBy === fighter.characterId);
   const main = items?.find((i) => i.slot === 'MAIN_HAND');
   const coat = items?.find((i) => i.slot === 'BODY');
   const shield = items?.some((i) => i.definitionId === 'shield');
-  const weapon =
-    main?.definitionId === 'sword' && shield
-      ? 'sword-shield'
-      : main?.definitionId === 'raider-weapon'
-        ? 'raider'
-        : main?.definitionId === 'bow' ||
-            main?.definitionId === 'spear' ||
-            main?.definitionId === 'great-weapon'
-          ? main.definitionId
-          : 'fists';
+  const weapon = weaponClass(main?.definitionId, shield);
   const skill = {
     'sword-shield': 'blades',
     raider: 'blades',
@@ -257,13 +266,12 @@ export function DevelopmentSheet({
                 {!gear.items
                   ? 'Снаряжение неизвестно'
                   : gear.main
-                    ? itemLabel(gear.main.definitionId) + (gear.shield ? ' и щит' : '')
+                    ? itemTitle(gear.main) + (gear.shield ? ' и щит' : '')
                     : 'Без оружия'}
               </b>
               {gear.coat && (
                 <span>
-                  {itemLabel(gear.coat.definitionId)} · {gear.coat.currentCondition}/
-                  {gear.coat.maximumCondition}
+                  {itemTitle(gear.coat)} · {gear.coat.currentCondition}/{gear.coat.maximumCondition}
                 </span>
               )}
             </div>

@@ -18,6 +18,7 @@ import {
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   M1_DOMAIN_BRIDGE_V7_RULESET_ID,
   isBattleSetupV3Ruleset,
+  isCombatUnitWeapon,
   campaignOrderLimit,
   validCampaignRanks,
   type BattleSetupV2,
@@ -677,6 +678,7 @@ function worldBindingMembersMatch(value: Record<string, unknown>): boolean {
           : {}),
         position: participant['position'],
         weaponId: weapon['profileId'],
+        ...(Object.hasOwn(weapon, 'numbers') ? { weapon: weapon['numbers'] } : {}),
         attributes: projection['attributes'],
         initialPools: projection['current'],
         ...(projection['schemaVersion'] === 4 ||
@@ -854,8 +856,9 @@ function setupV3Shape(value: unknown): boolean {
             'skillRanks',
             'moralePolicy',
           ],
-          ['threatProfile'],
+          ['threatProfile', 'weapon'],
         ) &&
+        unitWeaponShape(entry, value['rulesetId']) &&
         (!Object.hasOwn(entry, 'threatProfile') || entry['threatProfile'] === 'mill-slam') &&
         capabilitiesShape(entry['capabilities'], value['rulesetId']) &&
         tacticalProjectionFieldsShape(entry, value['rulesetId']) &&
@@ -1089,6 +1092,16 @@ function threatProfilesUseNpcParties(units: unknown, parties: unknown): boolean 
   });
 }
 
+/** Item numbers belong to bridge-v7 alone and never to bare hands. */
+function unitWeaponShape(unit: Record<string, unknown>, rulesetId: unknown): boolean {
+  return (
+    !Object.hasOwn(unit, 'weapon') ||
+    (rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID &&
+      unit['weaponId'] !== 'fists' &&
+      isCombatUnitWeapon(unit['weapon']))
+  );
+}
+
 function battleUnitShape(value: unknown, rulesetId: unknown): boolean {
   return (
     shape(
@@ -1116,9 +1129,10 @@ function battleUnitShape(value: unknown, rulesetId: unknown): boolean {
               : []),
       ],
       isBattleSetupV3Ruleset(rulesetId)
-        ? ['shieldBraceRank', 'reactionSpent', 'threatProfile', 'threat', 'escapePlan']
+        ? ['shieldBraceRank', 'reactionSpent', 'threatProfile', 'threat', 'escapePlan', 'weapon']
         : [],
     ) &&
+    unitWeaponShape(value, rulesetId) &&
     capabilitiesShape(value['capabilities'], rulesetId) &&
     tacticalProjectionFieldsShape(value, rulesetId) &&
     isEntityId(value['id']) &&
@@ -1359,13 +1373,13 @@ function projectionEquipmentShape(value: Record<string, unknown>): boolean {
       ['itemId', 'definitionId', 'requiredOffHandItemId', 'skillId'].every(
         (key) => (value['weapon'] as Record<string, unknown>)[key] === null,
       )) ||
-      (shape(value['weapon'], [
-        'itemId',
-        'requiredOffHandItemId',
-        'definitionId',
-        'profileId',
-        'skillId',
-      ]) &&
+      (shape(
+        value['weapon'],
+        ['itemId', 'requiredOffHandItemId', 'definitionId', 'profileId', 'skillId'],
+        value['schemaVersion'] === 7 ? ['numbers'] : [],
+      ) &&
+        (!Object.hasOwn(value['weapon'], 'numbers') ||
+          isCombatUnitWeapon(value['weapon']['numbers'])) &&
         isEntityId(value['weapon']['itemId']) &&
         (value['weapon']['requiredOffHandItemId'] === null ||
           isEntityId(value['weapon']['requiredOffHandItemId'])) &&

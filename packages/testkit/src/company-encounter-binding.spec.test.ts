@@ -567,6 +567,95 @@ describe('G05 — whole-candidate real participant binding', () => {
     expect(() => readCompanyCombatAggregateState(mixed)).toThrow(TypeError);
   });
 
+  it('round-trips a V7 fight in better and named gear, and refuses changed numbers', () => {
+    const f = fixture();
+    const replacements = {
+      sword: { definitionId: 'knight-sword' },
+      'padded-coat': {
+        definitionId: 'mail-coat',
+        maximumCondition: 97,
+        named: {
+          nameId: 'seven-patches',
+          bonuses: { armorPointsPercent: 15, burdenPercent: -40 },
+        },
+      },
+    };
+    for (const { root } of f.sources)
+      Reflect.set(
+        root.physical,
+        'items',
+        root.physical.items.map((entry) => ({
+          ...entry,
+          ...replacements[entry.definitionId as keyof typeof replacements],
+        })),
+      );
+    const begun = prepareBeginCombatAggregate(
+      {
+        economy: f.root,
+        learning: createCompanyLearningState(),
+        social: createSocialState(),
+        encounter: createCombatEncounterApplication(),
+      },
+      f.sources,
+      f.request,
+      {
+        ...f.evidence,
+        setup: { ...f.evidence.setup, schemaVersion: 3, rulesetId: M1_DOMAIN_BRIDGE_V7_RULESET_ID },
+      },
+    );
+    if (begun.kind !== 'PREPARED') throw new Error(begun.error);
+    const leader = begun.binding.initial.state.units.find((unit) => unit.id === 'a-leader-unit')!;
+    expect(leader).toMatchObject({
+      weaponId: 'sword-shield',
+      weapon: { baseDamage: 26, staminaCost: 12 },
+      attributes: { armor: 97, stamina: 74 },
+    });
+    const restored = readCompanyCombatAggregateState(JSON.parse(JSON.stringify(begun.next)));
+    expect(restored).toEqual(begun.next);
+
+    type Active = NonNullable<typeof restored.encounter.active>;
+    const reading = (change: (binding: Active['binding'], state: typeof restored) => void) => {
+      const saved = structuredClone(restored);
+      const active = saved.encounter.active!;
+      change(active.binding, saved);
+      Reflect.set(active, 'bindingDigest', canonicalJson(active.binding));
+      return () => readCompanyCombatAggregateState(saved);
+    };
+    expect(reading(() => undefined)).not.toThrow();
+    // Stronger than the projection, out of bounds, or gone from the battle.
+    for (const weapon of [{ ...leader.weapon, baseDamage: 40 }, { baseDamage: 26 }, undefined])
+      expect(
+        reading(({ setup }) => {
+          const unit = setup.units.find(({ id }) => id === leader.id)!;
+          if (weapon) Object.assign(unit, { weapon });
+          else Reflect.deleteProperty(unit, 'weapon');
+        }),
+      ).toThrow(TypeError);
+    expect(
+      reading((_, { economy: { physical } }) => {
+        const coat = physical!.items.find((entry) => entry.named)!;
+        Object.assign(coat.named!.bonuses, { burdenPercent: -90 });
+      }),
+    ).toThrow(TypeError);
+
+    // The fight wears down the named coat itself, never past its own maximum.
+    const { companyId } = f.root.lifecycle;
+    let root = applyCombatInitialReceipt(f.root, begun.binding, companyId);
+    let { state } = begun.binding.initial;
+    const armor = () => state.units.find((unit) => unit.id === 'a-leader-unit')!.armor;
+    for (let i = 0; i < 80 && state.status === 'active' && armor() === 20; i++) {
+      const result = applyCombatCommand(state, chooseAiCommand(state));
+      if (!result.ok) throw new Error(result.error.code);
+      root = applyCombatPhysicalReceipt(root, begun.binding, companyId, state, result.state);
+      state = result.state;
+    }
+    expect(armor()).toBeLessThan(20);
+    expect(root.physical.items.find(({ itemId }) => itemId === 'a-leader-padded-coat')).toEqual({
+      ...f.root.physical.items.find(({ itemId }) => itemId === 'a-leader-padded-coat'),
+      currentCondition: armor(),
+    });
+  });
+
   it('carries only actual V6 losses into a new company while old saves use absolute pools', () => {
     const f = fixture();
     const companyId = f.root.lifecycle.companyId;

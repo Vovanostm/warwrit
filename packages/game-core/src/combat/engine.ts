@@ -6,6 +6,7 @@ import {
   isBattleSetupV3Ruleset,
   validateCombatCapabilities,
   validatePersistentTacticalInputs,
+  validateUnitWeapon,
 } from './setup-v2.js';
 import {
   validateUnitIdentity,
@@ -38,6 +39,7 @@ import {
   compareCombatUnitIds,
   type CombatRules,
   type WeaponProfile,
+  unitWeapon,
   weaponProfile,
 } from './rules.js';
 import {
@@ -236,6 +238,7 @@ function validateSetup(setup: BattleSetup, rules: CombatRules): void {
 
     validateSetupAttributes(unit, setup.rulesetId, rules);
     weaponProfile(rules, unit.weaponId);
+    validateUnitWeapon(unit, setup.rulesetId);
   }
 
   for (const side of setup.sides) {
@@ -286,7 +289,7 @@ export function effectiveDefense(unit: CombatUnitState, rules: CombatRules): num
   return Math.max(
     0,
     unit.attributes.defense +
-      weaponProfile(rules, unit.weaponId).defenseModifier +
+      unitWeapon(rules, unit).defenseModifier +
       (unit.guarding ? rules.defend.defenseBonus : 0) -
       woundPenalty(unit, rules) -
       (isShaken(unit, rules) ? rules.hit.shakenPenalty : 0),
@@ -664,7 +667,7 @@ function resolveDepartureReactions(
       controller,
       movingActor,
       rules,
-      weaponProfile(rules, controller.weaponId),
+      unitWeapon(rules, controller),
       state.revision + 1,
       0,
     );
@@ -1019,6 +1022,7 @@ function resolveCombatStrike(
       Math.max(1, weapon.baseDamage + damageRoll.value),
       target,
       rules,
+      weapon,
     );
     const { armorAbsorbed, healthDamage, armorDamage } = combatAttackDamage(
       rawDamage,
@@ -1105,7 +1109,7 @@ function applyAttack(
     actor !== undefined && state.activation !== null,
     'Attack validation requires active actor',
   );
-  const ordinaryWeapon = weaponProfile(rules, actor.weaponId);
+  const ordinaryWeapon = unitWeapon(rules, actor);
   const weapon = threatExecution
     ? { ...ordinaryWeapon, maximumRange: 2, actionPointCost: 4 }
     : ordinaryWeapon;
@@ -1744,6 +1748,7 @@ export function assertBattleState(state: BattleState): void {
     invariant(sideIds.has(unit.sideId), `Unit ${unit.id} references an unknown battle side`);
     assertUnitVersionState(unit, state);
     weaponProfile(rules, unit.weaponId);
+    validateUnitWeapon(unit, state.rulesetId);
     assertUnitPools(unit, rules);
     if (unit.status === 'active') {
       invariant(unit.health > 0, `${unit.id} cannot be active without health`);

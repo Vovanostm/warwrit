@@ -1,3 +1,4 @@
+import { isCombatUnitWeapon } from '../combat/setup-v2.js';
 import { COMBAT_SKILL_IDS, type CombatSkillId } from '../combat/types.js';
 import {
   array,
@@ -59,6 +60,22 @@ const item = object({
   weaponProfile: optional(choice('sword-shield', 'spear', 'great-weapon', 'bow', 'raider')),
   requiresOffHand: optional(id),
   maxArmor: optional(natural()),
+  /** Better gear only; an item without a tier is ordinary tier 1 equipment. */
+  tier: optional(choice(2, 3, 4)),
+  /** Maximum stamina the wearer loses in battle; half of it also slows initiative. */
+  burden: optional(natural()),
+  /** Replaces the class profile numbers. Reach, accuracy and defense stay with the class. */
+  weaponNumbers: optional(
+    object({
+      actionPointCost: natural(1),
+      staminaCost: natural(1),
+      baseDamage: natural(1),
+      damageVariance: natural(),
+      armorPenetrationPercent: natural(),
+      armorDamagePercent: natural(),
+      ignoresShieldGuard: optional(choice(true)),
+    }),
+  ),
   workId: optional(id),
   foodUnits: optional(natural(1)),
   repairArmorPoints: optional(natural(1)),
@@ -351,6 +368,154 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
         weightG: 5000,
         slot: 'BODY',
         maxArmor: 40,
+      },
+      // Provisional numbers of SANDBOX-DEPTH section 3. The table gives no weapon weights,
+      // so each weapon weighs as much as the ordinary one of its class.
+      {
+        id: 'war-axe',
+        kind: 'weapon',
+        weightG: 1500,
+        slot: 'MAIN_HAND',
+        hands: 1,
+        skillId: 'blades',
+        weaponProfile: 'raider',
+        tier: 2,
+        weaponNumbers: {
+          actionPointCost: 3,
+          staminaCost: 14,
+          baseDamage: 22,
+          damageVariance: 4,
+          armorPenetrationPercent: 20,
+          armorDamagePercent: 110,
+          ignoresShieldGuard: true,
+        },
+      },
+      {
+        id: 'war-spear',
+        kind: 'weapon',
+        weightG: 2600,
+        slot: 'MAIN_HAND',
+        hands: 2,
+        skillId: 'polearms',
+        weaponProfile: 'spear',
+        tier: 2,
+        weaponNumbers: {
+          actionPointCost: 3,
+          staminaCost: 15,
+          baseDamage: 23,
+          damageVariance: 3,
+          armorPenetrationPercent: 20,
+          armorDamagePercent: 95,
+        },
+      },
+      {
+        id: 'knight-sword',
+        kind: 'weapon',
+        weightG: 1600,
+        slot: 'MAIN_HAND',
+        hands: 1,
+        skillId: 'blades',
+        weaponProfile: 'sword-shield',
+        requiresOffHand: 'shield',
+        tier: 3,
+        weaponNumbers: {
+          actionPointCost: 3,
+          staminaCost: 12,
+          baseDamage: 26,
+          damageVariance: 4,
+          armorPenetrationPercent: 25,
+          armorDamagePercent: 85,
+        },
+      },
+      {
+        id: 'great-sword',
+        kind: 'weapon',
+        weightG: 3800,
+        slot: 'MAIN_HAND',
+        hands: 2,
+        skillId: 'heavy',
+        weaponProfile: 'great-weapon',
+        tier: 3,
+        weaponNumbers: {
+          actionPointCost: 4,
+          staminaCost: 20,
+          baseDamage: 36,
+          damageVariance: 5,
+          armorPenetrationPercent: 40,
+          armorDamagePercent: 140,
+        },
+      },
+      {
+        id: 'war-bow',
+        kind: 'weapon',
+        weightG: 1500,
+        slot: 'MAIN_HAND',
+        hands: 2,
+        skillId: 'archery',
+        weaponProfile: 'bow',
+        tier: 3,
+        weaponNumbers: {
+          actionPointCost: 4,
+          staminaCost: 18,
+          baseDamage: 22,
+          damageVariance: 4,
+          armorPenetrationPercent: 30,
+          armorDamagePercent: 80,
+        },
+      },
+      {
+        id: 'leather-coat',
+        kind: 'armor',
+        weightG: 7000,
+        slot: 'BODY',
+        maxArmor: 60,
+        tier: 2,
+        burden: 4,
+      },
+      {
+        id: 'kettle-helmet',
+        kind: 'armor',
+        weightG: 2200,
+        slot: 'HEAD',
+        maxArmor: 30,
+        tier: 2,
+        burden: 1,
+      },
+      {
+        id: 'mail-coat',
+        kind: 'armor',
+        weightG: 11000,
+        slot: 'BODY',
+        maxArmor: 85,
+        tier: 3,
+        burden: 10,
+      },
+      {
+        id: 'mail-helmet',
+        kind: 'armor',
+        weightG: 3000,
+        slot: 'HEAD',
+        maxArmor: 45,
+        tier: 3,
+        burden: 3,
+      },
+      {
+        id: 'plate-coat',
+        kind: 'armor',
+        weightG: 15000,
+        slot: 'BODY',
+        maxArmor: 115,
+        tier: 4,
+        burden: 18,
+      },
+      {
+        id: 'great-helmet',
+        kind: 'armor',
+        weightG: 4000,
+        slot: 'HEAD',
+        maxArmor: 60,
+        tier: 4,
+        burden: 6,
       },
       { id: 'ration', kind: 'consumable', weightG: 500, stackMax: 100, foodUnits: 1 },
       {
@@ -765,6 +930,13 @@ export function validateCompanyCatalogue(input: unknown): readonly string[] {
       (entry.maxArmor === undefined || (entry.slot !== 'HEAD' && entry.slot !== 'BODY'))
     )
       errors.push(`INVALID_ARMOR:${entry.id}`);
+    if (
+      (entry.burden !== undefined && entry.kind !== 'armor') ||
+      (entry.tier !== undefined && entry.kind !== 'armor' && entry.kind !== 'weapon') ||
+      (entry.weaponNumbers !== undefined &&
+        (entry.kind !== 'weapon' || !isCombatUnitWeapon(entry.weaponNumbers)))
+    )
+      errors.push(`INVALID_GEAR_TIER:${entry.id}`);
   }
   for (const entry of value.works) {
     ref('skills', entry.skillId, entry.id, true);

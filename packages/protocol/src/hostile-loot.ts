@@ -3,6 +3,8 @@ import { isRecord, isTransportId, isCompanyEntityId } from './value-guards.js';
 export interface HostileLootItemDto {
   readonly itemId: string;
   readonly definitionId: string;
+  /** Present for a trophy with a name of its own. */
+  readonly nameId?: string;
   readonly currentCondition: number;
   readonly maximumCondition: number;
 }

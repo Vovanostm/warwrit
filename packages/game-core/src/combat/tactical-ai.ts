@@ -8,7 +8,7 @@ import {
   compareCombatUnitIds,
   isCombatPanicked,
   isSpritePrototypeRuleset,
-  weaponProfile,
+  unitWeapon,
 } from './rules.js';
 import { previewCombatSkills } from './skills.js';
 import { choosePrototypeSpecialCommand } from './sprite-s4.js';
@@ -259,7 +259,7 @@ function holdAgainstKiting(state: BattleState, actor: CombatUnitState): boolean 
     return false;
   }
   const rules = combatRules(state.rulesetId);
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const weapon = unitWeapon(rules, actor);
   if (weapon.maximumRange !== 1 || weapon.actionPointCost < rules.actionPointsPerActivation) {
     return false;
   }
@@ -271,7 +271,7 @@ function holdAgainstKiting(state: BattleState, actor: CombatUnitState): boolean 
       hexDistance(actor.position, enemy.position) !== 2
     )
       return false;
-    const enemyWeapon = weaponProfile(rules, enemy.weaponId);
+    const enemyWeapon = unitWeapon(rules, enemy);
     if (enemyWeapon.maximumRange !== 1) return false;
     const reply = replyState(state, enemy);
     const replyActor = activeActor(reply);

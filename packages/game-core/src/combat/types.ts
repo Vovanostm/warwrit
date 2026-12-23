@@ -87,11 +87,25 @@ export interface UnitAttributes {
   readonly stamina: number;
 }
 
+/** The part of a weapon that its item may replace; reach and modifiers stay with the class. */
+export interface CombatUnitWeapon {
+  readonly actionPointCost: number;
+  readonly staminaCost: number;
+  readonly baseDamage: number;
+  readonly damageVariance: number;
+  readonly armorPenetrationPercent: number;
+  readonly armorDamagePercent: number;
+  /** The blow is not softened by a shield its bearer has raised. */
+  readonly ignoresShieldGuard?: true;
+}
+
 export interface CombatUnitSetup {
   readonly id: UnitId;
   readonly sideId: SideId;
   readonly position: Hex;
   readonly weaponId: WeaponId;
+  /** Frozen numbers of the item in hand. Absent when the weapon class numbers apply. */
+  readonly weapon?: CombatUnitWeapon;
   readonly capabilities?: CombatCapabilities;
   readonly attributes: UnitAttributes;
   readonly skillRanks?: CombatSkillRanks;

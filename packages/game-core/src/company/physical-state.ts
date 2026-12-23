@@ -5,6 +5,7 @@ import type { LifecycleCharacter, LifecycleState } from './lifecycle-types.js';
 import type { LocationRef, OwnerRef } from './model.js';
 import { isEntityId, isExactInteger } from './values.js';
 import type { CampaignTick } from './values.js';
+import { isNamedItemShape, itemMaximumArmor } from './named-items.js';
 import {
   PHYSICAL_POLICY_VERSION,
   PHYSICAL_RULES,
@@ -467,6 +468,12 @@ export function validatePhysicalState(
         'INVALID_STATE',
       );
     if (definition.stackMax === 1) requirePhysical(item.quantity === 1, 'INVALID_STATE');
+    if (item.named !== undefined)
+      requirePhysical(
+        isNamedItemShape(item.definitionId, item.named) &&
+          (definition.maxArmor === undefined || item.maximumCondition === itemMaximumArmor(item)),
+        'INVALID_STATE',
+      );
     if (item.equipped) {
       requirePhysical(item.containerId !== null && item.tombstone === null, 'INVALID_STATE');
       const carrier = physical.containers.find(
@@ -669,20 +676,26 @@ function ownerShape(value: unknown): boolean {
 }
 export function isItemInstanceShape(value: unknown): boolean {
   return (
-    shapeObject(value, [
-      'itemId',
-      'definitionId',
-      'owner',
-      'containerId',
-      'quantity',
-      'currentCondition',
-      'maximumCondition',
-      'contentRevision',
-      'provenance',
-      'equipped',
-      'tombstone',
-    ]) &&
+    shapeObject(
+      value,
+      [
+        'itemId',
+        'definitionId',
+        'owner',
+        'containerId',
+        'quantity',
+        'currentCondition',
+        'maximumCondition',
+        'contentRevision',
+        'provenance',
+        'equipped',
+        'tombstone',
+      ],
+      ['named'],
+    ) &&
     [value['itemId'], value['definitionId'], value['contentRevision']].every(isEntityId) &&
+    (!Object.hasOwn(value, 'named') ||
+      isNamedItemShape(String(value['definitionId']), value['named'])) &&
     ownerShape(value['owner']) &&
     (value['containerId'] === null || isEntityId(value['containerId'])) &&
     [value['quantity'], value['currentCondition'], value['maximumCondition']].every(

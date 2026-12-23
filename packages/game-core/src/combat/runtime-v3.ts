@@ -35,6 +35,7 @@ export function startBattleV3(setup: BattleSetupV3): CombatTransition {
     ...unit,
     capabilities: { ...unit.capabilities },
     skillRanks: { ...unit.skillRanks },
+    ...(unit.weapon ? { weapon: { ...unit.weapon } } : {}),
     position: copyHex(unit.position),
     attributes: { ...unit.attributes },
     health: initialPools.health,

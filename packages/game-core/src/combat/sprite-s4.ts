@@ -4,7 +4,7 @@ import { isCombatPanicked } from './rules.js';
 import { compareHex, hexDistance, hexEquals, hexNeighbors } from './hex.js';
 import { combatReactionControllers } from './reaction.js';
 import { previewCombatMovement, prototypeLineOfSight } from './sprite-prototype.js';
-import { combatRules, weaponProfile } from './rules.js';
+import { combatRules, unitWeapon } from './rules.js';
 import {
   commandId,
   type BattleState,
@@ -85,7 +85,7 @@ export function createCombatThreat(
   target: CombatUnitState,
   retargeted: boolean,
 ): CombatThreat {
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   return {
     targetId: target.id,
     targetHex: { ...target.position },
@@ -157,7 +157,7 @@ function previewThreatTarget(
   target: CombatUnitState,
 ): CombatThreatPreview | undefined {
   const rules = combatRules(state.rulesetId);
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const weapon = unitWeapon(rules, actor);
   if (!canThreatenTarget(state, actor, target)) return undefined;
   const action = previewThreatAction(actor, target);
   if (action === undefined) return undefined;

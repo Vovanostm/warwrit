@@ -350,6 +350,9 @@ export function prepareEncounterBinding(
     sideId: participant.sideId,
     position: participant.position,
     weaponId: participant.projection.weapon.profileId,
+    ...(participant.projection.schemaVersion === 7 && participant.projection.weapon.numbers
+      ? { weapon: participant.projection.weapon.numbers }
+      : {}),
     attributes: participant.projection.attributes,
     initialPools: participant.projection.current,
     ...(participant.projection.schemaVersion === 4 ||

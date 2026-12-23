@@ -19,24 +19,20 @@ import {
   type CombatRulesetId,
   type CombatCommand,
   type UnitId,
+  type CombatUnitSetup,
   type CombatUnitState,
+  type CombatUnitWeapon,
   type BattleState,
   type WeaponId,
 } from './types.js';
 
 export const SPRITE_PROTOTYPE_FIRE_DAMAGE = 5;
 
-export interface WeaponProfile {
+export interface WeaponProfile extends CombatUnitWeapon {
   readonly id: WeaponId;
   readonly minimumRange: number;
   readonly maximumRange: number;
-  readonly actionPointCost: number;
-  readonly staminaCost: number;
-  readonly baseDamage: number;
-  readonly damageVariance: number;
   readonly accuracyModifier: number;
-  readonly armorPenetrationPercent: number;
-  readonly armorDamagePercent: number;
   readonly defenseModifier: number;
 }
 
@@ -280,7 +276,9 @@ export function combatGuardedDamage(
   rawDamage: number,
   target: CombatUnitState,
   rules: CombatRules,
+  weapon?: Pick<CombatUnitWeapon, 'ignoresShieldGuard'>,
 ): number {
+  if (weapon?.ignoresShieldGuard && target.weaponId === 'sword-shield') return rawDamage;
   return isSpriteS4Ruleset(rules.id) && target.guarding
     ? Math.max(
         1,
@@ -444,6 +442,15 @@ export function weaponProfile(rules: CombatRules, weaponId: WeaponId): WeaponPro
   return weapon;
 }
 
+/** What this unit fights with: its item's own numbers over the class profile. */
+export function unitWeapon(
+  rules: CombatRules,
+  unit: Pick<CombatUnitSetup, 'weaponId' | 'weapon'>,
+): WeaponProfile {
+  const profile = weaponProfile(rules, unit.weaponId);
+  return unit.weapon === undefined ? profile : { ...profile, ...unit.weapon };
+}
+
 /** On-hit damage before current health caps; shared by execution and previews. */
 export function combatAttackDamage(
   rawDamage: number,
@@ -503,12 +510,12 @@ export function combatHitChance(
   const targetDefense = Math.max(
     0,
     target.attributes.defense +
-      weaponProfile(rules, target.weaponId).defenseModifier +
+      unitWeapon(rules, target).defenseModifier +
       (target.guarding ? rules.defend.defenseBonus : 0) -
       woundPenalty(target) -
       (targetShaken ? rules.hit.shakenPenalty : 0),
   );
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const weapon = unitWeapon(rules, actor);
   return Math.min(
     rules.hit.maximumChance,
     Math.max(

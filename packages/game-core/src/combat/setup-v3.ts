@@ -18,6 +18,7 @@ import {
 import {
   validateCombatCapabilities,
   validatePersistentTacticalInputs,
+  validateUnitWeapon,
   isBattleSetupV3Ruleset,
   type BattleSetupV3RulesetId,
   type CombatInitialPoolsV2,
@@ -149,6 +150,7 @@ export function validateBattleSetupV3(setup: BattleSetupV3): BattleSetupV3 {
       (M0_WEAPON_IDS as readonly string[]).includes(unit.weaponId) || unit.weaponId === 'fists',
       `Unsupported V3 weapon profile: ${unit.weaponId}`,
     );
+    validateUnitWeapon(unit, setup.rulesetId);
     validateCombatCapabilities(unit.capabilities, setup.rulesetId);
     validatePools(unit, party.kind);
   }

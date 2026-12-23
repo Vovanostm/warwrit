@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conditionSummary } from './format.js';
+import { armorGrade, conditionSummary, itemTitle, wornBurden } from './format.js';
 
 describe('conditionSummary', () => {
   it('counts repeated wounds per person while preserving first-seen order and unknown labels', () => {
@@ -17,5 +17,25 @@ describe('conditionSummary', () => {
   it('keeps the existing label for one wound and the empty summary for none', () => {
     expect(conditionSummary(['minor-field-wound'])).toBe('Лёгкая рана');
     expect(conditionSummary([])).toBe('');
+  });
+});
+
+describe('better and named gear', () => {
+  it('names a trophy, and falls back to its kind when the name is unknown', () => {
+    expect(itemTitle({ definitionId: 'war-axe' })).toBe('Боевой топор');
+    expect(itemTitle({ definitionId: 'war-axe', nameId: 'old-debt' })).toBe(
+      'Боевой топор «Старый долг»',
+    );
+    expect(itemTitle({ definitionId: 'war-axe', nameId: 'later-name' })).toBe('Боевой топор');
+  });
+
+  it('shows tier and burden only for gear that has them', () => {
+    expect(armorGrade({})).toBe('');
+    expect(armorGrade({ tier: 3, burden: 10 })).toBe('ступень 3 · тяжесть 10');
+    expect(wornBurden([{}, {}])).toBeUndefined();
+    expect(wornBurden([{ burden: 1 }])).toBe('Доспех в бою: запас сил −1');
+    expect(wornBurden([{ burden: 10 }, { burden: 3 }])).toBe(
+      'Доспех в бою: запас сил −13, инициатива −6',
+    );
   });
 });

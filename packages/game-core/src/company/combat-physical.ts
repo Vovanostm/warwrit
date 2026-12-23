@@ -245,6 +245,12 @@ function validateBoundUnits(binding: FrozenEncounterBinding): void {
         unit.sideId === participant.sideId &&
         canonicalJson(unit.position) === canonicalJson(participant.position) &&
         unit.weaponId === participant.projection.weapon.profileId &&
+        canonicalJson(unit.weapon ?? null) ===
+          canonicalJson(
+            'numbers' in participant.projection.weapon
+              ? participant.projection.weapon.numbers
+              : null,
+          ) &&
         canonicalJson(unit.capabilities ?? null) ===
           canonicalJson(
             'capabilities' in participant.projection ? participant.projection.capabilities : null,

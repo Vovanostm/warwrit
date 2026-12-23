@@ -14,6 +14,7 @@ import {
   type CombatMap,
   type CombatSideSetup,
   type CombatUnitSetup,
+  type CombatUnitWeapon,
   type CombatCapabilities,
 } from './types.js';
 
@@ -58,6 +59,48 @@ export function validateCombatCapabilities(
       ),
     'Bridge-v3 requires four boolean capabilities',
   );
+}
+
+const UNIT_WEAPON_BOUNDS = {
+  actionPointCost: [1, 4],
+  staminaCost: [1, 40],
+  baseDamage: [1, 60],
+  damageVariance: [0, 20],
+  armorPenetrationPercent: [0, 100],
+  armorDamagePercent: [0, 250],
+} as const;
+
+/** One bounded shape for a weapon's own numbers, shared by battles, stored state and items. */
+export function isCombatUnitWeapon(value: unknown): value is CombatUnitWeapon {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  )
+    return false;
+  const { ignoresShieldGuard, ...numbers } = value as Record<string, unknown>;
+  const bounds = Object.entries(UNIT_WEAPON_BOUNDS);
+  return (
+    (!Object.hasOwn(value, 'ignoresShieldGuard') || ignoresShieldGuard === true) &&
+    Object.keys(numbers).length === bounds.length &&
+    bounds.every(([key, [minimum, maximum]]) => {
+      const entry = numbers[key];
+      return Number.isSafeInteger(entry) && Number(entry) >= minimum && Number(entry) <= maximum;
+    }) &&
+    Number(numbers['damageVariance']) < Number(numbers['baseDamage'])
+  );
+}
+
+/** Only bridge-v7 fights know item numbers; every earlier ruleset keeps its class profiles. */
+export function validateUnitWeapon(
+  unit: Pick<CombatUnitSetup, 'weaponId' | 'weapon'>,
+  rulesetId: string,
+): void {
+  if (unit.weapon === undefined) return;
+  invariant(rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID, 'Item weapon numbers require bridge-v7');
+  invariant(unit.weaponId !== 'fists', 'Bare hands have no item weapon numbers');
+  invariant(isCombatUnitWeapon(unit.weapon), 'Invalid item weapon numbers');
 }
 
 const V2_UNIT_LIMITS = {
@@ -179,6 +222,7 @@ export function validateBattleSetupV2(setup: BattleSetupV2): BattleSetupV2 {
           unit.weaponId === 'fists'),
       `Unsupported V2 weapon profile: ${unit.weaponId}`,
     );
+    validateUnitWeapon(unit, setup.rulesetId);
     validateCombatCapabilities(unit.capabilities, setup.rulesetId);
     validateUnitPools(unit);
   }

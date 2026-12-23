@@ -147,6 +147,7 @@ export function registerEquipmentMarketRoutes(
             items.push({
               itemId: item.itemId,
               definitionId: item.definitionId,
+              ...(item.named ? { nameId: item.named.nameId } : {}),
               priceQ: candidate.priceQ,
               currentCondition: item.currentCondition,
               maximumCondition: item.maximumCondition,
@@ -160,6 +161,7 @@ export function registerEquipmentMarketRoutes(
             items.push({
               itemId: item.itemId,
               definitionId: item.definitionId,
+              ...(item.named ? { nameId: item.named.nameId } : {}),
               priceQ: equipmentSaleQuote(item.definitionId)!,
               currentCondition: item.currentCondition,
               maximumCondition: item.maximumCondition,

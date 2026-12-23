@@ -7,7 +7,7 @@ import {
   type OrdinaryPlayerCompanyCommandV2Dto,
   type CompanySummaryDto,
 } from '@warwrit/protocol';
-import { formatCrowns, itemLabel } from './format.js';
+import { formatCrowns, itemTitle } from './format.js';
 import './course-panel.css';
 
 const API_BASE_URL = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
@@ -595,7 +595,7 @@ function resourceName(
   if (!item) return 'Снаряжение для занятий';
   const carrierId = item.equippedBy ?? item.carrierCharacterId;
   const location = carrierId ? characterName(company, carrierId) : 'в обозе';
-  return `${itemLabel(item.definitionId)} · ${location}`;
+  return `${itemTitle(item)} · ${location}`;
 }
 function skillName(skillId: string): string {
   return skillId === 'blades' ? 'Клинки' : skillId;

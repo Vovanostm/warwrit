@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
-import { itemLabel, rosterName } from './format.js';
+import { itemTitle, rosterName } from './format.js';
 import { focusPanelTarget } from './panel-focus.js';
 import './weapon-comparison.css';
 
@@ -66,7 +66,8 @@ export function WeaponComparison({
   const primary =
     choices.find(({ item }) => item.equippedBy === current) ?? choices.find(({ own }) => own);
   const alternatives = choices.filter(
-    ({ item }) => item.definitionId !== primary?.item.definitionId,
+    ({ item }) =>
+      item.definitionId !== primary?.item.definitionId || item.nameId !== primary.item.nameId,
   );
   const other =
     alternatives.find(({ item }) => item.itemId === selected) ??
@@ -103,7 +104,7 @@ export function WeaponComparison({
         >
           {alternatives.map(({ item, from }) => (
             <option key={item.itemId} value={item.itemId}>
-              {itemLabel(item.definitionId)} · {from}
+              {itemTitle(item)} · {from}
             </option>
           ))}
         </select>
@@ -114,7 +115,7 @@ export function WeaponComparison({
             <th scope="col">Обычная атака</th>
             {shown.map(({ item, from }) => (
               <th scope="col" key={item.itemId}>
-                {itemLabel(item.definitionId)}
+                {itemTitle(item)}
                 <small>{from}</small>
               </th>
             ))}
@@ -144,6 +145,11 @@ export function WeaponComparison({
           )}
         </tbody>
       </table>
+      {shown
+        .filter(({ attack }) => attack.ignoresShieldGuard)
+        .map(({ item }) => (
+          <p key={item.itemId}>{itemTitle(item)}: поднятый щит врага не смягчает удар.</p>
+        ))}
       {!shield && shown.some(({ item }) => item.requiresOffHand === 'shield') && (
         <p className="person-warning">
           Здесь показан меч со щитом. Без щита мечника в бой не пустят.
@@ -155,7 +161,7 @@ export function WeaponComparison({
       </p>
       {other && !other.own && onTransfer && (
         <button type="button" className="gear-action" onClick={() => onTransfer(other.item.itemId)}>
-          К передаче · {itemLabel(other.item.definitionId)} → {fighter.name}
+          К передаче · {itemTitle(other.item)} → {fighter.name}
         </button>
       )}
     </details>

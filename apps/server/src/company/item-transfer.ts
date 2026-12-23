@@ -4,6 +4,7 @@ import {
   canPerform,
   COMPANY_CATALOGUE,
   firstRecruitPack,
+  itemMaximumArmor,
   PHYSICAL_POLICY_VERSION,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, ItemAccessEvidence } from '@warwrit/game-core';
@@ -164,7 +165,7 @@ export function repairOptions(state: CompanyCombatAggregateState, local: LocalIt
       item.owner.kind !== 'COMPANY' ||
       item.owner.id !== lifecycle.companyId ||
       item.currentCondition >= item.maximumCondition ||
-      definition(item.definitionId)?.maxArmor !== item.maximumCondition
+      itemMaximumArmor(item) !== item.maximumCondition
     )
       continue;
     const pack = local.destinations.find((bin) => bin.containerId === item.containerId);

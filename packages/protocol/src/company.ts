@@ -265,6 +265,12 @@ export interface CompanyHoldingsDto {
   readonly items: readonly {
     readonly itemId: string;
     readonly definitionId: string;
+    /** Present for a trophy with a name of its own. Its bonuses are already in the numbers. */
+    readonly nameId?: string;
+    /** Present for better than ordinary weapons and armour. */
+    readonly tier?: 2 | 3 | 4;
+    /** Maximum stamina the wearer gives up in battle; half of the worn total slows initiative. */
+    readonly burden?: number;
     readonly quantity: number;
     readonly currentCondition: number;
     readonly maximumCondition: number;
@@ -281,7 +287,7 @@ export interface CompanyHoldingsDto {
     readonly requiresOffHand?: string;
     /** Number of hands required by the item definition, when specified. */
     readonly hands?: 1 | 2;
-    /** Base ordinary attack from the current campaign rules, for comparing owned main-hand weapons. */
+    /** This item's ordinary attack in the current campaign rules, for comparing owned main-hand weapons. */
     readonly ordinaryAttack?: {
       readonly minimumRange: number;
       readonly maximumRange: number;
@@ -291,6 +297,8 @@ export interface CompanyHoldingsDto {
       readonly maximumDamage: number;
       readonly accuracyModifier: number;
       readonly defenseModifier: number;
+      /** A raised shield does not soften this weapon's blows. */
+      readonly ignoresShieldGuard?: true;
       readonly actionPointsPerActivation: number;
       readonly againstArmor: {
         readonly armor: number;

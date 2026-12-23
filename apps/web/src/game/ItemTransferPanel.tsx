@@ -1,6 +1,6 @@
 import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
-import { itemLabel } from './format.js';
+import { itemTitle } from './format.js';
 import { useItemTransfer } from './use-item-transfer.js';
 import { focusPanelTarget } from './panel-focus.js';
 import './item-transfer.css';
@@ -24,7 +24,7 @@ function containerName(container: TransferContainer, company: CompanySummaryDto)
 }
 function heldItemName(holdings: CompanyHoldingsDto | undefined, itemId: string) {
   const item = holdings?.items.find((entry) => entry.itemId === itemId);
-  const name = itemLabel(item?.definitionId ?? '');
+  const name = item ? itemTitle(item) : '';
   return item?.slot === 'HEAD' || item?.slot === 'BODY'
     ? `${name} (${item.currentCondition}/${item.maximumCondition})`
     : name;

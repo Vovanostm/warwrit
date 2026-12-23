@@ -96,6 +96,7 @@ export function registerHostileLootRoutes(
             items: items.map((item) => ({
               itemId: item.itemId,
               definitionId: item.definitionId,
+              ...(item.named ? { nameId: item.named.nameId } : {}),
               currentCondition: item.currentCondition,
               maximumCondition: item.maximumCondition,
             })),

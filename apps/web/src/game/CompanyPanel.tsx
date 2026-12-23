@@ -12,8 +12,11 @@ import {
   conditionSummary,
   foodReserve,
   formatCrowns,
+  armorGrade,
   itemLabel,
+  itemTitle,
   needsHealing,
+  wornBurden,
   rosterName,
   skillLabel,
   statusLabel,
@@ -251,6 +254,7 @@ export function CompanyPanel(props: {
           const mainHand = equipped.find((item) => item.slot === 'MAIN_HAND');
           const offHand = equipped.find((item) => item.slot === 'OFF_HAND');
           const role = weaponRole(equipped.map((item) => item.definitionId));
+          const burden = wornBurden(equipped);
           const medicine =
             character.skills?.find((skill) => skill.skillId === 'medicine')?.level ?? 0;
           const status = person?.fallen ? 'DEAD' : character.knownStatus;
@@ -351,11 +355,12 @@ export function CompanyPanel(props: {
                   {carried.map((item) => {
                     const armor = item.slot === 'HEAD' || item.slot === 'BODY';
                     const verb = armor ? 'надеть' : 'взять';
+                    const grade = armor && armorGrade(item);
                     return (
                       <li key={item.itemId}>
                         <span className={item.equippedBy ? 'gear-equipped' : 'gear-carried'}>
                           <TrophyArt definitionId={item.definitionId} />
-                          {itemLabel(item.definitionId)}
+                          {itemTitle(item)}
                           {item.quantity > 1 ? ` ×${item.quantity}` : ''}
                           {item.equippedBy ? (armor ? ' · надето' : ' · в руках') : ''}
                           {armor && item.currentCondition === 0 && (
@@ -369,7 +374,7 @@ export function CompanyPanel(props: {
                             <button
                               type="button"
                               className="gear-action"
-                              aria-label={`${verb} · ${itemLabel(item.definitionId)} · ${rosterName(character)}`}
+                              aria-label={`${verb} · ${itemTitle(item)} · ${rosterName(character)}`}
                               aria-describedby={gearNoteId}
                               disabled={props.equipBusy || awayFromSite}
                               onClick={() => {
@@ -396,12 +401,13 @@ export function CompanyPanel(props: {
                                   → {item.repairTo}/{item.maximumCondition}
                                 </>
                               )}
+                              {grade && ` · ${grade}`}
                             </span>
                             {!archived && item.repairTo !== undefined && (
                               <button
                                 type="button"
                                 className="gear-action"
-                                aria-label={`${character.name} · ${itemLabel(item.definitionId)}. Починить за один ремонтный набор`}
+                                aria-label={`${character.name} · ${itemTitle(item)}. Починить за один ремонтный набор`}
                                 disabled={
                                   props.equipBusy ||
                                   equipmentLocation !== 'site' ||
@@ -416,7 +422,7 @@ export function CompanyPanel(props: {
                               <button
                                 type="button"
                                 className="gear-action"
-                                aria-label={`${character.name} · ${itemLabel(item.definitionId)}. Починить до ${item.repairAll.repairTo} из ${item.maximumCondition}, ремонтных наборов: ${item.repairAll.kits}`}
+                                aria-label={`${character.name} · ${itemTitle(item)}. Починить до ${item.repairAll.repairTo} из ${item.maximumCondition}, ремонтных наборов: ${item.repairAll.kits}`}
                                 disabled={
                                   props.equipBusy ||
                                   equipmentLocation !== 'site' ||
@@ -455,6 +461,7 @@ export function CompanyPanel(props: {
                   })}
                 </ul>
               )}
+              {body && burden && <p className="person-role">{burden}</p>}
               {gearNoteId && (
                 <p id={gearNoteId} className="person-warning">
                   {equipmentLocation === 'checking'
@@ -580,7 +587,7 @@ export function CompanyPanel(props: {
                 <li key={item.itemId}>
                   <span>
                     <TrophyArt definitionId={item.definitionId} />
-                    {itemLabel(item.definitionId)}
+                    {itemTitle(item)}
                   </span>
                   <span>{item.quantity}</span>
                 </li>

@@ -5,8 +5,10 @@ import {
   PHYSICAL_RULES,
   combatAttackDamage,
   combatRules,
+  itemBurden,
+  itemWeaponNumbers,
   remainingRecoveryTicks,
-  weaponProfile,
+  unitWeapon,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { CompanyHoldingsDto } from '@warwrit/protocol';
@@ -18,8 +20,8 @@ import { recoveryFoodForecast } from './recovery-forecast.js';
 
 const ordinaryWeaponRules = combatRules(M1_DOMAIN_BRIDGE_V7_RULESET_ID);
 
-function ordinaryAttack(weaponId: Parameters<typeof weaponProfile>[1]) {
-  const weapon = weaponProfile(ordinaryWeaponRules, weaponId);
+function ordinaryAttack(unit: Parameters<typeof unitWeapon>[1]) {
+  const weapon = unitWeapon(ordinaryWeaponRules, unit);
   const minimumDamage = Math.max(1, weapon.baseDamage - weapon.damageVariance);
   const maximumDamage = weapon.baseDamage + weapon.damageVariance;
   const againstArmorMinimum = combatAttackDamage(minimumDamage, 40, weapon);
@@ -33,6 +35,7 @@ function ordinaryAttack(weaponId: Parameters<typeof weaponProfile>[1]) {
     maximumDamage,
     accuracyModifier: weapon.accuracyModifier,
     defenseModifier: weapon.defenseModifier,
+    ...(weapon.ignoresShieldGuard ? { ignoresShieldGuard: true as const } : {}),
     actionPointsPerActivation: ordinaryWeaponRules.actionPointsPerActivation,
     againstArmor: {
       armor: 40,
@@ -109,15 +112,23 @@ export function projectCompanyHoldings(
       const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId);
       const container = item.containerId === null ? undefined : containers.get(item.containerId);
       const repair = repairs?.targets.get(item.itemId);
+      const numbers = itemWeaponNumbers(item);
+      const burden = itemBurden(item);
       const attack =
         definition?.kind === 'weapon' &&
         definition.slot === 'MAIN_HAND' &&
         definition.weaponProfile !== undefined
-          ? ordinaryAttack(definition.weaponProfile)
+          ? ordinaryAttack({
+              weaponId: definition.weaponProfile,
+              ...(numbers ? { weapon: numbers } : {}),
+            })
           : undefined;
       return {
         itemId: item.itemId,
         definitionId: item.definitionId,
+        ...(item.named ? { nameId: item.named.nameId } : {}),
+        ...(definition?.tier ? { tier: definition.tier } : {}),
+        ...(burden > 0 ? { burden } : {}),
         quantity: item.quantity,
         currentCondition: item.currentCondition,
         maximumCondition: item.maximumCondition,

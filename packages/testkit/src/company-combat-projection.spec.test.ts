@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { canPerform, canonicalJson, projectCharacterCombat } from '@warwrit/game-core';
-import type { CompanyEconomyState, EquipmentSlot } from '@warwrit/game-core';
+import {
+  canPerform,
+  canonicalJson,
+  projectCharacterCombat,
+  validatePhysicalState,
+} from '@warwrit/game-core';
+import type { CompanyEconomyState, EquipmentSlot, NamedItem } from '@warwrit/game-core';
 import { economy } from './company-economy-fixture.js';
 import {
   addContainer,
@@ -244,6 +249,115 @@ describe('G03 — character/equipment/condition combat projection', () => {
     let state = equip(economy([1n]), 'sword', 'lonely-sword', ['MAIN_HAND']);
     state = vitals(state, 60, 80);
     expect(() => projectCharacterCombat(root(state), 'worker-0')).toThrow('INVALID_STATE');
+  });
+});
+
+describe('gear with numbers of its own', () => {
+  const project = (state: CompanyEconomyState) => {
+    const projection = projectCharacterCombat(root(vitals(state, 60, 100)), 'worker-0', 7);
+    if (projection.schemaVersion !== 7) throw new Error('Expected a bridge-v7 projection');
+    return projection;
+  };
+  function armed(weapon: string) {
+    const twoHands = !['sword', 'knight-sword', 'raider-weapon', 'war-axe'].includes(weapon);
+    const state = equip(
+      character(economy([1n]), {}),
+      weapon,
+      'weapon',
+      twoHands ? ['MAIN_HAND', 'OFF_HAND'] : ['MAIN_HAND'],
+    );
+    return weapon.includes('sword') && !twoHands
+      ? equip(state, 'shield', 'shield', ['OFF_HAND'])
+      : state;
+  }
+  function named(state: CompanyEconomyState, itemId: string, value: NamedItem) {
+    return {
+      ...state,
+      physical: {
+        ...state.physical!,
+        items: state.physical!.items.map((entry) =>
+          entry.itemId === itemId ? { ...entry, named: value } : entry,
+        ),
+      },
+    };
+  }
+
+  it.each([
+    ['war-axe', 'raider-weapon', [3, 14, 22, 4, 20, 110, true]],
+    ['war-spear', 'spear', [3, 15, 23, 3, 20, 95]],
+    ['knight-sword', 'sword', [3, 12, 26, 4, 25, 85]],
+    ['great-sword', 'great-weapon', [4, 20, 36, 5, 40, 140]],
+    ['war-bow', 'bow', [4, 18, 22, 4, 30, 80]],
+  ] as const)('%s changes only its own battle numbers', (better, ordinary, expected) => {
+    const [actionPointCost, staminaCost, baseDamage, damageVariance, penetration, armor, axe] =
+      expected;
+    const plain = project(armed(ordinary));
+    const projection = project(armed(better));
+    expect(projection.weapon.numbers).toEqual({
+      actionPointCost,
+      staminaCost,
+      baseDamage,
+      damageVariance,
+      armorPenetrationPercent: penetration,
+      armorDamagePercent: armor,
+      ...(axe ? { ignoresShieldGuard: true } : {}),
+    });
+    expect(plain.weapon).not.toHaveProperty('numbers');
+    const { numbers: _numbers, ...weapon } = projection.weapon;
+    expect({ ...projection, weapon: { ...weapon, definitionId: ordinary } }).toEqual(plain);
+  });
+
+  it.each([
+    ['leather-coat', 'BODY', 60, 4],
+    ['kettle-helmet', 'HEAD', 30, 1],
+    ['mail-coat', 'BODY', 85, 10],
+    ['mail-helmet', 'HEAD', 45, 3],
+    ['plate-coat', 'BODY', 115, 18],
+    ['great-helmet', 'HEAD', 60, 6],
+  ] as const)('%s adds points and burden only', (armor, slot, points, burden) => {
+    const bare = project(armed('sword'));
+    const projection = project(equip(armed('sword'), armor, 'armor', [slot], points - 5, points));
+    expect(projection.attributes).toEqual({
+      ...bare.attributes,
+      armor: points,
+      stamina: 80 - burden,
+      initiative: 40 - Math.floor(burden / 2),
+    });
+    expect(projection.current).toEqual({
+      ...bare.current,
+      armor: points - 5,
+      stamina: 80 - burden,
+    });
+    expect(projection.weapon).toEqual(bare.weapon);
+  });
+
+  it('adds up the burden of a whole suit before halving it', () => {
+    let state = equip(armed('sword'), 'mail-coat', 'coat', ['BODY'], 85, 85);
+    state = equip(state, 'mail-helmet', 'helmet', ['HEAD'], 45, 45);
+    expect(project(state).attributes).toMatchObject({ armor: 130, stamina: 67, initiative: 34 });
+  });
+
+  it('gives a named item its bonuses and refuses a changed one', () => {
+    const axe = named(armed('war-axe'), 'weapon', {
+      nameId: 'old-debt',
+      bonuses: { damage: 4, staminaCost: -3 },
+    });
+    expect(project(axe).weapon.numbers).toMatchObject({
+      baseDamage: 26,
+      staminaCost: 11,
+      armorDamagePercent: 110,
+    });
+    const coat = { nameId: 'oak-door', bonuses: { armorPointsPercent: 10, burdenPercent: -50 } };
+    const mail = (maximum: number, value: NamedItem = coat) =>
+      named(equip(armed('sword'), 'mail-coat', 'coat', ['BODY'], 50, maximum), 'coat', value);
+    expect(project(mail(93)).attributes).toMatchObject({ armor: 93, stamina: 75, initiative: 38 });
+    const valid = (state: CompanyEconomyState) => () =>
+      validatePhysicalState(root(vitals(state, 60, 100)));
+    expect(valid(mail(93))).not.toThrow();
+    // Points without the roll, and a roll beyond its range.
+    expect(valid(mail(85))).toThrow('INVALID_STATE');
+    const forged = { ...coat, bonuses: { armorPointsPercent: 21, burdenPercent: -50 } };
+    expect(valid(mail(102, forged))).toThrow('INVALID_STATE');
   });
 });
 

@@ -8,7 +8,7 @@ import {
   combatHitChance,
   combatRules,
   compareCombatUnitIds,
-  weaponProfile,
+  unitWeapon,
   SPRITE_PROTOTYPE_FIRE_DAMAGE,
 } from './rules.js';
 import { isCombatPanicked } from './rules.js';
@@ -63,14 +63,19 @@ export function previewCombatReactions(
     for (const controller of combatReactionControllers(state, mover, from, to)) {
       if (seen.has(controller.id)) continue;
       seen.add(controller.id);
-      const weapon = weaponProfile(rules, controller.weaponId);
+      const weapon = unitWeapon(rules, controller);
       const min = combatAttackDamage(
-        combatGuardedDamage(Math.max(1, weapon.baseDamage - weapon.damageVariance), mover, rules),
+        combatGuardedDamage(
+          Math.max(1, weapon.baseDamage - weapon.damageVariance),
+          mover,
+          rules,
+          weapon,
+        ),
         mover.armor,
         weapon,
       );
       const max = combatAttackDamage(
-        combatGuardedDamage(weapon.baseDamage + weapon.damageVariance, mover, rules),
+        combatGuardedDamage(weapon.baseDamage + weapon.damageVariance, mover, rules, weapon),
         minimumArmor,
         weapon,
       );

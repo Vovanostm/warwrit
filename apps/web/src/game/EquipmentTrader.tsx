@@ -5,7 +5,7 @@ import type {
   EquipmentSaleResponseDto,
 } from '@warwrit/protocol';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER, isCompanyEntityId } from '@warwrit/protocol';
-import { formatCrowns, itemLabel } from './format.js';
+import { formatCrowns, itemTitle } from './format.js';
 import './EquipmentTrader.css';
 
 const API_BASE_URL = import.meta.env['VITE_API_BASE_URL'] ?? '/api';
@@ -235,7 +235,7 @@ export function EquipmentTrader(props: {
           {activeMarket.market.items.map((item) => (
             <li key={item.itemId}>
               <div>
-                <strong>{displayItemName(item.definitionId)}</strong>
+                <strong>{displayItemName(item)}</strong>
                 <span className="equipment-trader-detail">
                   Состояние {Math.round((item.currentCondition / item.maximumCondition) * 100)}% ·{' '}
                   {item.equippedByName
@@ -293,6 +293,7 @@ function readEquipmentMarket(value: unknown): EquipmentMarketDto | undefined {
       !isRecord(item) ||
       !isIdentifier(item['itemId']) ||
       !isIdentifier(item['definitionId']) ||
+      (item['nameId'] !== undefined && typeof item['nameId'] !== 'string') ||
       !isAmount(item['priceQ']) ||
       !Number.isSafeInteger(item['currentCondition']) ||
       (item['currentCondition'] as number) < 0 ||
@@ -309,6 +310,7 @@ function readEquipmentMarket(value: unknown): EquipmentMarketDto | undefined {
     items.push({
       itemId: item['itemId'],
       definitionId: item['definitionId'],
+      ...(typeof item['nameId'] === 'string' ? { nameId: item['nameId'] } : {}),
       priceQ: item['priceQ'],
       currentCondition: item['currentCondition'] as number,
       maximumCondition: item['maximumCondition'] as number,
@@ -411,9 +413,9 @@ function isIdentifier(value: unknown): value is string {
   return isCompanyEntityId(value);
 }
 
-function displayItemName(definitionId: string): string {
-  const name = itemLabel(definitionId);
-  return name === definitionId ? 'Предмет снаряжения' : name;
+function displayItemName(item: EquipmentMarketDto['items'][number]): string {
+  const name = itemTitle(item);
+  return name === item.definitionId ? 'Предмет снаряжения' : name;
 }
 
 function saleRejectionText(code: Extract<EquipmentSaleResponseDto, { ok: false }>['code']): string {

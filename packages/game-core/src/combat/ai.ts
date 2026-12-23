@@ -2,7 +2,13 @@ import { combatActionAllowed } from './rules.js';
 import { invariant } from '../primitives.js';
 import { applyCombatCommand, assertBattleState, startBattle } from './engine.js';
 import { compareHex, findPath, hexDistance, hexKey } from './hex.js';
-import { combatRules, compareCombatUnitIds, type CombatRules, weaponProfile } from './rules.js';
+import {
+  combatRules,
+  compareCombatUnitIds,
+  type CombatRules,
+  type WeaponProfile,
+  unitWeapon,
+} from './rules.js';
 import {
   findPrototypeAttackRoute,
   previewCombatAttacks,
@@ -111,7 +117,7 @@ function movementTowardEnemy(
   state: BattleState,
   actor: CombatUnitState,
 ): { readonly to: Hex; readonly target: CombatUnitState } | undefined {
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   const occupied = occupiedWithout(state, actor);
   const candidates = enemiesOf(state, actor)
     .map((target) => ({
@@ -154,7 +160,7 @@ function prototypeMovementTowardEnemy(
   invariant(state.activation !== null, 'Movement requires an activation');
   const remainingActionPoints = state.activation.remainingActionPoints;
   const rules = combatRules(state.rulesetId);
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const weapon = unitWeapon(rules, actor);
   const route = findPrototypeAttackRoute(state);
   if (route === undefined || route.path.length === 0) return undefined;
   const target = state.units.find(({ id, status }) => id === route.targetId && status === 'active');
@@ -243,7 +249,7 @@ function usesTerrainPreviews(state: BattleState) {
 function affordableLegacyTarget(
   state: BattleState,
   actor: CombatUnitState,
-  weapon: ReturnType<typeof weaponProfile>,
+  weapon: WeaponProfile,
 ): CombatUnitState | undefined {
   return usesTerrainPreviews(state)
     ? undefined
@@ -284,7 +290,7 @@ export function chooseAiCommand(
 ): CombatCommand {
   const actor = activeActor(state);
   const rules = combatRules(state.rulesetId);
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const weapon = unitWeapon(rules, actor);
   invariant(state.activation !== null, 'AI command requires an activation');
 
   const retreat =

@@ -5,7 +5,7 @@ import {
   combatHitChance,
   combatRules,
   isCombatPanicked,
-  weaponProfile,
+  unitWeapon,
   type WeaponProfile,
 } from './rules.js';
 import { prototypeLineOfSight } from './sprite-prototype.js';
@@ -141,7 +141,7 @@ export function combatSkillWeapon(
   actor: CombatUnitState,
   skill: LearnedCombatSkill,
 ): WeaponProfile {
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   const rank = skill.rank;
   return {
     ...weapon,
