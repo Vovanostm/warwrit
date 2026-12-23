@@ -89,7 +89,7 @@ it('explains the leadership trade-off and points to the Path equipment shortcut'
   await act(async () => choices[0]?.click());
   expect(container.textContent).toContain('Вдвоём в бою лидерство не развить.');
   expect(container.textContent).not.toContain('Если оба спутника');
-  expect(container.textContent).toContain('«Путь» → «Снарядить отряд»');
+  expect(container.textContent).toContain('«Надеть всё из сумок»');
   expect(quote()).toEqual(['50 кр.', '850 кр.', '10 кр.', 'на 15 дн.']);
   const revised = {
     ...opening,

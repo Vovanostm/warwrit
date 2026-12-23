@@ -54,6 +54,12 @@ export function PayrollPanel(props: Props) {
       )
       .map((claim) => claim.payee.id),
   );
+  // People in the field party carry their purse, so wages reach them where they stand.
+  const absentPayees = props.company.characters.filter(
+    (person) => duePeople.has(person.characterId) && !person.inFieldParty,
+  );
+  const history = [...payroll.claims].sort((a, b) => comparePayrollHistory(a, b, props.company));
+  const settled = history.filter(isSettled);
   const rows = payroll.pools.map((pool) => {
     const due = payroll.claims.filter(
       (claim) => claim.poolId === pool.poolId && BigInt(claim.dueAt) <= BigInt(payroll.atTick),
@@ -111,19 +117,14 @@ export function PayrollPanel(props: Props) {
           кр.
         </p>
       )}
-      {hasPayableClaims && <p className="state-note">{lookup('journey.payroll.access')}</p>}
+      {hasPayableClaims && absentPayees.length > 0 && (
+        <p className="state-note">{lookup('journey.payroll.access')}</p>
+      )}
       {props.payrollSiteId &&
         props.holdings?.wallets.map(({ walletId, ownerCharacterId, siteId }) => {
-          if (
-            !ownerCharacterId ||
-            !duePeople.has(ownerCharacterId) ||
-            siteId === props.payrollSiteId
-          )
-            return null;
+          if (siteId === props.payrollSiteId) return null;
           const place = siteId && lookup(`place.${siteId}.name`);
-          const person = props.company.characters.find(
-            (entry) => entry.characterId === ownerCharacterId,
-          );
+          const person = absentPayees.find((entry) => entry.characterId === ownerCharacterId);
           return place && person ? (
             <p className="state-note" key={walletId}>
               {person.name} · кошелёк в другом месте — {place}.
@@ -252,23 +253,46 @@ export function PayrollPanel(props: Props) {
           Обновить сведения о жалованье
         </button>
       )}
-      <ul className="payroll-history" aria-label="История жалованья">
-        {[...payroll.claims]
-          .sort((a, b) => comparePayrollHistory(a, b, props.company))
-          .map((claim) => (
-            <li key={claim.claimId}>
-              <span>
-                {payrollPayeeName(claim.payee.id, claim.payee.kind, props.company)} · срок:{' '}
-                {payrollDeadline(claim.dueAt, props.ticksPerDay)}
-              </span>
-              <span className="payroll-history-balance">
-                Выдано {formatCrowns(claim.cashPaidQ)} кр. · зарезервировано{' '}
-                {formatCrowns(claim.pendingQ)} кр. · долг {formatCrowns(claim.unsecuredQ)} кр.
-              </span>
-            </li>
-          ))}
-      </ul>
+      <PayrollHistory
+        {...props}
+        label="История жалованья"
+        claims={history.filter((claim) => !isSettled(claim))}
+      />
+      {settled.length > 0 && (
+        <details>
+          <summary>Выплачено раньше · {settled.length}</summary>
+          <PayrollHistory {...props} label="Выплаченное жалованье" claims={settled} />
+        </details>
+      )}
     </section>
+  );
+}
+
+function isSettled(claim: NonNullable<CompanyHoldingsDto['payroll']>['claims'][number]) {
+  return BigInt(claim.pendingQ) === 0n && BigInt(claim.unsecuredQ) === 0n;
+}
+
+function PayrollHistory(
+  props: Pick<Props, 'company' | 'ticksPerDay'> & {
+    readonly label: string;
+    readonly claims: NonNullable<CompanyHoldingsDto['payroll']>['claims'];
+  },
+) {
+  return (
+    <ul className="payroll-history" aria-label={props.label}>
+      {props.claims.map((claim) => (
+        <li key={claim.claimId}>
+          <span>
+            {payrollPayeeName(claim.payee.id, claim.payee.kind, props.company)} · срок:{' '}
+            {payrollDeadline(claim.dueAt, props.ticksPerDay)}
+          </span>
+          <span className="payroll-history-balance">
+            Выдано {formatCrowns(claim.cashPaidQ)} кр. · зарезервировано{' '}
+            {formatCrowns(claim.pendingQ)} кр. · долг {formatCrowns(claim.unsecuredQ)} кр.
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

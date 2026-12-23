@@ -61,6 +61,7 @@ import {
 import { FreeMovementPanel } from './FreeMovementPanel.js';
 import { StoryPanel } from './StoryPanel.js';
 import { lookup } from '../i18n/index.js';
+import { OutfitPartyButton, useOutfitParty } from './OutfitParty.js';
 import { PlaceScene } from './PlaceScene.js';
 import type { FreeMovementAction, FreeMovementScope } from '../world-free-movement-attempt.js';
 
@@ -236,6 +237,21 @@ export function GameShell(props: {
   useEffect(() => {
     if (atChapel) onRefreshCompany();
   }, [atChapel, onRefreshCompany]);
+
+  const field = props.company.characters.filter(
+    ({ characterId, inFieldParty, knownStatus }) =>
+      inFieldParty &&
+      knownStatus === 'AVAILABLE' &&
+      props.holdings?.people.some((person) => person.characterId === characterId && !person.fallen),
+  );
+  const kits = field.map((member) => departureKit(member, props.holdings?.items ?? []));
+  const wearNext = nextToWear(kits);
+  const outfit = useOutfitParty({
+    next: wearNext,
+    busy: props.equipBusy,
+    refusal: props.equipMessage,
+    onEquip: props.onEquip,
+  });
 
   if (surroundings.status === 'loading') {
     return <div className="game-loading">Разворачиваем карту…</div>;
@@ -417,13 +433,6 @@ export function GameShell(props: {
   const openSupplies = () => {
     if (canBuySupplies && currentSite) visitIssuer(currentSite.siteId, supplyBuilding);
   };
-  const field = props.company.characters.filter(
-    ({ characterId, inFieldParty, knownStatus }) =>
-      inFieldParty &&
-      knownStatus === 'AVAILABLE' &&
-      props.holdings?.people.some((person) => person.characterId === characterId && !person.fallen),
-  );
-  const kits = field.map((member) => departureKit(member, props.holdings?.items ?? []));
   const firstKit =
     kits.find((kit) => kit.lessonItem?.slot === 'MAIN_HAND') ??
     kits.find((kit) => kit.lessonItem?.slot === 'OFF_HAND') ??
@@ -985,6 +994,17 @@ export function GameShell(props: {
                       kits={kits}
                       repairStock={damaged.length ? wagonRepairStock(props.holdings) : undefined}
                       onRoster={openEquipment}
+                      outfit={
+                        <OutfitPartyButton
+                          outfit={outfit}
+                          offered={
+                            wearNext !== undefined &&
+                            kits.reduce((sum, kit) => sum + kit.packed.length, 0) > 1
+                          }
+                          busy={props.equipBusy}
+                          refusal={props.equipMessage}
+                        />
+                      }
                       {...(canBuySupplies && { onSupplies: openSupplies, venue: supplyVenueName })}
                     />
                   )}
@@ -1670,8 +1690,16 @@ function departureKit(
   return { member, armor, weapon, shield, missing, conflict, packed: [...packed], lessonItem };
 }
 
+/** A weapon and shield that conflict are the player's choice to sort out. */
+function nextToWear(kits: readonly ReturnType<typeof departureKit>[]) {
+  for (const { member, conflict, lessonItem } of kits)
+    if (lessonItem && !conflict) return { characterId: member.characterId, item: lessonItem };
+  return undefined;
+}
+
 function DepartureReview({
   company,
+  outfit,
   travelFoodPersons,
   holdings,
   kits,
@@ -1681,6 +1709,7 @@ function DepartureReview({
   venue,
 }: {
   company: CompanySummaryDto;
+  outfit: ReactNode;
   travelFoodPersons: number | undefined;
   holdings: CompanyHoldingsDto;
   kits: readonly ReturnType<typeof departureKit>[];
@@ -1769,6 +1798,7 @@ function DepartureReview({
       )}
       {supplies && <p>{foodReserve(supplies, travelFoodPersons)}</p>}
       <div>
+        {outfit}
         <button type="button" className="quiet-action" onClick={() => onRoster()}>
           Снарядить отряд
         </button>

@@ -71,6 +71,31 @@ it('shows no report when the server returns null and never acknowledges on read'
   expect(calls).toEqual(['/api/company/return-report']);
 });
 
+it.each([
+  ['a refresh', '249', undefined, false],
+  ['a real absence', '250', undefined, true],
+  ['a late job outcome', '5', 'WOLVES_RAID', true],
+] as const)('opens after %s only when it matters', async (_, ticks, outcome, opens) => {
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', async (input: string) => {
+    calls.push(input);
+    return Response.json({
+      report: {
+        ...report(),
+        elapsedCampaignTicks: ticks,
+        ...(outcome && {
+          contractOutcomes: [{ instanceId: 'ci.m1.whose-wolves.01', outcome, atTick: '2000' }],
+        }),
+      },
+    });
+  });
+
+  await mount();
+
+  expect(container?.querySelector('[role="dialog"]') !== null).toBe(opens);
+  expect(calls).toEqual(['/api/company/return-report']);
+});
+
 it('accepts canonical large amounts and a report with more than two hundred events', async () => {
   const value = report();
   value.wages.accruedQ = '9'.repeat(100);

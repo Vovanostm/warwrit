@@ -354,15 +354,14 @@ it('keeps a confirmed payment terminal when its following book readback fails', 
     }),
   );
   const host = await mount('account-a', 'company-a', undefined, 'panel');
-  expect(host.textContent).toContain('Распределить для Rell');
+  expect(host.textContent).toContain('Выплатить · Rell');
   expect(host.textContent).toContain('Место кошелька — Северный Двор.');
-  expect(host.textContent).toContain('отряд и кошелёк должны быть в одном месте');
-  expect(host.textContent).toContain('сумма останется в резерве и пока не считается выданной.');
+  expect(host.textContent).toContain('Тем, кого нет с отрядом, деньги отложат.');
   expect(host.textContent).not.toContain('Получатель: Rell');
 
   await act(async () => {
     const button = [...host.querySelectorAll('button')].find((item) =>
-      item.textContent?.includes('Распределить по очереди'),
+      item.textContent?.includes('Выплатить по очереди'),
     )!;
     button.dispatchEvent(new dom!.window.MouseEvent('click', { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 0));

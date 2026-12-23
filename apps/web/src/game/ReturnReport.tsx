@@ -34,6 +34,8 @@ type State =
 const API_BASE_URL = import.meta.env['VITE_API_BASE_URL'] ?? '/api';
 const INTEGER = /^(0|[1-9][0-9]{0,127})$/u;
 const MONEY = /^-?(0|[1-9][0-9]{0,127})$/u;
+/** 90 minutes. A page refresh is not an absence; its facts stay for the next report. */
+const SHORTEST_ABSENCE_TICKS = 250n;
 const DECIMAL_DAYS = /^(0|[1-9][0-9]{0,127})(?:\.[0-9]{1,3})?$/u;
 const EVENT_TYPES = new Set<string>(COMPANY_RETURN_REPORT_EVENT_TYPES);
 
@@ -125,7 +127,7 @@ export function ReturnReport(props: {
         )
           return;
         setState(
-          report === null
+          report === null || isTooShort(report)
             ? { scopeKey, status: 'empty' }
             : {
                 scopeKey,
@@ -386,6 +388,12 @@ export function ReturnReport(props: {
         )}
       </section>
     </dialog>
+  );
+}
+
+function isTooShort(report: SafeReturnReport): boolean {
+  return (
+    BigInt(report.elapsedCampaignTicks) < SHORTEST_ABSENCE_TICKS && !report.contractOutcomes?.length
   );
 }
 

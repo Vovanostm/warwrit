@@ -17,10 +17,10 @@ export const journeyEn = {
   'journey.hunt.redeemed': 'already presented',
   'journey.encounter.retry': 'Check the battle again',
   'journey.encounter.network-error': 'Could not reach the battle server. Check again.',
-  'journey.payroll.allocate': 'Allocate in order · {amount} crowns',
-  'journey.payroll.target': 'Allocate for {name} · {amount} crowns',
+  'journey.payroll.allocate': 'Pay in order · {amount} crowns',
+  'journey.payroll.target': 'Pay · {name} · {amount} crowns',
   'journey.payroll.access':
-    'The party and paying wallet must be in the same place, with an available company member there. If the recipient’s wallet is not accessible, the amount remains reserved and is not yet counted as paid.',
+    'Money for people away from the party is set aside. They receive it with the next payment after they return.',
   'journey.payroll.recorded-refreshing':
     'Wage allocation recorded. {payment}. Updating the payroll details in Company.',
   'journey.payroll.recorded-unavailable':

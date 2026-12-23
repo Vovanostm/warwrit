@@ -9,6 +9,16 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. The first session takes fewer
+  clicks. One button puts on everything still packed, the wage warning appears
+  only for people away from the party, and paid days fold away. The absence
+  report opens after 90 minutes or a late job, not on every refresh
+  ([rule](docs/work-packages/CAMPAIGN-DEPTH.md)). The battle overview button is an
+  icon that fits. The browser check caught a crash on loading the map that 366
+  unit tests and lint had missed. A test and an ast-grep rule now catch hooks
+  placed after an early return. Web game tests, typecheck, lint and a live
+  one-click outfit in Chrome at 1440×900 passed. Smaller sizes NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. One
   [public test plan](docs/work-packages/PUBLIC-TEST.md) now owns the order of
   work, the pass marks and the rules waiting for the owner. A

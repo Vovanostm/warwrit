@@ -162,7 +162,7 @@ export function CompanyOpening(props: {
         ) : (
           <div className="opening-confirm">
             <p className="opening-kit">
-              Вещи в сумках. Снарядите каждого через «Путь» → «Снарядить отряд».
+              Вещи в сумках. Откройте «Путь» и нажмите «Надеть всё из сумок».
             </p>
             <button
               className="primary-action button-action"

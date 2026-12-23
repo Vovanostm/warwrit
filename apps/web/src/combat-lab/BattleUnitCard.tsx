@@ -12,6 +12,7 @@ const iconPaths = {
   grid: 'M6 4h8l4 7-4 7H6l-4-7ZM18 11h6l4 7-4 7h-8l-4-7',
   sun: 'M14 2v3m0 18v3M2 14h3m18 0h3M5 5l2 2m14 14 2 2M5 23l2-2M21 7l2-2M19 14a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
   skill: 'M14 5v18M5 14h18',
+  overview: 'M4 10V4h6m8 0h6v6m0 8v6h-6m-8 0H4v-6',
 };
 export function Icon({ name }: { name: keyof typeof iconPaths }) {
   return (

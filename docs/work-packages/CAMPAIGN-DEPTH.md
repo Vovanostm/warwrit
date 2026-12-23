@@ -171,6 +171,14 @@ In the saved run Rell learned the brace before closing the sheet.
 Explicit dismissal acknowledged the report once. Focused tests
 also cover leaving the account view while the report waits.
 
+### A page refresh is not an absence
+
+23 December 2026. Every refresh reopened «Пока вас не было», once after 0.005
+day. The report now opens after 250 campaign ticks, 90 minutes, or at once when
+a job had a late outcome. A shorter period is not acknowledged, so its facts
+appear in the next report. The period still starts at the last closed report,
+so a refresh during a long evening can show it.
+
 ### From the hunt to payday
 
 **A name earned at the mill.** After surviving on 14/60, Данила accepted

@@ -141,7 +141,7 @@ export function BattleView(props: BattleViewProps) {
           title="Обзор поля (Home)"
           onClick={showOverview}
         >
-          Home
+          <Icon name="overview" />
         </button>
         <button
           className="battle-control battle-control--utility"

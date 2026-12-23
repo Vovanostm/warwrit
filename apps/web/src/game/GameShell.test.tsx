@@ -31,6 +31,7 @@ const paintedMap = vi.hoisted(() => ({
   mill: null as 'OBSERVED' | 'CHART' | null,
 }));
 const surroundingsState = vi.hoisted(() => ({
+  loading: false,
   stale: false,
   observedAt: '0',
   requestTime: 0,
@@ -112,7 +113,7 @@ vi.mock('./surroundings.js', async (original) => ({
   ...(await original<typeof SurroundingsModule>()),
   useSurroundings: () => ({
     refresh: () => undefined,
-    status: 'ready',
+    status: surroundingsState.loading ? 'loading' : 'ready',
     stale: surroundingsState.stale,
     reading: {
       receivedAt: 0,
@@ -329,6 +330,7 @@ afterEach(() => {
   paintedMap.enabled = false;
   paintedMap.edition = 'test';
   paintedMap.mill = null;
+  surroundingsState.loading = false;
   surroundingsState.stale = false;
   surroundingsState.sightings = [];
   surroundingsState.lastRoadSightings = undefined;
@@ -389,6 +391,15 @@ function lead(instanceId: string): OrdinaryContractDto {
     steps: [],
   };
 }
+
+it('opens the map after the surroundings finish loading', async () => {
+  surroundingsState.loading = true;
+  const ui = await mount();
+  expect(ui.element.querySelector('.travel-panel')).toBeNull();
+  surroundingsState.loading = false;
+  await ui.rerender({});
+  expect(ui.element.querySelector('.travel-panel')).not.toBeNull();
+});
 
 it('keeps gear feedback in the roster and unresolved commands recoverable across tabs', async () => {
   paintedMap.enabled = true;

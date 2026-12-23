@@ -108,7 +108,7 @@ async function mount(
 
 function allocationButton() {
   return [...container!.querySelectorAll('button')].find((button) =>
-    button.textContent?.startsWith('Распределить по очереди'),
+    button.textContent?.startsWith('Выплатить по очереди'),
   );
 }
 
@@ -179,6 +179,27 @@ it('shows a distant personal purse once while overdue wages are fully reserved',
   expect(allocationButton()).toBeUndefined();
 });
 
+it('promises immediate wages to people in the party and folds away paid days', async () => {
+  const payroll = holdings.payroll!;
+  const paid = { ...payroll.claims[0]!, claimId: 'paid', cashPaidQ: '22000000', unsecuredQ: '0' };
+  await mount(
+    'tikhaya-gat',
+    {
+      ...holdings,
+      wallets: [{ walletId: 'm', ownerCharacterId: 'mora', siteId: 'severny-dvor', cashQ: '0' }],
+      payroll: { ...payroll, claims: [payroll.claims[0]!, paid] },
+    },
+    {
+      ...company,
+      characters: company.characters.map((person) => ({ ...person, inFieldParty: true })),
+    },
+  );
+  expect(container?.textContent).not.toContain('деньги отложат');
+  expect(container?.textContent).not.toContain('кошелёк в другом месте');
+  expect(container?.querySelector('details')?.open).toBe(false);
+  expect(container?.querySelector('summary')?.textContent).toBe('Выплачено раньше · 1');
+});
+
 it('blocks payroll while the party has no confirmed site', async () => {
   await mount(null);
 
@@ -200,7 +221,7 @@ it('leaves same-site access to the server because area and recipients remain aut
   };
   await mount('severny-dvor', sameSite);
 
-  expect(container?.textContent).toContain('отряд и кошелёк должны быть в одном месте');
+  expect(container?.textContent).toContain('Тем, кого нет с отрядом, деньги отложат');
   expect(allocationButton()?.disabled).toBe(false);
 });
 

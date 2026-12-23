@@ -17,10 +17,10 @@ export const journeyRu = {
   'journey.hunt.redeemed': 'уже предъявлен',
   'journey.encounter.retry': 'Повторить проверку боя',
   'journey.encounter.network-error': 'Не удалось связаться с сервером боя. Повторите проверку.',
-  'journey.payroll.allocate': 'Распределить по очереди · {amount} кр.',
-  'journey.payroll.target': 'Распределить для {name} · {amount} кр.',
+  'journey.payroll.allocate': 'Выплатить по очереди · {amount} кр.',
+  'journey.payroll.target': 'Выплатить · {name} · {amount} кр.',
   'journey.payroll.access':
-    'Для выплаты отряд и кошелёк должны быть в одном месте; рядом нужен доступный участник компании. Если кошелёк получателя недоступен, сумма останется в резерве и пока не считается выданной.',
+    'Тем, кого нет с отрядом, деньги отложат. Они получат их со следующей выплатой, когда вернутся.',
   'journey.payroll.recorded-refreshing':
     'Распределение жалованья записано. {payment}. Обновляем сведения в разделе «Жалованье» отряда.',
   'journey.payroll.recorded-unavailable':
