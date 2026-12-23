@@ -402,6 +402,15 @@ async function replayMatches(
   return Boolean(await readVerifiedEncounterEvents(executor, encounter, sandbox));
 }
 
+/** A system step has no player to refuse, so a diverged battle must reach the log. */
+async function requireReplay(
+  transaction: Transaction<DatabaseSchema>,
+  encounter: EncounterStoredRow,
+): Promise<void> {
+  if (!(await replayMatches(transaction, encounter)))
+    throw new Error('Encounter replay does not match its stored history');
+}
+
 export function verifyEncounterReplayRow(
   transaction: Transaction<DatabaseSchema>,
   encounter: EncounterStoredRow,
@@ -1218,12 +1227,9 @@ export async function executeEncounterAiWake(
         sql.val(controller?.admission_source ?? ''),
       )} as accepted
     `.execute(transaction);
-    if (
-      (!fixtureAi && !worldHostileAi) ||
-      admissionAuthority.rows[0]?.accepted !== true ||
-      !(await replayMatches(transaction, encounter))
-    )
+    if ((!fixtureAi && !worldHostileAi) || admissionAuthority.rows[0]?.accepted !== true)
       return undefined;
+    await requireReplay(transaction, encounter);
     const command = chooseEncounterAi(encounter.state, controller.doctrine);
     const nowMs = Date.now();
     const commandTick = worldHostileAi
@@ -1336,10 +1342,10 @@ export async function executeEncounterTimeout(
       participant?.admission_source !== 'company_binding' ||
       !Array.isArray(participant.unit_ids) ||
       !participant.unit_ids.includes(actorId) ||
-      (await controllerFor(transaction, encounter.id, actorId)) !== undefined ||
-      !(await replayMatches(transaction, encounter))
+      (await controllerFor(transaction, encounter.id, actorId)) !== undefined
     )
       return undefined;
+    await requireReplay(transaction, encounter);
 
     const tick = await campaignTickAtRequest(
       transaction,

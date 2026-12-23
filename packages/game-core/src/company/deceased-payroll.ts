@@ -1,3 +1,4 @@
+import { compareCodeUnits } from '../primitives.js';
 import { canonicalJson } from './input.js';
 import { sameLocation } from './lifecycle-state.js';
 import { companySemanticKey, companySourceKey } from './guards.js';
@@ -112,7 +113,7 @@ export function deceasedWageQuotes(state: CompanyEconomyState): readonly Decease
     if (valid && amount > 0n)
       quotes.push({ characterId, name: knownPerson.identity.birthName, amountQ: q(amount) });
   }
-  return quotes.sort((left, right) => left.characterId.localeCompare(right.characterId));
+  return quotes.sort((left, right) => compareCodeUnits(left.characterId, right.characterId));
 }
 
 /**

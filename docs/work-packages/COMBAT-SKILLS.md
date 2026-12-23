@@ -376,8 +376,7 @@ recognise what to equip before leaving for work.
 and [two](../engineering/evidence/first-job-20261220/hire-two.jpg).
 Keyboard selection, removal and the third-choice limit worked. At 844 ×
 390 and [667 × 375](../engineering/evidence/first-job-20261220/hire-mini.jpg)
-the button ended at y=360 and 361 respectively. The final hint wraps at
-667. No portrait flow. Changing the rate or kit in the renewal response
+the button ended at y=360 and 361 respectively. The final hint wraps at 667. No portrait flow. Changing the rate or kit in the renewal response
 cleared the choice and kept both names. A malformed rate also sent no
 command. Dropped both companies' successful creation replies after commit.
 Each [retry](../engineering/evidence/first-job-20261220/hire-retry.jpg)

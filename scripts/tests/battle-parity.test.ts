@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { COMBAT_SKILLS, hexDistance as coreHexDistance } from '@warwrit/game-core';
 import { COMBAT_LAB_SKILL_IDS } from '@warwrit/protocol';
 import { createEmptyTiles } from '../../apps/web/src/combat-lab/editor-model.js';
-import { hexDistance } from '../../apps/web/src/combat-lab/field-obstacles.js';
+import { hexDistance } from '../../apps/web/src/combat-lab/hex-distance.js';
 import { loadoutWeapons } from '../../apps/web/src/combat-lab/fighter-loadouts.js';
 import { availableActions } from '../../apps/web/src/playground/fighter-frame-coverage.js';
 

@@ -7,8 +7,6 @@ import {
   prepareStoryCommand,
   projectStory,
   readOrdinaryContractState,
-  readStoryCompanyState,
-  readStoryWorldState,
   STORY_MISSION_ID,
   type StoryCommand,
   type StoryCompanyState,

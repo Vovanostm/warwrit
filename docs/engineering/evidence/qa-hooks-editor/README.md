@@ -20,10 +20,10 @@ No credentials are included here. JPEGs are display copies of native captures.
 
 | View             | Baseline                | Candidate                                             |
 | ---------------- | ----------------------- | ----------------------------------------------------- |
-| Editor           | [Main](main-editor.jpg) | [Editor](main-editor.jpg)                                  |
+| Editor           | [Main](main-editor.jpg) | [Editor](main-editor.jpg)                             |
 | Invalid controls | —                       | [Disabled Start and validation](invalid-controls.jpg) |
 | Day              | [Main](main-day.jpg)    | [Day](day.jpg)                                        |
-| Night            | [Main](main-night.jpg)  | [Night](main-night.jpg)                                    |
+| Night            | [Main](main-night.jpg)  | [Night](main-night.jpg)                               |
 
 Coordinator validator: exit 0, 9/9 PASS, 64 related tests PASS, source scope 182.
 Independent evaluator: 42 focused tests PASS, pinned diff and diff check PASS.

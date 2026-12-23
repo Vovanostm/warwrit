@@ -27,7 +27,7 @@ Eight evaluator captures,1440×900,DPR1,initial rev4, converted to JPEG without 
 
 | State          | Baseline                              | Candidate                             |
 | -------------- | ------------------------------------- | ------------------------------------- |
-| Day overview   | [before](baseline-day-overview.jpg)   | [after](baseline-day-overview.jpg)   |
+| Day overview   | [before](baseline-day-overview.jpg)   | [after](baseline-day-overview.jpg)    |
 | Night overview | [before](baseline-night-overview.jpg) | [after](candidate-night-overview.jpg) |
 | Day close      | [before](baseline-day-close.jpg)      | [after](candidate-day-close.jpg)      |
 | Night close    | [before](baseline-night-close.jpg)    | [after](candidate-night-close.jpg)    |

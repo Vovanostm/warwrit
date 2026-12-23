@@ -21,6 +21,7 @@ interface PendingTerminal {
 async function readPendingTerminals(
   database: Kysely<DatabaseSchema>,
   limit: number,
+  skip: readonly string[],
 ): Promise<readonly PendingTerminal[]> {
   const result = await sql<{
     readonly encounter_id: string;
@@ -34,6 +35,7 @@ async function readPendingTerminals(
       and admission.terminal_revision = encounter.revision
       and admission.effects_applied_at is null
       and admission.effects_source_id is null
+      and admission.encounter_id::text <> all(${[...skip]}::text[])
     order by encounter.created_at asc, admission.encounter_id asc
     limit ${limit}
   `.execute(database);
@@ -183,14 +185,21 @@ async function applyOne(
   return true;
 }
 
-/** Recover and apply committed V2 terminal outcomes, including after a process restart. */
+/**
+ * Recover and apply committed V2 terminal outcomes, including after a process restart.
+ * With `onFailure`, an outcome that cannot settle is reported and the rest still apply.
+ */
 export async function applyPendingFirstHuntTerminalEffects(
   database: Kysely<DatabaseSchema>,
   limit = 16,
+  options: {
+    readonly skip?: readonly string[];
+    readonly onFailure?: (encounterId: string, error: unknown) => void;
+  } = {},
 ): Promise<readonly string[]> {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100)
     throw new TypeError('Terminal effects batch size is outside its bound');
-  const pending = await readPendingTerminals(database, limit);
+  const pending = await readPendingTerminals(database, limit, options.skip ?? []);
   const applied: string[] = [];
   for (const terminal of pending) {
     let acknowledged: boolean;
@@ -201,7 +210,9 @@ export async function applyPendingFirstHuntTerminalEffects(
     } catch (error) {
       // Rolled back unchanged; retried once the owner records a successor.
       if (error instanceof TerminalAwaitingLeadershipChoice) continue;
-      throw error;
+      if (!options.onFailure) throw error;
+      options.onFailure(terminal.encounterId, error);
+      continue;
     }
     if (acknowledged) applied.push(terminal.encounterId);
   }

@@ -56,6 +56,8 @@ export default tseslint.config(
       '**/*.d.ts',
       'artifacts/**',
       '.claude/worktrees/**',
+      '.orca/**',
+      'output/**',
     ],
   },
   js.configs.recommended,

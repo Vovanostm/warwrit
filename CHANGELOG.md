@@ -9,6 +9,15 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. One battle that cannot settle
+  no longer blocks later payouts. Each battle takes its own enemy step per
+  worker pass, and a battle whose replay diverges now reaches the log. An
+  unreadable company no longer closes a place to visitors. Movement reads leave
+  the shared world clock unlocked until an arrival is due. Restored the lint,
+  format, pattern and unit baseline. `pnpm verify` reports every failure.
+  Claude Code roles are named in `AGENTS.md`. All nine verify checks and 77
+  focused PostgreSQL cases passed. Live load NOT_RUN.
+
 - 2026-12-20, `codex/beta-readiness-plan` — LOCAL. [Two payments and two
   restarts](docs/work-packages/BETA-READINESS.md#candidate-f1e951fd--20-december-2026)
   verified in normal time. Fixed the new V7 admission check in server

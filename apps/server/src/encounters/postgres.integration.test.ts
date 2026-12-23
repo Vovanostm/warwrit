@@ -1052,6 +1052,33 @@ describe('persistent fixture encounters (PostgreSQL)', () => {
           .executeTakeFirstOrThrow();
         await playFirstHuntToVictory(database, app, encounterId, [owner, helper]);
         expect(await verifyEncounterReplay(database, encounterId)).toBe(true);
+        // A payout that cannot settle is reported and left pending, not thrown at every battle.
+        const contractRow = () =>
+          database
+            .updateTable('contract_instances')
+            .where('world_id', '=', worldId)
+            .where('instance_id', '=', 'ci.m1.wolf-trail.01');
+        const { terms_digest: termsDigest } = await database
+          .selectFrom('contract_instances')
+          .select('terms_digest')
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', 'ci.m1.wolf-trail.01')
+          .executeTakeFirstOrThrow();
+        await contractRow()
+          .set({ terms_digest: Buffer.alloc(32) })
+          .execute();
+        const failures: string[] = [];
+        const onFailure = (failedId: string) => failures.push(failedId);
+        expect(
+          await applyPendingFirstHuntTerminalEffects(database, 16, { onFailure }),
+        ).not.toContain(encounterId);
+        expect(failures).toEqual([encounterId]);
+        await applyPendingFirstHuntTerminalEffects(database, 16, {
+          onFailure,
+          skip: [encounterId],
+        });
+        expect(failures).toEqual([encounterId]);
+        await contractRow().set({ terms_digest: termsDigest }).execute();
         expect(await applyPendingFirstHuntTerminalEffects(database)).toContain(encounterId);
 
         const verifiedTerminal = await database

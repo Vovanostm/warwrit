@@ -772,9 +772,14 @@ export async function readContinuousMovementSnapshot(
     const party = state.economy.lifecycle.parties[0];
     if (!party) throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
     const row = await readPartyRoute(tx, worldId, companyId, party.partyId, true);
-    const clock = await readWorldClock(tx, worldId, movementNow(now), true);
     const commandId = randomUUID();
-    const settled = prepareDueContinuousMovement(state, row, clock, commandId, region);
+    // Every client polls this read. Hold the shared world clock only for a due arrival.
+    let clock = await readWorldClock(tx, worldId, movementNow(now));
+    let settled = prepareDueContinuousMovement(state, row, clock, commandId, region);
+    if (settled.changed) {
+      clock = await readWorldClock(tx, worldId, movementNow(now), true);
+      settled = prepareDueContinuousMovement(state, row, clock, commandId, region);
+    }
     const response = responseFor(
       settled.state,
       settled.stored,

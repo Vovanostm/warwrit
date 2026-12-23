@@ -113,13 +113,13 @@ Native Chrome125% was selected through its visible Appearance/Page zoom control,
 not simulated by CSS or DPR. Inner sizes at125%:1093×614,1152×720,1536×864,
 DPR1.25; setting reset100% afterward. [Visible125%](eval2-native-settings125.jpg).
 
-| Content viewport | Native zoom | Day before / after                                                                                | Night before / after                                                                                  |
-| ---------------- | ----------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Content viewport | Native zoom | Day before / after                                                                                 | Night before / after                                                                                   |
+| ---------------- | ----------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | 1366x768         | 100%        | [before](eval2-before-1366x768-zoom100-day.jpg) / [after](eval2-before-1366x768-zoom100-day.jpg)   | [before](eval2-before-1366x768-zoom100-night.jpg) / [after](eval2-before-1366x768-zoom100-night.jpg)   |
 | 1366x768         | 125%        | [before](eval2-before-1366x768-zoom125-day.jpg) / [after](eval2-before-1366x768-zoom125-day.jpg)   | [before](eval2-before-1366x768-zoom125-night.jpg) / [after](eval2-before-1366x768-zoom125-night.jpg)   |
 | 1440x900         | 100%        | [before](eval2-before-1440x900-zoom100-day.jpg) / [after](eval2-before-1440x900-zoom100-day.jpg)   | [before](eval2-before-1440x900-zoom100-night.jpg) / [after](eval2-before-1440x900-zoom100-night.jpg)   |
 | 1440x900         | 125%        | [before](eval2-before-1440x900-zoom125-day.jpg) / [after](eval2-before-1440x900-zoom125-day.jpg)   | [before](eval2-before-1440x900-zoom125-night.jpg) / [after](eval2-before-1440x900-zoom125-night.jpg)   |
-| 1920x1080        | 100%        | [before](eval2-before-1920x1080-zoom100-day.jpg) / [after](eval2-after-1920x1080-zoom100-day.jpg) | [before](eval2-before-1920x1080-zoom100-night.jpg) / [after](eval2-after-1920x1080-zoom100-night.jpg) |
+| 1920x1080        | 100%        | [before](eval2-before-1920x1080-zoom100-day.jpg) / [after](eval2-after-1920x1080-zoom100-day.jpg)  | [before](eval2-before-1920x1080-zoom100-night.jpg) / [after](eval2-after-1920x1080-zoom100-night.jpg)  |
 | 1920x1080        | 125%        | [before](eval2-before-1920x1080-zoom125-day.jpg) / [after](eval2-before-1920x1080-zoom125-day.jpg) | [before](eval2-before-1920x1080-zoom125-night.jpg) / [after](eval2-before-1920x1080-zoom125-night.jpg) |
 
 Close inspection: [day](eval2-after-close-day-1440.jpg),

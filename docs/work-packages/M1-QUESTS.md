@@ -152,10 +152,10 @@ Checked in Chrome 159 on two independent copies of local campaign saves.
 The screenshots of the bank precede the camp change. The mill pair
 shows the current build. No clock commands, hunt order or payment.
 
-| Company and clue | Choice and consequence | Later check |
-| --- | --- | --- |
-| Медный щит, [bank, 844 × 390](../engineering/evidence/grounds-20261220/bank-final.jpg) | Inspect three wolves with the torn ear leader, six near the footbridge and four raiders by the pier. Only the pier had a local lead. | Focus the lead and [speak to Фрол](../engineering/evidence/grounds-20261220/bank-frol2.jpg). His 130-crown offer correctly describes two archers behind two men. Left unclaimed. |
-| Чёрные дрозды leaving the bank for the mill | Continue past an armed group and a patrol. Their [last positions](../engineering/evidence/grounds-20261220/local-mill-patrol.jpg) stay separate from the mill. | No local rows while moving. No new combat or pursuit from the sightings. |
+| Company and clue                                                                                                   | Choice and consequence                                                                                                                                                       | Later check                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Медный щит, [bank, 844 × 390](../engineering/evidence/grounds-20261220/bank-final.jpg)                             | Inspect three wolves with the torn ear leader, six near the footbridge and four raiders by the pier. Only the pier had a local lead.                                         | Focus the lead and [speak to Фрол](../engineering/evidence/grounds-20261220/bank-frol2.jpg). His 130-crown offer correctly describes two archers behind two men. Left unclaimed.                                                                                |
+| Чёрные дрозды leaving the bank for the mill                                                                        | Continue past an armed group and a patrol. Their [last positions](../engineering/evidence/grounds-20261220/local-mill-patrol.jpg) stay separate from the mill.               | No local rows while moving. No new combat or pursuit from the sightings.                                                                                                                                                                                        |
 | Речные вороны, [the same yard at night](../engineering/evidence/grounds-20261220/mill-final-night.jpg), 1280 × 720 | Inspect the beast, open the active helper card. Leave readiness unconfirmed. Lose one [surroundings response](../engineering/evidence/grounds-20261220/mill-final-fail.jpg). | Rows, camp order and sighting link absent during failure. Journal retained. Next poll restored both groups and the link. At [dawn](../engineering/evidence/grounds-20261220/mill-final-day.jpg) only the three raiders remained. Helper readiness was disabled. |
 
 The initial sunset samples were day +594308 ms and night +9438 ms.
@@ -268,10 +268,10 @@ Local Chrome, 20 December. Белые щиты began both paths with 800 crowns,
 three fighters and two findings. QA advanced travel, rest and seven days
 in separate databases. Combat orders used the normal controls.
 
-| What the captain did | Saved result | A week later |
-| --- | --- | --- |
-| Killed the pack | Retried the failed JOIN with two exact survivors. The last wolf fell to reactions on attempt six. Retried the refused presentation after rollback. One trophy redeemed, treasury 880, issuer 80 → 0, hunt revision 8 → 9 at tick 1052. | After early acknowledgement the [bell](../engineering/evidence/footbridge-20261220/raid-restart.jpg) rang at 8052, revision 10. The report survived server restart, then cleared on acknowledgement. Another company had no private report. The captain reached [Фрол](../engineering/evidence/footbridge-20261220/raid-frol.jpg), accepted the 95-crown job and the lead disappeared. |
-| Told Кондрат | No fight or payment. The report named Ефим. Кондрат refused «Когда молчит мельница». The journal remembered that refusal after restart. | No raid in the report or world. The [guided return](../engineering/evidence/footbridge-20261220/mercy-guide.jpg) took 721.066 seconds against 961.421 before the decision. The outward journey still took 961.421. Treasury 800 before wages. |
+| What the captain did | Saved result                                                                                                                                                                                                                           | A week later                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Killed the pack      | Retried the failed JOIN with two exact survivors. The last wolf fell to reactions on attempt six. Retried the refused presentation after rollback. One trophy redeemed, treasury 880, issuer 80 → 0, hunt revision 8 → 9 at tick 1052. | After early acknowledgement the [bell](../engineering/evidence/footbridge-20261220/raid-restart.jpg) rang at 8052, revision 10. The report survived server restart, then cleared on acknowledgement. Another company had no private report. The captain reached [Фрол](../engineering/evidence/footbridge-20261220/raid-frol.jpg), accepted the 95-crown job and the lead disappeared. |
+| Told Кондрат         | No fight or payment. The report named Ефим. Кондрат refused «Когда молчит мельница». The journal remembered that refusal after restart.                                                                                                | No raid in the report or world. The [guided return](../engineering/evidence/footbridge-20261220/mercy-guide.jpg) took 721.066 seconds against 961.421 before the decision. The outward journey still took 961.421. Treasury 800 before wages.                                                                                                                                          |
 
 The paid company repaired two pieces, rested two fighters and took the
 [bank fight](../engineering/evidence/footbridge-20261220/bell-opening.jpg).
@@ -403,12 +403,12 @@ Chrome at 1280 × 720, painted atlas, copies from one road search on
 shows both costs together when scrolled into view. Travel estimates are
 from the confirmed route. QA time advanced the journeys and camp wait.
 
-| Choice | Observed in play | PostgreSQL after return |
-| --- | --- | --- |
-| Both | 19 min 03 s. Two pickups, two handovers. At three days the camp inspection offered Лука for 50 plus 10 per day. After restart he was in reserve. Added him to the [field party](../engineering/evidence/kerchief-20261220/scarf-departure.jpg) without a weapon. | 1,025 → 1,115 → 1,065 crowns. One paid receipt and audit event, empty issuer wallet, debt fact and one consumed offer. |
-| Only Настя | 8 min 27 s. [Return to the ford](../engineering/evidence/kerchief-20261220/scarf-ford-lead.jpg) appeared after payment. Only the local search revealed what happened to Лука. | 1,025 → 1,115 crowns. One paid receipt and audit event, empty issuer wallet, debt fact, separate observation and no hire. |
-| Withdraw after Лука | Restarted with the stranded save. The journal again offered the second pickup. Returned both in the elder's house. | Company kept 1,025 and issuer kept 90. No payment or debt fact. |
-| Withdraw after both pickups | The same route and handovers remained available. The [closed card](../engineering/evidence/kerchief-20261220/scarf-no-pay.jpg) showed no payment. | Same unpaid result. All four copies ended with zero passengers. |
+| Choice                      | Observed in play                                                                                                                                                                                                                                                 | PostgreSQL after return                                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Both                        | 19 min 03 s. Two pickups, two handovers. At three days the camp inspection offered Лука for 50 plus 10 per day. After restart he was in reserve. Added him to the [field party](../engineering/evidence/kerchief-20261220/scarf-departure.jpg) without a weapon. | 1,025 → 1,115 → 1,065 crowns. One paid receipt and audit event, empty issuer wallet, debt fact and one consumed offer.    |
+| Only Настя                  | 8 min 27 s. [Return to the ford](../engineering/evidence/kerchief-20261220/scarf-ford-lead.jpg) appeared after payment. Only the local search revealed what happened to Лука.                                                                                    | 1,025 → 1,115 crowns. One paid receipt and audit event, empty issuer wallet, debt fact, separate observation and no hire. |
+| Withdraw after Лука         | Restarted with the stranded save. The journal again offered the second pickup. Returned both in the elder's house.                                                                                                                                               | Company kept 1,025 and issuer kept 90. No payment or debt fact.                                                           |
+| Withdraw after both pickups | The same route and handovers remained available. The [closed card](../engineering/evidence/kerchief-20261220/scarf-no-pay.jpg) showed no payment.                                                                                                                | Same unpaid result. All four copies ended with zero passengers.                                                           |
 
 A [second company](../engineering/evidence/kerchief-20261220/scarf-other.jpg)
 at the elder's house saw the job was closed and the public flour result.
@@ -1040,12 +1040,12 @@ advanced travel, rest and the seven-day wait. The board now refreshes
 on terrain arrival even when both locations have no settlement ID.
 The map uses the same label placement for the marker and village.
 
-| Report and route | What the captain saw | Saved result |
-| --- | --- | --- |
-| Graves, stretcher | The [price changed in the open chapel](../engineering/evidence/well-20261220/well-ten.jpg) from 5 to 10. The wound panel opened without charging. Сидор [paid at the herbalist's](../engineering/evidence/well-20261220/well-paid-reload.jpg). | 1,090 crowns after restart. Сидор kept 0, the chapel contract kept 240. |
-| Graves, walk then withdraw during rest | Continued after rest and handed him to Агафья. Reopened the [unpaid record](../engineering/evidence/well-20261220/well-withdrawn-end.jpg) after correcting the journal filter. | 1,065 crowns. Сидор kept 25. |
-| Accusation, walk after exile | Received 120 and spent 5 on one medical kit. Restarted during [rest](../engineering/evidence/well-20261220/well-rest.jpg). Continued and delivered outside. | 1,180 crowns. Сидор kept 25, the chapel contract kept 120. |
-| Accusation, stretcher after exile | Left the market open. At seven days the medical option changed from 12 to zero and the purchase button disabled. Rations remained selectable. Fetched the stretcher in the square. [Delivery](../engineering/evidence/well-20261220/well-reopened.jpg) and [stock](../engineering/evidence/well-20261220/well-exiled-market.jpg) survived restart. | 1,185 crowns. Сидор kept 25. All four runs ended with zero passengers. |
+| Report and route                       | What the captain saw                                                                                                                                                                                                                                                                                                                               | Saved result                                                            |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Graves, stretcher                      | The [price changed in the open chapel](../engineering/evidence/well-20261220/well-ten.jpg) from 5 to 10. The wound panel opened without charging. Сидор [paid at the herbalist's](../engineering/evidence/well-20261220/well-paid-reload.jpg).                                                                                                     | 1,090 crowns after restart. Сидор kept 0, the chapel contract kept 240. |
+| Graves, walk then withdraw during rest | Continued after rest and handed him to Агафья. Reopened the [unpaid record](../engineering/evidence/well-20261220/well-withdrawn-end.jpg) after correcting the journal filter.                                                                                                                                                                     | 1,065 crowns. Сидор kept 25.                                            |
+| Accusation, walk after exile           | Received 120 and spent 5 on one medical kit. Restarted during [rest](../engineering/evidence/well-20261220/well-rest.jpg). Continued and delivered outside.                                                                                                                                                                                        | 1,180 crowns. Сидор kept 25, the chapel contract kept 120.              |
+| Accusation, stretcher after exile      | Left the market open. At seven days the medical option changed from 12 to zero and the purchase button disabled. Rations remained selectable. Fetched the stretcher in the square. [Delivery](../engineering/evidence/well-20261220/well-reopened.jpg) and [stock](../engineering/evidence/well-20261220/well-exiled-market.jpg) survived restart. | 1,185 crowns. Сидор kept 25. All four runs ended with zero passengers.  |
 
 Before the fix, the market still offered 11 kits after exile on the
 walking run. The server refused the purchase without a debit. The late
@@ -1334,13 +1334,13 @@ to the existing board. The prices below are trial values. The first twenty
 keep their IDs, proofs, routes, outcomes and access rules. These additions
 do not expand the owner's approved manuscript or change the global mix by quota.
 
-| # | Instance suffix | Offer and destination | Result and gross crowns |
-| --- | --- | --- | --- |
-| 21 | toll-post | Гордей at the Каменный Брод watch → Березняк meadow | Defeat a false toll post, one guard and one archer. Return its banner for 70 |
-| 22 | river-camp | Фрол at the Тихая Гать inn → local bank | Clear the camp of two archers, a heavy and a guard. Return the camp banner for 130 |
-| 23 | sheepfold | Ерёма at the Северный Двор elder → local yard | Fight four wolves at night. Return the pack leader's pelt for 65 |
-| 24 | ferry-nails | Нил at the Каменный Брод market → Фрол at the Тихая Гать inn | Collect one packet of repair nails and hand it over for 30 |
-| 25 | watch-letter | Фрол at the Тихая Гать inn → Гордей at the Каменный Брод watch | Collect the sealed dispatch and deliver it within one campaign day from acceptance for 35 |
+| #   | Instance suffix | Offer and destination                                          | Result and gross crowns                                                                   |
+| --- | --------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 21  | toll-post       | Гордей at the Каменный Брод watch → Березняк meadow            | Defeat a false toll post, one guard and one archer. Return its banner for 70              |
+| 22  | river-camp      | Фрол at the Тихая Гать inn → local bank                        | Clear the camp of two archers, a heavy and a guard. Return the camp banner for 130        |
+| 23  | sheepfold       | Ерёма at the Северный Двор elder → local yard                  | Fight four wolves at night. Return the pack leader's pelt for 65                          |
+| 24  | ferry-nails     | Нил at the Каменный Брод market → Фрол at the Тихая Гать inn   | Collect one packet of repair nails and hand it over for 30                                |
+| 25  | watch-letter    | Фрол at the Тихая Гать inn → Гордей at the Каменный Брод watch | Collect the sealed dispatch and deliver it within one campaign day from acceptance for 35 |
 
 Use instance keys `ci.m1.<suffix>.01` and immutable `ct.m1.<suffix>.v1` profiles.
 The hunt list, issuer visit, objective and existing admission/settlement
@@ -1369,30 +1369,30 @@ readback, and inspect normal board presentation. Record limits separately.
 ### Local results for jobs 21–25
 
 - [x] Added five independent, single-use jobs to the campaign and
-  [updated the index](../wiki/economy-quests/available.md). Checked 25 distinct
-  row numbers and IDs, relative targets and the profile references.
-  The original cases retain their numbers. Catalogue tests now mutate the
-  mill entry by ID because the sack has occupied the first position.
+      [updated the index](../wiki/economy-quests/available.md). Checked 25 distinct
+      row numbers and IDs, relative targets and the profile references.
+      The original cases retain their numbers. Catalogue tests now mutate the
+      mill entry by ID because the sack has occupied the first position.
 - [x] 173 focused tests passed across 18 files, plus scoped ESLint and
-  Prettier, core and protocol builds, core, server and web type checks.
-  Checks include connected terrain, unique proofs and budgets, custody on
-  withdrawal or expiry, unpaid returns, issuer buildings and battle labels.
+      Prettier, core and protocol builds, core, server and web type checks.
+      Checks include connected terrain, unique proofs and budgets, custody on
+      withdrawal or expiry, unpaid returns, issuer buildings and battle labels.
 - [x] Seven isolated PostgreSQL scenarios passed across
-  [board commands](../../apps/server/src/contracts/ordinary.road-tracks.integration.test.ts)
-  and [combat](../../apps/server/src/encounters/postgres.integration.test.ts).
-  Accepted all three hunts. Fought on each saved field, replayed and checked
-  terminal proof. Daylight blocked the sheepfold. Local pickup, payment and
-  duplicate presentation passed for the camp and sheepfold. The toll post
-  stopped at proof creation. Both courier legs paid once across fresh app
-  instances, reaching 115 crowns from 50. Travel used fixture relocation.
+      [board commands](../../apps/server/src/contracts/ordinary.road-tracks.integration.test.ts)
+      and [combat](../../apps/server/src/encounters/postgres.integration.test.ts).
+      Accepted all three hunts. Fought on each saved field, replayed and checked
+      terminal proof. Daylight blocked the sheepfold. Local pickup, payment and
+      duplicate presentation passed for the camp and sheepfold. The toll post
+      stopped at proof creation. Both courier legs paid once across fresh app
+      instances, reaching 115 crowns from 50. Travel used fixture relocation.
 - [x] Inspected the five issuer cards in Chrome using the production
-  components and fixture responses at 390 px panel width. Restored missing
-  hunt venue bindings and added regression checks. Issuer buildings, risks,
-  payment and the letter deadline are visible before signing.
+      components and fixture responses at 390 px panel width. Restored missing
+      hunt venue bindings and added regression checks. Issuer buildings, risks,
+      payment and the letter deadline are visible before signing.
 - [ ] Full campaign on a retained world including the walk back from the
-  toll post, cold restart and solo player balance are NOT_RUN. Next, try
-  one company on the river route, including a retreat and an overdue letter.
-  Record supplies, wages, losses and net pay before setting final prices.
+      toll post, cold restart and solo player balance are NOT_RUN. Next, try
+      one company on the river route, including a retreat and an overdue letter.
+      Record supplies, wages, losses and net pay before setting final prices.
 
 The river camp is the difficult job. In 24 deterministic core autoplay runs
 with the same six allied fighters, two trained archers and four swordsmen,
@@ -1436,34 +1436,34 @@ cards separately. Full campaign balance remains unmeasured.
 ### Local results for jobs 26–29
 
 - [x] 29 distinct numbered rows and profile references, with Russian contract
-  titles, venue links and prerequisites checked. The extra jobs open once per
-  world. The count of jobs without prior quest requirements stays at 21.
+      titles, venue links and prerequisites checked. The extra jobs open once per
+      world. The count of jobs without prior quest requirements stays at 21.
 - [x] 186 focused tests passed in 19 files, including custody after withdrawal,
-  unpaid return, terrain connectivity, actor labels, venue choice and reward
-  guidance. Core and protocol built. Core, testkit, server and web type checks,
-  scoped ESLint and Prettier passed. The testkit shop fixture was missing the
-  current herbalist and chapel balances. Added zero balances to that fixture.
+      unpaid return, terrain connectivity, actor labels, venue choice and reward
+      guidance. Core and protocol built. Core, testkit, server and web type checks,
+      scoped ESLint and Prettier passed. The testkit shop fixture was missing the
+      current herbalist and chapel balances. Added zero balances to that fixture.
 - [x] 17 PostgreSQL checks passed. Four combat scenarios covered JOIN,
-  terminal effects, replay, trophy pickup and payment. Each of the three
-  precursor fights left the new jobs hidden until presentation. Forged early
-  acceptance failed. The other company saw the unlocked job. Each delivery
-  rejected the wrong site, drained its own budget once and replayed the same
-  receipt. The letter and arrowheads could be carried together and paid
-  separately. Tests moved the company between sites directly.
+      terminal effects, replay, trophy pickup and payment. Each of the three
+      precursor fights left the new jobs hidden until presentation. Forged early
+      acceptance failed. The other company saw the unlocked job. Each delivery
+      rejected the wrong site, drained its own budget once and replayed the same
+      receipt. The letter and arrowheads could be carried together and paid
+      separately. Tests moved the company between sites directly.
 - [x] The other 13 scenarios included delayed reports, the spared pack,
-  a rejected early raid order, the exact due tick and the existing mill rescue.
-  An initial version blocked an accepted rescue without a redemption record.
-  Restored its original creation and acceptance rules and reran the checks.
-  A saved raid fixture without an encounter unlocked one fight through the
-  hunt list. The companies accepted, joined and earned the new banner.
+      a rejected early raid order, the exact due tick and the existing mill rescue.
+      An initial version blocked an accepted rescue without a redemption record.
+      Restored its original creation and acceptance rules and reran the checks.
+      A saved raid fixture without an encounter unlocked one fight through the
+      hunt list. The companies accepted, joined and earned the new banner.
 - [x] Inspected the four Russian offers in Chrome with fixture responses on a
-  390 px panel. Checked buttons, text wrapping and prices. Shortened duplicate
-  location labels and clarified which banner Фрол wants. Logs and captures
-  are local in `output/jobs/`.
+      390 px panel. Checked buttons, text wrapping and prices. Shortened duplicate
+      location labels and clarified which banner Фрол wants. Logs and captures
+      are local in `output/jobs/`.
 - [ ] NOT_RUN full browser campaign, actual restart, raid retreat and retry,
-  solo travel, full CI. NOT_MEASURED human win rates and net income. Next
-  play the ferry run with both consignments and normal travel, then compare
-  the two wolf outcomes through day seven in separate worlds.
+      solo travel, full CI. NOT_MEASURED human win rates and net income. Next
+      play the ferry run with both consignments and normal travel, then compare
+      the two wolf outcomes through day seven in separate worlds.
 
 ## What Tikhon tells the company
 

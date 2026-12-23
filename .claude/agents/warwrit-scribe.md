@@ -4,8 +4,7 @@ description: Technical writer for Warwrit. Use at delivery or after a verified f
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
-Read AGENTS.md ("Language and context budget", "Tests are executable
-specifications") and docs/engineering/AGENT_MEMORY.md ("Admission and
+Read AGENTS.md ("Work-package steps", "Toolchain and language") and docs/engineering/AGENT_MEMORY.md ("Admission and
 maintenance") before writing. Run `pnpm agent:status` for live facts.
 
 Record only facts with a source pointer: PR, commit, file:line or CI run. A check

@@ -414,7 +414,10 @@ and a migrated disposable database. It uses `/dev/playground/combat`.
 
 ## Verification pipeline
 
-`pnpm verify` runs in this order:
+`pnpm verify` runs every check, then fails if any failed. Full logs are in
+`output/verify/`. Checks 1–6 run together, then the build, then types and tests
+together. Unit tests read built packages, so run `pnpm build` before a direct
+`pnpm test:unit` on a fresh checkout.
 
 1. formatting check;
 2. ESLint, including deterministic-core restrictions on ambient time, randomness, process, storage, network, browser, and concurrency APIs;
@@ -490,12 +493,12 @@ Change the input and keep the expected result in the test. For a variation
 of the same behavior, add a row to the existing case. Use the smallest
 fixture that crosses the boundary under test.
 
-| Need | Reuse |
-| --- | --- |
-| Company before combat | [`createCompanyStateFixture()`](../../packages/testkit/src/company-combat-aggregate-fixture.ts) returns a fresh aggregate. Use the full combat fixture for bindings, journals and receipts. |
+| Need                         | Reuse                                                                                                                                                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Company before combat        | [`createCompanyStateFixture()`](../../packages/testkit/src/company-combat-aggregate-fixture.ts) returns a fresh aggregate. Use the full combat fixture for bindings, journals and receipts.                                                                                     |
 | Server contract and real SQL | [`contractFixture()` and `aggregateAt()`](../../apps/server/src/contracts/contract.fixture.ts) provide a per-file pool, app factory, account seeding and relocation. Set cash, ID prefix, identity or clock only where relevant. Close apps and the pool in the suite teardown. |
-| Web roster or equipment | [GameShell](../../apps/web/src/game/GameShell.test.tsx) has local fighter, gear and frame helpers. Keep web inputs at the protocol boundary. |
-| Hunt opening | [Hunt terrain](../../packages/game-core/src/world/hunt-terrain.test.ts) uses the profile’s slots and actual activations. One fighter may issue several commands. |
+| Web roster or equipment      | [GameShell](../../apps/web/src/game/GameShell.test.tsx) has local fighter, gear and frame helpers. Keep web inputs at the protocol boundary.                                                                                                                                    |
+| Hunt opening                 | [Hunt terrain](../../packages/game-core/src/world/hunt-terrain.test.ts) uses the profile’s slots and actual activations. One fighter may issue several commands.                                                                                                                |
 
 Server helpers shared between suites use `*.fixture.ts` under `src/`.
 They are excluded from the production build. Keep one-off setup local.

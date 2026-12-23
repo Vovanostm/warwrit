@@ -922,11 +922,11 @@ and disposable integration databases.
   948 crowns returned. SQL retained revision 3, no passenger, one paid
   delivery and 80 crowns left with the issuer. The first proof was still
   redeemed once. Treasury reconciled to 900 − 100 signing − 12 food
-  + 80 + 80 = 948, up 148 since hiring. Personal purses were 0/50/50.
-  At tick 139, wages of 2.78 were accruing for day two. None were due.
-  The bazaar offered «Гвозди для парома» for 30. See `ordinary/paid-journal`,
-  `paid-roster`, `scout-paid-restart.log` and `next-offer`. Preserve this
-  world and the separate local backup. No human pilot or natural payday.
+  - 80 + 80 = 948, up 148 since hiring. Personal purses were 0/50/50.
+    At tick 139, wages of 2.78 were accruing for day two. None were due.
+    The bazaar offered «Гвозди для парома» for 30. See `ordinary/paid-journal`,
+    `paid-roster`, `scout-paid-restart.log` and `next-offer`. Preserve this
+    world and the separate local backup. No human pilot or natural payday.
 - **C2 · Partial.** Compared the hunt opening at 1280×720 and the aimed
   attack at 1440×900 with the night withdrawal. The preview named Wolf 2,
   showed 84% and charged 3 of 4 AP. The next order explained the missing

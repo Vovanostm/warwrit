@@ -3902,6 +3902,30 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
           `.execute(db)
         ).rows;
       try {
+        const neighbours = async () => {
+          const response = await actor.app.inject({
+            method: 'GET',
+            url: '/world/surroundings',
+            headers: actor.ownerHeaders,
+          });
+          expect(response.statusCode, response.body).toBe(200);
+          return response.json<WorldSurroundingsDto>().observedCompanies.length;
+        };
+        const helperSnapshot = () =>
+          db
+            .updateTable('company_snapshots')
+            .where('world_id', '=', helper.worldId)
+            .where('company_id', '=', helper.companyId);
+        const { ruleset_id: rulesetId } = await db
+          .selectFrom('company_snapshots')
+          .select('ruleset_id')
+          .where('world_id', '=', helper.worldId)
+          .where('company_id', '=', helper.companyId)
+          .executeTakeFirstOrThrow();
+        expect(await neighbours()).toBe(1);
+        await helperSnapshot().set({ ruleset_id: 'unreadable' }).execute();
+        expect(await neighbours()).toBe(0);
+        await helperSnapshot().set({ ruleset_id: rulesetId }).execute();
         const before = await readMap();
         expect(before.sites.some((site) => site.siteId === 'staraya-melnitsa')).toBe(false);
         const offered = await actor.app.inject({

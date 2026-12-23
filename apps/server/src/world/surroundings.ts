@@ -7,9 +7,10 @@ import {
   FREE_MOVEMENT_V2_PROFILE,
 } from '@warwrit/game-core';
 import { HUNT_PROFILES, projectCompanyLifecycle, SEROE_PORECHYE } from '@warwrit/game-core';
+import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { WorldSurroundingsDto } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
-import type { Kysely, Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 
 import { resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
@@ -91,6 +92,11 @@ export function registerWorldSurroundingsRoute(
         worldId,
         companyId,
         observerSiteId,
+        (unreadableCompanyId, error) =>
+          request.log.error(
+            { err: error, companyId: unreadableCompanyId, event: 'company.snapshot.unreadable' },
+            'Skipped an unreadable company at an observed place',
+          ),
       );
       const observedHostiles = await readObservedHostiles(
         transaction,
@@ -132,6 +138,7 @@ async function readObservedCompanies(
   worldId: string,
   companyId: string | undefined,
   observerSiteId: string | null,
+  onUnreadable: (companyId: string, error: TypeError) => void,
 ) {
   const observedCompanies: {
     readonly companyName: string;
@@ -144,10 +151,22 @@ async function readObservedCompanies(
       .select('company_id')
       .where('world_id', '=', worldId)
       .where('company_id', '!=', companyId ?? '')
+      .where(
+        sql<boolean>`jsonb_path_exists(state,
+          '$.economy.lifecycle.parties[*].location ? (@.kind == "AT" && @.siteId == $site)',
+          jsonb_build_object('site', ${observerSiteId}::text))`,
+      )
       .orderBy('company_id')
       .execute();
     for (const { company_id: otherId } of others) {
-      const state = await loadCompanyAggregate(transaction, worldId, otherId);
+      let state: CompanyCombatAggregateState | undefined;
+      try {
+        state = await loadCompanyAggregate(transaction, worldId, otherId);
+      } catch (error) {
+        // Another company's unreadable save must not close this place to everyone.
+        if (!(error instanceof TypeError)) throw error;
+        onUnreadable(otherId, error);
+      }
       if (state === undefined) continue;
       const party = state.economy.lifecycle.parties.find(
         (entry) => entry.location.kind === 'AT' && entry.location.siteId === observerSiteId,

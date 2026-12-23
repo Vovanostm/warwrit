@@ -29,7 +29,7 @@
     "dev:map": "pnpm --filter @warwrit/web dev --open /dev/playground/maps",
     "dev:combat": "bash scripts/start-sprite-combat.sh",
     "dev:world": "bash scripts/start-world-lab.sh",
-    "format": "prettier . --check",
+    "format": "prettier . --check --cache",
     "format:write": "prettier . --write",
     "lint": "eslint .",
     "prepare": "sh scripts/install-git-hooks.sh",
@@ -43,7 +43,7 @@
     "test:unit": "vitest run",
     "typecheck": "pnpm -r --if-present run typecheck",
     "validate:content": "node scripts/validate-content.mjs",
-    "verify": "pnpm format && pnpm lint && pnpm check:architecture && pnpm check:dead-code && pnpm check:patterns && pnpm validate:content && pnpm build && pnpm typecheck && pnpm test:unit",
+    "verify": "node scripts/verify.mjs",
     "experiment:navigation": "tsx scripts/navigation-topology-experiment.ts"
   },
   "devDependencies": {

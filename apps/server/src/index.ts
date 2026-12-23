@@ -71,7 +71,10 @@ const stopWorldRouteWorker =
         database,
         config.worldId,
         (error) => {
-          app.log.error({ error, event: 'world.route_worker.failed' }, 'World route worker failed');
+          app.log.error(
+            { err: error, event: 'world.route_worker.failed' },
+            'World route worker failed',
+          );
         },
         1_000,
         worldNavigationRegion(config.worldId),

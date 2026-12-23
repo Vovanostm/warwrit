@@ -19,14 +19,14 @@ Independent evaluator completed actual round-8 mill and round-10 deserter victor
 manual action, day/night and result-return/reset checks. 1366 × 768 is a bounded
 additional desktop fit check. Full scene/art, M1, balance and performance unclaimed.
 
-| State                  | Independent capture                                                                                                                                  |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Default editor         | [1440 × 900](default-editor-1440.jpg), [1366 × 768](editor-1366.jpg)                                                                                 |
-| Validation and pending | [invalid](invalid-editor.jpg), [pending](pending-editor.jpg)                                                                                         |
-| Keyboard               | [visible focus](keyboard-focus.jpg)                                                                                                                  |
+| State                  | Independent capture                                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default editor         | [1440 × 900](default-editor-1440.jpg), [1366 × 768](editor-1366.jpg)                                                                                  |
+| Validation and pending | [invalid](invalid-editor.jpg), [pending](pending-editor.jpg)                                                                                          |
+| Keyboard               | [visible focus](keyboard-focus.jpg)                                                                                                                   |
 | Preset and return      | [loaded](preset-editor.jpg), [mill return](default-editor-1440.jpg), [preset return](preset-result-return.jpg), [1366 return](preset-return-1366.jpg) |
-| Mill battle            | [day](day.jpg), [night](night.jpg), [victory](mill-result.jpg)                                                                                       |
-| Deserter battle        | [day](preset-day.jpg), [night](preset-night.jpg), [victory](preset-result.jpg)                                                                       |
+| Mill battle            | [day](day.jpg), [night](night.jpg), [victory](mill-result.jpg)                                                                                        |
+| Deserter battle        | [day](preset-day.jpg), [night](preset-night.jpg), [victory](preset-result.jpg)                                                                        |
 
 JPEGs are direct conversions of evaluator screenshots. Full local logs remain in
 `.orca/uix-editor-primary-start/` in the dedicated checkout; paths in the verdict

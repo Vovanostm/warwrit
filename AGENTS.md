@@ -107,8 +107,10 @@ navigation or portrait flows require explicit owner scope.
 
 ## Orchestration
 
-Delegate only on explicit owner request. Use only
-`gpt-6-luna` for subagents. If unavailable, continue locally. Follow
+Delegate only on explicit owner request. In Codex, use the model pinned by
+the role in `.codex/agents/`, or `gpt-6-luna` when none is pinned. In Claude
+Code, use its own subagents, `.claude/agents/` roles and sessions. If a role is
+unavailable, continue locally. Follow
 [team guidance](docs/engineering/AGENT_TEAM.md) when delegating. Assign one
 writer per shared path, with named resources, acceptance criteria and an
 integration owner. Delegate a complete outcome and reuse its session.

@@ -121,7 +121,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     } catch (error) {
       request.log.warn(
         {
-          error,
+          err: error,
           event: 'health.readiness.failed',
         },
         'Readiness dependency check failed',

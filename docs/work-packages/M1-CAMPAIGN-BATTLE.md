@@ -1412,11 +1412,11 @@ of the surviving company's save.
 give Rell rank one and repeat twelve orders. At 60 health, 40 armor,
 80 stamina and 4 AP, choose (−3, 1) for 2 AP and 8 stamina.
 
-| Order | Health left | Armor left | Stamina left |
-| --- | ---: | ---: | ---: |
-| Walk, then defend | 37 | 0 | 64 |
-| Walk, then brace | 37 | 0 | 60 |
-| Brace, then walk | 60 | 40 | 60 |
+| Order             | Health left | Armor left | Stamina left |
+| ----------------- | ----------: | ---------: | -----------: |
+| Walk, then defend |          37 |          0 |           64 |
+| Walk, then brace  |          37 |          0 |           60 |
+| Brace, then walk  |          60 |         40 |           60 |
 
 The misses changed subsequent rolls. For a separate comparison hold
 position with seed 483272178. The same roll of 17 cost 4 health and

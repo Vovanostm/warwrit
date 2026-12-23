@@ -419,7 +419,13 @@ export interface DatabaseSchema {
 }
 
 export function createDatabase(connectionString: string): Kysely<DatabaseSchema> {
-  const pool = new Pool({ connectionString, max: 5 });
+  const pool = new Pool({
+    connectionString,
+    max: 5,
+    // Fail a request instead of queueing players behind a stuck transaction.
+    connectionTimeoutMillis: 10_000,
+    idle_in_transaction_session_timeout: 30_000,
+  });
   // pg removes its idle listener while a client is checked out. Query and
   // transaction promises report the failure, while this handles its error event.
   pool.on('connect', (client) => {
