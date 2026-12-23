@@ -129,9 +129,7 @@ export async function admitFirstHuntInTransaction(input: {
     let state = previous;
     if (previous.learning.tasks.tasks.some((task) => !task.stop && !task.terminal)) {
       const commandId = `course-encounter-stop-${contract.instance_id}-${join.companyId}-${atTick}`;
-      const food = prepareStationaryFoodFacts(previous, atTick, commandId, {
-        allowShortfall: true,
-      });
+      const food = prepareStationaryFoodFacts(previous, atTick, commandId);
       if (food.kind !== 'PREPARED') return undefined;
       const interruption = prepareCourseInterruption({
         state: previous,

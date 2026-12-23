@@ -6,6 +6,11 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   COMPANY_SCHEMA_VERSION,
+  FIRST_HUNT_INSTANCE_ID,
+  FIRST_HUNT_ISSUER_LOCATION,
+  FIRST_HUNT_PROOF_DEFINITION_ID,
+  FIRST_HUNT_PROOF_ID,
+  FIRST_HUNT_REWARD_Q,
   initialSkillProgress,
   campaignTick,
   moneyQ,
@@ -13,8 +18,9 @@ import {
   projectCompanyLifecycle,
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
-import type { OpeningEvidence } from '@warwrit/game-core';
+import type { CompanyCombatAggregateState, OpeningEvidence } from '@warwrit/game-core';
 import type {
+  CompanyOpeningOptionsResponseDto,
   CompanySummaryDto,
   CreateCompanyPayloadDto,
   CreateCompanyRequestDto,
@@ -22,9 +28,11 @@ import type {
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { createCompanyStateFixture } from '@warwrit/testkit';
+import { createCompanyCombatAggregateFixture, createCompanyStateFixture } from '@warwrit/testkit';
 import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
+import { aggregateAt, contractFixture } from '../contracts/contract.fixture.js';
+import { ensureFirstHuntGenesisInTransaction } from '../contracts/first-hunt-runtime.js';
 import { createDatabase } from '../db/database.js';
 import { createOpeningAggregate } from './opening.js';
 import { loadCompanyAggregate } from './repository.js';
@@ -33,6 +41,58 @@ import { projectPayroll } from './payroll-view.js';
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 const database = connectionString === undefined ? undefined : createDatabase(connectionString);
 const apps: ReturnType<typeof buildApp>[] = [];
+const seeds = contractFixture();
+
+function ended(state: CompanyCombatAggregateState): CompanyCombatAggregateState {
+  const { lifecycle } = state.economy;
+  return readCompanyCombatAggregateState({
+    ...state,
+    economy: {
+      ...state.economy,
+      lifecycle: { ...lifecycle, company: { ...lifecycle.company!, runStatus: 'GAME_OVER' } },
+    },
+  });
+}
+
+/** One signed-in account per company, using only the routes a player reaches. */
+function player(app: ReturnType<typeof buildApp>, accountId = randomUUID()) {
+  const sessionToken = randomUUID();
+  const headers = {
+    cookie: `warwrit_session=${sessionToken}`,
+    origin: 'http://127.0.0.1:3107',
+  };
+  const post = (url: string, payload: object) =>
+    app.inject({ method: 'POST', url, headers, payload });
+  return {
+    accountId,
+    sessionToken,
+    post,
+    company: async () => (await app.inject({ method: 'GET', url: '/company', headers })).json(),
+    options: () => post('/company/opening-options', {}),
+  };
+}
+
+function createRequest(
+  { opening }: CompanyOpeningOptionsResponseDto,
+  name: string,
+): CreateCompanyRequestDto {
+  return {
+    schemaVersion: 1,
+    commandId: randomUUID(),
+    type: 'CreateCompany',
+    payload: {
+      originId: opening.origin.id,
+      cultureId: opening.culture.id,
+      homelandId: opening.homeland.id,
+      familyStoryId: opening.familyStory.id,
+      leaderInput: { birthName: 'Alda', ...opening.leaderDefaults },
+      candidateSetId: opening.candidateSetId,
+      selectedCandidateIds: [opening.candidates[0]!.characterId],
+      name,
+      bannerId: opening.bannerId,
+    },
+  };
+}
 
 async function setPayrollWorldTick(worldId: string, companyId: string) {
   if (!database) throw new Error('company test database missing');
@@ -50,6 +110,7 @@ async function setPayrollWorldTick(worldId: string, companyId: string) {
 
 afterAll(async () => {
   await Promise.all(apps.map((app) => app.close()));
+  await seeds.database?.destroy();
   await database?.destroy();
 });
 
@@ -1887,6 +1948,430 @@ describe('authenticated company read (PostgreSQL)', () => {
           });
         }
       }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'founds exactly one new company after a finished run and keeps the old record',
+    async () => {
+      if (database === undefined) throw new Error('company test database missing');
+      const worldId = randomUUID();
+      const endedCompanyId = randomUUID();
+      const app = seeds.createApp(worldId);
+      apps.push(app);
+      const owner = player(app);
+      const foreign = player(app);
+      const state = aggregateAt(worldId, endedCompanyId, FIRST_HUNT_ISSUER_LOCATION, {
+        prefix: 'ended',
+        cashQ: '777000000',
+      });
+      await seeds.seedCompany({
+        ...owner,
+        worldId,
+        companyId: endedCompanyId,
+        issuer: `refound-${owner.accountId}`,
+        state,
+        startClock: true,
+      });
+      await database
+        .insertInto('identity_accounts')
+        .values({
+          id: foreign.accountId,
+          issuer: `refound-${foreign.accountId}`,
+          subject: 'foreign',
+        })
+        .execute();
+      await database
+        .insertInto('identity_sessions')
+        .values({
+          token_digest: createHash('sha256').update(foreign.sessionToken).digest(),
+          account_id: foreign.accountId,
+          expires_at: new Date(Date.now() + 60_000),
+        })
+        .execute();
+
+      const active = await owner.options();
+      expect(active.statusCode, active.body).toBe(409);
+
+      const saved = () =>
+        Promise.all([
+          database
+            .selectFrom('company_snapshots')
+            .selectAll()
+            .where('world_id', '=', worldId)
+            .where('company_id', '=', endedCompanyId)
+            .execute(),
+          database
+            .selectFrom('company_receipts')
+            .selectAll()
+            .where('world_id', '=', worldId)
+            .where('company_id', '=', endedCompanyId)
+            .orderBy('receipt_id')
+            .execute(),
+          database
+            .selectFrom('company_audit_events')
+            .selectAll()
+            .where('world_id', '=', worldId)
+            .where('company_id', '=', endedCompanyId)
+            .orderBy('sequence')
+            .execute(),
+        ]);
+      await database
+        .updateTable('company_snapshots')
+        .set({ state: ended(state) })
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', endedCompanyId)
+        .executeTakeFirstOrThrow();
+      await database
+        .insertInto('company_receipts')
+        .values({
+          world_id: worldId,
+          company_id: endedCompanyId,
+          receipt_id: 'old-receipt',
+          command_id: 'old-command',
+          source_key: null,
+          request_key: 'old-request',
+          response: { ok: true },
+          resulting_revision: state.economy.lifecycle.revision,
+        })
+        .execute();
+      await database
+        .insertInto('company_audit_events')
+        .values({
+          world_id: worldId,
+          company_id: endedCompanyId,
+          revision: state.economy.lifecycle.revision,
+          event_id: 'old-event',
+          event: { type: 'CompanyEnded' },
+        })
+        .execute();
+      expect((await owner.company()).company).toMatchObject({
+        companyId: endedCompanyId,
+        runStatus: 'GAME_OVER',
+      });
+      const record = await saved();
+
+      const options = await owner.options();
+      expect(options.statusCode, options.body).toBe(200);
+      const first = createRequest(options.json(), 'Second Company');
+      const second = { ...first, commandId: randomUUID() };
+      const stolen = await foreign.post('/company/commands', first);
+      expect(stolen.statusCode).toBe(409);
+      expect(stolen.json()).toMatchObject({ ok: false, code: 'INVALID_COMMAND' });
+
+      const attempts = await Promise.all(
+        [first, second].map((request) => owner.post('/company/commands', request)),
+      );
+      expect(attempts.map(({ statusCode }) => statusCode).toSorted()).toEqual([201, 409]);
+      const winner = attempts.findIndex(({ statusCode }) => statusCode === 201);
+      expect(attempts[1 - winner]!.json()).toMatchObject({ ok: false, code: 'NOT_AUTHORIZED' });
+      const retried = await owner.post('/company/commands', [first, second][winner]!);
+      expect(retried.statusCode, retried.body).toBe(200);
+      expect(retried.json()).toEqual(attempts[winner]!.json());
+
+      const newCompanyId = options.json().opening.companyId as string;
+      expect(newCompanyId).not.toBe(endedCompanyId);
+      expect(
+        await database
+          .selectFrom('company_account_owners')
+          .select(['account_id', 'company_id'])
+          .where('world_id', '=', worldId)
+          .execute(),
+      ).toEqual([{ account_id: owner.accountId, company_id: newCompanyId }]);
+      expect(
+        (
+          await database
+            .selectFrom('company_snapshots')
+            .select('company_id')
+            .where('world_id', '=', worldId)
+            .execute()
+        )
+          .map(({ company_id }) => company_id)
+          .toSorted(),
+      ).toEqual([endedCompanyId, newCompanyId].toSorted());
+      expect(await saved()).toEqual(record);
+      expect(
+        await database
+          .selectFrom('company_opening_options')
+          .select(['account_id', 'company_id'])
+          .where('world_id', '=', worldId)
+          .where('consumed_at', 'is not', null)
+          .execute(),
+      ).toEqual([{ account_id: owner.accountId, company_id: newCompanyId }]);
+
+      // A first company of another account is the reference for ordinary starting terms.
+      expect(await foreign.company()).toEqual({ schemaVersion: 1, company: null });
+      const foreignOptions = await foreign.options();
+      expect(foreignOptions.body).not.toContain(endedCompanyId);
+      expect(foreignOptions.body).not.toContain(newCompanyId);
+      const foreignCreated = await foreign.post(
+        '/company/commands',
+        createRequest(foreignOptions.json(), 'Second Company'),
+      );
+      expect(foreignCreated.statusCode, foreignCreated.body).toBe(201);
+      const refounded = await owner.company();
+      const reference = await foreign.company();
+      const terms = ({ company, holdings }: typeof refounded) => ({
+        runStatus: company.runStatus,
+        // Characters are listed by their random IDs; each offer rolls its own skill levels.
+        people: company.characters
+          .map((entry: CompanySummaryDto['characters'][number]) => [
+            entry.name,
+            entry.knownStatus,
+            entry.skills?.map(({ skillId }) => skillId),
+          ])
+          .toSorted(),
+        cashQ: holdings.cashQ,
+        wagesOwedQ: holdings.wagesOwedQ,
+        items: holdings.items
+          .map((entry: { definitionId: string; quantity: number }) => [
+            entry.definitionId,
+            entry.quantity,
+          ])
+          .toSorted(),
+      });
+      expect(refounded.company).toMatchObject({ companyId: newCompanyId, runStatus: 'ACTIVE' });
+      expect(terms(refounded)).toEqual(terms(reference));
+      const root = await database
+        .transaction()
+        .execute((transaction) => loadCompanyAggregate(transaction, worldId, newCompanyId));
+      expect(BigInt(root!.economy.lifecycle.campaignTick)).toBeGreaterThanOrEqual(
+        BigInt(state.economy.lifecycle.campaignTick),
+      );
+      expect(JSON.stringify(root)).not.toMatch(new RegExp(`${endedCompanyId}|ended-`, 'u'));
+      expect((await owner.options()).statusCode).toBe(409);
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'refuses a new company while a battle still holds the finished one',
+    async () => {
+      if (database === undefined) throw new Error('company test database missing');
+      const { begun, f } = createCompanyCombatAggregateFixture();
+      // The frozen binding names its own world and company, so this case keeps those IDs.
+      const { worldId, companyId } = f.root.lifecycle;
+      const app = seeds.createApp(worldId);
+      apps.push(app);
+      const owner = player(app);
+      const state = ended(begun.next);
+      expect(state.encounter.active).not.toBeNull();
+      await seeds.seedCompany({
+        ...owner,
+        worldId,
+        companyId,
+        issuer: `refound-${owner.accountId}`,
+        state,
+        startClock: true,
+      });
+      const refused = await owner.options();
+      expect(refused.statusCode, refused.body).toBe(409);
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'pays the surviving hunt partner once after the fallen partner founds again',
+    async () => {
+      if (database === undefined) throw new Error('company test database missing');
+      const worldId = randomUUID();
+      const app = seeds.createApp(worldId);
+      apps.push(app);
+      const survivor = { ...player(app), companyId: randomUUID() };
+      const fallen = { ...player(app), companyId: randomUUID() };
+      const foreign = { ...player(app), companyId: randomUUID() };
+      const encounterId = randomUUID();
+      const sourceId = `encounter:${encounterId}:terminal`;
+      const at = (companyId: string, prefix: string) =>
+        aggregateAt(worldId, companyId, FIRST_HUNT_ISSUER_LOCATION, { prefix });
+      const base = at(survivor.companyId, 'survivor');
+      const physical = base.economy.physical!;
+      const proof = {
+        itemId: FIRST_HUNT_PROOF_ID,
+        definitionId: FIRST_HUNT_PROOF_DEFINITION_ID,
+        owner: { kind: 'COMPANY' as const, id: survivor.companyId },
+        containerId: physical.containers[0]!.containerId,
+        quantity: 1,
+        currentCondition: 10000,
+        maximumCondition: 10000,
+        contentRevision: '0',
+        provenance: { sourceId, parentItemId: null, ordinal: 0 },
+        equipped: null,
+        tombstone: null,
+      };
+      const carrying = readCompanyCombatAggregateState({
+        ...base,
+        economy: {
+          ...base.economy,
+          physical: {
+            ...physical,
+            items: [...physical.items, proof],
+            knowledge: {
+              ...physical.knowledge,
+              itemSnapshots: [...physical.knowledge.itemSnapshots, proof],
+            },
+          },
+        },
+      });
+      const fallenState = at(fallen.companyId, 'fallen');
+      for (const [seed, state] of [
+        [survivor, carrying],
+        [fallen, fallenState],
+        [foreign, at(foreign.companyId, 'foreign')],
+      ] as const)
+        await seeds.seedCompany({
+          ...seed,
+          worldId,
+          issuer: `partner-${seed.accountId}`,
+          state,
+          startClock: true,
+        });
+      await database.transaction().execute(async (transaction) => {
+        await ensureFirstHuntGenesisInTransaction(transaction, worldId);
+        await transaction
+          .updateTable('contract_instances')
+          .set({ owner_company_id: survivor.companyId, helper_company_id: fallen.companyId })
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', FIRST_HUNT_INSTANCE_ID)
+          .executeTakeFirstOrThrow();
+        await transaction
+          .insertInto('encounters')
+          .values({
+            id: encounterId,
+            world_id: worldId,
+            schema_version: 2,
+            setup: {},
+            state: {},
+            revision: 8,
+            status: 'resolved',
+            activation_id: null,
+            activation_epoch: 0,
+            deadline_at: new Date(),
+          })
+          .execute();
+        await transaction
+          .insertInto('encounter_commands')
+          .values({
+            encounter_id: encounterId,
+            revision: 8,
+            command_id: `partner-terminal-${worldId}`,
+            account_id: null,
+            source_kind: 'system_ai',
+            body_digest: Buffer.alloc(32),
+            command: {},
+          })
+          .execute();
+        await transaction
+          .insertInto('encounter_admissions')
+          .values({
+            encounter_id: encounterId,
+            world_id: worldId,
+            instance_id: FIRST_HUNT_INSTANCE_ID,
+            binding_version: 2,
+            binding: {
+              worldId,
+              version: 's02-encounter-binding-2',
+              participants: [{ companyId: survivor.companyId }, { companyId: fallen.companyId }],
+            },
+            terminal_revision: 8,
+            effects_source_id: `first-hunt-terminal:${encounterId}:8`,
+            effects_applied_at: new Date(),
+          })
+          .execute();
+        await transaction
+          .insertInto('world_proof_claims')
+          .values({
+            world_id: worldId,
+            item_id: FIRST_HUNT_PROOF_ID,
+            source_id: sourceId,
+            encounter_id: encounterId,
+            terminal_revision: 8,
+            ground_item: null,
+            custodian_company_id: survivor.companyId,
+            redeemed_company_id: null,
+            redemption_receipt_id: null,
+          })
+          .execute();
+      });
+      const present = async (actor: Pick<ReturnType<typeof player>, 'post'>, commandId: string) => {
+        const { revision } = await database
+          .selectFrom('contract_instances')
+          .select('revision')
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', FIRST_HUNT_INSTANCE_ID)
+          .executeTakeFirstOrThrow();
+        return actor.post('/contracts/commands', {
+          schemaVersion: 1,
+          commandId,
+          expectedPublicRevision: revision,
+          type: 'PRESENT',
+          payload: { instanceId: FIRST_HUNT_INSTANCE_ID },
+        });
+      };
+      const issuerCash = async () =>
+        BigInt(
+          (
+            await database
+              .selectFrom('world_first_hunt_state')
+              .select('wallet_q')
+              .where('world_id', '=', worldId)
+              .executeTakeFirstOrThrow()
+          ).wallet_q,
+        );
+      const cash = async () => BigInt((await survivor.company()).holdings.cashQ);
+
+      // A partner that is merely ownerless, but still in play, keeps the contract closed.
+      await database
+        .deleteFrom('company_account_owners')
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', fallen.companyId)
+        .execute();
+      const ownerless = await present(survivor, randomUUID());
+      expect(ownerless.statusCode).toBe(403);
+      await database
+        .insertInto('company_account_owners')
+        .values({
+          world_id: worldId,
+          company_id: fallen.companyId,
+          account_id: fallen.accountId,
+        })
+        .execute();
+
+      await database
+        .updateTable('company_snapshots')
+        .set({ state: ended(fallenState) })
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', fallen.companyId)
+        .executeTakeFirstOrThrow();
+      const options = await fallen.options();
+      expect(options.statusCode, options.body).toBe(200);
+      const founded = await fallen.post(
+        '/company/commands',
+        createRequest(options.json(), 'Second Company'),
+      );
+      expect(founded.statusCode, founded.body).toBe(201);
+
+      const issuerBefore = await issuerCash();
+      const cashBefore = await cash();
+      for (const stranger of [foreign, fallen]) {
+        const refused = await present(stranger, randomUUID());
+        expect(refused.json()).toMatchObject({ ok: false });
+      }
+      expect(await issuerCash()).toBe(issuerBefore);
+
+      const commandId = randomUUID();
+      const paid = await present(survivor, commandId);
+      expect(paid.statusCode, paid.body).toBe(200);
+      const again = await present(survivor, randomUUID());
+      expect(again.statusCode).toBe(409);
+      expect(await issuerCash()).toBe(issuerBefore - BigInt(FIRST_HUNT_REWARD_Q));
+      expect(await cash()).toBe(cashBefore + BigInt(FIRST_HUNT_REWARD_Q));
+      expect(
+        await database
+          .selectFrom('contract_instances')
+          .select(['owner_company_id', 'helper_company_id'])
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', FIRST_HUNT_INSTANCE_ID)
+          .executeTakeFirstOrThrow(),
+      ).toEqual({ owner_company_id: survivor.companyId, helper_company_id: fallen.companyId });
     },
   );
 });

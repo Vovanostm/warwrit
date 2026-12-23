@@ -9,6 +9,7 @@ import {
   COMPANY_SCHEMA_VERSION,
   FIRST_HUNT_INSTANCE_ID,
   CONTINUOUS_WORLD_REGION,
+  PAINTED_ATLAS_REGION,
   COMPANY_RULES,
   moneyQ,
   ordinaryContractGenesis,
@@ -953,7 +954,7 @@ describe('continuous movement executor (PostgreSQL)', () => {
     },
   );
   it.skipIf(database === undefined)(
-    'rejects a safe trip with known insufficient stock before accepting any route',
+    'refuses an unfed trip into the wild but lets a hungry, exhausted company reach a settlement',
     async () => {
       const db = requireDatabase(),
         base = createScenario(),
@@ -968,6 +969,10 @@ describe('continuous movement executor (PostgreSQL)', () => {
                 items: base.state.economy.physical!.items.filter(
                   (item) => item.definitionId !== 'ration',
                 ),
+                vitals: base.state.economy.physical!.vitals.map((row) => ({
+                  ...row,
+                  currentStamina: 2,
+                })),
               },
             },
           }),
@@ -986,6 +991,51 @@ describe('continuous movement executor (PostgreSQL)', () => {
         expect(await readSnapshot(db, scenario)).toEqual(scenario.state);
         expect(await routeReceiptCount(db, scenario)).toBe(0);
         expect(await routeCount(db, scenario)).toBe(0);
+        await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          {
+            ...moveRequest(scenario, 'hungry-walk', { xFp: 0, zFp: 0 }),
+            action: {
+              kind: 'MOVE_TO',
+              mapEdition: PAINTED_ATLAS_REGION.mapEdition,
+              target: { kind: 'SITE', siteId: 'tikhaya-gat' },
+            },
+          },
+          PAINTED_ATLAS_REGION,
+        );
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({ qa_offset_ms: '21600000' })
+          .where('world_id', '=', scenario.worldId)
+          .execute();
+        await processContinuousMovementCandidate(
+          db,
+          scenario.worldId,
+          {
+            companyId: scenario.companyId,
+            partyId: scenario.state.economy.lifecycle.parties[0]!.partyId,
+            acceptedByAccountId: scenario.accountId,
+          },
+          () => new Date(),
+          PAINTED_ATLAS_REGION,
+        );
+        const arrived = await readSnapshot(db, scenario);
+        expect(arrived.economy.lifecycle.parties[0]!.location).toMatchObject({
+          kind: 'AT',
+          siteId: 'tikhaya-gat',
+        });
+        // Strength runs out on the road, but nobody is left standing between places.
+        expect(arrived.economy.physical!.vitals.map((row) => row.currentStamina)).toEqual([
+          0, 0, 0,
+        ]);
+        expect(
+          arrived.economy.physical!.food.some(
+            (meal) => BigInt(meal.uncoveredTickUnits ?? '0') > 0n,
+          ),
+        ).toBe(true);
       } finally {
         await cleanupScenario(db, [scenario]);
       }

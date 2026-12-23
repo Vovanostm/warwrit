@@ -33,12 +33,14 @@ import { isRecord } from '../record-guards.js';
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import {
+  assignCompanyOwner,
+  companyRunIsOver,
   findOwnedCompanyId,
   loadCompanyAggregate,
   lockCompanyAggregate,
   saveCompanyAggregate,
 } from './repository.js';
-import { observeLocalFieldPartyWithSupplies } from './observation.js';
+import { observeLocalFieldParty } from './observation.js';
 import { readLastBattlePractice } from './battle-practice.js';
 import {
   createOpeningAggregate,
@@ -180,11 +182,7 @@ export function registerCompanyRoutes(
       if (companyId === undefined) return null;
       const loaded = await lockCompanyAggregate(transaction, worldId, companyId);
       if (loaded === undefined) throw new Error('Owned company snapshot is unavailable');
-      const { state, elapsedShortfall } = await observeLocalFieldPartyWithSupplies(
-        transaction,
-        loaded,
-        new Date(),
-      );
+      const state = await observeLocalFieldParty(transaction, loaded, new Date());
       const view = projectCompanyLifecycle(state.economy.lifecycle, companyId);
       if (view === null) throw new Error('Owned company projection is unavailable');
       // Lifecycle knowledge refreshes only through observations; the owner always knows its
@@ -212,7 +210,6 @@ export function registerCompanyRoutes(
         companyId,
         view.characters.map((character) => character.characterId),
         companyCareOptions(holdingsState, chapelPriceQ),
-        elapsedShortfall,
       );
       // Holdings already exposes witnessed deaths from this company's completed encounters.
       const fallen = new Set(
@@ -340,8 +337,13 @@ export function registerCompanyRoutes(
     return database.transaction().execute(async (transaction) => {
       if (!(await lockIdentityAccount(transaction, accountId)))
         return reply.code(401).send({ error: 'authentication required' });
-      if (await findOwnedCompanyId(transaction, worldId, accountId))
-        return reply.code(409).send({ error: 'company already exists' });
+      const ownedCompanyId = await findOwnedCompanyId(transaction, worldId, accountId);
+      if (ownedCompanyId !== undefined) {
+        const owned = await lockCompanyAggregate(transaction, worldId, ownedCompanyId);
+        if (!owned) throw new Error('Owned company snapshot is unavailable');
+        if (!companyRunIsOver(owned))
+          return reply.code(409).send({ error: 'company already exists' });
+      }
 
       const now = new Date();
       const existing = await transaction
@@ -430,9 +432,8 @@ export function registerCompanyRoutes(
         return reject(input.commandId, 'INVALID_COMMAND');
       const requestKey = canonicalJson(parsed.command);
       const ownedCompanyId = await findOwnedCompanyId(transaction, worldId, accountId);
-      if (ownedCompanyId !== undefined) {
+      if (ownedCompanyId === evidence.companyId) {
         if (
-          ownedCompanyId !== evidence.companyId ||
           optionRow.consumed_command_id !== input.commandId ||
           optionRow.consumed_request_key !== requestKey
         )
@@ -447,6 +448,11 @@ export function registerCompanyRoutes(
         if (!receipt || receipt.request_key !== requestKey)
           return reject(input.commandId, 'NOT_AUTHORIZED');
         return { statusCode: 200, body: receipt.response };
+      }
+      if (ownedCompanyId !== undefined) {
+        const owned = await lockCompanyAggregate(transaction, worldId, ownedCompanyId);
+        if (!owned) throw new Error('Owned company snapshot is unavailable');
+        if (!companyRunIsOver(owned)) return reject(input.commandId, 'NOT_AUTHORIZED');
       }
       if (
         optionRow.consumed_at !== null ||
@@ -537,10 +543,12 @@ export function registerCompanyRoutes(
         ],
       });
       await ensureWorldRecruitPool(transaction, worldId);
-      await transaction
-        .insertInto('company_account_owners')
-        .values({ world_id: worldId, company_id: evidence.companyId, account_id: accountId })
-        .execute();
+      await assignCompanyOwner(transaction, {
+        worldId,
+        accountId,
+        companyId: evidence.companyId,
+        endedCompanyId: ownedCompanyId,
+      });
       const consumed = await transaction
         .updateTable('company_opening_options')
         .set({

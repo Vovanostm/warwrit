@@ -13,7 +13,9 @@ export function recoveryFoodForecast(state: CompanyCombatAggregateState, ticks: 
   if (!physical || ticks > Number(COMPANY_RULES.ticksPerDay)) return undefined;
 
   const to = campaignTick((BigInt(lifecycle.campaignTick) + BigInt(ticks)).toString());
-  const provision = prepareStationaryFoodFacts(state, to, 'recovery-food-forecast');
+  const provision = prepareStationaryFoodFacts(state, to, 'recovery-food-forecast', {
+    allowShortfall: false,
+  });
   if (provision.kind === 'REJECTED' && provision.reason !== 'INSUFFICIENT_ITEMS') return undefined;
 
   const requirements = accrueFinance(finance, lifecycle, to).requirements.filter(

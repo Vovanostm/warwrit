@@ -20,6 +20,7 @@ import {
 } from './company-create-attempt.js';
 import { GameShell } from './game/GameShell.js';
 import { ReturnReport } from './game/ReturnReport.js';
+import { FoundNewCompanyContext } from './game/CompanyPanel.js';
 import { useCompanyAction } from './game/use-company-action.js';
 import {
   clearBrowserCompanyRosterAttempt,
@@ -417,6 +418,7 @@ export function App() {
       signal?: AbortSignal,
       retryCompanyMismatch = true,
       huntReturn?: WorldTravelScope & { readonly encounterId: string },
+      foundNewCompany = false,
     ) => {
       if (signingOut.current) return;
       journeyController.current?.abort();
@@ -508,7 +510,8 @@ export function App() {
           return;
         if (company === undefined)
           throw new Error('Не удалось безопасно прочитать данные компании.');
-        if (company !== null) {
+        // Leave only a company the server still reports as finished; otherwise open its record.
+        if (company !== null && !(foundNewCompany && company.runStatus === 'GAME_OVER')) {
           const scope = { accountId: session.accountId, companyId: company.companyId };
           const previousScope = activeTravelScope.current;
           if (!matchesCompanyRosterScope(previousScope, scope)) {
@@ -656,15 +659,8 @@ export function App() {
           });
           return;
         }
-        if (activeTravelScope.current) {
-          travelGeneration.current += 1;
-          travelController.current?.abort();
-          travelBusy.current = false;
-          setTravelBusyState(false);
-          clearStoredTravelReturnWindow(activeTravelScope.current);
-          activeTravelScope.current = undefined;
-          pendingTravelAttempt.current = undefined;
-        }
+        resetTransientTravelState(activeTravelScope.current);
+        activeTravelScope.current = undefined;
 
         publish({ status: 'loading-opening', session });
         const openingResponse = await fetch(`${apiBaseUrl}/company/opening-options`, {
@@ -689,7 +685,7 @@ export function App() {
         publish({
           status: 'error',
           message,
-          retry: () => void restoreJourney(undefined, true, huntReturn),
+          retry: () => void restoreJourney(undefined, true, huntReturn, foundNewCompany),
         });
       } finally {
         signal?.removeEventListener('abort', abortFromCaller);
@@ -701,6 +697,10 @@ export function App() {
 
   const onContractUnauthorized = useCallback(() => {
     void restoreJourney();
+  }, [restoreJourney]);
+
+  const foundNewCompany = useCallback(() => {
+    void restoreJourney(undefined, true, undefined, true);
   }, [restoreJourney]);
 
   const submitCompanyCreateAttempt = useCallback(
@@ -1795,134 +1795,136 @@ export function App() {
       />
     );
     return (
-      <GameShell
-        key={`${scope.accountId}\u0000${scope.companyId}`}
-        company={journey.company}
-        {...(journey.returnedEncounterId ? { initialTab: 'place' as const } : {})}
-        holdings={journey.holdings}
-        world={journey.world}
-        freeMovement={journey.freeMovement}
-        freeMovementScope={scope}
-        freeMovementPending={journey.freeMovementAttemptPending}
-        {...(journey.freeMovementMessage === undefined
-          ? {}
-          : { freeMovementMessage: journey.freeMovementMessage })}
-        travelBusy={travelBusyState}
-        travelPending={journey.travelAttemptPending}
-        returnWindowOpen={journey.returnWindowOpen}
-        {...(journey.travelMessage === undefined ? {} : { travelMessage: journey.travelMessage })}
-        onTravel={(action) => startWorldTravel(action, journey.world, scope)}
-        onRetryTravel={() => retryWorldTravel(journey.world, scope)}
-        onRefreshWorld={refreshWorldForShell}
-        onRefreshCompany={refreshCompanyForShell}
-        companyReadBusy={companyReadBusy}
-        companyReadFailed={activeCompanyRead?.failed === true}
-        {...(activeCompanyRead ? { companyReadMessage: activeCompanyRead.message } : {})}
-        onRefreshFreeMovement={refreshFreeMovementForShell}
-        onFreeMovement={(action) => startFreeMovement(action, journey.freeMovement, scope)}
-        onRetryFreeMovement={() => retryFreeMovement(scope)}
-        onSignOut={() => void signOut()}
-        equipBusy={equipBusy || companyAction.busy || companyAction.pending || companyReadBusy}
-        companyActionPending={companyAction.pending}
-        companyActionBusy={companyAction.busy}
-        {...(companyAction.message === undefined
-          ? {}
-          : { companyActionMessage: companyAction.message })}
-        onRetryCompanyAction={() => void companyAction.retry()}
-        onGuardServiceCommand={(request) => companyAction.send(request)}
-        {...(equipMessage === undefined ? {} : { equipMessage })}
-        onEquip={(characterId, item) =>
-          item.slot !== null &&
-          void companyAction.send({
-            schemaVersion: 2,
-            commandId: crypto.randomUUID(),
-            expectedPublicRevision: journey.company.revision,
-            type: 'EquipItem',
-            payload: { characterId, itemId: item.itemId, slotId: item.slot },
-          })
-        }
-        onRepairItem={(itemId) =>
-          void companyAction.send({
-            schemaVersion: 2,
-            commandId: crypto.randomUUID(),
-            expectedPublicRevision: journey.company.revision,
-            type: 'RepairItem',
-            payload: { itemId },
-          })
-        }
-        onJoinFieldParty={(characterId) =>
-          void joinFieldParty(scope, journey.company.revision, characterId)
-        }
-        joinAttemptPending={
-          joinAttempt?.accountId === scope.accountId && joinAttempt.companyId === scope.companyId
-        }
-        {...(joinAttemptMessage === undefined ? {} : { joinAttemptMessage })}
-        onRetryJoinFieldParty={() => void retryJoinFieldParty(scope)}
-        onToggleCamp={(pitch) =>
-          void companyAction.send({
-            schemaVersion: 2,
-            commandId: crypto.randomUUID(),
-            expectedPublicRevision: journey.company.revision,
-            type: pitch ? 'BeginFieldCamp' : 'EndFieldCamp',
-            payload: {},
-          })
-        }
-        placeSlot={(contractVisit) => (
-          <>
-            {contractVisit.visit?.building === 'inn' &&
-              recruitmentPanel(contractVisit.visit.siteId)}
-            <ContractBoard
-              {...contractVisit}
-              scope={scope}
-              siteId={journey.world.party?.location ?? null}
-              {...(journey.holdings?.supplies
-                ? { rations: journey.holdings.supplies.rations }
-                : {})}
-              campRecruitment={
-                contractVisit.visit === null && journey.world.party?.location === 'severny-dvor'
-                  ? recruitmentPanel('severny-dvor', true)
-                  : null
-              }
-              refreshKey={contractRefreshGeneration}
-              onUnauthorized={onContractUnauthorized}
-              onSettlement={refreshAfterContractReward}
-            />
-            <FirstHunt
-              {...contractVisit}
-              returnedEncounterId={journey.returnedEncounterId}
-              scope={scope}
-              companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
-              location={journey.world.party?.location ?? null}
-              onUnauthorized={onContractUnauthorized}
-              refreshKey={contractRefreshGeneration}
-              onRewardPaid={refreshAfterContractReward}
-              onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
-            />
-            <HostileLootPanel
-              key={`${scope.accountId}:${scope.companyId}:${FIRST_HUNT_INSTANCE_ID}`}
-              accountId={scope.accountId}
-              company={journey.company}
-              instanceId={FIRST_HUNT_INSTANCE_ID}
-              refreshKey={contractRefreshGeneration}
-              onRefresh={refreshCompanyForShell}
-              onUnauthorized={onContractUnauthorized}
-            />
-            <HuntList
-              {...contractVisit}
-              returnedEncounterId={journey.returnedEncounterId}
-              scope={scope}
-              company={journey.company}
-              location={journey.world.party?.location ?? null}
-              refreshKey={contractRefreshGeneration}
-              onUnauthorized={onContractUnauthorized}
-              onRefreshCompany={refreshCompanyForShell}
-              onRewardPaid={refreshAfterContractReward}
-              onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
-            />
-          </>
-        )}
-        battleSlot={battleSlot}
-      />
+      <FoundNewCompanyContext.Provider value={foundNewCompany}>
+        <GameShell
+          key={`${scope.accountId}\u0000${scope.companyId}`}
+          company={journey.company}
+          {...(journey.returnedEncounterId ? { initialTab: 'place' as const } : {})}
+          holdings={journey.holdings}
+          world={journey.world}
+          freeMovement={journey.freeMovement}
+          freeMovementScope={scope}
+          freeMovementPending={journey.freeMovementAttemptPending}
+          {...(journey.freeMovementMessage === undefined
+            ? {}
+            : { freeMovementMessage: journey.freeMovementMessage })}
+          travelBusy={travelBusyState}
+          travelPending={journey.travelAttemptPending}
+          returnWindowOpen={journey.returnWindowOpen}
+          {...(journey.travelMessage === undefined ? {} : { travelMessage: journey.travelMessage })}
+          onTravel={(action) => startWorldTravel(action, journey.world, scope)}
+          onRetryTravel={() => retryWorldTravel(journey.world, scope)}
+          onRefreshWorld={refreshWorldForShell}
+          onRefreshCompany={refreshCompanyForShell}
+          companyReadBusy={companyReadBusy}
+          companyReadFailed={activeCompanyRead?.failed === true}
+          {...(activeCompanyRead ? { companyReadMessage: activeCompanyRead.message } : {})}
+          onRefreshFreeMovement={refreshFreeMovementForShell}
+          onFreeMovement={(action) => startFreeMovement(action, journey.freeMovement, scope)}
+          onRetryFreeMovement={() => retryFreeMovement(scope)}
+          onSignOut={() => void signOut()}
+          equipBusy={equipBusy || companyAction.busy || companyAction.pending || companyReadBusy}
+          companyActionPending={companyAction.pending}
+          companyActionBusy={companyAction.busy}
+          {...(companyAction.message === undefined
+            ? {}
+            : { companyActionMessage: companyAction.message })}
+          onRetryCompanyAction={() => void companyAction.retry()}
+          onGuardServiceCommand={(request) => companyAction.send(request)}
+          {...(equipMessage === undefined ? {} : { equipMessage })}
+          onEquip={(characterId, item) =>
+            item.slot !== null &&
+            void companyAction.send({
+              schemaVersion: 2,
+              commandId: crypto.randomUUID(),
+              expectedPublicRevision: journey.company.revision,
+              type: 'EquipItem',
+              payload: { characterId, itemId: item.itemId, slotId: item.slot },
+            })
+          }
+          onRepairItem={(itemId) =>
+            void companyAction.send({
+              schemaVersion: 2,
+              commandId: crypto.randomUUID(),
+              expectedPublicRevision: journey.company.revision,
+              type: 'RepairItem',
+              payload: { itemId },
+            })
+          }
+          onJoinFieldParty={(characterId) =>
+            void joinFieldParty(scope, journey.company.revision, characterId)
+          }
+          joinAttemptPending={
+            joinAttempt?.accountId === scope.accountId && joinAttempt.companyId === scope.companyId
+          }
+          {...(joinAttemptMessage === undefined ? {} : { joinAttemptMessage })}
+          onRetryJoinFieldParty={() => void retryJoinFieldParty(scope)}
+          onToggleCamp={(pitch) =>
+            void companyAction.send({
+              schemaVersion: 2,
+              commandId: crypto.randomUUID(),
+              expectedPublicRevision: journey.company.revision,
+              type: pitch ? 'BeginFieldCamp' : 'EndFieldCamp',
+              payload: {},
+            })
+          }
+          placeSlot={(contractVisit) => (
+            <>
+              {contractVisit.visit?.building === 'inn' &&
+                recruitmentPanel(contractVisit.visit.siteId)}
+              <ContractBoard
+                {...contractVisit}
+                scope={scope}
+                siteId={journey.world.party?.location ?? null}
+                {...(journey.holdings?.supplies
+                  ? { rations: journey.holdings.supplies.rations }
+                  : {})}
+                campRecruitment={
+                  contractVisit.visit === null && journey.world.party?.location === 'severny-dvor'
+                    ? recruitmentPanel('severny-dvor', true)
+                    : null
+                }
+                refreshKey={contractRefreshGeneration}
+                onUnauthorized={onContractUnauthorized}
+                onSettlement={refreshAfterContractReward}
+              />
+              <FirstHunt
+                {...contractVisit}
+                returnedEncounterId={journey.returnedEncounterId}
+                scope={scope}
+                companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
+                location={journey.world.party?.location ?? null}
+                onUnauthorized={onContractUnauthorized}
+                refreshKey={contractRefreshGeneration}
+                onRewardPaid={refreshAfterContractReward}
+                onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
+              />
+              <HostileLootPanel
+                key={`${scope.accountId}:${scope.companyId}:${FIRST_HUNT_INSTANCE_ID}`}
+                accountId={scope.accountId}
+                company={journey.company}
+                instanceId={FIRST_HUNT_INSTANCE_ID}
+                refreshKey={contractRefreshGeneration}
+                onRefresh={refreshCompanyForShell}
+                onUnauthorized={onContractUnauthorized}
+              />
+              <HuntList
+                {...contractVisit}
+                returnedEncounterId={journey.returnedEncounterId}
+                scope={scope}
+                company={journey.company}
+                location={journey.world.party?.location ?? null}
+                refreshKey={contractRefreshGeneration}
+                onUnauthorized={onContractUnauthorized}
+                onRefreshCompany={refreshCompanyForShell}
+                onRewardPaid={refreshAfterContractReward}
+                onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
+              />
+            </>
+          )}
+          battleSlot={battleSlot}
+        />
+      </FoundNewCompanyContext.Provider>
     );
   }
 

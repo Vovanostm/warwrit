@@ -21,7 +21,7 @@ export async function commitLearningObservation(
     commandId,
     payload: { toTick },
   } = command;
-  const food = prepareStationaryFoodFacts(state, toTick, commandId, { allowShortfall: true });
+  const food = prepareStationaryFoodFacts(state, toTick, commandId);
   if (food.kind !== 'PREPARED') return undefined;
   const prepared = prepareCourseAdvance({
     state,

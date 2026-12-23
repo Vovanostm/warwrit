@@ -1,5 +1,5 @@
 import { focusPanelTarget } from './panel-focus.js';
-import { useRef, useState } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
 import type { ContractVisitProps } from './contract-visits.js';
 import type {
   CompanyHoldingsDto,
@@ -65,6 +65,9 @@ export function shieldConflicts(weapon: HeldItem | undefined, shield: HeldItem |
 
 export const rosterCardId = (characterId: string) => `roster-card-${characterId}`;
 
+/** App supplies the way out of a finished company: the ordinary creation of a new one. */
+export const FoundNewCompanyContext = createContext<(() => void) | undefined>(undefined);
+
 export function CompanyPanel(props: {
   readonly guestFood?: string | undefined;
   readonly travelFoodPersons?: number | undefined;
@@ -96,6 +99,7 @@ export function CompanyPanel(props: {
   readonly onGuardServiceCommand?: (request: GuardCommand) => Promise<unknown>;
 }) {
   const { company, holdings, equipmentLocation = 'site' } = props;
+  const foundNewCompany = useContext(FoundNewCompanyContext);
   const care = useRef<HTMLDivElement>(null);
   const payroll = useRef<HTMLDivElement>(null);
   const reviewTransfer = useRef<ReviewTransfer>(null);
@@ -155,6 +159,14 @@ export function CompanyPanel(props: {
         <p className="travel-error" role="alert">
           Путь компании завершён. Запись сохранена, новые приказы закрыты.
         </p>
+      )}
+      {archived && foundNewCompany && (
+        <>
+          <p>Новая компания начнёт с нуля: деньги, вещи, люди и заказы к ней не перейдут.</p>
+          <button type="button" className="action" onClick={foundNewCompany}>
+            Собрать новую компанию
+          </button>
+        </>
       )}
       {!company.characters.some(({ characterId }) => characterId === actionMember) && notice}
       {(battlePractice.length > 0 || capacity) && (

@@ -44,13 +44,37 @@ function ordinaryAttack(weaponId: Parameters<typeof weaponProfile>[1]) {
   };
 }
 
+/** Longest unfed stretch that is still open for someone in the party. */
+function hungryTicksOf(state: CompanyCombatAggregateState, characterIds: readonly string[]) {
+  const meals = state.economy.physical?.food ?? [];
+  return Math.max(
+    0,
+    ...characterIds.map((characterId) => {
+      const membership = state.economy.lifecycle.memberships.find(
+        (entry) => entry.characterId === characterId && entry.endedAt === null,
+      );
+      let end = BigInt(state.economy.lifecycle.campaignTick);
+      let hungry = 0n;
+      for (const meal of meals
+        .filter((entry) => entry.membershipId === membership?.membershipId)
+        .toReversed()) {
+        const uncovered = BigInt(meal.uncoveredTickUnits ?? '0');
+        if (BigInt(meal.toTick) !== end || uncovered === 0n) break;
+        hungry += uncovered;
+        end = BigInt(meal.fromTick);
+        if (uncovered < BigInt(meal.toTick) - end) break;
+      }
+      return Number(hungry);
+    }),
+  );
+}
+
 /** Owner-private read model of money, carried items and bodily state; never sent to other accounts. */
 export function projectCompanyHoldings(
   state: CompanyCombatAggregateState,
   companyId: string,
   memberIds: readonly string[],
   care: NonNullable<CompanyHoldingsDto['care']> = companyCareOptions(state),
-  elapsedShortfall?: true,
 ): CompanyHoldingsDto {
   const characterIds = new Set<string>(memberIds);
   const ownedByCompany = (owner: { readonly kind: string; readonly id: string }) =>
@@ -247,8 +271,12 @@ export function projectCompanyHoldings(
     );
     return sum + (usedTicks > 0 ? (dayTicks - usedTicks) / dayTicks : 0);
   }, 0);
+  const hungryTicks = hungryTicksOf(
+    state,
+    partyMembers.map((person) => person.identity.characterId),
+  );
   const supplies = {
-    ...(elapsedShortfall && { elapsedShortfall }),
+    ...(hungryTicks > 0 && { hungryDays: hungryTicks / dayTicks }),
     rations,
     people: partyMembers.length,
     days: partyMembers.length ? (rations + openedFood) / partyMembers.length : 0,

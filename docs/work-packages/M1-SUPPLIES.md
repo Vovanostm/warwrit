@@ -203,7 +203,36 @@ also checks a long absence. It and 43 focused web cases passed, as
 did the protocol build, server and web type checks, scoped lint and
 format. This feedback only covers a known failure when an observation
 is due or a command was refused. **Progress remains blocked** for the
-restored company pending a recovery rule.
+restored company pending a recovery rule. The rule below replaces it.
+
+### Recovery after hunger · 23 December 2026
+
+**PROVISIONAL, awaiting the owner's approval.** Before this change a company
+whose food ran out offline could not buy, rest, camp or move, even with cash.
+An accelerated playtest reproduced this twice.
+
+- Past time always settles. People eat the food they can reach, and the rest is
+  stored on the meal record as `uncoveredTickUnits`. Then the order runs.
+- Hungry time restores no health, stamina or morale. Wages still accrue. There is
+  no death, food debt or morale loss.
+- `supplies.hungryDays` in the private company response shows how long people have
+  gone unfed. It replaces the `elapsedShortfall` flag.
+- A new leg still needs food for the whole trip. The exception is a settlement
+  with a supply shop, which stays reachable unfed unless rescued guests travel
+  with the company.
+- Exhausted people keep walking at zero stamina. Before this change a party that
+  ran out on the road stayed between places for good.
+- A finished battle settles even if the food ran out before it ended.
+- The older edge routes cannot record hunger in transit. They still refuse an
+  unfed departure. The current map does not use them.
+
+**Known limits.** A company with rescued guests cannot walk unfed. Skipping
+meals costs only lost recovery. The departure review does not yet warn that
+people will arrive exhausted.
+
+**Checks.** PostgreSQL: a shop purchase, travel and payment after a long absence;
+a hungry, exhausted walk to a settlement; deceased wages and story payouts.
+Unit tests cover partial meals and separate parties. Chrome NOT_RUN.
 
 ### Supply custody
 

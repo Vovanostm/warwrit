@@ -361,18 +361,59 @@ it.skipIf(!db)(
       expect(unfunded.json()).toMatchObject({ ok: false, code: 'INSUFFICIENT_FUNDS' });
       expect((await read()).holdings).toEqual(remoteFunds.holdings);
 
-      // An unfed return keeps the saved stock, but cannot promise that many future days.
+      // A company that ran out while away eats what is left, records the hunger and can act.
       await db
         .updateTable('world_campaign_clocks')
         .set({ starting_tick: '168000' })
         .where('world_id', '=', worldId)
         .execute();
       const late = await read();
-      expect(late.company?.revision).toBe(remoteFunds.company?.revision);
-      expect(late.holdings?.supplies).toEqual({
-        ...remoteFunds.holdings?.supplies,
-        elapsedShortfall: true,
-      });
+      expect(late.holdings?.supplies).toMatchObject({ rations: 0, days: 0, people: 3 });
+      const hungryDays = late.holdings?.supplies?.hungryDays ?? 0;
+      expect(hungryDays).toBeGreaterThan(150);
+      const lateRow = await db
+        .selectFrom('company_snapshots')
+        .select('state')
+        .where('world_id', '=', worldId)
+        .executeTakeFirstOrThrow();
+      const lateState = readCompanyCombatAggregateState(lateRow.state);
+      await db
+        .updateTable('company_snapshots')
+        .set({
+          state: readCompanyCombatAggregateState({
+            ...lateState,
+            economy: {
+              ...lateState.economy,
+              finance: {
+                ...lateState.economy.finance,
+                wallets: lateState.economy.finance.wallets.map((wallet) =>
+                  wallet.walletId === purse.walletId
+                    ? { ...wallet, cashQ: '100000000' }
+                    : wallet.walletId === 'remote-savings'
+                      ? { ...wallet, cashQ: '0' }
+                      : wallet,
+                ),
+              },
+            },
+          }),
+        })
+        .where('world_id', '=', worldId)
+        .execute();
+      const lateShop = (
+        await app.inject({ method: 'GET', url: '/company/supplies/kamenny-brod', headers })
+      ).json() as SupplyShopDto;
+      const meal = {
+        ...request,
+        commandId: randomUUID(),
+        expectedPublicRevision: (await read()).company!.revision,
+        payload: { siteId: 'kamenny-brod', quantity: 6, shopRevision: lateShop.revision },
+      };
+      const fed = await send(meal);
+      expect(fed.statusCode, fed.body).toBe(200);
+      expect((await send(meal)).json()).toEqual(fed.json());
+      const recovered = await read();
+      expect(recovered.holdings?.cashQ).toBe('76000000');
+      expect(recovered.holdings?.supplies).toMatchObject({ rations: 6, days: 2 });
     } finally {
       await app.close();
       await db.deleteFrom('world_route_receipts').where('world_id', '=', worldId).execute();

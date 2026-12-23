@@ -130,3 +130,12 @@ Negative:
 ## Superseded behavior
 
 The historical fallback that always creates a new weak continuation character when no reserve/successor exists is superseded and must not be implemented.
+
+## Amendment 2026-12-23: a new company after the run ends
+
+An account whose company is `GAME_OVER` and has no active encounter binding may found another company in the same world. This is an ordinary opening at the current campaign tick, with a new `companyId`. It is not succession: no money, gear, people, contracts, knowledge or claims carry over.
+
+- The opening transaction moves the `company_account_owners` row to the new company under the account lock. An account still controls at most one company per world. The consumed `company_opening_options` rows are the durable history of the companies an account founded.
+- The ended company keeps its snapshot, receipts and audit events. The player can no longer open that record or pay its remaining wages after founding.
+- An ended company may therefore have no owner row. A surviving hunt partner can still act on the shared contract; a missing owner row is accepted only for a `GAME_OVER` company other than the caller's.
+- The ended company's contract seats do not move to the new company. Releasing them is a separate change.

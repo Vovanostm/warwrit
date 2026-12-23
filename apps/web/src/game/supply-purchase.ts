@@ -63,10 +63,8 @@ export function supplyPurchaseQuote(
     quantity,
     goodId,
   );
-  const shortfall = holdings?.supplies?.elapsedShortfall === true;
   const canPurchase =
-    Boolean(pending) ||
-    Boolean(active && !shortfall && shop && valid && quantity <= stock && affordable);
+    Boolean(pending) || Boolean(active && shop && valid && quantity <= stock && affordable);
   const quantityLabel =
     goodId === 'RATION' && valid
       ? formatRations(quantity)
@@ -75,7 +73,6 @@ export function supplyPurchaseQuote(
   if (!shop) buttonText = 'Цена пока недоступна';
   else if (goodId === 'MEDICAL_UNIT' && !stock) buttonText = 'Нет в продаже';
   else if (valid) buttonText = `Купить ${quantityLabel} · ${formatCrowns(costQ)} кр.`;
-  if (shortfall) buttonText = 'Покупка недоступна';
   if (pending) buttonText = 'Повторить эту же покупку';
   if (!active && !pending) buttonText = 'Компания завершила свой путь';
   if (busy) buttonText = 'Покупаем…';
@@ -88,8 +85,8 @@ export function supplyPurchaseQuote(
     weight: valid ? (goodId === 'RATION' ? quantity / 2 : quantity / 5) : 0,
     canPurchase,
     disabled: busy || !canPurchase,
-    inputDisabled: busy || Boolean(pending) || !active || shortfall,
-    hideTotals: Boolean(pending) || shortfall,
+    inputDisabled: busy || Boolean(pending) || !active,
+    hideTotals: Boolean(pending),
     buttonText,
   };
 }

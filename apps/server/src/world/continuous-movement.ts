@@ -11,6 +11,7 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   CONTINUOUS_WORLD_REGION,
+  SUPPLY_SHOPS,
   PAINTED_ATLAS_REGION,
   PAINTED_ATLAS_REGION_VERSION,
   TRAVEL_RULES,
@@ -302,7 +303,10 @@ function advance(
           location: party.location,
           settledThroughTick: tick,
         };
-  const food = prepareTravelFoodFacts(state, tick, commandId, boundary);
+  // Food for an accepted leg was checked at departure, or the company chose to walk hungry.
+  const guests =
+    execution?.schemaVersion === 2 && execution.plan.travelModifiers?.additionalFoodPersons;
+  const food = prepareTravelFoodFacts(state, tick, commandId, boundary, !guests);
   if (food.kind !== 'PREPARED')
     throw new MovementRejection(
       food.reason === 'INSUFFICIENT_ITEMS' ? 'KNOWN_SUPPLY_SHORTAGE' : 'MOVEMENT_NOT_ALLOWED',
@@ -917,9 +921,7 @@ export async function executeContinuousMovement(
       input.action.kind === 'MOVE_TO' &&
       state.learning.tasks.tasks.some((task) => !task.stop && !task.terminal)
     ) {
-      const food = prepareStationaryFoodFacts(state, clock.tick, input.commandId, {
-        allowShortfall: true,
-      });
+      const food = prepareStationaryFoodFacts(state, clock.tick, input.commandId);
       if (food.kind !== 'PREPARED') throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
       const interruption = prepareCourseInterruption({
         state,
@@ -1187,12 +1189,21 @@ export async function executeContinuousMovement(
       );
       {
         // Forecast the actual accepted schedule; unavailable stock must not strand a saved trip.
-        const supply = prepareTravelFoodFacts(current, arrivesAt, `${input.commandId}.supply`, {
-          kind: 'FREE_MOVEMENT',
-          execution,
-          segmentId: plan.planId,
-          settledThroughTick: arrivesAt,
-        });
+        // A settlement that sells food stays reachable on an empty stomach.
+        const supply = prepareTravelFoodFacts(
+          current,
+          arrivesAt,
+          `${input.commandId}.supply`,
+          {
+            kind: 'FREE_MOVEMENT',
+            execution,
+            segmentId: plan.planId,
+            settledThroughTick: arrivesAt,
+          },
+          site !== undefined &&
+            SUPPLY_SHOPS.includes(site.siteId) &&
+            !plan.travelModifiers?.additionalFoodPersons,
+        );
         if (supply.kind !== 'PREPARED')
           throw new MovementRejection(
             supply.reason === 'INSUFFICIENT_ITEMS'

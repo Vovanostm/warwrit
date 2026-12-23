@@ -133,7 +133,7 @@ function advanceCompanySource(
   const party = root.lifecycle.parties[0];
   if (!party || party.location.kind !== 'AT') throw new Error('Fixture party is not at a site');
   const food = stationary
-    ? prepareStationaryFoodFacts(aggregate, toTick, command.commandId, { allowShortfall: true })
+    ? prepareStationaryFoodFacts(aggregate, toTick, command.commandId)
     : prepareTravelFoodFacts(aggregate, toTick, command.commandId, {
         kind: 'DEPARTURE',
         partyId: party.partyId,
@@ -313,13 +313,14 @@ function prepareDepartureFood(
   const toTick = (
     BigInt(validated.economy.lifecycle.campaignTick) + BigInt(COMPANY_RULES.ticksPerDay)
   ).toString();
-  return prepareTravelFoodFacts(validated, toTick, commandId, {
-    kind: 'DEPARTURE',
+  const boundary = {
+    kind: 'DEPARTURE' as const,
     partyId: party.partyId,
     location: party.location,
     settledThroughTick: toTick,
     additionalFoodPersons,
-  });
+  };
+  return prepareTravelFoodFacts(validated, toTick, commandId, boundary, true);
 }
 
 function partySupply(state: CompanyCombatAggregateState, containerId: string): PhysicalContainer {
@@ -383,10 +384,22 @@ describe('encounter food preparation', () => {
       expect(fact?.containerId).toBeUndefined();
     }
     const before = structuredClone(state);
-    expect(prepareEncounterFoodFacts(state, '2001', 'unbound-exhausted-meal')).toEqual({
-      kind: 'REJECTED',
-      reason: 'INSUFFICIENT_ITEMS',
-    });
+    const exhausted = prepareEncounterFoodFacts(state, '2001', 'unbound-exhausted-meal');
+    expect(exhausted.kind).toBe('PREPARED');
+    if (exhausted.kind === 'PREPARED')
+      expect(
+        exhausted.facts
+          .filter((entry) => entry.membershipId === membership.membershipId)
+          .map(({ fromTick, toTick, containerId, uncoveredTickUnits }) => [
+            fromTick,
+            toTick,
+            containerId,
+            uncoveredTickUnits,
+          ]),
+      ).toEqual([
+        ['1500', '2000', undefined, undefined],
+        ['2000', '2001', undefined, '1'],
+      ]);
     expect(state).toEqual(before);
   });
 
@@ -445,7 +458,13 @@ describe('encounter food preparation', () => {
           [nextDayBoundary.toString(), toTick],
         ]);
       }
-      expect(first.facts.every((fact) => fact.containerId === 'hunt-party-stock')).toBe(true);
+      // The opened ration covers the first half day; only the next day draws on stock.
+      for (const fact of first.facts) {
+        expect(fact.containerId).toBe(
+          fact.fromTick === currentTick.toString() ? undefined : 'hunt-party-stock',
+        );
+        expect(fact.uncoveredTickUnits).toBeUndefined();
+      }
     }
   });
 
@@ -523,10 +542,10 @@ describe('encounter food preparation', () => {
       (BigInt(state.economy.lifecycle.campaignTick) + 1n).toString(),
       'encounter-food-no-invalid-stock',
     );
-    expect(result).toEqual({ kind: 'REJECTED', reason: 'INSUFFICIENT_ITEMS' });
+    expectHungry(result);
   });
 
-  it('rejects insufficient allowed stock without emitting partial facts', () => {
+  it('settles a battle that outlasted the last ration as hungry time', () => {
     const initial = encounterState();
     const state = readCompanyCombatAggregateState(
       appendContainer(initial, partySupply(initial, 'insufficient-stock')),
@@ -536,19 +555,24 @@ describe('encounter food preparation', () => {
       (BigInt(state.economy.lifecycle.campaignTick) + 1n).toString(),
       'encounter-food-insufficient',
     );
-    expect(result).toEqual({ kind: 'REJECTED', reason: 'INSUFFICIENT_ITEMS' });
+    expectHungry(result);
   });
 });
+
+/** Nobody outside the party's own stock is charged, and the gap is stored. */
+function expectHungry(result: ReturnType<typeof prepareTravelFoodFacts>) {
+  expect(result.kind).toBe('PREPARED');
+  if (result.kind !== 'PREPARED') return;
+  expect(result.facts.some((fact) => BigInt(fact.uncoveredTickUnits ?? '0') > 0n)).toBe(true);
+  expect(result.facts.every((fact) => !fact.containerId && !fact.containerIds)).toBe(true);
+}
 
 describe('departure food preparation', () => {
   it('charges actual company food demand for custody guests', () => {
     const state = readCompanyCombatAggregateState(withoutFoodStock(departureState()));
     const toTick = (BigInt(state.economy.lifecycle.campaignTick) + 1000n).toString();
-    const baseline = prepareStationaryFoodFacts(state, toTick, 'guest-food-baseline', {
-      allowShortfall: true,
-    });
+    const baseline = prepareStationaryFoodFacts(state, toTick, 'guest-food-baseline');
     const withGuest = prepareStationaryFoodFacts(state, toTick, 'guest-food-extra', {
-      allowShortfall: true,
       additionalFoodPersons: 1,
     });
     expect(baseline.kind).toBe('PREPARED');
@@ -559,7 +583,7 @@ describe('departure food preparation', () => {
     expect(uncovered(withGuest)).toBeGreaterThan(uncovered(baseline));
   });
 
-  it('retains prepaid food when no container is accessible, and refuses its exhaustion', () => {
+  it('retains prepaid food when no container is accessible, then records hunger', () => {
     const fixture = createCompanyCombatAggregateFixture();
     const funded = advanceCompanySource(fixture.f.sources[0]!, '1001', 'departure-backed-meal');
     const state = readCompanyCombatAggregateState({
@@ -590,12 +614,15 @@ describe('departure food preparation', () => {
       expect(result.facts.length).toBeGreaterThan(0);
       expect(result.facts.every((fact) => fact.containerId === undefined)).toBe(true);
     }
-    expect(
-      prepareTravelFoodFacts(state, '2001', 'exhausted-local-meal', {
-        ...boundary,
-        settledThroughTick: '2001',
-      }),
-    ).toEqual({ kind: 'REJECTED', reason: 'INSUFFICIENT_ITEMS' });
+    expectHungry(
+      prepareTravelFoodFacts(
+        state,
+        '2001',
+        'exhausted-local-meal',
+        { ...boundary, settledThroughTick: '2001' },
+        true,
+      ),
+    );
   });
 
   it('forecasts new recovery rations from opened portions and reports actual stock shortfalls', () => {
@@ -697,12 +724,18 @@ describe('departure food preparation', () => {
         },
       },
     };
-    const state = appendStock(initial, departureCarried(initial, carrier.identity.characterId), 20);
+    const pack = departureCarried(initial, carrier.identity.characterId);
+    const state = appendStock(initial, pack, 20);
+    const carrierMembershipId = state.economy.lifecycle.memberships.find(
+      (member) => member.characterId === carrier.identity.characterId,
+    )!.membershipId;
 
-    expect(prepareDepartureFood(state, 'departure-other-party')).toEqual({
-      kind: 'REJECTED',
-      reason: 'INSUFFICIENT_ITEMS',
-    });
+    const result = prepareDepartureFood(state, 'departure-other-party');
+    expect(result.kind).toBe('PREPARED');
+    if (result.kind !== 'PREPARED') return;
+    const others = result.facts.filter((fact) => fact.membershipId !== carrierMembershipId);
+    expect(others.some((fact) => BigInt(fact.uncoveredTickUnits ?? '0') > 0n)).toBe(true);
+    expect(others.every((fact) => !fact.containerId && !fact.containerIds)).toBe(true);
   });
 
   it.each([
@@ -720,10 +753,7 @@ describe('departure food preparation', () => {
       20,
     );
 
-    expect(prepareDepartureFood(state, `departure-${_label.replace(' ', '-')}`)).toEqual({
-      kind: 'REJECTED',
-      reason: 'INSUFFICIENT_ITEMS',
-    });
+    expectHungry(prepareDepartureFood(state, `departure-${_label.replace(' ', '-')}`));
   });
 });
 
@@ -785,25 +815,17 @@ describe('stationary food recovery', () => {
     expect(advanced.root.physical!.foodCarry.every((entry) => entry.tickUnits === '0')).toBe(true);
   });
 
-  it('records an uncovered interval with no stock while travel remains strict', () => {
+  it('records an uncovered interval with no stock while a forecast stays strict', () => {
     const state = readCompanyCombatAggregateState(withoutFoodStock(departureState()));
     const toTick = (BigInt(state.economy.lifecycle.campaignTick) + 1000n).toString();
-    const stationary = prepareStationaryFoodFacts(state, toTick, 'stationary-empty-food', {
-      allowShortfall: true,
-    });
+    const stationary = prepareStationaryFoodFacts(state, toTick, 'stationary-empty-food');
     expect(stationary.kind).toBe('PREPARED');
     if (stationary.kind === 'PREPARED') {
       expect(stationary.facts.length).toBeGreaterThan(0);
       expect(stationary.facts.every((fact) => fact.uncoveredTickUnits === '1000')).toBe(true);
     }
-    const party = state.economy.lifecycle.parties[0]!;
     expect(
-      prepareTravelFoodFacts(state, toTick, 'travel-empty-food', {
-        kind: 'DEPARTURE',
-        partyId: party.partyId,
-        location: party.location,
-        settledThroughTick: toTick,
-      }),
+      prepareStationaryFoodFacts(state, toTick, 'forecast-empty-food', { allowShortfall: false }),
     ).toEqual({ kind: 'REJECTED', reason: 'INSUFFICIENT_ITEMS' });
   });
 
@@ -877,9 +899,7 @@ describe('stationary food recovery', () => {
     const toTick = (
       BigInt(state.economy.lifecycle.campaignTick) + BigInt(COMPANY_RULES.ticksPerDay)
     ).toString();
-    const result = prepareStationaryFoodFacts(state, toTick, 'stationary-split-food', {
-      allowShortfall: true,
-    });
+    const result = prepareStationaryFoodFacts(state, toTick, 'stationary-split-food');
     expect(result.kind).toBe('PREPARED');
     if (result.kind === 'PREPARED') {
       expect(result.facts[0]?.containerId).toBe('stationary-ration-a');

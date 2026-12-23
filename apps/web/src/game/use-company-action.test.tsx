@@ -56,7 +56,7 @@ afterEach(async () => {
 
 it.each([
   ['STALE_REVISION', 'выберите вещь заново'],
-  ['INSUFFICIENT_ITEMS', 'не хватило еды за прошедшее время'],
+  ['INSUFFICIENT_ITEMS', 'запасов нет на месте'],
 ])('explains %s in the roster until a fresh equip succeeds', async (code, message) => {
   const fetcher = vi
     .fn()

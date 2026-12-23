@@ -1007,7 +1007,7 @@ describe('G09 — verified combat practice', () => {
         },
         practiceFacts: [fact],
       };
-      xpAtReceipt.set(progressKey, xpBefore + (event.hit ? 20 : 5));
+      xpAtReceipt.set(progressKey, xpBefore + (event.hit ? 40 : 10));
       return [{ command: practiceCommand, context: trustedContext }];
     });
     const cycleSourceEventId = cycle.cycleId;
@@ -1104,7 +1104,7 @@ describe('G09 — verified combat practice', () => {
     const leaderBlades = leaderCharacter.skills['blades'];
     if (!leaderBlades || typeof leaderBlades === 'number')
       throw new Error('Expected exact leader blade progression');
-    expect(leaderBlades.amount.milliXp).toBe('39600');
+    expect(leaderBlades.amount.milliXp).toBe('78400');
     expect(prepared.requirements).toEqual(g08.requirements);
     expect(prepared.proposedLastAppliedRevision).toBe(journal.proposedLastAppliedRevision);
     expect(journal.binding.lastAppliedRevision).toBe(f.binding.lastAppliedRevision);
@@ -1194,7 +1194,7 @@ describe('G09 — verified combat practice', () => {
     const aggregateBlades = aggregateLeader?.skills['blades'];
     if (!aggregateBlades || typeof aggregateBlades === 'number')
       throw new Error('Expected aggregate leader blade progression');
-    expect(aggregateBlades.amount.milliXp).toBe('39600');
+    expect(aggregateBlades.amount.milliXp).toBe('78400');
     expect(aggregate.next.encounter.active?.lastAppliedRevision).toBe(
       journal.receipts.at(-1)!.transition.state.revision,
     );

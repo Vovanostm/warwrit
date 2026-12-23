@@ -50,6 +50,8 @@ export interface TravelFoodDepartureBoundary {
   readonly settledThroughTick: string;
   /** Server-derived guests travelling with the company; never read from a client request. */
   readonly additionalFoodPersons?: number;
+  /** Closing past time in place. Without it this is the start of a leg that must be fed. */
+  readonly pastTime?: true;
 }
 
 export interface TravelFoodFreeMovementBoundary {
@@ -101,7 +103,7 @@ function prepareStockFoodFacts(
   requirements: readonly FoodRequirement[],
   resolveAccess: FoodAccessResolver,
   factId: FoodFactId,
-  allowShortfall = false,
+  allowShortfall: boolean,
 ): TravelFoodPreparation {
   const { lifecycle, physical } = state.economy;
   if (!physical) return { kind: 'REJECTED', reason: 'INVALID_STATE' };
@@ -261,8 +263,8 @@ function prepareFoodFacts(
   state: CompanyCombatAggregateState,
   toTick: string,
   commandId: string,
-  routeBoundary?: TravelFoodRouteBoundary,
-  allowStationaryShortfall = false,
+  routeBoundary: TravelFoodRouteBoundary | undefined,
+  allowShortfall: boolean,
 ): TravelFoodPreparation {
   const { lifecycle, finance, physical } = state.economy;
   if (
@@ -448,7 +450,10 @@ function prepareFoodFacts(
           (location.kind === 'AT' && (partyRouteSiteAllowed || safeV1SiteAllowed))
         )
       )
-        return { kind: 'REJECT', reason: 'INSUFFICIENT_ITEMS' };
+        // Someone left elsewhere cannot reach this stock. Past time still has to close.
+        return allowShortfall && location.kind === 'AT'
+          ? { kind: 'ALLOW', location, containers: [] }
+          : { kind: 'REJECT', reason: 'INSUFFICIENT_ITEMS' };
 
       const containers = physical.containers.filter(
         (container) =>
@@ -487,7 +492,7 @@ function prepareFoodFacts(
         String(ordinal),
         PHYSICAL_POLICY_VERSION,
       ]),
-    allowStationaryShortfall,
+    allowShortfall,
   );
 }
 
@@ -526,13 +531,18 @@ function addGuestFoodDemand(
   });
 }
 
+/**
+ * Food for one leg or departure. A shortfall is refused by default: edge routes have no way
+ * to record hungry time in transit, so a party sent out unfed would never arrive.
+ */
 export function prepareTravelFoodFacts(
   state: CompanyCombatAggregateState,
   toTick: string,
   commandId: string,
   routeBoundary?: TravelFoodRouteBoundary,
+  allowShortfall = routeBoundary?.kind === 'DEPARTURE' && routeBoundary.pastTime === true,
 ): TravelFoodPreparation {
-  return prepareFoodFacts(state, toTick, commandId, routeBoundary);
+  return prepareFoodFacts(state, toTick, commandId, routeBoundary, allowShortfall);
 }
 
 /** Settle frozen-party stock and already-backed meals for other company members. */
@@ -679,6 +689,8 @@ export function prepareEncounterFoodFacts(
         .digest('hex');
       return entityId(`encounter-food-${sourceEventId}`);
     },
+    // A finished battle must settle even when the last ration went before it ended.
+    true,
   );
 }
 
@@ -727,6 +739,8 @@ function validFirstHuntExecution(
 /**
  * Food a stationary party ate between its company's last settled tick and `toTick`,
  * from its own stock. Commands executed "now" on a lagging root include these facts.
+ * Past time always settles: people eat what is left and the rest is recorded as hungry time.
+ * A forecast passes `allowShortfall: false` to learn whether the stock is enough.
  */
 export function prepareStationaryFoodFacts(
   state: CompanyCombatAggregateState,
@@ -750,6 +764,6 @@ export function prepareStationaryFoodFacts(
       settledThroughTick: toTick,
       additionalFoodPersons: options?.additionalFoodPersons ?? 0,
     },
-    options?.allowShortfall ?? false,
+    options?.allowShortfall ?? true,
   );
 }

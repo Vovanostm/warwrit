@@ -9,6 +9,16 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A company can recover from
+  hunger and from defeat. [Past hungry time settles](docs/work-packages/M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)
+  before an order, a settlement stays reachable unfed, and exhausted people
+  still arrive. An account whose company is finished can found another
+  ([ADR 0004](docs/architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends)).
+  The fourth place opens at Leadership 5, and attacks, guards and command cycles
+  give twice the experience. Deploy with no active encounters. Affected
+  PostgreSQL files and unit tests passed. All three rules await the owner's
+  approval. Chrome NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. One battle that cannot settle
   no longer blocks later payouts. Each battle takes its own enemy step per
   worker pass, and a battle whose replay diverges now reaches the log. An

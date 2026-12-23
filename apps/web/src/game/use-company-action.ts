@@ -136,14 +136,14 @@ export function useCompanyAction(
       );
       if (!clearCompanyRosterAttempt(storage, attempt)) throw new Error('command not cleared');
       setPending(remaining);
-      const shortOfFood = rejectionCode === 'INSUFFICIENT_ITEMS';
+      const outOfItems = rejectionCode === 'INSUFFICIENT_ITEMS';
       if (completedType === 'EquipItem') {
         setMessage(remaining ? unknownMessage : undefined);
         onEquipMessage(
           result === 'ACCEPTED'
             ? undefined
-            : shortOfFood
-              ? 'Отряду не хватило еды за прошедшее время. Снаряжение осталось прежним.'
+            : outOfItems
+              ? 'Нужных запасов нет на месте. Снаряжение осталось прежним.'
               : rejectionCode === 'STALE_REVISION'
                 ? 'Сведения об отряде изменились. Проверьте снаряжение и выберите вещь заново.'
                 : 'Снаряжение не изменилось. Проверьте состояние бойца и попробуйте снова.',
@@ -155,8 +155,7 @@ export function useCompanyAction(
         else if (result === 'ACCEPTED') setMessage(repair ? repaired : confirmed);
         else if (repair)
           setMessage('Доспех не изменился. Проверьте его состояние и наличие ремонтного набора.');
-        else if (shortOfFood)
-          setMessage('Приказ не выполнен. Отряду не хватило еды за прошедшее время.');
+        else if (outOfItems) setMessage('Приказ не выполнен. Нужных запасов нет на месте.');
         else if (completedType === 'BeginFieldCamp' && rejectionCode === 'UNSUPPORTED_ACTION')
           setMessage('Здесь сейчас нельзя разбить лагерь.');
         else if (

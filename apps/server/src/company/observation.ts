@@ -324,8 +324,7 @@ function prepareObservationDraft(
   const { lifecycle } = root;
   const id = randomUUID();
   const food = prepareStationaryFoodFacts(state, tick, id);
-  if (food.kind !== 'PREPARED')
-    return food.reason === 'INSUFFICIENT_ITEMS' ? ('INSUFFICIENT_ITEMS' as const) : undefined;
+  if (food.kind !== 'PREPARED') return undefined;
   const principal = { kind: 'DOMAIN_RECEIPT' as const, id: 'local-company-observation' };
   const subjectRef = { kind: 'CHARACTER' as const, id: characterId };
   const parsed = parseCompanyCommand({
@@ -460,7 +459,7 @@ export async function observeLocalRecruit(
     .map((person) => person.identity.characterId);
   if (!candidateId || !contactIds.includes(candidateId)) return undefined;
   const draft = prepareObservationDraft(state, candidateId, contactIds, tick);
-  if (!draft || draft === 'INSUFFICIENT_ITEMS') return undefined;
+  if (!draft) return undefined;
   const revision = draft.next.economy.lifecycle.revision;
   await updateCompanyAggregateWithReceipt(
     transaction,
@@ -489,17 +488,9 @@ export async function observeLocalFieldParty(
   state: CompanyCombatAggregateState,
   now: Date,
 ): Promise<CompanyCombatAggregateState> {
-  return (await observeLocalFieldPartyWithSupplies(transaction, state, now)).state;
-}
-
-export async function observeLocalFieldPartyWithSupplies(
-  transaction: Transaction<DatabaseSchema>,
-  state: CompanyCombatAggregateState,
-  now: Date,
-): Promise<{ state: CompanyCombatAggregateState; elapsedShortfall?: true }> {
   const { lifecycle, physical } = state.economy;
   const party = lifecycle.parties.length === 1 ? lifecycle.parties[0] : undefined;
-  if (!physical || state.encounter.active || party?.location.kind !== 'AT') return { state };
+  if (!physical || state.encounter.active || party?.location.kind !== 'AT') return state;
   const place = party.location;
   const members = new Set<string>(
     lifecycle.memberships
@@ -525,20 +516,20 @@ export async function observeLocalFieldPartyWithSupplies(
       skillLevelsChanged(state, identity.characterId),
   );
   const recovering = local.find(({ presence }) => presence.assignment === 'RECOVERY');
-  if (observationSubjects.length === 0) return { state };
+  if (observationSubjects.length === 0) return state;
   const clock = await readWorldClock(transaction, lifecycle.worldId, now, true);
   if (
     BigInt(clock.tick) < BigInt(lifecycle.campaignTick) ||
     (BigInt(clock.tick) > BigInt(lifecycle.campaignTick) &&
       state.learning.tasks.tasks.some((task) => !task.stop && !task.terminal))
   )
-    return { state };
+    return state;
   const recoveryDue = recovering && BigInt(clock.tick) > BigInt(physical.processedTick);
   const payrollDue = local.some(({ identity }) =>
     payrollObservationDue(state, identity.characterId, clock.tick),
   );
   const deathDue = deadAtPlace.some((characterId) => deathObservationDue(state, characterId));
-  if (!observationChanged && !recoveryDue && !payrollDue && !deathDue) return { state };
+  if (!observationChanged && !recoveryDue && !payrollDue && !deathDue) return state;
 
   const prepared = prepareFieldPartyObservations(
     state,
@@ -547,8 +538,7 @@ export async function observeLocalFieldPartyWithSupplies(
     recoveryDue ? recovering.identity.characterId : undefined,
     observationSubjects,
   );
-  if (prepared === 'INSUFFICIENT_ITEMS') return { state, elapsedShortfall: true };
-  if (!prepared) return { state };
+  if (!prepared) return state;
   for (const write of prepared.writes) {
     const revision = write.next.economy.lifecycle.revision;
     await updateCompanyAggregateWithReceipt(
@@ -570,7 +560,7 @@ export async function observeLocalFieldPartyWithSupplies(
       },
     );
   }
-  return { state: prepared.next };
+  return prepared.next;
 }
 
 function prepareFieldPartyObservations(
@@ -598,7 +588,7 @@ function prepareFieldPartyObservations(
       ) ?? (observedCount === 0 ? recoverySubjectId : undefined);
     if (!subject) break;
     const draft = prepareObservationDraft(next, subject, contactIds, tick);
-    if (!draft || draft === 'INSUFFICIENT_ITEMS') return draft;
+    if (!draft) return undefined;
     next = draft.next;
     writes.push(draft);
   }

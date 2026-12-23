@@ -246,8 +246,8 @@ export interface CompanyHoldingsDto {
     readonly rations: number;
     readonly people: number;
     readonly days: number;
-    /** A stationary observation could not cover elapsed food. Stock is the last saved count. */
-    readonly elapsedShortfall?: true;
+    /** Unbroken days without food up to the last settled moment. Absent once someone eats. */
+    readonly hungryDays?: number;
   };
   /** Optional for old response compatibility; missing means no payroll snapshot is available. */
   readonly payroll?: CompanyPayrollDto;

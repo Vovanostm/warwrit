@@ -154,7 +154,6 @@ export interface TrustedCompanyCommandInput {
   readonly context: EconomyContext & Pick<PracticeContext, 'practiceFacts'>;
   readonly travelMode?: TrustedCompanyTravelEffect['kind'];
   readonly travelFoodRouteBoundary?: TravelFoodRouteBoundary;
-  readonly allowStationaryFoodShortfall?: true;
 }
 
 interface PreparedTrustedCompanyCommand {
@@ -363,9 +362,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       input.request.type === 'BeginFieldCamp';
     if (changesAccess || BigInt(clock.tick) > BigInt(lifecycle.campaignTick)) {
       const commandId = `course-boundary-${input.request.commandId}`;
-      const food = prepareStationaryFoodFacts(state, clock.tick, commandId, {
-        allowShortfall: true,
-      });
+      const food = prepareStationaryFoodFacts(state, clock.tick, commandId);
       if (food.kind !== 'PREPARED')
         return rejectRequest(mapDomainError(food.reason), lifecycle.knowledge.revision);
       const command = courseAdvanceCommand(state, clock.tick, commandId);
@@ -597,9 +594,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
 
   // A stationary company whose root lags the world clock settles the elapsed food
   // from its own carried stock inside this same command; nothing is invented.
-  const food = prepareStationaryFoodFacts(state, clock.tick, input.request.commandId, {
-    allowShortfall: input.request.type === 'StopLearning',
-  });
+  const food = prepareStationaryFoodFacts(state, clock.tick, input.request.commandId);
   if (food.kind !== 'PREPARED')
     return rejectRequest(
       food.reason === 'INSUFFICIENT_ITEMS' ? 'INSUFFICIENT_ITEMS' : 'UNSUPPORTED_ACTION',
@@ -1911,16 +1906,12 @@ export async function prepareTrustedCompanyCommand(
   if (guarded !== undefined)
     return rejected(command.commandId, guarded, lifecycle.knowledge.revision);
 
-  const food = input.allowStationaryFoodShortfall
-    ? prepareStationaryFoodFacts(previous, command.payload.toTick, command.commandId, {
-        allowShortfall: true,
-      })
-    : prepareTravelFoodFacts(
-        previous,
-        command.payload.toTick,
-        command.commandId,
-        input.travelFoodRouteBoundary,
-      );
+  const food = prepareTravelFoodFacts(
+    previous,
+    command.payload.toTick,
+    command.commandId,
+    input.travelFoodRouteBoundary,
+  );
   if (food.kind !== 'PREPARED')
     return rejected(
       command.commandId,
@@ -2454,7 +2445,6 @@ export async function catchUpStationaryCompany(input: {
   readonly state: CompanyCombatAggregateState;
   readonly atTick: string;
   readonly requestKind: string;
-  readonly allowFoodShortfall?: true;
   readonly clock?: WorldClockReading;
 }): Promise<CompanyCombatAggregateState | undefined> {
   if (input.state.encounter.active !== null) return undefined;
@@ -2510,12 +2500,12 @@ export async function catchUpStationaryCompany(input: {
     }),
     expectedPublicRevision: lifecycle.knowledge.revision,
     travelMode: 'DEPARTURE',
-    ...(input.allowFoodShortfall ? { allowStationaryFoodShortfall: true } : {}),
     travelFoodRouteBoundary: {
       kind: 'DEPARTURE',
       partyId: party.partyId,
       location: party.location,
       settledThroughTick: input.atTick,
+      pastTime: true,
     },
     context: {
       worldId: lifecycle.worldId,

@@ -19,8 +19,8 @@ export function foodReserve(
   guests?: number,
 ) {
   const stock = `Целых пайков: ${supplies.rations}.`;
-  if (supplies.elapsedShortfall)
-    return `Последний подсчёт целых пайков — ${supplies.rations}. На всё прошедшее время их не хватило.`;
+  if (supplies.hungryDays && !supplies.rations)
+    return `${stock} Отряд голодает уже ${supplies.hungryDays.toLocaleString('ru-RU', { maximumFractionDigits: 1, minimumFractionDigits: 0 })} дн. Без еды раны и силы не восстанавливаются.`;
   return supplies.people
     ? `${stock} С учётом открытых ${foodDays(supplies.days, supplies.people, guests)}`
     : stock;

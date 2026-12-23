@@ -170,6 +170,49 @@ export async function findOwnedCompanyId(
   return row?.company_id;
 }
 
+/** A finished run that no battle still holds. Its account may found another company. */
+export function companyRunIsOver(state: CompanyCombatAggregateState): boolean {
+  return (
+    state.economy.lifecycle.company?.runStatus === 'GAME_OVER' && state.encounter.active === null
+  );
+}
+
+/**
+ * Give the account its new company. `endedCompanyId` names the finished company it replaces.
+ * That company keeps its snapshot, receipts and consumed opening option; only the owner row moves.
+ * Call after saving the new snapshot, under the account lock.
+ */
+export async function assignCompanyOwner(
+  transaction: Transaction<DatabaseSchema>,
+  input: {
+    readonly worldId: string;
+    readonly accountId: string;
+    readonly companyId: string;
+    readonly endedCompanyId: string | undefined;
+  },
+): Promise<void> {
+  if (input.endedCompanyId === undefined) {
+    await transaction
+      .insertInto('company_account_owners')
+      .values({
+        world_id: input.worldId,
+        company_id: input.companyId,
+        account_id: input.accountId,
+      })
+      .execute();
+    return;
+  }
+  const moved = await transaction
+    .updateTable('company_account_owners')
+    .set({ company_id: input.companyId, created_at: new Date() })
+    .where('world_id', '=', input.worldId)
+    .where('account_id', '=', input.accountId)
+    .where('company_id', '=', input.endedCompanyId)
+    .executeTakeFirst();
+  if (Number(moved.numUpdatedRows) !== 1)
+    throw new Error('Finished company lost its owner before the new company was saved');
+}
+
 /**
  * Persist one already-prepared root with its immutable receipt and ordered facts.
  * Call only inside the caller's transaction; command authorization and revision CAS

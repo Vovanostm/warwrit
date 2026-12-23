@@ -349,17 +349,16 @@ export function advancePhysicalRecovery(
           requirePhysical(prior.requestKey === requestKey, 'IDEMPOTENCY_CONFLICT');
           continue;
         }
-        requirePhysical(
-          vitals && vitals.currentStamina >= profile.staminaPerMember,
-          'INSUFFICIENT_STAMINA',
-        );
+        requirePhysical(vitals, 'INVALID_STATE');
+        // Exhausted people still arrive. Refusing here would leave the party between places
+        // for good, unable to rest, camp or move.
         physical = {
           ...physical,
           vitals: physical.vitals.map((entry) =>
             entry.characterId === character.identity.characterId
               ? {
                   ...entry,
-                  currentStamina: entry.currentStamina - profile.staminaPerMember,
+                  currentStamina: Math.max(0, entry.currentStamina - profile.staminaPerMember),
                 }
               : entry,
           ),

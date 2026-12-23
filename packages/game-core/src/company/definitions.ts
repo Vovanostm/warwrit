@@ -393,10 +393,10 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
     ...work,
   })),
   methods: [
-    { id: 'weapon-attack', enabled: true, target: 'mapped-weapon', xp: 20, interval: 'EVENT' },
-    { id: 'guard-interaction', enabled: true, target: 'defense', xp: 10, interval: 'EVENT' },
+    { id: 'weapon-attack', enabled: true, target: 'mapped-weapon', xp: 40, interval: 'EVENT' },
+    { id: 'guard-interaction', enabled: true, target: 'defense', xp: 20, interval: 'EVENT' },
     { id: 'care-provided', enabled: true, target: 'medicine', xp: 40, interval: 'EVENT' },
-    { id: 'command-cycle', enabled: true, target: 'leadership', xp: 10, interval: 'EVENT' },
+    { id: 'command-cycle', enabled: true, target: 'leadership', xp: 20, interval: 'EVENT' },
     {
       id: 'funded-practice',
       enabled: true,
@@ -598,7 +598,7 @@ export const COMPANY_RULES = freezeRegistry({
   partyHardMax: 6,
   leadershipBands: [
     { level: 0, capacity: 3 },
-    { level: 25, capacity: 4 },
+    { level: 5, capacity: 4 },
     { level: 50, capacity: 5 },
     { level: 75, capacity: 6 },
   ],

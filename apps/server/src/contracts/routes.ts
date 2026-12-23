@@ -203,7 +203,6 @@ async function lockContractAccounts(
     .where('world_id', '=', worldId)
     .where('company_id', 'in', [...companyIds])
     .execute();
-  if (observedOwners.length !== companyIds.length) return false;
   const accountIds = [
     ...new Set([callerAccountId, ...observedOwners.map((owner) => owner.account_id)]),
   ];
@@ -223,7 +222,16 @@ async function lockContractAccounts(
     .orderBy('company_id', 'asc')
     .forUpdate()
     .execute();
-  return contractOwnershipMatches(observedOwners, owners, callerAccountId, callerCompanyId);
+  if (!contractOwnershipMatches(observedOwners, owners, callerAccountId, callerCompanyId))
+    return false;
+  // A finished company loses its owner row when its account founds another. The run cannot
+  // resume, so its partner may act without that account. Read here; the caller locks companies.
+  for (const companyId of companyIds) {
+    if (owners.some((owner) => owner.company_id === companyId)) continue;
+    const ownerless = await loadCompanyAggregate(transaction, worldId, companyId);
+    if (ownerless?.economy.lifecycle.company?.runStatus !== 'GAME_OVER') return false;
+  }
+  return true;
 }
 
 async function executeContractCommand(input: {
