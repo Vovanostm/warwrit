@@ -21,7 +21,26 @@ const grounds = {
   'toll-post': { hunt: 'ci.m1.toll-post.01', where: 'У дороги на лугу' },
 } satisfies Record<string, { hunt: HuntId; where: string }>;
 
+// Bounty foes are numbered 101-303 on the ground of an authored fight: the first digit is the bounty.
+const bountyGrounds = new Map<string, { hunt: HuntId; where: string }>(
+  (
+    [
+      ['wolf.sheepfold', 'severny-dvor', grounds.sheepfold.where],
+      ['wolf.bereznyak', 'bereznyak', grounds.bereznyak.where],
+      ['raider.raid-camp', 'tikhaya-gat', grounds['raid-camp'].where],
+      ['raider.toll-post', 'kamenny-brod', grounds['toll-post'].where],
+    ] as const
+  ).flatMap(([group, site, where]) =>
+    ([1, 2, 3] as const).map((number) => {
+      const hunt: HuntId = `ci.m1.bounty-${site}.0${number}`;
+      return [`${group}.${number}`, { hunt, where }] as const;
+    }),
+  ),
+);
+
 function groundFor(id: string) {
+  const bounty = /^world\.(wolf|raider)\.([a-z-]+)\.(?:(?:front|bow)\.)?([1-3])0[1-3]$/.exec(id);
+  if (bounty) return bountyGrounds.get(`${bounty[1]}.${bounty[2]}.${bounty[3]}`);
   const pack = recognizedWolfPackId(id);
   if (pack) return grounds[pack];
   if (id === 'world.beast.old-mill.01') return grounds.beast;

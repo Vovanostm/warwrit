@@ -19,6 +19,18 @@ const HUNT_ADVICE: Readonly<Record<string, string>> = {
   'ci.m1.whose-wolves.01': TWO_COMPANIES,
   'ci.m1.raider-standard.01': TWO_COMPANIES,
   'ci.m1.river-camp.01': TWO_COMPANIES,
+  'ci.m1.bounty-severny-dvor.01': TWO,
+  'ci.m1.bounty-severny-dvor.02': THREE,
+  'ci.m1.bounty-severny-dvor.03': THREE,
+  'ci.m1.bounty-bereznyak.01': TWO,
+  'ci.m1.bounty-bereznyak.02': TWO,
+  'ci.m1.bounty-bereznyak.03': TWO,
+  'ci.m1.bounty-tikhaya-gat.01': THREE,
+  'ci.m1.bounty-tikhaya-gat.02': THREE,
+  'ci.m1.bounty-tikhaya-gat.03': THREE,
+  'ci.m1.bounty-kamenny-brod.01': THREE,
+  'ci.m1.bounty-kamenny-brod.02': THREE,
+  'ci.m1.bounty-kamenny-brod.03': THREE,
 };
 
 export const huntAdvice = (instanceId: string): string | undefined => HUNT_ADVICE[instanceId];

@@ -65,26 +65,8 @@ describe('foul well shared consequences', () => {
       HERBALIST_PRESENT: true,
       HERBALIST_EXILED: false,
     };
-    const ownerView = contractView(
-      profile,
-      truth,
-      'truth-company',
-      null,
-      gates,
-      false,
-      '1000',
-      true,
-    );
-    const otherView = contractView(
-      profile,
-      truth,
-      'other-company',
-      null,
-      gates,
-      false,
-      '1000',
-      true,
-    );
+    const ownerView = contractView(profile, truth, 'truth-company', null, gates, '1000', true);
+    const otherView = contractView(profile, truth, 'other-company', null, gates, '1000', true);
 
     expect(ownerView.publicConsequences).toMatchObject({
       kind: 'FOUL_WELL',

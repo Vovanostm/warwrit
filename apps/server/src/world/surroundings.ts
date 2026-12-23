@@ -6,7 +6,7 @@ import {
   CONTINUOUS_WORLD_REGION,
   FREE_MOVEMENT_V2_PROFILE,
 } from '@warwrit/game-core';
-import { HUNT_PROFILES, projectCompanyLifecycle, SEROE_PORECHYE } from '@warwrit/game-core';
+import { projectCompanyLifecycle, SEROE_PORECHYE } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { WorldSurroundingsDto } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
@@ -15,11 +15,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import { resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { findOwnedCompanyId, loadCompanyAggregate } from '../company/repository.js';
-import {
-  isAvailableHuntHostile,
-  readHuntWorldState,
-  selectHuntWorldRow,
-} from '../contracts/first-hunt-runtime.js';
+import { isAvailableHuntHostile, readSiteHuntStates } from '../contracts/first-hunt-runtime.js';
 import { readWorldClock, readWorldLight, type WorldClockReading } from './clock.js';
 
 const MS_PER_TICK = '21600';
@@ -193,12 +189,16 @@ async function readObservedHostiles(
 ) {
   const observedHostiles: WorldSurroundingsDto['observedHostiles'][number][] = [];
   const night = readWorldLight(clock).phase === 'NIGHT';
-  for (const hunt of HUNT_PROFILES) {
-    // A night threat is seen only by a party standing there at night.
-    if (hunt.objectiveLocation.siteId !== observerSiteId || (hunt.nightOnly && !night)) continue;
-    const row = await selectHuntWorldRow(transaction, worldId, hunt, false);
-    if (!row) continue;
-    for (const hostile of readHuntWorldState(worldId, hunt, row).hostiles) {
+  if (observerSiteId === null) return observedHostiles;
+  // A night threat is seen only by a party standing there at night.
+  const hunts = await readSiteHuntStates(
+    transaction,
+    worldId,
+    observerSiteId,
+    (hunt) => night || !hunt.nightOnly,
+  );
+  for (const hunt of hunts) {
+    for (const hostile of hunt.hostiles) {
       if (!isAvailableHuntHostile(hostile)) continue;
       const health = hostile.currentPools['health'] ?? 0;
       observedHostiles.push({

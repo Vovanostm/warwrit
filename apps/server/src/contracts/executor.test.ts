@@ -27,9 +27,10 @@ import {
 import { issuerProofContainerId, validProofPresentationDelta } from '../company/repository.js';
 
 describe('FIRST HUNT retained participation rights', () => {
-  it('rejects late helper opt-in once any durable admission exists', () => {
+  it('takes help before the first battle and after a lost one', () => {
     expect(canFirstHuntHelperOptIn(false)).toBe(true);
     expect(canFirstHuntHelperOptIn(true)).toBe(false);
+    expect(canFirstHuntHelperOptIn(true, true)).toBe(true);
   });
 
   it('keeps leave blocked until the matching terminal effects are acknowledged', () => {

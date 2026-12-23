@@ -1,11 +1,10 @@
 import type { CompanyFieldGuideResponseDto, CompanyFieldGuideSpeciesId } from '@warwrit/protocol';
-import type { CompanyCombatAggregateState } from '@warwrit/game-core';
+import { HUNT_PROFILES, type CompanyCombatAggregateState } from '@warwrit/game-core';
 
 const SPECIES_BY_HUNT = new Map<string, CompanyFieldGuideSpeciesId>([
-  ['ci.m1.wolf-trail.01', 'wolf'],
-  ['ci.m1.sheepfold.01', 'wolf'],
-  ['ci.m1.not-one-pack.01', 'wolf'],
-  ['ci.m1.whose-wolves.01', 'wolf'],
+  ...HUNT_PROFILES.filter((hunt) =>
+    hunt.hostiles.every(({ weaponItemId }) => weaponItemId === 'wolf-fangs'),
+  ).map((hunt): [string, CompanyFieldGuideSpeciesId] => [hunt.instanceId, 'wolf']),
   ['ci.m1.mill-beast.01', 'mill-beast'],
 ]);
 

@@ -37,7 +37,6 @@ function acceptedState() {
       expectedRevision: '0',
       sourceEventId: 'accept-1',
       gates,
-      battleStarted: false,
     },
   );
   if (result.kind !== 'PREPARED') throw new Error('expected accepted state');
@@ -49,7 +48,7 @@ describe('ordinary accepted term projection', () => {
     const dragged = ordinaryContractProfile('ci.m1.dragged-sack.01')!;
     const sidor = ordinaryContractProfile('ci.m1.man-by-road.01')!;
     const projected = (profile: typeof dragged) =>
-      contractView(profile, ordinaryContractGenesis(profile), undefined, null, gates, false).steps;
+      contractView(profile, ordinaryContractGenesis(profile), undefined, null, gates).steps;
     expect(
       projected(dragged)
         .filter(({ venue }) => venue === 'OUTDOORS')
@@ -78,7 +77,6 @@ describe('ordinary accepted term projection', () => {
           expectedRevision: state.revision,
           sourceEventId,
           gates,
-          battleStarted: false,
         },
       );
       if (result.kind !== 'PREPARED') throw new Error(`Cannot prepare ${stepId ?? 'accept'}`);
@@ -88,13 +86,13 @@ describe('ordinary accepted term projection', () => {
     advance('search-road', 'find');
     advance('take-only-nastya', 'child');
     advance('deliver-only-nastya', 'delivery', true);
-    const view = contractView(rescue, state, 'company-a', rescue.issuerPlace, gates, false, '100');
+    const view = contractView(rescue, state, 'company-a', rescue.issuerPlace, gates, '100');
 
     expect(view.steps.find(({ stepId }) => stepId === 'deliver-only-nastya')).toMatchObject({
       doneByYou: true,
     });
     const road = (viewer: string, place: typeof issuer) =>
-      contractView(rescue, state, viewer, place, gates, false, '101').steps.find(
+      contractView(rescue, state, viewer, place, gates, '101').steps.find(
         (step) => step.stepId === 'inspect-return-road',
       );
     expect(road('stranger', issuer)).toBeUndefined();
@@ -144,7 +142,6 @@ describe('ordinary accepted term projection', () => {
           expectedRevision: from.revision,
           sourceEventId: `v1-split-rescue-${commandNumberForAttempt}`,
           gates,
-          battleStarted: false,
         },
       );
     };
@@ -168,12 +165,10 @@ describe('ordinary accepted term projection', () => {
     if (bothPassengers.kind !== 'PREPARED')
       throw new Error('expected company-a to carry both rescued travellers');
     expect(
-      contractView(rescue, bothPassengers.next, 'company-a', journey, gates, false)
-        .yourTravelFoodPersons,
+      contractView(rescue, bothPassengers.next, 'company-a', journey, gates).yourTravelFoodPersons,
     ).toBe(2);
     expect(
-      contractView(rescue, bothPassengers.next, 'company-b', journey, gates, false)
-        .yourTravelFoodPersons,
+      contractView(rescue, bothPassengers.next, 'company-b', journey, gates).yourTravelFoodPersons,
     ).toBeUndefined();
     state = readOrdinaryContractState(rescue, {
       ...luka.next,
@@ -194,7 +189,7 @@ describe('ordinary accepted term projection', () => {
     state = readOrdinaryContractState(rescue, settlement.next);
     expect(state.outcome).toMatchObject({ kind: 'SUCCESS', companyId: 'company-b' });
 
-    const onJourney = contractView(rescue, state, 'company-a', journey, gates, false);
+    const onJourney = contractView(rescue, state, 'company-a', journey, gates);
     expect(onJourney.yourCustody).toEqual(['person.luka.01']);
     expect(onJourney.yourTravelFoodPersons).toBe(1);
     expect(onJourney).not.toHaveProperty('yourCompletionTick');
@@ -202,7 +197,7 @@ describe('ordinary accepted term projection', () => {
       blocker: 'WRONG_PLACE',
       doneByYou: false,
     });
-    const atIssuer = contractView(rescue, state, 'company-a', village, gates, false);
+    const atIssuer = contractView(rescue, state, 'company-a', village, gates);
     expect(atIssuer.steps.find((step) => step.stepId === 'deliver-luka')).toMatchObject({
       blocker: null,
       doneByYou: false,
@@ -214,16 +209,16 @@ describe('ordinary accepted term projection', () => {
     const settledOutcome = state.outcome;
     state = readOrdinaryContractState(rescue, returnedLuka.next);
     expect(state.outcome).toEqual(settledOutcome);
-    expect(contractView(rescue, state, 'company-a', village, gates, false)).toMatchObject({
+    expect(contractView(rescue, state, 'company-a', village, gates)).toMatchObject({
       yourCustody: [],
     });
     expect(
-      contractView(rescue, state, 'company-a', village, gates, false).yourTravelFoodPersons,
+      contractView(rescue, state, 'company-a', village, gates).yourTravelFoodPersons,
     ).toBeUndefined();
-    expect(contractView(rescue, state, 'company-a', village, gates, false)).not.toHaveProperty(
+    expect(contractView(rescue, state, 'company-a', village, gates)).not.toHaveProperty(
       'yourCompletionTick',
     );
-    expect(contractView(rescue, state, 'company-b', village, gates, false)).toMatchObject({
+    expect(contractView(rescue, state, 'company-b', village, gates)).toMatchObject({
       yourCustody: [],
       yourCompletionTick: settlementTick,
     });
@@ -241,7 +236,6 @@ describe('ordinary accepted term projection', () => {
         undefined,
         null,
         gates,
-        false,
       );
       expect(view.issuerRoleId).toBe('city-watch-contact');
       expect(view.rewardQ).toBe('40000000');
@@ -267,7 +261,6 @@ describe('ordinary accepted term projection', () => {
         undefined,
         null,
         gates,
-        false,
         '0',
         true,
         stock,
@@ -286,7 +279,6 @@ describe('ordinary accepted term projection', () => {
         undefined,
         null,
         gates,
-        false,
         '0',
         true,
         stock,
@@ -322,7 +314,6 @@ describe('ordinary accepted term projection', () => {
         'company-a',
         { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' },
         gates,
-        false,
       );
       expect(view.steps.every((step) => step.findingTextKey === undefined)).toBe(true);
       return view.steps;
@@ -338,7 +329,7 @@ describe('ordinary accepted term projection', () => {
     )!;
     const farm = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
     const genesis = ordinaryContractGenesis(profile);
-    const offered = contractView(profile, genesis, undefined, null, gates, false);
+    const offered = contractView(profile, genesis, undefined, null, gates);
     expect(offered.steps.every((step) => step.findingTextKey === undefined)).toBe(true);
 
     const accepted = prepareOrdinaryContractCommand(
@@ -355,7 +346,7 @@ describe('ordinary accepted term projection', () => {
       },
     );
     if (accepted.kind !== 'PREPARED') throw new Error('expected accepted light-sack terms');
-    const beforeClue = contractView(profile, accepted.next, 'company-a', farm, gates, false);
+    const beforeClue = contractView(profile, accepted.next, 'company-a', farm, gates);
     expect(beforeClue.steps.every((step) => step.findingTextKey === undefined)).toBe(true);
 
     const clue = prepareOrdinaryContractCommand(
@@ -372,12 +363,12 @@ describe('ordinary accepted term projection', () => {
       },
     );
     if (clue.kind !== 'PREPARED') throw new Error('expected the granary clue');
-    const afterClue = contractView(profile, clue.next, 'company-a', farm, gates, false);
+    const afterClue = contractView(profile, clue.next, 'company-a', farm, gates);
     expect(afterClue.steps.find((step) => step.stepId === 'inspect-granary')).toMatchObject({
       doneByYou: true,
       findingTextKey: 'contract.ci.m1.light-sack.01.result.light-sack.dry-grain-clue',
     });
-    const stranger = contractView(profile, clue.next, 'company-b', farm, gates, false);
+    const stranger = contractView(profile, clue.next, 'company-b', farm, gates);
     expect(stranger.steps.every((step) => step.findingTextKey === undefined)).toBe(true);
   });
 
@@ -390,7 +381,7 @@ describe('ordinary accepted term projection', () => {
       const receipts = ordinaryContractProfile('ci.m1.two-receipts.01')!;
       let state = ordinaryContractGenesis(receipts);
       const view = (companyId: string) =>
-        contractView(receipts, state, companyId, receipts.issuerPlace, gates, false);
+        contractView(receipts, state, companyId, receipts.issuerPlace, gates);
       const findings = (companyId: string) =>
         view(companyId).steps.flatMap((step) => (step.findingTextKey ? [step.findingTextKey] : []));
       const key = (name: string) => `contract.ci.m1.two-receipts.01.result.two-receipts.${name}`;
@@ -448,7 +439,7 @@ describe('ordinary accepted term projection', () => {
   it('publishes the resolved empty-watch camp state without publishing its private evidence', () => {
     const emptyWatch = ordinaryContractProfile('ci.m1.empty-watch-record.01')!;
     const genesis = ordinaryContractGenesis(emptyWatch);
-    expect(contractView(emptyWatch, genesis, 'company-b', issuer, gates, false)).not.toHaveProperty(
+    expect(contractView(emptyWatch, genesis, 'company-b', issuer, gates)).not.toHaveProperty(
       'publicConsequences',
     );
 
@@ -489,7 +480,7 @@ describe('ordinary accepted term projection', () => {
           atTick: '20',
         },
       });
-      return contractView(emptyWatch, state, viewer, issuer, gates, false, currentTick);
+      return contractView(emptyWatch, state, viewer, issuer, gates, currentTick);
     };
 
     const handedOverEarly = projectOutcome('empty-watch-sack-handed-over', 'company-a', '2019');
@@ -585,21 +576,21 @@ describe('ordinary accepted term projection', () => {
       outcome: { kind: 'SUCCESS', companyId: 'company-a', sourceEventId, atTick: '14' },
     });
 
-    const ownerView = contractView(draggedSack, state, 'company-a', issuer, gates, false);
+    const ownerView = contractView(draggedSack, state, 'company-a', issuer, gates);
     expect(ownerView.publicConsequences).toEqual({
       kind: 'DRAGGED_SACK',
       northernDvorGrain: 'SHORT_SACK',
       yourCompanyKnowsYeremaSlept: true,
     });
     expect(ownerView.yourCompletionTick).toBe('14');
-    expect(
-      contractView(draggedSack, state, 'company-b', issuer, gates, false).publicConsequences,
-    ).toEqual({
-      kind: 'DRAGGED_SACK',
-      northernDvorGrain: 'SHORT_SACK',
-      yourCompanyKnowsYeremaSlept: false,
-    });
-    expect(contractView(draggedSack, state, 'company-b', issuer, gates, false)).not.toHaveProperty(
+    expect(contractView(draggedSack, state, 'company-b', issuer, gates).publicConsequences).toEqual(
+      {
+        kind: 'DRAGGED_SACK',
+        northernDvorGrain: 'SHORT_SACK',
+        yourCompanyKnowsYeremaSlept: false,
+      },
+    );
+    expect(contractView(draggedSack, state, 'company-b', issuer, gates)).not.toHaveProperty(
       'yourCompletionTick',
     );
   });
@@ -643,7 +634,7 @@ describe('ordinary accepted term projection', () => {
       },
       outcome: { kind: 'SUCCESS', companyId: 'company-a', sourceEventId, atTick: '14' },
     });
-    expect(contractView(draggedSack, state, 'company-a', issuer, gates, false)).toMatchObject({
+    expect(contractView(draggedSack, state, 'company-a', issuer, gates)).toMatchObject({
       state: 'COMPLETED',
       completedByYou: false,
       terminalPayout: 'NO_PAYOUT',
@@ -656,7 +647,7 @@ describe('ordinary accepted term projection', () => {
         northernDvorGrain: 'FULL_SACK',
       },
     });
-    expect(contractView(draggedSack, state, 'company-b', issuer, gates, false)).not.toHaveProperty(
+    expect(contractView(draggedSack, state, 'company-b', issuer, gates)).not.toHaveProperty(
       'yourCompletionTick',
     );
   });
@@ -693,19 +684,19 @@ describe('ordinary accepted term projection', () => {
       },
     });
 
-    expect(contractView(draggedSack, state, 'company-a', sackIssuer, gates, false)).toMatchObject({
+    expect(contractView(draggedSack, state, 'company-a', sackIssuer, gates)).toMatchObject({
       canAccept: false,
       canWithdraw: false,
       canReturnCargo: true,
     });
-    expect(
-      contractView(draggedSack, state, 'company-a', sackIssuer, gates, false),
-    ).not.toHaveProperty('deadlineAtTick');
-    expect(contractView(draggedSack, state, 'company-a', issuer, gates, false)).toMatchObject({
+    expect(contractView(draggedSack, state, 'company-a', sackIssuer, gates)).not.toHaveProperty(
+      'deadlineAtTick',
+    );
+    expect(contractView(draggedSack, state, 'company-a', issuer, gates)).toMatchObject({
       canReturnCargo: false,
       yourCargo: ['dragged-sack.01'],
     });
-    expect(contractView(draggedSack, state, 'company-b', sackIssuer, gates, false)).toMatchObject({
+    expect(contractView(draggedSack, state, 'company-b', sackIssuer, gates)).toMatchObject({
       canReturnCargo: false,
       yourCargo: [],
     });
@@ -725,7 +716,7 @@ describe('ordinary accepted term projection', () => {
       ),
     };
     const reloaded = readOrdinaryContractState(editedProfile, oldSave, profile.definitionId);
-    const view = contractView(editedProfile, reloaded, 'company-a', issuer, gates, false);
+    const view = contractView(editedProfile, reloaded, 'company-a', issuer, gates);
     expect(view.rewardQ).toBe(profile.rewardQ);
     expect(view.steps.find((step) => step.stepId === 'deliver')?.location).toEqual(
       profile.steps.find((step) => step.stepId === 'deliver')?.place,
@@ -733,19 +724,15 @@ describe('ordinary accepted term projection', () => {
     expect(view.canWithdraw).toBe(true);
   });
 
-  it('enables pre-battle withdrawal for active participants while preserving held-person custody', () => {
+  it('lets participants withdraw while preserving held-person custody', () => {
     const state = acceptedState();
-    const beforeBattle = contractView(profile, state, 'company-a', issuer, gates, false);
-    const duringBattle = contractView(profile, state, 'company-a', issuer, gates, true);
-    const stranger = contractView(profile, state, 'company-b', issuer, gates, false);
-    expect(beforeBattle.canWithdraw).toBe(true);
-    expect(duringBattle.canWithdraw).toBe(false);
-    expect(stranger.canWithdraw).toBe(false);
+    expect(contractView(profile, state, 'company-a', issuer, gates).canWithdraw).toBe(true);
+    expect(contractView(profile, state, 'company-b', issuer, gates).canWithdraw).toBe(false);
     const held = readOrdinaryContractState(profile, {
       ...state,
       custody: [{ personId: 'person.lost-scout.01', companyId: 'company-a' }],
     });
-    expect(contractView(profile, held, 'company-a', issuer, gates, false).canWithdraw).toBe(true);
+    expect(contractView(profile, held, 'company-a', issuer, gates).canWithdraw).toBe(true);
   });
 
   it('projects a held rescue return after withdrawal as the holder’s unpaid issuer action', () => {
@@ -816,7 +803,6 @@ describe('ordinary accepted term projection', () => {
         'person-holder',
         issuerLocation,
         scenario.gates,
-        false,
       );
       expect(holderView).toMatchObject({
         state: 'ACTIVE',
@@ -835,7 +821,6 @@ describe('ordinary accepted term projection', () => {
         'stranger',
         issuerLocation,
         scenario.gates,
-        false,
       );
       expect(strangerView).toMatchObject({
         yourCustody: [],
@@ -854,7 +839,7 @@ describe('ordinary accepted term projection', () => {
       if (returned.kind !== 'PREPARED') throw new Error('expected returned person');
       expect(returned.payout).toBeNull();
       expect(
-        contractView(rescue, returned.next, 'person-holder', issuerLocation, scenario.gates, false),
+        contractView(rescue, returned.next, 'person-holder', issuerLocation, scenario.gates),
       ).toMatchObject({
         state: 'COMPLETED',
         terminalPayout: 'NO_PAYOUT',
@@ -893,15 +878,7 @@ describe('ordinary accepted term projection', () => {
       ],
     });
     const yard = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
-    const beforeDeadline = contractView(
-      draggedSack,
-      state,
-      'company-a',
-      yard,
-      gates,
-      false,
-      '1009',
-    );
+    const beforeDeadline = contractView(draggedSack, state, 'company-a', yard, gates, '1009');
     expect(beforeDeadline).toMatchObject({
       state: 'ACTIVE',
       deadlineTicks: '1000',
@@ -909,7 +886,7 @@ describe('ordinary accepted term projection', () => {
       canReturnCargo: false,
       yourCargo: ['dragged-sack.01'],
     });
-    const atDeadline = contractView(draggedSack, state, 'company-a', yard, gates, false, '1010');
+    const atDeadline = contractView(draggedSack, state, 'company-a', yard, gates, '1010');
     expect(atDeadline).toMatchObject({
       state: 'EXPIRED',
       terminalPayout: 'NO_PAYOUT',
@@ -918,20 +895,18 @@ describe('ordinary accepted term projection', () => {
     });
     expect(atDeadline).not.toHaveProperty('deadlineAtTick');
     expect(atDeadline).not.toHaveProperty('yourCompletionTick');
-    const spectator = contractView(draggedSack, state, 'company-b', yard, gates, false, '1009');
+    const spectator = contractView(draggedSack, state, 'company-b', yard, gates, '1009');
     expect(spectator).toMatchObject({
       state: 'ACTIVE',
       canReturnCargo: false,
       yourCargo: [],
     });
     expect(spectator).not.toHaveProperty('deadlineAtTick');
-    expect(contractView(draggedSack, state, 'company-b', yard, gates, false, '1010')).toMatchObject(
-      {
-        state: 'EXPIRED',
-        canReturnCargo: false,
-        yourCargo: [],
-      },
-    );
+    expect(contractView(draggedSack, state, 'company-b', yard, gates, '1010')).toMatchObject({
+      state: 'EXPIRED',
+      canReturnCargo: false,
+      yourCargo: [],
+    });
   });
 
   it('projects the accepted deadline to an active helper', () => {
@@ -947,7 +922,6 @@ describe('ordinary accepted term projection', () => {
         expectedRevision: '0',
         sourceEventId: 'accept-deadline-helper',
         gates,
-        battleStarted: false,
       },
     );
     if (accepted.kind !== 'PREPARED') throw new Error('expected accepted sack contract');
@@ -962,21 +936,12 @@ describe('ordinary accepted term projection', () => {
         expectedRevision: accepted.next.revision,
         sourceEventId: 'help-deadline-contract',
         gates,
-        battleStarted: false,
       },
     );
     if (helped.kind !== 'PREPARED') throw new Error('expected helper to join sack contract');
 
     expect(
-      contractView(
-        draggedSack,
-        helped.next,
-        'company-b',
-        draggedSack.issuerPlace,
-        gates,
-        false,
-        '12',
-      ),
+      contractView(draggedSack, helped.next, 'company-b', draggedSack.issuerPlace, gates, '12'),
     ).toMatchObject({
       yourRole: 'HELPER',
       deadlineAtTick: '1010',
@@ -989,9 +954,7 @@ describe('ordinary accepted term projection', () => {
     const present = { ...gates, HERBALIST_PRESENT: true, HERBALIST_EXILED: false };
     const exiled = { ...gates, HERBALIST_PRESENT: false, HERBALIST_EXILED: true };
     const genesis = ordinaryContractGenesis(roadside);
-    expect(contractView(roadside, genesis, 'company-a', bereznyak, exiled, false).canAccept).toBe(
-      false,
-    );
+    expect(contractView(roadside, genesis, 'company-a', bereznyak, exiled).canAccept).toBe(false);
 
     const accepted = prepareOrdinaryContractCommand(
       roadside,
@@ -1031,7 +994,7 @@ describe('ordinary accepted term projection', () => {
       ],
       custody: [{ personId: 'person.sidor', companyId: 'company-a', travelMode: 'ON_FOOT' }],
     });
-    const activeAfterExile = contractView(roadside, rescued, 'company-a', bereznyak, exiled, false);
+    const activeAfterExile = contractView(roadside, rescued, 'company-a', bereznyak, exiled);
     expect(activeAfterExile.state).toBe('ACTIVE');
     expect(activeAfterExile.steps.find((step) => step.stepId === 'arrive-on-foot')?.blocker).toBe(
       'CONDITION_NOT_MET',

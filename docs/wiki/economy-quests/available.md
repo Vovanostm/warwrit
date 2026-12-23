@@ -1,18 +1,19 @@
 ---
 title: Доступные задания Серого Поречья
 created: 2026-12-18
-updated: 2026-12-20
+updated: 2026-12-23
 type: index
 tags: [quests, m1, campaign]
 sources:
   - ../../work-packages/M1-QUESTS.md
   - ../../work-packages/M1-STORY-MISSIONS.md
+  - ../../work-packages/M1-WATCH-BOUNTIES.md
   - m1-quest-texts.md
 ---
 
 # Доступные задания Серого Поречья
 
-**29 заданий в кампании M1.** В новом мире 21 задание можно взять без предварительных поручений. Ещё восемь открываются по ходу игры. Всего 8 поисков и расследований, 6 спасений, 9 боевых заказов, 5 доставок и 1 сюжетное дело. В [каталоге 60 замыслов](catalogue.md) сохранены и ранние варианты этих историй. Складывать два списка нельзя.
+**29 заданий в кампании M1.** В новом мире 21 задание можно взять без предварительных поручений. Ещё восемь открываются по ходу игры. Всего 8 поисков и расследований, 6 спасений, 9 боевых заказов, 5 доставок и 1 сюжетное дело. В [каталоге 60 замыслов](catalogue.md) сохранены и ранние варианты этих историй. Складывать два списка нельзя. Кроме них есть [12 коротких боёв по округе](#короткие-бои-по-округе), первый ждёт прямо в Северном Дворе.
 
 [Северный Двор](#северный-двор) · [Каменный Брод](#каменный-брод) · [Березняк](#березняк) · [Тихая Гать](#тихая-гать) · [Зависимости](#как-открыть-продолжение) · [Последствия](#что-можно-потерять)
 
@@ -85,6 +86,17 @@ sources:
 | 26  | [После набата][ci.m1.raid-camp.01]               | Бой      | Трактир · Фрол Звонарь    | После налёта из № 03     | Разбить троих налётчиков на берегу и принести Фролу знамя с берега                                              |    95 |
 | 28  | [Стрелы с парома][ci.m1.river-arrows.01]         | Доставка | Трактир · Фрол Звонарь    | После сдачи знамени № 22 | Отвезти два наконечника Гордею в караульню Каменного Брода                                                      |    30 |
 
+### Короткие бои по округе
+
+По три боя у каждого из четырёх заказчиков, всего на 560 крон. Второй и третий открываются, когда заказчик заплатил за прошлый и наступил нужный день кампании. Один день равен 1000 тактам. [Правила и проверки](../../work-packages/M1-WATCH-BOUNTIES.md) ждут решения владельца.
+
+| Заказчик и место встречи                 | Кто и где                                           |    Кроны | Не раньше дня |
+| ---------------------------------------- | --------------------------------------------------- | -------: | ------------: |
+| Ерёма · Северный Двор, дом старейшины    | У овчарни. Сначала два волка днём, потом трое ночью | 35/45/45 |     сразу/6/9 |
+| Тихон Бортник · Березняк, дом старейшины | Два волка на лугу                                   | 35/35/35 |         3/6/9 |
+| Фрол Звонарь · Тихая Гать, трактир       | Двое с топорами на берегу                           | 55/55/55 |         3/6/9 |
+| Гордей Лапа · Каменный Брод, караульня   | Топорник и лучник на лугу у Березняка               | 55/55/55 |         3/6/9 |
+
 ## Как открыть продолжение
 
 Схема показывает только связи, которые влияют на доступность. Сплошная стрелка открывает заказ. Пунктир показывает условие отдельного действия в уже принятом деле. Под схемой разобраны обе дороги к зверю и два способа спасти Остапа.
@@ -137,7 +149,7 @@ flowchart TD
 
 **[Как довести Сидора в № 20](../../work-packages/M1-QUESTS.md#the-well-and-the-roadside).** В журнале выберите «К отметке на дороге». На повороте откройте поручение и найдите раненого. Если пойдёте пешком, дайте Сидору отдохнуть у поворота 300 тактов. В журнале видно, сколько ещё ждать. За носилками придётся сходить в Березняк и вернуться к повороту. Пока Агафья в селе, отведите Сидора к ней. Он сам заплатит 25 крон. Если Агафью уже выслали, носилки можно взять на площади. Там же оставьте Сидора. После изгнания или отказа от поручения платы не будет.
 
-**Доставки № 24–25 и № 27–29.** Сначала договоритесь, затем заберите груз отдельным действием. Помощник не нужен. При отказе верните груз отправителю без оплаты. Так же можно вернуть просроченное письмо. Срок письма идёт с принятия, даже если вы ещё не забрали его.
+**Доставки № 24–25 и № 27–29.** Сначала договоритесь, затем заберите груз отдельным действием. Помощник не нужен. При отказе верните груз отправителю без оплаты. После этого заказ снова свободен. Так же можно вернуть просроченное письмо. Срок письма идёт с принятия, даже если вы ещё не забрали его.
 
 **Трофеи № 21–23 и № 26.** Знамёна с поста, из лагеря и из осоки не заменят знамя Обуха и не откроют № 11. У овчарни нужна шкура именно местного вожака. Если сражались вместе, награду получит тот, кто предъявит трофей.
 
@@ -167,30 +179,30 @@ flowchart TD
 
 [ci.m1.dragged-sack.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L683
 [ci.m1.stretcher-and-sword.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L1063
-[ci.m1.whose-wolves.01]: ../../../packages/game-core/src/world/hunts.ts#L181
+[ci.m1.whose-wolves.01]: ../../../packages/game-core/src/world/hunts.ts#L354
 [ci.m1.mill-worker.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L415
 [sm.m1.cache-disclosure.01]: ../../../packages/game-core/src/story/definition.ts#L77
 [ci.m1.road-tracks.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L206
 [ci.m1.lost-scout.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L303
-[ci.m1.raider-standard.01]: ../../../packages/game-core/src/world/hunts.ts#L114
+[ci.m1.raider-standard.01]: ../../../packages/game-core/src/world/hunts.ts#L287
 [ci.m1.empty-watch-record.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L475
 [ci.m1.light-sack.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L1023
 [ci.m1.tracks-over-tracks.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L562
 [ci.m1.foul-well.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L614
 [ci.m1.two-receipts.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L834
-[ci.m1.wolf-trail.01]: ../../../packages/game-core/src/world/hunts.ts#L132
-[ci.m1.not-one-pack.01]: ../../../packages/game-core/src/world/hunts.ts#L159
+[ci.m1.wolf-trail.01]: ../../../packages/game-core/src/world/hunts.ts#L305
+[ci.m1.not-one-pack.01]: ../../../packages/game-core/src/world/hunts.ts#L332
 [ci.m1.missing-herbs.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L235
 [ci.m1.man-by-road.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L901
-[ci.m1.mill-beast.01]: ../../../packages/game-core/src/world/hunts.ts#L211
+[ci.m1.mill-beast.01]: ../../../packages/game-core/src/world/hunts.ts#L399
 [ci.m1.cellar-rescue.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L272
 [ci.m1.voice-under-boards.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L338
-[ci.m1.toll-post.01]: ../../../packages/game-core/src/world/hunts.ts#L251
-[ci.m1.river-camp.01]: ../../../packages/game-core/src/world/hunts.ts#L276
-[ci.m1.sheepfold.01]: ../../../packages/game-core/src/world/hunts.ts#L332
+[ci.m1.toll-post.01]: ../../../packages/game-core/src/world/hunts.ts#L439
+[ci.m1.river-camp.01]: ../../../packages/game-core/src/world/hunts.ts#L464
+[ci.m1.sheepfold.01]: ../../../packages/game-core/src/world/hunts.ts#L520
 [ci.m1.ferry-nails.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L770
 [ci.m1.watch-letter.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L782
-[ci.m1.raid-camp.01]: ../../../packages/game-core/src/world/hunts.ts#L305
+[ci.m1.raid-camp.01]: ../../../packages/game-core/src/world/hunts.ts#L493
 [ci.m1.toll-notice.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L795
 [ci.m1.river-arrows.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L808
 [ci.m1.fold-bells.01]: ../../../packages/game-core/src/contracts/ordinary.ts#L821

@@ -5,6 +5,7 @@ import {
   ordinaryContractProfile,
   prepareOrdinaryContractCommand,
   readOrdinaryContractState,
+  releaseFinishedOrdinaryCompany,
   type ContractPlace,
   type OrdinaryContractCommand,
   type OrdinaryContractProfile,
@@ -157,10 +158,9 @@ describe('ordinary courier contracts', () => {
     }
   });
 
-  it('returns withdrawn cargo once to its issuer without payout and preserves custody history', () => {
+  it('reopens a job once its withdrawn cargo is back with the issuer', () => {
     for (const profile of couriers) {
       const issuer = profile.issuerPlace;
-      const slug = profile.instanceId.slice('ci.m1.'.length, -'.01'.length);
       let state = ordinaryContractGenesis(profile);
       state = prepared(command(profile, state, 'carrier', issuer, { type: 'ACCEPT' })).next;
       state = prepared(
@@ -192,23 +192,79 @@ describe('ordinary courier contracts', () => {
       );
       expect(returned.payout).toBeNull();
       state = returned.next;
-      expect(state.cargoCustody).toMatchObject([
-        {
-          cargoId: `${slug}.01`,
-          companyId: null,
-          pickupCompanyId: 'carrier',
-          pickupSourceEventId: pickupReceipt?.pickupSourceEventId,
-        },
-      ]);
-      expect(state.facts.map((fact) => fact.slotId)).toContain(`${slug}-returned`);
+      expect(state).toMatchObject({ outcome: null, ownerCompanyId: null, cargoCustody: [] });
       expect(readOrdinaryContractState(profile, JSON.parse(JSON.stringify(state)))).toEqual(state);
       expect(
         command(profile, state, 'carrier', issuer, {
           type: 'STEP',
           stepId: 'return-cargo-after-withdrawal',
         }),
+      ).toMatchObject({ kind: 'REJECTED' });
+
+      // The old carrier may take the job again, but it cannot hand cargo back while it owns it.
+      state = prepared(command(profile, state, 'carrier', issuer, { type: 'ACCEPT' })).next;
+      state = prepared(
+        command(profile, state, 'carrier', issuer, { type: 'STEP', stepId: 'collect-parcel' }),
+      ).next;
+      expect(
+        command(profile, state, 'carrier', issuer, {
+          type: 'STEP',
+          stepId: 'return-cargo-after-withdrawal',
+        }),
       ).toMatchObject({ kind: 'REJECTED', code: 'NOT_AVAILABLE' });
+
+      // Its run ends on the road: the parcel waits at the issuer for the next company.
+      state = releaseFinishedOrdinaryCompany(profile, state, 'carrier');
+      expect(readOrdinaryContractState(profile, JSON.parse(JSON.stringify(state)))).toEqual(state);
+      state = prepared(command(profile, state, 'replacement', issuer, { type: 'ACCEPT' })).next;
+      state = prepared(
+        command(profile, state, 'replacement', issuer, { type: 'STEP', stepId: 'collect-parcel' }),
+      ).next;
+      const destination = profile.steps.find((step) => step.stepId === 'deliver-parcel')!.place;
+      expect(
+        prepared(
+          command(profile, state, 'replacement', destination, {
+            type: 'STEP',
+            stepId: 'deliver-parcel',
+          }),
+        ).payout,
+      ).toEqual({ companyId: 'replacement', rewardQ: profile.rewardQ });
     }
+  });
+
+  it('still reads a job that an earlier build closed on the unpaid return', () => {
+    const profile = couriers[0]!;
+    const slug = profile.instanceId.slice('ci.m1.'.length, -'.01'.length);
+    const old = {
+      ...ordinaryContractGenesis(profile),
+      revision: '4',
+      facts: [
+        { slotId: `${slug}-collected`, companyId: 'carrier', sourceEventId: 'took', atTick: '1' },
+        { slotId: `${slug}-returned`, companyId: 'carrier', sourceEventId: 'gave', atTick: '2' },
+      ],
+      cargoCustody: [
+        {
+          cargoId: `${slug}.01`,
+          companyId: null,
+          pickupCompanyId: 'carrier',
+          pickupSourceEventId: 'took',
+          pickupAtTick: '1',
+          sourceEventId: 'gave',
+          atTick: '2',
+        },
+      ],
+      lastWithdrawal: { companyId: 'carrier', sourceEventId: 'left', atTick: '2' },
+      outcome: {
+        kind: 'SUCCESS',
+        companyId: 'carrier',
+        sourceEventId: 'gave',
+        atTick: '2',
+        payoutPolicy: 'NO_PAYOUT',
+      },
+    };
+    const state = readOrdinaryContractState(profile, old);
+    expect(state.outcome).toEqual(old.outcome);
+    expect(releaseFinishedOrdinaryCompany(profile, state, 'carrier')).toBe(state);
   });
 
   it('returns an expired watch letter once without payment', () => {

@@ -119,7 +119,9 @@ function isRetainedCanonicalString(path: string): boolean {
       path,
     ) ||
     /^\$\.encounter\.active\.appliedPractice\[\d+\]\.commandDigest$/.test(path) ||
-    /^\$\.encounter\.completed\[\d+\]\.(commandDigest|finalizeEvidenceKey)$/.test(path)
+    /^\$\.encounter\.completed\[\d+\]\.(commandDigest|finalizeEvidenceKey)$/.test(path) ||
+    // A leadership cycle keeps every blow it counted, so a long fight exceeds the request limit.
+    /^\$\.economy\.finance\.sourceEffects\[\d+\]\.requestKey$/.test(path)
   );
 }
 

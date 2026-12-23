@@ -97,7 +97,13 @@ export function startFirstHuntActivationPolling(input: {
 export function firstHuntEncounterDiscoveryId(
   contract: FirstHuntContractViewDto,
 ): string | undefined {
-  return contract.terminal?.effects === 'APPLIED' ? undefined : (contract.encounterId ?? undefined);
+  // A company that took over after someone else's battle has no terminal summary of it.
+  const finished =
+    contract.terminal === undefined
+      ? contract.repeatAvailable === true ||
+        !['ACTIVE', 'ENCOUNTER_ACTIVE'].includes(contract.knownState)
+      : contract.terminal.effects === 'APPLIED';
+  return finished ? undefined : (contract.encounterId ?? undefined);
 }
 
 export function firstHuntAttemptKey(scope: FirstHuntScope): string {
@@ -203,13 +209,17 @@ export function availableFirstHuntActions(
     contract.knownState === 'ACTIVE' &&
     contract.helperSlot === 'AVAILABLE' &&
     !(contract.instanceId === WHOSE_WOLVES_INSTANCE_ID && contract.whoseWolves?.outcome) &&
-    contract.encounterId === null
+    (contract.encounterId === null || contract.repeatAvailable === true)
   )
     actions.push('HELP');
   if (
-    contract.yourRole === 'HELPER' &&
-    contract.knownState !== 'ENCOUNTER_ACTIVE' &&
-    contract.knownState !== 'SETTLED'
+    (contract.yourRole === 'HELPER' &&
+      contract.knownState !== 'ENCOUNTER_ACTIVE' &&
+      contract.knownState !== 'SETTLED') ||
+    // An owner may leave a lost hunt, but not with the trophy in its own or a partner's hands.
+    (contract.yourRole === 'OWNER' &&
+      (contract.knownState === 'ACTIVE' || contract.knownState === 'PROOF_AVAILABLE') &&
+      !(contract.instanceId === WHOSE_WOLVES_INSTANCE_ID && contract.whoseWolves?.outcome))
   )
     actions.push('LEAVE');
   if (

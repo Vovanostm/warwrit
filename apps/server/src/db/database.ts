@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect, sql, type Generated } from 'kysely';
+import { Kysely, PostgresDialect, sql, type Generated, type GeneratedAlways } from 'kysely';
 import { Pool } from 'pg';
 import { createLogger } from '../logger.js';
 
@@ -106,6 +106,8 @@ interface CompanySnapshotTable {
   readonly canonical_revision: string;
   readonly state: unknown;
   readonly updated_at: Generated<Date>;
+  /** PostgreSQL derives it from the state: the same answer as companyRunIsOver. */
+  readonly run_over: GeneratedAlways<boolean | null>;
 }
 
 interface CompanyReceiptTable {
@@ -520,7 +522,7 @@ export function createDatabaseReadinessProbe(
         select owners.world_id, owners.account_id, owners.company_id,
           snapshots.schema_version, snapshots.ruleset_id, snapshots.catalogue_version,
           snapshots.command_schema_version, snapshots.public_revision,
-          snapshots.canonical_revision, snapshots.state
+          snapshots.canonical_revision, snapshots.state, snapshots.run_over
         from company_account_owners as owners
         join company_snapshots as snapshots
           on snapshots.world_id = owners.world_id and snapshots.company_id = owners.company_id

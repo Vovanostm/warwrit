@@ -19,6 +19,18 @@ export const HUNT_INSTANCE_IDS = [
   'ci.m1.river-camp.01',
   'ci.m1.sheepfold.01',
   'ci.m1.raid-camp.01',
+  'ci.m1.bounty-severny-dvor.01',
+  'ci.m1.bounty-severny-dvor.02',
+  'ci.m1.bounty-severny-dvor.03',
+  'ci.m1.bounty-bereznyak.01',
+  'ci.m1.bounty-bereznyak.02',
+  'ci.m1.bounty-bereznyak.03',
+  'ci.m1.bounty-tikhaya-gat.01',
+  'ci.m1.bounty-tikhaya-gat.02',
+  'ci.m1.bounty-tikhaya-gat.03',
+  'ci.m1.bounty-kamenny-brod.01',
+  'ci.m1.bounty-kamenny-brod.02',
+  'ci.m1.bounty-kamenny-brod.03',
 ] as const;
 export type HuntInstanceId = (typeof HUNT_INSTANCE_IDS)[number];
 

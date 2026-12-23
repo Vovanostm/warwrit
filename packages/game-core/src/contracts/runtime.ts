@@ -29,7 +29,7 @@ export type FirstHuntLifecycleCommand =
       readonly accountId: string;
       readonly expectedRevision: string;
       readonly encounterActive: boolean;
-      /** Trusted adapter permission for an ordinary owner before any admission. */
+      /** The adapter confirms that no battle or carried trophy still holds the owner. */
       readonly allowOwnerWithdrawal?: boolean;
     }
   | {
@@ -87,9 +87,9 @@ export function prepareFirstHuntLifecycleTransition(
     if (actorRole === 'HELPER') {
       next = { ...state, helperCompanyId: null, helperJoin: null };
     } else if (actorRole === 'OWNER' && command.allowOwnerWithdrawal === true) {
+      // A partner who stayed keeps the job and its right to the trophy.
       next = {
-        ...state,
-        ownerCompanyId: null,
+        ownerCompanyId: state.helperCompanyId,
         helperCompanyId: null,
         ownerJoin: null,
         helperJoin: null,

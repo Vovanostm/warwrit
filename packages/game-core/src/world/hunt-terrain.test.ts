@@ -178,7 +178,8 @@ describe('versioned campaign hunt terrain', () => {
       ).toBeLessThanOrEqual(3);
     }
 
-    expect(serialized.size).toBe(HUNT_PROFILES.length);
+    // Bounties return to fields the authored jobs already use.
+    expect(serialized.size).toBe(HUNT_PROFILES.filter((profile) => !profile.bounty).length);
   });
 
   it('can intercept every survivor even when the entire company withdrew', () => {
@@ -345,6 +346,29 @@ describe('versioned campaign hunt terrain', () => {
       for (const enemy of profile.hostiles)
         expect(enemy.initialPools.armor).toBe(enemy.armorCondition);
     }
+  });
+
+  it('opens three bounties at each of four sites for 560 crowns, the first by day at home', () => {
+    const bounties = HUNT_PROFILES.filter((profile) => profile.bounty);
+    expect(bounties).toHaveLength(12);
+    expect(bounties.reduce((sum, { genesisWalletQ }) => sum + BigInt(genesisWalletQ), 0n)).toBe(
+      560_000_000n,
+    );
+    for (const { instanceId, rewardQ, genesisWalletQ, bounty } of bounties) {
+      const generation = Number(instanceId.at(-1));
+      const opening = instanceId === 'ci.m1.bounty-severny-dvor.01';
+      expect(genesisWalletQ).toBe(rewardQ);
+      expect(bounty).toEqual({
+        opensAtTick: opening ? '0' : String(generation * 3000),
+        previousInstanceId: generation === 1 ? null : `${instanceId.slice(0, -1)}${generation - 1}`,
+      });
+    }
+    expect(bounties[0]).toMatchObject({
+      instanceId: 'ci.m1.bounty-severny-dvor.01',
+      nightOnly: false,
+      issuerLocation: { siteId: 'severny-dvor' },
+      objectiveLocation: { siteId: 'severny-dvor' },
+    });
   });
 
   it('preserves flat movement for the original map alongside the new climb', () => {

@@ -5684,7 +5684,8 @@ it.skipIf(connectionString === undefined).each([
           'world.wolf.tikhaya-gat.03',
           'world.wolf.tikhaya-gat.04',
         ]);
-        expect(savedSurvivors[1]!.currentPools.morale).toBe(0);
+        // It fled at zero. Before the rematch it finds its nerve again.
+        expect(savedSurvivors[1]!.currentPools.morale).toBeGreaterThan(20);
         while (savedSurvivors.length > 0 && attempts < 4) {
           expect(
             await database
@@ -5745,15 +5746,10 @@ it.skipIf(connectionString === undefined).each([
               .filter((unit) => unit.status !== 'dead' && unit.health > 0)
               .map((unit) => unit.id),
           );
-          if (attempts === 2)
-            expect(savedSurvivors).toEqual([
-              {
-                entityId: 'world.wolf.tikhaya-gat.04',
-                currentPools: { health: 10, armor: 0, stamina: 64, morale: 0 },
-              },
-            ]);
         }
+        // One rematch ends it. Foes left without nerve used to flee again each time.
         expect(savedSurvivors).toEqual([]);
+        expect(attempts).toBe(2);
       }
       const terminal = await database
         .selectFrom('encounter_admissions')
@@ -6488,14 +6484,18 @@ it.skipIf(connectionString === undefined)(
         const savedHostiles = savedWorld.hostiles as {
           entityId: string;
           currentPools: Record<string, number>;
+          initialPools: Record<string, number>;
         }[];
-        for (const hostile of hostiles)
-          expect(savedHostiles.find((unit) => unit.entityId === hostile.id)?.currentPools).toEqual({
+        for (const hostile of hostiles) {
+          const saved = savedHostiles.find((unit) => unit.entityId === hostile.id)!;
+          const fled = hostile.status === 'retreated' && hostile.health > 0;
+          expect(saved.currentPools).toEqual({
             health: hostile.health,
             armor: hostile.armor,
             stamina: hostile.stamina,
-            morale: hostile.morale,
+            morale: fled ? saved.initialPools['morale'] : hostile.morale,
           });
+        }
         for (const actor of [owner, helper]) {
           const root = await reopened
             .transaction()

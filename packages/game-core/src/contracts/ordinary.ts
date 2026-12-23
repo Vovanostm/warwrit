@@ -1431,8 +1431,6 @@ export interface OrdinaryContractContext {
   /** Unique id of the accepted command; becomes the source of every fact it records. */
   readonly sourceEventId: string;
   readonly gates: Readonly<Record<OrdinaryStepGate, boolean>>;
-  /** Trusted adapter fact: the relevant battle has been admitted for this contract. */
-  readonly battleStarted?: boolean;
 }
 
 export type OrdinaryContractRejection =
@@ -1542,7 +1540,7 @@ export function ordinaryCustodyTravelLoads(
 export function ordinaryStepBlocker(
   state: OrdinaryContractState,
   step: OrdinaryStepDefinition,
-  context: Omit<OrdinaryContractContext, 'expectedRevision' | 'sourceEventId' | 'battleStarted'>,
+  context: Omit<OrdinaryContractContext, 'expectedRevision' | 'sourceEventId'>,
 ): Exclude<OrdinaryContractRejection, 'STALE_REVISION'> | null {
   const { companyId } = context;
   const expiredReturn =
@@ -1587,9 +1585,10 @@ export function ordinaryStepBlocker(
     return 'ALREADY_DONE';
   if (step.takesCargoId !== undefined && state.ownerCompanyId !== companyId)
     return 'NOT_A_PARTICIPANT';
+  // A current owner delivers for pay or withdraws first, even if it had once withdrawn before.
   if (
     step.returnsCargoAfterWithdrawal &&
-    state.lastWithdrawal?.companyId !== companyId &&
+    (state.lastWithdrawal?.companyId !== companyId || state.ownerCompanyId === companyId) &&
     !expiredReturn
   )
     return 'NOT_AVAILABLE';
@@ -1643,6 +1642,69 @@ function isInsideTerrainTarget(
   return dx * dx + dz * dz <= radius * radius;
 }
 
+/** Forget that a company took this cargo, so it is again where a carrier collects it. */
+function withoutPickup(
+  state: OrdinaryContractState,
+  steps: readonly OrdinaryStepDefinition[],
+  companyId: string,
+  cargoIds: readonly string[],
+): Pick<OrdinaryContractState, 'facts' | 'cargoCustody'> {
+  const pickupSlots = steps
+    .filter((step) => step.takesCargoId !== undefined && cargoIds.includes(step.takesCargoId))
+    .map((step) => step.cargoReceiptSlotId);
+  return {
+    facts: state.facts.filter(
+      (fact) => fact.companyId !== companyId || !pickupSlots.includes(fact.slotId),
+    ),
+    cargoCustody: state.cargoCustody.filter((entry) => !cargoIds.includes(entry.cargoId)),
+  };
+}
+
+/**
+ * Reopen what a company held when its run ended. The caller proves the run is over.
+ * Its cargo and people are again where they were found; its other findings stay recorded.
+ * A living helper keeps the job. The stored revision changes only with the next command.
+ */
+export function releaseFinishedOrdinaryCompany(
+  profile: OrdinaryContractProfile,
+  state: OrdinaryContractState,
+  companyId: string,
+): OrdinaryContractState {
+  const isOwner = state.ownerCompanyId === companyId;
+  const isHelper = state.helperCompanyId === companyId;
+  const people = state.custody.filter((entry) => entry.companyId === companyId);
+  const cargo = state.cargoCustody.filter((entry) => entry.companyId === companyId);
+  if (state.outcome !== null || !(isOwner || isHelper || people.length > 0 || cargo.length > 0))
+    return state;
+  const steps = state.acceptedTerms?.steps ?? profile.steps;
+  const personSlots = steps
+    .filter((step) =>
+      people.some(
+        ({ personId }) => personId === step.takesCustodyOf || personId === step.needsCustodyOf,
+      ),
+    )
+    .flatMap((step) => step.produces);
+  const { facts, cargoCustody } = withoutPickup(
+    state,
+    steps,
+    companyId,
+    cargo.map((entry) => entry.cargoId),
+  );
+  const custody = state.custody.filter((entry) => entry.companyId !== companyId);
+  const ownerCompanyId = isOwner ? state.helperCompanyId : state.ownerCompanyId;
+  return freeze({
+    ...state,
+    ownerCompanyId,
+    helperCompanyId: isOwner || isHelper ? null : state.helperCompanyId,
+    facts: facts.filter(
+      (fact) => fact.companyId !== companyId || !personSlots.includes(fact.slotId),
+    ),
+    custody,
+    cargoCustody,
+    acceptedTerms: ownerCompanyId === null && custody.length === 0 ? null : state.acceptedTerms,
+  });
+}
+
 /** Pure, fail-closed transition of one ordinary contract; the adapter persists and pays. */
 export function prepareOrdinaryContractCommand(
   profile: OrdinaryContractProfile,
@@ -1668,7 +1730,6 @@ export function prepareOrdinaryContractCommand(
       state.outcome !== null ||
       contractDeadlinePassed(state, context.atTick) ||
       (!isOwner && !isHelper) ||
-      context.battleStarted === true ||
       state.custody.some((entry) => entry.companyId !== context.companyId) ||
       (isOwner &&
         state.cargoCustody.some(
@@ -1780,6 +1841,23 @@ export function prepareOrdinaryContractCommand(
         facts: [...state.facts, fact('stretcher-luka-delivered')],
         acceptedTerms:
           state.ownerCompanyId === null && custody.length === 0 ? null : state.acceptedTerms,
+      }),
+    };
+  // Back with the person who hands it out, the cargo is work for the next carrier.
+  if (
+    step.returnsCargoAfterWithdrawal &&
+    !expired &&
+    (state.acceptedTerms?.steps ?? profile.steps).some(
+      (entry) => entry.takesCargoId === step.deliversCargoId && samePlace(entry.place, step.place),
+    )
+  )
+    return {
+      kind: 'PREPARED',
+      payout: null,
+      next: freeze({
+        ...state,
+        ...withoutPickup(state, profile.steps, context.companyId, [step.deliversCargoId!]),
+        revision,
       }),
     };
   const cargoCustody = state.cargoCustody

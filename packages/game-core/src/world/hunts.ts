@@ -53,6 +53,12 @@ export interface HuntProfile {
   readonly nightOnly: boolean;
   /** Offered only once the mill-worker clues exist in some company's facts. */
   readonly needsMillWorkerClues: boolean;
+  /** A watch bounty: paid fights that open at one site, each after the last is paid. */
+  readonly bounty?: {
+    /** Zero means the fight waits there from the start of the world. */
+    readonly opensAtTick: string;
+    readonly previousInstanceId: string | null;
+  };
 }
 
 const freeze = <T>(value: T): T => {
@@ -110,6 +116,171 @@ function raider(
     initialPools: { ...template.initialPools, armor: armorCondition },
   };
 }
+
+const BOUNTY_GENERATIONS = [1, 2, 3] as const;
+const BOUNTY_GENERATION_TICKS = 3000;
+
+/** Pay and foes depend only on the site and the generation, never on who comes. */
+interface BountyFight {
+  readonly rewardQ: string;
+  readonly nightOnly: boolean;
+  readonly hostiles: readonly FirstHuntHostileDefinition[];
+}
+
+/**
+ * Three bounties for one site. The first foe of generation 2 is number 201, so
+ * a foe belongs to one fight only and its kind stays readable in the ID.
+ */
+function siteBounties(
+  site: {
+    readonly slug: string;
+    readonly issuerId: string;
+    readonly issuerLocation: HuntProfile['issuerLocation'];
+    readonly objectiveLocation: HuntProfile['objectiveLocation'];
+    readonly proofDefinitionId: string;
+    readonly combatMap: CombatMap;
+    readonly repeatAlliedSlots?: readonly Hex[];
+    readonly repeatHostileSlots: readonly Hex[];
+    readonly openFromStart?: true;
+  },
+  fight: (generation: (typeof BOUNTY_GENERATIONS)[number]) => BountyFight,
+): HuntProfile[] {
+  const { slug, openFromStart, ...place } = site;
+  return BOUNTY_GENERATIONS.map((generation) => {
+    const { rewardQ, nightOnly, hostiles } = fight(generation);
+    const instanceId = `ci.m1.bounty-${slug}.0${generation}`;
+    return {
+      ...place,
+      instanceId,
+      profileId: `ct.m1.bounty-${slug}-${generation}.v1`,
+      walletId: `wallet.bounty-${slug}.0${generation}`,
+      genesisWalletQ: rewardQ,
+      rewardQ,
+      proofId: `proof.bounty-${slug}.0${generation}`,
+      alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
+      retreatHexes: openRetreat,
+      hostiles,
+      nightOnly,
+      needsMillWorkerClues: false,
+      bounty: {
+        opensAtTick:
+          openFromStart && generation === 1 ? '0' : String(generation * BOUNTY_GENERATION_TICKS),
+        previousInstanceId: generation === 1 ? null : `ci.m1.bounty-${slug}.0${generation - 1}`,
+      },
+    };
+  });
+}
+
+// Return through the middle. At the fence a lone fighter can be pinned before acting.
+const sheepfoldRepeatAlliedSlots: readonly Hex[] = [
+  { q: -2, r: 0 },
+  { q: -1, r: -1 },
+  { q: -1, r: 0 },
+  { q: -1, r: 1 },
+  { q: -1, r: 2 },
+  { q: -1, r: 3 },
+  { q: -2, r: -1 },
+  { q: -1, r: -2 },
+  { q: -2, r: 1 },
+];
+
+const BOUNTIES: readonly HuntProfile[] = [
+  ...siteBounties(
+    {
+      slug: 'severny-dvor',
+      issuerId: 'npc.northern-grain-hauler.severny-dvor.01',
+      issuerLocation: { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' },
+      objectiveLocation: { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' },
+      proofDefinitionId: 'wolf-pelt-trophy',
+      combatMap: HUNT_BATTLEFIELD_MAPS_V1.sheepfold,
+      repeatAlliedSlots: sheepfoldRepeatAlliedSlots,
+      repeatHostileSlots: [
+        { q: 0, r: -1 },
+        { q: 1, r: 0 },
+        { q: 1, r: 1 },
+      ],
+      openFromStart: true,
+    },
+    // The first is the opening fight of a new company: by day, beside its first yard.
+    (generation) => ({
+      rewardQ: generation === 1 ? '35000000' : '45000000',
+      nightOnly: generation !== 1,
+      hostiles: [
+        wolf(`world.wolf.sheepfold.${generation}01`, { q: 1, r: 0 }),
+        wolf(`world.wolf.sheepfold.${generation}02`, { q: 2, r: -3 }),
+        ...(generation === 1
+          ? []
+          : [wolf(`world.wolf.sheepfold.${generation}03`, { q: 2, r: -1 })]),
+      ],
+    }),
+  ),
+  ...siteBounties(
+    {
+      slug: 'bereznyak',
+      issuerId: 'npc.woodland-village-caller.bereznyak.01',
+      issuerLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+      objectiveLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+      proofDefinitionId: 'wolf-pelt-trophy',
+      combatMap: HUNT_BATTLEFIELD_MAPS_V1.wolfTrail,
+      repeatHostileSlots: [
+        { q: 0, r: 0 },
+        { q: 0, r: -1 },
+      ],
+    },
+    (generation) => ({
+      rewardQ: '35000000',
+      nightOnly: false,
+      hostiles: [
+        wolf(`world.wolf.bereznyak.${generation}01`, { q: 2, r: 0 }),
+        wolf(`world.wolf.bereznyak.${generation}02`, { q: 2, r: -1 }),
+      ],
+    }),
+  ),
+  ...siteBounties(
+    {
+      slug: 'tikhaya-gat',
+      issuerId: 'npc.local-warning-keeper.tikhaya-gat.01',
+      issuerLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+      objectiveLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+      proofDefinitionId: 'raider-standard-trophy',
+      combatMap: HUNT_BATTLEFIELD_MAPS_V1.raidCamp,
+      repeatHostileSlots: [
+        { q: 0, r: -1 },
+        { q: 0, r: 1 },
+      ],
+    },
+    (generation) => ({
+      rewardQ: '55000000',
+      nightOnly: false,
+      hostiles: [
+        raider('raider', `world.raider.raid-camp.front.${generation}01`, { q: 1, r: -2 }),
+        raider('raider', `world.raider.raid-camp.front.${generation}02`, { q: 1, r: 1 }),
+      ],
+    }),
+  ),
+  ...siteBounties(
+    {
+      slug: 'kamenny-brod',
+      issuerId: 'npc.city-watch-contact.kamenny-brod.01',
+      issuerLocation: { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' },
+      objectiveLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+      proofDefinitionId: 'raider-standard-trophy',
+      combatMap: HUNT_BATTLEFIELD_MAPS_V1.tollPost,
+      repeatHostileSlots: [
+        { q: 0, r: 0 },
+        { q: 1, r: -1 },
+      ],
+    },
+    (generation) => ({
+      rewardQ: '55000000',
+      nightOnly: false,
+      hostiles: [
+        raider('raider', `world.raider.toll-post.front.${generation}01`, { q: 1, r: 0 }),
+        raider('bow', `world.raider.toll-post.bow.${generation}02`, { q: 2, r: -2 }),
+      ],
+    }),
+  ),
+];
 
 export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
   {
@@ -358,18 +529,7 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     proofDefinitionId: 'wolf-pelt-trophy',
     combatMap: HUNT_BATTLEFIELD_MAPS_V1.sheepfold,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
-    // Return through the middle. At the fence a lone fighter can be pinned before acting.
-    repeatAlliedSlots: [
-      { q: -2, r: 0 },
-      { q: -1, r: -1 },
-      { q: -1, r: 0 },
-      { q: -1, r: 1 },
-      { q: -1, r: 2 },
-      { q: -1, r: 3 },
-      { q: -2, r: -1 },
-      { q: -1, r: -2 },
-      { q: -2, r: 1 },
-    ],
+    repeatAlliedSlots: sheepfoldRepeatAlliedSlots,
     retreatHexes: openRetreat,
     repeatHostileSlots: [
       { q: 0, r: -1 },
@@ -386,6 +546,7 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
     nightOnly: true,
     needsMillWorkerClues: false,
   },
+  ...BOUNTIES,
 ]);
 
 export function huntProfile(instanceId: string): HuntProfile | undefined {

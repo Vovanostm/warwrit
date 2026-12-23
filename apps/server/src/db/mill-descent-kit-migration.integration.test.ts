@@ -17,6 +17,7 @@ describe('mill descent kit stock migration rollback', () => {
       if (!client) throw new Error('migration test database missing');
       await client.connect();
 
+      expect((await runMigrations(client, 'down')).applied).toEqual(['0036_finished_company_flag']);
       expect((await runMigrations(client, 'down')).applied).toEqual(['0035_repair_kit_sales']);
       expect((await runMigrations(client, 'down')).applied).toEqual([
         '0034_company_road_observations',
@@ -37,7 +38,9 @@ describe('mill descent kit stock migration rollback', () => {
         '0033_encounter_admission_light',
         '0034_company_road_observations',
         '0035_repair_kit_sales',
+        '0036_finished_company_flag',
       ]);
+      expect((await runMigrations(client, 'down')).applied).toEqual(['0036_finished_company_flag']);
       expect((await runMigrations(client, 'down')).applied).toEqual(['0035_repair_kit_sales']);
       expect((await runMigrations(client, 'down')).applied).toEqual([
         '0034_company_road_observations',

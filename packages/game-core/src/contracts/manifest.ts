@@ -1038,15 +1038,49 @@ const standaloneScenes: ContractScene[] = [
   ),
 ];
 
-const paidHunts = (
-  [
-    ['toll-post', 'HUNT-06', 'city-watch-contact'],
-    ['river-camp', 'HUNT-07', 'local-warning-keeper'],
-    ['sheepfold', 'HUNT-08', 'northern-grain-hauler'],
-    ['raid-camp', 'HUNT-09', 'local-warning-keeper'],
-  ] as const
-).map(([slug, sceneId, role]) => {
-  const profile = huntProfile(`ci.m1.${slug}.01`)!;
+const bountyRoles = {
+  'severny-dvor': 'northern-grain-hauler',
+  bereznyak: 'woodland-village-caller',
+  'tikhaya-gat': 'local-warning-keeper',
+  'kamenny-brod': 'city-watch-contact',
+} as const;
+
+const paidHunts = [
+  {
+    slug: 'toll-post',
+    instanceId: 'ci.m1.toll-post.01',
+    sceneId: 'HUNT-06',
+    role: 'city-watch-contact',
+  },
+  {
+    slug: 'river-camp',
+    instanceId: 'ci.m1.river-camp.01',
+    sceneId: 'HUNT-07',
+    role: 'local-warning-keeper',
+  },
+  {
+    slug: 'sheepfold',
+    instanceId: 'ci.m1.sheepfold.01',
+    sceneId: 'HUNT-08',
+    role: 'northern-grain-hauler',
+  },
+  {
+    slug: 'raid-camp',
+    instanceId: 'ci.m1.raid-camp.01',
+    sceneId: 'HUNT-09',
+    role: 'local-warning-keeper',
+  },
+  ...Object.entries(bountyRoles).flatMap(([site, role]) =>
+    [1, 2, 3].map((generation) => ({
+      slug: `bounty-${site}-${generation}`,
+      instanceId: `ci.m1.bounty-${site}.0${generation}`,
+      sceneId: `BOUNTY-${site.toUpperCase()}-${generation}`,
+      role,
+    })),
+  ),
+].map(({ slug, instanceId, sceneId, role }) => {
+  const profile = huntProfile(instanceId)!;
+  const previous = profile.bounty?.previousInstanceId;
   const id = profile.profileId;
   const sources = [
     source(`${slug}-terminal-result`, id, 'TERMINAL_RESULT'),
@@ -1064,7 +1098,7 @@ const paidHunts = (
       'UNIQUE_PHYSICAL_TROPHY',
       [sceneId],
       undefined,
-      slug === 'raid-camp' ? [whoseWolvesId] : [],
+      slug === 'raid-camp' ? [whoseWolvesId] : previous ? [huntProfile(previous)!.profileId] : [],
     ),
     instance: binding(profile.instanceId, id),
     scene: scene(sceneId, id, profile.objectiveLocation, ids, [

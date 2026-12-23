@@ -29,6 +29,7 @@ import {
   prepareOrdinaryContractCommand,
   PAINTED_ATLAS_REGION,
   readOrdinaryContractState,
+  releaseFinishedOrdinaryCompany,
   refuseNextWhoseWolvesIssuerOffer,
   whoseWolvesOfferWasRefused,
   WHOSE_WOLVES_ISSUER_ID,
@@ -57,6 +58,7 @@ import { persistContractRewardPayment } from '../company/contract-payout.js';
 import { readCarriedSupplyPurse } from '../company/supplies.js';
 import { CHARGED_RESCUE_PROFILE_IDS } from './rescue-food.js';
 import { grantEmptyWatchOldFordMarker } from './cartography.js';
+import { readFinishedCompanies } from './finished-companies.js';
 import { catchUpStationaryCompany } from '../company/executor.js';
 import {
   findOwnedCompanyId,
@@ -368,7 +370,6 @@ export function contractView(
   companyId: string | undefined,
   standingAt: ContractPlace | null,
   gates: Readonly<Record<OrdinaryStepGate, boolean>>,
-  battleStarted: boolean,
   currentTick = '0',
   prerequisiteMet = true,
   kitStock?: { readonly revision: string; readonly quantity: number; readonly priceQ: string },
@@ -632,7 +633,6 @@ export function contractView(
       companyId !== undefined &&
       (role === 'OWNER' || role === 'HELPER') &&
       projectedState.outcome === null &&
-      !battleStarted &&
       state.custody.every((entry) => entry.companyId === companyId) &&
       !(
         role === 'OWNER' &&
@@ -644,7 +644,9 @@ export function contractView(
       companyId !== undefined &&
       (projectedState.outcome?.kind === 'EXPIRED'
         ? state.ownerCompanyId === companyId
-        : projectedState.outcome === null && state.lastWithdrawal?.companyId === companyId) &&
+        : projectedState.outcome === null &&
+          state.ownerCompanyId !== companyId &&
+          state.lastWithdrawal?.companyId === companyId) &&
       state.cargoCustody.some((entry) => entry.companyId === companyId) &&
       standingAt?.siteId === terms.issuerPlace.siteId &&
       standingAt.areaId === terms.issuerPlace.areaId,
@@ -716,27 +718,28 @@ export function contractView(
   };
 }
 
-/** Only ordinary jobs tied to an authored battle source close the pre-battle exit. */
-const withdrawalBattleSource: Readonly<Record<string, string>> = Object.freeze({
-  'ci.m1.cellar-rescue.01': 'ci.m1.raider-standard.01',
-  'ci.m1.mill-worker.01': 'ci.m1.mill-beast.01',
-  'ci.m1.voice-under-boards.01': 'ci.m1.raider-standard.01',
-});
+/** Companies other than the viewer that still hold a seat, a person or cargo of open work. */
+function otherHolders(states: readonly OrdinaryContractState[], companyId: string | undefined) {
+  return states
+    .filter((state) => state.outcome === null)
+    .flatMap((state) => [
+      state.ownerCompanyId,
+      state.helperCompanyId,
+      ...state.custody.map((entry) => entry.companyId),
+      ...state.cargoCustody.map((entry) => entry.companyId),
+    ])
+    .filter((id): id is string => id !== null && id !== companyId);
+}
 
-async function ordinaryBattleStarted(
-  transaction: Transaction<DatabaseSchema>,
-  worldId: string,
+/** An ended run is final, so this needs no lock on the old company. */
+function releaseFinished(
   profile: OrdinaryContractProfile,
-): Promise<boolean> {
-  const battleInstanceId = withdrawalBattleSource[profile.instanceId];
-  if (!battleInstanceId) return false;
-  return (
-    (await transaction
-      .selectFrom('encounter_admissions')
-      .select('encounter_id')
-      .where('world_id', '=', worldId)
-      .where('instance_id', '=', battleInstanceId)
-      .executeTakeFirst()) !== undefined
+  state: OrdinaryContractState,
+  finished: ReadonlySet<string>,
+): OrdinaryContractState {
+  return [...finished].reduce(
+    (current, companyId) => releaseFinishedOrdinaryCompany(profile, current, companyId),
+    state,
   );
 }
 
@@ -856,7 +859,13 @@ async function executeOrdinaryCommand(
   const clock = await readWorldClock(transaction, worldId, new Date(), true);
   company = await settleDueContinuousMovementInTransaction(transaction, company, accountId, clock);
   const gates = await readGates(transaction, worldId, clock, 'command');
-  const state = readOrdinaryContractState(profile, row.state, row.profile_id);
+  const storedState = readOrdinaryContractState(profile, row.state, row.profile_id);
+  const finished = await readFinishedCompanies(
+    transaction,
+    worldId,
+    otherHolders([storedState], companyId),
+  );
+  const state = releaseFinished(profile, storedState, finished);
   if (row.wallet_id !== (state.acceptedTerms?.walletId ?? profile.walletId))
     throw new TypeError('Ordinary contract issuer wallet does not match its accepted terms');
   if (
@@ -895,7 +904,6 @@ async function executeOrdinaryCommand(
       expectedRevision: request.expectedRevision,
       sourceEventId: `ordinary-contract:${profile.instanceId}:${request.commandId}`,
       gates,
-      battleStarted: await ordinaryBattleStarted(transaction, worldId, profile),
     },
   );
   if (prepared.kind === 'REJECTED') return reject(prepared.code);
@@ -1160,6 +1168,22 @@ export function registerOrdinaryContractRoutes(
         whoseWolvesRow && whoseWolvesProfile
           ? readHuntWorldState(worldId, whoseWolvesProfile, whoseWolvesRow).questState
           : undefined;
+      const states = new Map(
+        rows.map((row) => {
+          const profile = ordinaryContractProfileVersion(row.instance_id, row.profile_id);
+          if (!profile)
+            throw new TypeError('Ordinary contract row has no retained immutable profile version');
+          return [
+            row.instance_id,
+            readOrdinaryContractState(profile, row.state, row.profile_id),
+          ] as const;
+        }),
+      );
+      const finished = await readFinishedCompanies(
+        transaction,
+        worldId,
+        otherHolders([...states.values()], companyId),
+      );
       const contracts = [] as OrdinaryContractDto[];
       for (const profile of unlocked) {
         let row = rows.find((entry) => entry.instance_id === profile.instanceId);
@@ -1167,7 +1191,7 @@ export function registerOrdinaryContractRoutes(
         const profileVersion = ordinaryContractProfileVersion(profile.instanceId, row.profile_id);
         if (!profileVersion)
           throw new TypeError('Ordinary contract row has no retained immutable profile version');
-        let state = readOrdinaryContractState(profileVersion, row.state, row.profile_id);
+        let state = releaseFinished(profileVersion, states.get(profile.instanceId)!, finished);
         let projectedCompany = company;
         if (
           profile.instanceId === 'ci.m1.empty-watch-record.01' &&
@@ -1225,7 +1249,6 @@ export function registerOrdinaryContractRoutes(
             companyId,
             projectedCompany ? standingPlace(projectedCompany) : null,
             gates,
-            await ordinaryBattleStarted(transaction, worldId, profileVersion),
             clock.tick,
             prerequisiteMet,
             profile.instanceId === VOICE_UNDER_BOARDS ? kitStock : undefined,

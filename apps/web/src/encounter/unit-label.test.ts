@@ -47,6 +47,8 @@ it.each([
   ['world.wolf.krivonos.03', 'krivonos'],
   ['world.wolf.tikhaya-gat.06', 'tikhaya-gat'],
   ['world.wolf.sheepfold.04', 'sheepfold'],
+  ['world.wolf.sheepfold.303', 'sheepfold'],
+  ['world.wolf.bereznyak.102', 'bereznyak'],
 ] as const)('recognizes authored pack member %s', (id, packId) => {
   expect(recognizedWolfPackId(id)).toBe(packId);
 });

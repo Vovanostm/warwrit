@@ -71,9 +71,10 @@ function huntSeed(worldId: string, profile: HuntProfile = FIRST_HUNT): number {
   return createRandomState(digest.readUInt32BE(0)).value;
 }
 
-// The bank raiders only exist once the delayed raid has happened.
+// The bank raiders only exist once the delayed raid has happened, a later bounty once it opens.
 const openingHunts = HUNT_PROFILES.filter(
-  (profile) => profile.instanceId !== RAID_CAMP_INSTANCE_ID,
+  (profile) =>
+    profile.instanceId !== RAID_CAMP_INSTANCE_ID && Number(profile.bounty?.opensAtTick ?? 0) === 0,
 );
 
 export async function ensureFirstHuntGenesis(
@@ -124,6 +125,41 @@ export async function selectHuntWorldRow(
     .where('instance_id', '=', profile.instanceId);
   if (lock) query = query.forUpdate();
   return query.executeTakeFirst();
+}
+
+/** Hunts already in the world that are fought at this site, in stable order and two reads. */
+export async function readSiteHuntStates(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  siteId: string,
+  includes: (profile: HuntProfile) => boolean = () => true,
+): Promise<readonly FirstHuntWorldState[]> {
+  const local = HUNT_PROFILES.filter(
+    (profile) => profile.objectiveLocation.siteId === siteId && includes(profile),
+  );
+  const later = local.filter((profile) => profile !== FIRST_HUNT);
+  const rows: readonly { readonly instance_id: string }[] = later.length
+    ? await transaction
+        .selectFrom('world_hunt_states')
+        .selectAll()
+        .where('world_id', '=', worldId)
+        .where(
+          'instance_id',
+          'in',
+          later.map((profile) => profile.instanceId),
+        )
+        .execute()
+    : [];
+  const first = local.includes(FIRST_HUNT)
+    ? await selectHuntWorldRow(transaction, worldId, FIRST_HUNT, false)
+    : undefined;
+  return local.flatMap((profile) => {
+    const row =
+      profile === FIRST_HUNT
+        ? first
+        : rows.find((entry) => entry.instance_id === profile.instanceId);
+    return row ? [readHuntWorldState(worldId, profile, row)] : [];
+  });
 }
 
 /** Compare-and-set the hunt's wallet and hostiles at the observed revision. */

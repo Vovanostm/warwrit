@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { HUNT_INSTANCE_IDS } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import {
   issuerBuilding,
@@ -7,6 +8,14 @@ import {
   ordinaryStepVenue,
   visitingIssuer,
 } from './contract-visits.js';
+import { huntAdvice } from './hunt-advice.js';
+
+it.each(HUNT_INSTANCE_IDS)('gives %s a title, an offer, a meeting point and advice', (id) => {
+  expect(lookup(`contract.${id}.title`)).toBeTruthy();
+  expect(lookup(`contract.${id}.brief`)).toBeTruthy();
+  expect(issuerBuilding(id)).toBeDefined();
+  expect(huntAdvice(id)).toBeDefined();
+});
 
 describe('T032 quest meeting points', () => {
   it('sends Savva to the Bereznyak elder and labels his source-backed hunt', () => {

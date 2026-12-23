@@ -74,8 +74,9 @@ const COMPANY_SIDE_ID = 'first-hunt-companies';
 const HOSTILE_SIDE_ID = 'first-hunt-hostiles';
 const GROUND_CONTAINER_ID = 'first-hunt-ground-proof';
 
-export function canFirstHuntHelperOptIn(hasAdmission: boolean): boolean {
-  return !hasAdmission;
+/** Help is open before the first battle and again after a finished battle that left foes. */
+export function canFirstHuntHelperOptIn(hasAdmission: boolean, repeatAvailable = false): boolean {
+  return !hasAdmission || repeatAvailable;
 }
 
 export function canFirstHuntParticipantLeave(input: {
@@ -93,9 +94,8 @@ export function canFirstHuntParticipantLeave(input: {
   readonly expectedEffectsSourceId: string | undefined;
 }): boolean {
   const actorRole = input.actorRole ?? 'HELPER';
-  if (actorRole === 'OWNER')
-    return input.allowOwnerWithdrawal === true && input.admission === undefined;
-  if (actorRole !== 'HELPER') return false;
+  if (actorRole === 'NONE') return false;
+  if (actorRole === 'OWNER' && input.allowOwnerWithdrawal !== true) return false;
   if (input.admission === undefined) return true;
   return (
     input.encounterStatus === 'resolved' &&
@@ -112,7 +112,8 @@ export function resolveFirstHuntTerminalDisposition(input: {
   readonly effectsSourceId: string | null;
   readonly requestedSourceId: string;
   readonly admittedCompanyIds: readonly string[];
-  readonly ownerCompanyId: string;
+  /** An owner may leave once these effects are saved, so only an unsaved result needs one. */
+  readonly ownerCompanyId: string | null;
   readonly helperCompanyId: string | null;
 }): 'REPLAY' | 'APPLY' {
   if (input.effectsAppliedAt !== null || input.effectsSourceId !== null) {
@@ -121,6 +122,8 @@ export function resolveFirstHuntTerminalDisposition(input: {
     throw new TypeError('FIRST HUNT terminal effects were acknowledged for another revision');
   }
 
+  if (input.ownerCompanyId === null)
+    throw new TypeError('FIRST HUNT contract has no owner for unsaved terminal effects');
   const contractCompanyIds = [
     input.ownerCompanyId,
     ...(input.helperCompanyId === null ? [] : [input.helperCompanyId]),
@@ -492,7 +495,7 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
     .where('instance_id', '=', hunt.instanceId)
     .forUpdate()
     .executeTakeFirst();
-  if (!contract || contract.profile_id !== hunt.profileId || contract.owner_company_id === null)
+  if (!contract || contract.profile_id !== hunt.profileId)
     throw new TypeError('FIRST HUNT contract binding is unavailable');
   const contractTermsDigest = createHash('sha256')
     .update(canonicalJson(contract.terms), 'utf8')
@@ -701,9 +704,15 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
     )
       throw new TypeError('FIRST HUNT terminal hostile pools are invalid');
     const unit = state.units.find((unit) => unit.id === hostile.entityId)!;
+    // A foe that fled finds its nerve before a rematch. Left broken, it would flee every time,
+    // leave no trophy and keep the job open for ever. Wounds and worn armour stay.
+    const kept =
+      unit.status === 'retreated' && pools.health > 0
+        ? { ...pools, morale: hostile.initialPools['morale']! }
+        : pools;
     const reconciled = hostile.gear
-      ? reconcileHostileGearPools(input.worldId, hostile, pools)
-      : { ...hostile, currentPools: pools };
+      ? reconcileHostileGearPools(input.worldId, hostile, kept)
+      : { ...hostile, currentPools: kept };
     if (unit.status !== 'surrendered')
       return pools.health === 0 && reconciled.gear
         ? recordHostileGearTerminal({
@@ -841,13 +850,14 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
   const hasCompanyVictory =
     companySide !== undefined && state.outcome?.winnerSideId === companySide.id;
   // Historical V2/V3 settlements retain their rule. Tactical V4+ victory
-  // can include escaped living targets, which do not supply a trophy.
-  const objectivesDead = hostiles.every((hostile) => hostile.currentPools['health'] === 0);
+  // can include escaped living targets, which do not supply a trophy. A foe
+  // that surrendered left the field: without a trophy nobody could end the job.
+  const objectivesDefeated = !hostiles.some(isAvailableHuntHostile);
   const tactical =
     state.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
     state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
     isBattleSetupV3Ruleset(state.rulesetId);
-  if (hasCompanyVictory && (!tactical || objectivesDead)) {
+  if (hasCompanyVictory && (!tactical || objectivesDefeated)) {
     const groundItem = createGroundProof(input.worldId, proofSourceId, hunt);
     await transaction
       .insertInto('world_proof_claims')
@@ -877,7 +887,8 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
     throw new Error('FIRST HUNT terminal effects acknowledgement CAS failed');
 }
 
-function createGroundProof(worldId: string, sourceId: string, profile: HuntProfile) {
+/** The trophy where it fell. Returning it from a finished company restores exactly this item. */
+export function createGroundProof(worldId: string, sourceId: string, profile: HuntProfile) {
   return {
     itemId: profile.proofId,
     definitionId: profile.proofDefinitionId,

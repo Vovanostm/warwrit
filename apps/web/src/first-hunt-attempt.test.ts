@@ -336,7 +336,7 @@ describe('FIRST HUNT browser command attempts', () => {
         'staraya-melnitsa',
         false,
       ),
-    ).toEqual(['JOIN']);
+    ).toEqual(['LEAVE', 'JOIN']);
     expect(
       availableFirstHuntActions(
         { ...contract, yourRole: 'HELPER', knownState: 'ENCOUNTER_ACTIVE' },
@@ -396,7 +396,10 @@ describe('FIRST HUNT browser command attempts', () => {
       knownState: 'ACTIVE' as const,
       helperSlot: 'OCCUPIED' as const,
     };
-    expect(availableFirstHuntActions(ownerBeforeJoin, 'staraya-melnitsa', false)).toEqual(['JOIN']);
+    expect(availableFirstHuntActions(ownerBeforeJoin, 'staraya-melnitsa', false)).toEqual([
+      'LEAVE',
+      'JOIN',
+    ]);
     const ownerAfterJoin = {
       ...ownerBeforeJoin,
       yourJoinIntent: true,
@@ -709,12 +712,22 @@ it('guides a fresh hunt by location and participation before terminal feedback t
   expect(firstHuntGuidance({ ...outsider, helperSlot: 'OCCUPIED' }, 'kamenny-brod')).toContain(
     'Место помощника занято',
   );
-  const admitted = { ...outsider, encounterId: 'past-battle', repeatAvailable: true };
+  const admitted = { ...outsider, encounterId: 'past-battle', repeatAvailable: false };
   expect(firstHuntStateLabel(admitted)).toBe('принят другой компанией');
   expect(firstHuntGuidance(admitted, 'kamenny-brod')).toBe(
     'На эту охоту уже выходили. Выберите другое поручение.',
   );
   expect(availableFirstHuntActions(admitted, 'kamenny-brod', false)).toEqual([]);
+  const lost = { ...admitted, repeatAvailable: true };
+  expect(availableFirstHuntActions(lost, 'kamenny-brod', false)).toEqual(['HELP']);
+  expect(firstHuntGuidance(lost, 'kamenny-brod')).toContain('Можете предложить помощь');
+  // Its owner left: a new company takes the job without inheriting the old battle.
+  const reopened = { ...lost, knownState: 'OFFERED' as const };
+  expect(availableFirstHuntActions(reopened, 'kamenny-brod', false)).toEqual(['ACCEPT']);
+  expect(firstHuntEncounterDiscoveryId(reopened)).toBeUndefined();
+  const successor = { ...lost, yourRole: 'OWNER' as const };
+  expect(firstHuntEncounterDiscoveryId(successor)).toBeUndefined();
+  expect(firstHuntGuidance(successor, 'staraya-melnitsa')).not.toContain('снова');
   for (const yourRole of ['OWNER', 'HELPER'] as const) {
     const settled = { ...active, yourRole, knownState: 'SETTLED' as const };
     expect(availableFirstHuntActions(settled, 'kamenny-brod', false)).toEqual([]);
@@ -763,17 +776,17 @@ it('offers a saved hunt repeat, polls fresh consent and discovers only the new b
   expect(
     isFirstHuntReadResponse({ ...offer, contract: { ...saved, repeatAvailable: 'yes' } }),
   ).toBe(false);
-  expect(availableFirstHuntActions(saved, 'staraya-melnitsa', false)).toEqual(['JOIN']);
+  expect(availableFirstHuntActions(saved, 'staraya-melnitsa', false)).toEqual(['LEAVE', 'JOIN']);
   expect(firstHuntGuidance(saved, 'staraya-melnitsa')).toContain('Можно вступить в бой снова');
   expect(firstHuntGuidance(saved, 'kamenny-brod')).toContain('вернитесь');
   expect(firstHuntEncounterDiscoveryId(saved)).toBeUndefined();
   const waiting = { ...saved, yourJoinIntent: true };
   expect(shouldPollForFirstHuntActivation(waiting)).toBe(true);
-  expect(availableFirstHuntActions(waiting, 'staraya-melnitsa', false)).toEqual([]);
+  expect(availableFirstHuntActions(waiting, 'staraya-melnitsa', false)).toEqual(['LEAVE']);
   expect(firstHuntGuidance(waiting, 'staraya-melnitsa')).toContain('Ожидаем подтверждения');
   const expired = { ...saved, joinConfirmationExpired: true as const };
   expect(shouldPollForFirstHuntActivation(expired)).toBe(false);
-  expect(availableFirstHuntActions(expired, 'staraya-melnitsa', false)).toEqual(['JOIN']);
+  expect(availableFirstHuntActions(expired, 'staraya-melnitsa', false)).toEqual(['LEAVE', 'JOIN']);
   expect(firstHuntGuidance(expired, 'staraya-melnitsa')).toContain('снова подтвердите готовность');
   const nightHunt = { ...saved, instanceId: 'ci.m1.mill-beast.01' as const };
   expect(firstHuntGuidance(nightHunt, 'staraya-melnitsa', 'DAY')).toContain(

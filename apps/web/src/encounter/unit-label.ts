@@ -9,11 +9,12 @@ const HOSTILE_LABELS: Readonly<Record<string, string>> = {
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export type RecognizedWolfPackId = 'bereznyak' | 'krivonos' | 'tikhaya-gat' | 'sheepfold';
 
+// Numbers from 101 up belong to the three bounties fought on the same ground.
 const wolfPackMemberPatterns: readonly (readonly [RecognizedWolfPackId, RegExp])[] = [
-  ['bereznyak', /^world\.wolf\.bereznyak\.(?:leader\.01|02|03)$/],
+  ['bereznyak', /^world\.wolf\.bereznyak\.(?:leader\.01|02|03|[1-3]0[12])$/],
   ['krivonos', /^world\.wolf\.krivonos\.(?:leader\.01|02|03)$/],
   ['tikhaya-gat', /^world\.wolf\.tikhaya-gat\.(?:leader\.01|0[2-6])$/],
-  ['sheepfold', /^world\.wolf\.sheepfold\.(?:leader\.01|0[2-4])$/],
+  ['sheepfold', /^world\.wolf\.sheepfold\.(?:leader\.01|0[2-4]|[1-3]0[1-3])$/],
 ];
 
 /** Identifies only public members of authored hunt packs. */

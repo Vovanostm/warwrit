@@ -1,11 +1,22 @@
 import type { ReactNode } from 'react';
 import type {
   FirstHuntReadResponseDto,
+  HuntInstanceId,
   OrdinaryContractBoardDto,
   OrdinaryContractDto,
 } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import { BUILDINGS, type BuildingType } from './place-buildings.js';
+
+type HuntSeries<Id extends string> = Id extends `ci.m1.bounty-${infer Site}.0${number}`
+  ? `ci.m1.bounty-${Site}`
+  : Id;
+export type HuntSeriesId = HuntSeries<HuntInstanceId>;
+
+/** The three bounties of one site share a payer, a meeting point and a trophy. */
+export function huntSeries(instanceId: string): string {
+  return instanceId.replace(/^(ci\.m1\.bounty-[a-z-]+)\.0\d$/, '$1');
+}
 
 /** Authored meeting points inside the existing canonical issuer areas. */
 const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
@@ -34,6 +45,10 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.ferry-nails.01': 'market',
   'ci.m1.watch-letter.01': 'inn',
   'ci.m1.raid-camp.01': 'inn',
+  'ci.m1.bounty-severny-dvor': 'elder',
+  'ci.m1.bounty-bereznyak': 'elder',
+  'ci.m1.bounty-tikhaya-gat': 'inn',
+  'ci.m1.bounty-kamenny-brod': 'watch',
   'ci.m1.toll-notice.01': 'watch',
   'ci.m1.river-arrows.01': 'inn',
   'ci.m1.fold-bells.01': 'elder',
@@ -308,7 +323,7 @@ export interface ContractVisitProps {
 }
 
 export function issuerBuilding(instanceId: string): BuildingType | undefined {
-  return ISSUER_BUILDINGS[instanceId];
+  return ISSUER_BUILDINGS[huntSeries(instanceId)];
 }
 
 export function issuerVenue(instanceId: string): string {

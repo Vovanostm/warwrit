@@ -9,6 +9,17 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Paid work lasts longer and
+  comes back. Twelve [watch bounties](docs/work-packages/M1-WATCH-BOUNTIES.md)
+  pay 560 crowns, and the first is a daylight fight in the founding yard. A
+  beaten company can leave a hunt, a finished company releases what it held, and
+  a returned parcel reopens its job. A trophy appears when the last foes
+  surrender. A fled foe regains its nerve before a rematch and keeps its wounds.
+  Battles of about 16 blows or more could fail to settle and now do. All rules
+  are provisional. Migration 0036 adds a derived finished-company column. Deploy
+  server and web together. Contract, encounter, company and world database tests
+  and 1,755 unit tests passed. Browser play NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A fighter can know two battle
   orders: one from Defense 3 and one from level 5 of a weapon skill. Each shows
   its own price, targets and refusal reason. 24 weak options are no longer

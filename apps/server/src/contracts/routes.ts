@@ -51,8 +51,12 @@ import type { Kysely, Transaction, Selectable } from 'kysely';
 
 import { resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { findOwnedCompanyId, loadCompanyAggregate } from '../company/repository.js';
-import { lockCompanyAggregate } from '../company/repository.js';
+import {
+  companyRunIsOver,
+  findOwnedCompanyId,
+  loadCompanyAggregate,
+  lockCompanyAggregate,
+} from '../company/repository.js';
 import {
   catchUpStationaryCompany,
   persistFirstHuntCompanyTransition,
@@ -64,10 +68,17 @@ import { grantHuntObjective } from './cartography.js';
 import {
   canFirstHuntHelperOptIn,
   canFirstHuntParticipantLeave,
+  createGroundProof,
   isFirstHuntProofCustodian,
   prepareOrdinaryHuntProofPresentation,
   prepareFirstHuntProofPickup,
 } from './executor.js';
+import {
+  readFinishedCompanies,
+  readFinishedHuntHolders,
+  releaseFinishedHuntSeats,
+  returnFinishedCompanyProof,
+} from './finished-companies.js';
 import {
   ensureFirstHuntGenesis,
   ensureHuntGenesisInTransaction,
@@ -102,13 +113,15 @@ export function registerFirstHuntRoutes(
       await database
         .transaction()
         .execute((transaction) => materializeWhoseWolvesRaidIfDue(transaction, worldId));
+    if (profile.bounty) await openDueBounties(database, worldId);
     const response = await database
       .transaction()
       .setIsolationLevel('repeatable read')
       .setAccessMode('read only')
       .execute(async (transaction) => {
         const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
-        return readHuntView(transaction, worldId, accountId, companyId, profile);
+        const finished = await readFinishedHuntHolders(transaction, worldId);
+        return readHuntView(transaction, worldId, accountId, companyId, profile, finished);
       });
     reply.header('cache-control', 'no-store');
     return response;
@@ -123,6 +136,7 @@ export function registerFirstHuntRoutes(
     await database
       .transaction()
       .execute((transaction) => materializeWhoseWolvesRaidIfDue(transaction, worldId));
+    await openDueBounties(database, worldId);
     const response = await database
       .transaction()
       .setIsolationLevel('repeatable read')
@@ -130,10 +144,23 @@ export function registerFirstHuntRoutes(
       .execute(async (transaction) => {
         const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
         const unlocked = await millBeastUnlocked(transaction, worldId);
+        const finished = await readFinishedHuntHolders(transaction, worldId);
+        const bounties = await readBounties(transaction, worldId);
         const hunts: FirstHuntReadResponseDto[] = [];
         for (const profile of HUNT_PROFILES) {
           if (profile.instanceId === FIRST_HUNT_INSTANCE_ID) continue;
-          const view = await readHuntView(transaction, worldId, accountId, companyId, profile);
+          // Read a bounty in full only while it is open or in the company's own record.
+          const bounty = bounties.get(profile.instanceId);
+          if (profile.bounty && (!bounty || (bounty.paid && !bounty.companies.includes(companyId))))
+            continue;
+          const view = await readHuntView(
+            transaction,
+            worldId,
+            accountId,
+            companyId,
+            profile,
+            finished,
+          );
           if (!view?.contract) continue;
           if (profile.needsMillWorkerClues && !unlocked && view.contract.yourRole === 'NONE')
             continue;
@@ -270,11 +297,19 @@ async function executeContractCommand(input: {
       const observedContract = await readContract(transaction, worldId, profile.instanceId);
       if (!observedContract || observedContract.profile_id !== profile.profileId)
         return reject('NOT_AVAILABLE');
+      // A finished bearer may hold no seat, and its trophy can only move under its own lock.
+      const observedBearer = await readUnpaidProofBearer(transaction, worldId, profile);
+      const finishedBearers = await readFinishedCompanies(
+        transaction,
+        worldId,
+        observedBearer ? [observedBearer] : [],
+      );
       const lockedCompanyIds = [
         ...new Set([
           companyId,
           ...(observedContract.owner_company_id ? [observedContract.owner_company_id] : []),
           ...(observedContract.helper_company_id ? [observedContract.helper_company_id] : []),
+          ...finishedBearers,
         ]),
       ].toSorted(compareIds);
       if (
@@ -331,36 +366,34 @@ async function executeContractCommand(input: {
       const worldState = readHuntWorldState(worldId, profile, world);
       const terms = huntTerms(profile);
 
-      const contract = await transaction
+      const storedContract = await transaction
         .selectFrom('contract_instances')
         .selectAll()
         .where('world_id', '=', worldId)
         .where('instance_id', '=', request.payload.instanceId)
         .forUpdate()
         .executeTakeFirst();
-      if (!contract || contract.profile_id !== profile.profileId) return reject('NOT_AVAILABLE');
+      if (!storedContract || storedContract.profile_id !== profile.profileId)
+        return reject('NOT_AVAILABLE');
       if (
-        contract.owner_company_id !== observedContract.owner_company_id ||
-        contract.helper_company_id !== observedContract.helper_company_id
+        storedContract.owner_company_id !== observedContract.owner_company_id ||
+        storedContract.helper_company_id !== observedContract.helper_company_id
       )
-        return reject('NOT_AVAILABLE', contract.revision);
-      const role =
-        companyId === contract.owner_company_id
-          ? 'OWNER'
-          : companyId === contract.helper_company_id
-            ? 'HELPER'
-            : 'NONE';
+        return reject('NOT_AVAILABLE', storedContract.revision);
 
-      if (request.expectedPublicRevision !== contract.revision)
-        return reject('STALE_REVISION', contract.revision);
+      if (request.expectedPublicRevision !== storedContract.revision)
+        return reject('STALE_REVISION', storedContract.revision);
 
       const companyStates = new Map<
         string,
         NonNullable<Awaited<ReturnType<typeof loadCompanyAggregate>>>
       >();
+      const finishedStates = new Map<string, CompanyCombatAggregateState>();
       for (const lockedCompanyId of lockedCompanyIds) {
         const value = await loadCompanyAggregate(transaction, worldId, lockedCompanyId);
-        if (value) {
+        if (value && lockedCompanyId !== companyId && companyRunIsOver(value)) {
+          finishedStates.set(lockedCompanyId, value);
+        } else if (value) {
           const owner = await transaction
             .selectFrom('company_account_owners')
             .select('account_id')
@@ -379,9 +412,39 @@ async function executeContractCommand(input: {
             );
         }
       }
+      // ACCEPT, HELP, JOIN and LEAVE save the seats a finished company left; the rest only need roles.
+      const contract = releaseFinishedHuntSeats(storedContract, new Set(finishedStates.keys()));
+      const role =
+        companyId === contract.owner_company_id
+          ? 'OWNER'
+          : companyId === contract.helper_company_id
+            ? 'HELPER'
+            : 'NONE';
       let state = companyStates.get(companyId);
       if (!state) return reject('NOT_AUTHORIZED', contract.revision);
       const commandType = request.type;
+      let proofClaim = await transaction
+        .selectFrom('world_proof_claims')
+        .select(['source_id', 'custodian_company_id', 'redemption_receipt_id'])
+        .where('world_id', '=', worldId)
+        .where('item_id', '=', profile.proofId)
+        .forUpdate()
+        .executeTakeFirst();
+      const finishedBearer =
+        proofClaim?.custodian_company_id && proofClaim.redemption_receipt_id === null
+          ? finishedStates.get(proofClaim.custodian_company_id)
+          : undefined;
+      if (proofClaim && finishedBearer) {
+        await returnFinishedCompanyProof(transaction, {
+          worldId,
+          profile,
+          sourceId: proofClaim.source_id,
+          state: finishedBearer,
+        });
+        proofClaim = { ...proofClaim, custodian_company_id: null };
+      }
+      const proofTaken = proofClaim !== undefined && proofClaim.custodian_company_id !== null;
+      if (commandType === 'ACCEPT' && proofTaken) return reject('NOT_AVAILABLE', contract.revision);
       if (
         commandType === 'LEAVE' &&
         role === 'OWNER' &&
@@ -404,19 +467,8 @@ async function executeContractCommand(input: {
       const admissionLight = readWorldLight(clock).phase;
       if (commandType === 'JOIN' && profile.nightOnly && admissionLight !== 'NIGHT')
         return reject('NOT_AVAILABLE', contract.revision);
-      if (commandType === 'HELP') {
-        const admission = await transaction
-          .selectFrom('encounter_admissions')
-          .select('encounter_id')
-          .where('world_id', '=', worldId)
-          .where('instance_id', '=', contract.instance_id)
-          .forUpdate()
-          .executeTakeFirst();
-        if (!canFirstHuntHelperOptIn(admission !== undefined))
-          return reject('NOT_AVAILABLE', contract.revision);
-      }
       let encounterActive = false;
-      let ownerMayWithdrawBeforeAdmission = false;
+      const ownerMayWithdraw = role === 'OWNER' && !proofTaken;
       if (commandType === 'LEAVE') {
         const admissions = await transaction
           .selectFrom('encounter_admissions')
@@ -432,10 +484,6 @@ async function executeContractCommand(input: {
           .forUpdate()
           .execute();
         const admission = admissions.find((entry) => entry.is_current);
-        ownerMayWithdrawBeforeAdmission =
-          role === 'OWNER' &&
-          profile.instanceId !== FIRST_HUNT_INSTANCE_ID &&
-          admissions.length === 0;
         const encounter = admission
           ? await transaction
               .selectFrom('encounters')
@@ -447,7 +495,7 @@ async function executeContractCommand(input: {
         if (
           !canFirstHuntParticipantLeave({
             actorRole: role,
-            allowOwnerWithdrawal: ownerMayWithdrawBeforeAdmission,
+            allowOwnerWithdrawal: ownerMayWithdraw,
             admission:
               admission === undefined
                 ? undefined
@@ -471,6 +519,11 @@ async function executeContractCommand(input: {
         return reject('NOT_AVAILABLE', contract.revision);
       const attempt = await readHuntAttempt(transaction, worldState);
       if (commandType === 'JOIN' && attempt.joinAttemptNo === undefined)
+        return reject('NOT_AVAILABLE', contract.revision);
+      if (
+        commandType === 'HELP' &&
+        !canFirstHuntHelperOptIn(attempt.admission !== undefined, attempt.repeatAvailable)
+      )
         return reject('NOT_AVAILABLE', contract.revision);
       const joinAttemptNo = attempt.joinAttemptNo ?? attempt.admission?.attempt_no ?? 1;
       const ownerJoin =
@@ -887,7 +940,7 @@ async function executeContractCommand(input: {
                 accountId,
                 expectedRevision: request.expectedPublicRevision,
                 encounterActive,
-                allowOwnerWithdrawal: ownerMayWithdrawBeforeAdmission,
+                allowOwnerWithdrawal: ownerMayWithdraw,
               }
             : {
                 type: commandType,
@@ -1147,6 +1200,78 @@ async function persistIssuerRefusalReceipt(input: {
   return response;
 }
 
+interface StoredBounty {
+  readonly paid: boolean;
+  readonly companies: readonly (string | null | undefined)[];
+}
+
+/** Bounties that exist in this world, with who took part and whether the trophy was paid for. */
+async function readBounties(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+): Promise<ReadonlyMap<string, StoredBounty>> {
+  const profiles = HUNT_PROFILES.filter((profile) => profile.bounty);
+  const contracts = await executor
+    .selectFrom('contract_instances')
+    .select(['instance_id', 'owner_company_id', 'helper_company_id'])
+    .where('world_id', '=', worldId)
+    .where(
+      'instance_id',
+      'in',
+      profiles.map((profile) => profile.instanceId),
+    )
+    .execute();
+  const paid = await executor
+    .selectFrom('world_proof_claims')
+    .select(['item_id', 'custodian_company_id'])
+    .where('world_id', '=', worldId)
+    .where('redemption_receipt_id', 'is not', null)
+    .where(
+      'item_id',
+      'in',
+      profiles.map((profile) => profile.proofId),
+    )
+    .execute();
+  return new Map(
+    contracts.map((contract) => {
+      const proofId = huntProfile(contract.instance_id)!.proofId;
+      const claim = paid.find((entry) => entry.item_id === proofId);
+      return [
+        contract.instance_id,
+        {
+          paid: claim !== undefined,
+          companies: [
+            contract.owner_company_id,
+            contract.helper_company_id,
+            claim?.custodian_company_id,
+          ],
+        },
+      ];
+    }),
+  );
+}
+
+/**
+ * Put the next bounty of a site into the world once the last one is paid and its
+ * day has come. Creation is idempotent, so two readers cannot open it twice.
+ */
+async function openDueBounties(database: Kysely<DatabaseSchema>, worldId: string): Promise<void> {
+  const stored = await readBounties(database, worldId);
+  const waiting = HUNT_PROFILES.filter(({ instanceId, bounty }) => {
+    if (!bounty || stored.has(instanceId)) return false;
+    return bounty.previousInstanceId === null || stored.get(bounty.previousInstanceId)?.paid;
+  });
+  if (waiting.length === 0) return;
+  await database.transaction().execute(async (transaction) => {
+    const { tick } = await readWorldClock(transaction, worldId);
+    const due = waiting.filter(({ bounty }) => BigInt(tick) >= BigInt(bounty!.opensAtTick));
+    if (due.length === 0) return;
+    // Commands take the clock before hunt rows, so creation does too.
+    await readWorldClock(transaction, worldId, new Date(), true);
+    for (const profile of due) await ensureHuntGenesisInTransaction(transaction, worldId, profile);
+  });
+}
+
 /** Persist the public raid fact lazily on a read, but never before its due tick. */
 async function materializeWhoseWolvesRaidIfDue(
   transaction: Transaction<DatabaseSchema>,
@@ -1205,9 +1330,10 @@ async function readHuntView(
   accountId: string,
   companyId: string | undefined,
   profile: HuntProfile,
+  finishedHolders: ReadonlySet<string>,
 ): Promise<FirstHuntReadResponseDto | null> {
-  const contract = await readContract(transaction, worldId, profile.instanceId);
-  if (!contract) return null;
+  const storedContract = await readContract(transaction, worldId, profile.instanceId);
+  if (!storedContract) return null;
   const worldRow = await selectHuntWorldRow(transaction, worldId, profile, false);
   const worldState = worldRow ? readHuntWorldState(worldId, profile, worldRow) : undefined;
   const attempt = worldState ? await readHuntAttempt(transaction, worldState) : undefined;
@@ -1239,11 +1365,12 @@ async function readHuntView(
         .where('id', '=', admission.encounter_id)
         .executeTakeFirst()
     : undefined;
-  const proof = admission
+  const storedProof = admission
     ? await transaction
         .selectFrom('world_proof_claims')
         .select([
           'item_id',
+          'source_id',
           'ground_item',
           'custodian_company_id',
           'redeemed_company_id',
@@ -1253,6 +1380,22 @@ async function readHuntView(
         .where('source_id', '=', proofSourceId(admission.encounter_id))
         .executeTakeFirst()
     : undefined;
+  // Others see the seats of a finished company as free. Its own record and closed hunts stay.
+  const finished = new Set([...finishedHolders].filter((id) => id !== companyId));
+  const contract =
+    storedProof?.redemption_receipt_id || worldState?.questState?.outcome
+      ? storedContract
+      : releaseFinishedHuntSeats(storedContract, finished);
+  const proof =
+    storedProof?.custodian_company_id &&
+    storedProof.redemption_receipt_id === null &&
+    finished.has(storedProof.custodian_company_id)
+      ? {
+          ...storedProof,
+          ground_item: createGroundProof(worldId, storedProof.source_id, profile),
+          custodian_company_id: null,
+        }
+      : storedProof;
   const role =
     companyId && contract.owner_company_id === companyId
       ? 'OWNER'
@@ -1261,15 +1404,15 @@ async function readHuntView(
         : 'NONE';
   const state = proof?.redemption_receipt_id
     ? 'SETTLED'
-    : proof?.ground_item !== null && proof?.ground_item !== undefined
-      ? 'PROOF_AVAILABLE'
-      : proof?.custodian_company_id
-        ? 'PROOF_HELD'
-        : encounter?.status === 'active'
-          ? 'ENCOUNTER_ACTIVE'
-          : contract.owner_company_id
-            ? 'ACTIVE'
-            : 'OFFERED';
+    : proof?.custodian_company_id
+      ? 'PROOF_HELD'
+      : encounter?.status === 'active'
+        ? 'ENCOUNTER_ACTIVE'
+        : contract.owner_company_id === null
+          ? 'OFFERED'
+          : proof
+            ? 'PROOF_AVAILABLE'
+            : 'ACTIVE';
   const proofCompanyId =
     companyId &&
     ((proof?.custodian_company_id === companyId && proof.redemption_receipt_id === null) ||
@@ -1325,7 +1468,8 @@ async function readHuntView(
           helperSlot: contract.helper_company_id ? 'OCCUPIED' : 'AVAILABLE',
           encounterId: admission?.encounter_id ?? null,
           ...(terminal ? { terminal } : {}),
-          repeatAvailable: role !== 'NONE' && attempt?.repeatAvailable === true,
+          // Outsiders need it to see that a lost attempt left room for help.
+          repeatAvailable: attempt?.repeatAvailable === true,
           ...(state === 'SETTLED' && companyId && proof?.redeemed_company_id === companyId
             ? { rewardReceived: true as const }
             : {}),
@@ -1418,6 +1562,21 @@ async function readContract(
     .where('instance_id', '=', instanceId)
     .executeTakeFirst();
   return row;
+}
+
+async function readUnpaidProofBearer(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  profile: HuntProfile,
+): Promise<string | undefined> {
+  const claim = await transaction
+    .selectFrom('world_proof_claims')
+    .select('custodian_company_id')
+    .where('world_id', '=', worldId)
+    .where('item_id', '=', profile.proofId)
+    .where('redemption_receipt_id', 'is', null)
+    .executeTakeFirst();
+  return claim?.custodian_company_id ?? undefined;
 }
 
 /** MILL-02 accepts a lawful night sighting or one company's paired tracks and keeper report. */

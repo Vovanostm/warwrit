@@ -706,7 +706,7 @@ it('offers the helper a company equipment slot before a daylight hunt join witho
   expect(posts).not.toHaveBeenCalled();
 });
 
-it('keeps mill help open only before the first fight and states the single payout', async () => {
+it('closes mill help during a battle, reopens it after a loss and states the single payout', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   let contract = millHuntView({ yourRole: 'NONE' }).contract!;
   const commands: string[] = [];
@@ -737,7 +737,7 @@ it('keeps mill help open only before the first fight and states the single payou
   await render(0);
   expect(help()).toBeDefined();
   expect(ui.host.querySelector('.contract-reward')?.textContent).toContain('90');
-  expect(ui.host.textContent).toContain('Можете предложить помощь до первого боя.');
+  expect(ui.host.textContent).toContain('Можете предложить помощь.');
   expect(ui.host.querySelector('[role="status"]')?.textContent).toContain(
     'Всю награду получает один отряд',
   );
@@ -747,6 +747,9 @@ it('keeps mill help open only before the first fight and states the single payou
   await render(1);
   expect(help()).toBeUndefined();
   expect(ui.host.textContent).toContain('Выберите другое поручение.');
+  contract = { ...contract, repeatAvailable: true };
+  await render(2);
+  expect(help()).toBeDefined();
   expect(commands).toEqual([]);
 });
 
@@ -806,6 +809,7 @@ it('asks each mill participant to confirm readiness before sending a join', asyn
     yourJoinIntent: false,
     repeatAvailable: true,
     encounterId: 'mill-battle',
+    terminal: { effects: 'APPLIED', hostileRetreated: false },
   };
   await render(1);
   const repeat = [...ui.host.querySelectorAll('button')].find(

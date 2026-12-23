@@ -202,6 +202,28 @@ describe('company aggregate persisted-state reader', () => {
     }
   });
 
+  it('keeps the long leadership proof of a drawn-out fight', () => {
+    const root = structuredClone(createCompanyStorageFixture());
+    const requestKey = canonicalJson({
+      interactions: Array.from({ length: 40 }, (_, index) => ({
+        sourceEventId: `long-fight:${index}`,
+        attackerId: 'subordinate'.padEnd(100, '-'),
+      })),
+    });
+    expect(requestKey.length).toBeGreaterThan(4096);
+    const long = {
+      ...root,
+      economy: {
+        ...root.economy,
+        finance: {
+          ...root.economy.finance,
+          sourceEffects: [...root.economy.finance.sourceEffects, { key: 'long-fight', requestKey }],
+        },
+      },
+    };
+    expect(readCompanyCombatAggregateState(long)).toEqual(long);
+  });
+
   it('round-trips a growing social chronicle built by the public record producer', () => {
     const fixture = createCompanyCombatAggregateFixture();
     let social = createSocialState();

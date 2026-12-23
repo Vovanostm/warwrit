@@ -7,6 +7,7 @@ import {
   ordinaryContractProfileVersion,
   prepareOrdinaryContractCommand,
   readOrdinaryContractState,
+  releaseFinishedOrdinaryCompany,
   type ContractPlace,
   type OrdinaryContractState,
 } from './ordinary.js';
@@ -45,7 +46,6 @@ function act(
     expectedRevision: state.revision,
     sourceEventId: `source-${state.revision}`,
     gates,
-    battleStarted: false,
   });
 }
 
@@ -212,7 +212,6 @@ describe('ordinary contract transitions', () => {
         sourceEventId: string,
         standingAt: ContractPlace,
         command: Parameters<typeof prepareOrdinaryContractCommand>[2],
-        battleStarted = false,
       ) =>
         prepareOrdinaryContractCommand(rescue, state, command, {
           companyId,
@@ -221,7 +220,6 @@ describe('ordinary contract transitions', () => {
           expectedRevision: state.revision,
           sourceEventId,
           gates: scenario.gates,
-          battleStarted,
         });
 
       const accepted = prepared(
@@ -242,16 +240,29 @@ describe('ordinary contract transitions', () => {
       const pickupFact = pickup.facts.find((fact) => fact.slotId.includes('living'));
       expect(pickup.custody).toEqual([{ personId: scenario.personId, companyId: 'rescue-holder' }]);
 
+      // The same person is again where another company can find him once this run is over.
+      const released = releaseFinishedOrdinaryCompany(rescue, pickup, 'rescue-holder');
+      expect(released).toMatchObject({
+        revision: pickup.revision,
+        ownerCompanyId: null,
+        acceptedTerms: null,
+        custody: [],
+      });
+      expect(readOrdinaryContractState(rescue, JSON.parse(JSON.stringify(released)))).toEqual(
+        released,
+      );
+      expect(releaseFinishedOrdinaryCompany(rescue, pickup, 'stranger')).toBe(pickup);
+      const nextOwner = prepared(
+        run(released, 'next-company', `${rescue.instanceId}:next`, issuerPlace, { type: 'ACCEPT' }),
+      ).next;
       expect(
-        run(
-          pickup,
-          'rescue-holder',
-          `${rescue.instanceId}:battle-withdrawal`,
-          scenario.pickupAt,
-          { type: 'WITHDRAW' },
-          true,
-        ),
-      ).toMatchObject({ kind: 'REJECTED', code: 'NOT_AVAILABLE' });
+        prepared(
+          run(nextOwner, 'next-company', `${rescue.instanceId}:next-pickup`, scenario.pickupAt, {
+            type: 'STEP',
+            stepId: scenario.pickupStep,
+          }),
+        ).next.custody,
+      ).toEqual([{ personId: scenario.personId, companyId: 'next-company' }]);
       const withdrawn = prepared(
         run(pickup, 'rescue-holder', `${rescue.instanceId}:withdraw`, scenario.pickupAt, {
           type: 'WITHDRAW',
@@ -1624,29 +1635,9 @@ describe('ordinary contract transitions', () => {
     });
   });
 
-  it('rejects withdrawal after a linked battle starts but preserves held-person custody on withdrawal', () => {
-    let state = prepared(
-      act(ordinaryContractGenesis(profile), 'owner', CITY, { type: 'ACCEPT' }),
-    ).next;
-    expect(
-      prepareOrdinaryContractCommand(
-        profile,
-        state,
-        { type: 'WITHDRAW' },
-        {
-          companyId: 'owner',
-          standingAt: CITY,
-          atTick: '10',
-          expectedRevision: state.revision,
-          sourceEventId: 'battle-started',
-          gates,
-          battleStarted: true,
-        },
-      ),
-    ).toEqual({ kind: 'REJECTED', code: 'NOT_AVAILABLE' });
-
+  it('preserves held-person custody on withdrawal', () => {
     const lostScout = ordinaryContractProfile('ci.m1.lost-scout.01')!;
-    state = prepared(
+    let state = prepared(
       act(ordinaryContractGenesis(lostScout), 'owner', CITY, { type: 'ACCEPT' }),
     ).next;
     state = prepared(act(state, 'owner', BANK, { type: 'STEP', stepId: 'search' })).next;
