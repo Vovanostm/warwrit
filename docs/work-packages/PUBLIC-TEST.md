@@ -33,16 +33,16 @@ fewer open jobs than active companies.
 
 ## 2. What is ready
 
-| Area                         | State on this branch                                                                                            | Evidence                                                                                                                                 | Open                                         |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Two payments, two restarts   | Verified in natural time, scripted input                                                                        | [Candidate `f1e951fd`](BETA-READINESS.md#candidate-f1e951fd--20-december-2026)                                                           | A person without a script                    |
-| Return after days away       | Hunger settles, walking to a town and buying food work                                                          | [Recovery after hunger](M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)                                                          | Chrome check, owner approval                 |
-| After a wipe                 | The account founds another company                                                                              | [ADR 0004 amendment](../architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends) | Chrome check, owner approval                 |
-| Wages, guard service, armour | Wages arrive anywhere, the guard accepts newcomers, repair kits are sold                                        | [Repair kits](M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026), [changelog](../../CHANGELOG.md)                                    | Chrome check                                 |
-| Shared battles               | One damaged battle no longer stops other payouts. Each battle has its own enemy step                            | [Changelog](../../CHANGELOG.md)                                                                                                          | Live load                                    |
-| Growth                       | Fourth place at Leadership 5, doubled combat experience, weapon orders at level 5, two known orders per fighter | [Skill tree](../wiki/skill-tree.md)                                                                                                      | A two-order battle in Chrome, owner approval |
-| Work to do                   | 29 one-off jobs and 12 bounties. Lost, abandoned and returned jobs open again                                   | [Watch bounties](M1-WATCH-BOUNTIES.md)                                                                                                   | Replay, Chrome check, owner approval         |
-| Hosting                      | Images, backup and restore scripts, invitations, limits and a report button                                     | [Runbook](../engineering/PUBLIC_TEST_RUNBOOK.md)                                                                                         | Final rehearsal, a real host and identity    |
+| Area                         | State on this branch                                                                                            | Evidence                                                                                                                                 | Open                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Two payments, two restarts   | Verified in natural time, scripted input                                                                        | [Candidate `f1e951fd`](BETA-READINESS.md#candidate-f1e951fd--20-december-2026)                                                           | A person without a script                 |
+| Return after days away       | Hunger settles, walking to a town and buying food work                                                          | [Recovery after hunger](M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)                                                          | Owner approval                            |
+| After a wipe                 | The account founds another company                                                                              | [ADR 0004 amendment](../architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends) | Owner approval                            |
+| Wages, guard service, armour | Wages arrive anywhere, the guard accepts newcomers, repair kits are sold                                        | [Repair kits](M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026), [changelog](../../CHANGELOG.md)                                    | Guard service in Chrome                   |
+| Shared battles               | One damaged battle no longer stops other payouts. Each battle has its own enemy step                            | [Changelog](../../CHANGELOG.md)                                                                                                          | Live load                                 |
+| Growth                       | Fourth place at Leadership 5, doubled combat experience, weapon orders at level 5, two known orders per fighter | [Skill tree](../wiki/skill-tree.md)                                                                                                      | Owner approval                            |
+| Work to do                   | 29 one-off jobs and 12 bounties. Lost, abandoned and returned jobs open again                                   | [Watch bounties](M1-WATCH-BOUNTIES.md)                                                                                                   | Replay, owner approval                    |
+| Hosting                      | Images, backup and restore scripts, invitations, limits and a report button                                     | [Runbook](../engineering/PUBLIC_TEST_RUNBOOK.md)                                                                                         | Final rehearsal, a real host and identity |
 
 ## 3. Rules waiting for the owner
 
@@ -84,9 +84,10 @@ In order. One owner per item, and a page that owns its details.
    second database.
 2. **Work that lasts.** Built: bounties, leaving lost jobs, returned cargo. Done
    when a company founded on day 20 finds paid work in the replay.
-3. **Choices that change a turn.** Built: weapon orders and two known orders. Done
-   when a spearman learns a thrust, uses it and a guard order in one battle,
-   reloads and is paid.
+3. **Choices that change a turn.** Done on 23 December in Chrome. A spearman
+   learned the long thrust and the rally, used both in one battle, the page was
+   reloaded, and the job paid 55 crowns. The shield brace and the armour strike
+   worked too: the strike took 34 armour against 15 to 21 for a plain blow.
 4. **Four companies replayed.** The same four strategies on the new build. Done
    when no company reaches a state without a legal next action. See section 6.
 5. **Honest contract card.** Built: danger, advised number of people, night only,
@@ -98,9 +99,29 @@ In order. One owner per item, and a page that owns its details.
 7. **Remind players that time passes without them.** Done in the roster: it
    names Гордей's service, which covers food, lodging and wages during absence.
    Next, offer the same service in the other three settlements.
-8. **Chrome journey** on the final build at the three supported sizes, from
-   sign-in to the second job, including a wipe and a return after ten days.
+8. **Chrome journey.** Done on 23 December on a local stand, see below. Open:
+   the same journey on the packaged images.
 9. **Owner decisions** from section 3, then push, pull request and invitations.
+
+**Chrome check, 23 December.** One person's script, local sign-in, accelerated
+clock, 1440×900. The map and a place also fit at 1280×720 and 844×390, and the
+job board at 1280×720. Battles were not opened at the two smaller sizes.
+
+| Step                                      | Result                                                       |
+| ----------------------------------------- | ------------------------------------------------------------ |
+| Sign-in to first pay                      | About 2.5 minutes, one fight of 3 rounds                     |
+| Second job                                | Wolves at Березняк, reload in mid-battle, paid               |
+| Ten days away                             | Return report opens, food bought, 260 crowns of wages paid   |
+| Repair                                    | One order used two kits                                      |
+| Retreat from four wolves, give up the job | Three people left alive, the job went back on the board      |
+| Everyone killed                           | Same account founded a new company about a minute later      |
+| New company after a wipe                  | One click put on eight items, the lost job was open to it    |
+| Two armoured raiders                      | All four orders used, won in 5 rounds, 55 crowns, loot taken |
+
+It found and fixed: a crash on opening the map, an outfit button that stopped
+after one item, a wage warning shown to everyone, an absence report on every
+refresh, the opening fight listed last, raw coordinates on retreat cells and raw
+numbers on loot. Unit tests and lint had passed with the crash in place.
 
 Between rounds: a decision on each long road, public traces of other companies,
 one chosen ambition. The [comparison](../wiki/genre-pacing.md#5-top-eight-changes)

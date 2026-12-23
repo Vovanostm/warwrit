@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Loot after a fight shows its
+  condition as a percentage and goes to the baggage in one click when that is the
+  only place for it. In Chrome all four battle orders worked. A spearman learned
+  the long thrust and the rally, used both in one fight, the page was reloaded,
+  and the job paid. The [test plan](docs/work-packages/PUBLIC-TEST.md) records it.
+  `node scripts/verify.mjs` passed on `913f26ff`, before this loot change. After
+  it, web game tests, typecheck and lint passed.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. In battle, retreat cells now
   show their price in action points instead of map coordinates. Encounter tests,
   typecheck and lint passed. In Chrome a company retreated from four wolves, gave

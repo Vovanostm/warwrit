@@ -342,6 +342,11 @@ export function HostileLootPanel(props: {
   if (sources.length === 0 && !pending && state.busy) return null;
 
   const pendingRequest = pending?.request;
+  const targets = state.availability?.targetContainerIds ?? [];
+  /** With a single place to put loot there is nothing to choose. */
+  const destinationOf = (itemId: string) =>
+    destinations[itemId] ?? (targets.length === 1 ? targets[0]! : '');
+
   return (
     <section className="hostile-loot" aria-label="Добыча после боя">
       <h3 className="panel-subtitle">Добыча после боя</h3>
@@ -392,22 +397,23 @@ export function HostileLootPanel(props: {
                     <strong>{itemLabel(item.definitionId)}</strong>
                     <span className="state-note">
                       {' '}
-                      · Состояние {item.currentCondition}/{item.maximumCondition}
+                      · Состояние{' '}
+                      {Math.round((item.currentCondition / item.maximumCondition) * 100)}%
                     </span>
                   </div>
                   <label className="company-field">
                     <span>Куда забрать</span>
                     <select
                       aria-label={`Куда забрать: ${itemLabel(item.definitionId)}`}
-                      disabled={state.busy || state.availability?.targetContainerIds.length === 0}
-                      value={destinations[item.itemId] ?? ''}
+                      disabled={state.busy || targets.length === 0}
+                      value={destinationOf(item.itemId)}
                       onChange={(event) => {
                         const value = event.currentTarget.value;
                         setDestinations((current) => ({ ...current, [item.itemId]: value }));
                       }}
                     >
                       <option value="">Выберите контейнер</option>
-                      {state.availability?.targetContainerIds.map((id) => (
+                      {targets.map((id) => (
                         <option key={id} value={id}>
                           {containerLabel(id, state.containers, props.company)}
                         </option>
@@ -417,14 +423,9 @@ export function HostileLootPanel(props: {
                   <button
                     type="button"
                     className="gear-action"
-                    disabled={
-                      state.busy ||
-                      !state.availability?.targetContainerIds.includes(
-                        destinations[item.itemId] ?? '',
-                      )
-                    }
+                    disabled={state.busy || !targets.includes(destinationOf(item.itemId))}
                     onClick={() =>
-                      void pickup(source.hostileId, item.itemId, destinations[item.itemId]!)
+                      void pickup(source.hostileId, item.itemId, destinationOf(item.itemId))
                     }
                   >
                     {state.busy ? 'Забираем…' : 'Забрать'}
