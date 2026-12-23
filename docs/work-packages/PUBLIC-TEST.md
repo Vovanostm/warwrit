@@ -1,6 +1,6 @@
 # Public test plan
 
-**23 December 2026 · Local branch `codex/beta-readiness-plan` · Invitations on hold**
+**24 December 2026 · Branch `codex/beta-readiness-plan` · Invitations on hold until [sandbox depth](SANDBOX-DEPTH.md) is playable**
 
 This page owns the order of work until the first outside players. It replaces
 the ordering in the [release plan](../engineering/NEXT_SESSION_HANDOFF.md) and
@@ -33,20 +33,24 @@ fewer open jobs than active companies.
 
 ## 2. What is ready
 
-| Area                         | State on this branch                                                                                            | Evidence                                                                                                                                 | Open                              |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Two payments, two restarts   | Verified in natural time, scripted input                                                                        | [Candidate `f1e951fd`](BETA-READINESS.md#candidate-f1e951fd--20-december-2026)                                                           | A person without a script         |
-| Return after days away       | Hunger settles, walking to a town and buying food work                                                          | [Recovery after hunger](M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)                                                          | Owner approval                    |
-| After a wipe                 | The account founds another company                                                                              | [ADR 0004 amendment](../architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends) | Owner approval                    |
-| Wages, guard service, armour | Wages arrive anywhere, the guard accepts newcomers, repair kits are sold                                        | [Repair kits](M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026), [changelog](../../CHANGELOG.md)                                    | Guard service in Chrome           |
-| Shared battles               | One damaged battle no longer stops other payouts. Each battle has its own enemy step                            | [Changelog](../../CHANGELOG.md)                                                                                                          | Live load                         |
-| Growth                       | Fourth place at Leadership 5, doubled combat experience, weapon orders at level 5, two known orders per fighter | [Skill tree](../wiki/skill-tree.md)                                                                                                      | Owner approval                    |
-| Work to do                   | 29 one-off jobs and 12 bounties. Lost, abandoned and returned jobs open again                                   | [Watch bounties](M1-WATCH-BOUNTIES.md)                                                                                                   | Work after day 13, owner approval |
-| Hosting                      | Images, backup and restore scripts, invitations, limits and a report button                                     | [Runbook](../engineering/PUBLIC_TEST_RUNBOOK.md)                                                                                         | A real host and identity          |
+| Area                         | State on this branch                                                                                            | Evidence                                                                                                                                 | Open                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Two payments, two restarts   | Verified in natural time, scripted input                                                                        | [Candidate `f1e951fd`](BETA-READINESS.md#candidate-f1e951fd--20-december-2026)                                                           | A person without a script |
+| Return after days away       | Hunger settles, walking to a town and buying food work                                                          | [Recovery after hunger](M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)                                                          | A person's opinion        |
+| After a wipe                 | The account founds another company                                                                              | [ADR 0004 amendment](../architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends) | A person's opinion        |
+| Wages, guard service, armour | Wages arrive anywhere, the guard accepts newcomers, repair kits are sold                                        | [Repair kits](M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026), [changelog](../../CHANGELOG.md)                                    | Guard service in Chrome   |
+| Shared battles               | One damaged battle no longer stops other payouts. Each battle has its own enemy step                            | [Changelog](../../CHANGELOG.md)                                                                                                          | Live load                 |
+| Growth                       | Fourth place at Leadership 5, doubled combat experience, weapon orders at level 5, two known orders per fighter | [Skill tree](../wiki/skill-tree.md)                                                                                                      | A person's opinion        |
+| Work to do                   | 29 one-off jobs and 12 bounties. Lost, abandoned and returned jobs open again                                   | [Watch bounties](M1-WATCH-BOUNTIES.md)                                                                                                   | Work after day 13         |
+| Hosting                      | Images, backup and restore scripts, invitations, limits and a report button                                     | [Runbook](../engineering/PUBLIC_TEST_RUNBOOK.md)                                                                                         | A real host and identity  |
 
-## 3. Rules waiting for the owner
+## 3. Rules adopted for the test
 
-Each is already built under the recommendation, so the test can be rehearsed. Refusing one means changing it back before invitations.
+On 23 December the owner asked for full autonomy outside the main mechanics and
+answered [eight questions about those](SANDBOX-DEPTH.md#owner-decisions-23-december-2026).
+Slow company growth is confirmed there. The other rules below were chosen by the
+agent under that autonomy. The owner has not reviewed them one by one and can
+reverse any of them.
 
 | Rule                                                                                                   | Why                                                                                                                                |
 | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -64,16 +68,15 @@ Each is already built under the recommendation, so the test can be rehearsed. Re
 | After a hire, the same place offers a new person, one per three campaign days at most                  | A world had six open recruits for all players. By day 20 nobody was left, and a company of two could not rebuild                   |
 | «Whose wolves», the raider standard, the river camp and the raid camp advise two companies             | Three starting fighters win 1% to 26% of these in simulation                                                                       |
 
-Decisions with no default, needed before a date can be set:
+Needed from the owner before a date can be set, because they cost money or bind players:
 
-| Decision                                        | Recommendation                                                                             |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Identity provider and account recovery          | One hosted OpenID provider with email recovery. The server never stores passwords or email |
-| Domain and host                                 | The planned 2-core, 4 GB VM. Build the image elsewhere                                     |
-| Save policy                                     | Progress lasts for the test. At most one reset, announced two weeks ahead                  |
-| Push, pull request and merge to `main`          | The branch exists only on one machine. Push first                                          |
-| Regional purse of 1,000 crowns for endless work | Decide after the first round. Until then open a new world for every round. See section 6   |
-| Release of an idle hunt                         | 3,000 ticks, 18 real hours, after the first round                                          |
+| Decision                               | Recommendation                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Identity provider and account recovery | One hosted OpenID provider with email recovery. The server never stores passwords or email |
+| Domain and host                        | The planned 2-core, 4 GB VM. Build the image elsewhere                                     |
+| Save policy                            | Progress lasts for the test. At most one reset, announced two weeks ahead                  |
+| Merge to `main`                        | After the pull request is reviewed. Push and the pull request need no question             |
+| Release of an idle hunt                | 3,000 ticks, 18 real hours, after the first round                                          |
 
 ## 4. Work before invitations
 
@@ -88,8 +91,8 @@ In order. One owner per item, and a page that owns its details.
    235 MB. Done when a fresh host does the same from the runbook.
 2. **Work that lasts.** Built: bounties, leaving lost jobs, returned cargo and new
    recruits. Not met: a company founded on day 20 earned nothing in the replay.
-   Endless work waits for the owner. The first round avoids the gap with a new
-   world and a common start.
+   Endless work is decided and being built as [living threats](SANDBOX-DEPTH.md#1-living-threats-and-the-renewing-board).
+   Until a replay confirms it, a round needs a new world and a common start.
 3. **Choices that change a turn.** Done on 23 December in Chrome. A spearman
    learned the long thrust and the rally, used both in one battle, the page was
    reloaded, and the job paid 55 crowns. The shield brace and the armour strike
@@ -108,7 +111,8 @@ In order. One owner per item, and a page that owns its details.
    Next, offer the same service in the other three settlements.
 8. **Chrome journey.** Done on 23 December on a local stand, see below. Open:
    the packaged site in Chrome, which needs a host with a trusted certificate.
-9. **Owner decisions** from section 3, then push, pull request and invitations.
+9. **Sandbox depth** and a third replay, then the owner decisions of section 3
+   and invitations.
 
 **Chrome check, 23 December.** One person's script, local sign-in, accelerated
 clock, 1440×900. The map and a place also fit at 1280×720 and 844×390, and the
