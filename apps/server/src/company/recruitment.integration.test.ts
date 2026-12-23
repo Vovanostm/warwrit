@@ -10,7 +10,11 @@ import {
   COMPANY_SCHEMA_VERSION,
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
-import { WORLD_EXPECTED_COMPANY_ID_HEADER, type CompanyReadResponseDto } from '@warwrit/protocol';
+import {
+  WORLD_EXPECTED_COMPANY_ID_HEADER,
+  type CompanyReadResponseDto,
+  type LocalRecruitOffersResponseDto,
+} from '@warwrit/protocol';
 import { createCompanyStateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
@@ -819,6 +823,29 @@ describe('local recruitment (PostgreSQL)', () => {
         });
         expect(duplicatedHire.statusCode).toBe(409);
         expect(duplicatedHire.json().code).toBe('OUT_OF_STOCK');
+
+        // The hired person's place stays empty until the next arrival, then takes one newcomer.
+        await database
+          .updateTable('world_campaign_clocks')
+          .set({ epoch_ms: String(Date.now()), starting_tick: '9500' })
+          .where('world_id', '=', worldId)
+          .executeTakeFirstOrThrow();
+        const arrivals = async () =>
+          (
+            await app.inject({
+              method: 'GET',
+              url: `/company/recruits/${siteId}`,
+              headers: headers[loser]!,
+            })
+          ).json<LocalRecruitOffersResponseDto>().offers;
+        const later = await arrivals();
+        expect(later).toHaveLength(offerCount);
+        const newcomer = later.find(
+          (offer) => !offers[0]!.some((known) => known.offerId === offer.offerId),
+        );
+        expect(newcomer).toMatchObject({ sex, physician: skillId === 'medicine' });
+        expect([name, unmarkedName]).not.toContain(newcomer!.name);
+        expect(await arrivals()).toEqual(later);
       } finally {
         await database.transaction().execute(async (transaction) => {
           await transaction

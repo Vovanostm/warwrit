@@ -21,6 +21,7 @@ import type {
   Wallet,
 } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
+import { readWorldClock } from '../world/clock.js';
 
 const RECRUIT_POOL_VERSION = 'local-recruit-pool-1';
 export const RECRUIT_SIGNING_Q = moneyQ((50n * BigInt(COMPANY_RULES.moneyQPerCrown)).toString());
@@ -110,6 +111,51 @@ const lukaRecruitProfile = profiles.find((profile) => profile.key === 'stretcher
 const lukaContractProfile = ordinaryContractProfile('ci.m1.stretcher-and-sword.01')!;
 const LUKA_RECRUITMENT_SLOT = 'stretcher-luka-recruit-offer';
 
+/** World time between arrivals. A place keeps one open offer, so an unhired person blocks the next. */
+const RECRUIT_ARRIVAL_TICKS = 3000n;
+/** Twelve names and three places per sex: a name returns after four arrivals in one place. */
+const newcomerNames = {
+  female: [
+    'Устинья',
+    'Ефросинья',
+    'Ульяна',
+    'Матрёна',
+    'Арина',
+    'Варвара',
+    'Авдотья',
+    'Милица',
+    'Настасья',
+    'Федосья',
+    'Ярина',
+    'Горислава',
+  ],
+  male: [
+    'Богдан',
+    'Демид',
+    'Прохор',
+    'Кузьма',
+    'Гаврила',
+    'Фома',
+    'Игнат',
+    'Захар',
+    'Тимофей',
+    'Федот',
+    'Пахом',
+    'Еремей',
+  ],
+} as const;
+
+/** Generation 0 is the authored person. Later people take over the same place and trade. */
+function arrival(profile: (typeof profiles)[number], generation: number) {
+  if (generation === 0) return { key: profile.key, name: profile.name };
+  const names = newcomerNames[profile.sex];
+  const places = profiles.filter(
+    (entry) => entry.sex === profile.sex && entry !== lukaRecruitProfile,
+  );
+  const index = places.indexOf(profile) + (generation - 1) * places.length;
+  return { key: `${profile.key}:${generation}`, name: names[index % names.length]! };
+}
+
 export interface StoredRecruitOffer {
   readonly world_id: string;
   readonly offer_id: string;
@@ -141,10 +187,11 @@ export function recruitFighterAppearance(
   return {};
 }
 
-function offerGenesis(worldId: string, profile: (typeof profiles)[number]) {
-  const characterId = stableId(worldId, `character:${profile.key}`);
-  const offerId = stableId(worldId, `offer:${profile.key}`);
-  const genesisId = stableId(worldId, `genesis:${profile.key}`);
+function offerGenesis(worldId: string, profile: (typeof profiles)[number], generation = 0) {
+  const { key, name } = arrival(profile, generation);
+  const characterId = stableId(worldId, `character:${key}`);
+  const offerId = stableId(worldId, `offer:${key}`);
+  const genesisId = stableId(worldId, `genesis:${key}`);
   const template = COMPANY_CATALOGUE.candidateTemplates.find(
     (entry) => entry.id === profile.templateId,
   );
@@ -158,7 +205,7 @@ function offerGenesis(worldId: string, profile: (typeof profiles)[number]) {
   const candidate: LifecycleCharacter = {
     identity: {
       characterId: entityId<'Character'>(characterId),
-      birthName: profile.name,
+      birthName: name,
       sex: profile.sex,
       birthCultureId: entityId('north'),
       birthplaceId: entityId(profile.siteId),
@@ -195,7 +242,7 @@ function offerGenesis(worldId: string, profile: (typeof profiles)[number]) {
     morale: PHYSICAL_RULES.openingMorale,
   };
   const wallet: Wallet = {
-    walletId: stableId(worldId, `wallet:${profile.key}`),
+    walletId: stableId(worldId, `wallet:${key}`),
     owner: { kind: 'CHARACTER', id: characterId },
     location,
     cashQ: moneyQ('0'),
@@ -241,53 +288,69 @@ function isOfferHireRequest(requestKey: string, offerId: string): boolean {
   }
 }
 
-/** Idempotently materialize the finite world-owned pool, without touching a company root. */
+/** Idempotently materialize the world-owned people due by `tick`, without touching a company root. */
 export async function ensureWorldRecruitPool(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
+  tick = '0',
 ): Promise<void> {
+  const rows = await transaction
+    .selectFrom('world_recruit_offers')
+    .select(['offer_id', 'consumed_at'])
+    .where('world_id', '=', worldId)
+    .execute();
+  const hired = new Map(rows.map((row) => [row.offer_id, row.consumed_at !== null]));
+  const arrivals = Number(BigInt(tick) / RECRUIT_ARRIVAL_TICKS);
   for (const profile of profiles) {
-    const genesis = offerGenesis(worldId, profile);
-    const existing = await transaction
-      .selectFrom('world_recruit_offers')
-      .select('offer_id')
-      .where('world_id', '=', worldId)
-      .where('offer_id', '=', genesis.offerId)
-      .executeTakeFirst();
-    if (existing) continue;
-    // Offer rows may be lost by migration rollback. Immutable accepted receipts
-    // survive that rollback, including after a recruit leaves or dies.
-    const possibleHires = await transaction
-      .selectFrom('company_receipts')
-      .select(['company_id', 'command_id', 'created_at', 'request_key'])
-      .where('world_id', '=', worldId)
-      .where('request_key', 'like', `%${genesis.offerId}%`)
-      .where(sql<string>`response ->> 'ok'`, '=', 'true')
-      .execute();
-    const priorHires = possibleHires.filter((receipt) =>
-      isOfferHireRequest(receipt.request_key, genesis.offerId),
-    );
-    if (priorHires.length > 1) throw new Error('Recruit offer has multiple accepted hires');
-    const priorHire = priorHires[0];
-    await transaction
-      .insertInto('world_recruit_offers')
-      .values({
-        world_id: worldId,
-        offer_id: genesis.offerId,
-        offer_revision: '1',
-        site_id: profile.siteId,
-        area_id: profile.areaId,
-        character_id: genesis.characterId,
-        candidate: genesis.candidate,
-        vitals: genesis.vitals,
-        wallet: genesis.wallet,
-        consumed_company_id: priorHire?.company_id ?? null,
-        consumed_command_id: priorHire?.command_id ?? null,
-        consumed_at: priorHire?.created_at ?? null,
-      })
-      .onConflict((conflict) => conflict.columns(['world_id', 'offer_id']).doNothing())
-      .execute();
+    const last = profile === lukaRecruitProfile ? 0 : arrivals;
+    for (let generation = 0; generation <= last; generation += 1) {
+      const genesis = offerGenesis(worldId, profile, generation);
+      const taken =
+        hired.get(genesis.offerId) ?? (await insertRecruitOffer(transaction, worldId, genesis));
+      if (!taken) break;
+    }
   }
+}
+
+/** Returns whether an accepted hire already took this person. */
+async function insertRecruitOffer(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  genesis: ReturnType<typeof offerGenesis>,
+): Promise<boolean> {
+  // Offer rows may be lost by migration rollback. Immutable accepted receipts
+  // survive that rollback, including after a recruit leaves or dies.
+  const possibleHires = await transaction
+    .selectFrom('company_receipts')
+    .select(['company_id', 'command_id', 'created_at', 'request_key'])
+    .where('world_id', '=', worldId)
+    .where('request_key', 'like', `%${genesis.offerId}%`)
+    .where(sql<string>`response ->> 'ok'`, '=', 'true')
+    .execute();
+  const priorHires = possibleHires.filter((receipt) =>
+    isOfferHireRequest(receipt.request_key, genesis.offerId),
+  );
+  if (priorHires.length > 1) throw new Error('Recruit offer has multiple accepted hires');
+  const priorHire = priorHires[0];
+  await transaction
+    .insertInto('world_recruit_offers')
+    .values({
+      world_id: worldId,
+      offer_id: genesis.offerId,
+      offer_revision: '1',
+      site_id: genesis.location.siteId,
+      area_id: genesis.location.areaId,
+      character_id: genesis.characterId,
+      candidate: genesis.candidate,
+      vitals: genesis.vitals,
+      wallet: genesis.wallet,
+      consumed_company_id: priorHire?.company_id ?? null,
+      consumed_command_id: priorHire?.command_id ?? null,
+      consumed_at: priorHire?.created_at ?? null,
+    })
+    .onConflict((conflict) => conflict.columns(['world_id', 'offer_id']).doNothing())
+    .execute();
+  return priorHire !== undefined;
 }
 
 export async function lockRecruitOffer(
@@ -311,7 +374,8 @@ export async function readSiteRecruitOffers(
   areaId: string,
   companyId: string,
 ): Promise<readonly LocalRecruitOfferDto[]> {
-  await ensureWorldRecruitPool(transaction, worldId);
+  const { tick } = await readWorldClock(transaction, worldId);
+  await ensureWorldRecruitPool(transaction, worldId, tick);
   const rows = await transaction
     .selectFrom('world_recruit_offers')
     .selectAll()

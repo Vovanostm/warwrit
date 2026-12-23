@@ -33,16 +33,16 @@ fewer open jobs than active companies.
 
 ## 2. What is ready
 
-| Area                         | State on this branch                                                                                            | Evidence                                                                                                                                 | Open                      |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Two payments, two restarts   | Verified in natural time, scripted input                                                                        | [Candidate `f1e951fd`](BETA-READINESS.md#candidate-f1e951fd--20-december-2026)                                                           | A person without a script |
-| Return after days away       | Hunger settles, walking to a town and buying food work                                                          | [Recovery after hunger](M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)                                                          | Owner approval            |
-| After a wipe                 | The account founds another company                                                                              | [ADR 0004 amendment](../architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends) | Owner approval            |
-| Wages, guard service, armour | Wages arrive anywhere, the guard accepts newcomers, repair kits are sold                                        | [Repair kits](M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026), [changelog](../../CHANGELOG.md)                                    | Guard service in Chrome   |
-| Shared battles               | One damaged battle no longer stops other payouts. Each battle has its own enemy step                            | [Changelog](../../CHANGELOG.md)                                                                                                          | Live load                 |
-| Growth                       | Fourth place at Leadership 5, doubled combat experience, weapon orders at level 5, two known orders per fighter | [Skill tree](../wiki/skill-tree.md)                                                                                                      | Owner approval            |
-| Work to do                   | 29 one-off jobs and 12 bounties. Lost, abandoned and returned jobs open again                                   | [Watch bounties](M1-WATCH-BOUNTIES.md)                                                                                                   | Replay, owner approval    |
-| Hosting                      | Images, backup and restore scripts, invitations, limits and a report button                                     | [Runbook](../engineering/PUBLIC_TEST_RUNBOOK.md)                                                                                         | A real host and identity  |
+| Area                         | State on this branch                                                                                            | Evidence                                                                                                                                 | Open                              |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Two payments, two restarts   | Verified in natural time, scripted input                                                                        | [Candidate `f1e951fd`](BETA-READINESS.md#candidate-f1e951fd--20-december-2026)                                                           | A person without a script         |
+| Return after days away       | Hunger settles, walking to a town and buying food work                                                          | [Recovery after hunger](M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)                                                          | Owner approval                    |
+| After a wipe                 | The account founds another company                                                                              | [ADR 0004 amendment](../architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends) | Owner approval                    |
+| Wages, guard service, armour | Wages arrive anywhere, the guard accepts newcomers, repair kits are sold                                        | [Repair kits](M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026), [changelog](../../CHANGELOG.md)                                    | Guard service in Chrome           |
+| Shared battles               | One damaged battle no longer stops other payouts. Each battle has its own enemy step                            | [Changelog](../../CHANGELOG.md)                                                                                                          | Live load                         |
+| Growth                       | Fourth place at Leadership 5, doubled combat experience, weapon orders at level 5, two known orders per fighter | [Skill tree](../wiki/skill-tree.md)                                                                                                      | Owner approval                    |
+| Work to do                   | 29 one-off jobs and 12 bounties. Lost, abandoned and returned jobs open again                                   | [Watch bounties](M1-WATCH-BOUNTIES.md)                                                                                                   | Work after day 13, owner approval |
+| Hosting                      | Images, backup and restore scripts, invitations, limits and a report button                                     | [Runbook](../engineering/PUBLIC_TEST_RUNBOOK.md)                                                                                         | A real host and identity          |
 
 ## 3. Rules waiting for the owner
 
@@ -61,6 +61,7 @@ Each is already built under the recommendation, so the test can be rehearsed. Re
 | A foe that fled regains its morale before a rematch and keeps its wounds                               | It fled again every time. After 42% of six-fighter wins over Whose wolves the job never ended                                      |
 | Repair kits at 2 crowns, 120 on the shelf and ten more a day                                           | Armour could only wear out, and two companies nearly emptied a fixed stock                                                         |
 | Rest in camp restores 25 morale a day, was 10                                                          | After a lost fight a company waited about one real day per battle. At 25 a night's rest is enough                                  |
+| After a hire, the same place offers a new person, one per three campaign days at most                  | A world had six open recruits for all players. By day 20 nobody was left, and a company of two could not rebuild                   |
 | «Whose wolves», the raider standard, the river camp and the raid camp advise two companies             | Three starting fighters win 1% to 26% of these in simulation                                                                       |
 
 Decisions with no default, needed before a date can be set:
@@ -71,7 +72,7 @@ Decisions with no default, needed before a date can be set:
 | Domain and host                                 | The planned 2-core, 4 GB VM. Build the image elsewhere                                     |
 | Save policy                                     | Progress lasts for the test. At most one reset, announced two weeks ahead                  |
 | Push, pull request and merge to `main`          | The branch exists only on one machine. Push first                                          |
-| Regional purse of 1,000 crowns for endless work | Decide after the first round. Twelve bounties cover four companies for about three days    |
+| Regional purse of 1,000 crowns for endless work | Decide after the first round. Until then open a new world for every round. See section 6   |
 | Release of an idle hunt                         | 3,000 ticks, 18 real hours, after the first round                                          |
 
 ## 4. Work before invitations
@@ -85,14 +86,16 @@ In order. One owner per item, and a page that owns its details.
    founded a company over HTTPS, won a battle over the secure WebSocket and was
    paid. A server restart kept the company, money and skills. The server used
    235 MB. Done when a fresh host does the same from the runbook.
-2. **Work that lasts.** Built: bounties, leaving lost jobs, returned cargo. Done
-   when a company founded on day 20 finds paid work in the replay.
+2. **Work that lasts.** Built: bounties, leaving lost jobs, returned cargo and new
+   recruits. Not met: a company founded on day 20 earned nothing in the replay.
+   Endless work waits for the owner. The first round avoids the gap with a new
+   world and a common start.
 3. **Choices that change a turn.** Done on 23 December in Chrome. A spearman
    learned the long thrust and the rally, used both in one battle, the page was
    reloaded, and the job paid 55 crowns. The shield brace and the armour strike
    worked too: the strike took 34 armour against 15 to 21 for a plain blow.
-4. **Four companies replayed.** The same four strategies on the new build. Done
-   when no company reaches a state without a legal next action. See section 6.
+4. **Four companies replayed.** Done on 23 December: 30 campaign days each, no
+   company blocked. Two faults it found are fixed. See section 6.
 5. **Honest contract card.** Built: danger, advised number of people, night only,
    pay. Section 5 has the figures.
 6. **A first fight without a road.** Built: the first bounty at Северный Двор is
@@ -187,6 +190,32 @@ it found, and what followed:
 | Commands slowed from 34 to 378 ms as the hunters' save reached 10.4 MB                 | Battle evidence is now a digest. Recheck in the next replay |
 | Nine fights took 105 repair orders                                                     | Fixed: one order can use several kits                       |
 
+**Second replay: build `f152eaf9`, with the bounties and the new skill tree,
+before the last two fixes.** One run per company again.
+
+| 30 campaign days           | Cautious  | Hunters   | Traders    | Late starter, day 20 |
+| -------------------------- | --------- | --------- | ---------- | -------------------- |
+| Last payment, campaign day | 12.5      | 12.7      | 3.3        | none                 |
+| Fights won                 | 6 of 7    | 10 of 11  | no fights  | no fights            |
+| People lost                | 1         | 4         | 0          | 0                    |
+| Crowns, start → last pay   | 800 → 554 | 800 → 779 | 800 → 1160 | 850                  |
+| Crowns on the last day     | 2         | 164       | 348        | 412                  |
+| Days spent recovering      | 4.3       | 3.5       | 0          | 0                    |
+
+- **One world gives about three real days of work.** Day 13 is 76 real hours.
+  Two fighting companies took all twelve bounties by then. Traders ran out after
+  20 hours. Wages then drain every company.
+- **Income covers a fighting company while there is work.** Hunters were 21
+  crowns down at their last payment, and 636 down after 17 more days without
+  work. Over 30 days of the first replay they lost 783.
+- **Saves halved.** The hunters' save reached 4.9 MB, was 10.4. The median order
+  took 68 ms in the first five days and up to 305 ms later. Other heavy jobs ran
+  on the same machine, so the slowest orders are not a server measurement.
+- **Fixed: a lesson blocked payment.** Trophies, contracts and the wages of the
+  dead were refused while someone was learning.
+- **Fixed: nobody left to hire.** New people now arrive. The late starter has not
+  been replayed with them.
+
 The full report, the driver and the evidence index are on the local branch
 `claude/accelerated-playtest-e7a6a6`, in `docs/engineering/PLAYTEST_2026-12-23.md`.
 
@@ -208,7 +237,9 @@ the contract engine does. Names and facts still need the text and lore pass.
 1. **Rounds of six fresh players.** Fix what stops one or two of them, then
    invite another six. Include a co-op pair, a newcomer to the genre and a
    Battle Brothers veteran.
-2. **One world per 3–5 companies** until work renews by itself.
+2. **A new world for every round, 3–5 companies, all founded on the first day.**
+   The last bounties open 54 real hours in, and work ends near hour 76. Do not
+   invite anyone into a world older than two days until work renews by itself.
 3. **Two fixed windows a day** so that strangers can meet. The world stays open.
 4. **Count from saved receipts:** sign-in, company, equipped, first order, first
    fight, first payment, second job, first return. Add refusals by code and the

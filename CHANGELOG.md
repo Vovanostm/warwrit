@@ -9,6 +9,16 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. New people come to be hired. A
+  world had six open recruits, each hired once, so a company that lost two people
+  late could not rebuild. A hired person's place now gets a newcomer, one
+  per three campaign days at most. Provisional, waiting for the owner. The second replay of
+  four companies is recorded: nobody was blocked, work lasts about three real
+  days, and a company founded on day 20 earned nothing. Paths:
+  `apps/server/src/company/recruitment.ts`, `RecruitmentPanel.tsx`,
+  [test plan](docs/work-packages/PUBLIC-TEST.md). Checks: recruit database test,
+  types, lint. The late starter with new recruits NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A running lesson no longer
   blocks payment. The server refused to settle a waiting company's time while
   someone was learning, so a trophy, a contract, a story reward or a dead

@@ -249,7 +249,7 @@ export function RecruitmentPanel(props: {
       )}
       {!loaded && <p className="state-note">Спрашиваем о местных…</p>}
       {loaded && offers.length === 0 && (
-        <p className="state-note">Свободных наёмников здесь нет.</p>
+        <p className="state-note">Свободных наёмников здесь нет. Новые приходят раз в три дня.</p>
       )}
       {offers.map((offer) => (
         <article className="recruit-offer" key={offer.offerId}>
