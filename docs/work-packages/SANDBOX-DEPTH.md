@@ -46,3 +46,70 @@ Each step must be playable before the next one starts.
 4. **Pasts, traits and talents.** Makes one recruit different from another.
 5. **Renown and settlement memory.** Connects one job to the next.
 6. **Bands that roam and attack.** Makes the road part of the game.
+
+## 3. Gear tiers and named items
+
+**Player goal.** Beat a dangerous foe, take the mail off its back in the state
+the fight left it, repair it and feel the difference in the next battle.
+
+**Today.** Armour points come from the item, so a new coat works at once. A
+weapon item only names one of five combat profiles, and all numbers live in the
+ruleset, so a better axe would hit exactly like a poor one.
+
+### Rules
+
+- The five profiles stay as weapon **classes**: animation, orders and reach. An
+  item of tier 2 or higher carries its own numbers into battle in an optional
+  frozen field `weapon` on the combat unit. The field is absent for every
+  existing item, so stored battles, bindings and replays keep their bytes.
+- **Burden.** Heavy armour lowers maximum stamina by its burden and initiative by
+  half of it, rounded down. Existing armour has burden 0.
+- A war axe ignores the damage reduction a raised shield gives its bearer.
+- Accuracy never comes from an item.
+- Foes wear gear by the kind and age of their lair, never by who comes. Existing
+  hunts keep their exact gear.
+- Loot keeps the condition it had at the end of the fight.
+- `COMPANY_CATALOGUE_VERSION` stays. Item IDs are only added.
+
+| Weapon         | Name          | Tier | Class, skill         | Damage |  AP | Stamina | Penetration | Armour damage | Price, resale |
+| -------------- | ------------- | ---: | -------------------- | ------ | --: | ------: | ----------: | ------------: | ------------- |
+| `war-axe`      | Боевой топор  |    2 | raider, blades       | 22 ± 4 |   3 |      14 |         20% |          110% | 60, 12        |
+| `war-spear`    | Боевое копьё  |    2 | spear, polearms      | 23 ± 3 |   3 |      15 |         20% |           95% | 55, 11        |
+| `knight-sword` | Рыцарский меч |    3 | sword-shield, blades | 26 ± 4 |   3 |      12 |         25% |           85% | not sold, 30  |
+| `great-sword`  | Большой меч   |    3 | great-weapon, heavy  | 36 ± 5 |   4 |      20 |         40% |          140% | not sold, 35  |
+| `war-bow`      | Боевой лук    |    3 | bow, archery         | 22 ± 4 |   4 |      18 |         30% |           80% | not sold, 28  |
+
+| Armour          | Name                | Tier | Slot | Points | Weight, kg | Burden | Price, resale |
+| --------------- | ------------------- | ---: | ---- | -----: | ---------: | -----: | ------------- |
+| `leather-coat`  | Кожаный доспех      |    2 | body |     60 |          7 |      4 | 90, 12        |
+| `kettle-helmet` | Железная шапка      |    2 | head |     30 |        2.2 |      1 | 45, 8         |
+| `mail-coat`     | Кольчуга            |    3 | body |     85 |         11 |     10 | not sold, 28  |
+| `mail-helmet`   | Шлем с бармицей     |    3 | head |     45 |          3 |      3 | not sold, 16  |
+| `plate-coat`    | Пластинчатый доспех |    4 | body |    115 |         15 |     18 | not sold, 45  |
+| `great-helmet`  | Шлем с личиной      |    4 | head |     60 |          4 |      6 | not sold, 24  |
+
+Numbers are provisional until the balance runner has played them.
+
+**Resale** of these items scales with their condition. The price per armour point
+stays under the 0.4 crowns that a point of repair costs, so buying repairs to
+sell for profit never pays.
+
+**Named items.** `ItemInstance` may carry `named: { nameId, bonuses }`. Two
+bonuses are rolled from the world ID and the foe ID, so the server can recompute
+and refuse a forged item. Weapons roll from damage +2 to +4, armour damage +15 to
++30 points and stamina cost −2 to −3. Armour rolls from points +10 to +20% and
+burden −30 to −50%.
+
+**Held back.** A mace, a war hammer and a halberd need their own frames in a
+company fighter's hands, because one weapon may not be drawn as another
+([combat](../wiki/combat.md)). A dagger has no job without swapping weapons
+in battle.
+
+### Steps
+
+- [ ] **3A. Numbers from the item.** Catalogue, optional combat field, burden,
+      named items in the save. Check: a stored battle replays the same, and a
+      mail coat changes the next battle.
+- [ ] **3B. Foes wear it and drop it.** Only on new lairs. Check with real SQL:
+      loot keeps its condition, is worn and counts in the next fight.
+- [ ] **3C. The shop sells tiers 1 and 2** at Каменный Брод, with a finite shelf.
