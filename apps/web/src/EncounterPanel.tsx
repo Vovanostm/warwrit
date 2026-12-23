@@ -606,12 +606,16 @@ export function EncounterPanel(props: {
                     : retreatHexes.length
                       ? {
                           retreatChoices: {
-                            cells: retreatHexes.map((hex) => ({
-                              ...hex,
-                              reachable:
-                                canMove &&
-                                moveDestinations.some(({ q, r }) => q === hex.q && r === hex.r),
-                            })),
+                            cells: retreatHexes.map((hex) => {
+                              const move = canMove
+                                ? tactical?.moves.find(({ to }) => to.q === hex.q && to.r === hex.r)
+                                : undefined;
+                              return {
+                                ...hex,
+                                here: actorUnit?.q === hex.q && actorUnit.r === hex.r,
+                                ...(move && { actionPointCost: move.actionPointCost }),
+                              };
+                            }),
                             onSelect: selectHex,
                           },
                         }

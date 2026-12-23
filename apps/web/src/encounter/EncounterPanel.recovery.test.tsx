@@ -946,6 +946,7 @@ describe('EncounterPanel command recovery', () => {
 
     await connectCurrentPanel(sender, projection, tacticalGrant);
     expect(exit().getAttribute('aria-pressed')).toBe('false');
+    expect(exit().textContent).toBe('3 ОД');
     expect(button('Клетка отхода (-3, 2)').disabled).toBe(true);
     await act(async () => button('Клетка отхода (-3, 2)').click());
     await act(async () => other().click());
@@ -1036,7 +1037,8 @@ describe('EncounterPanel command recovery', () => {
     const retreat = () => container!.querySelector<HTMLButtonElement>('[aria-label="Отступить"]')!;
     expect(retreat().disabled).toBe(true);
     expect(container.querySelector('[aria-label="Клетки отхода вашей стороны"]')).not.toBeNull();
-    expect(container.textContent).toContain('(-3, 0)');
+    const cell = () => container!.querySelector('[aria-label="Клетка отхода (-3, 0)"]');
+    expect(cell()?.textContent).toBe('далеко');
     await act(async () => retreat().click());
     expect(sender).not.toHaveBeenCalled();
     await connectCurrentPanel(sender, projection, {
@@ -1053,6 +1055,7 @@ describe('EncounterPanel command recovery', () => {
       },
       tacticalGrant,
     );
+    expect(cell()?.textContent).toBe('здесь');
     expect(retreat().disabled).toBe(false);
     await act(async () => retreat().click());
     expect(sender).toHaveBeenCalledTimes(1);

@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. In battle, retreat cells now
+  show their price in action points instead of map coordinates. Encounter tests,
+  typecheck and lint passed. In Chrome a company retreated from four wolves, gave
+  the hunt up and took it again. After it was wiped out, the same account founded
+  a new company and found that hunt open. All 38 database test files passed (204
+  tests).
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. The job board lists a
   company's own hunts first, then offers from the easiest to the ones that need
   help. New players used to find the opening fight last. Scrollbars are dark and

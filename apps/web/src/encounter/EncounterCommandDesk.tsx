@@ -66,7 +66,11 @@ export function EncounterCommandDesk({
   readonly retreatAllowed: boolean;
   readonly retreatRequirement?: string;
   readonly retreatChoices?: {
-    readonly cells: readonly (CombatLabHex & { readonly reachable: boolean })[];
+    /** A cell without a price is out of reach this turn. */
+    readonly cells: readonly (CombatLabHex & {
+      readonly here: boolean;
+      readonly actionPointCost?: number;
+    })[];
     readonly onSelect: (hex: CombatLabHex) => void;
   };
   readonly autoplayAllowed: boolean;
@@ -154,18 +158,22 @@ export function EncounterCommandDesk({
               role="group"
               aria-label="Клетки отхода вашей стороны"
             >
-              <span aria-hidden="true">Клетки отхода</span>
-              {retreatChoices.cells.map(({ q, r, reachable }) => (
+              <span aria-hidden="true">К краю поля</span>
+              {retreatChoices.cells.map(({ q, r, here, actionPointCost }) => (
                 <button
                   key={`${q},${r}`}
                   className="battle-control"
                   type="button"
                   aria-label={`Клетка отхода (${q}, ${r})`}
                   aria-pressed={destination?.q === q && destination.r === r}
-                  disabled={busy || !reachable}
+                  disabled={busy || actionPointCost === undefined}
                   onClick={() => retreatChoices.onSelect({ q, r })}
                 >
-                  ({q}, {r})
+                  {here
+                    ? 'здесь'
+                    : actionPointCost === undefined
+                      ? 'далеко'
+                      : `${actionPointCost} ОД`}
                 </button>
               ))}
             </div>
