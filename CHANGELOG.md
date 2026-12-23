@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. The hosting rehearsal passed
+  on the images of `5d875d35`. On the same images a company was founded, won a
+  battle over the secure WebSocket, was paid and survived a server restart. A
+  first session downloads about 40 MB. Results and limits are in the
+  [test plan](docs/work-packages/PUBLIC-TEST.md). Documents only. The packaged
+  site in Chrome and a real host NOT_RUN.
+
 - 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Loot after a fight shows its
   condition as a percentage and goes to the baggage in one click when that is the
   only place for it. In Chrome all four battle orders worked. A spearman learned

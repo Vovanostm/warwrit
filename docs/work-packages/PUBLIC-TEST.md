@@ -33,16 +33,16 @@ fewer open jobs than active companies.
 
 ## 2. What is ready
 
-| Area                         | State on this branch                                                                                            | Evidence                                                                                                                                 | Open                                      |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Two payments, two restarts   | Verified in natural time, scripted input                                                                        | [Candidate `f1e951fd`](BETA-READINESS.md#candidate-f1e951fd--20-december-2026)                                                           | A person without a script                 |
-| Return after days away       | Hunger settles, walking to a town and buying food work                                                          | [Recovery after hunger](M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)                                                          | Owner approval                            |
-| After a wipe                 | The account founds another company                                                                              | [ADR 0004 amendment](../architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends) | Owner approval                            |
-| Wages, guard service, armour | Wages arrive anywhere, the guard accepts newcomers, repair kits are sold                                        | [Repair kits](M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026), [changelog](../../CHANGELOG.md)                                    | Guard service in Chrome                   |
-| Shared battles               | One damaged battle no longer stops other payouts. Each battle has its own enemy step                            | [Changelog](../../CHANGELOG.md)                                                                                                          | Live load                                 |
-| Growth                       | Fourth place at Leadership 5, doubled combat experience, weapon orders at level 5, two known orders per fighter | [Skill tree](../wiki/skill-tree.md)                                                                                                      | Owner approval                            |
-| Work to do                   | 29 one-off jobs and 12 bounties. Lost, abandoned and returned jobs open again                                   | [Watch bounties](M1-WATCH-BOUNTIES.md)                                                                                                   | Replay, owner approval                    |
-| Hosting                      | Images, backup and restore scripts, invitations, limits and a report button                                     | [Runbook](../engineering/PUBLIC_TEST_RUNBOOK.md)                                                                                         | Final rehearsal, a real host and identity |
+| Area                         | State on this branch                                                                                            | Evidence                                                                                                                                 | Open                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Two payments, two restarts   | Verified in natural time, scripted input                                                                        | [Candidate `f1e951fd`](BETA-READINESS.md#candidate-f1e951fd--20-december-2026)                                                           | A person without a script |
+| Return after days away       | Hunger settles, walking to a town and buying food work                                                          | [Recovery after hunger](M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)                                                          | Owner approval            |
+| After a wipe                 | The account founds another company                                                                              | [ADR 0004 amendment](../architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends) | Owner approval            |
+| Wages, guard service, armour | Wages arrive anywhere, the guard accepts newcomers, repair kits are sold                                        | [Repair kits](M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026), [changelog](../../CHANGELOG.md)                                    | Guard service in Chrome   |
+| Shared battles               | One damaged battle no longer stops other payouts. Each battle has its own enemy step                            | [Changelog](../../CHANGELOG.md)                                                                                                          | Live load                 |
+| Growth                       | Fourth place at Leadership 5, doubled combat experience, weapon orders at level 5, two known orders per fighter | [Skill tree](../wiki/skill-tree.md)                                                                                                      | Owner approval            |
+| Work to do                   | 29 one-off jobs and 12 bounties. Lost, abandoned and returned jobs open again                                   | [Watch bounties](M1-WATCH-BOUNTIES.md)                                                                                                   | Replay, owner approval    |
+| Hosting                      | Images, backup and restore scripts, invitations, limits and a report button                                     | [Runbook](../engineering/PUBLIC_TEST_RUNBOOK.md)                                                                                         | A real host and identity  |
 
 ## 3. Rules waiting for the owner
 
@@ -79,9 +79,12 @@ Decisions with no default, needed before a date can be set:
 In order. One owner per item, and a page that owns its details.
 
 1. **Hosting.** Built: images, proxy, backup and restore scripts, invitations,
-   limits, reports. Open: run `scripts/ops/rehearse.sh` on the final commit. Done
-   when a fresh host runs the image from the runbook and restores a backup into a
-   second database.
+   limits, reports. `scripts/ops/rehearse.sh` passed on 23 December at `5d875d35`:
+   36 migrations, a refused and an admitted player, a report, a backup and a
+   restore with equal rows in 57 tables. On the same images a signed-in player
+   founded a company over HTTPS, won a battle over the secure WebSocket and was
+   paid. A server restart kept the company, money and skills. The server used
+   235 MB. Done when a fresh host does the same from the runbook.
 2. **Work that lasts.** Built: bounties, leaving lost jobs, returned cargo. Done
    when a company founded on day 20 finds paid work in the replay.
 3. **Choices that change a turn.** Done on 23 December in Chrome. A spearman
@@ -100,7 +103,7 @@ In order. One owner per item, and a page that owns its details.
    names Гордей's service, which covers food, lodging and wages during absence.
    Next, offer the same service in the other three settlements.
 8. **Chrome journey.** Done on 23 December on a local stand, see below. Open:
-   the same journey on the packaged images.
+   the packaged site in Chrome, which needs a host with a trusted certificate.
 9. **Owner decisions** from section 3, then push, pull request and invitations.
 
 **Chrome check, 23 December.** One person's script, local sign-in, accelerated
@@ -230,5 +233,8 @@ the contract engine does. Names and facts still need the text and lore pass.
   what it observed. That is roughly 3.4 MB after 14 real days, or about 25 ms to
   read and check on a development Mac. Trim old receipts before a longer test or
   more than ten companies.
-- First visit download size, load with 10 to 20 players and human battle length
-  are `NOT_MEASURED`.
+- A first session downloads about 40 MB: 4 MB for the map, 12 MB in all after
+  the first town, 17.5 MB after its inn and 40 MB once a battle opens. The turn
+  timer runs while battle art loads, so a player on a slow line can lose the
+  first turn. Large PNG files are the cause. Converting them to WebP is the fix.
+- Load with 10 to 20 players and human battle length are `NOT_MEASURED`.
