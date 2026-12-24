@@ -4682,10 +4682,7 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
         expect(expired.roadSightings).toEqual([]);
         expect(expired.lastRoadSightings).toEqual([]);
       } finally {
-        await db
-          .deleteFrom('world_bands')
-          .where('world_id', '=', PAINTED_GAME_WORLD_ID)
-          .execute();
+        await db.deleteFrom('world_bands').where('world_id', '=', PAINTED_GAME_WORLD_ID).execute();
         for (const observer of seeded.reverse()) {
           for (const table of [
             'company_exploration_chunks',
