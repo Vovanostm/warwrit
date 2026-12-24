@@ -1,4 +1,5 @@
 import { companySourceKey } from './guards.js';
+import { evidenceDigest } from './digest.js';
 import { canonicalJson } from './input.js';
 import { admitPractice } from './practice-admission.js';
 import { creditProgression } from './progression.js';
@@ -35,7 +36,10 @@ export function preparePracticeCredit(
   requireEconomy(sourceKey !== null, 'INVALID_STATE');
   const duplicate = root.finance.sourceEffects.some((entry) => entry.key === sourceKey);
   requireEconomy(!duplicate, 'INVALID_STATE');
-  const sourceEffect = { key: sourceKey, requestKey: canonicalJson(admitted.source) };
+  const sourceEffect = {
+    key: sourceKey,
+    requestKey: evidenceDigest(canonicalJson(admitted.source)),
+  };
   const nextProgress = {
     ...progress,
     amount: creditProgression(progress.amount, admitted.baseMilliXp, admitted.coefficients),

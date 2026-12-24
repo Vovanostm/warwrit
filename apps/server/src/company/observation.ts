@@ -311,18 +311,44 @@ function locallyObservableDeadMembers(
     .sort();
 }
 
-function prepareObservationDraft(
+const LOCAL_OBSERVER = { kind: 'DOMAIN_RECEIPT', id: 'local-company-observation' } as const;
+const LOCAL_LOOK = canonicalJson({ actorRef: LOCAL_OBSERVER }).slice(0, -1);
+
+/**
+ * A company looks at its people dozens of times a day, and every look had a receipt of 5 KB in the
+ * save for good. The server gives each look a new ID, so none is ever repeated, and its receipt
+ * stays in `company_receipts`. The save keeps only the latest one.
+ */
+export function withoutEarlierLooks(
   state: CompanyCombatAggregateState,
+): CompanyCombatAggregateState {
+  const { economy } = state;
+  const { finance, lifecycle } = economy;
+  const kept = (receipt: { readonly requestKey: string }) =>
+    !receipt.requestKey.startsWith(LOCAL_LOOK);
+  return {
+    ...state,
+    economy: {
+      ...economy,
+      finance: { ...finance, applied: finance.applied.filter(kept) },
+      lifecycle: { ...lifecycle, applied: lifecycle.applied.filter(kept) },
+    },
+  };
+}
+
+function prepareObservationDraft(
+  saved: CompanyCombatAggregateState,
   characterId: string,
   contactIds: readonly string[],
   tick: string,
 ) {
+  const state = withoutEarlierLooks(saved);
   const root = state.economy;
   const { lifecycle } = root;
   const id = randomUUID();
   const food = prepareStationaryFoodFacts(state, tick, id);
   if (food.kind !== 'PREPARED') return undefined;
-  const principal = { kind: 'DOMAIN_RECEIPT' as const, id: 'local-company-observation' };
+  const principal = LOCAL_OBSERVER;
   const subjectRef = { kind: 'CHARACTER' as const, id: characterId };
   const parsed = parseCompanyCommand({
     schemaVersion: COMPANY_COMMAND_SCHEMA_VERSION,

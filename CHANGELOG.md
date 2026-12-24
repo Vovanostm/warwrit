@@ -9,6 +9,17 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company's save grows about half as
+  fast. A save keeps only the latest look a company takes at itself, and a digest instead
+  of the full copy of evidence for meals, observed people and combat practice. Copies of three saves
+  of the fourth replay after seven game days shrank from 2.2, 2.4 and 4.2 MB to 0.8, 1.0
+  and 1.9 MB, and reading them takes half the time. Earlier saves load unchanged and
+  shrink with the next look; full receipts stay in their table. No migration.
+  Paths: `packages/game-core/src/company/{digest,physical-state,practice-credit}.ts`,
+  `apps/server/src/company/observation.ts`.
+  Checks: core and testkit tests, all database tests PASS. Older builds replaying a new
+  receipt NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Fighters learn defence in ordinary
   fights. In the third replay two of 25 veterans gained one level of it. Now an enemy blow
   that misses the fighter teaches as much as one taken on guard; a landed blow off guard

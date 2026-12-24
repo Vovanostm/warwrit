@@ -151,7 +151,7 @@ describe('A03.2 — exact practice credit through the root preparer', () => {
     );
     expect(after.binding).toEqual(before.binding);
     expect(canonicalJson(result.next.lifecycle.knowledge)).toBe(beforeKnowledge);
-    expect(result.next.finance.sourceEffects.at(-1)?.requestKey).toBe(canonicalJson(fact));
+    expect(result.next.finance.sourceEffects.at(-1)?.requestKey).toMatch(/^sha256:[0-9a-f]{64}$/u);
 
     const reloaded = JSON.parse(JSON.stringify(result.next)) as CompanyEconomyState;
     const retryBase = command(

@@ -133,3 +133,8 @@ export function sha256Hex(text: string): string {
   }
   return [...hash].map((word) => word.toString(16).padStart(8, '0')).join('');
 }
+
+/** What a save keeps of evidence that is only compared and never read back. */
+export function evidenceDigest(evidence: string): string {
+  return `sha256:${sha256Hex(evidence)}`;
+}

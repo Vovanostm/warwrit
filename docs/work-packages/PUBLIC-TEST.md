@@ -314,10 +314,12 @@ the contract engine does. Names and facts still need the text and lore pass.
 - About 1,000 ticks of walking without rest, six real hours, exhausts people.
   The road screen does not warn of it.
 - An ended company has no page. Its record stays in the database.
-- A fighting company's save grows by about 170 KB per game day, mostly receipts of
-  what it observed: 5 MB after 30 game days in the second replay. The hunters'
-  median order then took 0.3 s on a busy Mac. A three-day round reaches
-  about 3 MB. Trim old receipts before a longer test or more than ten companies.
+- A company's save grows with every receipt it keeps. After seven game days of the
+  fourth replay the three saves held 2.2, 2.4 and 4.2 MB. The same saves without
+  repeated looks at the company and full copies of evidence hold 0.8, 1.0 and
+  1.9 MB, 110 to 260 KB per game day. A three-day round, twelve game days, then
+  reaches 1.5 to 3 MB. An open battle doubles the save while it lasts. Trim old
+  receipts before a longer test or more than ten companies.
 - A first session downloads about 40 MB: 4 MB for the map, 12 MB in all after
   the first town, 17.5 MB after its inn and 40 MB once a battle opens. The turn
   timer runs while battle art loads, so a player on a slow line can lose the

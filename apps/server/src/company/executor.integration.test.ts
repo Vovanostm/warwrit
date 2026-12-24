@@ -1006,6 +1006,16 @@ describe('ordinary company command executor (PostgreSQL)', () => {
               ),
             ).toMatchObject({ resolvedAt: '1001' });
             expect(observed.receipts.length).toBeGreaterThanOrEqual(2);
+            // The save keeps the latest look at its people; the table above keeps them all.
+            for (const { applied } of [
+              observed.state.economy.finance,
+              observed.state.economy.lifecycle,
+            ])
+              expect(
+                applied.filter(({ requestKey }) =>
+                  requestKey.includes('local-company-observation'),
+                ),
+              ).toHaveLength(1);
             const patientMembership = observed.state.economy.lifecycle.memberships.find(
               (member) => member.characterId === physical.conditions[0]!.characterId,
             )!;

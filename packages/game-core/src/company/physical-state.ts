@@ -1,4 +1,5 @@
 import { COMPANY_CATALOGUE, COMPANY_RULES } from './definitions.js';
+import { evidenceDigest } from './digest.js';
 import { canonicalJson, natural, snapshotJson } from './input.js';
 import { isStanding, sameLocation } from './lifecycle-state.js';
 import type { LifecycleCharacter, LifecycleState } from './lifecycle-types.js';
@@ -306,12 +307,20 @@ export function recordPhysicalSource(
   fact: PhysicalEvidence,
 ): { readonly state: CompanyPhysicalState; readonly replayed: boolean } {
   const key = physicalEffectKey(fact);
-  const requestKey = evidenceBody(fact);
+  const body = evidenceBody(fact);
+  const digest = evidenceDigest(body);
   const previous = state.sourceEffects.find((entry) => entry.key === key);
   if (previous) {
-    requirePhysical(previous.requestKey === requestKey, 'IDEMPOTENCY_CONFLICT');
+    // Saves from before 2026-12-24 keep the whole body.
+    requirePhysical(
+      previous.requestKey === digest || previous.requestKey === body,
+      'IDEMPOTENCY_CONFLICT',
+    );
     return { state, replayed: true };
   }
+  // Every meal and every look adds one of these, so a long campaign keeps only their digests.
+  const requestKey =
+    fact.kind === 'FOOD_FULFILLMENT' || fact.kind === 'PHYSICAL_OBSERVATION' ? digest : body;
   return {
     state: {
       ...state,
