@@ -19,6 +19,7 @@ import type { Input, ValueOf } from './input.js';
 import { ASSIGNMENTS, COMPANY_COMMAND_SCHEMA_VERSION, COMPANY_RULESET_ID } from './model.js';
 import { catalogueHas, COMPANY_CATALOGUE, EQUIPMENT_SLOTS, perkMilestones } from './definitions.js';
 import { GEAR_GOOD_IDS } from './gear-shop.js';
+import { LINING_IDS } from './linings.js';
 import type { CanonicalRevision, PublicRevision } from './values.js';
 
 export const INTERNAL_ACTORS = Object.freeze([
@@ -305,6 +306,12 @@ export const COMPANY_COMMAND_INPUTS = freezeRegistry({
     splitItemId: optional(id),
   }),
   SellItem: command('PLAYER', { siteId: id, itemId: id, shopRevision: unsigned }),
+  LineArmor: command('PLAYER', {
+    siteId: id,
+    itemId: id,
+    liningId: choice(...LINING_IDS),
+    shopRevision: unsigned,
+  }),
   EquipItem: command('PLAYER', {
     characterId: id,
     itemId: id,

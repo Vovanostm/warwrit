@@ -17,7 +17,7 @@ import { traitBonus } from './backgrounds.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { snapshotJson } from './input.js';
 import { person, requireLifecycle } from './lifecycle-state.js';
-import { itemBurden, itemMaximumArmor, itemWeaponNumbers } from './named-items.js';
+import { itemBurden, itemDefense, itemMaximumArmor, itemWeaponNumbers } from './named-items.js';
 import { equippedWeaponContext, evaluatePerkEffects, perkOrder } from './perk-effects.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
 import {
@@ -143,9 +143,14 @@ function tacticalProjectionVersion(version: 4 | 5) {
 function equippedArmor(
   root: MaterializedCompanyState,
   characterId: string,
-): { readonly armor: readonly CombatArmorProjection[]; readonly burden: number } {
+): {
+  readonly armor: readonly CombatArmorProjection[];
+  readonly burden: number;
+  readonly defense: number;
+} {
   const occupied = new Set<ArmorSlot>();
   let burden = 0;
+  let defense = 0;
   const projected: CombatArmorProjection[] = [];
   for (const item of root.physical.items) {
     if (
@@ -175,6 +180,7 @@ function equippedArmor(
     );
     occupied.add(slot);
     burden += itemBurden(item);
+    defense += itemDefense(item);
     projected.push({
       itemId: item.itemId,
       definitionId: item.definitionId,
@@ -186,6 +192,7 @@ function equippedArmor(
   return {
     armor: projected.sort((a, b) => (a.slot === b.slot ? 0 : a.slot < b.slot ? -1 : 1)),
     burden,
+    defense,
   };
 }
 
@@ -277,7 +284,7 @@ export function projectCharacterCombat(
   requirePhysical(weapon || unarmed, 'INVALID_STATE');
   const vitals = physicalVitals(root.physical, characterId);
   const perk = evaluatePerkEffects(root, { kind: 'CHARACTER', characterId, task: 'NONE' });
-  const { armor, burden } = equippedArmor(root, characterId);
+  const { armor, burden, defense: armorDefense } = equippedArmor(root, characterId);
   const conditions = activeConditions(root.physical, characterId)
     .map((instance) => ({ instance, definition: conditionDefinition(instance) }))
     .sort((a, b) => (a.instance.conditionId < b.instance.conditionId ? -1 : 1));
@@ -341,6 +348,7 @@ export function projectCharacterCombat(
           Math.floor(level('defense') / 4) +
           perk.additive.defense +
           defenseCondition +
+          armorDefense +
           traitBonus(character.traitIds, 'defense'),
       ),
       health: maximumHealth,

@@ -39,7 +39,7 @@ function isPublicRevision(value: unknown): value is string {
 export async function sendSupplyPurchase(
   apiBaseUrl: string,
   companyId: string,
-  attempt: SupplyPurchaseAttempt,
+  attempt: Extract<OrdinaryPlayerCompanyCommandV2Dto, { type: 'BuySupplies' | 'LineArmor' }>,
 ): Promise<SupplyPurchaseResult> {
   const response = await fetch(`${apiBaseUrl}/company/commands`, {
     method: 'POST',

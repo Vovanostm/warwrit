@@ -34,7 +34,7 @@ import type {
   OrdinaryPlayerCompanyCommandV2Dto,
   LocalRecruitOffersResponseDto,
 } from '@warwrit/protocol';
-import { ORDINARY_PLAYER_COMPANY_COMMAND_TYPES } from '@warwrit/protocol';
+import { LINING_IDS, ORDINARY_PLAYER_COMPANY_COMMAND_TYPES } from '@warwrit/protocol';
 import { randomUUID } from 'node:crypto';
 
 import { isRecord } from '../record-guards.js';
@@ -699,6 +699,16 @@ function parseOrdinaryCompanyCommandV2(
       !Number.isInteger(payload['quantity']) ||
       Number(payload['quantity']) < 1 ||
       Number(payload['quantity']) > 100
+    )
+      return undefined;
+  } else if (value['type'] === 'LineArmor') {
+    if (
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['itemId', 'liningId', 'shopRevision', 'siteId']) ||
+      !isEntityId(payload['siteId']) ||
+      !isEntityId(payload['itemId']) ||
+      !LINING_IDS.some((liningId) => liningId === payload['liningId']) ||
+      !isExactInteger(payload['shopRevision'])
     )
       return undefined;
   } else if (value['type'] === 'PayClaims') {

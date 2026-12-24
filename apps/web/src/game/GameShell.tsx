@@ -31,6 +31,7 @@ import type {
 import type { WorldTravelAction } from '../world-travel-attempt.js';
 import { SupplyShop } from './SupplyShop.js';
 import { GearShop } from './GearShop.js';
+import { ArmorLining } from './ArmorLining.js';
 import { EquipmentTrader } from './EquipmentTrader.js';
 import { CoursePanel } from './CoursePanel.js';
 import { CompanyPanel, rosterCardId, shieldConflicts, wagonRepairStock } from './CompanyPanel.js';
@@ -1387,6 +1388,12 @@ export function GameShell(props: {
                     equipBusy={props.equipBusy}
                     equipMessage={props.equipMessage}
                     onEquip={props.onEquip}
+                  />
+                  <ArmorLining
+                    key={`lining:${props.company.companyId}`}
+                    company={props.company}
+                    holdings={props.holdings}
+                    onLined={props.onRefreshWorld}
                   />
                   <EquipmentTrader
                     key={`${props.freeMovementScope.accountId}:${props.freeMovementScope.companyId}:kamenny-brod`}

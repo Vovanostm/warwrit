@@ -3,9 +3,10 @@ import type {
   EquipmentMarketDto,
   EquipmentSaleRequestDto,
   EquipmentSaleResponseDto,
+  LiningId,
 } from '@warwrit/protocol';
-import { WORLD_EXPECTED_COMPANY_ID_HEADER, isCompanyEntityId } from '@warwrit/protocol';
-import { formatCrowns, itemTitle } from './format.js';
+import { LINING_IDS, WORLD_EXPECTED_COMPANY_ID_HEADER, isCompanyEntityId } from '@warwrit/protocol';
+import { formatCrowns, isPart, itemTitle } from './format.js';
 import './EquipmentTrader.css';
 
 const API_BASE_URL = import.meta.env['VITE_API_BASE_URL'] ?? '/api';
@@ -245,7 +246,8 @@ export function EquipmentTrader(props: {
               <div>
                 <strong>{displayItemName(item)}</strong>
                 <span className="equipment-trader-detail">
-                  Состояние {Math.round((item.currentCondition / item.maximumCondition) * 100)}% ·{' '}
+                  {!isPart(item.definitionId) &&
+                    `Состояние ${Math.round((item.currentCondition / item.maximumCondition) * 100)}% · `}
                   {item.equippedByName
                     ? `Использует ${item.equippedByName}`
                     : item.equipped
@@ -254,6 +256,11 @@ export function EquipmentTrader(props: {
                 </span>
                 {item.interruptsLearning && (
                   <span className="equipment-trader-warning">Продажа прервёт обучение.</span>
+                )}
+                {item.liningId && (
+                  <span className="equipment-trader-warning">
+                    За работу мастера Нил не доплатит.
+                  </span>
                 )}
                 {!item.canSell && item.refusal === 'INSUFFICIENT_FUNDS' && (
                   <span className="equipment-trader-refusal">
@@ -303,6 +310,7 @@ function readEquipmentMarket(value: unknown): EquipmentMarketDto | undefined {
       !isIdentifier(item['itemId']) ||
       !isIdentifier(item['definitionId']) ||
       (item['nameId'] !== undefined && typeof item['nameId'] !== 'string') ||
+      (item['liningId'] !== undefined && !isLining(item['liningId'])) ||
       !isAmount(item['priceQ']) ||
       !Number.isSafeInteger(item['currentCondition']) ||
       (item['currentCondition'] as number) < 0 ||
@@ -320,6 +328,7 @@ function readEquipmentMarket(value: unknown): EquipmentMarketDto | undefined {
       itemId: item['itemId'],
       definitionId: item['definitionId'],
       ...(typeof item['nameId'] === 'string' ? { nameId: item['nameId'] } : {}),
+      ...(isLining(item['liningId']) ? { liningId: item['liningId'] } : {}),
       priceQ: item['priceQ'],
       currentCondition: item['currentCondition'] as number,
       maximumCondition: item['maximumCondition'] as number,
@@ -421,6 +430,8 @@ function isAmount(value: unknown): value is string {
 function isIdentifier(value: unknown): value is string {
   return isCompanyEntityId(value);
 }
+
+const isLining = (value: unknown): value is LiningId => LINING_IDS.some((id) => id === value);
 
 function displayItemName(item: EquipmentMarketDto['items'][number]): string {
   const name = itemTitle(item);

@@ -1,9 +1,13 @@
+import type { LiningId } from './company.js';
+
 /** Owner-private sale quote for one company-owned physical item at Kamenny Brod. */
 export interface EquipmentMarketItemDto {
   readonly itemId: string;
   readonly definitionId: string;
   /** Present for a trophy with a name of its own. */
   readonly nameId?: string;
+  /** Lost with the coat. The price leaves it out. */
+  readonly liningId?: LiningId;
   readonly priceQ: string;
   readonly currentCondition: number;
   readonly maximumCondition: number;

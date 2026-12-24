@@ -6,6 +6,7 @@ import {
   combatAttackDamage,
   combatRules,
   itemBurden,
+  itemDefense,
   itemWeaponNumbers,
   remainingRecoveryTicks,
   unitWeapon,
@@ -49,11 +50,15 @@ function ordinaryAttack(unit: Parameters<typeof unitWeapon>[1]) {
 
 /** What a thing is and does, whoever holds it. */
 export function describeItem(
-  item: Pick<ItemInstance, 'definitionId' | 'named' | 'currentCondition' | 'maximumCondition'>,
+  item: Pick<
+    ItemInstance,
+    'definitionId' | 'named' | 'lining' | 'currentCondition' | 'maximumCondition'
+  >,
 ) {
   const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId);
   const numbers = itemWeaponNumbers(item);
   const burden = itemBurden(item);
+  const defense = itemDefense(item);
   const attack =
     definition?.kind === 'weapon' &&
     definition.slot === 'MAIN_HAND' &&
@@ -66,8 +71,10 @@ export function describeItem(
   return {
     definitionId: item.definitionId,
     ...(item.named ? { nameId: item.named.nameId } : {}),
+    ...(item.lining ? { liningId: item.lining } : {}),
     ...(definition?.tier ? { tier: definition.tier } : {}),
     ...(burden > 0 ? { burden } : {}),
+    ...(defense > 0 ? { defense } : {}),
     currentCondition: item.currentCondition,
     maximumCondition: item.maximumCondition,
     slot: definition?.slot ?? null,

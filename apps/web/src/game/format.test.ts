@@ -27,11 +27,15 @@ describe('better and named gear', () => {
       'Боевой топор «Старый долг»',
     );
     expect(itemTitle({ definitionId: 'war-axe', nameId: 'later-name' })).toBe('Боевой топор');
+    expect(itemTitle({ definitionId: 'leather-coat', liningId: 'wolf-fur' })).toBe(
+      'Кожаный доспех на волчьем меху',
+    );
   });
 
   it('shows the burden only for gear that has them', () => {
     expect(armorGrade({})).toBe('');
     expect(armorGrade({ burden: 10 })).toBe('выносливость −10');
+    expect(armorGrade({ burden: 1, defense: 3 })).toBe('выносливость −1 · защита +3');
     expect(wornBurden([{}, {}])).toBeUndefined();
     expect(wornBurden([{ burden: 1 }])).toBe('Доспех в бою: выносливость −1');
     expect(wornBurden([{ burden: 10 }, { burden: 3 }])).toBe(

@@ -285,10 +285,14 @@ export interface CompanyHoldingsDto {
     readonly definitionId: string;
     /** Present for a trophy with a name of its own. Its bonuses are already in the numbers. */
     readonly nameId?: string;
+    /** What a master sewed onto this coat. Its changes are already in the numbers. */
+    readonly liningId?: LiningId;
     /** Present for better than ordinary weapons and armour. */
     readonly tier?: 2 | 3 | 4;
     /** Maximum stamina the wearer gives up in battle; half of the worn total slows initiative. */
     readonly burden?: number;
+    /** Defence the wearer gains in battle. */
+    readonly defense?: number;
     readonly quantity: number;
     readonly currentCondition: number;
     readonly maximumCondition: number;
@@ -395,6 +399,7 @@ export interface CompanyCommandRejectionDto {
 
 export const ORDINARY_PLAYER_COMPANY_COMMAND_TYPES = [
   'BuySupplies',
+  'LineArmor',
   'Recruit',
   'TryOutRecruit',
   'JoinFieldParty',
@@ -459,6 +464,13 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly goodId?: SupplyGoodId | GearGoodId;
     /** The price on the screen. The purchase is refused when it has changed since. */
     readonly unitPriceQ?: string;
+  };
+  /** Have hides or bones sewn onto one coat of the party. The master names the price. */
+  readonly LineArmor: {
+    readonly siteId: string;
+    readonly itemId: string;
+    readonly liningId: LiningId;
+    readonly shopRevision: string;
   };
   /** Settle a known deceased member's earned wages to the accepted local external sink. */
   readonly RenameCompany: {
@@ -691,6 +703,36 @@ export interface GearOfferDto {
   readonly item: CompanyHoldingsDto['items'][number];
 }
 
+/** What the master at the market of Каменный Брод sews onto body armour. */
+export const LINING_IDS = [
+  'wolf-fur',
+  'boar-leather',
+  'grave-leather',
+  'bear-fur',
+  'bone-charm',
+] as const;
+export type LiningId = (typeof LINING_IDS)[number];
+
+/** One lining, and what it would do to each coat that the party has with it. */
+export interface LiningOfferDto {
+  readonly liningId: LiningId;
+  readonly priceQ: string;
+  readonly part: {
+    readonly definitionId: string;
+    readonly needed: number;
+    readonly held: number;
+  };
+  readonly coats: readonly ({ readonly itemId: string } & (
+    | {
+        readonly after: Pick<
+          CompanyHoldingsDto['items'][number],
+          'currentCondition' | 'maximumCondition' | 'burden' | 'defense'
+        >;
+      }
+    | { readonly refusal: 'SAME_LINING' | 'NO_BURDEN' }
+  ))[];
+}
+
 export interface SupplyShopDto {
   readonly siteId: string;
   readonly revision: string;
@@ -704,4 +746,6 @@ export interface SupplyShopDto {
   readonly repairUnitPriceQ: string;
   /** Present only where weapons and armour are sold. */
   readonly gear?: readonly GearOfferDto[];
+  /** Present only where a master sews hides and bones onto armour. */
+  readonly linings?: readonly LiningOfferDto[];
 }

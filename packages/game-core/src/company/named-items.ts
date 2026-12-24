@@ -2,6 +2,7 @@ import type { CombatUnitWeapon } from '../combat/types.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { sha256Hex } from './digest.js';
 import { canonicalJson, plainObject } from './input.js';
+import { itemLining } from './linings.js';
 import type { ItemInstance, NamedItem, NamedItemBonus } from './physical-types.js';
 
 /** Stored IDs; the player's wording lives in the web client. */
@@ -117,7 +118,7 @@ export function isNamedItemShape(definitionId: string, value: unknown): value is
   );
 }
 
-type GearItem = Pick<ItemInstance, 'definitionId' | 'named'>;
+type GearItem = Pick<ItemInstance, 'definitionId' | 'named' | 'lining'>;
 
 function withPercent(value: number, percent: number | undefined): number {
   return Math.floor((value * (100 + (percent ?? 0))) / 100);
@@ -128,15 +129,21 @@ export function itemMaximumArmor(item: GearItem): number | undefined {
   const points = definitionOf(item.definitionId)?.maxArmor;
   return points === undefined
     ? undefined
-    : withPercent(points, item.named?.bonuses.armorPointsPercent);
+    : withPercent(points, item.named?.bonuses.armorPointsPercent) + (itemLining(item)?.armor ?? 0);
 }
 
 /** Stamina the wearer gives up to carry this item in battle. */
 export function itemBurden(item: GearItem): number {
-  return withPercent(
+  const burden = withPercent(
     definitionOf(item.definitionId)?.burden ?? 0,
     item.named?.bonuses.burdenPercent,
   );
+  return Math.max(0, burden + (itemLining(item)?.burden ?? 0));
+}
+
+/** Defence that this item adds while somebody wears it. */
+export function itemDefense(item: Pick<ItemInstance, 'lining'>): number {
+  return itemLining(item)?.defense ?? 0;
 }
 
 /** The item's own battle numbers; nothing for gear that fights with its class profile. */

@@ -2,6 +2,7 @@ import { sameLocation } from './lifecycle-state.js';
 import { activeMembership } from './lifecycle-state.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { canonicalJson } from './input.js';
+import { itemLining } from './linings.js';
 import type { CompanyCommand } from './commands.js';
 import type { ItemInstance } from './physical-types.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
@@ -37,13 +38,22 @@ const SALE_PRICES_Q: Readonly<Record<string, bigint>> = Object.freeze({
   'mail-helmet': 16n * CROWN_Q,
   'plate-coat': 41n * CROWN_Q,
   'great-helmet': 21n * CROWN_Q,
+  'wolf-hide': 3n * CROWN_Q,
+  'boar-hide': 5n * CROWN_Q,
+  'grave-hide': 5n * CROWN_Q,
+  'bear-hide': 25n * CROWN_Q,
+  'old-bone': 6n * CROWN_Q,
 });
 
-type OfferedItem = Pick<ItemInstance, 'definitionId' | 'currentCondition' | 'maximumCondition'>;
+type OfferedItem = Pick<
+  ItemInstance,
+  'definitionId' | 'currentCondition' | 'maximumCondition' | 'lining'
+>;
 
 /**
  * Buyback quote in exact q units; nothing for other catalogue IDs. Ordinary gear has one price,
- * better gear is worth as much of its price as is left of the thing itself.
+ * better gear is worth as much of its price as is left of the thing itself. Nobody pays for a
+ * lining, so its points count neither as whole nor as worn.
  */
 export function equipmentSaleQuote(item: OfferedItem): string | undefined {
   if (!Object.hasOwn(SALE_PRICES_Q, item.definitionId)) return undefined;
@@ -52,9 +62,10 @@ export function equipmentSaleQuote(item: OfferedItem): string | undefined {
   );
   const price = SALE_PRICES_Q[item.definitionId];
   if (!definition || price === undefined) return undefined;
-  return definition.tier === undefined
-    ? price.toString()
-    : ((price * BigInt(item.currentCondition)) / BigInt(item.maximumCondition)).toString();
+  if (definition.tier === undefined) return price.toString();
+  const lining = itemLining(item)?.armor ?? 0;
+  const left = Math.max(0, item.currentCondition - lining);
+  return ((price * BigInt(left)) / BigInt(item.maximumCondition - lining)).toString();
 }
 
 export type EquipmentSale =

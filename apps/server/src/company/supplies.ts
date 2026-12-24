@@ -5,6 +5,8 @@ import {
   PHYSICAL_RULES,
   SUPPLY_SHOPS,
   campaignDay,
+  liningOffers,
+  marketPurseQ,
   materializeCompanyPhysicalState,
   repairUnitStock,
   settlementShelves,
@@ -16,12 +18,14 @@ import type { Kysely, Selectable, Transaction } from 'kysely';
 import type {
   CompanyCombatAggregateState,
   LocalPrices,
+  MaterializedCompanyState,
   SettlementShelves,
+  SettlementSupplies,
 } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
-import type { GearOfferDto, SupplyShopDto } from '@warwrit/protocol';
+import type { GearOfferDto, LiningOfferDto, SupplyShopDto } from '@warwrit/protocol';
 import { describeItem } from './holdings.js';
-import { readGearShelf } from './market-trades.js';
+import { readGearShelf, readLastMarketTradeTick } from './market-trades.js';
 import { lockCompanyAggregate } from './repository.js';
 import { readWorldClock } from '../world/clock.js';
 import { readLocalPrices } from '../contracts/company-record.js';
@@ -51,6 +55,63 @@ export const storedShelves = (shelves: SettlementShelves, worldTick: string) => 
   stocked_at_tick: worldTick,
 });
 
+/**
+ * The counter of a settlement, held until this transaction ends. A shop that nobody used yet has
+ * no row: the locked world clock keeps others out until the first accepted trade writes one.
+ */
+export async function lockSettlementShop(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  siteId: string,
+  worldTick: string,
+): Promise<{ readonly shop: SettlementSupplies; readonly repairUnitsSold: number }> {
+  const row = await transaction
+    .selectFrom('settlement_supplies')
+    .selectAll()
+    .where('world_id', '=', worldId)
+    .where('site_id', '=', siteId)
+    .forUpdate()
+    .executeTakeFirst();
+  const repairUnitsSold = row?.repair_units_sold ?? 0;
+  const cashQ = row ? String(row.cash_q) : '0';
+  return {
+    repairUnitsSold,
+    shop: {
+      worldId,
+      siteId,
+      revision: row ? String(row.revision) : '0',
+      ...readShelves(siteId, row, worldTick),
+      repairUnits: repairUnitStock(siteId, repairUnitsSold, worldTick),
+      chapelCashQ: row ? String(row.chapel_cash_q) : '0',
+      cashQ:
+        siteId === GEAR_SHOP_SITE
+          ? marketPurseQ(cashQ, await readLastMarketTradeTick(transaction, worldId), worldTick)
+          : cashQ,
+    },
+  };
+}
+
+/** Write the counter as an accepted trade leaves it. */
+export async function saveSettlementShop(
+  transaction: Transaction<DatabaseSchema>,
+  shop: SettlementSupplies,
+  repairUnitsSold: number,
+  worldTick: string,
+): Promise<void> {
+  const counter = {
+    revision: shop.revision,
+    ...storedShelves(shop, worldTick),
+    repair_units_sold: repairUnitsSold,
+    chapel_cash_q: shop.chapelCashQ,
+    cash_q: shop.cashQ,
+  };
+  await transaction
+    .insertInto('settlement_supplies')
+    .values({ world_id: shop.worldId, site_id: shop.siteId, ...counter })
+    .onConflict((conflict) => conflict.columns(['world_id', 'site_id']).doUpdateSet(counter))
+    .execute();
+}
+
 export async function readSupplyShop(
   database: Kysely<DatabaseSchema>,
   worldId: string,
@@ -78,6 +139,7 @@ export async function readSupplyShop(
       siteId,
       today: campaignDay(clock.tick),
     });
+    const root = materializeCompanyPhysicalState(company.economy);
     const stockRemoved = siteId === 'bereznyak' && foulWellHerbalistRemoved(outcome, clock.tick);
     return {
       siteId,
@@ -90,7 +152,8 @@ export async function readSupplyShop(
       rationPriceQ: supplyPriceQ('RATION', siteId, prices),
       availableCashQ: supplySpendableCashQ(company.economy, siteId, carriedPurse),
       ...(siteId === GEAR_SHOP_SITE && {
-        gear: await readGearOffers(transaction, company, clock.tick, prices),
+        gear: await readGearOffers(transaction, root, clock.tick, prices),
+        linings: readLiningOffers(root),
       }),
     };
   });
@@ -98,12 +161,11 @@ export async function readSupplyShop(
 
 async function readGearOffers(
   transaction: Transaction<DatabaseSchema>,
-  company: CompanyCombatAggregateState,
+  root: MaterializedCompanyState,
   worldTick: string,
   prices: LocalPrices,
 ): Promise<readonly GearOfferDto[]> {
-  const root = materializeCompanyPhysicalState(company.economy);
-  const { worldId } = company.economy.lifecycle;
+  const { worldId } = root.lifecycle;
   const shelf = await readGearShelf(transaction, worldId, GEAR_GOOD_IDS, worldTick);
   return GEAR_GOOD_IDS.map((goodId) => {
     const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === goodId)!;
@@ -128,6 +190,26 @@ async function readGearOffers(
     };
   });
 }
+
+const readLiningOffers = (root: MaterializedCompanyState): readonly LiningOfferDto[] =>
+  liningOffers(root).map(({ liningId, priceQ, partId, needed, held, coats }) => ({
+    liningId,
+    priceQ,
+    part: { definitionId: partId, needed, held },
+    coats: coats.map(({ coat: { itemId }, lined }) => {
+      if (typeof lined === 'string') return { itemId, refusal: lined };
+      const { currentCondition, maximumCondition, burden, defense } = describeItem(lined);
+      return {
+        itemId,
+        after: {
+          currentCondition,
+          maximumCondition,
+          ...(burden !== undefined && { burden }),
+          ...(defense !== undefined && { defense }),
+        },
+      };
+    }),
+  }));
 
 export async function readCarriedSupplyPurse(
   transaction: Transaction<DatabaseSchema>,

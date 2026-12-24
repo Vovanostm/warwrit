@@ -115,7 +115,7 @@ function splitOrMove(
       .concat(child),
   };
 }
-function knownItemMutation(
+export function knownItemMutation(
   physical: CompanyPhysicalState,
   itemIds: readonly string[],
   containerIds: readonly string[],

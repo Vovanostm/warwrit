@@ -43,6 +43,8 @@ export type {
   CompanyHoldingsDto,
   GearGoodId,
   GearOfferDto,
+  LiningId,
+  LiningOfferDto,
   SupplyGoodId,
   SupplyShopDto,
   CompanyReadResponseDto,
@@ -61,6 +63,7 @@ export type {
 } from './company.js';
 export {
   GEAR_GOOD_IDS,
+  LINING_IDS,
   isBattlePracticeSkill,
   ORDINARY_PLAYER_COMPANY_COMMAND_TYPES,
 } from './company.js';

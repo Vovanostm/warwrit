@@ -1,4 +1,4 @@
-import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
+import type { CompanyHoldingsDto, CompanySummaryDto, LiningId } from '@warwrit/protocol';
 
 const Q_PER_CROWN = 1_000_000n;
 const russianQuantity = new Intl.PluralRules('ru-RU');
@@ -148,17 +148,37 @@ const ITEM_NAMES: Readonly<Record<string, string>> = {
   'warm-stove': 'Тёплая печь',
 };
 
-/** A named trophy reads as its kind and its own name. */
-export function itemTitle(item: { readonly definitionId: string; readonly nameId?: string }) {
+/** Hides and bones are neither whole nor worn, so nobody asks for their condition. */
+const PARTS: readonly string[] = ['wolf-hide', 'boar-hide', 'grave-hide', 'bear-hide', 'old-bone'];
+export const isPart = (definitionId: string) => PARTS.includes(definitionId);
+
+/** What the master offers, and how a coat with it is called. */
+export const LININGS: Readonly<Record<LiningId, readonly [name: string, worn: string]>> = {
+  'wolf-fur': ['Волчья подкладка', 'на волчьем меху'],
+  'boar-leather': ['Кабаньи нашивки', 'с кабаньими нашивками'],
+  'grave-leather': ['Подкладка из серой кожи', 'на серой коже'],
+  'bear-fur': ['Медвежья подкладка', 'на медвежьем меху'],
+  'bone-charm': ['Костяной оберег', 'с костяным оберегом'],
+};
+
+/** A named trophy reads as its kind and its own name, a lined coat tells what is sewn onto it. */
+export function itemTitle(item: {
+  readonly definitionId: string;
+  readonly nameId?: string;
+  readonly liningId?: LiningId;
+}) {
   const label = itemLabel(item.definitionId);
   const name = item.nameId === undefined ? undefined : ITEM_NAMES[item.nameId];
-  return name ? `${label} «${name}»` : label;
+  const title = name ? `${label} «${name}»` : label;
+  return item.liningId ? `${title} ${LININGS[item.liningId][1]}` : title;
 }
 
 type HeldItem = CompanyHoldingsDto['items'][number];
 
-export function armorGrade({ burden }: Pick<HeldItem, 'burden'>) {
-  return burden ? `выносливость −${burden}` : '';
+export function armorGrade({ burden, defense }: Pick<HeldItem, 'burden' | 'defense'>) {
+  return [burden && `выносливость −${burden}`, defense && `защита +${defense}`]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** What the worn armour costs its bearer in the next battle. */

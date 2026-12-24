@@ -6,6 +6,7 @@ import type { LifecycleCharacter, LifecycleState } from './lifecycle-types.js';
 import type { LocationRef, OwnerRef } from './model.js';
 import { isEntityId, isExactInteger } from './values.js';
 import type { CampaignTick } from './values.js';
+import { isLiningShape } from './linings.js';
 import { isNamedItemShape, itemMaximumArmor } from './named-items.js';
 import {
   PHYSICAL_POLICY_VERSION,
@@ -476,9 +477,10 @@ export function validatePhysicalState(
         'INVALID_STATE',
       );
     if (definition.stackMax === 1) requirePhysical(item.quantity === 1, 'INVALID_STATE');
-    if (item.named !== undefined)
+    if (item.named !== undefined || item.lining !== undefined)
       requirePhysical(
-        isNamedItemShape(item.definitionId, item.named) &&
+        (item.named === undefined || isNamedItemShape(item.definitionId, item.named)) &&
+          (item.lining === undefined || isLiningShape(item.definitionId, item.lining)) &&
           (definition.maxArmor === undefined || item.maximumCondition === itemMaximumArmor(item)),
         'INVALID_STATE',
       );
@@ -699,11 +701,13 @@ export function isItemInstanceShape(value: unknown): boolean {
         'equipped',
         'tombstone',
       ],
-      ['named'],
+      ['named', 'lining'],
     ) &&
     [value['itemId'], value['definitionId'], value['contentRevision']].every(isEntityId) &&
     (!Object.hasOwn(value, 'named') ||
       isNamedItemShape(String(value['definitionId']), value['named'])) &&
+    (!Object.hasOwn(value, 'lining') ||
+      isLiningShape(String(value['definitionId']), value['lining'])) &&
     ownerShape(value['owner']) &&
     (value['containerId'] === null || isEntityId(value['containerId'])) &&
     [value['quantity'], value['currentCondition'], value['maximumCondition']].every(

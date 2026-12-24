@@ -62,6 +62,7 @@ export {
   isNamedItemShape,
   isRolledNamedItem,
   itemBurden,
+  itemDefense,
   itemMaximumArmor,
   itemWeaponNumbers,
   rollNamedItem,
@@ -153,6 +154,10 @@ export {
   marketPurseQ,
   type GearGoodId,
 } from './gear-shop.js';
+export { LINING_IDS } from './linings.js';
+export type { LiningId } from './linings.js';
+export { liningOffers, prepareArmorLining } from './armor-lining.js';
+export type { ArmorLining, LiningOffer, LiningRefusal } from './armor-lining.js';
 export { prepareEquipmentSale, equipmentSaleQuote } from './equipment-sale.js';
 export type { EquipmentSale } from './equipment-sale.js';
 export {

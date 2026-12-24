@@ -4,7 +4,9 @@ import { KAMENNY_BROD_GUARD_COURSE } from './courses.js';
 
 type OrdinaryRequest = Exclude<
   OrdinaryPlayerCompanyCommandV2Dto,
-  { type: 'BuySupplies' | 'PayDeceasedWages' | 'RequestDeparture' | 'TryOutRecruit' }
+  {
+    type: 'BuySupplies' | 'LineArmor' | 'PayDeceasedWages' | 'RequestDeparture' | 'TryOutRecruit';
+  }
 >;
 type PreparedEconomy = Extract<EconomyResult, { kind: 'PREPARED' }>;
 type OrdinaryIds = {

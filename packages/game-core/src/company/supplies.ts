@@ -124,9 +124,14 @@ export type SupplyPurchase =
     };
 
 type SupplyFunds = Pick<MaterializedCompanyState, 'lifecycle' | 'finance'>;
-type CarriedSupplyPurse = { readonly walletId: string; readonly partyId: string };
+export type CarriedSupplyPurse = { readonly walletId: string; readonly partyId: string };
 
-function findSupplyWallet(root: SupplyFunds, siteId: string, carriedPurse?: CarriedSupplyPurse) {
+/** The company's money at this counter: a local wallet or the purse that travels with the party. */
+export function findSupplyWallet(
+  root: SupplyFunds,
+  siteId: string,
+  carriedPurse?: CarriedSupplyPurse,
+) {
   const party = root.lifecycle.parties.length === 1 ? root.lifecycle.parties[0] : undefined;
   if (!party || party.location.kind !== 'AT' || party.location.siteId !== siteId) return undefined;
   const location = party.location;
@@ -140,7 +145,7 @@ function findSupplyWallet(root: SupplyFunds, siteId: string, carriedPurse?: Carr
 }
 
 /** Pay from the local purse to somebody outside the company, as one new revision. */
-function spendLocalCash(
+export function spendLocalCash(
   root: MaterializedCompanyState,
   payment: {
     readonly walletId: string;
@@ -301,7 +306,7 @@ export function prepareSupplyPurchase(
     kind: 'REJECTED',
     code,
   });
-  const party = supplyPurchaseParty(root, command, shop);
+  const party = partyAtShop(root, command, shop);
   if (!party) return reject('CONTACT_OR_ACCESS_REQUIRED');
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > (isGear ? 1 : 100))
     return reject('INVALID_COMMAND');
@@ -353,9 +358,10 @@ export function prepareSupplyPurchase(
   };
 }
 
-function supplyPurchaseParty(
+/** The party when it stands at this very counter and nobody of it is in a fight. */
+export function partyAtShop(
   root: MaterializedCompanyState,
-  command: Extract<CompanyCommand, { type: 'BuySupplies' }>,
+  command: Extract<CompanyCommand, { type: 'BuySupplies' | 'LineArmor' }>,
   shop: SettlementSupplies,
 ) {
   const { siteId } = command.payload;

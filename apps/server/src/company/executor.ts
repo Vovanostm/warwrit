@@ -9,8 +9,10 @@ import { prepareDismissal } from './dismissal.js';
 import {
   locateCarriedCompanyPurse,
   locateMemberPurses,
+  lockSettlementShop,
   readCarriedSupplyPurse,
   readShelves,
+  saveSettlementShop,
   storedShelves,
 } from './supplies.js';
 import {
@@ -39,14 +41,12 @@ import {
   recruitHireTerms,
 } from './recruitment.js';
 import { executeRecruitTryout } from './recruit-tryout.js';
+import { executeArmorLining } from './armor-lining.js';
 import { settleElapsedInterval } from './settled-interval.js';
-import { readGearShelf, readLastMarketTradeTick } from './market-trades.js';
+import { readGearShelf } from './market-trades.js';
 import {
   prepareSupplyPurchase,
-  GEAR_SHOP_SITE,
   isGearGoodId,
-  marketPurseQ,
-  repairUnitStock,
   campaignTick,
   canonicalJson,
   canonicalRevision,
@@ -296,6 +296,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
 
   if (
     input.request.type !== 'BuySupplies' &&
+    input.request.type !== 'LineArmor' &&
     input.request.type !== 'PayClaims' &&
     input.request.type !== 'RequestDeparture' &&
     input.request.type !== 'Recruit' &&
@@ -803,17 +804,13 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     const settled = settleElapsedInterval(state, clock.tick, foodFacts);
     if (!settled) return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
     const siteId = payload.siteId;
-    const row = await input.transaction
-      .selectFrom('settlement_supplies')
-      .selectAll()
-      .where('world_id', '=', input.worldId)
-      .where('site_id', '=', siteId)
-      .forUpdate()
-      .executeTakeFirst();
     const goodId = payload.goodId ?? 'RATION';
-    const cashQ = row ? String(row.cash_q) : '0';
-    // The world clock is already locked for this transaction. A legacy world's
-    // first shop is materialized only after an accepted exchange, never on rejection.
+    const { shop, repairUnitsSold } = await lockSettlementShop(
+      input.transaction,
+      input.worldId,
+      siteId,
+      clock.tick,
+    );
     const carriedPurse = await readCarriedSupplyPurse(
       input.transaction,
       input.worldId,
@@ -824,11 +821,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       settled,
       parsed.command,
       {
-        worldId: input.worldId,
-        siteId,
-        revision: row ? String(row.revision) : '0',
-        ...readShelves(siteId, row, clock.tick),
-        repairUnits: repairUnitStock(siteId, row?.repair_units_sold ?? 0, clock.tick),
+        ...shop,
         ...(isGearGoodId(goodId) && {
           gear: {
             [goodId]: (await readGearShelf(input.transaction, input.worldId, [goodId], clock.tick))[
@@ -836,15 +829,6 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
             ].left,
           },
         }),
-        chapelCashQ: row ? String(row.chapel_cash_q) : '0',
-        cashQ:
-          siteId === GEAR_SHOP_SITE
-            ? marketPurseQ(
-                cashQ,
-                await readLastMarketTradeTick(input.transaction, input.worldId),
-                clock.tick,
-              )
-            : cashQ,
       },
       carriedPurse,
       {
@@ -859,9 +843,6 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     );
     if (purchase.kind !== 'PREPARED')
       return rejectRequest(purchase.code, lifecycle.knowledge.revision);
-    const repairUnitsSold =
-      (row?.repair_units_sold ?? 0) +
-      (goodId === 'REPAIR_UNIT' ? input.request.payload.quantity : 0);
     const next = readCompanyCombatAggregateState({ ...state, economy: purchase.next });
     const response: CompanyCommandAcceptedDto = {
       commandId: input.request.commandId,
@@ -911,29 +892,32 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         ],
       },
     );
-    await input.transaction
-      .insertInto('settlement_supplies')
-      .values({
-        world_id: input.worldId,
-        site_id: siteId,
-        revision: purchase.shop.revision,
-        ...storedShelves(purchase.shop, clock.tick),
-        repair_units_sold: repairUnitsSold,
-        chapel_cash_q: purchase.shop.chapelCashQ,
-        cash_q: purchase.shop.cashQ,
-      })
-      .onConflict((conflict) =>
-        conflict.columns(['world_id', 'site_id']).doUpdateSet({
-          revision: purchase.shop.revision,
-          ...storedShelves(purchase.shop, clock.tick),
-          repair_units_sold: repairUnitsSold,
-          chapel_cash_q: purchase.shop.chapelCashQ,
-          cash_q: purchase.shop.cashQ,
-        }),
-      )
-      .execute();
+    await saveSettlementShop(
+      input.transaction,
+      purchase.shop,
+      repairUnitsSold + (goodId === 'REPAIR_UNIT' ? input.request.payload.quantity : 0),
+      clock.tick,
+    );
     await persistDueContinuousMovementRoute(input.transaction, due);
     return { kind: 'COMMITTED', response };
+  }
+
+  if (input.request.type === 'LineArmor') {
+    const lining = await executeArmorLining({
+      transaction: input.transaction,
+      accountId: input.accountId,
+      companyId,
+      request: input.request,
+      requestKey: input.requestKey,
+      previousRevision: previousLifecycle.revision,
+      state,
+      tick: clock.tick,
+      foodFacts,
+      priorEvents: [...courseInterruptionEvents, ...due.events],
+    });
+    if (lining.kind === 'REFUSED') return rejectRequest(lining.code, lifecycle.knowledge.revision);
+    await persistDueContinuousMovementRoute(input.transaction, due);
+    return lining;
   }
 
   if (input.request.type === 'TryOutRecruit' || input.request.type === 'Recruit') {

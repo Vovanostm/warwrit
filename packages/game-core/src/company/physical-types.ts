@@ -1,4 +1,5 @@
 import type { AtLocation, StandingLocation } from './lifecycle-types.js';
+import type { LiningId } from './linings.js';
 import type { LocationRef, OwnerRef } from './model.js';
 import type { CampaignTick, CanonicalRevision, MoneyQ } from './values.js';
 
@@ -70,6 +71,7 @@ export interface ItemInstance {
   readonly contentRevision: string;
   readonly provenance: ItemProvenance;
   readonly named?: NamedItem;
+  readonly lining?: LiningId;
   readonly equipped: null | {
     readonly characterId: string;
     readonly slots: readonly EquipmentSlot[];
