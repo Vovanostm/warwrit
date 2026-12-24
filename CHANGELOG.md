@@ -17,7 +17,7 @@ requests.
   results and what follows are in
   [public test](docs/work-packages/PUBLIC-TEST.md#6-accelerated-playthroughs).
   Paths: `apps/web/src/game/GameShell.tsx`, `apps/web/src/game/SettlementNews.tsx`.
-  Checks: shell and news tests, types, lint, text check, 24,000 simulated battles PASS.
+  Checks: shell and news tests, types, lint, text check, 21,600 simulated battles PASS.
 
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company chooses its own goal.
   Owner decision of the same day. The company book offers three goals, an easy, a harder
