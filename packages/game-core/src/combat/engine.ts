@@ -48,7 +48,6 @@ import {
   combatAttackDamage,
   combatActionAllowed,
   combatGuardedDamage,
-  EXPOSED_DEFENSE_LOSS,
   isSpritePrototypeRuleset,
   combatHitChance,
   combatRules,
@@ -274,14 +273,6 @@ function woundPenalty(unit: CombatUnitState, rules: CombatRules): number {
   );
 }
 
-function isLowStamina(unit: CombatUnitState, rules: CombatRules): boolean {
-  return unit.stamina * 100 <= unit.attributes.stamina * rules.hit.lowStaminaThresholdPercent;
-}
-
-function isShaken(unit: CombatUnitState, rules: CombatRules): boolean {
-  return unit.morale <= rules.hit.shakenMoraleThreshold;
-}
-
 export function effectiveInitiative(unit: CombatUnitState, rules: CombatRules): number {
   const fatigue = unit.attributes.stamina - unit.stamina;
   return Math.max(
@@ -290,28 +281,6 @@ export function effectiveInitiative(unit: CombatUnitState, rules: CombatRules): 
       Math.floor(fatigue / rules.initiative.fatigueDivisor) -
       woundPenalty(unit, rules),
   );
-}
-
-export function effectiveAccuracy(unit: CombatUnitState, rules: CombatRules): number {
-  return Math.max(
-    0,
-    unit.attributes.accuracy -
-      woundPenalty(unit, rules) -
-      (isLowStamina(unit, rules) ? rules.hit.lowStaminaPenalty : 0) -
-      (isShaken(unit, rules) ? rules.hit.shakenPenalty : 0),
-  );
-}
-
-export function effectiveDefense(unit: CombatUnitState, rules: CombatRules): number {
-  const defense = Math.max(
-    0,
-    unit.attributes.defense +
-      unitWeapon(rules, unit).defenseModifier +
-      (unit.guarding ? rules.defend.defenseBonus : 0) -
-      woundPenalty(unit, rules) -
-      (isShaken(unit, rules) ? rules.hit.shakenPenalty : 0),
-  );
-  return defense - (unit.exposed ? EXPOSED_DEFENSE_LOSS : 0);
 }
 
 function orderInitiative(

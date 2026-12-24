@@ -281,7 +281,7 @@ const BONES_DAMAGE_PERCENT: Readonly<Record<WeaponId, number>> = {
   'sword-shield': 100,
   'great-weapon': 130,
 };
-export const EXPOSED_DEFENSE_LOSS = 20;
+const EXPOSED_DEFENSE_LOSS = 20;
 
 export function combatGuardedDamage(
   rawDamage: number,

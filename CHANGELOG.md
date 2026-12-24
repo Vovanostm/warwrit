@@ -15,8 +15,8 @@ requests.
   rears up and strikes one turn later. The walking bones rise only at night, and arrows and
   spears hardly hurt them. The order, the panel of commands in battle and the field guide tell
   the habit. Beasts leave hides and bones, and a master at Каменный Брод sews them onto body
-  armour. The screens before a road and a battle now name tired fighters too. Rules, numbers and
-  measured win rates are in [section 11](docs/work-packages/SANDBOX-DEPTH.md#11-new-foes).
+  armour. The screens before a road and a battle now name tired fighters too. Rules and numbers
+  are in [section 11](docs/work-packages/SANDBOX-DEPTH.md#11-new-foes).
   An older build cannot read a battle with these beasts or a company with a lined coat, so this
   only rolls forward.
   Paths: `packages/game-core/src/combat/habits.ts`,
