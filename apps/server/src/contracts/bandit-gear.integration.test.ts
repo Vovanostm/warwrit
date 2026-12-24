@@ -277,7 +277,7 @@ describe.skipIf(database === undefined)('gear of bandits (isolated PostgreSQL)',
           { kind: 'CAPTAIN', count: 1 },
         ],
         growing: false,
-        advice: 'TWO_COMPANIES',
+        advice: 'TWO_COMPANIES_ARMORED',
       },
     });
     expect(JSON.stringify(board)).not.toMatch(/named|plate-coat/);
