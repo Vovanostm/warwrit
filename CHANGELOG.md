@@ -9,6 +9,21 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `claude/faster-tests-7f0962` — LOCAL. Tests are faster on a Mac and in CI, and
+  they prove the same. The server compiled the world map anew for every test file; now all files
+  share one compiled map. `pnpm test:changed` runs only the tests near a change and rebuilds
+  stale packages first. CI runs its checks as parallel jobs, and the cheap ones come first.
+  No test file, game rule or production code changed.
+  Paths: `vitest.config.ts`, `scripts/{shared-navigation,navigation-fields-setup}.ts`,
+  `scripts/{test-changed,merge-coverage,verify}.mjs`, `scripts/test-db.sh`,
+  `.github/workflows/ci.yml`, `.github/actions/workspace/action.yml`,
+  [focused checks](docs/engineering/LOCAL_DEVELOPMENT.md#focused-checks).
+  Checks, one worker on a busy Mac: 49 database files 495 s before and 282 s after, same cases;
+  all 50 database files, 275 cases, and 284 unit files, 2,677 cases, PASS; import of the unit
+  suite 441 s before and 185 s after; workflow fixtures and the static checks PASS. The first
+  run of ten hunt cases ran out of time while other programs loaded the machine, and passed alone.
+  Limits: the new workflow has not run on GitHub, so its times are estimates.
+
 - 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. Four new foes, each with one habit
   and an answer to it. Boars strike harder the longer they run and throw a fighter back. Grave
   beasts look for the wounded and eat the fallen, and a fighter who was eaten is dead. A bear
