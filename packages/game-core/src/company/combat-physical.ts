@@ -18,6 +18,21 @@ export interface PreparedCombatPhysicalEffects {
   readonly proposedLastAppliedRevision: number;
 }
 
+/**
+ * What a lost battle armour total does to each piece, listed from the body to the head: the
+ * body armour takes every blow until nothing of it is left. Foes wear theirs down the same way.
+ */
+export function wearArmorPieces(conditions: readonly number[], loss: number): readonly number[] {
+  let remainingLoss = loss;
+  const worn = conditions.map((condition) => {
+    const taken = Math.min(condition, remainingLoss);
+    remainingLoss -= taken;
+    return condition - taken;
+  });
+  requirePhysical(remainingLoss === 0, 'INVALID_SOURCE');
+  return worn;
+}
+
 // Anchor both receipt paths to the pre-initiative quote. The first activation
 // can already have recovered stamina. A lethal hit always consumes all health.
 function lastingPools(
@@ -110,15 +125,14 @@ export function applyCombatPhysicalReceipt(
       }, 0) === unitBefore.armor,
       'INVALID_SOURCE',
     );
-    let remainingLoss = unitBefore.armor - unitAfter.armor;
-    const replacements = new Map<string, number>();
-    for (const entry of armor) {
-      const item = physical.items.find((candidate) => candidate.itemId === entry.itemId)!;
-      const loss = Math.min(item.currentCondition, remainingLoss);
-      replacements.set(item.itemId, item.currentCondition - loss);
-      remainingLoss -= loss;
-    }
-    requirePhysical(remainingLoss === 0, 'INVALID_SOURCE');
+    const pieces = armor.map((entry) =>
+      physical.items.find((candidate) => candidate.itemId === entry.itemId)!,
+    );
+    const worn = wearArmorPieces(
+      pieces.map((item) => item.currentCondition),
+      unitBefore.armor - unitAfter.armor,
+    );
+    const replacements = new Map(pieces.map((item, index) => [item.itemId, worn[index]!]));
     if (replacements.size)
       physical = {
         ...physical,
@@ -311,12 +325,10 @@ export function prepareCombatPhysicalEffects(
     const initialArmor = participant.projection.current.armor;
     const armorLoss = initialArmor - unit.armor;
     requirePhysical(armorLoss >= 0, 'INVALID_SOURCE');
-    let remainingLoss = armorLoss;
     const armor = participant.projection.armor
       .filter((entry) => entry.slot === 'BODY' || entry.slot === 'HEAD')
       .toSorted((a, b) => (a.slot === b.slot ? 0 : a.slot === 'BODY' ? -1 : 1));
-    const replacements = new Map<string, number>();
-    for (const entry of armor) {
+    const pieces = armor.map((entry) => {
       const item = physical.items.find((candidate) => candidate.itemId === entry.itemId);
       requirePhysical(
         item &&
@@ -329,11 +341,13 @@ export function prepareCombatPhysicalEffects(
           item.currentCondition === entry.currentArmor,
         'INVALID_SOURCE',
       );
-      const loss = Math.min(item.currentCondition, remainingLoss);
-      replacements.set(item.itemId, item.currentCondition - loss);
-      remainingLoss -= loss;
-    }
-    requirePhysical(remainingLoss === 0, 'INVALID_SOURCE');
+      return item;
+    });
+    const worn = wearArmorPieces(
+      pieces.map((item) => item.currentCondition),
+      armorLoss,
+    );
+    const replacements = new Map(pieces.map((item, index) => [item.itemId, worn[index]!]));
     if (replacements.size) {
       physical = {
         ...physical,

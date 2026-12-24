@@ -499,6 +499,7 @@ function worldParticipantsShape(value: unknown, setup: unknown): boolean {
     plainObject(setup) &&
     setup['schemaVersion'] === 3 &&
     isBattleSetupV3Ruleset(setup['rulesetId']);
+  const allowWeapon = plainObject(setup) && setup['rulesetId'] === M1_DOMAIN_BRIDGE_V7_RULESET_ID;
   return !(
     !Array.isArray(value) ||
     value.length === 0 ||
@@ -517,7 +518,11 @@ function worldParticipantsShape(value: unknown, setup: unknown): boolean {
           ...(allowMillSlam && plainObject(entry) && Object.hasOwn(entry, 'threatProfile')
             ? ['threatProfile']
             : []),
+          ...(allowWeapon && plainObject(entry) && Object.hasOwn(entry, 'weapon')
+            ? ['weapon']
+            : []),
         ]) &&
+        (!Object.hasOwn(entry, 'weapon') || isCombatUnitWeapon(entry['weapon'])) &&
         ['entityId', 'sourceId', 'unitId', 'sideId', 'weaponId'].every((key) =>
           isEntityId(entry[key]),
         ) &&
@@ -711,6 +716,7 @@ function worldBindingMembersMatch(value: Record<string, unknown>): boolean {
         ...(v3 ? { partyId: npcCombatPartyId(String(participant['sideId'])) } : {}),
         position: participant['position'],
         weaponId: participant['weaponId'],
+        ...(Object.hasOwn(participant, 'weapon') ? { weapon: participant['weapon'] } : {}),
         attributes: participant['attributes'],
         initialPools: participant['initialPools'],
         ...(isTacticalBridgeRuleset(setup['rulesetId'])

@@ -15,6 +15,7 @@ import type {
   CombatMap,
   CombatSideSetup,
   CombatTransition,
+  CombatUnitWeapon,
   Hex,
   SideId,
   UnitId,
@@ -88,6 +89,8 @@ export interface EncounterWorldParticipant {
   readonly sideId: SideId;
   readonly position: Hex;
   readonly weaponId: BattleSetupV2['units'][number]['weaponId'];
+  /** Numbers of the item in hand, bridge-v7 only. Absent when the class numbers apply. */
+  readonly weapon?: CombatUnitWeapon;
   readonly attributes: BattleSetupV2['units'][number]['attributes'];
   readonly initialPools: BattleSetupV2['units'][number]['initialPools'];
   readonly moralePolicy?: 'human' | 'beast' | 'steady';
@@ -323,10 +326,12 @@ export function prepareEncounterBinding(
   requirePhysical(
     worldParticipants.every(
       (participant) =>
-        participant.threatProfile === undefined ||
-        (evidence.setup.schemaVersion === 3 &&
-          isBattleSetupV3Ruleset(evidence.setup.rulesetId) &&
-          participant.threatProfile === 'mill-slam'),
+        (participant.threatProfile === undefined ||
+          (evidence.setup.schemaVersion === 3 &&
+            isBattleSetupV3Ruleset(evidence.setup.rulesetId) &&
+            participant.threatProfile === 'mill-slam')) &&
+        (participant.weapon === undefined ||
+          evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID),
     ),
     'INVALID_SOURCE',
   );
@@ -381,6 +386,7 @@ export function prepareEncounterBinding(
       : {}),
     position: participant.position,
     weaponId: participant.weaponId,
+    ...(participant.weapon === undefined ? {} : { weapon: participant.weapon }),
     attributes: participant.attributes,
     initialPools: participant.initialPools,
     ...(evidence.setup.schemaVersion === 3 && participant.threatProfile !== undefined

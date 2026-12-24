@@ -31,6 +31,7 @@ import {
   startBattleV3,
   createSocialState,
   isOpposingEncounterSide,
+  itemWeaponNumbers,
   sideId,
   unitId,
 } from '@warwrit/game-core';
@@ -826,6 +827,69 @@ describe('G05 — whole-candidate real participant binding', () => {
       round: 60,
       outcome: { reason: 'round-limit' },
     });
+  });
+
+  it('freezes the numbers of a foe weapon in V7 and refuses them changed or in V6', () => {
+    const f = fixture();
+    const weapon = itemWeaponNumbers({ definitionId: 'war-axe' })!;
+    const evidence = (rulesetId: typeof M1_DOMAIN_BRIDGE_V7_RULESET_ID | 'm1-domain-bridge-v6') =>
+      ({
+        ...f.evidence,
+        version: FIRST_HUNT_WORLD_BINDING_VERSION,
+        setup: { ...f.evidence.setup, schemaVersion: 3, rulesetId },
+        worldParticipants: [
+          {
+            entityId: 'world-veteran',
+            sourceId: 'world-veteran-genesis',
+            unitId: unitId('world-veteran'),
+            sideId: f.evidence.setup.sides[1]!.id,
+            position: { q: 2, r: -1 },
+            weaponId: 'raider',
+            weapon,
+            moralePolicy: 'human',
+            attributes: {
+              accuracy: 22,
+              armor: 60,
+              defense: 6,
+              health: 60,
+              initiative: 40,
+              morale: 100,
+              stamina: 80,
+            },
+            initialPools: { health: 60, armor: 60, stamina: 80, morale: 100 },
+          },
+        ],
+      }) as unknown as EncounterPositionEvidence;
+    const state = {
+      economy: f.root,
+      learning: createCompanyLearningState(),
+      social: createSocialState(),
+      encounter: createCombatEncounterApplication(),
+    };
+    const begun = prepareBeginCombatAggregate(
+      state,
+      f.sources,
+      f.request,
+      evidence(M1_DOMAIN_BRIDGE_V7_RULESET_ID),
+    );
+    if (begun.kind !== 'PREPARED') throw new Error(begun.error);
+    expect(
+      begun.binding.initial.state.units.find(({ id }) => id === 'world-veteran'),
+    ).toMatchObject({ weaponId: 'raider', weapon: { baseDamage: 24, ignoresShieldGuard: true } });
+    const restored = readCompanyCombatAggregateState(JSON.parse(JSON.stringify(begun.next)));
+    expect(restored).toEqual(begun.next);
+    for (const changed of [{ ...weapon, baseDamage: 25 }, { baseDamage: 24 }, undefined]) {
+      const saved = structuredClone(restored);
+      const active = saved.encounter.active!;
+      const participant = active.binding.worldParticipants![0]!;
+      if (changed) Object.assign(participant, { weapon: changed });
+      else Reflect.deleteProperty(participant, 'weapon');
+      Reflect.set(active, 'bindingDigest', canonicalJson(active.binding));
+      expect(() => readCompanyCombatAggregateState(saved)).toThrow(TypeError);
+    }
+    expect(() =>
+      prepareEncounterBinding(f.sources, f.request, evidence(M1_DOMAIN_BRIDGE_V6_RULESET_ID)),
+    ).toThrow();
   });
 
   it('rejects a world mill-slam trait on the legacy V2 binding path', () => {
