@@ -182,6 +182,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The other jobs measured this same commit, but this fresh checkout looks newer than their
+      # measurements, and the merge refuses sources changed after a measurement.
+      - name: Date the sources by their commit
+        run: |
+          git ls-files -z |
+            xargs -0 touch --no-dereference --date="$(git show --no-patch --format=%cI HEAD)"
+
       - name: Install the workspace
         uses: ./.github/actions/workspace
 
