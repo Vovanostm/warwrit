@@ -1,6 +1,7 @@
 import type { CompanyGoalsDto } from './goals.js';
 import type { CompanyStandingDto } from './standing.js';
 import { isRecord } from './value-guards.js';
+import type { WorldPointFpDto } from './world-point.js';
 
 export interface FirstHuntLocationDto {
   readonly siteId: string;
@@ -832,17 +833,24 @@ export interface SiegeDto {
   readonly parcelsFrom: Readonly<Partial<Record<WarSideDto, string>>>;
   /** Where each side still hires for a fight. */
   readonly fightsFrom: Readonly<Partial<Record<WarSideDto, string>>>;
+  /** Where the tents of each regiment stand on the map. */
+  readonly camps: Readonly<Record<WarSideDto, WorldPointFpDto>>;
 }
+
+const isMapPoint = (value: unknown) =>
+  isRecord(value) && Number.isFinite(value['xFp']) && Number.isFinite(value['zFp']);
 
 const isWarSide = (value: unknown): value is WarSideDto => WAR_SIDES.some((side) => side === value);
 
 export function isSiege(value: unknown): value is SiegeDto {
   if (!isRecord(value)) return false;
-  const { siteId, deeds, ahead, winner, yourSide, parcelsFrom, fightsFrom } = value;
+  const { siteId, deeds, ahead, winner, yourSide, parcelsFrom, fightsFrom, camps } = value;
   return (
     typeof siteId === 'string' &&
     isRecord(deeds) &&
     WAR_SIDES.every((side) => isCount(deeds[side])) &&
+    isRecord(camps) &&
+    WAR_SIDES.every((side) => isMapPoint(camps[side])) &&
     [ahead, winner, yourSide].every((side) => side === undefined || isWarSide(side)) &&
     [parcelsFrom, fightsFrom].every(
       (from) =>
@@ -851,6 +859,38 @@ export function isSiege(value: unknown): value is SiegeDto {
     )
   );
 }
+
+/** A siege that is over, as everybody remembers it, and what the viewing company did there. */
+export interface PastSiegeDto {
+  readonly siteId: string;
+  /** Who took the settlement. Absent when nobody did. */
+  readonly winner?: WarSideDto;
+  /** Who beat the garrison out of it: the viewing company or another one. */
+  readonly freedBy?: 'YOU' | 'OTHERS';
+  readonly yourSide?: WarSideDto;
+  /** How far the viewing company moved the scales for its side. */
+  readonly yourSteps?: number;
+}
+
+/** What is left of the war. Present once a siege is over in a world whose companies took part. */
+export interface WarMemoryDto {
+  readonly pastSieges: readonly PastSiegeDto[];
+  /** The war is over and everybody still speaks of it. */
+  readonly isFreshNews: boolean;
+}
+
+const isPastSiege = (value: unknown): value is PastSiegeDto =>
+  isRecord(value) &&
+  typeof value['siteId'] === 'string' &&
+  [value['winner'], value['yourSide']].every((side) => side === undefined || isWarSide(side)) &&
+  [undefined, 'YOU', 'OTHERS'].some((who) => who === value['freedBy']) &&
+  (value['yourSteps'] === undefined || isCount(value['yourSteps']));
+
+export const isWarMemory = (value: unknown): value is WarMemoryDto =>
+  isRecord(value) &&
+  Array.isArray(value['pastSieges']) &&
+  value['pastSieges'].every(isPastSiege) &&
+  typeof value['isFreshNews'] === 'boolean';
 
 export function isSettlementSituation(value: unknown): value is SettlementSituationDto {
   return (
@@ -874,6 +914,7 @@ export interface OrdinaryContractBoardDto {
   readonly situations?: readonly SettlementSituationDto[];
   /** Present while a siege goes on. */
   readonly siege?: SiegeDto;
+  readonly warMemory?: WarMemoryDto;
 }
 
 export interface OrdinaryContractCommandDto {

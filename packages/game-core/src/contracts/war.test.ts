@@ -10,6 +10,8 @@ import { localPrices } from './situations.js';
 import {
   countSiegeDeeds,
   DEED_STEPS,
+  isWarFreshNews,
+  pastSieges,
   siegeOrders,
   siegeOrdersUntil,
   siegeWinner,
@@ -139,4 +141,21 @@ it('makes people cheap to hire before a siege and dear under a regiment', () => 
   expect(pricesOf(32, 'severny-dvor')).toEqual({ rations: 25, goods: -10, signing: 0 });
   for (let day = 16; day < 36; day += 1)
     expect(pricesOf(day, 'bereznyak')).toEqual({ rations: 0, goods: 0, signing: 0 });
+});
+
+it('remembers every siege that is over, and tells the news for a while after the peace', () => {
+  const told = (today: number, freed: readonly string[] = []) =>
+    pastSieges(today, countSiegeDeeds([deed('zhitnoe', 28)]), new Set(freed));
+  const north = { siteId: 'severny-dvor', winner: 'polesye' };
+  expect(told(23)).toEqual([]);
+  expect(told(24)).toEqual([north]);
+  expect(told(27, ['severny-dvor'])).toEqual([{ ...north, freed: true }]);
+  const all = [
+    north,
+    { siteId: 'tikhaya-gat', winner: 'zhitnoe' },
+    { siteId: 'kamenny-brod', winner: 'zhitnoe' },
+  ];
+  expect(told(32)).toEqual(all);
+  expect(told(500)).toEqual(all);
+  expect([31, 32, 43, 44].map(isWarFreshNews)).toEqual([false, true, true, false]);
 });

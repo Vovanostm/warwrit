@@ -1,8 +1,10 @@
 import { WAR_SIDES } from '@warwrit/protocol';
-import type { SettlementSituationDto, SiegeDto, WarSideDto } from '@warwrit/protocol';
+import type { SettlementSituationDto, SiegeDto } from '@warwrit/protocol';
+
+import { REGIMENTS } from './regiments.js';
 
 /** Each settlement as the subject of a sentence and as a place where something happens. */
-const PLACES: Readonly<
+export const PLACES: Readonly<
   Record<
     string,
     {
@@ -54,11 +56,6 @@ const daysText = (days: number) => {
 
 const lasts = (daysLeft: number) =>
   daysLeft <= 1 ? 'до конца игрового дня' : `ещё ${daysText(daysLeft)}, считая сегодняшний`;
-
-const REGIMENTS: Readonly<Record<WarSideDto, { readonly who: string; readonly to: string }>> = {
-  zhitnoe: { who: 'житный полк', to: 'житному полку' },
-  polesye: { who: 'полесский полк', to: 'полесскому полку' },
-};
 
 interface Scene {
   readonly daysLeft: number;
@@ -163,7 +160,7 @@ function help(kind: SettlementSituationDto['kind'], from: string, siteId: string
   return `${kind === 'OCCUPIED' ? hires : waits} ${whereFrom(from, siteId)} заплатит тому, кто ${HELP[kind]}.`;
 }
 
-const stepsText = (steps: number) => {
+export const stepsText = (steps: number) => {
   const words = { one: 'шаг', few: 'шага' } as Readonly<Record<string, string>>;
   return `${steps} ${words[dayRule.select(steps)] ?? 'шагов'}`;
 };

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { ordinaryContractProfile, readRepeatOrder } from '@warwrit/game-core';
+import { ordinaryContractProfile, readRepeatOrder, REGIMENT_CAMPS } from '@warwrit/game-core';
 import {
   WORLD_EXPECTED_COMPANY_ID_HEADER,
   type LocalRecruitOffersResponseDto,
@@ -373,6 +373,7 @@ describe.skipIf(database === undefined)('repeat orders (isolated PostgreSQL)', (
         winner: 'polesye',
         parcelsFrom: { zhitnoe: 'kamenny-brod', polesye: 'bereznyak' },
         fightsFrom: {},
+        camps: REGIMENT_CAMPS['severny-dvor'],
       });
     expect((await pricesAt(app, buyer, NORTH)).ration).toBe(usual.ration * 1.5);
     // The next ones to be besieged would rather leave with a company.

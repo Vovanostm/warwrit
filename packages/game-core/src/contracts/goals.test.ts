@@ -6,6 +6,7 @@ import {
   GOAL_IDS,
   goalPoints,
   goalProgress,
+  isGoalPossible,
   offeredGoals,
   type GoalFacts,
   type GoalId,
@@ -138,6 +139,18 @@ describe('goals of a company', () => {
     expect(new Set(first).size).toBe(4);
   });
 
+  it('adds a fight for a duchy while there is a war, and only once', () => {
+    const three = offeredGoals('company-a', []);
+    expect(offeredGoals('company-a', [], true)).toEqual([...three, 'WAR_FIGHT']);
+    expect(offeredGoals('company-a', ['WAR_FIGHT'], true)).toEqual(three);
+    expect([35, 36].map((today) => isGoalPossible('WAR_FIGHT', today))).toEqual([true, false]);
+    expect(isGoalPossible('OLD_MILL', 36)).toBe(true);
+    const paid = (instanceId: string) => reaches('WAR_FIGHT', { paidJobs: [job(instanceId)] });
+    expect(paid('ci.m1.heavy-war-zhitnoe-siege-severny-dvor.20.2')).toBe(true);
+    expect(paid('ci.m1.heavy-kamenny-brod-deserters.20.2')).toBe(false);
+    expect(paid('ci.m1.order-siege-zhitnoe-severny-dvor.20')).toBe(false);
+  });
+
   it('never runs dry and never offers twice what a company still owns', () => {
     const reached: GoalId[] = [];
     for (let turn = 0; turn < 40; turn += 1) {
@@ -147,7 +160,7 @@ describe('goals of a company', () => {
         expect(offers.some((goalId) => reached.includes(goalId))).toBe(false);
       reached.push(offers[turn % 3]!);
     }
-    expect(new Set(reached)).toEqual(new Set(GOAL_IDS));
+    expect(new Set(reached)).toEqual(new Set(GOAL_IDS.filter((goalId) => goalId !== 'WAR_FIGHT')));
     for (const once of ['LEATHER', 'NAMED_ITEM', 'FULL_PURSE'] as const)
       expect(reached.filter((goalId) => goalId === once)).toHaveLength(1);
   });

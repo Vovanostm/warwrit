@@ -1,10 +1,11 @@
 import { readContinuousMovementProjection } from './continuous-movement.js';
 import { registerCartographyMap, grantCompanyMap } from '../world-lab/cartography-store.js';
-import { knownSiteSnapshot } from '../world-lab/cartography-field.js';
+import { knownSiteSnapshot, navigationField } from '../world-lab/cartography-field.js';
 import { sql } from 'kysely';
 import { createWorldBand } from './band-store.js';
 import { PAINTED_GAME_WORLD_ID } from './map-context.js';
 import {
+  compileSoldierRoads,
   PAINTED_ATLAS_SHEET,
   PAINTED_ATLAS_REGION,
   PAINTED_ATLAS_SITES,
@@ -4681,6 +4682,29 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
         const expired = await readSurroundings(riverObserver);
         expect(expired.roadSightings).toEqual([]);
         expect(expired.lastRoadSightings).toEqual([]);
+
+        // The southern regiment besieges Tikhaya Gat from the 24th day. Its soldiers have just left
+        // the camp, and only a company nearby sees them.
+        const { shift } = compileSoldierRoads(navigationField).find(
+          ({ siteId, side }) => siteId === tikhayaGat.siteId && side === 'zhitnoe',
+        )!;
+        const departureByDay = (campaignDay: number) => {
+          let at = 5_000;
+          while (at < campaignDay * 21_600_000 || at % 1_200_000 > 500_000) at += shift.periodMs;
+          return at;
+        };
+        const soldiersSeenBy = async (observer: SyntheticCompany) => {
+          const { roadSightings, lastRoadSightings } = await readSurroundings(observer);
+          expect(lastRoadSightings!.map(({ kind }) => kind)).not.toContain('REGIMENT');
+          return roadSightings!.filter(({ kind }) => kind === 'REGIMENT');
+        };
+        await setElapsedMs(departureByDay(18));
+        expect(await soldiersSeenBy(riverObserver)).toEqual([]);
+        await setElapsedMs(departureByDay(24));
+        expect(await soldiersSeenBy(riverObserver)).toMatchObject([
+          { id: shift.id, side: 'zhitnoe', state: 'MOVING' },
+        ]);
+        expect(await soldiersSeenBy(villageObserver)).toEqual([]);
       } finally {
         await db.deleteFrom('world_bands').where('world_id', '=', PAINTED_GAME_WORLD_ID).execute();
         for (const observer of seeded.reverse()) {

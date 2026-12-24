@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { canonicalJson, huntProfile } from '@warwrit/game-core';
 import {
   isFirstHuntReadResponse,
+  WORLD_EXPECTED_COMPANY_ID_HEADER,
   type FirstHuntReadResponseDto,
   type OrdinaryContractBoardDto,
 } from '@warwrit/protocol';
@@ -398,12 +399,13 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
     const readWarNews = async (company: Company) => {
       const { headers } = company;
       const board = await app.inject({ method: 'GET', url: '/contracts/board', headers });
-      const { siege, situations, contracts } = board.json() as OrdinaryContractBoardDto;
+      const { siege, situations, contracts, warMemory, goals } =
+        board.json<OrdinaryContractBoardDto>();
       const parcels = contracts.filter(({ instanceId }) => instanceId.includes('order-siege'));
       const inNorth = situations!.find(
         ({ kind, siteId }) => siteId === 'severny-dvor' && kind !== 'EVE',
       );
-      return { siege, inNorth, parcels };
+      return { siege, inNorth, parcels, warMemory, goals };
     };
     const warIds = async (company: Company) =>
       (await heavyIds(app, company)).filter((id) => id.includes('heavy-war'));
@@ -416,6 +418,7 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
 
     await setTick(worldId, 19_000);
     expect(await warIds(south)).toEqual([]);
+    expect((await readWarNews(south)).warMemory).toBeUndefined();
     await setTick(worldId, 20_000);
     const [forSouth, forNorth] = ['zhitnoe', 'polesye'].map((side) =>
       fight(side, 'siege', 'severny-dvor', 20),
@@ -425,6 +428,20 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
       winner: 'polesye',
       fightsFrom: { zhitnoe: 'kamenny-brod', polesye: 'bereznyak' },
     });
+
+    // A fourth goal comes with the war.
+    const { goals } = await readWarNews(south);
+    expect(goals!.offers.map(({ goalId }) => goalId)).toHaveLength(4);
+    const idle = await foundKnown(worldId, app, 'Idle');
+    for (const { headers, companyId } of [south, idle]) {
+      const chosen = await app.inject({
+        method: 'POST',
+        url: '/company/goal',
+        headers: { ...headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: companyId },
+        payload: { schemaVersion: 1, goalId: 'WAR_FIGHT', insteadOf: null },
+      });
+      expect(chosen.json()).toMatchObject({ ok: true, goals: { current: { done: 0, needed: 1 } } });
+    }
 
     // One master for parcels and fights alike, also for a helper.
     await take(app, south, forSouth);
@@ -446,6 +463,7 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
       yourSide: 'polesye',
     });
     expect(await bringTrophy(app, south, forSouth)).toBe(330_000_000n);
+    expect((await readWarNews(south)).goals!.reached).toEqual(['WAR_FIGHT']);
 
     // The other fight is won too late for the siege. Its side now pays to beat the garrison.
     await setTick(worldId, 24_000);
@@ -469,7 +487,37 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
 
     // The truce ends this work, and what was done stays done.
     await setTick(worldId, 32_000);
+    const late = (await readWarNews(idle)).goals!;
+    expect(late.current).toMatchObject({ goalId: 'WAR_FIGHT' });
+    expect(late.offers.map(({ goalId }) => goalId)).toContain('WAR_FIGHT');
     expect(await warIds(south)).toEqual([forSouth]);
     expect((await readWarNews(south)).inNorth).toBeUndefined();
+
+    // Long after the peace each company still finds its own part in the book.
+    const [first, ...others] = [
+      { siteId: 'severny-dvor', winner: 'zhitnoe' },
+      { siteId: 'tikhaya-gat', winner: 'zhitnoe' },
+      { siteId: 'kamenny-brod' },
+    ];
+    const ofSouth = [{ ...first, freedBy: 'OTHERS', yourSide: 'zhitnoe', yourSteps: 2 }, ...others];
+    expect((await readWarNews(south)).warMemory).toEqual({
+      isFreshNews: true,
+      pastSieges: ofSouth,
+    });
+    await setTick(worldId, 90_000);
+    expect((await readWarNews(south)).warMemory).toEqual({
+      isFreshNews: false,
+      pastSieges: ofSouth,
+    });
+    expect((await readWarNews(north)).goals!.offers).toHaveLength(3);
+    // Peace takes away a goal that nobody can reach any more.
+    const { goals: ofIdle } = await readWarNews(idle);
+    expect(ofIdle).toMatchObject({ reached: [] });
+    expect(ofIdle!.current).toBeUndefined();
+    // Its fight came too late for the siege, but it beat the garrison.
+    expect((await readWarNews(north)).warMemory!.pastSieges[0]).toEqual({
+      ...first,
+      freedBy: 'YOU',
+    });
   });
 });

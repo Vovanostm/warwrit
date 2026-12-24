@@ -70,7 +70,7 @@ import {
   projectSiege,
   readOfferedFights,
   readServedSide,
-  readWar,
+  readWarAndMemory,
   servesOtherSide,
 } from './war.js';
 import { readFinishedCompanies } from './finished-companies.js';
@@ -1341,7 +1341,7 @@ export function registerOrdinaryContractRoutes(
         { companyId, offered, tick: clock.tick },
       );
       // A goal met since the last look brings renown, so it is read before the renown is.
-      const goals = company && (await readCompanyGoals(transaction, company));
+      const goals = company && (await readCompanyGoals(transaction, company, today));
       const standing =
         companyId && projectStanding(await readCompanyRecord(transaction, worldId, companyId));
       const yourSide = companyId && (await readServedSide(transaction, worldId, companyId, today));
@@ -1370,7 +1370,7 @@ export function registerOrdinaryContractRoutes(
           }),
         });
       }
-      const war = await readWar(transaction, worldId, today);
+      const { war, warMemory } = await readWarAndMemory(transaction, worldId, companyId, today);
       const fights = await readOfferedFights(transaction, worldId, today, war);
       const siege = projectSiege(today, war.deeds, yourSide || undefined, contracts, fights);
       const board: OrdinaryContractBoardDto = {
@@ -1398,6 +1398,7 @@ export function registerOrdinaryContractRoutes(
           };
         }),
         ...(siege && { siege }),
+        ...(warMemory && { warMemory }),
       };
       return board;
     });

@@ -51,6 +51,7 @@ it('shows the scales of a siege, here and from afar, and where to help', () => {
     winner: 'polesye',
     parcelsFrom: { zhitnoe: 'kamenny-brod', polesye: 'bereznyak' },
     fightsFrom: { zhitnoe: 'kamenny-brod' },
+    camps: { zhitnoe: { xFp: -48, zFp: 1111 }, polesye: { xFp: -437, zFp: 1123 } },
   };
   const war: readonly SettlementSituationDto[] = [
     { kind: 'SIEGE', siteId: 'severny-dvor', daysLeft: 4 },

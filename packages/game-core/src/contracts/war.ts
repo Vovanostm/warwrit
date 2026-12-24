@@ -26,10 +26,24 @@ const SIEGE_DAYS = 4;
 const TRUCE_DAY = WAR_DAY + SIEGES.length * SIEGE_DAYS;
 const PEACE_DAY = TRUCE_DAY + 4;
 
+/** The results of the war are fresh news from the truce until this day. */
+const OLD_NEWS_DAY = PEACE_DAY + 8;
+
 const siegeDay = (index: number) => WAR_DAY + index * SIEGE_DAYS;
 
 /** Regiments are here or still leave. Fairs and recruiters wait until they are gone. */
 export const isWarOn = (today: number) => today >= WAR_DAY && today < PEACE_DAY;
+
+export const isWarOver = (today: number) => today >= PEACE_DAY;
+
+/** The last day whose work still tells how the war went. Later days change nothing. */
+export const warDayToRemember = (today: number) => Math.min(today, PEACE_DAY - 1);
+
+/** Everybody still speaks about how the war ended. */
+export const isWarFreshNews = (today: number) => today >= TRUCE_DAY && today < OLD_NEWS_DAY;
+
+/** From the first signs until the last siege a company may set its mind on a fight for a duchy. */
+export const isWarAhead = (today: number) => today >= SIGNS_DAY && today < TRUCE_DAY;
 
 export type WarPhase =
   | { readonly kind: 'SIGNS' | 'TRUCE'; readonly lastDay: number }
@@ -118,7 +132,7 @@ export function siegeWinner(siege: number, deeds: SiegeDeeds): WarSide | undefin
   return south! > north! ? 'zhitnoe' : 'polesye';
 }
 
-interface WarSituation {
+export interface WarSituation {
   readonly kind: 'WAR_COMES' | 'SIEGE' | 'OCCUPIED' | 'LEAVING';
   readonly siteId: BesiegedSiteId;
   readonly firstDay: number;
@@ -153,5 +167,26 @@ export function warSituations(
     return phase.kind === 'TRUCE'
       ? [{ kind: 'LEAVING', siteId, firstDay: TRUCE_DAY, lastDay: phase.lastDay, side }]
       : [{ kind: 'OCCUPIED', siteId, firstDay: lastDay + 1, lastDay: TRUCE_DAY - 1, side }];
+  });
+}
+
+/** What people remember of a siege that is over. */
+export interface PastSiege {
+  readonly siteId: BesiegedSiteId;
+  /** Who took the settlement. Absent when nobody did. */
+  readonly winner?: WarSide;
+  /** A hired company beat the garrison out of it. */
+  readonly freed?: true;
+}
+
+export function pastSieges(
+  today: number,
+  deeds: readonly SiegeDeeds[],
+  freed: ReadonlySet<string>,
+): readonly PastSiege[] {
+  return SIEGES.flatMap(({ siteId }, index): PastSiege[] => {
+    if (today < siegeDay(index + 1)) return [];
+    const winner = siegeWinner(index, deeds[index]!);
+    return [{ siteId, ...(winner && { winner }), ...(freed.has(siteId) && { freed: true }) }];
   });
 }

@@ -4,13 +4,18 @@ import {
   DEED_STEPS,
   heavyOrderId,
   heavyOrdersOnDay,
+  isWarFreshNews,
+  pastSieges,
   readHeavyOrder,
   readRepeatOrder,
+  REGIMENT_CAMPS,
   repeatOrderId,
   SIEGES,
   siegeOfDay,
   siegeOrdersUntil,
   siegeWinner,
+  WAR_SIDES,
+  warDayToRemember,
   warFightsUntil,
   warPhase,
   warSituations,
@@ -19,20 +24,29 @@ import {
   type WarDeed,
   type WarSide,
 } from '@warwrit/game-core';
-import type { OrdinaryContractDto, SiegeDto } from '@warwrit/protocol';
+import type { OrdinaryContractDto, SiegeDto, WarMemoryDto } from '@warwrit/protocol';
 import { sql, type Kysely } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
+
+/** A deed and who did it. */
+interface CompanyDeed extends WarDeed {
+  readonly companies: readonly string[];
+}
 
 /** Parcels for the regiments. The saved orders are the only record of them. */
 async function readParcelDeeds(
   executor: Kysely<DatabaseSchema>,
   worldId: string,
   today: number,
-): Promise<readonly WarDeed[]> {
+): Promise<readonly CompanyDeed[]> {
   const delivered = await executor
     .selectFrom('ordinary_contracts')
-    .select(['instance_id', sql<string>`state -> 'outcome' ->> 'atTick'`.as('at_tick')])
+    .select([
+      'instance_id',
+      sql<string>`state -> 'outcome' ->> 'atTick'`.as('at_tick'),
+      sql<string>`state ->> 'ownerCompanyId'`.as('carrier'),
+    ])
     .where('world_id', '=', worldId)
     .where('instance_id', 'in', siegeOrdersUntil(today).map(repeatOrderId))
     .where(sql`state -> 'outcome' ->> 'kind'`, '=', 'SUCCESS')
@@ -44,16 +58,13 @@ async function readParcelDeeds(
       steps: DEED_STEPS.PARCEL,
       askedOnDay: day,
       doneOnDay: campaignDay(row.at_tick),
+      companies: [row.carrier],
     };
   });
 }
 
 /** Paid fights that a company won. Only a won battle leaves a banner. */
-async function readWonFights(
-  executor: Kysely<DatabaseSchema>,
-  worldId: string,
-  today: number,
-): Promise<readonly { readonly order: HeavyOrder; readonly doneOnDay: number }[]> {
+async function readWonFights(executor: Kysely<DatabaseSchema>, worldId: string, today: number) {
   const won = await executor
     .selectFrom('encounter_admissions as battle')
     .innerJoin('world_proof_claims as trophy', (join) =>
@@ -66,17 +77,48 @@ async function readWonFights(
         .onRef('last_command.encounter_id', '=', 'battle.encounter_id')
         .onRef('last_command.revision', '=', 'battle.terminal_revision'),
     )
-    .select(['battle.instance_id', 'last_command.campaign_tick'])
+    .innerJoin('contract_instances as contract', (join) =>
+      join
+        .onRef('contract.world_id', '=', 'battle.world_id')
+        .onRef('contract.instance_id', '=', 'battle.instance_id'),
+    )
+    .select([
+      'battle.instance_id',
+      'last_command.campaign_tick',
+      'contract.owner_company_id',
+      'contract.helper_company_id',
+    ])
     .where('battle.world_id', '=', worldId)
     .where('battle.instance_id', 'in', warFightsUntil(today).map(heavyOrderId))
     .where('battle.is_current', '=', true)
     .where('battle.effects_applied_at', 'is not', null)
     .execute();
   return won.map((row) => ({
-    order: readHeavyOrder(row.instance_id)!,
+    war: readHeavyOrder(row.instance_id)!.war!,
+    askedOnDay: readHeavyOrder(row.instance_id)!.day,
     doneOnDay: campaignDay(row.campaign_tick!),
+    companies: [row.owner_company_id, row.helper_company_id].filter((id) => id !== null),
   }));
 }
+
+/** Everything that companies did in the war by this day. */
+async function readWarWork(executor: Kysely<DatabaseSchema>, worldId: string, today: number) {
+  const isSiegeOrLater = siegeOrdersUntil(today).length > 0;
+  const fights = isSiegeOrLater ? await readWonFights(executor, worldId, today) : [];
+  const deeds: readonly CompanyDeed[] = [
+    ...(isSiegeOrLater ? await readParcelDeeds(executor, worldId, today) : []),
+    ...fights.flatMap(({ war: { kind, side }, ...fight }) =>
+      kind === 'siege' ? [{ ...fight, side, steps: DEED_STEPS.FIGHT }] : [],
+    ),
+  ];
+  const freedBy: ReadonlyMap<string, readonly string[]> = new Map(
+    fights.flatMap(({ war, companies }) =>
+      war.kind === 'garrison' ? [[war.siteId, companies] as const] : [],
+    ),
+  );
+  return { deeds, freedBy };
+}
+type WarWork = Awaited<ReturnType<typeof readWarWork>>;
 
 /** How the war goes: the scales of every siege and what became of the settlements. */
 interface War {
@@ -84,32 +126,48 @@ interface War {
   readonly situations: ReturnType<typeof warSituations>;
 }
 
-export async function readWar(
+function warAfter({ deeds: done, freedBy }: WarWork, today: number): War {
+  const deeds = countSiegeDeeds(done);
+  return { deeds, situations: warSituations(today, deeds, new Set(freedBy.keys())) };
+}
+
+export const readWar = async (
   executor: Kysely<DatabaseSchema>,
   worldId: string,
   today: number,
-): Promise<War> {
-  const inSiegeOrLater = siegeOrdersUntil(today).length > 0;
-  const fights = inSiegeOrLater ? await readWonFights(executor, worldId, today) : [];
-  const deeds = countSiegeDeeds([
-    ...(inSiegeOrLater ? await readParcelDeeds(executor, worldId, today) : []),
-    ...fights.flatMap(({ order, doneOnDay }): WarDeed[] =>
-      order.war!.kind === 'siege'
-        ? [
-            {
-              side: order.war!.side,
-              steps: DEED_STEPS.FIGHT,
-              askedOnDay: order.day,
-              doneOnDay,
-            },
-          ]
-        : [],
-    ),
-  ]);
-  const freed = new Set(
-    fights.flatMap(({ order }) => (order.war!.kind === 'garrison' ? [order.war!.siteId] : [])),
-  );
-  return { deeds, situations: warSituations(today, deeds, freed) };
+): Promise<War> => warAfter(await readWarWork(executor, worldId, today), today);
+
+/** The war of today and what is left of the sieges behind it, for one company. */
+export async function readWarAndMemory(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  companyId: string | undefined,
+  today: number,
+): Promise<{ readonly war: War; readonly warMemory: WarMemoryDto | undefined }> {
+  const work = await readWarWork(executor, worldId, warDayToRemember(today));
+  const war = warAfter(work, today);
+  const past = pastSieges(today, war.deeds, new Set(work.freedBy.keys()));
+  // A world where nobody took part has nothing to tell. It may even be older than the war.
+  const hasStory = past.length > 0 && work.deeds.length + work.freedBy.size > 0;
+  if (!hasStory) return { war, warMemory: undefined };
+  const isYours = (companies: readonly string[]) =>
+    companyId !== undefined && companies.includes(companyId);
+  const yours = countSiegeDeeds(work.deeds.filter(({ companies }) => isYours(companies)));
+  return {
+    war,
+    warMemory: {
+      isFreshNews: isWarFreshNews(today),
+      pastSieges: past.map(({ siteId, winner, freed }, siege) => {
+        const yourSide = WAR_SIDES.find((side) => yours[siege]![side] > 0);
+        return {
+          siteId,
+          ...(winner && { winner }),
+          ...(freed && { freedBy: isYours(work.freedBy.get(siteId)!) ? 'YOU' : 'OTHERS' }),
+          ...(yourSide && { yourSide, yourSteps: yours[siege]![yourSide] }),
+        };
+      }),
+    },
+  };
 }
 
 /** What the payers ask strong companies for on this day of the war. */
@@ -219,5 +277,6 @@ export function projectSiege(
     fightsFrom: Object.fromEntries(
       fights.flatMap(({ war, siteId: from }) => (war?.kind === 'siege' ? [[war.side, from]] : [])),
     ),
+    camps: REGIMENT_CAMPS[siteId],
   };
 }

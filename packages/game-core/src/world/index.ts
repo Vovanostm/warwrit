@@ -23,3 +23,4 @@ export * from './road-diagnostics.js';
 
 export * from './painted-atlas/road-watch.js';
 export * from './bands.js';
+export * from './regiments.js';

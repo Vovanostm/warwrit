@@ -9,8 +9,22 @@ requests.
 
 ## Unreleased
 
-- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The duchies hire for fights, the second
-  step of the war. During a siege each side pays a known company to beat soldiers of the
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The war is visible and
+  remembered, its last two steps. The map shows both camps beside a besieged settlement and the
+  regiment that holds a taken one, and a company meets patrols of both sides on the road. A
+  fourth goal stands beside the usual three while the war goes on. After it each settlement
+  tells who won, and the book of a company that took part keeps its share for good. Rules are
+  in [step 10](docs/work-packages/SANDBOX-DEPTH.md#10-war-of-the-duchies). No migration. An
+  older build ignores the new goal, and a page opened before the update has to be reloaded.
+  Paths: `packages/game-core/src/world/regiments.ts`, `packages/game-core/src/contracts/`,
+  `apps/server/src/world/road-sightings.ts`, `apps/server/src/contracts/war.ts`,
+  `apps/web/src/game/{regiments.ts,WarMemory.tsx,PaintedMapCanvas.tsx}`.
+  Checks: war, goal and map rules, patrols in a real database, client tests, types, camps, a
+  garrison, the goal, the news and the book through Chrome PASS. The goal and the book in a
+  real database wait for the remote check. A whole war played by several companies NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The duchies
+  hire for fights, the second step of the war. During a siege each side pays a known company to beat soldiers of the
   other, and a won fight moves the scales as far as two parcels. The side that lost a
   settlement pays to beat its garrison, and the regiment then leaves at once. One master in
   one siege counts for parcels, fights and help alike. Rules and measured odds are in
@@ -23,8 +37,8 @@ requests.
   pay and a freed settlement through Chrome PASS. Battles there were won with weakened foes.
   Balance in play NOT_MEASURED.
 
-- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The war of the duchies, first step. From
-  campaign day 16 people hear that regiments are coming. From day 20 Житное and Полесское
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The war of
+  the duchies, first step. From campaign day 16 people hear that regiments are coming. From day 20 Житное and Полесское
   besiege Северный Двор, Тихая Гать and Каменный Брод in turn, four days each. Both sides
   pay for parcels, and the side with more of them takes the settlement until the truce. A
   company serves one side in one siege. Prices and hiring follow. The owner chose the war and
@@ -36,7 +50,7 @@ requests.
   Checks: war rules, siege database test, client tests, types, one parcel through Chrome PASS.
   Several companies on both sides at once NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A parcel attracts armed people, and a
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A parcel attracts armed people, and a
   closed tab no longer hides a walking company. In the fourth replay carriers earned five
   times as much as fighters without one fight. The owner chose this rule on 24 December;
   numbers and limits are in
@@ -47,7 +61,7 @@ requests.
   Checks: band rules, band database tests, client tests, types PASS. Income of carriers with
   the new rule NOT_MEASURED until the next replay.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A victory lifts spirits: everybody who
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A victory lifts spirits: everybody who
   still stands on a held field gets 10 morale, up to 50. Fighters waited in camp for morale
   most of the fourth replay. The owner chose this rule on 24 December. Battles open during
   the update settle by the new rule.
@@ -55,7 +69,7 @@ requests.
   `apps/web/src/combat-lab/BattleOutcome.tsx`.
   Checks: company rules and settlement tests PASS.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The bazaar at Каменный Брод keeps 240
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The bazaar at Каменный Брод keeps 240
   repair kits instead of 120 and gets 120 a day instead of ten. In the fourth replay two
   fighting companies bought all 280 of 17 days and began 16 of 55 fights with two or more
   broken coats. Existing worlds take the new numbers at once. No migration.
@@ -64,13 +78,13 @@ requests.
   Paths: `packages/game-core/src/company/supplies.ts`.
   Checks: supply rules and shop database tests PASS. Play with the new numbers NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. After a captain's death the heir leads
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. After a captain's death the heir leads
   as many people as the heir's own Leadership allows. The company page kept asking the
   dead captain, showed no limit and never offered a fourth place.
   Paths: `apps/server/src/company/routes.ts`.
   Checks: company database tests PASS; the new one fails without the fix.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Companies with a long history answer
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Companies with a long history answer
   faster. Picking up a trophy took 7 to 12 seconds in the fourth replay, because every new
   entry was compared with every old one. A command also read and checked the whole company
   four or five times; parts already checked are now taken as they are. On a 15-day save
@@ -80,23 +94,23 @@ requests.
   Checks: core, testkit and all database tests PASS. Trophy pickup in a large save
   NOT_MEASURED.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Unit tests may take 20 seconds each
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Unit tests may take 20 seconds each
   instead of 5. CI twice failed on one slow test that takes 2 seconds on a Mac.
   Paths: `vitest.config.ts`. Checks: unit tests PASS.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The card of a band on the road names
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The card of a band on the road names
   fighters without a weapon or whole armour. It promised «Хватит двоих бойцов» to three
   unarmed people, who then lost.
   Paths: `apps/web/src/game/RoadBandPanel.tsx`, `apps/web/src/game/GameShell.tsx`.
   Checks: shell and road tests, types, lint, text check, Chrome PASS.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Walking no longer downloads the whole
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Walking no longer downloads the whole
   map again. Every step of exploration fetched all 17 visible tiles, 2.4 MB. Now the client
   fetches a tile only when its known cells changed: one tile, 0.3 MB, in the same walk.
   Paths: `scripts/world-map/cartography-view.ts`.
   Checks: map tests, types, lint, a two-minute walk in Chrome PASS.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The client loads its pictures as WebP
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The client loads its pictures as WebP
   copies, 31 MB instead of 186. In Chrome the map needs 3 MB, a settlement 1.5 to 3 and a
   battle 5, so a first session takes about 10 MB instead of 40. The PNG files stay as
   sources. The command is in
@@ -107,7 +121,7 @@ requests.
   types, production build PASS. Map, four settlements and a battle opened in Chrome. The
   inn and other browsers NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company's save grows about half as
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A company's save grows about half as
   fast. A save keeps only the latest look a company takes at itself, and a digest instead
   of the full copy of evidence for meals, observed people and combat practice. Copies of three saves
   of the fourth replay after seven game days shrank from 2.2, 2.4 and 4.2 MB to 0.8, 1.0
@@ -118,7 +132,7 @@ requests.
   Checks: core and testkit tests, all database tests PASS. Older builds replaying a new
   receipt NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Fighters learn defence in ordinary
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Fighters learn defence in ordinary
   fights. In the third replay two of 25 veterans gained one level of it. Now an enemy blow
   that misses the fighter teaches as much as one taken on guard; a landed blow off guard
   still teaches nothing. Battles open during the update settle by the new rule.
@@ -127,7 +141,7 @@ requests.
   Checks: company rules tests and battle database tests PASS. Growth over many fights
   NOT_MEASURED until the next replay.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. An independent text review corrected
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. An independent text review corrected
   the words of raids, relief orders and goals: wolves no longer loot storerooms, terms say
   how long help is wanted, goals name what counts, and two nicknames changed to
   «Именная сталь» and «Гроза главарей».
@@ -135,7 +149,7 @@ requests.
   `apps/web/src/game/goals.tsx`, `apps/web/src/game/GameShell.tsx`.
   Checks: client tests, types, lint, text check PASS.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The game says when armour no longer
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The game says when armour no longer
   protects. The third replay won 23 of 35 fights at exactly the advised number of fighters
   instead of 80%. Broken coats explain it: 16 of 19 with at most one, 7 of 16 with more.
   Before a departure and on the battle card the captain now reads who has no whole armour
@@ -145,7 +159,7 @@ requests.
   Paths: `apps/web/src/game/GameShell.tsx`, `apps/web/src/game/SettlementNews.tsx`.
   Checks: shell and news tests, types, lint, text check, 21,600 simulated battles PASS.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company chooses its own goal.
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A company chooses its own goal.
   Owner decision of the same day. The company book offers three goals, an easy, a harder
   and a hard one, for 5, 10 and 20 renown. The server counts won fights, paid jobs and the
   state of the company from saved results, writes a reached goal once and offers new ones.
@@ -157,7 +171,7 @@ requests.
   Checks: all database tests (43 files), migration smoke, all core tests, client and
   protocol tests, types, text check PASS. The browser NOT_RUN yet; no drawn banner.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Settlements have good and bad days.
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Settlements have good and bad days.
   Every fourth day a fair, a cattle plague or recruiters come to one of the four for three
   days and move the prices of bread, goods or hiring. A neighbour pays half as much again
   for a delivery that helps, also after a raid, and the misfortune ends for every company
@@ -171,7 +185,7 @@ requests.
   Checks: all contract and company database tests, core, client and protocol tests, types,
   lint, text check PASS. The browser NOT_RUN yet.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Fights pay twice as much. Owner
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Fights pay twice as much. Owner
   decision of the same day: in the replay a won fight cost 138 crowns and a lair paid 54.
   Every lair and heavy order that opens from now on pays double and has an ID that ends
   with `.2`; older ones keep their pay, and nobody asks twice for the same people. The
@@ -182,7 +196,7 @@ requests.
   Checks: lair, heavy order, helper, loot and market database tests, core and protocol
   tests, types, lint PASS. A replay with the new pay and the browser NOT_RUN yet.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A lair that nobody clears raids.
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A lair that nobody clears raids.
   Owner decision of the same day. After two whole days at its peak the band robs the
   settlement that pays for it: all goods there cost a quarter more for two days, the lair
   is empty and another weak one opens. One raid a day succeeds and belongs to its own day,
@@ -197,7 +211,7 @@ requests.
   Checks: lair, shop, hiring and migration database tests, core and client tests, types,
   lint PASS. The migration smoke script and the browser NOT_RUN yet.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The remote check can pass again.
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The remote check can pass again.
   `pnpm test:unit` also ran the database tests whenever `DATABASE_URL` was set, as it is
   on the runner, against a database without tables. It leaves them to
   `pnpm test:migrations` now, and a failed check names its tests in the remote log. The
@@ -206,7 +220,7 @@ requests.
   Checks: unit tests with `DATABASE_URL` set, full migration smoke PASS. The browser
   steps of the remote check NOT_RUN locally.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company can part with a fighter.
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A company can part with a fighter.
   The accelerated playtest found that a bad hire kept one of the three places until
   death. «Расстаться» on the card of a fighter asks once, pays the earned wages, returns
   the company gear to the wagon and frees the place. A short purse leaves a debt under
@@ -219,7 +233,7 @@ requests.
   fighter could leave too, and the card fits landscape mobile. Dismissal of a learner in
   the browser and human play NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Grown lairs make the roads
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Grown lairs make the roads
   dangerous. A lair that reaches its second step sends its people to one of four
   roads or woods, and a wolf pack walks only at night. At most three bands walk at
   once. The panel and the map name who they are and how many fighters are enough. A
@@ -235,7 +249,7 @@ requests.
   smoke, types, lint PASS. In headless Chrome four of the five bands were met, with
   scripted places, time and weakened foes. Human play NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company can always heal and eat.
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A company can always heal and eat.
   The accelerated playtest found that a wound could not be treated without a healer of
   the company's own, even at the chapel, and that food and dressings of the shared
   world were never replaced. The chapel now treats anybody for its usual price, every
@@ -250,7 +264,7 @@ requests.
   healer was hurt paid the chapel there. Human play NOT_RUN. The daily amounts are not
   measured yet.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Orders survive wages paid in
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Orders survive wages paid in
   between. «Забрать всё» used to stop on the road, and a lesson started right after a
   payment was refused, because both sent an older state of the company. Spoils that
   stay on the battlefield now say so in a town instead of offering an empty choice.
@@ -258,7 +272,7 @@ requests.
   Checks: their 12 unit tests, types, lint PASS. Both were played in headless Chrome.
   Human play NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A fighter is armed with one order.
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A fighter is armed with one order.
   A thing goes from the wagon straight onto a fighter, and what it replaces returns to
   the wagon. The shop offers a bought thing to a fighter beside its price, and one
   button carries all spoils to the wagon. An open building no longer closes for a
@@ -273,7 +287,7 @@ requests.
   1,048 web tests, types, lint PASS. Arming, buying and wearing played in headless
   Chrome. Human play NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Ten defects of the shop, orders and
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Ten defects of the shop, orders and
   lairs that a review found are fixed. Buying and selling back never earns money,
   serious work pays whole crowns, and only its signer sees that it was taken. Loot
   waits only for those who fought. The owner of a hunt may start without a helper who
@@ -285,7 +299,7 @@ requests.
   database tests in the author's worktree, types, lint PASS. Database tests of the
   whole branch NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The wilds have a reason to go
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The wilds have a reason to go
   there. Five old places of the painted atlas, from the guarded bridge to the empty
   tollhouse, become harder and richer lairs, two or three at a time. Whoever pays
   shows the road, so the order puts it on the company's map and one click leads
@@ -299,7 +313,7 @@ requests.
   lessons is under investigation. In headless Chrome the bridge was played with a
   takeover, loot, payment and a restart. Human play NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The southern road is dangerous.
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The southern road is dangerous.
   Two axemen walk it instead of the painted scouts. They notice a company, chase it
   and attack; a company can turn back, outrun them, or attack first. The battle takes
   place in open country, loot and the gear of the fallen are taken on the spot, and a
@@ -313,7 +327,7 @@ requests.
   played sighting, attack, defeat, victory, pickup and a restart in the browser
   before those fixes; the fixed panels NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Money buys gear, and a known name
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Money buys gear, and a known name
   opens serious work. Нил at Каменный Брод sells weapons and armour of tiers 1 and 2
   from a shelf shared by all, and his purse for buying loot fills to 60 crowns once
   a campaign day. From 25 points of renown Гордей and Фрол give a personal order
@@ -327,7 +341,7 @@ requests.
   battles and the world, 2,306 unit tests, types, lint PASS. A look in the browser
   NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Work never runs out for a company
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Work never runs out for a company
   that cannot fight. Each of the four settlements asks for one delivery a campaign
   day, 20 to 35 crowns by the length of the road, twelve roads in turn. Paid work
   makes a company known: from 8 points daily deliveries pay 5% more, up to 20% at 120. Each settlement remembers the last ten dealings and moves its supply and
@@ -339,7 +353,7 @@ requests.
   database tests of jobs, companies and the world, 2,275 unit tests, types, lint
   PASS. A look in the browser NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Better gear comes off stronger
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Better gear comes off stronger
   bandits. Grown raider camps hold a veteran with a war axe and a leather coat, and
   deserters in mail with a captain in plate sit at the old mill. What they wear
   lies on the ground in the state the fight left it. One captain in three carries a
@@ -353,7 +367,7 @@ requests.
   protocol tests, types, lint PASS. The bandits use existing figures, so mail and
   plate are not drawn. A look in the browser NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. One stranger differs from
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. One stranger differs from
   another. A recruit has one of ten pasts that sets the starting skills, price and
   wage, one or two traits, and a talent that learns one skill faster. Traits show
   after a battle or three campaign days, the talent after three battles or seven
@@ -367,7 +381,7 @@ requests.
   database tests before the merge with lairs, 2,164 unit tests after it, types and
   lint PASS. Play in a signed-in browser NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Dangers renew by themselves.
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Dangers renew by themselves.
   Eight places get a wolf pack or a raiders' camp that grows each campaign day
   until somebody touches it, and the village pays by what lives there. Another
   company may take the reward until a battle starts. Whoever brings the trophy is
@@ -379,7 +393,7 @@ requests.
   types, lint PASS. In headless Chrome two companies saw growth, took a lair from
   each other and got the notice. A lair battle and its pay in the browser NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Better gear changes a fight.
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Better gear changes a fight.
   Five weapons and six armours of tiers 2 to 4 carry their own numbers into battle,
   heavy armour costs stamina and initiative, a war axe ignores a raised shield, and
   a save can hold a named item with two rolled bonuses. Old battles replay
@@ -389,7 +403,7 @@ requests.
   roster, loot and trader in `apps/web/src/game/`. Checks: unit tests, types, lint
   PASS. Database tests on the merged branch and a browser view NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A fallen fighter can come back
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A fallen fighter can come back
   from a won battle. If the company still holds the field, half of its fallen are
   found alive with 1 health, a severe wound and one of seven permanent injuries.
   A captain who survives stays captain. Retreat, defeat and a wipe still kill.
@@ -400,7 +414,7 @@ requests.
   build cannot read a save with an injury. Checks: 61 database tests and 2,047 unit
   tests PASS. A look in the browser NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Naming an heir no longer fails
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Naming an heir no longer fails
   with a server error when the battle settles at the same moment. The two took the
   account and the battle in opposite order and could deadlock. The choice now
   takes the account first. The [test plan](docs/work-packages/PUBLIC-TEST.md)
@@ -409,7 +423,7 @@ requests.
   extended heir test failed before the fix with the same error, and 45 database
   tests that name heirs or settle battles PASS. Full suite NOT_RUN after this fix.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. New people come to be hired. A
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. New people come to be hired. A
   world had six open recruits, each hired once, so a company that lost two people
   late could not rebuild. A hired person's place now gets a newcomer, one
   per three campaign days at most. Provisional, waiting for the owner. The second replay of
@@ -420,7 +434,7 @@ requests.
   tests and the nine-step `scripts/verify.mjs` PASS. The late starter with new
   recruits NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A running lesson no longer
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. A running lesson no longer
   blocks payment. The server refused to settle a waiting company's time while
   someone was learning, so a trophy, a contract, a story reward or a dead
   fighter's wages could not be paid until another order moved the clock. The
@@ -429,14 +443,14 @@ requests.
   `reopened-jobs.integration.test.ts` failed before the fix. The full database
   suite is in the [test plan](docs/work-packages/PUBLIC-TEST.md).
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. The hosting rehearsal passed
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. The hosting rehearsal passed
   on the images of `5d875d35`. On the same images a company was founded, won a
   battle over the secure WebSocket, was paid and survived a server restart. A
   first session downloads about 40 MB. Results and limits are in the
   [test plan](docs/work-packages/PUBLIC-TEST.md). Documents only. The packaged
   site in Chrome and a real host NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Loot after a fight shows its
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Loot after a fight shows its
   condition as a percentage and goes to the baggage in one click when that is the
   only place for it. In Chrome all four battle orders worked. A spearman learned
   the long thrust and the rally, used both in one fight, the page was reloaded,
@@ -444,21 +458,21 @@ requests.
   `node scripts/verify.mjs` passed on `913f26ff`, before this loot change. After
   it, web game tests, typecheck and lint passed.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. In battle, retreat cells now
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. In battle, retreat cells now
   show their price in action points instead of map coordinates. Encounter tests,
   typecheck and lint passed. In Chrome a company retreated from four wolves, gave
   the hunt up and took it again. After it was wiped out, the same account founded
   a new company and found that hunt open. All 38 database test files passed (204
   tests).
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. The job board lists a
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. The job board lists a
   company's own hunts first, then offers from the easiest to the ones that need
   help. New players used to find the opening fight last. Scrollbars are dark and
   the page declares Russian. Web game tests, typecheck and lint passed. Chrome
   showed the new order at 1440×900. The map, a place and the job board fit at
   1280×720, and the map and a place at 844×390.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. The first session takes fewer
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. The first session takes fewer
   clicks. One button puts on everything still packed, the wage warning appears
   only for people away from the party, and paid days fold away. The absence
   report opens after 90 minutes or a late job, not on every refresh
@@ -468,14 +482,14 @@ requests.
   placed after an early return. Web game tests, typecheck, lint and a live
   one-click outfit in Chrome at 1440×900 passed. Smaller sizes NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. One
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. One
   [public test plan](docs/work-packages/PUBLIC-TEST.md) now owns the order of
   work, the pass marks and the rules waiting for the owner. A
   [comparison](docs/wiki/genre-pacing.md) with Battle Brothers and similar games
   gives the reasons. The roadmap, release plan, beta checklist and wiki index
   link to it. Documents only, no game tests needed.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Paid work lasts longer and
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Paid work lasts longer and
   comes back. Twelve [watch bounties](docs/work-packages/M1-WATCH-BOUNTIES.md)
   pay 560 crowns, and the first is a daylight fight in the founding yard. A
   beaten company can leave a hunt, a finished company releases what it held, and
@@ -486,7 +500,7 @@ requests.
   server and web together. Contract, encounter, company and world database tests
   and 1,755 unit tests passed. Browser play NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A fighter can know two battle
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. A fighter can know two battle
   orders: one from Defense 3 and one from level 5 of a weapon skill. Each shows
   its own price, targets and refusal reason. 24 weak options are no longer
   offered, and their holders keep them. [Skill tree](docs/wiki/skill-tree.md).
@@ -495,13 +509,13 @@ requests.
   automated battles per row two orders win 64.0% against 63.3% for one, which is
   noise. Unit, integration and one browser battle passed. Human play NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Rest in camp restores 25
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Rest in camp restores 25
   morale a day instead of 10, and Каменный Брод gains ten repair kits a day up to 120. In 30 days of accelerated play the hunters rested 19.5 of 20.2 days, and
   two companies bought 109 of 120 kits. Both rules are provisional. No migration:
   stock follows from the sales count and the world tick. Affected unit and shop
   database tests passed. The new pace is NOT_RUN in play.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A closed test can run on one
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. A closed test can run on one
   small VM. Adds two images, `compose.production.yaml`, backup, restore and
   rehearsal scripts, an invitation list, request limits, a problem report button
   and the [runbook](docs/engineering/PUBLIC_TEST_RUNBOOK.md). A server failure no
@@ -509,45 +523,45 @@ requests.
   rehearsal, including a restore with 57 equal tables. The rehearsal of the final
   image and a battle in the packaged stack are NOT_RUN. Nothing is deployed.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. `pnpm check:head [paths]`
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. `pnpm check:head [paths]`
   builds, type-checks and tests HEAD from a clean export. A partly staged commit
   in the shared checkout did not build while every check in the working tree
   passed. That commit was amended before publication.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Every battle job says how
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Every battle job says how
   many fighters it needs, because the card showed pay and nothing about odds.
   Figures come from 200 automated battles per party size, not from people.
   `hunt-advice.ts`, `FirstHunt.tsx`. Hunt panel tests passed. Chrome NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. One armour repair can use
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. One armour repair can use
   [several kits](docs/work-packages/M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026),
   because a full coat took eight orders. `RepairItem` takes an optional `kits`
   count and the roster offers the fullest repair the wagon allows. Deploy server
   and web together. Company command database tests and roster tests passed.
   Chrome NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A finished battle adds about
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. A finished battle adds about
   5 KB to a company's save instead of up to 0.8 MB. `combat-aggregate.ts` now
   keeps a SHA-256 digest of the battle's evidence, which is only compared for
   equality on a retry. Older saves still load and retry. Measured on accelerated
   playtest saves, where four battles took 2.4 of 3.5 MB. The digest test and the
   combat consequence tests passed. Request time under live load NOT_MEASURED.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. `pnpm test:db <slot>` runs
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. `pnpm test:db <slot>` runs
   database tests on a disposable PostgreSQL capped at 700 MB, after an uncapped
   one exhausted Docker and killed an unrelated container. Added the Claude Code
   role `warwrit-implementer`. Dated workflow history moved unchanged from
   `AGENT_TEAM.md` to [its own page](docs/engineering/AGENT_TEAM_HISTORY.md).
   The script was tried from a cold start. The role has not been used yet.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Каменный Брод sells [repair
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Каменный Брод sells [repair
   kits](docs/work-packages/M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026)
   for 2 crowns, 120 per world, so armour can be restored. Adds migration 0035,
   `REPAIR_UNIT` in `BuySupplies` and a third row in the shop. Deploy server and
   web together. Affected PostgreSQL, web and migration checks passed. Price and
   stock await the owner. Chrome NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. Purses travel with their
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Purses travel with their
   owners. Wages paid away from the founding town now reach people instead of
   staying set aside, and the paid guard at Каменный Брод accepts a company that
   has not traded there yet. In `apps/server/src/company/{executor,supplies}.ts`.
@@ -555,7 +569,7 @@ requests.
   PostgreSQL cases passed. Wages already stuck settle at the next payment.
   Chrome NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. A company can recover from
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. A company can recover from
   hunger and from defeat. [Past hungry time settles](docs/work-packages/M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)
   before an order, a settlement stays reachable unfed, and exhausted people
   still arrive. An account whose company is finished can found another
@@ -565,7 +579,7 @@ requests.
   PostgreSQL files and unit tests passed. All three rules await the owner's
   approval. Chrome NOT_RUN.
 
-- 2026-12-23, `codex/beta-readiness-plan` — LOCAL. One battle that cannot settle
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. One battle that cannot settle
   no longer blocks later payouts. Each battle takes its own enemy step per
   worker pass, and a battle whose replay diverges now reaches the log. An
   unreadable company no longer closes a place to visitors. Movement reads leave

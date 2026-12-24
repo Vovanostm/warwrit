@@ -8,6 +8,7 @@ export const COMPANY_GOALS = [
   'ROAD_BAND',
   'WILD_LAIR',
   'HEAVY_ORDER',
+  'WAR_FIGHT',
   'OLD_MILL',
   'CAPTAIN',
   'NAMED_ITEM',
@@ -22,7 +23,7 @@ export interface CompanyGoalsDto {
     readonly done: number;
     readonly needed: number;
   };
-  /** Three to choose from. The current one is among them. */
+  /** Three to choose from, and one more during a war. The current one is among them. */
   readonly offers: readonly { readonly goalId: CompanyGoalId; readonly points: number }[];
   /** Each goal once, the last reached at the end. */
   readonly reached: readonly CompanyGoalId[];

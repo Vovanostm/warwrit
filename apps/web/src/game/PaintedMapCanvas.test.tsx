@@ -160,8 +160,18 @@ it('shows only supplied road sightings as named, noninteractive markers and clea
       point: { xMicroFp: '131072', zMicroFp: '65536' },
       state: 'IDLE' as const,
     },
+    {
+      id: 'soldiers-1',
+      kind: 'REGIMENT' as const,
+      side: 'polesye' as const,
+      point: { xMicroFp: '196608', zMicroFp: '65536' },
+      state: 'MOVING' as const,
+    },
   ];
-  const render = (roadSightings?: typeof sightings, remembered = false) =>
+  const render = (
+    roadSightings?: ComponentProps<typeof PaintedMapCanvas>['roadSightings'],
+    remembered = false,
+  ) =>
     renderToStaticMarkup(
       <PaintedMapCanvas
         companyId="company-1"
@@ -184,13 +194,15 @@ it('shows only supplied road sightings as named, noninteractive markers and clea
   const visible = render(sightings);
   expect(visible).toContain('aria-label="Дозор"');
   expect(visible).toContain('aria-label="Вооружённый отряд"');
+  expect(visible).toContain('data-side="polesye"');
+  expect(visible).toContain('aria-label="Полесский дозор"');
   expect(visible).toContain('aria-description="движется"');
   expect(visible).toContain('aria-description="стоит"');
   expect(visible).toContain('#patrol"');
   expect(visible).toContain('#bandits"');
-  expect(visible.match(/class="painted-road-sighting"/gu)).toHaveLength(2);
-  expect(visible.match(/class="site-label" data-major="true"/gu)).toHaveLength(2);
-  expect(visible.match(/class="site-leader"/gu)).toHaveLength(2);
+  expect(visible.match(/class="painted-road-sighting"/gu)).toHaveLength(3);
+  expect(visible.match(/class="site-label" data-major="true"/gu)).toHaveLength(3);
+  expect(visible.match(/class="site-leader"/gu)).toHaveLength(3);
   expect(visible).not.toContain('role="button"');
   expect(visible).not.toContain('враг');
 

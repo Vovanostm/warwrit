@@ -4,10 +4,12 @@ import {
   isCompanyStanding,
   isSettlementSituation,
   isSiege,
+  isWarMemory,
   type CompanyGoalsDto,
   type CompanyStandingDto,
   type SettlementSituationDto,
   type SiegeDto,
+  type WarMemoryDto,
   type OrdinaryContractBoardDto,
   type OrdinaryContractCommandDto,
 } from '@warwrit/protocol';
@@ -249,6 +251,7 @@ export function useOrdinaryContractBoard(input: {
   readonly onStanding?: ((standing: CompanyStandingDto | undefined) => void) | undefined;
   readonly onSituations?: ((situations: readonly SettlementSituationDto[]) => void) | undefined;
   readonly onSiege?: ((siege: SiegeDto | undefined) => void) | undefined;
+  readonly onWarMemory?: ((memory: WarMemoryDto | undefined) => void) | undefined;
   readonly onGoals?: ((goals: CompanyGoalsDto | undefined) => void) | undefined;
 }) {
   const scopeKey = `${input.scope.accountId}\u0000${input.scope.companyId}`;
@@ -274,6 +277,8 @@ export function useOrdinaryContractBoard(input: {
   onSituations.current = input.onSituations;
   const onSiege = useRef(input.onSiege);
   onSiege.current = input.onSiege;
+  const onWarMemory = useRef(input.onWarMemory);
+  onWarMemory.current = input.onWarMemory;
   const onGoals = useRef(input.onGoals);
   onGoals.current = input.onGoals;
 
@@ -296,6 +301,7 @@ export function useOrdinaryContractBoard(input: {
       onStanding.current?.(isCompanyStanding(next.standing) ? next.standing : undefined);
       onSituations.current?.((next.situations ?? []).filter(isSettlementSituation));
       onSiege.current?.(isSiege(next.siege) ? next.siege : undefined);
+      onWarMemory.current?.(isWarMemory(next.warMemory) ? next.warMemory : undefined);
       onGoals.current?.(isCompanyGoals(next.goals) ? next.goals : undefined);
     }
   }, [input.onUnauthorized, scopeKey]);

@@ -10,6 +10,7 @@ import {
   type OrdinaryContractDto,
   type SiegeOrderName,
   type SiegeDto,
+  type WarMemoryDto,
   type SettlementSituationDto,
 } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
@@ -407,6 +408,7 @@ export interface ContractVisitProps {
   readonly onStanding?: (standing: CompanyStandingDto | undefined) => void;
   readonly onSituations?: (situations: readonly SettlementSituationDto[]) => void;
   readonly onSiege?: (siege: SiegeDto | undefined) => void;
+  readonly onWarMemory?: (memory: WarMemoryDto | undefined) => void;
   readonly onGoals?: (goals: CompanyGoalsDto | undefined) => void;
   readonly onTerrainTargets?: (targets: readonly ContractTerrainTargetMarker[]) => void;
   readonly visit: ContractVisit | null;

@@ -3,6 +3,8 @@ import { WorldAmbience } from './WorldAmbience.js';
 import { ReportProblem } from '../ops/ReportProblem.js';
 import { ROAD_SIGHT_MAX_AGE_MS, RoadObservation } from './RoadObservation.js';
 import { bandDescription, bandLabel, RoadBandPanel } from './RoadBandPanel.js';
+import { standingRegiments } from './regiments.js';
+import { WarNews } from './WarMemory.js';
 import { refugeFrom, useRoadBand } from './road-band.js';
 import { MovementTerrain } from './MovementTerrain.js';
 import { ContinuousMapCanvas } from './ContinuousMapCanvas.js';
@@ -16,6 +18,7 @@ import type {
   CompanyStandingDto,
   SettlementSituationDto,
   SiegeDto,
+  WarMemoryDto,
   CompanyHoldingsDto,
   CompanySummaryDto,
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -189,6 +192,7 @@ export function GameShell(props: {
   const [standing, setStanding] = useState<CompanyStandingDto>();
   const [situations, setSituations] = useState<readonly SettlementSituationDto[]>([]);
   const [siege, setSiege] = useState<SiegeDto>();
+  const [warMemory, setWarMemory] = useState<WarMemoryDto>();
   const [companyGoals, setCompanyGoals] = useState<CompanyGoalsDto>();
   const [localHunts, setLocalHunts] = useState<ReadonlySet<string>>(new Set());
   const onLocalHunt = useCallback((instanceId: string, visible: boolean) => {
@@ -742,6 +746,7 @@ export function GameShell(props: {
               questTargets={archived ? [] : markedTargets}
               roadSightings={roadSightings}
               roadMemories={memories}
+              regiments={archived ? [] : standingRegiments(situations, siege, cartography!.sites)}
               bands={(band?.dto.bands ?? []).map((seen) => ({
                 bandId: seen.bandId,
                 track: band!.tracks.get(seen.bandId)!,
@@ -1303,6 +1308,7 @@ export function GameShell(props: {
                     siege={siege}
                     siteId={currentSite.siteId}
                   />
+                  <WarNews memory={warMemory} />
                   <SettlementMemory standing={standing} siteId={currentSite.siteId} />
                   {!archived && (
                     <GoalReminder
@@ -1493,6 +1499,7 @@ export function GameShell(props: {
                 onStanding: setStanding,
                 onSituations: setSituations,
                 onSiege: setSiege,
+                onWarMemory: setWarMemory,
                 onGoals: setCompanyGoals,
                 onFirstJob: setFirstJob,
                 onTerrainTargets: setTerrainQuestTargets,
@@ -1582,6 +1589,7 @@ export function GameShell(props: {
               standing={standing}
               goals={companyGoals}
               onGoals={setCompanyGoals}
+              warMemory={warMemory}
               holdings={props.holdings}
               ticksPerDay={ticksPerDay}
               msPerTick={msPerTick}

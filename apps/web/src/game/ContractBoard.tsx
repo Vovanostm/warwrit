@@ -165,6 +165,7 @@ export function ContractBoard(
       onStanding: props.onStanding,
       onSituations: props.onSituations,
       onSiege: props.onSiege,
+      onWarMemory: props.onWarMemory,
       onGoals: props.onGoals,
     });
   useEffect(() => {

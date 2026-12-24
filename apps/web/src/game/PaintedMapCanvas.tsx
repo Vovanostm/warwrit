@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type {
   WorldFreeMovementV2RequestDto,
   WorldFreeMovementV2ResponseDto,
+  WarSideDto,
   WorldLabCartographyDto,
   WorldSurroundingsDto,
 } from '@warwrit/protocol';
@@ -19,11 +20,16 @@ import {
   createCartographyView,
   knownCartographyBounds,
 } from '../../../../scripts/world-map/cartography-view.js';
-import { isMapIconName, mapIconHref } from '../../../../scripts/world-map/map-symbols.js';
+import {
+  isMapIconName,
+  mapIconHref,
+  type MapIconName,
+} from '../../../../scripts/world-map/map-symbols.js';
 import { layoutMapLabels } from '../../../../scripts/world-map/map-labels.js';
 import { continuousMovementPositionAt } from '../renderer/continuous-movement-display.js';
 import type { ContractTerrainTargetMarker } from './contract-visits.js';
 import { bindPaintedMapInput } from './painted-map-input.js';
+import { regimentName, roadPeopleName, type StandingRegiment } from './regiments.js';
 import { bandPositionAt, type BandTrack } from './road-band.js';
 import unknownPaper from '../../../../assets/art/world/fog-paper-v1/unknown-paper.webp?url';
 import './painted-map.css';
@@ -58,6 +64,7 @@ type PaintedMapProps = {
   readonly roadSightings?: WorldSurroundingsDto['roadSightings'];
   readonly roadMemories?: WorldSurroundingsDto['lastRoadSightings'];
   readonly bands?: readonly PaintedBandProps[];
+  readonly regiments?: readonly StandingRegiment[];
   readonly selectedSiteId?: string | null;
   readonly questTargets: readonly ContractTerrainTargetMarker[];
   readonly current: WorldFreeMovementV2ResponseDto | null;
@@ -614,35 +621,31 @@ function PaintedTerrainGoal({
   );
 }
 
-function PaintedRoadSighting({
-  sighting,
-  sheet,
-}: {
-  readonly sighting: NonNullable<
-    WorldSurroundingsDto['roadSightings' | 'lastRoadSightings']
-  >[number];
+/** A badge of people that the captain sees, remembers or has heard of. */
+function PaintedRoadBadge(props: {
+  readonly point: { readonly xMicroFp: string; readonly zMicroFp: string };
   readonly sheet: PaintedCartography['sheet'];
+  readonly kind: string;
+  readonly side?: WarSideDto | undefined;
+  /** Absent for a memory, which shows a clock hand instead. */
+  readonly icon?: MapIconName;
+  readonly name: string;
+  readonly state?: string | undefined;
 }) {
-  const name = sighting.kind === 'PATROL' ? 'Дозор' : 'Вооружённый отряд';
-  const state =
-    'state' in sighting ? (sighting.state === 'MOVING' ? 'движется' : 'стоит') : undefined;
-  const remembered = state === undefined;
-  const label = remembered
-    ? sighting.kind === 'PATROL'
-      ? 'Видели дозор'
-      : 'Видели отряд'
-    : `${name} · ${state}`;
-  const position = toPixel(sighting.point, sheet);
+  const { name, state, icon } = props;
+  const label = state ? `${name} · ${state}` : name;
+  const position = toPixel(props.point, props.sheet);
   return (
     <g
       className="painted-road-sighting"
-      data-kind={sighting.kind}
-      data-memory={remembered || undefined}
+      data-kind={props.kind}
+      data-side={props.side}
+      data-memory={!icon || undefined}
       data-x={position.x}
       data-y={position.y}
       transform={`translate(${position.x} ${position.y})`}
       role="img"
-      aria-label={remembered ? label : name}
+      aria-label={name}
       aria-description={state}
       style={{ pointerEvents: 'none' }}
     >
@@ -650,22 +653,15 @@ function PaintedRoadSighting({
       <line className="road-sighting-tether" visibility="hidden" />
       <line className="site-leader" />
       <circle className="road-sighting-disc" r="13" />
-      {remembered ? (
+      {icon ? (
+        <use className="map-icon" href={mapIconHref(icon)} x="-10" y="-10" width="20" height="20" />
+      ) : (
         <path
           d="M0 -8 V0 L6 3"
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
-        />
-      ) : (
-        <use
-          className="map-icon"
-          href={mapIconHref(sighting.kind === 'PATROL' ? 'patrol' : 'bandits')}
-          x="-10"
-          y="-10"
-          width="20"
-          height="20"
         />
       )}
       <text key={state} className="site-label" data-major="true" textAnchor="middle" y="-29">
@@ -674,6 +670,9 @@ function PaintedRoadSighting({
     </g>
   );
 }
+
+const memoryNames = { PATROL: 'Видели дозор', ARMED_GROUP: 'Видели отряд' } as const;
+const sightingIcons = { PATROL: 'patrol', ARMED_GROUP: 'bandits', REGIMENT: 'patrol' } as const;
 
 function PaintedBand({
   band,
@@ -882,18 +881,36 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
           {props.bands?.map((band) => (
             <PaintedBand key={band.bandId} band={band} sheet={props.cartography.sheet} />
           ))}
-          {props.roadSightings?.map((sighting) => (
-            <PaintedRoadSighting
-              key={sighting.id}
-              sighting={sighting}
+          {props.regiments?.map(({ side, siteId, stands, point }) => (
+            <PaintedRoadBadge
+              key={`${side}:${siteId}`}
+              point={point}
               sheet={props.cartography.sheet}
+              kind={stands}
+              side={side}
+              icon={stands === 'CAMP' ? 'camp' : 'patrol'}
+              name={regimentName(side)}
             />
           ))}
-          {props.roadMemories?.map((record) => (
-            <PaintedRoadSighting
-              key={record.kind}
-              sighting={record}
+          {props.roadSightings?.map(({ id, kind, side, state, point }) => (
+            <PaintedRoadBadge
+              key={id}
+              point={point}
               sheet={props.cartography.sheet}
+              kind={kind}
+              side={side}
+              icon={sightingIcons[kind]}
+              name={roadPeopleName({ kind, ...(side && { side }) })}
+              state={state === 'MOVING' ? 'движется' : 'стоит'}
+            />
+          ))}
+          {props.roadMemories?.map(({ kind, point }) => (
+            <PaintedRoadBadge
+              key={kind}
+              point={point}
+              sheet={props.cartography.sheet}
+              kind={kind}
+              name={memoryNames[kind]}
             />
           ))}
         </g>

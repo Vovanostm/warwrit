@@ -1,13 +1,19 @@
 import {
   bandHunt,
+  campaignDay,
   compileRoadWatch,
+  compileSoldierRoads,
   isHumanFoe,
+  isRoadInUse,
+  isWarOn,
   roadWatchAt,
   sightHasCell,
+  soldiersAt,
   worldSightIndex,
   type PointMicroFp,
 } from '@warwrit/game-core';
 import { sql, type Transaction } from 'kysely';
+import { readWar } from '../contracts/war.js';
 import type { DatabaseSchema } from '../db/database.js';
 import type { readPaintedCartography } from './cartography.js';
 import type { WorldSurroundingsDto } from '@warwrit/protocol';
@@ -16,6 +22,18 @@ import { bandNow, readWorldBands } from './band-store.js';
 import type { WorldClockReading } from './clock.js';
 
 let shifts: ReturnType<typeof compileRoadWatch> | undefined;
+let soldierRoads: ReturnType<typeof compileSoldierRoads> | undefined;
+
+/** Does this company see the point now? */
+function sees(mask: Uint8Array, point: PointMicroFp) {
+  return sightHasCell(
+    mask,
+    worldSightIndex(sightField, {
+      xFp: Number(point.xMicroFp) / 65_536,
+      zFp: Number(point.zMicroFp) / 65_536,
+    }),
+  );
+}
 
 /** Use only the requesting party's current visibility, never its chart or explored cells. */
 export function visibleRoadGroups(
@@ -33,15 +51,29 @@ export function visibleRoadGroups(
       point,
       state: moving ? ('MOVING' as const) : ('IDLE' as const),
     })),
-  ].filter(({ point }) =>
-    sightHasCell(
-      mask,
-      worldSightIndex(sightField, {
-        xFp: Number(point.xMicroFp) / 65_536,
-        zFp: Number(point.zMicroFp) / 65_536,
-      }),
-    ),
-  );
+  ].filter(({ point }) => sees(mask, point));
+}
+
+/** Soldiers of the two duchies on the roads around a besieged or taken settlement. */
+async function readSoldiersInSight(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  visible: string,
+  clock: WorldClockReading,
+) {
+  const today = campaignDay(clock.tick);
+  if (!isWarOn(today)) return [];
+  const mask = Buffer.from(visible, 'base64');
+  soldierRoads ??= compileSoldierRoads(navigationField);
+  const elapsedMs = Number(clock.nowMs) - Number(clock.epochMs);
+  const near = soldierRoads.flatMap((road) => {
+    const soldiers = soldiersAt(road, elapsedMs);
+    return soldiers && sees(mask, soldiers.point) ? [{ road, soldiers }] : [];
+  });
+  // Who holds a settlement is worked out from saved orders. Ask only when somebody may be there.
+  if (near.length === 0) return [];
+  const { situations } = await readWar(transaction, worldId, today);
+  return near.flatMap(({ road, soldiers }) => (isRoadInUse(road, situations) ? [soldiers] : []));
 }
 
 /** A pack leaves no memory of armed people: the game tells of it only while it is in sight. */
@@ -71,6 +103,8 @@ export async function observeRoad(
     Number(clock.nowMs) - Number(clock.epochMs),
     await readPeopleNow(transaction, worldId, clock),
   );
+  // Everybody hears where the regiments are, so nobody needs a memory of their soldiers.
+  const soldiers = await readSoldiersInSight(transaction, worldId, cartography.visible, clock);
   const expiresAt = (BigInt(clock.nowMs) + BigInt(ROAD_MEMORY_MS)).toString();
   for (const { kind, point } of roadSightings) {
     await sql`
@@ -92,5 +126,5 @@ export async function observeRoad(
       and observed_at_ms <= ${clock.nowMs} and expires_at_ms > ${clock.nowMs}
     order by observed_at_ms desc, kind
   `.execute(transaction);
-  return { roadSightings, lastRoadSightings: rows };
+  return { roadSightings: [...roadSightings, ...soldiers], lastRoadSightings: rows };
 }

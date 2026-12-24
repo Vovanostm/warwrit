@@ -1,3 +1,4 @@
+import type { WarSideDto } from './contracts.js';
 import type { CompanyGoalId } from './goals.js';
 import type { RenownName } from './standing.js';
 import type { WorldLabCartographyDto } from './world-cartography.js';
@@ -382,7 +383,9 @@ export interface WorldSurroundingsDto {
   /** Painted map sightings, filtered by current sight. No predicted positions. */
   readonly roadSightings?: readonly {
     readonly id: string;
-    readonly kind: 'PATROL' | 'ARMED_GROUP';
+    readonly kind: 'PATROL' | 'ARMED_GROUP' | 'REGIMENT';
+    /** The duchy that the soldiers of a regiment serve. */
+    readonly side?: WarSideDto;
     readonly point: { readonly xMicroFp: string; readonly zMicroFp: string };
     readonly state: 'MOVING' | 'IDLE';
   }[];

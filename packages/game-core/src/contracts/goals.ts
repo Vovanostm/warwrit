@@ -5,6 +5,7 @@ import { foeKind } from '../world/bandits.js';
 import { readHeavyOrder } from '../world/heavy-orders.js';
 import { huntProfile, readLair, WILD_LAIR_PLACE_IDS } from '../world/lairs.js';
 import { ORDER_SETTLEMENT_IDS, readRepeatOrder } from './repeat-orders.js';
+import { isWarOver } from './war.js';
 
 /** What a company did since it chose its goal, and the company as it is now. */
 export interface GoalFacts {
@@ -23,6 +24,8 @@ interface Goal {
   readonly needed: number;
   /** A company cannot earn this again: it would still own what it was rewarded for. */
   readonly once?: true;
+  /** Offered beside the three others, and only while there is a war to fight in. */
+  readonly inWar?: true;
   readonly done: (facts: GoalFacts) => number;
 }
 
@@ -104,6 +107,13 @@ const CATALOGUE = {
     done: ({ paidJobs }) =>
       paidJobs.filter(({ instanceId }) => readHeavyOrder(instanceId) !== undefined).length,
   },
+  WAR_FIGHT: {
+    points: 10,
+    needed: 1,
+    inWar: true,
+    done: ({ paidJobs }) =>
+      paidJobs.filter(({ instanceId }) => readHeavyOrder(instanceId)?.war !== undefined).length,
+  },
   OLD_MILL: {
     points: 20,
     needed: 1,
@@ -136,9 +146,14 @@ const CATALOGUE = {
 export type GoalId = keyof typeof CATALOGUE;
 const GOALS: Readonly<Record<GoalId, Goal>> = CATALOGUE;
 export const GOAL_IDS = Object.freeze(Object.keys(GOALS) as GoalId[]);
+const PEACE_GOALS = GOAL_IDS.filter((goalId) => !GOALS[goalId].inWar);
 
 export const isGoalId = (value: string): value is GoalId => Object.hasOwn(GOALS, value);
 export const goalPoints = (goalId: GoalId): number => GOALS[goalId].points;
+
+/** Nobody pays for a fight between the duchies once there is peace. */
+export const isGoalPossible = (goalId: GoalId, today: number): boolean =>
+  !GOALS[goalId].inWar || !isWarOver(today);
 
 export function goalProgress(goalId: GoalId, facts: GoalFacts) {
   const { needed, done } = GOALS[goalId];
@@ -148,22 +163,30 @@ export function goalProgress(goalId: GoalId, facts: GoalFacts) {
 /**
  * An easy goal, a harder and a hard one, the same until one is reached. Every company has its
  * own order. Once fewer than three new ones are left, fights and work can be done again, those
- * from longest ago first.
+ * from longest ago first. A war adds a fourth goal while it lasts.
  */
-export function offeredGoals(companyId: string, reached: readonly GoalId[]): readonly GoalId[] {
+export function offeredGoals(
+  companyId: string,
+  reached: readonly GoalId[],
+  isWarAhead = false,
+): readonly GoalId[] {
   const seed = [...companyId].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
   const tiers = ([5, 10, 20] as const).map((points, index) => {
-    const tier = GOAL_IDS.filter((goalId) => GOALS[goalId].points === points);
+    const tier = PEACE_GOALS.filter((goalId) => GOALS[goalId].points === points);
     const start = Math.floor(seed / tier.length ** index) % tier.length;
     const turned = [...tier.slice(start), ...tier.slice(0, start)];
     return turned.filter((goalId) => !reached.includes(goalId));
   });
   const firsts = tiers.flatMap((tier) => tier.slice(0, 1));
   const others = tiers.flatMap((tier) => tier.slice(1));
-  const again = GOAL_IDS.filter((goalId) => reached.includes(goalId) && !GOALS[goalId].once);
-  return [
+  const again = PEACE_GOALS.filter((goalId) => reached.includes(goalId) && !GOALS[goalId].once);
+  const three = [
     ...firsts,
     ...others,
     ...again.toSorted((a, b) => reached.lastIndexOf(a) - reached.lastIndexOf(b)),
   ].slice(0, 3);
+  const ofWar = isWarAhead
+    ? GOAL_IDS.filter((goalId) => GOALS[goalId].inWar && !reached.includes(goalId))
+    : [];
+  return [...three, ...ofWar];
 }

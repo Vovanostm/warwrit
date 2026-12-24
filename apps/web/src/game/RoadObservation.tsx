@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { WorldFreeMovementV2ResponseDto, WorldSurroundingsDto } from '@warwrit/protocol';
 
+import { roadPeopleName } from './regiments.js';
+
 type Sighting = NonNullable<WorldSurroundingsDto['roadSightings']>[number];
 type Point = WorldFreeMovementV2ResponseDto['point'];
 
@@ -58,13 +60,12 @@ export function RoadObservation(props: {
   return (
     <section className="road-observation" aria-label="Замечены на дороге">
       <h3 className="panel-subtitle">На дороге · {age ? `${age} с назад` : 'только что'}</h3>
-      {contacts.map(({ id, kind, state, point, position }) => {
-        const patrol = kind === 'PATROL';
+      {contacts.map((contact) => {
+        const { id, kind, state, point, position } = contact;
         return (
           <div key={id}>
             <p>
-              {patrol ? 'Дозор' : 'Вооружённый отряд'}{' '}
-              {state === 'MOVING' ? 'в пути' : 'на стоянке'}
+              {roadPeopleName(contact)} {state === 'MOVING' ? 'в пути' : 'на стоянке'}
               {position && ` · ${position.bearing}`}
               {halted && position && (
                 <RangeChange
@@ -86,7 +87,9 @@ export function RoadObservation(props: {
                   )
                 }
               >
-                {patrol ? 'К месту, где видели дозор →' : 'К месту, где видели отряд →'}
+                {kind === 'ARMED_GROUP'
+                  ? 'К месту, где видели отряд →'
+                  : 'К месту, где видели дозор →'}
               </button>
             )}
           </div>

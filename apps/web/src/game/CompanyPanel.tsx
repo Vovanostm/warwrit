@@ -4,6 +4,7 @@ import type { ContractVisitProps } from './contract-visits.js';
 import type {
   CompanyGoalsDto,
   CompanyStandingDto,
+  WarMemoryDto,
   CompanyHoldingsDto,
   CompanySummaryDto,
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -42,6 +43,7 @@ import { WagonGear, takeVerb } from './WagonGear.js';
 import { WeaponComparison } from './WeaponComparison.js';
 import { CompanyFieldGuide } from './CompanyFieldGuide.js';
 import { CompanyGoals } from './goals.js';
+import { CompanyWar } from './WarMemory.js';
 import { CompanyRenown } from './standing.js';
 
 type GuardCommand = Extract<
@@ -91,6 +93,7 @@ export function CompanyPanel(props: {
   readonly standing?: CompanyStandingDto | undefined;
   readonly goals?: CompanyGoalsDto | undefined;
   readonly onGoals?: (goals: CompanyGoalsDto) => void;
+  readonly warMemory?: WarMemoryDto | undefined;
   readonly holdings: CompanyHoldingsDto | undefined;
   /** Confirmed current site for payroll access; null means the party is not at a known site. */
   readonly payrollSiteId?: string | null | undefined;
@@ -233,6 +236,7 @@ export function CompanyPanel(props: {
           onGoals={props.onGoals}
         />
       )}
+      {!archived && <CompanyWar memory={props.warMemory} />}
       {!archived && (
         <div className="supply-summary">
           <h3>Припасы</h3>

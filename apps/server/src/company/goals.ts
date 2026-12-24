@@ -1,7 +1,10 @@
 import {
+  campaignDay,
   goalPoints,
   goalProgress,
   isGoalId,
+  isGoalPossible,
+  isWarAhead,
   offeredGoals,
   type CompanyCombatAggregateState,
   type GoalFacts,
@@ -20,6 +23,7 @@ import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import { paidJob } from '../contracts/company-record.js';
 import { COMPANY_SIDE_ID } from '../contracts/executor.js';
 import type { DatabaseSchema } from '../db/database.js';
+import { readWorldClock } from '../world/clock.js';
 import { findOwnedCompanyId, lockCompanyAggregate } from './repository.js';
 
 /** Fights won and jobs paid after this event of the company. */
@@ -73,6 +77,7 @@ async function readGoalFacts(
 export async function readCompanyGoals(
   transaction: Transaction<DatabaseSchema>,
   company: CompanyCombatAggregateState,
+  today: number,
 ): Promise<CompanyGoalsDto | undefined> {
   const { worldId, companyId, company: run } = company.economy.lifecycle;
   if (run?.runStatus !== 'ACTIVE') return undefined;
@@ -93,8 +98,10 @@ export async function readCompanyGoals(
   if (open && isGoalId(open.goal_id)) {
     const facts = await readGoalFacts(transaction, company, open.after_sequence);
     const progress = goalProgress(open.goal_id, facts);
-    if (progress.done < progress.needed) current = { goalId: open.goal_id, ...progress };
-    else {
+    if (progress.done < progress.needed) {
+      if (isGoalPossible(open.goal_id, today)) current = { goalId: open.goal_id, ...progress };
+      else await transaction.deleteFrom('company_goals').where('id', '=', open.id).execute();
+    } else {
       await transaction
         .updateTable('company_goals')
         .set({ reached_at: sql<Date>`now()` })
@@ -104,9 +111,12 @@ export async function readCompanyGoals(
       reached.push(open.goal_id);
     }
   }
+  const offers = offeredGoals(companyId, reached, isWarAhead(today));
+  // The last siege may have ended while garrisons still can be beaten.
+  const late = current && !offers.includes(current.goalId) ? [current.goalId] : [];
   return {
     ...(current && { current }),
-    offers: offeredGoals(companyId, reached).map((goalId) => ({
+    offers: [...offers, ...late].map((goalId) => ({
       goalId,
       points: goalPoints(goalId),
     })),
@@ -142,7 +152,9 @@ async function chooseGoal(
   company: CompanyCombatAggregateState,
   wanted: { readonly goalId: GoalId | null; readonly insteadOf: GoalId | null },
 ): Promise<ChooseCompanyGoalResponseDto | undefined> {
-  const goals = await readCompanyGoals(transaction, company);
+  const { tick } = await readWorldClock(transaction, company.economy.lifecycle.worldId);
+  const today = campaignDay(tick);
+  const goals = await readCompanyGoals(transaction, company, today);
   if (!goals) return undefined;
   const current = goals.current?.goalId ?? null;
   const { goalId, insteadOf } = wanted;
@@ -173,7 +185,7 @@ async function chooseGoal(
         )`,
       })
       .execute();
-  const changed = await readCompanyGoals(transaction, company);
+  const changed = await readCompanyGoals(transaction, company, today);
   return changed && { schemaVersion: 1, ok: true, goals: changed };
 }
 

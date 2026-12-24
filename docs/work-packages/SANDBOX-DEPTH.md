@@ -1053,9 +1053,31 @@ opening gear and tier 2 and for garrisons in tiers 2 and 3, otherwise 60. Six fi
 - **Truce (10A).** One delivery brings the order to withdraw, and the regiment leaves
   that settlement at once.
 
+### The war on the map and in memory
+
+- **Camps (10C).** Everybody hears where the regiments stand, so the map shows it without
+  sight: two camps about 200 map units from a besieged settlement, and one regiment at a
+  settlement that is held. A settlement that the player does not know stays off the map.
+  Житное is the colour of grain, Полесское of the forest.
+- **Patrols (10C).** Soldiers of each side walk between their camp and the village where
+  their work is handed out. World time alone tells where they are, as with the town watch,
+  so a restart changes nothing. Only a company that sees them now has them on its map. They
+  meet nobody, chase nobody and leave no last sighting. Those who rest in the camp are not
+  shown apart from it. Only the side that holds a settlement still patrols from there after
+  the siege, until the regiment is beaten or sent home.
+- **Goal (10D).** From the first signs to the last siege a fourth goal stands beside the
+  usual three: be paid for a fight for either duchy. It brings 10 renown points, the sign
+  «полковая пряжка» and the nickname «Полковые», once. Peace takes an
+  unreached one away, because nobody pays for such fights any more, and the captain chooses
+  again.
+- **News (10D).** From the truce until eight days after the peace each settlement tells who
+  took what and which duchy holds more settlements that nobody freed.
+- **Company book (10D).** A company that served in a siege or beat a garrison keeps the whole
+  war in its book for good, with its own steps. A world where nobody took part tells nothing.
+
 ### How it is stored
 
-Nothing new. The calendar follows from the day, and the deeds from the finished orders
+Nothing new. The results of old sieges are worked out from the same finished orders. The calendar follows from the day, and the deeds from the finished orders
 with their saved ticks, so every server gives the same answer after a restart, a week
 without players or a late reader. Orders have the IDs of repeat orders:
 `ci.m1.order-siege-polesye-severny-dvor.21` and `ci.m1.order-leaving-severny-dvor.32`.
@@ -1076,6 +1098,9 @@ past day 35 has no war.
       and for help, win, see two steps on the scales, bring the banner, see the other side pay
       for the garrison, beat it and see the regiment gone. Check with real SQL: a late fight,
       an unsigned offer after the garrison is beaten, the truce.
-- [ ] **10C. Regiments on the map.** See them walk, camp and leave.
-- [ ] **10D. Memory of the war.** A goal, a line in the company book and in the news about
-      who won.
+- [x] **10C. Regiments on the map.** See both camps and the patrols on the road, see the loser
+      gone after the siege and the garrison gone after a fight or an order to withdraw. Check
+      with real SQL: nobody before the war, a company out of sight.
+- [x] **10D. Memory of the war.** Choose the goal of the war and reach it, hear who won, find
+      the own part in the company book. Check with real SQL: a second company, a goal after
+      the war, a look long after the peace.

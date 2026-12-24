@@ -261,6 +261,17 @@
   stroke-width: 2.5;
 }
 
+/* The two duchies: ripe grain in the south, forest in the north. */
+.painted-road-sighting[data-side='zhitnoe'] .road-sighting-disc {
+  fill: #5a4215;
+  stroke: #f0cf7c;
+}
+
+.painted-road-sighting[data-side='polesye'] .road-sighting-disc {
+  fill: #20422f;
+  stroke: #a9d0a4;
+}
+
 .painted-road-sighting[data-memory] {
   color: #d7cebb;
 }
