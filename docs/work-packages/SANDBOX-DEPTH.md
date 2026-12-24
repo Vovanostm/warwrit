@@ -158,6 +158,39 @@ today and how many fighters won at least 80% of simulated battles. If the lair
 grew between reading and accepting, the order is refused and the card refreshes.
 If another company took it over, the card says that the reward is open again.
 
+### Lairs in the wilds
+
+Every lair of step 1A stands at a village or at the mill, so a captain has no reason
+to leave the four roads. Five old places of the painted atlas become harder and richer
+targets. Times are one way on foot from the payer, computed with the released
+navigation field.
+
+| Place       | Where           | Payer, road        | Foes, first → cap                                            | Road money |
+| ----------- | --------------- | ------------------ | ------------------------------------------------------------ | ---------: |
+| `bridge`    | Караульный мост | Тихон, 4 minutes   | axeman, archer → and an axeman → and a heavy                 |         10 |
+| `redoubt`   | Земляные редуты | Ерёма, 6 minutes   | veteran, axeman → and an archer → and a veteran              |         10 |
+| `ruin`      | Вязов           | Тихон, 7 minutes   | 3 axemen → and an archer → and a heavy                       |         15 |
+| `graves`    | Братские ямы    | Фрол, 10 minutes   | 4 wolves at night → 5 → 6                                    |         15 |
+| `tollhouse` | Пустая мытарня  | Гордей, 14 minutes | deserter, deserter archer → and a deserter → and the captain |         25 |
+
+- Everything from step 1A holds: growth, takeover, one payment, frozen while touched,
+  a pure profile from the ID. Pay is the price of the foes plus the road money.
+- **Their own count.** Two wild lairs stand at once, three when more than five
+  companies are active. They take turns among themselves and never use up the places
+  of the village lairs, so a beginner's board stays as it is.
+- **The captain of `tollhouse` always carries a named item.** Near a village that is
+  one captain in three. Far places are where such things are found.
+- **The payer shows the way.** Accepting puts the marker and a strip along the road to
+  it on the company's map, so the order can be walked with one click. Fog still hides
+  everything beside the road. A company that never took the order can find the place
+  on its own.
+- **At the place** the company sees its name, what the place looks like, who is there
+  and the button that starts the fight. There is no shop, healer or board. An empty
+  place says that nobody is here.
+- The battlefield reuses the released hunt map that suits the ground.
+- Only the painted world has these places. The old test map keeps its nine.
+- The advice is measured the same way as in the table above, before the texts name it.
+
 ### Repeat orders
 
 A captain who has no strength for a fight today still earns the day's wages on the
@@ -183,8 +216,9 @@ road, and later meets the bands that watch it.
 
 - [x] **1A. Lairs at the known places.** Fight, lose, let another company win, be
       paid once, see a new one the next day, restart the server.
-- [ ] **1B. Lairs in the wilds.** Old ruins, bridges and woods of the atlas become
-      places a company can walk to, scout and clear.
+- [ ] **1B. Lairs in the wilds.** Take the order, walk there along the shown road, see
+      the foes, win, take the loot, return for the pay. Then let another company clear
+      it first, lose once, find it empty, restart the server.
 - [x] **1C. Repeat orders.** One delivery per settlement per campaign day. Take one,
       deliver it, be paid, see tomorrow's order, let another expire. Heavy personal
       hunts are step 5B.
