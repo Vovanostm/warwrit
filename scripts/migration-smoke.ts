@@ -34,6 +34,7 @@ const campaignMigrations = [
   '0039_market_trades',
   '0040_lair_bands',
   '0041_daily_supplies',
+  '0042_settlement_raids',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -137,6 +138,7 @@ try {
     ...campaignMigrations,
   ]);
 
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
@@ -168,7 +170,9 @@ try {
     '0039_market_trades',
     '0040_lair_bands',
     '0041_daily_supplies',
+    '0042_settlement_raids',
   ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
@@ -227,6 +231,7 @@ try {
     '0039_market_trades',
     '0040_lair_bands',
     '0041_daily_supplies',
+    '0042_settlement_raids',
   ]);
 
   await downAfterRecruitPool();
@@ -650,8 +655,9 @@ try {
       [originalWorldId],
     );
 
-    // Nothing holds back the daily supplies. A battle with a band from a lair holds back the
+    // Nothing holds back the raids or the daily supplies. A battle with a band from a lair holds back the
     // step below: the older code knows no such battle.
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
     const lairBattle = 'ci.m1.band-wood-road.bridge.0';
     await client.query(
@@ -727,6 +733,7 @@ try {
       '0039_market_trades',
       '0040_lair_bands',
       '0041_daily_supplies',
+      '0042_settlement_raids',
     ]);
     const original = await client.query<{
       state: unknown;

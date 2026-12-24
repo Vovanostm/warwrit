@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   canonicalJson,
+  localPrices,
   parseCompanyCommand,
   prepareSupplyPurchase,
   supplyPriceQ,
@@ -78,7 +79,8 @@ it('exchanges local food for exact cash without mutation and rejects stale, remo
     code: 'STALE_REVISION',
   });
   // A settlement that was let down asks more, and nobody pays a price other than the one shown.
-  const dearer = { changePercent: 3, quotedQ: supplyPriceQ('RATION', 'kamenny-brod', 3) };
+  const local = localPrices(3, []);
+  const dearer = { local, quotedQ: supplyPriceQ('RATION', 'kamenny-brod', local) };
   expect(prepareSupplyPurchase(root, order(10), shop, undefined, dearer)).toMatchObject({
     kind: 'PREPARED',
     costQ: '41200000',

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   isCompanyStanding,
+  isSettlementSituation,
   type CompanyStandingDto,
+  type SettlementSituationDto,
   type OrdinaryContractBoardDto,
   type OrdinaryContractCommandDto,
 } from '@warwrit/protocol';
@@ -234,6 +236,7 @@ export function useOrdinaryContractBoard(input: {
   readonly onSettlement: () => void;
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
   readonly onStanding?: ((standing: CompanyStandingDto | undefined) => void) | undefined;
+  readonly onSituations?: ((situations: readonly SettlementSituationDto[]) => void) | undefined;
 }) {
   const scopeKey = `${input.scope.accountId}\u0000${input.scope.companyId}`;
   const currentScopeKey = useRef(scopeKey);
@@ -254,6 +257,8 @@ export function useOrdinaryContractBoard(input: {
   onPlaceFacts.current = input.onPlaceFacts;
   const onStanding = useRef(input.onStanding);
   onStanding.current = input.onStanding;
+  const onSituations = useRef(input.onSituations);
+  onSituations.current = input.onSituations;
 
   const refresh = useCallback(async () => {
     const readId = ++latestRead.current;
@@ -272,6 +277,7 @@ export function useOrdinaryContractBoard(input: {
       setBoardScopeKey(scopeKey);
       onPlaceFacts.current?.(contractPlaceFacts(next.contracts));
       onStanding.current?.(isCompanyStanding(next.standing) ? next.standing : undefined);
+      onSituations.current?.((next.situations ?? []).filter(isSettlementSituation));
     }
   }, [input.onUnauthorized, scopeKey]);
 

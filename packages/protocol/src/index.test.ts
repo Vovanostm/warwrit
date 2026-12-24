@@ -246,6 +246,7 @@ describe('protocol foundation', () => {
     expect(read('ci.m1.lair-ferry.12.2', lair)).toBe(true);
     expect(read('ci.m1.lair-ferry.12.2', { ...lair, takenOver: true })).toBe(true);
     expect(read('ci.m1.lair-ferry.12.2', { ...lair, watches: 'river-road' })).toBe(true);
+    expect(read('ci.m1.lair-ferry.12.2', { ...lair, raidsTomorrow: false })).toBe(true);
     const mill = ['DESERTER', 'AXEMAN', 'DESERTER_ARCHER', 'CAPTAIN'].map((kind) => ({
       kind,
       count: 1,
@@ -262,6 +263,7 @@ describe('protocol foundation', () => {
       // The board never tells what a captain carries.
       { ...lair, foes: [{ kind: 'CAPTAIN', count: 1, named: true }] },
       { ...lair, takenOver: false },
+      { ...lair, raidsTomorrow: 'yes' },
       // Nobody's lair watches the southern road.
       { ...lair, watches: 'south-road' },
     ])

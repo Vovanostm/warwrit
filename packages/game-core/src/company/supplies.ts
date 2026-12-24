@@ -9,6 +9,7 @@ import type { AtLocation } from './lifecycle-types.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
 import { PHYSICAL_RULES, type CompanyPhysicalState, type ItemInstance } from './physical-types.js';
 import { GEAR_SHOP_SITE, gearPriceQ, isGearGoodId, type GearGoodId } from './gear-shop.js';
+import { localPrices, type LocalPrices } from '../contracts/situations.js';
 import { localPriceQ } from '../contracts/standing.js';
 
 /** Every shelf is finite and gets new goods each campaign day, so no company can empty a town. */
@@ -80,13 +81,15 @@ const SUPPLY_GOODS = {
 } as const;
 type SupplyGoodId = keyof typeof SUPPLY_GOODS | GearGoodId;
 
+const USUAL_PRICES: LocalPrices = localPrices(0, []);
+
 /** What one company pays for one unit. The shop's quote and the purchase both ask this. */
-export const supplyPriceQ = (goodId: SupplyGoodId, siteId: string, priceChangePercent: number) =>
+export const supplyPriceQ = (goodId: SupplyGoodId, siteId: string, prices = USUAL_PRICES) =>
   localPriceQ(
     isGearGoodId(goodId)
       ? gearPriceQ(goodId)
       : (goodId === 'MEDICAL_UNIT' && MEDICAL_UNIT_PRICES[siteId]) || SUPPLY_GOODS[goodId].priceQ,
-    priceChangePercent,
+    goodId === 'RATION' ? prices.rations : prices.goods,
   );
 
 export interface SettlementSupplies {
@@ -286,10 +289,8 @@ export function prepareSupplyPurchase(
   command: Extract<CompanyCommand, { type: 'BuySupplies' }>,
   shop: SettlementSupplies,
   carriedPurse?: { readonly walletId: string; readonly partyId: string },
-  /** What the settlement changes for this company, and the unit price that the player saw. */
-  price: { readonly changePercent: number; readonly quotedQ?: string | undefined } = {
-    changePercent: 0,
-  },
+  /** What this company pays here now, and the unit price that the player saw. */
+  price: { readonly local?: LocalPrices; readonly quotedQ?: string | undefined } = {},
 ): SupplyPurchase {
   const { siteId, quantity, shopRevision } = command.payload;
   const goodId = command.payload.goodId ?? 'RATION';
@@ -303,7 +304,7 @@ export function prepareSupplyPurchase(
   if (!party) return reject('CONTACT_OR_ACCESS_REQUIRED');
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > (isGear ? 1 : 100))
     return reject('INVALID_COMMAND');
-  const unitPriceQ = supplyPriceQ(goodId, siteId, price.changePercent);
+  const unitPriceQ = supplyPriceQ(goodId, siteId, price.local);
   if (shopRevision !== shop.revision || (price.quotedQ ?? unitPriceQ) !== unitPriceQ)
     return reject('STALE_REVISION');
   const stock = 'stock' in good ? shop[good.stock] : (shop.gear?.[good.unit] ?? 0);

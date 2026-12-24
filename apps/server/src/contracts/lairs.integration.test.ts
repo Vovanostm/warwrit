@@ -4,7 +4,11 @@ import { huntProfile } from '@warwrit/game-core';
 import {
   isFirstHuntReadResponse,
   type FirstHuntContractViewDto,
+  type CompanyReadResponseDto,
   type HostileLootAvailabilityDto,
+  type LocalRecruitOffersResponseDto,
+  type OrdinaryContractBoardDto,
+  type SupplyShopDto,
   WORLD_EXPECTED_COMPANY_ID_HEADER,
 } from '@warwrit/protocol';
 import { sql } from 'kysely';
@@ -67,6 +71,16 @@ async function acceptSeen(app: App, company: Company, seen: FirstHuntContractVie
     },
   });
   return response.json() as { ok: boolean; code?: string };
+}
+
+async function raids(worldId: string) {
+  return await database!
+    .selectFrom('settlement_raids')
+    .select(['instance_id', 'site_id', 'campaign_day'])
+    .where('world_id', '=', worldId)
+    .orderBy('campaign_day')
+    .orderBy('instance_id')
+    .execute();
 }
 
 async function goTo(company: Company, location: { siteId: string; areaId: string }) {
@@ -303,6 +317,139 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     const next = await lairs(app, company);
     expect(next).toHaveLength(5);
     expect(next).toContain('ci.m1.lair-night-fold.1.1');
+  }, 60_000);
+
+  it('robs the settlement that nobody helped and opens another weak lair later', async () => {
+    const worldId = randomUUID();
+    const [app, other] = [startServer(worldId), startServer(worldId)];
+    const first = await found(worldId, app, 'First');
+    const next = await found(worldId, app, 'Next');
+    const gat = { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' };
+    const news = async (server: App, company: Company) =>
+      (
+        await server.inject({ method: 'GET', url: '/contracts/board', headers: company.headers })
+      ).json<OrdinaryContractBoardDto>().situations;
+    const rationQ = async (company: Company) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/company/supplies/tikhaya-gat',
+          headers: { ...company.headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: company.companyId },
+        })
+      ).json<SupplyShopDto>().rationPriceQ;
+    const recruits = async (company: Company) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/company/recruits/tikhaya-gat',
+          headers: company.headers,
+        })
+      ).json<LocalRecruitOffersResponseDto>();
+    await lairs(app, first);
+    await goTo(first, gat);
+    await goTo(next, gat);
+
+    // The camp at the landing stands at its last step on days 2 and 3.
+    await setTick(worldId, 2000);
+    const landing = 'ci.m1.lair-landing.0.3';
+    expect(await lairs(app, first)).toContain(landing);
+    expect((await hunt(app, first, landing))!.lair).toMatchObject({
+      growing: false,
+      raidsTomorrow: false,
+    });
+    expect((await hunt(app, first, 'ci.m1.lair-meadow.0.1'))!.lair).not.toHaveProperty(
+      'raidsTomorrow',
+    );
+    // The road band of the gate needs one day less, and its people pay from another settlement.
+    expect(await news(app, first)).toEqual([{ kind: 'EVE', siteId: 'kamenny-brod', daysLeft: 1 }]);
+    expect(await rationQ(first)).toBe('4000000');
+
+    await setTick(worldId, 3000);
+    const seen = (await hunt(app, next, landing))!;
+    expect(seen.lair).toMatchObject({ raidsTomorrow: true });
+    expect(await lairs(app, first)).not.toContain('ci.m1.lair-gate.0.2');
+    expect(await news(app, first)).toEqual([
+      { kind: 'EVE', siteId: 'tikhaya-gat', daysLeft: 1 },
+      { kind: 'ROBBED', siteId: 'kamenny-brod', daysLeft: 2 },
+    ]);
+    expect(await rationQ(first)).toBe('5000000');
+    // Today nobody leaves home, and the order of an old page is refused too.
+    const { closedBeforeRaid, offers } = await recruits(first);
+    expect(closedBeforeRaid).toBe(true);
+    const hire = async (company: Company) => {
+      const headers = { ...company.headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: company.companyId };
+      const { company: view } = (
+        await app.inject({ method: 'GET', url: '/company', headers })
+      ).json<CompanyReadResponseDto>();
+      const response = await app.inject({
+        method: 'POST',
+        url: '/company/commands',
+        headers,
+        payload: {
+          schemaVersion: 2,
+          commandId: randomUUID(),
+          expectedPublicRevision: view!.revision,
+          type: 'Recruit',
+          payload: { offerId: offers[0]!.offerId, offerRevision: offers[0]!.offerRevision },
+        },
+      });
+      return response.json();
+    };
+    expect(await hire(first)).toMatchObject({ ok: false, code: 'OUT_OF_STOCK' });
+
+    // Both lairs of this settlement are due. Whoever takes the order of one holds it back.
+    const ferry = 'ci.m1.lair-ferry.0.3';
+    expect(await huntCommand(app, first, ferry, 'ACCEPT')).toMatchObject({ ok: true });
+    expect(await news(app, first)).toContainEqual({
+      kind: 'EVE',
+      siteId: 'tikhaya-gat',
+      daysLeft: 1,
+    });
+
+    await setTick(worldId, 4000);
+    const views = await Promise.all([
+      lairs(app, first),
+      lairs(other, next),
+      lairs(other, first),
+      lairs(app, next),
+    ]);
+    for (const view of views) {
+      expect(view).not.toContain(landing);
+      expect(view).toContain(ferry);
+    }
+    expect(await raids(worldId)).toEqual([
+      { instance_id: 'ci.m1.lair-gate.0.2', site_id: 'kamenny-brod', campaign_day: 3 },
+      { instance_id: landing, site_id: 'tikhaya-gat', campaign_day: 4 },
+    ]);
+    // Its reward left the world with it, and nobody can sign for it any more.
+    expect((await storedLairs(worldId)).map((row) => row.instance_id)).not.toContain(landing);
+    expect(await acceptSeen(app, next, seen)).toMatchObject({ ok: false, code: 'TERMS_CHANGED' });
+    expect(await rationQ(next)).toBe('5000000');
+    // The pack comes tomorrow, so people still hide until a company takes its order.
+    expect((await recruits(next)).closedBeforeRaid).toBe(true);
+    expect(await huntCommand(app, next, 'ci.m1.lair-pack.0.4', 'ACCEPT')).toMatchObject({
+      ok: true,
+    });
+    expect((await recruits(next)).closedBeforeRaid).toBeUndefined();
+    expect(await hire(next)).toMatchObject({ ok: true });
+
+    // The ferry goes too once its order is given up. The pack waits for the company that took it.
+    expect(await huntCommand(app, first, ferry, 'LEAVE')).toMatchObject({ ok: true });
+    await setTick(worldId, 5000);
+    await lairs(app, first);
+    expect((await raids(worldId)).map((raid) => raid.instance_id)).toEqual([
+      'ci.m1.lair-gate.0.2',
+      landing,
+      ferry,
+    ]);
+
+    // After a quiet week the places have their turns again, with weak lairs only.
+    await setTick(worldId, 12_000);
+    await lairs(app, first);
+    const restarted = startServer(worldId);
+    const open = (await lairs(restarted, next)).map((id) => id.split('.'));
+    expect(open.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(open.map((parts) => parts[3]))).toContain('12');
   }, 60_000);
 
   it('keeps the bounties of an older world and opens lairs around them', async () => {

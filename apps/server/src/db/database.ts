@@ -380,6 +380,13 @@ export interface DatabaseSchema {
     readonly chapel_cash_q: Generated<string>;
     readonly cash_q: string;
   };
+  readonly settlement_raids: {
+    readonly world_id: string;
+    /** The lair whose people came. */
+    readonly instance_id: string;
+    readonly site_id: string;
+    readonly campaign_day: number;
+  };
   readonly mill_descent_kit_stock: {
     readonly world_id: string;
     readonly revision: string;
@@ -567,6 +574,9 @@ export function createDatabaseReadinessProbe(
       );
       await sql`
         select world_id, revision, quantity, price_q, cash_q from mill_descent_kit_stock limit 0
+      `.execute(database);
+      await sql`
+        select world_id, instance_id, site_id, campaign_day from settlement_raids limit 0
       `.execute(database);
       await sql`
         select owners.world_id, owners.account_id, owners.company_id,

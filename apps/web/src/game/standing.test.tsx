@@ -38,7 +38,7 @@ it('tells the owner the name, the points and what comes next', () => {
 it.each([
   ['bereznyak', 'оплачено 1, брошено 2.', 'дороже на 3%'],
   ['kamenny-brod', 'оплачено 4.', 'дешевле на 4%'],
-  ['tikhaya-gat', 'вы ещё не выполняли', 'по обычной цене'],
+  ['tikhaya-gat', 'вы ещё не выполняли', 'На цены это не влияет'],
 ])('says what %s remembers and what it changes', (siteId, memory, price) => {
   const panel = renderToStaticMarkup(<SettlementMemory standing={standing} siteId={siteId} />);
   expect(panel).toContain(memory);

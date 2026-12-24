@@ -367,6 +367,13 @@ export const lairAdvice = ({ place, step }: Lair) => placeOf(place).advice[step 
 
 export const lairGrows = ({ place, step }: Lair) => step < placeOf(place).advice.length;
 
+/**
+ * The day on which an untouched lair robs the settlement that pays for it and leaves its place
+ * empty: after two whole days at the last step. The wolves of the easy places only take sheep.
+ */
+export const lairRaidDay = ({ place, birthDay }: Lair): number | undefined =>
+  EASY_PLACES.has(place) ? undefined : birthDay + placeOf(place).advice.length + 1;
+
 /** The step an untouched lair has reached by this day. */
 export const lairOnDay = (lair: Lair, day: number): Lair => ({
   ...lair,

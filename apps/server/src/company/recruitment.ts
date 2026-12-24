@@ -17,6 +17,7 @@ import {
   drawTraitIds,
   entityId,
   initialSkillProgress,
+  campaignDay,
   localPriceQ,
   moneyQ,
   skillLevel,
@@ -29,12 +30,13 @@ import {
 import type {
   CompanyCombatAggregateState,
   LifecycleCharacter,
+  LocalPrices,
   PhysicalVitals,
   UntilLearned,
   Wallet,
 } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
-import { readLocalPriceChange } from '../contracts/company-record.js';
+import { readLocalPrices } from '../contracts/situations.js';
 import { readWorldClock } from '../world/clock.js';
 
 const RECRUIT_POOL_VERSION = 'local-recruit-pool-1';
@@ -43,11 +45,11 @@ const RECRUIT_POOL_VERSION = 'local-recruit-pool-1';
  * The hire price and the wage that rises with skill. Both come from the visible past alone, and
  * the settlement changes the price by what it remembers of the company.
  */
-export function recruitHireTerms(offer: StoredRecruitOffer, priceChangePercent: number) {
+export function recruitHireTerms(offer: StoredRecruitOffer, prices: LocalPrices) {
   const { originId } = (offer.candidate as LifecycleCharacter).identity;
   const { signingQ, tryoutQ, dailyWageMilli } = recruitTerms(originId);
   return {
-    signingQ: moneyQ(localPriceQ(signingQ, priceChangePercent)),
+    signingQ: moneyQ(localPriceQ(signingQ, prices.signing)),
     tryoutQ,
     dailyWageMilli,
     rates: COMPANY_RULES.economy.qualificationBands.map((band) => ({
@@ -454,10 +456,15 @@ export async function readSiteRecruitOffers(
     siteId === lukaRecruitProfile.siteId &&
     areaId === lukaRecruitProfile.areaId &&
     (await companyHasLukaRecruitEntitlement(transaction, worldId, companyId));
-  const priceChange = await readLocalPriceChange(transaction, worldId, companyId, siteId);
+  const prices = await readLocalPrices(transaction, {
+    worldId,
+    companyId,
+    siteId,
+    today: campaignDay(tick),
+  });
   return rows
     .filter((row) => row.offer_id !== lukaOfferId || canRecruitLuka)
-    .map((row) => projectRecruitOffer(row, tried.has(row.character_id), priceChange));
+    .map((row) => projectRecruitOffer(row, tried.has(row.character_id), prices));
 }
 
 /** Luka's world-owned offer stays hidden until its company observes him after the delay. */
@@ -520,7 +527,7 @@ const NOTHING_LEARNED = untilTraitsLearned([], [], '', '0');
 function projectRecruitOffer(
   row: StoredRecruitOffer,
   tried: boolean,
-  priceChangePercent: number,
+  prices: LocalPrices,
 ): LocalRecruitOfferDto {
   const candidate = row.candidate as LifecycleCharacter;
   const vitals = row.vitals as PhysicalVitals;
@@ -534,7 +541,7 @@ function projectRecruitOffer(
   const skills = Object.entries(candidate.skills)
     .map(([skillId, progress]) => ({ skillId, level: skillLevel(progress) }))
     .sort((a, b) => compareCodeUnits(a.skillId, b.skillId));
-  const terms = recruitHireTerms(row, priceChangePercent);
+  const terms = recruitHireTerms(row, prices);
   return {
     offerId: row.offer_id,
     offerRevision: row.offer_revision,

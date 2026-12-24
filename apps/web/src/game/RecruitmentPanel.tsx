@@ -78,6 +78,11 @@ export function RecruitmentPanel(props: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
   const [loaded, setLoaded] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const showOffers = (response: LocalRecruitOffersResponseDto) => {
+    setOffers(response.offers);
+    setClosed(response.closedBeforeRaid === true);
+  };
 
   useEffect(() => {
     const unanswered = readUnanswered();
@@ -101,7 +106,7 @@ export function RecruitmentPanel(props: {
         if (!response.ok) throw new Error('offers unavailable');
         const body: unknown = await response.json();
         if (!isRecruitResponse(body)) throw new Error('invalid offers');
-        if (!controller.signal.aborted) setOffers(body.offers);
+        if (!controller.signal.aborted) showOffers(body);
       } catch {
         if (!controller.signal.aborted && !pending)
           setMessage('Не удалось узнать о местных наёмниках.');
@@ -188,7 +193,7 @@ export function RecruitmentPanel(props: {
     if (refreshed?.status === 401) props.onUnauthorized();
     if (!refreshed?.ok) return;
     const body: unknown = await refreshed.json().catch(() => undefined);
-    if (isRecruitResponse(body)) setOffers(body.offers);
+    if (isRecruitResponse(body)) showOffers(body);
   }
 
   async function dispatch(attempt: CompanyRosterAttempt, offerName?: string) {
@@ -232,6 +237,12 @@ export function RecruitmentPanel(props: {
         <p className="state-note" role="status">
           В резерве — {reserves.map((person) => person.name).join(', ')}. Откройте «Отряд» и нажмите
           «Присоединить к отряду».
+        </p>
+      )}
+      {closed && (
+        <p className="state-note" role="status">
+          Завтра здесь ждут набега. Сегодня никто не оставит свой дом и не пойдёт с вами. Очистите
+          логово или приходите после набега.
         </p>
       )}
       {offers.length > 0 && (
@@ -291,7 +302,7 @@ export function RecruitmentPanel(props: {
             <button
               type="button"
               className="action action-quiet"
-              disabled={busy || pending !== undefined}
+              disabled={busy || closed || pending !== undefined}
               onClick={() => void request('TryOutRecruit', offer)}
             >
               Проверить в деле · {formatCrowns(offer.tryoutQ)} кр.
@@ -300,7 +311,7 @@ export function RecruitmentPanel(props: {
           <button
             type="button"
             className="action"
-            disabled={busy || pending !== undefined}
+            disabled={busy || closed || pending !== undefined}
             onClick={() => void request('Recruit', offer)}
           >
             Нанять →

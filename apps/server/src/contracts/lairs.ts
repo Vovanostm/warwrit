@@ -12,6 +12,7 @@ import {
   lairOnDay,
   lairPlacesDue,
   lairProfileId,
+  lairRaidDay,
   readLair,
   WILD_LAIR_PLACE_IDS,
   wildLairCount,
@@ -134,10 +135,58 @@ async function countActiveCompanies(
   return companies;
 }
 
-interface LairChange {
-  readonly next: Lair;
-  /** The untouched step that the next one replaces. */
-  readonly grownFrom?: Lair;
+type LairChange =
+  | { readonly kind: 'OPENED'; readonly lair: Lair }
+  | { readonly kind: 'GROWN'; readonly lair: Lair; readonly from: Lair }
+  | { readonly kind: 'RAID'; readonly lair: Lair };
+
+/** The settlement whose people ask for this lair to be cleared, and whom it robs. */
+const payingSite = (lair: Lair) => huntProfile(lairInstanceId(lair))!.issuerLocation.siteId;
+
+/** The last campaign day on which people left each place for a raid. */
+async function readLastRaids(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+): Promise<ReadonlyMap<LairPlaceId, number>> {
+  const { rows } = await sql<{ readonly place: LairPlaceId; readonly day: number }>`
+    select substring(split_part(instance_id, '.', 3) from 6) as place, max(campaign_day) as day
+    from settlement_raids
+    where world_id = ${worldId}
+    group by place
+  `.execute(executor);
+  return new Map(rows.map(({ place, day }) => [place, day]));
+}
+
+/** Settlements robbed since this campaign day, each with the day of its last raid. */
+export async function readRobbedSites(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  sinceDay: number,
+): Promise<readonly { readonly siteId: string; readonly day: number }[]> {
+  const rows = await executor
+    .selectFrom('settlement_raids')
+    .select(({ fn }) => ['site_id', fn.max('campaign_day').as('day')])
+    .where('world_id', '=', worldId)
+    .where('campaign_day', '>=', sinceDay)
+    .groupBy('site_id')
+    .orderBy('site_id')
+    .execute();
+  return rows.map((row) => ({ siteId: row.site_id, day: row.day }));
+}
+
+/** Settlements that see a lair near them get ready to raid tomorrow. */
+export async function readSitesBeforeRaid(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  today: number,
+): Promise<readonly string[]> {
+  const sites = [...(await readProgress(executor, worldId, VILLAGE_PLACES))].flatMap(
+    ([instanceId, { untouched }]) => {
+      const lair = readLair(instanceId);
+      return lair && untouched && lairRaidDay(lair) === today + 1 ? [payingSite(lair)] : [];
+    },
+  );
+  return [...new Set(sites)].toSorted();
 }
 
 async function readDueChanges(
@@ -153,26 +202,40 @@ async function readDueChanges(
       return lair ? [[lair.place, { lair, state }] as const] : [];
     }),
   );
-  const grown = [...newest.values()].flatMap(({ lair, state }): LairChange[] => {
+  const raids = new Map(await readLastRaids(executor, worldId));
+  const moved = [...newest.values()].flatMap(({ lair, state }): LairChange[] => {
+    if (!state.untouched) return [];
+    if (today >= (lairRaidDay(lair) ?? Infinity)) {
+      newest.delete(lair.place);
+      raids.set(lair.place, today);
+      return [{ kind: 'RAID', lair }];
+    }
     const next = lairOnDay(lair, today);
-    return state.untouched && next.step > lair.step ? [{ next, grownFrom: lair }] : [];
+    return next.step > lair.step ? [{ kind: 'GROWN', lair: next, from: lair }] : [];
   });
+  /** The day on which a place was last left empty, or that its lair still stands. */
+  const stateOf = (place: LairPlaceId) => {
+    const current = newest.get(place);
+    if (current && current.state.clearedDay === undefined) return 'STANDING';
+    const days = [current?.state.clearedDay, raids.get(place)].filter((day) => day !== undefined);
+    return days.length ? Math.max(...days) : undefined;
+  };
   const opened = (places: readonly LairPlaceId[], count: number) => {
     const free = new Map(
       places
+        // People who left for a raid today make room for others elsewhere at once.
+        .filter((place) => raids.get(place) !== today)
         .filter((place) => !lairBounties(place).some((bounty) => progress.get(bounty)?.payable))
-        .map((place) => {
-          const current = newest.get(place);
-          return [place, current && (current.state.clearedDay ?? 'STANDING')] as const;
-        }),
+        .map((place) => [place, stateOf(place)] as const),
     );
     return lairPlacesDue(free, count, today).map((place): LairChange => ({
-      next: { place, birthDay: today, step: 1 },
+      kind: 'OPENED',
+      lair: { place, birthDay: today, step: 1 },
     }));
   };
   const companies = await countActiveCompanies(executor, worldId, now);
   return [
-    ...grown,
+    ...moved,
     ...opened(VILLAGE_PLACES, lairCount(companies)),
     // The old test map has no far places.
     ...(worldId === PAINTED_GAME_WORLD_ID
@@ -182,7 +245,7 @@ async function readDueChanges(
 }
 
 /**
- * Opens and grows the lairs that are due and returns the campaign day. IDs follow from the
+ * Opens, grows and empties the lairs that are due and returns the campaign day. IDs follow from the
  * day, and the clock lock lets one reader change them at a time, as it does with commands.
  */
 export async function openDueLairs(
@@ -197,16 +260,37 @@ export async function openDueLairs(
   if ((await readDueChanges(database, worldId, today, now)).length === 0) return today;
   await database.transaction().execute(async (transaction) => {
     await readWorldClock(transaction, worldId, now, true);
-    for (const { next, grownFrom } of await readDueChanges(transaction, worldId, today, now)) {
-      if (grownFrom) await removeUntouchedLair(transaction, worldId, grownFrom);
-      await ensureHuntGenesisInTransaction(
-        transaction,
-        worldId,
-        huntProfile(lairInstanceId(next))!,
-      );
+    for (const change of await readDueChanges(transaction, worldId, today, now)) {
+      if (change.kind === 'GROWN') await removeUntouchedLair(transaction, worldId, change.from);
+      if (change.kind === 'RAID') await recordRaid(transaction, worldId, change.lair, today);
+      else
+        await ensureHuntGenesisInTransaction(
+          transaction,
+          worldId,
+          huntProfile(lairInstanceId(change.lair))!,
+        );
     }
   });
   return today;
+}
+
+/** The reward leaves the world with the lair, because nobody can earn it any more. */
+async function recordRaid(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  lair: Lair,
+  today: number,
+): Promise<void> {
+  await removeUntouchedLair(transaction, worldId, lair);
+  await transaction
+    .insertInto('settlement_raids')
+    .values({
+      world_id: worldId,
+      instance_id: lairInstanceId(lair),
+      site_id: payingSite(lair),
+      campaign_day: today,
+    })
+    .execute();
 }
 
 async function removeUntouchedLair(
@@ -227,7 +311,8 @@ async function removeUntouchedLair(
     .where('owner_company_id', 'is', null)
     .where('helper_company_id', 'is', null)
     .executeTakeFirst();
-  if (Number(removed.numDeletedRows) !== 1) throw new Error('Lair growth lost its untouched row');
+  if (Number(removed.numDeletedRows) !== 1)
+    throw new Error('A lair changed without its untouched row');
 }
 
 /**
@@ -319,11 +404,14 @@ export function projectLair(
     readonly band: BandId | undefined;
   },
 ): HuntLairDto {
+  const growing = state.untouched && lairGrows(lair);
+  const raidDay = state.untouched && !growing ? lairRaidDay(lair) : undefined;
   return {
     foes: countFoes(huntProfile(lairInstanceId(lair))!),
     // Another reader may have opened it after this one read the clock.
     days: Math.max(0, today - lair.birthDay),
-    growing: state.untouched && lairGrows(lair),
+    growing,
+    ...(raidDay !== undefined && { raidsTomorrow: raidDay <= today + 1 }),
     advice: lairAdvice(lair),
     ...(state.takenOver ? { takenOver: true as const } : {}),
     ...(state.band && state.band !== 'south-road' ? { watches: state.band } : {}),

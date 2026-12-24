@@ -48,6 +48,7 @@ export { validateContractCatalogue } from './validate.js';
 export * from './runtime.js';
 export * from './ordinary.js';
 export * from './repeat-orders.js';
+export * from './situations.js';
 export * from './standing.js';
 export * from './whose-wolves.js';
 export type * from './types.js';

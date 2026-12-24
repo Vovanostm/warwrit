@@ -1029,7 +1029,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
       await app.inject({ method: 'GET', url: '/world/surroundings', headers: company.headers })
     ).json<WorldSurroundingsDto>();
 
-  it('come from the oldest lairs, the same for every server and after days without anybody', async () => {
+  it('come from the oldest lairs, the same for every server and after a day without anybody', async () => {
     await plant('mill', 'gate', 'pack');
     const expected = [
       `ci.m1.band-grey-pack.pack.${day}`,
@@ -1038,15 +1038,19 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     ];
     await Promise.all([tick(), tick(), tick()]);
     expect(await walking()).toEqual(expected);
-    // Nobody looked at the world for three days. A server that forgot its bands finds the same.
-    await fixture.setTick(worldId, (day + 3) * 1000);
+    // Nobody looked at the world for a day. A server that forgot its bands finds the same.
+    await fixture.setTick(worldId, (day + 1) * 1000);
     await tick();
     expect((await walking()).filter((id) => !id.includes('south-road'))).toEqual(
       expected.filter((id) => !id.includes('south-road')),
     );
     await db.deleteFrom('world_bands').execute();
     await tick();
-    expect(await walking()).toEqual([expected[0], `ci.m1.band-south-road.${day + 3}`, expected[2]]);
+    expect(await walking()).toEqual([expected[0], `ci.m1.band-south-road.${day + 1}`, expected[2]]);
+    // The gate has raided a village and is empty, so nobody watches the wood road.
+    await fixture.setTick(worldId, (day + 2) * 1000);
+    await tick();
+    expect(await walking()).not.toContain(expected[2]);
   });
 
   it('lead back to the lair in the wilds, and leave the road when it falls', async () => {

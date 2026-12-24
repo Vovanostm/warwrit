@@ -9,6 +9,19 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A lair that nobody clears raids.
+  Owner decision of the same day. After two whole days at its peak the band robs the
+  settlement that pays for it: all goods there cost a quarter more for two days, the lair
+  is empty and another weak one opens. On the eve of a raid bread is dearer and nobody
+  signs on. The card counts the days, and every settlement hears the news of the others.
+  Boards no longer fill up with lairs that nobody can beat. Migration
+  `0042_settlement_raids`. Rules and measured shares in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#7-raids-and-situations-of-settlements).
+  Paths: `apps/server/src/contracts/lairs.ts`, `apps/server/src/contracts/situations.ts`,
+  `packages/game-core/src/contracts/situations.ts`, `apps/web/src/game/SettlementNews.tsx`.
+  Checks: lair, shop, hiring and migration database tests, core and client tests, types,
+  lint PASS. The migration smoke script and the browser NOT_RUN yet.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The remote check can pass again.
   `pnpm test:unit` also ran the database tests whenever `DATABASE_URL` was set, as it is
   on the runner, against a database without tables. It leaves them to

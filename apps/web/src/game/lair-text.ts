@@ -79,11 +79,20 @@ function ageText(days: number) {
 }
 
 /** How many foes came, how long ago, what waiting costs and which road they make unsafe. */
-export function lairFacts({ foes, days, growing, watches }: HuntLairDto): string {
+export function lairFacts({ foes, days, growing, raidsTomorrow, watches }: HuntLairDto): string {
+  const raiders = foes[0]?.kind === 'WOLF' ? 'pack' : 'band';
   return [
     foesText(foes),
     ageText(days),
     ...(growing ? [lookup('contract.lair.growing')] : []),
+    ...(raidsTomorrow === undefined
+      ? []
+      : [
+          lookup(`contract.lair.raids.${raiders}`).replace(
+            '{when}',
+            raidsTomorrow ? 'завтра' : 'послезавтра',
+          ),
+        ]),
     ...(watches ? [lookup(`contract.lair.watches.${watches}`)] : []),
   ].join(' ');
 }

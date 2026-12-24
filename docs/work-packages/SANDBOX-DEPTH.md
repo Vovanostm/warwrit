@@ -36,6 +36,15 @@ deployment, paid services and automation still follow
 Unchanged: a shared world without pause, foes never scale to the visitor, growth
 by practice, no PvP.
 
+## Owner decisions, 24 December 2026
+
+| Question                                      | Owner's answer                                                                                                                                                                                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| What a fight should earn                      | Fight jobs and trophies pay more, so a won fight covers wounds and hiring. Deliveries stay the quiet reserve income                                                                                                                              |
+| What happens to a lair that nobody clears     | It raids. After two days at its peak the band robs the settlement, prices there rise for a while, the lair stands empty, and later a new weak one opens in its place                                                                             |
+| Where the situations of settlements come from | From lairs and from time. A lair nearby makes bread dearer and people do not hire on until it is dealt with. A fair, recruiters and cattle plague come on their own days. Each has a cause, an effect on prices or hiring, and work that ends it |
+| What a company plays for between crises       | It chooses one goal out of three, such as beating a pack at night, dressing four people in leather or clearing the mill. The reward is renown and a sign on the banner or a nickname. Then it chooses again                                      |
+
 ## Order of work
 
 Each step must be playable before the next one starts.
@@ -46,6 +55,9 @@ Each step must be playable before the next one starts.
 4. **Pasts, traits and talents.** Makes one recruit different from another.
 5. **Renown and settlement memory.** Connects one job to the next.
 6. **Bands that roam and attack.** Makes the road part of the game.
+7. **Raids and situations of settlements.** Give waiting a price and each settlement its own days.
+8. **Pay for fights.** Lets a fighting company live by fighting.
+9. **Goals of the company.** Give a captain something of their own to play for.
 
 ## 1. Living threats and the renewing board
 
@@ -59,11 +71,13 @@ campaign day 12 to 13. After that wages drain every company.
 
 - A **lair** is a pack or a camp in one of nine places. It grows by one step a
   campaign day until its cap, and only while nobody has taken it or fought it.
-  A company that lost there finds the same foes with the same wounds.
+  A company that lost there finds the same foes with the same wounds. Two days after
+  its cap an untouched lair [raids](#raids).
 - Foes and pay depend on the place and the lair's age, never on who comes.
 - **Hunger does not stop a fight.** A company that ran out of food at the place may
   still start it, alone or with a hungry helper. It fights with what hunger left it.
-- **Pay follows the foes:** wolf 15, axeman or archer 25, heavy or veteran 35,
+- **Pay follows the foes.** The sums on this page are the first ones; lairs opened
+  later pay [twice as much](#8-pay-for-fights): wolf 15, axeman or archer 25, heavy or veteran 35,
   deserter 50, captain 90, plus 5 for each foe after the first. The first three
   prices repeat the pay of the authored jobs.
 - **The village pays from what the lair costs it.** A lair is created with exactly
@@ -742,3 +756,154 @@ out at every phase of the patrol. Figures are the least, the median and the most
 - [x] **6B.** Bands of grown lairs and a wolf pack at night. Meet one, beat it, learn
       its lair, clear the lair and see the road free the next day.
 - [ ] **6C.** Camps of absent players, a second company joining the fight.
+
+## 7. Raids and situations of settlements
+
+**Player goal.** Hear that Тихая Гать expects a raid tomorrow and decide: clear the
+lair today, walk elsewhere for bread, or come later with a relief cart.
+
+**Today.** A lair that has stopped growing stands at its peak for ever. In the replay
+51 of 87 boards held nothing for one company, mostly lairs for two companies or for
+four fighters. Every settlement has the same prices on every day of the year.
+
+### Raids
+
+- A lair that nobody has taken or fought raids after two whole days at its last step.
+  A lair with three steps, opened on day 10, reaches its peak on day 12, stands on
+  days 12 and 13 and raids when day 14 begins.
+- It robs the settlement whose people pay for it. The lair is empty from then on, and
+  the place waits for its turn like a cleared one. Another place opens on the same day,
+  so a world that nobody watched for a week still has a full board.
+- The two easy places, `fold` and `meadow`, never raid. Their wolves take sheep.
+- Taking the order stops the raid while the company holds it. After an abandoned order
+  the count goes on as if nobody had come. A lair with wounded foes stays where it is.
+- The card says it in advance: on the first day at the peak that the band leaves on the
+  day after tomorrow, on the second that it leaves tomorrow.
+- A world without a running server raids once when somebody looks at it, with the day of
+  that look. Nothing is robbed in the past.
+
+### Situations
+
+| Kind         | Name         | Cause                              | Lasts                                | Effect in that settlement   | What ends it                                             |
+| ------------ | ------------ | ---------------------------------- | ------------------------------------ | --------------------------- | -------------------------------------------------------- |
+| `EVE`        | Ждут набега  | a lair at a village raids tomorrow | one day                              | bread +25%, nobody signs on | somebody takes the order or clears the lair, or the raid |
+| `ROBBED`     | После набега | a lair, near or far, has raided    | the day of the raid and the next one | all goods +25%              | a relief delivery, or time                               |
+| `PLAGUE`     | Мор скота    | its turn                           | three days                           | bread +50%                  | a delivery of the remedy, or time                        |
+| `RECRUITERS` | Вербовщики   | its turn                           | three days                           | signing +50%                | a delivered complaint, or time                           |
+| `FAIR`       | Ярмарка      | its turn                           | three days                           | all goods −20%              | time; meanwhile one more delivery is paid                |
+
+- **Turns.** Every four days, from day 4 on, one settlement gets a fair, a plague or
+  recruiters, for three days. The kinds go round in three and the settlements in four,
+  so all twelve pairs come up in 48 days. The day alone decides.
+- **Hiring closes on the eve only**, and far lairs give no warning, because nobody sees
+  them coming. Both days at the peak would have closed Каменный Брод for 65% of the days
+  with eight active companies.
+- **How often.** A simulation of 400 days, share of days in the least and the most
+  troubled settlement. In every row somebody still hires somewhere on every day.
+
+| Lairs on the board | Cleared by companies | Eve of a raid | After a raid |
+| ------------------ | -------------------- | ------------- | ------------ |
+| 5 near, 2 far      | none                 | 12 to 34%     | 43 to 65%    |
+| 5 near, 2 far      | 15% of them a day    | 10 to 25%     | 30 to 46%    |
+| 5 near, 2 far      | 30% of them a day    | 9 to 14%      | 16 to 28%    |
+| 8 near, 3 far      | 30% of them a day    | 16 to 32%     | 34 to 48%    |
+
+- **Misfortunes do not add up.** The dearest one counts. A fair and the memory of the
+  settlement still move the price on top of it.
+- A situation is no memory: it never closes heavy orders and other companies pay the
+  same share.
+- **Relief is a delivery** like a repeat order: four days to arrive, no helper, two at
+  once with the ordinary ones, half as much pay again as for the same road. It is
+  offered while the situation lasts and nobody has delivered it. An accepted one stays
+  valid after the situation has ended. Delivering it ends the situation at once.
+- **News travel.** The settlement shows its own situation above the prices. The board
+  tells what is heard from the other three, so a captain can choose where to go.
+- The price on the screen is the price paid. If the day changes between reading and
+  buying, the order is refused and the shop refreshes, as before.
+
+### How it is stored
+
+One table, `settlement_raids`: world, lair ID, settlement and day. Everything else
+follows from the day, the standing lairs and the delivered relief orders. Relief orders
+use the IDs of repeat orders with the misfortune instead of the road:
+`ci.m1.order-plague-bereznyak.12`, where 12 is the first day of the situation. An older
+build does not know these IDs, so this only rolls forward.
+
+### Steps
+
+- [x] **7A. Raids.** Leave a lair alone, read the warning, see the empty place, the robbed
+      settlement and its prices, then a new weak lair. Check with real SQL: a taken
+      lair, an abandoned one, a lost fight, an easy place, a skipped week, two readers
+      at once, a restart.
+- [ ] **7B. Situations and relief.** Read the news, find the closed hiring, buy at the
+      price shown, deliver the relief and see the price fall for another company too.
+
+## 8. Pay for fights
+
+**Player goal.** Come home from a hard fight, pay the healer and a new hand, and still
+have more than before.
+
+**Today.** In the replay the hunters won 17 of 20 fights in 27 campaign days and lost
+4.4 crowns every real hour. A fight cost them about 138 crowns: 49 for new people, 37
+for wages, 28 for gear, 21 for repair and 4 for food. A lair paid 54. The hauliers
+never fought and earned 12.3 crowns an hour. Bot figures of one run, not human play.
+
+- **Every lair and every heavy order that opens from now on pays twice as much:** wolf
+  30, axeman or archer 50, heavy or veteran 70, deserter 100, captain 180, 10 for each
+  foe after the first, and twice the road money. Heavy orders add their quarter to that.
+- Open and unpaid ones keep the pay they were signed for. The new pay has its own ID,
+  which ends with `.2`, so nothing that was released changes.
+- Deliveries, the written jobs and renown stay as they are. Renown follows the pay, so
+  fighters become known sooner than carriers.
+- All village lairs, fully grown, now hold 1,840 crowns, and at most 970 new crowns a
+  campaign day enter the world with them. Raids take the unpaid money out again.
+- The market of Каменный Брод opens each day with at least 150 crowns for loot. In the
+  replay 60 were often gone after one coat.
+
+### Step
+
+- [ ] **8A.** Take a new lair for the new pay, be paid for an old one at the old pay, sell
+      two coats on one day. Check with real SQL and an old world.
+
+## 9. Goals of the company
+
+**Player goal.** Always have something of one's own to work for, and carry a sign that
+others recognise.
+
+**Today.** The renown names are the only long aim, and every company walks the same way
+to them.
+
+### Rules
+
+- The captain chooses **one goal out of three**: an easy one, a harder one and a hard
+  one. The three are the same until one of them is reached. Goals already reached come
+  back only when fewer than three others are left.
+- A goal is reached by ordinary play and counts from the moment it was chosen. What a
+  company wears or owns counts as it is.
+- The captain may give a goal up at any time and choose another of the three. It costs
+  nothing.
+- **Reward:** renown, a sign on the banner and a nickname. The company keeps all signs.
+  The nickname is that of the last goal, and other companies see it next to the name.
+- Renown for goals adds to the renown for work. It cannot be lost with the goal.
+- Reaching a goal is noticed when the captain next looks, and is written once.
+
+| Goal                                   | Renown | Sign                | Nickname        |
+| -------------------------------------- | -----: | ------------------- | --------------- |
+| Win two fights and lose nobody         |      5 | красная нить        | Уцелевшие       |
+| Be paid in all four settlements        |      5 | четыре узла         | Дорожные        |
+| End a misfortune of a settlement       |      5 | хлебный колос       | Добрые соседи   |
+| Beat a pack at night                   |      5 | волчий клык         | Ночные          |
+| Dress four people in leather or better |     10 | дублёный ремень     | Кожаные         |
+| Beat a band on the road                |     10 | сломанное колесо    | Вольная дорога  |
+| Clear a lair in the wilds              |     10 | еловая ветка        | Лесные          |
+| Finish a heavy order                   |     10 | сургучная печать    | Верное слово    |
+| Clear the old mill                     |     20 | мельничный жёрнов   | Мельничные      |
+| Beat a captain                         |     20 | чужая перчатка      | Сильнее атамана |
+| Own a named item                       |     20 | гравированная бляха | С именем        |
+| Have 2,000 crowns in the purse         |     20 | чеканная монета     | Полная казна    |
+
+### Steps
+
+- [ ] **9A.** Choose a goal, reach it by a fight, see the renown, the sign and the
+      nickname, let another company see the nickname, choose the next one. Check with
+      real SQL: a repeated order, a goal given up, two tabs, a wipe, a restart.

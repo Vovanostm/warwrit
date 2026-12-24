@@ -587,6 +587,8 @@ export interface LocalRecruitOfferDto {
 }
 
 export interface LocalRecruitOffersResponseDto {
+  /** The settlement waits for a raid tomorrow, so today nobody signs on or shows their skill. */
+  readonly closedBeforeRaid?: true;
   readonly offers: readonly LocalRecruitOfferDto[];
 }
 

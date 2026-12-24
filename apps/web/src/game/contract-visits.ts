@@ -5,6 +5,7 @@ import type {
   HuntInstanceId,
   OrdinaryContractBoardDto,
   OrdinaryContractDto,
+  SettlementSituationDto,
 } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import { BUILDINGS, type BuildingType } from './place-buildings.js';
@@ -360,6 +361,7 @@ export interface ContractVisitProps {
   readonly restingFighters?: readonly string[];
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
   readonly onStanding?: (standing: CompanyStandingDto | undefined) => void;
+  readonly onSituations?: (situations: readonly SettlementSituationDto[]) => void;
   readonly onTerrainTargets?: (targets: readonly ContractTerrainTargetMarker[]) => void;
   readonly visit: ContractVisit | null;
   readonly canVisit: boolean;

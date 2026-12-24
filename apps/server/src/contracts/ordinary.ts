@@ -62,6 +62,7 @@ import { readCarriedSupplyPurse } from '../company/supplies.js';
 import { CHARGED_RESCUE_PROFILE_IDS } from './rescue-food.js';
 import { grantEmptyWatchOldFordMarker } from './cartography.js';
 import { projectStanding, readCompanyRecord } from './company-record.js';
+import { readSituations } from './situations.js';
 import { readFinishedCompanies } from './finished-companies.js';
 import {
   chooseOrders,
@@ -1342,6 +1343,9 @@ export function registerOrdinaryContractRoutes(
         schemaVersion: 1,
         contracts,
         ...(standing && { standing }),
+        situations: (await readSituations(transaction, worldId, today)).map(
+          ({ kind, siteId, lastDay }) => ({ kind, siteId, daysLeft: lastDay - today + 1 }),
+        ),
       };
       return board;
     });

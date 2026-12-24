@@ -105,17 +105,6 @@ export async function readCompanyRecord(
   return (await readCompanyRecords(executor, worldId, [companyId])).get(companyId)!;
 }
 
-/** The one price change that both the quote and the charge of a settlement use. */
-export async function readLocalPriceChange(
-  executor: Kysely<DatabaseSchema>,
-  worldId: string,
-  companyId: string,
-  siteId: string,
-): Promise<number> {
-  return settlementMemory(await readCompanyRecord(executor, worldId, companyId), siteId)
-    .priceChangePercent;
-}
-
 export function projectStanding(record: readonly Dealing[]): CompanyStandingDto {
   const { points, current, next } = companyRenown(record);
   return {

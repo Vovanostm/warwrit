@@ -175,9 +175,11 @@ it('shows the hidden side of a stranger after a paid tryout whose reply was lost
   };
   let offer = stranger;
   let reply: 'refuse' | 'lose' | 'accept' = 'refuse';
+  let eve = false;
   const posted: { body: string; type: string }[] = [];
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
-    if (input.includes('/company/recruits/')) return Response.json({ offers: [offer] });
+    if (input.includes('/company/recruits/'))
+      return Response.json({ offers: [offer], ...(eve && { closedBeforeRaid: true }) });
     const body = String(init?.body);
     const command = JSON.parse(body) as { commandId: string; type: string };
     posted.push({ body, type: command.type });
@@ -240,4 +242,11 @@ it('shows the hidden side of a stranger after a paid tryout whose reply was lost
   ]);
   expect(panel.textContent).not.toContain('Проверить в деле');
   expect(button('Нанять →')?.disabled).toBe(false);
+
+  // The day changed, and now the village waits for a raid.
+  eve = true;
+  reply = 'refuse';
+  await act(async () => button('Нанять →')?.click());
+  expect(panel.textContent).toContain('Завтра здесь ждут набега');
+  expect(button('Нанять →')?.disabled).toBe(true);
 });

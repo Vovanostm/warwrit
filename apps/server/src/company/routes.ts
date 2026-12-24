@@ -22,6 +22,8 @@ import {
   publicRevision,
   readCompanyCombatAggregateState,
   untilTraitsLearned,
+  campaignDay,
+  isHiringClosed,
 } from '@warwrit/game-core';
 import type {
   CompanyCommandAcceptedDto,
@@ -56,6 +58,7 @@ import {
 } from './opening.js';
 import type { IssuedOpeningOption } from './opening.js';
 import { readWorldClock } from '../world/clock.js';
+import { readLocalSituations } from '../contracts/situations.js';
 import { catchUpStationaryCompany, executeOrdinaryPlayerCompanyCommand } from './executor.js';
 import { locateCarriedCompanyPurse, readCarriedSupplyPurse, readSupplyShop } from './supplies.js';
 import { companyCareOptions } from './care.js';
@@ -116,7 +119,15 @@ export function registerCompanyRoutes(
         !localMember
       )
         return { offers: [] } satisfies LocalRecruitOffersResponseDto;
+      const { tick } = await readWorldClock(transaction, worldId);
+      const situations = await readLocalSituations(
+        transaction,
+        worldId,
+        partyLocation.siteId,
+        campaignDay(tick),
+      );
       return {
+        ...(isHiringClosed(situations) && { closedBeforeRaid: true as const }),
         offers: await readSiteRecruitOffers(
           transaction,
           worldId,

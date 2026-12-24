@@ -28,6 +28,6 @@ it('sells dressings in two towns, dearer away from the herbs', () => {
   expect(['bereznyak', 'kamenny-brod', 'severny-dvor', 'tikhaya-gat'].map(units)).toEqual([
     12, 12, 0, 0,
   ]);
-  expect(supplyPriceQ('MEDICAL_UNIT', 'bereznyak', 0)).toBe('5000000');
-  expect(supplyPriceQ('MEDICAL_UNIT', 'kamenny-brod', 0)).toBe('8000000');
+  expect(supplyPriceQ('MEDICAL_UNIT', 'bereznyak')).toBe('5000000');
+  expect(supplyPriceQ('MEDICAL_UNIT', 'kamenny-brod')).toBe('8000000');
 });

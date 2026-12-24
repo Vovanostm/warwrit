@@ -119,6 +119,8 @@ export interface HuntLairDto {
   readonly days: number;
   /** One more foe comes on the next campaign day unless a company takes the work. */
   readonly growing: boolean;
+  /** Present once nobody else comes: they rob the paying settlement tomorrow or a day later. */
+  readonly raidsTomorrow?: boolean;
   /** The smallest party that won at least 80% of simulated battles. */
   readonly advice: (typeof LAIR_ADVICE)[number];
   /** Another company took the work from this one. The reward is open to both. */
@@ -574,13 +576,14 @@ function isHuntLair(value: unknown): value is HuntLairDto {
       'days',
       'growing',
       'advice',
-      ...['takenOver', 'watches'].filter((key) => Object.hasOwn(value, key)),
+      ...['takenOver', 'watches', 'raidsTomorrow'].filter((key) => Object.hasOwn(value, key)),
     ]) &&
     isFoeList(value['foes']) &&
     isCount(value['days']) &&
     typeof value['growing'] === 'boolean' &&
     LAIR_ADVICE.some((advice) => advice === value['advice']) &&
     (!Object.hasOwn(value, 'takenOver') || value['takenOver'] === true) &&
+    (!Object.hasOwn(value, 'raidsTomorrow') || typeof value['raidsTomorrow'] === 'boolean') &&
     (!Object.hasOwn(value, 'watches') || LAIR_BANDS.some((band) => band === value['watches']))
   );
 }
@@ -731,11 +734,31 @@ export interface OrdinaryContractDto {
   readonly yourCargo: readonly string[];
 }
 
+export const SETTLEMENT_SITUATIONS = ['EVE', 'ROBBED'] as const;
+
+export interface SettlementSituationDto {
+  readonly kind: (typeof SETTLEMENT_SITUATIONS)[number];
+  readonly siteId: string;
+  /** Campaign days that it still lasts, today included. */
+  readonly daysLeft: number;
+}
+
+export function isSettlementSituation(value: unknown): value is SettlementSituationDto {
+  return (
+    isRecord(value) &&
+    SETTLEMENT_SITUATIONS.some((kind) => kind === value['kind']) &&
+    typeof value['siteId'] === 'string' &&
+    isCount(value['daysLeft'])
+  );
+}
+
 export interface OrdinaryContractBoardDto {
   readonly schemaVersion: 1;
   readonly contracts: readonly OrdinaryContractDto[];
   /** What people think of the viewing company. Absent when the account has none. */
   readonly standing?: CompanyStandingDto;
+  /** What troubles the settlements now. Every company hears the same news. */
+  readonly situations?: readonly SettlementSituationDto[];
 }
 
 export interface OrdinaryContractCommandDto {

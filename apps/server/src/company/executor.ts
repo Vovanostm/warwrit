@@ -28,7 +28,7 @@ import {
   foulWellHerbalistRemoved,
   readFoulWellOutcome,
 } from '../contracts/foul-well-state.js';
-import { readLocalPriceChange } from '../contracts/company-record.js';
+import { readLocalPrices, readLocalSituations } from '../contracts/situations.js';
 import { assignmentFunding } from './assignment-funding.js';
 import { observeLocalRecruit } from './observation.js';
 import {
@@ -69,6 +69,8 @@ import {
   readCompanyCombatAggregateState,
   publicRevision,
   huntProfile,
+  campaignDay,
+  isHiringClosed,
 } from '@warwrit/game-core';
 import type {
   CompanyCommand,
@@ -845,12 +847,12 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       },
       carriedPurse,
       {
-        changePercent: await readLocalPriceChange(
-          input.transaction,
-          input.worldId,
+        local: await readLocalPrices(input.transaction, {
+          worldId: input.worldId,
           companyId,
           siteId,
-        ),
+          today: campaignDay(clock.tick),
+        }),
         quotedQ: unitPriceQ,
       },
     );
@@ -933,6 +935,21 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     return { kind: 'COMMITTED', response };
   }
 
+  if (input.request.type === 'TryOutRecruit' || input.request.type === 'Recruit') {
+    const place = lifecycle.parties[0]?.location;
+    const situations =
+      place?.kind === 'AT'
+        ? await readLocalSituations(
+            input.transaction,
+            input.worldId,
+            place.siteId,
+            campaignDay(clock.tick),
+          )
+        : [];
+    if (isHiringClosed(situations))
+      return rejectRequest('OUT_OF_STOCK', lifecycle.knowledge.revision);
+  }
+
   if (input.request.type === 'TryOutRecruit') {
     const tryout = await executeRecruitTryout({
       transaction: input.transaction,
@@ -963,7 +980,12 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     if (!recruitOffer) return rejectRequest('OUT_OF_STOCK', lifecycle.knowledge.revision);
     hireTerms = recruitHireTerms(
       recruitOffer,
-      await readLocalPriceChange(input.transaction, input.worldId, companyId, recruitOffer.site_id),
+      await readLocalPrices(input.transaction, {
+        worldId: input.worldId,
+        companyId,
+        siteId: recruitOffer.site_id,
+        today: campaignDay(clock.tick),
+      }),
     );
     if ((input.request.payload.signingQ ?? hireTerms.signingQ) !== hireTerms.signingQ)
       return rejectRequest('STALE_REVISION', lifecycle.knowledge.revision);

@@ -13,6 +13,7 @@ import {
   lairInstanceId,
   lairOnDay,
   lairPlacesDue,
+  lairRaidDay,
   lairProfileId,
   readLair,
   WILD_LAIR_PLACE_IDS,
@@ -163,6 +164,27 @@ describe('lairs', () => {
     const born: Lair = { place: 'ferry', birthDay: 12, step: 1 };
     expect([12, 13, 14, 15, 90].map((day) => lairOnDay(born, day).step)).toEqual([1, 2, 3, 3, 3]);
     expect(lairOnDay({ place: 'meadow', birthDay: 3, step: 1 }, 40).step).toBe(1);
+  });
+
+  it('leaves for a raid after two whole days at the last step, except from the easy places', () => {
+    const raidDays = new Map(
+      LAIR_PLACE_IDS.map((place) => [place, lairRaidDay({ place, birthDay: 10, step: 1 })]),
+    );
+    expect(raidDays.get('gate')).toBe(13);
+    expect(raidDays.get('landing')).toBe(14);
+    expect(raidDays.get('pack')).toBe(15);
+    expect(raidDays.get('tollhouse')).toBe(14);
+    expect([...raidDays].filter(([, day]) => day === undefined).map(([place]) => place)).toEqual([
+      'fold',
+      'meadow',
+    ]);
+    for (const [place, day] of raidDays) {
+      if (day === undefined) continue;
+      const steps = [day - 3, day - 2, day - 1].map((today) =>
+        lairGrows(lairOnDay({ place, birthDay: 10, step: 1 }, today)),
+      );
+      expect(steps).toEqual([true, false, false]);
+    }
   });
 
   it('opens one lair for each active company, from five to eight', () => {

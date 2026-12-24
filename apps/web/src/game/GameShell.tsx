@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type {
   CompanyStandingDto,
+  SettlementSituationDto,
   CompanyHoldingsDto,
   CompanySummaryDto,
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -70,6 +71,7 @@ import { StoryPanel } from './StoryPanel.js';
 import { lookup } from '../i18n/index.js';
 import { OutfitPartyButton, useOutfitParty } from './OutfitParty.js';
 import { PlaceScene } from './PlaceScene.js';
+import { SettlementNews } from './SettlementNews.js';
 import { knownCompanyName, SettlementMemory } from './standing.js';
 import type { FreeMovementAction, FreeMovementScope } from '../world-free-movement-attempt.js';
 
@@ -182,6 +184,7 @@ export function GameShell(props: {
   const [focusSiteId, setFocusSiteId] = useState<string | null>(null);
   const [placeFacts, setPlaceFacts] = useState<readonly ContractPlaceFact[]>([]);
   const [standing, setStanding] = useState<CompanyStandingDto>();
+  const [situations, setSituations] = useState<readonly SettlementSituationDto[]>([]);
   const [localHunts, setLocalHunts] = useState<ReadonlySet<string>>(new Set());
   const onLocalHunt = useCallback((instanceId: string, visible: boolean) => {
     setLocalHunts((previous) => {
@@ -1278,6 +1281,7 @@ export function GameShell(props: {
                         : 'Осматриваем окрестности…'}
                     </p>
                   )}
+                  <SettlementNews situations={situations} siteId={currentSite.siteId} />
                   <SettlementMemory standing={standing} siteId={currentSite.siteId} />
                 </>
               ) : (
@@ -1442,6 +1446,7 @@ export function GameShell(props: {
                 visit: contractVisit,
                 onPlaceFacts: setPlaceFacts,
                 onStanding: setStanding,
+                onSituations: setSituations,
                 onFirstJob: setFirstJob,
                 onTerrainTargets: setTerrainQuestTargets,
                 canVisit,
