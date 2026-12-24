@@ -23,8 +23,8 @@ afterEach(async () => {
 });
 
 it.each([
-  ['beast-claw-trophy', 'beast-claw-v1.png'],
-  ['raider-standard-trophy', 'raider-standard-v1.png'],
+  ['beast-claw-trophy', 'beast-claw-v1.webp'],
+  ['raider-standard-trophy', 'raider-standard-v1.webp'],
 ])('shows art for known carried trophy %s', async (definitionId, filename) => {
   await render(definitionId);
   expect(host?.querySelector('img')?.getAttribute('src')).toContain(filename);

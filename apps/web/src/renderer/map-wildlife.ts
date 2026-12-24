@@ -13,7 +13,7 @@ import { insidePolygon, nearPolygon, distanceToPolygonEdge } from './map-geograp
 import { type ComponentTreePlacement, coordinateHash } from './map-trees.js';
 import { createBirdSilhouette, createFrogSilhouette } from './map-wildlife-shapes.js';
 
-const hareAtlas = new URL('../../../../assets/art/m1/wildlife-v1/hares-v2.png', import.meta.url)
+const hareAtlas = new URL('../../../../assets/art/m1/wildlife-v1/hares-v2.webp', import.meta.url)
   .href;
 const habitatRadiusFp = 260;
 

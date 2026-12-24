@@ -307,7 +307,7 @@ describe('first perk selection', () => {
       );
       expect(choice()).toContain('Дальний укол');
       expect(container.querySelector('.development-art image')?.getAttribute('href')).toContain(
-        'female-spear-v1.png',
+        'female-spear-v1.webp',
       );
       expect(
         Array.from(container.querySelectorAll('nav .battle-portrait'), (node) =>
@@ -320,7 +320,7 @@ describe('first perk selection', () => {
       expect(sheet()).toContain('Здоровье—');
       expect(choice()).toContain('Упор щитом');
       expect(container.querySelector('.development-art image')?.getAttribute('href')).toContain(
-        'ink-fighters-2026-10-27/sword.png',
+        'ink-fighters-2026-10-27/sword.webp',
       );
       await act(async () =>
         container!.querySelector<HTMLButtonElement>('[aria-label^="Упор щитом ·"]')!.click(),

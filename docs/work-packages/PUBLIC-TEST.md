@@ -320,8 +320,9 @@ the contract engine does. Names and facts still need the text and lore pass.
   1.9 MB, 110 to 260 KB per game day. A three-day round, twelve game days, then
   reaches 1.5 to 3 MB. An open battle doubles the save while it lasts. Trim old
   receipts before a longer test or more than ten companies.
-- A first session downloads about 40 MB: 4 MB for the map, 12 MB in all after
-  the first town, 17.5 MB after its inn and 40 MB once a battle opens. The turn
-  timer runs while battle art loads, so a player on a slow line can lose the
-  first turn. Large PNG files are the cause. Converting them to WebP is the fix.
+- A first session downloads about 10 MB instead of 40: 3 MB for the map, 1.5 to
+  3 MB for a settlement and 5 MB once a battle opens. The inn is `NOT_MEASURED`
+  again. Walking into unknown land adds 0.3 MB per step instead of 2.4 MB. The
+  turn timer still runs while battle art loads, so a player on a slow line can
+  lose the first turn.
 - Load with 10 to 20 players and human battle length are `NOT_MEASURED`.

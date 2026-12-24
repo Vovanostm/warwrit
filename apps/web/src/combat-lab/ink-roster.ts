@@ -1,8 +1,10 @@
 // Source-pixel body height, boot pivot and padded alpha bounds of the original drawings.
 export const inkRoster = {
   W01: {
-    url: new URL('../../../../assets/art/combat/ink-fighters-2026-10-27/sword.png', import.meta.url)
-      .href,
+    url: new URL(
+      '../../../../assets/art/combat/ink-fighters-2026-10-27/sword.webp',
+      import.meta.url,
+    ).href,
     width: 1330,
     height: 1183,
     bodyHeight: 1096,
@@ -13,7 +15,7 @@ export const inkRoster = {
   },
   W01F: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/sword-grey-bob.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/sword-grey-bob.webp',
       import.meta.url,
     ).href,
     width: 1145,
@@ -26,7 +28,7 @@ export const inkRoster = {
   },
   W01S: {
     url: new URL(
-      '../../../../assets/art/combat/fighter-loadouts/portraits/slate.png',
+      '../../../../assets/art/combat/fighter-loadouts/portraits/slate.webp',
       import.meta.url,
     ).href,
     width: 1330,
@@ -39,7 +41,7 @@ export const inkRoster = {
   },
   W02: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/axe-bald.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/axe-bald.webp',
       import.meta.url,
     ).href,
     width: 1330,
@@ -52,7 +54,7 @@ export const inkRoster = {
   },
   W04: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/spear-veteran.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/spear-veteran.webp',
       import.meta.url,
     ).href,
     width: 1375,
@@ -65,7 +67,7 @@ export const inkRoster = {
   },
   W04P: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/pike-tall.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/pike-tall.webp',
       import.meta.url,
     ).href,
     width: 1173,
@@ -78,7 +80,7 @@ export const inkRoster = {
   },
   W04F: {
     url: new URL(
-      '../../../../assets/art/combat/ink-fighters-2026-10-29/female-spear-v1.png',
+      '../../../../assets/art/combat/ink-fighters-2026-10-29/female-spear-v1.webp',
       import.meta.url,
     ).href,
     width: 1375,
@@ -91,7 +93,7 @@ export const inkRoster = {
   },
   W05: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/bow-youth.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/bow-youth.webp',
       import.meta.url,
     ).href,
     width: 1199,
@@ -104,7 +106,7 @@ export const inkRoster = {
   },
   W05F: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/bow-hood.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/bow-hood.webp',
       import.meta.url,
     ).href,
     width: 1225,
@@ -117,7 +119,7 @@ export const inkRoster = {
   },
   W08: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/crossbow-braid.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/crossbow-braid.webp',
       import.meta.url,
     ).href,
     width: 1312,
@@ -130,7 +132,7 @@ export const inkRoster = {
   },
   W11: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/mace-grey.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/mace-grey.webp',
       import.meta.url,
     ).href,
     width: 1312,
@@ -143,7 +145,7 @@ export const inkRoster = {
   },
   W12: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/falchion-curly.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/falchion-curly.webp',
       import.meta.url,
     ).href,
     width: 1312,

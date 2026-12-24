@@ -9,6 +9,17 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The client loads its pictures as WebP
+  copies, 31 MB instead of 186. In Chrome the map needs 3 MB, a settlement 1.5 to 3 and a
+  battle 5, so a first session takes about 10 MB instead of 40. The PNG files stay as
+  sources. The command is in
+  [art policy](docs/engineering/ART_LORE_POLICY.md).
+  Paths: `assets/art/**/*.webp`, `apps/web/src/renderer/art.ts`,
+  `apps/web/src/combat-lab/`, `apps/web/src/game/`.
+  Checks: transparency equal and colour at least 34 dB PSNR in all pictures, client tests,
+  types, production build PASS. Map, four settlements and a battle opened in Chrome. The
+  inn and other browsers NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company's save grows about half as
   fast. A save keeps only the latest look a company takes at itself, and a digest instead
   of the full copy of evidence for meals, observed people and combat practice. Copies of three saves

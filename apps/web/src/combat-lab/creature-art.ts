@@ -19,7 +19,7 @@ function naturalStance(id: 'B004' | 'B007') {
 export const creatureArt = {
   B001: {
     facing: 'LEFT',
-    url: new URL('../../../../assets/art/m1/battle/unit-wolf.png', import.meta.url).href,
+    url: new URL('../../../../assets/art/m1/battle/unit-wolf.webp', import.meta.url).href,
     width: 512,
     height: 512,
     bodyHeight: 293,
@@ -30,7 +30,7 @@ export const creatureArt = {
   B002: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/b002/sprite.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/b002/sprite.webp',
       import.meta.url,
     ).href,
     width: 1254,
@@ -43,7 +43,7 @@ export const creatureArt = {
   B003: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/b003/sprite.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/b003/sprite.webp',
       import.meta.url,
     ).href,
     width: 1254,
@@ -58,7 +58,7 @@ export const creatureArt = {
   B017: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/b017/sprite.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/b017/sprite.webp',
       import.meta.url,
     ).href,
     width: 1254,
@@ -71,7 +71,7 @@ export const creatureArt = {
   B019: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/b019/sprite.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/b019/sprite.webp',
       import.meta.url,
     ).href,
     width: 1145,
@@ -84,7 +84,7 @@ export const creatureArt = {
   B023: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/b023/sprite-v3.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/b023/sprite-v3.webp',
       import.meta.url,
     ).href,
     width: 1254,
@@ -97,7 +97,7 @@ export const creatureArt = {
   B025: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/b025/sprite.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/b025/sprite.webp',
       import.meta.url,
     ).href,
     width: 1254,
@@ -110,7 +110,7 @@ export const creatureArt = {
   B030: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/b030/sprite-v3.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/b030/sprite-v3.webp',
       import.meta.url,
     ).href,
     width: 1222,
@@ -123,7 +123,7 @@ export const creatureArt = {
   B037: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/b037/sprite-v2.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/b037/sprite-v2.webp',
       import.meta.url,
     ).href,
     width: 1254,
@@ -136,7 +136,7 @@ export const creatureArt = {
   B053: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/b053/sprite.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/b053/sprite.webp',
       import.meta.url,
     ).href,
     width: 1254,

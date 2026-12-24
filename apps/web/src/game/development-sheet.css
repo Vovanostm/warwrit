@@ -108,7 +108,7 @@
 .development-fighter {
   background:
     linear-gradient(#1a150ef2 0%, #20190e33 32%, #16110f77 53%, #16120ff5 72%),
-    url('../../../../assets/art/styles/references/graphic-novel/field.png') center/cover;
+    url('../../../../assets/art/styles/references/graphic-novel/field.webp') center/cover;
   text-align: center;
   display: flex;
   flex-direction: column;

@@ -45,7 +45,7 @@
   inset: 5px 56% 5px 5px;
   background:
     linear-gradient(90deg, transparent 54%, #181611 100%),
-    url('../../../assets/art/styles/references/graphic-novel/character.png') 37% center / cover
+    url('../../../assets/art/styles/references/graphic-novel/character.webp') 37% center / cover
       no-repeat;
 }
 .journey-card:has(> a.primary-action) .summary {

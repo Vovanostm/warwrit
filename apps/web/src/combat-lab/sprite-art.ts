@@ -59,7 +59,7 @@ const art = {
   W07: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w07/sprite.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/w07/sprite.webp',
       import.meta.url,
     ).href,
     width: 1254,
@@ -72,7 +72,7 @@ const art = {
   W09: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w09/sprite.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/w09/sprite.webp',
       import.meta.url,
     ).href,
     width: 1145,
@@ -85,7 +85,7 @@ const art = {
   W10: {
     facing: 'RIGHT',
     url: new URL(
-      '../../../../assets/art/combat/stage1-2026-10-09/roster/w10/sprite.png',
+      '../../../../assets/art/combat/stage1-2026-10-09/roster/w10/sprite.webp',
       import.meta.url,
     ).href,
     width: 1254,
@@ -115,7 +115,7 @@ const UNARMED_W01: StaticSpriteArt = {
   id: 'W01-unarmed',
   facing: 'RIGHT',
   url: new URL(
-    '../../../../assets/art/combat/stage1-2026-10-09/roster/w01-unarmed/sprite.png',
+    '../../../../assets/art/combat/stage1-2026-10-09/roster/w01-unarmed/sprite.webp',
     import.meta.url,
   ).href,
   width: 1240,

@@ -94,7 +94,7 @@ it('renders only server-visible lines and stores the exact command before postin
   expect(host!.querySelector('.story-portrait')).toBeNull();
   expect(host!.querySelector('.story-line strong')?.textContent).toBe('Кондрат');
   expect(host!.querySelector('.story-line .npc-portrait img')?.getAttribute('src')).toContain(
-    'kondrat-ovsyanik-v1.png',
+    'kondrat-ovsyanik-v1.webp',
   );
   await act(async () => {
     host!.querySelector<HTMLButtonElement>('.story-choices button')!.click();
@@ -637,7 +637,7 @@ it('attributes both late-visitor lines to Kondrat and offers no work or evidence
   ]);
   for (const line of dialogue) {
     expect(line.querySelector('strong')?.textContent).toBe('Кондрат');
-    expect(line.querySelector('img')?.getAttribute('src')).toContain('kondrat-ovsyanik-v1.png');
+    expect(line.querySelector('img')?.getAttribute('src')).toContain('kondrat-ovsyanik-v1.webp');
   }
   expect(host!.querySelector('.story-journal li')?.textContent).toBe(
     'Компания не доказала обвинение Кондрата. Сенька ушёл сам; Кондрат ищет работника.',

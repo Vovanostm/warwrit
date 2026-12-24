@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import './npc-portrait.css';
-import ulita from '../../../../assets/art/m1/portraits/ulita-tkachikha-v1.png';
-import kondrat from '../../../../assets/art/m1/portraits/kondrat-ovsyanik-v1.png';
-import senka from '../../../../assets/art/m1/portraits/senka-v1.png';
-import gordey from '../../../../assets/art/m1/portraits/gordey-lapa-v1.png';
-import tikhon from '../../../../assets/art/m1/portraits/tikhon-bortnik-v1.png';
-import frol from '../../../../assets/art/m1/portraits/frol-zvonar-v1.png';
+import ulita from '../../../../assets/art/m1/portraits/ulita-tkachikha-v1.webp';
+import kondrat from '../../../../assets/art/m1/portraits/kondrat-ovsyanik-v1.webp';
+import senka from '../../../../assets/art/m1/portraits/senka-v1.webp';
+import gordey from '../../../../assets/art/m1/portraits/gordey-lapa-v1.webp';
+import tikhon from '../../../../assets/art/m1/portraits/tikhon-bortnik-v1.webp';
+import frol from '../../../../assets/art/m1/portraits/frol-zvonar-v1.webp';
 
 const PORTRAITS: Readonly<Record<string, string>> = {
   ULITA: ulita,

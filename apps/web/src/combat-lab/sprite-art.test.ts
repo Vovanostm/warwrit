@@ -238,8 +238,8 @@ it('keeps the unknown portrait when an observed sex conflicts with a roster prof
 });
 
 it.each([
-  ['W13', 'bow', /bow-youth\.png/],
-  ['W15', 'fists', /w01-unarmed\/sprite\.png/],
+  ['W13', 'bow', /bow-youth\.webp/],
+  ['W15', 'fists', /w01-unarmed\/sprite\.webp/],
 ] as const)('preserves unsupported legacy equipment for %s with %s', (profileId, weaponId, url) => {
   const unit = {
     id: `legacy-${profileId}`,
@@ -295,10 +295,10 @@ it('selects the observed fighter and equipped weapon without inferring identity 
     sex: 'female',
     weaponId: 'spear',
   } as const;
-  expect(spriteForUnit(unit as never).url).toContain('/female-spear-v1.png');
-  expect(spriteForUnit({ ...unit, weaponId: 'bow' } as never).url).toContain('/bow-hood.png');
+  expect(spriteForUnit(unit as never).url).toContain('/female-spear-v1.webp');
+  expect(spriteForUnit({ ...unit, weaponId: 'bow' } as never).url).toContain('/bow-hood.webp');
   expect(spriteForUnit({ ...unit, sex: 'male', profileId: 'W02' } as never).url).toMatch(
-    /(pike-tall|spear-veteran)\.png/,
+    /(pike-tall|spear-veteran)\.webp/,
   );
   expect(spriteForUnit({ ...unit, visualKind: 'unknown' } as never).id).toBe('unknown-combatant');
   expect(spriteForUnit({ ...unit, weaponId: 'fists' } as never).id).toBe('unknown-combatant');
@@ -336,7 +336,7 @@ it('keeps the hooded fighter’s portrait and weapon when playing her techniques
     position: { q: 0, r: 0 },
     pools: {},
   } as const;
-  expect(spriteForUnit(unit).url).toContain('/bow-hood.png');
+  expect(spriteForUnit(unit).url).toContain('/bow-hood.webp');
   const sword = { ...unit, weaponId: 'sword-shield' } as const;
   expect(spriteForUnit(sword).id).toBe('W05F');
   expect(spriteForUnit(sword).url).not.toBe(spriteForUnit(unit).url);
@@ -405,7 +405,7 @@ it('uses the approved crossbow fighter and authored aiming, release and recovery
     position: { q: 0, r: 0 },
     pools: {},
   } as const;
-  expect(spriteForUnit(unit).url).toContain('/crossbow-braid.png');
+  expect(spriteForUnit(unit).url).toContain('/crossbow-braid.webp');
   for (const pose of ['draw', 'release', 'recover'] as const) {
     expect(actionLoadoutArt('W08', 'bow', pose)?.id).toBe(`W08-bow-${pose}`);
   }
@@ -493,7 +493,7 @@ it.each([
   const sprite = spriteForUnit(unit);
   expect(sprite.id).toBe('W08');
   expect(sprite.url).toContain(`W08-${weaponId}-ready.webp`);
-  expect(portraitForUnit(unit).url).toContain('/crossbow-braid.png');
+  expect(portraitForUnit(unit).url).toContain('/crossbow-braid.webp');
   const special = actionLoadoutArt(sprite.id, weaponId, 'strike', skill);
   expect(special?.id).toBe(`W08-${weaponId}-${skill}-strike`);
   expect(loadoutActionFrames(sprite.id, weaponId)).toContain(special);
@@ -514,11 +514,11 @@ it('preloads the crossbow guard and both kneeling aimed shot phases', () => {
 });
 
 it.each([
-  ['W01F', 'sword-shield', 'sword-grey-bob.png'],
-  ['W01S', 'sword-shield', 'slate.png'],
-  ['W04F', 'spear', 'female-spear-v1.png'],
-  ['W04P', 'spear', 'pike-tall.png'],
-  ['W05F', 'bow', 'bow-hood.png'],
+  ['W01F', 'sword-shield', 'sword-grey-bob.webp'],
+  ['W01S', 'sword-shield', 'slate.webp'],
+  ['W04F', 'spear', 'female-spear-v1.webp'],
+  ['W04P', 'spear', 'pike-tall.webp'],
+  ['W05F', 'bow', 'bow-hood.webp'],
   ['W13', 'sword-shield', 'W13-sword-shield-ready.webp'],
   ['W14', 'raider', 'W14-raider-ready.webp'],
   ['W16', 'spear', 'W16-spear-ready.webp'],

@@ -526,7 +526,7 @@ it('shows named issuer and proof art only when the hunt projection supports them
   const custodyArt = () => host.querySelector('.state-note .trophy-art');
 
   await render(0);
-  expect(issuerArt()).toContain('frol-zvonar-v1.png');
+  expect(issuerArt()).toContain('frol-zvonar-v1.webp');
   expect(rewardArt()).toBeNull();
   expect(custodyArt()).toBeNull();
 
@@ -538,13 +538,13 @@ it('shows named issuer and proof art only when the hunt projection supports them
   };
   await render(1);
   expect(issuerArt()).toBeUndefined();
-  expect(rewardArt()?.getAttribute('src')).toContain('beast-claw-v1.png');
+  expect(rewardArt()?.getAttribute('src')).toContain('beast-claw-v1.webp');
   expect(custodyArt()).toBeNull();
 
   contract = { ...contract, knownState: 'PROOF_HELD', yourProof: heldProof };
   await render(2);
   expect(rewardArt()).toBeNull();
-  expect(custodyArt()?.getAttribute('src')).toContain('beast-claw-v1.png');
+  expect(custodyArt()?.getAttribute('src')).toContain('beast-claw-v1.webp');
 });
 
 it('shows outsiders that an already-admitted hunt is closed to new helpers', async () => {

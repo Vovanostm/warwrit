@@ -22,12 +22,12 @@ afterEach(async () => {
 });
 
 it.each([
-  ['ULITA', 'ulita-tkachikha-v1.png'],
-  ['KONDRAT', 'kondrat-ovsyanik-v1.png'],
-  ['SENKA', 'senka-v1.png'],
-  ['npc.city-watch-contact.kamenny-brod.01', 'gordey-lapa-v1.png'],
-  ['npc.woodland-village-caller.bereznyak.01', 'tikhon-bortnik-v1.png'],
-  ['npc.local-warning-keeper.tikhaya-gat.01', 'frol-zvonar-v1.png'],
+  ['ULITA', 'ulita-tkachikha-v1.webp'],
+  ['KONDRAT', 'kondrat-ovsyanik-v1.webp'],
+  ['SENKA', 'senka-v1.webp'],
+  ['npc.city-watch-contact.kamenny-brod.01', 'gordey-lapa-v1.webp'],
+  ['npc.woodland-village-caller.bereznyak.01', 'tikhon-bortnik-v1.webp'],
+  ['npc.local-warning-keeper.tikhaya-gat.01', 'frol-zvonar-v1.webp'],
 ])('uses the restored portrait for %s', async (actorId, filename) => {
   await render(actorId);
   expect(host?.querySelector('img')?.getAttribute('src')).toContain(filename);

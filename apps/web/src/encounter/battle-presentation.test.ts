@@ -1285,9 +1285,9 @@ it.each(['W01S', 'W04F', 'W13', 'W15', 'W16', 'W17'] as const)(
       expect(portraitForUnit(units[0]!).id).toBe(skin);
       const expected =
         skin === 'W01S' && weaponId === 'sword-shield'
-          ? 'portraits/slate.png'
+          ? 'portraits/slate.webp'
           : skin === 'W04F' && weaponId === 'spear'
-            ? 'female-spear-v1.png'
+            ? 'female-spear-v1.webp'
             : `${skin}-${weaponId}-ready.webp`;
       expect(spriteForUnit(units[0]!).url.endsWith(expected)).toBe(true);
       expect(units[1]).not.toHaveProperty('fighterSkin');

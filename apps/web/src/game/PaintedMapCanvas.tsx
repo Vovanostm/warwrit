@@ -25,7 +25,7 @@ import { continuousMovementPositionAt } from '../renderer/continuous-movement-di
 import type { ContractTerrainTargetMarker } from './contract-visits.js';
 import { bindPaintedMapInput } from './painted-map-input.js';
 import { bandPositionAt, type BandTrack } from './road-band.js';
-import unknownPaper from '../../../../assets/art/world/fog-paper-v1/unknown-paper.png?url';
+import unknownPaper from '../../../../assets/art/world/fog-paper-v1/unknown-paper.webp?url';
 import './painted-map.css';
 
 type PaintedCartography = WorldLabCartographyDto & { readonly mapEdition: string };

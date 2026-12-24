@@ -64,6 +64,11 @@ Owner policy — 2026-10-04:
 - Keep one current reference set and the exact asset prompts/provenance with the
   consuming assets. Compare proposed art with established assets before batch
   production; a new worktree or artist does not reset accepted style or lore.
+- The PNG of a picture is its source. The client imports a WebP copy beside it, about
+  a sixth of the size:
+  `cwebp -q 88 -m 6 -sharp_yuv -alpha_q 100 -exact <name>.png -o <name>.webp`.
+  Depth maps stay PNG, because their values are data. Make the copy again after every
+  change of the source.
 - The independent playable critic must compare current integrated day/night,
   overview and close views with those references and applicable lore, as well as
   the actual journey. A style/lore conflict is an acceptance defect. Fix material

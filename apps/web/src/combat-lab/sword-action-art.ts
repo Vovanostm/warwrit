@@ -6,7 +6,7 @@ export const ochreSwordActions = {
     facing: 'RIGHT',
     id: 'W01-windup',
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-motion-2026-11-28/windup.png',
+      '../../../../assets/art/combat/ink-roster-motion-2026-11-28/windup.webp',
       import.meta.url,
     ).href,
     width: 439,
@@ -20,7 +20,7 @@ export const ochreSwordActions = {
     facing: 'RIGHT',
     id: 'W01-strike',
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-motion-2026-11-28/strike.png',
+      '../../../../assets/art/combat/ink-roster-motion-2026-11-28/strike.webp',
       import.meta.url,
     ).href,
     width: 632,
@@ -34,7 +34,7 @@ export const ochreSwordActions = {
     facing: 'RIGHT',
     id: 'W01-evade',
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-motion-2026-11-28/evade.png',
+      '../../../../assets/art/combat/ink-roster-motion-2026-11-28/evade.webp',
       import.meta.url,
     ).href,
     width: 478,

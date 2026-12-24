@@ -37,7 +37,7 @@ it.each([undefined, Math.PI / 6])(
         expect(mesh.rotation.x).toBeCloseTo(expected, 12);
       }
       const rubble = scene.getMeshByName('rubble:0,0')!;
-      expect(scene.textures.some((texture) => texture.name.endsWith('paving.png'))).toBe(true);
+      expect(scene.textures.some((texture) => texture.name.endsWith('paving.webp'))).toBe(true);
       expect((rubble.material as StandardMaterial).diffuseTexture).toBeTruthy();
       expect(
         scene.materials.filter((m) => m.name.startsWith('battle-ground:fire-embers:')),
@@ -132,10 +132,10 @@ it('reuses the selected ember art and relights every visible variant', () => {
     );
     expect(embers[0]).toBe(embers[3]);
     expect(embers.map((material) => material.diffuseTexture?.name.split('/').pop())).toEqual([
-      'fire.png',
-      'fire-stubs.png',
-      'fire-crescent.png',
-      'fire.png',
+      'fire.webp',
+      'fire-stubs.webp',
+      'fire-crescent.webp',
+      'fire.webp',
     ]);
     terrain.setNight(true);
     for (const material of embers) expect(material.emissiveColor.r).toBeCloseTo(0.62);

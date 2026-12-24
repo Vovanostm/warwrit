@@ -1,5 +1,5 @@
-import beastClaw from '../../../../assets/art/m1/trophies/beast-claw-v1.png';
-import raiderStandard from '../../../../assets/art/m1/trophies/raider-standard-v1.png';
+import beastClaw from '../../../../assets/art/m1/trophies/beast-claw-v1.webp';
+import raiderStandard from '../../../../assets/art/m1/trophies/raider-standard-v1.webp';
 import './trophy-art.css';
 
 const TROPHY_ART: Readonly<Record<string, string>> = {

@@ -1,5 +1,5 @@
 import type { CombatLabExits, CombatLabFieldRecipe, CombatLabTile } from '@warwrit/protocol';
-import legacyMill from '../../../../assets/art/combat/stage1-2026-10-09/battlefield/mill-field-v1.png';
+import legacyMill from '../../../../assets/art/combat/stage1-2026-10-09/battlefield/mill-field-v1.webp';
 import mill from '../../../../assets/art/combat/approaches-2026-12-17/mill.webp';
 import wood from '../../../../assets/art/combat/mill-generator/birchwood.webp';
 import ford from '../../../../assets/art/combat/approaches-2026-12-17/ford.webp';

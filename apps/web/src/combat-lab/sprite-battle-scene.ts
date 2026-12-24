@@ -79,17 +79,17 @@ import { MIN_VITAL_PIXELS_PER_WORLD_UNIT, mountBattleFieldVitals } from './battl
 import { createBattleCellGrid, type BattleCellStyle } from '../renderer/battle-cell-grid.js';
 
 const millFieldUrl = new URL(
-  '../../../../assets/art/combat/readable-terrain-2026-10-16/mill-scenery.png',
+  '../../../../assets/art/combat/readable-terrain-2026-10-16/mill-scenery.webp',
   import.meta.url,
 ).href;
 
 const siteGroundUrl = new URL(
-  '../../../../assets/art/combat/readable-terrain-2026-10-16/field-ground.png',
+  '../../../../assets/art/combat/readable-terrain-2026-10-16/field-ground.webp',
   import.meta.url,
 ).href;
 
 const b023FixtureUrl = new URL(
-  '../../../../assets/art/combat/stage1-2026-10-09/roster/b023/fixture.png',
+  '../../../../assets/art/combat/stage1-2026-10-09/roster/b023/fixture.webp',
   import.meta.url,
 ).href;
 

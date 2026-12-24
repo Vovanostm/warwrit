@@ -11,14 +11,14 @@ import type { CombatLabHex, CombatLabTile } from '@warwrit/protocol';
 import bankUrl from '../../../../assets/art/combat/mill-generator/rock-bank.webp';
 import dampGrass from '../../../../assets/art/combat/mill-generator/damp-grass.webp';
 import { createBattleShadow } from './battle-shadow.js';
-import mudUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/mud.png';
-import fireUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/fire.png';
-import fireCrescentUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/fire-crescent.png';
-import fireStubsUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/fire-stubs.png';
+import mudUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/mud.webp';
+import fireUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/fire.webp';
+import fireCrescentUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/fire-crescent.webp';
+import fireStubsUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/fire-stubs.webp';
 import { inkEarthShader } from './ink-earth-shader.js';
-import cobbleDetail from '../../../../assets/art/combat/readable-terrain-2026-10-16/paving.png';
-import dirt from '../../../../assets/art/combat/readable-terrain-2026-10-16/ink-yard-earth.png';
-import rubbleUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/yard-fringe.png';
+import cobbleDetail from '../../../../assets/art/combat/readable-terrain-2026-10-16/paving.webp';
+import dirt from '../../../../assets/art/combat/readable-terrain-2026-10-16/ink-yard-earth.webp';
+import rubbleUrl from '../../../../assets/art/combat/readable-terrain-2026-10-16/yard-fringe.webp';
 import {
   createBattleSurface,
   createBattleTerrain as createTerrainMap,
