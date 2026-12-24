@@ -240,9 +240,10 @@ could never get another. In 2,700 simulated hunts 71% of survivors left with a
 damaged coat, so armour only wore out.
 
 **Rule (provisional, awaits the owner).** The bazaar at Каменный Брод sells
-repair kits for 2 crowns. The shelf holds 120 and gains ten per campaign day,
-because two companies bought 109 in 30 days of accelerated play. A kit weighs
-250 g and goes into the wagon. An empty padded coat takes eight, 16 crowns
+repair kits for 2 crowns. The shelf holds 240 and gains 120 per campaign day.
+It held 120 and gained ten until 24 December 2026: two fighting companies then
+bought all 280 of 17 days and began 16 of 55 fights with two or more broken
+coats. A kit weighs 250 g and goes into the wagon. An empty padded coat takes eight, 16 crowns
 against its 5-crown resale price. Kits are bought like rations and medical
 kits, with the same refusals and exact retry.
 

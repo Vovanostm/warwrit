@@ -63,7 +63,7 @@ reverse any of them.
 | A beaten company can leave a hunt, a finished company gives up its place, returned cargo reopens a job | One lost fight removed a job from the world for good                                                                               |
 | A trophy appears when the last foes surrender                                                          | One surrendered foe left the hunt won, unpaid and closed to everyone                                                               |
 | A foe that fled regains its morale before a rematch and keeps its wounds                               | It fled again every time. After 42% of six-fighter wins over Whose wolves the job never ended                                      |
-| Repair kits at 2 crowns, 120 on the shelf and ten more a day                                           | Armour could only wear out, and two companies nearly emptied a fixed stock                                                         |
+| Repair kits at 2 crowns, 240 on the shelf and 120 more a day                                           | Armour could only wear out. With ten a day two fighting companies bought all 280 of 17 days                                        |
 | Rest in camp restores 25 morale a day, was 10                                                          | After a lost fight a company waited about one real day per battle. At 25 a night's rest is enough                                  |
 | After a hire, the same place offers a new person, one per three campaign days at most                  | A world had six open recruits for all players. By day 20 nobody was left, and a company of two could not rebuild                   |
 | «Whose wolves», the raider standard, the river camp and the raid camp advise two companies             | Three starting fighters win 1% to 26% of these in simulation                                                                       |
@@ -267,6 +267,32 @@ for dressings. Both are older than the double pay, the raids and the situations.
 | A company founded after a defeat starts with 800 crowns again        | Accepted: it loses people, gear and renown                                     |
 | Nobody fought the new bands or used the chapel without a healer      | `NOT_MEASURED`                                                                 |
 
+**Fourth replay: build `32e8a87f` with double pay, raids and goals, 17 campaign days.** It
+is older than the changes to defence, saves, pictures, map tiles and old companies.
+
+| 17 campaign days, third → fourth | Cautious      | Hunters       | Traders      |
+| -------------------------------- | ------------- | ------------- | ------------ |
+| Crowns an hour after costs       | 1.1 → 5.6     | −5.7 → 4.4    | 16.7 → 25.0  |
+| Crowns left over per fight       | −8.0 → 13.4   | −26.9 → 12.3  | no fights    |
+| Fights won                       | 22/25 → 19/20 | 27/31 → 32/35 | no fights    |
+| People lost                      | 5 → 2         | 14 → 9        | 0 → 0        |
+| Visits to a board without work   | 17/37 → 17/37 | 49/64 → 44/70 | 14/70 → 3/70 |
+| Renown on day 17                 | 60 → 90       | 19 → 28       | 78 → 120     |
+
+| Finding                                                                                 | Answer                                                                                 |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| A fight now leaves 12 to 13 crowns, but carrying goods earns five times as much an hour | Open: a question for the owner                                                         |
+| Fighters stood in camp 14 of 17 days, mostly until morale was 40 again                  | Open: a question for the owner. A won fight costs a survivor 8 morale and returns none |
+| An heir kept the dead captain's party limit: 21 of 35 empty boards had a job for four   | Fixed: the heir's own Leadership counts                                                |
+| The world ran out of repair kits, all 280 sold                                          | 240 on the shelf and 120 a day                                                         |
+| 12 lairs raided, 8 robbed a settlement; relief ended each robbery within 0.3 days       | Raids work and are barely felt. The traders delivered all 12 relief orders             |
+| At the advised number: 10 of 12 won with at most one broken coat, 2 of 3 with more      | Over three worlds 26 of 31 against 9 of 19. The warning stays                          |
+| Picking up a trophy took up to 11.7 seconds in an old company                           | Fixed, not measured in play since                                                      |
+| Each company reached one or two goals and then stuck                                    | The programs never change a goal, a person can                                         |
+
+One run is one sample. In 7 of the 16 fights with broken coats the programs remembered an
+empty shelf that had kits again. No server errors; every purse equals its ledger.
+
 The full reports, the driver and the evidence index are on the local branch
 `claude/accelerated-playtest-e7a6a6`, in `docs/engineering/PLAYTEST_2026-12-23.md` and
 `docs/engineering/PLAYTEST_2026-12-24.md`.
@@ -314,12 +340,13 @@ the contract engine does. Names and facts still need the text and lore pass.
 - About 1,000 ticks of walking without rest, six real hours, exhausts people.
   The road screen does not warn of it.
 - An ended company has no page. Its record stays in the database.
-- A company's save grows with every receipt it keeps. After seven game days of the
-  fourth replay the three saves held 2.2, 2.4 and 4.2 MB. The same saves without
-  repeated looks at the company and full copies of evidence hold 0.8, 1.0 and
-  1.9 MB, 110 to 260 KB per game day. A three-day round, twelve game days, then
-  reaches 1.5 to 3 MB. An open battle doubles the save while it lasts. Trim old
-  receipts before a longer test or more than ten companies.
+- A company's save grows with every receipt it keeps. After 15 game days of the
+  fourth replay the three saves held 4.3, 5.7 and 7.5 MB. The same saves without
+  repeated looks at the company and full copies of evidence hold 1.5, 2.3 and
+  3.4 MB, 100 to 230 KB per game day. A three-day round, twelve game days, then
+  reaches 1.2 to 2.7 MB. An open battle doubles the save while it lasts, because it
+  keeps the company as it was at the start. Trim old receipts before a longer test
+  or more than ten companies.
 - A first session downloads about 10 MB instead of 40: 3 MB for the map, 1.5 to
   3 MB for a settlement and 5 MB once a battle opens. The inn is `NOT_MEASURED`
   again. Walking into unknown land adds 0.3 MB per step instead of 2.4 MB. The

@@ -417,6 +417,36 @@ describe('authenticated company read (PostgreSQL)', () => {
           /milliXp|carryDenominator|local-practice|other-practice|leader-practice/u,
         );
         expect((await reread()).json().company).toEqual(skillView);
+
+        // An heir leads by their own skill, though the company still knows the old captain.
+        const { state: beforeHeir } = await database
+          .selectFrom('company_snapshots')
+          .select('state')
+          .where('world_id', '=', worldId)
+          .where('company_id', '=', companyId)
+          .executeTakeFirstOrThrow();
+        const underCaptain = beforeHeir as unknown as typeof storedState;
+        const { lifecycle: led } = underCaptain.economy;
+        await database
+          .updateTable('company_snapshots')
+          .set({
+            state: {
+              ...underCaptain,
+              economy: {
+                ...underCaptain.economy,
+                lifecycle: { ...led, company: { ...led.company!, currentLeaderId: 'a-worker-0' } },
+              },
+            },
+          })
+          .where('world_id', '=', worldId)
+          .where('company_id', '=', companyId)
+          .executeTakeFirstOrThrow();
+        const underHeir = (await reread()).json().company;
+        expect(underHeir.leaderId).toBe('a-worker-0');
+        expect(underHeir.fieldPartyCapacity).toEqual({
+          current: 4,
+          next: { leadershipLevel: 50, capacity: 5 },
+        });
       } finally {
         await database.transaction().execute(async (transaction) => {
           await transaction

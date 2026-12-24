@@ -258,10 +258,7 @@ export function prepareFirstHuntTerminalEvidence(input: {
     priorTick = combat.campaignTick(row.campaign_tick);
     receiptTicks.push(priorTick);
   }
-  if (
-    kernelState.status !== 'resolved' ||
-    combat.canonicalStateJson(kernelState) !== combat.canonicalStateJson(input.stored.state)
-  )
+  if (kernelState.status !== 'resolved' || !combat.sameStateJson(kernelState, input.stored.state))
     return notReady('ENCOUNTER_REPLAY_INVALID');
 
   const profileResult = combat.deriveCombatPracticeProfile({

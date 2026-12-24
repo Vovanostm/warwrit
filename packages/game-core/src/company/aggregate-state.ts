@@ -1,4 +1,4 @@
-import { canonicalJson, plainObject } from './input.js';
+import { canonicalJson, freezeRegistry, plainObject } from './input.js';
 import type { CompanyCombatAggregateState } from './combat-aggregate.js';
 import { createCombatEncounterApplication } from './combat-aggregate.js';
 import {
@@ -42,12 +42,34 @@ import {
 const MAX_AGGREGATE_NODES = 250_000;
 const MAX_AGGREGATE_DEPTH = 64;
 
+/**
+ * A command reads its company four or five times, and between the reads only a few parts change.
+ * A part copied and frozen here cannot change any more, so the next read takes it as it is.
+ * Small parts are cheaper to copy than to remember.
+ */
+const ownedParts = new WeakMap<object, { readonly nodes: number; readonly height: number }>();
+const MIN_REMEMBERED_NODES = 16;
+/** Results of the reader below, frozen to the last field. */
+const readAggregates = new WeakSet<object>();
+
 /** Safely own a persisted JSON value without invoking accessors supplied by a caller. */
 function ownAggregateJson(value: unknown): unknown {
-  return copyAggregateJsonValue(value, 0, '$', { nodes: 0, ancestors: new Set() });
+  return copyAggregateJsonValue(value, 0, '$', {
+    nodes: 0,
+    deepest: 0,
+    retained: 0,
+    ancestors: new Set(),
+  });
 }
 
-type AggregateCopyBudget = { nodes: number; ancestors: Set<object> };
+type AggregateCopyBudget = {
+  nodes: number;
+  /** Depth of the deepest value since the enclosing container began. */
+  deepest: number;
+  /** Long strings so far that only their own path allows. */
+  retained: number;
+  ancestors: Set<object>;
+};
 
 function copyAggregateJsonValue(
   input: unknown,
@@ -57,10 +79,13 @@ function copyAggregateJsonValue(
 ): unknown {
   if (++budget.nodes > MAX_AGGREGATE_NODES || depth > MAX_AGGREGATE_DEPTH)
     throw new TypeError('Aggregate JSON budget exceeded');
+  budget.deepest = Math.max(budget.deepest, depth);
   if (input === null || typeof input === 'boolean') return input;
   if (typeof input === 'string') {
-    if (!isRetainedCanonicalString(path) && [...input].length > MAX_TEXT_LENGTH)
-      throw new TypeError('Aggregate text too long');
+    if (input.length > MAX_TEXT_LENGTH && [...input].length > MAX_TEXT_LENGTH) {
+      if (!isRetainedCanonicalString(path)) throw new TypeError('Aggregate text too long');
+      budget.retained += 1;
+    }
     return input;
   }
   if (typeof input === 'number') {
@@ -83,6 +108,16 @@ function copyAggregateJsonContainer(
   path: string,
   budget: AggregateCopyBudget,
 ): unknown {
+  const owned = ownedParts.get(input);
+  if (owned) {
+    budget.nodes += owned.nodes - 1;
+    if (budget.nodes > MAX_AGGREGATE_NODES || depth + owned.height > MAX_AGGREGATE_DEPTH)
+      throw new TypeError('Aggregate JSON budget exceeded');
+    budget.deepest = Math.max(budget.deepest, depth + owned.height);
+    return input;
+  }
+  const { nodes, deepest, retained } = budget;
+  budget.deepest = depth;
   const array = Array.isArray(input);
   if (array ? Object.getPrototypeOf(input) !== Array.prototype : !plainObject(input))
     throw new TypeError('Invalid aggregate container');
@@ -108,7 +143,12 @@ function copyAggregateJsonContainer(
     else Object.defineProperty(result, key, { value: child, enumerable: true });
   }
   budget.ancestors.delete(input);
-  return Object.freeze(result);
+  Object.freeze(result);
+  const size = budget.nodes - nodes + 1;
+  if (size >= MIN_REMEMBERED_NODES && budget.retained === retained)
+    ownedParts.set(result, { nodes: size, height: budget.deepest - depth });
+  budget.deepest = Math.max(budget.deepest, deepest);
+  return result;
 }
 
 function isRetainedCanonicalString(path: string): boolean {
@@ -128,6 +168,8 @@ function isRetainedCanonicalString(path: string): boolean {
 
 /** Strict persisted root reader. Each domain owner validates its own retained state. */
 export function readCompanyCombatAggregateState(value: unknown): CompanyCombatAggregateState {
+  if (typeof value === 'object' && value !== null && readAggregates.has(value))
+    return value as CompanyCombatAggregateState;
   const owned = ownAggregateJson(value);
   if (
     !plainObject(owned) ||
@@ -164,12 +206,14 @@ export function readCompanyCombatAggregateState(value: unknown): CompanyCombatAg
   if (!economy.physical) throw new TypeError('Company aggregate requires physical state');
   validatePhysicalState({ lifecycle, physical: economy.physical });
 
-  const learning = readCompanyLearningState(owned['learning']);
+  const learning = freezeRegistry(readCompanyLearningState(owned['learning']));
   validateAggregateLearningScope(learning, lifecycle);
-  const social = readSocialState(owned['social']);
+  const social = freezeRegistry(readSocialState(owned['social']));
   const encounter = readCombatEncounterApplication(owned['encounter']);
   validateAggregateEncounterPresence(lifecycle, economy, encounter);
-  return Object.freeze({ economy, learning, social, encounter });
+  const aggregate = Object.freeze({ economy, learning, social, encounter });
+  readAggregates.add(aggregate);
+  return aggregate;
 }
 
 function validateAggregateLearningScope(

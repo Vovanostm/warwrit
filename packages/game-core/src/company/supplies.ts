@@ -30,8 +30,9 @@ const MEDICAL_UNIT_PRICES: Readonly<Record<string, string>> = {
 const MEDICAL_UNIT_SHELF = 12;
 const MEDICAL_UNITS_PER_DAY = 6;
 export const REPAIR_UNIT_PRICE_Q = '2000000';
-const REPAIR_UNIT_SHELF = 120;
-const REPAIR_UNITS_PER_DAY = 10;
+/** Two fighting companies bought sixteen kits a day and ran short; this is seven times as many. */
+const REPAIR_UNIT_SHELF = 240;
+const REPAIR_UNITS_PER_DAY = 120;
 
 export interface SettlementShelves {
   readonly rations: number;
@@ -56,7 +57,7 @@ export function settlementShelves(
   };
 }
 
-/** A full shelf plus ten kits per campaign day, less those sold; no other place trades them. */
+/** A full shelf plus each day's new kits, less those sold; no other place trades them. */
 export function repairUnitStock(siteId: string, sold: number, worldTick: string): number {
   if (siteId !== GEAR_SHOP_SITE) return 0;
   const made = REPAIR_UNITS_PER_DAY * Number(BigInt(worldTick) / BigInt(COMPANY_RULES.ticksPerDay));

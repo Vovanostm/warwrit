@@ -463,11 +463,7 @@ export async function prepareCompanyTerminalEvidence(
   const persisted = await loadCompanyAggregate(transaction, input.worldId, input.companyId);
   const previous = combat.readCompanyCombatAggregateState(input.previous);
   const active = previous.encounter.active;
-  if (
-    !persisted ||
-    combat.canonicalStateJson(persisted) !== combat.canonicalStateJson(previous) ||
-    active === null
-  )
+  if (!persisted || !combat.sameStateJson(persisted, previous) || active === null)
     return { status: 'NOT_READY', residuals: Object.freeze(['COMPANY_ROOT_NOT_ACTIVE']) };
   if (
     previous.economy.lifecycle.worldId !== input.worldId ||

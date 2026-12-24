@@ -259,18 +259,17 @@ export function registerCompanyRoutes(
           entry,
         ]),
       );
-      const capacity =
-        view.commandCapacity === null
-          ? null
-          : Math.min(view.commandCapacity, COMPANY_RULES.partyHardMax);
-      const fieldPartyFull = capacity === null || knownMembers.length >= capacity;
-      const observedLeader =
-        leaderId === view.leaderId
-          ? view.characters.find((character) => character.characterId === leaderId)
-          : undefined;
-      const nextBand = COMPANY_RULES.leadershipBands.find(
-        (band) => band.level > (observedLeader?.skills['leadership'] ?? 0),
+      // The people under an heir follow the heir, whoever the company last knew as its captain.
+      const observedLeader = view.characters.find(
+        (character) => character.characterId === leaderId,
       );
+      const leadership = observedLeader?.skills['leadership'] ?? 0;
+      const bands = COMPANY_RULES.leadershipBands;
+      const band = bands.findLast((entry) => entry.level <= leadership);
+      const nextBand = bands.find((entry) => entry.level > leadership);
+      const capacity =
+        observedLeader && band ? Math.min(band.capacity, COMPANY_RULES.partyHardMax) : null;
+      const fieldPartyFull = capacity === null || knownMembers.length >= capacity;
       const practice = await readLastBattlePractice(transaction, state);
       const tried = await readTriedRecruits(transaction, worldId, companyId);
       const { tick: worldTick } = await readWorldClock(transaction, worldId);

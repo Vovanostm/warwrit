@@ -319,9 +319,7 @@ const LOCAL_LOOK = canonicalJson({ actorRef: LOCAL_OBSERVER }).slice(0, -1);
  * save for good. The server gives each look a new ID, so none is ever repeated, and its receipt
  * stays in `company_receipts`. The save keeps only the latest one.
  */
-export function withoutEarlierLooks(
-  state: CompanyCombatAggregateState,
-): CompanyCombatAggregateState {
+function withoutEarlierLooks(state: CompanyCombatAggregateState): CompanyCombatAggregateState {
   const { economy } = state;
   const { finance, lifecycle } = economy;
   const kept = (receipt: { readonly requestKey: string }) =>

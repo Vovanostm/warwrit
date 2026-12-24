@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => ({
       'scripts/world-map/*.test.ts',
       'scripts/tests/*.test.ts',
     ],
+    // Rules over the whole map take 2 s on a Mac and more than the default 5 s on a CI runner.
+    testTimeout: 20_000,
     passWithNoTests: false,
     restoreMocks: true,
     coverage: {

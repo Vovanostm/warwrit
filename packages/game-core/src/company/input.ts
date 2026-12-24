@@ -207,6 +207,27 @@ export function canonicalJson(value: unknown): string {
 export function canonicalStateJson(value: unknown): string {
   return encodeCanonical(value, STATE_JSON_LIMITS);
 }
+/**
+ * Whether two trusted JSON values say the same. A command changes a few parts of a company and
+ * keeps the others, so equal parts are mostly the same object and need no walk.
+ */
+export function sameStateJson(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  const keys = Object.keys(left);
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) =>
+        Object.hasOwn(right, key) &&
+        sameStateJson(
+          (left as Record<string, unknown>)[key],
+          (right as Record<string, unknown>)[key],
+        ),
+    )
+  );
+}
 function encodeCanonical(value: unknown, limits: JsonLimits): string {
   const snapshot = snapshotJson(value, limits);
   if (snapshot === undefined) throw new TypeError('Expected bounded JSON data');

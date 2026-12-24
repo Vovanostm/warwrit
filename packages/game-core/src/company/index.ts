@@ -14,7 +14,7 @@ export type { Roll, Talent, UntilLearned } from './backgrounds.js';
 export * from './definitions.js';
 export * from './commands.js';
 export * from './guards.js';
-export { canonicalJson, canonicalStateJson, isJsonData } from './input.js';
+export { canonicalJson, canonicalStateJson, isJsonData, sameStateJson } from './input.js';
 export type * from './lifecycle-types.js';
 export { canPerform, isStanding, sameLocation } from './lifecycle-state.js';
 export {

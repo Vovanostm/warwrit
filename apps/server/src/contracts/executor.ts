@@ -6,7 +6,7 @@ import {
   canonicalRevision,
   canonicalJson,
   isBattleSetupV3Ruleset,
-  canonicalStateJson,
+  sameStateJson,
   FIRST_HUNT_INSTANCE_ID,
   COMBAT_V2_SCHEMA_VERSION,
   COMBAT_V3_SCHEMA_VERSION,
@@ -809,7 +809,7 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
       !completed ||
       completed.finalStateDigest !== evidence.finalStateDigest ||
       completed.outcomeDigest !== evidence.outcomeDigest ||
-      canonicalStateJson(finalized.next) !== canonicalStateJson(finalState)
+      !sameStateJson(finalized.next, finalState)
     )
       throw new TypeError(
         'FIRST HUNT terminal evidence does not match the locked company transition',

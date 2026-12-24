@@ -50,7 +50,7 @@ import {
   campaignTick,
   canonicalJson,
   canonicalRevision,
-  canonicalStateJson,
+  sameStateJson,
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   checkFreshCompanyRevision,
@@ -1822,7 +1822,7 @@ export async function persistFirstHuntCompanyTransition(input: {
     lifecycle.worldId,
     lifecycle.companyId,
   );
-  if (!locked || canonicalStateJson(locked) !== canonicalStateJson(previous))
+  if (!locked || !sameStateJson(locked, previous))
     throw new Error('Company root changed before FIRST HUNT transition persistence');
 
   const response: FirstHuntCommandAcceptedDto = {
@@ -1907,7 +1907,7 @@ export async function prepareTrustedCompanyCommand(
     lifecycle.worldId,
     lifecycle.companyId,
   );
-  if (!lockedState || canonicalStateJson(lockedState) !== canonicalStateJson(previous))
+  if (!lockedState || !sameStateJson(lockedState, previous))
     return rejected(command.commandId, 'STALE_REVISION', lifecycle.knowledge.revision);
 
   const identity = parseStableCompanyRequestKey(stableRequestKey);
@@ -2084,7 +2084,7 @@ export async function persistPreparedTrustedCompanyCommand(input: {
     prepared.priorState.economy.lifecycle.worldId,
     prepared.priorState.economy.lifecycle.companyId,
   );
-  if (!prior || canonicalStateJson(prior) !== canonicalStateJson(prepared.priorState))
+  if (!prior || !sameStateJson(prior, prepared.priorState))
     throw new Error('Company root changed before command persistence');
   if (
     (await findOwnedCompanyId(
@@ -2097,7 +2097,7 @@ export async function persistPreparedTrustedCompanyCommand(input: {
 
   const finalState = readCompanyCombatAggregateState(input.finalState);
   const composition = composePreparedTravelEffect(prepared, input.travelEffect);
-  if (canonicalStateJson(finalState) !== canonicalStateJson(composition.state))
+  if (!sameStateJson(finalState, composition.state))
     throw new TypeError('Final company root does not match the prepared travel composition');
   const movementEventIds = new Set(composition.observationEvents.map((event) => event.id));
   if ((input.additionalAuditEvents ?? []).some((entry) => movementEventIds.has(entry.eventId)))

@@ -318,7 +318,7 @@ it.skipIf(!db)(
       const kitShop = (
         await app.inject({ method: 'GET', url: '/company/supplies/kamenny-brod', headers })
       ).json() as SupplyShopDto;
-      expect(kitShop).toMatchObject({ repairUnits: 120, repairUnitPriceQ: '2000000' });
+      expect(kitShop).toMatchObject({ repairUnits: 240, repairUnitPriceQ: '2000000' });
       const kitOrder = {
         ...request,
         commandId: randomUUID(),
@@ -342,7 +342,7 @@ it.skipIf(!db)(
       const kitShopAfter = (
         await app.inject({ method: 'GET', url: '/company/supplies/kamenny-brod', headers })
       ).json() as SupplyShopDto;
-      expect(kitShopAfter.repairUnits).toBe(112);
+      expect(kitShopAfter.repairUnits).toBe(232);
       expect(
         (
           await send({

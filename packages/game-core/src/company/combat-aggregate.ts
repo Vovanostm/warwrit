@@ -1,7 +1,7 @@
 import type { BattleState } from '../combat/types.js';
 import { isBattleSetupV3Ruleset } from '../combat/setup-v2.js';
 import { canonicalCombatState } from '../combat/replay.js';
-import { canonicalJson, canonicalStateJson, id } from './input.js';
+import { canonicalJson, canonicalStateJson, id, sameStateJson } from './input.js';
 import { EconomyViolation, recordSource, validateEconomy } from './economy-state.js';
 import { combatReceiptEventIds, validateCombatReceiptJournal } from './combat-receipts.js';
 import {
@@ -541,10 +541,7 @@ export function prepareBeginCombatAggregate(
     const source = sources.find(
       (entry) => entry.root.lifecycle.companyId === root.lifecycle.companyId,
     );
-    requirePhysical(
-      source && canonicalStateJson(source.root) === canonicalStateJson(root),
-      'INVALID_SOURCE',
-    );
+    requirePhysical(source && sameStateJson(source.root, root), 'INVALID_SOURCE');
     const binding = prepareEncounterBinding(sources, request, position);
     const participants = binding.participants.filter(
       (entry) => entry.companyId === root.lifecycle.companyId,

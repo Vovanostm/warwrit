@@ -4,7 +4,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 
 import {
   canonicalJson,
-  canonicalStateJson,
+  sameStateJson,
   campaignDay,
   canPerform,
   companyHoldsSlot,
@@ -139,8 +139,7 @@ async function persistOrdinaryCompanyChange(
     !locked ||
     locked.canonical_revision !== life.revision ||
     locked.public_revision !== life.knowledge.revision ||
-    canonicalStateJson(readCompanyCombatAggregateState(locked.state)) !==
-      canonicalStateJson(previous)
+    !sameStateJson(readCompanyCombatAggregateState(locked.state), previous)
   )
     throw new Error('Company root changed before ordinary contract materials were persisted');
   const updated = await transaction

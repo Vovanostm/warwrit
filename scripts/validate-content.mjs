@@ -112,9 +112,11 @@ const combatPaths = new Set(activeCombat.map((asset) => asset.path));
 for (const consumer of revisions['combat-sprite-current']?.consumers ?? []) {
   const source = await readFile(resolve(root, consumer), 'utf8');
   for (const match of source.matchAll(/(['"])([^'"\r\n]*assets\/[^'"\r\n]+)\1/gu)) {
-    const path = relative(root, resolve(root, consumer, '..', match[2]))
+    const imported = relative(root, resolve(root, consumer, '..', match[2]))
       .split(sep)
       .join('/');
+    // The catalogue describes the PNG source of a WebP copy that the client imports.
+    const path = combatPaths.has(imported) ? imported : imported.replace(/\.webp$/u, '.png');
     if (!combatPaths.has(path)) failures.push(`Uncatalogued combat asset: ${path}`);
     if (!activeCombat.some((asset) => asset.path === path && asset.consumers.includes(consumer))) {
       failures.push(`Missing combat consumer: ${consumer} -> ${path}`);

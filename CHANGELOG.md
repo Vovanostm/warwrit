@@ -9,6 +9,35 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The bazaar at Каменный Брод keeps 240
+  repair kits instead of 120 and gets 120 a day instead of ten. In the fourth replay two
+  fighting companies bought all 280 of 17 days and began 16 of 55 fights with two or more
+  broken coats. Existing worlds take the new numbers at once. No migration.
+  Results of that replay are in
+  [public test](docs/work-packages/PUBLIC-TEST.md#6-accelerated-playthroughs).
+  Paths: `packages/game-core/src/company/supplies.ts`.
+  Checks: supply rules and shop database tests PASS. Play with the new numbers NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. After a captain's death the heir leads
+  as many people as the heir's own Leadership allows. The company page kept asking the
+  dead captain, showed no limit and never offered a fourth place.
+  Paths: `apps/server/src/company/routes.ts`.
+  Checks: company database tests PASS; the new one fails without the fix.
+
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Companies with a long history answer
+  faster. Picking up a trophy took 7 to 12 seconds in the fourth replay, because every new
+  entry was compared with every old one. A command also read and checked the whole company
+  four or five times; parts already checked are now taken as they are. On a 15-day save
+  one command takes 155 ms instead of 230 and reading an unchanged company takes none.
+  Paths: `packages/game-core/src/company/{aggregate-state,input}.ts`,
+  `apps/server/src/company/repository.ts`.
+  Checks: core, testkit and all database tests PASS. Trophy pickup in a large save
+  NOT_MEASURED.
+
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Unit tests may take 20 seconds each
+  instead of 5. CI twice failed on one slow test that takes 2 seconds on a Mac.
+  Paths: `vitest.config.ts`. Checks: unit tests PASS.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The card of a band on the road names
   fighters without a weapon or whole armour. It promised «Хватит двоих бойцов» to three
   unarmed people, who then lost.

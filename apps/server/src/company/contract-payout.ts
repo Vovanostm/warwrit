@@ -1,7 +1,7 @@
 import {
   campaignTick,
   canonicalRevision,
-  canonicalStateJson,
+  sameStateJson,
   publicRevision,
   readCompanyCombatAggregateState,
   receiveExternalPayment,
@@ -76,8 +76,7 @@ export async function persistContractRewardPayment(
     !locked ||
     locked.canonical_revision !== life.revision ||
     locked.public_revision !== life.knowledge.revision ||
-    canonicalStateJson(readCompanyCombatAggregateState(locked.state)) !==
-      canonicalStateJson(previous)
+    !sameStateJson(readCompanyCombatAggregateState(locked.state), previous)
   )
     throw new Error('Company root changed before the contract reward was persisted');
   const updated = await transaction
