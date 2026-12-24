@@ -2,7 +2,12 @@
 import { readFile } from 'node:fs/promises';
 
 const reportPath = process.argv[2];
-const report = JSON.parse(await readFile(reportPath, 'utf8'));
+const text = await readFile(reportPath, 'utf8').catch(() => '');
+if (!text.trim()) {
+  console.error(`The audit wrote no result to ${reportPath}. Its own error is in the step before.`);
+  process.exit(1);
+}
+const report = JSON.parse(text);
 
 function partition(findings) {
   return {

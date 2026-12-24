@@ -41,5 +41,7 @@ status=0
 DATABASE_URL="postgres://warwrit:warwrit@127.0.0.1:$port/warwrit" \
   pnpm exec vitest run --mode integration "$@" >"$log" 2>&1 || status=$?
 grep -vE '^\{"level"' "$log" | grep -E ' Tests |^ +×|AssertionError|Serialized Error' | cut -c1-200 || true
+# A remote runner takes its log away, so its own output must name the reason.
+if [[ -n ${CI:-} && $status -ne 0 ]]; then grep -v '^{"level"' "$log" | tail -200; fi
 echo "exit $status, full log $log"
 exit "$status"
