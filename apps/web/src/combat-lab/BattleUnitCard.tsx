@@ -427,8 +427,10 @@ function cardHeading(
         .findIndex((party) => party.id === unit.partyId) ?? -1;
     return index === -1 ? side : `${side} · Отряд ${index + 1}`;
   }
-  if (view.controlledUnitIds.includes(unit.id))
-    return view.skippingTurns ? 'Пропуск хода' : 'Ваш ход';
+  if (view.controlledUnitIds.includes(unit.id)) {
+    if (!view.skippingTurns) return 'Ваш ход';
+    return view.roadBattle ? 'Действует без приказа' : 'Пропуск хода';
+  }
   if (view.otherCompanyUnitIds) {
     if (unit.sideId !== view.controlledSideId) return 'Ход противника';
     return view.otherCompanyUnitIds.includes(unit.id) ? 'Ход союзного отряда' : 'Ход вашего отряда';

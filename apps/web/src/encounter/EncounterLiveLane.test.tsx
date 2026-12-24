@@ -135,6 +135,24 @@ it('shows active AFK resume progress and the accepted next-turn state', () => {
   expect(reconnecting).toContain('Вернуться к управлению');
   expect(reconnecting).toContain('disabled=""');
 
+  const onRoad = renderToStaticMarkup(
+    <EncounterLiveLane
+      status="connected"
+      statusLabel="Бой продолжается"
+      battleActive
+      roadBattle
+      grant={baseGrant}
+      resumePending={false}
+      commandPending={false}
+      retryAvailable={false}
+      onResume={() => {}}
+      onRetry={() => {}}
+    />,
+  );
+  expect(onRoad).toContain('Время вышло. Ваши бойцы действуют сами.');
+  expect(onRoad).toContain('Вернуться к управлению');
+  expect(onRoad).not.toContain('пропускают');
+
   const accepted = renderLane('connected', false, {
     ...baseGrant,
     resumeRequestedAfterEpoch: 5,

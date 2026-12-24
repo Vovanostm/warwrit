@@ -668,6 +668,56 @@ it('names a fallen survivor and their injury instead of counting them dead', () 
   expect(html).toContain('Тяжело ранены <b>1</b>');
 });
 
+it('tells a battle with a band on the road from a fight for an order', () => {
+  const [hunter, wolf] = projection.units;
+  const units = [
+    { ...hunter!, sideId: 'first-hunt-companies' },
+    { ...wolf!, id: 'world.raider.band-south-road.front.4.1', sideId: 'first-hunt-hostiles' },
+    { ...wolf!, id: 'world.raider.band-south-road.front.4.2', sideId: 'first-hunt-hostiles' },
+  ];
+  const silent = toEncounterBattlePresentation(
+    { ...projection, units },
+    { ...grant(), selfAfk: true },
+    label,
+  );
+  const card = renderToStaticMarkup(
+    createElement(UnitCard, { view: silent, actor: true, unit: silent.units[0] }),
+  );
+  expect(card).toContain('Действует без приказа');
+  expect(card).not.toContain('Пропуск хода');
+
+  const won = toEncounterBattlePresentation(
+    {
+      ...projection,
+      status: 'resolved',
+      activationId: null,
+      actorUnitId: null,
+      outcome: { reason: 'last-side-standing', winnerSideId: 'first-hunt-companies' },
+      units: units.map((unit, index) =>
+        index
+          ? { ...unit, status: index === 1 ? ('dead' as const) : ('retreated' as const) }
+          : unit,
+      ),
+    },
+    undefined,
+    label,
+    [hunter!.id],
+  );
+  const html = renderToStaticMarkup(
+    createElement(BattleOutcome, {
+      view: won,
+      busy: false,
+      onRestart: undefined,
+      onEditor: undefined,
+      onContinue: () => {},
+    }),
+  );
+  expect(html).toContain('<h2>Победа</h2>');
+  expect(html).toContain('Вещи павших лежат на месте боя. Заберите их, пока отряд не ушёл.');
+  expect(html).toContain('Вернуться к отряду');
+  expect(html).not.toMatch(/поручени|трофе/iu);
+});
+
 it('marks a known winning hunt unfinished when some prey escaped', () => {
   const [hunter, wolf] = projection.units;
   const terminal: EncounterPublicProjectionDto = {

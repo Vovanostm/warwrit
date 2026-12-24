@@ -8,6 +8,31 @@ import type { BattlePresentationView, Unit } from '../combat-lab/battle-presenta
 import { companyFighterSkin, readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
 import { raiderRole, recognizedWolfPackId } from './unit-label.js';
 
+/** The IDs of a roaming band's people say so, whoever they are. */
+export const isRoadBattle = ({ units }: Pick<EncounterPublicProjectionDto, 'units'>) =>
+  units.some(({ id }) => /^world\.[a-z]+\.band-/u.test(id));
+
+/** What the company should know about the result besides who won. */
+function outcomeNote(
+  projection: EncounterPublicProjectionDto,
+  companySideId: string,
+  escaped: EncounterPublicProjectionDto['units'],
+): Pick<BattlePresentationView, 'outcomeNote' | 'huntUnfinished'> {
+  if (isRoadBattle(projection))
+    return projection.units.some(({ status }) => status === 'dead')
+      ? { outcomeNote: 'Вещи павших лежат на месте боя. Заберите их, пока отряд не ушёл.' }
+      : {};
+  if (escaped.length)
+    return {
+      outcomeNote: `${escapeSummary(escaped)} Трофея нет. Откройте поручение и проверьте, можно ли продолжить охоту.`,
+      huntUnfinished: true,
+    };
+  return projection.outcome?.winnerSideId === companySideId &&
+    projection.units.every((unit) => unit.sideId === companySideId || unit.status === 'dead')
+    ? { outcomeNote: 'Трофей можно забрать в карточке поручения после сохранения итогов боя.' }
+    : {};
+}
+
 /** Project public encounter facts into the renderer contract, adding quotes only from its matching private grant. */
 export function toEncounterBattlePresentation(
   projection: EncounterPublicProjectionDto,
@@ -71,18 +96,9 @@ export function toEncounterBattlePresentation(
     sceneEnvironment: 'open-field',
     startsAtNight,
     ...(fieldLocation ? { fieldLocation } : {}),
-    ...(escaped.length
-      ? {
-          outcomeNote: `${escapeSummary(escaped)} Трофея нет. Откройте поручение и проверьте, можно ли продолжить охоту.`,
-          huntUnfinished: true,
-        }
-      : wonHunt &&
-          projection.units.every(
-            (unit) => unit.sideId === controlledSideId || unit.status === 'dead',
-          )
-        ? { outcomeNote: 'Трофей можно забрать в карточке поручения после сохранения итогов боя.' }
-        : {}),
     ...(resolvedHunt ? { returnToHunt: true } : {}),
+    ...(resolvedHunt && outcomeNote(projection, controlledSideId, escaped)),
+    ...(isRoadBattle(projection) && { roadBattle: true as const }),
     controlledSideId,
     viewerSideKnown: controlledSideId !== '',
     controlledUnitIds,

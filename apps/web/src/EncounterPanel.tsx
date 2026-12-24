@@ -15,7 +15,7 @@ import {
   type EncounterScope,
 } from './encounter/connection.js';
 import { BattleView } from './combat-lab/BattleView.js';
-import { toEncounterBattlePresentation } from './encounter/battle-presentation.js';
+import { isRoadBattle, toEncounterBattlePresentation } from './encounter/battle-presentation.js';
 import { EncounterCommandDesk, primaryCommands } from './encounter/EncounterCommandDesk.js';
 import { EncounterLiveLane } from './encounter/EncounterLiveLane.js';
 import { FirstOrderGuide, useFirstOrderGuide } from './encounter/FirstOrderGuide.js';
@@ -443,6 +443,7 @@ export function EncounterPanel(props: {
       status={scopedState?.status ?? 'discovering'}
       statusLabel={statusLabels[scopedState?.status ?? 'discovering']}
       battleActive={projection?.status === 'active'}
+      roadBattle={projection !== undefined && isRoadBattle(projection)}
       {...(scopedState?.message !== undefined ? { message: scopedState.message } : {})}
       {...(scopedState?.grant !== undefined ? { grant: scopedState.grant } : {})}
       resumePending={scopedState?.resumePending === true}
@@ -523,7 +524,9 @@ export function EncounterPanel(props: {
                 ? {
                     onContinue: () =>
                       props.onReturn?.(
-                        presentation.returnToHunt ? projection.encounterId : undefined,
+                        presentation.returnToHunt && !presentation.roadBattle
+                          ? projection.encounterId
+                          : undefined,
                       ),
                   }
                 : {})}

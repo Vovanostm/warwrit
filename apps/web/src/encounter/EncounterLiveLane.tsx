@@ -5,6 +5,7 @@ export function EncounterLiveLane({
   status,
   statusLabel,
   battleActive,
+  roadBattle = false,
   message,
   grant,
   resumePending,
@@ -17,6 +18,8 @@ export function EncounterLiveLane({
   readonly status: EncounterConnectionStatus;
   readonly statusLabel: string;
   readonly battleActive: boolean;
+  /** Against a roaming band nobody stands idle, whether the player gives orders or not. */
+  readonly roadBattle?: boolean;
   readonly message?: string;
   readonly grant?: EncounterControlGrantDto;
   readonly resumePending: boolean;
@@ -54,6 +57,7 @@ export function EncounterLiveLane({
         <ResumeNotice
           status={status}
           pending={resumePending}
+          roadBattle={roadBattle}
           requestedAfterEpoch={grant.resumeRequestedAfterEpoch}
           onResume={onResume}
         />
@@ -100,11 +104,13 @@ function PendingCommand({
 function ResumeNotice({
   status,
   pending,
+  roadBattle,
   requestedAfterEpoch,
   onResume,
 }: {
   status: EncounterConnectionStatus;
   pending: boolean;
+  roadBattle: boolean;
   requestedAfterEpoch: number | null | undefined;
   onResume: () => void;
 }) {
@@ -114,7 +120,7 @@ function ResumeNotice({
       <p>
         {accepted
           ? 'Вы снова сможете отдавать приказы, когда начнётся следующий ход вашего бойца.'
-          : 'Время вышло. Ваши бойцы пропускают ходы.'}
+          : `Время вышло. Ваши бойцы ${roadBattle ? 'действуют сами' : 'пропускают ходы'}.`}
       </p>
       {!accepted && (
         <button

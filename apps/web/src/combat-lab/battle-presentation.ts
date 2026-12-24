@@ -71,6 +71,8 @@ export type BattlePresentationView = Omit<
   readonly outcomeNote?: string;
   readonly huntUnfinished?: true;
   readonly returnToHunt?: boolean;
+  /** A roaming band forced this fight on the company: no order, no trophy, no idle turns. */
+  readonly roadBattle?: true;
   readonly sceneEnvironment?: 'old-mill' | 'open-field';
   readonly fieldLocation?: NonNullable<CombatLabBattleConfig['map']['recipe']>['location'];
   readonly fieldExits?: NonNullable<CombatLabBattleConfig['map']['exits']>;

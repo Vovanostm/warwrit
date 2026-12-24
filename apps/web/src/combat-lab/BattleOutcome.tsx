@@ -106,7 +106,7 @@ export function BattleOutcome({
               <button className="battle-control" type="button" disabled={busy} onClick={onContinue}>
                 {allFallen
                   ? 'К компании'
-                  : view.returnToHunt
+                  : view.returnToHunt && !view.roadBattle
                     ? 'К поручению'
                     : 'Вернуться к отряду'}
               </button>
