@@ -24,6 +24,7 @@ import { layoutMapLabels } from '../../../../scripts/world-map/map-labels.js';
 import { continuousMovementPositionAt } from '../renderer/continuous-movement-display.js';
 import type { ContractTerrainTargetMarker } from './contract-visits.js';
 import { bindPaintedMapInput } from './painted-map-input.js';
+import { bandPositionAt, type BandTrack } from './road-band.js';
 import unknownPaper from '../../../../assets/art/world/fog-paper-v1/unknown-paper.png?url';
 import './painted-map.css';
 
@@ -38,12 +39,21 @@ const toPixel = (
   y: sheet.height / 2 - Number(point.zMicroFp) / 65536 / sheet.fpPerPixel,
 });
 
+/** Armed people in sight now. The marker walks between the places where they were seen. */
+type PaintedBandProps = {
+  readonly track: BandTrack;
+  readonly label: string;
+  readonly chasing: boolean;
+  readonly onAttack?: () => void;
+};
+
 type PaintedMapProps = {
   readonly companyId: string;
   readonly cartography: PaintedCartography;
   readonly sites: readonly MapSite[];
   readonly roadSightings?: WorldSurroundingsDto['roadSightings'];
   readonly roadMemories?: WorldSurroundingsDto['lastRoadSightings'];
+  readonly band?: PaintedBandProps;
   readonly selectedSiteId?: string | null;
   readonly questTargets: readonly ContractTerrainTargetMarker[];
   readonly current: WorldFreeMovementV2ResponseDto | null;
@@ -127,9 +137,20 @@ function updateMapPartyFrame(context: MapFrameContext, now: number) {
   });
 }
 
+function updateBandFrame({ svg, latest }: MapFrameContext, now: number) {
+  const { band, cartography } = latest.current;
+  const marker = band && svg.querySelector<SVGGElement>('.painted-map-band');
+  if (!marker) return;
+  const { x, y } = toPixel(bandPositionAt(band.track, now), cartography.sheet);
+  marker.dataset['x'] = String(x);
+  marker.dataset['y'] = String(y);
+  marker.setAttribute('transform', `translate(${x} ${y})`);
+}
+
 function advancePaintedMapFrame(context: MapFrameContext, now: number, elapsed: number) {
   updateMapCameraFrame(context, elapsed);
   updateMapPartyFrame(context, now);
+  updateBandFrame(context, now);
   if (now - context.lastLayout.current > 180) {
     context.lastLayout.current = now;
     const scale = context.updateSiteMarkerScale();
@@ -151,6 +172,7 @@ function updateRoadSightingLayout(
   const markers = Array.from(svg.querySelectorAll<SVGGElement>('.painted-road-sighting'));
   const badge = player && svg.querySelector<SVGGElement>('.painted-party-badge');
   if (badge) markers.unshift(badge);
+  const band = svg.querySelector<SVGGElement>('.painted-map-band');
   if (!markers.length) return;
   const safeScale = Math.max(0.0001, scale);
   const obstacles = latest.cartography.sites.map(({ point }) =>
@@ -168,8 +190,14 @@ function updateRoadSightingLayout(
     [52, 0],
   ] as const;
   for (const [index, marker] of markers.entries()) {
-    // The party parent follows its exact position every frame. Move only the badge within it.
-    const own = marker === badge ? player : undefined;
+    // The parent of the party and of the band follows its exact position every frame. Move only
+    // the badge within it.
+    const own =
+      marker === badge
+        ? player
+        : band && marker.parentElement === (band as Element)
+          ? { x: Number(band.dataset['x']), y: Number(band.dataset['y']) }
+          : undefined;
     const anchorX = own?.x ?? Number(marker.dataset['x']);
     const anchorY = own?.y ?? Number(marker.dataset['y']);
     const nearObstacle = obstacles.some(
@@ -640,6 +668,57 @@ function PaintedRoadSighting({
   );
 }
 
+function PaintedBand({
+  band,
+  sheet,
+}: {
+  readonly band: PaintedBandProps;
+  readonly sheet: PaintedCartography['sheet'];
+}) {
+  const { track, label, chasing, onAttack } = band;
+  const position = toPixel(track.from, sheet);
+  return (
+    <g
+      className="painted-map-band"
+      data-x={position.x}
+      data-y={position.y}
+      transform={`translate(${position.x} ${position.y})`}
+    >
+      <g
+        className="painted-road-sighting"
+        data-kind="ARMED_GROUP"
+        data-chasing={chasing || undefined}
+        role={onAttack ? 'button' : 'img'}
+        tabIndex={onAttack ? 0 : undefined}
+        aria-label={onAttack ? `${label}. Напасть` : label}
+        onClick={onAttack}
+        onKeyDown={(event) => {
+          if (!onAttack || (event.key !== 'Enter' && event.key !== ' ')) return;
+          event.preventDefault();
+          event.stopPropagation();
+          onAttack();
+        }}
+      >
+        <title>{onAttack ? `${label}. Нажмите, чтобы напасть` : label}</title>
+        <line className="road-sighting-tether" visibility="hidden" />
+        <line className="site-leader" />
+        <circle className="road-sighting-disc" r="13" />
+        <use
+          className="map-icon"
+          href={mapIconHref('bandits')}
+          x="-10"
+          y="-10"
+          width="20"
+          height="20"
+        />
+        <text key={label} className="site-label" data-major="true" textAnchor="middle" y="-29">
+          {label}
+        </text>
+      </g>
+    </g>
+  );
+}
+
 function PaintedQuestTarget({
   target,
   sheet,
@@ -800,6 +879,7 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
           questTargets={props.questTargets}
         />
         <g className="painted-map-road-sightings">
+          {props.band && <PaintedBand band={props.band} sheet={props.cartography.sheet} />}
           {props.roadSightings?.map((sighting) => (
             <PaintedRoadSighting
               key={sighting.id}

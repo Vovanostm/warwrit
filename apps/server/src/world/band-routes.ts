@@ -114,6 +114,15 @@ async function describeRoad(
   const { bands, companyId, clock, point, status } = road;
   const seen = bandInSight(road);
   const battle = bands.find((live) => isAgainst(live, companyId, 'BATTLE'))?.activity;
+  const encounter =
+    battle?.state === 'BATTLE'
+      ? await transaction
+          .selectFrom('encounters')
+          .select('id')
+          .where('id', '=', battle.encounterId)
+          .where('status', '=', 'active')
+          .executeTakeFirst()
+      : undefined;
   const battlePoint = { xMicroFp: status.battle_x_micro_fp!, zMicroFp: status.battle_z_micro_fp! };
   return {
     schemaVersion: 1,
@@ -134,7 +143,7 @@ async function describeRoad(
     truce: hasTruce(status, clock.nowMs)
       ? { reason: status.truce_reason!, untilMs: status.truce_until_ms! }
       : null,
-    encounterId: battle?.state === 'BATTLE' ? battle.encounterId : null,
+    encounterId: encounter?.id ?? null,
     lastBattle:
       status.battle_instance_id !== null &&
       status.battle_won !== null &&

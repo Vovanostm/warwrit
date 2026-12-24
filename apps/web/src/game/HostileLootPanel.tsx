@@ -160,6 +160,8 @@ export function HostileLootPanel(props: {
   readonly company: CompanySummaryDto;
   readonly instanceId: string;
   readonly refreshKey: number;
+  /** What the player should know before he leaves the things behind. */
+  readonly note?: string;
   readonly onRefresh: () => void;
   readonly onUnauthorized: () => void;
 }) {
@@ -355,6 +357,7 @@ export function HostileLootPanel(props: {
   return (
     <section className="hostile-loot" aria-label="Добыча после боя">
       <h3 className="panel-subtitle">Добыча после боя</h3>
+      {props.note && sources.length > 0 && <p>{props.note}</p>}
       {pendingRequest ? (
         <div className="hostile-loot-pending" role="status">
           <p>

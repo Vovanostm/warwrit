@@ -17,7 +17,7 @@ const bearings = [
   'к северо-западу',
 ];
 
-function relativePosition(point: Point, observer: Point) {
+export function relativePosition(point: Point, observer: Point) {
   const east = (Number(point.xMicroFp) - Number(observer.xMicroFp)) / 65_536;
   const north = (Number(point.zMicroFp) - Number(observer.zMicroFp)) / 65_536;
   const distance = Math.hypot(east, north);

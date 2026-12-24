@@ -206,3 +206,35 @@ it('shows only supplied road sightings as named, noninteractive markers and clea
   const cleared = render();
   expect(cleared).not.toContain('class="painted-road-sighting"');
 });
+
+it('names a band in words, says that it is chasing the company, and offers an attack', () => {
+  const render = (chasing: boolean, onAttack?: () => void) =>
+    renderToStaticMarkup(
+      <PaintedMapCanvas
+        companyId="company-1"
+        questTargets={[]}
+        cartography={{ ...cartography, sites: [] }}
+        sites={[]}
+        current={null}
+        clock={{ serverMs: 0, receivedAt: 0 }}
+        night={false}
+        onRefreshCartography={() => undefined}
+        onMove={() => undefined}
+        onSelectSite={() => undefined}
+        band={{
+          track: { from: point, to: point, startsAt: 0, endsAt: 0 },
+          label: 'Двое с топорами · идут за вами',
+          chasing,
+          ...(onAttack && { onAttack }),
+        }}
+      />,
+    );
+  const chased = render(true, () => undefined);
+  expect(chased).toContain('Двое с топорами · идут за вами</text>');
+  expect(chased).toContain('data-chasing="true"');
+  expect(chased).toContain('role="button"');
+  expect(chased).toContain('aria-label="Двое с топорами · идут за вами. Напасть"');
+  const passing = render(false);
+  expect(passing).not.toContain('data-chasing');
+  expect(passing).not.toContain('role="button"');
+});

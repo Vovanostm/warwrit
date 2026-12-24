@@ -1,0 +1,36 @@
+.road-band {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid #6b5a3c;
+  border-left: 3px solid #c1a676;
+  background: #1d1a15;
+}
+
+/* Whoever is chased must see it on every page, however far the page is scrolled. */
+.road-band--chase {
+  position: sticky;
+  top: 2.6rem;
+  z-index: 2;
+  border: 2px solid #c8694a;
+  border-left-width: 6px;
+  background: #2a1a15;
+}
+
+.road-band h3 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.15rem;
+  font-weight: 400;
+}
+
+.road-band p {
+  margin: 0.35rem 0 0;
+  color: #eee1cb;
+  line-height: 1.4;
+}
+
+.road-band-orders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}

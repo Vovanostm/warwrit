@@ -37,6 +37,7 @@ import { FirstHunt } from './FirstHunt.js';
 import { ContractBoard } from './game/ContractBoard.js';
 import { HuntList } from './game/HuntList.js';
 import { HostileLootPanel } from './game/HostileLootPanel.js';
+import { StayOnRoad } from './game/road-band.js';
 import {
   clearWorldTravelAttempt,
   clearWorldTravelReturnWindow,
@@ -1780,6 +1781,7 @@ export function App() {
         <main className="game-shell">
           <div className="game-header">
             <section className="game-battle">{battleSlot}</section>
+            <StayOnRoad companyId={scope.companyId} />
             <button type="button" className="text-action" onClick={() => void signOut()}>
               Выйти
             </button>
@@ -1929,6 +1931,19 @@ export function App() {
             </>
           )}
           battleSlot={battleSlot}
+          onBandBattle={() => setEncounterGeneration((generation) => generation + 1)}
+          bandLoot={(instanceId) => (
+            <HostileLootPanel
+              key={instanceId}
+              accountId={scope.accountId}
+              company={journey.company}
+              instanceId={instanceId}
+              refreshKey={contractRefreshGeneration}
+              note="Заберите вещи сейчас. Когда отряд уйдёт с этого места, вернуться за ними не выйдет."
+              onRefresh={refreshCompanyForShell}
+              onUnauthorized={onContractUnauthorized}
+            />
+          )}
         />
       </FoundNewCompanyContext.Provider>
     );

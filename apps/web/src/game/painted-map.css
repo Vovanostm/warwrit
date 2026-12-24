@@ -237,11 +237,28 @@
   pointer-events: none;
 }
 
+.painted-road-sighting[role='button'] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.painted-road-sighting[role='button']:focus-visible .road-sighting-disc,
+.painted-road-sighting[role='button']:hover .road-sighting-disc {
+  stroke: #fff0c5;
+  stroke-width: 2.5;
+}
+
 .painted-road-sighting .road-sighting-disc {
   fill: rgb(28 24 18 / 92%);
   stroke: #cbb98e;
   stroke-width: 1.6;
   vector-effect: non-scaling-stroke;
+}
+
+.painted-road-sighting[data-chasing] .road-sighting-disc {
+  fill: #632b21;
+  stroke: #f0d19c;
+  stroke-width: 2.5;
 }
 
 .painted-road-sighting[data-memory] {

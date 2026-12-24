@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
-import type { OrdinaryContractDto, WorldSurroundingsDto } from '@warwrit/protocol';
+import type { OrdinaryContractDto, RoadBandDto, WorldSurroundingsDto } from '@warwrit/protocol';
 import { ContractBoard, ContractConversation } from './ContractBoard.js';
 import { GameShell } from './GameShell.js';
 import type * as SurroundingsModule from './surroundings.js';
@@ -2465,4 +2465,92 @@ it('does not send a fallen company back for supplies, recovery or a new watch po
   expect(context).toMatchObject({ companyRunEnded: true, canVisit: false, visit: null });
   expect(context?.objectiveTravel).toBeUndefined();
   expect(movement.send).not.toHaveBeenCalled();
+});
+
+it('warns of a pursuit on every page, takes orders, and opens the battle once', async () => {
+  vi.useFakeTimers();
+  paintedMap.enabled = true;
+  movement.mode = 'MOVING';
+  const point = { xMicroFp: '6553600', zMicroFp: '-6553600' };
+  const road: RoadBandDto = {
+    schemaVersion: 1,
+    serverTimeMs: '0',
+    band: {
+      bandId: 'south-road',
+      kind: 'AXEMEN',
+      count: 2,
+      point,
+      moving: true,
+      distanceFp: 281,
+      busy: false,
+    },
+    pursued: false,
+    attacking: false,
+    truce: null,
+    encounterId: null,
+    lastBattle: null,
+  };
+  let answer: RoadBandDto = road;
+  const fetch = vi.fn((url: string, _init?: RequestInit) =>
+    Promise.resolve(
+      url.includes('/world/road-band')
+        ? new Response(JSON.stringify(answer))
+        : new Response('{}', { status: 404 }),
+    ),
+  );
+  vi.stubGlobal('fetch', fetch);
+  const onBandBattle = vi.fn();
+  const next = async (change: Partial<RoadBandDto>) => {
+    answer = { ...road, ...change };
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+  };
+  // The slower survey still shows the same people as strangers.
+  surroundingsState.sightings = [{ id: 'group-v1', kind: 'ARMED_GROUP', state: 'MOVING', point }];
+  const ui = await mount({
+    onBandBattle,
+    bandLoot: (instanceId) => <output>Добыча {instanceId}</output>,
+  });
+  await next({});
+  expect(ui.element.textContent).toContain(
+    'Двое с топорами к юго-востоку от вас, до них шагов 180.',
+  );
+  expect(ui.element.textContent).toContain('За вами пока не идут.');
+  expect(ui.element.textContent).not.toContain('Вооружённый отряд');
+
+  await ui.click('Отряд');
+  await next({ pursued: true });
+  expect(ui.element.querySelector('[role="alert"]')?.textContent).toContain('За вами погоня');
+  await ui.click('Повернуть в поселение · Северный Двор');
+  expect(movement.send).toHaveBeenLastCalledWith(
+    expect.objectContaining({ target: { kind: 'SITE', siteId: 'severny-dvor' } }),
+  );
+  await ui.click('Напасть первыми');
+  await act(async () => vi.advanceTimersByTimeAsync(0));
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining('/world/road-band/attack'),
+    expect.objectContaining({ body: JSON.stringify({ schemaVersion: 1, bandId: 'south-road' }) }),
+  );
+  expect(movement.send).toHaveBeenLastCalledWith(
+    expect.objectContaining({ target: { kind: 'TERRAIN', xFp: 100, zFp: -100 } }),
+  );
+  await next({ pursued: true, band: null });
+  expect(ui.element.textContent).toContain('погоню не видно, но она не отстала');
+
+  await ui.click('Место');
+  await next({ band: null, encounterId: 'battle' });
+  await next({ band: null, encounterId: 'battle' });
+  expect(onBandBattle).toHaveBeenCalledTimes(1);
+
+  movement.mode = 'STATIONARY_TERRAIN';
+  await next({
+    band: null,
+    lastBattle: { instanceId: 'ci.m1.band-south-road.4', won: true },
+    truce: { reason: 'WIN', untilMs: '300000' },
+  });
+  expect(ui.element.textContent).toContain('Вы победили');
+  expect(ui.element.textContent).toContain('Добыча ci.m1.band-south-road.4');
+  await next({ band: null, truce: { reason: 'REFUSED', untilMs: '300000' } });
+  expect(ui.element.textContent).toContain('отряд не готов драться');
+  await next({ band: null });
+  expect(ui.element.querySelector('.road-band')).toBeNull();
 });

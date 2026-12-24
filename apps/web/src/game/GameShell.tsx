@@ -2,6 +2,8 @@ import { focusPanelTarget } from './panel-focus.js';
 import { WorldAmbience } from './WorldAmbience.js';
 import { ReportProblem } from '../ops/ReportProblem.js';
 import { ROAD_SIGHT_MAX_AGE_MS, RoadObservation } from './RoadObservation.js';
+import { bandLabel, RoadBandPanel } from './RoadBandPanel.js';
+import { useRoadBand } from './road-band.js';
 import { MovementTerrain } from './MovementTerrain.js';
 import { ContinuousMapCanvas } from './ContinuousMapCanvas.js';
 import { PaintedMapCanvas } from './PaintedMapCanvas.js';
@@ -123,6 +125,9 @@ export function GameShell(props: {
   readonly onToggleCamp: (pitch: boolean) => void;
   readonly placeSlot: (context: ContractVisitProps) => ReactNode;
   readonly battleSlot: ReactNode;
+  /** What lies on the ground after a battle with a band. */
+  readonly bandLoot?: (instanceId: string) => ReactNode;
+  readonly onBandBattle?: (encounterId: string) => void;
 }) {
   const surroundings = useSurroundings(
     `${props.world.publicRevision}:${props.world.party?.routeEpoch ?? ''}:${props.world.party?.location ?? ''}`,
@@ -141,6 +146,11 @@ export function GameShell(props: {
   );
   const party = props.world.party;
   const now = useNow(1000);
+  const road = useRoadBand(
+    props.company.companyId,
+    Boolean(cartography) && props.company.runStatus !== 'GAME_OVER',
+    props.onBandBattle,
+  );
   const soundPoint = useRef<{ xFp: number; zFp: number } | null>(null);
   const archived = props.company.runStatus === 'GAME_OVER';
   const [tab, selectTab] = useState<Tab>(archived ? 'company' : (props.initialTab ?? 'travel'));
@@ -286,7 +296,12 @@ export function GameShell(props: {
   const sightAge = Math.floor(sightElapsed / 1000);
   const freshSight = !surroundings.stale && sightElapsed < ROAD_SIGHT_MAX_AGE_MS;
   const watching = paintedPlayable && !archived;
-  const roadSightings = watching && freshSight ? (reading.dto.roadSightings ?? []) : [];
+  // The band has its own fresher answer, so the slower survey of the road speaks of others only.
+  const band = watching && road.isFresh(now) ? road.reading : undefined;
+  const roadSightings =
+    watching && freshSight
+      ? (reading.dto.roadSightings ?? []).filter(({ kind }) => !band || kind !== 'ARMED_GROUP')
+      : [];
   // A slow request can make live orders unsafe, but the server may have sampled it just before receipt.
   const sightTime = Number(reading.dto.serverTimeMs) + Math.max(0, now - reading.receivedAt);
   const memories = watching
@@ -294,7 +309,9 @@ export function GameShell(props: {
         (record) =>
           Number(record.observedAtMs) <= sightTime &&
           sightTime < Number(record.expiresAtMs) &&
-          !roadSightings.some(({ kind }) => kind === record.kind),
+          !roadSightings.some(({ kind }) => kind === record.kind) &&
+          // Whoever is in sight or beaten is no memory.
+          !(record.kind === 'ARMED_GROUP' && (band?.dto.band || band?.dto.truce?.reason === 'WIN')),
       )
     : [];
   const tick = estimatedTick(reading, now);
@@ -518,6 +535,36 @@ export function GameShell(props: {
         }
       : undefined;
 
+  const nearestRefuge = () => {
+    const from = movement.current?.point;
+    if (!from || !cartography) return undefined;
+    const distance = (point: typeof from) =>
+      Math.hypot(
+        Number(point.xMicroFp) - Number(from.xMicroFp),
+        Number(point.zMicroFp) - Number(from.zMicroFp),
+      );
+    return map.sites
+      .filter(({ kind }) => kind !== 'LANDMARK')
+      .flatMap((site) => {
+        const known = cartography.sites.find(({ siteId }) => siteId === site.siteId);
+        return known ? [{ site, distance: distance(known.point) }] : [];
+      })
+      .toSorted((left, right) => left.distance - right.distance)[0]?.site;
+  };
+  const canAttack =
+    band?.dto.band &&
+    !band.dto.band.busy &&
+    objectiveTravel !== undefined &&
+    movement.current?.mode !== 'STATIONARY_SITE';
+  const attackBand = async () => {
+    const point = await road.attack();
+    if (point)
+      objectiveTravel?.startTerrain(
+        Math.round(Number(point.xMicroFp) / 65_536),
+        Math.round(Number(point.zMicroFp) / 65_536),
+      );
+  };
+
   const selectSite = (siteId: string) => {
     if (archived) return;
     if (movement.approach && movement.approach.siteId !== siteId) movement.cancelApproach();
@@ -664,6 +711,15 @@ export function GameShell(props: {
               questTargets={archived ? [] : markedTargets}
               roadSightings={roadSightings}
               roadMemories={memories}
+              {...(band?.dto.band &&
+                band.track && {
+                  band: {
+                    track: band.track,
+                    label: bandLabel(band.dto.band, band.dto.pursued),
+                    chasing: band.dto.pursued,
+                    ...(canAttack && { onAttack: () => void attackBand() }),
+                  },
+                })}
               current={movement.current}
               clock={movement.clock.current}
               night={light.phase === 'NIGHT'}
@@ -772,6 +828,19 @@ export function GameShell(props: {
               </button>
             )}
           </nav>
+          {band && (
+            <RoadBandPanel
+              road={band.dto}
+              nowMs={Number(band.dto.serverTimeMs) + Math.max(0, now - band.receivedAt)}
+              movement={movement.current}
+              canOrder={objectiveTravel !== undefined}
+              refuge={nearestRefuge()}
+              message={road.message}
+              onRefuge={(siteId) => objectiveTravel?.start(siteId)}
+              onAttack={() => void attackBand()}
+              loot={(instanceId) => props.bandLoot?.(instanceId)}
+            />
+          )}
           <div hidden={tab !== 'travel'}>
             {archived ? null : paintedPlayable || (continuousPlayable && map.continuous) ? (
               <section className="panel travel-panel" aria-label="Путешествие">
@@ -836,7 +905,7 @@ export function GameShell(props: {
                     {formatTickDuration(sightTime - Number(observedAtMs), 1)} назад.
                   </p>
                 ))}
-                {halt && !roadSightings.length && !memories.length && (
+                {halt && !roadSightings.length && !memories.length && !band?.dto.band && (
                   <p className="state-note">
                     {!freshSight
                       ? 'Пока не удалось осмотреть дорогу.'

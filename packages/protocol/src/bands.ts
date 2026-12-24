@@ -22,7 +22,7 @@ export interface RoadBandDto {
     readonly reason: 'WIN' | 'ESCAPE' | 'RETREAT' | 'REFUSED';
     readonly untilMs: string;
   } | null;
-  /** The company's own battle with a band. */
+  /** The company's own battle with a band, while it lasts. */
   readonly encounterId: string | null;
   /** The last battle with a band, while the company still stands where it took place. */
   readonly lastBattle: { readonly instanceId: string; readonly won: boolean } | null;
