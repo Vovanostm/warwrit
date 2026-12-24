@@ -14,7 +14,7 @@ import type { DatabaseSchema } from '../db/database.js';
 import { loadCompanyAggregate } from '../company/repository.js';
 import { worldClockAt } from '../world/clock.js';
 import { createCombatLabFixture } from '../combat-lab/scenario.js';
-import { absentCommandFor, isAbsentFromBandBattle } from './absent-player.js';
+import { absentCommandFor, isAbsentFromBandBattle, isBandBattle } from './absent-player.js';
 import { ABSENT_POLICY_VERSION, firstHuntTimeoutCommandId } from './hunt-battle.js';
 import { prepareFirstHuntTerminalEvidence } from './terminal-evidence.js';
 import type { TerminalCommandRow } from './terminal-evidence.js';
@@ -216,6 +216,9 @@ export async function readVerifiedEncounterEvents(
     `.execute(executor);
     const policies = new Map(policiesResult.rows.map((policy) => [policy.activation_id, policy]));
     let sourceReplayState = combat.replayCombat(replayForEncounter(encounter.setup, [])).state;
+    const inBandBattle =
+      commandResult.rows.some((row) => row.source_kind === 'system_timeout') &&
+      (await isBandBattle(executor, encounter.id));
     const accountedUnits = new Set<string>();
     const expectedParticipantSource = fixtureEncounter ? 'fixture' : 'company_binding';
     const expectedControllerSource = fixtureEncounter ? 'fixture' : 'world_hostile';
@@ -295,19 +298,17 @@ export async function readVerifiedEncounterEvents(
           !/^(0|[1-9][0-9]*)$/u.test(row.campaign_tick)
         )
           return false;
-        const passed =
-          row.command.type === 'wait' &&
-          policy.policy_version !== ABSENT_POLICY_VERSION &&
-          policy.timeout_command_id === row.command_id &&
-          row.command_id ===
-            firstHuntTimeoutCommandId(encounter.id, policy.activation_id, policy.policy_version);
-        // Otherwise the rules played for an absent player, and only the turn they choose will do.
-        if (
-          !passed &&
-          combat.canonicalJson(absentCommandFor(encounter.id, sourceReplayState)) !==
+        // Against a band the rules played this turn, and only the command they choose will do.
+        // In any other battle the people of a silent player waited.
+        const isLawful = inBandBattle
+          ? combat.canonicalJson(absentCommandFor(encounter.id, sourceReplayState)) ===
             combat.canonicalJson(row.command)
-        )
-          return false;
+          : row.command.type === 'wait' &&
+            policy.policy_version !== ABSENT_POLICY_VERSION &&
+            policy.timeout_command_id === row.command_id &&
+            row.command_id ===
+              firstHuntTimeoutCommandId(encounter.id, policy.activation_id, policy.policy_version);
+        if (!isLawful) return false;
       }
       if (
         !sandbox &&
@@ -651,7 +652,7 @@ type TransitionAuthority = {
   | {
       readonly kind: 'system_timeout';
       readonly accountId: null;
-      /** Absent when the rules played on for a player who has left. */
+      /** Missing when the player has left. He takes his people back by coming back. */
       readonly timedOutAccountId?: string;
     }
 );
@@ -1373,7 +1374,7 @@ export async function executeEncounterTimeout(
       now.getTime(),
     );
     if (tick === null) return undefined;
-    const absent =
+    const hasLeft =
       policy.policy_version === ABSENT_POLICY_VERSION ||
       (await isAbsentFromBandBattle(transaction, encounter.id, policy.account_id));
     const commandId = firstHuntTimeoutCommandId(
@@ -1382,7 +1383,7 @@ export async function executeEncounterTimeout(
       policy.policy_version,
     );
     if (commandId !== policy.timeout_command_id) return undefined;
-    const command: combat.CombatCommand = absent
+    const command: combat.CombatCommand = (await isBandBattle(transaction, encounter.id))
       ? absentCommandFor(encounter.id, encounter.state)
       : {
           type: 'wait',
@@ -1393,7 +1394,7 @@ export async function executeEncounterTimeout(
     return persistTransition(transaction, encounter, command, {
       kind: 'system_timeout',
       accountId: null,
-      ...(absent ? {} : { timedOutAccountId: policy.account_id }),
+      ...(hasLeft ? {} : { timedOutAccountId: policy.account_id }),
       digest: systemCommandDigest('system_timeout', encounter.id, command),
       activationPolicyId: policy.activation_id,
       campaignTick: tick,

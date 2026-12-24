@@ -7,15 +7,31 @@ import {
   type BattleState,
   type CombatCommand,
 } from '@warwrit/game-core';
-import { sql, type Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 import { PLAYER_ONLINE_MS } from '../world/road-status.js';
 
 /**
+ * Did a roaming band start this battle? Nobody chose such a fight, so the rules play every turn
+ * that its player lets pass. In a fight for an order the people of a silent player wait.
+ */
+export async function isBandBattle(
+  executor: Kysely<DatabaseSchema> | Transaction<DatabaseSchema>,
+  encounterId: string,
+): Promise<boolean> {
+  const admission = await executor
+    .selectFrom('encounter_admissions')
+    .select('instance_id')
+    .where('encounter_id', '=', encounterId)
+    .executeTakeFirst();
+  return admission !== undefined && readBand(admission.instance_id) !== undefined;
+}
+
+/**
  * Has this player left the game while a roaming band fights his company? The game itself reports
- * every few seconds, so silence means a closed tab or a lost connection. Fights that a player
- * went to himself keep their own rule: there an absent player's people wait.
+ * every few seconds, so silence means a closed tab or a lost connection. Whoever is back plays
+ * at once, while a silent player who is here has to take his people back.
  */
 export async function isAbsentFromBandBattle(
   transaction: Transaction<DatabaseSchema>,

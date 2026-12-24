@@ -32,6 +32,7 @@ import {
   executeEncounterTimeout,
   listDueEncounterAiWakes,
   listDueEncounterTimeouts,
+  verifyEncounterReplay,
 } from '../encounters/executor.js';
 import { bandPatrol, readWorldBand } from './band-store.js';
 import { tickWorldBand } from './band-worker.js';
@@ -210,8 +211,13 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     throw new Error(`The band never came to ${state}: ${JSON.stringify(await activity())}`);
   }
 
-  async function playUnattended(encounterId: string) {
+  /** Nobody gives an order. The battle goes on until its end, or until somebody has seen enough. */
+  async function playUnattended(
+    encounterId: string,
+    seenEnough: () => Promise<boolean> = () => Promise.resolve(false),
+  ) {
     for (let step = 0; step < 2000; step += 1) {
+      if (await seenEnough()) return;
       const row = await db
         .selectFrom('encounters')
         .select('status')
@@ -710,6 +716,83 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     const road = await look(fixture.startServer(worldId), company);
     expect(road.truce).not.toBeNull();
     expect(road.lastBattle).not.toBeNull();
+  });
+
+  /** What the server did when a turn ran out of time, in order. */
+  const silentTurns = async (encounterId: string) =>
+    (
+      await db
+        .selectFrom('encounter_commands as command')
+        .innerJoin('encounter_activation_policies as policy', (join) =>
+          join
+            .onRef('policy.encounter_id', '=', 'command.encounter_id')
+            .onRef('policy.activation_id', '=', 'command.activation_policy_id'),
+        )
+        .select(['policy.policy_version as policy', 'command.command'])
+        .where('command.encounter_id', '=', encounterId)
+        .where('command.account_id', 'is', null)
+        .orderBy('command.revision')
+        .execute()
+    ).map(({ policy, command }) => ({ policy, type: (command as { type: string }).type }));
+  /** The same battle, as if the company had gone to it for an order. */
+  async function pretendOrder(encounterId: string, ordered: boolean) {
+    const band = bandInstanceId({ bandId, day });
+    const order = `ci.m1.test-order.${day}`;
+    await sql`
+      insert into contract_instances
+        (world_id, instance_id, profile_id, terms, terms_digest, revision)
+      select world_id, ${order}, profile_id, terms, terms_digest, revision
+      from contract_instances where world_id = ${worldId} and instance_id = ${band}
+      on conflict do nothing
+    `.execute(db);
+    await db
+      .updateTable('encounter_admissions')
+      .set({ instance_id: ordered ? order : band })
+      .where('encounter_id', '=', encounterId)
+      .execute();
+  }
+
+  it('plays the turns that a player lets pass while the game is open', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Молчаливая', ahead);
+    const { encounterId } = await meet(app, company);
+    await playUnattended(encounterId, async () => {
+      await look(app, company);
+      return (await silentTurns(encounterId)).length > 2;
+    });
+    const played = await silentTurns(encounterId);
+    expect(played.some(({ type }) => type !== 'wait')).toBe(true);
+    expect(played.map(({ policy }) => policy)).not.toContain('band-absent-player-v1');
+    // The battle then goes on quickly, until the player takes his people back.
+    const { afk } = await db
+      .selectFrom('encounter_participants')
+      .select('afk')
+      .where('encounter_id', '=', encounterId)
+      .executeTakeFirstOrThrow();
+    expect(afk).toBe(true);
+
+    expect(await verifyEncounterReplay(db, encounterId)).toBe(true);
+    // In a fight for an order these people would have waited, so there this history is false.
+    await pretendOrder(encounterId, true);
+    expect(await verifyEncounterReplay(db, encounterId)).toBe(false);
+    await pretendOrder(encounterId, false);
+    await playUnattended(encounterId);
+    expect(await applyPendingFirstHuntTerminalEffects(db)).toContain(encounterId);
+    expect((await look(app, company)).lastBattle).not.toBeNull();
+  });
+
+  it('takes no skipped turn for a turn of a road battle', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Пропустившая', ahead);
+    const { encounterId } = await meet(app, company);
+    await pretendOrder(encounterId, true);
+    await playUnattended(encounterId, async () => (await silentTurns(encounterId)).length > 0);
+    expect(await silentTurns(encounterId)).toMatchObject([{ type: 'wait' }]);
+    expect(await verifyEncounterReplay(db, encounterId)).toBe(true);
+    await pretendOrder(encounterId, false);
+    expect(await verifyEncounterReplay(db, encounterId)).toBe(false);
+    // Leave a valid battle behind for the other tests.
+    await pretendOrder(encounterId, true);
   });
 
   it('survives a restart during the pursuit and during the battle', async () => {
