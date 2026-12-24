@@ -384,7 +384,8 @@ export interface DatabaseSchema {
     readonly world_id: string;
     /** The lair whose people came. */
     readonly instance_id: string;
-    readonly site_id: string;
+    /** Null when others had robbed a settlement on that day. */
+    readonly robbed_site_id: string | null;
     readonly campaign_day: number;
   };
   readonly company_goals: {
@@ -585,7 +586,7 @@ export function createDatabaseReadinessProbe(
         select world_id, revision, quantity, price_q, cash_q from mill_descent_kit_stock limit 0
       `.execute(database);
       await sql`
-        select world_id, instance_id, site_id, campaign_day from settlement_raids limit 0
+        select world_id, instance_id, robbed_site_id, campaign_day from settlement_raids limit 0
       `.execute(database);
       await sql`
         select owners.world_id, owners.account_id, owners.company_id,

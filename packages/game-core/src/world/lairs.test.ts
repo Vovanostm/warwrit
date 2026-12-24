@@ -16,6 +16,7 @@ import {
   lairRaidDay,
   lairProfileId,
   readLair,
+  successfulRaids,
   WILD_LAIR_PLACE_IDS,
   wildLairCount,
   wildLairRoad,
@@ -194,6 +195,22 @@ describe('lairs', () => {
       );
       expect(steps).toEqual([true, false, false]);
     }
+  });
+
+  it('lets one raid a day succeed, against the settlement with the longest peace', () => {
+    const raid = (siteId: string, day: number) => ({ siteId, day });
+    const [gat, brod, late, again] = [
+      raid('gat', 4),
+      raid('brod', 4),
+      raid('gat', 5),
+      raid('brod', 5),
+    ];
+    expect(successfulRaids([late, again, gat, brod], [raid('gat', 1)])).toEqual(
+      new Set([brod, late]),
+    );
+    // Nobody is robbed on a day on which another band has already come home with loot.
+    expect(successfulRaids([gat], [raid('brod', 4)])).toEqual(new Set());
+    expect(successfulRaids([], [raid('brod', 4)])).toEqual(new Set());
   });
 
   it('opens one lair for each active company, from five to eight', () => {

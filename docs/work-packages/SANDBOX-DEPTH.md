@@ -771,16 +771,20 @@ four fighters. Every settlement has the same prices on every day of the year.
 - A lair that nobody has taken or fought raids after two whole days at its last step.
   A lair with three steps, opened on day 10, reaches its peak on day 12, stands on
   days 12 and 13 and raids when day 14 begins.
-- It robs the settlement whose people pay for it. The lair is empty from then on, and
-  the place waits for its turn like a cleared one. Another place opens on the same day,
+- It robs the settlement whose people pay for it. **One raid a day succeeds**, against
+  the settlement that nobody has robbed for the longest time. The other bands that leave
+  on that day bring nothing home. So at most two settlements of four are robbed at once,
+  and there is always somewhere to buy at the usual price.
+- The lair is empty after its raid, and the place waits for its turn like a cleared one. Another place opens on the same day,
   so a world that nobody watched for a week still has a full board.
 - The two easy places, `fold` and `meadow`, never raid. Their wolves take sheep.
 - Taking the order stops the raid while the company holds it. After an abandoned order
-  the count goes on as if nobody had come. A lair with wounded foes stays where it is.
+  the count goes on as if nobody had come, and a lair whose day has passed raids at once.
+  A lair with wounded foes stays where it is.
 - The card says it in advance: on the first day at the peak that the band leaves on the
   day after tomorrow, on the second that it leaves tomorrow.
-- A world without a running server raids once when somebody looks at it, with the day of
-  that look. Nothing is robbed in the past.
+- A raid belongs to the day on which it was due, also when nobody looked at the world on
+  that day. Whoever comes back after a week finds that week's raids over.
 
 ### Situations
 
@@ -798,15 +802,21 @@ four fighters. Every settlement has the same prices on every day of the year.
 - **Hiring closes on the eve only**, and far lairs give no warning, because nobody sees
   them coming. Both days at the peak would have closed Каменный Брод for 65% of the days
   with eight active companies.
-- **How often.** A simulation of 400 days, share of days in the least and the most
-  troubled settlement. In every row somebody still hires somewhere on every day.
+- **How often.** A simulation of 2,000 days. A campaign day is six real hours, so a
+  player who comes once a day sees every fourth day. Share of the visits by the number of
+  robbed settlements. Before the rule of one raid a day, three or four were robbed in 83%
+  of the visits in the second row.
 
-| Lairs on the board | Cleared by companies | Eve of a raid | After a raid |
-| ------------------ | -------------------- | ------------- | ------------ |
-| 5 near, 2 far      | none                 | 12 to 34%     | 43 to 65%    |
-| 5 near, 2 far      | 15% of them a day    | 10 to 25%     | 30 to 46%    |
-| 5 near, 2 far      | 30% of them a day    | 9 to 14%      | 16 to 28%    |
-| 8 near, 3 far      | 30% of them a day    | 16 to 32%     | 34 to 48%    |
+| Somebody plays   | Lairs on the board | Cleared by companies | None | One |  Two |
+| ---------------- | ------------------ | -------------------- | ---: | --: | ---: |
+| every day        | 5 near, 2 far      | none                 |   7% | 52% |  41% |
+| one day in four  | 5 near, 2 far      | none                 |   0% |  0% | 100% |
+| one day in four  | 5 near, 2 far      | 30% of them a day    |   1% | 39% |  60% |
+| two days of four | 5 near, 2 far      | 15% of them a day    |   1% | 42% |  57% |
+| every day        | 5 near, 2 far      | 30% of them a day    |  31% | 57% |  12% |
+| every day        | 8 near, 3 far      | 30% of them a day    |  12% | 55% |  33% |
+
+Three settlements wait for a raid on the same day in 4% of the days at most.
 
 - **Misfortunes do not add up.** The dearest one counts. A fair and the memory of the
   settlement still move the price on top of it.
@@ -828,7 +838,8 @@ four fighters. Every settlement has the same prices on every day of the year.
 
 ### How it is stored
 
-One table, `settlement_raids`: world, lair ID, settlement and day. Everything else
+One table, `settlement_raids`: world, lair ID, day and the robbed settlement, which is
+empty for a band that came home with nothing. Everything else
 follows from the day, the standing lairs and the delivered relief orders. Relief orders
 use the IDs of repeat orders with the misfortune instead of the road:
 `ci.m1.order-plague-bereznyak.12`, where 12 is the first day of the situation. An older

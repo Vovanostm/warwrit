@@ -49,7 +49,9 @@ requests.
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A lair that nobody clears raids.
   Owner decision of the same day. After two whole days at its peak the band robs the
   settlement that pays for it: all goods there cost a quarter more for two days, the lair
-  is empty and another weak one opens. On the eve of a raid bread is dearer and nobody
+  is empty and another weak one opens. One raid a day succeeds and belongs to its own day,
+  because the browser check showed a player who comes once a day three or four robbed
+  settlements out of four. On the eve of a raid bread is dearer and nobody
   signs on. The card counts the days, and every settlement hears the news of the others.
   Boards no longer fill up with lairs that nobody can beat. Migration
   `0042_settlement_raids`. Rules and measured shares in

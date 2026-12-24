@@ -76,7 +76,7 @@ async function acceptSeen(app: App, company: Company, seen: FirstHuntContractVie
 async function raids(worldId: string) {
   return await database!
     .selectFrom('settlement_raids')
-    .select(['instance_id', 'site_id', 'campaign_day'])
+    .select(['instance_id', 'robbed_site_id', 'campaign_day'])
     .where('world_id', '=', worldId)
     .orderBy('campaign_day')
     .orderBy('instance_id')
@@ -418,8 +418,8 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
       expect(view).toContain(ferry);
     }
     expect(await raids(worldId)).toEqual([
-      { instance_id: 'ci.m1.lair-gate.0.2.2', site_id: 'kamenny-brod', campaign_day: 3 },
-      { instance_id: landing, site_id: 'tikhaya-gat', campaign_day: 4 },
+      { instance_id: 'ci.m1.lair-gate.0.2.2', robbed_site_id: 'kamenny-brod', campaign_day: 3 },
+      { instance_id: landing, robbed_site_id: 'tikhaya-gat', campaign_day: 4 },
     ]);
     // Its reward left the world with it, and nobody can sign for it any more.
     expect((await storedLairs(worldId)).map((row) => row.instance_id)).not.toContain(landing);
@@ -443,9 +443,17 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
       ferry,
     ]);
 
-    // After a quiet week the places have their turns again, with weak lairs only.
+    // Nobody looked for a week. The raids of that week are over, one a day at most, and the places
+    // have their turns again, with weak lairs only.
+    const before = (await raids(worldId)).length;
     await setTick(worldId, 12_000);
     await lairs(app, first);
+    const week = (await raids(worldId)).slice(before);
+    expect(week.length).toBeGreaterThan(2);
+    expect(week.every((raid) => raid.campaign_day < 12)).toBe(true);
+    const robberies = week.filter((raid) => raid.robbed_site_id !== null);
+    expect(robberies).toHaveLength(new Set(week.map((raid) => raid.campaign_day)).size);
+    expect(await news(app, first)).not.toContainEqual(expect.objectContaining({ kind: 'ROBBED' }));
     const restarted = startServer(worldId);
     const open = (await lairs(restarted, next)).map((id) => id.split('.'));
     expect(open.length).toBeGreaterThanOrEqual(5);

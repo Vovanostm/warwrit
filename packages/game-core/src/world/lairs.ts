@@ -377,6 +377,36 @@ export const lairGrows = ({ place, step }: Lair) => step < placeOf(place).advice
 export const lairRaidDay = ({ place, birthDay }: Lair): number | undefined =>
   EASY_PLACES.has(place) ? undefined : birthDay + placeOf(place).advice.length + 1;
 
+/** People who left their lair on this day to rob this settlement. */
+export interface Raid {
+  readonly siteId: string;
+  readonly day: number;
+}
+
+/**
+ * One raid a day succeeds, so the stores of some settlement are always whole. It hits the one that
+ * nobody has robbed for the longest time. The others who left on that day bring nothing home.
+ */
+export function successfulRaids<T extends Raid>(
+  raids: readonly T[],
+  past: readonly Raid[],
+): ReadonlySet<T> {
+  const robbedOn = new Map(past.map(({ siteId, day }) => [siteId, day]));
+  const peaceSince = ({ siteId }: Raid) => robbedOn.get(siteId) ?? -1;
+  const successful = new Set<T>();
+  for (const today of new Set(
+    raids.map(({ day }) => day).toSorted((left, right) => left - right),
+  )) {
+    if ([...robbedOn.values()].includes(today)) continue;
+    const [raid] = raids
+      .filter(({ day }) => day === today)
+      .toSorted((left, right) => peaceSince(left) - peaceSince(right));
+    robbedOn.set(raid!.siteId, today);
+    successful.add(raid!);
+  }
+  return successful;
+}
+
 /** The step an untouched lair has reached by this day. */
 export const lairOnDay = (lair: Lair, day: number): Lair => ({
   ...lair,

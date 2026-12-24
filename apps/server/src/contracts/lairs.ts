@@ -14,6 +14,7 @@ import {
   lairProfileId,
   lairRaidDay,
   readLair,
+  successfulRaids,
   WILD_LAIR_PLACE_IDS,
   wildLairCount,
   type BandId,
@@ -38,6 +39,8 @@ const VILLAGE_PLACES = LAIR_PLACE_IDS.filter((place) => !WILD_LAIR_PLACE_IDS.inc
 interface HuntProgress {
   /** Nobody has taken it, and no battle was ever fought there. */
   readonly untouched: boolean;
+  /** A company took its order and gave it up. */
+  readonly givenUp: boolean;
   /** Somebody can still win this fight or bring its trophy. */
   readonly payable: boolean;
   /** Campaign day of the last blow, once nobody is left to fight. */
@@ -53,6 +56,7 @@ async function readProgress(
   const { rows } = await sql<{
     readonly instance_id: string;
     readonly untouched: boolean;
+    readonly given_up: boolean;
     readonly paid: boolean;
     readonly settled: boolean;
     readonly trophy: boolean;
@@ -61,13 +65,13 @@ async function readProgress(
   }>`
     with hunts as (
       (
-        select distinct on (profile_id) instance_id, owner_company_id, helper_company_id
+        select distinct on (profile_id) instance_id, owner_company_id, helper_company_id, revision
         from contract_instances
         where world_id = ${worldId} and profile_id in (${sql.join(places.map(lairProfileId))})
         order by profile_id, split_part(instance_id, '.', 4)::bigint desc
       )
       union all
-      select instance_id, owner_company_id, helper_company_id
+      select instance_id, owner_company_id, helper_company_id, revision
       from contract_instances
       where world_id = ${worldId} and instance_id in (${sql.join(RIVAL_BOUNTIES)})
     )
@@ -75,6 +79,7 @@ async function readProgress(
       battle.encounter_id is null
         and hunts.owner_company_id is null
         and hunts.helper_company_id is null as untouched,
+      hunts.revision <> '0' as given_up,
       trophy.redemption_receipt_id is not null as paid,
       battle.effects_applied_at is not null as settled,
       trophy.item_id is not null as trophy,
@@ -100,6 +105,7 @@ async function readProgress(
         row.instance_id,
         {
           untouched: row.untouched,
+          givenUp: row.given_up,
           payable: row.trophy ? !row.paid : !cleared,
           clearedDay: cleared ? campaignDay(row.last_tick!) : undefined,
         },
@@ -138,7 +144,12 @@ async function countActiveCompanies(
 type LairChange =
   | { readonly kind: 'OPENED'; readonly lair: Lair }
   | { readonly kind: 'GROWN'; readonly lair: Lair; readonly from: Lair }
-  | { readonly kind: 'RAID'; readonly lair: Lair };
+  | {
+      readonly kind: 'RAID';
+      readonly lair: Lair;
+      readonly day: number;
+      readonly robbedSiteId: string | null;
+    };
 
 /** The settlement whose people ask for this lair to be cleared, and whom it robs. */
 const payingSite = (lair: Lair) => huntProfile(lairInstanceId(lair))!.issuerLocation.siteId;
@@ -161,17 +172,18 @@ async function readLastRaids(
 export async function readRobbedSites(
   executor: Kysely<DatabaseSchema>,
   worldId: string,
-  sinceDay: number,
+  sinceDay = 0,
 ): Promise<readonly { readonly siteId: string; readonly day: number }[]> {
   const rows = await executor
     .selectFrom('settlement_raids')
-    .select(({ fn }) => ['site_id', fn.max('campaign_day').as('day')])
+    .select(({ fn }) => ['robbed_site_id', fn.max('campaign_day').as('day')])
     .where('world_id', '=', worldId)
+    .where('robbed_site_id', 'is not', null)
     .where('campaign_day', '>=', sinceDay)
-    .groupBy('site_id')
-    .orderBy('site_id')
+    .groupBy('robbed_site_id')
+    .orderBy('robbed_site_id')
     .execute();
-  return rows.map((row) => ({ siteId: row.site_id, day: row.day }));
+  return rows.map((row) => ({ siteId: row.robbed_site_id!, day: row.day }));
 }
 
 /** Settlements that see a lair near them get ready to raid tomorrow. */
@@ -202,29 +214,49 @@ async function readDueChanges(
       return lair ? [[lair.place, { lair, state }] as const] : [];
     }),
   );
-  const raids = new Map(await readLastRaids(executor, worldId));
-  const moved = [...newest.values()].flatMap(({ lair, state }): LairChange[] => {
-    if (!state.untouched) return [];
-    if (today >= (lairRaidDay(lair) ?? Infinity)) {
-      newest.delete(lair.place);
-      raids.set(lair.place, today);
-      return [{ kind: 'RAID', lair }];
-    }
-    const next = lairOnDay(lair, today);
-    return next.step > lair.step ? [{ kind: 'GROWN', lair: next, from: lair }] : [];
+  const waiting = [...newest.values()].filter(({ state }) => state.untouched);
+  const raids = waiting.flatMap(({ lair, state }) => {
+    const day = lairRaidDay(lair) ?? Infinity;
+    // A company that took the order and gave it up held them back until now.
+    return day > today
+      ? []
+      : [{ lair, siteId: payingSite(lair), day: state.givenUp ? today : day }];
   });
+  const successful = successfulRaids(
+    raids,
+    raids.length ? await readRobbedSites(executor, worldId) : [],
+  );
+  const leftOn = new Map(await readLastRaids(executor, worldId));
+  for (const { lair, day } of raids) {
+    newest.delete(lair.place);
+    leftOn.set(lair.place, day);
+  }
+  const moved = [
+    ...raids.map((raid): LairChange => ({
+      kind: 'RAID',
+      lair: raid.lair,
+      day: raid.day,
+      robbedSiteId: successful.has(raid) ? raid.siteId : null,
+    })),
+    ...waiting.flatMap(({ lair }): LairChange[] => {
+      const next = lairOnDay(lair, today);
+      return newest.has(lair.place) && next.step > lair.step
+        ? [{ kind: 'GROWN', lair: next, from: lair }]
+        : [];
+    }),
+  ];
   /** The day on which a place was last left empty, or that its lair still stands. */
   const stateOf = (place: LairPlaceId) => {
     const current = newest.get(place);
     if (current && current.state.clearedDay === undefined) return 'STANDING';
-    const days = [current?.state.clearedDay, raids.get(place)].filter((day) => day !== undefined);
+    const days = [current?.state.clearedDay, leftOn.get(place)].filter((day) => day !== undefined);
     return days.length ? Math.max(...days) : undefined;
   };
   const opened = (places: readonly LairPlaceId[], count: number) => {
     const free = new Map(
       places
         // People who left for a raid today make room for others elsewhere at once.
-        .filter((place) => raids.get(place) !== today)
+        .filter((place) => leftOn.get(place) !== today)
         .filter((place) => !lairBounties(place).some((bounty) => progress.get(bounty)?.payable))
         .map((place) => [place, stateOf(place)] as const),
     );
@@ -262,7 +294,7 @@ export async function openDueLairs(
     await readWorldClock(transaction, worldId, now, true);
     for (const change of await readDueChanges(transaction, worldId, today, now)) {
       if (change.kind === 'GROWN') await removeUntouchedLair(transaction, worldId, change.from);
-      if (change.kind === 'RAID') await recordRaid(transaction, worldId, change.lair, today);
+      if (change.kind === 'RAID') await recordRaid(transaction, worldId, change);
       else
         await ensureHuntGenesisInTransaction(
           transaction,
@@ -278,8 +310,7 @@ export async function openDueLairs(
 async function recordRaid(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
-  lair: Lair,
-  today: number,
+  { lair, day, robbedSiteId }: Extract<LairChange, { kind: 'RAID' }>,
 ): Promise<void> {
   await removeUntouchedLair(transaction, worldId, lair);
   await transaction
@@ -287,8 +318,8 @@ async function recordRaid(
     .values({
       world_id: worldId,
       instance_id: lairInstanceId(lair),
-      site_id: payingSite(lair),
-      campaign_day: today,
+      robbed_site_id: robbedSiteId,
+      campaign_day: day,
     })
     .execute();
 }
