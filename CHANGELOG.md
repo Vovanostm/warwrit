@@ -30,7 +30,9 @@ requests.
   lining played in the browser against a real server and database PASS. An independent review
   found three faults in the habits, all fixed with a test: an opened bear was hardly easier to
   hit, a boar at rest struck with its old run, and the order for the bear told the wrong answer.
-  124 random battles without the new foes run the same on the old and the new engine.
+  All 50 files of database tests PASS on GitHub at `6f94fbc6`. 243 random battles without the
+  new foes run the same on the old and the new engine. The browser journey over the painted map
+  waited for a line that the travel panel had reworded, and now reads the new one.
   Not checked: people playing it, a phone in landscape. The new trophies have no pictures yet.
 
 - 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. A company finishes its way

@@ -1275,10 +1275,10 @@ stays.
 
 ### Steps
 
-- [ ] **11A. Four kinds in their lairs.** Read who waits, choose weapons, see each habit and beat
+- [x] **11A. Four kinds in their lairs.** Read who waits, choose weapons, see each habit and beat
       it, lose a fighter to a grave beast and save another by standing on the body, find the
       bones only at night. Check with real SQL: an eaten fighter, a raid of each kind, the dead
       who rob nobody.
-- [ ] **11B. Linings.** Carry hides to Каменный Брод, line a coat, see its new points, wear it
+- [x] **11B. Linings.** Carry hides to Каменный Брод, line a coat, see its new points, wear it
       in the next fight, sell a spare hide. Check with real SQL: too few parts, a repeated
       request, a coat on somebody else, a restart.
