@@ -4,7 +4,6 @@ import { sql, type Kysely } from 'kysely';
 import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
-  SUPPLY_INITIAL_RATIONS,
   canonicalJson,
   campaignTick,
   companySourceKey,
@@ -48,7 +47,7 @@ import {
 } from './repository.js';
 import { readLastMarketTradeTick } from './market-trades.js';
 import { prepareStationaryFoodFacts } from './travel-food.js';
-import { readCarriedSupplyPurse } from './supplies.js';
+import { readCarriedSupplyPurse, readShelves, storedShelves } from './supplies.js';
 import { prepareCourseAdvance, prepareCourseInterruption } from './courses.js';
 
 export interface EquipmentMarketRoutesOptions {
@@ -88,13 +87,14 @@ export function registerEquipmentMarketRoutes(
           economy.lifecycle.characters.some((person) => person.presence.encounterBindingId !== null)
         )
           return 'UNAVAILABLE' as const;
+        const clock = await readWorldClock(transaction, worldId);
         await transaction
           .insertInto('settlement_supplies')
           .values({
             world_id: worldId,
             site_id: SITE_ID,
             revision: '0',
-            rations: SUPPLY_INITIAL_RATIONS,
+            ...storedShelves(readShelves(SITE_ID, undefined, clock.tick), clock.tick),
             cash_q: '0',
           })
           .onConflict((conflict) => conflict.columns(['world_id', 'site_id']).doNothing())
@@ -106,14 +106,12 @@ export function registerEquipmentMarketRoutes(
           .where('site_id', '=', SITE_ID)
           .forUpdate()
           .executeTakeFirstOrThrow();
-        const clock = await readWorldClock(transaction, worldId);
         const lastTradeTick = await readLastMarketTradeTick(transaction, worldId);
         const shop: SettlementSupplies = {
           worldId,
           siteId: SITE_ID,
           revision: String(row.revision),
-          rations: row.rations,
-          herbalistMedicalUnits: row.herbalist_medical_units,
+          ...readShelves(SITE_ID, row, clock.tick),
           repairUnits: repairUnitStock(SITE_ID, row.repair_units_sold, clock.tick),
           chapelCashQ: String(row.chapel_cash_q),
           cashQ: marketPurseQ(String(row.cash_q), lastTradeTick, clock.tick),
@@ -381,8 +379,7 @@ export function registerEquipmentMarketRoutes(
           worldId,
           siteId: SITE_ID,
           revision: shopRow ? String(shopRow.revision) : '0',
-          rations: shopRow?.rations ?? SUPPLY_INITIAL_RATIONS,
-          herbalistMedicalUnits: shopRow?.herbalist_medical_units ?? 0,
+          ...readShelves(SITE_ID, shopRow, clock.tick),
           repairUnits: repairUnitStock(SITE_ID, shopRow?.repair_units_sold ?? 0, clock.tick),
           chapelCashQ: shopRow ? String(shopRow.chapel_cash_q) : '0',
           cashQ: marketPurseQ(shopRow ? String(shopRow.cash_q) : '0', lastTradeTick, clock.tick),
@@ -496,7 +493,7 @@ export function registerEquipmentMarketRoutes(
               world_id: worldId,
               site_id: SITE_ID,
               revision: shop.revision,
-              rations: shop.rations,
+              ...storedShelves(shop, clock.tick),
               cash_q: shop.cashQ,
             })
             .execute();

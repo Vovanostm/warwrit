@@ -46,7 +46,7 @@ it('pays for better loot by its condition', () => {
 
 it('never pays more for a repaired thing than the cheapest kits cost', () => {
   const kit = COMPANY_CATALOGUE.items.find(({ id }) => id === 'repair-unit')!.repairArmorPoints!;
-  const kitQ = BigInt(supplyPriceQ('REPAIR_UNIT', -10));
+  const kitQ = BigInt(supplyPriceQ('REPAIR_UNIT', 'kamenny-brod', -10));
   expect(kitQ).toBe(1_800_000n);
   for (const { id, maxArmor } of COMPANY_CATALOGUE.items) {
     if (!maxArmor) continue;

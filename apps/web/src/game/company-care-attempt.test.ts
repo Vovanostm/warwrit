@@ -188,4 +188,79 @@ describe('company care command retry', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('pays the chapel for a company without its own healer', async () => {
+    const post = vi.fn(async (_url: string, init?: RequestInit) =>
+      Response.json({
+        commandId: JSON.parse(String(init?.body)).commandId,
+        ok: true,
+        publicRevision: '8',
+      }),
+    );
+    vi.stubGlobal('fetch', post);
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          createElement(CompanyCarePanel, {
+            accountId: 'account',
+            company: {
+              companyId: 'company',
+              revision: '7',
+              companyPresentation: null,
+              leaderId: 'patient',
+              runStatus: 'ACTIVE',
+              characters: [],
+            },
+            holdings: {
+              cashQ: '10000000',
+              wallets: [],
+              items: [],
+              people: [],
+              fieldCamp: false,
+              wagesOwedQ: '0',
+              wagesDueQ: '0',
+              care: {
+                chapelService: {
+                  priceQ: '5000000',
+                  availableCashQ: '10000000',
+                  payee: 'father-nikon',
+                },
+                treatments: [
+                  {
+                    characterId: 'patient',
+                    conditionId: 'wound-instance',
+                    definitionId: 'severe-stable-wound',
+                    careDefinitionId: 'wound-care',
+                    providers: [],
+                    chapelBearerId: 'patient',
+                    materials: [],
+                  },
+                ],
+              },
+            },
+            onRefresh: vi.fn(),
+          }),
+        ),
+      );
+      expect(host.textContent).toContain('Рану перевяжет отец Никон.');
+      expect(host.querySelector('[aria-label="Врач отряда"]')).toBeNull();
+
+      await act(async () => host.querySelector('button')!.click());
+
+      expect(JSON.parse(String(post.mock.calls[0]![1]?.body)).payload).toEqual({
+        characterId: 'patient',
+        conditionId: 'wound-instance',
+        providerId: 'patient',
+        mode: 'CHAPEL',
+      });
+      expect(host.textContent).toContain('Перевязка в часовне оплачена.');
+    } finally {
+      await act(async () => root.unmount());
+      sessionStorage.clear();
+      vi.unstubAllGlobals();
+    }
+  });
 });

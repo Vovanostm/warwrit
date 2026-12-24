@@ -74,7 +74,7 @@ it('removes kits from an open market on exile and keeps rations available', asyn
     act(() => render(true));
     expect(goods.selectedOptions[0]?.disabled).toBe(true);
     expect(buy.disabled).toBe(true);
-    expect(container.textContent).toContain('Наборов нет');
+    expect(container.textContent).toContain('Ищите их на базаре Каменного Брода.');
     expect(container.textContent).not.toContain('Итого');
     act(() => select('RATION'));
     expect(buy.disabled).toBe(false);

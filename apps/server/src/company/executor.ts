@@ -9,6 +9,8 @@ import {
   locateCarriedCompanyPurse,
   locateMemberPurses,
   readCarriedSupplyPurse,
+  readShelves,
+  storedShelves,
 } from './supplies.js';
 import {
   ordinaryCommandIntent,
@@ -39,8 +41,6 @@ import { settleElapsedInterval } from './settled-interval.js';
 import { readGearShelf, readLastMarketTradeTick } from './market-trades.js';
 import {
   prepareSupplyPurchase,
-  SUPPLY_INITIAL_RATIONS,
-  HERBALIST_INITIAL_MEDICAL_UNITS,
   GEAR_SHOP_SITE,
   isGearGoodId,
   marketPurseQ,
@@ -472,8 +472,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         world_id: input.worldId,
         site_id: 'kamenny-brod',
         revision: '0',
-        rations: SUPPLY_INITIAL_RATIONS,
-        herbalist_medical_units: 0,
+        ...storedShelves(readShelves('kamenny-brod', undefined, clock.tick), clock.tick),
         chapel_cash_q: '0',
         cash_q: '0',
       })
@@ -758,10 +757,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         worldId: input.worldId,
         siteId,
         revision: row ? String(row.revision) : '0',
-        rations: row?.rations ?? SUPPLY_INITIAL_RATIONS,
-        herbalistMedicalUnits:
-          row?.herbalist_medical_units ??
-          (siteId === 'bereznyak' ? HERBALIST_INITIAL_MEDICAL_UNITS : 0),
+        ...readShelves(siteId, row, clock.tick),
         repairUnits: repairUnitStock(siteId, row?.repair_units_sold ?? 0, clock.tick),
         ...(isGearGoodId(goodId) && {
           gear: {
@@ -851,8 +847,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         world_id: input.worldId,
         site_id: siteId,
         revision: purchase.shop.revision,
-        rations: purchase.shop.rations,
-        herbalist_medical_units: purchase.shop.herbalistMedicalUnits,
+        ...storedShelves(purchase.shop, clock.tick),
         repair_units_sold: repairUnitsSold,
         chapel_cash_q: purchase.shop.chapelCashQ,
         cash_q: purchase.shop.cashQ,
@@ -860,8 +855,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       .onConflict((conflict) =>
         conflict.columns(['world_id', 'site_id']).doUpdateSet({
           revision: purchase.shop.revision,
-          rations: purchase.shop.rations,
-          herbalist_medical_units: purchase.shop.herbalistMedicalUnits,
+          ...storedShelves(purchase.shop, clock.tick),
           repair_units_sold: repairUnitsSold,
           chapel_cash_q: purchase.shop.chapelCashQ,
           cash_q: purchase.shop.cashQ,

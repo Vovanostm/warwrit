@@ -15,8 +15,9 @@ import './company-care.css';
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
 const careNeeds = {
   STOP: 'Доберитесь до стоянки или поселения.',
-  PHYSICIAN: 'Рядом с раненым нужен лекарь.',
-  KIT: 'Рядом с раненым нужен доступный перевязочный набор.',
+  PHYSICIAN:
+    'Рядом с раненым нужен свой лекарь. Без него рану за плату перевяжут в часовне Каменного Брода.',
+  KIT: 'Нужен перевязочный набор. Их продают в Березняке, а в Каменном Броде дороже.',
 };
 
 function selectedCareOptions(
@@ -78,7 +79,9 @@ export function CompanyCarePanel(props: {
   async function applyCare(retry = false, payment: 'MATERIAL' | 'CHAPEL' = 'MATERIAL') {
     if (lock.current || (!pending && props.company.runStatus !== 'ACTIVE')) return;
     let request = pending;
-    if (!request && !retry && treatment && provider && (material || payment === 'CHAPEL')) {
+    const attendantId =
+      provider?.characterId ?? (payment === 'CHAPEL' ? treatment?.chapelBearerId : undefined);
+    if (!request && !retry && treatment && attendantId && (material || payment === 'CHAPEL')) {
       request = {
         schemaVersion: 2,
         commandId: crypto.randomUUID(),
@@ -87,7 +90,7 @@ export function CompanyCarePanel(props: {
         payload: {
           characterId: treatment.characterId,
           conditionId: treatment.conditionId,
-          providerId: provider.characterId,
+          providerId: attendantId,
           ...(payment === 'CHAPEL'
             ? { mode: payment }
             : { mode: payment, resourceItemId: material!.itemId }),
@@ -181,7 +184,7 @@ export function CompanyCarePanel(props: {
         </button>
       </div>
     );
-  } else if (treatment && provider) {
+  } else if (treatment && (provider || treatment.chapelBearerId)) {
     controls = (
       <div className="company-care-fields">
         <label className="company-field">
@@ -202,21 +205,25 @@ export function CompanyCarePanel(props: {
             ))}
           </select>
         </label>
-        <label className="company-field">
-          <span>Врач отряда</span>
-          <select
-            aria-label="Врач отряда"
-            value={provider.characterId}
-            onChange={(event) => setProviderId(event.target.value)}
-          >
-            {treatment.providers.map((entry) => (
-              <option key={entry.characterId} value={entry.characterId}>
-                {characterName(entry.characterId)}
-                {entry.characterId === treatment.characterId && ' · перевяжет себя'}
-              </option>
-            ))}
-          </select>
-        </label>
+        {provider ? (
+          <label className="company-field">
+            <span>Врач отряда</span>
+            <select
+              aria-label="Врач отряда"
+              value={provider.characterId}
+              onChange={(event) => setProviderId(event.target.value)}
+            >
+              {treatment.providers.map((entry) => (
+                <option key={entry.characterId} value={entry.characterId}>
+                  {characterName(entry.characterId)}
+                  {entry.characterId === treatment.characterId && ' · перевяжет себя'}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p>Своего лекаря здесь нет. Рану перевяжет отец Никон.</p>
+        )}
         {material && (
           <>
             <label className="company-field">
@@ -305,9 +312,11 @@ export function CompanyCarePanel(props: {
       <h3 className="panel-subtitle">Уход за ранами</h3>
       {(treatment || pending || Boolean(readiness?.waiting.length)) && (
         <p className="state-note">
-          {props.holdings.care?.chapelService
-            ? 'Можно потратить один набор или заплатить часовне.'
-            : 'На перевязку нужен один набор.'}{' '}
+          {!props.holdings.care?.chapelService
+            ? 'На перевязку нужен один набор.'
+            : !treatment || provider
+              ? 'Можно потратить один набор или заплатить часовне.'
+              : 'За перевязку можно заплатить часовне.'}{' '}
           После перевязки рана заживает во время отдыха.
         </p>
       )}

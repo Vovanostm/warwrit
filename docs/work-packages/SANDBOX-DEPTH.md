@@ -291,6 +291,31 @@ injury, so this only rolls forward.
 - [x] **2A.** Win with one fighter down, see them alive with the injury in the
       result and the roster, treat the wound, fight again with the penalty. Check
       with real SQL, a captain who fell, a retreat and a wipe.
+- [x] **2B. Care and food that never run out.** Lose the only healer, reach
+      Каменный Брод, pay the chapel and see the wound start to heal. Empty a shelf
+      and find new goods the next campaign day.
+
+### Care and supplies for a shared world (step 2B)
+
+The accelerated playtest found two dead ends. A wound needed a healer of the
+company's own even at the chapel, so a survivor whose healer died stayed at
+1 health and kept a place in the company. The whole world had 12 dressings and
+1,200 rations, and nothing ever replaced them. By calculation ten companies of
+three eat the food in about ten real days.
+
+- **Chapel.** Отец Никон treats anyone who is brought to Каменный Брод for the same
+  5 crowns, or 10 for the company that told the truth about the well. The wounded
+  may come alone. Nobody learns healing by paying. A company with its own healer
+  still practises there as before.
+- **Daily goods.** Each campaign day every settlement gets 60 rations, up to 300.
+  Березняк and Каменный Брод get 6 dressings, up to 12. All companies share them.
+- **Two sources of dressings.** Агафья at Березняк sells them for 5 crowns, the
+  large market of Каменный Брод for 8. Her exile closes her shelf for good, as
+  before. The other companies then walk further and pay more, but can still fight.
+- Migration `0041_daily_supplies` stores when a shelf was last written. The first
+  delivery after it counts from the start of the world, so emptied shelves refill.
+  Its rollback keeps the stock of Березняк and drops the rest.
+- The amounts are a first guess. The replay after this change has to measure them.
 
 ## 3. Gear tiers and named items
 

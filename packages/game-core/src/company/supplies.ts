@@ -11,7 +11,7 @@ import { PHYSICAL_RULES, type CompanyPhysicalState, type ItemInstance } from './
 import { GEAR_SHOP_SITE, gearPriceQ, isGearGoodId, type GearGoodId } from './gear-shop.js';
 import { localPriceQ } from '../contracts/standing.js';
 
-/** Playtest catalogue. Food and medicine are finite; repair kits are restocked daily. */
+/** Every shelf is finite and gets new goods each campaign day, so no company can empty a town. */
 export const SUPPLY_SHOPS = Object.freeze([
   'kamenny-brod',
   'bereznyak',
@@ -19,12 +19,41 @@ export const SUPPLY_SHOPS = Object.freeze([
   'tikhaya-gat',
 ]);
 export const SUPPLY_PRICE_Q = '4000000';
-export const MEDICAL_UNIT_PRICE_Q = '5000000';
-export const SUPPLY_INITIAL_RATIONS = 300;
-export const HERBALIST_INITIAL_MEDICAL_UNITS = 12;
+const RATION_SHELF = 300;
+const RATIONS_PER_DAY = 60;
+/** Dressings are gathered at Березняк and carried to the large market, where they cost more. */
+const MEDICAL_UNIT_PRICES: Readonly<Record<string, string>> = {
+  bereznyak: '5000000',
+  [GEAR_SHOP_SITE]: '8000000',
+};
+const MEDICAL_UNIT_SHELF = 12;
+const MEDICAL_UNITS_PER_DAY = 6;
 export const REPAIR_UNIT_PRICE_Q = '2000000';
 const REPAIR_UNIT_SHELF = 120;
 const REPAIR_UNITS_PER_DAY = 10;
+
+export interface SettlementShelves {
+  readonly rations: number;
+  readonly herbalistMedicalUnits: number;
+}
+
+/** What lies on the shelves now: what was left at the last trade and the deliveries since then. */
+export function settlementShelves(
+  siteId: string,
+  left: (SettlementShelves & { readonly atTick: string }) | undefined,
+  worldTick: string,
+): SettlementShelves {
+  const day = (tick: string) => Number(BigInt(tick) / BigInt(COMPANY_RULES.ticksPerDay));
+  const days = left ? Math.max(0, day(worldTick) - day(left.atTick)) : 0;
+  const filled = (rest: number | undefined, shelf: number, perDay: number) =>
+    rest === undefined ? shelf : Math.max(rest, Math.min(shelf, rest + perDay * days));
+  return {
+    rations: filled(left?.rations, RATION_SHELF, RATIONS_PER_DAY),
+    herbalistMedicalUnits: MEDICAL_UNIT_PRICES[siteId]
+      ? filled(left?.herbalistMedicalUnits, MEDICAL_UNIT_SHELF, MEDICAL_UNITS_PER_DAY)
+      : 0,
+  };
+}
 
 /** A full shelf plus ten kits per campaign day, less those sold; no other place trades them. */
 export function repairUnitStock(siteId: string, sold: number, worldTick: string): number {
@@ -39,7 +68,7 @@ const SUPPLY_GOODS = {
   MEDICAL_UNIT: {
     unit: 'medical-unit',
     stock: 'herbalistMedicalUnits',
-    priceQ: MEDICAL_UNIT_PRICE_Q,
+    priceQ: MEDICAL_UNIT_PRICES['bereznyak']!,
     purpose: 'CARE',
   },
   REPAIR_UNIT: {
@@ -52,9 +81,11 @@ const SUPPLY_GOODS = {
 type SupplyGoodId = keyof typeof SUPPLY_GOODS | GearGoodId;
 
 /** What one company pays for one unit. The shop's quote and the purchase both ask this. */
-export const supplyPriceQ = (goodId: SupplyGoodId, priceChangePercent: number) =>
+export const supplyPriceQ = (goodId: SupplyGoodId, siteId: string, priceChangePercent: number) =>
   localPriceQ(
-    isGearGoodId(goodId) ? gearPriceQ(goodId) : SUPPLY_GOODS[goodId].priceQ,
+    isGearGoodId(goodId)
+      ? gearPriceQ(goodId)
+      : (goodId === 'MEDICAL_UNIT' && MEDICAL_UNIT_PRICES[siteId]) || SUPPLY_GOODS[goodId].priceQ,
     priceChangePercent,
   );
 
@@ -272,14 +303,14 @@ export function prepareSupplyPurchase(
   if (!party) return reject('CONTACT_OR_ACCESS_REQUIRED');
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > (isGear ? 1 : 100))
     return reject('INVALID_COMMAND');
-  const unitPriceQ = supplyPriceQ(goodId, price.changePercent);
+  const unitPriceQ = supplyPriceQ(goodId, siteId, price.changePercent);
   if (shopRevision !== shop.revision || (price.quotedQ ?? unitPriceQ) !== unitPriceQ)
     return reject('STALE_REVISION');
   const stock = 'stock' in good ? shop[good.stock] : (shop.gear?.[good.unit] ?? 0);
   if (!Number.isSafeInteger(stock) || stock < quantity) return reject('OUT_OF_STOCK');
   const location = party.location;
   const wallet = findSupplyWallet(root, siteId, carriedPurse);
-  if (goodId === 'MEDICAL_UNIT' && siteId !== 'bereznyak') return reject('INVALID_COMMAND');
+  if (goodId === 'MEDICAL_UNIT' && !MEDICAL_UNIT_PRICES[siteId]) return reject('INVALID_COMMAND');
   if ((goodId === 'REPAIR_UNIT' || isGear) && siteId !== GEAR_SHOP_SITE)
     return reject('INVALID_COMMAND');
   const cost = BigInt(unitPriceQ) * BigInt(quantity);

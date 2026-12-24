@@ -181,7 +181,7 @@ export function companyCareOptions(
         canPerform(provider, 'basicWork') &&
         skillLevel(provider.skills['medicine'] ?? 0) > 0,
     );
-    if (providers.length === 0 && !canExplain) return [];
+    if (providers.length === 0 && !canExplain && !chapelService) return [];
 
     const localParties = new Set(
       root.lifecycle.parties
@@ -233,7 +233,17 @@ export function companyCareOptions(
       return [{ itemId: item.itemId, definitionId: item.definitionId, quantity: item.quantity }];
     });
     const localChapel = chapelService && party && sameAtPlace(party.location, location);
-    if (providers.length === 0 || (materials.length === 0 && !localChapel)) {
+    // The chapel has its own healer. Whoever came along, even the wounded alone, may pay there.
+    const chapelBearer =
+      localChapel && providers.length === 0
+        ? root.lifecycle.characters.find(
+            (person) =>
+              localCharacters.has(person.identity.characterId) &&
+              person.presence.availability === 'AVAILABLE' &&
+              person.presence.encounterBindingId === null,
+          )
+        : undefined;
+    if (!chapelBearer && (providers.length === 0 || (materials.length === 0 && !localChapel))) {
       if (canExplain) {
         const needs: Waiting['needs'][number][] = [];
         if (providers.length === 0) needs.push('PHYSICIAN');
@@ -247,7 +257,8 @@ export function companyCareOptions(
         ...wound,
         careDefinitionId: definition.careId,
         providers: providers.map((provider) => ({ characterId: provider.identity.characterId })),
-        materials,
+        ...(chapelBearer && { chapelBearerId: chapelBearer.identity.characterId }),
+        materials: chapelBearer ? [] : materials,
       },
     ];
   });
@@ -269,7 +280,10 @@ export function prepareCompanyCareFulfillment(
   );
   if (
     !treatment ||
-    !treatment.providers.some((provider) => provider.characterId === request.providerId) ||
+    !(
+      treatment.providers.some((provider) => provider.characterId === request.providerId) ||
+      (request.mode === 'CHAPEL' && treatment.chapelBearerId === request.providerId)
+    ) ||
     (request.mode !== 'CHAPEL' &&
       !treatment.materials.some((material) => material.itemId === request.resourceItemId))
   )

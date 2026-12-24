@@ -25,6 +25,19 @@ requests.
   smoke, types, lint PASS. In headless Chrome four of the five bands were met, with
   scripted places, time and weakened foes. Human play NOT_RUN.
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company can always heal and eat.
+  The accelerated playtest found that a wound could not be treated without a healer of
+  the company's own, even at the chapel, and that food and dressings of the shared
+  world were never replaced. The chapel now treats anybody for its usual price, every
+  settlement gets new food each campaign day, and dressings are sold in Каменный Брод
+  too, so the exile of the herbalist no longer ends them for everyone. Migration
+  `0041_daily_supplies`. Rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#care-and-supplies-for-a-shared-world-step-2b).
+  Paths: `packages/game-core/src/company/supplies.ts`, `apps/server/src/company/care.ts`,
+  `apps/server/src/company/supplies.ts`, `apps/web/src/game/CompanyCarePanel.tsx`.
+  Checks: 34 database tests of company orders, shop tests, types, lint PASS. Browser
+  and human play NOT_RUN. The daily amounts are not measured yet.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Orders survive wages paid in
   between. «Забрать всё» used to stop on the road, and a lesson started right after a
   payment was refused, because both sent an older state of the company. Spoils that

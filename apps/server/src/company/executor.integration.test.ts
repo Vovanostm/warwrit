@@ -1467,6 +1467,45 @@ describe('ordinary company command executor (PostgreSQL)', () => {
   );
 
   it.skipIf(database === undefined)(
+    'lets a company without a healer pay the chapel, and teaches nobody by it',
+    async () => {
+      await withOrdinaryScenario(
+        async (scenario) => {
+          const before = await readOrdinaryPersistence(scenario);
+          const { treatments } = companyCareOptions(before.state, '5000000');
+          const wound = treatments.find((entry) => entry.conditionId === 'care-instance')!;
+          expect(wound).toMatchObject({ providers: [], chapelBearerId: expect.any(String) });
+          // Away from the chapel the same company is told what it lacks.
+          expect(companyCareOptions(before.state).treatments).toEqual([]);
+          const request = ordinaryRequest(scenario, {
+            type: 'ApplyCare',
+            payload: {
+              characterId: wound.characterId,
+              conditionId: wound.conditionId,
+              providerId: wound.chapelBearerId!,
+              mode: 'CHAPEL',
+            },
+          });
+
+          const committed = await executeOrdinary(scenario, request, scenario.ownerAccountId);
+
+          expect(committed.kind, JSON.stringify(committed)).toBe('COMMITTED');
+          const after = await readOrdinaryPersistence(scenario);
+          expect(
+            after.state.economy.physical!.conditions.find(
+              (entry) => entry.conditionId === 'care-instance',
+            )!.care,
+          ).toMatchObject({ channel: 'CHAPEL' });
+          const skills = (state: CompanyCombatAggregateState) =>
+            state.economy.lifecycle.characters.map((person) => person.skills);
+          expect(skills(after.state)).toEqual(skills(before.state));
+        },
+        (state) => withoutHealers(withCareAtChapel(state)),
+      );
+    },
+  );
+
+  it.skipIf(database === undefined)(
     'sells finite herbalist stock, preserves exact retries and removes the remaining stock after exile',
     async () => {
       await withOrdinaryScenario(async (scenario) => {
@@ -1579,19 +1618,45 @@ describe('ordinary company command executor (PostgreSQL)', () => {
             .executeTakeFirstOrThrow(),
         ).toEqual(shop);
 
+        const shopAfter = async (siteId: string, ticks: bigint) => {
+          await database!
+            .updateTable('world_campaign_clocks')
+            .set({
+              starting_tick: (BigInt(shop.stocked_at_tick) + ticks).toString(),
+              epoch_ms: String(Date.now()),
+            })
+            .where('world_id', '=', scenario.worldId)
+            .execute();
+          return readSupplyShop(
+            database!,
+            scenario.worldId,
+            siteId,
+            scenario.companyId,
+            scenario.ownerAccountId,
+          );
+        };
+        await database!
+          .updateTable('settlement_supplies')
+          .set({ rations: 0 })
+          .where('world_id', '=', scenario.worldId)
+          .where('site_id', '=', 'bereznyak')
+          .execute();
+        expect(await shopAfter('bereznyak', 1000n)).toMatchObject({
+          rations: 60,
+          herbalistMedicalUnits: 12,
+        });
+        // The exile closes her shelf for good. The large market still has dressings, dearer.
+        expect(await shopAfter('kamenny-brod', 8000n)).toMatchObject({
+          herbalistMedicalUnits: 12,
+          medicalUnitPriceQ: '8000000',
+        });
+        expect((await shopAfter('bereznyak', 8000n))?.herbalistMedicalUnits).toBe(0);
+        // The commands of this test run at the start of the epoch.
         await database!
           .updateTable('world_campaign_clocks')
-          .set({ starting_tick: '8000', epoch_ms: '0' })
+          .set({ epoch_ms: '0' })
           .where('world_id', '=', scenario.worldId)
           .execute();
-        const publicShop = await readSupplyShop(
-          database!,
-          scenario.worldId,
-          'bereznyak',
-          scenario.companyId,
-          scenario.ownerAccountId,
-        );
-        expect(publicShop?.herbalistMedicalUnits).toBe(0);
         const late = ordinaryRequest(
           scenario,
           {
@@ -2610,6 +2675,28 @@ function withCareState(
 
 function withCareAtChapel(state: CompanyCombatAggregateState): CompanyCombatAggregateState {
   return withCompanyAtPlace(withCareState(state), 'kamenny-brod', 'kamenny-brod-market');
+}
+
+function withoutHealers(state: CompanyCombatAggregateState): CompanyCombatAggregateState {
+  const forget = <T extends { readonly skills: Readonly<Record<string, unknown>> }>(person: T) => {
+    const { medicine: _medicine, ...skills } = person.skills;
+    return { ...person, skills };
+  };
+  const { lifecycle } = state.economy;
+  return readCompanyCombatAggregateState({
+    ...state,
+    economy: {
+      ...state.economy,
+      lifecycle: {
+        ...lifecycle,
+        characters: lifecycle.characters.map(forget),
+        knowledge: {
+          ...lifecycle.knowledge,
+          characters: lifecycle.knowledge.characters.map(forget),
+        },
+      },
+    },
+  });
 }
 
 function withCompanyAtHerbalist(state: CompanyCombatAggregateState): CompanyCombatAggregateState {

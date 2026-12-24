@@ -353,6 +353,7 @@ it.skipIf(!db)(
               ...kitOrder.payload,
               shopRevision: kitShopAfter.revision,
               goodId: 'MEDICAL_UNIT',
+              quantity: kitShopAfter.herbalistMedicalUnits + 1,
             },
           })
         ).json(),

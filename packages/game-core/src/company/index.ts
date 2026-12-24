@@ -139,14 +139,12 @@ export {
   supplySpendableCashQ,
   SUPPLY_SHOPS,
   SUPPLY_PRICE_Q,
-  SUPPLY_INITIAL_RATIONS,
-  MEDICAL_UNIT_PRICE_Q,
-  HERBALIST_INITIAL_MEDICAL_UNITS,
+  settlementShelves,
   REPAIR_UNIT_PRICE_Q,
   repairUnitStock,
   wagonTakesGear,
 } from './supplies.js';
-export type { SettlementSupplies } from './supplies.js';
+export type { SettlementShelves, SettlementSupplies } from './supplies.js';
 export {
   GEAR_GOOD_IDS,
   GEAR_SHOP_SITE,

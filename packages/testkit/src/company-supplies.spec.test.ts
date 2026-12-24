@@ -78,7 +78,7 @@ it('exchanges local food for exact cash without mutation and rejects stale, remo
     code: 'STALE_REVISION',
   });
   // A settlement that was let down asks more, and nobody pays a price other than the one shown.
-  const dearer = { changePercent: 3, quotedQ: supplyPriceQ('RATION', 3) };
+  const dearer = { changePercent: 3, quotedQ: supplyPriceQ('RATION', 'kamenny-brod', 3) };
   expect(prepareSupplyPurchase(root, order(10), shop, undefined, dearer)).toMatchObject({
     kind: 'PREPARED',
     costQ: '41200000',

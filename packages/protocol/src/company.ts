@@ -251,6 +251,8 @@ export interface CompanyHoldingsDto {
     readonly treatments: readonly (CompanyCareWoundDto & {
       readonly careDefinitionId: string;
       readonly providers: readonly { readonly characterId: string }[];
+      /** Who pays at the chapel when nobody of the company can heal. Send it as the provider. */
+      readonly chapelBearerId?: string;
       readonly materials: readonly {
         readonly itemId: string;
         readonly definitionId: string;

@@ -66,15 +66,21 @@ function discloseCareConditions(
     },
   };
 }
-function providerAt(root: MaterializedCompanyState, providerId: string, characterId: string) {
+/** The chapel has its own healer, so there the company only needs somebody who came along. */
+function providerAt(
+  root: MaterializedCompanyState,
+  providerId: string,
+  characterId: string,
+  treatedByChapel = false,
+) {
   const provider = person(root.lifecycle, providerId);
   const subject = person(root.lifecycle, characterId);
   requirePhysical(subject.presence.availability !== 'DEAD', 'INCOMPATIBLE_ACTIVITY');
   requirePhysical(
     provider.presence.availability === 'AVAILABLE' &&
       provider.presence.encounterBindingId === null &&
-      canPerform(provider, 'basicWork') &&
-      skillLevel(provider.skills['medicine'] ?? 0) > 0 &&
+      (treatedByChapel ||
+        (canPerform(provider, 'basicWork') && skillLevel(provider.skills['medicine'] ?? 0) > 0)) &&
       provider.presence.location.kind === 'AT' &&
       subject.presence.location.kind === 'AT' &&
       sameLocation(provider.presence.location, subject.presence.location),
@@ -217,7 +223,7 @@ export function applyCare(
       fact.location.kind === 'AT',
     'INVALID_SOURCE',
   );
-  providerAt(root, fact.providerId, p.characterId);
+  providerAt(root, fact.providerId, p.characterId, fact.channel === 'CHAPEL');
   const perkEffects = evaluatePerkEffects(root, {
     kind: 'CHARACTER',
     characterId: fact.providerId,

@@ -222,17 +222,17 @@ function SupplyShopPanel(panel: ShopPanelProps) {
     </section>
   );
 }
-/** Besides rations, a counter sells at most one more good. */
-function localGood(siteId: string): 'MEDICAL_UNIT' | 'REPAIR_UNIT' | undefined {
-  if (siteId === 'bereznyak') return 'MEDICAL_UNIT';
-  return siteId === 'kamenny-brod' ? 'REPAIR_UNIT' : undefined;
-}
+/** What a counter sells besides rations. */
+const LOCAL_GOODS: Readonly<Record<string, readonly SupplyGoodId[]>> = {
+  bereznyak: ['MEDICAL_UNIT'],
+  'kamenny-brod': ['REPAIR_UNIT', 'MEDICAL_UNIT'],
+};
 
 function SupplyShopDetails(panel: ShopDetailsProps) {
   const shop = panel.shop;
   if (!shop) return null;
   const supplies = panel.props.holdings?.supplies;
-  const local = localGood(panel.props.siteId);
+  const local = LOCAL_GOODS[panel.props.siteId];
   const good = SUPPLY_GOODS[panel.goodId];
   const stock = good.stock(shop);
   return (
@@ -248,7 +248,7 @@ function SupplyShopDetails(panel: ShopDetailsProps) {
               panel.setQuantity(1);
             }}
           >
-            {(['RATION', local] as const).map((id) => {
+            {(['RATION', ...local] as const).map((id) => {
               const offer = SUPPLY_GOODS[id];
               return (
                 <option key={id} value={id} disabled={id !== 'RATION' && offer.stock(shop) < 1}>
@@ -260,12 +260,17 @@ function SupplyShopDetails(panel: ShopDetailsProps) {
         </label>
       )}
       {panel.goodId !== 'RATION' && stock === 0 && !panel.quote.inputDisabled ? (
-        <p role="status">Наборов нет. Можно купить рационы.</p>
+        <p role="status">
+          {panel.goodId === 'MEDICAL_UNIT' && panel.props.herbsRemoved
+            ? 'Здесь больше не продают медицинские наборы. Ищите их на базаре Каменного Брода.'
+            : 'Наборов нет. Новые привезут на следующий игровой день.'}
+        </p>
       ) : (
         <>
           <p>
             {formatCrowns(good.priceQ(shop))} кр. за{' '}
             {panel.goodId === 'RATION' ? 'рацион' : 'набор'} · в наличии {stock}
+            {stock === 0 && '. Новые привезут на следующий игровой день'}
           </p>
           <p>У вас: {formatCrowns(shop.availableCashQ ?? '0')} кр.</p>
           {supplies && <p>{foodReserve(supplies, panel.props.travelFoodPersons)}</p>}

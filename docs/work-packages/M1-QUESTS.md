@@ -892,7 +892,8 @@ release follow-up reopened that path.
   ending and a second-company privacy read were `NOT_RUN` on that pilot.
 - **«Грязный колодец».** Report the ravine without pay. Агафья stays, and chapel
   care doubles in price for the reporting company. Accuse Агафью for payment,
-  then see her exiled and her stock removed after a delay. The
+  then see her exiled and her stock removed after a delay. Dressings are then
+  sold only at the market of Каменный Брод, for 8 crowns instead of 5. The
   [November 29 browser runs](https://github.com/Vovanostm/warwrit/blob/999532c14af6f8a9f8bfb8ee9f6de45698fb0a95/docs/work-packages/M1-QUESTS.md#playing-both-foul-well-endings--2026-11-29)
   covered both endings. A paired replay on the painted release was `NOT_RUN`.
 - **«Девочка в синем платке».** Carry both travellers on stretchers, increasing

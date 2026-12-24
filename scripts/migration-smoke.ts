@@ -33,6 +33,7 @@ const campaignMigrations = [
   '0038_world_bands',
   '0039_market_trades',
   '0040_lair_bands',
+  '0041_daily_supplies',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -136,6 +137,7 @@ try {
     ...campaignMigrations,
   ]);
 
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
@@ -165,7 +167,9 @@ try {
     '0038_world_bands',
     '0039_market_trades',
     '0040_lair_bands',
+    '0041_daily_supplies',
   ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
@@ -222,6 +226,7 @@ try {
     '0038_world_bands',
     '0039_market_trades',
     '0040_lair_bands',
+    '0041_daily_supplies',
   ]);
 
   await downAfterRecruitPool();
@@ -665,6 +670,7 @@ try {
     await awaitResult(lairBattle);
     await assert.rejects(runMigrations(client, 'down'), /a company fights a band from a lair/u);
     await forgetBattle(lairBattle);
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
     assert.deepEqual((await client.query('select band_id, state from world_bands')).rows, [
       { band_id: 'south-road', state: 'BATTLE' },
@@ -719,6 +725,7 @@ try {
       '0038_world_bands',
       '0039_market_trades',
       '0040_lair_bands',
+      '0041_daily_supplies',
     ]);
     const original = await client.query<{
       state: unknown;

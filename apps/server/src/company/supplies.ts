@@ -4,16 +4,15 @@ import {
   GEAR_SHOP_SITE,
   PHYSICAL_RULES,
   SUPPLY_SHOPS,
-  SUPPLY_INITIAL_RATIONS,
-  HERBALIST_INITIAL_MEDICAL_UNITS,
   materializeCompanyPhysicalState,
   repairUnitStock,
+  settlementShelves,
   supplyPriceQ,
   supplySpendableCashQ,
   wagonTakesGear,
 } from '@warwrit/game-core';
-import type { Kysely, Transaction } from 'kysely';
-import type { CompanyCombatAggregateState } from '@warwrit/game-core';
+import type { Kysely, Selectable, Transaction } from 'kysely';
+import type { CompanyCombatAggregateState, SettlementShelves } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
 import type { GearOfferDto, SupplyShopDto } from '@warwrit/protocol';
 import { describeItem } from './holdings.js';
@@ -23,6 +22,30 @@ import { readWorldClock } from '../world/clock.js';
 import { readLocalPriceChange } from '../contracts/company-record.js';
 import { foulWellHerbalistRemoved, readFoulWellOutcome } from '../contracts/foul-well-state.js';
 
+type StoredShelves = Pick<
+  Selectable<DatabaseSchema['settlement_supplies']>,
+  'rations' | 'herbalist_medical_units' | 'stocked_at_tick'
+>;
+
+/** The shelves of a settlement now. A shop that nobody opened yet has full ones. */
+export const readShelves = (siteId: string, row: StoredShelves | undefined, worldTick: string) =>
+  settlementShelves(
+    siteId,
+    row && {
+      rations: row.rations,
+      herbalistMedicalUnits: row.herbalist_medical_units,
+      atTick: String(row.stocked_at_tick),
+    },
+    worldTick,
+  );
+
+/** The next delivery counts from this moment, so every trade writes both shelves and the tick. */
+export const storedShelves = (shelves: SettlementShelves, worldTick: string) => ({
+  rations: shelves.rations,
+  herbalist_medical_units: shelves.herbalistMedicalUnits,
+  stocked_at_tick: worldTick,
+});
+
 export async function readSupplyShop(
   database: Kysely<DatabaseSchema>,
   worldId: string,
@@ -31,42 +54,30 @@ export async function readSupplyShop(
   accountId: string,
 ): Promise<SupplyShopDto | undefined> {
   if (!SUPPLY_SHOPS.includes(siteId)) return undefined;
-  await database
-    .insertInto('settlement_supplies')
-    .values({
-      world_id: worldId,
-      site_id: siteId,
-      revision: '0',
-      rations: SUPPLY_INITIAL_RATIONS,
-      herbalist_medical_units: siteId === 'bereznyak' ? HERBALIST_INITIAL_MEDICAL_UNITS : 0,
-      chapel_cash_q: '0',
-      cash_q: '0',
-    })
-    .onConflict((conflict) => conflict.columns(['world_id', 'site_id']).doNothing())
-    .execute();
   const row = await database
     .selectFrom('settlement_supplies')
     .selectAll()
     .where('world_id', '=', worldId)
     .where('site_id', '=', siteId)
-    .executeTakeFirstOrThrow();
+    .executeTakeFirst();
   return database.transaction().execute(async (transaction) => {
     const company = await lockCompanyAggregate(transaction, worldId, companyId);
     if (!company) return undefined;
     const clock = await readWorldClock(transaction, worldId);
+    const shelves = readShelves(siteId, row, clock.tick);
     const outcome = await readFoulWellOutcome(transaction, worldId);
     const carriedPurse = await readCarriedSupplyPurse(transaction, worldId, companyId, accountId);
     const priceChange = await readLocalPriceChange(transaction, worldId, companyId, siteId);
-    const stockRemoved = foulWellHerbalistRemoved(outcome, clock.tick);
+    const stockRemoved = siteId === 'bereznyak' && foulWellHerbalistRemoved(outcome, clock.tick);
     return {
       siteId,
-      revision: String(row.revision),
-      rations: row.rations,
-      herbalistMedicalUnits: stockRemoved ? 0 : row.herbalist_medical_units,
-      medicalUnitPriceQ: supplyPriceQ('MEDICAL_UNIT', priceChange),
-      repairUnits: repairUnitStock(siteId, row.repair_units_sold, clock.tick),
-      repairUnitPriceQ: supplyPriceQ('REPAIR_UNIT', priceChange),
-      rationPriceQ: supplyPriceQ('RATION', priceChange),
+      revision: row ? String(row.revision) : '0',
+      rations: shelves.rations,
+      herbalistMedicalUnits: stockRemoved ? 0 : shelves.herbalistMedicalUnits,
+      medicalUnitPriceQ: supplyPriceQ('MEDICAL_UNIT', siteId, priceChange),
+      repairUnits: repairUnitStock(siteId, row?.repair_units_sold ?? 0, clock.tick),
+      repairUnitPriceQ: supplyPriceQ('REPAIR_UNIT', siteId, priceChange),
+      rationPriceQ: supplyPriceQ('RATION', siteId, priceChange),
       availableCashQ: supplySpendableCashQ(company.economy, siteId, carriedPurse),
       ...(siteId === GEAR_SHOP_SITE && {
         gear: await readGearOffers(transaction, company, clock.tick, priceChange),
@@ -89,7 +100,7 @@ async function readGearOffers(
     const condition = definition.maxArmor ?? PHYSICAL_RULES.defaultConditionMaximum;
     return {
       goodId,
-      priceQ: supplyPriceQ(goodId, priceChange),
+      priceQ: supplyPriceQ(goodId, GEAR_SHOP_SITE, priceChange),
       ...shelf[goodId],
       weightG: definition.weightG,
       fitsWagon: wagonTakesGear(root, goodId),
