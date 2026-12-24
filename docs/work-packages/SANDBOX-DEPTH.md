@@ -61,6 +61,8 @@ campaign day 12 to 13. After that wages drain every company.
   campaign day until its cap, and only while nobody has taken it or fought it.
   A company that lost there finds the same foes with the same wounds.
 - Foes and pay depend on the place and the lair's age, never on who comes.
+- **Hunger does not stop a fight.** A company that ran out of food at the place may
+  still start it, alone or with a hungry helper. It fights with what hunger left it.
 - **Pay follows the foes:** wolf 15, axeman or archer 25, heavy or veteran 35,
   deserter 50, captain 90, plus 5 for each foe after the first. The first three
   prices repeat the pay of the authored jobs.
@@ -397,6 +399,16 @@ and whole. A hunter can buy a bow, and a company that lost its armour can arm ag
   buying loot, so the first trophies of a new world find a buyer. Selling a thing
   back always loses money.
 - Tier 3 and better is never sold. It comes off a foe.
+
+**Putting gear on.** One order takes a thing from the wagon, another pack or the
+ground and puts it on.
+
+- What it replaces goes to the wagon: the old thing in the same slot, and a weapon
+  or shield that cannot fight beside the new one. If the wagon is full, it stays in
+  the fighter's pack.
+- Nobody can take a thing that somebody else wears. That still needs a handover.
+- The shop offers a bought thing to the chosen fighter at once. After a battle one
+  button carries the spoils to the wagon and stops at the first refusal.
 
 **Held back.** A mace, a war hammer and a halberd need their own frames in a
 company fighter's hands, because one weapon may not be drawn as another

@@ -9,6 +9,32 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A fighter is armed with one order.
+  A thing goes from the wagon straight onto a fighter, and what it replaces returns to
+  the wagon. The shop offers a bought thing to a fighter beside its price, and one
+  button carries all spoils to the wagon. An open building no longer closes for a
+  moment after every order: this wiped the shop's own answer. Hungry companies may
+  start a hunt they already reached. New companies get people with different Russian
+  names. The header shows the time left until the next campaign day instead of ticks.
+  Rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#3-gear-tiers-and-named-items).
+  Paths: `packages/game-core/src/company/physical-items.ts`,
+  `apps/server/src/company/item-transfer.ts`, `apps/server/src/encounters/admission.ts`,
+  `apps/web/src/game/`. Checks: 47 database tests of equipment, companies and helpers,
+  1,048 web tests, types, lint PASS. Arming, buying and wearing played in headless
+  Chrome. Human play NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Ten defects of the shop, orders and
+  lairs that a review found are fixed. Buying and selling back never earns money,
+  serious work pays whole crowns, and only its signer sees that it was taken. Loot
+  waits only for those who fought. The owner of a hunt may start without a helper who
+  is not there. Hungry guests can leave any place. A trophy of a place that this build
+  does not know no longer breaks the board. Nobody can camp at the mass graves by day,
+  and the button says why. Migration `0039_market_trades` adds an index. Paths:
+  `apps/server/src/company/market-trades.ts`, `apps/server/src/contracts/`,
+  `apps/web/src/FirstHunt.tsx`. Checks: 2,395 unit tests on this branch and 234
+  database tests in the author's worktree, types, lint PASS. Database tests of the
+  whole branch NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The wilds have a reason to go
   there. Five old places of the painted atlas, from the guarded bridge to the empty
   tollhouse, become harder and richer lairs, two or three at a time. Whoever pays
