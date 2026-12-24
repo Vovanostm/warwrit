@@ -36,6 +36,7 @@ import { NicknamePanel } from './NicknamePanel.js';
 import { GuardServicePanel } from './GuardServicePanel.js';
 import { FighterSkills } from './FighterSkills.js';
 import { PersonTraits } from './PersonTraits.js';
+import { WagonGear, takeVerb } from './WagonGear.js';
 import { WeaponComparison } from './WeaponComparison.js';
 import { CompanyFieldGuide } from './CompanyFieldGuide.js';
 import { CompanyRenown } from './standing.js';
@@ -363,7 +364,7 @@ export function CompanyPanel(props: {
                 <ul className="person-gear">
                   {carried.map((item) => {
                     const armor = item.slot === 'HEAD' || item.slot === 'BODY';
-                    const verb = armor ? 'надеть' : 'взять';
+                    const verb = takeVerb(item);
                     const grade = armor && armorGrade(item);
                     return (
                       <li key={item.itemId}>
@@ -403,7 +404,7 @@ export function CompanyPanel(props: {
                             }
                           >
                             <span>
-                              Защита {item.currentCondition}/{item.maximumCondition}
+                              Броня {item.currentCondition}/{item.maximumCondition}
                               {!archived && item.repairTo !== undefined && (
                                 <>
                                   {' '}
@@ -451,9 +452,10 @@ export function CompanyPanel(props: {
                           status === 'AVAILABLE' &&
                           item.slot === 'OFF_HAND' &&
                           !item.equippedBy &&
-                          mainHand?.hands === 2 && (
+                          mainHand &&
+                          mainHand.requiresOffHand !== item.definitionId && (
                             <small className="person-warning gear-requirement">
-                              Если взять щит, двуручное оружие вернётся в сумку.
+                              Если взять щит, оружие вернётся в обоз.
                             </small>
                           )}
                         {!archived &&
@@ -498,16 +500,35 @@ export function CompanyPanel(props: {
                 <p className="person-warning">
                   {offHand
                     ? carried.some((item) => item.slot === 'MAIN_HAND' && item.hands === 2)
-                      ? 'Возьмёте двуручное оружие — щит вернётся в сумку.'
+                      ? 'Возьмёте двуручное оружие — щит вернётся в обоз.'
                       : 'С одним щитом в бой не пустят. Возьмите меч или передайте щит.'
                     : 'Без оружия боец сражается кулаками: слабый удар, без оружейного опыта.'}
                 </p>
+              )}
+              {!archived && status === 'AVAILABLE' && character.inFieldParty && holdings && (
+                <WagonGear
+                  fighterName={rosterName(character)}
+                  items={holdings.items}
+                  disabled={props.equipBusy || awayFromSite}
+                  onTake={(item) => {
+                    setActionMember(character.characterId);
+                    props.onEquip(character.characterId, item);
+                  }}
+                />
               )}
               {!archived && status === 'AVAILABLE' && character.inFieldParty && holdings && (
                 <WeaponComparison
                   fighter={character}
                   company={company}
                   holdings={holdings}
+                  onTake={
+                    equipmentLocation === 'site' && !props.equipBusy && !props.refreshBusy
+                      ? (item) => {
+                          setActionMember(character.characterId);
+                          props.onEquip(character.characterId, item);
+                        }
+                      : undefined
+                  }
                   onTransfer={
                     equipmentLocation === 'site' && !props.equipBusy && !props.refreshBusy
                       ? (itemId) => reviewTransfer.current?.(itemId, character.characterId)

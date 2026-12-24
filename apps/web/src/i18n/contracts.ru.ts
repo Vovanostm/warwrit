@@ -403,7 +403,7 @@ export const contractsRu = {
   'contract.ci.m1.man-by-road.01.done': 'Сидор спит у печи, обняв короб.',
 
   'contract.ci.m1.lost-scout.01.title': 'Пропавший разведчик',
-  'contract.ci.m1.lost-scout.01.issuer': 'Гордей Лапа из городской стражи',
+  'contract.ci.m1.lost-scout.01.issuer': 'Гордей Лапа, десятник стражи',
   'contract.ci.m1.lost-scout.01.brief':
     'Ивашка Рябой не вернулся с бродов у Тихой Гати. Третий день жду. Обыщите берег и верните его в Каменный Брод.',
   'contract.ci.m1.lost-scout.01.step.search': 'Обыскать берег у Тихой Гати',
@@ -520,7 +520,7 @@ export const contractsRu = {
     'Сборщик слушает про Обуха, не поднимая головы от книги. — Это ваше дело. Шесть мешков — до первого снега.',
 
   'contract.ci.m1.empty-watch-record.01.title': 'Четыре мешка ржи',
-  'contract.ci.m1.empty-watch-record.01.issuer': 'Евсей Пыжов, писарь при доске объявлений',
+  'contract.ci.m1.empty-watch-record.01.issuer': 'Евсей Пыжов, писарь',
   'contract.ci.m1.empty-watch-record.01.brief':
     'За три ночи из амбара вынесли четыре мешка ржи. В книге караула всё тихо. Книга у меня, сторож на мосту. Узнайте, куда делась рожь.',
   'contract.ci.m1.empty-watch-record.01.step.read-watch-log': 'Сверить журнал караула',
@@ -565,7 +565,7 @@ export const contractsRu = {
     'Через несколько дней Прокоп рассказал о старом броде у ив.',
 
   'contract.ci.m1.tracks-over-tracks.01.title': 'Свежие следы на дороге',
-  'contract.ci.m1.tracks-over-tracks.01.issuer': 'Гордей Лапа, командир городской стражи',
+  'contract.ci.m1.tracks-over-tracks.01.issuer': 'Гордей Лапа, десятник стражи',
   'contract.ci.m1.tracks-over-tracks.01.brief':
     'На дороге рядом со старыми следами банды Обуха появились свежие. Это наши косари или снова бандиты? Косари ждут ответа.',
   'contract.ci.m1.tracks-over-tracks.01.step.follow-mowers': 'Осмотреть свежие следы на лугу',

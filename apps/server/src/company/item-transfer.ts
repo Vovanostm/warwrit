@@ -9,7 +9,11 @@ import {
   PHYSICAL_POLICY_VERSION,
   sameLocation,
 } from '@warwrit/game-core';
-import type { CompanyCombatAggregateState, ItemAccessEvidence } from '@warwrit/game-core';
+import type {
+  CompanyCombatAggregateState,
+  ItemAccessEvidence,
+  PhysicalContainer,
+} from '@warwrit/game-core';
 import type { OrdinaryPlayerCompanyCommandV2Dto } from '@warwrit/protocol';
 
 /**
@@ -107,17 +111,61 @@ export function itemTransferAccess(
     payload.toContainerId,
   ]);
   const pack = options.firstPacks.find((entry) => entry.containerId === payload.toContainerId);
-  if (!pack) return { state, access };
+  return { access, state: pack ? withFirstPack(state, pack) : state };
+}
+
+/**
+ * Whoever takes a thing up may reach for it in the wagon, on the ground of a lost friend or in
+ * another pack, and what comes off goes to the wagon. From one's own pack nothing else is needed.
+ */
+export function equipAccess(
+  state: CompanyCombatAggregateState,
+  payload: { readonly characterId: string; readonly itemId: string },
+  atTick: string,
+) {
+  const { lifecycle, physical } = state.economy;
+  const taker = lifecycle.characters.find(
+    ({ identity }) => identity.characterId === payload.characterId,
+  );
+  const location = taker?.presence.location;
+  const item = physical?.items.find(({ itemId }) => itemId === payload.itemId);
+  if (!physical || !taker || location?.kind !== 'AT' || !item || item.containerId === null)
+    return undefined;
+  const carriedByOwner = ({ carrier }: { readonly carrier: PhysicalContainer['carrier'] }) =>
+    carrier?.kind === 'CHARACTER' && carrier.id === payload.characterId;
+  const local = itemTransferOptions(state);
+  const wagon = local?.destinations.find(({ carrier }) => carrier?.kind === 'PARTY');
+  const inPack = physical.containers.some(
+    (container) => container.containerId === item.containerId && carriedByOwner(container),
+  );
+  const pack = inPack ? undefined : local?.destinations.find(carriedByOwner);
+  if (!inPack && (!pack || item.equipped || !local?.items.includes(item))) return undefined;
+  const access = localItemAccess(
+    state,
+    { operatorId: taker.identity.characterId, location },
+    atTick,
+    'EQUIP',
+    item.itemId,
+    [
+      ...new Set([
+        item.containerId,
+        ...(pack ? [pack.containerId] : []),
+        ...(wagon ? [wagon.containerId] : []),
+      ]),
+    ],
+  );
+  return { access, state: pack ? withFirstPack(state, pack) : state };
+}
+
+/** A recruit's first pack appears with the first thing put into it. Rejected drafts are not stored. */
+function withFirstPack(state: CompanyCombatAggregateState, pack: PhysicalContainer) {
   const physical = state.economy.physical!;
-  // The transfer itself observes the new pack. Rejected drafts are never stored.
+  if (physical.containers.some(({ containerId }) => containerId === pack.containerId)) return state;
   return {
-    access,
-    state: {
-      ...state,
-      economy: {
-        ...state.economy,
-        physical: { ...physical, containers: [...physical.containers, pack] },
-      },
+    ...state,
+    economy: {
+      ...state.economy,
+      physical: { ...physical, containers: [...physical.containers, pack] },
     },
   };
 }
@@ -214,9 +262,9 @@ export function prepareItemRepair(
 
 function localItemAccess(
   state: CompanyCombatAggregateState,
-  options: LocalItems,
+  options: Pick<LocalItems, 'operatorId' | 'location'>,
   atTick: string,
-  purpose: 'TRANSFER' | 'REPAIR',
+  purpose: 'EQUIP' | 'TRANSFER' | 'REPAIR',
   itemId: string,
   containerIds: string[],
 ): ItemAccessEvidence {

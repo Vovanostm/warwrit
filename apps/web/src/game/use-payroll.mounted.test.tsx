@@ -262,7 +262,7 @@ it('shows the restored targeted payee, amount, and campaign deadline through con
   );
 
   expect(host.textContent).toContain('9,17 кр. · выбранному получателю Rell');
-  expect(host.textContent).toContain('срок: День 2 · такт 0');
+  expect(host.textContent).toContain('срок: День 2');
 
   await act(async () => {
     host

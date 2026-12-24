@@ -452,7 +452,7 @@ function PaintedSiteMarker({
   const lastSeen =
     site.source === 'OBSERVED' && site.currentlyVisible === false && lastObservedAt
       ? lastObservedAt.kind !== 'TIMESTAMP'
-        ? `Видели в день ${lastObservedAt.campaignDay} · такт ${lastObservedAt.tick}`
+        ? `Видели в день ${lastObservedAt.campaignDay}`
         : `Видели ${new Intl.DateTimeFormat('ru-RU', {
             dateStyle: 'medium',
             timeStyle: 'short',

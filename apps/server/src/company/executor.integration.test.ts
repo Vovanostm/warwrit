@@ -2064,7 +2064,7 @@ describe('ordinary company command executor (PostgreSQL)', () => {
             type: 'EquipItem',
             payload: { characterId, itemId: 'fixture-rations-0', slotId: 'MAIN_HAND' },
           }),
-          'CONTACT_OR_ACCESS_REQUIRED',
+          'UNSUPPORTED_ACTION',
         );
         await rejectOrdinaryUnchanged(
           scenario,

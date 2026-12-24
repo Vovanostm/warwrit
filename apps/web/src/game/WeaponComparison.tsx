@@ -18,8 +18,8 @@ function modifier(value: number) {
 
 function handNote(item: Item, shield: boolean) {
   if (item.requiresOffHand) return shield ? 'Со щитом' : 'Нужен щит';
-  if (item.hands === 2) return shield ? 'Щит в сумку' : 'Две руки';
-  return shield ? 'Уберите щит' : 'Без щита';
+  if (shield) return 'Щит в обоз';
+  return item.hands === 2 ? 'Две руки' : 'Без щита';
 }
 
 export function WeaponComparison({
@@ -27,6 +27,7 @@ export function WeaponComparison({
   company,
   holdings,
   offer,
+  onTake,
   onTransfer,
 }: {
   fighter: Fighter;
@@ -34,6 +35,8 @@ export function WeaponComparison({
   holdings: CompanyHoldingsDto;
   /** A weapon on a shelf, compared instead of the company's own spare ones. */
   offer?: Item;
+  /** Takes a free weapon at once; one in a friend's hands has to be handed over. */
+  onTake?: ((item: Item) => void) | undefined;
   onTransfer: ((itemId: string) => void) | undefined;
 }) {
   const [selected, select] = useState<string>();
@@ -174,7 +177,12 @@ export function WeaponComparison({
         Урон указан для попадания по врагу, который не защищается. В бою выберите цель, чтобы узнать
         шанс попадания.
       </p>
-      {other && !other.own && onTransfer && (
+      {other && !offer && !other.item.equippedBy && onTake && (
+        <button type="button" className="gear-action" onClick={() => onTake(other.item)}>
+          Взять · {itemTitle(other.item)}
+        </button>
+      )}
+      {other && !other.own && (other.item.equippedBy || !onTake) && onTransfer && (
         <button type="button" className="gear-action" onClick={() => onTransfer(other.item.itemId)}>
           К передаче · {itemTitle(other.item)} → {fighter.name}
         </button>

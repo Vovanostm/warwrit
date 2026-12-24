@@ -25,6 +25,8 @@ interface LootState {
   readonly containers?: CompanyContainers;
   readonly busy: boolean;
   readonly message?: string;
+  /** The last order was refused or left without an answer. */
+  readonly refused?: boolean;
 }
 
 type CompanyContainers = NonNullable<NonNullable<CompanyHoldingsDto['transfer']>['containers']>;
@@ -172,13 +174,14 @@ export function HostileLootPanel(props: {
   );
   const [destinations, setDestinations] = useState<Readonly<Record<string, string>>>({});
   const [state, setState] = useState<LootState>({ busy: false });
+  const [takingAll, setTakingAll] = useState(false);
   const requestLock = useRef(false);
   const generation = useRef(0);
 
   const refresh = useCallback(async () => {
     const current = ++generation.current;
     setState((previous) => {
-      const { message: _message, ...rest } = previous;
+      const { message: _message, refused: _refused, ...rest } = previous;
       return { ...rest, busy: true };
     });
     try {
@@ -241,7 +244,7 @@ export function HostileLootPanel(props: {
     if (!pending && !availability?.targetContainerIds.includes(toContainerId)) return;
     requestLock.current = true;
     setState((previous) => {
-      const { message: _message, ...rest } = previous;
+      const { message: _message, refused: _refused, ...rest } = previous;
       return { ...rest, busy: true };
     });
     let attempt = pending;
@@ -305,18 +308,46 @@ export function HostileLootPanel(props: {
           setState((previous) => ({
             ...previous,
             busy: false,
+            refused: true,
             message: pickupMessage(result.code ?? 'UNKNOWN'),
           }));
         }
       } else {
-        setState((previous) => ({ ...previous, busy: false, message: pickupMessage('UNKNOWN') }));
+        setState((previous) => ({
+          ...previous,
+          busy: false,
+          refused: true,
+          message: pickupMessage('UNKNOWN'),
+        }));
       }
     } catch {
-      setState((previous) => ({ ...previous, busy: false, message: pickupMessage('UNKNOWN') }));
+      setState((previous) => ({
+        ...previous,
+        busy: false,
+        refused: true,
+        message: pickupMessage('UNKNOWN'),
+      }));
     } finally {
       requestLock.current = false;
     }
   }
+
+  const targets = state.availability?.targetContainerIds ?? [];
+  const wagonId = state.containers?.find(({ kind }) => kind === 'PARTY_SUPPLY')?.containerId;
+  /** Loot goes to the wagon unless the player says otherwise. */
+  const usual = targets.find((id) => id === wagonId) ?? (targets.length === 1 ? targets[0]! : '');
+  const destinationOf = (itemId: string) => destinations[itemId] ?? usual;
+  const free = (state.availability?.sources ?? []).flatMap(({ hostileId, items }) =>
+    items.map(({ itemId }) => ({ hostileId, itemId })),
+  );
+
+  useEffect(() => {
+    if (!takingAll || state.busy || requestLock.current) return;
+    const next = free[0];
+    if (!next || pending || state.refused || !targets.includes(destinationOf(next.itemId)))
+      setTakingAll(false);
+    else void pickup(next.hostileId, next.itemId, destinationOf(next.itemId));
+  }, [takingAll, state, pending]);
 
   if (props.company.runStatus === 'GAME_OVER' && !pending)
     return state.message ? (
@@ -349,11 +380,6 @@ export function HostileLootPanel(props: {
   const pendingItem = sources
     .flatMap((source) => source.items)
     .find((item) => item.itemId === pendingRequest?.itemId);
-  const targets = state.availability?.targetContainerIds ?? [];
-  /** With a single place to put loot there is nothing to choose. */
-  const destinationOf = (itemId: string) =>
-    destinations[itemId] ?? (targets.length === 1 ? targets[0]! : '');
-
   return (
     <section className="hostile-loot" aria-label="Добыча после боя">
       <h3 className="panel-subtitle">Добыча после боя</h3>
@@ -404,7 +430,7 @@ export function HostileLootPanel(props: {
                       {Math.round((item.currentCondition / item.maximumCondition) * 100)}%
                     </span>
                   </div>
-                  <label className="company-field">
+                  <label className="company-field" hidden={targets.length === 1}>
                     <span>Куда забрать</span>
                     <select
                       aria-label={`Куда забрать: ${itemTitle(item)}`}
@@ -438,6 +464,16 @@ export function HostileLootPanel(props: {
             </ul>
           </div>
         ))
+      )}
+      {free.length > 1 && !pending && targets.includes(usual) && (
+        <button
+          className="action"
+          type="button"
+          disabled={state.busy || takingAll}
+          onClick={() => setTakingAll(true)}
+        >
+          {takingAll ? `Забираем. Осталось: ${free.length}` : 'Забрать всё'}
+        </button>
       )}
       {state.message && (
         <p role="status" className="state-note">

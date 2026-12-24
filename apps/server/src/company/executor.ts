@@ -18,7 +18,7 @@ import {
 import { observeLocalPayees } from './payroll-observation.js';
 import { payrollCommandIntent } from './payroll-intent.js';
 import type { PayrollRequest } from './payroll-intent.js';
-import { itemTransferAccess, prepareItemRepair } from './item-transfer.js';
+import { equipAccess, itemTransferAccess, prepareItemRepair } from './item-transfer.js';
 import { chapelCareMoneyAccess, prepareCompanyCareFulfillment } from './care.js';
 import {
   foulWellCarePriceQ,
@@ -67,7 +67,6 @@ import {
   preparePartyRouteExecutionDeparture,
   readCompanyCombatAggregateState,
   publicRevision,
-  PHYSICAL_POLICY_VERSION,
   huntProfile,
 } from '@warwrit/game-core';
 import type {
@@ -76,7 +75,6 @@ import type {
   CompanyCombatAggregateState,
   EconomyContext,
   FoodFulfillmentEvidence,
-  ItemAccessEvidence,
   LocalMoneyAccess,
   PracticeContext,
   SafeServiceOffer,
@@ -416,15 +414,17 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     input.request.type === 'RepairItem'
       ? prepareItemRepair(state, input.request.payload, clock.tick)
       : undefined;
-  const equipAccess =
+  const equip =
     input.request.type === 'EquipItem'
-      ? equipAccessFact(state, input.worldId, companyId, input.request.payload, clock.tick)
-      : (transfer?.access ?? repair?.access);
+      ? equipAccess(state, input.request.payload, clock.tick)
+      : undefined;
+  if (equip) state = equip.state;
+  const itemAccess = equip?.access ?? transfer?.access ?? repair?.access;
   if (
     (input.request.type === 'EquipItem' ||
       input.request.type === 'TransferItem' ||
       input.request.type === 'RepairItem') &&
-    equipAccess === undefined
+    itemAccess === undefined
   )
     return rejectRequest('CONTACT_OR_ACCESS_REQUIRED', lifecycle.knowledge.revision);
 
@@ -947,7 +947,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
           : recruitOffer?.offer_id),
       offerRevision: recruitOffer?.offer_revision,
       siteEligibilityId: campSite?.id,
-      accessEvidenceId: equipAccess?.id,
+      accessEvidenceId: itemAccess?.id,
       careEvidenceId: preparedCareFulfillment?.id,
       careDefinitionId: preparedCareFulfillment?.careDefinitionId,
       carePoolId:
@@ -1043,8 +1043,8 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       ? [recruitOffer.character_id, ...localCompanyContacts(state, companyId, party?.location)]
       : input.request.type === 'JoinFieldParty'
         ? [input.request.payload.characterId]
-        : equipAccess
-          ? [equipAccess.operatorId]
+        : itemAccess
+          ? [itemAccess.operatorId]
           : preparedCareFulfillment
             ? [preparedCareFulfillment.providerId]
             : assignmentEvidence
@@ -1079,7 +1079,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     ],
     physicalFacts: [
       ...foodFacts,
-      ...(equipAccess ? [equipAccess] : []),
+      ...(itemAccess ? [itemAccess] : []),
       ...(preparedCareFulfillment ? [preparedCareFulfillment] : []),
     ],
     practiceFacts: [],
@@ -1697,39 +1697,6 @@ function prepareLocalAssignmentEvidence(
       recipientWalletIds: [],
     },
     contactIds,
-  };
-}
-
-function equipAccessFact(
-  state: CompanyCombatAggregateState,
-  worldId: string,
-  companyId: string,
-  payload: { readonly characterId: string; readonly itemId: string },
-  atTick: string,
-): ItemAccessEvidence | undefined {
-  const lifecycle = state.economy.lifecycle;
-  const character = lifecycle.characters.find(
-    (entry) => entry.identity.characterId === payload.characterId,
-  );
-  const item = state.economy.physical?.items.find((entry) => entry.itemId === payload.itemId);
-  if (!character || !item || item.containerId === null) return undefined;
-  const location = character.presence.location;
-  if (location.kind !== 'AT') return undefined;
-  return {
-    kind: 'ITEM_ACCESS',
-    id: randomUUID(),
-    companyId,
-    worldId,
-    revision: lifecycle.revision,
-    sourceEventId: randomUUID(),
-    atTick: campaignTick(atTick),
-    ordinal: 0,
-    version: PHYSICAL_POLICY_VERSION,
-    operatorId: payload.characterId,
-    location,
-    containerIds: [item.containerId],
-    itemIds: [item.itemId],
-    purpose: 'EQUIP',
   };
 }
 

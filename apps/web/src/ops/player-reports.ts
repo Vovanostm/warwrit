@@ -57,6 +57,8 @@ export function reportClientError(kind: 'render' | 'error' | 'rejection', reason
       0,
       500,
     ) || 'Unknown error';
+  // Browsers report this when a layout settles one frame later. Nothing is broken.
+  if (message.includes('ResizeObserver loop')) return;
   const stack = reason instanceof Error ? reason.stack?.slice(0, 3000) : undefined;
   // One failure can reach both the error boundary and the window.
   if (!firstReport(message)) return;

@@ -85,11 +85,9 @@ it('shows dates only for stale observed markers and preserves map controls and s
   );
 
   expect(markup).toContain('aria-label="Старая застава"');
-  expect(markup).toContain('aria-description="Видели в день 4 · такт 230 · Отряд здесь бывал"');
-  expect(markup).toContain(
-    'Старая застава · Видели в день 4 · такт 230 · Отряд здесь бывал</title>',
-  );
-  expect(markup).toContain('Видели в день 4 · такт 230');
+  expect(markup).toContain('aria-description="Видели в день 4 · Отряд здесь бывал"');
+  expect(markup).toContain('Старая застава · Видели в день 4 · Отряд здесь бывал</title>');
+  expect(markup).toContain('Видели в день 4');
   expect(markup).toContain('Видели 1 янв. 1970 г., 00:00 UTC');
   expect(markup).toContain('По карте: Соседний двор</title>');
   expect(markup).toContain('По наблюдению: Текущий двор</title>');
@@ -125,7 +123,7 @@ it('keeps the town as the only target under a co-located ford note', () => {
   );
   expect(markup).toContain('data-site-id="old-place"');
   expect(markup).not.toContain('data-site-id="ford"');
-  expect(markup).toContain('Видели в день 4 · такт 230 · Старый брод у ив');
+  expect(markup).toContain('Видели в день 4 · Старый брод у ив');
   expect(markup.match(/class="site-hit"/gu)).toHaveLength(1);
 });
 
@@ -149,7 +147,7 @@ it('renders a previously fetched campaign date without a tag', () => {
     />,
   );
 
-  expect(markup).toContain('Видели в день 2 · такт 1');
+  expect(markup).toContain('Видели в день 2');
 });
 
 it('shows only supplied road sightings as named, noninteractive markers and clears omitted sightings', () => {

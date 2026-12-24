@@ -223,7 +223,7 @@ export const storyEn: Readonly<Record<keyof typeof storyRu, string>> = {
   [`${id}ui.loading`]: 'Checking for new leads…',
   [`${id}ui.journal`]: 'Company journal',
   [`${id}ui.source`]: 'Source',
-  [`${id}ui.tick`]: 'tick {tick}',
+  [`${id}ui.tick`]: 'day {day}',
   [`${id}ui.unavailable`]: 'The conversation is not available now.',
   [`${id}ui.not-at-place`]: 'The company must be standing in Severny Dvor’s yard to talk.',
   [`${id}ui.error`]: 'Could not check the story. Try again.',

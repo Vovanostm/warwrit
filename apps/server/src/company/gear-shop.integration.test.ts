@@ -240,21 +240,51 @@ describe.skipIf(database === undefined)('gear shop (isolated PostgreSQL)', () =>
     await goTo(company, MARKET);
     const bow = await purchase(app, company, 'bow');
     expect(await send(app, company, bow)).toMatchObject({ ok: true });
-    const { company: roster, holdings } = await view(app, company);
+    const axe = await purchase(app, company, 'war-axe');
+    expect(await send(app, company, axe)).toMatchObject({ ok: true });
+    const { company: roster } = await view(app, company);
     const archerId = roster!.leaderId!;
-    const { containers, items } = holdings!.transfer!;
-    const pack = containers.find(({ carrierCharacterId }) => carrierCharacterId === archerId)!;
-    const move = await order(app, company, 'TransferItem', {
-      itemId: bow.commandId,
-      quantity: 1,
-      fromContainerId: items.find(({ itemId }) => itemId === bow.commandId)!.containerId,
-      toContainerId: pack.containerId,
-    });
-    expect(await send(app, company, move)).toMatchObject({ ok: true });
-    const equip = { characterId: archerId, itemId: bow.commandId, slotId: 'MAIN_HAND' };
-    expect(await send(app, company, await order(app, company, 'EquipItem', equip))).toMatchObject({
-      ok: true,
-    });
+    /** What the archer holds, and what lies in the wagon, by kind. */
+    const hands = async () => {
+      const { holdings } = await view(app, company);
+      const arms = holdings!.items.filter(
+        ({ slot }) => slot === 'MAIN_HAND' || slot === 'OFF_HAND',
+      );
+      const names = (items: typeof arms) => items.map(({ definitionId }) => definitionId).sort();
+      return {
+        held: names(arms.filter(({ equippedBy }) => equippedBy === archerId)),
+        wagon: names(arms.filter(({ inPartySupply }) => inPartySupply)),
+        ids: new Map(arms.map(({ definitionId, itemId }) => [definitionId, itemId])),
+      };
+    };
+    const take = async (itemId: string, slotId: 'MAIN_HAND' | 'OFF_HAND', ok = true) =>
+      expect(
+        await send(
+          app,
+          company,
+          await order(app, company, 'EquipItem', { characterId: archerId, itemId, slotId }),
+        ),
+      ).toMatchObject({ ok });
+    // One order fetches a weapon from the wagon and puts back what cannot be used with it.
+    const kit = (await view(app, company)).holdings!.items.filter(
+      ({ carrierCharacterId, slot }) =>
+        carrierCharacterId === archerId && (slot === 'MAIN_HAND' || slot === 'OFF_HAND'),
+    );
+    const own = (slot: string) => kit.find((item) => item.slot === slot)!.itemId;
+    await take(own('MAIN_HAND'), 'MAIN_HAND');
+    await take(own('OFF_HAND'), 'OFF_HAND');
+    expect(await hands()).toMatchObject({ held: ['shield', 'sword'], wagon: ['bow', 'war-axe'] });
+    await take(axe.commandId, 'MAIN_HAND');
+    expect(await hands()).toMatchObject({ held: ['war-axe'], wagon: ['bow', 'shield', 'sword'] });
+    await take(own('OFF_HAND'), 'OFF_HAND');
+    expect(await hands()).toMatchObject({ held: ['shield'], wagon: ['bow', 'sword', 'war-axe'] });
+    await take(bow.commandId, 'MAIN_HAND');
+    expect(await hands()).toMatchObject({ held: ['bow'], wagon: ['shield', 'sword', 'war-axe'] });
+    // Nobody undresses a friend this way.
+    const friend = (await view(app, company)).holdings!.items.find(
+      ({ slot, equippedBy }) => slot === 'MAIN_HAND' && equippedBy && equippedBy !== archerId,
+    );
+    if (friend) await take(friend.itemId, 'MAIN_HAND', false);
 
     const meadow = 'ci.m1.lair-meadow.0.1';
     await huntList(app, company);

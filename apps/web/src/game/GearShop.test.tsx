@@ -131,21 +131,27 @@ async function open(answer: () => Response, ...shops: readonly SupplyShopDto[]) 
   document.body.append(container);
   const root = createRoot(container);
   const purchased = vi.fn();
-  await act(async () =>
-    root.render(
-      <GearShop
-        company={company}
-        holdings={holdings}
-        campaignClock={{ tick: 2500, msPerTick: 21600 }}
-        onPurchased={purchased}
-      />,
-    ),
-  );
+  const equip = vi.fn();
+  const show = (items = holdings.items) =>
+    act(async () =>
+      root.render(
+        <GearShop
+          company={company}
+          holdings={{ ...holdings, items }}
+          campaignClock={{ tick: 2500, msPerTick: 21600 }}
+          onPurchased={purchased}
+          equipBusy={false}
+          equipMessage={undefined}
+          onEquip={equip}
+        />,
+      ),
+    );
+  await show();
   const button = (label: string) =>
     [...container.querySelectorAll('button')].find(
       (entry) => (entry.getAttribute('aria-label') ?? entry.textContent) === label,
     )!;
-  return { button, container, orders, purchased };
+  return { button, container, equip, orders, purchased, show };
 }
 afterEach(() => {
   document.body.replaceChildren();
@@ -160,11 +166,11 @@ it('shows numbers, stock, the next delivery and what the chosen fighter would ch
   expect(bowRow!.textContent).toContain('урон 14–22 · достаёт на 4 кл. · две руки · 1,5 кг');
   expect(bowRow!.textContent).toContain('Осталось: 2. Ещё одну вещь привезут через 3 ч 00 мин.');
   expect(bowRow!.querySelector('thead')!.textContent).toContain('КопьёВ рукахЛукУ Нила');
-  expect(coatRow!.textContent).toContain('защита 60 · выносливость −4 · 7 кг');
+  expect(coatRow!.textContent).toContain('броня 60 · выносливость −4 · 7 кг');
   expect(coatRow!.textContent).toContain('В обозе не хватит места ещё на 7 кг.');
   expect(button('Купить · Кожаный доспех').disabled).toBe(true);
   expect(coatRow!.querySelector('tbody')!.textContent).toBe(
-    'Защита13 из 4060Выносливость в бою0−4Инициатива в бою0−2',
+    'Броня13 из 4060Выносливость в бою0−4Инициатива в бою0−2',
   );
   const chooser = container.querySelector('select')!;
   act(() => {
@@ -205,4 +211,22 @@ it('sends the price it showed, refreshes a changed shelf and says what changed',
   expect(container.querySelector('li')!.textContent).toContain('92,7 кр.');
   expect(purchased).toHaveBeenCalledOnce();
   expect(sessionStorage.length).toBe(0);
+});
+
+it('lets the chosen fighter put a bought thing on at once', async () => {
+  const sold = () => {
+    const { commandId } = JSON.parse(sessionStorage.getItem('warwrit:gear-purchase:one')!);
+    return Response.json({ commandId, ok: true, publicRevision: '8', code: 'APPLIED' });
+  };
+  const { button, container, equip, orders, show } = await open(sold, shopWith([coat]));
+  await act(async () => button('Купить · Кожаный доспех').click());
+  expect(container.querySelector('li')!.textContent).toContain('Куплено: Кожаный доспех.');
+  const bought = { ...coat.item, itemId: orders.mock.calls[0]![0].commandId as string };
+  await show([...holdings.items, bought]);
+  expect(container.querySelector('li')!.textContent).toContain('Лежит в обозе.');
+  act(() => button('Надеть · Павел').click());
+  expect(equip).toHaveBeenCalledWith('Павел', bought);
+  await show([...holdings.items, { ...bought, equippedBy: 'Павел' }]);
+  expect(button('Надеть · Павел')).toBeUndefined();
+  expect(container.querySelector('li')!.textContent).toContain('Надето · Павел.');
 });

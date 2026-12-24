@@ -184,3 +184,68 @@ it('shows the canonical capacity rejection and refreshes available spoils', asyn
   expect(container.textContent).toContain('Лук');
   expect(window.sessionStorage.length).toBe(0);
 });
+
+it('carries the spoils to the wagon one by one and stops at the first refusal', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  let left = ['axe', 'bow', 'shield'];
+  const orders: { itemId: string; toContainerId: string }[] = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input === '/api/auth/session') return Response.json({ accountId: 'account-one' });
+    if (input === '/api/company')
+      return Response.json({
+        company,
+        holdings: {
+          transfer: {
+            containers: [
+              { containerId: 'mora-pack', carrierCharacterId: 'mora', kind: 'CARRIED' },
+              { containerId: 'wagon', carrierCharacterId: null, kind: 'PARTY_SUPPLY' },
+            ],
+          },
+        },
+      });
+    if (!input.endsWith('/pickup'))
+      return Response.json({
+        ...availability,
+        targetContainerIds: ['mora-pack', 'wagon'],
+        sources: left.length
+          ? [
+              {
+                ...availability.sources[0]!,
+                items: left.map((itemId) => ({
+                  ...availability.sources[0]!.items[0]!,
+                  itemId,
+                  definitionId: itemId,
+                })),
+              },
+            ]
+          : [],
+      });
+    const order = JSON.parse(String(init?.body));
+    orders.push(order);
+    const ok = order.itemId !== 'bow';
+    if (ok) left = left.filter((id) => id !== order.itemId);
+    return Response.json({
+      schemaVersion: 1,
+      commandId: order.commandId,
+      ok,
+      publicRevision: '9',
+      ...(ok ? { receiptId: 'receipt' } : { code: 'CAPACITY' }),
+    });
+  });
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => root?.render(<HostileLootPanel {...scope} />));
+  const takeAll = () =>
+    [...container!.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Забрать всё',
+    )!;
+  await act(async () => takeAll().click());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(orders.map(({ itemId, toContainerId }) => [itemId, toContainerId])).toEqual([
+    ['axe', 'wagon'],
+    ['bow', 'wagon'],
+  ]);
+  expect(container.textContent).toContain('В контейнере не хватает места');
+  expect(takeAll().disabled).toBe(false);
+});

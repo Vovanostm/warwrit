@@ -628,7 +628,10 @@ export function StoryPanel(props: {
                   <p>{lookup(`${mission}journal.${fact.factId}`)}</p>
                   <small>
                     {lookup(`${mission}ui.source`)}: {sourceLabel(fact)} ·{' '}
-                    {lookup(`${mission}ui.tick`)!.replace('{tick}', fact.learnedAtTick)}
+                    {lookup(`${mission}ui.tick`)!.replace(
+                      '{day}',
+                      String(Math.floor(Number(fact.learnedAtTick) / 1000) + 1),
+                    )}
                   </small>
                 </li>
               ))}

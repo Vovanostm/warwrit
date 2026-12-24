@@ -29,8 +29,5 @@ export function payrollPaymentDescription(attempt: PayrollAttempt, company: Comp
 
 export function payrollDeadline(dueAt: string, ticksPerDay: number) {
   const tick = BigInt(dueAt);
-  const dayLength = BigInt(ticksPerDay);
-  const day = tick / dayLength + 1n;
-  const dayTick = tick % dayLength;
-  return `День ${day} · такт ${dayTick}`;
+  return `День ${tick / BigInt(ticksPerDay) + 1n}`;
 }

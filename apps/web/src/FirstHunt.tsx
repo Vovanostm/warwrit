@@ -1265,9 +1265,10 @@ function areaLabel(areaId: string): string {
 
 function rewardLabel(rewardQ: string): string {
   const reward = BigInt(rewardQ);
-  const crowns = reward / 1_000_000n;
-  const remainder = reward % 1_000_000n;
-  return remainder === 0n ? `${crowns} крон` : `${formatCrowns(rewardQ)} кроны`;
+  const rule = new Intl.PluralRules('ru-RU').select(Number(reward / 1_000_000n));
+  const word =
+    reward % 1_000_000n !== 0n || rule === 'few' ? 'кроны' : rule === 'one' ? 'крона' : 'крон';
+  return `${formatCrowns(rewardQ)} ${word}`;
 }
 
 /** Only a signer sees its raise for renown, and no unknown company can sign. */

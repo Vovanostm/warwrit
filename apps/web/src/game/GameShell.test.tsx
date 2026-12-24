@@ -678,7 +678,7 @@ it('shows the name, tier and battle cost of better armour on the roster', async 
   await ui.click('Отряд');
   const roster = ui.element.querySelector('.company-panel')?.textContent;
   expect(roster).toContain('Кольчуга «Дубовая дверь» · надето');
-  expect(roster).toContain('Защита 50/93 · выносливость −5');
+  expect(roster).toContain('Броня 50/93 · выносливость −5');
   expect(roster).toContain('Доспех в бою: выносливость −5, инициатива −2');
 });
 
@@ -723,9 +723,9 @@ it('shows the server repair quote on armor and reflects refreshed protection', a
   });
   await ui.click('Отряд');
   const roster = ui.element.querySelector('.company-panel');
-  expect(roster?.textContent).toContain('Защита 0/40');
-  expect(roster?.textContent).toContain('Защита 0/40 → 5/40');
-  expect(roster?.textContent?.match(/Защита 0\/40/gu)).toHaveLength(1);
+  expect(roster?.textContent).toContain('Броня 0/40');
+  expect(roster?.textContent).toContain('Броня 0/40 → 5/40');
+  expect(roster?.textContent?.match(/Броня 0\/40/gu)).toHaveLength(1);
   const button = roster?.querySelector<HTMLButtonElement>(
     'button[aria-label="Лада · Стёганка. Починить за один ремонтный набор"]',
   );
@@ -784,7 +784,7 @@ it('shows the server repair quote on armor and reflects refreshed protection', a
       items: [{ ...repairedItem, currentCondition: 5 }],
     },
   });
-  expect(roster?.textContent).toContain('Защита 5/40');
+  expect(roster?.textContent).toContain('Броня 5/40');
   expect(roster?.textContent).not.toContain('не защищает');
   expect(roster?.textContent).toContain('В обозе нет ремонтных наборов.');
   expect(roster?.textContent).not.toContain('Починить · 1 набор');
@@ -1953,6 +1953,23 @@ it.each([false, true])('keeps Place closed until arrival agrees (painted=%s)', a
   expect(onRefreshWorld).toHaveBeenCalledTimes(2);
 });
 
+it('keeps the place open while an order only changes the company, and not when it moves', async () => {
+  paintedMap.enabled = true;
+  const ui = await mount();
+  await ui.click('Место');
+  const scene = () => ui.element.querySelector('[aria-label^="Локация:"]');
+  const open = scene();
+  expect(open).not.toBeNull();
+  await ui.rerender({ world: { ...props.world, publicRevision: '1' } });
+  expect(scene()).toBe(open);
+  const party = { ...props.world.party!, location: 'bereznyak' };
+  await ui.rerender({ world: { ...props.world, publicRevision: '1', party } });
+  expect(scene()).toBeNull();
+  movement.revision = '1';
+  await ui.rerender({});
+  expect(scene()?.getAttribute('aria-label')).toBe('Локация: Березняк');
+});
+
 it('reviews only present field fighters and actual equipped hands before a painted departure', async () => {
   paintedMap.enabled = true;
   const fighters = ['Лада', 'Иван', 'Запасной', 'Павшая'].map((name, index) => ({
@@ -2033,9 +2050,9 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(review()?.textContent).toContain('Лада · «Живучая» · Меч · возьмите щит');
   expect(review()?.textContent).toContain('Здоровье 55/100 · Лёгкая рана × 2');
   expect(review()?.textContent?.match(/Лёгкая рана × 2/gu)).toHaveLength(2);
-  expect(review()?.textContent).toContain('Защита 0/40 · не защищает');
+  expect(review()?.textContent).toContain('Броня 0/40 · не защищает');
   expect(review()?.textContent).toContain('В обозе нет ремонтных наборов.');
-  expect(review()?.textContent).toContain('Защита 12/60');
+  expect(review()?.textContent).toContain('Броня 12/60');
   expect(review()?.textContent).not.toContain('Здоровье 100/100');
   expect(review()?.textContent).toContain('Иван · «Живучий» · без оружия');
   expect(
@@ -2402,7 +2419,7 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
   expect(tip()).toContain('В сумке — копьё');
   await ui.rerender({ holdings: { ...holdings, items: incompatible.slice(1) } });
   expect(tip()).toContain('В сумке — копьё');
-  expect(ui.element.querySelector('.person')?.textContent).toContain('щит вернётся в сумку');
+  expect(ui.element.querySelector('.person')?.textContent).toContain('щит вернётся в обоз');
   await ui.rerender({
     holdings: {
       ...holdings,
@@ -2412,9 +2429,7 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
       ],
     },
   });
-  expect(ui.element.querySelector('.person')?.textContent).toContain(
-    'двуручное оружие вернётся в сумку',
-  );
+  expect(ui.element.querySelector('.person')?.textContent).toContain('оружие вернётся в обоз');
   expect(localCard.textContent).not.toContain('с этим оружием и щитом в бой не пустят');
   await ui.rerender({
     holdings: {

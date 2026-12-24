@@ -120,7 +120,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   orders.mockClear();
 });
-async function render(items = holdings.items) {
+async function render(items = holdings.items, onTake?: (item: Item) => void) {
   await act(async () =>
     root.render(
       <>
@@ -128,6 +128,7 @@ async function render(items = holdings.items) {
           fighter={fighters[0]!}
           company={company}
           holdings={{ ...holdings, items }}
+          onTake={onTake}
           onTransfer={(id) => review.current?.(id, 'Mora')}
         />
         <ItemTransferPanel ref={review} accountId="account" company={company} onRefresh={vi.fn()} />
@@ -203,4 +204,18 @@ it('keeps an uncertain transfer intact when another comparison requests a review
   expect(document.querySelector('.item-transfer-pending')?.textContent).toContain('Сумка: Rell');
   expect(values()).toEqual([]);
   expect(orders).toHaveBeenCalledTimes(1);
+});
+
+it('takes a free weapon at once and still hands over one that a friend holds', async () => {
+  const take = vi.fn();
+  await render(holdings.items, take);
+  clickReview();
+  expect(take).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'spare' }));
+  act(() => {
+    chooser().value = 'equipped';
+    chooser().dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  clickReview();
+  expect(take).toHaveBeenCalledOnce();
+  expect(values()).toEqual(['equipped', 'bag-Mora']);
 });

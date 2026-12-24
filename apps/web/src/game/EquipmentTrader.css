@@ -19,6 +19,7 @@
 
 .equipment-trader-items li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -28,6 +29,7 @@
 
 .equipment-trader-items li > div:first-child {
   display: grid;
+  flex: 1 1 0;
   gap: 0.18rem;
   min-width: 0;
 }
@@ -50,6 +52,14 @@
   gap: 0.7rem;
   color: var(--gold, #cfb57f);
   font-variant-numeric: tabular-nums;
+}
+
+.equipment-trader-answer {
+  flex: 1 0 100%;
+}
+
+.equipment-trader-answer p {
+  margin: 0 0 0.55rem;
 }
 
 .equipment-trader-error,

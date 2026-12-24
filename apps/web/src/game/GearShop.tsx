@@ -7,6 +7,7 @@ import {
   type SupplyShopDto,
 } from '@warwrit/protocol';
 import { WeaponComparison } from './WeaponComparison.js';
+import { takeVerb } from './WagonGear.js';
 import { armorGrade, formatCrowns, formatTickDuration, itemTitle, rosterName } from './format.js';
 import { readSupplyPurchaseAttempt } from './supply-purchase-attempt.js';
 import { sendSupplyPurchase, shownError, type SupplyPurchaseAttempt } from './supply-purchase.js';
@@ -47,7 +48,7 @@ function features({ item, weightG }: GearOfferDto): string {
       ]
     : item.slot === 'OFF_HAND'
       ? ['только с мечом']
-      : [`защита ${item.maximumCondition}`, armorGrade(item)];
+      : [`броня ${item.maximumCondition}`, armorGrade(item)];
   return [...nature, `${kilograms(weightG)} кг`].filter(Boolean).join(' · ');
 }
 
@@ -56,12 +57,18 @@ export function GearShop(props: {
   readonly holdings: CompanyHoldingsDto | undefined;
   readonly campaignClock: { readonly tick: number; readonly msPerTick: number };
   readonly onPurchased: () => void;
+  readonly equipBusy: boolean;
+  readonly equipMessage: string | undefined;
+  readonly onEquip: (characterId: string, item: Item) => void;
 }) {
   const { companyId, revision } = props.company;
   const storageKey = `warwrit:gear-purchase:${companyId}`;
   const [shop, setShop] = useState<SupplyShopDto>();
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [boughtId, setBoughtId] = useState<string>();
+  /** The answer stands beside the thing that was asked for. */
+  const [askedId, setAskedId] = useState<string>();
   const [fighterId, setFighterId] = useState<string>();
   const [pending, setPending] = useState<SupplyPurchaseAttempt | undefined>(() => {
     try {
@@ -115,6 +122,8 @@ export function GearShop(props: {
     lock.current = true;
     setBusy(true);
     setMessage(undefined);
+    setBoughtId(undefined);
+    setAskedId(attempt.payload.goodId);
     try {
       // Persist before sending. An uncertain result must repeat the same identity and body.
       sessionStorage.setItem(storageKey, JSON.stringify(attempt));
@@ -124,9 +133,9 @@ export function GearShop(props: {
       setPending(undefined);
       props.onPurchased();
       if (result.ok) {
-        setMessage(
-          `Куплено: ${boughtTitle(attempt)}. Лежит в обозе. Отдать бойцу: «Отряд» → «Передать вещи».`,
-        );
+        setMessage(`Куплено: ${boughtTitle(attempt)}.`);
+        // The server names a bought thing after the order that bought it.
+        setBoughtId(attempt.commandId);
         // The new balance also reloads the shelf, so a failed read here changes nothing.
         await load().catch(() => undefined);
         return;
@@ -152,7 +161,32 @@ export function GearShop(props: {
       !holdings?.people.some((entry) => entry.characterId === person.characterId && entry.fallen),
   );
   const fighter = fighters.find(({ characterId }) => characterId === fighterId) ?? fighters[0];
+  const bought = holdings?.items.find(({ itemId }) => itemId === boughtId);
   const cashQ = BigInt(shop?.availableCashQ ?? '0');
+
+  const owner = company.characters.find(({ characterId }) => characterId === bought?.equippedBy);
+  const notice = message && (
+    <div className="equipment-trader-answer">
+      <p role="status" className="state-note">
+        {message}
+        {bought &&
+          (owner
+            ? ` ${takeVerb(bought) === 'взять' ? 'В руках' : 'Надето'} · ${rosterName(owner)}.`
+            : ' Лежит в обозе.')}
+        {bought && props.equipMessage && ` ${props.equipMessage}`}
+      </p>
+      {bought && fighter && !owner && (
+        <button
+          type="button"
+          className="action"
+          disabled={busy || props.equipBusy}
+          onClick={() => props.onEquip(fighter.characterId, bought)}
+        >
+          {takeVerb(bought) === 'взять' ? 'Дать в руки' : 'Надеть'} · {rosterName(fighter)}
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <section className="panel equipment-trader" aria-label="Оружие и доспехи">
@@ -176,14 +210,10 @@ export function GearShop(props: {
           </button>
         </div>
       )}
-      {message && (
-        <p role="status" className="state-note">
-          {message}
-        </p>
-      )}
+      {!offers.some(({ goodId }) => goodId === askedId) && notice}
       {fighter && offers.length > 0 && (
         <label className="supply-good">
-          С чьими вещами сравнить
+          Для кого смотрим
           <select
             value={fighter.characterId}
             onChange={(event) => setFighterId(event.target.value)}
@@ -252,6 +282,7 @@ export function GearShop(props: {
                         Купить
                       </button>
                     </div>
+                    {goodId === askedId && notice}
                   </li>
                 );
               })}
@@ -329,7 +360,7 @@ function Comparison(props: {
         </thead>
         <tbody>
           {row(
-            'Защита',
+            'Броня',
             current ? `${current.currentCondition} из ${current.maximumCondition}` : 0,
             item.maximumCondition,
           )}

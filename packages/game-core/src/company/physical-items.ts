@@ -319,12 +319,20 @@ export function equipItem(
   );
   const item = physicalItem(root.physical, p.itemId);
   requirePhysical(item.containerId !== null, 'CONTACT_OR_ACCESS_REQUIRED');
-  requireItemAccess(root, context, p.accessEvidenceId, 'EQUIP', [item.containerId], [item.itemId]);
-  const container = physicalContainer(root.physical, item.containerId);
-  requirePhysical(
-    container.carrier?.kind === 'CHARACTER' && container.carrier.id === p.characterId,
-    'CONTACT_OR_ACCESS_REQUIRED',
+  const granted = physicalFact(context, p.accessEvidenceId, 'ITEM_ACCESS').containerIds.map((id) =>
+    physicalContainer(root.physical, id),
   );
+  const own = ({ carrier }: PhysicalContainer) =>
+    carrier?.kind === 'CHARACTER' && carrier.id === p.characterId;
+  const source = physicalContainer(root.physical, item.containerId);
+  const pack = own(source) ? source : granted.find(own);
+  // A thing within reach comes to the pack first, but nobody undresses somebody else for it.
+  requirePhysical(pack && (pack === source || !item.equipped), 'CONTACT_OR_ACCESS_REQUIRED');
+  const wagon = granted.find(({ carrier }) => carrier?.kind === 'PARTY');
+  const containerIds = [
+    ...new Set([source, pack, ...(wagon ? [wagon] : [])].map((entry) => entry.containerId)),
+  ];
+  requireItemAccess(root, context, p.accessEvidenceId, 'EQUIP', containerIds, [item.itemId]);
   const definition = itemDefinition(item);
   const body = bodyFor(root, p.characterId);
   requirePhysical(body.slots.includes(p.slotId), 'INVALID_ARGUMENT');
@@ -344,31 +352,43 @@ export function equipItem(
       ).length < body.beltSlots,
       'CAPACITY',
     );
-  const physical = knownItemMutation(
-    {
-      ...root.physical,
-      items: root.physical.items.map((entry) => {
-        if (entry.itemId === item.itemId)
-          return { ...entry, equipped: { characterId: p.characterId, slots: [...slots] } };
-        if (
-          entry.equipped?.characterId === p.characterId &&
-          entry.equipped.slots.some((slot) => slots.includes(slot))
-        )
-          return { ...entry, equipped: null };
-        return entry;
-      }),
-    },
+  const replaced = new Set(
     root.physical.items
       .filter(
         (entry) =>
-          entry.itemId === item.itemId ||
-          (entry.equipped?.characterId === p.characterId &&
-            entry.equipped.slots.some((slot) => slots.includes(slot))),
+          entry.itemId !== item.itemId &&
+          entry.equipped?.characterId === p.characterId &&
+          (entry.equipped.slots.some((slot) => slots.includes(slot)) || !fightsWith(entry, item)),
       )
       .map((entry) => entry.itemId),
-    [item.containerId],
   );
+  const place = (packId: string, replacedTo: string | undefined): CompanyPhysicalState => ({
+    ...root.physical,
+    items: root.physical.items.map((entry) => {
+      if (entry.itemId === item.itemId)
+        return {
+          ...entry,
+          containerId: packId,
+          equipped: { characterId: p.characterId, slots: [...slots] },
+        };
+      if (!replaced.has(entry.itemId)) return entry;
+      return { ...entry, containerId: replacedTo ?? entry.containerId, equipped: null };
+    }),
+  });
+  const fits = (state: CompanyPhysicalState) =>
+    containerIds.every((id) => availableContainerG(state, id) >= 0);
+  // What comes off goes to the wagon while there is room, and otherwise stays in the pack.
+  const stowed = wagon && place(pack.containerId, wagon.containerId);
+  const equipped = stowed && fits(stowed) ? stowed : place(pack.containerId, undefined);
+  requirePhysical(pack === source || fits(equipped), 'CAPACITY');
+  const physical = knownItemMutation(equipped, [item.itemId, ...replaced], containerIds);
   return { ...root, physical, requirements: [] };
+}
+/** A sword needs its shield, and no other weapon goes into battle with one. */
+function fightsWith(...pair: readonly [ItemInstance, ItemInstance]): boolean {
+  const inSlot = (slot: EquipmentSlot) => pair.find((entry) => itemDefinition(entry).slot === slot);
+  const [weapon, other] = [inSlot('MAIN_HAND'), inSlot('OFF_HAND')];
+  return !weapon || !other || itemDefinition(weapon).requiresOffHand === other.definitionId;
 }
 export function consumePhysicalQuantity(
   physical: CompanyPhysicalState,

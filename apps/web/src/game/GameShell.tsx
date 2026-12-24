@@ -219,6 +219,15 @@ export function GameShell(props: {
   const placeRefreshRequired =
     movement.current?.mode === 'STATIONARY_SITE' &&
     movement.current.publicRevision !== props.world.publicRevision;
+  // Any order of the company changes its revision. While it has not marched since both readings
+  // agreed, it is still at the same place, and the open building must not be rebuilt.
+  const settledAt = useRef<string>(undefined);
+  const stand =
+    movement.current?.mode === 'STATIONARY_SITE'
+      ? `${movement.current.movementEpoch}:${party?.location ?? ''}`
+      : undefined;
+  if (stand && !placeRefreshRequired) settledAt.current = stand;
+  const placeUncertain = placeRefreshRequired && settledAt.current !== stand;
 
   // A selection that the server no longer offers is dropped.
   const departures = props.world.availableDepartures ?? [];
@@ -411,7 +420,7 @@ export function GameShell(props: {
     !travelling &&
     Boolean(party) &&
     (paintedPlayable || continuousPlayable
-      ? movement.current?.mode === 'STATIONARY_SITE' && !placeRefreshRequired
+      ? movement.current?.mode === 'STATIONARY_SITE' && !placeUncertain
       : !movement.current || movement.current.mode === 'STATIONARY_SITE');
   const currentSite = canVisit
     ? map.sites.find((site) => site.siteId === party?.location)
@@ -638,7 +647,13 @@ export function GameShell(props: {
             night={light.phase === 'NIGHT'}
             siteId={currentSite?.siteId ?? null}
           />
-          <Clocks tick={tick} ticksPerDay={ticksPerDay} light={light} stale={surroundings.stale} />
+          <Clocks
+            tick={tick}
+            ticksPerDay={ticksPerDay}
+            msPerTick={msPerTick}
+            light={light}
+            stale={surroundings.stale}
+          />
           <ReportProblem screen={tab} />
           <button className="action action-quiet" type="button" onClick={props.onSignOut}>
             Выйти
@@ -1272,7 +1287,7 @@ export function GameShell(props: {
                     {travelling
                       ? 'Отряд в пути. Поселение можно открыть после прибытия.'
                       : (paintedPlayable || continuousPlayable) &&
-                          (!movement.current || placeRefreshRequired)
+                          (!movement.current || placeUncertain)
                         ? 'Сверяем положение отряда…'
                         : 'Отряд вне поселения. Здания и услуги доступны после прибытия.'}
                   </p>
@@ -1322,6 +1337,9 @@ export function GameShell(props: {
                     holdings={props.holdings}
                     campaignClock={{ tick, msPerTick }}
                     onPurchased={props.onRefreshWorld}
+                    equipBusy={props.equipBusy}
+                    equipMessage={props.equipMessage}
+                    onEquip={props.onEquip}
                   />
                   <EquipmentTrader
                     key={`${props.freeMovementScope.accountId}:${props.freeMovementScope.companyId}:kamenny-brod`}
@@ -1626,24 +1644,25 @@ function ObservedCompanies(props: {
 function Clocks(props: {
   readonly tick: number;
   readonly ticksPerDay: number;
+  readonly msPerTick: number;
   readonly light: ReturnType<typeof estimatedLight>;
   readonly stale: boolean;
 }) {
   const day = Math.floor(props.tick / props.ticksPerDay) + 1;
-  const dayTick = Math.floor(props.tick % props.ticksPerDay);
+  const dayLeft = day * props.ticksPerDay - props.tick;
   const left = Math.ceil(props.light.msLeft / 1000);
   const minutes = Math.floor(left / 60);
   const seconds = (left % 60).toString().padStart(2, '0');
   return (
     <div className="clocks" aria-label="Время мира">
-      <span className="clock" title="День кампании: 1000 тактов за 6 часов">
-        День {day} · такт {dayTick}
+      <span className="clock" title="День кампании длится 6 часов">
+        День {day} · ещё {formatTickDuration(dayLeft, props.msPerTick)}
       </span>
       <span
         className={`clock clock-light clock-${props.light.phase.toLowerCase()}`}
         title="Свет: 10 минут дня и 5 минут ночи, отдельно от дня кампании"
       >
-        {props.light.phase === 'DAY' ? '☀ День' : '☾ Ночь'} · ещё {minutes}:{seconds}
+        {props.light.phase === 'DAY' ? '☀ Светло' : '☾ Темно'} · ещё {minutes}:{seconds}
       </span>
       {props.stale && (
         <span className="clock clock-stale" role="status">
@@ -1859,7 +1878,7 @@ function DepartureReview({
                   }
                 >
                   {' '}
-                  · {itemTitle(item)} · Защита {item.currentCondition}/{item.maximumCondition}
+                  · {itemTitle(item)} · Броня {item.currentCondition}/{item.maximumCondition}
                   {item.currentCondition === 0 && ' · не защищает'}
                 </span>
               ))}

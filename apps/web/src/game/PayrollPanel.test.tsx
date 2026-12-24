@@ -290,11 +290,7 @@ it('groups payees consistently and orders newer deadlines first within each grou
   const deadlines = [...container!.querySelectorAll('.payroll-history li span:first-child')].map(
     (entry) => entry.textContent,
   );
-  expect(deadlines).toEqual([
-    'Ждан · срок: День 5 · такт 0',
-    'Мора · срок: День 12 · такт 0',
-    'Мора · срок: День 2 · такт 0',
-  ]);
+  expect(deadlines).toEqual(['Ждан · срок: День 5', 'Мора · срок: День 12', 'Мора · срок: День 2']);
 });
 
 it('hides payment-location guidance when no unpaid wages are due', async () => {

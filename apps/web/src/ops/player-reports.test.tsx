@@ -87,6 +87,7 @@ it('caps window errors per session and ignores extensions and cancelled requests
   const fail = (message: string, filename = '') =>
     window.dispatchEvent(new ErrorEvent('error', { error: new Error(message), filename }));
   fail('from an extension', 'chrome-extension://abc/content.js');
+  fail('ResizeObserver loop completed with undelivered notifications.');
   const cancelled = new Event('unhandledrejection') as Event & { reason: unknown };
   cancelled.reason = new DOMException('The user aborted a request.', 'AbortError');
   window.dispatchEvent(cancelled);
