@@ -37,7 +37,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ensureHuntGenesisInTransaction } from '../contracts/first-hunt-runtime.js';
 import { huntFixture, type Company } from '../contracts/hunt.fixture.js';
-import { applyPendingFirstHuntTerminalEffects } from '../encounters/effects.js';
 import {
   executeEncounterAiWake,
   executeEncounterTimeout,
@@ -692,7 +691,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     const battle = await until('BATTLE');
     if (battle.state !== 'BATTLE') throw new Error('No battle');
     await playUnattended(battle.encounterId);
-    expect(await applyPendingFirstHuntTerminalEffects(db)).toContain(battle.encounterId);
+    await fixture.settle(app, [company], battle.encounterId);
     expect((await look(app, company)).lastBattle).not.toBeNull();
   });
 
@@ -808,7 +807,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     const battle = await until('BATTLE');
     if (battle.state !== 'BATTLE') throw new Error('No battle');
     await playUnattended(battle.encounterId);
-    expect(await applyPendingFirstHuntTerminalEffects(db)).toContain(battle.encounterId);
+    await fixture.settle(app, [company], battle.encounterId);
 
     const commands = await db
       .selectFrom('encounter_commands')
@@ -887,7 +886,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     expect(await verifyEncounterReplay(db, encounterId)).toBe(false);
     await pretendOrder(encounterId, false);
     await playUnattended(encounterId);
-    expect(await applyPendingFirstHuntTerminalEffects(db)).toContain(encounterId);
+    await fixture.settle(app, [company], encounterId);
     expect((await look(app, company)).lastBattle).not.toBeNull();
   });
 
@@ -1297,7 +1296,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     if (battle.state !== 'BATTLE') throw new Error('No battle');
     // The tab is closed. The rules fight on for him, and beasts leave nothing behind.
     await playUnattended(battle.encounterId);
-    expect(await applyPendingFirstHuntTerminalEffects(db)).toContain(battle.encounterId);
+    await fixture.settle(app, [company], battle.encounterId);
     const after = await look(fixture.startServer(worldId), company);
     expect(after.lastBattle).toMatchObject({ instanceId });
     expect((await readLoot(app, company, instanceId)).sources).toEqual([]);

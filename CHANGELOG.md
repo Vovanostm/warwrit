@@ -9,6 +9,14 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. Road battle tests name an heir
+  when the captain falls. Battle dice differ in every run, and the remote check on `c164a947`
+  failed once because the test expected a result that waits for the player's choice. The game
+  itself does not change.
+  Paths: `apps/server/src/contracts/hunt.fixture.ts`,
+  `apps/server/src/world/bands.integration.test.ts`.
+  Checks: database tests of bands and heavy orders, types, lint PASS.
+
 - 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The war is visible and
   remembered, its last two steps. The map shows both camps beside a besieged settlement and the
   regiment that holds a taken one, and a company meets patrols of both sides on the road. A
@@ -19,9 +27,9 @@ requests.
   Paths: `packages/game-core/src/world/regiments.ts`, `packages/game-core/src/contracts/`,
   `apps/server/src/world/road-sightings.ts`, `apps/server/src/contracts/war.ts`,
   `apps/web/src/game/{regiments.ts,WarMemory.tsx,PaintedMapCanvas.tsx}`.
-  Checks: war, goal and map rules, patrols in a real database, client tests, types, camps, a
-  garrison, the goal, the news and the book through Chrome PASS. The goal and the book in a
-  real database wait for the remote check. A whole war played by several companies NOT_RUN.
+  Checks: war, goal and map rules, patrols, the goal and the book in a real database, client
+  tests, types, camps, a garrison, the goal, the news and the book through Chrome PASS. A whole
+  war played by several companies NOT_RUN.
 
 - 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The duchies
   hire for fights, the second step of the war. During a siege each side pays a known company to beat soldiers of the

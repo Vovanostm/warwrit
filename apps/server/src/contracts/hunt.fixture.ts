@@ -235,7 +235,15 @@ export function huntFixture() {
       });
       expect(response.json(), response.body).toMatchObject({ status: 'accepted' });
     }
-    // A company that lost its captain names a successor, as the player is asked to.
+    await settle(app, companies, encounterId);
+  }
+
+  /** Close a finished battle. A company that lost its captain names a successor first. */
+  async function settle(
+    app: ReturnType<typeof buildApp>,
+    companies: readonly Company[],
+    encounterId: string,
+  ) {
     for (const { headers } of companies) {
       const url = `/encounters/${encounterId}/leadership`;
       const read = await app.inject({ method: 'GET', url, headers });
@@ -394,6 +402,7 @@ export function huntFixture() {
     huntList,
     huntCommand,
     playBattle,
+    settle,
     win,
     rest,
     weaken,
