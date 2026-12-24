@@ -57,22 +57,24 @@ campaign day 12 to 13. After that wages drain every company.
 
 ### Rules
 
-- A **lair** is a pack or a camp in one of eight places. It grows by one step a
+- A **lair** is a pack or a camp in one of nine places. It grows by one step a
   campaign day until its cap, and only while nobody has taken it or fought it.
   A company that lost there finds the same foes with the same wounds.
 - Foes and pay depend on the place and the lair's age, never on who comes.
-- **Pay follows the foes:** wolf 15, axeman or archer 25, heavy 35, plus 5 for each
-  foe after the first. This repeats the pay of the authored jobs.
+- **Pay follows the foes:** wolf 15, axeman or archer 25, heavy or veteran 35,
+  deserter 50, captain 90, plus 5 for each foe after the first. The first three
+  prices repeat the pay of the authored jobs.
 - **The village pays from what the lair costs it.** A lair is created with exactly
-  its own pay, and growth replaces that sum. Untouched money cannot pile up: eight
-  full lairs hold at most 610 crowns. New money enters only when a lair opens or
-  grows, at most 540 crowns a campaign day for the whole world.
+  its own pay, and growth replaces that sum. Untouched money cannot pile up: all
+  nine lairs, fully grown, hold 920 crowns. New money enters only when a lair opens
+  or grows, at most 485 crowns a campaign day for the whole world.
 - **Number of lairs** follows the companies active in the last three real days: one
   each, at least five and at most eight. A cleared lair is replaced on the next
   campaign day, so the longest wait is six real hours.
 - **Places take turns.** The place that stood empty longest opens next, so every one
   comes up even in a small world. The two easy places, `fold` and `meadow`, do not
-  wait for a turn and may bring the board one or two above its count.
+  wait for a turn and may bring the board one or two above its count. Places that
+  never held a lair open in the order of the table below, so `mill` comes last.
 - **The reward is open to everyone.** Any company may take a lair that has no
   running battle and no trophy, even when another company took it earlier. The one
   that starts the fight holds the field. Whoever presents the trophy is paid, once.
@@ -81,16 +83,17 @@ campaign day 12 to 13. After that wages drain every company.
 - The authored bounties already open in an old world stay valid. No new ones open,
   except the opening fight, and their place gets a lair once they are paid.
 
-| Place        | Payer, where                   | Foes, first → cap         | Pay      |
-| ------------ | ------------------------------ | ------------------------- | -------- |
-| `fold`       | Ерёма, sheepfold by day        | 2 → 3 wolves              | 35 → 55  |
-| `meadow`     | Тихон, Березняк                | 2 wolves, never grows     | 35       |
-| `landing`    | Фрол, Тихая Гать               | 2 axemen → and a heavy    | 55 → 95  |
-| `gate`       | Гордей, toll field in Березняк | axeman and archer         | 55       |
-| `ferry`      | Фрол, river camp               | axeman, heavy → 2 archers | 65 → 125 |
-| `pack`       | Фрол, the river bank           | 3 → 6 wolves              | 55 → 115 |
-| `night-fold` | Ерёма, sheepfold at night      | 3 → 4 wolves              | 55 → 75  |
-| `stray`      | Тихон, the bank field          | 2 → 3 wolves              | 35 → 55  |
+| Place        | Payer, where                   | Foes, first → cap                                                        | Pay            |
+| ------------ | ------------------------------ | ------------------------------------------------------------------------ | -------------- |
+| `fold`       | Ерёма, sheepfold by day        | 2 → 3 wolves                                                             | 35 → 55        |
+| `meadow`     | Тихон, Березняк                | 2 wolves, never grows                                                    | 35             |
+| `landing`    | Фрол, Тихая Гать               | 2 axemen → and a heavy → and a veteran                                   | 55 → 95 → 135  |
+| `gate`       | Гордей, toll field in Березняк | axeman and archer → and a veteran                                        | 55 → 95        |
+| `ferry`      | Фрол, river camp               | axeman, heavy → 2 archers                                                | 65 → 125       |
+| `pack`       | Фрол, the river bank           | 3 → 6 wolves                                                             | 55 → 115       |
+| `night-fold` | Ерёма, sheepfold at night      | 3 → 4 wolves                                                             | 55 → 75        |
+| `stray`      | Тихон, the bank field          | 2 → 3 wolves                                                             | 35 → 55        |
+| `mill`       | Гордей, yard of the old mill   | deserter with a shield, axeman → and a deserter archer → and the captain | 80 → 135 → 230 |
 
 ### How it is stored
 
@@ -104,28 +107,49 @@ as new places.
 ### How hard each lair is
 
 Automated play on both sides, 200 battles per cell, opening gear and morale, real
-fields, commit `db1d8908`. The fourth person is trained. These are not human win
-rates (`NOT_MEASURED`).
+fields, commit `db1d8908`; the steps with a veteran and all of `mill` were measured
+with step 3B. The fourth person is trained. These are not human win rates
+(`NOT_MEASURED`).
 
-| Lair, foes          | Captain and swordsman | Captain and spearman | Three | Four | Advice        |
-| ------------------- | --------------------: | -------------------: | ----: | ---: | ------------- |
-| `fold`, 2 wolves    |                   99% |                  94% |  100% | 100% | two           |
-| `fold`, 3           |                   68% |                  22% |   99% | 100% | three         |
-| `meadow`, 2 wolves  |                   99% |                  98% |  100% | 100% | two           |
-| `stray`, 2 wolves   |                  100% |                  99% |  100% | 100% | two           |
-| `stray`, 3          |                   49% |                  22% |  100% | 100% | three         |
-| `landing`, 2 axemen |                   94% |                  81% |  100% | 100% | two           |
-| `landing`, + heavy  |                    1% |                   0% |   29% |  96% | four          |
-| `gate`, axe and bow |                   68% |                  52% |  100% | 100% | three         |
-| `ferry`, axe, heavy |                   25% |                  21% |   89% | 100% | three         |
-| `ferry`, + bow      |                    1% |                   0% |   46% |  99% | four          |
-| `ferry`, + 2 bows   |                    0% |                   0% |    2% |  58% | two companies |
-| `pack`, 3 wolves    |                   69% |                  39% |  100% | 100% | three         |
-| `pack`, 4           |                   24% |                   3% |   80% |  99% | three         |
-| `pack`, 5           |                    3% |                   0% |   57% |  98% | four          |
-| `pack`, 6           |                    0% |                   0% |   31% |  97% | four          |
-| `night-fold`, 3     |                   68% |                  22% |   99% | 100% | three         |
-| `night-fold`, 4     |                   16% |                   2% |   64% | 100% | four          |
+| Lair, foes            | Captain and swordsman | Captain and spearman | Three | Four | Advice         |
+| --------------------- | --------------------: | -------------------: | ----: | ---: | -------------- |
+| `fold`, 2 wolves      |                   99% |                  94% |  100% | 100% | two            |
+| `fold`, 3             |                   68% |                  22% |   99% | 100% | three          |
+| `meadow`, 2 wolves    |                   99% |                  98% |  100% | 100% | two            |
+| `stray`, 2 wolves     |                  100% |                  99% |  100% | 100% | two            |
+| `stray`, 3            |                   49% |                  22% |  100% | 100% | three          |
+| `landing`, 2 axemen   |                   94% |                  81% |  100% | 100% | two            |
+| `landing`, + heavy    |                    1% |                   0% |   29% |  96% | four           |
+| `landing`, + veteran  |                    0% |                   0% |    1% |  33% | two companies  |
+| `gate`, axe and bow   |                   68% |                  52% |  100% | 100% | three          |
+| `gate`, + veteran     |                    1% |                   0% |   46% |  97% | four           |
+| `ferry`, axe, heavy   |                   25% |                  21% |   89% | 100% | three          |
+| `ferry`, + bow        |                    1% |                   0% |   46% |  99% | four           |
+| `ferry`, + 2 bows     |                    0% |                   0% |    2% |  58% | two companies  |
+| `pack`, 3 wolves      |                   69% |                  39% |  100% | 100% | three          |
+| `pack`, 4             |                   24% |                   3% |   80% |  99% | three          |
+| `pack`, 5             |                    3% |                   0% |   57% |  98% | four           |
+| `pack`, 6             |                    0% |                   0% |   31% |  97% | four           |
+| `night-fold`, 3       |                   68% |                  22% |   99% | 100% | three          |
+| `night-fold`, 4       |                   16% |                   2% |   64% | 100% | four           |
+| `mill`, deserter, axe |                    3% |                   5% |   76% | 100% | four           |
+| `mill`, + archer      |                    0% |                   0% |    1% |  30% | four in armour |
+| `mill`, + captain     |                    0% |                   0% |    0% |   3% | two companies  |
+
+Better gear and more people open the hardest steps. «Armour» changes only the
+armour, «full» the weapons too.
+
+| Lair, foes            | Four, tier 2 armour | Four, tier 3 armour | Four, full tier 3 | Two companies of three | The same, tier 2 armour | Two companies of four |
+| --------------------- | ------------------: | ------------------: | ----------------: | ---------------------: | ----------------------: | --------------------: |
+| `gate`, + veteran     |                100% |                100% |              100% |                   100% |                    100% |                  100% |
+| `landing`, + veteran  |                 66% |                 87% |               97% |                    97% |                    100% |                  100% |
+| `mill`, deserter, axe |                100% |                100% |              100% |                   100% |                    100% |                  100% |
+| `mill`, + archer      |                 90% |                 95% |              100% |                   100% |                    100% |                  100% |
+| `mill`, + captain     |                 33% |                 70% |               81% |                    31% |                     98% |                   98% |
+
+The advice is the smallest party that wins at least 80% with opening gear. When
+none does but four in tier 2 armour do, the card asks for four in leather or
+better. Two companies of three with opening gear beat the captain in only 31%.
 
 ### What the player sees
 
@@ -289,10 +313,17 @@ What a foe wears is what lies on the ground afterwards, worn by the fight.
   world ID and the foe ID decide it, so the board, a retry and a restart agree.
 - The board names the kind of foe, so a company knows what it walks into. It does
   not reveal that a captain carries a named item.
-- Strength, accuracy and defence of the new foes are set by simulation. A company
-  of three with opening gear should win the grown `gate` in about half of the
-  battles, and four trained fighters in tier 2 armour should win the first step of
-  `mill` in at least 80% of them.
+- **Strength** comes from the gear. In simulation the authored raider's accuracy,
+  defence and health were enough, so a veteran only has 4 more stamina and 2 more
+  initiative, which his coat takes back. Deserters and the captain start with
+  morale 65, not 100. Armour and burden count as they do for company people.
+- **Targets.** Three with opening gear win the grown `gate` in 46%, wanted about
+  half. Four trained in tier 2 armour win the first step of `mill` in 100%, wanted
+  at least 80%. Four in full tier 3 win the captain's step in 81%.
+- A helmet is an item of its own. Battle wear goes to the body armour first and to
+  the helmet after it, the rule company people follow. The weapon does not wear.
+- A foe with a shield mostly attacks. In simulation he raised his guard about once for
+  every 34 attacks or less often.
 
 **Held back.** A mace, a war hammer and a halberd need their own frames in a
 company fighter's hands, because one weapon may not be drawn as another
