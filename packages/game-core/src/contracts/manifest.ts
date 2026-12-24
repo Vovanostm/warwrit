@@ -1,4 +1,4 @@
-import { huntProfile } from '../world/hunts.js';
+import { authoredHunt } from '../world/hunts.js';
 import { ordinaryContractProfile } from './ordinary.js';
 import type {
   ContractCatalogue,
@@ -1079,7 +1079,7 @@ const paidHunts = [
     })),
   ),
 ].map(({ slug, instanceId, sceneId, role }) => {
-  const profile = huntProfile(instanceId)!;
+  const profile = authoredHunt(instanceId)!;
   const previous = profile.bounty?.previousInstanceId;
   const id = profile.profileId;
   const sources = [
@@ -1098,7 +1098,7 @@ const paidHunts = [
       'UNIQUE_PHYSICAL_TROPHY',
       [sceneId],
       undefined,
-      slug === 'raid-camp' ? [whoseWolvesId] : previous ? [huntProfile(previous)!.profileId] : [],
+      slug === 'raid-camp' ? [whoseWolvesId] : previous ? [authoredHunt(previous)!.profileId] : [],
     ),
     instance: binding(profile.instanceId, id),
     scene: scene(sceneId, id, profile.objectiveLocation, ids, [
@@ -1129,7 +1129,7 @@ const deliveries = ['ferry-nails', 'watch-letter', 'toll-notice', 'river-arrows'
         'ACCESSIBLE_OBSERVATION_SET',
         [sceneId],
         undefined,
-        profile.requiresRedeemedHunt ? [huntProfile(profile.requiresRedeemedHunt)!.profileId] : [],
+        profile.requiresRedeemedHunt ? [authoredHunt(profile.requiresRedeemedHunt)!.profileId] : [],
       ),
       instance: binding(profile.instanceId, id),
       scene: scene(sceneId, id, delivery.place, ids, [

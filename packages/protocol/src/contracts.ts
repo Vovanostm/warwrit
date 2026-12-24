@@ -32,7 +32,51 @@ export const HUNT_INSTANCE_IDS = [
   'ci.m1.bounty-kamenny-brod.02',
   'ci.m1.bounty-kamenny-brod.03',
 ] as const;
-export type HuntInstanceId = (typeof HUNT_INSTANCE_IDS)[number];
+
+/** Places where a pack or a camp settles again after every defeat. */
+export const LAIR_PLACES = [
+  'fold',
+  'meadow',
+  'landing',
+  'gate',
+  'ferry',
+  'pack',
+  'night-fold',
+  'stray',
+] as const;
+export type LairPlaceId = (typeof LAIR_PLACES)[number];
+
+/** A lair ID ends with the campaign day it opened and its step of growth. */
+export type LairInstanceId = `ci.m1.lair-${LairPlaceId}.${number}.${number}`;
+export type HuntInstanceId = (typeof HUNT_INSTANCE_IDS)[number] | LairInstanceId;
+
+const LAIR_INSTANCE_ID = new RegExp(
+  `^ci\\.m1\\.lair-(?:${LAIR_PLACES.join('|')})\\.(?:0|[1-9][0-9]{0,6})\\.[1-9]$`,
+);
+
+export function isHuntInstanceId(value: unknown): value is HuntInstanceId {
+  return (
+    typeof value === 'string' &&
+    (LAIR_INSTANCE_ID.test(value) || (HUNT_INSTANCE_IDS as readonly string[]).includes(value))
+  );
+}
+
+const LAIR_FOES = ['WOLF', 'AXEMAN', 'HEAVY', 'ARCHER'] as const;
+const LAIR_ADVICE = ['TWO', 'THREE', 'FOUR', 'TWO_COMPANIES'] as const;
+
+/** What the village tells everyone about a danger that lives near it. */
+export interface HuntLairDto {
+  /** Everyone who came, including those already killed in an earlier battle. */
+  readonly foes: readonly { readonly kind: (typeof LAIR_FOES)[number]; readonly count: number }[];
+  /** Full campaign days since the first of them came. */
+  readonly days: number;
+  /** One more foe comes on the next campaign day unless a company takes the work. */
+  readonly growing: boolean;
+  /** The smallest party that won at least 80% of simulated battles. */
+  readonly advice: (typeof LAIR_ADVICE)[number];
+  /** Another company took the work from this one. The reward is open to both. */
+  readonly takenOver?: true;
+}
 
 export interface FirstHuntTermsDto {
   readonly profileId: string;
@@ -82,6 +126,7 @@ export interface FirstHuntContractViewDto {
   readonly rewardReceived?: true;
   readonly whoseWolves?: WhoseWolvesQuestViewDto;
   readonly issuerRefusedOffer?: boolean;
+  readonly lair?: HuntLairDto;
   readonly yourProof: null | {
     readonly itemId: string;
     readonly containerId: string;
@@ -299,8 +344,10 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
       ...(Object.hasOwn(contract, 'terminal') ? ['terminal'] : []),
       ...(Object.hasOwn(contract, 'whoseWolves') ? ['whoseWolves'] : []),
       ...(Object.hasOwn(contract, 'issuerRefusedOffer') ? ['issuerRefusedOffer'] : []),
+      ...(Object.hasOwn(contract, 'lair') ? ['lair'] : []),
     ]) ||
-    !HUNT_INSTANCE_IDS.includes(contract['instanceId'] as HuntInstanceId) ||
+    !isHuntInstanceId(contract['instanceId']) ||
+    (Object.hasOwn(contract, 'lair') && !isHuntLair(contract['lair'])) ||
     !isText(contract['definitionEdition']) ||
     !isText(contract['termsDigest']) ||
     !isRecord(contract['terms']) ||
@@ -401,6 +448,35 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
     isText(contract['yourProof']['containerId']) &&
     (contract['yourProof']['redemption'] === 'UNREDEEMED' ||
       contract['yourProof']['redemption'] === 'REDEEMED')
+  );
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+function isHuntLair(value: unknown): value is HuntLairDto {
+  return (
+    isRecord(value) &&
+    hasExactKeys(value, [
+      'foes',
+      'days',
+      'growing',
+      'advice',
+      ...(Object.hasOwn(value, 'takenOver') ? ['takenOver'] : []),
+    ]) &&
+    Array.isArray(value['foes']) &&
+    value['foes'].length > 0 &&
+    value['foes'].every(
+      (foe) =>
+        isRecord(foe) &&
+        hasExactKeys(foe, ['kind', 'count']) &&
+        LAIR_FOES.some((kind) => kind === foe['kind']) &&
+        isCount(foe['count']),
+    ) &&
+    isCount(value['days']) &&
+    typeof value['growing'] === 'boolean' &&
+    LAIR_ADVICE.some((advice) => advice === value['advice']) &&
+    (!Object.hasOwn(value, 'takenOver') || value['takenOver'] === true)
   );
 }
 

@@ -53,7 +53,8 @@ export interface HuntProfile {
   readonly nightOnly: boolean;
   /** Offered only once the mill-worker clues exist in some company's facts. */
   readonly needsMillWorkerClues: boolean;
-  /** A watch bounty: paid fights that open at one site, each after the last is paid. */
+  /** A watch bounty. New worlds open only the first one. Lairs replaced the rest, and
+   *  those that an older world has already opened stay valid. */
   readonly bounty?: {
     /** Zero means the fight waits there from the start of the world. */
     readonly opensAtTick: string;
@@ -549,10 +550,6 @@ export const HUNT_PROFILES: readonly HuntProfile[] = freeze([
   ...BOUNTIES,
 ]);
 
-export function huntProfile(instanceId: string): HuntProfile | undefined {
+export function authoredHunt(instanceId: string): HuntProfile | undefined {
   return HUNT_PROFILES.find((profile) => profile.instanceId === instanceId);
-}
-
-export function huntProfileByProof(itemId: string): HuntProfile | undefined {
-  return HUNT_PROFILES.find((profile) => profile.proofId === itemId);
 }

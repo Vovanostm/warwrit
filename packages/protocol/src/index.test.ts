@@ -195,6 +195,58 @@ describe('protocol foundation', () => {
     ).toBe(false);
   });
 
+  it('accepts a lair with public facts only', () => {
+    const terms = {
+      profileId: 'ct.m1.lair-ferry.v1',
+      issuerId: 'npc.local-warning-keeper.tikhaya-gat.01',
+      issuerLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+      objectiveLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+      rewardQ: '95000000',
+      claimPolicy: 'UNIQUE_CURRENT_BEARER',
+      maximumHelpers: 1,
+    };
+    const lair = {
+      foes: [
+        { kind: 'AXEMAN', count: 1 },
+        { kind: 'HEAVY', count: 1 },
+        { kind: 'ARCHER', count: 1 },
+      ],
+      days: 1,
+      growing: true,
+      advice: 'FOUR',
+    };
+    const read = (instanceId: string, facts: unknown) =>
+      isFirstHuntReadResponse({
+        schemaVersion: 1,
+        publicRevision: '0',
+        contract: {
+          instanceId,
+          definitionEdition: terms.profileId,
+          termsDigest: 'a'.repeat(64),
+          terms,
+          yourRole: 'NONE',
+          knownState: 'OFFERED',
+          yourJoinIntent: false,
+          helperSlot: 'AVAILABLE',
+          encounterId: null,
+          pickupTargets: [],
+          yourProof: null,
+          lair: facts,
+        },
+      });
+    expect(read('ci.m1.lair-ferry.12.2', lair)).toBe(true);
+    expect(read('ci.m1.lair-ferry.12.2', { ...lair, takenOver: true })).toBe(true);
+    for (const id of ['ci.m1.lair-cave.12.2', 'ci.m1.lair-ferry.012.2', 'ci.m1.lair-ferry.12'])
+      expect(read(id, lair)).toBe(false);
+    for (const facts of [
+      { ...lair, days: -1 },
+      { ...lair, foes: [] },
+      { ...lair, foes: [{ kind: 'WOLF', count: 2, health: 7 }] },
+      { ...lair, takenOver: false },
+    ])
+      expect(read('ci.m1.lair-ferry.12.2', facts)).toBe(false);
+  });
+
   it('accepts only an unprivileged authored-edge travel preview request', () => {
     expect(
       isWorldTravelPreviewRequest({
