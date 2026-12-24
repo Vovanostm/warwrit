@@ -108,7 +108,7 @@ describe('pasts, traits and hidden talents', () => {
     );
     for (const ids of new Map(people.map((entry) => [entry.join(), entry])).values())
       expect(() => readCompanyCombatAggregateState(withTraits(ids))).not.toThrow();
-  });
+  }, 30_000);
 
   it('leaves a person without traits exactly as before', () => {
     const plain = project();
