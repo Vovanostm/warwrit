@@ -90,10 +90,12 @@ describe('repeat orders on the board', () => {
     const line = (name: string, part: string) =>
       lookupForLocale('ru', `contract.ci.m1.order-${name}.12.${part}`);
     expect(line('robbed-tikhaya-gat', 'terms')).toContain(
-      'Тогда товары в Тихой Гати снова подешевеют.',
+      'Успеете, пока люди не оправились от набега, и товары в Тихой Гати сразу подешевеют.',
     );
-    expect(line('recruiters-bereznyak', 'terms')).toContain('Тогда новые люди в Березняке');
-    expect(line('fair-bereznyak', 'terms')).not.toContain('Тогда');
+    expect(line('recruiters-bereznyak', 'terms')).toContain(
+      'новые люди в Березняке снова попросят',
+    );
+    expect(line('fair-bereznyak', 'terms')).not.toContain('Успеете');
     expect(issuerBuilding('ci.m1.order-plague-kamenny-brod.8')).toBe('elder');
     expect(issuerBuilding('ci.m1.order-recruiters-kamenny-brod.8')).toBe('market');
 

@@ -15,8 +15,10 @@ it('tells what happens here and what is heard from the other settlements', () =>
   const gat = news('tikhaya-gat');
   expect(gat).toContain('Завтра ждут набега');
   expect(gat).toContain('сегодня никто не уйдёт с вами');
-  expect(gat).toContain('В Каменном Броде разграбили кладовые');
-  expect(news('kamenny-brod')).toContain('дороже на четверть, ещё 2 игровых дня');
+  expect(gat).toContain('В Каменном Броде людям не хватает еды после набега');
+  expect(news('kamenny-brod')).toContain(
+    'дороже на четверть, ещё 2 игровых дня, считая сегодняшний',
+  );
   expect(news('kamenny-brod', [{ ...situations[1]!, daysLeft: 1 }])).toContain(
     'до конца игрового дня',
   );
@@ -25,7 +27,7 @@ it('tells what happens here and what is heard from the other settlements', () =>
 it('names who pays for help, here or in another settlement', () => {
   const letter = { kind: 'RECRUITERS', siteId: 'bereznyak', daysLeft: 3, helpFrom: 'bereznyak' };
   expect(news('bereznyak', [letter as SettlementSituationDto])).toContain(
-    'Тихон здесь заплатит тому, кто поможет.',
+    'Тихон здесь заплатит тому, кто поможет избавиться от вербовщиков.',
   );
   const fair = { kind: 'FAIR', siteId: 'bereznyak', daysLeft: 3, helpFrom: 'kamenny-brod' };
   const pays = 'Нил в Каменном Броде заплатит тому, кто отвезёт товар на ярмарку.';

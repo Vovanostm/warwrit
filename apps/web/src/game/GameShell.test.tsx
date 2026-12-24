@@ -2054,7 +2054,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(review()?.textContent).toContain('В обозе нет ремонтных наборов.');
   expect(review()?.textContent).toContain('Броня 12/60');
   expect(review()?.textContent).toContain(
-    'Без целого доспеха: Лада · «Живучая», Иван · «Живучий». Число бойцов в заказах',
+    'Почти без защиты: Лада · «Живучая», Иван · «Живучий». Число бойцов в заказах',
   );
   expect(review()?.textContent).not.toContain('Здоровье 100/100');
   expect(review()?.textContent).toContain('Иван · «Живучий» · без оружия');

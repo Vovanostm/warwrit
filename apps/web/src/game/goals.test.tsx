@@ -98,7 +98,7 @@ it('chooses one of three and tells the server which goal was on the screen', asy
 
   const next = show(chosen);
   expect(next.host.textContent).toContain('Вернуться всем · 1 из 2');
-  expect(next.host.textContent).toContain('Сделанное для прежней цели не сохранится.');
+  expect(next.host.textContent).toContain('Выигранные бои и выполненная работа пропадут из счёта.');
   expect(next.host.textContent).toContain('На знамени: волчий клык.');
   await next.press('Пока без цели');
   expect(JSON.parse(String(calls[1]!.init.body))).toMatchObject({

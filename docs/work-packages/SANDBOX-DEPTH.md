@@ -904,20 +904,20 @@ to them.
 - Renown for goals adds to the renown for work. It cannot be lost with the goal.
 - Reaching a goal is noticed when the captain next looks, and is written once.
 
-| Goal                                   | Renown | Sign                | Nickname        |
-| -------------------------------------- | -----: | ------------------- | --------------- |
-| Win two fights and lose nobody         |      5 | красная нить        | Уцелевшие       |
-| Be paid in all four settlements        |      5 | четыре узла         | Дорожные        |
-| End a misfortune of a settlement       |      5 | хлебный колос       | Добрые соседи   |
-| Beat a pack at night                   |      5 | волчий клык         | Ночные          |
-| Dress four people in leather or better |     10 | дублёный ремень     | Кожаные         |
-| Beat a band on the road                |     10 | сломанное колесо    | Вольная дорога  |
-| Clear a lair in the wilds              |     10 | еловая ветка        | Лесные          |
-| Finish a heavy order                   |     10 | сургучная печать    | Верное слово    |
-| Clear the old mill                     |     20 | мельничный жёрнов   | Мельничные      |
-| Beat a captain                         |     20 | чужая перчатка      | Сильнее главаря |
-| Own a named item                       |     20 | гравированная бляха | С именем        |
-| Have 2,000 crowns in the purse         |     20 | чеканная монета     | Полная казна    |
+| Goal                                   | Renown | Sign                | Nickname       |
+| -------------------------------------- | -----: | ------------------- | -------------- |
+| Win two fights and lose nobody         |      5 | красная нить        | Уцелевшие      |
+| Be paid in all four settlements        |      5 | четыре узла         | Дорожные       |
+| End a misfortune of a settlement       |      5 | хлебный колос       | Добрые соседи  |
+| Beat a pack at night                   |      5 | волчий клык         | Ночные         |
+| Dress four people in leather or better |     10 | дублёный ремень     | Кожаные        |
+| Beat a band on the road                |     10 | сломанное колесо    | Вольная дорога |
+| Clear a lair in the wilds              |     10 | еловая ветка        | Лесные         |
+| Finish a heavy order                   |     10 | сургучная печать    | Верное слово   |
+| Clear the old mill                     |     20 | мельничный жёрнов   | Мельничные     |
+| Beat a captain                         |     20 | чужая перчатка      | Гроза главарей |
+| Own a named item                       |     20 | гравированная бляха | Именная сталь  |
+| Have 2,000 crowns in the purse         |     20 | чеканная монета     | Полная казна   |
 
 ### Steps
 

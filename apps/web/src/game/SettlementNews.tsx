@@ -11,7 +11,7 @@ const PLACES: Readonly<
 };
 
 const lasts = (daysLeft: number) =>
-  daysLeft <= 1 ? 'до конца игрового дня' : `ещё ${daysLeft} игровых дня`;
+  daysLeft <= 1 ? 'до конца игрового дня' : `ещё ${daysLeft} игровых дня, считая сегодняшний`;
 
 interface Words {
   readonly title: string;
@@ -25,13 +25,13 @@ const WORDS: Readonly<Record<SettlementSituationDto['kind'], Words>> = {
   EVE: {
     title: 'Завтра ждут набега',
     here: () =>
-      'Люди прячут скот и запирают двери. Хлеб дороже на четверть, и сегодня никто не уйдёт с вами. Если кто-то возьмёт заказ на это логово или очистит его, набега не будет.',
+      'Люди прячут скот и запирают двери. Хлеб дороже на четверть, и сегодня никто не уйдёт с вами. Логово рядом, заказ на него дают здесь. Пока кто-то держит заказ, набега не будет. Совсем не будет, если логово очистят.',
     rumour: 'завтра ждут набега. Хлеб дороже, нанять никого нельзя.',
   },
   ROBBED: {
     title: 'После набега',
-    here: (daysLeft) => `Кладовые разграбили. Все товары дороже на четверть, ${lasts(daysLeft)}.`,
-    rumour: 'разграбили кладовые. Все товары дороже.',
+    here: (daysLeft) => `Людям не хватает еды. Все товары дороже на четверть, ${lasts(daysLeft)}.`,
+    rumour: 'людям не хватает еды после набега. Все товары дороже.',
   },
   PLAGUE: {
     title: 'Болеет скот',
@@ -53,12 +53,20 @@ const WORDS: Readonly<Record<SettlementSituationDto['kind'], Words>> = {
   },
 };
 
+/** What the delivery is, for the sentence about who pays for it. */
+const HELP: Readonly<Record<SettlementSituationDto['kind'], string>> = {
+  EVE: 'поможет',
+  ROBBED: 'доставит помощь',
+  PLAGUE: 'доставит лекарство для скота',
+  RECRUITERS: 'поможет избавиться от вербовщиков',
+  FAIR: 'отвезёт товар на ярмарку',
+};
+
 /** Who pays for a delivery that helps, and where to find them. */
 function help(kind: SettlementSituationDto['kind'], from: string, siteId: string): string {
   const { inside, waits } = PLACES[from]!;
   const where = from === siteId ? 'здесь' : inside.replace(/^В/, 'в');
-  const why = kind === 'FAIR' ? 'отвезёт товар на ярмарку' : 'поможет';
-  return `${waits} ${where} заплатит тому, кто ${why}.`;
+  return `${waits} ${where} заплатит тому, кто ${HELP[kind]}.`;
 }
 
 /** What happens in this settlement now, and what is heard from the others. */
@@ -86,7 +94,7 @@ export function SettlementNews(props: {
           {elsewhere.map(({ kind, siteId, helpFrom }) => (
             <details key={`${siteId}:${kind}`} className="local-group">
               <summary>
-                <strong>{PLACES[siteId]!.name}</strong> {WORDS[kind].title.toLowerCase()}
+                <strong>{PLACES[siteId]!.name}:</strong> {WORDS[kind].title.toLowerCase()}
               </summary>
               <p>
                 {PLACES[siteId]!.inside} {WORDS[kind].rumour}

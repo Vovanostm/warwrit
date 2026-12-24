@@ -1868,8 +1868,8 @@ function ArmorAdvice({ kits }: { kits: readonly ReturnType<typeof departureKit>[
   const names = kits.filter((kit) => kit.unprotected).map((kit) => rosterName(kit.member));
   return names.length === 0 ? null : (
     <p className="person-warning">
-      Без целого доспеха: {names.join(', ')}. Число бойцов в заказах указано для целых доспехов.
-      Почините доспехи или возьмите на бойца больше.
+      Почти без защиты: {names.join(', ')}. Число бойцов в заказах рассчитано на крепкие доспехи.
+      Почините доспехи, выдайте другие или возьмите больше людей.
     </p>
   );
 }
