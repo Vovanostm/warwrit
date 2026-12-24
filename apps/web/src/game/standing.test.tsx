@@ -33,6 +33,9 @@ it('tells the owner the name, the points and what comes next', () => {
   expect(knownCompanyName({ companyName: 'Вороны', renown: 'RESPECTED' })).toBe(
     'Вороны · именитые',
   );
+  expect(knownCompanyName({ companyName: 'Вороны', renown: 'KNOWN', goalId: 'WILD_LAIR' })).toBe(
+    'Вороны «Лесные» · известные',
+  );
 });
 
 it.each([

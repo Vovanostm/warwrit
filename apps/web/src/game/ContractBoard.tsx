@@ -159,6 +159,7 @@ export function ContractBoard(
       ...(props.onPlaceFacts ? { onPlaceFacts: props.onPlaceFacts } : {}),
       onStanding: props.onStanding,
       onSituations: props.onSituations,
+      onGoals: props.onGoals,
     });
   useEffect(() => {
     props.onTerrainTargets?.(contractTerrainTargetMarkers(board));

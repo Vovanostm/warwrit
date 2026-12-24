@@ -2,6 +2,7 @@ import { focusPanelTarget } from './panel-focus.js';
 import { createContext, useContext, useRef, useState } from 'react';
 import type { ContractVisitProps } from './contract-visits.js';
 import type {
+  CompanyGoalsDto,
   CompanyStandingDto,
   CompanyHoldingsDto,
   CompanySummaryDto,
@@ -40,6 +41,7 @@ import { PersonTraits } from './PersonTraits.js';
 import { WagonGear, takeVerb } from './WagonGear.js';
 import { WeaponComparison } from './WeaponComparison.js';
 import { CompanyFieldGuide } from './CompanyFieldGuide.js';
+import { CompanyGoals } from './goals.js';
 import { CompanyRenown } from './standing.js';
 
 type GuardCommand = Extract<
@@ -87,6 +89,8 @@ export function CompanyPanel(props: {
   readonly refreshMessage?: string;
   readonly company: CompanySummaryDto;
   readonly standing?: CompanyStandingDto | undefined;
+  readonly goals?: CompanyGoalsDto | undefined;
+  readonly onGoals?: (goals: CompanyGoalsDto) => void;
   readonly holdings: CompanyHoldingsDto | undefined;
   /** Confirmed current site for payroll access; null means the party is not at a known site. */
   readonly payrollSiteId?: string | null | undefined;
@@ -221,6 +225,14 @@ export function CompanyPanel(props: {
         </section>
       )}
       {!archived && <CompanyRenown standing={props.standing} />}
+      {!archived && props.onGoals && (
+        <CompanyGoals
+          key={props.company.companyId}
+          companyId={props.company.companyId}
+          goals={props.goals}
+          onGoals={props.onGoals}
+        />
+      )}
       {!archived && (
         <div className="supply-summary">
           <h3>Припасы</h3>

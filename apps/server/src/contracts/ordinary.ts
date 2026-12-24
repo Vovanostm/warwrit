@@ -60,6 +60,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 
 import { resolveSessionAccount } from '../auth/session.js';
 import { persistContractRewardPayment } from '../company/contract-payout.js';
+import { readCompanyGoals } from '../company/goals.js';
 import { readCarriedSupplyPurse } from '../company/supplies.js';
 import { CHARGED_RESCUE_PROFILE_IDS } from './rescue-food.js';
 import { grantEmptyWatchOldFordMarker } from './cartography.js';
@@ -1327,6 +1328,8 @@ export function registerOrdinaryContractRoutes(
         ),
         { companyId, offered, tick: clock.tick },
       );
+      // A goal met since the last look brings renown, so it is read before the renown is.
+      const goals = company && (await readCompanyGoals(transaction, company));
       const standing =
         companyId && projectStanding(await readCompanyRecord(transaction, worldId, companyId));
       for (const state of orders.shown) {
@@ -1353,6 +1356,7 @@ export function registerOrdinaryContractRoutes(
         schemaVersion: 1,
         contracts,
         ...(standing && { standing }),
+        ...(goals && { goals }),
         situations: situations.map((situation) => {
           const { kind, siteId, lastDay } = situation;
           const order = situationOrder(situation);

@@ -387,6 +387,15 @@ export interface DatabaseSchema {
     readonly site_id: string;
     readonly campaign_day: number;
   };
+  readonly company_goals: {
+    readonly id: GeneratedAlways<string>;
+    readonly world_id: string;
+    readonly company_id: string;
+    readonly goal_id: string;
+    readonly after_sequence: string;
+    readonly chosen_at: Generated<Date>;
+    readonly reached_at: Generated<Date | null>;
+  };
   readonly mill_descent_kit_stock: {
     readonly world_id: string;
     readonly revision: string;

@@ -1,3 +1,4 @@
+import type { CompanyGoalsDto } from './goals.js';
 import type { CompanyStandingDto } from './standing.js';
 import { isRecord } from './value-guards.js';
 
@@ -784,6 +785,8 @@ export interface OrdinaryContractBoardDto {
   readonly contracts: readonly OrdinaryContractDto[];
   /** What people think of the viewing company. Absent when the account has none. */
   readonly standing?: CompanyStandingDto;
+  /** What the viewing company works for. Absent without a company or after its end. */
+  readonly goals?: CompanyGoalsDto;
   /** What troubles the settlements now. Every company hears the same news. */
   readonly situations?: readonly SettlementSituationDto[];
 }

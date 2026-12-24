@@ -1,7 +1,9 @@
 import {
   companyRenown,
+  goalPoints,
   HUNT_PROFILES,
   huntProfile,
+  isGoalId,
   localPrices,
   ordinaryContractProfile,
   settlementMemory,
@@ -24,22 +26,27 @@ const NEWEST_DEALINGS = 500;
 interface StoredDealing {
   readonly company_id: string;
   readonly kind: Dealing['kind'];
-  /** The job, or the trophy of a paid hunt. */
+  /** The job, the trophy of a paid hunt, or the goal. */
   readonly source: string;
   readonly reward_q: string | null;
 }
 
-function payerSite(source: string): string | null {
+/** The job behind a paid ID, which is the job itself or the trophy of a hunt. */
+export function paidJob(source: string): { instanceId: string; siteId: string | null } {
   const hunt =
     HUNT_PROFILES.find(({ proofId }) => proofId === source) ??
     // A lair and a heavy order name their trophies after themselves.
     huntProfile(source.replace(/^proof\./, 'ci.m1.'));
-  return hunt?.issuerLocation.siteId ?? ordinaryContractProfile(source)?.issuerPlace.siteId ?? null;
+  return {
+    instanceId: hunt?.instanceId ?? source,
+    siteId:
+      hunt?.issuerLocation.siteId ?? ordinaryContractProfile(source)?.issuerPlace.siteId ?? null,
+  };
 }
 
 /**
- * Paid, abandoned and expired work of these companies, oldest first, from the receipts the
- * server keeps anyway. Leaving a job counts only for the company that had signed for it.
+ * Paid, abandoned and expired work of these companies and the goals they reached, oldest
+ * first, from the receipts the server keeps anyway. Leaving a job counts only for the company that had signed for it.
  */
 export async function readCompanyRecords(
   executor: Kysely<DatabaseSchema>,
@@ -85,6 +92,12 @@ export async function readCompanyRecords(
           order by created_at desc
           limit ${NEWEST_DEALINGS}
         )
+        union all
+        (
+          select reached_at, 'GOAL', goal_id, null
+          from company_goals
+          where world_id = ${worldId} and company_id = company.id and reached_at is not null
+        )
       ) as every_dealing
       order by created_at desc
       limit ${NEWEST_DEALINGS}
@@ -94,7 +107,8 @@ export async function readCompanyRecords(
   for (const row of rows)
     records.get(row.company_id)!.push({
       kind: row.kind,
-      siteId: payerSite(row.source),
+      siteId: row.kind === 'GOAL' ? null : paidJob(row.source).siteId,
+      ...(row.kind === 'GOAL' && { points: isGoalId(row.source) ? goalPoints(row.source) : 0 }),
       ...(row.reward_q !== null && { rewardQ: row.reward_q }),
     });
   return records;

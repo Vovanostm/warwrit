@@ -1,5 +1,11 @@
-import type { CompanyStandingDto, HuntHeavyOrderDto, RenownName } from '@warwrit/protocol';
+import type {
+  CompanyGoalId,
+  CompanyStandingDto,
+  HuntHeavyOrderDto,
+  RenownName,
+} from '@warwrit/protocol';
 import { formatCrowns } from './format.js';
+import { goalNickname } from './goals.js';
 
 const RENOWN_LABELS: Readonly<Record<RenownName, string>> = {
   UNKNOWN: 'Безвестные',
@@ -9,14 +15,16 @@ const RENOWN_LABELS: Readonly<Record<RenownName, string>> = {
   FAMOUS: 'Прославленные',
 };
 
-/** A company as strangers see it: what it is called and how well it is known. */
+/** A company as strangers see it: its name, the nickname of its last goal and its renown. */
 export const knownCompanyName = (company: {
   readonly companyName: string;
   readonly renown?: RenownName;
-}) =>
-  company.renown
-    ? `${company.companyName} · ${RENOWN_LABELS[company.renown].toLowerCase()}`
-    : company.companyName;
+  readonly goalId?: CompanyGoalId;
+}) => {
+  const { companyName, renown, goalId } = company;
+  const name = goalId ? `${companyName} «${goalNickname(goalId)}»` : companyName;
+  return renown ? `${name} · ${RENOWN_LABELS[renown].toLowerCase()}` : name;
+};
 
 function countPoints(points: number): string {
   const form = new Intl.PluralRules('ru').select(points);
@@ -50,6 +58,7 @@ export function CompanyRenown(props: { readonly standing: CompanyStandingDto | u
       <p className="state-note">
         Каждые 20 кр. награды дают очко, любая оплаченная работа — хотя бы одно. Отказ от поручения
         отнимает 2 очка, опоздание — 3. Отказ от заказа, открытого для всех, очков не отнимает.
+        Достигнутая цель отряда приносит от 5 до 20 очков.
       </p>
     </section>
   );

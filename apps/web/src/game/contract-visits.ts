@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   RELIEF_ORDERS,
+  type CompanyGoalsDto,
   type CompanyStandingDto,
   type FirstHuntReadResponseDto,
   type HuntInstanceId,
@@ -385,6 +386,7 @@ export interface ContractVisitProps {
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
   readonly onStanding?: (standing: CompanyStandingDto | undefined) => void;
   readonly onSituations?: (situations: readonly SettlementSituationDto[]) => void;
+  readonly onGoals?: (goals: CompanyGoalsDto | undefined) => void;
   readonly onTerrainTargets?: (targets: readonly ContractTerrainTargetMarker[]) => void;
   readonly visit: ContractVisit | null;
   readonly canVisit: boolean;

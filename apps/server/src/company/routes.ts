@@ -78,6 +78,7 @@ import {
 } from './recruitment.js';
 import { readTriedRecruits } from './recruit-tryout.js';
 import { companyFieldGuideEncounterIds, projectCompanyFieldGuide } from './field-guide.js';
+import { registerCompanyGoalRoute } from './goals.js';
 
 import { readExpectedCompanyId, type CompanyRoutesOptions } from './request-scope.js';
 export type { CompanyRoutesOptions } from './request-scope.js';
@@ -99,6 +100,7 @@ export function registerCompanyRoutes(
   { database, worldId }: CompanyRoutesOptions,
 ): void {
   registerCompanyReturnReportRoutes(app, { database, worldId });
+  registerCompanyGoalRoute(app, { database, worldId });
   registerGuardServiceRoute(app, { database, worldId, catchUpStationaryCompany });
   app.get<{ Params: { siteId: string } }>('/company/recruits/:siteId', async (request, reply) => {
     const accountId = await resolveSessionAccount(request, database);

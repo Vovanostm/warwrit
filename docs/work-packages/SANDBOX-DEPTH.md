@@ -882,7 +882,8 @@ to them.
 
 - The captain chooses **one goal out of three**: an easy one, a harder one and a hard
   one. The three are the same until one of them is reached. Goals already reached come
-  back only when fewer than three others are left.
+  back only when fewer than three others are left. The leather, the named item and the
+  purse never come back, because the company would still own them.
 - A goal is reached by ordinary play and counts from the moment it was chosen. What a
   company wears or owns counts as it is.
 - The captain may give a goal up at any time and choose another of the three. It costs
@@ -903,12 +904,12 @@ to them.
 | Clear a lair in the wilds              |     10 | еловая ветка        | Лесные          |
 | Finish a heavy order                   |     10 | сургучная печать    | Верное слово    |
 | Clear the old mill                     |     20 | мельничный жёрнов   | Мельничные      |
-| Beat a captain                         |     20 | чужая перчатка      | Сильнее атамана |
+| Beat a captain                         |     20 | чужая перчатка      | Сильнее главаря |
 | Own a named item                       |     20 | гравированная бляха | С именем        |
 | Have 2,000 crowns in the purse         |     20 | чеканная монета     | Полная казна    |
 
 ### Steps
 
-- [ ] **9A.** Choose a goal, reach it by a fight, see the renown, the sign and the
+- [x] **9A.** Choose a goal, reach it by a fight, see the renown, the sign and the
       nickname, let another company see the nickname, choose the next one. Check with
       real SQL: a repeated order, a goal given up, two tabs, a wipe, a restart.

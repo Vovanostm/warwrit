@@ -12,6 +12,7 @@ import './game.css';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type {
+  CompanyGoalsDto,
   CompanyStandingDto,
   SettlementSituationDto,
   CompanyHoldingsDto,
@@ -72,6 +73,7 @@ import { lookup } from '../i18n/index.js';
 import { OutfitPartyButton, useOutfitParty } from './OutfitParty.js';
 import { PlaceScene } from './PlaceScene.js';
 import { SettlementNews } from './SettlementNews.js';
+import { GoalReminder } from './goals.js';
 import { knownCompanyName, SettlementMemory } from './standing.js';
 import type { FreeMovementAction, FreeMovementScope } from '../world-free-movement-attempt.js';
 
@@ -185,6 +187,7 @@ export function GameShell(props: {
   const [placeFacts, setPlaceFacts] = useState<readonly ContractPlaceFact[]>([]);
   const [standing, setStanding] = useState<CompanyStandingDto>();
   const [situations, setSituations] = useState<readonly SettlementSituationDto[]>([]);
+  const [companyGoals, setCompanyGoals] = useState<CompanyGoalsDto>();
   const [localHunts, setLocalHunts] = useState<ReadonlySet<string>>(new Set());
   const onLocalHunt = useCallback((instanceId: string, visible: boolean) => {
     setLocalHunts((previous) => {
@@ -1283,6 +1286,17 @@ export function GameShell(props: {
                   )}
                   <SettlementNews situations={situations} siteId={currentSite.siteId} />
                   <SettlementMemory standing={standing} siteId={currentSite.siteId} />
+                  {!archived && (
+                    <GoalReminder
+                      goals={companyGoals}
+                      onOpen={() => {
+                        setTab('company');
+                        requestAnimationFrame(() =>
+                          focusPanelTarget(document.getElementById('company-goals')),
+                        );
+                      }}
+                    />
+                  )}
                 </>
               ) : (
                 <>
@@ -1447,6 +1461,7 @@ export function GameShell(props: {
                 onPlaceFacts: setPlaceFacts,
                 onStanding: setStanding,
                 onSituations: setSituations,
+                onGoals: setCompanyGoals,
                 onFirstJob: setFirstJob,
                 onTerrainTargets: setTerrainQuestTargets,
                 canVisit,
@@ -1533,6 +1548,8 @@ export function GameShell(props: {
                 : { refreshMessage: props.companyReadMessage })}
               company={props.company}
               standing={standing}
+              goals={companyGoals}
+              onGoals={setCompanyGoals}
               holdings={props.holdings}
               ticksPerDay={ticksPerDay}
               msPerTick={msPerTick}

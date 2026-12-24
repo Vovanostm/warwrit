@@ -9,6 +9,18 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company chooses its own goal.
+  Owner decision of the same day. The company book offers three goals, an easy, a harder
+  and a hard one, for 5, 10 and 20 renown. The server counts won fights, paid jobs and the
+  state of the company from saved results, writes a reached goal once and offers new ones.
+  A reached goal is a sign on the banner, in words, and the last one gives a nickname that
+  other captains read next to the name. Migration `0043_company_goals`. Rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#9-goals-of-the-company).
+  Paths: `packages/game-core/src/contracts/goals.ts`, `apps/server/src/company/goals.ts`,
+  `packages/protocol/src/goals.ts`, `apps/web/src/game/goals.tsx`.
+  Checks: all database tests (43 files), migration smoke, all core tests, client and
+  protocol tests, types, text check PASS. The browser NOT_RUN yet; no drawn banner.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Settlements have good and bad days.
   Every fourth day a fair, a cattle plague or recruiters come to one of the four for three
   days and move the prices of bread, goods or hiring. A neighbour pays half as much again

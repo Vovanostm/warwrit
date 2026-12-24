@@ -35,6 +35,7 @@ const campaignMigrations = [
   '0040_lair_bands',
   '0041_daily_supplies',
   '0042_settlement_raids',
+  '0043_company_goals',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -138,6 +139,7 @@ try {
     ...campaignMigrations,
   ]);
 
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0043_company_goals']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
@@ -171,7 +173,9 @@ try {
     '0040_lair_bands',
     '0041_daily_supplies',
     '0042_settlement_raids',
+    '0043_company_goals',
   ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0043_company_goals']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
@@ -232,6 +236,7 @@ try {
     '0040_lair_bands',
     '0041_daily_supplies',
     '0042_settlement_raids',
+    '0043_company_goals',
   ]);
 
   await downAfterRecruitPool();
@@ -657,6 +662,7 @@ try {
 
     // Nothing holds back the raids or the daily supplies. A battle with a band from a lair holds back the
     // step below: the older code knows no such battle.
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0043_company_goals']);
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
     const lairBattle = 'ci.m1.band-wood-road.bridge.0';
@@ -734,6 +740,7 @@ try {
       '0040_lair_bands',
       '0041_daily_supplies',
       '0042_settlement_raids',
+      '0043_company_goals',
     ]);
     const original = await client.query<{
       state: unknown;

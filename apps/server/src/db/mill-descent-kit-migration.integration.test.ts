@@ -17,6 +17,7 @@ describe('mill descent kit stock migration rollback', () => {
       if (!client) throw new Error('migration test database missing');
       await client.connect();
 
+      expect((await runMigrations(client, 'down')).applied).toEqual(['0043_company_goals']);
       expect((await runMigrations(client, 'down')).applied).toEqual(['0042_settlement_raids']);
       expect((await runMigrations(client, 'down')).applied).toEqual(['0041_daily_supplies']);
       expect((await runMigrations(client, 'down')).applied).toEqual(['0040_lair_bands']);
@@ -51,7 +52,9 @@ describe('mill descent kit stock migration rollback', () => {
         '0040_lair_bands',
         '0041_daily_supplies',
         '0042_settlement_raids',
+        '0043_company_goals',
       ]);
+      expect((await runMigrations(client, 'down')).applied).toEqual(['0043_company_goals']);
       expect((await runMigrations(client, 'down')).applied).toEqual(['0042_settlement_raids']);
       expect((await runMigrations(client, 'down')).applied).toEqual(['0041_daily_supplies']);
       expect((await runMigrations(client, 'down')).applied).toEqual(['0040_lair_bands']);

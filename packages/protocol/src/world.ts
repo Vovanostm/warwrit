@@ -1,3 +1,4 @@
+import type { CompanyGoalId } from './goals.js';
 import type { RenownName } from './standing.js';
 import type { WorldLabCartographyDto } from './world-cartography.js';
 import type { WorldPointFpDto, WorldPointMicroFpDto } from './world-point.js';
@@ -373,6 +374,8 @@ export interface WorldSurroundingsDto {
     readonly companyName: string;
     /** How people call it. Its points and its past stay its own. */
     readonly renown?: RenownName;
+    /** The last goal it reached gives it a nickname. */
+    readonly goalId?: CompanyGoalId;
     readonly siteId: string;
     readonly memberCount: number;
   }[];

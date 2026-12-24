@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  isCompanyGoals,
   isCompanyStanding,
   isSettlementSituation,
+  type CompanyGoalsDto,
   type CompanyStandingDto,
   type SettlementSituationDto,
   type OrdinaryContractBoardDto,
@@ -237,6 +239,7 @@ export function useOrdinaryContractBoard(input: {
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
   readonly onStanding?: ((standing: CompanyStandingDto | undefined) => void) | undefined;
   readonly onSituations?: ((situations: readonly SettlementSituationDto[]) => void) | undefined;
+  readonly onGoals?: ((goals: CompanyGoalsDto | undefined) => void) | undefined;
 }) {
   const scopeKey = `${input.scope.accountId}\u0000${input.scope.companyId}`;
   const currentScopeKey = useRef(scopeKey);
@@ -259,6 +262,8 @@ export function useOrdinaryContractBoard(input: {
   onStanding.current = input.onStanding;
   const onSituations = useRef(input.onSituations);
   onSituations.current = input.onSituations;
+  const onGoals = useRef(input.onGoals);
+  onGoals.current = input.onGoals;
 
   const refresh = useCallback(async () => {
     const readId = ++latestRead.current;
@@ -278,6 +283,7 @@ export function useOrdinaryContractBoard(input: {
       onPlaceFacts.current?.(contractPlaceFacts(next.contracts));
       onStanding.current?.(isCompanyStanding(next.standing) ? next.standing : undefined);
       onSituations.current?.((next.situations ?? []).filter(isSettlementSituation));
+      onGoals.current?.(isCompanyGoals(next.goals) ? next.goals : undefined);
     }
   }, [input.onUnauthorized, scopeKey]);
 

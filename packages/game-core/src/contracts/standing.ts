@@ -1,9 +1,11 @@
 /** One finished piece of business with a settlement. A list of them runs from old to new. */
 export interface Dealing {
-  readonly kind: 'PAID' | 'ABANDONED' | 'EXPIRED';
+  readonly kind: 'PAID' | 'ABANDONED' | 'EXPIRED' | 'GOAL';
   /** Where the payer lives. Null when the job is no longer known to this version. */
   readonly siteId: string | null;
   readonly rewardQ?: string;
+  /** What a reached goal brings. */
+  readonly points?: number;
 }
 
 /** What people call a company, and how much more they pay it for a personal order. */
@@ -23,7 +25,8 @@ const BROKEN = { ABANDONED: -2, EXPIRED: -3 } as const;
 const REMEMBERED_DEALINGS = 10;
 const MAX_PRICE_CHANGE = 10;
 
-function renownPoints({ kind, rewardQ }: Dealing): number {
+function renownPoints({ kind, rewardQ, points = 0 }: Dealing): number {
+  if (kind === 'GOAL') return points;
   if (kind !== 'PAID') return BROKEN[kind];
   return Math.max(1, Number(BigInt(rewardQ ?? '0') / POINT_Q));
 }
