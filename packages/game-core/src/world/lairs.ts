@@ -353,7 +353,7 @@ const PLACES = {
     firstFoes: 3,
     nightOnly: true,
     robsNobody: true,
-    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'],
+    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES_ARMORED'],
     bounties: [],
     wild: {
       location: atlasSite('10'),

@@ -46,6 +46,9 @@ export function runAlong(
   return current;
 }
 
+/** A run lasts as long as the activation: whoever stands has no weight behind a blow. */
+export const withoutRun = ({ run: _run, ...unit }: CombatUnitState): CombatUnitState => unit;
+
 /** How long a run ends in this very target: one that stands aside of the line meets no charge. */
 export function chargeHexes(actor: CombatUnitState, target: CombatUnitState): number {
   const { run } = actor;
@@ -124,6 +127,7 @@ export function previewCombatFeeds(state: BattleState): readonly UnitId[] {
   if (
     state.status !== 'active' ||
     actor?.threatProfile !== 'scavenge' ||
+    !isHungry(actor) ||
     isCombatPanicked(state, actor) ||
     state.activation!.remainingActionPoints < FEED.actionPoints
   )
@@ -148,8 +152,7 @@ export const isFood = (
       hexEquals(unit.position, body.position),
   );
 
-export const isHungry = (unit: CombatUnitState): boolean =>
-  unit.health < unit.attributes.health || (unit.feasts ?? 0) < FEED.most;
+export const isHungry = (unit: CombatUnitState): boolean => (unit.feasts ?? 0) < FEED.most;
 
 /** Hexes from which a body can be eaten. */
 export const feedingHexes = (body: CombatUnitState): readonly Hex[] => [

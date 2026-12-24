@@ -34,12 +34,24 @@ const boarOffer = async (app: App, company: Company) =>
 const view = (app: App, company: Company) => read<CompanyReadResponseDto>(app, company, '/company');
 const itemsOf = async (app: App, company: Company) => (await view(app, company)).holdings!.items;
 
-/** The coat that the captain wears since the company was founded. */
+/** The coat that the captain has since the company was founded, first in the bag and then worn. */
 async function captainCoat(app: App, company: Company) {
   const { company: roster, holdings } = await view(app, company);
   return holdings!.items.find(
-    ({ slot, equippedBy }) => slot === 'BODY' && equippedBy === roster!.leaderId,
+    ({ slot, carrierCharacterId }) => slot === 'BODY' && carrierCharacterId === roster!.leaderId,
   )!;
+}
+async function putOnCoat(app: App, company: Company) {
+  const { itemId, carrierCharacterId } = await captainCoat(app, company);
+  expect(
+    await send(app, company, {
+      schemaVersion: 2,
+      commandId: randomUUID(),
+      expectedPublicRevision: (await view(app, company)).company!.revision,
+      type: 'EquipItem',
+      payload: { characterId: carrierCharacterId, itemId, slotId: 'BODY' },
+    }),
+  ).toMatchObject({ ok: true });
 }
 async function salePrice(app: App, company: Company, itemId: string) {
   const url = '/company/equipment-market/kamenny-brod';
@@ -110,6 +122,7 @@ describe.skipIf(database === undefined)('armour linings (isolated PostgreSQL)', 
     const company = await found(worldId, app, 'Lined');
     const other = await found(worldId, app, 'Other');
     for (const visitor of [company, other]) await goTo(visitor, MARKET);
+    await putOnCoat(app, company);
     const coat = await captainCoat(app, company);
     const price = await salePrice(app, company, coat.itemId);
 

@@ -54,6 +54,10 @@ function canonicalUnit(unit: CombatUnitState) {
     guarding: unit.guarding,
     status: unit.status,
     wounds: unit.wounds,
+    ...(unit.run && { run: { q: unit.run.q, r: unit.run.r, hexes: unit.run.hexes } }),
+    ...(unit.feasts && { feasts: unit.feasts }),
+    ...(unit.eaten && { eaten: true }),
+    ...(unit.exposed && { exposed: true }),
   };
 }
 

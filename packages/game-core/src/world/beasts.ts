@@ -20,7 +20,7 @@ interface Beast {
 
 /**
  * One habit each, see combat/habits.ts. Released numbers never change: a stronger beast comes as
- * a new kind. They are provisional and come from simulated battles, see SANDBOX-DEPTH.md.
+ * a new kind. They come from simulated battles, see SANDBOX-DEPTH.md section 11.
  */
 const BEASTS: Readonly<Record<BeastKind, Beast>> = {
   boar: {
@@ -31,17 +31,17 @@ const BEASTS: Readonly<Record<BeastKind, Beast>> = {
     weapon: {
       actionPointCost: 1,
       staminaCost: 14,
-      baseDamage: 18,
+      baseDamage: 23,
       damageVariance: 4,
       armorPenetrationPercent: 20,
       armorDamagePercent: 100,
     },
     attributes: {
-      accuracy: 20,
+      accuracy: 24,
       defense: 4,
-      health: 60,
+      health: 75,
       stamina: 100,
-      armor: 15,
+      armor: 20,
       morale: 90,
       initiative: 50,
     },
@@ -54,17 +54,17 @@ const BEASTS: Readonly<Record<BeastKind, Beast>> = {
     weapon: {
       actionPointCost: 3,
       staminaCost: 12,
-      baseDamage: 19,
+      baseDamage: 24,
       damageVariance: 4,
       armorPenetrationPercent: 20,
       armorDamagePercent: 70,
     },
     attributes: {
-      accuracy: 22,
+      accuracy: 26,
       defense: 10,
-      health: 50,
+      health: 80,
       stamina: 90,
-      armor: 5,
+      armor: 15,
       morale: 90,
       initiative: 46,
     },
@@ -77,17 +77,17 @@ const BEASTS: Readonly<Record<BeastKind, Beast>> = {
     weapon: {
       actionPointCost: 3,
       staminaCost: 14,
-      baseDamage: 26,
+      baseDamage: 29,
       damageVariance: 5,
       armorPenetrationPercent: 30,
       armorDamagePercent: 130,
     },
     attributes: {
-      accuracy: 28,
+      accuracy: 30,
       defense: 2,
-      health: 170,
+      health: 220,
       stamina: 120,
-      armor: 30,
+      armor: 40,
       morale: 100,
       initiative: 36,
     },

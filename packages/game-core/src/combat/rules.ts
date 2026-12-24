@@ -526,15 +526,15 @@ export function combatHitChance(
       unitWeapon(rules, target).defenseModifier +
       (target.guarding ? rules.defend.defenseBonus : 0) -
       woundPenalty(target) -
-      (targetShaken ? rules.hit.shakenPenalty : 0) -
-      (target.exposed ? EXPOSED_DEFENSE_LOSS : 0),
+      (targetShaken ? rules.hit.shakenPenalty : 0),
   );
+  const exposed = target.exposed ? EXPOSED_DEFENSE_LOSS : 0;
   const weapon = unitWeapon(rules, actor);
   return Math.min(
     rules.hit.maximumChance,
     Math.max(
       rules.hit.minimumChance,
-      rules.hit.baseChance + actorAccuracy + weapon.accuracyModifier - targetDefense,
+      rules.hit.baseChance + actorAccuracy + weapon.accuracyModifier - targetDefense + exposed,
     ),
   );
 }

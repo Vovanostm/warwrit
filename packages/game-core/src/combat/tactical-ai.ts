@@ -10,7 +10,15 @@ import {
   isSpritePrototypeRuleset,
   unitWeapon,
 } from './rules.js';
-import { feedingHexes, isFood, isHungry, FEED, previewCombatFeeds, runAlong } from './habits.js';
+import {
+  feedingHexes,
+  isFood,
+  isHungry,
+  FEED,
+  previewCombatFeeds,
+  runAlong,
+  withoutRun,
+} from './habits.js';
 import { previewCombatSkills } from './skills.js';
 import { choosePrototypeSpecialCommand } from './sprite-s4.js';
 import {
@@ -75,8 +83,6 @@ function afterPreviewedMove(
     ),
   };
 }
-
-const withoutRun = ({ run: _run, ...unit }: CombatUnitState): CombatUnitState => unit;
 
 /** A reply projection is a resource envelope, not a predicted turn or RNG result. */
 function replyState(state: BattleState, enemy: CombatUnitState): BattleState {

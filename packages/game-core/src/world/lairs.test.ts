@@ -52,7 +52,7 @@ const SPEC = {
   'clay-bank': {
     foes: 3,
     pay: [140, 175, 210],
-    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'],
+    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES_ARMORED'],
   },
 } as const;
 

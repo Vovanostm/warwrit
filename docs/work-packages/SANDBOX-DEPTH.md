@@ -1183,6 +1183,9 @@ mill, comes once in a world.
   them out. Bodies of foes are food as well, so a lost beast feeds the rest.
 - Boars and grave beasts lose heart like wolves. A bear and the bones fight to the end.
 - Beasts that announce a blow hold nobody near them, as the beast at the mill does.
+- A run belongs to the activation it was made in. A boar that stands strikes with its plain
+  weight at one who walks away.
+- A grave beast is full after the third body and eats no more, even when it is wounded.
 
 | Place       | Where, payer                                            | Foes, first → cap   | First pay       |
 | ----------- | ------------------------------------------------------- | ------------------- | --------------- |

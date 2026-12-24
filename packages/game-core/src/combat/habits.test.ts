@@ -7,11 +7,13 @@ import {
   beastInBattle,
   chooseTacticalCombatCommand,
   combatGuardedDamage,
+  combatHitChance,
   combatRules,
   commandId,
   createHexagon,
   previewCombatAttacks,
   previewCombatFeeds,
+  previewCombatMovement,
   replayCombat,
   sideId,
   startBattleV3,
@@ -142,9 +144,20 @@ describe('a boar that charges', () => {
       expect.objectContaining({ type: 'unit.pushed', unitId: 'target', to: { q: -2, r: 0 } }),
     );
     expect(unit(struck.state, 'target').position).toEqual({ q: -2, r: 0 });
-    // One blow is all it has, and the next activation starts from a standstill.
+    // One blow is all it has, and afterwards it stands still.
     expect(struck.state.activation!.unitId).toBe('target');
-    expect(unit(waitFor(struck.state, 'boar-1'), 'boar-1').run).toBeUndefined();
+    expect(unit(struck.state, 'boar-1').run).toBeUndefined();
+  });
+
+  it('strikes at one who walks away without the weight of its old run', () => {
+    const blow = (state: BattleState) => {
+      const [strike] = previewCombatMovement(waitFor(state, 'target')).flatMap(
+        ({ reactions }) => reactions ?? [],
+      );
+      return strike!.damage;
+    };
+    const arrived = order(run(3), { type: 'move', to: { q: 0, r: 0 } }).state;
+    expect(blow(order(arrived, { type: 'wait' }).state)).toEqual(blow(run(0)));
   });
 
   it('gains nothing from a run that turns before the target', () => {
@@ -195,10 +208,23 @@ describe('a grave beast that eats', () => {
       targetId: 'fallen',
     });
     const { state, events } = order(wounded, { type: 'feed', targetId: unitId('fallen') });
-    expect(events).toContainEqual(expect.objectContaining({ type: 'unit.fed', healthGain: 20 }));
+    expect(events).toContainEqual(expect.objectContaining({ type: 'unit.fed', healthGain: 32 }));
     expect(unit(state, 'fallen').eaten).toBe(true);
-    expect(unit(state, 'grave-beast-1')).toMatchObject({ health: 30, feasts: 1 });
+    expect(unit(state, 'grave-beast-1')).toMatchObject({ health: 42, feasts: 1 });
     expect(previewCombatFeeds(waitFor(state, 'grave-beast-1'))).toEqual([]);
+  });
+
+  it('is full after three bodies, even when it is wounded', () => {
+    const state = beside(fighter('watcher', { q: -3, r: 0 }));
+    const fed = (feasts: 2 | 3): BattleState => ({
+      ...state,
+      units: state.units.map((entry) =>
+        entry.id === 'grave-beast-1' ? { ...entry, health: 10, feasts } : entry,
+      ),
+    });
+    expect(previewCombatFeeds(fed(2))).toEqual(['fallen']);
+    expect(previewCombatFeeds(fed(3))).toEqual([]);
+    expect(chooseTacticalCombatCommand(fed(3)).type).not.toBe('feed');
   });
 
   it('cannot reach a body that a friend stands on', () => {
@@ -248,7 +274,14 @@ describe('a bear that rears up', () => {
     const ready = waitFor(raised.state, 'bear-1');
     const { state } = order(ready, chooseTacticalCombatCommand(ready));
     expect(unit(state, 'target').health).toBeLessThan(40);
-    expect(unit(state, 'bear-1').exposed).toBe(true);
+    const open = unit(state, 'bear-1');
+    expect(open.exposed).toBe(true);
+    const rules = combatRules(state.rulesetId);
+    const { exposed: _exposed, ...closed } = open;
+    const chance = (bear: typeof closed) =>
+      combatHitChance({ ...unit(state, 'target'), morale: 100 }, bear, rules);
+    // A bear has little defence to lose, and still it must be easier to hit.
+    expect(chance(open) - chance(closed)).toBeGreaterThanOrEqual(15);
     expect(unit(waitFor(state, 'bear-1'), 'bear-1').exposed).toBeUndefined();
   });
 

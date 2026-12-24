@@ -37,6 +37,7 @@ import {
   pushedTo,
   pushesBack,
   runAlong,
+  withoutRun,
   spearAgainstCharge,
   strikeWeapon,
 } from './habits.js';
@@ -302,15 +303,15 @@ export function effectiveAccuracy(unit: CombatUnitState, rules: CombatRules): nu
 }
 
 export function effectiveDefense(unit: CombatUnitState, rules: CombatRules): number {
-  return Math.max(
+  const defense = Math.max(
     0,
     unit.attributes.defense +
       unitWeapon(rules, unit).defenseModifier +
       (unit.guarding ? rules.defend.defenseBonus : 0) -
       woundPenalty(unit, rules) -
-      (isShaken(unit, rules) ? rules.hit.shakenPenalty : 0) -
-      (unit.exposed ? EXPOSED_DEFENSE_LOSS : 0),
+      (isShaken(unit, rules) ? rules.hit.shakenPenalty : 0),
   );
+  return defense - (unit.exposed ? EXPOSED_DEFENSE_LOSS : 0);
 }
 
 function orderInitiative(
@@ -382,12 +383,7 @@ function resolvedOutcome(units: readonly CombatUnitState[]): BattleOutcome | und
 function startActivation(state: BattleState, unitId: UnitId, rules: CombatRules): CombatTransition {
   const unit = unitById(state, unitId);
   invariant(unit?.status === 'active', `Cannot activate unavailable unit ${unitId}`);
-  const {
-    shieldBraceRank: _expiredBrace,
-    run: _finishedRun,
-    exposed: _regainedStance,
-    ...activationUnit
-  } = unit;
+  const { shieldBraceRank: _expiredBrace, exposed: _regainedStance, ...activationUnit } = unit;
   const refreshed: CombatUnitState = {
     ...activationUnit,
     guarding: false,
@@ -471,7 +467,9 @@ function advanceActivation(
         units: state.units.map((unit) =>
           unit.threat !== undefined && unit.sideId !== completedActor.sideId
             ? { ...unit, threat: { ...unit.threat, responseReceived: true } }
-            : unit,
+            : unit.run !== undefined && unit.id === completedActor.id
+              ? withoutRun(unit)
+              : unit,
         ),
       };
     }
@@ -1251,7 +1249,7 @@ function applyFeed(
     processedCommandIds: [...state.processedCommandIds, command.commandId],
     units: state.units.map((unit) =>
       unit.id === actor.id
-        ? { ...unit, health, feasts: Math.min(FEED.most, (unit.feasts ?? 0) + 1) as 1 | 2 | 3 }
+        ? { ...unit, health, feasts: ((unit.feasts ?? 0) + 1) as 1 | 2 | 3 }
         : unit.id === command.targetId
           ? { ...unit, eaten: true as const }
           : unit,
