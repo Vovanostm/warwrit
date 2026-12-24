@@ -325,6 +325,7 @@ export const isHeavyOrderShown = (
   order.yourRole !== 'NONE' ||
   order.yourProof !== null ||
   order.rewardReceived === true ||
+  order.startedWithoutYou === true ||
   (signedByCompanyId === undefined
     ? order.knownState === 'OFFERED'
     : order.knownState === 'ACTIVE' &&

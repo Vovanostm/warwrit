@@ -182,6 +182,10 @@ export interface FirstHuntContractViewDto {
   readonly joinConfirmationExpired?: true;
   readonly repeatAvailable?: boolean;
   readonly helperSlot: 'AVAILABLE' | 'OCCUPIED';
+  /** Told to the owner while a battle can start. It may start without a helper who is not ready. */
+  readonly helper?: { readonly companyName: string; readonly ready: boolean };
+  /** The owner began the battle without your company, which was its helper. */
+  readonly startedWithoutYou?: true;
   readonly encounterId: string | null;
   /** Private to a company that actually participated, including a former helper. */
   readonly terminal?: {
@@ -220,8 +224,16 @@ export type FirstHuntCommandDto =
       readonly schemaVersion: 1;
       readonly commandId: string;
       readonly expectedPublicRevision: string;
-      readonly type: 'LEAVE' | 'JOIN' | 'PRESENT';
+      readonly type: 'LEAVE' | 'PRESENT';
       readonly payload: { readonly instanceId: string };
+    }
+  | {
+      readonly schemaVersion: 1;
+      readonly commandId: string;
+      readonly expectedPublicRevision: string;
+      readonly type: 'JOIN';
+      /** The owner does not wait for its helper: whoever is not ready loses the place. */
+      readonly payload: { readonly instanceId: string; readonly withoutHelper?: true };
     }
   | {
       readonly schemaVersion: 1;
@@ -353,8 +365,12 @@ export function isFirstHuntCommand(value: unknown): value is FirstHuntCommandDto
         hasExactKeys(payload, ['instanceId', 'termsDigest']) &&
         isText(payload['termsDigest'])
       );
-    case 'LEAVE':
     case 'JOIN':
+      return Object.hasOwn(payload, 'withoutHelper')
+        ? hasExactKeys(payload, ['instanceId', 'withoutHelper']) &&
+            payload['withoutHelper'] === true
+        : hasExactKeys(payload, ['instanceId']);
+    case 'LEAVE':
     case 'PRESENT':
     case 'REPORT_SPARED':
       return hasExactKeys(payload, ['instanceId']);
@@ -408,6 +424,8 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
       'yourJoinIntent',
       ...(Object.hasOwn(contract, 'joinConfirmationExpired') ? ['joinConfirmationExpired'] : []),
       'helperSlot',
+      ...(Object.hasOwn(contract, 'helper') ? ['helper'] : []),
+      ...(Object.hasOwn(contract, 'startedWithoutYou') ? ['startedWithoutYou'] : []),
       'encounterId',
       'pickupTargets',
       'yourProof',
@@ -462,6 +480,15 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
     (Object.hasOwn(contract, 'repeatAvailable') &&
       typeof contract['repeatAvailable'] !== 'boolean') ||
     !['AVAILABLE', 'OCCUPIED'].includes(String(contract['helperSlot'])) ||
+    (Object.hasOwn(contract, 'helper') &&
+      (contract['yourRole'] !== 'OWNER' ||
+        contract['helperSlot'] !== 'OCCUPIED' ||
+        !isRecord(contract['helper']) ||
+        !hasExactKeys(contract['helper'], ['companyName', 'ready']) ||
+        !isText(contract['helper']['companyName']) ||
+        typeof contract['helper']['ready'] !== 'boolean')) ||
+    (Object.hasOwn(contract, 'startedWithoutYou') &&
+      (contract['startedWithoutYou'] !== true || contract['yourRole'] !== 'NONE')) ||
     (contract['encounterId'] !== null && !isText(contract['encounterId'])) ||
     !Array.isArray(contract['pickupTargets']) ||
     !contract['pickupTargets'].every(

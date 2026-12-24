@@ -113,6 +113,15 @@ describe('protocol foundation', () => {
         payload: { instanceId: 'ci.m1.raider-standard.01', toContainerId: 'pack-1' },
       }),
     ).toBe(true);
+    const alone = (type: string, withoutHelper: unknown) =>
+      isFirstHuntCommand({
+        ...accept,
+        type,
+        payload: { instanceId: 'ci.m1.raider-standard.01', withoutHelper },
+      });
+    expect(alone('JOIN', true)).toBe(true);
+    expect(alone('JOIN', false)).toBe(false);
+    expect(alone('LEAVE', true)).toBe(false);
 
     const contractView = {
       instanceId: 'ci.m1.raider-standard.01',

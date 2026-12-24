@@ -47,6 +47,7 @@ import type {
   FirstHuntPickupTargetDto,
   FirstHuntCommandDto,
   FirstHuntCommandResponseDto,
+  FirstHuntContractViewDto,
   FirstHuntReadResponseDto,
   FirstHuntTermsDto,
 } from '@warwrit/protocol';
@@ -67,7 +68,7 @@ import {
   persistFirstHuntCompanyTransition,
 } from '../company/executor.js';
 import { admitFirstHuntInTransaction } from '../encounters/admission.js';
-import { readWorldClock, readWorldLight } from '../world/clock.js';
+import { readRunningClock, readWorldClock, readWorldLight } from '../world/clock.js';
 import { readFirstHuntReceipt, persistFirstHuntReceipt } from './repository.js';
 import { grantHuntObjective } from './cartography.js';
 import {
@@ -86,6 +87,7 @@ import {
   returnFinishedCompanyProof,
 } from './finished-companies.js';
 import { readCompanyRecord } from './company-record.js';
+import { isHelperReady, recordLeftHelper, wasHelperLeft } from './hunt-helper.js';
 import {
   heavyOrderOffer,
   isHeavyOrderShown,
@@ -604,7 +606,7 @@ async function executeContractCommand(input: {
         contract.owner_join_attempt_no === joinAttemptNo
           ? readJoinIntent(contract.owner_join, contract.owner_company_id)
           : undefined;
-      const helperJoin =
+      let helperJoin =
         contract.helper_join_attempt_no === joinAttemptNo
           ? readJoinIntent(contract.helper_join, contract.helper_company_id)
           : undefined;
@@ -617,6 +619,35 @@ async function executeContractCommand(input: {
           helperJoin === undefined)
       )
         return reject('NOT_AVAILABLE', contract.revision);
+      const leftHelperId =
+        request.type === 'JOIN' && request.payload.withoutHelper
+          ? contract.helper_company_id
+          : null;
+      if (leftHelperId !== null) {
+        const helper = companyStates.get(leftHelperId);
+        const { siteId, areaId } = terms.objectiveLocation;
+        if (
+          role !== 'OWNER' ||
+          !helper ||
+          isHelperReady({
+            profile,
+            owner: state,
+            helper,
+            confirmedRevision: helperJoin?.publicRevision,
+            helperAtObjective: isAtArea(helper, siteId, areaId, true),
+            tick: clock.tick,
+          })
+        )
+          return reject('NOT_AVAILABLE', contract.revision);
+        // Without a helper this JOIN starts the battle or changes nothing at all.
+        helperJoin = undefined;
+        contract = {
+          ...contract,
+          helper_company_id: null,
+          helper_join: null,
+          helper_join_attempt_no: null,
+        };
+      }
       const atIssuer = isAtArea(state, terms.issuerLocation.siteId, terms.issuerLocation.areaId);
       let whoseWolvesWorldState =
         profile.instanceId === WHOSE_WOLVES_INSTANCE_ID ? worldState : undefined;
@@ -1133,6 +1164,13 @@ async function executeContractCommand(input: {
           companyRevision: companyStates.get(displacedId)!.economy.lifecycle.revision,
           instanceId: profile.instanceId,
         });
+      if (leftHelperId !== null)
+        await recordLeftHelper(transaction, {
+          worldId,
+          companyId: leftHelperId,
+          companyRevision: companyStates.get(leftHelperId)!.economy.lifecycle.revision,
+          instanceId: profile.instanceId,
+        });
 
       const receiptId = randomUUID();
       const receiptSnapshot = await transaction
@@ -1580,6 +1618,31 @@ async function readHuntView(
     role === 'NONE' &&
     storedProof === undefined &&
     (await readLairTakeover(transaction, worldId, companyId, profile.instanceId));
+  // A battle can start as soon as the owner wants it, so it learns whom it would leave behind.
+  const helper =
+    role === 'OWNER' &&
+    state === 'ACTIVE' &&
+    company &&
+    attempt?.joinAttemptNo !== undefined &&
+    !worldState?.questState?.outcome &&
+    contract.helper_company_id !== null
+      ? await readHelperView(transaction, {
+          worldId,
+          profile,
+          owner: company,
+          helperCompanyId: contract.helper_company_id,
+          confirmedRevision:
+            contract.helper_join_attempt_no === joinAttemptNo
+              ? readJoinIntent(contract.helper_join, contract.helper_company_id)?.publicRevision
+              : undefined,
+        })
+      : undefined;
+  const startedWithoutYou =
+    companyId !== undefined &&
+    role === 'NONE' &&
+    admission !== undefined &&
+    ['ACTIVE', 'ENCOUNTER_ACTIVE', 'PROOF_AVAILABLE', 'PROOF_HELD'].includes(state) &&
+    (await wasHelperLeft(transaction, worldId, companyId, profile.instanceId));
   const untouched =
     admission === undefined &&
     storedContract.owner_company_id === null &&
@@ -1598,6 +1661,8 @@ async function readHuntView(
           yourJoinIntent: ownJoin !== undefined && !joinConfirmationExpired,
           ...(joinConfirmationExpired ? { joinConfirmationExpired: true } : {}),
           helperSlot: contract.helper_company_id ? 'OCCUPIED' : 'AVAILABLE',
+          ...(helper ? { helper } : {}),
+          ...(startedWithoutYou ? { startedWithoutYou } : {}),
           encounterId: admission?.encounter_id ?? null,
           ...(terminal ? { terminal } : {}),
           // Outsiders need it to see that a lost attempt left room for help.
@@ -1676,6 +1741,41 @@ async function readHuntView(
   return personal && body.contract && !isHeavyOrderShown(body.contract, personal, companyId)
     ? { schemaVersion: 1, publicRevision: '0', contract: null }
     : body;
+}
+
+async function readHelperView(
+  transaction: Transaction<DatabaseSchema>,
+  input: {
+    readonly worldId: string;
+    readonly profile: HuntProfile;
+    readonly owner: CompanyCombatAggregateState;
+    readonly helperCompanyId: string;
+    readonly confirmedRevision: string | undefined;
+  },
+): Promise<NonNullable<FirstHuntContractViewDto['helper']> | undefined> {
+  const { worldId, profile, owner, helperCompanyId, confirmedRevision } = input;
+  // An unreadable save of the other company must not close the owner's board.
+  const helper = await loadCompanyAggregate(transaction, worldId, helperCompanyId).catch(
+    (error: unknown) => {
+      if (error instanceof TypeError) return undefined;
+      throw error;
+    },
+  );
+  const companyName = helper?.economy.lifecycle.company?.name;
+  if (!helper || companyName === undefined) return undefined;
+  const { siteId, areaId } = profile.objectiveLocation;
+  const { tick } = await readRunningClock(transaction, worldId);
+  return {
+    companyName,
+    ready: isHelperReady({
+      profile,
+      owner,
+      helper,
+      confirmedRevision,
+      helperAtObjective: isAtArea(helper, siteId, areaId, true),
+      tick,
+    }),
+  };
 }
 
 function compareIds(left: string, right: string): number {
