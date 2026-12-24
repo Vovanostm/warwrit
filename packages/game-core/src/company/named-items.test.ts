@@ -11,24 +11,20 @@ const better = COMPANY_CATALOGUE.items.filter(({ tier }) => tier !== undefined);
 
 it('rolls the same two bonuses for the same world, foe and item', () => {
   expect(better).toHaveLength(11);
-  expect(rollNamedItem('world', 'foe-1', 'war-axe')).toMatchInlineSnapshot(`
-    {
-      "bonuses": {
-        "armorDamagePercent": 19,
-        "damage": 2,
-      },
-      "nameId": "empty-sleeve",
-    }
-  `);
-  expect(rollNamedItem('world', 'foe-1', 'plate-coat')).toMatchInlineSnapshot(`
-    {
-      "bonuses": {
-        "armorPointsPercent": 15,
-        "burdenPercent": -32,
-      },
-      "nameId": "spare-shirt",
-    }
-  `);
+  expect(rollNamedItem('world', 'foe-1', 'war-axe')).toEqual({
+    bonuses: {
+      armorDamagePercent: 19,
+      damage: 2,
+    },
+    nameId: 'empty-sleeve',
+  });
+  expect(rollNamedItem('world', 'foe-1', 'plate-coat')).toEqual({
+    bonuses: {
+      armorPointsPercent: 15,
+      burdenPercent: -32,
+    },
+    nameId: 'spare-shirt',
+  });
   const seen = new Set<string>();
   for (const { id } of better)
     for (let foe = 0; foe < 200; foe += 1) {

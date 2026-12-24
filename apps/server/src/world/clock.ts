@@ -43,7 +43,7 @@ export async function readWorldClock(
 }
 
 /** The clock of a world that somebody has already played in. Fits a read-only transaction. */
-export async function readRunningClock(
+async function readRunningClock(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   now: Date = new Date(),

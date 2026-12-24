@@ -77,7 +77,7 @@ const isRoadBand = (value: unknown): value is RoadBandDto =>
   'truce' in value &&
   'encounterId' in value;
 
-export const ATTACK_REFUSALS: Readonly<Record<string, string>> = {
+const ATTACK_REFUSALS: Readonly<Record<string, string>> = {
   NOT_IN_SIGHT: 'Врага уже не видно.',
   BUSY: 'Там уже идёт бой.',
   NOT_ON_THE_ROAD: 'Напасть можно только в дороге.',

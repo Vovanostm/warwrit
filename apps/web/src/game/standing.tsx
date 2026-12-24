@@ -1,7 +1,7 @@
 import type { CompanyStandingDto, HuntHeavyOrderDto, RenownName } from '@warwrit/protocol';
 import { formatCrowns } from './format.js';
 
-export const RENOWN_LABELS: Readonly<Record<RenownName, string>> = {
+const RENOWN_LABELS: Readonly<Record<RenownName, string>> = {
   UNKNOWN: 'Безвестные',
   HEARD_OF: 'На слуху',
   KNOWN: 'Известные',

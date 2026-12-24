@@ -182,7 +182,6 @@ function purchaseMessage(result: SupplyPurchaseResult, attempt: Purchase): strin
   return rejectionText[result.code] ?? 'Покупка отклонена. Данные отряда обновлены.';
 }
 type ShopDetailsProps = {
-  readonly pending: Purchase | undefined;
   readonly props: SupplyShopProps;
   readonly shop: SupplyShopDto | undefined;
   readonly quote: SupplyQuote;
@@ -192,6 +191,7 @@ type ShopDetailsProps = {
   readonly setGoodId: (goodId: SupplyGoodId) => void;
 };
 type ShopPanelProps = ShopDetailsProps & {
+  readonly pending: Purchase | undefined;
   readonly message: string | undefined;
   readonly purchase: () => void;
 };

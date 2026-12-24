@@ -194,7 +194,7 @@ function orderLines(from: Settlement, to: Settlement, text: OrderText) {
   return Object.entries(lines).map(([part, line]) => [`ci.m1.${slug}.${part}`, line] as const);
 }
 
-export const ordersRu: ReadonlyMap<string, string> = new Map(
+const ordersRu: ReadonlyMap<string, string> = new Map(
   (Object.keys(PEOPLE) as Settlement[]).flatMap((from) =>
     Object.entries(ORDERS[from]).flatMap(([to, text]) => orderLines(from, to as Settlement, text)),
   ),
