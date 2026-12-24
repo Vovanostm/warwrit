@@ -323,4 +323,40 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     );
     expect(await hunt(app, company, camp)).toMatchObject({ knownState: 'OFFERED' });
   }, 60_000);
+
+  it('keeps the board open when a later build left work here that this one does not know', async () => {
+    const worldId = randomUUID();
+    const app = startServer(worldId);
+    const first = await found(worldId, app, 'First');
+    const next = await found(worldId, app, 'Next');
+    const landing = 'ci.m1.lair-landing.0.1';
+    const order = 'ci.m1.heavy-kamenny-brod-veterans.0';
+    expect(await lairs(app, first)).toContain(landing);
+    await goTo(first, place(landing, 'issuerLocation'));
+    expect(await huntCommand(app, first, landing, 'ACCEPT')).toMatchObject({ ok: true });
+    await goTo(first, place(landing, 'objectiveLocation'));
+    await weaken(worldId, landing);
+    await win(app, [first], landing);
+
+    for (const [known, profileId, later] of [
+      [landing, 'ct.m1.lair-tomorrow.v1', 'ci.m1.lair-tomorrow.0.1'],
+      [order, 'ct.m1.heavy-kamenny-brod-tomorrow.v1', 'ci.m1.heavy-kamenny-brod-tomorrow.0'],
+    ] as const)
+      for (const table of ['contract_instances', 'world_hunt_states'] as const)
+        await sql`
+          insert into ${sql.table(table)}
+          select (jsonb_populate_record(row, jsonb_build_object(
+            'instance_id', ${later}::text, 'profile_id', ${profileId}::text, 'wallet_id', ${later}::text
+          ))).*
+          from ${sql.table(table)} as row
+          where world_id = ${worldId} and instance_id = ${known}
+        `.execute(database!);
+    await sql`
+      update encounter_admissions set instance_id = 'ci.m1.lair-tomorrow.0.1'
+      where world_id = ${worldId} and instance_id = ${landing}
+    `.execute(database!);
+
+    for (const company of [first, next])
+      expect((await huntList(app, company)).map(({ instanceId }) => instanceId)).toContain(order);
+  }, 60_000);
 });

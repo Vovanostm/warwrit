@@ -86,7 +86,9 @@ type DueChange =
 function dueChange(row: OpenOrder, tick: string): readonly DueChange[] {
   const instanceId = row.instance_id;
   const order = readHeavyOrder(instanceId);
-  const agreement = order && readHuntAgreement(heavyOrderProfile(order), row.terms);
+  // A later build may have left an order that this one does not know. It waits for that build.
+  if (!order) return [];
+  const agreement = readHuntAgreement(heavyOrderProfile(order), row.terms);
   if (!agreement) throw new TypeError('Heavy order row does not match its immutable profile');
   const { signed } = agreement;
   if (!signed)
@@ -304,10 +306,11 @@ export async function readHeavyBoard(
   const remembered = new Set<string>();
   return rows
     .filter(({ instance_id, open }) => {
-      const { siteId } = readHeavyOrder(instance_id)!;
+      const order = readHeavyOrder(instance_id);
+      if (!order) return false;
       if (open) return true;
-      if (remembered.has(siteId)) return false;
-      remembered.add(siteId);
+      if (remembered.has(order.siteId)) return false;
+      remembered.add(order.siteId);
       return true;
     })
     .map(({ instance_id }) => instance_id);

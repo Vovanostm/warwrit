@@ -259,14 +259,16 @@ export async function readLairBoard(
   const living = (id: string | null): id is string => id !== null && !finishedCompanies.has(id);
   const remembered = new Set<string>();
   for (const trophy of trophies) {
+    // A later build may have left a trophy from a place that this one does not know.
+    const lair = readLair(trophy.instance_id);
+    if (!lair) continue;
     const seats = [trophy.owner_company_id, trophy.helper_company_id].filter(living);
     const bearer = living(trophy.custodian_company_id) ? trophy.custodian_company_id : undefined;
     const claimable =
       trophy.redemption_receipt_id === null &&
       (bearer ? bearer === companyId : seats.length === 0 || seats.includes(companyId));
-    const { place } = readLair(trophy.instance_id)!;
-    const last = !remembered.has(place) && (seats.includes(companyId) || bearer === companyId);
-    if (last) remembered.add(place);
+    const last = !remembered.has(lair.place) && (seats.includes(companyId) || bearer === companyId);
+    if (last) remembered.add(lair.place);
     if (claimable || last) board.push(trophy.instance_id);
   }
   return board;
