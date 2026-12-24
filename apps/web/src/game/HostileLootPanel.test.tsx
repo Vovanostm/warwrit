@@ -181,7 +181,9 @@ it('carries the spoils to the wagon one by one and stops at the first refusal', 
   let left = ['axe', 'spear', 'bow', 'shield'];
   const orders: { itemId: string; toContainerId: string }[] = [];
   let revision = 8;
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (!input.endsWith('/pickup')) await pause(4);
     if (input === '/api/auth/session') return Response.json({ accountId: 'account-one' });
     if (input === '/api/company')
       return Response.json({
@@ -232,22 +234,27 @@ it('carries the spoils to the wagon one by one and stops at the first refusal', 
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
-  // Every accepted order gives the page a new company revision, which reads the spoils again.
+  // An accepted order changes the company revision while the panel already reads the spoils again.
   const show = () =>
     root?.render(
       <HostileLootPanel
         {...scope}
         company={{ ...company, revision: String(revision) }}
-        onRefresh={show}
+        onRefresh={() => void pause(2).then(show)}
       />,
     );
+  // React shows the changes when a step ends, so the work goes on through many short steps.
+  const settle = async () => {
+    for (let step = 0; step < 40; step++) await act(async () => pause(3));
+  };
   await act(async () => show());
+  await settle();
   const takeAll = () =>
     [...container!.querySelectorAll('button')].find(
       (button) => button.textContent === 'Забрать всё',
     )!;
   await act(async () => takeAll().click());
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+  await settle();
   expect(orders.map(({ itemId, toContainerId }) => [itemId, toContainerId])).toEqual([
     ['axe', 'wagon'],
     ['spear', 'wagon'],
