@@ -383,7 +383,8 @@ export function requireItemAccess(
       context.contactIds.includes(fact.operatorId) &&
       operator.presence.availability === 'AVAILABLE' &&
       operator.presence.encounterBindingId === null &&
-      (fact.location.kind === 'AT' || purpose === 'LOOT') &&
+      // On the open road things may change hands, but nobody refits or repairs there.
+      (fact.location.kind === 'AT' || purpose === 'LOOT' || purpose === 'TRANSFER') &&
       isStanding(operator.presence.location) &&
       sameLocation(operator.presence.location, fact.location),
     'CONTACT_OR_ACCESS_REQUIRED',

@@ -36,6 +36,7 @@ import { RecruitmentPanel } from './game/RecruitmentPanel.js';
 import { FirstHunt } from './FirstHunt.js';
 import { ContractBoard } from './game/ContractBoard.js';
 import { HuntList } from './game/HuntList.js';
+import { FallenGearPanel } from './game/FallenGearPanel.js';
 import { HostileLootPanel } from './game/HostileLootPanel.js';
 import { StayOnRoad } from './game/road-band.js';
 import {
@@ -1936,16 +1937,23 @@ export function App() {
           battleLinked={battleLinked}
           onBandBattle={() => setEncounterGeneration((generation) => generation + 1)}
           bandLoot={(instanceId) => (
-            <HostileLootPanel
-              key={instanceId}
-              accountId={scope.accountId}
-              company={journey.company}
-              instanceId={instanceId}
-              refreshKey={contractRefreshGeneration}
-              note="Заберите вещи сейчас. Когда отряд уйдёт с этого места, вернуться за ними не выйдет."
-              onRefresh={refreshCompanyForShell}
-              onUnauthorized={onContractUnauthorized}
-            />
+            <>
+              <FallenGearPanel
+                accountId={scope.accountId}
+                company={journey.company}
+                onRefresh={refreshCompanyForShell}
+              />
+              <HostileLootPanel
+                key={instanceId}
+                accountId={scope.accountId}
+                company={journey.company}
+                instanceId={instanceId}
+                refreshKey={contractRefreshGeneration}
+                note="Заберите вещи сейчас. Когда отряд уйдёт с этого места, вернуться за ними не выйдет."
+                onRefresh={refreshCompanyForShell}
+                onUnauthorized={onContractUnauthorized}
+              />
+            </>
           )}
         />
       </FoundNewCompanyContext.Provider>

@@ -104,8 +104,8 @@ export function RoadBandPanel(props: {
       <section className="road-band" aria-label="После боя на дороге">
         <h3>{lastBattle.won ? 'Вы победили' : 'Бой окончен'}</h3>
         <p>
-          {lastBattle.won ? 'Сегодня дорога свободна.' : 'Поле осталось за врагом.'}
-          {!lastBattle.won && peace && ` Вас не тронут ещё ${peace}. Уходите.`}
+          {lastBattle.won ? 'Сегодня дорога свободна.' : 'Враг уходит.'}
+          {!lastBattle.won && peace && ` Вас не тронут ещё ${peace}. Уведите отряд подальше.`}
         </p>
         {props.loot(lastBattle.instanceId)}
         {!lastBattle.won && orders}

@@ -11,7 +11,7 @@ type Selection = { itemId: string; destination: string; quantity: number; revisi
 const emptySelection = { itemId: '', destination: '', quantity: 1 };
 export type ReviewTransfer = (itemId: string, recipientId: string) => void;
 
-function containerName(container: TransferContainer, company: CompanySummaryDto) {
+export function containerName(container: TransferContainer, company: CompanySummaryDto) {
   if (container.kind === 'GROUND_BUNDLE') return 'На земле';
   if (container.kind === 'CORPSE') return 'При погибшем';
   if (container.carrierCharacterId) {
@@ -106,7 +106,13 @@ export function ItemTransferPanel(props: {
   );
 }
 
-function PendingTransfer({ state, company }: { state: TransferState; company: CompanySummaryDto }) {
+export function PendingTransfer({
+  state,
+  company,
+}: {
+  state: TransferState;
+  company: CompanySummaryDto;
+}) {
   const pending = state.pending!;
   const holdings = state.reading?.holdings;
   const describeContainer = (id: string) => {

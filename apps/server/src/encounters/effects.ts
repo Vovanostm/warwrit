@@ -4,7 +4,10 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 import { lockCompanyAggregate } from '../company/repository.js';
-import { applyTerminalResilientNicknameEffects } from '../company/observation.js';
+import {
+  applyTerminalResilientNicknameEffects,
+  observeFieldPartyAfterBattle,
+} from '../company/observation.js';
 import {
   applyFirstHuntTerminalEffectsInTransaction,
   COMPANY_SIDE_ID,
@@ -172,7 +175,7 @@ async function applyOne(
         return character !== undefined && character.presence.availability !== 'DEAD';
       })
       .map((participant) => participant.projection.characterId);
-    await applyTerminalResilientNicknameEffects({
+    const told = await applyTerminalResilientNicknameEffects({
       transaction,
       before,
       after,
@@ -180,7 +183,8 @@ async function applyOne(
       atTick: after.economy.lifecycle.campaignTick,
       witnessCharacterIds,
     });
-    if (roaming)
+    if (roaming) {
+      await observeFieldPartyAfterBattle(transaction, told);
       await settleBandBattle(
         transaction,
         roaming,
@@ -192,6 +196,7 @@ async function applyOne(
         },
         clock,
       );
+    }
   }
   return true;
 }

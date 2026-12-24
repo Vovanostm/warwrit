@@ -4,17 +4,23 @@ import {
   canPerform,
   COMPANY_CATALOGUE,
   firstRecruitPack,
+  isStanding,
   itemMaximumArmor,
   PHYSICAL_POLICY_VERSION,
+  sameLocation,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, ItemAccessEvidence } from '@warwrit/game-core';
 import type { OrdinaryPlayerCompanyCommandV2Dto } from '@warwrit/protocol';
 
-/** Only property physically accessible to the company's available local people is actionable. */
+/**
+ * Only property physically accessible to the company's available local people is actionable.
+ * The company may stand in a named place or on the open road where it has just fought.
+ */
 export function itemTransferOptions(state: CompanyCombatAggregateState) {
   const root = state.economy;
   const party = root.lifecycle.parties.length === 1 ? root.lifecycle.parties[0] : undefined;
-  if (!root.physical || party?.location.kind !== 'AT' || state.encounter.active) return undefined;
+  if (!root.physical || !party || !isStanding(party.location) || state.encounter.active)
+    return undefined;
   const location = party.location;
   const members = new Set(
     root.lifecycle.memberships
@@ -27,9 +33,7 @@ export function itemTransferOptions(state: CompanyCombatAggregateState) {
       person.presence.fieldPartyId === party.partyId &&
       person.presence.availability === 'AVAILABLE' &&
       person.presence.encounterBindingId === null &&
-      person.presence.location.kind === 'AT' &&
-      person.presence.location.siteId === location.siteId &&
-      person.presence.location.areaId === location.areaId,
+      sameLocation(person.presence.location, location),
   );
   const operator = people.find((person) => canPerform(person, 'basicWork'));
   if (!operator) return undefined;
@@ -41,9 +45,7 @@ export function itemTransferOptions(state: CompanyCombatAggregateState) {
     (container) =>
       container.closed === null &&
       owned(container.custodian) &&
-      container.location.kind === 'AT' &&
-      container.location.siteId === location.siteId &&
-      container.location.areaId === location.areaId &&
+      sameLocation(container.location, location) &&
       (container.carrier === null ||
         (container.carrier.kind === 'PARTY' && container.carrier.id === party.partyId) ||
         (container.carrier.kind === 'CHARACTER' && localIds.has(container.carrier.id))),
@@ -59,9 +61,7 @@ export function itemTransferOptions(state: CompanyCombatAggregateState) {
       container.access === 'CUSTODIAN' &&
       container.closed === null &&
       container.carrier === null &&
-      container.location.kind === 'AT' &&
-      container.location.siteId === location.siteId &&
-      container.location.areaId === location.areaId &&
+      sameLocation(container.location, location) &&
       companyItems.some((item) => item.containerId === container.containerId),
   );
   const sources = [...containers, ...droppedContainers];
@@ -127,7 +127,9 @@ type LocalItems = NonNullable<ReturnType<typeof itemTransferOptions>>;
 /** Match the core's container-wide consumption. Never spend another owner's kit. */
 export function repairOptions(state: CompanyCombatAggregateState, local: LocalItems | undefined) {
   const { lifecycle, physical } = state.economy;
-  if (!local || !physical || lifecycle.company?.runStatus !== 'ACTIVE') return;
+  // Repairs need a named place; on the road things only change hands.
+  if (local?.location.kind !== 'AT' || !physical || lifecycle.company?.runStatus !== 'ACTIVE')
+    return;
   const wagon = local.destinations.find(
     (bin) =>
       bin.kind === 'PARTY_SUPPLY' &&

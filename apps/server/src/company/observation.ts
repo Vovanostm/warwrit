@@ -6,11 +6,13 @@ import {
   campaignTick,
   canonicalJson,
   companySourceKey,
+  isStanding,
   observationQualificationRequirements,
   parseCompanyCommand,
   prepareCompanyEconomy,
   prepareCompanyLifecycle,
   readCompanyCombatAggregateState,
+  sameLocation,
   skillLevels,
 } from '@warwrit/game-core';
 import type {
@@ -20,6 +22,7 @@ import type {
   CompanyPhysicalState,
   EconomyContext,
   LifecycleEvent,
+  StandingLocation,
 } from '@warwrit/game-core';
 import type { Transaction } from 'kysely';
 import type { DatabaseSchema } from '../db/database.js';
@@ -261,32 +264,26 @@ function deathObservationDue(state: CompanyCombatAggregateState, characterId: st
 
 function locallyObservableDeadMembers(
   state: CompanyCombatAggregateState,
-  place: { readonly kind: 'AT'; readonly siteId: string; readonly areaId: string },
+  place: StandingLocation,
 ): readonly string[] {
   const { lifecycle, finance, physical } = state.economy;
   if (!physical) return [];
   const companyMemberships = lifecycle.memberships.filter(
     (entry) => entry.companyId === lifecycle.companyId,
   );
-  const atPlace = (location: {
-    readonly kind: string;
-    readonly siteId?: string;
-    readonly areaId?: string;
-  }) =>
-    location.kind === 'AT' && location.siteId === place.siteId && location.areaId === place.areaId;
   const corpseIsHere = physical.containers.some(
     (container) =>
       container.kind === 'CORPSE' &&
       container.custodian.kind === 'WORLD' &&
       container.custodian.id === lifecycle.worldId &&
-      atPlace(container.location),
+      sameLocation(container.location, place),
   );
   if (!corpseIsHere) return [];
 
   return lifecycle.characters
     .filter((person) => {
       const characterId = person.identity.characterId;
-      if (person.presence.availability !== 'DEAD' || !atPlace(person.presence.location))
+      if (person.presence.availability !== 'DEAD' || !sameLocation(person.presence.location, place))
         return false;
       const memberships = companyMemberships.filter((entry) => entry.characterId === characterId);
       if (memberships.length === 0) return false;
@@ -483,14 +480,36 @@ export async function observeLocalRecruit(
 }
 
 /** Called only after ownership validation and the account/company locks, before private projection. */
-export async function observeLocalFieldParty(
+export const observeLocalFieldParty = (
   transaction: Transaction<DatabaseSchema>,
   state: CompanyCombatAggregateState,
   now: Date,
+): Promise<CompanyCombatAggregateState> =>
+  observeFieldPartyAt(
+    transaction,
+    state,
+    async () =>
+      (await readWorldClock(transaction, state.economy.lifecycle.worldId, now, true)).tick,
+  );
+
+/**
+ * The survivors look around on the field, before anyone walks or eats. The books learn of the
+ * fallen here, because the company may never stand at this point of the road again.
+ */
+export const observeFieldPartyAfterBattle = (
+  transaction: Transaction<DatabaseSchema>,
+  state: CompanyCombatAggregateState,
+): Promise<CompanyCombatAggregateState> =>
+  observeFieldPartyAt(transaction, state, async () => state.economy.lifecycle.campaignTick);
+
+async function observeFieldPartyAt(
+  transaction: Transaction<DatabaseSchema>,
+  state: CompanyCombatAggregateState,
+  readTick: () => Promise<string>,
 ): Promise<CompanyCombatAggregateState> {
   const { lifecycle, physical } = state.economy;
   const party = lifecycle.parties.length === 1 ? lifecycle.parties[0] : undefined;
-  if (!physical || state.encounter.active || party?.location.kind !== 'AT') return state;
+  if (!physical || state.encounter.active || !party || !isStanding(party.location)) return state;
   const place = party.location;
   const members = new Set<string>(
     lifecycle.memberships
@@ -503,9 +522,7 @@ export async function observeLocalFieldParty(
       presence.fieldPartyId === party.partyId &&
       presence.availability === 'AVAILABLE' &&
       presence.encounterBindingId === null &&
-      presence.location.kind === 'AT' &&
-      presence.location.siteId === place.siteId &&
-      presence.location.areaId === place.areaId,
+      sameLocation(presence.location, place),
   );
   const deadAtPlace = locallyObservableDeadMembers(state, place);
   const contactIds = local.map((person) => person.identity.characterId);
@@ -517,16 +534,16 @@ export async function observeLocalFieldParty(
   );
   const recovering = local.find(({ presence }) => presence.assignment === 'RECOVERY');
   if (observationSubjects.length === 0) return state;
-  const clock = await readWorldClock(transaction, lifecycle.worldId, now, true);
+  const tick = await readTick();
   if (
-    BigInt(clock.tick) < BigInt(lifecycle.campaignTick) ||
-    (BigInt(clock.tick) > BigInt(lifecycle.campaignTick) &&
+    BigInt(tick) < BigInt(lifecycle.campaignTick) ||
+    (BigInt(tick) > BigInt(lifecycle.campaignTick) &&
       state.learning.tasks.tasks.some((task) => !task.stop && !task.terminal))
   )
     return state;
-  const recoveryDue = recovering && BigInt(clock.tick) > BigInt(physical.processedTick);
+  const recoveryDue = recovering && BigInt(tick) > BigInt(physical.processedTick);
   const payrollDue = local.some(({ identity }) =>
-    payrollObservationDue(state, identity.characterId, clock.tick),
+    payrollObservationDue(state, identity.characterId, tick),
   );
   const deathDue = deadAtPlace.some((characterId) => deathObservationDue(state, characterId));
   if (!observationChanged && !recoveryDue && !payrollDue && !deathDue) return state;
@@ -534,7 +551,7 @@ export async function observeLocalFieldParty(
   const prepared = prepareFieldPartyObservations(
     state,
     contactIds,
-    clock.tick,
+    tick,
     recoveryDue ? recovering.identity.characterId : undefined,
     observationSubjects,
   );

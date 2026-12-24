@@ -6,13 +6,22 @@ import {
   bandInstanceId,
   bandPatrolAt,
   COMPANY_CATALOGUE,
+  hexDistance,
   MICRO_FP_PER_FP,
   PAINTED_ATLAS_REGION,
   PAINTED_ATLAS_SITES,
+  previewCombatMovement,
   readCompanyCombatAggregateState,
+  type BattleState,
   type PointMicroFp,
 } from '@warwrit/game-core';
-import type { HostileLootAvailabilityDto, RoadBandDto } from '@warwrit/protocol';
+import type {
+  CompanyHoldingsDto,
+  DeceasedWageQuoteDto,
+  HostileLootAvailabilityDto,
+  OrdinaryPlayerCompanyCommandV2Dto,
+  RoadBandDto,
+} from '@warwrit/protocol';
 import { sql } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -97,6 +106,25 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     return response.json();
   }
 
+  async function order(
+    app: App,
+    company: Company,
+    command: Pick<OrdinaryPlayerCompanyCommandV2Dto, 'type' | 'payload'>,
+  ) {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/company/commands',
+      headers: headersOf(company),
+      payload: {
+        schemaVersion: 2,
+        commandId: randomUUID(),
+        expectedPublicRevision: (await stateOf(company)).economy.lifecycle.knowledge.revision,
+        ...command,
+      },
+    });
+    return response.json<{ ok: boolean; code?: string }>();
+  }
+
   /** Everyone puts on what he carries, as a player would have him do. */
   async function arm(
     app: App,
@@ -110,19 +138,11 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
       )!;
       const slotId = COMPANY_CATALOGUE.items.find(({ id }) => id === item.definitionId)!.slot;
       if (carrier?.kind !== 'CHARACTER' || !slotId || !wanted(item.definitionId)) continue;
-      const response = await app.inject({
-        method: 'POST',
-        url: '/company/commands',
-        headers: headersOf(company),
-        payload: {
-          schemaVersion: 2,
-          commandId: randomUUID(),
-          expectedPublicRevision: (await stateOf(company)).economy.lifecycle.knowledge.revision,
-          type: 'EquipItem',
-          payload: { characterId: carrier.id, itemId: item.itemId, slotId },
-        },
+      const equipped = await order(app, company, {
+        type: 'EquipItem',
+        payload: { characterId: carrier.id, itemId: item.itemId, slotId },
       });
-      expect(response.statusCode, response.body).toBe(200);
+      expect(equipped).toMatchObject({ ok: true });
     }
   }
 
@@ -393,6 +413,165 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
       state: 'CHASE',
       targetCompanyId: company.companyId,
     });
+  });
+
+  /** The next blow kills this person. */
+  const bringNearDeath = (company: Company, characterId: string) =>
+    sql`
+      update company_snapshots set state = jsonb_set(state, '{economy,physical,vitals}', (
+        select jsonb_agg(case when entry ->> 'characterId' = ${characterId}
+          then entry || '{"currentHealth": 1}' else entry end order by ordinal)
+        from jsonb_array_elements(state #> '{economy,physical,vitals}') with ordinality as v(entry, ordinal)
+      )) where world_id = ${worldId} and company_id = ${company.companyId}
+    `.execute(db);
+
+  /** One comrade steps up to the enemy and falls. The rest watch from where they stand. */
+  async function loseComrade(app: App, company: Company, encounterId: string, characterId: string) {
+    const { participants } = (await stateOf(company)).encounter.active!.binding;
+    const { unitId } = participants.find(
+      ({ projection }) => projection.characterId === characterId,
+    )!;
+    for (let step = 0; step < 600; step += 1) {
+      const row = await db
+        .selectFrom('encounters')
+        .select('state')
+        .where('id', '=', encounterId)
+        .executeTakeFirstOrThrow();
+      const state = row.state as BattleState;
+      const lost = state.units.find(({ id }) => id === unitId)!;
+      if (lost.status === 'dead') return;
+      expect(state.status).toBe('active');
+      const wakes = await listDueEncounterAiWakes(db, new Date(Date.now() + 60_000));
+      if (wakes.length > 0) {
+        for (const wake of wakes) await executeEncounterAiWake(db, wake);
+        continue;
+      }
+      const activation = state.activation!;
+      const foes = state.units.filter(
+        ({ sideId, status }) => sideId !== lost.sideId && status === 'active',
+      );
+      const gap = (from: BattleState['units'][number]['position']) =>
+        Math.min(...foes.map(({ position }) => hexDistance(from, position)));
+      const [closer] =
+        activation.unitId === unitId && gap(lost.position) > 1
+          ? [...previewCombatMovement(state)].sort((a, b) => gap(a.to) - gap(b.to))
+          : [];
+      const response = await app.inject({
+        method: 'POST',
+        url: '/encounters/commands',
+        headers: company.headers,
+        payload: {
+          version: 2,
+          encounterId,
+          commandId: randomUUID(),
+          expectedRevision: state.revision,
+          activationId: activation.id,
+          actorId: activation.unitId,
+          intent:
+            closer && gap(closer.to) < gap(lost.position)
+              ? { type: 'move', to: closer.to }
+              : { type: 'wait' },
+        },
+      });
+      expect(response.json(), response.body).toMatchObject({ status: 'accepted' });
+    }
+    throw new Error('Nobody fell');
+  }
+
+  it('leaves the gear of a fallen comrade within reach and tells the books of his death', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Скорбная', ahead);
+    const fallenId = (await stateOf(company)).economy.lifecycle.memberships.find(
+      ({ basis }) => basis === 'PAID',
+    )!.characterId;
+    // A day of service, so that there is a wage to owe.
+    day += 1;
+    await fixture.setTick(worldId, day * 1000);
+    await bringNearDeath(company, fallenId);
+    const { encounterId, point } = await meet(app, company);
+    await loseComrade(app, company, encounterId, fallenId);
+    await fixture.playBattle(app, [company], encounterId, true);
+
+    // The survivors saw it. Nobody has to visit the spot again for the wage to stop.
+    const { lifecycle, finance, physical } = (await stateOf(company)).economy;
+    expect(
+      lifecycle.knowledge.characters.find(({ identity }) => identity.characterId === fallenId)!
+        .presence.availability,
+    ).toBe('DEAD');
+    const membership = lifecycle.memberships.find(({ characterId }) => characterId === fallenId)!;
+    const account = finance.accounts.find(
+      ({ membershipId }) => membershipId === membership.membershipId,
+    )!;
+    expect(account).toMatchObject({ knownDeath: true, knownPaused: true });
+
+    // His things lie at that spot, and the company can take them before it goes.
+    const body = physical!.containers.find(
+      ({ kind, location }) => kind === 'CORPSE' && location.kind === 'TERRAIN',
+    )!;
+    expect(body.location).toEqual(locationAt(point));
+    const readHoldings = async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/company',
+        headers: headersOf(company),
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<{ holdings: CompanyHoldingsDto }>().holdings;
+    };
+    const { transfer } = await readHoldings();
+    expect(
+      transfer?.containers.find(({ containerId }) => containerId === body.containerId),
+    ).toMatchObject({ kind: 'CORPSE', canReceive: false });
+    const left = transfer!.items.filter(({ containerId }) => containerId === body.containerId);
+    expect(left.length).toBeGreaterThan(0);
+    const bags = transfer!.containers.filter(({ canReceive }) => canReceive !== false);
+    const taken = left[0]!;
+    const results = [];
+    for (const { containerId } of bags) {
+      results.push(
+        await order(app, company, {
+          type: 'TransferItem',
+          payload: {
+            itemId: taken.itemId,
+            quantity: taken.quantity,
+            fromContainerId: body.containerId,
+            toContainerId: containerId,
+          },
+        }),
+      );
+      if (results.at(-1)!.ok) break;
+    }
+    expect(results.at(-1), JSON.stringify(results)).toMatchObject({ ok: true });
+    expect(await fixture.itemHolders(worldId, taken.itemId)).toEqual([company.companyId]);
+
+    // Whoever leaves gives up the rest.
+    expect((await walkTo(app, company, patrolAt(90_000))).statusCode).toBe(200);
+    await pass(60_000);
+    await walkTo(app, company, patrolAt(90_000));
+    const after = (await readHoldings()).transfer;
+    expect(
+      after?.containers.some(({ containerId }) => containerId === body.containerId) ?? false,
+    ).toBe(false);
+
+    // The family is paid where every family is paid.
+    const brod = PAINTED_ATLAS_SITES.find(({ siteId }) => siteId === 'kamenny-brod')!;
+    await fixture.setCompanyLocation(worldId, company.companyId, {
+      kind: 'AT',
+      siteId: brod.siteId,
+      areaId: brod.areaId,
+    });
+    const quoted = await app.inject({
+      method: 'GET',
+      url: '/company/deceased-wages',
+      headers: headersOf(company),
+    });
+    expect(quoted.json<DeceasedWageQuoteDto>()).toMatchObject({
+      local: true,
+      people: [{ characterId: fallenId }],
+    });
+    expect(
+      await order(app, company, { type: 'PayDeceasedWages', payload: { characterId: fallenId } }),
+    ).toMatchObject({ ok: true });
   });
 
   it('never touches a company in a village or one whose player is away', async () => {
