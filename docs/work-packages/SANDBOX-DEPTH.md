@@ -53,6 +53,11 @@ by practice, no PvP.
 | What if a grave beast reaches the body of a fallen fighter | The fighter dies: nobody finds an eaten one alive, and the beast grows stronger. A body that was defended in time keeps its chance                                                                                                                                   |
 | How common are the walking dead                            | Rare and only at night: one or two places, empty by day, well paid, and people speak of them in whispers                                                                                                                                                             |
 | What a killed beast leaves besides the pay                 | Hides, tusks and bones for gear: a master in town makes something special of them                                                                                                                                                                                    |
+| The next step after new foes                               | Escorts                                                                                                                                                                                                                                                              |
+| Whom a company takes along                                 | A merchant with a cart, refugees, and wounded people                                                                                                                                                                                                                 |
+| What they do in a battle                                   | They hide by themselves and keep behind the fighters. The captain covers them and does not steer them                                                                                                                                                                |
+| What if some of them die                                   | Pay by those who arrive. Renown only when all do. When nobody arrives there is no pay, and the settlement remembers it as harm                                                                                                                                       |
+| How a group is attacked                                    | Both ways. Bands of the road see it from farther away and chase it longer, and they are seen in advance. A costly convoy has an ambush too, and people warn about it before the company signs                                                                        |
 
 Rows five to eight came after the [fourth replay](PUBLIC-TEST.md#6-accelerated-playthroughs).
 
@@ -71,6 +76,7 @@ Each step must be playable before the next one starts.
 9. **Goals of the company.** Give a captain something of their own to play for.
 10. **War of the duchies.** Gives strong companies an end to play for and changes the settlements.
 11. **New foes.** Makes one fight unlike another and gives a reason to hunt beyond money.
+12. **Escorts.** Gives a battle another aim than beating the others.
 
 ## 1. Living threats and the renewing board
 
@@ -1282,3 +1288,75 @@ stays.
 - [x] **11B. Linings.** Carry hides to Каменный Брод, line a coat, see its new points, wear it
       in the next fight, sell a spare hide. Check with real SQL: too few parts, a repeated
       request, a coat on somebody else, a restart.
+
+## 12. Escorts
+
+**Player goal.** Choose a road for people who cannot fight, see trouble early, and bring all of
+them through a battle by where the fighters stand.
+
+**Today.** A company carries parcels and rescued people, but nobody else is ever in a battle with
+it. Every fight has one aim: beat the others.
+
+### Rules
+
+- **An escort is a personal order from the board** with the rules of a
+  [parcel](#1-living-threats-and-the-renewing-board): one company without a helper, a pay fixed at
+  acceptance and raised for renown, four campaign days. It takes one of the two places for
+  orders, and a company leads one group at a time.
+
+| Kind       | People                              | Waits                                                                     | Pay, of a parcel on that road | On the way                                 |
+| ---------- | ----------------------------------- | ------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------ |
+| `merchant` | A merchant and a driver with a cart | Two new ones every campaign day, never to or from a besieged settlement   | 2 times                       | A quarter longer; they eat their own       |
+| `convoy`   | A merchant and two drivers          | One every second day; the merchant says that somebody asked about his way | 5 times                       | The same, and an ambush                    |
+| `refugees` | Three people                        | While a settlement is robbed or besieged                                  | Half                          | A quarter longer; the company feeds them   |
+| `wounded`  | Two people on stretchers            | While a settlement is robbed or besieged                                  | 1.5 times                     | Half as long again; the company feeds them |
+
+- **On the road** bands treat the group as they treat a [parcel](#parcels-and-closed-tabs-step-6d):
+  they notice it from farther away, chase it longer and soon try again. They are still seen first.
+- **The ambush of a convoy** comes once, somewhere in the open between the two settlements,
+  whatever way the company takes. The card says so before acceptance and names how many fighters
+  are advised. Other bands may still come as well.
+- **In a battle on the road** the people stand behind the fighters. They act by themselves:
+  they step away from foes and keep behind the fighters, and they never strike. People on
+  stretchers stay where they are put down.
+- **They leave the field** when the first fighter has left it or no fighter stands any more.
+  Whoever gets away is with the company again after the battle.
+- **A person whose health is gone is dead.** The roll for survival is for fighters alone. Somebody
+  who gave up is free again if the company wins and lost if it does not.
+- In a lair or at a hunt they wait outside, because the captain chose that fight.
+- **Pay goes by those who arrive**, in whole crowns. Renown and the memory of the settlement grow
+  only when all of them do. When nobody is left, the order ends at once like an expired one: 3
+  renown and 3 points of memory. The settlement that takes refugees in remembers them, not
+  the one they left.
+- **Leaving them.** Before they are collected the order can be given back like a parcel. Later it
+  can be given up only in a settlement: they stay there, and this costs what an abandoned order
+  costs. Back with everybody at the start, the order is open again. Nobody can be left on the road.
+- After the four days the group finds its own way and the order has expired.
+- **Without its player** a company with a group walks on, fights and retreats as always. The report
+  on return says who was lost.
+- People who fell carry nothing worth taking.
+
+### How it is stored
+
+- The ID describes everything: `ci.m1.order-escort-<kind>-<from>-<to>.<day>`. Refugees and wounded
+  use the first day of their misfortune. The steps `gather-people` and `bring-people` take and end
+  custody of one group, so travel time, food and a stopped run follow the existing rules. The
+  contract keeps `lostPeople`: who died and in which battle.
+- In a battle a person is a world participant on the side of the company with `guarded: 'WALKING'`
+  or `'CARRIED'`. This fixes what the person can do. Its `sourceId` is the ID of the order. No old
+  battle has such a unit, so old battles replay as they did.
+- Losses are written in the transaction that settles the battle. It locks the order first, because
+  commands lock an order before its company.
+- No migration. An older build cannot read a battle with guarded people and would pay in full for
+  a group with losses, so this only rolls forward once a company has fought with a group.
+
+### Steps
+
+- [ ] **12A. A merchant on the road.** Take the order, collect two people, see the road take
+      longer, be found by a band, protect them in the battle, lose one and be paid half, lose
+      both and see the order end, bring both and get renown. Give them up in a third settlement.
+      Close the game on the way and read the report. Check with real SQL, a restart in the middle
+      of the battle and an old world.
+- [ ] **12B. Refugees and wounded** from robbed and besieged settlements, with food and memory.
+- [ ] **12C. The convoy and its ambush.** Read the warning, be stopped in the open once, win and
+      go on. Advice from 200 automated battles per cell, with the share of people who survive.
