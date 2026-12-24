@@ -18,8 +18,9 @@ requests.
   Paths: `apps/server/src/company/dismissal.ts`, `apps/server/src/company/executor.ts`,
   `apps/server/src/company/routes.ts`, `apps/web/src/game/PartingAction.tsx`.
   Checks: all 242 database tests, unit tests, types, lint PASS. In headless Chrome a fighter was dismissed, the company walked on and
-  hired somebody else into the free place. Dismissal of a wounded person or of a learner
-  in the browser and human play NOT_RUN.
+  hired somebody else into the free place. A badly wounded
+  fighter could leave too, and the card fits landscape mobile. Dismissal of a learner in
+  the browser and human play NOT_RUN.
 
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Grown lairs make the roads
   dangerous. A lair that reaches its second step sends its people to one of four
@@ -48,8 +49,9 @@ requests.
   Paths: `packages/game-core/src/company/supplies.ts`, `apps/server/src/company/care.ts`,
   `apps/server/src/company/supplies.ts`, `apps/web/src/game/CompanyCarePanel.tsx`.
   Checks: 34 database tests of company orders, shop tests, types, lint PASS. Dressings
-  on the shelf of Каменный Брод seen in headless Chrome. The chapel in a browser and
-  human play NOT_RUN. The daily amounts are not measured yet.
+  on the shelf of Каменный Брод seen in headless Chrome. A company whose only
+  healer was hurt paid the chapel there. Human play NOT_RUN. The daily amounts are not
+  measured yet.
 
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Orders survive wages paid in
   between. «Забрать всё» used to stop on the road, and a lesson started right after a
