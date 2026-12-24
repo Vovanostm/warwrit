@@ -689,6 +689,6 @@ out at every phase of the patrol. Figures are the least, the median and the most
 
 - [x] **6A.** One band on the southern road instead of the painted scouts: warning,
       escape, battle in the open field, loot, truce, restart.
-- [ ] **6B.** Bands of grown lairs and a wolf pack at night. Meet one, beat it, learn
+- [x] **6B.** Bands of grown lairs and a wolf pack at night. Meet one, beat it, learn
       its lair, clear the lair and see the road free the next day.
 - [ ] **6C.** Camps of absent players, a second company joining the fight.

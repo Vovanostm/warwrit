@@ -150,7 +150,7 @@ it('shows eligible loot after a mixed terminal with a dead bow carrier and anoth
   expect(container?.textContent).toContain('Лук');
   expect(container?.textContent).toContain('Состояние 100%');
   // One container needs no choice: the item can be taken at once.
-  expect(container?.querySelector('select')?.value).toBe('party-pack');
+  expect(container?.querySelector('select')).toBeNull();
   expect(container?.querySelector<HTMLButtonElement>('.gear-action')?.disabled).toBe(false);
 });
 

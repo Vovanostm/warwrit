@@ -723,19 +723,30 @@ describe('C05 prerequisite — retained calculation inputs, not elapsed settleme
     expect(() => startLearningTask(first.state, changed)).toThrow('IDEMPOTENCY_CONFLICT');
   });
 
-  it.each([false, true])('rejects missing exact skill or aptitude atomically (%s)', (course) => {
-    const changes: ((f: Fixture) => void)[] = [
-      (f) => Reflect.deleteProperty(f.root.lifecycle.characters[0]!.skills, 'medicine'),
-      (f) => Object.assign(f.root.lifecycle.characters[0]!.skills, { medicine: 0 }),
-      (f) => Reflect.deleteProperty(f.root.lifecycle.characters[0]!.aptitudeBySkill, 'medicine'),
-      (f) => Object.assign(f.root.lifecycle.characters[0]!.aptitudeBySkill, { medicine: 0 }),
-    ];
-    for (const change of changes) {
+  it.each([false, true])(
+    'starts a skill that the learner never tried from nothing (%s)',
+    (course) => {
       const f = setup(course);
-      change(f);
-      rejects(f, empty(), 'INVALID_STATE');
-    }
-  });
+      Reflect.deleteProperty(f.root.lifecycle.characters[0]!.skills, 'medicine');
+      expect(run(f).task.start.inputs).toMatchObject({ skillId: 'medicine', levelAtStart: 0 });
+    },
+  );
+
+  it.each([false, true])(
+    'rejects an old number or a missing aptitude atomically (%s)',
+    (course) => {
+      const changes: ((f: Fixture) => void)[] = [
+        (f) => Object.assign(f.root.lifecycle.characters[0]!.skills, { medicine: 0 }),
+        (f) => Reflect.deleteProperty(f.root.lifecycle.characters[0]!.aptitudeBySkill, 'medicine'),
+        (f) => Object.assign(f.root.lifecycle.characters[0]!.aptitudeBySkill, { medicine: 0 }),
+      ];
+      for (const change of changes) {
+        const f = setup(course);
+        change(f);
+        rejects(f, empty(), 'INVALID_STATE');
+      }
+    },
+  );
 
   it('requires authoritative course difficulty rather than choosing the learner level', () => {
     for (const challengeLevel of [undefined, -1, 101, 1.5]) {

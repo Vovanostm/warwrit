@@ -9,6 +9,22 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Grown lairs make the roads
+  dangerous. A lair that reaches its second step sends its people to one of four
+  roads or woods, and a wolf pack walks only at night. At most three bands walk at
+  once. The panel and the map name who they are and how many fighters are enough. A
+  beaten band leads to its lair and to the one who pays for clearing it, and the road
+  is free as soon as the lair falls. The guard now teaches the sword to people who
+  never held one: the lesson used to offer them a place and then refuse. Migration
+  `0040_lair_bands`, its rollback refuses during such a battle. A tab opened before the
+  update shows no bands until it is reloaded. Rules, win rates and sight distances in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#bands-of-the-lairs-step-6b).
+  Paths: `packages/game-core/src/world/band-roster.ts`, `apps/server/src/world/`,
+  `apps/web/src/game/RoadBandPanel.tsx`, `packages/game-core/src/company/skill-progress.ts`.
+  Checks: all 239 database tests and 2,466 unit tests of this branch, migration
+  smoke, types, lint PASS. In headless Chrome four of the five bands were met, with
+  scripted places, time and weakened foes. Human play NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A fighter is armed with one order.
   A thing goes from the wagon straight onto a fighter, and what it replaces returns to
   the wagon. The shop offers a bought thing to a fighter beside its price, and one

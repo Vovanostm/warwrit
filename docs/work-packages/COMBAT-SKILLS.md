@@ -149,7 +149,7 @@ The local interactive comparison is in `output/character-review/pace.html`.
 Chrome checked the two-member stall, three-member estimates and narrow width.
 115 focused tests passed across nine files. Isolated calls reproduced a
 missing first practice row and a missing skill rejection at course input
-capture. Next verify these two cases in an ordinary saved company and compare
+capture. Fixed on 2026-12-24: a lesson starts an untried skill from nothing. Next verify these two cases in an ordinary saved company and compare
 succession previews with settled survivors. Live retest NOT_RUN. Player pace
 and comprehension NOT_MEASURED. Earlier milestone proposals are unapproved.
 
