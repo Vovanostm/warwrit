@@ -305,9 +305,7 @@ function advance(
           settledThroughTick: tick,
         };
   // Food for an accepted leg was checked at departure, or the company chose to walk hungry.
-  const guests =
-    execution?.schemaVersion === 2 && execution.plan.travelModifiers?.additionalFoodPersons;
-  const food = prepareTravelFoodFacts(state, tick, commandId, boundary, !guests);
+  const food = prepareTravelFoodFacts(state, tick, commandId, boundary, true);
   if (food.kind !== 'PREPARED')
     throw new MovementRejection(
       food.reason === 'INSUFFICIENT_ITEMS' ? 'KNOWN_SUPPLY_SHORTAGE' : 'MOVEMENT_NOT_ALLOWED',
@@ -1297,7 +1295,8 @@ export async function executeContinuousMovement(
       );
       {
         // Forecast the actual accepted schedule; unavailable stock must not strand a saved trip.
-        // A settlement that sells food stays reachable on an empty stomach.
+        // A settlement that sells food stays reachable on an empty stomach. Rescued people need
+        // food to set out, but whoever already stands between places must be able to go on.
         const supply = prepareTravelFoodFacts(
           current,
           arrivesAt,
@@ -1310,7 +1309,7 @@ export async function executeContinuousMovement(
           },
           site !== undefined &&
             SUPPLY_SHOPS.includes(site.siteId) &&
-            !plan.travelModifiers?.additionalFoodPersons,
+            (originSiteId === '' || !plan.travelModifiers?.additionalFoodPersons),
         );
         if (supply.kind !== 'PREPARED')
           throw new MovementRejection(

@@ -394,8 +394,7 @@ export function settleFoodConsumption(
     requirePhysical(
       validTravelGuests(fact.travelGuestsV1) &&
         fact.channel === 'STOCK' &&
-        fact.location.kind === 'MOVING' &&
-        fact.uncoveredTickUnits === undefined,
+        fact.location.kind === 'MOVING',
       'INVALID_SOURCE',
     );
   if (fact.channel === 'STOCK') {
@@ -441,11 +440,12 @@ export function settleFoodConsumption(
         duration * BigInt(COMPANY_RULES.economy.foodUnitsPerPersonDay),
       'INVALID_SOURCE',
     );
+    // Guests eat with the member who feeds them, so all of them go hungry at the same time.
     const coveredRequirement = {
       ...requirement,
       tickUnits: (
-        BigInt(requirement.tickUnits) * BigInt(1 + (fact.travelGuestsV1 ?? 0)) -
-        uncoveredDemand
+        (BigInt(requirement.tickUnits) - uncoveredDemand) *
+        BigInt(1 + (fact.travelGuestsV1 ?? 0))
       ).toString(),
     };
     if (coveredRequirement.tickUnits === '0') {

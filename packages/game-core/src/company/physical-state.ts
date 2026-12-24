@@ -908,9 +908,7 @@ function validateFoodHistory(lifecycle: LifecycleState, physical: CompanyPhysica
       const uncovered = BigInt(entry.uncoveredTickUnits ?? '0');
       if (entry.travelGuestsV1 !== undefined)
         requirePhysical(
-          entry.channel === 'STOCK' &&
-            entry.uncoveredTickUnits === undefined &&
-            validTravelGuests(entry.travelGuestsV1),
+          entry.channel === 'STOCK' && validTravelGuests(entry.travelGuestsV1),
           'INVALID_STATE',
         );
       requirePhysical(from >= end, 'INVALID_STATE');

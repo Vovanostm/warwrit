@@ -187,6 +187,7 @@ function prepareStockFoodFacts(
         : (priorCarry + demand + BigInt(COMPANY_RULES.ticksPerDay) - 1n) /
             BigInt(COMPANY_RULES.ticksPerDay) -
           (priorCarry > 0n ? 1n : 0n);
+    const eaters = BigInt(1 + (requirement.travelGuestsV1 ?? 0));
     let fedTickUnits = BigInt(requirement.tickUnits);
     if (allowShortfall && coveredDemand(fedTickUnits) > availableUnits) {
       let low = 0n;
@@ -196,7 +197,8 @@ function prepareStockFoodFacts(
         if (coveredDemand(middle) <= availableUnits) low = middle;
         else high = middle - 1n;
       }
-      fedTickUnits = low;
+      // Guests share every meal of the member who feeds them, so they run out together.
+      fedTickUnits = low - (low % eaters);
     }
     const unitsToReserve = coveredDemand(fedTickUnits);
     let remainingToReserve = unitsToReserve;
@@ -222,7 +224,7 @@ function prepareStockFoodFacts(
     }
     if (remainingToReserve > 0n) return { kind: 'REJECTED', reason: 'INSUFFICIENT_ITEMS' };
     const uncoveredDemand = BigInt(requirement.tickUnits) - fedTickUnits;
-    const rate = BigInt(COMPANY_RULES.economy.foodUnitsPerPersonDay);
+    const rate = BigInt(COMPANY_RULES.economy.foodUnitsPerPersonDay) * eaters;
     if (uncoveredDemand % rate !== 0n) return { kind: 'REJECTED', reason: 'INVALID_STATE' };
     const uncoveredTickUnits = uncoveredDemand / rate;
     carryByMembership.set(

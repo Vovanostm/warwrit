@@ -780,7 +780,10 @@ describe('stationary food recovery', () => {
     expect(() => load({}, '500')).not.toThrow();
     expect(() => load({ travelGuestsV1: 1 }, '0')).not.toThrow();
     expect(() => load({ travelGuestsV1: 1 }, '500')).toThrow();
-    expect(() => load({ travelGuestsV1: 1, uncoveredTickUnits: '1' }, '998')).toThrow();
+    // A hungry tick is missed by the member and the guest together.
+    expect(() => load({ travelGuestsV1: 1, uncoveredTickUnits: '1' }, '998')).not.toThrow();
+    expect(() => load({ travelGuestsV1: 1, uncoveredTickUnits: '1' }, '999')).toThrow();
+    expect(() => load({ travelGuestsV1: 1, uncoveredTickUnits: '501' }, '0')).toThrow();
     for (const travelGuestsV1 of [0, -1, 0.5, 9, '1', null])
       expect(() => load({ travelGuestsV1 }, '0')).toThrow();
   });

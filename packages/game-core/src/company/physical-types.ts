@@ -143,7 +143,7 @@ export interface FoodFulfillment {
   readonly membershipId: string;
   readonly fromTick: CampaignTick;
   readonly toTick: CampaignTick;
-  /** Unfed suffix of a stationary catch-up interval; legacy rows omit this and mean zero. */
+  /** Unfed end of the interval, shared by any guests; legacy rows omit this and mean zero. */
   readonly uncoveredTickUnits?: string;
   /** Additional people fed for this entire stock interval on an accepted journey. */
   readonly travelGuestsV1?: number;
@@ -297,7 +297,7 @@ export interface FoodFulfillmentEvidence extends PhysicalScope {
   readonly containerId?: string;
   /** Stationary allocation may draw deterministically from several accessible containers. */
   readonly containerIds?: readonly string[];
-  /** Unfed suffix for stationary catch-up only. */
+  /** Unfed end of the interval, shared by any guests. */
   readonly uncoveredTickUnits?: CampaignTick;
   /** From the accepted moving plan, on one member's stock evidence per interval. */
   readonly travelGuestsV1?: number;
