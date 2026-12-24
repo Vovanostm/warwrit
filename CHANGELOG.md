@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Walking no longer downloads the whole
+  map again. Every step of exploration fetched all 17 visible tiles, 2.4 MB. Now the client
+  fetches a tile only when its known cells changed: one tile, 0.3 MB, in the same walk.
+  Paths: `scripts/world-map/cartography-view.ts`.
+  Checks: map tests, types, lint, a two-minute walk in Chrome PASS.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The client loads its pictures as WebP
   copies, 31 MB instead of 186. In Chrome the map needs 3 MB, a settlement 1.5 to 3 and a
   battle 5, so a first session takes about 10 MB instead of 40. The PNG files stay as

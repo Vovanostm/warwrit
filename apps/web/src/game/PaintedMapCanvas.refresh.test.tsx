@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import type { WorldLabCartographyDto } from '@warwrit/protocol';
+import { createCartographyView } from '../../../../scripts/world-map/cartography-view.js';
 import { PaintedMapCanvas } from './PaintedMapCanvas.js';
 import { useSurroundings } from './surroundings.js';
 
@@ -32,6 +33,19 @@ function surroundingReply(revision: string, charted: string) {
     observedCompanies: [],
     map: { sites: [], edges: [], cartography: cartography(revision, charted) },
   });
+}
+
+function stubCanvas() {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+    () =>
+      ({
+        createImageData: (width: number, height: number) => ({
+          data: new Uint8ClampedArray(width * height * 4),
+        }),
+        putImageData: () => undefined,
+      }) as unknown as CanvasRenderingContext2D,
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AA==');
 }
 
 function MapView() {
@@ -76,16 +90,7 @@ it('coalesces stale tile responses into one read and retains errors for current 
     configurable: true,
     value: () => null,
   });
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    () =>
-      ({
-        createImageData: (width: number, height: number) => ({
-          data: new Uint8ClampedArray(width * height * 4),
-        }),
-        putImageData: () => undefined,
-      }) as unknown as CanvasRenderingContext2D,
-  );
-  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AA==');
+  stubCanvas();
 
   let reading = 0;
   const requests: string[] = [];
@@ -136,5 +141,43 @@ it('coalesces stale tile responses into one read and retains errors for current 
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  }
+});
+
+it('downloads after a step of exploration only the tiles whose known cells changed', async () => {
+  stubCanvas();
+  const svg = <Name extends keyof SVGElementTagNameMap>(name: Name) =>
+    document.createElementNS('http://www.w3.org/2000/svg', name);
+  const layer = svg('g');
+  const requests: string[] = [];
+  const view = createCartographyView(layer, svg('image'), svg('image'), svg('path'), {
+    loadTile: async (revision, x, y) => {
+      requests.push(`${revision}:${x},${y}`);
+      return { url: `blob:${revision}`, dispose: () => undefined };
+    },
+  });
+  // Two known cells fit into one tile.
+  const grid = { columns: 8, rows: 1, cellSizeFp: 192, origin: { xFp: -768, zFp: -192 } };
+  const explore = async (revision: string, charted: string) => {
+    const known = { ...cartography(revision, charted), grid };
+    view.render(known);
+    view.sync(known, { x: 0, y: 0, width: 1536, height: 384 });
+    await Promise.resolve();
+    for (const tile of layer.querySelectorAll('image')) tile.dispatchEvent(new Event('load'));
+  };
+  try {
+    await explore('1', 'BQ==');
+    expect(requests).toEqual(['1:0,0', '1:1,0']);
+    await explore('2', 'DQ==');
+    expect(requests.slice(2)).toEqual(['2:1,0']);
+    await explore('3', 'HQ==');
+    expect(requests.slice(3)).toEqual(['3:2,0']);
+    expect([...layer.children].map((tile) => tile.getAttribute('href')).sort()).toEqual([
+      'blob:1',
+      'blob:2',
+      'blob:3',
+    ]);
+  } finally {
+    vi.restoreAllMocks();
   }
 });
