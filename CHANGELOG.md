@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-12-25, `codex/beta-readiness-plan` — LOCAL. A rich convoy looks for protection every second
+- 2026-12-25, `codex/beta-readiness-plan` — PUBLISHED in PR 456. A rich convoy looks for protection every second
   day. It pays five times as much as a parcel, and three people wait for it on the way. The card
   says so and advises four fighters. They strike once, in the open, whatever way the company takes.
   The game now finds a battle on the road by the company's own record, not by the bands that walk.
@@ -26,7 +26,7 @@ requests.
   Limits: advice comes from automated battles, not from people. An older build does not know the
   new order, so this only rolls forward. There is no migration.
 
-- 2026-12-25, `codex/beta-readiness-plan` — LOCAL. The board now asks for protection of people
+- 2026-12-25, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The board now asks for protection of people
   on the road. Two merchants look for a company every day, and a settlement that is robbed or
   besieged sends refugees and wounded away. Bands see such a group from farther off and chase it
   longer. In the battle the people hide behind the fighters by themselves and never strike. Pay
@@ -47,7 +47,7 @@ requests.
   battle, one of them to the payment. The dead-code check ran out of time on a busy Mac.
   Limits: the wounded in the browser and landscape mobile are NOT_RUN.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The coverage merge in CI accepts a later
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The coverage merge in CI accepts a later
   checkout again. It refused files that looked newer than the measured run, because every job
   checks the sources out anew (run 51673454357). A step now dates the sources by their commit.
   The long journey of the map editor may take 180 s on a slow runner.
