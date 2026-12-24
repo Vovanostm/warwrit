@@ -634,8 +634,12 @@ export function FirstHunt(
           detail={
             quoted && (
               <>
-                {nightHunt(huntId) ? 'Охота · только ночью' : 'Боевой заказ'} ·{' '}
-                {locationLabel(contract.terms.objectiveLocation.siteId)}
+                {nightHunt(huntId)
+                  ? 'Охота · только ночью'
+                  : heavy
+                    ? 'Личный боевой заказ'
+                    : 'Боевой заказ'}{' '}
+                · {locationLabel(contract.terms.objectiveLocation.siteId)}
                 {foes && (
                   <>
                     <br />
@@ -782,7 +786,9 @@ export function FirstHunt(
               </p>
               <p>{lookup('contract.hunt.payment-rule')}</p>
               {lair && !accepted && <p>{lookup('contract.lair.open-reward')}</p>}
-              {heavy && !accepted && <p>{lookup('contract.heavy.personal')}</p>}
+              {heavy && !accepted && (
+                <p>{lookup(canHelp ? 'contract.heavy.helper' : 'contract.heavy.personal')}</p>
+              )}
             </details>
           )}
           {showWolfFindings && (

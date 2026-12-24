@@ -86,7 +86,7 @@ it('shows the Kamenny Brod quote and sends the exact sale using its revisions', 
 
   await mount(scopeA, refreshCompany);
 
-  expect(container?.textContent).toContain('У торговца: 5 кр.');
+  expect(container?.textContent).toContain('У Нила: 5 кр.');
   expect(container?.textContent).toContain('Меч');
   expect(container?.textContent).toContain('Состояние 67%');
   expect(container?.textContent).toContain('Использует Rell');
@@ -139,7 +139,7 @@ it('explains insufficient merchant funds without offering the sale', async () =>
 
   await mount();
 
-  expect(container?.textContent).toContain('У торговца сейчас недостаточно денег на этот предмет.');
+  expect(container?.textContent).toContain('Сейчас у Нила не хватает на это денег.');
   expect(container?.textContent).not.toContain('Продажа прервёт обучение.');
   expect(button('Продать').disabled).toBe(true);
 });

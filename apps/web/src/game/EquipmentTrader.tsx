@@ -85,7 +85,7 @@ export function EquipmentTrader(props: {
         if (!response.ok) {
           const message =
             response.status === 409 || response.status === 403
-              ? 'Скупщик работает только при стоянке отряда в Каменном Броде.'
+              ? 'Нил скупает вещи только на базаре Каменного Брода.'
               : 'Не удалось получить цены торговца. Повторите запрос.';
           throw new Error(message);
         }
@@ -101,7 +101,7 @@ export function EquipmentTrader(props: {
           scopeKey,
           status: 'error',
           message:
-            reason.startsWith('Скупщик ') || reason.startsWith('Сервер ')
+            reason.startsWith('Нил ') || reason.startsWith('Сервер ')
               ? reason
               : 'Не удалось получить цены торговца. Повторите запрос.',
         });
@@ -178,7 +178,7 @@ export function EquipmentTrader(props: {
       if (controller.signal.aborted || scopeKeyRef.current !== scopeKey) return;
       clearAttempt();
       if (result.ok) {
-        setMessage('Продажа завершена. Деньги и инвентарь обновляются.');
+        setMessage('Продано. Деньги у вас.');
       } else {
         setMessage(saleRejectionText(result.code));
       }
@@ -199,7 +199,7 @@ export function EquipmentTrader(props: {
       <h2 className="panel-title">Скупка снаряжения</h2>
       {activeMarket.status === 'ready' && (
         <p className="equipment-trader-funds">
-          У торговца: {formatCrowns(activeMarket.market.merchantCashQ)} кр.
+          У Нила: {formatCrowns(activeMarket.market.merchantCashQ)} кр.
         </p>
       )}
       {activeMarket.status === 'loading' && (
@@ -222,9 +222,11 @@ export function EquipmentTrader(props: {
       )}
       {pending && (
         <div className="equipment-trader-pending" role="status">
-          <p>Ответ о продаже не пришёл. Повторите эту же продажу.</p>
+          <p>
+            {busy ? 'Ждём ответа Нила.' : 'Ответ о продаже не пришёл. Повторите эту же продажу.'}
+          </p>
           <button type="button" className="action" disabled={busy} onClick={() => void sell()}>
-            {busy ? 'Повторяем продажу…' : 'Повторить ту же продажу'}
+            {busy ? 'Продаём…' : 'Повторить ту же продажу'}
           </button>
         </div>
       )}
@@ -255,12 +257,13 @@ export function EquipmentTrader(props: {
                 )}
                 {!item.canSell && item.refusal === 'INSUFFICIENT_FUNDS' && (
                   <span className="equipment-trader-refusal">
-                    У торговца сейчас недостаточно денег на этот предмет.
+                    Сейчас у Нила не хватает на это денег. С новым игровым днём у него будет не
+                    меньше 60 кр.
                   </span>
                 )}
                 {!item.canSell && item.refusal === null && (
                   <span className="equipment-trader-refusal">
-                    Этот предмет сейчас нельзя продать.
+                    Разбитую вещь Нил не возьмёт. Сначала почините её.
                   </span>
                 )}
               </div>
@@ -432,7 +435,8 @@ function saleRejectionText(code: Extract<EquipmentSaleResponseDto, { ok: false }
     UNSUPPORTED_ACTION: 'Продажа сейчас недоступна.',
     IDEMPOTENCY_CONFLICT: 'Этот приказ уже использован. Обновите состояние компании.',
     STALE_REVISION: 'Состояние компании или торговца изменилось. Выберите предмет снова.',
-    INSUFFICIENT_FUNDS: 'У торговца сейчас недостаточно денег на этот предмет.',
+    INSUFFICIENT_FUNDS:
+      'Сейчас у Нила не хватает на это денег. С новым игровым днём у него будет не меньше 60 кр.',
     INSUFFICIENT_ITEMS: 'Предмет больше не принадлежит компании.',
     CAPACITY: 'Продажу не удалось выполнить.',
     UNSALEABLE_ITEM: 'Этот предмет нельзя продать.',

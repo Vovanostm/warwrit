@@ -14,6 +14,10 @@ export type SupplyPurchaseAttempt = Extract<
 export type SupplyPurchaseResult =
   { readonly ok: true } | { readonly ok: false; readonly code: string };
 
+/** Our own words, or these when the browser reports a broken connection in English. */
+export const shownError = (error: unknown, otherwise: string): string =>
+  error instanceof Error && /[а-яё]/iu.test(error.message) ? error.message : otherwise;
+
 /** A receipt must identify this exact request before its uncertain slot can be cleared. */
 export function readSupplyPurchaseResult(value: unknown, commandId: string): SupplyPurchaseResult {
   if (!value || typeof value !== 'object')
@@ -44,7 +48,7 @@ export async function sendSupplyPurchase(
     body: JSON.stringify(attempt),
   });
   if (response.status >= 500)
-    throw new Error('Нет ответа. Повторите эту же покупку — второй раз золото не спишется.');
+    throw new Error('Нет ответа. Повторите эту же покупку. Второй раз деньги не возьмут.');
   return readSupplyPurchaseResult(await response.json(), attempt.commandId);
 }
 

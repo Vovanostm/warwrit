@@ -8,6 +8,7 @@ import {
 import { foodDays, foodReserve, formatCrowns, formatRations } from './format.js';
 import { readSupplyPurchaseAttempt } from './supply-purchase-attempt.js';
 import {
+  shownError,
   SUPPLY_GOODS,
   sendSupplyPurchase,
   supplyPurchaseQuote,
@@ -20,7 +21,7 @@ const apiBaseUrl = import.meta.env['VITE_API_BASE_URL'] ?? '/api';
 const rejectionText: Record<string, string> = {
   STALE_REVISION:
     'Цена, запас или состояние отряда изменились. Данные обновлены — выберите покупку снова.',
-  INSUFFICIENT_FUNDS: 'Недостаточно свободного золота.',
+  INSUFFICIENT_FUNDS: 'На это не хватает денег.',
   CAPACITY: 'Обоз перегружен. Купите меньше товара.',
   OUT_OF_STOCK: 'У торговца не хватает товара. Проверьте, сколько осталось.',
   CONTACT_OR_ACCESS_REQUIRED: 'Отряд должен находиться в этом поселении.',
@@ -164,7 +165,7 @@ function purchaseAttempt(
   );
 }
 function supplyError(error: unknown): string {
-  return error instanceof Error ? error.message : 'Связь прервалась. Повторите эту же покупку.';
+  return shownError(error, 'Связь прервалась. Повторите эту же покупку.');
 }
 const isRation = (attempt: Purchase) => (attempt.payload.goodId ?? 'RATION') === 'RATION';
 const boughtGoods = (attempt: Purchase) =>
@@ -266,7 +267,7 @@ function SupplyShopDetails(panel: ShopDetailsProps) {
             {formatCrowns(good.priceQ(shop))} кр. за{' '}
             {panel.goodId === 'RATION' ? 'рацион' : 'набор'} · в наличии {stock}
           </p>
-          <p>Доступное золото: {formatCrowns(shop.availableCashQ ?? '0')} кр.</p>
+          <p>У вас: {formatCrowns(shop.availableCashQ ?? '0')} кр.</p>
           {supplies && <p>{foodReserve(supplies, panel.props.travelFoodPersons)}</p>}
           <label className="supply-quantity">
             Количество {good.counted}
@@ -310,7 +311,7 @@ function PurchaseTotals(props: {
         </p>
       )}
       {!props.quote.affordable && (
-        <p className="travel-error">Недостаточно золота — уменьшите количество.</p>
+        <p className="travel-error">Не хватает денег. Возьмите меньше.</p>
       )}
     </>
   );
@@ -319,7 +320,7 @@ function PendingPurchase(props: { readonly attempt: Purchase | undefined }) {
   if (!props.attempt) return null;
   return (
     <p className="state-note">
-      Незавершённая покупка: {boughtGoods(props.attempt)}. Сначала уточним её результат.
+      Вы покупали: {boughtGoods(props.attempt)}. Сначала узнаем, прошла ли покупка.
     </p>
   );
 }

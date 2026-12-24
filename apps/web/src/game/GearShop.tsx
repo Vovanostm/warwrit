@@ -9,7 +9,7 @@ import {
 import { WeaponComparison } from './WeaponComparison.js';
 import { armorGrade, formatCrowns, formatTickDuration, itemTitle, rosterName } from './format.js';
 import { readSupplyPurchaseAttempt } from './supply-purchase-attempt.js';
-import { sendSupplyPurchase, type SupplyPurchaseAttempt } from './supply-purchase.js';
+import { sendSupplyPurchase, shownError, type SupplyPurchaseAttempt } from './supply-purchase.js';
 import './EquipmentTrader.css';
 
 const API_BASE_URL = import.meta.env['VITE_API_BASE_URL'] ?? '/api';
@@ -18,6 +18,7 @@ const SITE_ID = 'kamenny-brod';
 type Item = CompanyHoldingsDto['items'][number];
 type Fighter = CompanySummaryDto['characters'][number];
 
+const SHELF_UNKNOWN = 'Не удалось узнать, что есть у Нила. Обновите страницу.';
 const REFUSALS: Readonly<Record<string, string>> = {
   INSUFFICIENT_FUNDS: 'На это не хватает денег.',
   CAPACITY: 'Обоз этого уже не увезёт. Продайте лишнее или раздайте бойцам.',
@@ -30,7 +31,7 @@ function whatChanged(before: GearOfferDto | undefined, after: GearOfferDto | und
   if (before && after && before.priceQ !== after.priceQ)
     return `Нил просит уже ${formatCrowns(after.priceQ)} кр., а было ${formatCrowns(before.priceQ)}. Деньги пока у вас.`;
   if (after?.left === 0) return REFUSALS['OUT_OF_STOCK']!;
-  return 'Пока вы выбирали, у Нила купили что-то ещё. Цена прежняя, деньги у вас. Купите ещё раз.';
+  return 'Покупка не прошла. Цена прежняя, деньги у вас. Купите ещё раз.';
 }
 
 const kilograms = (weightG: number) => (weightG / 1000).toLocaleString('ru-RU');
@@ -45,7 +46,7 @@ function features({ item, weightG }: GearOfferDto): string {
         item.requiresOffHand === 'shield' && 'нужен щит',
       ]
     : item.slot === 'OFF_HAND'
-      ? ['к мечу']
+      ? ['только с мечом']
       : [`защита ${item.maximumCondition}`, armorGrade(item)];
   return [...nature, `${kilograms(weightG)} кг`].filter(Boolean).join(' · ');
 }
@@ -78,7 +79,7 @@ export function GearShop(props: {
       credentials: 'same-origin',
       cache: 'no-store',
     });
-    if (!response.ok) throw new Error('Не удалось узнать, что есть у Нила. Обновите страницу.');
+    if (!response.ok) throw new Error(SHELF_UNKNOWN);
     const next = (await response.json()) as SupplyShopDto;
     if (read === lastRead.current) setShop(next);
     return next;
@@ -89,7 +90,7 @@ export function GearShop(props: {
   const delivered = offers.some(({ nextAtTick }) => nextAtTick && tick > Number(nextAtTick));
   // Another panel here or the turn of the day changes the money and the shelf as well.
   useEffect(() => {
-    void load().catch((error: unknown) => setMessage(errorText(error)));
+    void load().catch(() => setMessage(SHELF_UNKNOWN));
   }, [load, revision, delivered]);
 
   async function buy(offer?: GearOfferDto) {
@@ -122,13 +123,17 @@ export function GearShop(props: {
       sessionStorage.removeItem(storageKey);
       setPending(undefined);
       props.onPurchased();
-      const fresh = await load();
-      const same = ({ goodId }: GearOfferDto) => goodId === attempt.payload.goodId;
-      if (result.ok)
+      if (result.ok) {
         setMessage(
           `Куплено: ${boughtTitle(attempt)}. Лежит в обозе. Отдать бойцу: «Отряд» → «Передать вещи».`,
         );
-      else if (result.code === 'STALE_REVISION')
+        // The new balance also reloads the shelf, so a failed read here changes nothing.
+        await load().catch(() => undefined);
+        return;
+      }
+      const fresh = await load();
+      const same = ({ goodId }: GearOfferDto) => goodId === attempt.payload.goodId;
+      if (result.code === 'STALE_REVISION')
         setMessage(whatChanged(offers.find(same), fresh.gear?.find(same)));
       else setMessage(REFUSALS[result.code] ?? 'Нил не продал. Попробуйте ещё раз.');
     } catch (error) {
@@ -161,7 +166,11 @@ export function GearShop(props: {
       )}
       {pending && (
         <div className="equipment-trader-pending" role="status">
-          <p>Вы покупали: {boughtTitle(pending)}. Ответ не пришёл.</p>
+          <p>
+            {busy
+              ? `Покупаем: ${boughtTitle(pending)}.`
+              : `Вы покупали: ${boughtTitle(pending)}. Ответ не пришёл.`}
+          </p>
           <button type="button" className="action" disabled={busy} onClick={() => void buy()}>
             {busy ? 'Спрашиваем…' : 'Повторить эту же покупку'}
           </button>
@@ -259,7 +268,7 @@ function boughtTitle(attempt: SupplyPurchaseAttempt): string {
 }
 
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : 'Связь прервалась. Повторите эту же покупку.';
+  return shownError(error, 'Связь прервалась. Повторите эту же покупку.');
 }
 
 /** The thing on the shelf beside the one this fighter wears or holds now. */

@@ -36,7 +36,7 @@ export function CompanyRenown(props: { readonly standing: CompanyStandingDto | u
       </p>
       <p>
         {payRaisePercent > 0
-          ? `За ежедневные доставки и личные боевые заказы вам платят на ${payRaisePercent}% больше.`
+          ? `За ежедневные доставки${standing.name === 'HEARD_OF' ? '' : ' и личные боевые заказы'} вам платят на ${payRaisePercent}% больше.`
           : 'За ежедневные заказы на доставку вам платят обычную цену.'}
       </p>
       {next && (
@@ -78,8 +78,8 @@ export function SettlementMemory(props: {
           ? `Последние поручения местных: ${dealings.join(', ')}.`
           : 'Поручений от местных вы ещё не выполняли.'}{' '}
         {change === 0
-          ? 'Припасы и найм — по обычной цене.'
-          : `Припасы и найм для вас ${change > 0 ? 'дороже' : 'дешевле'} на ${Math.abs(change)}%.`}
+          ? 'Товары и найм — по обычной цене.'
+          : `Товары и найм для вас ${change > 0 ? 'дороже' : 'дешевле'} на ${Math.abs(change)}%.`}
       </p>
     </section>
   );
@@ -96,5 +96,5 @@ export function RenownRaise({ raiseQ }: { readonly raiseQ: string | undefined })
 export function heavyOrderRefusal(refusal: NonNullable<HuntHeavyOrderDto['refusal']>): string {
   return refusal.kind === 'RENOWN'
     ? `Такую работу дают только известным отрядам. Нужно ${countPoints(refusal.needed)} славы, у вас ${refusal.points}. Их приносит любая оплаченная работа.`
-    : 'Здесь помнят, как вы бросали поручения и опаздывали. Такую работу вам не дадут, пока не выполните несколько обычных заказов.';
+    : 'Вы слишком часто подводили здешних заказчиков. Чтобы получить такую работу, сначала выполните здесь обычные заказы.';
 }

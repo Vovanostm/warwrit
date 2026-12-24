@@ -333,7 +333,7 @@ it('counts the time of a signed heavy order and tells when it has run out', asyn
   const { server, host, show, click } = board(signed);
   await show('kamenny-brod', watch);
   expect(host.textContent).toContain('До конца срока около 18 ч 00 мин.');
-  expect(host.textContent).toContain('Отказ отнимет 2 очка славы, и здесь это запомнят.');
+  expect(host.textContent).toContain('Отказ отнимет 2 очка славы, и заказчик это запомнит.');
   expect(host.textContent).toContain('Другим отрядам этот заказ уже не дадут.');
 
   server.hunt = { ...signed, knownState: 'EXPIRED' };
