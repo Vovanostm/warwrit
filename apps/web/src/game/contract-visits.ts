@@ -27,8 +27,8 @@ export type HuntSeriesId = HuntSeries<HuntInstanceId>;
  */
 export function huntSeries(instanceId: string): string {
   return instanceId
-    .replace(/^(ci\.m1\.(?:bounty|lair)-[a-z-]+)\.\d+(?:\.\d+)?$/, '$1')
-    .replace(/^(ci\.m1\.heavy-[a-z-]+)-[a-z]+\.\d+$/, '$1');
+    .replace(/^(ci\.m1\.(?:bounty|lair)-[a-z-]+)(?:\.\d+){1,3}$/, '$1')
+    .replace(/^(ci\.m1\.heavy-[a-z-]+)-[a-z]+(?:\.\d+){1,2}$/, '$1');
 }
 
 export const isLair = (instanceId: string | undefined) =>

@@ -148,7 +148,7 @@ async function camp(app: App, company: Company, type: 'BeginFieldCamp' | 'EndFie
 // The far places exist only in the painted world, so every case shares it and runs in order.
 describe.skipIf(database === undefined)('lairs in the wilds (isolated PostgreSQL)', () => {
   const worldId = PAINTED_GAME_WORLD_ID;
-  const [bridge, redoubt] = ['ci.m1.lair-bridge.0.1', 'ci.m1.lair-redoubt.0.1'];
+  const [bridge, redoubt] = ['ci.m1.lair-bridge.0.1.2', 'ci.m1.lair-redoubt.0.1.2'];
   const bridgeSite = place(bridge).objectiveLocation.siteId;
 
   it('leads one company along the shown road to the fight, its loot and one payment', async () => {
@@ -237,7 +237,7 @@ describe.skipIf(database === undefined)('lairs in the wilds (isolated PostgreSQL
     ]);
     expect(paid.filter(({ ok }) => ok)).toHaveLength(1);
     expect((await cash(first)) - purse).toBeGreaterThan(0n);
-    expect((await cash(first)) - purse).toBeLessThanOrEqual(65_000_000n);
+    expect((await cash(first)) - purse).toBeLessThanOrEqual(130_000_000n);
 
     // After a restart the place stays cleared, known and empty, and keeps its turn until tomorrow.
     const restarted = startServer(worldId);
@@ -248,8 +248,8 @@ describe.skipIf(database === undefined)('lairs in the wilds (isolated PostgreSQL
     );
     // The other company spends that day at the place itself: it eats, and its wages fall due.
     await passTime(360 * MINUTE);
-    const ruin = 'ci.m1.lair-ruin.1.1';
-    expect(await farLairs(restarted, next)).toEqual(['ci.m1.lair-redoubt.0.2', ruin]);
+    const ruin = 'ci.m1.lair-ruin.1.1.2';
+    expect(await farLairs(restarted, next)).toEqual(['ci.m1.lair-redoubt.0.2.2', ruin]);
 
     // A helper is shown the same road, and both fight at its end.
     await goTo(next, place(ruin).issuerLocation);

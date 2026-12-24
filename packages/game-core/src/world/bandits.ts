@@ -36,6 +36,12 @@ const CROWNS: Readonly<Record<string, bigint>> = {
 export const foesPriceCrowns = (foes: readonly UnnamedFoe[]): bigint =>
   foes.reduce((sum, foe) => sum + CROWNS[foeKind(foe)]!, 5n * BigInt(foes.length - 1));
 
+/**
+ * The first lairs and heavy orders did not cover the losses of a won fight. Those that open now
+ * pay twice as much and carry this at the end of their ID. The older ones keep their pay.
+ */
+export const DOUBLE_PAY = '.2';
+
 const OLD_RAIDERS: Readonly<Record<string, string>> = {
   'raider-weapon': 'front',
   'great-weapon': 'heavy',

@@ -53,7 +53,7 @@ export const LAIR_PLACES = [
 ] as const;
 export type LairPlaceId = (typeof LAIR_PLACES)[number];
 
-/** A lair ID ends with the campaign day it opened and its step of growth. */
+/** The day it opened and its step of growth. `.2` at the end marks the higher pay for fights. */
 export type LairInstanceId = `ci.m1.lair-${LairPlaceId}.${number}.${number}`;
 
 /** Work against strong foes, by the settlement that pays and the group it wants gone. */
@@ -67,17 +67,17 @@ export const HEAVY_ORDERS = [
 ] as const;
 export type HeavyOrderName = (typeof HEAVY_ORDERS)[number];
 
-/** A heavy order ID ends with the campaign day on which the payer asked for it. */
+/** The day on which the payer asked for it, with the same mark of the higher pay. */
 export type HeavyOrderInstanceId = `ci.m1.heavy-${HeavyOrderName}.${number}`;
 export type HuntInstanceId =
   (typeof HUNT_INSTANCE_IDS)[number] | LairInstanceId | HeavyOrderInstanceId;
 
 const LAIR_INSTANCE_ID = new RegExp(
-  `^ci\\.m1\\.lair-(?:${LAIR_PLACES.join('|')})\\.(?:0|[1-9][0-9]{0,6})\\.[1-9]$`,
+  `^ci\\.m1\\.lair-(?:${LAIR_PLACES.join('|')})\\.(?:0|[1-9][0-9]{0,6})\\.[1-9](?:\\.2)?$`,
 );
 
 const HEAVY_ORDER_INSTANCE_ID = new RegExp(
-  `^ci\\.m1\\.heavy-(?:${HEAVY_ORDERS.join('|')})\\.(?:0|[1-9][0-9]{0,6})$`,
+  `^ci\\.m1\\.heavy-(?:${HEAVY_ORDERS.join('|')})\\.(?:0|[1-9][0-9]{0,6})(?:\\.2)?$`,
 );
 
 export function isHuntInstanceId(value: unknown): value is HuntInstanceId {

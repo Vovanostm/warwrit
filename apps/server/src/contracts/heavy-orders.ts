@@ -110,13 +110,17 @@ async function readMissingOffers(
   tick: string,
 ): Promise<readonly string[]> {
   const offers = heavyOrdersOnDay(campaignDay(tick)).map(heavyOrderId);
+  // The same people on the same day may still stand there for the older pay.
+  const olderId = (offer: string) => offer.replace(/\.2$/, '');
   const known = await executor
     .selectFrom('contract_instances')
     .select('instance_id')
     .where('world_id', '=', worldId)
-    .where('instance_id', 'in', offers)
+    .where('instance_id', 'in', [...offers, ...offers.map(olderId)])
     .execute();
-  return offers.filter((offer) => !known.some((row) => row.instance_id === offer));
+  return offers.filter(
+    (offer) => !known.some((row) => [offer, olderId(offer)].includes(row.instance_id)),
+  );
 }
 
 /**

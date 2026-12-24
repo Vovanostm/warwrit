@@ -182,14 +182,14 @@ describe.skipIf(database === undefined)('gear of bandits (isolated PostgreSQL)',
     const app = startServer(worldId);
     const company = await found(worldId, app, 'Taker');
     await arm(app, company);
-    const gate = 'ci.m1.lair-gate.0.2';
+    const gate = 'ci.m1.lair-gate.0.2.2';
     const veteranId = 'world.raider.lair-gate.veteran.0.3';
     await huntList(app, company);
     await setTick(worldId, 1000);
     expect(
       (await huntList(app, company)).find(({ instanceId }) => instanceId === gate),
     ).toMatchObject({
-      terms: { rewardQ: '95000000' },
+      terms: { rewardQ: '190000000' },
       lair: { foes: [{ kind: 'AXEMAN' }, { kind: 'ARCHER' }, { kind: 'VETERAN' }], advice: 'FOUR' },
     });
 
@@ -219,7 +219,7 @@ describe.skipIf(database === undefined)('gear of bandits (isolated PostgreSQL)',
     const captainId = await wear(app, company, coat!.itemId, 'BODY');
 
     // The next enemy meets the same person behind another coat and another axe.
-    const ferry = 'ci.m1.lair-ferry.0.2';
+    const ferry = 'ci.m1.lair-ferry.0.2.2';
     await take(app, company, ferry);
     await rest(company);
     expect(await huntCommand(app, company, ferry, 'JOIN')).toMatchObject({ ok: true });
@@ -246,7 +246,7 @@ describe.skipIf(database === undefined)('gear of bandits (isolated PostgreSQL)',
 
   it('hands over exactly the named item a captain carried and refuses a forged one', async () => {
     // One captain in three carries one, and here his plate must have a name.
-    const mill = 'ci.m1.lair-mill.1.3';
+    const mill = 'ci.m1.lair-mill.1.3.2';
     const captain = combat.huntProfile(mill)!.hostiles[3]!;
     let worldId = randomUUID();
     const plateOf = (world: string) =>
@@ -268,7 +268,7 @@ describe.skipIf(database === undefined)('gear of bandits (isolated PostgreSQL)',
       );
     const board = await huntList(app, company);
     expect(board.find(({ instanceId }) => instanceId === mill)).toMatchObject({
-      terms: { rewardQ: '230000000' },
+      terms: { rewardQ: '460000000' },
       lair: {
         foes: [
           { kind: 'DESERTER', count: 1 },

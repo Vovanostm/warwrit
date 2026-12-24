@@ -258,7 +258,7 @@ export function EquipmentTrader(props: {
                 {!item.canSell && item.refusal === 'INSUFFICIENT_FUNDS' && (
                   <span className="equipment-trader-refusal">
                     Сейчас у Нила не хватает на это денег. С новым игровым днём у него будет не
-                    меньше 60 кр.
+                    меньше 150 кр.
                   </span>
                 )}
                 {!item.canSell && item.refusal === null && (
@@ -436,7 +436,7 @@ function saleRejectionText(code: Extract<EquipmentSaleResponseDto, { ok: false }
     IDEMPOTENCY_CONFLICT: 'Этот приказ уже использован. Обновите состояние компании.',
     STALE_REVISION: 'Состояние компании или торговца изменилось. Выберите предмет снова.',
     INSUFFICIENT_FUNDS:
-      'Сейчас у Нила не хватает на это денег. С новым игровым днём у него будет не меньше 60 кр.',
+      'Сейчас у Нила не хватает на это денег. С новым игровым днём у него будет не меньше 150 кр.',
     INSUFFICIENT_ITEMS: 'Предмет больше не принадлежит компании.',
     CAPACITY: 'Продажу не удалось выполнить.',
     UNSALEABLE_ITEM: 'Этот предмет нельзя продать.',

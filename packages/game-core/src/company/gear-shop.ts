@@ -59,10 +59,10 @@ export function gearShelf(
   };
 }
 
-const PURSE_FLOOR_Q = 60n * CROWN_Q;
+const PURSE_FLOOR_Q = 150n * CROWN_Q;
 
 /**
- * The money the market has for buying loot. Every campaign day opens with at least 60 crowns;
+ * The money the market has for buying loot. Every campaign day opens with at least 150 crowns;
  * after the first trade of a day the stored sum already holds them.
  */
 export function marketPurseQ(

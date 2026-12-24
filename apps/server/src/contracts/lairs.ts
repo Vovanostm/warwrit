@@ -230,7 +230,7 @@ async function readDueChanges(
     );
     return lairPlacesDue(free, count, today).map((place): LairChange => ({
       kind: 'OPENED',
-      lair: { place, birthDay: today, step: 1 },
+      lair: { place, birthDay: today, step: 1, paysDouble: true },
     }));
   };
   const companies = await countActiveCompanies(executor, worldId, now);

@@ -103,7 +103,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
 
     // The opening fight holds the sheepfold, so five other places open.
     const born = ['meadow', 'landing', 'gate', 'ferry', 'pack'].map(
-      (name) => `ci.m1.lair-${name}.0.1`,
+      (name) => `ci.m1.lair-${name}.0.1.2`,
     );
     const views = await Promise.all([
       lairs(app, first),
@@ -119,11 +119,11 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
       })),
     );
 
-    const landing = 'ci.m1.lair-landing.0.1';
+    const landing = 'ci.m1.lair-landing.0.1.2';
     await goTo(first, place(landing, 'issuerLocation'));
     await goTo(next, place(landing, 'issuerLocation'));
     expect(await huntCommand(app, first, landing, 'ACCEPT')).toMatchObject({ ok: true });
-    const seen = (await hunt(app, next, 'ci.m1.lair-ferry.0.1'))!;
+    const seen = (await hunt(app, next, 'ci.m1.lair-ferry.0.1.2'))!;
     expect(seen).toMatchObject({
       knownState: 'OFFERED',
       lair: {
@@ -146,22 +146,22 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     ]);
     expect(accepted).toMatchObject({ ok: false, code: 'TERMS_CHANGED' });
     const grown = [
-      'ci.m1.lair-ferry.0.2',
-      'ci.m1.lair-gate.0.2',
+      'ci.m1.lair-ferry.0.2.2',
+      'ci.m1.lair-gate.0.2.2',
       landing,
-      'ci.m1.lair-meadow.0.1',
-      'ci.m1.lair-pack.0.2',
+      'ci.m1.lair-meadow.0.1.2',
+      'ci.m1.lair-pack.0.2.2',
     ];
     expect((await lairs(other, next)).toSorted()).toEqual(grown);
     expect((await storedLairs(worldId)).map((row) => row.instance_id)).toEqual(grown);
     expect(await hunt(app, next, seen.instanceId)).toBeNull();
     expect((await hunt(app, first, landing))!.lair).toMatchObject({ days: 1, growing: false });
-    expect(await huntCommand(app, next, 'ci.m1.lair-ferry.0.2', 'ACCEPT')).toMatchObject({
+    expect(await huntCommand(app, next, 'ci.m1.lair-ferry.0.2.2', 'ACCEPT')).toMatchObject({
       ok: true,
     });
     // An ID nobody opened creates nothing.
     expect(
-      await acceptSeen(app, next, { ...seen, instanceId: 'ci.m1.lair-stray.1.1' }),
+      await acceptSeen(app, next, { ...seen, instanceId: 'ci.m1.lair-stray.1.1.2' }),
     ).toMatchObject({ ok: false });
     expect(await storedLairs(worldId)).toHaveLength(5);
   }, 60_000);
@@ -175,7 +175,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     // The opening bounty closes one of nine places, and eight companies keep the rest in use.
     for (const name of ['Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'])
       await found(worldId, app, name);
-    const landing = 'ci.m1.lair-landing.0.1';
+    const landing = 'ci.m1.lair-landing.0.1.2';
     expect(await lairs(app, first)).toContain(landing);
     await goTo(first, place(landing, 'issuerLocation'));
     expect(await huntCommand(app, first, landing, 'ACCEPT')).toMatchObject({ ok: true });
@@ -246,7 +246,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     expect(presented.filter(({ ok }) => ok)).toHaveLength(1);
     // The day's wages may leave in the same step, but the reward arrives once.
     expect((await cash(next)) - before).toBeGreaterThan(0n);
-    expect((await cash(next)) - before).toBeLessThanOrEqual(55_000_000n);
+    expect((await cash(next)) - before).toBeLessThanOrEqual(110_000_000n);
     expect(await storedLairs(worldId)).toContainEqual({ instance_id: landing, wallet_q: '0' });
     expect(await hunt(app, next, landing)).toMatchObject({
       knownState: 'SETTLED',
@@ -280,14 +280,14 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     expect(await landings(app, third)).toEqual([]);
 
     await setTick(worldId, 3000);
-    const reopened = 'ci.m1.lair-landing.3.1';
+    const reopened = 'ci.m1.lair-landing.3.1.2';
     expect(await landings(app, third)).toEqual([reopened]);
     const restarted = startServer(worldId);
     expect(await landings(restarted, third)).toEqual([reopened]);
     expect((await landings(restarted, next)).toSorted()).toEqual([landing, reopened]);
     expect(await hunt(restarted, third, reopened)).toMatchObject({
       knownState: 'OFFERED',
-      terms: { rewardQ: '55000000' },
+      terms: { rewardQ: '110000000' },
     });
   }, 60_000);
 
@@ -295,7 +295,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     const worldId = randomUUID();
     const app = startServer(worldId);
     const company = await found(worldId, app, 'Fallen');
-    const gate = 'ci.m1.lair-gate.0.1';
+    const gate = 'ci.m1.lair-gate.0.1.2';
     await lairs(app, company);
     await goTo(company, place(gate, 'issuerLocation'));
     expect(await huntCommand(app, company, gate, 'ACCEPT')).toMatchObject({ ok: true });
@@ -316,7 +316,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     await setTick(worldId, 1000);
     const next = await lairs(app, company);
     expect(next).toHaveLength(5);
-    expect(next).toContain('ci.m1.lair-night-fold.1.1');
+    expect(next).toContain('ci.m1.lair-night-fold.1.1.2');
   }, 60_000);
 
   it('robs the settlement that nobody helped and opens another weak lair later', async () => {
@@ -351,13 +351,13 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
 
     // The camp at the landing stands at its last step on days 2 and 3.
     await setTick(worldId, 2000);
-    const landing = 'ci.m1.lair-landing.0.3';
+    const landing = 'ci.m1.lair-landing.0.3.2';
     expect(await lairs(app, first)).toContain(landing);
     expect((await hunt(app, first, landing))!.lair).toMatchObject({
       growing: false,
       raidsTomorrow: false,
     });
-    expect((await hunt(app, first, 'ci.m1.lair-meadow.0.1'))!.lair).not.toHaveProperty(
+    expect((await hunt(app, first, 'ci.m1.lair-meadow.0.1.2'))!.lair).not.toHaveProperty(
       'raidsTomorrow',
     );
     // The road band of the gate needs one day less, and its people pay from another settlement.
@@ -367,7 +367,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     await setTick(worldId, 3000);
     const seen = (await hunt(app, next, landing))!;
     expect(seen.lair).toMatchObject({ raidsTomorrow: true });
-    expect(await lairs(app, first)).not.toContain('ci.m1.lair-gate.0.2');
+    expect(await lairs(app, first)).not.toContain('ci.m1.lair-gate.0.2.2');
     expect(await news(app, first)).toEqual([
       { kind: 'EVE', siteId: 'tikhaya-gat', daysLeft: 1 },
       { kind: 'ROBBED', siteId: 'kamenny-brod', daysLeft: 2 },
@@ -398,7 +398,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     expect(await hire(first)).toMatchObject({ ok: false, code: 'OUT_OF_STOCK' });
 
     // Both lairs of this settlement are due. Whoever takes the order of one holds it back.
-    const ferry = 'ci.m1.lair-ferry.0.3';
+    const ferry = 'ci.m1.lair-ferry.0.3.2';
     expect(await huntCommand(app, first, ferry, 'ACCEPT')).toMatchObject({ ok: true });
     expect(await news(app, first)).toContainEqual({
       kind: 'EVE',
@@ -418,7 +418,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
       expect(view).toContain(ferry);
     }
     expect(await raids(worldId)).toEqual([
-      { instance_id: 'ci.m1.lair-gate.0.2', site_id: 'kamenny-brod', campaign_day: 3 },
+      { instance_id: 'ci.m1.lair-gate.0.2.2', site_id: 'kamenny-brod', campaign_day: 3 },
       { instance_id: landing, site_id: 'tikhaya-gat', campaign_day: 4 },
     ]);
     // Its reward left the world with it, and nobody can sign for it any more.
@@ -427,7 +427,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     expect(await rationQ(next)).toBe('5000000');
     // The pack comes tomorrow, so people still hide until a company takes its order.
     expect((await recruits(next)).closedBeforeRaid).toBe(true);
-    expect(await huntCommand(app, next, 'ci.m1.lair-pack.0.4', 'ACCEPT')).toMatchObject({
+    expect(await huntCommand(app, next, 'ci.m1.lair-pack.0.4.2', 'ACCEPT')).toMatchObject({
       ok: true,
     });
     expect((await recruits(next)).closedBeforeRaid).toBeUndefined();
@@ -438,7 +438,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     await setTick(worldId, 5000);
     await lairs(app, first);
     expect((await raids(worldId)).map((raid) => raid.instance_id)).toEqual([
-      'ci.m1.lair-gate.0.2',
+      'ci.m1.lair-gate.0.2.2',
       landing,
       ferry,
     ]);
@@ -469,7 +469,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
         .toSorted();
     const opening = 'ci.m1.bounty-severny-dvor.01';
     const around = ['ferry', 'gate', 'night-fold', 'pack', 'stray'].map(
-      (name) => `ci.m1.lair-${name}.9.1`,
+      (name) => `ci.m1.lair-${name}.9.1.2`,
     );
     expect(await board()).toEqual([wolves, opening, camp, ...around]);
 
@@ -485,7 +485,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
 
     // Its payer has a lair now. The camp still waits for its own bounty.
     expect(await board()).toEqual(
-      [wolves, opening, camp, ...around, 'ci.m1.lair-meadow.9.1'].toSorted(),
+      [wolves, opening, camp, ...around, 'ci.m1.lair-meadow.9.1.2'].toSorted(),
     );
     expect(await hunt(app, company, camp)).toMatchObject({ knownState: 'OFFERED' });
   }, 60_000);
@@ -495,8 +495,8 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     const app = startServer(worldId);
     const first = await found(worldId, app, 'First');
     const next = await found(worldId, app, 'Next');
-    const landing = 'ci.m1.lair-landing.0.1';
-    const order = 'ci.m1.heavy-kamenny-brod-veterans.0';
+    const landing = 'ci.m1.lair-landing.0.1.2';
+    const order = 'ci.m1.heavy-kamenny-brod-veterans.0.2';
     expect(await lairs(app, first)).toContain(landing);
     await goTo(first, place(landing, 'issuerLocation'));
     expect(await huntCommand(app, first, landing, 'ACCEPT')).toMatchObject({ ok: true });
@@ -505,8 +505,8 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     await win(app, [first], landing);
 
     for (const [known, profileId, later] of [
-      [landing, 'ct.m1.lair-tomorrow.v1', 'ci.m1.lair-tomorrow.0.1'],
-      [order, 'ct.m1.heavy-kamenny-brod-tomorrow.v1', 'ci.m1.heavy-kamenny-brod-tomorrow.0'],
+      [landing, 'ct.m1.lair-tomorrow.v1', 'ci.m1.lair-tomorrow.0.1.2'],
+      [order, 'ct.m1.heavy-kamenny-brod-tomorrow.v1', 'ci.m1.heavy-kamenny-brod-tomorrow.0.2'],
     ] as const)
       for (const table of ['contract_instances', 'world_hunt_states'] as const)
         await sql`
@@ -518,7 +518,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
           where world_id = ${worldId} and instance_id = ${known}
         `.execute(database!);
     await sql`
-      update encounter_admissions set instance_id = 'ci.m1.lair-tomorrow.0.1'
+      update encounter_admissions set instance_id = 'ci.m1.lair-tomorrow.0.1.2'
       where world_id = ${worldId} and instance_id = ${landing}
     `.execute(database!);
 

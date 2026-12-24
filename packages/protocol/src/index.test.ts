@@ -244,6 +244,8 @@ describe('protocol foundation', () => {
         },
       });
     expect(read('ci.m1.lair-ferry.12.2', lair)).toBe(true);
+    expect(read('ci.m1.lair-ferry.12.2.2', lair)).toBe(true);
+    expect(read('ci.m1.lair-ferry.12.2.1', lair)).toBe(false);
     expect(read('ci.m1.lair-ferry.12.2', { ...lair, takenOver: true })).toBe(true);
     expect(read('ci.m1.lair-ferry.12.2', { ...lair, watches: 'river-road' })).toBe(true);
     expect(read('ci.m1.lair-ferry.12.2', { ...lair, raidsTomorrow: false })).toBe(true);
@@ -273,6 +275,8 @@ describe('protocol foundation', () => {
     const heavy = { foes: lair.foes, advice: 'TWO_COMPANIES', deadlineTicks: '4000' };
     const readHeavy = (facts: unknown) => read(order, undefined, facts);
     expect(readHeavy(heavy)).toBe(true);
+    expect(read(`${order}.2`, undefined, heavy)).toBe(true);
+    expect(read(`${order}.4`, undefined, heavy)).toBe(false);
     expect(
       readHeavy({
         ...heavy,

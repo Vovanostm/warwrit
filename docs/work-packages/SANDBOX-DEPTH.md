@@ -862,8 +862,8 @@ never fought and earned 12.3 crowns an hour. Bot figures of one run, not human p
 
 ### Step
 
-- [ ] **8A.** Take a new lair for the new pay, be paid for an old one at the old pay, sell
-      two coats on one day. Check with real SQL and an old world.
+- [x] **8A.** Take a new lair for the new pay, be paid for an old one at the old pay, find
+      150 crowns at the market every morning. Check with real SQL and an old world.
 
 ## 9. Goals of the company
 

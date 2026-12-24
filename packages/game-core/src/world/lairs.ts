@@ -2,6 +2,7 @@ import type { Hex } from '../combat/types.js';
 import { BAND_IDS, bandHunt, bandProfileId, readBand } from './band-hunts.js';
 import {
   bandit,
+  DOUBLE_PAY,
   foeEntityId,
   foesPriceCrowns,
   type PartyAdvice,
@@ -305,6 +306,8 @@ export interface Lair {
   readonly place: LairPlaceId;
   readonly birthDay: number;
   readonly step: number;
+  /** Absent for a lair that opened before the pay for fights rose. */
+  readonly paysDouble?: true;
 }
 
 const placeOf = (id: LairPlaceId): LairPlace => PLACES[id];
@@ -322,8 +325,8 @@ export const wildLairPlaceAt = (siteId: string): LairPlaceId | undefined =>
 export const wildLairRoad = (place: LairPlaceId) => placeOf(place).wild?.road;
 
 export const lairProfileId = (place: LairPlaceId) => `ct.m1.lair-${place}.v1`;
-export const lairInstanceId = ({ place, birthDay, step }: Lair) =>
-  `ci.m1.lair-${place}.${birthDay}.${step}`;
+export const lairInstanceId = ({ place, birthDay, step, paysDouble }: Lair) =>
+  `ci.m1.lair-${place}.${birthDay}.${step}${paysDouble ? DOUBLE_PAY : ''}`;
 
 /** 1,000 ticks are one campaign day. */
 export const campaignDay = (tick: string) => Number(BigInt(tick) / 1000n);
@@ -382,12 +385,13 @@ export const lairOnDay = (lair: Lair, day: number): Lair => ({
 
 /** Reads only the one spelling that `lairInstanceId` writes. */
 export function readLair(instanceId: string): Lair | undefined {
-  const match = /^ci\.m1\.lair-([a-z-]+)\.(0|[1-9]\d{0,6})\.([1-9])$/.exec(instanceId);
+  const match = /^ci\.m1\.lair-([a-z-]+)\.(0|[1-9]\d{0,6})\.([1-9])(\.2)?$/.exec(instanceId);
   if (!match || !Object.hasOwn(PLACES, match[1]!)) return undefined;
   const lair = {
     place: match[1] as LairPlaceId,
     birthDay: Number(match[2]),
     step: Number(match[3]),
+    ...(match[4] && { paysDouble: true as const }),
   };
   return lair.step <= placeOf(lair.place).advice.length ? lair : undefined;
 }
@@ -406,9 +410,10 @@ function lairProfile(lair: Lair): HuntProfile {
       ...foe,
       entityId: foeEntityId(foe, `lair-${place}`, birthDay, index + 1),
     }));
-  const crowns = foesPriceCrowns(hostiles) + (wild?.roadCrowns ?? 0n);
+  const firstCrowns = foesPriceCrowns(hostiles) + (wild?.roadCrowns ?? 0n);
+  const crowns = lair.paysDouble ? 2n * firstCrowns : firstCrowns;
   const rewardQ = (crowns * 1_000_000n).toString();
-  const suffix = `lair-${place}.${birthDay}.${step}`;
+  const suffix = lairInstanceId(lair).replace('ci.m1.', '');
   return {
     instanceId: lairInstanceId(lair),
     profileId: lairProfileId(place),

@@ -184,12 +184,12 @@ describe.skipIf(database === undefined)('gear shop (isolated PostgreSQL)', () =>
     expect(purse - (await cash(first))).toBe(92_700_000n);
   }, 60_000);
 
-  it('buys loot from a purse that opens every day with 60 crowns and never at a profit', async () => {
+  it('buys loot from a purse that opens every day with 150 crowns and never at a profit', async () => {
     const worldId = randomUUID();
     const app = startServer(worldId);
     const company = await found(worldId, app, 'Seller');
     await goTo(company, MARKET);
-    expect((await market(app, company)).merchantCashQ).toBe(crowns(60));
+    expect((await market(app, company)).merchantCashQ).toBe(crowns(150));
 
     // An old world where the merchant spent nearly everything long ago.
     await setTick(worldId, 40_000);
@@ -199,15 +199,15 @@ describe.skipIf(database === undefined)('gear shop (isolated PostgreSQL)', () =>
       .where('world_id', '=', worldId)
       .where('site_id', '=', 'kamenny-brod')
       .execute();
-    expect((await market(app, company)).merchantCashQ).toBe(crowns(60));
+    expect((await market(app, company)).merchantCashQ).toBe(crowns(150));
 
     const before = await cash(company);
     const axe = await purchase(app, company, 'war-axe');
     expect(await send(app, company, axe)).toMatchObject({ ok: true });
-    expect((await market(app, company)).merchantCashQ).toBe(crowns(120));
+    expect((await market(app, company)).merchantCashQ).toBe(crowns(210));
     expect(await sell(app, company, axe.commandId)).toMatchObject({ ok: true });
     expect(before - (await cash(company))).toBe(48_000_000n);
-    expect((await market(app, company)).merchantCashQ).toBe(crowns(108));
+    expect((await market(app, company)).merchantCashQ).toBe(crowns(198));
 
     // The same day never fills the purse twice, also after a restart.
     await database!
@@ -228,9 +228,9 @@ describe.skipIf(database === undefined)('gear shop (isolated PostgreSQL)', () =>
     expect(await view(restarted, company)).toEqual(kept);
 
     await setTick(worldId, 41_000);
-    expect((await market(restarted, company)).merchantCashQ).toBe(crowns(60));
+    expect((await market(restarted, company)).merchantCashQ).toBe(crowns(150));
     expect(await sell(restarted, company, coat.itemId)).toMatchObject({ ok: true });
-    expect((await market(restarted, company)).merchantCashQ).toBe(crowns(55));
+    expect((await market(restarted, company)).merchantCashQ).toBe(crowns(145));
   }, 60_000);
 
   it('arms an archer who had no bow, and he shoots with the bow he bought', async () => {
@@ -286,7 +286,7 @@ describe.skipIf(database === undefined)('gear shop (isolated PostgreSQL)', () =>
     );
     if (friend) await take(friend.itemId, 'MAIN_HAND', false);
 
-    const meadow = 'ci.m1.lair-meadow.0.1';
+    const meadow = 'ci.m1.lair-meadow.0.1.2';
     await huntList(app, company);
     const { issuerLocation, objectiveLocation } = combat.huntProfile(meadow)!;
     await goTo(company, issuerLocation);

@@ -10,6 +10,7 @@ import {
 } from '../contracts/standing.js';
 import {
   bandit,
+  DOUBLE_PAY,
   foeEntityId,
   foesPriceCrowns,
   type PartyAdvice,
@@ -120,6 +121,8 @@ export interface HeavyOrder {
   readonly siteId: HeavyOrderSiteId;
   readonly group: HeavyGroupId;
   readonly day: number;
+  /** Absent for an order given before the pay for fights rose. */
+  readonly paysDouble?: true;
 }
 
 /** A payer asks anew every second campaign day. */
@@ -142,14 +145,16 @@ const NAMES: ReadonlyMap<string, Pick<HeavyOrder, 'siteId' | 'group'>> = new Map
 const profileId = (name: string) => `ct.m1.${name}.v1`;
 export const HEAVY_ORDER_PROFILE_IDS: readonly string[] = [...NAMES.keys()].map(profileId);
 
-export const heavyOrderId = (order: HeavyOrder) => `ci.m1.${nameOf(order)}.${order.day}` as const;
+export const heavyOrderId = (order: HeavyOrder) =>
+  `ci.m1.${nameOf(order)}.${order.day}${order.paysDouble ? DOUBLE_PAY : ''}` as const;
 
 /** Reads only the one spelling that `heavyOrderId` writes. */
 export function readHeavyOrder(instanceId: string): HeavyOrder | undefined {
-  const match = /^ci\.m1\.(heavy-[a-z-]+)\.(0|[1-9]\d{0,6})$/.exec(instanceId);
+  const match = /^ci\.m1\.(heavy-[a-z-]+)\.(0|[1-9]\d{0,6})(\.2)?$/.exec(instanceId);
   const named = match && NAMES.get(match[1]!);
   const day = Number(match?.[2]);
-  return named && day % DAYS_BETWEEN_ORDERS === 0 ? { ...named, day } : undefined;
+  if (!match || !named || day % DAYS_BETWEEN_ORDERS !== 0) return undefined;
+  return { ...named, day, ...(match[3] && { paysDouble: true as const }) };
 }
 
 /** What each payer asks for on this campaign day. The day alone decides. */
@@ -157,7 +162,12 @@ export function heavyOrdersOnDay(today: number): readonly HeavyOrder[] {
   const turn = Math.floor(today / DAYS_BETWEEN_ORDERS);
   return HEAVY_ORDER_SITE_IDS.map((siteId) => {
     const groups = Object.keys(GROUPS[siteId]) as HeavyGroupId[];
-    return { siteId, group: groups[turn % groups.length]!, day: turn * DAYS_BETWEEN_ORDERS };
+    return {
+      siteId,
+      group: groups[turn % groups.length]!,
+      day: turn * DAYS_BETWEEN_ORDERS,
+      paysDouble: true,
+    };
   });
 }
 
@@ -182,8 +192,8 @@ const CROWN_Q = 1_000_000n;
 const wholeCrownsQ = (amountQ: string) => ((BigInt(amountQ) / CROWN_Q) * CROWN_Q).toString();
 
 /** The price of the foes and a quarter more. */
-const exactPayQ = ({ siteId, group }: HeavyOrder) =>
-  (foesPriceCrowns(groupsOf(siteId)[group].foes) * 1_250_000n).toString();
+const exactPayQ = ({ siteId, group, paysDouble }: HeavyOrder) =>
+  (foesPriceCrowns(groupsOf(siteId)[group].foes) * 1_250_000n * (paysDouble ? 2n : 1n)).toString();
 
 /** What a company with this raise is paid. Nobody counts out parts of a crown. */
 export const heavyOrderPayQ = ({ rewardQ }: HuntProfile, payRaisePercent: number) =>
@@ -203,6 +213,7 @@ export function isHuntPay(profile: HuntProfile, paidQ: string): boolean {
 /** Everything about a heavy order follows from its ID, except the raise for renown. */
 export function heavyOrderProfile(order: HeavyOrder): HuntProfile {
   const { siteId, group, day } = order;
+  const suffix = heavyOrderId(order).replace('ci.m1.', '');
   const { field: fieldId, foes, repeatHostileSlots: ownSlots } = groupsOf(siteId)[group];
   const field = authoredHunt(fieldId)!;
   const payer = authoredHunt(PAYERS[siteId].hunt)!;
@@ -215,10 +226,10 @@ export function heavyOrderProfile(order: HeavyOrder): HuntProfile {
     issuerId: payer.issuerId,
     issuerLocation: payer.issuerLocation,
     objectiveLocation: field.objectiveLocation,
-    walletId: `wallet.${name}.${day}`,
+    walletId: `wallet.${suffix}`,
     genesisWalletQ: wholeCrownsQ(highestPayQ(rewardQ)),
     rewardQ,
-    proofId: `proof.${name}.${day}`,
+    proofId: `proof.${suffix}`,
     proofDefinitionId: payer.proofDefinitionId,
     combatMap: field.combatMap,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,

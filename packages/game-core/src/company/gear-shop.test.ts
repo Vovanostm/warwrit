@@ -25,10 +25,10 @@ it('restocks an ordinary thing every day and a better one every second day', () 
 });
 
 it('fills a poor purse to 60 crowns once a day', () => {
-  expect(marketPurseQ('5000000', undefined, '40500')).toBe('60000000');
-  expect(marketPurseQ('5000000', '39999', '40500')).toBe('60000000');
+  expect(marketPurseQ('5000000', undefined, '40500')).toBe('150000000');
+  expect(marketPurseQ('5000000', '39999', '40500')).toBe('150000000');
   expect(marketPurseQ('5000000', '40001', '40500')).toBe('5000000');
-  expect(marketPurseQ('90000000', undefined, '40500')).toBe('90000000');
+  expect(marketPurseQ('190000000', undefined, '40500')).toBe('190000000');
 });
 
 it('never pays a company to buy gear and bring it back', () => {

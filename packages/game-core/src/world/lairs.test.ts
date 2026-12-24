@@ -24,7 +24,7 @@ import {
 } from './lairs.js';
 import { PAINTED_ATLAS_SITES } from './painted-atlas/region.js';
 
-/** Pay in crowns and advice for every step, from SANDBOX-DEPTH.md section 1. */
+/** First pay in crowns and advice for every step, from SANDBOX-DEPTH.md section 1. */
 const SPEC = {
   fold: { foes: 2, pay: [35, 55], advice: ['TWO', 'THREE'] },
   meadow: { foes: 2, pay: [35], advice: ['TWO'] },
@@ -65,6 +65,15 @@ describe('lairs', () => {
     expect(hunt.hostiles).toHaveLength(spec.foes + lair.step - 1);
     expect(hunt.rewardQ).toBe(`${spec.pay[lair.step - 1]}000000`);
     expect(hunt.genesisWalletQ).toBe(hunt.rewardQ);
+    const raised = huntProfile(`${id}.2`)!;
+    expect(raised).toEqual({
+      ...hunt,
+      instanceId: `${id}.2`,
+      walletId: `${hunt.walletId}.2`,
+      proofId: `${hunt.proofId}.2`,
+      rewardQ: `${2 * spec.pay[lair.step - 1]!}000000`,
+      genesisWalletQ: raised.rewardQ,
+    });
     expect(lairAdvice(lair)).toBe(spec.advice[lair.step - 1]);
     expect(lairGrows(lair)).toBe(lair.step < spec.pay.length);
     expect(hunt.nightOnly).toBe(['night-fold', 'graves'].includes(lair.place));
@@ -218,6 +227,7 @@ describe('lairs', () => {
     'ci.m1.lair-ferry.12.0',
     'ci.m1.lair-ferry.012.1',
     'ci.m1.lair-ferry.12.1.1',
+    'ci.m1.lair-ferry.12.1.2.2',
     'ci.m1.lair-ferry.-1.1',
     'ci.m1.lair-ferry.99999999.1',
     'ci.m1.lair-ferry.12.1\n',

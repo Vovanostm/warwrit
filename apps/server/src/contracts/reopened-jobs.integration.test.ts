@@ -286,7 +286,7 @@ describe.skipIf(database === undefined)('jobs that open again (isolated PostgreS
     expect(await cash(loser)).toBeLessThanOrEqual(before[loser === company ? 0 : 1]);
 
     // The old series ends here. Wolves come to the same fold and bring their own pay.
-    const lair = 'ci.m1.lair-fold.6.1';
+    const lair = 'ci.m1.lair-fold.6.1.2';
     app = startServer(worldId);
     const lists = await Promise.all([yardJobs(company), yardJobs(rival), yardJobs(rival)]);
     for (const ids of lists) expect(ids).toEqual([opening, lair]);
@@ -300,7 +300,7 @@ describe.skipIf(database === undefined)('jobs that open again (isolated PostgreS
       .execute();
     expect(wallets).toEqual([
       { instance_id: opening, wallet_q: '0' },
-      { instance_id: lair, wallet_q: '35000000' },
+      { instance_id: lair, wallet_q: '70000000' },
     ]);
     // A newcomer sees the open job only, not the closed one.
     expect(await yardJobs(await found(worldId, app, 'Late'))).toEqual([lair]);

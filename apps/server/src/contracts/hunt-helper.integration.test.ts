@@ -30,8 +30,8 @@ const {
 type App = ReturnType<typeof buildApp>;
 
 const OK = { ok: true };
-const GATE = 'ci.m1.lair-gate.0.1';
-const VETERANS = 'ci.m1.heavy-kamenny-brod-veterans.0';
+const GATE = 'ci.m1.lair-gate.0.1.2';
+const VETERANS = 'ci.m1.heavy-kamenny-brod-veterans.0.2';
 
 const goTo = (
   { worldId, companyId }: Company,

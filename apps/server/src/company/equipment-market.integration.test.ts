@@ -198,7 +198,7 @@ it.skipIf(!db)(
           cash_q: '1000000',
         })
         .execute();
-      // Somebody traded here today, so the morning's 60 crowns are already spent.
+      // Somebody traded here today, so the morning's 150 crowns are already spent.
       await db
         .insertInto('company_audit_events')
         .values({

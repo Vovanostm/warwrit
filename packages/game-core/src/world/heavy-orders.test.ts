@@ -16,15 +16,16 @@ import {
 } from './heavy-orders.js';
 import { huntProfile } from './lairs.js';
 
-/** The rotation from day 0, with the measured advice. */
+/** The rotation from day 0, with the measured advice and the pay before and after it rose. */
 const SPEC = [
-  ['kamenny-brod', 'veterans', 'FOUR', ['veteran', 'veteran', 'bow'], '131000000'],
+  ['kamenny-brod', 'veterans', 'FOUR', ['veteran', 'veteran', 'bow'], '131000000', '262000000'],
   [
     'tikhaya-gat',
     'captain',
     'TWO_COMPANIES',
     ['captain', 'deserter', 'deserter-archer'],
     '250000000',
+    '500000000',
   ],
   [
     'kamenny-brod',
@@ -32,15 +33,24 @@ const SPEC = [
     'TWO_COMPANIES',
     ['deserter', 'deserter', 'deserter-archer'],
     '200000000',
+    '400000000',
   ],
-  ['tikhaya-gat', 'veterans', 'FOUR', ['veteran', 'great-weapon', 'bow'], '131000000'],
-  ['kamenny-brod', 'captain', 'FOUR_ARMORED', ['captain', 'raider-weapon', 'bow'], '187000000'],
+  ['tikhaya-gat', 'veterans', 'FOUR', ['veteran', 'great-weapon', 'bow'], '131000000', '262000000'],
+  [
+    'kamenny-brod',
+    'captain',
+    'FOUR_ARMORED',
+    ['captain', 'raider-weapon', 'bow'],
+    '187000000',
+    '375000000',
+  ],
   [
     'tikhaya-gat',
     'deserters',
     'FOUR_ARMORED',
     ['deserter', 'deserter', 'deserter-archer'],
     '200000000',
+    '400000000',
   ],
 ] as const;
 
@@ -55,11 +65,13 @@ describe('heavy orders', () => {
     expect(heavyOrdersOnDay(3)).toEqual(heavyOrdersOnDay(2));
     expect(heavyOrdersOnDay(6).map(({ group }) => group)).toEqual(['veterans', 'captain']);
     for (const [index, order] of asked.entries()) {
-      const [siteId, , advice, foes, rewardQ] = SPEC[index]!;
+      const { group, day } = order;
+      const [siteId, , advice, foes, olderQ, rewardQ] = SPEC[index]!;
       const hunt = heavyOrderProfile(order);
       expect(heavyOrderAdvice(order)).toBe(advice);
       expect(hunt.hostiles.map(foeKind)).toEqual(foes);
       expect(hunt.rewardQ).toBe(rewardQ);
+      expect(heavyOrderProfile({ siteId, group, day }).rewardQ).toBe(olderQ);
       expect(BigInt(hunt.genesisWalletQ)).toBe(BigInt(heavyOrderPayQ(hunt, 20)));
       expect(hunt.issuerLocation.siteId).toBe(siteId);
     }
@@ -93,6 +105,7 @@ describe('heavy orders', () => {
     'ci.m1.heavy-kamenny-brod-veterans.02',
     'ci.m1.heavy-kamenny-brod-veterans.-2',
     'ci.m1.heavy-kamenny-brod-veterans.2.1',
+    'ci.m1.heavy-kamenny-brod-veterans.2.2.2',
     'ci.m1.heavy-kamenny-brod-veterans.12345678',
     'ci.m1.heavy-kamenny-brod-veterans.2\n',
     'ci.m1.heavy-bereznyak-veterans.2',
@@ -104,7 +117,9 @@ describe('heavy orders', () => {
   });
 
   it('pays whole crowns, and what was signed before that', () => {
-    const [veterans, captain] = heavyOrdersOnDay(0).map(heavyOrderProfile);
+    const [veterans, captain] = heavyOrdersOnDay(0).map(({ siteId, group, day }) =>
+      heavyOrderProfile({ siteId, group, day }),
+    );
     expect([0, 5, 10, 15, 20].map((raise) => heavyOrderPayQ(veterans!, raise))).toEqual([
       '131000000',
       '137000000',

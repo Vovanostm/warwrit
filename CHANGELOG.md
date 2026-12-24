@@ -9,6 +9,17 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Fights pay twice as much. Owner
+  decision of the same day: in the replay a won fight cost 138 crowns and a lair paid 54.
+  Every lair and heavy order that opens from now on pays double and has an ID that ends
+  with `.2`; older ones keep their pay, and nobody asks twice for the same people. The
+  market opens each day with 150 crowns for loot instead of 60. Older builds cannot read
+  the new IDs. Rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#8-pay-for-fights).
+  Paths: `packages/game-core/src/world/lairs.ts`, `packages/game-core/src/world/heavy-orders.ts`,
+  `packages/game-core/src/company/gear-shop.ts`, `packages/protocol/src/contracts.ts`.
+  Checks: lair, heavy order, helper, loot and market database tests, core and protocol
+  tests, types, lint PASS. A replay with the new pay and the browser NOT_RUN yet.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A lair that nobody clears raids.
   Owner decision of the same day. After two whole days at its peak the band robs the
   settlement that pays for it: all goods there cost a quarter more for two days, the lair
