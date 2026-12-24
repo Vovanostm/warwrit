@@ -120,6 +120,8 @@ export function createFirstHuntAttempt(input: {
   readonly type: FirstHuntCommandDto['type'];
   readonly containerId?: string;
   readonly findingId?: 'bones-and-fish-guts' | 'efim-feeds-the-pack';
+  /** The owner does not wait for its helper any longer. */
+  readonly withoutHelper?: boolean;
 }): FirstHuntAttempt {
   const contract = input.current.contract;
   if (!contract) throw new TypeError('The FIRST HUNT contract is unavailable');
@@ -158,6 +160,14 @@ export function createFirstHuntAttempt(input: {
       expectedPublicRevision: input.current.publicRevision,
       type: 'REPORT_SPARED',
       payload: { instanceId },
+    };
+  } else if (input.type === 'JOIN') {
+    request = {
+      schemaVersion: 1,
+      commandId: input.commandId,
+      expectedPublicRevision: input.current.publicRevision,
+      type: 'JOIN',
+      payload: { instanceId, ...(input.withoutHelper && { withoutHelper: true }) },
     };
   } else {
     request = {

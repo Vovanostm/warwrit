@@ -318,7 +318,10 @@ export function FirstHunt(
   const submit = useCallback(
     async (
       type: FirstHuntCommandDto['type'],
-      findingId?: 'bones-and-fish-guts' | 'efim-feeds-the-pack',
+      options: Pick<
+        Parameters<typeof createFirstHuntAttempt>[0],
+        'findingId' | 'withoutHelper'
+      > = {},
     ) => {
       const current = view.response;
       if (!current || view.status !== 'ready' || view.pending) return;
@@ -332,7 +335,7 @@ export function FirstHunt(
           commandId: crypto.randomUUID(),
           type,
           ...(type === 'PICKUP' ? { containerId: selectedContainerId } : {}),
-          ...(type === 'OBSERVE' && findingId ? { findingId } : {}),
+          ...options,
         });
         try {
           const store = storage();
@@ -536,6 +539,14 @@ export function FirstHunt(
   const atField =
     props.visit === null ||
     oldMillVisit(props.visit, contract?.terms.objectiveLocation.siteId ?? '');
+  // At the place the owner decides whether to wait for its helper.
+  const helperAtField =
+    atField &&
+    !waitingForNight &&
+    !props.companyRunEnded &&
+    props.location === contract?.terms.objectiveLocation.siteId
+      ? contract?.helper
+      : undefined;
   const trophy = contract ? huntTrophy(contract.instanceId) : '';
   const advice = contract && huntAdvice(contract);
   const objective = contract?.terms.objectiveLocation;
@@ -619,7 +630,10 @@ export function FirstHunt(
       contract.yourRole === 'NONE' &&
       (props.companyRunEnded ||
         settled ||
-        (contract.terms.issuerLocation.siteId !== props.location && !atLair && !lair?.takenOver))
+        (contract.terms.issuerLocation.siteId !== props.location &&
+          !atLair &&
+          !lair?.takenOver &&
+          !contract.startedWithoutYou))
     )
       return null;
     if (
@@ -674,6 +688,9 @@ export function FirstHunt(
             <p className="contract-message" role="alert">
               {props.notice}
             </p>
+          )}
+          {contract.startedWithoutYou && (
+            <p className="contract-message">{lookup('contract.hunt.started-without-you')}</p>
           )}
           {notice || contract.issuerRefusedOffer ? (
             <p className="contract-message">{notice ?? lookup('journey.offer.refused')}</p>
@@ -856,6 +873,14 @@ export function FirstHunt(
             </dl>
           )}
           {!settled && !expired && !offered && guidance}
+          {helperAtField && (
+            <p className="state-note">
+              {lookup(`contract.hunt.helper-${helperAtField.ready ? 'ready' : 'awaited'}`)?.replace(
+                '{company}',
+                () => helperAtField.companyName,
+              )}
+            </p>
+          )}
           {atField && availableActions.includes('JOIN') && !!props.restingFighters?.length && (
             <p className="person-warning">
               На отдыхе: {props.restingFighters.join(', ')}. Отдых не освобождает от боя.
@@ -990,6 +1015,20 @@ export function FirstHunt(
                 </button>
               </>
             )}
+            {helperAtField?.ready === false && (
+              <button
+                className={
+                  availableActions.includes('JOIN')
+                    ? 'quiet-action'
+                    : 'primary-action button-action'
+                }
+                type="button"
+                disabled={actionsDisabled}
+                onClick={() => void submit('JOIN', { withoutHelper: true })}
+              >
+                Начать без второго отряда
+              </button>
+            )}
             {canReturnToKondrat &&
               !atIssuer &&
               (props.location === contract.terms.issuerLocation.siteId ? (
@@ -1022,7 +1061,7 @@ export function FirstHunt(
                 className="primary-action button-action"
                 type="button"
                 disabled={actionsDisabled}
-                onClick={() => void submit('OBSERVE', nextWolvesFinding)}
+                onClick={() => void submit('OBSERVE', { findingId: nextWolvesFinding })}
               >
                 {nextWolvesFinding === 'bones-and-fish-guts'
                   ? 'Осмотреть кости у мостков'

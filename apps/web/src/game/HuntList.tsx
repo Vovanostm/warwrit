@@ -14,18 +14,28 @@ const REFRESH_MS = 15_000;
 function boardOrder({ contract }: FirstHuntReadResponseDto) {
   const over = contract?.knownState === 'SETTLED' || contract?.knownState === 'EXPIRED';
   if (over && (contract.lair || contract.heavy)) return Number.MAX_SAFE_INTEGER;
-  if (!contract || contract.yourRole !== 'NONE' || contract.lair?.takenOver) return -1;
+  if (
+    !contract ||
+    contract.yourRole !== 'NONE' ||
+    contract.lair?.takenOver ||
+    contract.startedWithoutYou
+  )
+    return -1;
   return huntDifficulty(contract);
 }
 
-/** A lair can be taken at its payer or on the spot, and won back from anywhere. */
+/**
+ * A lair can be taken at its payer or on the spot, and won back from anywhere. A helper that was
+ * left behind reads about it wherever it is.
+ */
 function isOffered(
-  { knownState, terms, lair }: NonNullable<FirstHuntReadResponseDto['contract']>,
+  { knownState, terms, lair, startedWithoutYou }: NonNullable<FirstHuntReadResponseDto['contract']>,
   location: string | null,
 ) {
   return (
     knownState !== 'SETTLED' &&
     (terms.issuerLocation.siteId === location ||
+      startedWithoutYou === true ||
       (lair !== undefined &&
         (lair.takenOver === true || terms.objectiveLocation.siteId === location)))
   );

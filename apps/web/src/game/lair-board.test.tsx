@@ -93,10 +93,12 @@ function board(initial: FirstHuntContractViewDto) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const server = { hunt: initial, accept: undefined as (() => string | undefined) | undefined };
   const posts: string[] = [];
+  const payloads: unknown[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
-      const { commandId, type } = JSON.parse(String(init.body)) as Record<string, string>;
+      const { commandId, type, payload } = JSON.parse(String(init.body)) as Record<string, string>;
       posts.push(type!);
+      payloads.push(payload);
       const code = server.accept?.();
       return Response.json({
         schemaVersion: 1,
@@ -122,6 +124,7 @@ function board(initial: FirstHuntContractViewDto) {
   return {
     server,
     posts,
+    payloads,
     host,
     show: (location: string | null, visit: ContractVisit | null = null) =>
       act(async () => {
@@ -342,4 +345,44 @@ it('counts the time of a signed heavy order and tells when it has run out', asyn
   expect(host.textContent).toContain('Отряд потерял 3 очка славы');
   for (const gone of ['Отказаться от поручения', 'кроны', 'До конца срока'])
     expect(host.textContent).not.toContain(gone);
+});
+
+it('lets the owner at the place begin without a helper who is not ready', async () => {
+  const waiting: FirstHuntContractViewDto = {
+    ...known,
+    yourRole: 'OWNER',
+    knownState: 'ACTIVE',
+    yourJoinIntent: true,
+    helperSlot: 'OCCUPIED',
+    helper: { companyName: 'Вольные клинки', ready: false },
+    heavy: { ...known.heavy!, deadlineAtTick: '4000' },
+  };
+  const alone = 'Начать без второго отряда';
+  const { server, host, payloads, show, click } = board(waiting);
+  await show('kamenny-brod');
+  expect(host.textContent).not.toContain(alone);
+  await show('bereznyak');
+  expect(host.textContent).toContain(
+    'Отряд «Вольные клинки» ещё не готов к бою. Можно начать без него.',
+  );
+  server.hunt = { ...waiting, helper: { companyName: 'Вольные клинки', ready: true } };
+  await click('Обновить контракт');
+  expect(host.textContent).toContain('Отряд «Вольные клинки» готов к бою.');
+  expect(host.textContent).not.toContain(alone);
+  server.hunt = { ...waiting, yourJoinIntent: false };
+  await click('Обновить контракт');
+  expect(host.textContent).toContain('Подтвердить готовность');
+  await click(alone);
+  expect(payloads).toEqual([{ instanceId: waiting.instanceId, withoutHelper: true }]);
+});
+
+it.each([
+  { ...known, knownState: 'ENCOUNTER_ACTIVE' as const },
+  { ...youngGate, knownState: 'ACTIVE' as const, repeatAvailable: true },
+])('tells a helper on the road that the battle began without it', async (hunt) => {
+  const { host, show } = board({ ...hunt, encounterId: 'battle', startedWithoutYou: true });
+  await show(null);
+  expect(host.textContent).toContain(
+    'Вас не дождались: бой начался без вашего отряда. Славы вы не потеряли.',
+  );
 });

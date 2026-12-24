@@ -727,6 +727,10 @@ export const contractsRu = {
   'contract.ci.m1.wolf-trail.01.brief':
     'После сражения волки людей не боятся: наелись там, у брода. Принесите шкуру вожака — пусть все увидят.',
   'contract.hunt.payment-rule': 'Всю награду получает один отряд — тот, что принёс трофей.',
+  'contract.hunt.helper-awaited': 'Отряд «{company}» ещё не готов к бою. Можно начать без него.',
+  'contract.hunt.helper-ready': 'Отряд «{company}» готов к бою.',
+  'contract.hunt.started-without-you':
+    'Вас не дождались: бой начался без вашего отряда. Славы вы не потеряли.',
   'contract.lair.growing':
     'Если заказ никто не возьмёт, завтра придёт ещё один и награда вырастет.',
   'contract.lair.open-reward':
