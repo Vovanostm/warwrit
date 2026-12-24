@@ -6,6 +6,8 @@ import {
   compareNavigationOverlays,
   CONTINUOUS_WORLD_REGION,
   FREE_MOVEMENT_V2_PROFILE,
+  PAINTED_ATLAS_SITES,
+  wildLairPlaceAt,
 } from '@warwrit/game-core';
 import { projectCompanyLifecycle, SEROE_PORECHYE } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
@@ -55,6 +57,20 @@ const PUBLIC_MAP: WorldSurroundingsDto['map'] = {
   terrainRows: SEROE_PORECHYE.terrainRows,
   blockedHexes: SEROE_PORECHYE.blockedHexes,
 };
+/** Places of the painted world that a company can enter: the authored five and the far lairs. */
+const PAINTED_SITES: WorldSurroundingsDto['map']['sites'] = [
+  ...PUBLIC_MAP.sites,
+  ...PAINTED_ATLAS_SITES.filter(({ siteId }) => wildLairPlaceAt(siteId)).map((site) => ({
+    siteId: site.siteId,
+    // A map label may add the state of the place after a dot. A sentence needs the name alone.
+    name: site.name.split(' · ')[0]!,
+    kind: 'LANDMARK' as const,
+    // Hexes belong to the old map. Here the marker of the known site gives the position.
+    q: 0,
+    r: 0,
+    danger: 'DANGEROUS' as const,
+  })),
+];
 const TICKS_PER_DAY = '1000';
 
 /**
@@ -111,7 +127,7 @@ export function registerWorldSurroundingsRoute(
           ? {
               regionVersion: painted.cartography.mapEdition,
               regionName: SEROE_PORECHYE.name,
-              sites: PUBLIC_MAP.sites.filter((site) =>
+              sites: PAINTED_SITES.filter((site) =>
                 painted.cartography.sites.some((known) => known.siteId === site.siteId),
               ),
               edges: [],

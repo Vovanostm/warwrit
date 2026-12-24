@@ -6,6 +6,7 @@ import {
   type PartyAdvice,
   type UnnamedFoe,
 } from './bandits.js';
+import type { PointFp } from './continuous-types.js';
 import { HEAVY_ORDER_PROFILE_IDS, heavyOrderProfile, readHeavyOrder } from './heavy-orders.js';
 import { authoredHunt, HUNT_PROFILES, type HuntProfile } from './hunts.js';
 import {
@@ -29,9 +30,32 @@ interface LairPlace {
   readonly advice: readonly PartyAdvice[];
   /** Bounties fought on this very spot. An unpaid one keeps the place for itself. */
   readonly bounties: readonly string[];
+  /** Absent when the place lies at a village or at the mill. */
+  readonly wild?: WildPlace;
 }
 
+/** An old place far from the villages. Only the painted atlas has it. */
+interface WildPlace {
+  readonly location: { readonly siteId: string; readonly areaId: string };
+  /** Pay for the walk, on top of the price of the foes. */
+  readonly roadCrowns: bigint;
+  /** The payer draws this road on the map of a company that takes the work: from his village,
+   *  turn by turn, to the place. Issued maps keep it, so a released road never changes. */
+  readonly road: readonly PointFp[];
+}
+
+const atlasSite = (number: string) => ({
+  siteId: `porechye-atlas-site-${number}`,
+  areaId: `porechye-atlas-area-${number}`,
+});
+
+const road = (...points: readonly (readonly [xFp: number, zFp: number])[]): readonly PointFp[] =>
+  points.map(([xFp, zFp]) => ({ xFp, zFp }));
+
 const [axeman] = FIRST_HUNT_HOSTILE_GENESIS;
+const [riverAxeman, riverHeavy, riverArcher] = authoredHunt('ci.m1.river-camp.01')!.hostiles;
+const [campAxeman, otherCampAxeman, campHeavy] = authoredHunt('ci.m1.raid-camp.01')!.hostiles;
+const tollArcher = authoredHunt('ci.m1.toll-post.01')!.hostiles[1]!;
 
 /** Released numbers never change: other foes or gear come as a new place. */
 const PLACES = {
@@ -140,6 +164,134 @@ const PLACES = {
     advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES_ARMORED'],
     bounties: [],
   },
+  bridge: {
+    field: 'ci.m1.river-camp.01',
+    payer: 'ci.m1.wolf-trail.01',
+    foes: [
+      riverAxeman!,
+      riverArcher!,
+      { ...axeman!, position: { q: 1, r: 1 } },
+      { ...riverHeavy!, position: { q: 2, r: 0 } },
+    ],
+    firstFoes: 2,
+    nightOnly: false,
+    advice: ['TWO', 'FOUR', 'FOUR_ARMORED'],
+    bounties: [],
+    wild: {
+      location: atlasSite('06'),
+      roadCrowns: 10n,
+      road: road([-2005, 1022], [-1603, 707], [-1585, 249]),
+    },
+  },
+  redoubt: {
+    field: FIRST_HUNT_INSTANCE_ID,
+    payer: 'ci.m1.sheepfold.01',
+    foes: [
+      bandit('veteran', { q: 2, r: -1 }),
+      { ...axeman!, position: { q: 2, r: 0 } },
+      { ...tollArcher, position: { q: 2, r: -2 } },
+      bandit('veteran', { q: 1, r: -3 }),
+    ],
+    repeatHostileSlots: [
+      { q: 0, r: -1 },
+      { q: 0, r: 1 },
+      { q: 1, r: -1 },
+      { q: 1, r: 0 },
+    ],
+    firstFoes: 2,
+    nightOnly: false,
+    advice: ['THREE', 'FOUR', 'TWO_COMPANIES'],
+    bounties: [],
+    wild: {
+      location: atlasSite('08'),
+      roadCrowns: 10n,
+      road: road([-238, 1145], [-833, 1075], [-1148, 1372]),
+    },
+  },
+  ruin: {
+    field: 'ci.m1.raid-camp.01',
+    payer: 'ci.m1.wolf-trail.01',
+    foes: [
+      campAxeman!,
+      otherCampAxeman!,
+      { ...axeman!, position: { q: 2, r: -1 } },
+      { ...tollArcher, position: { q: 2, r: -3 } },
+      { ...campHeavy!, position: { q: 2, r: 0 } },
+    ],
+    repeatHostileSlots: [
+      { q: 0, r: -1 },
+      { q: 0, r: 1 },
+      { q: 1, r: 0 },
+      { q: 1, r: 1 },
+      { q: 1, r: -2 },
+    ],
+    firstFoes: 3,
+    nightOnly: false,
+    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'],
+    bounties: [],
+    wild: {
+      location: atlasSite('07'),
+      roadCrowns: 15n,
+      road: road([-2005, 1022], [-1603, 707], [-1585, 382], [-1585, 112], [-1953, 130]),
+    },
+  },
+  graves: {
+    field: 'ci.m1.whose-wolves.01',
+    payer: 'ci.m1.river-camp.01',
+    firstFoes: 4,
+    nightOnly: true,
+    advice: ['THREE', 'FOUR', 'FOUR'],
+    bounties: [],
+    wild: {
+      location: atlasSite('09'),
+      roadCrowns: 15n,
+      road: road(
+        [2177, -1008],
+        [2163, -1036],
+        [1736, -836],
+        [1631, -707],
+        [1460, -378],
+        [1358, -84],
+        [847, -343],
+        [725, -388],
+      ),
+    },
+  },
+  tollhouse: {
+    field: 'ci.m1.toll-post.01',
+    foes: [
+      bandit('deserter', { q: 1, r: 1 }),
+      bandit('deserter-archer', { q: 2, r: -2 }),
+      bandit('deserter', { q: 2, r: 0 }),
+      bandit('captain', { q: 3, r: -2 }, 'great-helmet'),
+    ],
+    repeatHostileSlots: [
+      { q: 0, r: 0 },
+      { q: 1, r: -1 },
+      { q: 1, r: 0 },
+      { q: 2, r: -1 },
+    ],
+    firstFoes: 2,
+    nightOnly: false,
+    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES_ARMORED'],
+    bounties: [],
+    wild: {
+      location: atlasSite('23'),
+      roadCrowns: 25n,
+      road: road(
+        [1250, 515],
+        [1316, 534],
+        [1355, 550],
+        [1701, 546],
+        [2226, 469],
+        [2331, 431],
+        [2429, 312],
+        [2576, 266],
+        [3913, 567],
+        [4088, 917],
+      ),
+    },
+  },
 } as const satisfies Record<string, LairPlace>;
 
 export type LairPlaceId = keyof typeof PLACES;
@@ -156,6 +308,18 @@ export interface Lair {
 
 const placeOf = (id: LairPlaceId): LairPlace => PLACES[id];
 
+/** Far places keep their own number of lairs and take turns among themselves. */
+export const WILD_LAIR_PLACE_IDS: readonly LairPlaceId[] = Object.freeze(
+  LAIR_PLACE_IDS.filter((place) => placeOf(place).wild),
+);
+
+/** The far place at this site of the atlas, if any. Other sites have authored hunts. */
+export const wildLairPlaceAt = (siteId: string): LairPlaceId | undefined =>
+  WILD_LAIR_PLACE_IDS.find((place) => placeOf(place).wild?.location.siteId === siteId);
+
+/** The road that the payer of a far place shows, or undefined for a place at a village. */
+export const wildLairRoad = (place: LairPlaceId) => placeOf(place).wild?.road;
+
 export const lairProfileId = (place: LairPlaceId) => `ct.m1.lair-${place}.v1`;
 export const lairInstanceId = ({ place, birthDay, step }: Lair) =>
   `ci.m1.lair-${place}.${birthDay}.${step}`;
@@ -166,12 +330,15 @@ export const campaignDay = (tick: string) => Number(BigInt(tick) / 1000n);
 /** One lair for each active company, so the board neither dries up nor floods. */
 export const lairCount = (activeCompanies: number) => Math.min(8, Math.max(5, activeCompanies));
 
+/** Far places stand beside that number, so a beginner's board stays as it is. */
+export const wildLairCount = (activeCompanies: number) => (activeCompanies > 5 ? 3 : 2);
+
 /** A company of two can win here, so these places never wait for their turn. */
 const EASY_PLACES: ReadonlySet<LairPlaceId> = new Set(['fold', 'meadow']);
 
 /**
  * The places that open today, so that over time every place gets its turn. `free` holds each
- * place without an unpaid bounty: 'STANDING' while its lair lives, else the day that lair was
+ * place of the group without an unpaid bounty: 'STANDING' while its lair lives, else the day that lair was
  * cleared, or undefined when it never had one. A cleared lair keeps its turn until tomorrow.
  */
 export function lairPlacesDue(
@@ -220,7 +387,7 @@ export function readLair(instanceId: string): Lair | undefined {
 /** Everything about a lair follows from its ID. Who comes to fight it changes nothing. */
 function lairProfile(lair: Lair): HuntProfile {
   const { place, birthDay, step } = lair;
-  const { field: fieldId, payer, firstFoes, nightOnly, ...own } = placeOf(place);
+  const { field: fieldId, payer, firstFoes, nightOnly, wild, ...own } = placeOf(place);
   const field = authoredHunt(fieldId)!;
   const repeatHostileSlots = own.repeatHostileSlots ?? field.repeatHostileSlots;
   const { issuerId, issuerLocation } = payer ? authoredHunt(payer)! : field;
@@ -231,14 +398,15 @@ function lairProfile(lair: Lair): HuntProfile {
       ...foe,
       entityId: foeEntityId(foe, `lair-${place}`, birthDay, index + 1),
     }));
-  const rewardQ = (foesPriceCrowns(hostiles) * 1_000_000n).toString();
+  const crowns = foesPriceCrowns(hostiles) + (wild?.roadCrowns ?? 0n);
+  const rewardQ = (crowns * 1_000_000n).toString();
   const suffix = `lair-${place}.${birthDay}.${step}`;
   return {
     instanceId: lairInstanceId(lair),
     profileId: lairProfileId(place),
     issuerId,
     issuerLocation,
-    objectiveLocation: field.objectiveLocation,
+    objectiveLocation: wild?.location ?? field.objectiveLocation,
     walletId: `wallet.${suffix}`,
     genesisWalletQ: rewardQ,
     rewardQ,

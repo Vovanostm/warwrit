@@ -12,13 +12,17 @@ import {
   lairOnDay,
   lairPlacesDue,
   readLair,
+  WILD_LAIR_PLACE_IDS,
+  wildLairCount,
   type HuntProfile,
   type Lair,
+  type LairPlaceId,
 } from '@warwrit/game-core';
 import { sql, type Kysely, type Transaction } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 import { readWorldClock } from '../world/clock.js';
+import { PAINTED_GAME_WORLD_ID } from '../world/map-context.js';
 import { ensureHuntGenesisInTransaction, isAvailableHuntHostile } from './first-hunt-runtime.js';
 import type { FirstHuntHostileState } from './first-hunt-state.js';
 
@@ -26,6 +30,7 @@ import type { FirstHuntHostileState } from './first-hunt-state.js';
 const ACTIVE_COMPANY_MS = 3 * 24 * 60 * 60 * 1_000;
 
 const RIVAL_BOUNTIES = LAIR_PLACE_IDS.flatMap(lairBounties);
+const VILLAGE_PLACES = LAIR_PLACE_IDS.filter((place) => !WILD_LAIR_PLACE_IDS.includes(place));
 
 interface HuntProgress {
   /** Nobody has taken it, and no battle was ever fought there. */
@@ -137,19 +142,28 @@ async function readDueChanges(
     const next = lairOnDay(lair, today);
     return state.untouched && next.step > lair.step ? [{ next, grownFrom: lair }] : [];
   });
-  const free = new Map(
-    LAIR_PLACE_IDS.filter(
-      (place) => !lairBounties(place).some((bounty) => progress.get(bounty)?.payable),
-    ).map((place) => {
-      const current = newest.get(place);
-      return [place, current && (current.state.clearedDay ?? 'STANDING')] as const;
-    }),
-  );
-  const count = lairCount(await countActiveCompanies(executor, worldId, now));
-  const opened = lairPlacesDue(free, count, today).map((place): LairChange => ({
-    next: { place, birthDay: today, step: 1 },
-  }));
-  return [...grown, ...opened];
+  const opened = (places: readonly LairPlaceId[], count: number) => {
+    const free = new Map(
+      places
+        .filter((place) => !lairBounties(place).some((bounty) => progress.get(bounty)?.payable))
+        .map((place) => {
+          const current = newest.get(place);
+          return [place, current && (current.state.clearedDay ?? 'STANDING')] as const;
+        }),
+    );
+    return lairPlacesDue(free, count, today).map((place): LairChange => ({
+      next: { place, birthDay: today, step: 1 },
+    }));
+  };
+  const companies = await countActiveCompanies(executor, worldId, now);
+  return [
+    ...grown,
+    ...opened(VILLAGE_PLACES, lairCount(companies)),
+    // The old test map has no far places.
+    ...(worldId === PAINTED_GAME_WORLD_ID
+      ? opened(WILD_LAIR_PLACE_IDS, wildLairCount(companies))
+      : []),
+  ];
 }
 
 /**

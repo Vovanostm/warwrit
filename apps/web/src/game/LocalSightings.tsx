@@ -4,7 +4,7 @@ import type {
   WorldSurroundingsDto,
 } from '@warwrit/protocol';
 import { creatureArt } from '../combat-lab/creature-art.js';
-import { huntTargetLabel, recognizedWolfPackId } from '../encounter/unit-label.js';
+import { huntTargetLabel, raiderRole, recognizedWolfPackId } from '../encounter/unit-label.js';
 import { lookup } from '../i18n/index.js';
 import { huntTextId } from './contract-visits.js';
 import { itemLabel } from './format.js';
@@ -53,6 +53,11 @@ const lairGrounds: Readonly<Partial<Record<string, string>> & Record<LairPlaceId
   pack: grounds['tikhaya-gat'].where,
   stray: grounds.krivonos.where,
   mill: grounds['old-mill'].where,
+  bridge: 'На мосту',
+  redoubt: 'За насыпями',
+  ruin: 'Между домами',
+  graves: 'У могил',
+  tollhouse: 'На дороге у будки',
 };
 
 /** The hunt of a group. A foe knows the day its lair opened, but not how far it has grown. */
@@ -98,6 +103,14 @@ export function nearbyKinds(observed: readonly Hostile[]) {
   return [...kinds].join(', ');
 }
 
+const several: Readonly<Record<string, string>> = {
+  bow: 'Лучники',
+  heavy: 'Налётчики с двуручниками',
+  veteran: 'Ветераны налётчиков',
+  deserter: 'Дезертиры',
+  'deserter-archer': 'Дезертиры-лучники',
+};
+
 function summary(members: Hostile[]) {
   const first = members[0]!;
   if (members.length === 1) {
@@ -108,7 +121,7 @@ function summary(members: Hostile[]) {
     const tornEar = members.some(({ entityId }) => entityId === 'world.wolf.krivonos.leader.01');
     return `${members.length} ${members.length < 5 ? 'волка' : 'волков'}${tornEar ? '. У вожака рваное ухо' : ''}`;
   }
-  return `${members.length} налётчика`;
+  return `${members.length} ${members.length < 5 ? 'налётчика' : 'налётчиков'}`;
 }
 
 function observedRows(members: Hostile[]) {
@@ -185,7 +198,7 @@ export function LocalSightings(props: {
                       )}
                       <span>
                         {plural
-                          ? `${art === 'B001' ? 'Волки' : entry.entityId.includes('.bow.') ? 'Лучники' : 'Топорники'} · ${entry.count}`
+                          ? `${art === 'B001' ? 'Волки' : (several[raiderRole(entry.entityId) ?? ''] ?? 'Топорники')} · ${entry.count}`
                           : hostileLabel(entry)}
                       </span>
                       <span>

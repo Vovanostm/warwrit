@@ -28,3 +28,28 @@ it('links a lair to its own card, not to the story fought on the same ground', (
   expect(html).toContain('<strong>Во дворе мельницы</strong> дезертир-лучник');
   expect(html).toContain('«Сапоги на продажу» →');
 });
+
+it('counts five foes of one lair and calls each kind by its name', () => {
+  const foe = (role: string, number: number) => ({
+    ...wolf(`world.raider.lair-ruin.${role}.12.${number}`),
+    weaponItemId: 'axe',
+  });
+  const html = renderToStaticMarkup(
+    <LocalSightings
+      observed={[
+        ...[1, 2, 3].map((number) => foe('front', number)),
+        foe('bow', 4),
+        foe('heavy', 5),
+        { ...foe('deserter', 1), entityId: 'world.raider.lair-tollhouse.deserter.9.1' },
+        { ...foe('deserter', 3), entityId: 'world.raider.lair-tollhouse.deserter.9.3' },
+      ]}
+      localHunts={new Set(['ci.m1.lair-ruin.12.3'])}
+      onOpen={vi.fn()}
+    />,
+  );
+  expect(html).toContain('<strong>Между домами</strong> 5 налётчиков');
+  expect(html).toContain('Топорники · 3');
+  expect(html).toContain('«Босиком из Вязова» →');
+  expect(html).toContain('<strong>На дороге у будки</strong> 2 налётчика');
+  expect(html).toContain('Дезертиры · 2');
+});

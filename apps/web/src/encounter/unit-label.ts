@@ -21,7 +21,7 @@ const wolfPackMemberPatterns: readonly (readonly [RecognizedWolfPackId, RegExp])
   ['krivonos', /^world\.wolf\.krivonos\.(?:leader\.01|02|03)$/],
   ['krivonos', /^world\.wolf\.lair-stray\.\d+\.\d$/],
   ['tikhaya-gat', /^world\.wolf\.tikhaya-gat\.(?:leader\.01|0[2-6])$/],
-  ['tikhaya-gat', /^world\.wolf\.lair-pack\.\d+\.\d$/],
+  ['tikhaya-gat', /^world\.wolf\.lair-(?:pack|graves)\.\d+\.\d$/],
   ['sheepfold', /^world\.wolf\.sheepfold\.(?:leader\.01|0[2-4]|[1-3]0[1-3])$/],
   ['sheepfold', /^world\.wolf\.lair-(?:night-)?fold\.\d+\.\d$/],
 ];

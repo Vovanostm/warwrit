@@ -45,6 +45,11 @@ export const LAIR_PLACES = [
   'night-fold',
   'stray',
   'mill',
+  'bridge',
+  'redoubt',
+  'ruin',
+  'graves',
+  'tollhouse',
 ] as const;
 export type LairPlaceId = (typeof LAIR_PLACES)[number];
 

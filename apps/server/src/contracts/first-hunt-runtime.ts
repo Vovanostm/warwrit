@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { FirstHuntTermsDto } from '@warwrit/protocol';
-import type { Kysely, Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 
 import {
   canonicalJson,
@@ -13,8 +13,10 @@ import {
   huntHostiles,
   huntProfile,
   isHuntPay,
+  lairProfileId,
   readHeavyOrder,
   readWhoseWolvesQuestState,
+  wildLairPlaceAt,
   type HuntProfile,
   type WhoseWolvesQuestState,
 } from '@warwrit/game-core';
@@ -173,6 +175,20 @@ export async function readSiteHuntStates(
   siteId: string,
   includes: (profile: HuntProfile) => boolean = () => true,
 ): Promise<readonly FirstHuntWorldState[]> {
+  const wildPlace = wildLairPlaceAt(siteId);
+  if (wildPlace) {
+    // Nothing else is fought at a far place, and only its newest lair can still stand.
+    const newest = await transaction
+      .selectFrom('world_hunt_states')
+      .selectAll()
+      .where('world_id', '=', worldId)
+      .where('profile_id', '=', lairProfileId(wildPlace))
+      .orderBy(sql`split_part(instance_id, '.', 4)::bigint`, 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    const profile = newest && huntProfile(newest.instance_id);
+    return profile && includes(profile) ? [readHuntWorldState(worldId, profile, newest)] : [];
+  }
   const local = HUNT_PROFILES.filter(
     (profile) => profile.objectiveLocation.siteId === siteId && includes(profile),
   );

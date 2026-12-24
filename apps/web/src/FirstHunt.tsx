@@ -123,7 +123,8 @@ function nightHunt(id: string | undefined) {
     id === 'ci.m1.mill-beast.01' ||
     id === 'ci.m1.bounty-severny-dvor.02' ||
     id === 'ci.m1.bounty-severny-dvor.03' ||
-    id?.startsWith('ci.m1.lair-night-fold.') === true
+    id?.startsWith('ci.m1.lair-night-fold.') === true ||
+    id?.startsWith('ci.m1.lair-graves.') === true
   );
 }
 
@@ -159,6 +160,10 @@ const HUNT_ISSUER_PORTRAITS: Readonly<Record<string, string>> = {
   'ci.m1.lair-pack': 'npc.local-warning-keeper.tikhaya-gat.01',
   'ci.m1.lair-stray': 'npc.woodland-village-caller.bereznyak.01',
   'ci.m1.lair-mill': 'npc.city-watch-contact.kamenny-brod.01',
+  'ci.m1.lair-bridge': 'npc.woodland-village-caller.bereznyak.01',
+  'ci.m1.lair-ruin': 'npc.woodland-village-caller.bereznyak.01',
+  'ci.m1.lair-graves': 'npc.local-warning-keeper.tikhaya-gat.01',
+  'ci.m1.lair-tollhouse': 'npc.city-watch-contact.kamenny-brod.01',
   'ci.m1.heavy-kamenny-brod': 'npc.city-watch-contact.kamenny-brod.01',
   'ci.m1.heavy-tikhaya-gat': 'npc.local-warning-keeper.tikhaya-gat.01',
 };
@@ -174,6 +179,10 @@ const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
   'ci.m1.lair-gate': 'raider-standard-trophy',
   'ci.m1.lair-ferry': 'raider-standard-trophy',
   'ci.m1.lair-mill': 'raider-standard-trophy',
+  'ci.m1.lair-bridge': 'raider-standard-trophy',
+  'ci.m1.lair-redoubt': 'raider-standard-trophy',
+  'ci.m1.lair-ruin': 'raider-standard-trophy',
+  'ci.m1.lair-tollhouse': 'raider-standard-trophy',
   'ci.m1.heavy-kamenny-brod': 'raider-standard-trophy',
   'ci.m1.heavy-tikhaya-gat': 'raider-standard-trophy',
 };
@@ -217,6 +226,11 @@ const HUNT_TROPHIES = {
   'ci.m1.lair-night-fold': 'волчью шкуру',
   'ci.m1.lair-stray': 'волчью шкуру',
   'ci.m1.lair-mill': 'знамя налётчиков',
+  'ci.m1.lair-bridge': 'знамя налётчиков',
+  'ci.m1.lair-redoubt': 'знамя налётчиков',
+  'ci.m1.lair-ruin': 'знамя налётчиков',
+  'ci.m1.lair-graves': 'волчью шкуру',
+  'ci.m1.lair-tollhouse': 'знамя налётчиков',
   'ci.m1.heavy-kamenny-brod': 'знамя налётчиков',
   'ci.m1.heavy-tikhaya-gat': 'знамя налётчиков',
 } satisfies Record<HuntSeriesId, string>;

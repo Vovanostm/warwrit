@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { hexKey } from '../combat/hex.js';
 import { areBattleSpawnsConnected } from '../combat/map-connectivity.js';
-import { foeKind } from './bandits.js';
+import { foeGear, foeKind } from './bandits.js';
 import { authoredHunt } from './hunts.js';
 import {
   huntProfile,
@@ -15,9 +15,13 @@ import {
   lairPlacesDue,
   lairProfileId,
   readLair,
+  WILD_LAIR_PLACE_IDS,
+  wildLairCount,
+  wildLairRoad,
   type Lair,
   type LairPlaceId,
 } from './lairs.js';
+import { PAINTED_ATLAS_SITES } from './painted-atlas/region.js';
 
 /** Pay in crowns and advice for every step, from SANDBOX-DEPTH.md section 1. */
 const SPEC = {
@@ -30,6 +34,15 @@ const SPEC = {
   'night-fold': { foes: 3, pay: [55, 75], advice: ['THREE', 'FOUR'] },
   stray: { foes: 2, pay: [35, 55], advice: ['TWO', 'THREE'] },
   mill: { foes: 2, pay: [80, 135, 230], advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES_ARMORED'] },
+  bridge: { foes: 2, pay: [65, 95, 135], advice: ['TWO', 'FOUR', 'FOUR_ARMORED'] },
+  redoubt: { foes: 2, pay: [75, 105, 145], advice: ['THREE', 'FOUR', 'TWO_COMPANIES'] },
+  ruin: { foes: 3, pay: [100, 130, 170], advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'] },
+  graves: { foes: 4, pay: [90, 110, 130], advice: ['THREE', 'FOUR', 'FOUR'] },
+  tollhouse: {
+    foes: 2,
+    pay: [130, 185, 280],
+    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES_ARMORED'],
+  },
 } as const;
 
 const steps = LAIR_PLACE_IDS.flatMap((place) =>
@@ -53,12 +66,14 @@ describe('lairs', () => {
     expect(hunt.genesisWalletQ).toBe(hunt.rewardQ);
     expect(lairAdvice(lair)).toBe(spec.advice[lair.step - 1]);
     expect(lairGrows(lair)).toBe(lair.step < spec.pay.length);
-    expect(hunt.nightOnly).toBe(lair.place === 'night-fold');
+    expect(hunt.nightOnly).toBe(['night-fold', 'graves'].includes(lair.place));
 
-    // A loot ID embeds the foe ID twice and still has to fit in 256 characters.
+    // A loot ID embeds the foe ID twice and the world ID once, in 256 characters. The painted
+    // world has a shorter ID than the worlds named by a UUID.
     const foes = hunt.hostiles.map(({ entityId }) => entityId);
+    const room = WILD_LAIR_PLACE_IDS.includes(lair.place) ? 57 : 51;
     expect(new Set(foes).size).toBe(foes.length);
-    for (const foe of foes) expect(foe.length).toBeLessThanOrEqual(51);
+    for (const foe of foes) expect(foe.length).toBeLessThanOrEqual(room);
   });
 
   it.each(steps)('gives everyone at step $step of $place a place to stand', (lair) => {
@@ -77,7 +92,7 @@ describe('lairs', () => {
       expect(hunt.repeatHostileSlots.length).toBeGreaterThanOrEqual(hunt.hostiles.length);
   });
 
-  it('brings the better bandits last, and only to three places', () => {
+  it('brings the better bandits last near the villages, and only to three places', () => {
     const kinds = (id: string) => huntProfile(id)!.hostiles.map(foeKind);
     expect(kinds('ci.m1.lair-gate.1.2')).toEqual(['raider-weapon', 'bow', 'veteran']);
     expect(kinds('ci.m1.lair-landing.1.3')).toEqual([
@@ -92,9 +107,47 @@ describe('lairs', () => {
       'deserter-archer',
       'captain',
     ]);
-    const others = steps.filter(({ place }) => !['gate', 'landing', 'mill'].includes(place));
+    const others = steps.filter(
+      ({ place }) =>
+        !['gate', 'landing', 'mill'].includes(place) && !WILD_LAIR_PLACE_IDS.includes(place),
+    );
     for (const lair of others)
       expect(huntProfile(lairInstanceId(lair))!.hostiles.some(({ role }) => role)).toBe(false);
+  });
+
+  it('holds at the far places the foes of the specification', () => {
+    const foes = Object.fromEntries(
+      WILD_LAIR_PLACE_IDS.map((place) => [
+        place,
+        huntProfile(`ci.m1.lair-${place}.1.3`)!.hostiles.map(foeKind).join(' '),
+      ]),
+    );
+    expect(foes).toEqual({
+      bridge: 'raider-weapon bow raider-weapon great-weapon',
+      redoubt: 'veteran raider-weapon bow veteran',
+      ruin: 'raider-weapon raider-weapon raider-weapon bow great-weapon',
+      graves: Array(6).fill('wolf-fangs').join(' '),
+      tollhouse: 'deserter deserter-archer deserter captain',
+    });
+  });
+
+  it.each(WILD_LAIR_PLACE_IDS)('leads the road of %s from its payer to an atlas place', (place) => {
+    const { issuerLocation, objectiveLocation } = huntProfile(`ci.m1.lair-${place}.1.1`)!;
+    const siteOf = ({ siteId, areaId }: typeof issuerLocation) =>
+      PAINTED_ATLAS_SITES.find((site) => site.siteId === siteId && site.areaId === areaId)!;
+    const road = wildLairRoad(place)!;
+    expect(road[0]).toEqual(siteOf(issuerLocation).anchorFp);
+    expect(road.at(-1)).toEqual(siteOf(objectiveLocation).anchorFp);
+  });
+
+  it('gives the captain of the tollhouse a named item in every world', () => {
+    const named = (place: LairPlaceId) =>
+      Array.from({ length: 60 }, (_, day) => {
+        const captain = huntProfile(`ci.m1.lair-${place}.${day}.3`)!.hostiles[3]!;
+        return foeGear('world.porechye.atlas-v1', captain)!.filter((item) => item.named).length;
+      });
+    expect(new Set(named('tollhouse'))).toEqual(new Set([1]));
+    expect(new Set(named('mill'))).toEqual(new Set([0, 1]));
   });
 
   it('keeps every foe while the lair grows', () => {
@@ -114,6 +167,7 @@ describe('lairs', () => {
 
   it('opens one lair for each active company, from five to eight', () => {
     expect([0, 5, 6, 8, 40].map(lairCount)).toEqual([5, 5, 6, 8, 8]);
+    expect([0, 5, 6, 40].map(wildLairCount)).toEqual([2, 2, 3, 3]);
   });
 
   it('names the payer of the specification for each place', () => {
@@ -128,6 +182,11 @@ describe('lairs', () => {
       'local-warning-keeper',
       'northern-grain-hauler',
       'woodland-village-caller',
+      'city-watch-contact',
+      'woodland-village-caller',
+      'northern-grain-hauler',
+      'woodland-village-caller',
+      'local-warning-keeper',
       'city-watch-contact',
     ]);
   });
@@ -155,7 +214,10 @@ describe('lairs', () => {
 
   it('gives every place its turn and never closes the two easy ones', () => {
     const board = new Map<LairPlaceId, number | 'STANDING' | undefined>(
-      LAIR_PLACE_IDS.map((place) => [place, undefined]),
+      LAIR_PLACE_IDS.filter((place) => !WILD_LAIR_PLACE_IDS.includes(place)).map((place) => [
+        place,
+        undefined,
+      ]),
     );
     const open = (count: number, today: number) => {
       const due = lairPlacesDue(board, count, today);
@@ -175,5 +237,19 @@ describe('lairs', () => {
     // An easy place opens even when the board is full.
     expect(open(5, 10)).toEqual(['fold']);
     expect(open(8, 10)).toEqual(['gate', 'landing']);
+  });
+
+  it('lets the far places take turns among themselves', () => {
+    const board = new Map<LairPlaceId, number | 'STANDING' | undefined>(
+      WILD_LAIR_PLACE_IDS.map((place) => [place, undefined]),
+    );
+    expect(lairPlacesDue(board, 2, 0)).toEqual(['bridge', 'redoubt']);
+    board.set('bridge', 4);
+    board.set('redoubt', 'STANDING');
+    expect(lairPlacesDue(board, 2, 4)).toEqual([]);
+    expect(lairPlacesDue(board, 2, 5)).toEqual(['ruin']);
+    board.set('ruin', 6);
+    board.set('graves', 'STANDING').set('tollhouse', 5);
+    expect(lairPlacesDue(board, 3, 7)).toEqual(['bridge']);
   });
 });

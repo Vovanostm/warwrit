@@ -4,6 +4,7 @@ import {
   PAINTED_ATLAS_SITES,
   readHeavyOrder,
   readLair,
+  wildLairRoad,
   type HuntProfile,
 } from '@warwrit/game-core';
 import type { Transaction } from 'kysely';
@@ -11,6 +12,7 @@ import type { DatabaseSchema } from '../db/database.js';
 import { PAINTED_GAME_WORLD_ID } from '../world/map-context.js';
 import {
   cartographyIdentity,
+  chartCoverage,
   knownSiteSnapshot,
   sightField,
 } from '../world-lab/cartography-field.js';
@@ -75,7 +77,8 @@ export async function grantEmptyWatchOldFordMarker(
 const huntObjectiveSourceRef = ({ instanceId, profileId }: HuntProfile) =>
   `hunt.objective:${readLair(instanceId) || readHeavyOrder(instanceId) ? profileId : instanceId}`;
 
-/** The accepting company learns the destination, with no terrain or current sight grant. */
+/** The accepting company learns the destination, with no current sight of it. To a far place
+ *  the payer also shows the road, and only a strip along it: the rest stays in the fog. */
 export async function grantHuntObjective(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
@@ -90,7 +93,9 @@ export async function grantHuntObjective(
   if (!site) throw new TypeError('Hunt objective is missing from the painted atlas');
   const identity = cartographyIdentity(worldId, companyId);
   const mapId = `hunt.objective.${profile.profileId}`;
-  const edition = `${PAINTED_ATLAS_REGION.mapEdition}.marker-v1`;
+  const lair = readLair(profile.instanceId);
+  const road = lair && wildLairRoad(lair.place);
+  const edition = `${PAINTED_ATLAS_REGION.mapEdition}.${road ? 'road' : 'marker'}-v1`;
   await registerCartographyMap(transaction, {
     mapId,
     edition,
@@ -101,7 +106,7 @@ export async function grantHuntObjective(
     originXQ: String(sightField.origin.xFp * 65_536),
     originZQ: String(sightField.origin.zFp * 65_536),
     cellSizeFp: String(sightField.cellSizeFp),
-    coverageSnapshot: new Uint8Array(Math.ceil((sightField.columns * sightField.rows) / 8)),
+    coverageSnapshot: chartCoverage(road ? [road] : []),
     siteSnapshot: [knownSiteSnapshot(site)],
   });
   await grantCompanyMap(transaction, {

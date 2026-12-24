@@ -111,13 +111,16 @@ interface Dressed {
 export const isHumanFoe = ({ role, armorItemId }: Dressed): boolean =>
   role !== undefined || armorItemId === 'padded-coat';
 
-/** One captain in three carries one, and only his body or his hands show it. */
+/** The captain of the farthest lair always has one, so the long road is worth the walk. */
+const ALWAYS_NAMED = 'world.raider.lair-tollhouse.captain.';
+
+/** Elsewhere one captain in three carries one, and only his body or his hands show it. */
 function namedDefinitionId(worldId: string, foeId: string, foe: Dressed): string | undefined {
   if (foe.role !== 'captain') return undefined;
   const digest = sha256Hex(canonicalJson(['named-foe-v1', worldId, foeId]));
   const draw = (index: number, size: number) =>
     Number.parseInt(digest.slice(index * 8, index * 8 + 8), 16) % size;
-  if (draw(0, 3) !== 0) return undefined;
+  if (!foeId.startsWith(ALWAYS_NAMED) && draw(0, 3) !== 0) return undefined;
   return draw(1, 2) === 0 ? foe.weaponItemId : foe.armorItemId;
 }
 

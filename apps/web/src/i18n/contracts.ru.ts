@@ -16,12 +16,37 @@ export const contractsRu = {
   'place.severny-dvor.in': 'в Северном Дворе',
   'place.staraya-melnitsa.name': 'Старая мельница',
   'place.staraya-melnitsa.in': 'у Старой мельницы',
+  'place.porechye-atlas-site-06.name': 'Караульный мост',
+  'place.porechye-atlas-site-06.in': 'у Караульного моста',
+  'place.porechye-atlas-site-06.look':
+    'Деревянный мост на старых опорах. Переправа в Вязове разрушена, поэтому ездят здесь.',
+  'place.porechye-atlas-site-07.name': 'Вязов',
+  'place.porechye-atlas-site-07.in': 'в Вязове',
+  'place.porechye-atlas-site-07.look':
+    'Дома без крыш и обвалившийся мост. На тот берег отсюда не перейти.',
+  'place.porechye-atlas-site-08.name': 'Земляные редуты',
+  'place.porechye-atlas-site-08.in': 'в Земляных редутах',
+  'place.porechye-atlas-site-08.look':
+    'Старые земляные насыпи у реки. Лежать за ними можно, стоять в рост уже нет.',
+  'place.porechye-atlas-site-09.name': 'Братские ямы',
+  'place.porechye-atlas-site-09.in': 'у Братских ям',
+  'place.porechye-atlas-site-09.look':
+    'Неглубокие могилы у реки. Здесь хоронили убитых в битве у брода.',
+  'place.porechye-atlas-site-23.name': 'Пустая мытарня',
+  'place.porechye-atlas-site-23.in': 'у Пустой мытарни',
+  'place.porechye-atlas-site-23.look':
+    'Низкая будка у дороги. Раньше здесь брали пошлину. Рядом лежит брошенный шлагбаум.',
 
   'area.kamenny-brod-market': 'городской рынок',
   'area.bereznyak-green': 'деревенский луг',
   'area.tikhaya-gat-bank': 'берег',
   'area.severny-dvor-yard': 'двор',
   'area.staraya-melnitsa-yard': 'двор мельницы',
+  'area.porechye-atlas-area-06': 'берег у моста',
+  'area.porechye-atlas-area-07': 'берег у разрушенного моста',
+  'area.porechye-atlas-area-08': 'насыпи',
+  'area.porechye-atlas-area-09': 'могилы у реки',
+  'area.porechye-atlas-area-23': 'дорога у будки',
 
   'contract.ci.m1.toll-post.01.title': 'Плата за проезд',
   'contract.ci.m1.toll-post.01.brief':
@@ -140,6 +165,26 @@ export const contractsRu = {
     'У Старой мельницы засели дезертиры и продают сапоги. Дёшево. Снимают их с мёртвых, могилы там мелкие. Разбейте эту банду.',
   'contract.ci.m1.lair-mill.terms':
     'Дезертира узнаете по кольчуге и шлему. Из войска он уже сбежал. Прижмёте, побежит и от вас.',
+  'contract.ci.m1.lair-bridge.title': 'По одному через мост',
+  'contract.ci.m1.lair-bridge.brief':
+    'Налётчики сидят на Караульном мосту. Пускают по одному и смотрят в мешки. Другой переправы рядом нет, Вязовская разрушена. Прогоните их.',
+  'contract.ci.m1.lair-bridge.terms': 'У воды вязко. По сухому берегу дойдёте быстрее.',
+  'contract.ci.m1.lair-redoubt.title': 'За старыми насыпями',
+  'contract.ci.m1.lair-redoubt.brief':
+    'В старых редутах живут налётчики. За насыпью их с дороги не видно, а им видно каждую телегу. Вожу хлеб в обход, полдня теряю. Выгоните их.',
+  'contract.ci.m1.lair-redoubt.terms': 'Посередине высокая насыпь. Займите её раньше них.',
+  'contract.ci.m1.lair-ruin.title': 'Босиком из Вязова',
+  'contract.ci.m1.lair-ruin.brief':
+    'У нас живут люди из Вязова. Ходят домой за досками и посудой, а там налётчики. Отбирают всё и отпускают босиком. Выбейте их оттуда.',
+  'contract.ci.m1.lair-ruin.terms': 'Идите по сухому гребню вдоль берега. Внизу, у воды, вязко.',
+  'contract.ci.m1.lair-graves.title': 'Ночью у Братских ям',
+  'contract.ci.m1.lair-graves.brief':
+    'В Братских ямах лежат убитые в битве у брода. Закопали их неглубоко, и волки по ночам роют. Убейте стаю, пока она к живым не пришла.',
+  'contract.ci.m1.lair-graves.terms': 'Выходят только ночью. Идти туда долго, выступайте засветло.',
+  'contract.ci.m1.lair-tollhouse.title': 'Пошлина лошадьми',
+  'contract.ci.m1.lair-tollhouse.brief':
+    'В Пустой мытарне сидят дезертиры и собирают пошлину. Прежний сборщик брал деньгами, эти берут лошадьми. Дорога туда дальняя, за неё доплачу. Разбейте их.',
+  'contract.ci.m1.lair-tollhouse.terms': 'Дезертиры в кольчугах. Лучник стоит выше дороги.',
 
   'contract.ci.m1.heavy-kamenny-brod-veterans.title': 'Стражники без шлемов',
   'contract.ci.m1.heavy-kamenny-brod-veterans.brief':
