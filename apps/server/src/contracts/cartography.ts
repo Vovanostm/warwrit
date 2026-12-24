@@ -1,8 +1,9 @@
 import {
   canonicalJson,
-  HUNT_PROFILES,
+  huntProfile,
   PAINTED_ATLAS_REGION,
   PAINTED_ATLAS_SITES,
+  readLair,
   type HuntProfile,
 } from '@warwrit/game-core';
 import type { Transaction } from 'kysely';
@@ -70,6 +71,10 @@ export async function grantEmptyWatchOldFordMarker(
   });
 }
 
+/** A place keeps its marker when the next lair opens there, so one grant serves them all. */
+const huntObjectiveSourceRef = (profile: HuntProfile) =>
+  `hunt.objective:${readLair(profile.instanceId) ? profile.profileId : profile.instanceId}`;
+
 /** The accepting company learns the destination, with no terrain or current sight grant. */
 export async function grantHuntObjective(
   transaction: Transaction<DatabaseSchema>,
@@ -102,7 +107,7 @@ export async function grantHuntObjective(
   await grantCompanyMap(transaction, {
     worldId,
     companyId,
-    sourceRef: `hunt.objective:${profile.instanceId}`,
+    sourceRef: huntObjectiveSourceRef(profile),
     mapId,
     edition,
     sourceKind: 'QUEST_MARKER',
@@ -131,13 +136,13 @@ export async function grantAcceptedHuntObjectives(
     .execute();
   const grants = await readCompanyMapGrants(transaction, worldId, companyId);
   for (const contract of contracts) {
-    if (grants.some((grant) => grant.sourceRef === `hunt.objective:${contract.instance_id}`))
+    const profile = huntProfile(contract.instance_id);
+    if (
+      profile?.profileId !== contract.profile_id ||
+      grants.some((grant) => grant.sourceRef === huntObjectiveSourceRef(profile))
+    )
       continue;
-    const profile = HUNT_PROFILES.find(
-      (entry) =>
-        entry.instanceId === contract.instance_id && entry.profileId === contract.profile_id,
-    );
-    if (profile && canonicalJson(contract.terms) === canonicalJson(huntTerms(profile)))
+    if (canonicalJson(contract.terms) === canonicalJson(huntTerms(profile)))
       await grantHuntObjective(transaction, worldId, companyId, profile, grantedAt);
   }
 }

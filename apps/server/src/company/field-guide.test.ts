@@ -21,6 +21,8 @@ describe('company field guide', () => {
         completed: [
           { terminalSourceEventId: 'encounter:wolf-one:terminal' },
           { terminalSourceEventId: 'encounter:wolf-two:terminal' },
+          { terminalSourceEventId: 'encounter:wolf-lair:terminal' },
+          { terminalSourceEventId: 'encounter:raider-lair:terminal' },
         ],
       },
     } as unknown as CompanyCombatAggregateState;
@@ -28,11 +30,13 @@ describe('company field guide', () => {
       projectCompanyFieldGuide(state, [
         { encounterId: 'wolf-one', instanceId: 'ci.m1.wolf-trail.01' },
         { encounterId: 'wolf-two', instanceId: 'ci.m1.not-one-pack.01' },
+        { encounterId: 'wolf-lair', instanceId: 'ci.m1.lair-pack.12.4' },
+        { encounterId: 'raider-lair', instanceId: 'ci.m1.lair-gate.12.1' },
         { encounterId: 'other', instanceId: 'ci.m1.whose-wolves.01' },
       ]),
     ).toEqual({
       companyId: 'company-one',
-      entries: [{ speciesId: 'wolf', encounterCount: 2 }],
+      entries: [{ speciesId: 'wolf', encounterCount: 3 }],
     });
   });
 

@@ -229,7 +229,7 @@ describe('canonical hostile gear', () => {
       location,
     });
     const original = initialized[0]!;
-    const reconciled = reconcileHostileGearPools(worldId, original, {
+    const reconciled = reconcileHostileGearPools(worldId, profile, original, {
       health: 38,
       armor: 14,
       stamina: 70,

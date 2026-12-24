@@ -1,6 +1,5 @@
 import {
   COMPANY_CATALOGUE,
-  HUNT_PROFILES,
   canonicalJson,
   isBattleSetupV3Ruleset,
   isEntityId,
@@ -64,6 +63,7 @@ export function initializeHostileGearForAdmission(input: {
 /** Reconcile terminal combat pools into the retained canonical gear instances. */
 export function reconcileHostileGearPools(
   worldId: string,
+  profile: HuntProfile,
   hostile: FirstHuntHostileState,
   newPools: Readonly<Record<string, number>>,
 ): FirstHuntHostileState {
@@ -72,10 +72,6 @@ export function reconcileHostileGearPools(
   const next: FirstHuntHostileState = { ...hostile, currentPools: newPools };
   if (!hostile.gear) return next;
 
-  const profile = HUNT_PROFILES.find((entry) =>
-    entry.hostiles.some((unit) => unit.entityId === hostile.entityId),
-  );
-  if (!profile) throw new TypeError('Hostile gear profile is unavailable');
   validateFirstHuntHostileGear(worldId, profile, hostile, hostile.gear);
   const armorId = gearDefinitions(hostile)?.[1];
   const items = hostile.gear.items.map((item) =>

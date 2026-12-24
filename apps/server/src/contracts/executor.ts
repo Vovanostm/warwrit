@@ -711,7 +711,7 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
         ? { ...pools, morale: hostile.initialPools['morale']! }
         : pools;
     const reconciled = hostile.gear
-      ? reconcileHostileGearPools(input.worldId, hostile, kept)
+      ? reconcileHostileGearPools(input.worldId, hunt, hostile, kept)
       : { ...hostile, currentPools: kept };
     if (unit.status !== 'surrendered')
       return pools.health === 0 && reconciled.gear

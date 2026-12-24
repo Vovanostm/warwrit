@@ -19,6 +19,7 @@ import {
   MILL_BEAST_UNLOCK_SLOTS,
   ordinaryContractProfile,
   publicRevision,
+  readLair,
   readOrdinaryContractState,
   type HuntProfile,
   readCompanyCombatAggregateState,
@@ -77,8 +78,16 @@ import {
   readFinishedCompanies,
   readFinishedHuntHolders,
   releaseFinishedHuntSeats,
+  releaseHuntSeats,
   returnFinishedCompanyProof,
 } from './finished-companies.js';
+import {
+  openDueLairs,
+  projectLair,
+  readLairBoard,
+  readLairTakeover,
+  recordLairTakeover,
+} from './lairs.js';
 import {
   ensureFirstHuntGenesis,
   ensureHuntGenesisInTransaction,
@@ -113,15 +122,20 @@ export function registerFirstHuntRoutes(
       await database
         .transaction()
         .execute((transaction) => materializeWhoseWolvesRaidIfDue(transaction, worldId));
-    if (profile.bounty) await openDueBounties(database, worldId);
+    // Only a lair counts its days. Other hunts must not wait for the clock behind a command.
+    const lair = readLair(profile.instanceId);
+    const today = lair ? await openDueLairs(database, worldId) : 0;
     const response = await database
       .transaction()
       .setIsolationLevel('repeatable read')
       .setAccessMode('read only')
       .execute(async (transaction) => {
-        const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
-        const finished = await readFinishedHuntHolders(transaction, worldId);
-        return readHuntView(transaction, worldId, accountId, companyId, profile, finished);
+        const viewer = await readHuntViewer(transaction, worldId, accountId, today);
+        const view = await readHuntView(transaction, worldId, profile, viewer);
+        // The lair has grown or its place holds a newer one.
+        if (!view && lair)
+          return { schemaVersion: 1 as const, publicRevision: '0', contract: null };
+        return view;
       });
     reply.header('cache-control', 'no-store');
     return response;
@@ -136,31 +150,25 @@ export function registerFirstHuntRoutes(
     await database
       .transaction()
       .execute((transaction) => materializeWhoseWolvesRaidIfDue(transaction, worldId));
-    await openDueBounties(database, worldId);
+    const today = await openDueLairs(database, worldId);
     const response = await database
       .transaction()
       .setIsolationLevel('repeatable read')
       .setAccessMode('read only')
       .execute(async (transaction) => {
-        const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
+        const viewer = await readHuntViewer(transaction, worldId, accountId, today);
+        const { companyId } = viewer;
         const unlocked = await millBeastUnlocked(transaction, worldId);
-        const finished = await readFinishedHuntHolders(transaction, worldId);
         const bounties = await readBounties(transaction, worldId);
+        const lairs = await readLairBoard(transaction, worldId, companyId, viewer.finished);
         const hunts: FirstHuntReadResponseDto[] = [];
-        for (const profile of HUNT_PROFILES) {
+        for (const profile of [...HUNT_PROFILES, ...lairs.map((id) => huntProfile(id)!)]) {
           if (profile.instanceId === FIRST_HUNT_INSTANCE_ID) continue;
           // Read a bounty in full only while it is open or in the company's own record.
           const bounty = bounties.get(profile.instanceId);
           if (profile.bounty && (!bounty || (bounty.paid && !bounty.companies.includes(companyId))))
             continue;
-          const view = await readHuntView(
-            transaction,
-            worldId,
-            accountId,
-            companyId,
-            profile,
-            finished,
-          );
+          const view = await readHuntView(transaction, worldId, profile, viewer);
           if (!view?.contract) continue;
           if (profile.needsMillWorkerClues && !unlocked && view.contract.yourRole === 'NONE')
             continue;
@@ -270,7 +278,10 @@ async function executeContractCommand(input: {
 }): Promise<FirstHuntCommandResponseDto> {
   const { database, worldId, accountId, request, requestKey } = input;
   const profile = huntProfile(request.payload.instanceId);
+  const lair = readLair(request.payload.instanceId);
   await ensureFirstHuntGenesis(database, worldId);
+  // A lair that is due to grow must not be taken for yesterday's pay.
+  if (lair && request.type === 'ACCEPT') await openDueLairs(database, worldId);
   return executeCommandTransaction(
     database,
     async (transaction) => {
@@ -296,7 +307,7 @@ async function executeContractCommand(input: {
       if (!profile) return reject('NOT_AVAILABLE');
       const observedContract = await readContract(transaction, worldId, profile.instanceId);
       if (!observedContract || observedContract.profile_id !== profile.profileId)
-        return reject('NOT_AVAILABLE');
+        return reject(lair ? 'TERMS_CHANGED' : 'NOT_AVAILABLE');
       // A finished bearer may hold no seat, and its trophy can only move under its own lock.
       const observedBearer = await readUnpaidProofBearer(transaction, worldId, profile);
       const finishedBearers = await readFinishedCompanies(
@@ -360,9 +371,10 @@ async function executeContractCommand(input: {
         .execute();
       const now = new Date();
       const clock = await readWorldClock(transaction, worldId, now, true);
-      await ensureHuntGenesisInTransaction(transaction, worldId, profile);
+      // Only the reader opens lairs. A missing one has grown since the company read about it.
+      if (!lair) await ensureHuntGenesisInTransaction(transaction, worldId, profile);
       const world = await selectHuntWorldRow(transaction, worldId, profile);
-      if (!world) return reject('NOT_AVAILABLE');
+      if (!world) return reject(lair ? 'TERMS_CHANGED' : 'NOT_AVAILABLE');
       const worldState = readHuntWorldState(worldId, profile, world);
       const terms = huntTerms(profile);
 
@@ -413,7 +425,7 @@ async function executeContractCommand(input: {
         }
       }
       // ACCEPT, HELP, JOIN and LEAVE save the seats a finished company left; the rest only need roles.
-      const contract = releaseFinishedHuntSeats(storedContract, new Set(finishedStates.keys()));
+      let contract = releaseFinishedHuntSeats(storedContract, new Set(finishedStates.keys()));
       const role =
         companyId === contract.owner_company_id
           ? 'OWNER'
@@ -526,6 +538,16 @@ async function executeContractCommand(input: {
       )
         return reject('NOT_AVAILABLE', contract.revision);
       const joinAttemptNo = attempt.joinAttemptNo ?? attempt.admission?.attempt_no ?? 1;
+      const displacedCompanyIds: string[] = [];
+      if (lair && commandType === 'ACCEPT' && proofClaim === undefined) {
+        // The reward of a lair is open to everyone until a battle runs or a trophy exists.
+        if (attempt.joinAttemptNo === undefined) return reject('NOT_AVAILABLE', contract.revision);
+        if (role === 'NONE') {
+          for (const id of [contract.owner_company_id, contract.helper_company_id])
+            if (id !== null) displacedCompanyIds.push(id);
+          contract = releaseHuntSeats(contract);
+        }
+      }
       const ownerJoin =
         contract.owner_join_attempt_no === joinAttemptNo
           ? readJoinIntent(contract.owner_join, contract.owner_company_id)
@@ -931,7 +953,8 @@ async function executeContractCommand(input: {
               expectedRevision: request.expectedPublicRevision,
               expectedTermsDigest: contract.terms_digest.toString('hex'),
               termsDigest: request.payload.termsDigest,
-              atIssuer,
+              // A company that already stands at a lair may take its reward there.
+              atIssuer: atIssuer || (lair !== undefined && commandType === 'ACCEPT' && atObjective),
             }
           : commandType === 'LEAVE'
             ? {
@@ -1027,6 +1050,13 @@ async function executeContractCommand(input: {
 
       if (commandType === 'ACCEPT' || commandType === 'HELP')
         await grantHuntObjective(transaction, worldId, companyId, profile, now);
+      for (const displacedId of displacedCompanyIds)
+        await recordLairTakeover(transaction, {
+          worldId,
+          companyId: displacedId,
+          companyRevision: companyStates.get(displacedId)!.economy.lifecycle.revision,
+          instanceId: profile.instanceId,
+        });
 
       const receiptId = randomUUID();
       const receiptSnapshot = await transaction
@@ -1205,7 +1235,7 @@ interface StoredBounty {
   readonly companies: readonly (string | null | undefined)[];
 }
 
-/** Bounties that exist in this world, with who took part and whether the trophy was paid for. */
+/** Bounties that this world opened before lairs replaced them, with who took part and was paid. */
 async function readBounties(
   executor: Kysely<DatabaseSchema>,
   worldId: string,
@@ -1249,27 +1279,6 @@ async function readBounties(
       ];
     }),
   );
-}
-
-/**
- * Put the next bounty of a site into the world once the last one is paid and its
- * day has come. Creation is idempotent, so two readers cannot open it twice.
- */
-async function openDueBounties(database: Kysely<DatabaseSchema>, worldId: string): Promise<void> {
-  const stored = await readBounties(database, worldId);
-  const waiting = HUNT_PROFILES.filter(({ instanceId, bounty }) => {
-    if (!bounty || stored.has(instanceId)) return false;
-    return bounty.previousInstanceId === null || stored.get(bounty.previousInstanceId)?.paid;
-  });
-  if (waiting.length === 0) return;
-  await database.transaction().execute(async (transaction) => {
-    const { tick } = await readWorldClock(transaction, worldId);
-    const due = waiting.filter(({ bounty }) => BigInt(tick) >= BigInt(bounty!.opensAtTick));
-    if (due.length === 0) return;
-    // Commands take the clock before hunt rows, so creation does too.
-    await readWorldClock(transaction, worldId, new Date(), true);
-    for (const profile of due) await ensureHuntGenesisInTransaction(transaction, worldId, profile);
-  });
 }
 
 /** Persist the public raid fact lazily on a read, but never before its due tick. */
@@ -1323,14 +1332,37 @@ async function materializeWhoseWolvesRaidIfDue(
     throw new Error('FIRST HUNT contract revision CAS failed');
 }
 
+/** What every hunt view of one request shares, read once. */
+interface HuntViewer {
+  readonly accountId: string;
+  readonly companyId: string | undefined;
+  readonly company: Awaited<ReturnType<typeof loadCompanyAggregate>>;
+  readonly finished: ReadonlySet<string>;
+  readonly today: number;
+}
+
+async function readHuntViewer(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  accountId: string,
+  today: number,
+): Promise<HuntViewer> {
+  const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
+  return {
+    accountId,
+    companyId,
+    company: companyId ? await loadCompanyAggregate(transaction, worldId, companyId) : undefined,
+    finished: await readFinishedHuntHolders(transaction, worldId),
+    today,
+  };
+}
+
 /** One hunt contract as the viewing company knows it. */
 async function readHuntView(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
-  accountId: string,
-  companyId: string | undefined,
   profile: HuntProfile,
-  finishedHolders: ReadonlySet<string>,
+  { accountId, companyId, company, finished: finishedHolders, today }: HuntViewer,
 ): Promise<FirstHuntReadResponseDto | null> {
   const storedContract = await readContract(transaction, worldId, profile.instanceId);
   if (!storedContract) return null;
@@ -1419,13 +1451,7 @@ async function readHuntView(
       (profile.instanceId === FIRST_HUNT_INSTANCE_ID && proof?.redeemed_company_id === companyId))
       ? companyId
       : undefined;
-  const proofAggregate = proofCompanyId
-    ? await loadCompanyAggregate(transaction, worldId, proofCompanyId)
-    : undefined;
-  const currentAggregate = companyId
-    ? await loadCompanyAggregate(transaction, worldId, companyId)
-    : undefined;
-  const physicalProof = proofAggregate?.economy.physical?.items.find(
+  const physicalProof = company?.economy.physical?.items.find(
     (item) => item.itemId === proof?.item_id && item.tombstone === null,
   );
   const yourProof =
@@ -1438,7 +1464,7 @@ async function readHuntView(
       : null;
   const terminal =
     encounter && admission
-      ? huntTerminalSummary(encounter, admission.effects_applied_at, currentAggregate)
+      ? huntTerminalSummary(encounter, admission.effects_applied_at, company)
       : undefined;
   const joinAttemptNo = attempt?.joinAttemptNo ?? attempt?.admission?.attempt_no ?? 1;
   const ownJoin =
@@ -1451,7 +1477,18 @@ async function readHuntView(
     state === 'ACTIVE' &&
     attempt?.joinAttemptNo !== undefined &&
     ownJoin !== undefined &&
-    ownJoin.publicRevision !== currentAggregate?.economy.lifecycle.knowledge.revision;
+    ownJoin.publicRevision !== company?.economy.lifecycle.knowledge.revision;
+  const lair = readLair(profile.instanceId);
+  const takenOver =
+    lair !== undefined &&
+    companyId !== undefined &&
+    role === 'NONE' &&
+    storedProof === undefined &&
+    (await readLairTakeover(transaction, worldId, companyId, profile.instanceId));
+  const untouched =
+    admission === undefined &&
+    storedContract.owner_company_id === null &&
+    storedContract.helper_company_id === null;
   const body: FirstHuntReadResponseDto = {
     schemaVersion: 1,
     publicRevision: contract.revision,
@@ -1509,6 +1546,7 @@ async function readHuntView(
           whoseWolvesOfferWasRefused(whoseWolvesState, companyId, profile.instanceId)
             ? { issuerRefusedOffer: true }
             : {}),
+          ...(lair ? { lair: projectLair(lair, today, { untouched, takenOver }) } : {}),
           pickupTargets:
             companyId &&
             (role === 'OWNER' || role === 'HELPER') &&
@@ -1517,13 +1555,9 @@ async function readHuntView(
             admission !== undefined &&
             admission.effects_applied_at !== null &&
             encounter?.status === 'resolved' &&
-            currentAggregate &&
-            isAtArea(
-              currentAggregate,
-              profile.objectiveLocation.siteId,
-              profile.objectiveLocation.areaId,
-            ) &&
-            currentAggregate.economy.lifecycle.characters.some(
+            company &&
+            isAtArea(company, profile.objectiveLocation.siteId, profile.objectiveLocation.areaId) &&
+            company.economy.lifecycle.characters.some(
               (character) =>
                 character.presence.location.kind === 'AT' &&
                 character.presence.location.siteId === profile.objectiveLocation.siteId &&
@@ -1531,7 +1565,7 @@ async function readHuntView(
                 canPerform(character, 'travel'),
             )
               ? firstHuntPickupTargets(
-                  currentAggregate,
+                  company,
                   accountId,
                   companyId,
                   profile,

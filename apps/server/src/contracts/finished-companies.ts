@@ -60,6 +60,19 @@ type HuntSeats = Pick<
   | 'helper_join_attempt_no'
 >;
 
+/** The job without anyone in it. */
+export function releaseHuntSeats<T extends HuntSeats>(contract: T): T {
+  return {
+    ...contract,
+    owner_company_id: null,
+    helper_company_id: null,
+    owner_join: null,
+    helper_join: null,
+    owner_join_attempt_no: null,
+    helper_join_attempt_no: null,
+  };
+}
+
 /** A finished company's seat counts as empty. A living partner keeps the job. */
 export function releaseFinishedHuntSeats<T extends HuntSeats>(
   contract: T,
@@ -68,15 +81,7 @@ export function releaseFinishedHuntSeats<T extends HuntSeats>(
   const { owner_company_id: owner, helper_company_id: helper } = contract;
   const living = [owner, helper].filter((id) => id !== null && !finished.has(id));
   if (living.length === [owner, helper].filter((id) => id !== null).length) return contract;
-  return {
-    ...contract,
-    owner_company_id: living[0] ?? null,
-    helper_company_id: null,
-    owner_join: null,
-    helper_join: null,
-    owner_join_attempt_no: null,
-    helper_join_attempt_no: null,
-  };
+  return { ...releaseHuntSeats(contract), owner_company_id: living[0] ?? null };
 }
 
 /**

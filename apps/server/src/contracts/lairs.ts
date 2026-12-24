@@ -1,0 +1,324 @@
+import type { HuntLairDto } from '@warwrit/protocol';
+import {
+  campaignDay,
+  huntProfile,
+  LAIR_PLACE_IDS,
+  lairAdvice,
+  lairBounties,
+  lairCount,
+  lairGrows,
+  lairInstanceId,
+  lairOnDay,
+  readLair,
+  type Lair,
+} from '@warwrit/game-core';
+import { sql, type Kysely, type Transaction } from 'kysely';
+
+import type { DatabaseSchema } from '../db/database.js';
+import { readWorldClock } from '../world/clock.js';
+import { ensureHuntGenesisInTransaction, isAvailableHuntHostile } from './first-hunt-runtime.js';
+import type { FirstHuntHostileState } from './first-hunt-state.js';
+
+/** A company stays active for three real days after its last saved change. */
+const ACTIVE_COMPANY_MS = 3 * 24 * 60 * 60 * 1_000;
+
+const RIVAL_BOUNTIES = LAIR_PLACE_IDS.flatMap(lairBounties);
+
+interface HuntProgress {
+  /** Nobody has taken it, and no battle was ever fought there. */
+  readonly untouched: boolean;
+  /** Somebody can still win this fight or bring its trophy. */
+  readonly payable: boolean;
+  /** Campaign day of the last blow, once nobody is left to fight. */
+  readonly clearedDay: number | undefined;
+}
+
+/** The newest lair of each place, and the bounties that share a place with one. */
+async function readProgress(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+): Promise<ReadonlyMap<string, HuntProgress>> {
+  const { rows } = await sql<{
+    readonly instance_id: string;
+    readonly untouched: boolean;
+    readonly paid: boolean;
+    readonly settled: boolean;
+    readonly trophy: boolean;
+    readonly last_tick: string | null;
+    readonly hostiles: readonly FirstHuntHostileState[];
+  }>`
+    with hunts as (
+      (
+        select distinct on (profile_id) instance_id, owner_company_id, helper_company_id
+        from contract_instances
+        where world_id = ${worldId} and profile_id like 'ct.m1.lair-%'
+        order by profile_id, split_part(instance_id, '.', 4)::bigint desc
+      )
+      union all
+      select instance_id, owner_company_id, helper_company_id
+      from contract_instances
+      where world_id = ${worldId} and instance_id in (${sql.join(RIVAL_BOUNTIES)})
+    )
+    select hunts.instance_id,
+      battle.encounter_id is null
+        and hunts.owner_company_id is null
+        and hunts.helper_company_id is null as untouched,
+      trophy.redemption_receipt_id is not null as paid,
+      battle.effects_applied_at is not null as settled,
+      trophy.item_id is not null as trophy,
+      last_command.campaign_tick as last_tick,
+      state.hostiles
+    from hunts
+    join world_hunt_states as state
+      on state.world_id = ${worldId} and state.instance_id = hunts.instance_id
+    left join encounter_admissions as battle
+      on battle.world_id = ${worldId} and battle.instance_id = hunts.instance_id
+        and battle.is_current
+    left join encounter_commands as last_command
+      on last_command.encounter_id = battle.encounter_id
+        and last_command.revision = battle.terminal_revision
+    left join world_proof_claims as trophy
+      on trophy.world_id = ${worldId} and trophy.encounter_id = battle.encounter_id
+  `.execute(executor);
+  return new Map(
+    rows.map((row) => {
+      // When both sides fall together, nobody is left to fight and there is no trophy.
+      const cleared = row.settled && (row.trophy || !row.hostiles.some(isAvailableHuntHostile));
+      return [
+        row.instance_id,
+        {
+          untouched: row.untouched,
+          payable: row.trophy ? !row.paid : !cleared,
+          clearedDay: cleared ? campaignDay(row.last_tick!) : undefined,
+        },
+      ];
+    }),
+  );
+}
+
+async function countActiveCompanies(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  now: Date,
+): Promise<number> {
+  const { companies } = await executor
+    .selectFrom('company_snapshots')
+    .select(sql<number>`count(*)::integer`.as('companies'))
+    .where('world_id', '=', worldId)
+    .where('run_over', 'is not', true)
+    .where('updated_at', '>', new Date(now.getTime() - ACTIVE_COMPANY_MS))
+    .executeTakeFirstOrThrow();
+  return companies;
+}
+
+interface LairChange {
+  readonly next: Lair;
+  /** The untouched step that the next one replaces. */
+  readonly grownFrom?: Lair;
+}
+
+async function readDueChanges(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  today: number,
+  now: Date,
+): Promise<readonly LairChange[]> {
+  const progress = await readProgress(executor, worldId);
+  const newest = new Map(
+    [...progress].flatMap(([instanceId, state]) => {
+      const lair = readLair(instanceId);
+      return lair ? [[lair.place, { lair, state }] as const] : [];
+    }),
+  );
+  const free = LAIR_PLACE_IDS.filter(
+    (place) => !lairBounties(place).some((bounty) => progress.get(bounty)?.payable),
+  );
+  const inUse = free.slice(0, lairCount(await countActiveCompanies(executor, worldId, now)));
+  return LAIR_PLACE_IDS.flatMap((place): LairChange[] => {
+    const current = newest.get(place);
+    if (current?.state.untouched) {
+      const next = lairOnDay(current.lair, today);
+      return next.step > current.lair.step ? [{ next, grownFrom: current.lair }] : [];
+    }
+    if (!inUse.includes(place)) return [];
+    if (current && (current.state.clearedDay === undefined || current.state.clearedDay >= today))
+      return [];
+    return [{ next: { place, birthDay: today, step: 1 } }];
+  });
+}
+
+/**
+ * Opens and grows the lairs that are due and returns the campaign day. IDs follow from the
+ * day, and the clock lock lets one reader change them at a time, as it does with commands.
+ */
+export async function openDueLairs(
+  database: Kysely<DatabaseSchema>,
+  worldId: string,
+): Promise<number> {
+  const now = new Date();
+  const clock = await database
+    .transaction()
+    .execute((transaction) => readWorldClock(transaction, worldId, now));
+  const today = campaignDay(clock.tick);
+  if ((await readDueChanges(database, worldId, today, now)).length === 0) return today;
+  await database.transaction().execute(async (transaction) => {
+    await readWorldClock(transaction, worldId, now, true);
+    for (const { next, grownFrom } of await readDueChanges(transaction, worldId, today, now)) {
+      if (grownFrom) await removeUntouchedLair(transaction, worldId, grownFrom);
+      await ensureHuntGenesisInTransaction(
+        transaction,
+        worldId,
+        huntProfile(lairInstanceId(next))!,
+      );
+    }
+  });
+  return today;
+}
+
+async function removeUntouchedLair(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  lair: Lair,
+): Promise<void> {
+  const instanceId = lairInstanceId(lair);
+  await transaction
+    .deleteFrom('world_hunt_states')
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', instanceId)
+    .execute();
+  const removed = await transaction
+    .deleteFrom('contract_instances')
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', instanceId)
+    .where('owner_company_id', 'is', null)
+    .where('helper_company_id', 'is', null)
+    .executeTakeFirst();
+  if (Number(removed.numDeletedRows) !== 1) throw new Error('Lair growth lost its untouched row');
+}
+
+/**
+ * Lairs on the board of one company: all that can still be fought, the trophies it can bring,
+ * and its last victory at each place. A trophy kept by another company is that company's affair.
+ */
+export async function readLairBoard(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  companyId: string | undefined,
+  finishedCompanies: ReadonlySet<string>,
+): Promise<readonly string[]> {
+  const board = [...(await readProgress(transaction, worldId))].flatMap(([instanceId, state]) =>
+    readLair(instanceId) && state.clearedDay === undefined ? [instanceId] : [],
+  );
+  if (companyId === undefined) return board;
+  const trophies = await transaction
+    .selectFrom('world_proof_claims as trophy')
+    .innerJoin('encounter_admissions as battle', 'battle.encounter_id', 'trophy.encounter_id')
+    .innerJoin('contract_instances as contract', (join) =>
+      join
+        .onRef('contract.world_id', '=', 'battle.world_id')
+        .onRef('contract.instance_id', '=', 'battle.instance_id'),
+    )
+    .select([
+      'contract.instance_id',
+      'contract.owner_company_id',
+      'contract.helper_company_id',
+      'trophy.custodian_company_id',
+      'trophy.redemption_receipt_id',
+    ])
+    .where('trophy.world_id', '=', worldId)
+    .where('contract.profile_id', 'like', 'ct.m1.lair-%')
+    .where(({ eb, or }) =>
+      or([
+        eb('trophy.redemption_receipt_id', 'is', null),
+        eb('contract.owner_company_id', '=', companyId),
+        eb('contract.helper_company_id', '=', companyId),
+        eb('trophy.custodian_company_id', '=', companyId),
+      ]),
+    )
+    .orderBy(sql`split_part(contract.instance_id, '.', 4)::bigint`, 'desc')
+    .execute();
+  const living = (id: string | null): id is string => id !== null && !finishedCompanies.has(id);
+  const remembered = new Set<string>();
+  for (const trophy of trophies) {
+    const seats = [trophy.owner_company_id, trophy.helper_company_id].filter(living);
+    const bearer = living(trophy.custodian_company_id) ? trophy.custodian_company_id : undefined;
+    const claimable =
+      trophy.redemption_receipt_id === null &&
+      (bearer ? bearer === companyId : seats.length === 0 || seats.includes(companyId));
+    const { place } = readLair(trophy.instance_id)!;
+    const last = !remembered.has(place) && (seats.includes(companyId) || bearer === companyId);
+    if (last) remembered.add(place);
+    if (claimable || last) board.push(trophy.instance_id);
+  }
+  return board;
+}
+
+const FOE_KINDS: Readonly<Record<string, HuntLairDto['foes'][number]['kind']>> = {
+  'wolf-fangs': 'WOLF',
+  'raider-weapon': 'AXEMAN',
+  'great-weapon': 'HEAVY',
+  bow: 'ARCHER',
+};
+
+/** What the village tells about its lair. Wounds of the foes are for scouts to learn. */
+export function projectLair(
+  lair: Lair,
+  today: number,
+  state: { readonly untouched: boolean; readonly takenOver: boolean },
+): HuntLairDto {
+  const { hostiles } = huntProfile(lairInstanceId(lair))!;
+  const counts = new Map<HuntLairDto['foes'][number]['kind'], number>();
+  for (const { weaponItemId } of hostiles) {
+    const kind = FOE_KINDS[weaponItemId]!;
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  return {
+    foes: [...counts].map(([kind, count]) => ({ kind, count })),
+    // Another reader may have opened it after this one read the clock.
+    days: Math.max(0, today - lair.birthDay),
+    growing: state.untouched && lairGrows(lair),
+    advice: lairAdvice(lair),
+    ...(state.takenOver ? { takenOver: true as const } : {}),
+  };
+}
+
+const takeoverEventId = (instanceId: string) => `lair-taken-over:${instanceId}`;
+
+/** Tells a company that lost its order why the lair is on its board again. */
+export async function recordLairTakeover(
+  transaction: Transaction<DatabaseSchema>,
+  input: {
+    readonly worldId: string;
+    readonly companyId: string;
+    readonly companyRevision: string;
+    readonly instanceId: string;
+  },
+): Promise<void> {
+  await transaction
+    .insertInto('company_audit_events')
+    .values({
+      world_id: input.worldId,
+      company_id: input.companyId,
+      revision: input.companyRevision,
+      event_id: takeoverEventId(input.instanceId),
+      event: { schemaVersion: 1, type: 'LairTakenOver', instanceId: input.instanceId },
+    })
+    .onConflict((conflict) => conflict.columns(['world_id', 'company_id', 'event_id']).doNothing())
+    .execute();
+}
+
+export async function readLairTakeover(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  companyId: string,
+  instanceId: string,
+): Promise<boolean> {
+  const event = await transaction
+    .selectFrom('company_audit_events')
+    .select('event_id')
+    .where('world_id', '=', worldId)
+    .where('company_id', '=', companyId)
+    .where('event_id', '=', takeoverEventId(instanceId))
+    .executeTakeFirst();
+  return event !== undefined;
+}
