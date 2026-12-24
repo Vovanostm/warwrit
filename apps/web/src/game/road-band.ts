@@ -79,6 +79,25 @@ export const ATTACK_REFUSALS: Readonly<Record<string, string>> = {
   NOT_ON_THE_ROAD: 'Напасть можно только в дороге.',
 };
 
+/** The nearest village that the band does not bar: turning back must not lead into its arms. */
+export function refugeFrom<Place extends { readonly point: Point }>(
+  from: Point,
+  band: Point | undefined,
+  places: readonly Place[],
+): Place | undefined {
+  const distance = (left: Point, right: Point) =>
+    Math.hypot(
+      Number(left.xMicroFp) - Number(right.xMicroFp),
+      Number(left.zMicroFp) - Number(right.zMicroFp),
+    );
+  const nearest = places.toSorted(
+    (left, right) => distance(left.point, from) - distance(right.point, from),
+  );
+  const isOpen = ({ point }: Place) =>
+    band === undefined || distance(point, from) < distance(point, band);
+  return nearest.find(isOpen) ?? nearest[0];
+}
+
 /** What stands on the road before this company. Nothing on maps without bands. */
 export function useRoadBand(
   companyId: string,

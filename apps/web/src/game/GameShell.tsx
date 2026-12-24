@@ -3,7 +3,7 @@ import { WorldAmbience } from './WorldAmbience.js';
 import { ReportProblem } from '../ops/ReportProblem.js';
 import { ROAD_SIGHT_MAX_AGE_MS, RoadObservation } from './RoadObservation.js';
 import { bandLabel, RoadBandPanel } from './RoadBandPanel.js';
-import { useRoadBand } from './road-band.js';
+import { refugeFrom, useRoadBand } from './road-band.js';
 import { MovementTerrain } from './MovementTerrain.js';
 import { ContinuousMapCanvas } from './ContinuousMapCanvas.js';
 import { PaintedMapCanvas } from './PaintedMapCanvas.js';
@@ -125,6 +125,8 @@ export function GameShell(props: {
   readonly onToggleCamp: (pitch: boolean) => void;
   readonly placeSlot: (context: ContractVisitProps) => ReactNode;
   readonly battleSlot: ReactNode;
+  /** No while a battle runs that this page has lost: the company then fights without its player. */
+  readonly battleLinked?: boolean;
   /** What lies on the ground after a battle with a band. */
   readonly bandLoot?: (instanceId: string) => ReactNode;
   readonly onBandBattle?: (encounterId: string) => void;
@@ -148,7 +150,7 @@ export function GameShell(props: {
   const now = useNow(1000);
   const road = useRoadBand(
     props.company.companyId,
-    Boolean(cartography) && props.company.runStatus !== 'GAME_OVER',
+    Boolean(cartography) && props.company.runStatus !== 'GAME_OVER' && props.battleLinked !== false,
     props.onBandBattle,
   );
   const soundPoint = useRef<{ xFp: number; zFp: number } | null>(null);
@@ -538,18 +540,13 @@ export function GameShell(props: {
   const nearestRefuge = () => {
     const from = movement.current?.point;
     if (!from || !cartography) return undefined;
-    const distance = (point: typeof from) =>
-      Math.hypot(
-        Number(point.xMicroFp) - Number(from.xMicroFp),
-        Number(point.zMicroFp) - Number(from.zMicroFp),
-      );
-    return map.sites
+    const known = map.sites
       .filter(({ kind }) => kind !== 'LANDMARK')
       .flatMap((site) => {
-        const known = cartography.sites.find(({ siteId }) => siteId === site.siteId);
-        return known ? [{ site, distance: distance(known.point) }] : [];
-      })
-      .toSorted((left, right) => left.distance - right.distance)[0]?.site;
+        const place = cartography.sites.find(({ siteId }) => siteId === site.siteId);
+        return place ? [{ site, point: place.point }] : [];
+      });
+    return refugeFrom(from, band?.dto.band?.point, known)?.site;
   };
   const canAttack =
     band?.dto.band &&

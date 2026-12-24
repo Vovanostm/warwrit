@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { RoadBandDto } from '@warwrit/protocol';
 
-import { bandPositionAt, nextReading } from './road-band.js';
+import { bandPositionAt, nextReading, refugeFrom } from './road-band.js';
 
 const answer = (x: number | null): RoadBandDto => ({
   schemaVersion: 1,
@@ -40,4 +40,18 @@ it('walks the marker between the places where the band was seen and never past t
   const hidden = nextReading(third, answer(null), 3_500);
   expect(hidden.track).toBeNull();
   expect(x(nextReading(hidden, answer(7_000), 4_500), 4_500)).toBe(7_000);
+});
+
+it('turns the company away from the band and not towards the village behind it', () => {
+  const at = (x: number, z: number) => ({ xMicroFp: String(x), zMicroFp: String(z) });
+  const company = at(1580, -610);
+  const villages = [
+    { siteId: 'tikhaya-gat', point: at(2120, -1090) },
+    { siteId: 'kamenny-brod', point: at(1480, 560) },
+  ];
+  const refuge = (band?: ReturnType<typeof at>) => refugeFrom(company, band, villages)?.siteId;
+  expect(refuge()).toBe('tikhaya-gat');
+  expect(refuge(at(1900, -912))).toBe('kamenny-brod');
+  expect(refuge(at(1500, -100))).toBe('tikhaya-gat');
+  expect(refugeFrom(company, undefined, [])).toBeUndefined();
 });

@@ -1079,4 +1079,56 @@ describe('EncounterPanel command recovery', () => {
     await connectCurrentPanel(sender, projection, grant);
     expect(retreat().disabled).toBe(true);
   });
+
+  it('tells the game when it loses a running battle, and only then', async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    const onLink = vi.fn();
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    const show = (idleContent?: ReactNode) =>
+      act(async () =>
+        root!.render(
+          createElement(EncounterPanel, {
+            scope,
+            onUnauthorized: () => undefined,
+            onLink,
+            ...(idleContent === undefined ? {} : { idleContent }),
+          }),
+        ),
+      );
+    const say = (name: string, value: unknown) =>
+      act(async () => harness.observers.at(-1)![name]!(value as never));
+
+    // On the map a failed look for a battle says nothing about the player.
+    await show(null);
+    await say('onStatus', 'failed');
+    expect(onLink).not.toHaveBeenCalled();
+
+    await say('onProjection', projection);
+    await say('onStatus', 'connected');
+    expect(onLink).toHaveBeenLastCalledWith(true);
+    await say('onStatus', 'reconnecting');
+    expect(onLink).toHaveBeenLastCalledWith(false);
+    await say('onProjection', undefined);
+    await say('onStatus', 'failed');
+    expect(onLink).toHaveBeenLastCalledWith(false);
+    await say('onStatus', 'connected');
+    expect(onLink).toHaveBeenLastCalledWith(true);
+
+    // A finished battle needs no orders.
+    await say('onProjection', { ...projection, status: 'resolved' });
+    await say('onStatus', 'failed');
+    expect(onLink).toHaveBeenLastCalledWith(true);
+
+    // After a reload in a battle the page has nothing else to show.
+    act(() => root!.unmount());
+    root = createRoot(container);
+    onLink.mockClear();
+    await show();
+    await say('onStatus', 'failed');
+    expect(onLink).toHaveBeenLastCalledWith(false);
+  });
 });

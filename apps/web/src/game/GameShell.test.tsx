@@ -2554,3 +2554,17 @@ it('warns of a pursuit on every page, takes orders, and opens the battle once', 
   await next({ band: null });
   expect(ui.element.querySelector('.road-band')).toBeNull();
 });
+
+it('stops saying that the player is here once the page has lost his battle', async () => {
+  vi.useFakeTimers();
+  paintedMap.enabled = true;
+  const fetch = vi.fn((_url: string) => Promise.resolve(new Response('{}', { status: 500 })));
+  vi.stubGlobal('fetch', fetch);
+  const questions = () => fetch.mock.calls.filter(([url]) => url.includes('/world/road-band'));
+  await mount({ battleLinked: false });
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  expect(questions()).toHaveLength(0);
+  await mount({ battleLinked: true });
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  expect(questions().length).toBeGreaterThan(3);
+});

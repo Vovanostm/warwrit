@@ -386,6 +386,7 @@ export function App() {
   const [journey, setJourney] = useState<JourneyState>({ status: 'checking-session' });
   const [hasPendingCreateAttempt, setHasPendingCreateAttempt] = useState(false);
   const [encounterGeneration, setEncounterGeneration] = useState(0);
+  const [battleLinked, setBattleLinked] = useState(true);
   const [contractRefreshGeneration, setContractRefreshGeneration] = useState(0);
   const requestGeneration = useRef(0);
   const journeyController = useRef<AbortController | undefined>(undefined);
@@ -1766,6 +1767,7 @@ export function App() {
           scope={scope}
           onUnauthorized={() => void restoreJourney()}
           onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
+          onLink={setBattleLinked}
           onReturn={(encounterId) =>
             void restoreJourney(
               undefined,
@@ -1781,7 +1783,7 @@ export function App() {
         <main className="game-shell">
           <div className="game-header">
             <section className="game-battle">{battleSlot}</section>
-            <StayOnRoad companyId={scope.companyId} />
+            {battleLinked && <StayOnRoad companyId={scope.companyId} />}
             <button type="button" className="text-action" onClick={() => void signOut()}>
               Выйти
             </button>
@@ -1931,6 +1933,7 @@ export function App() {
             </>
           )}
           battleSlot={battleSlot}
+          battleLinked={battleLinked}
           onBandBattle={() => setEncounterGeneration((generation) => generation + 1)}
           bandLoot={(instanceId) => (
             <HostileLootPanel

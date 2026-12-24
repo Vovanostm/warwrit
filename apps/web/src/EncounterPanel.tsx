@@ -53,6 +53,11 @@ interface EncounterPanelState {
 }
 
 const initialState: EncounterPanelState = { status: 'discovering' };
+const CUT_OFF: ReadonlySet<EncounterConnectionStatus> = new Set([
+  'reconnecting',
+  'failed',
+  'lost-access',
+]);
 
 const statusLabels: Record<EncounterConnectionStatus, string> = {
   discovering: 'Проверяем активный бой',
@@ -80,6 +85,8 @@ export function EncounterPanel(props: {
   readonly onUnauthorized: () => void;
   readonly onTerminal?: () => void;
   readonly onReturn?: (huntEncounterId?: string) => void;
+  /** Can the player command the running battle, or has the page lost it? */
+  readonly onLink?: (linked: boolean) => void;
 }) {
   const [state, setState] = useState<EncounterPanelState>(initialState);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
@@ -296,6 +303,17 @@ export function EncounterPanel(props: {
     if (!isFullscreen && scopedState?.status === 'failed')
       retryButtonRef.current?.scrollIntoView?.({ block: 'center' });
   }, [isFullscreen, scopedState?.status]);
+
+  // Without idle content the page exists only for a running battle.
+  const fighting = useRef(props.idleContent === undefined);
+  const { onLink } = props;
+  const status = scopedState?.status;
+  const outcome = scopedState?.projection?.status;
+  useEffect(() => {
+    if (outcome !== undefined) fighting.current = outcome === 'active';
+    if (status === 'connected' || status === 'no-active') onLink?.(true);
+    else if (fighting.current && status !== undefined && CUT_OFF.has(status)) onLink?.(false);
+  }, [onLink, outcome, status]);
 
   const pendingCommand = scopedState?.pendingCommand;
   const canShowFirstOrderGuide =
