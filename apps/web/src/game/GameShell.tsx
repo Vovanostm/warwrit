@@ -865,6 +865,7 @@ export function GameShell(props: {
               canOrder={objectiveTravel !== undefined}
               refuge={nearestRefuge()}
               message={road.message}
+              unready={<UnreadyFighters kits={kits} />}
               onRefuge={(siteId) => objectiveTravel?.start(siteId)}
               onAttack={(bandId) => void attackBand(bandId)}
               loot={(instanceId) => props.bandLoot?.(instanceId)}
@@ -1872,6 +1873,20 @@ function ArmorAdvice({ kits }: { kits: readonly ReturnType<typeof departureKit>[
       Почините доспехи, выдайте другие или возьмите больше людей.
     </p>
   );
+}
+
+/** The advice about a band on the road counts on armed fighters in whole coats too. */
+function UnreadyFighters({ kits }: { kits: readonly ReturnType<typeof departureKit>[] }) {
+  const names = (unready: typeof kits) => unready.map((kit) => rosterName(kit.member)).join(', ');
+  const unarmed = names(kits.filter((kit) => !kit.weapon));
+  const unprotected = names(kits.filter((kit) => kit.unprotected));
+  return unarmed || unprotected ? (
+    <p className="person-warning">
+      {unarmed && `Без оружия: ${unarmed}. `}
+      {unprotected && `Почти без защиты: ${unprotected}. `}
+      Число бойцов рассчитано на вооружённых и в крепких доспехах.
+    </p>
+  ) : null;
 }
 
 /** A weapon and shield that conflict are the player's choice to sort out. */

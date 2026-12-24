@@ -2557,13 +2557,29 @@ it('warns of a pursuit on every page, takes orders, and opens the battle once', 
   };
   // The slower survey still shows the same people as strangers.
   surroundingsState.sightings = [{ id: 'group-v1', kind: 'ARMED_GROUP', state: 'MOVING', point }];
+  const armed = fieldFighter('Лада', 'armed');
+  const unarmed = fieldFighter('Иван', 'unarmed');
+  const kit = [
+    gear('blade', 'sword', 'armed', 'MAIN_HAND'),
+    gear('coat', 'padded-coat', 'armed', 'BODY'),
+  ];
+  const holdings = {
+    ...emptyHoldings(),
+    items: kit,
+    people: [healthyFighter(armed), healthyFighter(unarmed)],
+  };
   const ui = await mount({
+    company: { ...props.company, characters: [armed, unarmed] },
+    holdings,
     onBandBattle,
     bandLoot: (instanceId) => <output>Добыча {instanceId}</output>,
   });
   await next({});
   expect(ui.element.textContent).toContain(
     'Двое с топорами к юго-востоку от вас, до них шагов 180.',
+  );
+  expect(ui.element.querySelector('.road-band')?.textContent).toContain(
+    'Хватит двоих бойцов.Без оружия: Иван. Почти без защиты: Иван. Число бойцов рассчитано',
   );
   expect(ui.element.textContent).toContain('За вами пока не идут.');
   expect(ui.element.textContent).not.toContain('Вооружённый отряд');

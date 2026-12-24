@@ -63,6 +63,8 @@ export function RoadBandPanel(props: {
   readonly canOrder: boolean;
   readonly refuge: { readonly siteId: string; readonly name: string } | undefined;
   readonly message: string | undefined;
+  /** Who of the company is not ready for the fight that the advice counts on. */
+  readonly unready?: ReactNode;
   readonly onRefuge: (siteId: string) => void;
   readonly onAttack: (bandId: string) => void;
   readonly loot: (instanceId: string) => ReactNode;
@@ -89,7 +91,12 @@ export function RoadBandPanel(props: {
     return `${who}. ${direction ? `${they}${direction}, ${distance}` : `До ${to} шагов ${steps(seen.distanceFp)}`}.`;
   };
   const where = band && whereIs(band);
-  const advice = band?.advice && <p>{bandAdviceText(band.advice)}</p>;
+  const advice = band?.advice && (
+    <>
+      <p>{bandAdviceText(band.advice)}</p>
+      {props.unready}
+    </>
+  );
   const others = bands.filter((seen) => seen !== band);
   const farther = others.length > 0 && <p>Видны и другие. {others.map(whereIs).join(' ')}</p>;
   const attackable = band && !band.busy && !inPlace && !(attacking && moving);

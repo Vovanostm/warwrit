@@ -9,6 +9,12 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The card of a band on the road names
+  fighters without a weapon or whole armour. It promised «Хватит двоих бойцов» to three
+  unarmed people, who then lost.
+  Paths: `apps/web/src/game/RoadBandPanel.tsx`, `apps/web/src/game/GameShell.tsx`.
+  Checks: shell and road tests, types, lint, text check, Chrome PASS.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Walking no longer downloads the whole
   map again. Every step of exploration fetched all 17 visible tiles, 2.4 MB. Now the client
   fetches a tile only when its known cells changed: one tile, 0.3 MB, in the same walk.
