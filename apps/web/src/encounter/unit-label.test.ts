@@ -41,6 +41,11 @@ it.each([
   ['world.raider.lair-landing.front.0.1', 'Налётчик с топором'],
   ['world.raider.lair-ferry.heavy.120.2', 'Налётчик с двуручником'],
   ['world.raider.lair-gate.bow.7.2', 'Налётчик-лучник'],
+  ['world.raider.lair-gate.veteran.7.3', 'Ветеран налётчиков'],
+  ['world.raider.lair-mill.front.7.2', 'Налётчик с топором'],
+  ['world.raider.lair-mill.deserter.7.1', 'Дезертир'],
+  ['world.raider.lair-mill.deserter-archer.7.3', 'Дезертир-лучник'],
+  ['world.raider.lair-mill.captain.120.4', 'Главарь банды'],
 ])('names the known threat %s', (id, label) => {
   expect(encounterUnitLabel({ id, sideId: 'first-hunt-hostiles' }, {})).toBe(label);
 });

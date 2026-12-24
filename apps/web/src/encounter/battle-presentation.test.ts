@@ -456,6 +456,16 @@ it.each([
   ['Pack lair', ['world.wolf.lair-pack.12.6'], 'gat'],
   ['Gate lair', ['world.raider.lair-gate.front.0.1', 'world.raider.lair-gate.bow.0.2'], 'wood'],
   ['Ferry lair', ['world.raider.lair-ferry.heavy.120.2'], 'gat'],
+  [
+    'Mill lair',
+    [
+      'world.raider.lair-mill.deserter.0.1',
+      'world.raider.lair-mill.front.0.2',
+      'world.raider.lair-mill.deserter-archer.0.3',
+      'world.raider.lair-mill.captain.0.4',
+    ],
+    'mill',
+  ],
 ] as const)('uses public unit identities for the %s field', (_name, ids, fieldLocation) => {
   const hostileUnits = ids.map((id, index) => ({
     ...projection.units[1]!,
@@ -1152,6 +1162,20 @@ it('uses the female founder portrait and handles absent older founder and sex da
   expect(spriteForUnit(legacy.units[0]!).url).toMatch(/W(?:04F|05F|08)-fists-ready\.webp$/);
   const unknown = toEncounterBattlePresentation(projection, undefined, label, ids, {}, own.id);
   expect(unknown.units[0]).not.toHaveProperty('fighterSkin');
+});
+
+it.each([
+  ['world.raider.lair-gate.veteran.0.3', 'raider', 'W15-raider-ready.webp'],
+  ['world.raider.lair-mill.deserter.0.1', 'sword-shield', 'W10-sword-shield-ready.webp'],
+  ['world.raider.lair-mill.captain.0.4', 'great-weapon', 'W15-great-weapon-ready.webp'],
+  ['world.raider.lair-mill.deserter-archer.0.3', 'bow', 'bow'],
+] as const)('draws %s with the weapon he fights with', (id, weaponId, drawing) => {
+  const [unit] = toEncounterBattlePresentation(
+    { ...projection, units: [{ ...projection.units[1]!, id, weaponId }] },
+    undefined,
+    label,
+  ).units;
+  expect(spriteForUnit(unit!).url).toContain(drawing);
 });
 
 it.each(['W01S', 'W04F', 'W13', 'W15', 'W16', 'W17'] as const)(

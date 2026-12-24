@@ -10,6 +10,8 @@ import type { FirstHuntContractViewDto } from '@warwrit/protocol';
 const TWO = 'Хватит двоих бойцов.';
 const THREE = 'Нужны трое бойцов.';
 const FOUR = 'Нужны четверо бойцов или помощь второго отряда.';
+const FOUR_ARMORED =
+  'Нужны четверо бойцов, на каждом доспех не хуже кожаного. Или помощь второго отряда.';
 const TWO_COMPANIES = 'Одному отряду, скорее всего, не победить. Нужна помощь второго.';
 
 const HUNT_ADVICE: Readonly<Record<string, string>> = {
@@ -36,7 +38,7 @@ const HUNT_ADVICE: Readonly<Record<string, string>> = {
   'ci.m1.bounty-kamenny-brod.03': THREE,
 };
 
-const LAIR_ADVICE = { TWO, THREE, FOUR, TWO_COMPANIES };
+const LAIR_ADVICE = { TWO, THREE, FOUR, FOUR_ARMORED, TWO_COMPANIES };
 
 type AdvisedHunt = Pick<FirstHuntContractViewDto, 'instanceId' | 'lair'>;
 
@@ -45,6 +47,6 @@ export const huntAdvice = ({ instanceId, lair }: AdvisedHunt): string | undefine
 
 /** Easier jobs come first on the board; a job without a measurement goes last. */
 export function huntDifficulty(hunt: AdvisedHunt): number {
-  const step = [TWO, THREE, FOUR, TWO_COMPANIES].indexOf(huntAdvice(hunt) ?? '');
+  const step = Object.values(LAIR_ADVICE).indexOf(huntAdvice(hunt) ?? '');
   return step === -1 ? Number.MAX_SAFE_INTEGER : step;
 }

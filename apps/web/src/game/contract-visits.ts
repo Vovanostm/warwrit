@@ -67,6 +67,7 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.lair-pack': 'inn',
   'ci.m1.lair-night-fold': 'elder',
   'ci.m1.lair-stray': 'elder',
+  'ci.m1.lair-mill': 'watch',
   'ci.m1.toll-notice.01': 'watch',
   'ci.m1.river-arrows.01': 'inn',
   'ci.m1.fold-bells.01': 'elder',

@@ -144,6 +144,7 @@ const HUNT_ISSUER_PORTRAITS: Readonly<Record<string, string>> = {
   'ci.m1.lair-ferry': 'npc.local-warning-keeper.tikhaya-gat.01',
   'ci.m1.lair-pack': 'npc.local-warning-keeper.tikhaya-gat.01',
   'ci.m1.lair-stray': 'npc.woodland-village-caller.bereznyak.01',
+  'ci.m1.lair-mill': 'npc.city-watch-contact.kamenny-brod.01',
 };
 const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
   [FIRST_HUNT_INSTANCE_ID]: 'raider-standard-trophy',
@@ -156,6 +157,7 @@ const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
   'ci.m1.lair-landing': 'raider-standard-trophy',
   'ci.m1.lair-gate': 'raider-standard-trophy',
   'ci.m1.lair-ferry': 'raider-standard-trophy',
+  'ci.m1.lair-mill': 'raider-standard-trophy',
 };
 
 const FOLD_FIGHTS: ReadonlySet<string> = new Set([
@@ -196,6 +198,7 @@ const HUNT_TROPHIES = {
   'ci.m1.lair-pack': 'волчью шкуру',
   'ci.m1.lair-night-fold': 'волчью шкуру',
   'ci.m1.lair-stray': 'волчью шкуру',
+  'ci.m1.lair-mill': 'знамя налётчиков',
 } satisfies Record<HuntSeriesId, string>;
 
 const huntTrophy = (instanceId: string) => HUNT_TROPHIES[huntSeries(instanceId) as HuntSeriesId];

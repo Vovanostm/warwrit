@@ -6,7 +6,7 @@ import type {
 } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
 import { companyFighterSkin, readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
-import { recognizedWolfPackId } from './unit-label.js';
+import { raiderRole, recognizedWolfPackId } from './unit-label.js';
 
 /** Project public encounter facts into the renderer contract, adding quotes only from its matching private grant. */
 export function toEncounterBattlePresentation(
@@ -186,7 +186,8 @@ function campaignUnitFieldLocation(
     id === 'world.raider.old-mill.front.01' ||
     id === 'world.raider.old-mill.heavy.01' ||
     id === 'world.raider.old-mill.bow.01' ||
-    id === 'world.beast.old-mill.01'
+    id === 'world.beast.old-mill.01' ||
+    id.startsWith('world.raider.lair-mill.')
   )
     return 'mill';
   const pack = recognizedWolfPackId(id);
@@ -286,6 +287,14 @@ function escapeSummary(escaped: EncounterPublicProjectionDto['units']) {
   return 'Противник отступил.';
 }
 
+/** Existing figures that already hold the weapon of this foe. Others keep the class figure. */
+const RAIDER_SKINS: Readonly<Record<string, 'W10' | 'W15'>> = {
+  front: 'W15',
+  veteran: 'W15',
+  deserter: 'W10',
+  captain: 'W15',
+};
+
 function presentationUnit(
   unit: EncounterPublicProjectionDto['units'][number],
   unitsById: ReadonlyMap<string, EncounterPublicProjectionDto['units'][number]>,
@@ -294,6 +303,7 @@ function presentationUnit(
   sex: string | undefined,
 ): Unit {
   const target = unit.threat ? unitsById.get(unit.threat.targetId) : undefined;
+  const raiderSkin = RAIDER_SKINS[raiderRole(unit.id) ?? ''];
   return {
     id: unit.id,
     name,
@@ -311,10 +321,9 @@ function presentationUnit(
         packLeader: true,
       }),
     ...(unit.id === 'world.beast.old-mill.01' && { profileId: 'B053' }),
-    ...(unit.id.startsWith('world.raider.') &&
-      /\.front\.[\d.]+$/.test(unit.id) &&
+    ...(raiderSkin &&
       unit.weaponId !== undefined &&
-      readyLoadoutArt('W15', unit.weaponId) && { fighterSkin: 'W15' as const }),
+      readyLoadoutArt(raiderSkin, unit.weaponId) && { fighterSkin: raiderSkin }),
     ...(sex === undefined ? {} : { sex }),
     ...(unit.weaponId !== undefined ? { weaponId: unit.weaponId } : {}),
     ...(unit.weaponReach ? { weaponReach: unit.weaponReach } : {}),

@@ -10,6 +10,7 @@ import {
 } from '@warwrit/protocol';
 import type { ContractVisit } from './contract-visits.js';
 import { HuntList } from './HuntList.js';
+import { lairFacts } from './lair-text.js';
 
 let root: Root | undefined;
 
@@ -53,6 +54,9 @@ const youngGate: FirstHuntContractViewDto = {
     advice: 'THREE',
   },
 };
+
+type LairFoe = NonNullable<FirstHuntContractViewDto['lair']>['foes'][number];
+const veteran: LairFoe = { kind: 'VETERAN', count: 1 };
 
 const youngFerry: FirstHuntContractViewDto = {
   ...youngGate,
@@ -145,6 +149,47 @@ function board(initial: FirstHuntContractViewDto) {
       }),
   };
 }
+
+const mill = (...kinds: LairFoe['kind'][]): FirstHuntContractViewDto => ({
+  ...youngGate,
+  instanceId: `ci.m1.lair-mill.12.${kinds.length - 1}`,
+  definitionEdition: 'ct.m1.lair-mill.v1',
+  terms: {
+    ...youngGate.terms,
+    profileId: 'ct.m1.lair-mill.v1',
+    objectiveLocation: { siteId: 'staraya-melnitsa', areaId: 'staraya-melnitsa-yard' },
+    rewardQ: '135000000',
+  },
+  lair: {
+    foes: kinds.map((kind) => ({ kind, count: 1 })),
+    days: 1,
+    growing: kinds.length < 4,
+    advice: 'FOUR_ARMORED',
+  },
+});
+
+it('tells who holds the old mill and that the fighters need better armour', async () => {
+  const { host, show } = board(mill('DESERTER', 'AXEMAN', 'DESERTER_ARCHER'));
+  await show('kamenny-brod');
+  expect(host.textContent).toContain('Сапоги на продажу');
+  expect(host.textContent).toContain(
+    'Врагов трое: дезертир с мечом и щитом, налётчик с топором и дезертир с луком. Пришли вчера.',
+  );
+  expect(host.textContent).toContain('Нужны четверо бойцов, на каждом доспех не хуже кожаного.');
+});
+
+it.each<[FirstHuntContractViewDto, string]>([
+  [
+    mill('DESERTER', 'AXEMAN', 'DESERTER_ARCHER', 'CAPTAIN'),
+    'Врагов четверо: дезертир с мечом и щитом, налётчик с топором, дезертир с луком и главарь с большим мечом. Пришли вчера.',
+  ],
+  [
+    { ...youngGate, lair: { ...youngGate.lair!, foes: [...youngGate.lair!.foes, veteran] } },
+    'Налётчиков трое: один с топором, один с луком и ветеран с боевым топором. Пришли сегодня.',
+  ],
+])('names every kind of foe on the card', (hunt, text) => {
+  expect(lairFacts(hunt.lair!)).toBe(text);
+});
 
 it('replaces an order that grew before it was taken and says why', async () => {
   const { server, posts, host, show, click } = board(youngFerry);

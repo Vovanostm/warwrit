@@ -4,6 +4,10 @@ const HOSTILE_LABELS: Readonly<Record<string, string>> = {
   front: 'Налётчик с топором',
   bow: 'Налётчик-лучник',
   heavy: 'Налётчик с двуручником',
+  veteran: 'Ветеран налётчиков',
+  deserter: 'Дезертир',
+  'deserter-archer': 'Дезертир-лучник',
+  captain: 'Главарь банды',
 };
 
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -54,11 +58,15 @@ export function encounterUnitLabel(
 /** Publicly identified hunt targets, shared by battle and world observation labels. */
 export function huntTargetLabel(unitId: string): string | undefined {
   if (unitId === 'world.wolf.krivonos.leader.01') return 'Вожак с рваным ухом';
-  const role =
-    /^world\.raider\.(?:old-mill|toll-post|river-camp|raid-camp|lair-[a-z]+)\.(front|bow|heavy)\.[\d.]+$/.exec(
-      unitId,
-    )?.[1];
+  const role = raiderRole(unitId);
   return role ? HOSTILE_LABELS[role] : undefined;
+}
+
+/** The public ID of a raider says what he fights with. */
+export function raiderRole(unitId: string): string | undefined {
+  return /^world\.raider\.(?:old-mill|toll-post|river-camp|raid-camp|lair-[a-z]+)\.(front|bow|heavy|veteran|deserter|deserter-archer|captain)\.[\d.]+$/.exec(
+    unitId,
+  )?.[1];
 }
 
 function ownedFighterLabel(unitId: string, ourNames: Readonly<Record<string, string>>): string {

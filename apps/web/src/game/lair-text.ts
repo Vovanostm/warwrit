@@ -4,10 +4,17 @@ import { lookup } from '../i18n/index.js';
 type Foe = HuntLairDto['foes'][number];
 
 const PEOPLE = ['', 'один', 'двое', 'трое', 'четверо', 'пятеро', 'шестеро'];
-const WEAPONS: Readonly<Record<Exclude<Foe['kind'], 'WOLF'>, readonly [string, string]>> = {
-  AXEMAN: ['с топором', 'с топорами'],
-  HEAVY: ['с двуручным мечом', 'с двуручными мечами'],
-  ARCHER: ['с луком', 'с луками'],
+/** Who they are and what they hold: one of them, then several. */
+const ARMED: Readonly<
+  Record<Exclude<Foe['kind'], 'WOLF'>, readonly [string, string, string, string]>
+> = {
+  AXEMAN: ['налётчик', 'с топором', 'налётчиков', 'с топорами'],
+  HEAVY: ['налётчик', 'с двуручным мечом', 'налётчиков', 'с двуручными мечами'],
+  ARCHER: ['налётчик', 'с луком', 'налётчиков', 'с луками'],
+  VETERAN: ['ветеран', 'с боевым топором', 'ветеранов', 'с боевыми топорами'],
+  DESERTER: ['дезертир', 'с мечом и щитом', 'дезертиров', 'с мечами и щитами'],
+  DESERTER_ARCHER: ['дезертир', 'с луком', 'дезертиров', 'с луками'],
+  CAPTAIN: ['главарь', 'с большим мечом', 'главарей', 'с большими мечами'],
 };
 const list = new Intl.ListFormat('ru-RU');
 const dayRule = new Intl.PluralRules('ru-RU');
@@ -16,10 +23,17 @@ const people = (count: number) => PEOPLE[count] ?? String(count);
 
 function foesText(foes: readonly Foe[]) {
   const total = people(foes.reduce((sum, { count }) => sum + count, 0));
-  const armed = foes.flatMap(({ kind, count }) =>
-    kind === 'WOLF' ? [] : [`${people(count)} ${WEAPONS[kind][count === 1 ? 0 : 1]}`],
-  );
-  return armed.length ? `Налётчиков ${total}: ${list.format(armed)}.` : `Волков ${total}.`;
+  const deserters = foes.some(({ kind }) => kind === 'DESERTER');
+  const armed = foes.flatMap(({ kind, count }) => {
+    if (kind === 'WOLF') return [];
+    const [one, weapon, many, weapons] = ARMED[kind];
+    // «Налётчиков двое: один с топором». The heading has already named them.
+    if (one === 'налётчик' && !deserters)
+      return [`${people(count)} ${count === 1 ? weapon : weapons}`];
+    return [count === 1 ? `${one} ${weapon}` : `${people(count)} ${many} ${weapons}`];
+  });
+  if (!armed.length) return `Волков ${total}.`;
+  return `${deserters ? 'Врагов' : 'Налётчиков'} ${total}: ${list.format(armed)}.`;
 }
 
 function ageText(days: number) {
