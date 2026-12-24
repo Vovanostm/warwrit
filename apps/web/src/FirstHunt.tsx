@@ -2,8 +2,9 @@ import { ContractTravel } from './game/ContractTravel.js';
 import { ContractLead } from './game/ContractLead.js';
 import { huntAdvice } from './game/hunt-advice.js';
 import { deadlineText, formatCrowns } from './game/format.js';
-import { foesText, lairFacts, lairOutsiderNote } from './game/lair-text.js';
+import { foesText, lairFacts, lairOutsiderNote, soldiersText } from './game/lair-text.js';
 import { heavyOrderRefusal, RenownRaise } from './game/standing.js';
+import { OTHER_SIDE_TEXT } from './game/use-ordinary-contract-board.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   contractCardId,
@@ -17,6 +18,7 @@ import {
   visitingIssuer,
   type ContractVisitProps,
   type HuntSeriesId,
+  warFightKind,
 } from './game/contract-visits.js';
 import { lookup } from './i18n/index.js';
 import { NpcPortrait } from './game/NpcPortrait.js';
@@ -86,6 +88,8 @@ export function firstHuntCommandError(
       return lookup('contract.heavy.unknown-company');
     case 'ISSUER_DISTRUST':
       return lookup('contract.heavy.distrust');
+    case 'OTHER_SIDE':
+      return OTHER_SIDE_TEXT;
     case 'INCOMPATIBLE_ACTIVITY':
       return reason === 'INCOMPLETE_WEAPON_PAIR'
         ? 'Бойцу с мечом нужен щит. Дайте ему щит или уберите меч в обоз.'
@@ -166,6 +170,9 @@ const HUNT_ISSUER_PORTRAITS: Readonly<Record<string, string>> = {
   'ci.m1.lair-tollhouse': 'npc.city-watch-contact.kamenny-brod.01',
   'ci.m1.heavy-kamenny-brod': 'npc.city-watch-contact.kamenny-brod.01',
   'ci.m1.heavy-tikhaya-gat': 'npc.local-warning-keeper.tikhaya-gat.01',
+  'ci.m1.heavy-war.kamenny-brod': 'npc.city-watch-contact.kamenny-brod.01',
+  'ci.m1.heavy-war.tikhaya-gat': 'npc.local-warning-keeper.tikhaya-gat.01',
+  'ci.m1.heavy-war.bereznyak': 'npc.woodland-village-caller.bereznyak.01',
 };
 const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
   [FIRST_HUNT_INSTANCE_ID]: 'raider-standard-trophy',
@@ -185,6 +192,10 @@ const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
   'ci.m1.lair-tollhouse': 'raider-standard-trophy',
   'ci.m1.heavy-kamenny-brod': 'raider-standard-trophy',
   'ci.m1.heavy-tikhaya-gat': 'raider-standard-trophy',
+  'ci.m1.heavy-war.kamenny-brod': 'raider-standard-trophy',
+  'ci.m1.heavy-war.tikhaya-gat': 'raider-standard-trophy',
+  'ci.m1.heavy-war.severny-dvor': 'raider-standard-trophy',
+  'ci.m1.heavy-war.bereznyak': 'raider-standard-trophy',
 };
 
 const FOLD_FIGHTS: ReadonlySet<string> = new Set([
@@ -233,6 +244,10 @@ const HUNT_TROPHIES = {
   'ci.m1.lair-tollhouse': 'знамя налётчиков',
   'ci.m1.heavy-kamenny-brod': 'знамя налётчиков',
   'ci.m1.heavy-tikhaya-gat': 'знамя налётчиков',
+  'ci.m1.heavy-war.kamenny-brod': 'вражеское знамя',
+  'ci.m1.heavy-war.tikhaya-gat': 'вражеское знамя',
+  'ci.m1.heavy-war.severny-dvor': 'вражеское знамя',
+  'ci.m1.heavy-war.bereznyak': 'вражеское знамя',
 } satisfies Record<HuntSeriesId, string>;
 
 const huntTrophy = (instanceId: string) => HUNT_TROPHIES[huntSeries(instanceId) as HuntSeriesId];
@@ -520,9 +535,16 @@ export function FirstHunt(
   const textId = huntTextId(huntId);
   const lair = contract?.lair;
   const heavy = contract?.heavy;
-  const foes = lair ? lairFacts(lair) : heavy && foesText(heavy.foes);
+  const warFight = warFightKind(huntId);
+  const foes = lair ? lairFacts(lair) : heavy && (warFight ? soldiersText : foesText)(heavy.foes);
   const huntText = {
-    terms: [foes, lookup(`contract.${textId}.terms`)].filter(Boolean).join(' '),
+    terms: [
+      foes,
+      lookup(`contract.${textId}.terms`),
+      warFight && lookup(`contract.heavy.war-${warFight}`),
+    ]
+      .filter(Boolean)
+      .join(' '),
     title: lookup(`contract.${textId}.title`) ?? 'Охота',
     brief: lookup(`contract.${textId}.brief`),
   };

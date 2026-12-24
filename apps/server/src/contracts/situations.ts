@@ -5,7 +5,6 @@ import {
   ROBBED_DAYS,
   situationByTurn,
   situationOrder,
-  warSituations,
   type OrderSettlementId,
   type Situation,
 } from '@warwrit/game-core';
@@ -13,7 +12,7 @@ import { sql, type Kysely } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 import { readRobbedSites, readSitesBeforeRaid } from './lairs.js';
-import { readSiegeDeeds } from './war.js';
+import { readWar } from './war.js';
 
 const isSettlement = (siteId: string): siteId is OrderSettlementId =>
   ORDER_SETTLEMENT_IDS.some((known) => known === siteId);
@@ -62,7 +61,7 @@ export async function readSituations(
         : [],
     ),
     ...(byTurn ? [byTurn] : []),
-    ...warSituations(today, await readSiegeDeeds(executor, worldId, today)),
+    ...(await readWar(executor, worldId, today)).situations,
   ];
   const relieved = await readRelieved(executor, worldId, situations);
   return situations.filter((situation) => !relieved.has(situation));

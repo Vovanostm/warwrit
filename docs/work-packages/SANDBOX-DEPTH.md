@@ -993,7 +993,7 @@ never fight each other. Everything below is a proposal within these answers.
 - **Березняк is never besieged**, and only one settlement is at a time. So there is
   always a place to hire, to buy and to take ordinary work.
 - **The scales.** A delivery for a side during the siege is one deed, a won fight for it
-  two. The regiment that comes first has one deed ahead. When the siege ends, the side
+  two. The screen calls them steps. The regiment that comes first has one deed ahead. When the siege ends, the side
   with more deeds takes the settlement. With equal deeds the settlement stands, and
   nobody holds it.
 - Everybody sees the scales: the deeds of both sides and what happens if nothing changes.
@@ -1029,8 +1029,27 @@ never fight each other. Everything below is a proposal within these answers.
 | Каменный Брод | Северный Двор       | Тихая Гать       |
 
 - **Fights (10B).** Every second day of a siege each side pays a known company to beat
-  the foragers of the other. A settlement that was taken can be freed: the other side
-  pays for beating its garrison, and the winner frees the settlement at once.
+  soldiers of the other. A settlement that was taken can be freed: the other side pays for
+  beating its garrison every second day until the truce, and the regiment leaves as soon as
+  the fight is won. These are heavy orders: 25 renown points, one signature, one helper,
+  four days, the same raise for renown. The payer lives where the parcels are handed out.
+- A fight won after its siege is paid, but no longer counts. A fight for either duchy binds
+  the company for the current siege as a parcel does, and a helper too. The city is besieged
+  last, so nobody is paid to free it.
+- A beaten garrison never comes back, and the offer for the same work disappears. An order
+  that somebody has already signed is still paid.
+
+| Fight                   | Soldiers                                       | Pay | Four in opening gear | Four in tier 2 | Four in tier 3 | Advice           |
+| ----------------------- | ---------------------------------------------- | --: | -------------------: | -------------: | -------------: | ---------------- |
+| Siege, Северный Двор    | mail and shield, veteran, archer               | 300 |                  94% |            99% |           100% | four             |
+| Siege, Тихая Гать       | the same on the bank                           | 300 |                  85% |           100% |           100% | four             |
+| Siege, Каменный Брод    | mail and shield, veteran, archer in mail       | 362 |                  76% |            96% |           100% | four with armour |
+| Garrison, Северный Двор | captain in plate, mail and shield, mail archer | 500 |                  17% |            44% |            90% | two companies    |
+| Garrison, Тихая Гать    | the same on the bank                           | 500 |                  13% |            36% |            91% | two companies    |
+
+Pay is without the raise for renown. The odds come from automatic battles: 300 for sieges in
+opening gear and tier 2 and for garrisons in tiers 2 and 3, otherwise 60. Six fighters win 92–100% against a garrison.
+
 - **Truce (10A).** One delivery brings the order to withdraw, and the regiment leaves
   that settlement at once.
 
@@ -1040,6 +1059,10 @@ Nothing new. The calendar follows from the day, and the deeds from the finished 
 with their saved ticks, so every server gives the same answer after a restart, a week
 without players or a late reader. Orders have the IDs of repeat orders:
 `ci.m1.order-siege-polesye-severny-dvor.21` and `ci.m1.order-leaving-severny-dvor.32`.
+Fights have the IDs of heavy orders with the side that pays:
+`ci.m1.heavy-war-polesye-siege-severny-dvor.20.2` and
+`ci.m1.heavy-war-polesye-garrison-severny-dvor.24.2`. A fight counts as won when its battle
+is settled and left a banner; the day is the tick of its last command.
 An older build does not know them, so this only rolls forward. A world that is already
 past day 35 has no war.
 
@@ -1049,7 +1072,10 @@ past day 35 has no war.
       refused by the other, deliver, see the scales move and the settlement change hands
       for another company too, bring the order to withdraw. Check with real SQL: nobody
       plays, equal deeds, a late parcel, an abandoned order, a restart.
-- [ ] **10B. Fights for a side.** Foragers and garrisons, a freed settlement.
+- [x] **10B. Fights for a side.** Sign for a fight, be refused by the other side for work
+      and for help, win, see two steps on the scales, bring the banner, see the other side pay
+      for the garrison, beat it and see the regiment gone. Check with real SQL: a late fight,
+      an unsigned offer after the garrison is beaten, the truce.
 - [ ] **10C. Regiments on the map.** See them walk, camp and leave.
 - [ ] **10D. Memory of the war.** A goal, a line in the company book and in the news about
       who won.

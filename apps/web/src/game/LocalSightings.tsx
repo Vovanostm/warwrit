@@ -4,7 +4,12 @@ import type {
   WorldSurroundingsDto,
 } from '@warwrit/protocol';
 import { creatureArt } from '../combat-lab/creature-art.js';
-import { huntTargetLabel, raiderRole, recognizedWolfPackId } from '../encounter/unit-label.js';
+import {
+  huntTargetLabel,
+  isSoldier,
+  raiderRole,
+  recognizedWolfPackId,
+} from '../encounter/unit-label.js';
 import { lookup } from '../i18n/index.js';
 import { huntTextId } from './contract-visits.js';
 import { itemLabel } from './format.js';
@@ -97,7 +102,9 @@ export function nearbyKinds(observed: readonly Hostile[]) {
         ? 'волки'
         : entityId.startsWith('world.beast.')
           ? 'огромный зверь'
-          : 'налётчики',
+          : isSoldier(entityId)
+            ? 'солдаты'
+            : 'налётчики',
     ),
   );
   return [...kinds].join(', ');

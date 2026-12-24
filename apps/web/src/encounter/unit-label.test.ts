@@ -44,6 +44,8 @@ it.each([
   ['world.raider.lair-gate.veteran.7.3', 'Ветеран налётчиков'],
   ['world.raider.lair-mill.front.7.2', 'Налётчик с топором'],
   ['world.raider.lair-mill.deserter.7.1', 'Дезертир'],
+  ['world.raider.war-z-dvor.deserter.22.1', 'Солдат в кольчуге'],
+  ['world.raider.war-p-gat.captain.26.1', 'Сотник'],
   ['world.raider.lair-mill.deserter-archer.7.3', 'Дезертир-лучник'],
   ['world.raider.lair-mill.captain.120.4', 'Главарь банды'],
   ['world.wolf.lair-graves.12.6', 'Волк'],

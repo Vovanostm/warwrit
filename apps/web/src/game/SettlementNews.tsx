@@ -8,7 +8,9 @@ const PLACES: Readonly<
     {
       readonly name: string;
       readonly inside: string;
+      /** Who hands out parcels, and who hires for a fight. */
       readonly waits: string;
+      readonly hires: string;
       /** As something that a regiment takes. */
       readonly taken: string;
     }
@@ -18,21 +20,30 @@ const PLACES: Readonly<
     name: 'Северный Двор',
     inside: 'В Северном Дворе',
     waits: 'Ерёма',
+    hires: 'Ерёма',
     taken: 'Северный Двор',
   },
   'kamenny-brod': {
     name: 'Каменный Брод',
     inside: 'В Каменном Броде',
     waits: 'Нил',
+    hires: 'Гордей',
     taken: 'Каменный Брод',
   },
   'tikhaya-gat': {
     name: 'Тихая Гать',
     inside: 'В Тихой Гати',
     waits: 'Фрол',
+    hires: 'Фрол',
     taken: 'Тихую Гать',
   },
-  bereznyak: { name: 'Березняк', inside: 'В Березняке', waits: 'Тихон', taken: 'Березняк' },
+  bereznyak: {
+    name: 'Березняк',
+    inside: 'В Березняке',
+    waits: 'Тихон',
+    hires: 'Тихон',
+    taken: 'Березняк',
+  },
 };
 
 const dayRule = new Intl.PluralRules('ru-RU');
@@ -129,7 +140,7 @@ const WORDS: Readonly<Record<SettlementSituationDto['kind'], Words>> = {
   },
 };
 
-/** What the delivery is, for the sentence about who pays for it. */
+/** What the work is, for the sentence about who pays for it. */
 const HELP: Readonly<Record<SettlementSituationDto['kind'], string>> = {
   EVE: 'поможет',
   ROBBED: 'доставит помощь',
@@ -138,29 +149,45 @@ const HELP: Readonly<Record<SettlementSituationDto['kind'], string>> = {
   FAIR: 'отвезёт товар на ярмарку',
   WAR_COMES: 'поможет',
   SIEGE: 'поможет',
-  OCCUPIED: 'поможет',
+  OCCUPIED: 'прогонит этот полк',
   LEAVING: 'доставит полку приказ уйти',
 };
 
-/** Where a paid parcel is handed out, seen from this settlement. */
-function handedOut(from: string, siteId: string): string {
-  const { inside, waits } = PLACES[from]!;
-  return `${waits} ${from === siteId ? 'здесь' : inside.replace(/^В/, 'в')}`;
+/** Another settlement or this one, inside a sentence. */
+const whereFrom = (from: string, siteId: string) =>
+  from === siteId ? 'здесь' : PLACES[from]!.inside.replace(/^В/, 'в');
+
+/** Who pays for the work that helps. Only a garrison has to be fought. */
+function help(kind: SettlementSituationDto['kind'], from: string, siteId: string) {
+  const { waits, hires } = PLACES[from]!;
+  return `${kind === 'OCCUPIED' ? hires : waits} ${whereFrom(from, siteId)} заплатит тому, кто ${HELP[kind]}.`;
 }
 
-/** Who pays for a delivery that helps, and where to find them. */
-const help = (kind: SettlementSituationDto['kind'], from: string, siteId: string) =>
-  `${handedOut(from, siteId)} заплатит тому, кто ${HELP[kind]}.`;
+const stepsText = (steps: number) => {
+  const words = { one: 'шаг', few: 'шага' } as Readonly<Record<string, string>>;
+  return `${steps} ${words[dayRule.select(steps)] ?? 'шагов'}`;
+};
 
 /** Who is winning, what that depends on, and where to take work for either side. */
 function SiegeScales({ siege, siteId }: { readonly siege: SiegeDto; readonly siteId: string }) {
-  const { deeds, ahead, winner, yourSide, parcelsFrom } = siege;
+  const { deeds, ahead, winner, yourSide, parcelsFrom, fightsFrom } = siege;
   const { taken } = PLACES[siege.siteId]!;
-  const parcels = WAR_SIDES.flatMap((side) => {
-    const from = parcelsFrom[side];
-    return from && PLACES[from] && (!yourSide || yourSide === side)
-      ? [`Посылку ${REGIMENTS[side].to} даст ${handedOut(from, siteId)}.`]
-      : [];
+  const helped = WAR_SIDES.flatMap((side) =>
+    deeds[side] > 0 ? [`${REGIMENTS[side].to} на ${stepsText(deeds[side])}`] : [],
+  );
+  const work = WAR_SIDES.flatMap((side) => {
+    const [parcel, fight] = [parcelsFrom[side], fightsFrom[side]];
+    const place = PLACES[parcel ?? fight ?? ''];
+    if (!place || (yourSide && yourSide !== side)) return [];
+    const { waits, hires } = place;
+    const jobs = [parcel && `${waits} даст посылку`, fight && `${hires} наймёт на бой`];
+    const offer =
+      parcel && fight && waits === hires
+        ? `${waits} даст посылку или наймёт на бой`
+        : jobs.filter(Boolean).join(', ');
+    return [
+      `За ${REGIMENTS[side].who} можно поработать ${whereFrom((parcel ?? fight)!, siteId)}: ${offer}.`,
+    ];
   });
   return (
     <>
@@ -170,17 +197,19 @@ function SiegeScales({ siege, siteId }: { readonly siege: SiegeDto; readonly sit
             ? `Если ничего не изменится, ${taken} займёт ${REGIMENTS[winner].who}.`
             : 'Силы равны. Если ничего не изменится, полки уйдут ни с чем.'}
         </strong>{' '}
-        {ahead && `Первым пришёл ${REGIMENTS[ahead].who}, поэтому он на шаг впереди. `}
-        Доставлено посылок: {REGIMENTS.zhitnoe.to} — {deeds.zhitnoe}, {REGIMENTS.polesye.to} —{' '}
-        {deeds.polesye}. Каждая новая до конца осады — ещё один шаг.
+        {ahead && `Первым пришёл ${REGIMENTS[ahead].who}, за это у него один шаг. `}
+        {helped.length > 0
+          ? `Отряды уже помогли ${helped.join(' и ')}.`
+          : 'Отряды ещё никому не помогли.'}{' '}
+        До конца осады каждая посылка добавит один шаг, а победа в бою — два.
       </p>
       <p>
         {yourSide
           ? `Вы служите ${REGIMENTS[yourSide].to}, пока идёт эта осада. `
           : 'Можно помочь одному полку или не вмешиваться. '}
-        {parcels.length > 0
-          ? parcels.join(' ')
-          : `${yourSide ? 'Сегодня посылок для него больше нет.' : 'Сегодня все посылки уже разобрали.'} Завтра будут новые, если осада не кончится.`}
+        {work.length > 0
+          ? work.join(' ')
+          : `${yourSide ? 'Сегодня работы для него больше нет.' : 'Сегодня всю работу уже разобрали.'} Завтра будет новая, если осада не кончится.`}
       </p>
     </>
   );

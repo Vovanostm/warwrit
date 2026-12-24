@@ -105,7 +105,7 @@ const ITEM_LABELS: Readonly<Record<string, string>> = {
   'medical-unit': 'Перевязочный набор',
   'repair-unit': 'Ремонтный набор',
   'beast-claw-trophy': 'Коготь зверя',
-  'raider-standard-trophy': 'Знамя налётчиков',
+  'raider-standard-trophy': 'Вражеское знамя',
 };
 
 export function itemLabel(definitionId: string): string {

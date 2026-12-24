@@ -13,9 +13,9 @@ import {
   heavyOrderPayQ,
   heavyOrderProfile,
   heavyOrderRefusal,
-  heavyOrdersOnDay,
   readHeavyOrder,
   type Dealing,
+  type HeavyOrder,
   type HuntProfile,
 } from '@warwrit/game-core';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -32,6 +32,7 @@ import {
 } from './first-hunt-runtime.js';
 import { countFoes } from './lairs.js';
 import { recordJobExpiry } from './repeat-orders.js';
+import { heavyOrdersInWar, readWar, servesOtherSide } from './war.js';
 
 const HEAVY_ORDERS = 'ct.m1.heavy-%';
 
@@ -83,7 +84,11 @@ type DueChange =
   | { readonly kind: 'REPLACED' | 'CLOSED'; readonly instanceId: string }
   | { readonly kind: 'EXPIRED'; readonly instanceId: string; readonly companyId: string };
 
-function dueChange(row: OpenOrder, tick: string): readonly DueChange[] {
+function dueChange(
+  row: OpenOrder,
+  tick: string,
+  asked: readonly HeavyOrder[],
+): readonly DueChange[] {
   const instanceId = row.instance_id;
   const order = readHeavyOrder(instanceId);
   // A later build may have left an order that this one does not know. It waits for that build.
@@ -91,10 +96,13 @@ function dueChange(row: OpenOrder, tick: string): readonly DueChange[] {
   const agreement = readHuntAgreement(heavyOrderProfile(order), row.terms);
   if (!agreement) throw new TypeError('Heavy order row does not match its immutable profile');
   const { signed } = agreement;
-  if (!signed)
-    return heavyOrdersOnDay(campaignDay(tick)).some(({ day }) => order.day < day)
-      ? [{ kind: 'REPLACED', instanceId }]
-      : [];
+  if (!signed) {
+    const isPast = asked.some(({ day }) => order.day < day);
+    // Once a garrison is beaten, nobody pays for the same work again.
+    const isDone =
+      order.war?.kind === 'garrison' && !asked.some((other) => heavyOrderId(other) === instanceId);
+    return isPast || isDone ? [{ kind: 'REPLACED', instanceId }] : [];
+  }
   if (row.fighting) return [];
   if (row.redemption_receipt_id !== null || !row.held) return [{ kind: 'CLOSED', instanceId }];
   if (row.trophy_id !== null || BigInt(tick) < BigInt(signed.deadlineAtTick)) return [];
@@ -107,9 +115,9 @@ function dueChange(row: OpenOrder, tick: string): readonly DueChange[] {
 async function readMissingOffers(
   executor: Kysely<DatabaseSchema>,
   worldId: string,
-  tick: string,
+  asked: readonly HeavyOrder[],
 ): Promise<readonly string[]> {
-  const offers = heavyOrdersOnDay(campaignDay(tick)).map(heavyOrderId);
+  const offers = asked.map(heavyOrderId);
   // The same people on the same day may still stand there for the older pay.
   const olderId = (offer: string) => offer.replace(/\.2$/, '');
   const known = await executor
@@ -136,22 +144,28 @@ export async function openDueHeavyOrders(
   const { tick } = await database
     .transaction()
     .execute((transaction) => readWorldClock(transaction, worldId, now));
+  const readAsked = async (executor: Kysely<DatabaseSchema>) => {
+    const today = campaignDay(tick);
+    return heavyOrdersInWar(today, await readWar(executor, worldId, today));
+  };
   const open = await openOrders(database, worldId).execute();
+  const wanted = await readAsked(database);
   if (
-    open.every((row) => dueChange(row, tick).length === 0) &&
-    (await readMissingOffers(database, worldId, tick)).length === 0
+    open.every((row) => dueChange(row, tick, wanted).length === 0) &&
+    (await readMissingOffers(database, worldId, wanted)).length === 0
   )
     return;
 
   await database.transaction().execute(async (transaction) => {
     await readWorldClock(transaction, worldId, now, true);
+    const asked = await readAsked(transaction);
     const locked = await openOrders(transaction, worldId)
       .forUpdate(['contract', 'state'])
       .skipLocked()
       .execute();
-    for (const change of locked.flatMap((row) => dueChange(row, tick)))
+    for (const change of locked.flatMap((row) => dueChange(row, tick, asked)))
       await applyChange(transaction, worldId, change, tick);
-    for (const instanceId of await readMissingOffers(transaction, worldId, tick))
+    for (const instanceId of await readMissingOffers(transaction, worldId, asked))
       await ensureHuntGenesisInTransaction(
         transaction,
         worldId,
@@ -239,31 +253,40 @@ interface HeavyOrderView {
 
 /** What the payer tells one company: what it can sign and what it lacks, or what was signed. */
 export async function readHeavyOrderView(input: {
+  readonly executor: Kysely<DatabaseSchema>;
+  readonly worldId: string;
   readonly companyId: string | undefined;
   readonly readDealings: () => Promise<readonly Dealing[]>;
   readonly profile: HuntProfile;
   readonly storedTerms: unknown;
 }): Promise<HeavyOrderView> {
-  const { companyId, readDealings, profile, storedTerms } = input;
+  const { executor, worldId, companyId, readDealings, profile, storedTerms } = input;
   const agreement = readHuntAgreement(profile, storedTerms);
   if (!agreement) throw new TypeError('Heavy order row does not match its immutable profile');
   const { signed } = agreement;
   const dealings = signed || !companyId ? undefined : await readDealings();
   const terms = dealings ? heavyOrderOffer(profile, dealings) : agreement.terms;
   const raiseQ = BigInt(terms.rewardQ) - BigInt(profile.rewardQ);
-  const refusal = dealings && heavyOrderRefusal(dealings, profile.issuerLocation.siteId);
+  const order = readHeavyOrder(profile.instanceId)!;
+  const side = order.war?.side;
+  const refusal =
+    side &&
+    companyId &&
+    (await servesOtherSide(executor, worldId, companyId, { day: order.day, side }))
+      ? 'OTHER_SIDE'
+      : dealings && heavyOrderRefusal(dealings, order.siteId);
   return {
     terms,
     termsDigest: huntTermsDigest(signed ?? terms).toString('hex'),
     ...(signed && { signedByCompanyId: signed.signedByCompanyId }),
     heavy: {
       foes: countFoes(profile),
-      advice: heavyOrderAdvice(readHeavyOrder(profile.instanceId)!),
+      advice: heavyOrderAdvice(order),
       deadlineTicks: HEAVY_ORDER_DEADLINE_TICKS,
       ...(signed && { deadlineAtTick: signed.deadlineAtTick }),
       ...(raiseQ > 0n &&
         (!signed || signed.signedByCompanyId === companyId) && { renownRaiseQ: `${raiseQ}` }),
-      ...(refusal === 'DISTRUST' && { refusal: { kind: refusal } }),
+      ...((refusal === 'DISTRUST' || refusal === 'OTHER_SIDE') && { refusal: { kind: refusal } }),
       ...(refusal === 'RENOWN' && {
         refusal: {
           kind: refusal,

@@ -105,6 +105,7 @@ import {
   readLairTakeover,
   recordLairTakeover,
 } from './lairs.js';
+import { servesOtherSide } from './war.js';
 import {
   ensureFirstHuntGenesis,
   ensureHuntGenesisInTransaction,
@@ -579,6 +580,15 @@ async function executeContractCommand(input: {
       // Who gave a personal order up cannot come back to it as a helper.
       if (commandType === 'HELP' && signed?.signedByCompanyId === companyId)
         return reject('NOT_AVAILABLE', contract.revision);
+      if (
+        heavy?.war &&
+        (commandType === 'ACCEPT' || commandType === 'HELP') &&
+        (await servesOtherSide(transaction, worldId, companyId, {
+          day: heavy.day,
+          side: heavy.war.side,
+        }))
+      )
+        return reject('OTHER_SIDE', contract.revision);
       let offer: FirstHuntTermsDto | undefined;
       if (heavy && commandType === 'ACCEPT') {
         // The first signature is the only one: nobody takes this work over.
@@ -1561,6 +1571,8 @@ async function readHuntView(
         : 'NONE';
   const personal = readHeavyOrder(profile.instanceId)
     ? await readHeavyOrderView({
+        executor: transaction,
+        worldId,
         companyId,
         readDealings,
         profile,

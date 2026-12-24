@@ -219,6 +219,54 @@ export const contractsRu = {
     'Дезертиры ночуют за осокой, а ужинать ходят к нам. Стучат рукоятью меча, дверь уже треснула. Выгоните их с берега и принесите знамя.',
   'contract.ci.m1.heavy-tikhaya-gat-deserters.terms':
     'На дезертирах кольчуги. Вдоль берега тянется сухой гребень. Внизу, у воды, сапоги вязнут в иле.',
+  'contract.ci.m1.heavy-war-zhitnoe-siege-severny-dvor.title': 'Полесские у овчарни',
+  'contract.ci.m1.heavy-war-zhitnoe-siege-severny-dvor.brief':
+    'Полесские солдаты стоят у овчарни в Северном Дворе и режут овец себе на ужин. Сотник житного полка платит за их знамя. Деньги уже у меня.',
+  'contract.ci.m1.heavy-war-zhitnoe-siege-severny-dvor.terms': 'Держите проход в ограде.',
+  'contract.ci.m1.heavy-war-polesye-siege-severny-dvor.title': 'Сено для полесских лошадей',
+  'contract.ci.m1.heavy-war-polesye-siege-severny-dvor.brief':
+    'Житные солдаты засели у овчарни в Северном Дворе и вывозят сено. А полесским лошадям есть нечего. Разбейте житных, сотник уже прислал деньги.',
+  'contract.ci.m1.heavy-war-polesye-siege-severny-dvor.terms': 'Держите проход в ограде.',
+  'contract.ci.m1.heavy-war-zhitnoe-siege-tikhaya-gat.title': 'Кто режет верёвки',
+  'contract.ci.m1.heavy-war-zhitnoe-siege-tikhaya-gat.brief':
+    'Житный полк вяжет плоты у Тихой Гати, а полесские солдаты ночью режут верёвки. Стоят там же, на берегу. Сотник платит за их знамя.',
+  'contract.ci.m1.heavy-war-zhitnoe-siege-tikhaya-gat.terms':
+    'По сухому берегу идти быстрее, на отмели вязнут ноги.',
+  'contract.ci.m1.heavy-war-polesye-siege-tikhaya-gat.title': 'Мешки на берегу',
+  'contract.ci.m1.heavy-war-polesye-siege-tikhaya-gat.brief':
+    'Вожу полесскому полку крупу, а житные солдаты отнимают её на берегу у Тихой Гати. Сотник заплатит, если вы их прогоните. Мешки мне верните, они мои.',
+  'contract.ci.m1.heavy-war-polesye-siege-tikhaya-gat.terms':
+    'По сухому берегу идти быстрее, на отмели вязнут ноги.',
+  'contract.ci.m1.heavy-war-zhitnoe-siege-kamenny-brod.title': 'Хлеб не доехал',
+  'contract.ci.m1.heavy-war-zhitnoe-siege-kamenny-brod.brief':
+    'Полесские солдаты в Березняке заворачивают телеги с хлебом для житного полка. Сотник третий день ест мою рыбу и злится. Разбейте солдат, он заплатит.',
+  'contract.ci.m1.heavy-war-zhitnoe-siege-kamenny-brod.terms':
+    'Один стоит на дороге. Второй на склоне, рядом с лучником.',
+  'contract.ci.m1.heavy-war-polesye-siege-kamenny-brod.title': 'Чужие овчины',
+  'contract.ci.m1.heavy-war-polesye-siege-kamenny-brod.brief':
+    'Мы шлём овчины полесскому полку, а в них греются житные солдаты. Стоят на дороге в Березняке и смотрят каждую телегу. Разбейте их, сотник заплатит.',
+  'contract.ci.m1.heavy-war-polesye-siege-kamenny-brod.terms':
+    'Один стоит на дороге. Второй на склоне, рядом с лучником.',
+  'contract.ci.m1.heavy-war-zhitnoe-garrison-severny-dvor.title': 'Сотник в овчарне',
+  'contract.ci.m1.heavy-war-zhitnoe-garrison-severny-dvor.brief':
+    'Северный Двор занял полесский полк. Сотник стоит у овчарни, Ерёма туда даже за сеном не ходит. Убейте сотника. Платит Житное герцогство.',
+  'contract.ci.m1.heavy-war-zhitnoe-garrison-severny-dvor.terms':
+    'Сотник в тяжёлом доспехе, солдаты в кольчугах. Держите проход в ограде.',
+  'contract.ci.m1.heavy-war-polesye-garrison-severny-dvor.title': 'Овцы на нашем лугу',
+  'contract.ci.m1.heavy-war-polesye-garrison-severny-dvor.brief':
+    'Житный сотник занял овчарню в Северном Дворе, а овец выгнал. Они пришли к нам и объедают луг. Убейте сотника. Платит Полесское герцогство.',
+  'contract.ci.m1.heavy-war-polesye-garrison-severny-dvor.terms':
+    'Сотник в тяжёлом доспехе, солдаты в кольчугах. Держите проход в ограде.',
+  'contract.ci.m1.heavy-war-zhitnoe-garrison-tikhaya-gat.title': 'Половина улова',
+  'contract.ci.m1.heavy-war-zhitnoe-garrison-tikhaya-gat.brief':
+    'Полесский сотник стоит у Тихой Гати и берёт с рыбаков половину улова. Фрол прислал жалобу, она пахнет рыбой. Убейте сотника. Платит Житное герцогство.',
+  'contract.ci.m1.heavy-war-zhitnoe-garrison-tikhaya-gat.terms':
+    'Сотник в тяжёлом доспехе, солдаты в кольчугах. По сухому берегу идти быстрее.',
+  'contract.ci.m1.heavy-war-polesye-garrison-tikhaya-gat.title': 'Хлеб даром',
+  'contract.ci.m1.heavy-war-polesye-garrison-tikhaya-gat.brief':
+    'Житный сотник стоит у Тихой Гати и велел возить ему хлеб даром. Я уже дважды возил. Убейте его. Платит Полесское герцогство.',
+  'contract.ci.m1.heavy-war-polesye-garrison-tikhaya-gat.terms':
+    'Сотник в тяжёлом доспехе, солдаты в кольчугах. По сухому берегу идти быстрее.',
 
   'contract.ci.m1.toll-notice.01.title': 'Грамота для косарей',
   'contract.ci.m1.toll-notice.01.issuer': 'Гордей Лапа, десятник стражи',
@@ -766,6 +814,10 @@ export const contractsRu = {
   'contract.heavy.unknown-company':
     'Заказ не принят: об отряде ещё мало слышали. Такую работу дают только известным отрядам.',
   'contract.heavy.distrust': 'Заказ не принят: вы слишком часто подводили здешних заказчиков.',
+  'contract.heavy.war-siege':
+    'Если победите до конца осады, это поможет полку как две посылки. Пока она идёт, другой полк вас не наймёт.',
+  'contract.heavy.war-garrison':
+    'После победы полк уйдёт из поселения. Пока идёт нынешняя осада, другой полк вас не наймёт.',
   'contract.heavy.expired': 'Срок вышел. За этот заказ уже не заплатят.',
   'contract.heavy.expiry-cost': 'Отряд потерял 3 очка славы, и заказчик помнит об опоздании.',
   'contract.heavy.leaving-costs': 'Отказ отнимет 2 очка славы, и заказчик это запомнит.',

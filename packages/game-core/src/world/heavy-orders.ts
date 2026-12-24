@@ -9,6 +9,15 @@ import {
   type Dealing,
 } from '../contracts/standing.js';
 import {
+  isWarOn,
+  siegeErrand,
+  siegeOfDay,
+  SIEGES,
+  WAR_SIDES,
+  type BesiegedSiteId,
+  type WarSide,
+} from '../contracts/war.js';
+import {
   bandit,
   DOUBLE_PAY,
   foeEntityId,
@@ -105,8 +114,7 @@ const GROUPS = {
   },
 } as const satisfies Record<string, Record<string, HeavyGroup>>;
 
-export type HeavyOrderSiteId = keyof typeof GROUPS;
-export type HeavyGroupId = keyof (typeof GROUPS)[HeavyOrderSiteId];
+type HeavyOrderSiteId = keyof typeof GROUPS;
 
 /** Who asks, whose hunt names him, and what his foes are called: a loot ID has little room. */
 const PAYERS = {
@@ -114,12 +122,105 @@ const PAYERS = {
   'tikhaya-gat': { hunt: 'ci.m1.river-camp.01', foes: 'heavy-gat' },
 } as const satisfies Record<HeavyOrderSiteId, { readonly hunt: string; readonly foes: string }>;
 
-export const HEAVY_ORDER_SITE_IDS = Object.freeze(Object.keys(GROUPS) as HeavyOrderSiteId[]);
+const HEAVY_ORDER_SITE_IDS = Object.freeze(Object.keys(GROUPS) as HeavyOrderSiteId[]);
 
-/** Work against veterans, deserters or a captain that one settlement gives to one company. */
-export interface HeavyOrder {
-  readonly siteId: HeavyOrderSiteId;
-  readonly group: HeavyGroupId;
+/** What a duchy pays for: to beat foragers during a siege, or those who hold a taken settlement. */
+interface WarTask {
+  readonly kind: 'siege' | 'garrison';
+  /** Who pays. The foes serve the other duchy. */
+  readonly side: WarSide;
+  readonly siteId: BesiegedSiteId;
+}
+
+const foldSurvivors: readonly Hex[] = [
+  { q: 0, r: -1 },
+  { q: 0, r: 0 },
+  { q: 1, r: 0 },
+];
+
+/** Soldiers near each settlement. The city is taken last, so nobody has to free it. */
+const WAR_GROUPS: Readonly<
+  Record<WarTask['kind'], Readonly<Partial<Record<BesiegedSiteId, HeavyGroup>>>>
+> = {
+  siege: {
+    'severny-dvor': {
+      field: 'ci.m1.sheepfold.01',
+      foes: [
+        bandit('deserter', { q: 1, r: 0 }),
+        bandit('veteran', { q: 2, r: -1 }),
+        { ...archer!, position: { q: 2, r: -3 } },
+      ],
+      repeatHostileSlots: foldSurvivors,
+      advice: 'FOUR',
+    },
+    'tikhaya-gat': {
+      field: 'ci.m1.river-camp.01',
+      foes: [
+        bandit('deserter', { q: 1, r: -1 }),
+        bandit('veteran', { q: 1, r: 1 }),
+        { ...archer!, position: { q: 2, r: -3 } },
+      ],
+      advice: 'FOUR',
+    },
+    'kamenny-brod': {
+      field: 'ci.m1.toll-post.01',
+      foes: [
+        bandit('deserter', { q: 1, r: 0 }),
+        bandit('veteran', { q: 1, r: -2 }),
+        bandit('deserter-archer', { q: 2, r: -2 }),
+      ],
+      repeatHostileSlots: tollPostSurvivors,
+      advice: 'FOUR_ARMORED',
+    },
+  },
+  garrison: {
+    'severny-dvor': {
+      field: 'ci.m1.sheepfold.01',
+      foes: [
+        bandit('captain', { q: 2, r: -1 }, 'great-helmet'),
+        bandit('deserter', { q: 1, r: 0 }),
+        bandit('deserter-archer', { q: 2, r: -3 }),
+      ],
+      repeatHostileSlots: foldSurvivors,
+      advice: 'TWO_COMPANIES',
+    },
+    'tikhaya-gat': {
+      field: 'ci.m1.river-camp.01',
+      foes: GROUPS['tikhaya-gat'].captain.foes,
+      advice: 'TWO_COMPANIES',
+    },
+  },
+};
+
+const WAR_TASKS: readonly WarTask[] = (['siege', 'garrison'] as const).flatMap((kind) =>
+  SIEGES.filter(({ siteId }) => WAR_GROUPS[kind][siteId]).flatMap(({ siteId }) =>
+    WAR_SIDES.map((side) => ({ kind, side, siteId })),
+  ),
+);
+
+/** The hunt that names who speaks for a settlement. Both duchies pay through local people. */
+const WAR_PAYERS: Readonly<Record<string, string>> = {
+  'kamenny-brod': PAYERS['kamenny-brod'].hunt,
+  'tikhaya-gat': PAYERS['tikhaya-gat'].hunt,
+  'severny-dvor': 'ci.m1.sheepfold.01',
+  bereznyak: 'ci.m1.wolf-trail.01',
+};
+/** What the soldiers of a task are called: a loot ID has little room. */
+const SOLDIERS: Readonly<Record<BesiegedSiteId, string>> = {
+  'severny-dvor': 'dvor',
+  'tikhaya-gat': 'gat',
+  'kamenny-brod': 'brod',
+};
+
+interface NamedOrder {
+  /** Where the payer lives. */
+  readonly siteId: string;
+  readonly group: string;
+  readonly war?: WarTask;
+}
+
+/** Work against strong foes that one settlement gives to one company. */
+export interface HeavyOrder extends NamedOrder {
   readonly day: number;
   /** Absent for an order given before the pay for fights rose. */
   readonly paysDouble?: true;
@@ -129,17 +230,27 @@ export interface HeavyOrder {
 const DAYS_BETWEEN_ORDERS = 2;
 export const HEAVY_ORDER_DEADLINE_TICKS = '4000';
 
-const groupsOf = (siteId: HeavyOrderSiteId): Record<HeavyGroupId, HeavyGroup> => GROUPS[siteId];
-const nameOf = ({ siteId, group }: Pick<HeavyOrder, 'siteId' | 'group'>) =>
-  `heavy-${siteId}-${group}` as const;
+const groupsOf = (siteId: string): Readonly<Record<string, HeavyGroup>> =>
+  GROUPS[siteId as HeavyOrderSiteId];
+const groupOf = ({ siteId, group, war }: NamedOrder): HeavyGroup =>
+  war ? WAR_GROUPS[war.kind][war.siteId]! : groupsOf(siteId)[group]!;
 
-const NAMES: ReadonlyMap<string, Pick<HeavyOrder, 'siteId' | 'group'>> = new Map(
-  HEAVY_ORDER_SITE_IDS.flatMap((siteId) =>
-    (Object.keys(GROUPS[siteId]) as HeavyGroupId[]).map((group) => [
-      nameOf({ siteId, group }),
-      { siteId, group },
-    ]),
-  ),
+const nameOf = ({ siteId, group, war }: NamedOrder) =>
+  war ? (`heavy-war-${war.side}-${group}` as const) : (`heavy-${siteId}-${group}` as const);
+
+const warOrder = (war: WarTask): NamedOrder => ({
+  siteId: siegeErrand(war.side, war.siteId).from,
+  group: `${war.kind}-${war.siteId}`,
+  war,
+});
+
+const NAMES: ReadonlyMap<string, NamedOrder> = new Map(
+  [
+    ...HEAVY_ORDER_SITE_IDS.flatMap((siteId) =>
+      Object.keys(GROUPS[siteId]).map((group): NamedOrder => ({ siteId, group })),
+    ),
+    ...WAR_TASKS.map(warOrder),
+  ].map((order) => [nameOf(order), order]),
 );
 
 const profileId = (name: string) => `ct.m1.${name}.v1`;
@@ -157,21 +268,47 @@ export function readHeavyOrder(instanceId: string): HeavyOrder | undefined {
   return { ...named, day, ...(match[3] && { paysDouble: true as const }) };
 }
 
-/** What each payer asks for on this campaign day. The day alone decides. */
-export function heavyOrdersOnDay(today: number): readonly HeavyOrder[] {
-  const turn = Math.floor(today / DAYS_BETWEEN_ORDERS);
-  return HEAVY_ORDER_SITE_IDS.map((siteId) => {
-    const groups = Object.keys(GROUPS[siteId]) as HeavyGroupId[];
-    return {
-      siteId,
-      group: groups[turn % groups.length]!,
-      day: turn * DAYS_BETWEEN_ORDERS,
-      paysDouble: true,
-    };
-  });
+/** A settlement and the duchy whose regiment holds it. */
+interface HeldSite {
+  readonly siteId: BesiegedSiteId;
+  readonly side?: WarSide;
 }
 
-export const heavyOrderAdvice = ({ siteId, group }: HeavyOrder) => groupsOf(siteId)[group].advice;
+/**
+ * What each payer asks for on this campaign day. In peace the day alone decides. In a war the
+ * duchies also pay for fights at the besieged settlement and at those that the other one holds.
+ */
+export function heavyOrdersOnDay(
+  today: number,
+  held: readonly HeldSite[] = [],
+): readonly HeavyOrder[] {
+  const turn = Math.floor(today / DAYS_BETWEEN_ORDERS);
+  const day = turn * DAYS_BETWEEN_ORDERS;
+  const siege = siegeOfDay(day);
+  const besieged = siege === undefined ? undefined : SIEGES[siege]!.siteId;
+  return [
+    ...HEAVY_ORDER_SITE_IDS.map((siteId): NamedOrder => {
+      const groups = Object.keys(GROUPS[siteId]);
+      return { siteId, group: groups[turn % groups.length]! };
+    }),
+    ...WAR_TASKS.filter(({ kind, side, siteId }) =>
+      kind === 'siege'
+        ? siteId === besieged
+        : held.some((taken) => taken.siteId === siteId && taken.side !== side),
+    ).map(warOrder),
+  ].map((order) => ({ ...order, day, paysDouble: true }));
+}
+
+/** Every fight that a duchy may have paid for since the war began. Peace forgets them. */
+export function warFightsUntil(today: number): readonly HeavyOrder[] {
+  if (!isWarOn(today)) return [];
+  const everywhere = SIEGES.flatMap(({ siteId }) => WAR_SIDES.map((side) => ({ siteId, side })));
+  return Array.from({ length: today + 1 }, (_, day) => day)
+    .filter((day) => day % DAYS_BETWEEN_ORDERS === 0 && siegeOfDay(day) !== undefined)
+    .flatMap((day) => heavyOrdersOnDay(day, everywhere).filter(({ war }) => war));
+}
+
+export const heavyOrderAdvice = (order: HeavyOrder) => groupOf(order).advice;
 
 /** The name that opens heavy work, and the memory that closes it again. */
 export const HEAVY_ORDER_RENOWN = RENOWN.find(({ name }) => name === 'KNOWN')!.points;
@@ -192,8 +329,8 @@ const CROWN_Q = 1_000_000n;
 const wholeCrownsQ = (amountQ: string) => ((BigInt(amountQ) / CROWN_Q) * CROWN_Q).toString();
 
 /** The price of the foes and a quarter more. */
-const exactPayQ = ({ siteId, group, paysDouble }: HeavyOrder) =>
-  (foesPriceCrowns(groupsOf(siteId)[group].foes) * 1_250_000n * (paysDouble ? 2n : 1n)).toString();
+const exactPayQ = (order: HeavyOrder) =>
+  (foesPriceCrowns(groupOf(order).foes) * 1_250_000n * (order.paysDouble ? 2n : 1n)).toString();
 
 /** What a company with this raise is paid. Nobody counts out parts of a crown. */
 export const heavyOrderPayQ = ({ rewardQ }: HuntProfile, payRaisePercent: number) =>
@@ -212,11 +349,13 @@ export function isHuntPay(profile: HuntProfile, paidQ: string): boolean {
 
 /** Everything about a heavy order follows from its ID, except the raise for renown. */
 export function heavyOrderProfile(order: HeavyOrder): HuntProfile {
-  const { siteId, group, day } = order;
+  const { siteId, day, war } = order;
   const suffix = heavyOrderId(order).replace('ci.m1.', '');
-  const { field: fieldId, foes, repeatHostileSlots: ownSlots } = groupsOf(siteId)[group];
+  const { field: fieldId, foes, repeatHostileSlots: ownSlots } = groupOf(order);
   const field = authoredHunt(fieldId)!;
-  const payer = authoredHunt(PAYERS[siteId].hunt)!;
+  const peace = PAYERS[siteId as HeavyOrderSiteId];
+  const payer = authoredHunt(war ? WAR_PAYERS[siteId]! : peace.hunt)!;
+  const foesOf = war ? `war-${war.side.charAt(0)}-${SOLDIERS[war.siteId]}` : peace.foes;
   const repeatHostileSlots = ownSlots ?? field.repeatHostileSlots;
   const name = nameOf(order);
   const rewardQ = wholeCrownsQ(exactPayQ(order));
@@ -230,7 +369,8 @@ export function heavyOrderProfile(order: HeavyOrder): HuntProfile {
     genesisWalletQ: wholeCrownsQ(highestPayQ(rewardQ)),
     rewardQ,
     proofId: `proof.${suffix}`,
-    proofDefinitionId: payer.proofDefinitionId,
+    // Soldiers have a banner to bring, also when their payer usually asks for wolves.
+    proofDefinitionId: authoredHunt(PAYERS['kamenny-brod'].hunt)!.proofDefinitionId,
     combatMap: field.combatMap,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
     ...(field.repeatAlliedSlots && { repeatAlliedSlots: field.repeatAlliedSlots }),
@@ -238,7 +378,7 @@ export function heavyOrderProfile(order: HeavyOrder): HuntProfile {
     retreatHexes: field.retreatHexes,
     hostiles: foes.map((foe, index) => ({
       ...foe,
-      entityId: foeEntityId(foe, PAYERS[siteId].foes, day, index + 1),
+      entityId: foeEntityId(foe, foesOf, day, index + 1),
     })),
     nightOnly: false,
     needsMillWorkerClues: false,

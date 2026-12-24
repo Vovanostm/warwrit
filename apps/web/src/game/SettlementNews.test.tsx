@@ -50,6 +50,7 @@ it('shows the scales of a siege, here and from afar, and where to help', () => {
     ahead: 'polesye',
     winner: 'polesye',
     parcelsFrom: { zhitnoe: 'kamenny-brod', polesye: 'bereznyak' },
+    fightsFrom: { zhitnoe: 'kamenny-brod' },
   };
   const war: readonly SettlementSituationDto[] = [
     { kind: 'SIEGE', siteId: 'severny-dvor', daysLeft: 4 },
@@ -61,35 +62,47 @@ it('shows the scales of a siege, here and from afar, and where to help', () => {
     );
   const north = told('severny-dvor');
   expect(north).toContain('Если ничего не изменится, Северный Двор займёт полесский полк.');
-  expect(north).toContain('Посылку полесскому полку даст Тихон в Березняке.');
+  expect(north).toContain('За полесский полк можно поработать в Березняке: Тихон даст посылку.');
+  expect(north).toContain(
+    'За житный полк можно поработать в Каменном Броде: Нил даст посылку, Гордей наймёт на бой.',
+  );
+  expect(north).toContain('Отряды ещё никому не помогли.');
+  expect(told('bereznyak', { fightsFrom: { polesye: 'bereznyak' } })).toContain(
+    'можно поработать здесь: Тихон даст посылку или наймёт на бой.',
+  );
   // Nobody signs on in Северный Двор and nobody sells gear there, so nothing is said of either.
   expect(north).not.toContain('никто не уйдёт с вами');
   expect(north).not.toContain('остальные товары');
   expect(north).toContain('Осада начнётся через 4 игровых дня');
 
-  const city = told('kamenny-brod', { yourSide: 'zhitnoe', deeds: { zhitnoe: 1, polesye: 0 } });
+  const city = told('kamenny-brod', { yourSide: 'zhitnoe', deeds: { zhitnoe: 3, polesye: 0 } });
   expect(city).toContain('Вы служите житному полку, пока идёт эта осада.');
-  expect(city).toContain('Посылку житному полку даст Нил здесь.');
+  expect(city).toContain('Отряды уже помогли житному полку на 3 шага.');
+  expect(city).toContain('можно поработать здесь: Нил даст посылку, Гордей наймёт на бой.');
   expect(city).not.toContain('Тихон');
-  expect(told('kamenny-brod', { yourSide: 'zhitnoe', parcelsFrom: {} })).toContain(
-    'Сегодня посылок для него больше нет.',
+  const idle = { parcelsFrom: {}, fightsFrom: {} };
+  expect(told('kamenny-brod', { yourSide: 'zhitnoe', ...idle })).toContain(
+    'Сегодня работы для него больше нет.',
   );
   const { winner: _, ...even } = siege;
   expect(
     renderToStaticMarkup(
       <SettlementNews
         situations={war}
-        siege={{ ...even, deeds: { zhitnoe: 1, polesye: 0 }, parcelsFrom: {} }}
+        siege={{ ...even, deeds: { zhitnoe: 1, polesye: 0 }, ...idle }}
         siteId="bereznyak"
       />,
     ),
-  ).toMatch(/Силы равны.*Сегодня все посылки уже разобрали/s);
+  ).toMatch(/Силы равны.*Сегодня всю работу уже разобрали/s);
 });
 
 it('names the regiment that holds a settlement and who can send it home', () => {
   const held = { kind: 'OCCUPIED', siteId: 'tikhaya-gat', daysLeft: 8, side: 'zhitnoe' } as const;
   expect(news('tikhaya-gat', [held])).toContain('Здесь стоит житный полк.');
   expect(news('tikhaya-gat', [held])).toContain('ещё 8 игровых дней, считая сегодняшний');
+  expect(news('bereznyak', [{ ...held, helpFrom: 'kamenny-brod' }])).toContain(
+    'Гордей в Каменном Броде заплатит тому, кто прогонит этот полк.',
+  );
   const leaving = { ...held, kind: 'LEAVING', daysLeft: 3, helpFrom: 'kamenny-brod' } as const;
   expect(news('bereznyak', [leaving])).toContain(
     'Нил в Каменном Броде заплатит тому, кто доставит полку приказ уйти.',

@@ -353,6 +353,36 @@ it('shows a little known company the heavy order and what it lacks', async () =>
   expect(posts).toEqual(['ACCEPT']);
 });
 
+it('tells what a fight for a duchy changes and refuses those who serve the other one', async () => {
+  const fight: FirstHuntContractViewDto = {
+    ...veterans,
+    instanceId: 'ci.m1.heavy-war-zhitnoe-siege-severny-dvor.20.2',
+    heavy: {
+      ...open,
+      foes: [
+        { kind: 'DESERTER', count: 1 },
+        { kind: 'VETERAN', count: 1 },
+        { kind: 'ARCHER', count: 1 },
+      ],
+      refusal: { kind: 'OTHER_SIDE' },
+    },
+  };
+  const { server, host, show, posts, click } = board(fight);
+  await show('kamenny-brod', watch);
+  for (const text of [
+    'Солдат трое: один с мечом и щитом, один с боевым топором и один с луком.',
+    'Если победите до конца осады, это поможет полку как две посылки.',
+    'вражеское знамя',
+    'В этой осаде вы уже служите другому полку.',
+  ])
+    expect(host.textContent).toContain(text);
+  expect(host.textContent).not.toContain(accept);
+  server.hunt = { ...fight, heavy: open };
+  await click('Обновить контракт');
+  await click(accept);
+  expect(posts).toEqual(['ACCEPT']);
+});
+
 it('counts the time of a signed heavy order and tells when it has run out', async () => {
   const signed: FirstHuntContractViewDto = {
     ...known,

@@ -10,6 +10,15 @@ const HOSTILE_LABELS: Readonly<Record<string, string>> = {
   captain: 'Главарь банды',
 };
 
+/** Regular soldiers of a duchy carry the same weapons as these raiders. */
+const SOLDIER_LABELS: Readonly<Record<string, string>> = {
+  bow: 'Лучник полка',
+  veteran: 'Солдат с топором',
+  deserter: 'Солдат в кольчуге',
+  'deserter-archer': 'Лучник в кольчуге',
+  captain: 'Сотник',
+};
+
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export type RecognizedWolfPackId = 'bereznyak' | 'krivonos' | 'tikhaya-gat' | 'sheepfold';
 
@@ -59,12 +68,15 @@ export function encounterUnitLabel(
 export function huntTargetLabel(unitId: string): string | undefined {
   if (unitId === 'world.wolf.krivonos.leader.01') return 'Вожак с рваным ухом';
   const role = raiderRole(unitId);
-  return role ? HOSTILE_LABELS[role] : undefined;
+  return role && (isSoldier(unitId) ? SOLDIER_LABELS : HOSTILE_LABELS)[role];
 }
+
+/** Those who fight for a duchy, and not for themselves. */
+export const isSoldier = (unitId: string) => unitId.startsWith('world.raider.war-');
 
 /** The public ID of a raider says what he fights with. */
 export function raiderRole(unitId: string): string | undefined {
-  return /^world\.raider\.(?:old-mill|toll-post|river-camp|raid-camp|(?:lair|heavy)-[a-z]+|band-[a-z-]+)\.(front|bow|heavy|veteran|deserter|deserter-archer|captain)\.[\d.]+$/.exec(
+  return /^world\.raider\.(?:old-mill|toll-post|river-camp|raid-camp|(?:lair|heavy)-[a-z]+|war-[zp]-[a-z]+|band-[a-z-]+)\.(front|bow|heavy|veteran|deserter|deserter-archer|captain)\.[\d.]+$/.exec(
     unitId,
   )?.[1];
 }

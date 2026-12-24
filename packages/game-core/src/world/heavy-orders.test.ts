@@ -13,6 +13,7 @@ import {
   heavyOrdersOnDay,
   isHuntPay,
   readHeavyOrder,
+  warFightsUntil,
 } from './heavy-orders.js';
 import { huntProfile } from './lairs.js';
 
@@ -54,11 +55,14 @@ const SPEC = [
   ],
 ] as const;
 
-const orders = [9_999_998, 1_000_000, 1_000_002].flatMap(heavyOrdersOnDay);
+const orders = [
+  ...[9_999_998, 1_000_000, 1_000_002].flatMap((day) => heavyOrdersOnDay(day)),
+  ...warFightsUntil(35),
+];
 
 describe('heavy orders', () => {
   it('asks for the three groups of each payer in turn, every second day', () => {
-    const asked = [0, 2, 4].flatMap(heavyOrdersOnDay);
+    const asked = [0, 2, 4].flatMap((day) => heavyOrdersOnDay(day));
     expect(asked.map(({ siteId, group }) => [siteId, group])).toEqual(
       SPEC.map(([siteId, group]) => [siteId, group]),
     );
@@ -82,6 +86,7 @@ describe('heavy orders', () => {
     const hunt = huntProfile(id)!;
     expect(readHeavyOrder(id)).toEqual(order);
     expect(hunt).toEqual(heavyOrderProfile(order));
+    expect(hunt.issuerLocation.siteId).toBe(order.siteId);
 
     // A loot ID embeds the foe ID twice and still has to fit in 256 characters.
     const ids = hunt.hostiles.map(({ entityId }) => entityId);
@@ -98,6 +103,36 @@ describe('heavy orders', () => {
       expect(new Set(taken).size).toBe(taken.length);
       expect(areBattleSpawnsConnected(hunt.combatMap, [...allies, ...foes])).toBe(true);
     }
+  });
+
+  it('hires both sides in a war to fight at a siege and against a garrison', () => {
+    const fights = (today: number, ...held: Parameters<typeof heavyOrdersOnDay>[1] & object) =>
+      heavyOrdersOnDay(today, held)
+        .filter(({ war }) => war)
+        .map((order) => `${order.siteId} ${heavyOrderId(order)}`);
+    expect([19, 32, 40].flatMap((day) => fights(day))).toEqual([]);
+    expect(fights(23)).toEqual([
+      'kamenny-brod ci.m1.heavy-war-zhitnoe-siege-severny-dvor.22.2',
+      'bereznyak ci.m1.heavy-war-polesye-siege-severny-dvor.22.2',
+    ]);
+    // Only the side that lost the settlement pays to free it.
+    expect(fights(24, { siteId: 'severny-dvor', side: 'polesye' })).toEqual([
+      'kamenny-brod ci.m1.heavy-war-zhitnoe-siege-tikhaya-gat.24.2',
+      'severny-dvor ci.m1.heavy-war-polesye-siege-tikhaya-gat.24.2',
+      'kamenny-brod ci.m1.heavy-war-zhitnoe-garrison-severny-dvor.24.2',
+    ]);
+
+    const everyFight = warFightsUntil(35).map(heavyOrderId);
+    expect(everyFight).toEqual(
+      expect.arrayContaining(['ci.m1.heavy-war-zhitnoe-siege-tikhaya-gat.26.2']),
+    );
+    expect(new Set(everyFight).size).toBe(everyFight.length);
+    expect([19, 36].map((day) => warFightsUntil(day).length)).toEqual([0, 0]);
+
+    const pay = (id: string) => huntProfile(id)!.rewardQ;
+    expect(pay('ci.m1.heavy-war-zhitnoe-siege-severny-dvor.22.2')).toBe('300000000');
+    expect(pay('ci.m1.heavy-war-zhitnoe-garrison-severny-dvor.24.2')).toBe('500000000');
+    expect(huntProfile('ci.m1.heavy-war-zhitnoe-garrison-kamenny-brod.28.2')).toBeUndefined();
   });
 
   it.each([

@@ -387,4 +387,89 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
     expect(await heavyIds(app, rival)).toEqual(['ci.m1.heavy-kamenny-brod-deserters.2.2']);
     expect((await stored(worldId))[next]).toBe('0');
   });
+
+  it('hires for both duchies: a won fight tips a siege and a beaten garrison leaves', async () => {
+    const worldId = randomUUID();
+    const app = startServer(worldId);
+    const south = await foundKnown(worldId, app, 'South');
+    const north = await foundKnown(worldId, app, 'North');
+    const fight = (side: string, kind: string, siteId: string, day: number) =>
+      `ci.m1.heavy-war-${side}-${kind}-${siteId}.${day}.2`;
+    const readWarNews = async (company: Company) => {
+      const { headers } = company;
+      const board = await app.inject({ method: 'GET', url: '/contracts/board', headers });
+      const { siege, situations, contracts } = board.json() as OrdinaryContractBoardDto;
+      const parcels = contracts.filter(({ instanceId }) => instanceId.includes('order-siege'));
+      const inNorth = situations!.find(
+        ({ kind, siteId }) => siteId === 'severny-dvor' && kind !== 'EVE',
+      );
+      return { siege, inNorth, parcels };
+    };
+    const warIds = async (company: Company) =>
+      (await heavyIds(app, company)).filter((id) => id.includes('heavy-war'));
+    const winFight = async (company: Company, instanceId: string) => {
+      await goTo(company, instanceId, 'objectiveLocation');
+      await weaken(worldId, instanceId);
+      await win(app, [company], instanceId);
+      await rest(company);
+    };
+
+    await setTick(worldId, 19_000);
+    expect(await warIds(south)).toEqual([]);
+    await setTick(worldId, 20_000);
+    const [forSouth, forNorth] = ['zhitnoe', 'polesye'].map((side) =>
+      fight(side, 'siege', 'severny-dvor', 20),
+    ) as [string, string];
+    expect(await warIds(south)).toEqual([forNorth, forSouth]);
+    expect((await readWarNews(south)).siege).toMatchObject({
+      winner: 'polesye',
+      fightsFrom: { zhitnoe: 'kamenny-brod', polesye: 'bereznyak' },
+    });
+
+    // One master for parcels and fights alike, also for a helper.
+    await take(app, south, forSouth);
+    const { siege, parcels } = await readWarNews(south);
+    expect(siege).toMatchObject({ yourSide: 'zhitnoe', fightsFrom: { polesye: 'bereznyak' } });
+    expect(parcels.filter((parcel) => parcel.servesOtherSide)).toHaveLength(1);
+    await goTo(south, forNorth, 'issuerLocation');
+    expect((await hunt(app, south, forNorth))!.heavy!.refusal).toEqual({ kind: 'OTHER_SIDE' });
+    const refused = { ok: false, code: 'OTHER_SIDE' };
+    expect(await huntCommand(app, south, forNorth, 'ACCEPT')).toMatchObject(refused);
+    await setTick(worldId, 21_000);
+    await take(app, north, forNorth);
+    expect(await huntCommand(app, south, forNorth, 'HELP')).toMatchObject(refused);
+
+    await winFight(south, forSouth);
+    expect((await readWarNews(north)).siege).toMatchObject({
+      deeds: { zhitnoe: 2, polesye: 0 },
+      winner: 'zhitnoe',
+      yourSide: 'polesye',
+    });
+    expect(await bringTrophy(app, south, forSouth)).toBe(330_000_000n);
+
+    // The other fight is won too late for the siege. Its side now pays to beat the garrison.
+    await setTick(worldId, 24_000);
+    await winFight(north, forNorth);
+    const garrison = fight('polesye', 'garrison', 'severny-dvor', 24);
+    const held = { kind: 'OCCUPIED', siteId: 'severny-dvor', daysLeft: 8, side: 'zhitnoe' };
+    expect(await warIds(north)).toContain(garrison);
+    expect((await readWarNews(north)).inNorth).toEqual({ ...held, helpFrom: 'bereznyak' });
+    await take(app, north, garrison);
+    expect((await readWarNews(north)).inNorth).toEqual(held);
+
+    // Two days later the same work is offered again, until the first company has done it.
+    await setTick(worldId, 26_000);
+    const again = fight('polesye', 'garrison', 'severny-dvor', 26);
+    expect(await warIds(south)).toContain(again);
+    await winFight(north, garrison);
+    expect(await warIds(south)).not.toContain(again);
+    expect(await stored(worldId)).not.toHaveProperty(again);
+    expect((await readWarNews(south)).inNorth).toBeUndefined();
+    expect(await bringTrophy(app, north, garrison)).toBe(550_000_000n);
+
+    // The truce ends this work, and what was done stays done.
+    await setTick(worldId, 32_000);
+    expect(await warIds(south)).toEqual([forSouth]);
+    expect((await readWarNews(south)).inNorth).toBeUndefined();
+  });
 });

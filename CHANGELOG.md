@@ -9,6 +9,20 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The duchies hire for fights, the second
+  step of the war. During a siege each side pays a known company to beat soldiers of the
+  other, and a won fight moves the scales as far as two parcels. The side that lost a
+  settlement pays to beat its garrison, and the regiment then leaves at once. One master in
+  one siege counts for parcels, fights and help alike. Rules and measured odds are in
+  [step 10](docs/work-packages/SANDBOX-DEPTH.md#10-war-of-the-duchies). The trophy of every
+  armed band is now called «Вражеское знамя» in the baggage. No migration. New order IDs, so
+  this only rolls forward.
+  Paths: `packages/game-core/src/world/heavy-orders.ts`, `apps/server/src/contracts/`,
+  `apps/web/src/FirstHunt.tsx`, `apps/web/src/i18n/contracts.ru.ts`.
+  Checks: war and heavy order rules, database tests, client tests, types, a siege fight, its
+  pay and a freed settlement through Chrome PASS. Battles there were won with weakened foes.
+  Balance in play NOT_MEASURED.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The war of the duchies, first step. From
   campaign day 16 people hear that regiments are coming. From day 20 Житное and Полесское
   besiege Северный Двор, Тихая Гать and Каменный Брод in turn, four days each. Both sides

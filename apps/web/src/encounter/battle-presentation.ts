@@ -215,18 +215,21 @@ function campaignUnitFieldLocation(
   )
     return 'mill';
   const pack = recognizedWolfPackId(id);
-  if (/^world\.raider\.(?:toll-post|lair-gate|heavy-brod)\./.test(id) || pack === 'bereznyak')
+  if (
+    /^world\.raider\.(?:toll-post|lair-gate|heavy-brod|war-[zp]-brod)\./.test(id) ||
+    pack === 'bereznyak'
+  )
     return 'wood';
   if (/^world\.raider\.lair-(?:redoubt|tollhouse)\./.test(id)) return 'field';
   if (
-    /^world\.raider\.(?:river-camp|raid-camp|lair-(?:ferry|landing|bridge|ruin)|heavy-gat)\./.test(
+    /^world\.raider\.(?:river-camp|raid-camp|lair-(?:ferry|landing|bridge|ruin)|heavy-gat|war-[zp]-gat)\./.test(
       id,
     ) ||
     pack === 'krivonos' ||
     pack === 'tikhaya-gat'
   )
     return 'gat';
-  if (pack === 'sheepfold') return 'fold';
+  if (/^world\.raider\.war-[zp]-dvor\./.test(id) || pack === 'sheepfold') return 'fold';
   return undefined;
 }
 

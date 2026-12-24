@@ -66,7 +66,13 @@ import { CHARGED_RESCUE_PROFILE_IDS } from './rescue-food.js';
 import { grantEmptyWatchOldFordMarker } from './cartography.js';
 import { projectStanding, readCompanyRecord } from './company-record.js';
 import { readSituations } from './situations.js';
-import { projectSiege, readServedSide, readSiegeDeeds } from './war.js';
+import {
+  projectSiege,
+  readOfferedFights,
+  readServedSide,
+  readWar,
+  servesOtherSide,
+} from './war.js';
 import { readFinishedCompanies } from './finished-companies.js';
 import {
   chooseOrders,
@@ -959,10 +965,12 @@ async function executeOrdinaryCommand(
     (await holdsMostOrders(transaction, worldId, companyId, clock.tick))
   )
     return reject('ORDER_LIMIT');
-  if (request.type === 'ACCEPT' && order?.side) {
-    const served = await readServedSide(transaction, worldId, companyId, order.day);
-    if (served && served !== order.side) return reject('OTHER_SIDE');
-  }
+  if (
+    request.type === 'ACCEPT' &&
+    order &&
+    (await servesOtherSide(transaction, worldId, companyId, order))
+  )
+    return reject('OTHER_SIDE');
 
   const issuerNpcId = ordinaryIssuerNpcByRole[profile.issuerRoleId];
   if (request.type === 'ACCEPT' && issuerNpcId === WHOSE_WOLVES_ISSUER_ID) {
@@ -1339,7 +1347,7 @@ export function registerOrdinaryContractRoutes(
       const yourSide = companyId && (await readServedSide(transaction, worldId, companyId, today));
       for (const state of orders.shown) {
         const { side } = readRepeatOrder(state.instanceId)!;
-        const servesOtherSide = Boolean(side && yourSide && side !== yourSide);
+        const isOtherSide = Boolean(side && yourSide && side !== yourSide);
         const view = contractView(
           ordinaryContractProfile(state.instanceId)!,
           state,
@@ -1347,7 +1355,7 @@ export function registerOrdinaryContractRoutes(
           company ? standingPlace(company) : null,
           gates,
           clock.tick,
-          offered.includes(state.instanceId) && !orders.limitReached && !servesOtherSide,
+          offered.includes(state.instanceId) && !orders.limitReached && !isOtherSide,
           undefined,
           undefined,
           false,
@@ -1356,18 +1364,15 @@ export function registerOrdinaryContractRoutes(
         contracts.push({
           ...view,
           ...(view.state === 'OFFERED' && {
-            ...(servesOtherSide
+            ...(isOtherSide
               ? { servesOtherSide: true }
               : orders.limitReached && { orderLimitReached: true }),
           }),
         });
       }
-      const siege = projectSiege(
-        today,
-        await readSiegeDeeds(transaction, worldId, today),
-        yourSide || undefined,
-        contracts,
-      );
+      const war = await readWar(transaction, worldId, today);
+      const fights = await readOfferedFights(transaction, worldId, today, war);
+      const siege = projectSiege(today, war.deeds, yourSide || undefined, contracts, fights);
       const board: OrdinaryContractBoardDto = {
         schemaVersion: 1,
         contracts,
@@ -1378,11 +1383,17 @@ export function registerOrdinaryContractRoutes(
           const order = situationOrder(situation);
           const id = order && repeatOrderId(order);
           const waits = contracts.some((job) => job.instanceId === id && job.state === 'OFFERED');
+          // A parcel ends most misfortunes, but a garrison leaves only after a fight.
+          const helpFrom =
+            order && waits
+              ? order.from
+              : fights.find(({ war: task }) => task!.kind === 'garrison' && task!.siteId === siteId)
+                  ?.siteId;
           return {
             kind,
             siteId,
             daysLeft: lastDay - today + 1,
-            ...(order && waits && { helpFrom: order.from }),
+            ...(helpFrom && { helpFrom }),
             ...(side && { side }),
           };
         }),

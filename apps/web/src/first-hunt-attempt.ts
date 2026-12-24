@@ -329,6 +329,7 @@ const rejectedCodes = new Set([
   'ORDER_EXPIRED',
   'RENOWN_TOO_LOW',
   'ISSUER_DISTRUST',
+  'OTHER_SIDE',
 ]);
 
 /** Accept only the stored command's exact public reply shape and identity. */

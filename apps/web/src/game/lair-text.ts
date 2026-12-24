@@ -47,6 +47,17 @@ export function foesText(foes: readonly Foe[]) {
   return `${deserters ? 'Врагов' : 'Налётчиков'} ${total}: ${list.format(armed)}.`;
 }
 
+/** Regular soldiers of a duchy, armed as the strongest raiders are. */
+export function soldiersText(foes: readonly Foe[]) {
+  const armed = foes.flatMap(({ kind, count }) => {
+    if (kind === 'WOLF') return [];
+    const [, weapon, , weapons] = ARMED[kind];
+    if (kind === 'CAPTAIN') return [`сотник ${weapon}`];
+    return [`${people(count)} ${count === 1 ? weapon : weapons}`];
+  });
+  return `Солдат ${people(countOf(foes))}: ${list.format(armed)}.`;
+}
+
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const WOLVES = ['', 'Волк', 'Два волка', 'Три волка'];
 

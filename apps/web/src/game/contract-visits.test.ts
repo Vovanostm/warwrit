@@ -4,8 +4,10 @@ import {
   HEAVY_ORDERS,
   HUNT_INSTANCE_IDS,
   LAIR_PLACES,
+  SIEGE_ORDERS,
   type HeavyOrderInstanceId,
   type LairInstanceId,
+  type SiegeOrderName,
 } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import {
@@ -35,12 +37,23 @@ it.each(LAIR_PLACES)(
   },
 );
 
+const HEAVY_PAYERS: Readonly<Record<string, string>> = {
+  'kamenny-brod': 'watch',
+  'tikhaya-gat': 'inn',
+  'severny-dvor': 'elder',
+  bereznyak: 'elder',
+};
 it.each(HEAVY_ORDERS)('gives the heavy order %s its own title and a short offer', (name) => {
   const id: HeavyOrderInstanceId = `ci.m1.heavy-${name}.120`;
   expect(huntTextId(id)).toBe(`ci.m1.heavy-${name}`);
   expect(lookup(`contract.${huntTextId(id)}.title`)).toBeTruthy();
   expect(lookup(`contract.${huntTextId(id)}.brief`)!.split(' ').length).toBeLessThanOrEqual(25);
-  expect(issuerBuilding(id)).toBe(name.startsWith('kamenny-brod') ? 'watch' : 'inn');
+  // In a war each duchy hires where its parcels are handed out.
+  const war = /^war-([a-z]+)-(?:siege|garrison)-(.+)$/.exec(name);
+  const payer = war
+    ? SIEGE_ORDERS[`siege-${war[1]}-${war[2]}` as SiegeOrderName].from
+    : name.replace(/-[a-z]+$/, '');
+  expect(issuerBuilding(id)).toBe(HEAVY_PAYERS[payer]);
 });
 
 it('lists the fight a new company can win before the ones that need help', () => {

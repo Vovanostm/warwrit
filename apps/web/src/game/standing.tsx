@@ -6,6 +6,7 @@ import type {
 } from '@warwrit/protocol';
 import { formatCrowns } from './format.js';
 import { goalNickname } from './goals.js';
+import { OTHER_SIDE_TEXT } from './use-ordinary-contract-board.js';
 
 const RENOWN_LABELS: Readonly<Record<RenownName, string>> = {
   UNKNOWN: 'Безвестные',
@@ -103,6 +104,7 @@ export function RenownRaise({ raiseQ }: { readonly raiseQ: string | undefined })
 
 /** What a company lacks before a payer gives it a personal battle order. */
 export function heavyOrderRefusal(refusal: NonNullable<HuntHeavyOrderDto['refusal']>): string {
+  if (refusal.kind === 'OTHER_SIDE') return OTHER_SIDE_TEXT;
   return refusal.kind === 'RENOWN'
     ? `Такую работу дают только известным отрядам. Нужно ${countPoints(refusal.needed)} славы, у вас ${refusal.points}. Их приносит любая оплаченная работа.`
     : 'Вы слишком часто подводили здешних заказчиков. Чтобы получить такую работу, сначала выполните здесь обычные заказы.';

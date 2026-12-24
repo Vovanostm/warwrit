@@ -372,6 +372,7 @@ describe.skipIf(database === undefined)('repeat orders (isolated PostgreSQL)', (
         ahead: 'polesye',
         winner: 'polesye',
         parcelsFrom: { zhitnoe: 'kamenny-brod', polesye: 'bereznyak' },
+        fightsFrom: {},
       });
     expect((await pricesAt(app, buyer, NORTH)).ration).toBe(usual.ration * 1.5);
     // The next ones to be besieged would rather leave with a company.

@@ -9,6 +9,7 @@ import {
 import { localPrices } from './situations.js';
 import {
   countSiegeDeeds,
+  DEED_STEPS,
   siegeOrders,
   siegeOrdersUntil,
   siegeWinner,
@@ -24,6 +25,7 @@ const onDay = (today: number, deeds = nobody) =>
   );
 const deed = (side: WarDeed['side'], askedOnDay: number, doneOnDay = askedOnDay): WarDeed => ({
   side,
+  steps: DEED_STEPS.PARCEL,
   askedOnDay,
   doneOnDay,
 });
@@ -89,6 +91,19 @@ it('counts what was done before the siege ended and nothing else', () => {
     { zhitnoe: 0, polesye: 1 },
     { zhitnoe: 0, polesye: 0 },
   ]);
+});
+
+it('weighs a won fight as two parcels and frees a settlement whose garrison is beaten', () => {
+  const fight = { ...deed('zhitnoe', 20, 22), steps: DEED_STEPS.FIGHT };
+  const won = countSiegeDeeds([fight]);
+  expect(won[0]).toEqual({ zhitnoe: 2, polesye: 0 });
+  expect(onDay(24, won)).toContain('OCCUPIED severny-dvor zhitnoe');
+
+  const freed = new Set(['severny-dvor']);
+  const kindsAt = (today: number) =>
+    warSituations(today, nobody, freed).map(({ kind, siteId }) => `${kind} ${siteId}`);
+  expect(kindsAt(24)).toEqual(['SIEGE tikhaya-gat', 'WAR_COMES kamenny-brod']);
+  expect(kindsAt(32)).toEqual(['LEAVING tikhaya-gat']);
 });
 
 it('asks for one parcel a day for each side, to the besieged settlement alone', () => {

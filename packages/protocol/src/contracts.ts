@@ -57,7 +57,10 @@ export type LairPlaceId = (typeof LAIR_PLACES)[number];
 /** The day it opened and its step of growth. `.2` at the end marks the higher pay for fights. */
 export type LairInstanceId = `ci.m1.lair-${LairPlaceId}.${number}.${number}`;
 
-/** Work against strong foes, by the settlement that pays and the group it wants gone. */
+/**
+ * Work against strong foes, by the settlement that pays and the group it wants gone, or in a war
+ * by the duchy that pays and the settlement to fight for.
+ */
 export const HEAVY_ORDERS = [
   'kamenny-brod-veterans',
   'kamenny-brod-deserters',
@@ -65,6 +68,16 @@ export const HEAVY_ORDERS = [
   'tikhaya-gat-captain',
   'tikhaya-gat-veterans',
   'tikhaya-gat-deserters',
+  'war-zhitnoe-siege-severny-dvor',
+  'war-polesye-siege-severny-dvor',
+  'war-zhitnoe-siege-tikhaya-gat',
+  'war-polesye-siege-tikhaya-gat',
+  'war-zhitnoe-siege-kamenny-brod',
+  'war-polesye-siege-kamenny-brod',
+  'war-zhitnoe-garrison-severny-dvor',
+  'war-polesye-garrison-severny-dvor',
+  'war-zhitnoe-garrison-tikhaya-gat',
+  'war-polesye-garrison-tikhaya-gat',
 ] as const;
 export type HeavyOrderName = (typeof HEAVY_ORDERS)[number];
 
@@ -142,7 +155,7 @@ export interface HuntHeavyOrderDto {
   readonly deadlineAtTick?: string;
   /** Why the payer will not give this offer to the viewing company. */
   readonly refusal?:
-    | { readonly kind: 'DISTRUST' }
+    | { readonly kind: 'DISTRUST' | 'OTHER_SIDE' }
     | { readonly kind: 'RENOWN'; readonly points: number; readonly needed: number };
 }
 
@@ -292,10 +305,14 @@ export interface FirstHuntCommandRejectedDto {
     | 'JOIN_CONFIRMATION_EXPIRED'
     | 'CAPACITY'
     | 'INSUFFICIENT_FUNDS'
-    /** A heavy order: its deadline passed, the company is little known, or the payer is angry. */
+    /**
+     * A heavy order: its deadline passed, the company is little known, the payer is angry, or the
+     * company serves the other duchy in this siege.
+     */
     | 'ORDER_EXPIRED'
     | 'RENOWN_TOO_LOW'
-    | 'ISSUER_DISTRUST';
+    | 'ISSUER_DISTRUST'
+    | 'OTHER_SIDE';
   /** Additional public detail for a known reason behind an otherwise generic activity refusal. */
   readonly reason?: 'INCOMPLETE_WEAPON_PAIR';
 }
@@ -620,7 +637,7 @@ function isHeavyOrder(value: unknown): value is HuntHeavyOrderDto {
 
 const isRefusal = (value: unknown) =>
   isRecord(value) &&
-  (value['kind'] === 'DISTRUST'
+  (value['kind'] === 'DISTRUST' || value['kind'] === 'OTHER_SIDE'
     ? hasExactKeys(value, ['kind'])
     : value['kind'] === 'RENOWN' &&
       hasExactKeys(value, ['kind', 'points', 'needed']) &&
@@ -813,21 +830,24 @@ export interface SiegeDto {
   readonly yourSide?: WarSideDto;
   /** Where each side still has a parcel for a carrier. */
   readonly parcelsFrom: Readonly<Partial<Record<WarSideDto, string>>>;
+  /** Where each side still hires for a fight. */
+  readonly fightsFrom: Readonly<Partial<Record<WarSideDto, string>>>;
 }
 
 const isWarSide = (value: unknown): value is WarSideDto => WAR_SIDES.some((side) => side === value);
 
 export function isSiege(value: unknown): value is SiegeDto {
   if (!isRecord(value)) return false;
-  const { siteId, deeds, ahead, winner, yourSide, parcelsFrom } = value;
+  const { siteId, deeds, ahead, winner, yourSide, parcelsFrom, fightsFrom } = value;
   return (
     typeof siteId === 'string' &&
     isRecord(deeds) &&
     WAR_SIDES.every((side) => isCount(deeds[side])) &&
     [ahead, winner, yourSide].every((side) => side === undefined || isWarSide(side)) &&
-    isRecord(parcelsFrom) &&
-    WAR_SIDES.every(
-      (side) => parcelsFrom[side] === undefined || typeof parcelsFrom[side] === 'string',
+    [parcelsFrom, fightsFrom].every(
+      (from) =>
+        isRecord(from) &&
+        WAR_SIDES.every((side) => from[side] === undefined || typeof from[side] === 'string'),
     )
   );
 }

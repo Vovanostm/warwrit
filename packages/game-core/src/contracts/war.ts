@@ -1,14 +1,11 @@
-import type { OrderSettlementId, RepeatOrder } from './repeat-orders.js';
-import type { Situation } from './situations.js';
-
 /** The duchies that fight for this land, from the south and from the north. */
 export const WAR_SIDES = ['zhitnoe', 'polesye'] as const;
 export type WarSide = (typeof WAR_SIDES)[number];
 
-/** What companies did for each side during one siege. */
+/** How far companies moved the scales for each side during one siege. */
 export type SiegeDeeds = Readonly<Record<WarSide, number>>;
 
-type BesiegedSiteId = Exclude<OrderSettlementId, 'bereznyak'>;
+export type BesiegedSiteId = 'severny-dvor' | 'tikhaya-gat' | 'kamenny-brod';
 
 interface Siege {
   readonly siteId: BesiegedSiteId;
@@ -46,8 +43,13 @@ export function warPhase(today: number): WarPhase | undefined {
   return { kind: 'SIEGE', siege, lastDay: siegeDay(siege + 1) - 1 };
 }
 
+/** A parcel for one regiment, a repeat order like any other. */
+interface SiegeOrder extends ReturnType<typeof siegeErrand> {
+  readonly day: number;
+}
+
 /** What both sides ask for on this day of a siege. */
-export function siegeOrders(today: number): readonly RepeatOrder[] {
+export function siegeOrders(today: number): readonly SiegeOrder[] {
   const phase = warPhase(today);
   if (phase?.kind !== 'SIEGE') return [];
   const { siteId } = SIEGES[phase.siege]!;
@@ -55,7 +57,7 @@ export function siegeOrders(today: number): readonly RepeatOrder[] {
 }
 
 /** Everything that both sides have asked for since the war began. Peace forgets it. */
-export function siegeOrdersUntil(today: number): readonly RepeatOrder[] {
+export function siegeOrdersUntil(today: number): readonly SiegeOrder[] {
   const days = isWarOn(today) ? today - WAR_DAY + 1 : 0;
   return Array.from({ length: days }, (_, day) => siegeOrders(WAR_DAY + day)).flat();
 }
@@ -72,7 +74,7 @@ const SENDERS_FOR = {
     'tikhaya-gat': 'severny-dvor',
     'kamenny-brod': 'severny-dvor',
   },
-} as const satisfies Record<WarSide, Record<BesiegedSiteId, OrderSettlementId>>;
+} as const satisfies Record<WarSide, Record<BesiegedSiteId, string>>;
 
 export const siegeErrand = (side: WarSide, siteId: BesiegedSiteId) => ({
   from: SENDERS_FOR[side][siteId],
@@ -86,9 +88,13 @@ export const siegeOfDay = (day: number): number | undefined => {
   return phase?.kind === 'SIEGE' ? phase.siege : undefined;
 };
 
+/** How far one finished piece of work moves the scales. A won fight is worth two parcels. */
+export const DEED_STEPS = { PARCEL: 1, FIGHT: 2 } as const;
+
 /** Work that a company finished for one side. */
 export interface WarDeed {
   readonly side: WarSide;
+  readonly steps: number;
   /** The day of the order, which names its siege. */
   readonly askedOnDay: number;
   readonly doneOnDay: number;
@@ -97,9 +103,9 @@ export interface WarDeed {
 /** The deeds of every siege. What was finished after the siege came too late for it. */
 export function countSiegeDeeds(deeds: readonly WarDeed[]): readonly SiegeDeeds[] {
   const counts = SIEGES.map(() => ({ zhitnoe: 0, polesye: 0 }));
-  for (const { side, askedOnDay, doneOnDay } of deeds) {
+  for (const { side, steps, askedOnDay, doneOnDay } of deeds) {
     const siege = siegeOfDay(askedOnDay);
-    if (siege !== undefined && doneOnDay < siegeDay(siege + 1)) counts[siege]![side] += 1;
+    if (siege !== undefined && doneOnDay < siegeDay(siege + 1)) counts[siege]![side] += steps;
   }
   return counts;
 }
@@ -112,12 +118,28 @@ export function siegeWinner(siege: number, deeds: SiegeDeeds): WarSide | undefin
   return south! > north! ? 'zhitnoe' : 'polesye';
 }
 
-/** What the war does to the settlements on this day, given the deeds of every siege so far. */
-export function warSituations(today: number, deeds: readonly SiegeDeeds[]): readonly Situation[] {
+interface WarSituation {
+  readonly kind: 'WAR_COMES' | 'SIEGE' | 'OCCUPIED' | 'LEAVING';
+  readonly siteId: BesiegedSiteId;
+  readonly firstDay: number;
+  readonly lastDay: number;
+  /** Whose regiment holds the settlement. */
+  readonly side?: WarSide;
+}
+
+/**
+ * What the war does to the settlements on this day, given the deeds of every siege so far and
+ * the settlements whose garrison was beaten.
+ */
+export function warSituations(
+  today: number,
+  deeds: readonly SiegeDeeds[],
+  freed: ReadonlySet<string> = new Set(),
+): readonly WarSituation[] {
   const phase = warPhase(today);
   if (!phase) return [];
   const besieged = phase.kind === 'SIEGE' ? phase.siege : phase.kind === 'SIGNS' ? -1 : Infinity;
-  return SIEGES.flatMap(({ siteId }, index): Situation[] => {
+  return SIEGES.flatMap(({ siteId }, index): WarSituation[] => {
     const firstDay = siegeDay(index);
     const lastDay = firstDay + SIEGE_DAYS - 1;
     if (index > besieged + 1) return [];
@@ -127,7 +149,7 @@ export function warSituations(today: number, deeds: readonly SiegeDeeds[]): read
       ];
     if (index === besieged) return [{ kind: 'SIEGE', siteId, firstDay, lastDay }];
     const side = siegeWinner(index, deeds[index]!);
-    if (!side) return [];
+    if (!side || freed.has(siteId)) return [];
     return phase.kind === 'TRUCE'
       ? [{ kind: 'LEAVING', siteId, firstDay: TRUCE_DAY, lastDay: phase.lastDay, side }]
       : [{ kind: 'OCCUPIED', siteId, firstDay: lastDay + 1, lastDay: TRUCE_DAY - 1, side }];

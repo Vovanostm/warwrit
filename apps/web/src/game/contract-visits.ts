@@ -8,6 +8,7 @@ import {
   type HuntInstanceId,
   type OrdinaryContractBoardDto,
   type OrdinaryContractDto,
+  type SiegeOrderName,
   type SiegeDto,
   type SettlementSituationDto,
 } from '@warwrit/protocol';
@@ -22,14 +23,24 @@ type HuntSeries<Id extends string> = Id extends `ci.m1.bounty-${infer Site}.0${n
       ? 'ci.m1.heavy-kamenny-brod'
       : Id extends `ci.m1.heavy-tikhaya-gat-${string}`
         ? 'ci.m1.heavy-tikhaya-gat'
-        : Id;
+        : Id extends `ci.m1.heavy-war-${string}`
+          ? `ci.m1.heavy-war.${(typeof SIEGE_ORDERS)[keyof typeof SIEGE_ORDERS]['from']}`
+          : Id;
 export type HuntSeriesId = HuntSeries<HuntInstanceId>;
+
+const WAR_FIGHT = /^ci\.m1\.heavy-war-([a-z]+)-(siege|garrison)-([a-z-]+)(?:\.\d+){1,2}$/;
+
+/** Whether a duchy pays for this fight during a siege or against those who hold a settlement. */
+export const warFightKind = (instanceId: string) => WAR_FIGHT.exec(instanceId)?.[2];
 
 /**
  * Bounties of one site, lairs of one place and heavy orders of one settlement share a payer, a
- * meeting point and a trophy.
+ * meeting point and a trophy. A duchy pays for its fights where it hands out its parcels.
  */
 export function huntSeries(instanceId: string): string {
+  const [, side, , siteId] = WAR_FIGHT.exec(instanceId) ?? [];
+  if (side)
+    return `ci.m1.heavy-war.${SIEGE_ORDERS[`siege-${side}-${siteId}` as SiegeOrderName].from}`;
   return instanceId
     .replace(/^(ci\.m1\.(?:bounty|lair)-[a-z-]+)(?:\.\d+){1,3}$/, '$1')
     .replace(/^(ci\.m1\.heavy-[a-z-]+)-[a-z]+(?:\.\d+){1,2}$/, '$1');
@@ -92,6 +103,10 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.lair-tollhouse': 'watch',
   'ci.m1.heavy-kamenny-brod': 'watch',
   'ci.m1.heavy-tikhaya-gat': 'inn',
+  'ci.m1.heavy-war.kamenny-brod': 'watch',
+  'ci.m1.heavy-war.tikhaya-gat': 'inn',
+  'ci.m1.heavy-war.severny-dvor': 'elder',
+  'ci.m1.heavy-war.bereznyak': 'elder',
   'ci.m1.toll-notice.01': 'watch',
   'ci.m1.river-arrows.01': 'inn',
   'ci.m1.fold-bells.01': 'elder',
