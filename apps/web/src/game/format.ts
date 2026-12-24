@@ -87,7 +87,7 @@ const ITEM_LABELS: Readonly<Record<string, string>> = {
   spear: 'Копьё',
   bow: 'Лук',
   'great-weapon': 'Двуручное оружие',
-  'raider-weapon': 'Оружие налётчика',
+  'raider-weapon': 'Топор',
   'simple-helmet': 'Простой шлем',
   'padded-coat': 'Стёганка',
   'war-axe': 'Боевой топор',

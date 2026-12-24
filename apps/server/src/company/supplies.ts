@@ -1,15 +1,23 @@
 import {
+  COMPANY_CATALOGUE,
+  GEAR_GOOD_IDS,
+  GEAR_SHOP_SITE,
+  PHYSICAL_RULES,
   SUPPLY_SHOPS,
   SUPPLY_INITIAL_RATIONS,
   HERBALIST_INITIAL_MEDICAL_UNITS,
+  materializeCompanyPhysicalState,
   repairUnitStock,
   supplyPriceQ,
   supplySpendableCashQ,
+  wagonTakesGear,
 } from '@warwrit/game-core';
 import type { Kysely, Transaction } from 'kysely';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
-import type { SupplyShopDto } from '@warwrit/protocol';
+import type { GearOfferDto, SupplyShopDto } from '@warwrit/protocol';
+import { describeItem } from './holdings.js';
+import { gearOnShelf, readMarketTrades } from './market-trades.js';
 import { lockCompanyAggregate } from './repository.js';
 import { readWorldClock } from '../world/clock.js';
 import { readLocalPriceChange } from '../contracts/company-record.js';
@@ -60,6 +68,44 @@ export async function readSupplyShop(
       repairUnitPriceQ: supplyPriceQ('REPAIR_UNIT', priceChange),
       rationPriceQ: supplyPriceQ('RATION', priceChange),
       availableCashQ: supplySpendableCashQ(company.economy, siteId, carriedPurse),
+      ...(siteId === GEAR_SHOP_SITE && {
+        gear: await readGearOffers(transaction, company, clock.tick, priceChange),
+      }),
+    };
+  });
+}
+
+async function readGearOffers(
+  transaction: Transaction<DatabaseSchema>,
+  company: CompanyCombatAggregateState,
+  worldTick: string,
+  priceChange: number,
+): Promise<readonly GearOfferDto[]> {
+  const root = materializeCompanyPhysicalState(company.economy);
+  const shelf = gearOnShelf(
+    await readMarketTrades(transaction, company.economy.lifecycle.worldId),
+    worldTick,
+  );
+  return GEAR_GOOD_IDS.map((goodId) => {
+    const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === goodId)!;
+    const condition = definition.maxArmor ?? PHYSICAL_RULES.defaultConditionMaximum;
+    return {
+      goodId,
+      priceQ: supplyPriceQ(goodId, priceChange),
+      ...shelf[goodId],
+      weightG: definition.weightG,
+      fitsWagon: wagonTakesGear(root, goodId),
+      item: {
+        ...describeItem({
+          definitionId: goodId,
+          currentCondition: condition,
+          maximumCondition: condition,
+        }),
+        itemId: `shelf:${goodId}`,
+        quantity: 1,
+        carrierCharacterId: null,
+        equippedBy: null,
+      },
     };
   });
 }

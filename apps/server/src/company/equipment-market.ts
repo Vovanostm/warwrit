@@ -15,7 +15,9 @@ import {
   parseCompanyCommand,
   prepareCompanyEconomy,
   prepareEquipmentSale,
+  GEAR_SHOP_SITE,
   equipmentSaleQuote,
+  marketPurseQ,
   repairUnitStock,
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
@@ -44,6 +46,7 @@ import {
   readCompanySourceReceipt,
   updateCompanyAggregateWithReceipt,
 } from './repository.js';
+import { readMarketTrades } from './market-trades.js';
 import { prepareStationaryFoodFacts } from './travel-food.js';
 import { readCarriedSupplyPurse } from './supplies.js';
 import { prepareCourseAdvance, prepareCourseInterruption } from './courses.js';
@@ -53,7 +56,7 @@ export interface EquipmentMarketRoutesOptions {
   readonly worldId: string;
 }
 
-const SITE_ID = 'kamenny-brod';
+const SITE_ID = GEAR_SHOP_SITE;
 
 export function registerEquipmentMarketRoutes(
   app: FastifyInstance,
@@ -104,6 +107,7 @@ export function registerEquipmentMarketRoutes(
           .forUpdate()
           .executeTakeFirstOrThrow();
         const clock = await readWorldClock(transaction, worldId);
+        const lastTrade = (await readMarketTrades(transaction, worldId)).at(-1);
         const shop: SettlementSupplies = {
           worldId,
           siteId: SITE_ID,
@@ -112,7 +116,7 @@ export function registerEquipmentMarketRoutes(
           herbalistMedicalUnits: row.herbalist_medical_units,
           repairUnits: repairUnitStock(SITE_ID, row.repair_units_sold, clock.tick),
           chapelCashQ: String(row.chapel_cash_q),
-          cashQ: String(row.cash_q),
+          cashQ: marketPurseQ(String(row.cash_q), lastTrade?.at_tick, clock.tick),
         };
         const carriedPurse = await readCarriedSupplyPurse(
           transaction,
@@ -123,11 +127,12 @@ export function registerEquipmentMarketRoutes(
         const root = materializeCompanyPhysicalState(economy);
         const items = [];
         for (const item of root.physical.items) {
+          const priceQ = equipmentSaleQuote(item);
           if (
             item.tombstone !== null ||
             item.owner.kind !== 'COMPANY' ||
             item.owner.id !== companyId ||
-            equipmentSaleQuote(item.definitionId) === undefined
+            priceQ === undefined
           )
             continue;
           const command = quoteCommand(state, companyId, item.itemId, shop.revision);
@@ -157,26 +162,26 @@ export function registerEquipmentMarketRoutes(
               canSell: true,
               refusal: null,
             });
-          else if (candidate.code === 'INSUFFICIENT_FUNDS')
+          else if (candidate.code === 'INSUFFICIENT_FUNDS' || priceQ === '0')
             items.push({
               itemId: item.itemId,
               definitionId: item.definitionId,
               ...(item.named ? { nameId: item.named.nameId } : {}),
-              priceQ: equipmentSaleQuote(item.definitionId)!,
+              priceQ,
               currentCondition: item.currentCondition,
               maximumCondition: item.maximumCondition,
               equipped: item.equipped !== null,
               ...(equippedByName === undefined ? {} : { equippedByName }),
               interruptsLearning,
               canSell: false,
-              refusal: 'INSUFFICIENT_FUNDS' as const,
+              refusal: priceQ === '0' ? null : ('INSUFFICIENT_FUNDS' as const),
             });
         }
         return {
           publicRevision: state.economy.lifecycle.knowledge.revision,
           siteId: SITE_ID,
           revision: String(row.revision),
-          merchantCashQ: String(row.cash_q),
+          merchantCashQ: shop.cashQ,
           items,
         } satisfies EquipmentMarketDto;
       });
@@ -371,6 +376,7 @@ export function registerEquipmentMarketRoutes(
           .where('site_id', '=', SITE_ID)
           .forUpdate()
           .executeTakeFirst();
+        const lastTrade = (await readMarketTrades(transaction, worldId)).at(-1);
         const shop: SettlementSupplies = {
           worldId,
           siteId: SITE_ID,
@@ -379,7 +385,11 @@ export function registerEquipmentMarketRoutes(
           herbalistMedicalUnits: shopRow?.herbalist_medical_units ?? 0,
           repairUnits: repairUnitStock(SITE_ID, shopRow?.repair_units_sold ?? 0, clock.tick),
           chapelCashQ: shopRow ? String(shopRow.chapel_cash_q) : '0',
-          cashQ: shopRow ? String(shopRow.cash_q) : '0',
+          cashQ: marketPurseQ(
+            shopRow ? String(shopRow.cash_q) : '0',
+            lastTrade?.at_tick,
+            clock.tick,
+          ),
         };
         const carriedPurse = await readCarriedSupplyPurse(
           transaction,
@@ -455,8 +465,10 @@ export function registerEquipmentMarketRoutes(
               type: 'EquipmentSold',
               itemId: sale.sold.itemId,
               definitionId: sale.sold.definitionId,
+              siteId: SITE_ID,
               priceQ: sale.priceQ,
               merchantRevision: sale.shop.revision,
+              atTick: clock.tick,
             },
           },
         ];
@@ -481,13 +493,23 @@ export function registerEquipmentMarketRoutes(
             })),
           },
         );
-        if (!shopRow) throw new Error('Cannot sell against an uninitialized merchant balance');
+        if (!shopRow)
+          await transaction
+            .insertInto('settlement_supplies')
+            .values({
+              world_id: worldId,
+              site_id: SITE_ID,
+              revision: shop.revision,
+              rations: shop.rations,
+              cash_q: shop.cashQ,
+            })
+            .execute();
         const updatedShop = await transaction
           .updateTable('settlement_supplies')
           .set({ revision: sale.shop.revision, cash_q: sale.shop.cashQ })
           .where('world_id', '=', worldId)
           .where('site_id', '=', SITE_ID)
-          .where('revision', '=', shopRow.revision)
+          .where('revision', '=', shop.revision)
           .executeTakeFirst();
         if (Number(updatedShop.numUpdatedRows) !== 1)
           throw new Error('Merchant balance changed before sale');

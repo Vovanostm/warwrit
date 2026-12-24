@@ -19,16 +19,35 @@ const SALE_PRICES_Q: Readonly<Record<string, bigint>> = Object.freeze({
   shield: 3n * CROWN_Q,
   'simple-helmet': 5n * CROWN_Q,
   'padded-coat': 5n * CROWN_Q,
+  'war-axe': 12n * CROWN_Q,
+  'war-spear': 11n * CROWN_Q,
+  'knight-sword': 30n * CROWN_Q,
+  'great-sword': 35n * CROWN_Q,
+  'war-bow': 28n * CROWN_Q,
+  'leather-coat': 12n * CROWN_Q,
+  'kettle-helmet': 8n * CROWN_Q,
+  'mail-coat': 28n * CROWN_Q,
+  'mail-helmet': 16n * CROWN_Q,
+  'plate-coat': 45n * CROWN_Q,
+  'great-helmet': 24n * CROWN_Q,
 });
 
-/** Fixed owner-approved buyback quote in exact q units; returns nothing for other catalogue IDs. */
-export function equipmentSaleQuote(definitionId: string): string | undefined {
-  if (!Object.hasOwn(SALE_PRICES_Q, definitionId)) return undefined;
+type OfferedItem = Pick<ItemInstance, 'definitionId' | 'currentCondition' | 'maximumCondition'>;
+
+/**
+ * Buyback quote in exact q units; nothing for other catalogue IDs. Ordinary gear has one price,
+ * better gear is worth as much of its price as is left of the thing itself.
+ */
+export function equipmentSaleQuote(item: OfferedItem): string | undefined {
+  if (!Object.hasOwn(SALE_PRICES_Q, item.definitionId)) return undefined;
   const definition = COMPANY_CATALOGUE.items.find(
-    (entry) => entry.id === definitionId && entry.enabled,
+    (entry) => entry.id === item.definitionId && entry.enabled,
   );
-  const price = SALE_PRICES_Q[definitionId];
-  return definition && price !== undefined ? price.toString() : undefined;
+  const price = SALE_PRICES_Q[item.definitionId];
+  if (!definition || price === undefined) return undefined;
+  return definition.tier === undefined
+    ? price.toString()
+    : ((price * BigInt(item.currentCondition)) / BigInt(item.maximumCondition)).toString();
 }
 
 export type EquipmentSale =
@@ -97,8 +116,9 @@ export function prepareEquipmentSale(
   if (!item || item.tombstone !== null) return reject('INVALID_ITEM');
   if (item.owner.kind !== 'COMPANY' || item.owner.id !== root.lifecycle.companyId)
     return reject('ITEM_NOT_OWNED');
-  const quoteQ = equipmentSaleQuote(item.definitionId);
-  if (quoteQ === undefined || item.quantity !== 1) return reject('UNSALEABLE_ITEM');
+  const quoteQ = equipmentSaleQuote(item);
+  if (quoteQ === undefined || quoteQ === '0' || item.quantity !== 1)
+    return reject('UNSALEABLE_ITEM');
   const price = BigInt(quoteQ);
   const container = root.physical.containers.find(
     (entry) => entry.containerId === item.containerId && entry.closed === null,

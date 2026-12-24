@@ -40,6 +40,8 @@ export type {
   CompanyCommandAcceptedDto,
   CompanyCommandRejectionDto,
   CompanyHoldingsDto,
+  GearGoodId,
+  GearOfferDto,
   SupplyGoodId,
   SupplyShopDto,
   CompanyReadResponseDto,
@@ -56,7 +58,11 @@ export type {
   OrdinaryPlayerCompanyPayloads,
   PlayerCompanyCommandDto,
 } from './company.js';
-export { isBattlePracticeSkill, ORDINARY_PLAYER_COMPANY_COMMAND_TYPES } from './company.js';
+export {
+  GEAR_GOOD_IDS,
+  isBattlePracticeSkill,
+  ORDINARY_PLAYER_COMPANY_COMMAND_TYPES,
+} from './company.js';
 export type {
   WorldFreeMovementRequestDto,
   WorldFreeMovementRejectionDto,

@@ -144,8 +144,17 @@ export {
   HERBALIST_INITIAL_MEDICAL_UNITS,
   REPAIR_UNIT_PRICE_Q,
   repairUnitStock,
+  wagonTakesGear,
 } from './supplies.js';
 export type { SettlementSupplies } from './supplies.js';
+export {
+  GEAR_GOOD_IDS,
+  GEAR_SHOP_SITE,
+  gearShelf,
+  isGearGoodId,
+  marketPurseQ,
+  type GearGoodId,
+} from './gear-shop.js';
 export { prepareEquipmentSale, equipmentSaleQuote } from './equipment-sale.js';
 export type { EquipmentSale } from './equipment-sale.js';
 export {

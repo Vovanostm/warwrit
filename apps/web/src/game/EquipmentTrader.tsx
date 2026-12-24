@@ -38,6 +38,8 @@ type PendingState = {
 
 export function EquipmentTrader(props: {
   readonly scope: Scope;
+  /** A purchase nearby changes it, and with it the money and the things offered here. */
+  readonly companyRevision?: string;
   readonly onRefreshCompany: () => void;
 }) {
   const scopeKey = `${props.scope.accountId}\u0000${props.scope.companyId}`;
@@ -67,7 +69,11 @@ export function EquipmentTrader(props: {
 
   useEffect(() => {
     const controller = new AbortController();
-    setMarketState({ scopeKey, status: 'loading' });
+    setMarketState((current) =>
+      current.scopeKey === scopeKey && current.status === 'ready'
+        ? current
+        : { scopeKey, status: 'loading' },
+    );
     void (async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/company/equipment-market/${SITE_ID}`, {
@@ -102,7 +108,7 @@ export function EquipmentTrader(props: {
       }
     })();
     return () => controller.abort();
-  }, [props.scope.companyId, props.scope.accountId, quoteRetry, scopeKey]);
+  }, [props.scope.companyId, props.scope.accountId, props.companyRevision, quoteRetry, scopeKey]);
 
   useEffect(
     () => () => {

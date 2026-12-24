@@ -63,9 +63,12 @@ export function SupplyShop(props: SupplyShopProps) {
     setShop((await response.json()) as SupplyShopDto);
   }
   useEffect(() => {
-    let active = true;
     setGoodId('RATION');
     setQuantity(10);
+  }, [props.siteId]);
+  // Another panel of the same market also moves the money and the revision of this shop.
+  useEffect(() => {
+    let active = true;
     void fetch(`${apiBaseUrl}/company/supplies/${encodeURIComponent(props.siteId)}`, {
       credentials: 'same-origin',
       cache: 'no-store',
@@ -81,7 +84,7 @@ export function SupplyShop(props: SupplyShopProps) {
     return () => {
       active = false;
     };
-  }, [props.siteId]);
+  }, [props.siteId, props.company.revision]);
   const quote = supplyPurchaseQuote(
     shop,
     props.holdings,
@@ -167,7 +170,8 @@ const isRation = (attempt: Purchase) => (attempt.payload.goodId ?? 'RATION') ===
 const boughtGoods = (attempt: Purchase) =>
   isRation(attempt)
     ? formatRations(attempt.payload.quantity)
-    : `${SUPPLY_GOODS[attempt.payload.goodId!].counted} — ${attempt.payload.quantity}`;
+    : // The stored attempt of this counter names one of its own goods.
+      `${SUPPLY_GOODS[attempt.payload.goodId as SupplyGoodId].counted} — ${attempt.payload.quantity}`;
 
 function purchaseMessage(result: SupplyPurchaseResult, attempt: Purchase): string {
   if (result.ok)

@@ -7,6 +7,8 @@ import type { CompanyCommand } from './commands.js';
 import type { CashMovement } from './economy-types.js';
 import type { AtLocation } from './lifecycle-types.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
+import { PHYSICAL_RULES, type CompanyPhysicalState, type ItemInstance } from './physical-types.js';
+import { GEAR_SHOP_SITE, gearPriceQ, isGearGoodId, type GearGoodId } from './gear-shop.js';
 import { localPriceQ } from '../contracts/standing.js';
 
 /** Playtest catalogue. Food and medicine are finite; repair kits are restocked daily. */
@@ -21,13 +23,12 @@ export const MEDICAL_UNIT_PRICE_Q = '5000000';
 export const SUPPLY_INITIAL_RATIONS = 300;
 export const HERBALIST_INITIAL_MEDICAL_UNITS = 12;
 export const REPAIR_UNIT_PRICE_Q = '2000000';
-const REPAIR_UNIT_SHOP = 'kamenny-brod';
 const REPAIR_UNIT_SHELF = 120;
 const REPAIR_UNITS_PER_DAY = 10;
 
 /** A full shelf plus ten kits per campaign day, less those sold; no other place trades them. */
 export function repairUnitStock(siteId: string, sold: number, worldTick: string): number {
-  if (siteId !== REPAIR_UNIT_SHOP) return 0;
+  if (siteId !== GEAR_SHOP_SITE) return 0;
   const made = REPAIR_UNITS_PER_DAY * Number(BigInt(worldTick) / BigInt(COMPANY_RULES.ticksPerDay));
   return Math.min(REPAIR_UNIT_SHELF, Math.max(0, REPAIR_UNIT_SHELF + made - sold));
 }
@@ -48,10 +49,14 @@ const SUPPLY_GOODS = {
     purpose: 'REPAIR',
   },
 } as const;
+type SupplyGoodId = keyof typeof SUPPLY_GOODS | GearGoodId;
 
 /** What one company pays for one unit. The shop's quote and the purchase both ask this. */
-export const supplyPriceQ = (goodId: keyof typeof SUPPLY_GOODS, priceChangePercent: number) =>
-  localPriceQ(SUPPLY_GOODS[goodId].priceQ, priceChangePercent);
+export const supplyPriceQ = (goodId: SupplyGoodId, priceChangePercent: number) =>
+  localPriceQ(
+    isGearGoodId(goodId) ? gearPriceQ(goodId) : SUPPLY_GOODS[goodId].priceQ,
+    priceChangePercent,
+  );
 
 export interface SettlementSupplies {
   readonly worldId: string;
@@ -60,6 +65,8 @@ export interface SettlementSupplies {
   readonly rations: number;
   readonly herbalistMedicalUnits: number;
   readonly repairUnits: number;
+  /** What is left of each weapon and armour. Only a purchase of gear needs it. */
+  readonly gear?: Readonly<Partial<Record<GearGoodId, number>>>;
   readonly chapelCashQ: string;
   readonly cashQ: string;
 }
@@ -181,6 +188,67 @@ export function supplySpendableCashQ(
   return (free > 0n ? free : 0n).toString();
 }
 
+/** Put one new thing into the party's wagon, or nothing when it or its bearers cannot take it. */
+function loadWagon(
+  root: MaterializedCompanyState,
+  partyId: string,
+  bought: Pick<ItemInstance, 'itemId' | 'definitionId' | 'quantity'> & {
+    readonly sourceId: string;
+  },
+): CompanyPhysicalState | undefined {
+  const { itemId, definitionId, quantity, sourceId } = bought;
+  const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === definitionId)!;
+  const container = root.physical.containers.find(
+    (entry) =>
+      entry.kind === 'PARTY_SUPPLY' &&
+      entry.closed === null &&
+      entry.carrier?.kind === 'PARTY' &&
+      entry.carrier.id === partyId,
+  );
+  if (
+    !container ||
+    availableContainerG(root.physical, container.containerId) < quantity * definition.weightG
+  )
+    return undefined;
+  const condition =
+    definition.kind === 'consumable'
+      ? 100
+      : (definition.maxArmor ?? PHYSICAL_RULES.defaultConditionMaximum);
+  const physical = {
+    ...root.physical,
+    items: [
+      ...root.physical.items,
+      {
+        itemId,
+        definitionId,
+        owner: { kind: 'COMPANY' as const, id: root.lifecycle.companyId },
+        containerId: container.containerId,
+        quantity,
+        currentCondition: condition,
+        maximumCondition: condition,
+        contentRevision: '1',
+        provenance: { sourceId, parentItemId: null, ordinal: 0 },
+        equipped: null,
+        tombstone: null,
+      },
+    ],
+  };
+  try {
+    requirePartyTransportCapacity(root, physical);
+    validatePhysicalState({ lifecycle: root.lifecycle, physical });
+  } catch {
+    return undefined;
+  }
+  return physical;
+}
+
+/** Whether the party could drive away with one more of these, by the rule of the purchase. */
+export function wagonTakesGear(root: MaterializedCompanyState, goodId: GearGoodId): boolean {
+  const partyId = root.lifecycle.parties[0]?.partyId;
+  const tried = { itemId: 'on-the-shelf', definitionId: goodId, quantity: 1, sourceId: 'shelf' };
+  return partyId !== undefined && loadWagon(root, partyId, tried) !== undefined;
+}
+
 /** Both sides of one exchange. The adapter authenticates, settles elapsed time, locks and receipts it. */
 export function prepareSupplyPurchase(
   root: MaterializedCompanyState,
@@ -194,81 +262,48 @@ export function prepareSupplyPurchase(
 ): SupplyPurchase {
   const { siteId, quantity, shopRevision } = command.payload;
   const goodId = command.payload.goodId ?? 'RATION';
-  const good = SUPPLY_GOODS[goodId];
+  const isGear = isGearGoodId(goodId);
+  const good = isGear ? { unit: goodId, purpose: 'SALE' as const } : SUPPLY_GOODS[goodId];
   const reject = (code: Extract<SupplyPurchase, { kind: 'REJECTED' }>['code']): SupplyPurchase => ({
     kind: 'REJECTED',
     code,
   });
   const party = supplyPurchaseParty(root, command, shop);
   if (!party) return reject('CONTACT_OR_ACCESS_REQUIRED');
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100)
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > (isGear ? 1 : 100))
     return reject('INVALID_COMMAND');
   const unitPriceQ = supplyPriceQ(goodId, price.changePercent);
   if (shopRevision !== shop.revision || (price.quotedQ ?? unitPriceQ) !== unitPriceQ)
     return reject('STALE_REVISION');
-  const stock = shop[good.stock];
+  const stock = 'stock' in good ? shop[good.stock] : (shop.gear?.[good.unit] ?? 0);
   if (!Number.isSafeInteger(stock) || stock < quantity) return reject('OUT_OF_STOCK');
   const location = party.location;
   const wallet = findSupplyWallet(root, siteId, carriedPurse);
   if (goodId === 'MEDICAL_UNIT' && siteId !== 'bereznyak') return reject('INVALID_COMMAND');
-  if (goodId === 'REPAIR_UNIT' && siteId !== REPAIR_UNIT_SHOP) return reject('INVALID_COMMAND');
-  const unit = COMPANY_CATALOGUE.items.find((entry) => entry.id === good.unit)!;
+  if ((goodId === 'REPAIR_UNIT' || isGear) && siteId !== GEAR_SHOP_SITE)
+    return reject('INVALID_COMMAND');
   const cost = BigInt(unitPriceQ) * BigInt(quantity);
   if (!wallet || BigInt(wallet.cashQ) - reservedQ(root.finance, wallet.walletId) < cost)
     return reject('INSUFFICIENT_FUNDS');
-  const container = root.physical.containers.find(
-    (entry) =>
-      entry.kind === 'PARTY_SUPPLY' &&
-      entry.closed === null &&
-      entry.carrier?.kind === 'PARTY' &&
-      entry.carrier.id === party.partyId,
-  );
-  if (
-    !container ||
-    availableContainerG(root.physical, container.containerId) < quantity * unit.weightG
-  )
-    return reject('CAPACITY');
   if (root.physical.items.some((item) => item.itemId === command.commandId))
     return reject('INVALID_COMMAND');
-  const physical = {
-    ...root.physical,
-    items: [
-      ...root.physical.items,
-      {
-        itemId: command.commandId,
-        definitionId: good.unit,
-        owner: { kind: 'COMPANY' as const, id: root.lifecycle.companyId },
-        containerId: container.containerId,
-        quantity,
-        currentCondition: 100,
-        maximumCondition: 100,
-        contentRevision: '1',
-        provenance: {
-          sourceId:
-            goodId === 'MEDICAL_UNIT'
-              ? `herbalist:${shop.worldId}:${siteId}`
-              : `supplies:${shop.worldId}:${siteId}`,
-          parentItemId: null,
-          ordinal: 0,
-        },
-        equipped: null,
-        tombstone: null,
-      },
-    ],
-  };
-  try {
-    requirePartyTransportCapacity(root, physical);
-    validatePhysicalState({ lifecycle: root.lifecycle, physical });
-  } catch {
-    return reject('CAPACITY');
-  }
+  const seller = goodId === 'MEDICAL_UNIT' ? 'herbalist' : 'supplies';
+  const physical = loadWagon(root, party.partyId, {
+    itemId: command.commandId,
+    definitionId: good.unit,
+    quantity,
+    sourceId: `${seller}:${shop.worldId}:${siteId}`,
+  });
+  if (!physical) return reject('CAPACITY');
   return {
     kind: 'PREPARED',
     costQ: cost.toString(),
     shop: {
       ...shop,
       revision: (BigInt(shop.revision) + 1n).toString(),
-      [good.stock]: stock - quantity,
+      ...('stock' in good
+        ? { [good.stock]: stock - quantity }
+        : { gear: { ...shop.gear, [good.unit]: stock - quantity } }),
       cashQ: (BigInt(shop.cashQ) + cost).toString(),
     },
     next: spendLocalCash(

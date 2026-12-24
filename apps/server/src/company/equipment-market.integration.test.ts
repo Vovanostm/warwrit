@@ -198,6 +198,21 @@ it.skipIf(!db)(
           cash_q: '1000000',
         })
         .execute();
+      // Somebody traded here today, so the morning's 60 crowns are already spent.
+      await db
+        .insertInto('company_audit_events')
+        .values({
+          world_id: worldId,
+          company_id: companyId,
+          revision: '0',
+          event_id: randomUUID(),
+          event: {
+            type: 'EquipmentSold',
+            siteId: 'kamenny-brod',
+            atTick: local.economy.lifecycle.campaignTick,
+          },
+        })
+        .execute();
 
       const commandHeaders = { ...headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: companyId };
       const market = await app.inject({

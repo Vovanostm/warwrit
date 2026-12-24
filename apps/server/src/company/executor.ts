@@ -36,10 +36,14 @@ import {
 } from './recruitment.js';
 import { executeRecruitTryout } from './recruit-tryout.js';
 import { settleElapsedInterval } from './settled-interval.js';
+import { gearOnShelf, readMarketTrades } from './market-trades.js';
 import {
   prepareSupplyPurchase,
   SUPPLY_INITIAL_RATIONS,
   HERBALIST_INITIAL_MEDICAL_UNITS,
+  GEAR_SHOP_SITE,
+  isGearGoodId,
+  marketPurseQ,
   repairUnitStock,
   campaignTick,
   canonicalJson,
@@ -737,6 +741,11 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       .where('site_id', '=', siteId)
       .forUpdate()
       .executeTakeFirst();
+    const goodId = payload.goodId ?? 'RATION';
+    const trades =
+      siteId === GEAR_SHOP_SITE ? await readMarketTrades(input.transaction, input.worldId) : [];
+    const shelf = gearOnShelf(trades, clock.tick);
+    const cashQ = row ? String(row.cash_q) : '0';
     // The world clock is already locked for this transaction. A legacy world's
     // first shop is materialized only after an accepted exchange, never on rejection.
     const carriedPurse = await readCarriedSupplyPurse(
@@ -757,8 +766,12 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
           row?.herbalist_medical_units ??
           (siteId === 'bereznyak' ? HERBALIST_INITIAL_MEDICAL_UNITS : 0),
         repairUnits: repairUnitStock(siteId, row?.repair_units_sold ?? 0, clock.tick),
+        ...(isGearGoodId(goodId) && { gear: { [goodId]: shelf[goodId].left } }),
         chapelCashQ: row ? String(row.chapel_cash_q) : '0',
-        cashQ: row ? String(row.cash_q) : '0',
+        cashQ:
+          siteId === GEAR_SHOP_SITE
+            ? marketPurseQ(cashQ, trades.at(-1)?.at_tick, clock.tick)
+            : cashQ,
       },
       carriedPurse,
       {
@@ -773,7 +786,6 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     );
     if (purchase.kind !== 'PREPARED')
       return rejectRequest(purchase.code, lifecycle.knowledge.revision);
-    const goodId = input.request.payload.goodId ?? 'RATION';
     const repairUnitsSold =
       (row?.repair_units_sold ?? 0) +
       (goodId === 'REPAIR_UNIT' ? input.request.payload.quantity : 0);
@@ -820,6 +832,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
               ...(goodId === 'RATION' ? {} : { goodId }),
               costQ: purchase.costQ,
               shopRevision: purchase.shop.revision,
+              atTick: clock.tick,
             },
           },
         ],

@@ -451,7 +451,8 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly siteId: string;
     readonly quantity: number;
     readonly shopRevision: string;
-    readonly goodId?: SupplyGoodId;
+    /** Weapons and armour are bought one at a time and always name their price. */
+    readonly goodId?: SupplyGoodId | GearGoodId;
     /** The price on the screen. The purchase is refused when it has changed since. */
     readonly unitPriceQ?: string;
   };
@@ -651,6 +652,37 @@ export type OrdinaryPlayerCompanyCommandV2Dto = {
 /** Rations are sold in every settlement, the other goods in one each. */
 export type SupplyGoodId = 'RATION' | 'MEDICAL_UNIT' | 'REPAIR_UNIT';
 
+/** New weapons and armour, sold only at the market of Каменный Брод. */
+export const GEAR_GOOD_IDS = [
+  'sword',
+  'spear',
+  'raider-weapon',
+  'bow',
+  'great-weapon',
+  'shield',
+  'simple-helmet',
+  'padded-coat',
+  'war-axe',
+  'war-spear',
+  'leather-coat',
+  'kettle-helmet',
+] as const;
+export type GearGoodId = (typeof GEAR_GOOD_IDS)[number];
+
+/** One kind of new gear on a shelf that every company shares. */
+export interface GearOfferDto {
+  readonly goodId: GearGoodId;
+  readonly priceQ: string;
+  readonly left: number;
+  /** Campaign tick when the next one is brought. Absent while the shelf is full. */
+  readonly nextAtTick?: string;
+  readonly weightG: number;
+  /** False when the party cannot carry one more of these. */
+  readonly fitsWagon: boolean;
+  /** The thing itself, described like one the company already owns. */
+  readonly item: CompanyHoldingsDto['items'][number];
+}
+
 export interface SupplyShopDto {
   readonly siteId: string;
   readonly revision: string;
@@ -662,4 +694,6 @@ export interface SupplyShopDto {
   readonly medicalUnitPriceQ: string;
   readonly repairUnits: number;
   readonly repairUnitPriceQ: string;
+  /** Present only where weapons and armour are sold. */
+  readonly gear?: readonly GearOfferDto[];
 }

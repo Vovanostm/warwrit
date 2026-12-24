@@ -13,6 +13,7 @@ import {
   fighterPerkTree,
   isEntityId,
   isExactInteger,
+  isGearGoodId,
   moneyQ,
   openPerkChoices,
   parseCompanyCommand,
@@ -661,7 +662,10 @@ function parseOrdinaryCompanyCommandV2(
       (Object.hasOwn(payload, 'goodId') &&
         payload['goodId'] !== 'RATION' &&
         payload['goodId'] !== 'MEDICAL_UNIT' &&
-        payload['goodId'] !== 'REPAIR_UNIT') ||
+        payload['goodId'] !== 'REPAIR_UNIT' &&
+        !isGearGoodId(payload['goodId'])) ||
+      (isGearGoodId(payload['goodId']) &&
+        (payload['quantity'] !== 1 || !Object.hasOwn(payload, 'unitPriceQ'))) ||
       !Number.isInteger(payload['quantity']) ||
       Number(payload['quantity']) < 1 ||
       Number(payload['quantity']) > 100

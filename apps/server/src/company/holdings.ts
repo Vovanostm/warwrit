@@ -10,7 +10,7 @@ import {
   remainingRecoveryTicks,
   unitWeapon,
 } from '@warwrit/game-core';
-import type { CompanyCombatAggregateState } from '@warwrit/game-core';
+import type { CompanyCombatAggregateState, ItemInstance } from '@warwrit/game-core';
 import type { CompanyHoldingsDto } from '@warwrit/protocol';
 import { projectPayroll } from './payroll-view.js';
 import { itemTransferOptions, repairOptions } from './item-transfer.js';
@@ -44,6 +44,36 @@ function ordinaryAttack(unit: Parameters<typeof unitWeapon>[1]) {
       minimumArmorDamage: againstArmorMinimum.armorDamage,
       maximumArmorDamage: againstArmorMaximum.armorDamage,
     },
+  };
+}
+
+/** What a thing is and does, whoever holds it. */
+export function describeItem(
+  item: Pick<ItemInstance, 'definitionId' | 'named' | 'currentCondition' | 'maximumCondition'>,
+) {
+  const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId);
+  const numbers = itemWeaponNumbers(item);
+  const burden = itemBurden(item);
+  const attack =
+    definition?.kind === 'weapon' &&
+    definition.slot === 'MAIN_HAND' &&
+    definition.weaponProfile !== undefined
+      ? ordinaryAttack({
+          weaponId: definition.weaponProfile,
+          ...(numbers ? { weapon: numbers } : {}),
+        })
+      : undefined;
+  return {
+    definitionId: item.definitionId,
+    ...(item.named ? { nameId: item.named.nameId } : {}),
+    ...(definition?.tier ? { tier: definition.tier } : {}),
+    ...(burden > 0 ? { burden } : {}),
+    currentCondition: item.currentCondition,
+    maximumCondition: item.maximumCondition,
+    slot: definition?.slot ?? null,
+    ...(definition?.requiresOffHand ? { requiresOffHand: definition.requiresOffHand } : {}),
+    ...(definition?.hands !== undefined ? { hands: definition.hands } : {}),
+    ...(attack ? { ordinaryAttack: attack } : {}),
   };
 }
 
@@ -109,29 +139,12 @@ export function projectCompanyHoldings(
   const items = (physical?.items ?? [])
     .filter((item) => item.tombstone === null && ownedByCompany(item.owner))
     .map((item) => {
-      const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId);
       const container = item.containerId === null ? undefined : containers.get(item.containerId);
       const repair = repairs?.targets.get(item.itemId);
-      const numbers = itemWeaponNumbers(item);
-      const burden = itemBurden(item);
-      const attack =
-        definition?.kind === 'weapon' &&
-        definition.slot === 'MAIN_HAND' &&
-        definition.weaponProfile !== undefined
-          ? ordinaryAttack({
-              weaponId: definition.weaponProfile,
-              ...(numbers ? { weapon: numbers } : {}),
-            })
-          : undefined;
       return {
+        ...describeItem(item),
         itemId: item.itemId,
-        definitionId: item.definitionId,
-        ...(item.named ? { nameId: item.named.nameId } : {}),
-        ...(definition?.tier ? { tier: definition.tier } : {}),
-        ...(burden > 0 ? { burden } : {}),
         quantity: item.quantity,
-        currentCondition: item.currentCondition,
-        maximumCondition: item.maximumCondition,
         ...(repair && { repairTo: repair.repairTo(1) }),
         ...(repair &&
           repair.kits > 1 && {
@@ -144,10 +157,6 @@ export function projectCompanyHoldings(
           container.carrier?.kind === 'PARTY' &&
           container.carrier.id === party?.partyId,
         equippedBy: item.equipped?.characterId ?? null,
-        slot: definition?.slot ?? null,
-        ...(definition?.requiresOffHand ? { requiresOffHand: definition.requiresOffHand } : {}),
-        ...(definition?.hands !== undefined ? { hands: definition.hands } : {}),
-        ...(attack ? { ordinaryAttack: attack } : {}),
       };
     });
 

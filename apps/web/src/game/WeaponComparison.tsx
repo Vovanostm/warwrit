@@ -26,11 +26,14 @@ export function WeaponComparison({
   fighter,
   company,
   holdings,
+  offer,
   onTransfer,
 }: {
   fighter: Fighter;
   company: CompanySummaryDto;
   holdings: CompanyHoldingsDto;
+  /** A weapon on a shelf, compared instead of the company's own spare ones. */
+  offer?: Item;
   onTransfer: ((itemId: string) => void) | undefined;
 }) {
   const [selected, select] = useState<string>();
@@ -65,10 +68,12 @@ export function WeaponComparison({
   });
   const primary =
     choices.find(({ item }) => item.equippedBy === current) ?? choices.find(({ own }) => own);
-  const alternatives = choices.filter(
-    ({ item }) =>
-      item.definitionId !== primary?.item.definitionId || item.nameId !== primary.item.nameId,
-  );
+  const alternatives = offer?.ordinaryAttack
+    ? [{ item: offer, attack: offer.ordinaryAttack, from: 'У Нила', own: false }]
+    : choices.filter(
+        ({ item }) =>
+          item.definitionId !== primary?.item.definitionId || item.nameId !== primary.item.nameId,
+      );
   const other =
     alternatives.find(({ item }) => item.itemId === selected) ??
     alternatives.find(({ own }) => own) ??
@@ -77,7 +82,13 @@ export function WeaponComparison({
   const shown = [primary, other].filter((choice) => choice !== undefined);
   const first = shown[0];
   if (!first) return null;
-  const title = !primary ? 'Выбрать оружие' : other ? 'Сравнить оружие' : 'Обычная атака';
+  const title = !primary
+    ? offer
+      ? 'Рассмотреть'
+      : 'Выбрать оружие'
+    : other
+      ? 'Сравнить оружие'
+      : 'Обычная атака';
   const row = (label: string, value: (attack: Attack, item: Item) => string | number) => (
     <tr>
       <th scope="row">{label}</th>
@@ -95,7 +106,11 @@ export function WeaponComparison({
           focusPanelTarget(details.querySelector('summary'));
       }}
     >
-      <summary aria-label={`${title} · ${rosterName(fighter)}`}>{title}</summary>
+      <summary
+        aria-label={[title, ...(offer ? [itemTitle(offer)] : []), rosterName(fighter)].join(' · ')}
+      >
+        {title}
+      </summary>
       {alternatives.length > 1 && (
         <select
           aria-label={`${primary ? 'С чем сравнить' : 'Оружие'} · ${rosterName(fighter)}`}

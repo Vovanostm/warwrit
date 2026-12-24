@@ -22,6 +22,7 @@ import type {
 
 import type { WorldTravelAction } from '../world-travel-attempt.js';
 import { SupplyShop } from './SupplyShop.js';
+import { GearShop } from './GearShop.js';
 import { EquipmentTrader } from './EquipmentTrader.js';
 import { CoursePanel } from './CoursePanel.js';
 import { CompanyPanel, rosterCardId, shieldConflicts, wagonRepairStock } from './CompanyPanel.js';
@@ -1237,11 +1238,21 @@ export function GameShell(props: {
                 />
               )}
               {contractVisit?.building === 'market' && contractVisit.siteId === 'kamenny-brod' && (
-                <EquipmentTrader
-                  key={`${props.freeMovementScope.accountId}:${props.freeMovementScope.companyId}:kamenny-brod`}
-                  scope={props.freeMovementScope}
-                  onRefreshCompany={props.onRefreshCompany}
-                />
+                <>
+                  <GearShop
+                    key={`gear:${props.company.companyId}`}
+                    company={props.company}
+                    holdings={props.holdings}
+                    campaignClock={{ tick, msPerTick }}
+                    onPurchased={props.onRefreshWorld}
+                  />
+                  <EquipmentTrader
+                    key={`${props.freeMovementScope.accountId}:${props.freeMovementScope.companyId}:kamenny-brod`}
+                    scope={props.freeMovementScope}
+                    companyRevision={props.company.revision}
+                    onRefreshCompany={props.onRefreshCompany}
+                  />
+                </>
               )}
               {contractVisit?.building === 'watch' && contractVisit.siteId === 'kamenny-brod' && (
                 <CoursePanel

@@ -1,4 +1,4 @@
-import type { OrdinaryPlayerCompanyCommandV2Dto } from '@warwrit/protocol';
+import type { OrdinaryPlayerCompanyCommandV2Dto, SupplyGoodId } from '@warwrit/protocol';
 
 type Purchase = Extract<OrdinaryPlayerCompanyCommandV2Dto, { type: 'BuySupplies' }>;
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -8,8 +8,13 @@ const revision = (value: unknown): value is string =>
 const id = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 128;
 
+const SUPPLIES: readonly SupplyGoodId[] = ['RATION', 'MEDICAL_UNIT', 'REPAIR_UNIT'];
+
 /** Restore only a complete exact request; damaged storage cannot become a retry. */
-export function readSupplyPurchaseAttempt(stored: string | null): Purchase | undefined {
+export function readSupplyPurchaseAttempt(
+  stored: string | null,
+  goodIds: readonly string[] = SUPPLIES,
+): Purchase | undefined {
   if (stored === null) return undefined;
   try {
     const value: unknown = JSON.parse(stored);
@@ -31,8 +36,7 @@ export function readSupplyPurchaseAttempt(stored: string | null): Purchase | und
       (Object.hasOwn(payload, 'unitPriceQ') && !revision(payload['unitPriceQ'])) ||
       !id(payload['siteId']) ||
       !revision(payload['shopRevision']) ||
-      (Object.hasOwn(payload, 'goodId') &&
-        !['RATION', 'MEDICAL_UNIT', 'REPAIR_UNIT'].includes(payload['goodId'] as string)) ||
+      (Object.hasOwn(payload, 'goodId') && !goodIds.includes(payload['goodId'] as string)) ||
       typeof payload['quantity'] !== 'number' ||
       !Number.isInteger(payload['quantity']) ||
       payload['quantity'] < 1 ||
