@@ -180,6 +180,14 @@ vi.mock('./surroundings.js', async (original) => ({
               q: 0,
               r: 0,
             },
+            {
+              siteId: 'porechye-atlas-site-09',
+              name: 'Братские ямы',
+              kind: 'LANDMARK',
+              danger: 'DANGEROUS',
+              q: 0,
+              r: 0,
+            },
             ...(paintedMap.mill
               ? [
                   {
@@ -1233,6 +1241,27 @@ it('tells what a place in the wilds looks like and who is there over the open ma
   expect(panel.querySelector('.local-sightings')).toBeNull();
   expect(panel.textContent).toContain('Врагов сейчас не видно.');
   expect(panel.querySelector('.camp-row button')?.textContent).toBe('Разбить лагерь');
+});
+
+it('explains by day why nobody camps where a pack comes at night', async () => {
+  paintedMap.enabled = true;
+  const siteId = 'porechye-atlas-site-09';
+  surroundingsState.observerSiteId = siteId;
+  surroundingsState.observedHostiles = [];
+  const placeSlot = vi.fn((_context: Parameters<typeof props.placeSlot>[0]) => null);
+  const ui = await mount({
+    initialTab: 'place',
+    placeSlot,
+    world: { ...props.world, party: { ...props.world.party!, location: siteId } },
+  });
+  const camp = () => ui.element.querySelector('.camp-row')!;
+  expect(camp().textContent).toBe('Разбить лагерь');
+  const register = placeSlot.mock.calls.at(-1)![0].onLocalHunt!;
+  await act(async () => register('ci.m1.lair-graves.0.1', true));
+  expect(camp().textContent).toBe('Ночью сюда приходят волки. Лагерь здесь не разбить.');
+  // The pack is dead: its card no longer offers a fight here.
+  await act(async () => register('ci.m1.lair-graves.0.1', false));
+  expect(camp().textContent).toBe('Разбить лагерь');
 });
 
 it('drops local sightings on a mismatched site, slow read, phase boundary and stale read, then restores', async () => {

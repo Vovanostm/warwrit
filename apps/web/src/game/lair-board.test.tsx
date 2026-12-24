@@ -94,6 +94,7 @@ function board(initial: FirstHuntContractViewDto) {
   const server = { hunt: initial, accept: undefined as (() => string | undefined) | undefined };
   const posts: string[] = [];
   const payloads: unknown[] = [];
+  const local = new Set<string>();
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
       const { commandId, type, payload } = JSON.parse(String(init.body)) as Record<string, string>;
@@ -125,6 +126,7 @@ function board(initial: FirstHuntContractViewDto) {
     server,
     posts,
     payloads,
+    local,
     host,
     show: (location: string | null, visit: ContractVisit | null = null) =>
       act(async () => {
@@ -142,6 +144,7 @@ function board(initial: FirstHuntContractViewDto) {
             onEncounterDiscovered={vi.fn()}
             onVisitIssuer={vi.fn()}
             onJournal={vi.fn()}
+            onLocalHunt={(id, here) => (here ? local.add(id) : local.delete(id))}
           />,
         );
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -259,12 +262,15 @@ it('tells a company on the road that its order was taken over and offers it back
     terminal: { effects: 'APPLIED', hostileRetreated: false },
     lair: { ...youngFerry.lair!, growing: false, takenOver: true },
   };
-  const { server, posts, host, show, click } = board(lost);
+  const { server, posts, local, host, show, click } = board(lost);
   await show(null);
+  expect([...local]).toEqual([]);
   expect(host.textContent).toContain('Награда всё ещё открыта');
   expect(host.textContent).not.toContain('Взять заказ здесь');
   await show('tikhaya-gat');
   expect(host.textContent).toContain('Награда всё ещё открыта');
+  // The foes are still there, whoever holds the order.
+  expect([...local]).toEqual([lost.instanceId]);
   await click('Взять заказ здесь');
   expect(posts).toEqual(['ACCEPT']);
 

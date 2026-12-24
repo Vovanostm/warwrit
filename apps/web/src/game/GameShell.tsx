@@ -441,6 +441,9 @@ export function GameShell(props: {
   // A place in the wilds has no scene to walk through: its look is told, and the map stays open.
   const wildLook = currentSite && lookup(`place.${currentSite.siteId}.look`);
   const visiting = tab === 'place' && currentSite && !wildLook;
+  // By day nobody is seen where a pack comes at night. The open hunt here tells of it.
+  const nightDanger =
+    currentSite && localHunts.size > 0 && lookup(`place.${currentSite.siteId}.night`);
   const canEnter = Boolean(currentSite);
   const contractVisit =
     canEnter && buildingVisit?.siteId === currentSite?.siteId ? buildingVisit : null;
@@ -1227,6 +1230,8 @@ export function GameShell(props: {
                         </>
                       ) : !localSight ? null : observedHostiles.length ? (
                         <p className="state-note">Враги рядом. Здесь нельзя разбить лагерь.</p>
+                      ) : nightDanger ? (
+                        <p className="state-note">{nightDanger}</p>
                       ) : (
                         <button
                           type="button"

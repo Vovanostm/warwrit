@@ -32,6 +32,7 @@ export const contractsRu = {
   'place.porechye-atlas-site-09.in': 'у Братских ям',
   'place.porechye-atlas-site-09.look':
     'Неглубокие могилы у реки. Здесь хоронили убитых в битве у брода.',
+  'place.porechye-atlas-site-09.night': 'Ночью сюда приходят волки. Лагерь здесь не разбить.',
   'place.porechye-atlas-site-23.name': 'Пустая мытарня',
   'place.porechye-atlas-site-23.in': 'у Пустой мытарни',
   'place.porechye-atlas-site-23.look':

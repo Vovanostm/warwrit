@@ -601,8 +601,10 @@ export function FirstHunt(
     props.canVisit &&
     contract.terms.objectiveLocation.siteId === props.location &&
     ((contract.yourRole === 'NONE' &&
-      contract.knownState === 'OFFERED' &&
-      (contract.terms.issuerLocation.siteId === props.location || atLair)) ||
+      ((contract.knownState === 'OFFERED' &&
+        contract.terms.issuerLocation.siteId === props.location) ||
+        // Another company may hold the order of a lair, and it can be taken over on the spot.
+        (atLair && canAccept))) ||
       (contract.yourRole !== 'NONE' &&
         (contract.knownState === 'ACTIVE' || contract.knownState === 'ENCOUNTER_ACTIVE')));
   const localHuntInstanceId = localHuntVisible && contract ? contract.instanceId : undefined;
