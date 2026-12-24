@@ -7,13 +7,14 @@ import {
   type OrdinaryContractState,
   type OrdinaryCustodyTravelMode,
 } from '@warwrit/game-core';
-import { sql, type Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 import { recordJobExpiry } from './repeat-orders.js';
 
 /** SQL pattern of every order to bring people to another settlement. */
 const ESCORT_ORDERS = 'ci.m1.order-escort-%';
+const CONVOYS = 'ci.m1.order-escort-convoy-%';
 
 /** The people who walk with a company, and the order that brought them. */
 export interface LedGroup {
@@ -62,6 +63,21 @@ export async function readLedGroup(
       };
   }
   return undefined;
+}
+
+/** Every convoy on its way, with the company that leads it. The state of its people is not checked. */
+export async function listLedConvoys(executor: Kysely<DatabaseSchema>, worldId: string) {
+  const rows = await executor
+    .selectFrom('ordinary_contracts')
+    .select(['instance_id', sql<string | null>`state #>> '{custody,0,companyId}'`.as('company_id')])
+    .where('world_id', '=', worldId)
+    .where('instance_id', 'like', CONVOYS)
+    .where('wallet_q', '>', '0')
+    .orderBy('instance_id')
+    .execute();
+  return rows.flatMap(({ instance_id: orderId, company_id: companyId }) =>
+    companyId === null ? [] : [{ orderId, companyId }],
+  );
 }
 
 /** A command locks its order before its company, so a battle has to do the same. */

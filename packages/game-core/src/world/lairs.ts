@@ -1,4 +1,5 @@
 import type { Hex } from '../combat/types.js';
+import { AMBUSH_PROFILE_ID, ambushHunt, readAmbush } from './ambushes.js';
 import { BAND_IDS, bandHunt, bandProfileId, readBand } from './band-hunts.js';
 import {
   bandit,
@@ -536,7 +537,7 @@ function lairProfile(lair: Lair): HuntProfile {
   };
 }
 
-/** An authored hunt, or the lair, heavy order or roaming band that this ID describes. */
+/** An authored hunt, or the lair, heavy order, roaming band or ambush that this ID describes. */
 export function huntProfile(instanceId: string): HuntProfile | undefined {
   const authored = authoredHunt(instanceId);
   if (authored) return authored;
@@ -545,11 +546,18 @@ export function huntProfile(instanceId: string): HuntProfile | undefined {
   const order = readHeavyOrder(instanceId);
   if (order) return heavyOrderProfile(order);
   const band = readBand(instanceId);
-  return band && bandHunt(band);
+  if (band) return bandHunt(band);
+  const ambush = readAmbush(instanceId);
+  return ambush && ambushHunt(ambush);
 }
+
+/** Nobody chose this fight: a band caught the company, or somebody waited for it. */
+export const isRoadFight = (instanceId: string): boolean =>
+  huntProfile(instanceId)?.roaming === true;
 
 export const isHuntProfileId = (profileId: string): boolean =>
   HUNT_PROFILES.some((hunt) => hunt.profileId === profileId) ||
   LAIR_PLACE_IDS.some((place) => lairProfileId(place) === profileId) ||
   HEAVY_ORDER_PROFILE_IDS.includes(profileId) ||
-  BAND_IDS.some((bandId) => bandProfileId(bandId) === profileId);
+  BAND_IDS.some((bandId) => bandProfileId(bandId) === profileId) ||
+  profileId === AMBUSH_PROFILE_ID;

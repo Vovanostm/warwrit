@@ -1,4 +1,4 @@
-import { huntProfile, readBand } from '@warwrit/game-core';
+import { huntProfile, isRoadFight } from '@warwrit/game-core';
 import type { BattleState, CompanyCombatAggregateState } from '@warwrit/game-core';
 import { sql, type Kysely, type Transaction } from 'kysely';
 
@@ -17,10 +17,10 @@ import { selectHuntWorldRow } from '../contracts/first-hunt-runtime.js';
 import { readFirstHuntTerminalLockSet } from '../contracts/repository.js';
 import { TerminalAwaitingLeadershipChoice } from '../contracts/terminal-evidence-types.js';
 import {
-  lockBattleBand,
+  lockRoadBattle,
   lockSentBand,
-  settleBandBattle,
   settleLairBattle,
+  settleRoadBattle,
 } from '../world/band-battle.js';
 import { readWorldClock } from '../world/clock.js';
 import { prepareCompanyTerminalEvidence } from './executor.js';
@@ -98,7 +98,7 @@ async function applyOne(
   )
     return false;
 
-  if (readBand(lockSet.instanceId))
+  if (isRoadFight(lockSet.instanceId))
     await lockLedOrders(transaction, lockSet.worldId, lockSet.companyIds);
   const beforeByCompany = new Map<string, CompanyCombatAggregateState>();
   for (const companyId of lockSet.companyIds) {
@@ -115,7 +115,7 @@ async function applyOne(
     .forUpdate()
     .execute();
   const clock = await readWorldClock(transaction, lockSet.worldId, new Date(), true);
-  const roaming = await lockBattleBand(transaction, lockSet.worldId, lockSet.instanceId);
+  const onRoad = await lockRoadBattle(transaction, lockSet.worldId, lockSet.instanceId);
   const sent = await lockSentBand(transaction, lockSet.worldId, lockSet.instanceId);
 
   const hunt = huntProfile(lockSet.instanceId);
@@ -192,11 +192,11 @@ async function applyOne(
       atTick: after.economy.lifecycle.campaignTick,
       witnessCharacterIds,
     });
-    if (roaming) {
+    if (onRoad) {
       await observeFieldPartyAfterBattle(transaction, told);
-      await settleBandBattle(
+      await settleRoadBattle(
         transaction,
-        roaming,
+        onRoad,
         {
           worldId: terminal.worldId,
           encounterId: terminal.encounterId,

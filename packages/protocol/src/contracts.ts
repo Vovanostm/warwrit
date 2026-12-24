@@ -698,6 +698,8 @@ export interface OrdinaryContractDto {
     readonly ownFood: boolean;
     /** What the job pays for those who are still alive. */
     readonly paysNowQ: string;
+    /** Somebody waits for them on the way: the smallest party that is likely to win there. */
+    readonly ambushAdvice?: HuntLairDto['advice'];
   };
   /** Rescued people whose food this company will pay while travelling. */
   readonly yourTravelFoodPersons?: number;

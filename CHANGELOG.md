@@ -9,12 +9,29 @@ requests.
 
 ## Unreleased
 
+- 2026-12-25, `codex/beta-readiness-plan` — LOCAL. A rich convoy looks for protection every second
+  day. It pays five times as much as a parcel, and three people wait for it on the way. The card
+  says so and advises four fighters. They strike once, in the open, whatever way the company takes.
+  The game now finds a battle on the road by the company's own record, not by the bands that walk.
+  Paths: `packages/game-core/src/world/{ambushes,band-hunts,lairs}.ts`,
+  `packages/game-core/src/contracts/repeat-orders.ts`,
+  `apps/server/src/world/{ambush,band-battle,band-routes,road-company}.ts`,
+  `apps/web/src/game/ContractBoard.tsx`, `apps/web/src/i18n/orders.ru.ts`,
+  [section 12](docs/work-packages/SANDBOX-DEPTH.md#results-of-12c-25-december).
+  Checks: 7 unit files, 135 tests PASS. The road battle tests against PostgreSQL PASS: the convoy,
+  the company left in the open and the merchant's people. The last two needed a fixture that keeps
+  a slow machine's player online. Types, lint, architecture, patterns and migrations PASS. Played
+  once in the browser with weakened foes, from the board to the pay. The full suite is left to
+  GitHub CI.
+  Limits: advice comes from automated battles, not from people. An older build does not know the
+  new order, so this only rolls forward. There is no migration.
+
 - 2026-12-25, `codex/beta-readiness-plan` — LOCAL. The board now asks for protection of people
   on the road. Two merchants look for a company every day, and a settlement that is robbed or
   besieged sends refugees and wounded away. Bands see such a group from farther off and chase it
   longer. In the battle the people hide behind the fighters by themselves and never strike. Pay
   goes by those who arrive, and renown only when all do. When nobody is left, the order ends and
-  is remembered. Rules, numbers and the open third step, a convoy with an ambush, are in
+  is remembered. Rules and numbers are in
   [section 12](docs/work-packages/SANDBOX-DEPTH.md#12-escorts).
   An older build cannot read a battle with these people and would pay in full after losses, so
   this only rolls forward. There is no migration.
@@ -28,8 +45,7 @@ requests.
   Checks: 99 unit files near the change (1,297 tests), six database files (58 tests), types,
   lint, architecture, patterns and migrations PASS. Two orders played in Chrome to the end of a
   battle, one of them to the payment. The dead-code check ran out of time on a busy Mac.
-  Limits: a restart in the middle of such a battle, the wounded in the browser and landscape
-  mobile are NOT_RUN.
+  Limits: the wounded in the browser and landscape mobile are NOT_RUN.
 
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The coverage merge in CI accepts a later
   checkout again. It refused files that looked newer than the measured run, because every job

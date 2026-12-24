@@ -518,6 +518,50 @@ const MERCHANTS: Readonly<Record<Settlement, Readonly<Partial<Record<Settlement,
   },
 };
 
+interface ConvoyText {
+  readonly title: string;
+  /** Says who has asked about them. The settlement they go to is the only word that changes. */
+  readonly brief: (to: string) => string;
+  readonly gathered: string;
+}
+
+/** A merchant with two men and more money than is good for him. Somebody waits for them. */
+const CONVOYS: Readonly<Record<Settlement, ConvoyText>> = {
+  'severny-dvor': {
+    title: 'О нём уже спрашивали',
+    brief: (to) =>
+      `Купец везёт в ${to} всё, что наторговал за месяц. Вчера чужой человек спрашивал у меня, когда он едет и какой дорогой. Я промолчал, но кто-нибудь ему скажет.`,
+    gathered: 'Работники молча берут лошадь под уздцы. Купец оглядывается на пустую дорогу.',
+  },
+  'kamenny-brod': {
+    title: 'Сундук на телеге',
+    brief: (to) =>
+      `Купцу надо отвезти в ${to} сундук с деньгами. Трое чужих сидели на базаре два дня и ничего не купили. Сегодня утром они ушли по той же дороге.`,
+    gathered: 'Работники привязывают сундук к телеге. Купец дёргает каждую верёвку.',
+  },
+  'tikhaya-gat': {
+    title: 'Товар с лодки',
+    brief: (to) =>
+      `Купец снял с лодки дорогой товар и везёт его в ${to}. Вчера лодочнику весь вечер наливали чужие и спрашивали про телегу. Он им всё и рассказал.`,
+    gathered: 'Купец не смотрит на лодочника. Работники накрывают товар рогожей.',
+  },
+  bereznyak: {
+    title: 'Меха и серебро',
+    brief: (to) =>
+      `Купец едет в ${to} с мехами и серебром. Наш мальчишка видел в лесу троих чужих. Они спросили у него, не уехал ли уже купец.`,
+    gathered:
+      'Один работник идёт впереди лошади, второй за телегой. Серебро купец прячет под рубаху.',
+  },
+};
+
+/** Said by whoever takes the convoy in, however many of its people are left. */
+const CONVOY_ARRIVES: Readonly<Record<Settlement, string>> = {
+  'severny-dvor': 'Телега встаёт посреди двора. Ерёма сам закрывает за ней ворота.',
+  'kamenny-brod': 'Стража пропускает телегу без очереди. Нил ждёт на базаре и пересчитывает людей.',
+  'tikhaya-gat': 'Фрол загоняет телегу под навес и ставит рядом человека с фонарём.',
+  bereznyak: 'Тихон обходит телегу кругом и зовёт всех в дом.',
+};
+
 /** People who leave a robbed or besieged settlement. */
 const REFUGEES: Readonly<Record<Settlement, EscortText & { readonly to: Settlement }>> = {
   'severny-dvor': {
@@ -598,11 +642,17 @@ interface GroupWords {
   readonly way: string;
 }
 
-const GROUPS: Readonly<Record<'merchant' | 'refugees' | 'wounded', GroupWords>> = {
+const GROUPS: Readonly<Record<'merchant' | 'convoy' | 'refugees' | 'wounded', GroupWords>> = {
   merchant: {
     whom: 'купца и работника',
     withWhom: 'с купцом и работником',
     share: 'за одного — половину',
+    way: 'Еда у них своя, но с телегой вы пойдёте медленнее. В бою они прячутся за вами.',
+  },
+  convoy: {
+    whom: 'купца и двоих работников',
+    withWhom: 'с купцом и работниками',
+    share: 'за каждого — треть',
     way: 'Еда у них своя, но с телегой вы пойдёте медленнее. В бою они прячутся за вами.',
   },
   refugees: {
@@ -642,7 +692,7 @@ function escortLines(
     'action.bring-people': 'Получить плату →',
     [`result.${slug}.gathered`]: text.gathered,
     [`result.${slug}.brought`]: text.brought,
-    done: `Вы довели ${whom} ${receiver.house}.`,
+    done: `Вы пришли ${receiver.house}. Вам заплатили за тех, кто дошёл.`,
   };
   return Object.entries(lines).map(([part, line]) => [`ci.m1.${slug}.${part}`, line] as const);
 }
@@ -704,6 +754,17 @@ const ordersRu: ReadonlyMap<string, string> = new Map(
         Object.entries(MERCHANTS[from]).flatMap(([to, text]) =>
           escortLines('merchant', from, to as Settlement, text),
         ),
+      ),
+      (Object.keys(PEOPLE) as Settlement[]).flatMap((from) =>
+        (Object.keys(PEOPLE) as Settlement[])
+          .filter((to) => to !== from)
+          .flatMap((to) =>
+            escortLines('convoy', from, to, {
+              ...CONVOYS[from],
+              brief: CONVOYS[from].brief(PEOPLE[to].name),
+              brought: CONVOY_ARRIVES[to],
+            }),
+          ),
       ),
       (Object.keys(PEOPLE) as Settlement[]).flatMap((from) => [
         ...escortLines('refugees', from, REFUGEES[from].to, REFUGEES[from]),

@@ -2,6 +2,7 @@ export * from './clock.js';
 export * from './knowledge.js';
 export * from './population.js';
 export * from './hunts.js';
+export * from './ambushes.js';
 export * from './bandits.js';
 export * from './beasts.js';
 export * from './heavy-orders.js';

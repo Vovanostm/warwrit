@@ -183,6 +183,16 @@ export function huntFixture() {
     await settle(app, companies, encounterId);
   }
 
+  /** An open game reports all the time. On a slow machine a battle outlasts a player's silence. */
+  const stayOnline = (companies: readonly Company[]) =>
+    sql`
+      update company_road_status as status
+      set online_at_ms = greatest(status.online_at_ms, ${Date.now()}::bigint + clock.qa_offset_ms)
+      from world_campaign_clocks as clock
+      where clock.world_id = status.world_id
+        and status.company_id in (${sql.join(companies.map(({ companyId }) => companyId))})
+    `.execute(database!);
+
   async function fight(
     app: ReturnType<typeof buildApp>,
     companies: readonly Company[],
@@ -196,6 +206,7 @@ export function huntFixture() {
         .where('id', '=', encounterId)
         .executeTakeFirstOrThrow();
       if (row.status === 'resolved') break;
+      await stayOnline(companies);
       const wakes = (
         await listDueEncounterAiWakes(database!, new Date(Date.now() + 60_000))
       ).filter((wake) => wake.encounterId === encounterId);

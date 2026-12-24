@@ -1,5 +1,6 @@
 import {
   campaignDay,
+  convoysOfDay,
   MAX_REPEAT_ORDERS,
   merchantsOfDay,
   ORDINARY_CONTRACT_PROFILES,
@@ -42,7 +43,7 @@ type ContractRow = Pick<
 
 /** Nobody sets out from a besieged settlement or to it. */
 const merchantsSettingOut = (today: number, situations: readonly Situation[]) =>
-  merchantsOfDay(today).filter(
+  [...merchantsOfDay(today), ...convoysOfDay(today)].filter(
     ({ from, to }) =>
       !situations.some(
         ({ kind, siteId }) => kind === 'SIEGE' && (siteId === from || siteId === to),

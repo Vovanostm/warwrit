@@ -150,7 +150,10 @@ describe('repeat orders on the board', () => {
 
   it.each<readonly [kind: string, from: string, to: string]>([
     ...SITES.flatMap((from) =>
-      SITES.filter((to) => to !== from).map((to) => ['merchant', from, to] as const),
+      SITES.filter((to) => to !== from).flatMap((to) => [
+        ['merchant', from, to] as const,
+        ['convoy', from, to] as const,
+      ]),
     ),
     ['refugees', 'severny-dvor', 'bereznyak'],
     ['refugees', 'kamenny-brod', 'tikhaya-gat'],
@@ -225,6 +228,39 @@ describe('repeat orders on the board', () => {
     const over = card({ ...nobody, state: 'EXPIRED', terminalPayout: 'NO_PAYOUT' }, null);
     expect(over).toContain('никто не дошёл, платы не будет');
     expect(over).toContain('Погибли купец, работник.');
+  });
+
+  it('warns about an ambush until the convoy has set out', () => {
+    const id = 'kamenny-brod-bereznyak.6';
+    const people = ['merchant', 'driver', 'driver'].map(
+      (role, index) => `escort.${role}.convoy-${id}.${index + 1}`,
+    );
+    const convoy: OrdinaryContractDto = {
+      ...offer,
+      instanceId: `ci.m1.order-escort-convoy-${id}`,
+      issuerLocation: city,
+      steps: [step('gather-people', city), step('bring-people', north)],
+      escort: {
+        people: people.map((personId) => ({ personId, lost: false })),
+        ownFood: true,
+        paysNowQ: offer.rewardQ,
+        ambushAdvice: 'FOUR',
+      },
+    };
+    const visit: ContractVisit = { siteId: 'kamenny-brod', building: 'market' };
+    const warning = 'В пути на них нападут. Нужны четверо бойцов.';
+    const open = card(convoy, visit);
+    expect(open).toContain(warning);
+    expect(open).toContain('Купцу надо отвезти в Березняк сундук с деньгами.');
+    const led = { ...convoy, state: 'ACTIVE', yourRole: 'OWNER', canAccept: false } as const;
+    expect(card(led, visit)).toContain(warning);
+    const [gather, bring] = led.steps;
+    const onRoad = card(
+      { ...led, steps: [{ ...gather!, doneByYou: true }, bring!], yourCustody: people },
+      null,
+    );
+    expect(onRoad).toContain('С отрядом: купец, двое работников');
+    expect(onRoad).not.toContain('нападут');
   });
 
   it('still leads a new company to a written job first', () => {

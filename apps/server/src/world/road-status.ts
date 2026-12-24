@@ -202,8 +202,8 @@ export const grantTruce = (
   truce: {
     readonly reason: BandTruceReason;
     readonly fromMs: string;
-    /** The one that lets the company go. An order to attack another band still holds. */
-    readonly bandId: BandId;
+    /** The band that lets the company go. An order to attack another one still holds. */
+    readonly bandId?: BandId;
     readonly won?: boolean;
     /** When this peace is not as long as others of its kind. */
     readonly lastsMs?: number;
@@ -211,7 +211,9 @@ export const grantTruce = (
 ) => {
   const { reason, fromMs, bandId, won, lastsMs = BAND_RULES.truceMs[reason] } = truce;
   const unlessForThisBand = (column: 'attack_band_id' | 'attack_until_ms') =>
-    sql<string | null>`case when attack_band_id = ${bandId} then null else ${sql.ref(column)} end`;
+    sql<
+      string | null
+    >`case when attack_band_id = ${bandId ?? null} then null else ${sql.ref(column)} end`;
   return updateRoadStatus(transaction, worldId, companyId, {
     truce_reason: reason,
     truce_until_ms: until(fromMs, lastsMs),
@@ -280,7 +282,7 @@ export const listOwedOnward = (
     .orderBy('company_id')
     .execute();
 
-export const recordBandBattle = (
+export const recordRoadBattle = (
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   companyId: string,

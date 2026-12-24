@@ -48,6 +48,8 @@ const BATTLEFIELDS: Readonly<Record<BandGround, Battlefield>> = {
 
 const [axeman, otherAxeman] = authoredHunt('ci.m1.raid-camp.01')!.hostiles;
 const archer = authoredHunt('ci.m1.toll-post.01')!.hostiles[1]!;
+/** People of the road without a name or better gear. */
+export const ROAD_FOES = { axeman: axeman!, otherAxeman: otherAxeman!, archer } as const;
 const wolves = authoredHunt('ci.m1.whose-wolves.01')!.hostiles.slice(0, 3);
 
 interface BandDefinition {
@@ -118,19 +120,27 @@ export function readBand(instanceId: string): Band | undefined {
 const OPEN_COUNTRY = Object.freeze({ siteId: 'open-country', areaId: 'open-country' });
 
 /**
- * A band fights, bleeds and drops its gear like the foes of a hunt, so it is described as one.
- * It has no payer and no trophy. Everything follows from the ID, except where they meet.
+ * Foes met on the road fight, bleed and drop their gear like those of a hunt, so they are
+ * described as one. They have no payer and no trophy.
  */
-export function bandHunt(band: Band, ground: BandGround = 'ROAD'): HuntProfile {
-  const { bandId, place, day } = band;
-  const suffix = bandInstanceId(band).slice('ci.m1.'.length);
+export function roadFight(
+  fight: Pick<HuntProfile, 'instanceId' | 'profileId'> & {
+    readonly foes: readonly UnnamedFoe[];
+    /** Part of the name of everybody in it, with the day. */
+    readonly group: string;
+    readonly day: number;
+    readonly nobody: string;
+  },
+  ground: BandGround,
+): HuntProfile {
+  const { instanceId, profileId, foes, group, day, nobody } = fight;
+  const suffix = instanceId.slice('ci.m1.'.length);
   const { hostileSlots, behind, combatMap } = BATTLEFIELDS[ground];
-  const { foes } = definitionOf(bandId);
   const openField = authoredHunt('ci.m1.raid-camp.01')!;
   return {
-    instanceId: bandInstanceId(band),
-    profileId: bandProfileId(bandId),
-    issuerId: `npc.nobody.band-${bandId}`,
+    instanceId,
+    profileId,
+    issuerId: `npc.nobody.${nobody}`,
     issuerLocation: OPEN_COUNTRY,
     objectiveLocation: OPEN_COUNTRY,
     roaming: true,
@@ -147,9 +157,25 @@ export function bandHunt(band: Band, ground: BandGround = 'ROAD'): HuntProfile {
     retreatHexes: openField.retreatHexes,
     hostiles: foes.map((foe, index) => ({
       ...foe,
-      entityId: foeEntityId(foe, `band-${bandId}${place ? `-${place}` : ''}`, day, index + 1),
+      entityId: foeEntityId(foe, group, day, index + 1),
     })),
     nightOnly: false,
     needsMillWorkerClues: false,
   };
 }
+
+/** Everything about a band follows from its ID, except where it meets a company. */
+export const bandHunt = (band: Band, ground: BandGround = 'ROAD'): HuntProfile => {
+  const { bandId, place, day } = band;
+  return roadFight(
+    {
+      instanceId: bandInstanceId(band),
+      profileId: bandProfileId(bandId),
+      foes: definitionOf(bandId).foes,
+      group: `band-${bandId}${place ? `-${place}` : ''}`,
+      day,
+      nobody: `band-${bandId}`,
+    },
+    ground,
+  );
+};

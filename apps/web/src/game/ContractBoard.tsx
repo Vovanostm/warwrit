@@ -30,6 +30,7 @@ import {
   type FirstJobReading,
 } from './contract-visits.js';
 import { EscortedPeople } from './EscortedPeople.js';
+import { bandAdviceText } from './hunt-advice.js';
 import { RenownRaise } from './standing.js';
 import {
   ESCORT_LIMIT_TEXT,
@@ -584,6 +585,17 @@ export function ContractConversation(props: ConversationProps) {
       {!archived && escort && (contract.canAccept || contract.yourCustody.length > 0) && (
         <p className="state-note">{ESCORT_RISK_TEXT}</p>
       )}
+      {!archived &&
+        escort?.ambushAdvice &&
+        (contract.canAccept ||
+          (contract.yourRole === 'OWNER' &&
+            contract.steps.some(
+              ({ stepId, doneByYou }) => stepId === 'gather-people' && !doneByYou,
+            ))) && (
+          <p className="contract-message">
+            В пути на них нападут. {bandAdviceText(escort.ambushAdvice)}
+          </p>
+        )}
       {!archived &&
         !blueKerchief &&
         !roadside &&

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   chooseUnattendedCommand,
   commandId,
-  readBand,
+  isRoadFight,
   type BattleState,
   type CombatCommand,
 } from '@warwrit/game-core';
@@ -13,7 +13,7 @@ import type { DatabaseSchema } from '../db/database.js';
 import { PLAYER_ONLINE_MS } from '../world/road-status.js';
 
 /**
- * Did a roaming band start this battle? Nobody chose such a fight, so the rules play every turn
+ * Did foes on the road start this battle? Nobody chose such a fight, so the rules play every turn
  * that its player lets pass. In a fight for an order the people of a silent player wait.
  */
 export async function isBandBattle(
@@ -25,11 +25,11 @@ export async function isBandBattle(
     .select('instance_id')
     .where('encounter_id', '=', encounterId)
     .executeTakeFirst();
-  return admission !== undefined && readBand(admission.instance_id) !== undefined;
+  return admission !== undefined && isRoadFight(admission.instance_id);
 }
 
 /**
- * Has this player left the game while a roaming band fights his company? The game itself reports
+ * Has this player left the game while foes on the road fight his company? The game itself reports
  * every few seconds, so silence means a closed tab or a lost connection. Whoever is back plays
  * at once, while a silent player who is here has to take his people back.
  */
@@ -52,9 +52,7 @@ export async function isAbsentFromBandBattle(
   `.execute(transaction);
   const row = rows[0];
   return (
-    row !== undefined &&
-    readBand(row.instance_id) !== undefined &&
-    Number(row.silent_ms) > PLAYER_ONLINE_MS
+    row !== undefined && isRoadFight(row.instance_id) && Number(row.silent_ms) > PLAYER_ONLINE_MS
   );
 }
 

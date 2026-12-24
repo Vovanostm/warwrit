@@ -3,6 +3,8 @@ import { settleDueContinuousMovementInTransaction } from '../world/continuous-mo
 import { randomInt, randomUUID } from 'node:crypto';
 
 import {
+  ambushAdvice,
+  ambushFor,
   canonicalJson,
   sameStateJson,
   campaignDay,
@@ -398,10 +400,12 @@ function describeEscort(
 ): NonNullable<OrdinaryContractDto['escort']> {
   const { people, ownFood } = profile.escort!;
   const lost = new Set(state.lostPeople?.map(({ personId }) => personId));
+  const ambush = ambushFor(profile.instanceId);
   return {
     people: people.map((personId) => ({ personId, lost: lost.has(personId) })),
     ownFood,
     paysNowQ: escortPayQ(profile, state, rewardQ),
+    ...(ambush && { ambushAdvice: ambushAdvice(ambush) }),
   };
 }
 

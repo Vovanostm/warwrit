@@ -1315,7 +1315,10 @@ it. Every fight has one aim: beat the others.
   they notice it from farther away, chase it longer and soon try again. They are still seen first.
 - **The ambush of a convoy** comes once, somewhere in the open between the two settlements,
   whatever way the company takes. The card says so before acceptance and names how many fighters
-  are advised. Other bands may still come as well.
+  are advised. Other bands may still come as well. Three people wait, and on the three longest
+  roads one of them is a veteran in leather. They spring when the company is 35 to 65 percent of
+  the distance away from the start, never near a settlement. Peace after another fight holds here
+  too: they strike when it ends, if the convoy is still on its way.
 - **In a battle on the road** the people stand behind the fighters. They act by themselves:
   they step away from foes and keep behind the fighters, and they never strike. People on
   stretchers stay where they are put down.
@@ -1345,6 +1348,9 @@ it. Every fight has one aim: beat the others.
 - In a battle a person is a world participant on the side of the company with `guarded: 'WALKING'`
   or `'CARRIED'`. This fixes what the person can do. Its `sourceId` is the ID of the order. No old
   battle has such a unit, so old battles replay as they did.
+- The order alone describes its ambush: `ci.m1.band-ambush-<from>-<to>.<day>` is a hunt without a
+  payer, like a band. A stored admission of that ID means that it has sprung. Nothing walks on the
+  map before, because nobody could see them.
 - Losses are written in the transaction that settles the battle. It locks the order first, because
   commands lock an order before its company.
 - No migration. An older build cannot read a battle with guarded people and would pay in full for
@@ -1358,7 +1364,7 @@ it. Every fight has one aim: beat the others.
       Close the game on the way and read the report. Check with real SQL, a restart in the middle
       of the battle and an old world.
 - [x] **12B. Refugees and wounded** from robbed and besieged settlements, with food and memory.
-- [ ] **12C. The convoy and its ambush.** Read the warning, be stopped in the open once, win and
+- [x] **12C. The convoy and its ambush.** Read the warning, be stopped in the open once, win and
       go on. Advice from 200 automated battles per cell, with the share of people who survive.
 
 ### Results of 12A and 12B, 24 December
@@ -1381,4 +1387,31 @@ it. Every fight has one aim: beat the others.
   arrival; refugees taken out of a siege on day 20 and a second battle with three of them.
 - **Checked with SQL, not in the browser:** half pay after a loss, the end of the order when
   nobody is left, the memory of the settlement that takes refugees in, and the report on return.
-- NOT_RUN: the wounded in the browser, a restart in the middle of such a battle, landscape mobile.
+- NOT_RUN: the wounded in the browser, landscape mobile.
+
+### Results of 12C, 25 December
+
+- **Automated battles**, 200 per cell, opening gear, the fourth person trained, three people of the
+  convoy behind the fighters. First the share of victories, then the share of battles in which all
+  three live. The advice is four fighters on every road.
+
+  | Foes                               | Fighters | Road     | Wood     | Bank     |
+  | ---------------------------------- | -------: | -------- | -------- | -------- |
+  | Two axemen and an archer           |    three | 61%, 82% | 67%, 94% | 56%, 79% |
+  |                                    |     four | 99%, 93% | 98%, all | 98%, 99% |
+  |                                    |     five | all, all | all, all | all, all |
+  | A veteran, an axeman and an archer |    three | 27%, 61% | 38%, 85% | 30%, 85% |
+  |                                    |     four | 94%, 88% | 95%, 99% | 93%, all |
+  |                                    |     five | all, all | all, all | all, all |
+
+  The same script gives `river-road` 96–98% for four fighters without people, close to the 97–100%
+  of section 6. For three it gives 49–75% instead of 30–44%, so its row for three is too kind.
+
+- **Played in the browser:** the card with its warning, the convoy collected, the ambush near
+  Каменный Брод, the battle with all three behind the fighters, the spoils, the rest of the way and
+  140 crowns in Тихая Гать. The foes were weakened for this one look, because the company had three
+  fighters in opening gear.
+- **Checked with SQL:** no ambush at 30% of the way, one at 70%, another server instance that
+  carries on with the battle, no second ambush, and pay for those who arrived.
+- A search for escort contracts of Battle Brothers found players' accounts of none to four fights
+  on one caravan contract and no rule of pay by survivors. That part is our own.

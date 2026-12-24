@@ -147,22 +147,36 @@ async function describeLastBattle(
   return { instanceId, won, ...(from && { from }) };
 }
 
+/** The battle on the road that this company fights now. Its seat tells it from an older one. */
+async function readRoadBattle(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  { company_id: companyId, battle_instance_id: instanceId, battle_won: won }: RoadStatus,
+): Promise<string | null> {
+  if (instanceId === null || won !== null) return null;
+  const battle = await transaction
+    .selectFrom('encounter_admissions as admission')
+    .innerJoin('encounters as encounter', 'encounter.id', 'admission.encounter_id')
+    .innerJoin('contract_instances as seat', (join) =>
+      join
+        .onRef('seat.world_id', '=', 'admission.world_id')
+        .onRef('seat.instance_id', '=', 'admission.instance_id'),
+    )
+    .select('encounter.id')
+    .where('admission.world_id', '=', worldId)
+    .where('admission.instance_id', '=', instanceId)
+    .where('seat.owner_company_id', '=', companyId)
+    .where('encounter.status', '=', 'active')
+    .executeTakeFirst();
+  return battle?.id ?? null;
+}
+
 async function describeRoad(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   road: RoadView,
 ): Promise<RoadBandDto> {
   const { bands, companyId, clock, status } = road;
-  const battle = bands.find((live) => isAgainst(live, companyId, 'BATTLE'))?.activity;
-  const encounter =
-    battle?.state === 'BATTLE'
-      ? await transaction
-          .selectFrom('encounters')
-          .select('id')
-          .where('id', '=', battle.encounterId)
-          .where('status', '=', 'active')
-          .executeTakeFirst()
-      : undefined;
   const seen: SeenBandDto[] = [];
   for (const band of bandsInSight(road))
     seen.push(await describeBand(transaction, worldId, road, band));
@@ -175,7 +189,7 @@ async function describeRoad(
     truce: hasTruce(status, clock.nowMs)
       ? { reason: status.truce_reason!, untilMs: status.truce_until_ms! }
       : null,
-    encounterId: encounter?.id ?? null,
+    encounterId: await readRoadBattle(transaction, worldId, status),
     lastBattle: await describeLastBattle(transaction, worldId, road),
   };
 }

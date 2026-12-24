@@ -1,9 +1,8 @@
 import type { CompanyCombatAggregateState } from '../company/combat-aggregate.js';
 import { activeMembership } from '../company/lifecycle-state.js';
-import { readBand } from '../world/band-hunts.js';
 import { foeKind } from '../world/bandits.js';
 import { readHeavyOrder } from '../world/heavy-orders.js';
-import { huntProfile, readLair, WILD_LAIR_PLACE_IDS } from '../world/lairs.js';
+import { huntProfile, isRoadFight, readLair, WILD_LAIR_PLACE_IDS } from '../world/lairs.js';
 import { ORDER_SETTLEMENT_IDS, readRepeatOrder } from './repeat-orders.js';
 import { isWarOver } from './war.js';
 
@@ -92,7 +91,7 @@ const CATALOGUE = {
   ROAD_BAND: {
     points: 10,
     needed: 1,
-    done: fights(({ instanceId }) => readBand(instanceId) !== undefined),
+    done: fights(({ instanceId }) => isRoadFight(instanceId)),
   },
   WILD_LAIR: {
     points: 10,

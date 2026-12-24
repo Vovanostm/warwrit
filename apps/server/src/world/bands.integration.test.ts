@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  ambushInstanceId,
   BAND_RULES,
   bandDistanceFp,
   bandInstanceId,
   bandPatrolAt,
   COMPANY_CATALOGUE,
+  convoysOfDay,
+  escortPayQ,
   hexDistance,
   huntProfile,
   lairInstanceId,
@@ -21,7 +24,9 @@ import {
   type BandId,
   type BattleState,
   type LairPlaceId,
+  type OrdinaryContractState,
   type PointMicroFp,
+  type RepeatOrder,
   WHOSE_WOLVES_INSTANCE_ID,
 } from '@warwrit/game-core';
 import type {
@@ -40,6 +45,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ensureHuntGenesisInTransaction } from '../contracts/first-hunt-runtime.js';
 import { huntFixture, type Company } from '../contracts/hunt.fixture.js';
+import { isOrderOffered } from '../contracts/repeat-orders.js';
 import { applyPendingFirstHuntTerminalEffects } from '../encounters/effects.js';
 import {
   executeEncounterAiWake,
@@ -90,13 +96,16 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     day += 10;
     await db.deleteFrom('world_bands').execute();
     await db.deleteFrom('company_road_status').execute();
-    await sql`
+    await dawn();
+  });
+
+  const dawn = () =>
+    sql`
       insert into world_campaign_clocks (world_id, epoch_ms, starting_tick, qa_offset_ms)
       values (${worldId}, ${String(Date.now())}, ${String(day * 1000)}, 0)
       on conflict (world_id) do update set epoch_ms = excluded.epoch_ms,
         starting_tick = excluded.starting_tick, qa_offset_ms = 0
     `.execute(db);
-  });
 
   const pass = (ms: number) =>
     sql`update world_campaign_clocks set qa_offset_ms = qa_offset_ms + ${ms}
@@ -294,7 +303,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
   const truceMs = (road: RoadBandDto) =>
     Number(BigInt(road.truce!.untilMs) - BigInt(road.serverTimeMs));
   const locationAt = (point: PointMicroFp) => ({
-    kind: 'TERRAIN',
+    kind: 'TERRAIN' as const,
     regionVersion: PAINTED_ATLAS_REGION.mapEdition,
     q: point.xMicroFp,
     r: point.zMicroFp,
@@ -840,35 +849,136 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     }
   });
 
+  async function work(
+    app: App,
+    company: Company,
+    instanceId: string,
+    [type, stepId, expectedRevision]: readonly [string, string | null, string],
+  ) {
+    // The board opens the orders of the day.
+    await app.inject({ method: 'GET', url: '/contracts/board', headers: company.headers });
+    const response = await app.inject({
+      method: 'POST',
+      url: '/contracts/ordinary/commands',
+      headers: company.headers,
+      payload: {
+        schemaVersion: 1,
+        commandId: randomUUID(),
+        instanceId,
+        expectedRevision,
+        type,
+        stepId,
+      },
+    });
+    expect(response.json(), response.body).toMatchObject({ ok: true });
+  }
+
+  /** Nobody sets out to a besieged settlement, so the scene moves to the next free day. */
+  async function whenOffered(orderOf: (today: number) => RepeatOrder): Promise<RepeatOrder> {
+    while (!(await isOrderOffered(db, worldId, orderOf(day), day))) day += 2;
+    await dawn();
+    return orderOf(day);
+  }
+
+  /** Take the order where it waits, and the people with it. */
+  async function gatherPeople(app: App, company: Company, instanceId: string) {
+    const { issuerPlace } = ordinaryContractProfile(instanceId)!;
+    await fixture.setCompanyLocation(worldId, company.companyId, issuerPlace);
+    await work(app, company, instanceId, ['ACCEPT', null, '0']);
+    await work(app, company, instanceId, ['STEP', 'gather-people', '1']);
+  }
+
+  it('lets a convoy be ambushed once in the open, then brings it to the goal', async () => {
+    const app = fixture.startServer(worldId);
+    const convoy = await whenOffered((today) => convoysOfDay(today)[0]!);
+    const orderId = repeatOrderId(convoy);
+    const ambushId = ambushInstanceId(convoy);
+    const { steps, escort } = ordinaryContractProfile(orderId)!;
+    const company = await fixture.found(worldId, app, 'Стерегущая');
+    await arm(app, company);
+    await gatherPeople(app, company, orderId);
+    await weakenBand(ambushId);
+
+    const [start, goal] = [convoy.from, convoy.to].map(
+      (id) => PAINTED_ATLAS_SITES.find(({ siteId }) => siteId === id)!.anchorFp,
+    );
+    const goAlong = (percent: number) => {
+      const along = (from: number, to: number) =>
+        String(Math.round((from + ((to - from) * percent) / 100) * MICRO_FP_PER_FP));
+      return fixture.setCompanyLocation(
+        worldId,
+        company.companyId,
+        locationAt({
+          xMicroFp: along(start!.xFp, goal!.xFp),
+          zMicroFp: along(start!.zFp, goal!.zFp),
+        }),
+      );
+    };
+    // The first step only calls the bands of the day together.
+    await tick();
+    for (const [percent, met] of [
+      [30, 0],
+      [70, 1],
+    ] as const) {
+      await goAlong(percent);
+      await enter(app, company);
+      await tick();
+      expect(await battlesOf(ambushId)).toHaveLength(met);
+    }
+
+    // Another server reads everything about the battle from what is stored.
+    const restarted = fixture.startServer(worldId);
+    const { encounterId } = await look(restarted, company);
+    expect([encounterId]).toEqual(await battlesOf(ambushId));
+    const { state } = await db
+      .selectFrom('encounters')
+      .select('state')
+      .where('id', '=', encounterId!)
+      .executeTakeFirstOrThrow();
+    const { units } = state as BattleState;
+    expect(units.filter(({ id }) => escort!.people.includes(id))).toHaveLength(3);
+    expect(units.filter(({ id }) => id.startsWith('world.raider.band-ambush-'))).toHaveLength(3);
+    await fixture.playBattle(restarted, [company], encounterId!);
+    expect(await verifyEncounterReplay(db, encounterId!)).toBe(true);
+    const after = await look(restarted, company);
+    expect(after).toMatchObject({
+      encounterId: null,
+      truce: { reason: 'WIN' },
+      lastBattle: { instanceId: ambushId, won: true },
+      leadsPeople: true,
+    });
+
+    await enter(restarted, company);
+    await tick();
+    expect(await battlesOf(ambushId)).toHaveLength(1);
+    await fixture.setCompanyLocation(worldId, company.companyId, steps.at(-1)!.place);
+    const order = await db
+      .selectFrom('ordinary_contracts')
+      .select(['revision', 'state'])
+      .where('world_id', '=', worldId)
+      .where('instance_id', '=', orderId)
+      .executeTakeFirstOrThrow();
+    const profile = ordinaryContractProfile(orderId)!;
+    const payQ = escortPayQ(profile, order.state as OrdinaryContractState, profile.rewardQ);
+    const cashQ = async () =>
+      (await stateOf(company)).economy.finance.wallets.reduce(
+        (sum, wallet) => sum + BigInt(wallet.cashQ),
+        0n,
+      );
+    const before = await cashQ();
+    await work(restarted, company, orderId, ['STEP', 'bring-people', String(order.revision)]);
+    expect((await cashQ()) - before).toBe(BigInt(payQ));
+  });
+
   it('attacks a company with people under its protection, and they are lost for good', async () => {
     const app = fixture.startServer(worldId);
     const far = patrolAt(130_000);
     const company = await foundOnRoad(app, 'Провожатая', far);
     const onRoad = await partyLocation(company);
-    const instanceId = repeatOrderId(merchantsOfDay(day)[0]!);
-    const { issuerPlace, escort } = ordinaryContractProfile(instanceId)!;
-    await fixture.setCompanyLocation(worldId, company.companyId, issuerPlace);
-    for (const [type, stepId, expectedRevision] of [
-      ['ACCEPT', null, '0'],
-      ['STEP', 'gather-people', '1'],
-    ] as const) {
-      // The board opens the orders of the day.
-      await app.inject({ method: 'GET', url: '/contracts/board', headers: company.headers });
-      const response = await app.inject({
-        method: 'POST',
-        url: '/contracts/ordinary/commands',
-        headers: company.headers,
-        payload: {
-          schemaVersion: 1,
-          commandId: randomUUID(),
-          instanceId,
-          expectedRevision,
-          type,
-          stepId,
-        },
-      });
-      expect(response.json(), response.body).toMatchObject({ ok: true });
-    }
+    const merchant = await whenOffered((today) => merchantsOfDay(today)[0]!);
+    const instanceId = repeatOrderId(merchant);
+    const { escort } = ordinaryContractProfile(instanceId)!;
+    await gatherPeople(app, company, instanceId);
     await fixture.setCompanyLocation(worldId, company.companyId, onRoad);
     await enter(app, company);
     expect(await look(app, company)).toMatchObject({ carriesParcel: false, leadsPeople: true });

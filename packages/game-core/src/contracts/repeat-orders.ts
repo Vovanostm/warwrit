@@ -104,6 +104,13 @@ const ESCORTS = {
     payPercent: 150,
     ownFood: false,
   },
+  // So much money goes with them that somebody waits for them on the way: see ambushes.ts.
+  convoy: {
+    people: ['merchant', 'driver', 'driver'],
+    travelMode: 'ON_FOOT',
+    payPercent: 500,
+    ownFood: true,
+  },
 } as const satisfies Record<string, EscortDefinition>;
 
 export type EscortKind = keyof typeof ESCORTS;
@@ -210,6 +217,25 @@ export function merchantsOfDay(day: number): readonly RepeatOrder[] {
     day,
     escort: 'merchant',
   }));
+}
+
+/**
+ * One rich convoy looks for an escort every second campaign day. It passes every road in both
+ * directions within 24 days, and never sets out where a merchant of that day goes.
+ */
+export function convoysOfDay(day: number): readonly RepeatOrder[] {
+  if (day % 2 !== 0) return [];
+  const count = ORDER_SETTLEMENT_IDS.length;
+  const sender = (day / 2) % count;
+  const turn = 1 + ((day / 2 + 1) % (count - 1));
+  return [
+    {
+      from: ORDER_SETTLEMENT_IDS[sender]!,
+      to: ORDER_SETTLEMENT_IDS[(sender + turn) % count]!,
+      day,
+      escort: 'convoy',
+    },
+  ];
 }
 
 /** The healer lives in the forest village. Her own neighbours have to go to the city. */

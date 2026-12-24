@@ -10,8 +10,6 @@ import {
   campaignDay,
   isBandSafeGround,
   MICRO_FP_PER_FP,
-  PAINTED_ATLAS_REGION,
-  type CompanyCombatAggregateState,
   type PointMicroFp,
 } from '@warwrit/game-core';
 import type { Kysely, Transaction } from 'kysely';
@@ -41,11 +39,12 @@ import {
   type WorldBand,
 } from './band-store.js';
 import { readWorldClock, type WorldClockReading } from './clock.js';
-import { companyRoutePosition, readWay } from './continuous-movement.js';
-import { fieldPartySize, PAINTED_GAME_WORLD_ID } from './map-context.js';
+import { springAmbushes } from './ambush.js';
+import { readWay } from './continuous-movement.js';
+import { PAINTED_GAME_WORLD_ID } from './map-context.js';
 import { leadCompaniesOnward } from './onward.js';
-import { readPartyRoute, type StoredPartyRoute } from './repository.js';
-import { lockCompany } from './road-company.js';
+import { readPartyRoute } from './repository.js';
+import { companyPosition, hasCamp, lockCompany } from './road-company.js';
 import {
   endTruce,
   grantTruce,
@@ -64,28 +63,6 @@ type Chase = Extract<BandActivity, { readonly state: 'CHASE' }>;
 const SEARCH_FP = BAND_RULES.cargo.noticeFp.day + 100;
 /** A finished battle may wait for its player to name an heir. The band does not wait with him. */
 const UNSETTLED_BATTLE_MS = 900_000;
-
-/** A company outside every place, with nobody fighting it. It walks or stands. */
-function isOutside(state: CompanyCombatAggregateState): boolean {
-  const { lifecycle } = state.economy;
-  const party = lifecycle.parties[0];
-  return (
-    party !== undefined &&
-    fieldPartySize(lifecycle, party.partyId) > 0 &&
-    state.encounter.active === null &&
-    (party.location.kind === 'MOVING' || party.location.kind === 'TERRAIN')
-  );
-}
-
-const hasCamp = (state: CompanyCombatAggregateState) =>
-  state.economy.finance.maintenance.some(
-    ({ kind, endedAt }) => kind === 'FIELD_CAMP' && endedAt === null,
-  );
-
-const companyPosition = (
-  state: CompanyCombatAggregateState,
-  route: StoredPartyRoute | undefined,
-) => (isOutside(state) ? companyRoutePosition(state, route, PAINTED_ATLAS_REGION) : undefined);
 
 async function readCompanyPosition(transaction: Tx, worldId: string, companyId: string) {
   const state = await loadCompanyAggregate(transaction, worldId, companyId);
@@ -278,7 +255,8 @@ async function followCompany(
         if (
           !(await startBandBattle(
             transaction,
-            { live: current, company, contactMs: result.atMs },
+            current,
+            { company, contactMs: result.atMs },
             clock,
             now(),
           ))
@@ -420,6 +398,7 @@ export async function tickWorldBands(
     onError(error);
   }
   await leadCompaniesOnward(database, worldId, world.clock.nowMs, onError);
+  await springAmbushes(database, worldId, world, onError, now);
   for (const seen of world.bands) {
     try {
       await stepBand(database, seen, world, onError, now);
