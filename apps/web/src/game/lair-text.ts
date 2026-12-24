@@ -103,11 +103,13 @@ export function loneFoeText([foe]: readonly Foe[]): string {
   return `${one === 'налётчик' ? 'человек' : one} ${weapon}`;
 }
 
-function ageText(days: number) {
-  if (days === 0) return 'Пришли сегодня.';
-  if (days === 1) return 'Пришли вчера.';
+function ageText(days: number, foes: readonly Foe[]) {
+  const alone = countOf(foes) === 1;
+  const came = foes[0]?.kind === 'BONES' ? 'Встали' : alone ? 'Пришёл' : 'Пришли';
+  if (days === 0) return `${came} сегодня.`;
+  if (days === 1) return `${came} вчера.`;
   const rule = dayRule.select(days);
-  return `Они здесь уже ${days} ${rule === 'one' ? 'день' : rule === 'few' ? 'дня' : 'дней'}.`;
+  return `${alone ? 'Он' : 'Они'} здесь уже ${days} ${rule === 'one' ? 'день' : rule === 'few' ? 'дня' : 'дней'}.`;
 }
 
 /** How many foes came, how long ago, what waiting costs and which road they make unsafe. */
@@ -116,7 +118,7 @@ export function lairFacts({ foes, days, growing, raidsTomorrow, watches }: HuntL
   const raiders = kind && isBeast(kind) ? BEASTS[kind][3] : 'band';
   return [
     foesText(foes),
-    ageText(days),
+    ageText(days, foes),
     ...(growing ? [lookup('contract.lair.growing')] : []),
     ...(raidsTomorrow === undefined
       ? []

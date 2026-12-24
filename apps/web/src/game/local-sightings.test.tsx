@@ -53,3 +53,20 @@ it('counts five foes of one lair and calls each kind by its name', () => {
   expect(html).toContain('<strong>На дороге у будки</strong> 2 врага');
   expect(html).toContain('Дезертиры · 2');
 });
+
+it('counts beasts by their own name and leads to their lair', () => {
+  const html = renderToStaticMarkup(
+    <LocalSightings
+      observed={[
+        wolf('world.boar.lair-oats.12.1'),
+        wolf('world.boar.lair-oats.12.2'),
+        wolf('world.bear.lair-hives.12.1'),
+      ]}
+      localHunts={new Set(['ci.m1.lair-oats.12.2'])}
+      onOpen={vi.fn()}
+    />,
+  );
+  expect(html).toContain('<strong>В овсе за лугом</strong> 2 вепря');
+  expect(html).toContain('«Вепри в овсе» →');
+  expect(html).toContain('<strong>У ульев за овчарней</strong> медведь');
+});

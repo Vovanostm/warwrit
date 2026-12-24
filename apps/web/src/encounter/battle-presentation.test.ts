@@ -998,6 +998,46 @@ it('uses the wolf art for the public world wolf identity regardless of its label
   });
 });
 
+it.each([
+  ['world.boar.lair-oats.12.1', 'B003', 'Бьёт с разбега'],
+  ['world.gravebeast.lair-burial.12.1', 'B017', 'ест павших'],
+  ['world.bear.lair-hives.12.1', 'B002', 'Встаёт на дыбы'],
+  ['world.bones.lair-clay-bank.12.1', 'B019', 'Не боится и не бежит'],
+])('shows %s with its art and its habit', (id, art, habit) => {
+  const [ours, foe] = projection.units;
+  const view = toEncounterBattlePresentation(
+    { ...projection, units: [ours!, { ...foe!, id, threat: null }] },
+    undefined,
+    (unit) => unit.id,
+  );
+  const shown = view.units.find((unit) => unit.id === id)!;
+  expect(spriteForUnit(shown).id).toBe(art);
+  expect(portraitForUnit(shown).id).toBe(art);
+  const card = createElement(UnitCard, { view, unit: shown, actor: false });
+  expect(renderToStaticMarkup(card)).toContain(habit);
+});
+
+it('tells a fed beast, an open bear and a body that nobody will save', () => {
+  const [ours, foe] = projection.units;
+  const beast = { ...foe!, id: 'world.gravebeast.lair-burial.12.1', threat: null, feasts: 2 };
+  const bear = { ...foe!, id: 'world.bear.lair-hives.12.1', threat: null, exposed: true };
+  const body = { ...ours!, id: 'company.body', status: 'dead' as const, health: 0, eaten: true };
+  const read = readEncounterProjection({ ...projection, units: [ours!, body, beast, bear] })!;
+  const view = toEncounterBattlePresentation(read, undefined, (unit) => unit.id, ['company.fists']);
+  const card = (id: string) =>
+    renderToStaticMarkup(
+      createElement(UnitCard, {
+        view,
+        unit: view.units.find((unit) => unit.id === id),
+        actor: false,
+      }),
+    );
+  expect(card(beast.id)).toContain('урон +40%');
+  expect(card(bear.id)).toContain('Открыт');
+  expect(card(body.id)).toContain('Тело съедено');
+  expect(card(ours!.id)).not.toContain('Сыт');
+});
+
 it('shows the mill creature even when the public label omits its location', () => {
   const beast = {
     ...projection.units[0]!,

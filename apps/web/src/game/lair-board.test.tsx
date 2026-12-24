@@ -219,6 +219,24 @@ it.each<[FirstHuntContractViewDto, string]>([
     },
     'Волков четверо. Пришли сегодня. Больше волков не станет. Если заказ никто не возьмёт, завтра стая зарежет скот в поселении заказчика и уйдёт.',
   ],
+  [
+    { ...youngGate, lair: { ...youngGate.lair!, foes: [{ kind: 'BOAR', count: 2 }] } },
+    'Вепрей двое. Пришли сегодня.',
+  ],
+  [
+    {
+      ...youngGate,
+      lair: { ...youngGate.lair!, foes: [{ kind: 'BEAR', count: 1 }], raidsTomorrow: false },
+    },
+    'Там один медведь. Пришёл сегодня. Если заказ никто не возьмёт, послезавтра медведь разорит кладовые в поселении заказчика и уйдёт.',
+  ],
+  [
+    {
+      ...youngGate,
+      lair: { ...youngGate.lair!, foes: [{ kind: 'BONES', count: 5 }], raidsTomorrow: true },
+    },
+    'Костяных сторожей пятеро. Встали сегодня. Больше никто не встанет. Если заказ никто не возьмёт, завтра они сами лягут обратно в глину.',
+  ],
 ])('names every kind of foe on the card', (hunt, text) => {
   expect(lairFacts(hunt.lair!)).toBe(text);
 });
