@@ -1202,6 +1202,41 @@ mill, comes once in a world.
   their graves, and on the day of their raid they only lie down again.
 - A trophy of its own for each kind: a tusk, a jaw, a paw and a scrap of a shroud.
 
+### How hard they are
+
+Automated play on both sides, 200 battles per cell, opening gear and morale, real fields,
+commit `6f94fbc6`; the first two steps of the bones on `07fbc8a0`, whose rules for them are the
+same. These are not human win rates (`NOT_MEASURED`).
+
+| Lair, foes                  | Three | Four | Four, tier 2 armour |  Six | Six, tier 2 armour | Dead in the advised party | Advice                 |
+| --------------------------- | ----: | ---: | ------------------: | ---: | -----------------: | ------------------------: | ---------------------- |
+| `oats`, 2 boars             |  100% |    – |                   – |    – |                  – |                      0.03 | three                  |
+| `oats`, 3                   |   73% |  96% |                100% |    – |                  – |                      0.66 | four                   |
+| `oats`, 4                   |     – |  38% |                 83% | 100% |                  – |                      0.49 | four in armour         |
+| `burial`, 3 grave beasts    |   56% | 100% |                100% |    – |                  – |                      0.24 | four                   |
+| `burial`, 4                 |     – |  69% |                 96% |  98% |                  – |                      0.23 | four in armour         |
+| `burial`, 5                 |     – |    – |                 74% |  92% |                99% |                      0.34 | two companies          |
+| `hives`, a bear             |   88% | 100% |                100% |    – |                  – |                      0.74 | four                   |
+| `clay-bank`, 3 bone keepers |   37% |  95% |                100% |    – |                  – |                      0.70 | four                   |
+| `clay-bank`, 4              |     – |    – |                 85% |    – |               100% |                      0.48 | four in armour         |
+| `clay-bank`, 5              |     – |    – |                   – |  61% |                93% |                      0.24 | two armoured companies |
+
+Two people beat two boars in 60% and a bear in 1%. Three beat the bear in 88%, but they lose
+0.8 people a fight, so the card asks for four.
+
+Weapons change the result most against the bones. Three people against the first step of a
+lair; with great-weapons and bows the captain keeps a sword:
+
+| Three with    | 2 boars | 3 grave beasts | Bear | 3 bone keepers |
+| ------------- | ------: | -------------: | ---: | -------------: |
+| spears        |    100% |            35% |  88% |             0% |
+| swords        |    100% |            46% | 100% |            71% |
+| great-weapons |    100% |            61% |  98% |            84% |
+| bows          |     96% |             8% |  87% |             2% |
+
+Grave beasts ate somebody in nearly every fight that three people fought, and in one of ten
+that four fought.
+
 ### How it is stored
 
 - The habit is the existing field `threatProfile` of an NPC unit with new values. The name fixes

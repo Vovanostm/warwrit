@@ -15,8 +15,9 @@ requests.
   rears up and strikes one turn later. The walking bones rise only at night, and arrows and
   spears hardly hurt them. The order, the panel of commands in battle and the field guide tell
   the habit. Beasts leave hides and bones, and a master at Каменный Брод sews them onto body
-  armour. The screens before a road and a battle now name tired fighters too. Rules and numbers
-  are in [section 11](docs/work-packages/SANDBOX-DEPTH.md#11-new-foes).
+  armour. The screens before a road and a battle now name tired fighters too. Rules, numbers
+  and win rates of automated play are in
+  [section 11](docs/work-packages/SANDBOX-DEPTH.md#11-new-foes).
   An older build cannot read a battle with these beasts or a company with a lined coat, so this
   only rolls forward.
   Paths: `packages/game-core/src/combat/habits.ts`,
@@ -29,6 +30,7 @@ requests.
   lining played in the browser against a real server and database PASS. An independent review
   found three faults in the habits, all fixed with a test: an opened bear was hardly easier to
   hit, a boar at rest struck with its old run, and the order for the bear told the wrong answer.
+  124 random battles without the new foes run the same on the old and the new engine.
   Not checked: people playing it, a phone in landscape. The new trophies have no pictures yet.
 
 - 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. A company finishes its way
