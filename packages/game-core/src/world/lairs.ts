@@ -93,7 +93,7 @@ const PLACES = {
 
 export type LairPlaceId = keyof typeof PLACES;
 
-/** In opening order: a world with few companies uses the first ones. */
+/** In opening order: places that never held a lair open in this order. */
 export const LAIR_PLACE_IDS = Object.freeze(Object.keys(PLACES) as LairPlaceId[]);
 
 /** One step of a danger that grows a step each campaign day while nobody touches it. */
@@ -115,6 +115,32 @@ export const campaignDay = (tick: string) => Number(BigInt(tick) / 1000n);
 /** One lair for each active company, so the board neither dries up nor floods. */
 export const lairCount = (activeCompanies: number) =>
   Math.min(LAIR_PLACE_IDS.length, Math.max(5, activeCompanies));
+
+/** A company of two can win here, so these places never wait for their turn. */
+const EASY_PLACES: ReadonlySet<LairPlaceId> = new Set(['fold', 'meadow']);
+
+/**
+ * The places that open today, so that over time every place gets its turn. `free` holds each
+ * place without an unpaid bounty: 'STANDING' while its lair lives, else the day that lair was
+ * cleared, or undefined when it never had one. A cleared lair keeps its turn until tomorrow.
+ */
+export function lairPlacesDue(
+  free: ReadonlyMap<LairPlaceId, number | 'STANDING' | undefined>,
+  count: number,
+  today: number,
+): readonly LairPlaceId[] {
+  const lastDay = (place: LairPlaceId) => {
+    const state = free.get(place);
+    return state === 'STANDING' ? today : (state ?? -1);
+  };
+  const closed = LAIR_PLACE_IDS.filter((place) => free.has(place) && lastDay(place) < today);
+  const easy = closed.filter((place) => EASY_PLACES.has(place));
+  const waiting = closed
+    .filter((place) => !EASY_PLACES.has(place))
+    .toSorted((left, right) => lastDay(left) - lastDay(right));
+  const taken = free.size - closed.length + easy.length;
+  return [...easy, ...waiting.slice(0, Math.max(0, count - taken))];
+}
 
 /** The bounties that keep this place closed until somebody is paid for them. */
 export const lairBounties = (place: LairPlaceId) => placeOf(place).bounties;

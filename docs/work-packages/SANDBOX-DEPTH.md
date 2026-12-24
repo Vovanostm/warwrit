@@ -68,13 +68,16 @@ campaign day 12 to 13. After that wages drain every company.
   full lairs hold at most 610 crowns. New money enters only when a lair opens or
   grows, at most 540 crowns a campaign day for the whole world.
 - **Number of lairs** follows the companies active in the last three real days: one
-  each, at least five and at most eight. A cleared place opens again on the next
+  each, at least five and at most eight. A cleared lair is replaced on the next
   campaign day, so the longest wait is six real hours.
+- **Places take turns.** The place that stood empty longest opens next, so every one
+  comes up even in a small world. The two easy places, `fold` and `meadow`, do not
+  wait for a turn and may bring the board one or two above its count.
 - **The reward is open to everyone.** Any company may take a lair that has no
   running battle and no trophy, even when another company took it earlier. The one
   that starts the fight holds the field. Whoever presents the trophy is paid, once.
 - A trophy that a company keeps for itself does not hold the place closed.
-- One place never grows, so a company of two always has a fight it can win.
+- `meadow` never grows and always reopens, so a company of two has a fight it can win.
 - The authored bounties already open in an old world stay valid. No new ones open,
   except the opening fight, and their place gets a lair once they are paid.
 
@@ -133,7 +136,7 @@ If another company took it over, the card says that the reward is open again.
 
 ### Steps
 
-- [ ] **1A. Lairs at the known places.** Fight, lose, let another company win, be
+- [x] **1A. Lairs at the known places.** Fight, lose, let another company win, be
       paid once, see a new one the next day, restart the server.
 - [ ] **1B. Lairs in the wilds.** Old ruins, bridges and woods of the atlas become
       places a company can walk to, scout and clear.
@@ -247,6 +250,28 @@ bonuses are rolled from the world ID and the foe ID, so the server can recompute
 and refuse a forged item. Weapons roll from damage +2 to +4, armour damage +15 to
 +30 points and stamina cost −2 to −3. Armour rolls from points +10 to +20% and
 burden −30 to −50%.
+
+**Who carries it.** Better gear comes from stronger bandits, never from wolves.
+What a foe wears is what lies on the ground afterwards, worn by the fight.
+
+| Foe              | Weapon                                    | Armour                                      |    Pay |
+| ---------------- | ----------------------------------------- | ------------------------------------------- | -----: |
+| Raider           | Axe, great-weapon or bow                  | Padded coat                                 | as now |
+| Veteran          | `war-axe`                                 | `leather-coat`, sometimes a `kettle-helmet` |     35 |
+| Deserter         | `knight-sword` and a shield, or `war-bow` | `mail-coat`, `mail-helmet`                  |     50 |
+| Raiders' captain | `great-sword`                             | `plate-coat`, `great-helmet`                |     90 |
+
+- **Where.** `gate` grows a veteran on its second day and `landing` on its third.
+  A ninth place, `mill`, holds deserters in the yard of the old mill. Гордей pays.
+  It grows through a deserter archer to a captain on the last step.
+- **Named items.** One captain in three carries one, his sword or his plate. The
+  world ID and the foe ID decide it, so the board, a retry and a restart agree.
+- The board names the kind of foe, so a company knows what it walks into. It does
+  not reveal that a captain carries a named item.
+- Strength, accuracy and defence of the new foes are set by simulation. A company
+  of three with opening gear should win the grown `gate` in about half of the
+  battles, and four trained fighters in tier 2 armour should win the first step of
+  `mill` in at least 80% of them.
 
 **Held back.** A mace, a war hammer and a halberd need their own frames in a
 company fighter's hands, because one weapon may not be drawn as another

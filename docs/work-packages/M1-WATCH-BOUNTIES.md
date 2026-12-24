@@ -3,6 +3,11 @@
 Status: **PROVISIONAL**, 23 December 2026. Awaiting owner approval of the prices,
 the opening fight, the reopening rules and the trophy rule marked below.
 
+> **Replaced on 24 December 2026.** [Living threats](SANDBOX-DEPTH.md#1-living-threats-and-the-renewing-board)
+> now renew the work. Only the first bounty in Северный Двор still opens. Bounties
+> that an older world already opened stay valid, and no other bounty opens by the
+> clock. The rules for abandoned and returned jobs below still apply.
+
 ## Player goal
 
 A company that starts late, or has finished the authored jobs, always finds paid

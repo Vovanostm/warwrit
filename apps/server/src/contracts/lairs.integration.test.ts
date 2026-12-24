@@ -158,6 +158,8 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     const first = await found(worldId, app, 'First');
     const next = await found(worldId, app, 'Next');
     const third = await found(worldId, app, 'Third');
+    // Seven active companies keep every free place in use.
+    for (const name of ['Fourth', 'Fifth', 'Sixth', 'Seventh']) await found(worldId, app, name);
     const landing = 'ci.m1.lair-landing.0.1';
     expect(await lairs(app, first)).toContain(landing);
     await goTo(first, place(landing, 'issuerLocation'));
@@ -250,7 +252,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     });
   }, 60_000);
 
-  it('opens a place again when both sides fell and left no trophy', async () => {
+  it('gives the turn to another place when both sides fell and left no trophy', async () => {
     const worldId = randomUUID();
     const app = startServer(worldId);
     const company = await found(worldId, app, 'Fallen');
@@ -271,8 +273,11 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     expect(await lairs(app, company)).not.toContain(gate);
     expect(await huntCommand(app, company, gate, 'LEAVE')).toMatchObject({ ok: true });
     expect(await huntCommand(app, company, gate, 'ACCEPT')).toMatchObject({ ok: false });
+    expect(await lairs(app, company)).toHaveLength(4);
     await setTick(worldId, 1000);
-    expect(await lairs(app, company)).toContain('ci.m1.lair-gate.1.1');
+    const next = await lairs(app, company);
+    expect(next).toHaveLength(5);
+    expect(next).toContain('ci.m1.lair-night-fold.1.1');
   }, 60_000);
 
   it('keeps the bounties of an older world and opens lairs around them', async () => {

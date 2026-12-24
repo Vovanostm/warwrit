@@ -9,6 +9,7 @@ import {
   lairGrows,
   lairInstanceId,
   lairOnDay,
+  lairPlacesDue,
   readLair,
   type Lair,
 } from '@warwrit/game-core';
@@ -130,21 +131,23 @@ async function readDueChanges(
       return lair ? [[lair.place, { lair, state }] as const] : [];
     }),
   );
-  const free = LAIR_PLACE_IDS.filter(
-    (place) => !lairBounties(place).some((bounty) => progress.get(bounty)?.payable),
-  );
-  const inUse = free.slice(0, lairCount(await countActiveCompanies(executor, worldId, now)));
-  return LAIR_PLACE_IDS.flatMap((place): LairChange[] => {
-    const current = newest.get(place);
-    if (current?.state.untouched) {
-      const next = lairOnDay(current.lair, today);
-      return next.step > current.lair.step ? [{ next, grownFrom: current.lair }] : [];
-    }
-    if (!inUse.includes(place)) return [];
-    if (current && (current.state.clearedDay === undefined || current.state.clearedDay >= today))
-      return [];
-    return [{ next: { place, birthDay: today, step: 1 } }];
+  const grown = [...newest.values()].flatMap(({ lair, state }): LairChange[] => {
+    const next = lairOnDay(lair, today);
+    return state.untouched && next.step > lair.step ? [{ next, grownFrom: lair }] : [];
   });
+  const free = new Map(
+    LAIR_PLACE_IDS.filter(
+      (place) => !lairBounties(place).some((bounty) => progress.get(bounty)?.payable),
+    ).map((place) => {
+      const current = newest.get(place);
+      return [place, current && (current.state.clearedDay ?? 'STANDING')] as const;
+    }),
+  );
+  const count = lairCount(await countActiveCompanies(executor, worldId, now));
+  const opened = lairPlacesDue(free, count, today).map((place): LairChange => ({
+    next: { place, birthDay: today, step: 1 },
+  }));
+  return [...grown, ...opened];
 }
 
 /**

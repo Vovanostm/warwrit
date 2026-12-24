@@ -9,6 +9,18 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Dangers renew by themselves.
+  Eight places get a wolf pack or a raiders' camp that grows each campaign day
+  until somebody touches it, and the village pays by what lives there. Another
+  company may take the reward until a battle starts. Whoever brings the trophy is
+  paid once, and a cleared lair is replaced the next day. Places take turns, and
+  two easy ones always reopen. Clock-gated bounties no longer open. Owner decision
+  of 23 December, rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#1-living-threats-and-the-renewing-board).
+  Paths: `packages/game-core/src/world/lairs.ts`, `apps/server/src/contracts/lairs.ts`,
+  `apps/web/src/game/`. Checks: 72 database tests of jobs and battles, unit tests,
+  types, lint PASS. In headless Chrome two companies saw growth, took a lair from
+  each other and got the notice. A lair battle and its pay in the browser NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Better gear changes a fight.
   Five weapons and six armours of tiers 2 to 4 carry their own numbers into battle,
   heavy armour costs stamina and initiative, a war axe ignores a raised shield, and

@@ -9,9 +9,11 @@ import {
   lairGrows,
   lairInstanceId,
   lairOnDay,
+  lairPlacesDue,
   lairProfileId,
   readLair,
   type Lair,
+  type LairPlaceId,
 } from './lairs.js';
 
 /** Pay in crowns and advice for every step, from SANDBOX-DEPTH.md section 1. */
@@ -112,5 +114,29 @@ describe('lairs', () => {
 
   it('still finds the authored hunts', () => {
     expect(huntProfile('ci.m1.sheepfold.01')).toBe(authoredHunt('ci.m1.sheepfold.01'));
+  });
+
+  it('gives every place its turn and never closes the two easy ones', () => {
+    const board = new Map<LairPlaceId, number | 'STANDING' | undefined>(
+      LAIR_PLACE_IDS.map((place) => [place, undefined]),
+    );
+    const open = (count: number, today: number) => {
+      const due = lairPlacesDue(board, count, today);
+      for (const place of due) board.set(place, 'STANDING');
+      return due;
+    };
+    expect(open(5, 0)).toEqual(['fold', 'meadow', 'landing', 'gate', 'ferry']);
+    board.set('gate', 3);
+    board.set('meadow', 3);
+    expect(open(5, 3)).toEqual([]);
+    expect(open(5, 4)).toEqual(['meadow', 'pack']);
+    board.set('landing', 5);
+    expect(open(5, 6)).toEqual(['night-fold']);
+    board.set('pack', 7);
+    expect(open(6, 8)).toEqual(['stray', 'gate']);
+    board.set('fold', 9);
+    // An easy place opens even when the board is full.
+    expect(open(5, 10)).toEqual(['fold']);
+    expect(open(8, 10)).toEqual(['landing', 'pack']);
   });
 });
