@@ -190,10 +190,9 @@ function campaignUnitFieldLocation(
   )
     return 'mill';
   const pack = recognizedWolfPackId(id);
-  if (id.startsWith('world.raider.toll-post.') || pack === 'bereznyak') return 'wood';
+  if (/^world\.raider\.(?:toll-post|lair-gate)\./.test(id) || pack === 'bereznyak') return 'wood';
   if (
-    id.startsWith('world.raider.river-camp.') ||
-    id.startsWith('world.raider.raid-camp.') ||
+    /^world\.raider\.(?:river-camp|raid-camp|lair-ferry|lair-landing)\./.test(id) ||
     pack === 'krivonos' ||
     pack === 'tikhaya-gat'
   )
@@ -313,7 +312,7 @@ function presentationUnit(
       }),
     ...(unit.id === 'world.beast.old-mill.01' && { profileId: 'B053' }),
     ...(unit.id.startsWith('world.raider.') &&
-      /\.front\.\d+$/.test(unit.id) &&
+      /\.front\.[\d.]+$/.test(unit.id) &&
       unit.weaponId !== undefined &&
       readyLoadoutArt('W15', unit.weaponId) && { fighterSkin: 'W15' as const }),
     ...(sex === undefined ? {} : { sex }),

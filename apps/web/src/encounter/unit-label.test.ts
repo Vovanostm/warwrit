@@ -37,6 +37,10 @@ it.each([
   ['world.wolf.sheepfold.leader.01', 'Вожак волков'],
   ['world.wolf.unknown.leader.01', 'Вожак волков'],
   ['world.wolf.unknown.01', 'Волк'],
+  ['world.wolf.lair-pack.12.4', 'Волк'],
+  ['world.raider.lair-landing.front.0.1', 'Налётчик с топором'],
+  ['world.raider.lair-ferry.heavy.120.2', 'Налётчик с двуручником'],
+  ['world.raider.lair-gate.bow.7.2', 'Налётчик-лучник'],
 ])('names the known threat %s', (id, label) => {
   expect(encounterUnitLabel({ id, sideId: 'first-hunt-hostiles' }, {})).toBe(label);
 });

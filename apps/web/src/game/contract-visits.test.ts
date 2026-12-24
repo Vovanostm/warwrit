@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { HUNT_INSTANCE_IDS } from '@warwrit/protocol';
+import { HUNT_INSTANCE_IDS, LAIR_PLACES, type LairInstanceId } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import {
+  huntTextId,
   issuerBuilding,
   issuerVenue,
   ordinaryStepVenue,
@@ -14,12 +15,25 @@ it.each(HUNT_INSTANCE_IDS)('gives %s a title, an offer, a meeting point and advi
   expect(lookup(`contract.${id}.title`)).toBeTruthy();
   expect(lookup(`contract.${id}.brief`)).toBeTruthy();
   expect(issuerBuilding(id)).toBeDefined();
-  expect(huntAdvice(id)).toBeDefined();
+  expect(huntAdvice({ instanceId: id })).toBeDefined();
 });
+
+it.each(LAIR_PLACES)(
+  'gives every step of the %s lair one title, offer and meeting point',
+  (place) => {
+    const id: LairInstanceId = `ci.m1.lair-${place}.120.2`;
+    expect(huntTextId(id)).toBe(`ci.m1.lair-${place}`);
+    expect(lookup(`contract.${huntTextId(id)}.title`)).toBeTruthy();
+    expect(lookup(`contract.${huntTextId(id)}.brief`)).toBeTruthy();
+    expect(issuerBuilding(id)).toBeDefined();
+  },
+);
 
 it('lists the fight a new company can win before the ones that need help', () => {
   const yard = HUNT_INSTANCE_IDS.filter((id) => /severny-dvor|sheepfold|whose-wolves/.test(id));
-  expect(yard.toSorted((a, b) => huntDifficulty(a) - huntDifficulty(b))).toEqual([
+  expect(
+    yard.toSorted((a, b) => huntDifficulty({ instanceId: a }) - huntDifficulty({ instanceId: b })),
+  ).toEqual([
     'ci.m1.bounty-severny-dvor.01',
     'ci.m1.bounty-severny-dvor.02',
     'ci.m1.bounty-severny-dvor.03',

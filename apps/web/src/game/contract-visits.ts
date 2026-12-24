@@ -10,13 +10,22 @@ import { BUILDINGS, type BuildingType } from './place-buildings.js';
 
 type HuntSeries<Id extends string> = Id extends `ci.m1.bounty-${infer Site}.0${number}`
   ? `ci.m1.bounty-${Site}`
-  : Id;
+  : Id extends `ci.m1.lair-${infer Place}.${number}.${number}`
+    ? `ci.m1.lair-${Place}`
+    : Id;
 export type HuntSeriesId = HuntSeries<HuntInstanceId>;
 
-/** The three bounties of one site share a payer, a meeting point and a trophy. */
+/** Bounties of one site, and lairs of one place, share a payer, a meeting point and a trophy. */
 export function huntSeries(instanceId: string): string {
-  return instanceId.replace(/^(ci\.m1\.bounty-[a-z-]+)\.0\d$/, '$1');
+  return instanceId.replace(/^(ci\.m1\.(?:bounty|lair)-[a-z-]+)\.\d+(?:\.\d+)?$/, '$1');
 }
+
+export const isLair = (instanceId: string | undefined) =>
+  instanceId?.startsWith('ci.m1.lair-') === true;
+
+/** Every lair of a place shares its text. Each other hunt has its own. */
+export const huntTextId = (instanceId: string) =>
+  isLair(instanceId) ? huntSeries(instanceId) : instanceId;
 
 /** Authored meeting points inside the existing canonical issuer areas. */
 const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
@@ -49,6 +58,14 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.bounty-bereznyak': 'elder',
   'ci.m1.bounty-tikhaya-gat': 'inn',
   'ci.m1.bounty-kamenny-brod': 'watch',
+  'ci.m1.lair-fold': 'elder',
+  'ci.m1.lair-meadow': 'elder',
+  'ci.m1.lair-landing': 'inn',
+  'ci.m1.lair-gate': 'watch',
+  'ci.m1.lair-ferry': 'inn',
+  'ci.m1.lair-pack': 'inn',
+  'ci.m1.lair-night-fold': 'elder',
+  'ci.m1.lair-stray': 'elder',
   'ci.m1.toll-notice.01': 'watch',
   'ci.m1.river-arrows.01': 'inn',
   'ci.m1.fold-bells.01': 'elder',

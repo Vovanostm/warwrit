@@ -4,16 +4,30 @@ import type { CompanySummaryDto, FirstHuntReadResponseDto } from '@warwrit/proto
 
 import { FirstHunt } from '../FirstHunt.js';
 import type { FirstHuntScope } from '../first-hunt-attempt.js';
-import { localHuntNews, type ContractVisitProps } from './contract-visits.js';
+import { huntTextId, localHuntNews, type ContractVisitProps } from './contract-visits.js';
 import { huntDifficulty } from './hunt-advice.js';
 import { HostileLootPanel } from './HostileLootPanel.js';
 
 const REFRESH_MS = 15_000;
 
-/** The company's own hunts, then the offers it can most likely win. */
+/** The company's own hunts, then the offers it can most likely win, then old victories at lairs. */
 function boardOrder({ contract }: FirstHuntReadResponseDto) {
-  if (!contract || contract.yourRole !== 'NONE') return -1;
-  return huntDifficulty(contract.instanceId);
+  if (contract?.lair && contract.knownState === 'SETTLED') return Number.MAX_SAFE_INTEGER;
+  if (!contract || contract.yourRole !== 'NONE' || contract.lair?.takenOver) return -1;
+  return huntDifficulty(contract);
+}
+
+/** A lair can be taken at its payer or on the spot, and won back from anywhere. */
+function isOffered(
+  { knownState, terms, lair }: NonNullable<FirstHuntReadResponseDto['contract']>,
+  location: string | null,
+) {
+  return (
+    knownState !== 'SETTLED' &&
+    (terms.issuerLocation.siteId === location ||
+      (lair !== undefined &&
+        (lair.takenOver === true || terms.objectiveLocation.siteId === location)))
+  );
 }
 
 /** Hunts after FIRST HUNT: shown where offered, and while the company takes part. */
@@ -31,7 +45,11 @@ export function HuntList(
   },
 ) {
   const [hunts, setHunts] = useState<readonly FirstHuntReadResponseDto[]>([]);
+  const [replaced, setReplaced] = useState<{ readonly textId: string; readonly notice: string }>();
+  const [reloads, setReloads] = useState(0);
   const { onUnauthorized } = props;
+
+  useEffect(() => setReplaced(undefined), [props.location]);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,7 +80,7 @@ export function HuntList(
       cancelled = true;
       clearInterval(id);
     };
-  }, [onUnauthorized, props.location, props.refreshKey]);
+  }, [onUnauthorized, props.location, props.refreshKey, reloads]);
 
   const raidOffered = hunts.some(
     ({ contract }) =>
@@ -78,15 +96,13 @@ export function HuntList(
       {hunts
         .filter(
           ({ contract }) =>
-            contract &&
-            (contract.yourRole !== 'NONE' ||
-              (contract.knownState !== 'SETTLED' &&
-                contract.terms.issuerLocation.siteId === props.location)),
+            contract && (contract.yourRole !== 'NONE' || isOffered(contract, props.location)),
         )
         .sort((a, b) => boardOrder(a) - boardOrder(b))
         .map(({ contract }) => {
           if (!contract) return null;
           const scope = { ...props.scope, instanceId: contract.instanceId };
+          const textId = huntTextId(contract.instanceId);
           return (
             <div className="hunt-journey" key={contract.instanceId}>
               <FirstHunt
@@ -112,6 +128,11 @@ export function HuntList(
                 onUnauthorized={props.onUnauthorized}
                 refreshKey={props.refreshKey}
                 onEncounterDiscovered={props.onEncounterDiscovered}
+                notice={replaced?.textId === textId ? replaced.notice : undefined}
+                onReplaced={(notice) => {
+                  if (notice) setReplaced({ textId, notice });
+                  setReloads((count) => count + 1);
+                }}
                 {...(props.onRewardPaid ? { onRewardPaid: props.onRewardPaid } : {})}
               />
               {contract.terminal?.effects === 'APPLIED' && (

@@ -52,6 +52,7 @@ import { BUILDINGS, type BuildingType } from './place-buildings.js';
 import { LocalSightings, nearbyKinds } from './LocalSightings.js';
 import {
   contractCardId,
+  huntTextId,
   type ContractPlaceFact,
   type ContractTerrainTargetMarker,
   type ContractVisit,
@@ -758,7 +759,7 @@ export function GameShell(props: {
               <button
                 type="button"
                 className="tab return-hunt"
-                title={lookup(`contract.${returnHunt}.title`)}
+                title={lookup(`contract.${huntTextId(returnHunt)}.title`)}
                 onClick={() => openJournal(returnHunt)}
               >
                 ← К поручению

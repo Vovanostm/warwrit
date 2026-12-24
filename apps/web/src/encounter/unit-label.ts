@@ -9,15 +9,20 @@ const HOSTILE_LABELS: Readonly<Record<string, string>> = {
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export type RecognizedWolfPackId = 'bereznyak' | 'krivonos' | 'tikhaya-gat' | 'sheepfold';
 
-// Numbers from 101 up belong to the three bounties fought on the same ground.
+// Numbers from 101 up belong to the three bounties fought on the same ground,
+// and a lair adds the day it opened: world.wolf.lair-pack.12.4.
 const wolfPackMemberPatterns: readonly (readonly [RecognizedWolfPackId, RegExp])[] = [
   ['bereznyak', /^world\.wolf\.bereznyak\.(?:leader\.01|02|03|[1-3]0[12])$/],
+  ['bereznyak', /^world\.wolf\.lair-meadow\.\d+\.\d$/],
   ['krivonos', /^world\.wolf\.krivonos\.(?:leader\.01|02|03)$/],
+  ['krivonos', /^world\.wolf\.lair-stray\.\d+\.\d$/],
   ['tikhaya-gat', /^world\.wolf\.tikhaya-gat\.(?:leader\.01|0[2-6])$/],
+  ['tikhaya-gat', /^world\.wolf\.lair-pack\.\d+\.\d$/],
   ['sheepfold', /^world\.wolf\.sheepfold\.(?:leader\.01|0[2-4]|[1-3]0[1-3])$/],
+  ['sheepfold', /^world\.wolf\.lair-(?:night-)?fold\.\d+\.\d$/],
 ];
 
-/** Identifies only public members of authored hunt packs. */
+/** Identifies only public members of hunt packs, by the ground they are fought on. */
 export function recognizedWolfPackId(unitId: string): RecognizedWolfPackId | undefined {
   return wolfPackMemberPatterns.find(([, pattern]) => pattern.test(unitId))?.[0];
 }
@@ -50,7 +55,7 @@ export function encounterUnitLabel(
 export function huntTargetLabel(unitId: string): string | undefined {
   if (unitId === 'world.wolf.krivonos.leader.01') return 'Вожак с рваным ухом';
   const role =
-    /^world\.raider\.(?:old-mill|toll-post|river-camp|raid-camp)\.(front|bow|heavy)\.\d+$/.exec(
+    /^world\.raider\.(?:old-mill|toll-post|river-camp|raid-camp|lair-[a-z]+)\.(front|bow|heavy)\.[\d.]+$/.exec(
       unitId,
     )?.[1];
   return role ? HOSTILE_LABELS[role] : undefined;

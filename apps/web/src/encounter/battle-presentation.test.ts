@@ -448,6 +448,14 @@ it.each([
     'fold',
   ],
   ['Mill beast', ['world.beast.old-mill.01'], 'mill'],
+  [
+    'Night fold lair',
+    ['world.wolf.lair-night-fold.12.1', 'world.wolf.lair-night-fold.12.4'],
+    'fold',
+  ],
+  ['Pack lair', ['world.wolf.lair-pack.12.6'], 'gat'],
+  ['Gate lair', ['world.raider.lair-gate.front.0.1', 'world.raider.lair-gate.bow.0.2'], 'wood'],
+  ['Ferry lair', ['world.raider.lair-ferry.heavy.120.2'], 'gat'],
 ] as const)('uses public unit identities for the %s field', (_name, ids, fieldLocation) => {
   const hostileUnits = ids.map((id, index) => ({
     ...projection.units[1]!,
@@ -464,7 +472,7 @@ it.each([
   expect(presented.units.filter((unit) => unit.packLeader).map((unit) => unit.id)).toEqual(
     ids.filter((id) => id.includes('.leader.')),
   );
-  expect(presented.startsAtNight).toBe(_name === 'Sheepfold' || _name === 'Mill beast');
+  expect(presented.startsAtNight).toBe(/^(?:Sheepfold|Night fold lair|Mill beast)$/.test(_name));
 });
 
 it('keeps the sheepfold night on a repeat and leaves unknown or mixed rosters in daylight', () => {

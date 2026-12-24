@@ -182,12 +182,14 @@ export function availableFirstHuntActions(
   const atIssuer = currentSiteId === contract.terms.issuerLocation.siteId;
   const atObjective = currentSiteId === contract.terms.objectiveLocation.siteId;
 
-  if (
-    contract.yourRole === 'NONE' &&
-    atIssuer &&
-    contract.knownState === 'OFFERED' &&
-    contract.issuerRefusedOffer !== true
-  )
+  // The reward of a lair stays open while nobody fights there, and it can be taken on the spot.
+  const claimable =
+    contract.lair && (atIssuer || atObjective)
+      ? contract.knownState === 'OFFERED' ||
+        (contract.knownState === 'ACTIVE' &&
+          (contract.encounterId === null || contract.repeatAvailable === true))
+      : atIssuer && contract.knownState === 'OFFERED';
+  if (contract.yourRole === 'NONE' && claimable && contract.issuerRefusedOffer !== true)
     actions.push('ACCEPT');
   const whoseWolves = contract.whoseWolves;
   const bonesObserved = whoseWolves?.findings.includes('bones-and-fish-guts') === true;
