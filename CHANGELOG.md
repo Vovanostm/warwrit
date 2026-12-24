@@ -9,6 +9,16 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `claude/faster-tests-7f0962` — LOCAL. The quality audit can read its coverage again.
+  V8 miscounts code after a conditional await, and the coverage mapper then subtracts one count
+  from the other: the missing else of `apps/server/src/company/recruitment.ts:349` got a count
+  below zero, and the audit stopped on it (run 51654750967). The merge now sets such counts to 0
+  and says how many. When the audit writes no result, the next step says so in one line.
+  Paths: `scripts/world-map/runtime-coverage-merge.{mjs,test.ts}`,
+  `scripts/print-quality-audit.mjs`, `scripts/tests/agent-workflow-fixtures.sh`.
+  Checks: reproduced with `recruitment.integration.test.ts` alone (count -245); merge tests,
+  workflow fixtures, lint and format PASS. Upstream issue: AriPerkkio/ast-v8-to-istanbul 207.
+
 - 2026-12-24, `claude/faster-tests-7f0962` — LOCAL. Tests are faster on a Mac and in CI, and
   they prove the same. The server compiled the world map anew for every test file; now all files
   share one compiled map. `pnpm test:changed` runs only the tests near a change and rebuilds

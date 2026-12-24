@@ -309,7 +309,13 @@ for audit_exit in 0 1 2; do
 done
 printf '{' > "$fixture/malformed-audit.json"
 expect_exit 1 node "$root/scripts/print-quality-audit.mjs" "$fixture/malformed-audit.json"
-expect_exit 1 node "$root/scripts/print-quality-audit.mjs" "$fixture/missing-audit.json"
+# A stopped audit leaves an empty file or none, and the reader needs its error, not a stack trace.
+: > "$fixture/empty-audit.json"
+for silent in empty missing; do
+  expect_exit 1 node "$root/scripts/print-quality-audit.mjs" "$fixture/$silent-audit.json"
+  grep -q '^The audit wrote no result' "$fixture/output" || fail "$silent audit result left unexplained"
+  if grep -q 'SyntaxError' "$fixture/output"; then fail "$silent audit result printed a stack trace"; fi
+done
 echo 'PASS quality feedback: native exit0/1/2 preserved, one audit, attributed findings, raw diagnostics and invalid report errors'
 
 # Rejected cheap checks must stop before any pnpm command on source routes.

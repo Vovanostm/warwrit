@@ -13,7 +13,8 @@ if (!runtimePath || !targetPath)
 const root = `${process.cwd()}/`;
 const input = JSON.parse(await readFile(runtimePath, 'utf8'));
 const initial = JSON.parse(await readFile(targetPath, 'utf8'));
-await finiteCoordinates(initial);
+let impossibleCounts = 0;
+await readableCoverage(initial);
 const target = istanbul.createCoverageMap(initial);
 
 // The mapper uses Infinity for end-of-line; JSON would turn it into null.
@@ -26,6 +27,18 @@ function resolveEndColumns(value, lines) {
     end.column = lines[end.line - 1].length;
   }
   for (const child of Object.values(value)) resolveEndColumns(child, lines);
+}
+
+// V8 miscounts code after a conditional await (`a ?? (await b)`). The mapper then subtracts a
+// larger count from a smaller one to get the missing else, and Fallow rejects a negative count.
+// Remove this once github.com/AriPerkkio/ast-v8-to-istanbul/issues/207 is fixed.
+function dropImpossibleCounts(file) {
+  for (const counts of Object.values(file.b ?? {}))
+    for (const [index, count] of counts.entries())
+      if (count < 0) {
+        counts[index] = 0;
+        impossibleCounts += 1;
+      }
 }
 
 function callbackStartKey(sourceFile, node) {
@@ -78,12 +91,13 @@ function normalizeBoundCallbackNames(file, path, source) {
   }
 }
 
-async function finiteCoordinates(coverage) {
+async function readableCoverage(coverage) {
   for (const [path, file] of Object.entries(coverage)) {
     const source = await readFile(path, 'utf8');
     const lines = source.split('\n');
     normalizeBoundCallbackNames(file, path, source);
     resolveEndColumns(file, lines);
+    dropImpossibleCounts(file);
   }
 }
 
@@ -167,7 +181,7 @@ async function mergeEntry(entry) {
     coverage: { ...entry, url },
     sourceMap,
   });
-  await finiteCoordinates(converted);
+  await readableCoverage(converted);
   target.merge(converted);
 }
 async function mergeReport(path) {
@@ -186,7 +200,7 @@ async function mergeReport(path) {
     }
     if ((await stat(source)).mtimeMs > measuredAt) throw Error(`Stale SQL coverage: ${source}`);
   }
-  await finiteCoordinates(report);
+  await readableCoverage(report);
   target.merge(report);
 }
 for (const entry of input.entries) await mergeEntry({ ...entry, text: entry.text ?? entry.source });
@@ -194,4 +208,6 @@ for (const report of input.reports ?? []) await mergeReport(report);
 const result = target.toJSON();
 reconcileFunctions(result);
 await writeFile(targetPath, `${JSON.stringify(result)}\n`);
-process.stdout.write(`Merged ${input.entries.length} current runtime scripts\n`);
+process.stdout.write(
+  `Merged ${input.entries.length} current runtime scripts, ${impossibleCounts} negative branch counts set to 0\n`,
+);
