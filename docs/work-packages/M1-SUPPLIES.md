@@ -218,16 +218,15 @@ An accelerated playtest reproduced this twice.
 - `supplies.hungryDays` in the private company response shows how long people have
   gone unfed. It replaces the `elapsedShortfall` flag.
 - A new leg still needs food for the whole trip. The exception is a settlement
-  with a supply shop, which stays reachable unfed unless rescued guests travel
-  with the company.
+  with a supply shop, which stays reachable unfed. Rescued guests go hungry
+  together with the company (amended 24 December; before, they blocked the trip).
 - Exhausted people keep walking at zero stamina. Before this change a party that
   ran out on the road stayed between places for good.
 - A finished battle settles even if the food ran out before it ended.
 - The older edge routes cannot record hunger in transit. They still refuse an
   unfed departure. The current map does not use them.
 
-**Known limits.** A company with rescued guests cannot walk unfed. Skipping
-meals costs only lost recovery. The departure review does not yet warn that
+**Known limits.** Skipping meals costs only lost recovery. The departure review does not yet warn that
 people will arrive exhausted.
 
 **Checks.** PostgreSQL: a shop purchase, travel and payment after a long absence;

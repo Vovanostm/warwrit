@@ -468,7 +468,8 @@ still remembers the parcel you lost.
     else. A signer who gave up a personal order cannot return to it as a helper.
   - The foes are fixed by the order: veterans, deserters or a captain with his men.
     They do not grow. After a lost fight the same company may try again in time.
-  - Pay is the price of the foes and a quarter more, then the raise for renown.
+  - Pay is the price of the foes and a quarter more, then the raise for renown, both
+    rounded down to whole crowns.
   - A less known company sees the card and what it lacks, so it has something to aim
     for. A settlement with memory of −5 or lower refuses and says why.
   - The groups take turns. Automated play, 200 battles per cell, opening morale, commit
@@ -535,6 +536,11 @@ sixteen minutes of road ask for no decision.
 - **The field** is the map that suits the ground under the meeting point.
 - **Reward** is what the band carries. It pays no bounty, because the lair already
   does. Loot must be taken before leaving, and the screen says so.
+- **A returning player has a minute.** Whoever comes back after more than 15 seconds
+  away, or after the server was down, is left in peace for 60 seconds. A chase that
+  had already begun goes on.
+- **The fallen.** On the road, as at a hunt, the company takes the gear of its fallen
+  on the spot, and their death is known at once, so their wage stops.
 - **Truce.** After a win or an escape no band attacks that company for five
   minutes, after a retreat for ten, unless the player attacks. After a retreat the
   company stands at the meeting point and the band walks home.
