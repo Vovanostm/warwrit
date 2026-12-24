@@ -493,7 +493,15 @@ export function GameShell(props: {
         props.holdings?.people.find((person) => person.characterId === kit.member.characterId),
       ),
     }))
-    .filter((kit) => kit.risk || !kit.weapon || kit.missing || kit.conflict || kit.packed.length);
+    .filter(
+      (kit) =>
+        kit.risk ||
+        !kit.weapon ||
+        kit.missing ||
+        kit.conflict ||
+        kit.unprotected ||
+        kit.packed.length,
+    );
   const damaged = kits.flatMap(({ armor }) =>
     armor.filter((item) => item.currentCondition < item.maximumCondition),
   );
@@ -1401,8 +1409,18 @@ export function GameShell(props: {
                           В панике боец не может атаковать или применять приёмы.
                         </p>
                       )}
+                      <ArmorAdvice kits={kitWarnings} />
                       {kitWarnings.map(
-                        ({ member, weapon, shield, missing, conflict, packed, risk }) => (
+                        ({
+                          member,
+                          weapon,
+                          shield,
+                          missing,
+                          conflict,
+                          unprotected,
+                          packed,
+                          risk,
+                        }) => (
                           <button
                             className="departure-fighter"
                             type="button"
@@ -1438,6 +1456,9 @@ export function GameShell(props: {
                                   {' '}
                                   · для боя возьмите {missing}
                                 </span>
+                              )}
+                              {unprotected && (
+                                <span className="person-warning"> · доспех не защищает</span>
                               )}
                               {packed.length > 0 && <span> · В сумке: {packed.join(', ')}</span>}
                             </span>
@@ -1825,7 +1846,32 @@ function departureKit(
       lessonItem ??= item;
     }
   }
-  return { member, armor, weapon, shield, missing, conflict, packed: [...packed], lessonItem };
+  // A whole coat in the bag is a matter of putting it on.
+  const unprotected = ![...armor, ...carried].some(
+    (item) => item.slot === 'BODY' && item.currentCondition * 4 > item.maximumCondition,
+  );
+  return {
+    member,
+    armor,
+    weapon,
+    shield,
+    missing,
+    conflict,
+    unprotected,
+    packed: [...packed],
+    lessonItem,
+  };
+}
+
+/** Two broken coats among three or four people halve the wins that the advice promises. */
+function ArmorAdvice({ kits }: { kits: readonly ReturnType<typeof departureKit>[] }) {
+  const names = kits.filter((kit) => kit.unprotected).map((kit) => rosterName(kit.member));
+  return names.length === 0 ? null : (
+    <p className="person-warning">
+      Без целого доспеха: {names.join(', ')}. Число бойцов в заказах указано для целых доспехов.
+      Почините доспехи или возьмите на бойца больше.
+    </p>
+  );
 }
 
 /** A weapon and shield that conflict are the player's choice to sort out. */
@@ -1923,6 +1969,7 @@ function DepartureReview({
           </button>
         );
       })}
+      <ArmorAdvice kits={kits} />
       {repairStock && <p className="repair-stock">{repairStock}</p>}
       {canRecoverGear && (
         <p className="person-warning">

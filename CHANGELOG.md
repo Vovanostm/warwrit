@@ -9,6 +9,16 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The game says when armour no longer
+  protects. The third replay won 23 of 35 fights at exactly the advised number of fighters
+  instead of 80%. Broken coats explain it: 16 of 19 with at most one, 7 of 16 with more.
+  Before a departure and on the battle card the captain now reads who has no whole armour
+  and that the advice counts on it. News of other settlements take one line each. Replay
+  results and what follows are in
+  [public test](docs/work-packages/PUBLIC-TEST.md#6-accelerated-playthroughs).
+  Paths: `apps/web/src/game/GameShell.tsx`, `apps/web/src/game/SettlementNews.tsx`.
+  Checks: shell and news tests, types, lint, text check, 24,000 simulated battles PASS.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company chooses its own goal.
   Owner decision of the same day. The company book offers three goals, an easy, a harder
   and a hard one, for 5, 10 and 20 renown. The server counts won fights, paid jobs and the

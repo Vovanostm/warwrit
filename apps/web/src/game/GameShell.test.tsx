@@ -2053,6 +2053,9 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect(review()?.textContent).toContain('Броня 0/40 · не защищает');
   expect(review()?.textContent).toContain('В обозе нет ремонтных наборов.');
   expect(review()?.textContent).toContain('Броня 12/60');
+  expect(review()?.textContent).toContain(
+    'Без целого доспеха: Лада · «Живучая», Иван · «Живучий». Число бойцов в заказах',
+  );
   expect(review()?.textContent).not.toContain('Здоровье 100/100');
   expect(review()?.textContent).toContain('Иван · «Живучий» · без оружия');
   expect(
@@ -2409,6 +2412,7 @@ it('shows serviceable armour in a fighter’s bag and focuses the next useful eq
   ];
   await ui.rerender({ holdings: { ...holdings, items: incompatible } });
   expect(localCard.textContent).toContain('с этим оружием и щитом в бой не пустят');
+  expect(localCard.textContent).toContain('доспех не защищает');
   expect(ui.element.querySelector('.departure-review')?.textContent).toContain(
     'с этим оружием и щитом в бой не пустят',
   );

@@ -164,6 +164,21 @@ camp, 64% at the raider standard, 59% against Whose wolves and 21% at the river
 camp. Every battle job names the smallest party that won at least 80%:
 [`hunt-advice.ts`](../../apps/web/src/game/hunt-advice.ts).
 
+**The advice counts on whole armour.** In the third replay parties of exactly the
+advised size won only 23 of 35 fights. With at most one coat worn down to a quarter
+they won 16 of 19, with two or more 7 of 16. The simulator agrees: 200 automated
+battles per cell, opening gear, the first people in line without armour.
+
+| Broken coats | Three fighters, five lairs advised for three | Four fighters, seven lairs advised for four |
+| -----------: | -------------------------------------------: | ------------------------------------------: |
+|            0 |                                      83–100% |                                      84–99% |
+|            1 |                                       35–91% |                                      55–98% |
+|            2 |                                        5–72% |                                       9–95% |
+|            3 |                                        2–36% |                                       4–83% |
+
+So the game now names the people without whole armour before a departure and on the
+battle card, and says that the number of fighters is meant for whole armour.
+
 ## 6. Accelerated playthroughs
 
 Four scripted companies share one accelerated world and play through the
@@ -230,8 +245,31 @@ before the last three fixes.** The table is the first of two runs.
   guard house refuses it. The cautious company ended with 2 and 1 crowns. Camp and
   part payment stay legal, but nothing earns money when the jobs are gone.
 
-The full report, the driver and the evidence index are on the local branch
-`claude/accelerated-playtest-e7a6a6`, in `docs/engineering/PLAYTEST_2026-12-23.md`.
+**Third replay: two builds side by side, 17 campaign days each.** `859c6326` has lairs
+and orders that never run out, `ea37a5c6` adds the bands on the roads and a second shop
+for dressings. Both are older than the double pay, the raids and the situations.
+
+| 17 campaign days, before → after | Cautious      | Hunters       | Traders     |
+| -------------------------------- | ------------- | ------------- | ----------- |
+| Days with paid work              | 14 → 14       | 15 → 14       | 17 → 17     |
+| Crowns an hour after costs       | 0.7 → 1.1     | −5.1 → −5.7   | 12.6 → 16.7 |
+| Crowns left over per fight       | −30.7 → −8.0  | −21.2 → −26.9 | no fights   |
+| Fights won                       | 23/27 → 22/25 | 27/31 → 27/31 | no fights   |
+| People lost                      | 7 → 5         | 10 → 15       | 0 → 0       |
+
+| Finding                                                              | Answer                                                                         |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Work no longer runs out                                              | The first replay's main fault is closed                                        |
+| A fight costs 8 to 31 crowns more than it pays, mostly for gear      | Pay for lairs and heavy orders doubled. Recheck in the next replay             |
+| The advised number of fighters wins 66%, not 80%                     | Broken armour, see [section 5](#5-how-hard-the-fights-are). The game warns now |
+| Grown lairs for two companies block the boards from day 3 on         | They raid and leave. Recheck in the next replay                                |
+| Weapon skill grows from 5 to about 19 in 25 fights, defence does not | Open: defence learns only from attacks on a fighter on guard                   |
+| A company founded after a defeat starts with 800 crowns again        | Accepted: it loses people, gear and renown                                     |
+| Nobody fought the new bands or used the chapel without a healer      | `NOT_MEASURED`                                                                 |
+
+The full reports, the driver and the evidence index are on the local branch
+`claude/accelerated-playtest-e7a6a6`, in `docs/engineering/PLAYTEST_2026-12-23.md` and
+`docs/engineering/PLAYTEST_2026-12-24.md`.
 
 ## 7. Stories to add next
 
@@ -251,9 +289,9 @@ the contract engine does. Names and facts still need the text and lore pass.
 1. **Rounds of six fresh players.** Fix what stops one or two of them, then
    invite another six. Include a co-op pair, a newcomer to the genre and a
    Battle Brothers veteran.
-2. **A new world for every round, 3–5 companies, all founded on the first day.**
-   The last bounties open 54 real hours in, and work ends near hour 76. Do not
-   invite anyone into a world older than two days until work renews by itself.
+2. **A new world for every round, 3–5 companies.** Work renews by itself: in the third
+   replay every plan had work on 14 to 17 of 17 days. Late guests may join, but a
+   company founded on day 20 has been replayed only on an old build.
 3. **Two fixed windows a day** so that strangers can meet. The world stays open.
 4. **Count from saved receipts:** sign-in, company, equipped, first order, first
    fight, first payment, second job, first return. Add refusals by code and the
