@@ -8,7 +8,7 @@ import { person } from './lifecycle-state.js';
 import type { CommandOf } from './lifecycle-types.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
 import { PROGRESSION_RULES, progressionChallengeBps, xpToMilliXp } from './progression.js';
-import { readSkillProgress, skillLevel } from './skill-progress.js';
+import { skillLevel, skillProgressOf } from './skill-progress.js';
 
 const positive = {
   ...unsigned,
@@ -61,10 +61,8 @@ export function captureLearningInputs(
   const skillId = source.kind !== 'SELF_STUDY' ? source.skillId : work?.skillId;
   requireEconomy(skillId !== undefined, 'INVALID_SOURCE');
   const learner = person(root.lifecycle, command.payload.characterId);
-  const progress = learner.skills[skillId];
-  requireEconomy(progress !== undefined, 'INVALID_STATE');
-  const stored = readSkillProgress(progress);
-  requireEconomy(typeof stored !== 'number', 'INVALID_STATE');
+  const stored = skillProgressOf(learner, skillId, source.id);
+  requireEconomy(stored !== undefined && typeof stored !== 'number', 'INVALID_STATE');
   const aptitude = learner.aptitudeBySkill[skillId];
   requireEconomy(natural(1).read(aptitude), 'INVALID_STATE');
   const initial = {

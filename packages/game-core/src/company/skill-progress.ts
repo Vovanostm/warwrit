@@ -72,3 +72,18 @@ export function initialSkillProgress(level: number, sourceId: string): ExactSkil
     { kind: 'INITIAL_CREDIT', sourceId },
   );
 }
+/** A person who never tried a skill starts it from nothing, and this source stays with it. */
+export function skillProgressOf(
+  person: {
+    readonly skills: Readonly<Record<string, SkillProgress>>;
+    readonly aptitudeBySkill: Readonly<Record<string, number>>;
+  },
+  skillId: string,
+  sourceId: string,
+): SkillProgress | undefined {
+  const known = person.skills[skillId];
+  if (known !== undefined) return readSkillProgress(known);
+  return person.aptitudeBySkill[skillId] === undefined
+    ? undefined
+    : initialSkillProgress(0, sourceId);
+}

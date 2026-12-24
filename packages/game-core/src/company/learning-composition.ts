@@ -25,7 +25,7 @@ import type { CompanyEconomyState } from './economy-types.js';
 import { person } from './lifecycle-state.js';
 import type { CommandOf } from './lifecycle-types.js';
 import { creditProgression } from './progression.js';
-import { readSkillProgress, skillLevel } from './skill-progress.js';
+import { skillLevel, skillProgressOf } from './skill-progress.js';
 import { parseCompanyCommand } from './commands.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { publicRevision } from './values.js';
@@ -497,8 +497,8 @@ function prepareLearningAdvance(
     studyCompletion = result.completion;
     goalReached = result.completion !== null;
     const learner = person(lifecycle, characterId);
-    const previous = readSkillProgress(learner.skills[inputs.skillId]);
-    requireEconomy(typeof previous !== 'number', 'INVALID_STATE');
+    const previous = skillProgressOf(learner, inputs.skillId, start.quote.sourceId);
+    requireEconomy(previous !== undefined && typeof previous !== 'number', 'INVALID_STATE');
     const amount = creditProgression(previous.amount, result.creditedMilliXp, {
       aptitudeBps: inputs.aptitudeAtStartBps,
       challengeBps: 10000,

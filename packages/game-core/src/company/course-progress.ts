@@ -7,7 +7,7 @@ import { person } from './lifecycle-state.js';
 import type { LifecycleState } from './lifecycle-types.js';
 import { creditProgression, progressionThresholdMilliXp } from './progression.js';
 import type { ProgressionAmount } from './progression.js';
-import { readSkillProgress } from './skill-progress.js';
+import { readSkillProgress, skillProgressOf } from './skill-progress.js';
 
 /** C05 numerical candidate only, from an admitted task and already-eligible ticks.
  * The caller must atomically compose the returned skill with task time and finance.
@@ -29,10 +29,12 @@ export function calculateCourseProgress(
     'AUTHORIZATION',
   );
   requireEconomy(unsigned.read(eligibleTicksValue), 'INVALID_TIME');
-  const previous = readSkillProgress(
-    person(lifecycle, command.payload.characterId).skills[inputs.skillId],
+  const previous = skillProgressOf(
+    person(lifecycle, command.payload.characterId),
+    inputs.skillId,
+    quote.sourceId,
   );
-  requireEconomy(typeof previous !== 'number', 'INVALID_STATE');
+  requireEconomy(previous !== undefined && typeof previous !== 'number', 'INVALID_STATE');
   const target =
     goal.targetLevel === undefined ? null : BigInt(progressionThresholdMilliXp(goal.targetLevel));
   const reached = (amount: ProgressionAmount) =>

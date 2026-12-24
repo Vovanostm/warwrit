@@ -10,7 +10,7 @@ import {
   readCompanyCombatAggregateState,
   skillLevel,
 } from '@warwrit/game-core';
-import type { CompanyCombatAggregateState } from '@warwrit/game-core';
+import type { CompanyCombatAggregateState, SkillProgress } from '@warwrit/game-core';
 import { createCompanyStateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -141,7 +141,9 @@ describe('local guard course (PostgreSQL)', () => {
         const offerA = await courseOffer(app, sessionA, companyA);
         expect(offerA.course.status).toBe('AVAILABLE');
         expect(offerA.course.learners).not.toHaveLength(0);
+        // The first learner has never held a sword.
         const firstLearner = offerA.course.learners[0]!;
+        expect(firstLearner).toMatchObject({ characterId: 'a-leader', currentLevel: 0 });
         expect(firstLearner.tuition).toEqual({ ticks: '3000', maximumChargeQ: '15000000' });
         const startA = await startCourse(app, sessionA, companyA, seededA, firstLearner);
         expect(startA.statusCode, startA.body).toBe(200);
@@ -204,8 +206,9 @@ describe('local guard course (PostgreSQL)', () => {
         expect(inProgress.course.progress).toMatchObject({
           acceptedTicks: '1000',
           chargedQ: '5000000',
-          skillLevels: { before: firstLearner.currentLevel, after: expect.any(Number) },
+          skillLevels: { before: 0, after: expect.any(Number) },
         });
+        expect(inProgress.course.progress?.skillLevels?.after).toBeGreaterThan(0);
         const stopRequest = {
           method: 'POST' as const,
           url: '/company/commands',
@@ -370,9 +373,15 @@ describe('local guard course (PostgreSQL)', () => {
 function courseCompanyState(
   worldId: string,
   companyId: string,
-  leaderBladesLevel = 0,
+  leaderBladesLevel?: number,
   cashQ = '20000000',
 ): CompanyCombatAggregateState {
+  const leaderSkills = (skills: Readonly<Record<string, SkillProgress>>) => {
+    const { blades: _blades, ...others } = skills;
+    return leaderBladesLevel === undefined
+      ? others
+      : { ...others, blades: initialSkillProgress(leaderBladesLevel, 'a-leader-blades') };
+  };
   const fixture = createCompanyStateFixture();
   const idsReplaced = JSON.parse(
     JSON.stringify(fixture)
@@ -389,17 +398,9 @@ function courseCompanyState(
         characters: idsReplaced.economy.lifecycle.characters.map((character) => ({
           ...character,
           presence: { ...character.presence, location },
-          ...(character.identity.characterId === 'a-leader'
-            ? {
-                skills: {
-                  ...character.skills,
-                  blades: initialSkillProgress(
-                    leaderBladesLevel,
-                    `${character.identity.characterId}-blades`,
-                  ),
-                },
-              }
-            : {}),
+          ...(character.identity.characterId === 'a-leader' && {
+            skills: leaderSkills(character.skills),
+          }),
         })),
       },
       finance: {
