@@ -32,9 +32,7 @@ export function FallenGearPanel(props: {
   return (
     <section className="hostile-loot" aria-label="Вещи ваших людей">
       <h3 className="panel-subtitle">Вещи ваших людей</h3>
-      {left.length > 0 && (
-        <p>Они остались на месте боя. Уйдёте без них — вернуться за ними не выйдет.</p>
-      )}
+      {left.length > 0 && <p>Они лежат на месте боя. Уйдёте без них — потеряете.</p>}
       {state.pending ? (
         <PendingTransfer state={state} company={company} />
       ) : (

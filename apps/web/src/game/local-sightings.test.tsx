@@ -47,9 +47,9 @@ it('counts five foes of one lair and calls each kind by its name', () => {
       onOpen={vi.fn()}
     />,
   );
-  expect(html).toContain('<strong>Между домами</strong> 5 налётчиков');
+  expect(html).toContain('<strong>У разрушенного моста</strong> 5 налётчиков');
   expect(html).toContain('Топорники · 3');
   expect(html).toContain('«Босиком из Вязова» →');
-  expect(html).toContain('<strong>На дороге у будки</strong> 2 налётчика');
+  expect(html).toContain('<strong>На дороге у будки</strong> 2 врага');
   expect(html).toContain('Дезертиры · 2');
 });

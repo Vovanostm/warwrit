@@ -55,7 +55,7 @@ const lairGrounds: Readonly<Partial<Record<string, string>> & Record<LairPlaceId
   mill: grounds['old-mill'].where,
   bridge: 'На мосту',
   redoubt: 'За насыпями',
-  ruin: 'Между домами',
+  ruin: 'У разрушенного моста',
   graves: 'У могил',
   tollhouse: 'На дороге у будки',
 };
@@ -121,7 +121,9 @@ function summary(members: Hostile[]) {
     const tornEar = members.some(({ entityId }) => entityId === 'world.wolf.krivonos.leader.01');
     return `${members.length} ${members.length < 5 ? 'волка' : 'волков'}${tornEar ? '. У вожака рваное ухо' : ''}`;
   }
-  return `${members.length} ${members.length < 5 ? 'налётчика' : 'налётчиков'}`;
+  const deserters = members.some(({ entityId }) => raiderRole(entityId)?.startsWith('deserter'));
+  const [few, many] = deserters ? ['врага', 'врагов'] : ['налётчика', 'налётчиков'];
+  return `${members.length} ${members.length < 5 ? few : many}`;
 }
 
 function observedRows(members: Hostile[]) {

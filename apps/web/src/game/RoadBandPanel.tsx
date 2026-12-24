@@ -15,8 +15,8 @@ type Band = NonNullable<RoadBandDto['band']>;
 const PEACE_REASONS = {
   ESCAPE: 'Погоня отстала.',
   RETREAT: 'Отряд ушёл с места боя.',
-  REFUSED: 'Вас догнали, но боя не было: отряд не готов драться. Проверьте людей и оружие.',
-  RETURN: 'Есть время осмотреться.',
+  REFUSED: 'Вас догнали, но драться не стали. Ваш отряд не готов к бою: проверьте людей и оружие.',
+  RETURN: 'В дороге могут напасть. Есть время осмотреться.',
 };
 
 export const bandPeople = ({ count }: Pick<Band, 'count'>) =>
@@ -56,7 +56,7 @@ export function RoadBandPanel(props: {
   const bearing = band && movement && relativePosition(band.point, movement.point).bearing;
   const where =
     band &&
-    `${bandPeople(band)}${bearing && bearing !== 'рядом' ? ` ${bearing} от вас` : ''}, до них шагов ${steps(band.distanceFp)}.`;
+    `${bandPeople(band)}${bearing && bearing !== 'рядом' ? ` ${bearing} от вас` : ''}, до ${band.count === 1 ? 'него' : 'них'} шагов ${steps(band.distanceFp)}.`;
   const attackable = band && !band.busy && !inPlace && !(attacking && moving);
   const orders = (attackable || (refuge && !inPlace)) && (
     <div className="road-band-orders">
@@ -92,14 +92,15 @@ export function RoadBandPanel(props: {
     return (
       <section className="road-band road-band--chase" aria-label="Погоня">
         <h3 role="alert">
-          <span aria-hidden="true">! </span>За вами погоня
+          <span aria-hidden="true">! </span>
+          {attacking ? 'Вас заметили' : 'За вами погоня'}
         </h3>
         <p>{where || 'Сейчас погоню не видно, но она не отстала.'}</p>
         <p>
           {attacking
             ? 'Встретитесь — начнётся бой.'
             : 'Догонят — начнётся бой. В поселение за вами не пойдут.'}
-          {!attacking && moving && ' Можно идти дальше: иногда погоня отстаёт.'}
+          {!attacking && ' Уходите от погони: дольше двух минут гнаться не станут.'}
         </p>
         {orders}
         {answer}
@@ -108,22 +109,27 @@ export function RoadBandPanel(props: {
 
   if (lastBattle)
     return (
-      <section className="road-band" aria-label="После боя на дороге">
+      <section className="road-band" aria-label="После боя">
         <h3>{lastBattle.won ? 'Вы победили' : 'Бой окончен'}</h3>
         <p>
-          {lastBattle.won ? 'Сегодня дорога свободна.' : 'Враг уходит.'}
-          {!lastBattle.won && peace && ` Вас не тронут ещё ${peace}. Уведите отряд подальше.`}
+          {lastBattle.won
+            ? 'Этот враг больше не нападёт. На другой день могут прийти новые.'
+            : peace
+              ? `Враг уходит. Вас не тронут ещё ${peace}. Уведите отряд подальше.`
+              : 'Враг ушёл, но может вернуться. Уведите отряд подальше.'}
         </p>
+        {/* The company may stay here for days, and by then others walk this road. */}
+        {band && <p>{where}</p>}
         {props.loot(lastBattle.instanceId)}
-        {!lastBattle.won && orders}
+        {(band || !lastBattle.won) && orders}
         {answer}
       </section>
     );
 
   if (band)
     return (
-      <section className="road-band" aria-label="Вооружённые люди на дороге">
-        <h3>{band.count === 1 ? 'На дороге человек с топором' : 'На дороге вооружённые люди'}</h3>
+      <section className="road-band" aria-label="Вооружённые люди">
+        <h3>{band.count === 1 ? 'Виден человек с топором' : 'Видны вооружённые люди'}</h3>
         <p>{where}</p>
         <p>
           {band.busy
@@ -134,7 +140,7 @@ export function RoadBandPanel(props: {
                 ? 'Здесь вас не тронут.'
                 : peace
                   ? `${truce?.reason === 'RETURN' ? 'Есть время осмотреться: вас' : 'Вас'} не тронут ещё ${peace}, если не нападёте сами.`
-                  : 'За вами пока не идут. Подойдёте ближе — заметят.'}
+                  : 'За вами пока не идут. Окажетесь ближе — могут заметить.'}
         </p>
         {orders}
         {answer}
@@ -145,9 +151,12 @@ export function RoadBandPanel(props: {
   if (!peace || !truce || truce.reason === 'WIN') return null;
   if (truce.reason === 'RETURN' && (!movement || inPlace)) return null;
   return (
-    <section className="road-band" aria-label="Передышка на дороге">
+    <section className="road-band" aria-label="Передышка">
       <p>
-        {PEACE_REASONS[truce.reason]} Вас не тронут ещё {peace}.
+        {PEACE_REASONS[truce.reason]}{' '}
+        {inPlace
+          ? `Здесь вас не тронут. В дороге не тронут ещё ${peace}.`
+          : `Вас не тронут ещё ${peace}.`}
       </p>
     </section>
   );

@@ -2550,7 +2550,7 @@ it('warns of a pursuit on every page, takes orders, and opens the battle once', 
   expect(ui.element.textContent).toContain('Вы победили');
   expect(ui.element.textContent).toContain('Добыча ci.m1.band-south-road.4');
   await next({ band: null, truce: { reason: 'REFUSED', untilMs: '300000' } });
-  expect(ui.element.textContent).toContain('отряд не готов драться');
+  expect(ui.element.textContent).toContain('отряд не готов к бою');
   await next({ band: null });
   expect(ui.element.querySelector('.road-band')).toBeNull();
 });

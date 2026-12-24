@@ -18,10 +18,16 @@ function outcomeNote(
   companySideId: string,
   escaped: EncounterPublicProjectionDto['units'],
 ): Pick<BattlePresentationView, 'outcomeNote' | 'huntUnfinished'> {
-  if (isRoadBattle(projection))
-    return projection.units.some(({ status }) => status === 'dead')
+  if (isRoadBattle(projection)) {
+    const lies = ({ status, survived }: EncounterPublicProjectionDto['units'][number]) =>
+      status === 'dead' && !survived;
+    const someoneCanTake = projection.units.some(
+      (unit) => unit.sideId === companySideId && !lies(unit),
+    );
+    return someoneCanTake && projection.units.some(lies)
       ? { outcomeNote: 'Вещи павших лежат на месте боя. Заберите их, пока отряд не ушёл.' }
       : {};
+  }
   if (escaped.length)
     return {
       outcomeNote: `${escapeSummary(escaped)} Трофея нет. Откройте поручение и проверьте, можно ли продолжить охоту.`,
