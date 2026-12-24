@@ -9,6 +9,20 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. One stranger differs from
+  another. A recruit has one of ten pasts that sets the starting skills, price and
+  wage, one or two traits, and a talent that learns one skill faster. Traits show
+  after a battle or three campaign days, the talent after three battles or seven
+  days, or at once for a paid tryout. Offers used to send every practice speed to
+  the browser, which would have shown the talent; they no longer do. Migration
+  `0037_recruit_tryouts`. An older build cannot read a person with traits. People
+  already hired keep their numbers. Owner decision of 23 December, rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#4-pasts-traits-and-hidden-talents).
+  Paths: `packages/game-core/src/company/backgrounds.ts`,
+  `apps/server/src/company/recruit-tryout.ts`, `apps/web/src/game/`. Checks: 190
+  database tests before the merge with lairs, 2,164 unit tests after it, types and
+  lint PASS. Play in a signed-in browser NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Dangers renew by themselves.
   Eight places get a wolf pack or a raiders' camp that grows each campaign day
   until somebody touches it, and the village pays by what lives there. Another

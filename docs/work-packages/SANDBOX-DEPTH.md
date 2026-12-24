@@ -134,14 +134,35 @@ today and how many fighters won at least 80% of simulated battles. If the lair
 grew between reading and accepting, the order is refused and the card refreshes.
 If another company took it over, the card says that the reward is open again.
 
+### Repeat orders
+
+A captain who has no strength for a fight today still earns the day's wages on the
+road, and later meets the bands that watch it.
+
+- Each of the four settlements keeps one delivery on its board. Every campaign day
+  it asks for a new one. An untouched order is replaced, and its money goes with it.
+- An accepted order stays with that company and its helper. The settlement offers
+  another one on the next day, so the board gives at most four orders a day.
+- Each settlement sends to the other three in turn, with its own cargo and words
+  for each road. The day alone decides, so every company reads the same board.
+- **Pay follows the road:** 20 crowns for the shortest, up to 35 for the longest,
+  fixed for each pair. That is about a day of wages for two or three people.
+- A company may hold two repeat orders at once, so two parcels for one road are a
+  good find and nobody can empty every board.
+- An accepted order must arrive within four campaign days, 24 real hours, so an
+  evening player can finish it the next evening. Later it expires unpaid, and the
+  settlement remembers.
+- Like a lair, the ID carries everything: `ci.m1.order-<from>-<to>.<day>`.
+
 ### Steps
 
 - [x] **1A. Lairs at the known places.** Fight, lose, let another company win, be
       paid once, see a new one the next day, restart the server.
 - [ ] **1B. Lairs in the wilds.** Old ruins, bridges and woods of the atlas become
       places a company can walk to, scout and clear.
-- [ ] **1C. Repeat orders.** One delivery per settlement per campaign day, plus a
-      personal hunt that only its owner may finish.
+- [ ] **1C. Repeat orders.** One delivery per settlement per campaign day. Take one,
+      deliver it, be paid, see tomorrow's order, let another expire. Heavy personal
+      hunts are step 5B.
 
 ## 2. Survival with permanent injury
 
@@ -357,8 +378,12 @@ still remembers the parcel you lost.
 - Both are computed from receipts the server already keeps. No counter is stored.
 - **Pay.** Renown raises personal board orders only. The price is fixed at
   acceptance. The bounty for a lair is the same for everyone.
-- **Heavy orders** are new generated orders with stronger foes. Simple work, lairs
-  and hiring never close.
+- **Heavy orders** are personal hunts for veterans and deserters. Only the company
+  that signed and its helper may finish one, nobody can take it over, and it must be
+  done within four campaign days. Simple work, lairs and hiring never close.
+- A company sees its points, its name and what the next name gives. In a settlement
+  it sees what is remembered there and what that does to prices. Other companies
+  see only the name.
 - A company founded after a wipe starts without renown.
 
 | Points | Name          | Personal orders           |
@@ -369,11 +394,13 @@ still remembers the parcel you lost.
 |     60 | Именитые      | +15%                      |
 |    120 | Прославленные | +20%, later duchy service |
 
-### Step
+### Steps
 
-- [ ] **5A.** Two companies see different prices for the same order and the same
-      bounty for the same lair. Abandoning an order raises prices in that settlement
-      alone. Needs the repeat orders of 1C.
+- [ ] **5A. Renown and memory.** Two companies see different pay for the same
+      repeat order and the same bounty for the same lair. Abandoning an order raises
+      prices in that settlement alone. Comes with the repeat orders of 1C.
+- [ ] **5B. Heavy orders** at Каменный Брод and Тихая Гать for a known company.
+      Needs the foes of 3B.
 
 ## 6. Bands that roam and attack
 
