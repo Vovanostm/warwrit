@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type {
+  CompanyStandingDto,
   FirstHuntReadResponseDto,
   HuntInstanceId,
   OrdinaryContractBoardDto,
@@ -338,6 +339,7 @@ export interface ContractVisitProps {
   readonly lightPhase?: 'DAY' | 'NIGHT';
   readonly restingFighters?: readonly string[];
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
+  readonly onStanding?: (standing: CompanyStandingDto | undefined) => void;
   readonly onTerrainTargets?: (targets: readonly ContractTerrainTargetMarker[]) => void;
   readonly visit: ContractVisit | null;
   readonly canVisit: boolean;

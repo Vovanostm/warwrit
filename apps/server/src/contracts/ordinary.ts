@@ -61,6 +61,7 @@ import { persistContractRewardPayment } from '../company/contract-payout.js';
 import { readCarriedSupplyPurse } from '../company/supplies.js';
 import { CHARGED_RESCUE_PROFILE_IDS } from './rescue-food.js';
 import { grantEmptyWatchOldFordMarker } from './cartography.js';
+import { projectStanding, readCompanyRecord } from './company-record.js';
 import { readFinishedCompanies } from './finished-companies.js';
 import {
   chooseOrders,
@@ -385,6 +386,7 @@ export function contractView(
   kitStock?: { readonly revision: string; readonly quantity: number; readonly priceQ: string },
   terrainPosition?: OrdinaryContractContext['terrainPosition'],
   issuerRefusedOffer = false,
+  payRaisePercent = 0,
 ): OrdinaryContractDto {
   const terms = state.acceptedTerms ?? ordinaryContractTerms(profile);
   const deadlineTicks =
@@ -565,12 +567,19 @@ export function contractView(
               (fact) => fact.companyId === companyId && fact.slotId === 'dragged-sack-yerema-slept',
             ),
         };
+  // The pay of a job in other hands is between that company and the payer.
+  const { rewardQ } =
+    role === 'NONE' && profile.paysForRenown
+      ? ordinaryContractTerms(profile, undefined, payRaisePercent)
+      : terms;
+  const raiseQ = profile.paysForRenown ? BigInt(rewardQ) - BigInt(profile.rewardQ) : 0n;
   return {
     instanceId: profile.instanceId,
     template: terms.template,
     issuerRoleId: terms.issuerRoleId,
     issuerLocation: terms.issuerPlace,
-    rewardQ: terms.rewardQ,
+    rewardQ,
+    ...(raiseQ > 0n && { renownRaiseQ: raiseQ.toString() }),
     ...(profile.instanceId === VOICE_UNDER_BOARDS &&
     kitStock &&
     terms.steps.some((step) => step.action === 'BUY')
@@ -905,6 +914,16 @@ async function executeOrdinaryCommand(
     )
       return reject('NOT_AVAILABLE');
   }
+  const payRaisePercent =
+    request.type === 'ACCEPT' && profile.paysForRenown
+      ? projectStanding(await readCompanyRecord(transaction, worldId, companyId)).payRaisePercent
+      : 0;
+  if (
+    request.type === 'ACCEPT' &&
+    request.rewardQ !== undefined &&
+    request.rewardQ !== ordinaryContractTerms(profile, undefined, payRaisePercent).rewardQ
+  )
+    return reject('STALE_REVISION');
   const terrainPosition = standingTerrainPosition(company);
   const prepared = prepareOrdinaryContractCommand(
     profile,
@@ -920,6 +939,7 @@ async function executeOrdinaryCommand(
       expectedRevision: request.expectedRevision,
       sourceEventId: `ordinary-contract:${profile.instanceId}:${request.commandId}`,
       gates,
+      payRaisePercent,
     },
   );
   if (prepared.kind === 'REJECTED') return reject(prepared.code);
@@ -1296,6 +1316,8 @@ export function registerOrdinaryContractRoutes(
         ),
         { companyId, today, tick: clock.tick },
       );
+      const standing =
+        companyId && projectStanding(await readCompanyRecord(transaction, worldId, companyId));
       for (const state of orders.shown) {
         const view = contractView(
           ordinaryContractProfile(state.instanceId)!,
@@ -1305,6 +1327,10 @@ export function registerOrdinaryContractRoutes(
           gates,
           clock.tick,
           readRepeatOrder(state.instanceId)!.day === today && !orders.limitReached,
+          undefined,
+          undefined,
+          false,
+          standing ? standing.payRaisePercent : 0,
         );
         contracts.push(
           orders.limitReached && view.state === 'OFFERED'
@@ -1312,7 +1338,11 @@ export function registerOrdinaryContractRoutes(
             : view,
         );
       }
-      const board: OrdinaryContractBoardDto = { schemaVersion: 1, contracts };
+      const board: OrdinaryContractBoardDto = {
+        schemaVersion: 1,
+        contracts,
+        ...(standing && { standing }),
+      };
       return board;
     });
     reply.header('cache-control', 'no-store');

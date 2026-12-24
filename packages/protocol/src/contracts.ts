@@ -1,3 +1,4 @@
+import type { CompanyStandingDto } from './standing.js';
 import { isRecord } from './value-guards.js';
 
 export interface FirstHuntLocationDto {
@@ -496,6 +497,8 @@ export interface OrdinaryContractDto {
   readonly issuerRoleId: string;
   readonly issuerLocation: { readonly siteId: string; readonly areaId: string };
   readonly rewardQ: string;
+  /** The part of `rewardQ` that this company gets for its renown. */
+  readonly renownRaiseQ?: string;
   readonly materialOffer?: {
     readonly itemId: 'mill-descent-kit';
     readonly contents: 'lantern-rope-support-boards';
@@ -589,6 +592,8 @@ export interface OrdinaryContractDto {
 export interface OrdinaryContractBoardDto {
   readonly schemaVersion: 1;
   readonly contracts: readonly OrdinaryContractDto[];
+  /** What people think of the viewing company. Absent when the account has none. */
+  readonly standing?: CompanyStandingDto;
 }
 
 export interface OrdinaryContractCommandDto {
@@ -598,6 +603,8 @@ export interface OrdinaryContractCommandDto {
   readonly expectedRevision: string;
   readonly type: 'ACCEPT' | 'HELP' | 'WITHDRAW' | 'STEP';
   readonly stepId: string | null;
+  /** The pay on the screen, sent with ACCEPT. A job is not signed for any other. */
+  readonly rewardQ?: string;
 }
 
 export type OrdinaryContractCommandResponseDto =
@@ -640,7 +647,10 @@ export function isOrdinaryContractCommand(value: unknown): value is OrdinaryCont
       'expectedRevision',
       'type',
       'stepId',
+      ...(Object.hasOwn(value, 'rewardQ') ? ['rewardQ'] : []),
     ]) &&
+    (value['rewardQ'] === undefined ||
+      (value['type'] === 'ACCEPT' && isDecimal(value['rewardQ']))) &&
     value['schemaVersion'] === 1 &&
     typeof value['commandId'] === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(value['commandId']) &&

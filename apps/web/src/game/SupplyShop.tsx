@@ -19,7 +19,7 @@ import {
 const apiBaseUrl = import.meta.env['VITE_API_BASE_URL'] ?? '/api';
 const rejectionText: Record<string, string> = {
   STALE_REVISION:
-    'Запас или состояние отряда изменились. Данные обновлены — выберите покупку снова.',
+    'Цена, запас или состояние отряда изменились. Данные обновлены — выберите покупку снова.',
   INSUFFICIENT_FUNDS: 'Недостаточно свободного золота.',
   CAPACITY: 'Обоз перегружен. Купите меньше товара.',
   OUT_OF_STOCK: 'У торговца не хватает товара. Проверьте, сколько осталось.',
@@ -154,6 +154,7 @@ function purchaseAttempt(
         siteId: props.siteId,
         quantity,
         shopRevision: shop.revision,
+        unitPriceQ: SUPPLY_GOODS[goodId].priceQ(shop),
         ...(goodId === 'RATION' ? {} : { goodId }),
       },
     }

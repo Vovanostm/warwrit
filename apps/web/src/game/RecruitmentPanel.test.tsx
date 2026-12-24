@@ -53,6 +53,7 @@ it.each([
       const body = String(init?.body);
       // The durable exact request must exist before transmission, not after failure.
       expect(readCompanyRosterAttempt(window.sessionStorage, scope, 'Recruit')?.body).toBe(body);
+      expect(JSON.parse(body)).toHaveProperty('payload.signingQ', '50000000');
       postedBodies.push(body);
       if (postedBodies.length === 1) {
         offers = [];

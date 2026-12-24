@@ -17,6 +17,7 @@ import {
   drawTraitIds,
   entityId,
   initialSkillProgress,
+  localPriceQ,
   moneyQ,
   skillLevel,
   ordinaryContractProfile,
@@ -33,16 +34,21 @@ import type {
   Wallet,
 } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
+import { readLocalPriceChange } from '../contracts/company-record.js';
 import { readWorldClock } from '../world/clock.js';
 
 const RECRUIT_POOL_VERSION = 'local-recruit-pool-1';
 
-/** The hire price and the wage that rises with skill. Both come from the visible past alone. */
-export function recruitHireTerms(offer: StoredRecruitOffer) {
+/**
+ * The hire price and the wage that rises with skill. Both come from the visible past alone, and
+ * the settlement changes the price by what it remembers of the company.
+ */
+export function recruitHireTerms(offer: StoredRecruitOffer, priceChangePercent: number) {
   const { originId } = (offer.candidate as LifecycleCharacter).identity;
-  const { signingQ, dailyWageMilli } = recruitTerms(originId);
+  const { signingQ, tryoutQ, dailyWageMilli } = recruitTerms(originId);
   return {
-    signingQ,
+    signingQ: moneyQ(localPriceQ(signingQ, priceChangePercent)),
+    tryoutQ,
     dailyWageMilli,
     rates: COMPANY_RULES.economy.qualificationBands.map((band) => ({
       minimumLevel: band.level,
@@ -448,9 +454,10 @@ export async function readSiteRecruitOffers(
     siteId === lukaRecruitProfile.siteId &&
     areaId === lukaRecruitProfile.areaId &&
     (await companyHasLukaRecruitEntitlement(transaction, worldId, companyId));
+  const priceChange = await readLocalPriceChange(transaction, worldId, companyId, siteId);
   return rows
     .filter((row) => row.offer_id !== lukaOfferId || canRecruitLuka)
-    .map((row) => projectRecruitOffer(row, tried.has(row.character_id)));
+    .map((row) => projectRecruitOffer(row, tried.has(row.character_id), priceChange));
 }
 
 /** Luka's world-owned offer stays hidden until its company observes him after the delay. */
@@ -510,7 +517,11 @@ const LEARNED = { traits: null, talent: null } as const;
 /** A stranger has not served a day yet. */
 const NOTHING_LEARNED = untilTraitsLearned([], [], '', '0');
 
-function projectRecruitOffer(row: StoredRecruitOffer, tried: boolean): LocalRecruitOfferDto {
+function projectRecruitOffer(
+  row: StoredRecruitOffer,
+  tried: boolean,
+  priceChangePercent: number,
+): LocalRecruitOfferDto {
   const candidate = row.candidate as LifecycleCharacter;
   const vitals = row.vitals as PhysicalVitals;
   if (
@@ -523,7 +534,7 @@ function projectRecruitOffer(row: StoredRecruitOffer, tried: boolean): LocalRecr
   const skills = Object.entries(candidate.skills)
     .map(([skillId, progress]) => ({ skillId, level: skillLevel(progress) }))
     .sort((a, b) => compareCodeUnits(a.skillId, b.skillId));
-  const terms = recruitTerms(candidate.identity.originId);
+  const terms = recruitHireTerms(row, priceChangePercent);
   return {
     offerId: row.offer_id,
     offerRevision: row.offer_revision,

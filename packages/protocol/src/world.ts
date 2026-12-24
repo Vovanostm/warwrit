@@ -1,3 +1,4 @@
+import type { RenownName } from './standing.js';
 import type { WorldLabCartographyDto } from './world-cartography.js';
 import type { WorldPointFpDto, WorldPointMicroFpDto } from './world-point.js';
 
@@ -370,6 +371,8 @@ export interface WorldSurroundingsDto {
   readonly observerSiteId: string | null;
   readonly observedCompanies: readonly {
     readonly companyName: string;
+    /** How people call it. Its points and its past stay its own. */
+    readonly renown?: RenownName;
     readonly siteId: string;
     readonly memberCount: number;
   }[];

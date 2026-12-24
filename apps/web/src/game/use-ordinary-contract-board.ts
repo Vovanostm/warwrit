@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { OrdinaryContractBoardDto, OrdinaryContractCommandDto } from '@warwrit/protocol';
+import {
+  isCompanyStanding,
+  type CompanyStandingDto,
+  type OrdinaryContractBoardDto,
+  type OrdinaryContractCommandDto,
+} from '@warwrit/protocol';
 import {
   ordinaryContractCommandAvailability,
   prepareOrdinaryContractAttempt,
@@ -228,6 +233,7 @@ export function useOrdinaryContractBoard(input: {
   readonly onUnauthorized: () => void;
   readonly onSettlement: () => void;
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
+  readonly onStanding?: ((standing: CompanyStandingDto | undefined) => void) | undefined;
 }) {
   const scopeKey = `${input.scope.accountId}\u0000${input.scope.companyId}`;
   const currentScopeKey = useRef(scopeKey);
@@ -246,6 +252,8 @@ export function useOrdinaryContractBoard(input: {
   const pending = pendingAttempt?.command;
   const onPlaceFacts = useRef(input.onPlaceFacts);
   onPlaceFacts.current = input.onPlaceFacts;
+  const onStanding = useRef(input.onStanding);
+  onStanding.current = input.onStanding;
 
   const refresh = useCallback(async () => {
     const readId = ++latestRead.current;
@@ -263,6 +271,7 @@ export function useOrdinaryContractBoard(input: {
       setBoard(next);
       setBoardScopeKey(scopeKey);
       onPlaceFacts.current?.(contractPlaceFacts(next.contracts));
+      onStanding.current?.(isCompanyStanding(next.standing) ? next.standing : undefined);
     }
   }, [input.onUnauthorized, scopeKey]);
 

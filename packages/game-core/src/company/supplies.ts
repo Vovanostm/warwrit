@@ -7,6 +7,7 @@ import type { CompanyCommand } from './commands.js';
 import type { CashMovement } from './economy-types.js';
 import type { AtLocation } from './lifecycle-types.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
+import { localPriceQ } from '../contracts/standing.js';
 
 /** Playtest catalogue. Food and medicine are finite; repair kits are restocked daily. */
 export const SUPPLY_SHOPS = Object.freeze([
@@ -47,6 +48,11 @@ const SUPPLY_GOODS = {
     purpose: 'REPAIR',
   },
 } as const;
+
+/** What one company pays for one unit. The shop's quote and the purchase both ask this. */
+export const supplyPriceQ = (goodId: keyof typeof SUPPLY_GOODS, priceChangePercent: number) =>
+  localPriceQ(SUPPLY_GOODS[goodId].priceQ, priceChangePercent);
+
 export interface SettlementSupplies {
   readonly worldId: string;
   readonly siteId: string;
@@ -181,6 +187,10 @@ export function prepareSupplyPurchase(
   command: Extract<CompanyCommand, { type: 'BuySupplies' }>,
   shop: SettlementSupplies,
   carriedPurse?: { readonly walletId: string; readonly partyId: string },
+  /** What the settlement changes for this company, and the unit price that the player saw. */
+  price: { readonly changePercent: number; readonly quotedQ?: string | undefined } = {
+    changePercent: 0,
+  },
 ): SupplyPurchase {
   const { siteId, quantity, shopRevision } = command.payload;
   const goodId = command.payload.goodId ?? 'RATION';
@@ -193,7 +203,9 @@ export function prepareSupplyPurchase(
   if (!party) return reject('CONTACT_OR_ACCESS_REQUIRED');
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100)
     return reject('INVALID_COMMAND');
-  if (shopRevision !== shop.revision) return reject('STALE_REVISION');
+  const unitPriceQ = supplyPriceQ(goodId, price.changePercent);
+  if (shopRevision !== shop.revision || (price.quotedQ ?? unitPriceQ) !== unitPriceQ)
+    return reject('STALE_REVISION');
   const stock = shop[good.stock];
   if (!Number.isSafeInteger(stock) || stock < quantity) return reject('OUT_OF_STOCK');
   const location = party.location;
@@ -201,7 +213,7 @@ export function prepareSupplyPurchase(
   if (goodId === 'MEDICAL_UNIT' && siteId !== 'bereznyak') return reject('INVALID_COMMAND');
   if (goodId === 'REPAIR_UNIT' && siteId !== REPAIR_UNIT_SHOP) return reject('INVALID_COMMAND');
   const unit = COMPANY_CATALOGUE.items.find((entry) => entry.id === good.unit)!;
-  const cost = BigInt(good.priceQ) * BigInt(quantity);
+  const cost = BigInt(unitPriceQ) * BigInt(quantity);
   if (!wallet || BigInt(wallet.cashQ) - reservedQ(root.finance, wallet.walletId) < cost)
     return reject('INSUFFICIENT_FUNDS');
   const container = root.physical.containers.find(

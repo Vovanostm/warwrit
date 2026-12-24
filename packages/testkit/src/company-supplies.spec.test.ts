@@ -3,6 +3,7 @@ import {
   canonicalJson,
   parseCompanyCommand,
   prepareSupplyPurchase,
+  supplyPriceQ,
   supplySpendableCashQ,
 } from '@warwrit/game-core';
 import { economy, command } from './company-economy-fixture.js';
@@ -76,6 +77,15 @@ it('exchanges local food for exact cash without mutation and rejects stale, remo
     kind: 'REJECTED',
     code: 'STALE_REVISION',
   });
+  // A settlement that was let down asks more, and nobody pays a price other than the one shown.
+  const dearer = { changePercent: 3, quotedQ: supplyPriceQ('RATION', 3) };
+  expect(prepareSupplyPurchase(root, order(10), shop, undefined, dearer)).toMatchObject({
+    kind: 'PREPARED',
+    costQ: '41200000',
+  });
+  expect(
+    prepareSupplyPurchase(root, order(10), shop, undefined, { ...dearer, quotedQ: '4000000' }),
+  ).toMatchObject({ kind: 'REJECTED', code: 'STALE_REVISION' });
   expect(prepareSupplyPurchase(root, order(10), { ...shop, rations: 9 })).toMatchObject({
     kind: 'REJECTED',
     code: 'OUT_OF_STOCK',

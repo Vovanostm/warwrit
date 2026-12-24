@@ -26,6 +26,9 @@ export type {
   CompanyFieldGuideSpeciesId,
 } from './company-field-guide.js';
 
+export { isCompanyStanding, RENOWN_NAMES } from './standing.js';
+export type { CompanyStandingDto, RenownName, SettlementMemoryDto } from './standing.js';
+
 export type {
   BattlePracticeSkillDto,
   CompanyOpeningOptionsResponseDto,

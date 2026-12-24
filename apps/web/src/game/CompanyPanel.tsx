@@ -2,6 +2,7 @@ import { focusPanelTarget } from './panel-focus.js';
 import { createContext, useContext, useRef, useState } from 'react';
 import type { ContractVisitProps } from './contract-visits.js';
 import type {
+  CompanyStandingDto,
   CompanyHoldingsDto,
   CompanySummaryDto,
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -37,6 +38,7 @@ import { FighterSkills } from './FighterSkills.js';
 import { PersonTraits } from './PersonTraits.js';
 import { WeaponComparison } from './WeaponComparison.js';
 import { CompanyFieldGuide } from './CompanyFieldGuide.js';
+import { CompanyRenown } from './standing.js';
 
 type GuardCommand = Extract<
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -82,6 +84,7 @@ export function CompanyPanel(props: {
   readonly refreshBusy?: boolean;
   readonly refreshMessage?: string;
   readonly company: CompanySummaryDto;
+  readonly standing?: CompanyStandingDto | undefined;
   readonly holdings: CompanyHoldingsDto | undefined;
   /** Confirmed current site for payroll access; null means the party is not at a known site. */
   readonly payrollSiteId?: string | null | undefined;
@@ -214,6 +217,7 @@ export function CompanyPanel(props: {
           )}
         </section>
       )}
+      {!archived && <CompanyRenown standing={props.standing} />}
       {!archived && (
         <div className="supply-summary">
           <h3>Припасы</h3>

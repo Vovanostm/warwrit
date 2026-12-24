@@ -25,6 +25,7 @@ import {
   foulWellHerbalistRemoved,
   readFoulWellOutcome,
 } from '../contracts/foul-well-state.js';
+import { readLocalPriceChange } from '../contracts/company-record.js';
 import { assignmentFunding } from './assignment-funding.js';
 import { observeLocalRecruit } from './observation.js';
 import {
@@ -711,6 +712,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     });
 
   if (input.request.type === 'BuySupplies') {
+    const { unitPriceQ, ...payload } = input.request.payload;
     const parsed = parseCompanyCommand({
       schemaVersion: COMPANY_COMMAND_SCHEMA_VERSION,
       commandId: input.request.commandId,
@@ -721,13 +723,13 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       campaignTick: clock.tick,
       rulesetId: COMPANY_RULESET_ID,
       type: 'BuySupplies',
-      payload: input.request.payload,
+      payload,
     });
     if (!parsed.ok || parsed.command.type !== 'BuySupplies')
       return rejectRequest('INVALID_COMMAND', lifecycle.knowledge.revision);
     const settled = settleElapsedInterval(state, clock.tick, foodFacts);
     if (!settled) return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
-    const siteId = input.request.payload.siteId;
+    const siteId = payload.siteId;
     const row = await input.transaction
       .selectFrom('settlement_supplies')
       .selectAll()
@@ -759,6 +761,15 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
         cashQ: row ? String(row.cash_q) : '0',
       },
       carriedPurse,
+      {
+        changePercent: await readLocalPriceChange(
+          input.transaction,
+          input.worldId,
+          companyId,
+          siteId,
+        ),
+        quotedQ: unitPriceQ,
+      },
     );
     if (purchase.kind !== 'PREPARED')
       return rejectRequest(purchase.code, lifecycle.knowledge.revision);
@@ -860,6 +871,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
   }
 
   let recruitOffer: Awaited<ReturnType<typeof lockLocalRecruitOffer>>;
+  let hireTerms: ReturnType<typeof recruitHireTerms> | undefined;
   if (input.request.type === 'Recruit') {
     recruitOffer = await lockLocalRecruitOffer(
       input.transaction,
@@ -868,6 +880,12 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       input.request.payload,
     );
     if (!recruitOffer) return rejectRequest('OUT_OF_STOCK', lifecycle.knowledge.revision);
+    hireTerms = recruitHireTerms(
+      recruitOffer,
+      await readLocalPriceChange(input.transaction, input.worldId, companyId, recruitOffer.site_id),
+    );
+    if ((input.request.payload.signingQ ?? hireTerms.signingQ) !== hireTerms.signingQ)
+      return rejectRequest('STALE_REVISION', lifecycle.knowledge.revision);
     const carriedPurse = await readCarriedSupplyPurse(
       input.transaction,
       input.worldId,
@@ -923,7 +941,6 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
   const parsed = parseCompanyCommand(commandValue);
   if (!parsed.ok) return rejectRequest('INVALID_COMMAND', lifecycle.knowledge.revision);
 
-  const hireTerms = recruitOffer && recruitHireTerms(recruitOffer);
   const recruitEvidence =
     input.request.type === 'Recruit' && recruitOffer && hireTerms
       ? {

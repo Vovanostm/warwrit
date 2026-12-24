@@ -126,7 +126,11 @@ export function RecruitmentPanel(props: {
         commandId: crypto.randomUUID(),
         expectedPublicRevision: props.expectedPublicRevision,
         type,
-        payload: { offerId: offer.offerId, offerRevision: offer.offerRevision },
+        payload: {
+          offerId: offer.offerId,
+          offerRevision: offer.offerRevision,
+          ...(type === 'Recruit' && { signingQ: offer.signingQ }),
+        },
       },
     );
     if (persisted.kind === 'SAVED') {

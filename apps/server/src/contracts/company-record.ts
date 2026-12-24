@@ -1,0 +1,121 @@
+import {
+  companyRenown,
+  HUNT_PROFILES,
+  huntProfile,
+  ordinaryContractProfile,
+  settlementMemory,
+  SUPPLY_SHOPS,
+  type Dealing,
+} from '@warwrit/game-core';
+import type { CompanyStandingDto } from '@warwrit/protocol';
+import { sql, type Kysely } from 'kysely';
+
+import type { DatabaseSchema } from '../db/database.js';
+import { JOB_EXPIRED_EVENT } from './repeat-orders.js';
+
+/** The best name takes 120 points, so older dealings than these change nothing worth showing. */
+const NEWEST_DEALINGS = 500;
+
+interface StoredDealing {
+  readonly company_id: string;
+  readonly kind: Dealing['kind'];
+  /** The job, or the trophy of a paid hunt. */
+  readonly source: string;
+  readonly reward_q: string | null;
+}
+
+function payerSite(source: string): string | null {
+  const hunt =
+    HUNT_PROFILES.find(({ proofId }) => proofId === source) ??
+    // A lair names its trophy after itself.
+    huntProfile(source.replace(/^proof\./, 'ci.m1.'));
+  return hunt?.issuerLocation.siteId ?? ordinaryContractProfile(source)?.issuerPlace.siteId ?? null;
+}
+
+/**
+ * Paid, abandoned and expired work of these companies, oldest first, from the receipts the
+ * server keeps anyway. Leaving a job counts only for the company that had signed for it.
+ */
+export async function readCompanyRecords(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  companyIds: readonly string[],
+): Promise<ReadonlyMap<string, readonly Dealing[]>> {
+  const records = new Map<string, Dealing[]>(companyIds.map((companyId) => [companyId, []]));
+  if (companyIds.length === 0) return records;
+  const { rows } = await sql<StoredDealing>`
+    select company.id as company_id, dealing.kind, dealing.source, dealing.reward_q
+    from unnest(${sql.val(companyIds)}::text[]) as company(id)
+    cross join lateral (
+      select * from (
+        (
+          select created_at,
+            case event ->> 'type' when ${JOB_EXPIRED_EVENT} then 'EXPIRED' else 'PAID' end as kind,
+            coalesce(event ->> 'instanceId', event ->> 'itemId') as source,
+            event ->> 'rewardQ' as reward_q
+          from company_audit_events
+          where world_id = ${worldId} and company_id = company.id
+            and event ->> 'type'
+              in ('ContractRewardPaid', 'FirstHuntProofPresented', ${JOB_EXPIRED_EVENT})
+          order by sequence desc
+          limit ${NEWEST_DEALINGS}
+        )
+        union all
+        (
+          select created_at, 'ABANDONED', instance_id, null
+          from (
+            select created_at, instance_id, request_key,
+              lag(request_key) over (partition by instance_id order by created_at) as before
+            from ordinary_contract_receipts
+            where world_id = ${worldId} and company_id = company.id
+              and request_key not like '%"type":"STEP"%'
+          ) as decision
+          where request_key like '%"type":"WITHDRAW"%' and before like '%"type":"ACCEPT"%'
+          order by created_at desc
+          limit ${NEWEST_DEALINGS}
+        )
+      ) as every_dealing
+      order by created_at desc
+      limit ${NEWEST_DEALINGS}
+    ) as dealing
+    order by dealing.created_at
+  `.execute(executor);
+  for (const row of rows)
+    records.get(row.company_id)!.push({
+      kind: row.kind,
+      siteId: payerSite(row.source),
+      ...(row.reward_q !== null && { rewardQ: row.reward_q }),
+    });
+  return records;
+}
+
+export async function readCompanyRecord(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  companyId: string,
+): Promise<readonly Dealing[]> {
+  return (await readCompanyRecords(executor, worldId, [companyId])).get(companyId)!;
+}
+
+/** The one price change that both the quote and the charge of a settlement use. */
+export async function readLocalPriceChange(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  companyId: string,
+  siteId: string,
+): Promise<number> {
+  return settlementMemory(await readCompanyRecord(executor, worldId, companyId), siteId)
+    .priceChangePercent;
+}
+
+export function projectStanding(record: readonly Dealing[]): CompanyStandingDto {
+  const { points, current, next } = companyRenown(record);
+  return {
+    schemaVersion: 1,
+    points,
+    name: current.name,
+    payRaisePercent: current.payRaisePercent,
+    ...(next && { next: { ...next } }),
+    settlements: SUPPLY_SHOPS.map((siteId) => ({ siteId, ...settlementMemory(record, siteId) })),
+  };
+}

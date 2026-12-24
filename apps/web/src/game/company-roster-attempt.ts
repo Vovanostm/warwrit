@@ -115,8 +115,10 @@ function isRosterCommand(
       isId(payload['characterId']) &&
       (payload['assignment'] === 'FIELD' || payload['assignment'] === 'RECOVERY')
     );
+  const quoted = type === 'Recruit' && Object.hasOwn(payload, 'signingQ');
   return type === 'Recruit' || type === 'TryOutRecruit'
-    ? Object.keys(payload).length === 2 &&
+    ? Object.keys(payload).length === (quoted ? 3 : 2) &&
+        (!quoted || isRevision(payload['signingQ'])) &&
         isId(payload['offerId']) &&
         isRevision(payload['offerRevision'])
     : Object.keys(payload).length === 1 && isId(payload['characterId']);

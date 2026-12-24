@@ -1,4 +1,5 @@
 import { PAINTED_ATLAS_REGION_VERSION } from '../world/continuous-region.js';
+import { isRaisedPay, raisedPayQ } from './standing.js';
 
 /**
  * Ordinary M1 contracts (owner decision 2026-10-02, CONTRACTS_M1_DERIVATIVE "ordinary contract
@@ -103,6 +104,8 @@ export interface OrdinaryContractProfile {
   readonly walletId: string;
   readonly genesisWalletQ: string;
   readonly rewardQ: string;
+  /** A known company signs for more than `rewardQ`. Other jobs pay everyone the same. */
+  readonly paysForRenown?: true;
   /** Campaign ticks from acceptance until the deadline, if this offer is time-limited. */
   readonly deadlineTicks?: string;
   /** Slot recorded for the owner when it accepts, if the contract has one. */
@@ -1312,13 +1315,14 @@ export function authoredContractVersion(
 export function ordinaryContractTerms(
   profile: OrdinaryContractProfile,
   acceptedAtTick?: string,
+  payRaisePercent = 0,
 ): OrdinaryContractTerms {
   return freeze({
     profileId: profile.definitionId,
     template: profile.template,
     issuerRoleId: profile.issuerRoleId,
     issuerPlace: { ...profile.issuerPlace },
-    rewardQ: profile.rewardQ,
+    rewardQ: profile.paysForRenown ? raisedPayQ(profile.rewardQ, payRaisePercent) : profile.rewardQ,
     ...(profile.deadlineTicks && acceptedAtTick !== undefined
       ? {
           deadlineTicks: profile.deadlineTicks,
@@ -1433,6 +1437,8 @@ export interface OrdinaryContractContext {
   /** Unique id of the accepted command; becomes the source of every fact it records. */
   readonly sourceEventId: string;
   readonly gates: Readonly<Record<OrdinaryStepGate, boolean>>;
+  /** What the renown of the acting company adds to a job that pays for it. */
+  readonly payRaisePercent?: number;
 }
 
 export type OrdinaryContractRejection =
@@ -1786,7 +1792,7 @@ export function prepareOrdinaryContractCommand(
         helperCompanyId: command.type === 'HELP' ? context.companyId : state.helperCompanyId,
         acceptedTerms:
           command.type === 'ACCEPT'
-            ? ordinaryContractTerms(profile, context.atTick)
+            ? ordinaryContractTerms(profile, context.atTick, context.payRaisePercent)
             : state.acceptedTerms,
         facts:
           command.type === 'ACCEPT' && profile.acceptanceSlot !== undefined
@@ -1998,6 +2004,8 @@ export function readOrdinaryContractState(
       !isText(terms['walletId']) ||
       !isText(terms['rewardQ']) ||
       !/^(0|[1-9][0-9]*)$/u.test(terms['rewardQ'] as string) ||
+      (termsProfile.paysForRenown &&
+        !isRaisedPay(termsProfile.rewardQ, terms['rewardQ'] as string)) ||
       !isPlace(terms['issuerPlace']) ||
       (terms['acceptanceSlot'] !== undefined && !isText(terms['acceptanceSlot'])) ||
       (terms['allowHelper'] !== undefined && typeof terms['allowHelper'] !== 'boolean') ||

@@ -22,6 +22,7 @@ import {
   type ContractVisitProps,
   type FirstJobReading,
 } from './contract-visits.js';
+import { RenownRaise } from './standing.js';
 import { ORDER_LIMIT_TEXT, useOrdinaryContractBoard } from './use-ordinary-contract-board.js';
 
 const siteName = (siteId: string) => lookup(`place.${siteId}.name`) ?? siteId;
@@ -164,6 +165,7 @@ export function ContractBoard(
       onUnauthorized: props.onUnauthorized,
       onSettlement: props.onSettlement,
       ...(props.onPlaceFacts ? { onPlaceFacts: props.onPlaceFacts } : {}),
+      onStanding: props.onStanding,
     });
   useEffect(() => {
     props.onTerrainTargets?.(contractTerrainTargetMarkers(board));
@@ -186,6 +188,8 @@ export function ContractBoard(
     expectedRevision: contract.revision,
     type,
     stepId,
+    // The pay of an order follows renown, so the captain signs for the sum on the card.
+    ...(type === 'ACCEPT' && isRepeatOrder(contract.instanceId) && { rewardQ: contract.rewardQ }),
   });
 
   const contracts = board?.contracts ?? [];
@@ -412,6 +416,7 @@ export function ContractConversation(props: ConversationProps) {
         canVisit={props.canVisit}
         onVisitIssuer={props.onVisitIssuer}
       >
+        {contract.canAccept && <RenownRaise contract={contract} />}
         {contract.orderLimitReached && <p className="contract-message">{ORDER_LIMIT_TEXT}</p>}
         {contract.issuerRefusedOffer ? (
           <p className="contract-message">{lookup('journey.offer.refused')}</p>
@@ -518,6 +523,8 @@ export function ContractConversation(props: ConversationProps) {
     carryingFlour && (!props.canVisit || props.currentSiteId !== 'kamenny-brod');
   const findings = groupFindings ? objectives.filter((step) => step.doneByYou) : [];
   const nextSteps = groupFindings ? objectives.filter((step) => !step.doneByYou) : objectives;
+  const unpaid =
+    returning || unpaidReturn || exiledReturn || contract.terminalPayout === 'NO_PAYOUT';
   return (
     <article
       id={contractCardId(contract.instanceId)}
@@ -527,11 +534,7 @@ export function ContractConversation(props: ConversationProps) {
     >
       <header>
         <h4>{title ?? contract.instanceId}</h4>
-        <span className="contract-reward">
-          {returning || unpaidReturn || exiledReturn || contract.terminalPayout === 'NO_PAYOUT'
-            ? 'Без оплаты'
-            : price}
-        </span>
+        <span className="contract-reward">{unpaid ? 'Без оплаты' : price}</span>
       </header>
       <p className="contract-issuer">
         {issuer}, {siteName(contract.issuerLocation.siteId)}
@@ -545,6 +548,7 @@ export function ContractConversation(props: ConversationProps) {
               : ' · выполнен')}
         {contract.state === 'EXPIRED' && ' · срок истёк без выплаты'}
       </p>
+      {!unpaid && <RenownRaise contract={contract} />}
       {!archived &&
         contract.deadlineTicks &&
         !returning &&

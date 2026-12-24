@@ -1,11 +1,9 @@
 import {
   SUPPLY_SHOPS,
-  SUPPLY_PRICE_Q,
   SUPPLY_INITIAL_RATIONS,
   HERBALIST_INITIAL_MEDICAL_UNITS,
-  MEDICAL_UNIT_PRICE_Q,
-  REPAIR_UNIT_PRICE_Q,
   repairUnitStock,
+  supplyPriceQ,
   supplySpendableCashQ,
 } from '@warwrit/game-core';
 import type { Kysely, Transaction } from 'kysely';
@@ -14,6 +12,7 @@ import type { DatabaseSchema } from '../db/database.js';
 import type { SupplyShopDto } from '@warwrit/protocol';
 import { lockCompanyAggregate } from './repository.js';
 import { readWorldClock } from '../world/clock.js';
+import { readLocalPriceChange } from '../contracts/company-record.js';
 import { foulWellHerbalistRemoved, readFoulWellOutcome } from '../contracts/foul-well-state.js';
 
 export async function readSupplyShop(
@@ -49,16 +48,17 @@ export async function readSupplyShop(
     const clock = await readWorldClock(transaction, worldId);
     const outcome = await readFoulWellOutcome(transaction, worldId);
     const carriedPurse = await readCarriedSupplyPurse(transaction, worldId, companyId, accountId);
+    const priceChange = await readLocalPriceChange(transaction, worldId, companyId, siteId);
     const stockRemoved = foulWellHerbalistRemoved(outcome, clock.tick);
     return {
       siteId,
       revision: String(row.revision),
       rations: row.rations,
       herbalistMedicalUnits: stockRemoved ? 0 : row.herbalist_medical_units,
-      medicalUnitPriceQ: MEDICAL_UNIT_PRICE_Q,
+      medicalUnitPriceQ: supplyPriceQ('MEDICAL_UNIT', priceChange),
       repairUnits: repairUnitStock(siteId, row.repair_units_sold, clock.tick),
-      repairUnitPriceQ: REPAIR_UNIT_PRICE_Q,
-      rationPriceQ: SUPPLY_PRICE_Q,
+      repairUnitPriceQ: supplyPriceQ('REPAIR_UNIT', priceChange),
+      rationPriceQ: supplyPriceQ('RATION', priceChange),
       availableCashQ: supplySpendableCashQ(company.economy, siteId, carriedPurse),
     };
   });

@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { SupplyShop } from './SupplyShop.js';
+import { readSupplyPurchaseAttempt } from './supply-purchase-attempt.js';
 
 it('removes kits from an open market on exile and keeps rations available', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -82,8 +83,14 @@ it('removes kits from an open market on exile and keeps rations available', asyn
     expect(buy.disabled).toBe(false);
     expect(container.textContent).toContain('голодает уже 2,5 дн.');
     expect(read).toHaveBeenCalledOnce();
+    await act(async () => buy.click());
+    const attempt = readSupplyPurchaseAttempt(
+      sessionStorage.getItem('warwrit:supply-purchase:one'),
+    );
+    expect(attempt?.payload.unitPriceQ).toBe('4000000');
   } finally {
     act(() => root.unmount());
+    sessionStorage.clear();
     vi.unstubAllGlobals();
   }
 });

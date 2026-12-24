@@ -56,8 +56,7 @@ export function huntFixture() {
     return app;
   }
 
-  /** Sign in and create a company of three through the routes a player uses. */
-  async function found(worldId: string, app: ReturnType<typeof buildApp>, name: string) {
+  async function signIn() {
     const accountId = randomUUID();
     const token = randomUUID();
     await database!
@@ -72,7 +71,17 @@ export function huntFixture() {
         expires_at: new Date(Date.now() + 600_000),
       })
       .execute();
-    const headers = { cookie: `warwrit_session=${token}`, origin };
+    return { accountId, headers: { cookie: `warwrit_session=${token}`, origin } };
+  }
+
+  /** Create a company of three through the routes a player uses. */
+  async function found(
+    worldId: string,
+    app: ReturnType<typeof buildApp>,
+    name: string,
+    account?: Pick<Company, 'accountId' | 'headers'>,
+  ) {
+    const { accountId, headers } = account ?? (await signIn());
     const options = await app.inject({
       method: 'POST',
       url: '/company/opening-options',

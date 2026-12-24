@@ -135,6 +135,7 @@ export { readFarewellOutcome } from './farewell-outcome.js';
 export {
   prepareRecruitTryout,
   prepareSupplyPurchase,
+  supplyPriceQ,
   supplySpendableCashQ,
   SUPPLY_SHOPS,
   SUPPLY_PRICE_Q,

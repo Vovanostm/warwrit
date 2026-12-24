@@ -2,19 +2,21 @@ import { observeRoad } from './road-sightings.js';
 import { readPaintedCartography } from './cartography.js';
 import { PAINTED_GAME_WORLD_ID, fieldPartySize, stationarySite } from './map-context.js';
 import {
+  companyRenown,
   compareNavigationOverlays,
   CONTINUOUS_WORLD_REGION,
   FREE_MOVEMENT_V2_PROFILE,
 } from '@warwrit/game-core';
 import { projectCompanyLifecycle, SEROE_PORECHYE } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState } from '@warwrit/game-core';
-import type { WorldSurroundingsDto } from '@warwrit/protocol';
+import type { RenownName, WorldSurroundingsDto } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
 import { sql, type Kysely, type Transaction } from 'kysely';
 
 import { resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { findOwnedCompanyId, loadCompanyAggregate } from '../company/repository.js';
+import { readCompanyRecords } from '../contracts/company-record.js';
 import { isAvailableHuntHostile, readSiteHuntStates } from '../contracts/first-hunt-runtime.js';
 import { readWorldClock, readWorldLight, type WorldClockReading } from './clock.js';
 
@@ -138,6 +140,7 @@ async function readObservedCompanies(
 ) {
   const observedCompanies: {
     readonly companyName: string;
+    readonly renown: RenownName;
     readonly siteId: string;
     readonly memberCount: number;
   }[] = [];
@@ -154,6 +157,11 @@ async function readObservedCompanies(
       )
       .orderBy('company_id')
       .execute();
+    const records = await readCompanyRecords(
+      transaction,
+      worldId,
+      others.map(({ company_id }) => company_id),
+    );
     for (const { company_id: otherId } of others) {
       let state: CompanyCombatAggregateState | undefined;
       try {
@@ -173,6 +181,7 @@ async function readObservedCompanies(
       const view = projectCompanyLifecycle(state.economy.lifecycle, otherId);
       observedCompanies.push({
         companyName: view?.companyPresentation?.name ?? 'Неизвестная компания',
+        renown: companyRenown(records.get(otherId)!).current.name,
         siteId: observerSiteId,
         memberCount,
       });

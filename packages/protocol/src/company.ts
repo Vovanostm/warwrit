@@ -438,7 +438,12 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly mode: 'DEFAULT' | 'TARGETED';
     readonly payeeId?: string;
   };
-  readonly Recruit: { readonly offerId: string; readonly offerRevision: string };
+  readonly Recruit: {
+    readonly offerId: string;
+    readonly offerRevision: string;
+    /** The price on the screen. The hire is refused when it has changed since. */
+    readonly signingQ?: string;
+  };
   /** Pay a stranger to show traits and talent to this company before any hire. */
   readonly TryOutRecruit: { readonly offerId: string; readonly offerRevision: string };
   readonly JoinFieldParty: { readonly characterId: string };
@@ -447,6 +452,8 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly quantity: number;
     readonly shopRevision: string;
     readonly goodId?: SupplyGoodId;
+    /** The price on the screen. The purchase is refused when it has changed since. */
+    readonly unitPriceQ?: string;
   };
   /** Settle a known deceased member's earned wages to the accepted local external sink. */
   readonly RenameCompany: {

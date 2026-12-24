@@ -24,9 +24,11 @@ export function readSupplyPurchaseAttempt(stored: string | null): Purchase | und
       return undefined;
     const payload = value['payload'];
     if (
-      !['quantity,shopRevision,siteId', 'goodId,quantity,shopRevision,siteId'].includes(
-        Object.keys(payload).sort().join(','),
-      ) ||
+      Object.keys(payload)
+        .filter((key) => key !== 'goodId' && key !== 'unitPriceQ')
+        .sort()
+        .join(',') !== 'quantity,shopRevision,siteId' ||
+      (Object.hasOwn(payload, 'unitPriceQ') && !revision(payload['unitPriceQ'])) ||
       !id(payload['siteId']) ||
       !revision(payload['shopRevision']) ||
       (Object.hasOwn(payload, 'goodId') &&

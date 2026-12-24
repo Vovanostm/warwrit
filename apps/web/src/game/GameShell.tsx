@@ -10,6 +10,7 @@ import './game.css';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type {
+  CompanyStandingDto,
   CompanyHoldingsDto,
   CompanySummaryDto,
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -65,6 +66,7 @@ import { StoryPanel } from './StoryPanel.js';
 import { lookup } from '../i18n/index.js';
 import { OutfitPartyButton, useOutfitParty } from './OutfitParty.js';
 import { PlaceScene } from './PlaceScene.js';
+import { knownCompanyName, SettlementMemory } from './standing.js';
 import type { FreeMovementAction, FreeMovementScope } from '../world-free-movement-attempt.js';
 
 function focusContract(instanceId?: string) {
@@ -164,6 +166,7 @@ export function GameShell(props: {
   const [freeSiteTargeting, setFreeSiteTargeting] = useState(false);
   const [focusSiteId, setFocusSiteId] = useState<string | null>(null);
   const [placeFacts, setPlaceFacts] = useState<readonly ContractPlaceFact[]>([]);
+  const [standing, setStanding] = useState<CompanyStandingDto>();
   const [localHunts, setLocalHunts] = useState<ReadonlySet<string>>(new Set());
   const onLocalHunt = useCallback((instanceId: string, visible: boolean) => {
     setLocalHunts((previous) => {
@@ -1182,6 +1185,7 @@ export function GameShell(props: {
                         : 'Осматриваем окрестности…'}
                     </p>
                   )}
+                  <SettlementMemory standing={standing} siteId={currentSite.siteId} />
                 </>
               ) : (
                 <>
@@ -1331,6 +1335,7 @@ export function GameShell(props: {
                   .map((member) => member.name),
                 visit: contractVisit,
                 onPlaceFacts: setPlaceFacts,
+                onStanding: setStanding,
                 onFirstJob: setFirstJob,
                 onTerrainTargets: setTerrainQuestTargets,
                 canVisit,
@@ -1416,6 +1421,7 @@ export function GameShell(props: {
                 ? {}
                 : { refreshMessage: props.companyReadMessage })}
               company={props.company}
+              standing={standing}
               holdings={props.holdings}
               ticksPerDay={ticksPerDay}
               msPerTick={msPerTick}
@@ -1520,7 +1526,7 @@ function ObservedCompanies(props: {
       <ul className="supplies">
         {props.observed.map((entry, index) => (
           <li key={`${entry.companyName}:${index}`}>
-            <span>{entry.companyName}</span>
+            <span>{knownCompanyName(entry)}</span>
             <span>{entry.memberCount} чел.</span>
           </li>
         ))}

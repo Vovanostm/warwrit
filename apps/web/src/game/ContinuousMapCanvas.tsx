@@ -6,6 +6,7 @@ import type {
   WorldSurroundingsDto,
 } from '@warwrit/protocol';
 import { mountContinuousMapScene } from '../renderer/continuous-map-scene.js';
+import { knownCompanyName } from './standing.js';
 import type { MapLabelPosition } from '../renderer/map-scene.js';
 import { mountRouteOverlay } from '../renderer/route-overlay.js';
 
@@ -282,7 +283,7 @@ export function ContinuousMapCanvas(props: {
                 .filter((entry) => entry.siteId === l.siteId)
                 .map((entry, index) => (
                   <span className="map-observation" key={`${entry.companyName}:${index}`}>
-                    {entry.companyName} · {entry.memberCount} чел.
+                    {knownCompanyName(entry)} · {entry.memberCount} чел.
                   </span>
                 ))}
               {props.observations?.observedHostiles.some((entry) => entry.siteId === l.siteId) && (

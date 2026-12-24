@@ -633,10 +633,13 @@ function parseOrdinaryCompanyCommandV2(
   }
 
   if (value['type'] === 'Recruit' || value['type'] === 'TryOutRecruit') {
+    const quoted = value['type'] === 'Recruit' && Object.hasOwn(payload, 'signingQ');
     if (
-      canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['offerId', 'offerRevision']) ||
+      canonicalJson(Object.keys(payload).sort()) !==
+        canonicalJson(['offerId', 'offerRevision', ...(quoted ? ['signingQ'] : [])]) ||
       !isEntityId(payload['offerId']) ||
-      !isExactInteger(payload['offerRevision'])
+      !isExactInteger(payload['offerRevision']) ||
+      (quoted && !isExactInteger(payload['signingQ']))
     )
       return undefined;
   } else if (value['type'] === 'JoinFieldParty') {
@@ -647,12 +650,14 @@ function parseOrdinaryCompanyCommandV2(
       return undefined;
   } else if (value['type'] === 'BuySupplies') {
     if (
-      ![
-        canonicalJson(['quantity', 'shopRevision', 'siteId']),
-        canonicalJson(['goodId', 'quantity', 'shopRevision', 'siteId']),
-      ].includes(canonicalJson(Object.keys(payload).sort())) ||
+      canonicalJson(
+        Object.keys(payload)
+          .filter((key) => key !== 'goodId' && key !== 'unitPriceQ')
+          .sort(),
+      ) !== canonicalJson(['quantity', 'shopRevision', 'siteId']) ||
       !isEntityId(payload['siteId']) ||
       !isExactInteger(payload['shopRevision']) ||
+      (Object.hasOwn(payload, 'unitPriceQ') && !isExactInteger(payload['unitPriceQ'])) ||
       (Object.hasOwn(payload, 'goodId') &&
         payload['goodId'] !== 'RATION' &&
         payload['goodId'] !== 'MEDICAL_UNIT' &&

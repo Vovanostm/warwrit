@@ -5,6 +5,7 @@ import {
   type ContractPlace,
   type OrdinaryContractProfile,
 } from './ordinary.js';
+import { highestPayQ } from './standing.js';
 
 /** The four settlements that send parcels to each other, in the order of a full round trip. */
 const SENDERS = {
@@ -29,9 +30,6 @@ const PAY: Readonly<Record<string, number>> = {
   'severny-dvor-tikhaya-gat': 28,
   'tikhaya-gat-bereznyak': 35,
 };
-
-/** Renown raises the pay by a fifth at most, and the purse of an order holds exactly that. */
-const TOP_PAY_PERCENT = 120n;
 
 /** A parcel of one settlement for another, ordered on one campaign day. */
 export interface RepeatOrder {
@@ -93,7 +91,7 @@ function repeatOrderProfile(order: RepeatOrder): OrdinaryContractProfile {
   const { from, to, day } = order;
   const slug = `order-${roadOf(order)}`;
   const crowns = PAY[roadOf(order)] ?? PAY[roadOf({ from: to, to: from })]!;
-  const rewardQ = BigInt(crowns) * 1_000_000n;
+  const rewardQ = (BigInt(crowns) * 1_000_000n).toString();
   return {
     instanceId: repeatOrderId(order),
     definitionId: `ct.m1.${slug}.v1`,
@@ -101,8 +99,9 @@ function repeatOrderProfile(order: RepeatOrder): OrdinaryContractProfile {
     issuerRoleId: SENDERS[from].issuerRoleId,
     issuerPlace: placeOf(from),
     walletId: `wallet.${slug}.${day}`,
-    genesisWalletQ: ((rewardQ * TOP_PAY_PERCENT) / 100n).toString(),
-    rewardQ: rewardQ.toString(),
+    genesisWalletQ: highestPayQ(rewardQ),
+    rewardQ,
+    paysForRenown: true,
     deadlineTicks: '4000',
     allowHelper: false,
     steps: courierSteps(slug, placeOf(from), placeOf(to)),
