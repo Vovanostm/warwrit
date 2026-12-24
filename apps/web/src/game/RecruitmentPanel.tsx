@@ -78,10 +78,10 @@ export function RecruitmentPanel(props: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
   const [loaded, setLoaded] = useState(false);
-  const [closed, setClosed] = useState(false);
+  const [closed, setClosed] = useState<LocalRecruitOffersResponseDto['closedBy']>();
   const showOffers = (response: LocalRecruitOffersResponseDto) => {
     setOffers(response.offers);
-    setClosed(response.closedBeforeRaid === true);
+    setClosed(response.closedBy);
   };
 
   useEffect(() => {
@@ -241,8 +241,9 @@ export function RecruitmentPanel(props: {
       )}
       {closed && (
         <p className="state-note" role="status">
-          Завтра здесь ждут набега. Сегодня никто не оставит свой дом и не пойдёт с вами. Очистите
-          логово или приходите после набега.
+          {closed === 'SIEGE'
+            ? 'Здесь идёт осада. Пока она не закончится, никто не уйдёт с вами.'
+            : 'Завтра здесь ждут набега. Сегодня никто не оставит свой дом и не пойдёт с вами. Очистите логово или приходите после набега.'}
         </p>
       )}
       {offers.length > 0 && (
@@ -302,7 +303,7 @@ export function RecruitmentPanel(props: {
             <button
               type="button"
               className="action action-quiet"
-              disabled={busy || closed || pending !== undefined}
+              disabled={busy || closed !== undefined || pending !== undefined}
               onClick={() => void request('TryOutRecruit', offer)}
             >
               Проверить в деле · {formatCrowns(offer.tryoutQ)} кр.
@@ -311,7 +312,7 @@ export function RecruitmentPanel(props: {
           <button
             type="button"
             className="action"
-            disabled={busy || closed || pending !== undefined}
+            disabled={busy || closed !== undefined || pending !== undefined}
             onClick={() => void request('Recruit', offer)}
           >
             Нанять →

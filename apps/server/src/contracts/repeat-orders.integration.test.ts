@@ -328,4 +328,119 @@ describe.skipIf(database === undefined)('repeat orders (isolated PostgreSQL)', (
     await goTo(late, CITY);
     expect(await send(app, late, pies, 'ACCEPT')).toMatchObject({ code: 'STALE_REVISION' });
   }, 60_000);
+
+  it('lets companies decide who takes a besieged settlement', async () => {
+    const worldId = randomUUID();
+    const [app, other] = [startServer(worldId), startServer(worldId)];
+    const south = await found(worldId, app, 'South');
+    const north = await found(worldId, app, 'North');
+    const buyer = await found(worldId, app, 'Buyer');
+    const siege = async (company: Company, server = app) =>
+      (await readBoard(server, company)).siege;
+    const take = async (company: Company, id: string, from: typeof NORTH) => {
+      await goTo(company, from);
+      expect(await send(app, company, id, 'ACCEPT')).toMatchObject({ ok: true });
+      expect(await send(app, company, id, 'STEP', 'collect-parcel')).toMatchObject({ ok: true });
+    };
+    const bring = async (company: Company, id: string, to: typeof NORTH) => {
+      await goTo(company, to);
+      const before = await cash(company);
+      expect(await send(app, company, id, 'STEP', 'deliver-parcel')).toMatchObject({ ok: true });
+      return (await cash(company)) - before;
+    };
+    const parcel = (side: string, siteId: string, day: number) =>
+      `ci.m1.order-siege-${side}-${siteId}.${day}`;
+    await setTick(worldId, 15_000);
+    const usual = await pricesAt(app, buyer, NORTH);
+    const cheapest = async (place: typeof NORTH) =>
+      Math.min(...(await pricesAt(app, buyer, place)).signing);
+    const usualHire = await cheapest(RIVER);
+
+    // Everybody knows four days in advance where the regiments go, and bread gets dear there.
+    await setTick(worldId, 19_000);
+    const comes = { kind: 'WAR_COMES', siteId: 'severny-dvor', daysLeft: 1 };
+    expect(await news(app, buyer)).toEqual([comes]);
+    expect(await siege(buyer)).toBeUndefined();
+    expect((await pricesAt(app, buyer, NORTH)).ration).toBe(usual.ration * 1.25);
+
+    await setTick(worldId, 20_000);
+    const views = await Promise.all([siege(south), siege(north, other), siege(buyer)]);
+    for (const view of views)
+      expect(view).toEqual({
+        siteId: 'severny-dvor',
+        deeds: { zhitnoe: 0, polesye: 0 },
+        ahead: 'polesye',
+        winner: 'polesye',
+        parcelsFrom: { zhitnoe: 'kamenny-brod', polesye: 'bereznyak' },
+      });
+    expect((await pricesAt(app, buyer, NORTH)).ration).toBe(usual.ration * 1.5);
+    // The next ones to be besieged would rather leave with a company.
+    expect(await cheapest(RIVER)).toBe(usualHire * 0.75);
+
+    // Whoever signs for one side gets nothing from the other, whatever an old page sends.
+    const [bread, tar] = [
+      parcel('zhitnoe', 'severny-dvor', 20),
+      parcel('polesye', 'severny-dvor', 20),
+    ];
+    await take(south, bread, CITY);
+    expect(await siege(south)).toMatchObject({ yourSide: 'zhitnoe' });
+    expect((await siege(north))!.parcelsFrom).toEqual({ polesye: 'bereznyak' });
+    await goTo(south, FOREST);
+    expect((await orders(app, south)).find((job) => job.instanceId === tar)).toMatchObject({
+      canAccept: false,
+      servesOtherSide: true,
+    });
+    expect(await send(app, south, tar, 'ACCEPT')).toMatchObject({ ok: false, code: 'OTHER_SIDE' });
+    // An order given up binds nobody.
+    await goTo(buyer, FOREST);
+    expect(await send(app, buyer, tar, 'ACCEPT')).toMatchObject({ ok: true });
+    expect(await siege(buyer)).toMatchObject({ yourSide: 'polesye' });
+    expect(await send(app, buyer, tar, 'WITHDRAW')).toMatchObject({ ok: true });
+    expect(await siege(buyer)).not.toHaveProperty('yourSide');
+
+    expect(await bring(south, bread, NORTH)).toBe(32_000_000n);
+    expect(await siege(north, other)).toMatchObject({ deeds: { zhitnoe: 1, polesye: 0 } });
+    expect(await siege(north)).not.toHaveProperty('winner');
+    await setTick(worldId, 22_000);
+    await take(south, parcel('zhitnoe', 'severny-dvor', 22), CITY);
+    expect(await bring(south, parcel('zhitnoe', 'severny-dvor', 22), NORTH)).toBe(32_000_000n);
+    expect(await siege(north)).toMatchObject({ winner: 'zhitnoe' });
+    // This parcel for the other side is paid, but it comes when the siege is over.
+    await setTick(worldId, 23_000);
+    await take(north, parcel('polesye', 'severny-dvor', 23), FOREST);
+
+    await setTick(worldId, 24_000);
+    const held = { kind: 'OCCUPIED', siteId: 'severny-dvor', daysLeft: 8, side: 'zhitnoe' };
+    expect(await news(app, buyer)).toContainEqual(held);
+    expect(await bring(north, parcel('polesye', 'severny-dvor', 23), NORTH)).toBe(30_000_000n);
+    const restarted = startServer(worldId);
+    expect(await news(restarted, buyer)).toContainEqual(held);
+    expect((await pricesAt(restarted, buyer, NORTH)).ration).toBe(usual.ration * 1.25);
+    // Another siege, another choice.
+    expect(await siege(south)).toMatchObject({ siteId: 'tikhaya-gat', winner: 'zhitnoe' });
+    expect(await siege(south)).not.toHaveProperty('yourSide');
+    await take(south, parcel('polesye', 'tikhaya-gat', 24), NORTH);
+
+    // Nobody looked for a week. The truce comes by itself, and one order sends a regiment home.
+    await setTick(worldId, 33_000);
+    const leaving = (siteId: string, helpFrom: string) => ({
+      kind: 'LEAVING',
+      siteId,
+      daysLeft: 3,
+      helpFrom,
+      side: 'zhitnoe',
+    });
+    expect(await news(app, buyer)).toEqual([
+      leaving('severny-dvor', 'kamenny-brod'),
+      leaving('tikhaya-gat', 'kamenny-brod'),
+    ]);
+    const home = 'ci.m1.order-leaving-severny-dvor.32';
+    await take(north, home, CITY);
+    await bring(north, home, NORTH);
+    expect(await news(app, buyer)).toEqual([leaving('tikhaya-gat', 'kamenny-brod')]);
+    expect((await pricesAt(app, buyer, NORTH)).ration).toBe(usual.ration);
+    await setTick(worldId, 36_000);
+    expect((await news(app, buyer))!.map(({ kind }) => kind)).not.toContain('LEAVING');
+    expect(await siege(buyer)).toBeUndefined();
+  }, 60_000);
 });

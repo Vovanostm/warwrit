@@ -15,6 +15,7 @@ import type {
   CompanyGoalsDto,
   CompanyStandingDto,
   SettlementSituationDto,
+  SiegeDto,
   CompanyHoldingsDto,
   CompanySummaryDto,
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -187,6 +188,7 @@ export function GameShell(props: {
   const [placeFacts, setPlaceFacts] = useState<readonly ContractPlaceFact[]>([]);
   const [standing, setStanding] = useState<CompanyStandingDto>();
   const [situations, setSituations] = useState<readonly SettlementSituationDto[]>([]);
+  const [siege, setSiege] = useState<SiegeDto>();
   const [companyGoals, setCompanyGoals] = useState<CompanyGoalsDto>();
   const [localHunts, setLocalHunts] = useState<ReadonlySet<string>>(new Set());
   const onLocalHunt = useCallback((instanceId: string, visible: boolean) => {
@@ -1296,7 +1298,11 @@ export function GameShell(props: {
                         : 'Осматриваем окрестности…'}
                     </p>
                   )}
-                  <SettlementNews situations={situations} siteId={currentSite.siteId} />
+                  <SettlementNews
+                    situations={situations}
+                    siege={siege}
+                    siteId={currentSite.siteId}
+                  />
                   <SettlementMemory standing={standing} siteId={currentSite.siteId} />
                   {!archived && (
                     <GoalReminder
@@ -1486,6 +1492,7 @@ export function GameShell(props: {
                 onPlaceFacts: setPlaceFacts,
                 onStanding: setStanding,
                 onSituations: setSituations,
+                onSiege: setSiege,
                 onGoals: setCompanyGoals,
                 onFirstJob: setFirstJob,
                 onTerrainTargets: setTerrainQuestTargets,

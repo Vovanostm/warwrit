@@ -9,6 +9,7 @@ import {
   readRepeatOrder,
   repeatOrderId,
   repeatOrdersOfDay,
+  siegeOrders,
   situationOrder,
   type OrdinaryContractState,
   type RepeatOrder,
@@ -37,12 +38,12 @@ type ContractRow = Pick<
   'instance_id' | 'profile_id' | 'state'
 >;
 
-/** What anybody can take now: the orders of the day, and help for settlements that need it. */
+/** What anybody can take now: the orders of the day, and help for settlements and regiments. */
 export const offeredOrderIds = (
   today: number,
   situations: readonly Situation[],
 ): readonly string[] => [
-  ...repeatOrdersOfDay(today).map(repeatOrderId),
+  ...[...repeatOrdersOfDay(today), ...siegeOrders(today)].map(repeatOrderId),
   ...situations.flatMap((situation) => {
     const order = situationOrder(situation);
     return order ? [repeatOrderId(order)] : [];
@@ -55,8 +56,7 @@ export async function isOrderOffered(
   order: RepeatOrder,
   today: number,
 ): Promise<boolean> {
-  if (!order.relief) return order.day === today;
-  const situations = await readSituations(executor, worldId, today);
+  const situations = order.relief ? await readSituations(executor, worldId, today) : [];
   return offeredOrderIds(today, situations).includes(repeatOrderId(order));
 }
 

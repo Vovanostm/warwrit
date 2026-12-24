@@ -23,7 +23,7 @@ import {
   readCompanyCombatAggregateState,
   untilTraitsLearned,
   campaignDay,
-  isHiringClosed,
+  hiringClosedBy,
 } from '@warwrit/game-core';
 import type {
   CompanyCommandAcceptedDto,
@@ -128,8 +128,9 @@ export function registerCompanyRoutes(
         partyLocation.siteId,
         campaignDay(tick),
       );
+      const closedBy = hiringClosedBy(situations);
       return {
-        ...(isHiringClosed(situations) && { closedBeforeRaid: true as const }),
+        ...(closedBy && { closedBy }),
         offers: await readSiteRecruitOffers(
           transaction,
           worldId,

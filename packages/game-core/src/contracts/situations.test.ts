@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import { ORDER_SETTLEMENT_IDS, repeatOrderId } from './repeat-orders.js';
 import {
-  isHiringClosed,
+  hiringClosedBy,
   localPrices,
   situationByTurn,
   situationOrder,
@@ -44,11 +44,11 @@ it('makes a fair cheaper, even right after a raid', () => {
   });
 });
 
-it('visits every settlement with every event in 48 days, three days in four', () => {
-  const days = Array.from({ length: 52 }, (_, day) => situationByTurn(day));
-  expect(days.slice(0, 4)).toEqual([undefined, undefined, undefined, undefined]);
-  for (const [day, now] of days.slice(4).entries()) {
-    const today = day + 4;
+it('visits every settlement with every event in 48 days of peace, three days in four', () => {
+  expect([0, 1, 2, 3].map(situationByTurn)).toEqual(Array(4).fill(undefined));
+  const days = Array.from({ length: 48 }, (_, day) => situationByTurn(day + 48));
+  for (const [day, now] of days.entries()) {
+    const today = day + 48;
     if (today % 4 === 3) expect(now).toBeUndefined();
     else
       expect(now).toMatchObject({
@@ -59,9 +59,11 @@ it('visits every settlement with every event in 48 days, three days in four', ()
   const pairs = days.flatMap((now) => (now ? [`${now.kind} ${now.siteId}`] : []));
   expect(new Set(pairs).size).toBe(3 * ORDER_SETTLEMENT_IDS.length);
   expect(situationByTurn(52)).toEqual({ ...situationByTurn(4), firstDay: 52, lastDay: 54 });
+  const inWar = Array.from({ length: 16 }, (_, day) => situationByTurn(day + 20));
+  expect(inWar).toEqual(Array(16).fill(undefined));
 });
 
-it('asks for a delivery during everything but the eve of a raid', () => {
+it('asks for a delivery wherever one helps', () => {
   const asked = (kind: Situation['kind']) => {
     const order = situationOrder(situation(kind));
     return order && repeatOrderId(order);
@@ -69,9 +71,11 @@ it('asks for a delivery during everything but the eve of a raid', () => {
   expect(asked('EVE')).toBeUndefined();
   expect(asked('ROBBED')).toBe('ci.m1.order-robbed-bereznyak.3');
   expect(asked('FAIR')).toBe('ci.m1.order-fair-bereznyak.3');
+  expect(asked('SIEGE')).toBeUndefined();
 });
 
-it('closes hiring on the eve of a raid alone', () => {
-  expect(isHiringClosed([situation('ROBBED')])).toBe(false);
-  expect(isHiringClosed([situation('ROBBED'), situation('EVE')])).toBe(true);
+it('closes hiring on the eve of a raid and during a siege', () => {
+  expect(hiringClosedBy([situation('ROBBED'), situation('WAR_COMES')])).toBeUndefined();
+  expect(hiringClosedBy([situation('ROBBED'), situation('EVE')])).toBe('EVE');
+  expect(hiringClosedBy([situation('EVE'), situation('SIEGE')])).toBe('SIEGE');
 });

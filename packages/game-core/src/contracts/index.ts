@@ -50,6 +50,7 @@ export * from './goals.js';
 export * from './ordinary.js';
 export * from './repeat-orders.js';
 export * from './situations.js';
+export * from './war.js';
 export * from './standing.js';
 export * from './whose-wolves.js';
 export type * from './types.js';

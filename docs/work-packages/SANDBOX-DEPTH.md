@@ -959,3 +959,95 @@ to them.
 - [x] **9A.** Choose a goal, reach it by a fight, see the renown, the sign and the
       nickname, let another company see the nickname, choose the next one. Check with
       real SQL: a repeated order, a goal given up, two tabs, a wipe, a restart.
+
+## 10. War of the duchies
+
+**Player goal.** Hear that the regiments are coming, choose whom to serve or whom to
+stay away from, and see a settlement change hands because of it.
+
+**Today.** Known companies have heavy orders and goals, but nothing in the world has an
+end. Серое Поречье lies between Житное and Полесское, both collect its taxes, and the
+[first crisis](../wiki/vision.md#кризисы) is their war. No regiment has ever come.
+
+**Decided by the owner:** the world day starts it, signs from day 16, war from day 20,
+about three real days, then the world recovers. Regiments walk, besiege and take
+settlements. Both sides hire companies. A company never commands an army, and players
+never fight each other. Everything below is a proposal within these answers.
+
+### Rules
+
+- **Calendar.** One war for each world. A campaign day is six real hours, so one siege
+  is one real day and everybody who plays daily meets every siege.
+
+| Campaign days | What happens                                                  |
+| ------------- | ------------------------------------------------------------- |
+| 16–19         | Signs: people know that Северный Двор is first                |
+| 20–23         | Siege of Северный Двор. Without help Полесское takes it       |
+| 24–27         | Siege of Тихая Гать. Without help Житное takes it             |
+| 28–31         | Siege of Каменный Брод. Without help nobody takes the city    |
+| 32–35         | Truce: regiments get ready to leave the settlements they hold |
+| from 36       | Peace, and everything is as before the war                    |
+
+- **Березняк is never besieged**, and only one settlement is at a time. So there is
+  always a place to hire, to buy and to take ordinary work.
+- **The scales.** A delivery for a side during the siege is one deed, a won fight for it
+  two. The regiment that comes first has one deed ahead. When the siege ends, the side
+  with more deeds takes the settlement. With equal deeds the settlement stands, and
+  nobody holds it.
+- Everybody sees the scales: the deeds of both sides and what happens if nothing changes.
+- **One master in one siege.** A company that signs for one side gets no work from the
+  other until this siege is over. For the next siege it chooses again. Giving the order
+  up frees it, at the usual price of a broken word.
+- A parcel brought after the siege is paid, but no longer counts.
+- Turns of fair, plague and recruiters pause from day 20 to day 35. Raids go on.
+
+| Kind        | Name             | Where and when                            | Effect in that settlement               | What ends it                         |
+| ----------- | ---------------- | ----------------------------------------- | --------------------------------------- | ------------------------------------ |
+| `WAR_COMES` | Сюда идут полки  | the next settlement, four days in advance | bread +25%, signing −25%                | the siege                            |
+| `SIEGE`     | Осада            | the besieged one, four days               | bread +50%, goods +25%, nobody signs on | its last day                         |
+| `OCCUPIED`  | Полк в поселении | a taken one, until day 31                 | bread +25%, signing +50%                | a won fight for the other side (10B) |
+| `LEAVING`   | Полк уходит      | a taken one, days 32–35                   | bread +25%, goods −10%                  | one delivery, or time                |
+
+- Before a siege people would rather leave with a company than meet the recruiters, so
+  hiring is cheap for four days and then closes. This counts for Тихая Гать and Каменный
+  Брод, because nobody signs on in Северный Двор. Weapons, armour and dressings are sold in
+  the city and in Березняк only, so other goods change there alone.
+
+### Work of the war
+
+- **Deliveries (10A).** On each day of a siege each side has one parcel for its regiment.
+  It is a repeat order with half as much pay again, like relief: four days, no helper,
+  two at once with all others. Local people hand it out, because the quartermasters pay
+  through them.
+
+| Siege         | For Полесское, from | For Житное, from |
+| ------------- | ------------------- | ---------------- |
+| Северный Двор | Березняк            | Каменный Брод    |
+| Тихая Гать    | Северный Двор       | Каменный Брод    |
+| Каменный Брод | Северный Двор       | Тихая Гать       |
+
+- **Fights (10B).** Every second day of a siege each side pays a known company to beat
+  the foragers of the other. A settlement that was taken can be freed: the other side
+  pays for beating its garrison, and the winner frees the settlement at once.
+- **Truce (10A).** One delivery brings the order to withdraw, and the regiment leaves
+  that settlement at once.
+
+### How it is stored
+
+Nothing new. The calendar follows from the day, and the deeds from the finished orders
+with their saved ticks, so every server gives the same answer after a restart, a week
+without players or a late reader. Orders have the IDs of repeat orders:
+`ci.m1.order-siege-polesye-severny-dvor.21` and `ci.m1.order-leaving-severny-dvor.32`.
+An older build does not know them, so this only rolls forward. A world that is already
+past day 35 has no war.
+
+### Steps
+
+- [ ] **10A. Sieges and parcels.** Read the signs, hire cheaply, sign for a side, be
+      refused by the other, deliver, see the scales move and the settlement change hands
+      for another company too, bring the order to withdraw. Check with real SQL: nobody
+      plays, equal deeds, a late parcel, an abandoned order, a restart.
+- [ ] **10B. Fights for a side.** Foragers and garrisons, a freed settlement.
+- [ ] **10C. Regiments on the map.** See them walk, camp and leave.
+- [ ] **10D. Memory of the war.** A goal, a line in the company book and in the news about
+      who won.

@@ -1,4 +1,4 @@
-import { RELIEF_ORDERS, type OrdinaryContractDto } from '@warwrit/protocol';
+import { RELIEF_ORDERS, SIEGE_ORDERS, type OrdinaryContractDto } from '@warwrit/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
@@ -59,6 +59,7 @@ describe('repeat orders on the board', () => {
   it.each([
     ...SITES.flatMap((from) => SITES.filter((to) => to !== from).map((to) => `${from}-${to}`)),
     ...Object.keys(RELIEF_ORDERS),
+    ...Object.keys(SIEGE_ORDERS),
   ])('has every line for the order %s, whatever the day', (name) => {
     const slug = `order-${name}`;
     const parts = [
@@ -103,6 +104,21 @@ describe('repeat orders on the board', () => {
     const open = card(plague, { siteId: 'severny-dvor', building: 'elder' });
     expect(open).toContain('Отвар для городского скота');
     expect(open).toContain('Заказ ждёт, пока болеет скот.');
+  });
+
+  it('says which side a parcel helps and refuses whoever serves the other', () => {
+    const visit: ContractVisit = { siteId: 'bereznyak', building: 'elder' };
+    const parcel = {
+      ...offer,
+      instanceId: 'ci.m1.order-siege-polesye-severny-dvor.21',
+      issuerLocation: { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+    };
+    const open = card(parcel, visit);
+    expect(open).toContain('полесскому полку будет легче занять Северный Двор');
+    expect(open).toContain('житный полк вас не наймёт');
+    const refused = card({ ...parcel, canAccept: false, servesOtherSide: true }, visit);
+    expect(refused).toContain('вы уже служите другому полку');
+    expect(refused).not.toContain('Договориться и взять поручение');
   });
 
   it('shows words, pay and term to the visitor and says when two orders are enough', () => {

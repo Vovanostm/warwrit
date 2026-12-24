@@ -179,7 +179,7 @@ it('shows the hidden side of a stranger after a paid tryout whose reply was lost
   const posted: { body: string; type: string }[] = [];
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     if (input.includes('/company/recruits/'))
-      return Response.json({ offers: [offer], ...(eve && { closedBeforeRaid: true }) });
+      return Response.json({ offers: [offer], ...(eve && { closedBy: 'EVE' }) });
     const body = String(init?.body);
     const command = JSON.parse(body) as { commandId: string; type: string };
     posted.push({ body, type: command.type });

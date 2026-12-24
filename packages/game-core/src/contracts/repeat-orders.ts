@@ -6,6 +6,7 @@ import {
   type OrdinaryContractProfile,
 } from './ordinary.js';
 import { highestPayQ } from './standing.js';
+import { siegeErrand, SIEGES, WAR_SIDES, type WarSide } from './war.js';
 
 /** The four settlements that send parcels to each other, in the order of a full round trip. */
 const SENDERS = {
@@ -59,7 +60,13 @@ const RELIEF_PARTNERS = {
     'tikhaya-gat': 'bereznyak',
     bereznyak: 'kamenny-brod',
   },
-} as const satisfies Record<string, Record<OrderSettlementId, OrderSettlementId>>;
+  // The order to withdraw reaches the city first. The river brings it to the city itself.
+  LEAVING: {
+    'severny-dvor': 'kamenny-brod',
+    'kamenny-brod': 'tikhaya-gat',
+    'tikhaya-gat': 'kamenny-brod',
+  },
+} as const satisfies Record<string, Partial<Record<OrderSettlementId, OrderSettlementId>>>;
 
 export type ReliefKind = keyof typeof RELIEF_PARTNERS;
 
@@ -70,6 +77,8 @@ export interface RepeatOrder {
   /** For relief, the first day of the event it helps with. */
   readonly day: number;
   readonly relief?: ReliefKind;
+  /** The duchy whose regiment waits for this parcel at a besieged settlement. */
+  readonly side?: WarSide;
 }
 
 /** A company carries at most this many repeat orders at once. */
@@ -81,11 +90,15 @@ const roadOf = ({ from, to }: Pick<Errand, 'from' | 'to'>) => `${from}-${to}`;
 
 /** Only a complaint about recruiters leaves the settlement in trouble. Other help comes to it. */
 const reliefFor = (relief: ReliefKind, siteId: OrderSettlementId): Errand => {
-  const other = RELIEF_PARTNERS[relief][siteId];
+  const partners: Partial<Record<OrderSettlementId, OrderSettlementId>> = RELIEF_PARTNERS[relief];
+  const other = partners[siteId]!;
   return relief === 'RECRUITERS'
     ? { from: siteId, to: other, relief }
     : { from: other, to: siteId, relief };
 };
+
+export const isReliefKind = (kind: string): kind is ReliefKind =>
+  Object.hasOwn(RELIEF_PARTNERS, kind);
 
 /** What a settlement asks for from the first day of this event on. */
 export const reliefOrder = (
@@ -95,10 +108,12 @@ export const reliefOrder = (
 ): RepeatOrder => ({ ...reliefFor(relief, siteId), day });
 
 /** The part of an ID between `order-` and the day: a road, or the event and its settlement. */
-const nameOf = (errand: Errand) =>
-  errand.relief
+function nameOf(errand: Errand): string {
+  if (errand.side) return `siege-${errand.side}-${errand.to}`;
+  return errand.relief
     ? `${errand.relief.toLowerCase()}-${errand.relief === 'RECRUITERS' ? errand.from : errand.to}`
     : roadOf(errand);
+}
 
 const ERRANDS: ReadonlyMap<string, Errand> = new Map(
   [
@@ -106,8 +121,11 @@ const ERRANDS: ReadonlyMap<string, Errand> = new Map(
       ORDER_SETTLEMENT_IDS.filter((to) => to !== from).map((to): Errand => ({ from, to })),
     ),
     ...(Object.keys(RELIEF_PARTNERS) as ReliefKind[]).flatMap((relief) =>
-      ORDER_SETTLEMENT_IDS.map((siteId) => reliefFor(relief, siteId)),
+      (Object.keys(RELIEF_PARTNERS[relief]) as OrderSettlementId[]).map((siteId) =>
+        reliefFor(relief, siteId),
+      ),
     ),
+    ...SIEGES.flatMap(({ siteId }) => WAR_SIDES.map((side) => siegeErrand(side, siteId))),
   ].map((errand) => [nameOf(errand), errand]),
 );
 
@@ -147,11 +165,13 @@ const placeOf = (siteId: OrderSettlementId): ContractPlace => ({
 
 /** Everything about an order follows from its ID. Who carries it changes nothing. */
 function repeatOrderProfile(order: RepeatOrder): OrdinaryContractProfile {
-  const { from, to, day, relief } = order;
+  const { from, to, day, relief, side } = order;
   const slug = `order-${nameOf(order)}`;
   const crowns = PAY[roadOf(order)] ?? PAY[roadOf({ from: to, to: from })]!;
-  // A settlement in need pays half as much again, in whole crowns.
-  const rewardQ = (BigInt(relief ? Math.ceil(crowns * 1.5) : crowns) * 1_000_000n).toString();
+  // A settlement in need and a regiment pay half as much again, in whole crowns.
+  const rewardQ = (
+    BigInt(relief || side ? Math.ceil(crowns * 1.5) : crowns) * 1_000_000n
+  ).toString();
   return {
     instanceId: repeatOrderId(order),
     definitionId: `ct.m1.${slug}.v1`,

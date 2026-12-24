@@ -374,8 +374,8 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     ]);
     expect(await rationQ(first)).toBe('5000000');
     // Today nobody leaves home, and the order of an old page is refused too.
-    const { closedBeforeRaid, offers } = await recruits(first);
-    expect(closedBeforeRaid).toBe(true);
+    const { closedBy, offers } = await recruits(first);
+    expect(closedBy).toBe('EVE');
     const hire = async (company: Company) => {
       const headers = { ...company.headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: company.companyId };
       const { company: view } = (
@@ -426,11 +426,11 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     expect(await acceptSeen(app, next, seen)).toMatchObject({ ok: false, code: 'TERMS_CHANGED' });
     expect(await rationQ(next)).toBe('5000000');
     // The pack comes tomorrow, so people still hide until a company takes its order.
-    expect((await recruits(next)).closedBeforeRaid).toBe(true);
+    expect((await recruits(next)).closedBy).toBe('EVE');
     expect(await huntCommand(app, next, 'ci.m1.lair-pack.0.4.2', 'ACCEPT')).toMatchObject({
       ok: true,
     });
-    expect((await recruits(next)).closedBeforeRaid).toBeUndefined();
+    expect((await recruits(next)).closedBy).toBeUndefined();
     expect(await hire(next)).toMatchObject({ ok: true });
 
     // The ferry goes too once its order is given up. The pack waits for the company that took it.

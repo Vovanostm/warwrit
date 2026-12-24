@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import {
   RELIEF_ORDERS,
+  SIEGE_ORDERS,
   type CompanyGoalsDto,
   type CompanyStandingDto,
   type FirstHuntReadResponseDto,
   type HuntInstanceId,
   type OrdinaryContractBoardDto,
   type OrdinaryContractDto,
-  type ReliefOrderName,
+  type SiegeDto,
   type SettlementSituationDto,
 } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
@@ -106,16 +107,19 @@ const ORDER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
 
 export const isRepeatOrder = (instanceId: string) => instanceId.startsWith('ci.m1.order-');
 
-/** The name of an order that helps a settlement, without its day. */
-function reliefName(instanceId: string): ReliefOrderName | undefined {
-  const names = Object.keys(RELIEF_ORDERS) as ReliefOrderName[];
+/** Orders that name an event of a settlement instead of the road. */
+const EVENT_ORDERS = { ...RELIEF_ORDERS, ...SIEGE_ORDERS };
+
+/** The name of such an order, without its day. */
+function eventName(instanceId: string): keyof typeof EVENT_ORDERS | undefined {
+  const names = Object.keys(EVENT_ORDERS) as (keyof typeof EVENT_ORDERS)[];
   return names.find((name) => instanceId.startsWith(`ci.m1.order-${name}.`));
 }
 
 function orderSender(instanceId: string): BuildingType | undefined {
-  const relief = reliefName(instanceId);
-  const site = relief
-    ? RELIEF_ORDERS[relief].from
+  const event = eventName(instanceId);
+  const site = event
+    ? EVENT_ORDERS[event].from
     : Object.keys(ORDER_BUILDINGS).find((siteId) =>
         instanceId.startsWith(`ci.m1.order-${siteId}-`),
       );
@@ -127,11 +131,12 @@ const WAITS: Readonly<Record<string, string>> = {
   plague: 'Заказ ждёт, пока болеет скот.',
   recruiters: 'Заказ ждёт, пока не уедут вербовщики.',
   fair: 'Заказ ждёт, пока идёт ярмарка.',
+  leaving: 'Заказ ждёт, пока полк не уйдёт сам.',
 };
 
 /** How long a delivery waits for somebody to take it. */
 export const orderWaits = (instanceId: string) =>
-  WAITS[reliefName(instanceId)?.split('-')[0] ?? ''] ??
+  WAITS[eventName(instanceId)?.split('-')[0] ?? ''] ??
   'Заказ ждёт до конца игрового дня. Потом здесь появится другой.';
 
 export const contractCardId = (instanceId: string) => `contract-card-${instanceId}`;
@@ -386,6 +391,7 @@ export interface ContractVisitProps {
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
   readonly onStanding?: (standing: CompanyStandingDto | undefined) => void;
   readonly onSituations?: (situations: readonly SettlementSituationDto[]) => void;
+  readonly onSiege?: (siege: SiegeDto | undefined) => void;
   readonly onGoals?: (goals: CompanyGoalsDto | undefined) => void;
   readonly onTerrainTargets?: (targets: readonly ContractTerrainTargetMarker[]) => void;
   readonly visit: ContractVisit | null;

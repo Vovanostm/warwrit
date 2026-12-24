@@ -32,6 +32,7 @@ import {
 import { RenownRaise } from './standing.js';
 import {
   ORDER_LIMIT_TEXT,
+  OTHER_SIDE_TEXT,
   PARCEL_RISK_TEXT,
   useOrdinaryContractBoard,
 } from './use-ordinary-contract-board.js';
@@ -163,6 +164,7 @@ export function ContractBoard(
       ...(props.onPlaceFacts ? { onPlaceFacts: props.onPlaceFacts } : {}),
       onStanding: props.onStanding,
       onSituations: props.onSituations,
+      onSiege: props.onSiege,
       onGoals: props.onGoals,
     });
   useEffect(() => {
@@ -416,6 +418,7 @@ export function ContractConversation(props: ConversationProps) {
       >
         {contract.canAccept && <RenownRaise raiseQ={contract.renownRaiseQ} />}
         {contract.orderLimitReached && <p className="contract-message">{ORDER_LIMIT_TEXT}</p>}
+        {contract.servesOtherSide && <p className="contract-message">{OTHER_SIDE_TEXT}</p>}
         {contract.issuerRefusedOffer ? (
           <p className="contract-message">{lookup('journey.offer.refused')}</p>
         ) : (
@@ -699,6 +702,7 @@ export function ContractConversation(props: ConversationProps) {
         !unpaidReturn &&
         !contract.canAccept && <p className="state-note">{lookup('journey.offer.taken')}</p>}
       {atIssuer && contract.orderLimitReached && <p className="state-note">{ORDER_LIMIT_TEXT}</p>}
+      {atIssuer && contract.servesOtherSide && <p className="state-note">{OTHER_SIDE_TEXT}</p>}
       {atIssuer && (contract.canAccept || contract.canHelp) && (
         <button
           type="button"

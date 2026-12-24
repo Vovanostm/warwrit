@@ -36,7 +36,12 @@ const fights =
 const hostilesOf = ({ instanceId }: WonFight) => huntProfile(instanceId)?.hostiles ?? [];
 
 const LEATHER_OR_BETTER: ReadonlySet<string> = new Set(['leather-coat', 'mail-coat', 'plate-coat']);
-const MISFORTUNES: ReadonlySet<string | undefined> = new Set(['ROBBED', 'PLAGUE', 'RECRUITERS']);
+const MISFORTUNES: ReadonlySet<string | undefined> = new Set([
+  'ROBBED',
+  'PLAGUE',
+  'RECRUITERS',
+  'LEAVING',
+]);
 
 const ownItems = ({ economy }: CompanyCombatAggregateState) =>
   (economy.physical?.items ?? []).filter(

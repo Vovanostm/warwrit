@@ -587,8 +587,8 @@ export interface LocalRecruitOfferDto {
 }
 
 export interface LocalRecruitOffersResponseDto {
-  /** The settlement waits for a raid tomorrow, so today nobody signs on or shows their skill. */
-  readonly closedBeforeRaid?: true;
+  /** Nobody signs on or shows their skill: people wait for a raid tomorrow, or are besieged. */
+  readonly closedBy?: 'EVE' | 'SIEGE';
   readonly offers: readonly LocalRecruitOfferDto[];
 }
 

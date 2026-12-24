@@ -693,6 +693,8 @@ export interface OrdinaryContractDto {
   readonly issuerRefusedOffer?: true;
   /** True on an open repeat order while the company already carries as many as it may. */
   readonly orderLimitReached?: true;
+  /** True on an open order of one duchy while the company serves the other in this siege. */
+  readonly servesOtherSide?: true;
   readonly canAccept: boolean;
   readonly canHelp: boolean;
   readonly canWithdraw: boolean;
@@ -735,7 +737,20 @@ export interface OrdinaryContractDto {
   readonly yourCargo: readonly string[];
 }
 
-export const SETTLEMENT_SITUATIONS = ['EVE', 'ROBBED', 'PLAGUE', 'RECRUITERS', 'FAIR'] as const;
+export const SETTLEMENT_SITUATIONS = [
+  'EVE',
+  'ROBBED',
+  'PLAGUE',
+  'RECRUITERS',
+  'FAIR',
+  'WAR_COMES',
+  'SIEGE',
+  'OCCUPIED',
+  'LEAVING',
+] as const;
+
+export const WAR_SIDES = ['zhitnoe', 'polesye'] as const;
+export type WarSideDto = (typeof WAR_SIDES)[number];
 
 /**
  * Deliveries that help a settlement, by the event and the settlement in their ID:
@@ -758,8 +773,22 @@ export const RELIEF_ORDERS = {
   'fair-kamenny-brod': { from: 'severny-dvor', to: 'kamenny-brod' },
   'fair-tikhaya-gat': { from: 'bereznyak', to: 'tikhaya-gat' },
   'fair-bereznyak': { from: 'kamenny-brod', to: 'bereznyak' },
+  'leaving-severny-dvor': { from: 'kamenny-brod', to: 'severny-dvor' },
+  'leaving-kamenny-brod': { from: 'tikhaya-gat', to: 'kamenny-brod' },
+  'leaving-tikhaya-gat': { from: 'kamenny-brod', to: 'tikhaya-gat' },
 } as const;
 export type ReliefOrderName = keyof typeof RELIEF_ORDERS;
+
+/** Parcels for the regiments at a besieged settlement: `ci.m1.order-siege-polesye-severny-dvor.21`. */
+export const SIEGE_ORDERS = {
+  'siege-zhitnoe-severny-dvor': { from: 'kamenny-brod', to: 'severny-dvor' },
+  'siege-polesye-severny-dvor': { from: 'bereznyak', to: 'severny-dvor' },
+  'siege-zhitnoe-tikhaya-gat': { from: 'kamenny-brod', to: 'tikhaya-gat' },
+  'siege-polesye-tikhaya-gat': { from: 'severny-dvor', to: 'tikhaya-gat' },
+  'siege-zhitnoe-kamenny-brod': { from: 'tikhaya-gat', to: 'kamenny-brod' },
+  'siege-polesye-kamenny-brod': { from: 'severny-dvor', to: 'kamenny-brod' },
+} as const;
+export type SiegeOrderName = keyof typeof SIEGE_ORDERS;
 
 export interface SettlementSituationDto {
   readonly kind: (typeof SETTLEMENT_SITUATIONS)[number];
@@ -768,6 +797,39 @@ export interface SettlementSituationDto {
   readonly daysLeft: number;
   /** Where a paid delivery that helps still waits for a carrier. */
   readonly helpFrom?: string;
+  /** Whose regiment holds the settlement. */
+  readonly side?: WarSideDto;
+}
+
+/** The scales of the siege that goes on now. Every company sees the same deeds. */
+export interface SiegeDto {
+  readonly siteId: string;
+  readonly deeds: Readonly<Record<WarSideDto, number>>;
+  /** Whose regiment came first, which counts as one more deed. */
+  readonly ahead?: WarSideDto;
+  /** Who takes the settlement if nothing changes. Absent when it would stand. */
+  readonly winner?: WarSideDto;
+  /** Whom the viewing company serves until the siege is over. */
+  readonly yourSide?: WarSideDto;
+  /** Where each side still has a parcel for a carrier. */
+  readonly parcelsFrom: Readonly<Partial<Record<WarSideDto, string>>>;
+}
+
+const isWarSide = (value: unknown): value is WarSideDto => WAR_SIDES.some((side) => side === value);
+
+export function isSiege(value: unknown): value is SiegeDto {
+  if (!isRecord(value)) return false;
+  const { siteId, deeds, ahead, winner, yourSide, parcelsFrom } = value;
+  return (
+    typeof siteId === 'string' &&
+    isRecord(deeds) &&
+    WAR_SIDES.every((side) => isCount(deeds[side])) &&
+    [ahead, winner, yourSide].every((side) => side === undefined || isWarSide(side)) &&
+    isRecord(parcelsFrom) &&
+    WAR_SIDES.every(
+      (side) => parcelsFrom[side] === undefined || typeof parcelsFrom[side] === 'string',
+    )
+  );
 }
 
 export function isSettlementSituation(value: unknown): value is SettlementSituationDto {
@@ -776,7 +838,8 @@ export function isSettlementSituation(value: unknown): value is SettlementSituat
     SETTLEMENT_SITUATIONS.some((kind) => kind === value['kind']) &&
     typeof value['siteId'] === 'string' &&
     isCount(value['daysLeft']) &&
-    (value['helpFrom'] === undefined || typeof value['helpFrom'] === 'string')
+    (value['helpFrom'] === undefined || typeof value['helpFrom'] === 'string') &&
+    (value['side'] === undefined || isWarSide(value['side']))
   );
 }
 
@@ -789,6 +852,8 @@ export interface OrdinaryContractBoardDto {
   readonly goals?: CompanyGoalsDto;
   /** What troubles the settlements now. Every company hears the same news. */
   readonly situations?: readonly SettlementSituationDto[];
+  /** Present while a siege goes on. */
+  readonly siege?: SiegeDto;
 }
 
 export interface OrdinaryContractCommandDto {
@@ -829,7 +894,8 @@ export type OrdinaryContractCommandResponseDto =
         | 'INSUFFICIENT_PURCHASE_FUNDS'
         | 'OUT_OF_STOCK'
         | 'CAPACITY'
-        | 'ORDER_LIMIT';
+        | 'ORDER_LIMIT'
+        | 'OTHER_SIDE';
     };
 
 export function isOrdinaryContractCommand(value: unknown): value is OrdinaryContractCommandDto {

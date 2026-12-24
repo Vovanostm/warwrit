@@ -71,7 +71,7 @@ import {
   publicRevision,
   huntProfile,
   campaignDay,
-  isHiringClosed,
+  hiringClosedBy,
 } from '@warwrit/game-core';
 import type {
   CompanyCommand,
@@ -947,7 +947,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
             campaignDay(clock.tick),
           )
         : [];
-    if (isHiringClosed(situations))
+    if (hiringClosedBy(situations))
       return rejectRequest('OUT_OF_STOCK', lifecycle.knowledge.revision);
   }
 

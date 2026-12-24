@@ -3,9 +3,11 @@ import {
   isCompanyGoals,
   isCompanyStanding,
   isSettlementSituation,
+  isSiege,
   type CompanyGoalsDto,
   type CompanyStandingDto,
   type SettlementSituationDto,
+  type SiegeDto,
   type OrdinaryContractBoardDto,
   type OrdinaryContractCommandDto,
 } from '@warwrit/protocol';
@@ -29,6 +31,9 @@ const REFRESH_MS = 15_000;
 export const ORDER_LIMIT_TEXT =
   'У отряда уже два заказа на доставку. Сначала закончите один из них.';
 
+export const OTHER_SIDE_TEXT =
+  'В этой осаде вы уже служите другому полку. Когда она закончится, сможете выбрать снова.';
+
 export const PARCEL_RISK_TEXT =
   'За посылками охотятся. На дороге вооружённые люди заметят ваш обоз издалека и будут дольше гнаться.';
 
@@ -46,6 +51,7 @@ const REJECTION_TEXT: Readonly<Record<string, string>> = {
   OUT_OF_STOCK: 'Комплектов больше нет в запасе.',
   CAPACITY: 'В отряде нет места для комплекта.',
   ORDER_LIMIT: ORDER_LIMIT_TEXT,
+  OTHER_SIDE: OTHER_SIDE_TEXT,
   NOT_AUTHORIZED: 'Сеанс не подтверждён. Войдите снова.',
   INVALID_COMMAND: 'Сервер отклонил запрос.',
 };
@@ -242,6 +248,7 @@ export function useOrdinaryContractBoard(input: {
   readonly onPlaceFacts?: (facts: readonly ContractPlaceFact[]) => void;
   readonly onStanding?: ((standing: CompanyStandingDto | undefined) => void) | undefined;
   readonly onSituations?: ((situations: readonly SettlementSituationDto[]) => void) | undefined;
+  readonly onSiege?: ((siege: SiegeDto | undefined) => void) | undefined;
   readonly onGoals?: ((goals: CompanyGoalsDto | undefined) => void) | undefined;
 }) {
   const scopeKey = `${input.scope.accountId}\u0000${input.scope.companyId}`;
@@ -265,6 +272,8 @@ export function useOrdinaryContractBoard(input: {
   onStanding.current = input.onStanding;
   const onSituations = useRef(input.onSituations);
   onSituations.current = input.onSituations;
+  const onSiege = useRef(input.onSiege);
+  onSiege.current = input.onSiege;
   const onGoals = useRef(input.onGoals);
   onGoals.current = input.onGoals;
 
@@ -286,6 +295,7 @@ export function useOrdinaryContractBoard(input: {
       onPlaceFacts.current?.(contractPlaceFacts(next.contracts));
       onStanding.current?.(isCompanyStanding(next.standing) ? next.standing : undefined);
       onSituations.current?.((next.situations ?? []).filter(isSettlementSituation));
+      onSiege.current?.(isSiege(next.siege) ? next.siege : undefined);
       onGoals.current?.(isCompanyGoals(next.goals) ? next.goals : undefined);
     }
   }, [input.onUnauthorized, scopeKey]);

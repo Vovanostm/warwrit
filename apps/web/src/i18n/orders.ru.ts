@@ -1,8 +1,15 @@
-import { RELIEF_ORDERS, type ReliefOrderName } from '@warwrit/protocol';
+import {
+  RELIEF_ORDERS,
+  SIEGE_ORDERS,
+  type ReliefOrderName,
+  type SiegeOrderName,
+} from '@warwrit/protocol';
 
 /** Who sends and who receives in each settlement, in the forms the lines below need. */
 const PEOPLE = {
   'severny-dvor': {
+    /** As something that a regiment takes. */
+    name: 'Северный Двор',
     who: 'Ерёма',
     issuer: 'Ерёма, возчик',
     of: 'Ерёмы',
@@ -12,6 +19,7 @@ const PEOPLE = {
     from: 'из Северного Двора',
   },
   'kamenny-brod': {
+    name: 'Каменный Брод',
     who: 'Нил',
     issuer: 'Нил Безмен, городской кладовщик',
     of: 'Нила',
@@ -21,6 +29,7 @@ const PEOPLE = {
     from: 'из Каменного Брода',
   },
   'tikhaya-gat': {
+    name: 'Тихую Гать',
     who: 'Фрол',
     issuer: 'Фрол Звонарь, смотритель',
     of: 'Фрола',
@@ -30,6 +39,7 @@ const PEOPLE = {
     from: 'из Тихой Гати',
   },
   bereznyak: {
+    name: 'Березняк',
     who: 'Тихон',
     issuer: 'Тихон Бортник, староста',
     of: 'Тихона',
@@ -318,7 +328,101 @@ const RELIEF: Readonly<Record<ReliefOrderName, OrderText>> = {
     collected: 'Нил вытирает с короба пыль и отдаёт его вам.',
     delivered: 'Тихон открывает короб, и вокруг сразу становится тесно.',
   },
+  'leaving-severny-dvor': {
+    title: 'Приказ для полка',
+    brief:
+      'Полки уводят по домам, гонец привёз приказ. А эти сидят в Северном Дворе и говорят, что ничего не слышали. Отнесите приказ Ерёме, он прочтёт его при всех.',
+    cargo: 'приказ с печатью',
+    carry: 'приказ',
+    collected: 'Нил достаёт приказ из ящика и показывает вам печать.',
+    delivered: 'Ерёма читает приказ вслух посреди двора. К вечеру солдаты грузят телеги.',
+  },
+  'leaving-kamenny-brod': {
+    title: 'Бумага с лодки',
+    brief:
+      'Приказ увести полк из города привезли на лодке, а гонец дальше идти боится. Отнесите бумагу Нилу. Пока её не прочтут на базаре, солдаты не уйдут.',
+    cargo: 'приказ в кожаной сумке',
+    carry: 'приказ',
+    collected: 'Фрол вытирает сумку рукавом и отдаёт вам.',
+    delivered: 'Нил встаёт на прилавок и читает приказ. Солдаты у ворот первыми идут за вещами.',
+  },
+  'leaving-tikhaya-gat': {
+    title: 'Печать для сотника',
+    brief:
+      'Полк в Тихой Гати должен был уйти, но сотник требует приказ с печатью. Вот приказ, вот печать. Отнесите Фролу, у него голос громкий.',
+    cargo: 'приказ с печатью',
+    carry: 'приказ',
+    collected: 'Нил заворачивает приказ в промасленную ткань.',
+    delivered: 'Фрол бьёт в било и читает приказ. Солдаты молча сворачивают шатры.',
+  },
 };
+
+/** Parcels for the regiments. Each comes back every day of its siege. */
+const SIEGE: Readonly<Record<SiegeOrderName, OrderText>> = {
+  'siege-zhitnoe-severny-dvor': {
+    title: 'Подковы житному полку',
+    brief:
+      'Житный полк встал у Северного Двора, половина лошадей не подкована. Сотник прислал деньги и ждёт подковы. Город ни за кого, но серебро хорошее.',
+    cargo: 'мешок подков',
+    carry: 'подковы',
+    collected: 'Нил пересчитывает подковы и ставит крестик в книге.',
+    delivered: 'Ерёма отводит вас к житному полку. Кузнец забирает мешок, сотник платит.',
+  },
+  'siege-polesye-severny-dvor': {
+    title: 'Сухари полесскому полку',
+    brief:
+      'У Северного Двора стоит полесский полк, там и наши парни, которых забрали вербовщики. Сотник заплатил за сухари. Отнесите мешок, пусть хоть поедят.',
+    cargo: 'мешок сухарей',
+    carry: 'сухари',
+    collected: 'Тихон затягивает мешок двойным узлом.',
+    delivered: 'Ерёма отводит вас к полесскому полку. Сотник взвешивает мешок на руке и платит.',
+  },
+  'siege-zhitnoe-tikhaya-gat': {
+    title: 'Скобы для плотов',
+    brief:
+      'Житный полк подошёл к Тихой Гати и вяжет плоты, а железных скоб у них нет. Деньги сотник уже прислал. Отнесите мешок, Фрол знает, где они стоят.',
+    cargo: 'мешок железных скоб',
+    carry: 'скобы',
+    collected: 'Нил ставит мешок на весы и записывает вес.',
+    delivered: 'Фрол ведёт вас к плотам. Плотники разбирают скобы, сотник житного полка платит.',
+  },
+  'siege-polesye-tikhaya-gat': {
+    title: 'Крупа с застрявшей телеги',
+    brief:
+      'Полесский полк ушёл к Тихой Гати, а их телега с крупой увязла у нас. Сотник платит за каждый мешок, который до них дойдёт. Отнесите один.',
+    cargo: 'мешок крупы',
+    carry: 'крупу',
+    collected: 'Ерёма стаскивает мешок с телеги и отряхивает руки.',
+    delivered: 'Фрол показывает, где стоят полесские. Повар забирает крупу, сотник платит.',
+  },
+  'siege-zhitnoe-kamenny-brod': {
+    title: 'Рыба житному полку',
+    brief:
+      'Житный полк стоит у Каменного Брода, а их хлеб отстал в дороге. Сотник просит рыбу и не торгуется. Отнесите бочонок, Нил проведёт вас к ним.',
+    cargo: 'бочонок солёной рыбы',
+    carry: 'рыбу',
+    collected: 'Фрол забивает крышку и отдаёт вам бочонок.',
+    delivered: 'Нил выводит вас к житному полку. Сотник пробует рыбу, морщится и платит.',
+  },
+  'siege-polesye-kamenny-brod': {
+    title: 'Овчины полесскому полку',
+    brief:
+      'Полесский полк стоит у Каменного Брода, ночью у воды холодно. Сотник купил у наших стариков овчины. Отнесите связку, Нил покажет дорогу.',
+    cargo: 'связка овчин',
+    carry: 'овчины',
+    collected: 'Ерёма стягивает овчины ремнём.',
+    delivered: 'Нил выводит вас к полесскому полку. Овчины разбирают раньше, чем сотник платит.',
+  },
+};
+
+/** What a parcel for a regiment does, and what the company gives up with it. */
+function siegeEffect(name: SiegeOrderName, settlement: Settlement): string {
+  const { who, name: place } = PEOPLE[settlement];
+  const [side, other] = name.startsWith('siege-zhitnoe-')
+    ? ['житному', 'полесский']
+    : ['полесскому', 'житный'];
+  return ` ${who} отведёт вас к полку. Успеете до конца осады, и ${side} полку будет легче занять ${place}. Пока идёт эта осада, ${other} полк вас не наймёт.`;
+}
 
 /** What the delivery changes for everybody. A fair goes on as it was. */
 function reliefEffect(name: ReliefOrderName, settlement: Settlement): string {
@@ -327,6 +431,7 @@ function reliefEffect(name: ReliefOrderName, settlement: Settlement): string {
     return ` Успеете, пока люди не оправились от набега, и товары ${site} сразу подешевеют.`;
   if (name.startsWith('plague-'))
     return ` Успеете, пока скот ещё болеет, и хлеб ${site} сразу подешевеет.`;
+  if (name.startsWith('leaving-')) return ` Полк сразу уйдёт, и хлеб ${site} подешевеет.`;
   if (name.startsWith('recruiters-'))
     return ` Успеете, пока вербовщики не уехали, и новые люди ${site} снова попросят обычную плату.`;
   return '';
@@ -367,6 +472,10 @@ const ordersRu: ReadonlyMap<string, string> = new Map(
         const { from, to } = RELIEF_ORDERS[name];
         const troubled = name.startsWith('recruiters-') ? from : to;
         return orderLines(`order-${name}`, from, to, RELIEF[name], reliefEffect(name, troubled));
+      }),
+      (Object.keys(SIEGE) as SiegeOrderName[]).flatMap((name) => {
+        const { from, to } = SIEGE_ORDERS[name];
+        return orderLines(`order-${name}`, from, to, SIEGE[name], siegeEffect(name, to));
       }),
     ),
 );
