@@ -33,6 +33,7 @@ import {
 } from './cartography-store.js';
 import {
   cartographyIdentity,
+  chartCoverage,
   knownSiteSnapshot,
   sightField,
   worldSightConditionsAt,
@@ -41,18 +42,7 @@ import { persistWorldLabExploration } from './cartography-progress.js';
 
 const WORLD_LAB_TILE_SIZE = 384;
 
-function distanceToSegment(p: PointFp, a: PointFp, b: PointFp): number {
-  const dx = b.xFp - a.xFp,
-    dz = b.zFp - a.zFp;
-  const t = Math.max(
-    0,
-    Math.min(1, ((p.xFp - a.xFp) * dx + (p.zFp - a.zFp) * dz) / (dx * dx + dz * dz || 1)),
-  );
-  return Math.hypot(p.xFp - a.xFp - t * dx, p.zFp - a.zFp - t * dz);
-}
-
 function homeChart(bridgeRoad = false): CartographyMapManifest {
-  const coverageSnapshot = new Uint8Array(Math.ceil((sightField.columns * sightField.rows) / 8));
   // Authored road strips, not a pathfinder query into unexplored geography.
   const roads = PAINTED_ATLAS_REGION.overlayShapes.filter((shape) =>
     bridgeRoad
@@ -64,26 +54,10 @@ function homeChart(bridgeRoad = false): CartographyMapManifest {
       ? site.siteId === 'tikhaya-gat'
       : ['bereznyak', 'kamenny-brod'].includes(site.siteId),
   );
-  for (let index = 0; index < sightField.columns * sightField.rows; index++) {
-    const point = {
-      xFp: sightField.origin.xFp + ((index % sightField.columns) + 0.5) * sightField.cellSizeFp,
-      zFp:
-        sightField.origin.zFp +
-        (Math.floor(index / sightField.columns) + 0.5) * sightField.cellSizeFp,
-    };
-    const known =
-      homes.some(
-        (site) =>
-          Math.hypot(point.xFp - site.anchorFp.xFp, point.zFp - site.anchorFp.zFp) <=
-          (bridgeRoad ? 96 : 280),
-      ) ||
-      roads.some((road) =>
-        road.stations
-          ?.slice(1)
-          .some((b, i) => distanceToSegment(point, road.stations![i]!, b) <= 96),
-      );
-    if (known) coverageSnapshot[index >>> 3]! |= 1 << (index & 7);
-  }
+  const coverageSnapshot = chartCoverage(
+    roads.map((road) => road.stations ?? []),
+    homes.map((site) => ({ center: site.anchorFp, radiusFp: bridgeRoad ? 96 : 280 })),
+  );
   return {
     mapId: bridgeRoad ? 'porechye.home-bridge-road' : 'lab.porechye.home-chart',
     edition: '1',
