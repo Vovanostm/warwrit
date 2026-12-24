@@ -303,8 +303,8 @@ ruleset, so a better axe would hit exactly like a poor one.
 | `kettle-helmet` | Железная шапка      |    2 | head |     30 |        2.2 |      1 | 45, 8         |
 | `mail-coat`     | Кольчуга            |    3 | body |     85 |         11 |     10 | not sold, 28  |
 | `mail-helmet`   | Шлем с бармицей     |    3 | head |     45 |          3 |      3 | not sold, 16  |
-| `plate-coat`    | Пластинчатый доспех |    4 | body |    115 |         15 |     18 | not sold, 45  |
-| `great-helmet`  | Шлем с личиной      |    4 | head |     60 |          4 |      6 | not sold, 24  |
+| `plate-coat`    | Пластинчатый доспех |    4 | body |    115 |         15 |     18 | not sold, 41  |
+| `great-helmet`  | Шлем с личиной      |    4 | head |     60 |          4 |      6 | not sold, 21  |
 
 Numbers are provisional. Three opening fighters, 200 automated battles per cell,
 the axe still at 22 damage. These are not human win rates (`NOT_MEASURED`).
@@ -322,7 +322,7 @@ Armour decides more than weapons. In the tier 2 weapons row one fighter gave up
 a shield for the axe, which cost more than the axe gained, so its damage is now 24.
 
 **Resale** of these items scales with their condition. The price per armour point
-stays under the 0.4 crowns that a point of repair costs, so buying repairs to
+stays under the 0.36 crowns that a point of repair costs at the best discount, so buying repairs to
 sell for profit never pays.
 
 **Named items.** `ItemInstance` may carry `named: { nameId, bonuses }`. Two
@@ -463,6 +463,9 @@ still remembers the parcel you lost.
   done within four campaign days. Simple work, lairs and hiring never close.
   - Гордей in Каменный Брод and Фрол in Тихая Гать each have at most one on offer, and
     ask anew every second campaign day. An untouched one is replaced.
+  - **A helper cannot hold a job up.** Whoever took a hunt may start without a helper
+    who has not come, on every hunt and lair. The helper loses the place and nothing
+    else. A signer who gave up a personal order cannot return to it as a helper.
   - The foes are fixed by the order: veterans, deserters or a captain with his men.
     They do not grow. After a lost fight the same company may try again in time.
   - Pay is the price of the foes and a quarter more, then the raise for renown.
