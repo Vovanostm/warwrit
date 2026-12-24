@@ -145,7 +145,7 @@ describe.skipIf(database === undefined)('a helper on a hunt (isolated PostgreSQL
     },
   );
 
-  it('does not wait for a helper who confirmed and then ran out of food', async () => {
+  it('lets both companies fight after a hungry day in the field', async () => {
     const instanceId = FIRST_HUNT_INSTANCE_ID;
     const { worldId, app, owner, helper } = await promiseHelp(instanceId);
     for (const company of [owner, helper]) await goTo(company, instanceId, 'objectiveLocation');
@@ -153,14 +153,15 @@ describe.skipIf(database === undefined)('a helper on a hunt (isolated PostgreSQL
       update company_snapshots set state = jsonb_set(state, '{economy,physical,items}', (
         select jsonb_agg(item) from jsonb_array_elements(state #> '{economy,physical,items}') item
         where item ->> 'definitionId' <> 'ration'
-      )) where world_id = ${worldId} and company_id = ${helper.companyId}
+      )) where world_id = ${worldId}
     `.execute(database!);
     expect(await huntCommand(app, helper, instanceId, 'JOIN')).toMatchObject(OK);
     await setTick(worldId, 2_000);
-    expect(await huntCommand(app, owner, instanceId, 'JOIN')).toMatchObject({ ok: false });
-    expect((await hunt(app, owner, instanceId))!.helper).toMatchObject({ ready: false });
-    expect(await (await startAlone(app, owner, instanceId))()).toMatchObject(OK);
-    expect((await hunt(app, owner, instanceId))!.knownState).toBe('ENCOUNTER_ACTIVE');
+    expect((await hunt(app, owner, instanceId))!.helper).toMatchObject({ ready: true });
+    expect(await huntCommand(app, owner, instanceId, 'JOIN')).toMatchObject(OK);
+    const { encounterId } = (await hunt(app, owner, instanceId))!;
+    expect(await fighters(encounterId!)).toEqual([owner.companyId, helper.companyId].toSorted());
+    await playBattle(app, [owner, helper], encounterId!, true);
   });
 
   it('fights together with a helper who is ready, and only with one', async () => {

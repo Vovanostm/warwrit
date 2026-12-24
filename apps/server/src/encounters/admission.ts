@@ -183,6 +183,8 @@ export async function admitFirstHuntInTransaction(input: {
           partyId: party.partyId,
           location: party.location,
           settledThroughTick: atTick,
+          // A company that has eaten nothing since it came can still fight.
+          pastTime: true,
         },
         context: {
           worldId,

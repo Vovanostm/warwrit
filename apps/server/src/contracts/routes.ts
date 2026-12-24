@@ -68,7 +68,7 @@ import {
   persistFirstHuntCompanyTransition,
 } from '../company/executor.js';
 import { admitFirstHuntInTransaction } from '../encounters/admission.js';
-import { readRunningClock, readWorldClock, readWorldLight } from '../world/clock.js';
+import { readWorldClock, readWorldLight } from '../world/clock.js';
 import { readFirstHuntReceipt, persistFirstHuntReceipt } from './repository.js';
 import { grantHuntObjective } from './cartography.js';
 import {
@@ -635,7 +635,6 @@ async function executeContractCommand(input: {
             helper,
             confirmedRevision: helperJoin?.publicRevision,
             helperAtObjective: isAtArea(helper, siteId, areaId, true),
-            tick: clock.tick,
           })
         )
           return reject('NOT_AVAILABLE', contract.revision);
@@ -1764,7 +1763,6 @@ async function readHelperView(
   const companyName = helper?.economy.lifecycle.company?.name;
   if (!helper || companyName === undefined) return undefined;
   const { siteId, areaId } = profile.objectiveLocation;
-  const { tick } = await readRunningClock(transaction, worldId);
   return {
     companyName,
     ready: isHelperReady({
@@ -1773,7 +1771,6 @@ async function readHelperView(
       helper,
       confirmedRevision,
       helperAtObjective: isAtArea(helper, siteId, areaId, true),
-      tick,
     }),
   };
 }

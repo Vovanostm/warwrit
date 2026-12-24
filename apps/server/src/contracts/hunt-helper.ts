@@ -1,7 +1,6 @@
 import type { CompanyCombatAggregateState, HuntProfile } from '@warwrit/game-core';
 import type { Transaction } from 'kysely';
 
-import { prepareStationaryFoodFacts } from '../company/travel-food.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { fieldPartySize } from '../world/map-context.js';
 
@@ -10,7 +9,7 @@ const partySize = ({ economy: { lifecycle } }: CompanyCombatAggregateState) =>
 
 /**
  * Whether a battle can start with the helper right now. A company that confirmed and then left,
- * changed, ran out of food or grew too large to fit beside the owner would hold the job up as
+ * changed or grew too large to fit beside the owner would hold the job up as
  * surely as one that never came.
  */
 export function isHelperReady(input: {
@@ -20,15 +19,12 @@ export function isHelperReady(input: {
   /** The company revision that the helper confirmed for this attempt. */
   readonly confirmedRevision: string | undefined;
   readonly helperAtObjective: boolean;
-  readonly tick: string;
 }): boolean {
-  const { profile, owner, helper, confirmedRevision, helperAtObjective, tick } = input;
+  const { profile, owner, helper, confirmedRevision, helperAtObjective } = input;
   return (
     helperAtObjective &&
     confirmedRevision === helper.economy.lifecycle.knowledge.revision &&
-    partySize(owner) + partySize(helper) <= profile.alliedSlots.length &&
-    prepareStationaryFoodFacts(helper, tick, 'hunt-helper-forecast', { allowShortfall: false })
-      .kind === 'PREPARED'
+    partySize(owner) + partySize(helper) <= profile.alliedSlots.length
   );
 }
 
