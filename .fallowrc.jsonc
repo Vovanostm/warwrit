@@ -31,6 +31,8 @@
     // Spawned through the migration shell runner.
     "scripts/run-migration-smoke.ts",
     "scripts/migration-smoke.ts",
+    // vitest.config.ts resolves game-core to this in tests.
+    "scripts/shared-navigation.ts",
     "apps/web/src/*.browser.mjs",
     // Standalone inspection page: apps/web/mill.html.
     "apps/web/src/mill-preview/main.ts",
