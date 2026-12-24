@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { buildApp } from '../app.js';
 import { huntFixture, type Company } from '../contracts/hunt.fixture.js';
+import { gearSalesQuery, lastMarketTradeQuery } from './market-trades.js';
 
 const {
   database,
@@ -274,5 +275,39 @@ describe.skipIf(database === undefined)('gear shop (isolated PostgreSQL)', () =>
     `.execute(database!);
     expect(shots.length).toBeGreaterThan(0);
     expect(new Set(shots.map(({ weapon }) => weapon))).toEqual(new Set(['bow']));
+  }, 60_000);
+
+  it('finds its trades in a long history without reading the rest of it', async () => {
+    const worldId = randomUUID();
+    const { companyId } = await found(worldId, startServer(worldId), 'Old');
+    // 200,000 events. Every fourth of the older half is a trade here, and every hundredth trade
+    // is a bow. Since then nobody has traded.
+    await sql`
+      insert into company_audit_events (world_id, company_id, revision, event_id, event)
+      select ${worldId}, ${companyId}, '1', 'history-' || n, case
+        when n > 100000 then jsonb_build_object('type', 'CampaignAdvanced', 'toTick', n::text)
+        when n % 400 = 0 then jsonb_build_object('type', 'SuppliesPurchased',
+          'siteId', 'kamenny-brod', 'goodId', 'bow', 'atTick', n::text)
+        when n % 8 = 0 then jsonb_build_object('type', 'SuppliesPurchased',
+          'siteId', 'kamenny-brod', 'atTick', n::text)
+        when n % 4 = 0 then jsonb_build_object('type', 'EquipmentSold',
+          'siteId', 'kamenny-brod', 'atTick', n::text)
+        else jsonb_build_object('type', 'CampaignAdvanced', 'toTick', n::text)
+      end
+      from generate_series(1, 200000) as n
+    `.execute(database!);
+    await sql`analyze company_audit_events`.execute(database!);
+
+    const rowsRead = async (query: ReturnType<typeof lastMarketTradeQuery>) => {
+      const { rows } = await sql<{ readonly 'QUERY PLAN': readonly object[] }>`
+        explain (analyze, format json) ${query}
+      `.execute(database!);
+      const plan = JSON.stringify(rows[0]!['QUERY PLAN']);
+      expect(plan).not.toContain('Seq Scan');
+      const all = [...plan.matchAll(/"(?:Actual Rows|Rows Removed by [^"]+)":\s*([\d.]+)/g)];
+      return Math.max(...all.map(([, count]) => Number(count)));
+    };
+    expect(await rowsRead(lastMarketTradeQuery(worldId))).toBe(1);
+    expect(await rowsRead(gearSalesQuery(worldId, ['bow', 'war-axe']))).toBe(250);
   }, 60_000);
 });

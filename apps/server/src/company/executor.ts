@@ -36,7 +36,7 @@ import {
 } from './recruitment.js';
 import { executeRecruitTryout } from './recruit-tryout.js';
 import { settleElapsedInterval } from './settled-interval.js';
-import { gearOnShelf, readMarketTrades } from './market-trades.js';
+import { readGearShelf, readLastMarketTradeTick } from './market-trades.js';
 import {
   prepareSupplyPurchase,
   SUPPLY_INITIAL_RATIONS,
@@ -742,9 +742,6 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       .forUpdate()
       .executeTakeFirst();
     const goodId = payload.goodId ?? 'RATION';
-    const trades =
-      siteId === GEAR_SHOP_SITE ? await readMarketTrades(input.transaction, input.worldId) : [];
-    const shelf = gearOnShelf(trades, clock.tick);
     const cashQ = row ? String(row.cash_q) : '0';
     // The world clock is already locked for this transaction. A legacy world's
     // first shop is materialized only after an accepted exchange, never on rejection.
@@ -766,11 +763,21 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
           row?.herbalist_medical_units ??
           (siteId === 'bereznyak' ? HERBALIST_INITIAL_MEDICAL_UNITS : 0),
         repairUnits: repairUnitStock(siteId, row?.repair_units_sold ?? 0, clock.tick),
-        ...(isGearGoodId(goodId) && { gear: { [goodId]: shelf[goodId].left } }),
+        ...(isGearGoodId(goodId) && {
+          gear: {
+            [goodId]: (await readGearShelf(input.transaction, input.worldId, [goodId], clock.tick))[
+              goodId
+            ].left,
+          },
+        }),
         chapelCashQ: row ? String(row.chapel_cash_q) : '0',
         cashQ:
           siteId === GEAR_SHOP_SITE
-            ? marketPurseQ(cashQ, trades.at(-1)?.at_tick, clock.tick)
+            ? marketPurseQ(
+                cashQ,
+                await readLastMarketTradeTick(input.transaction, input.worldId),
+                clock.tick,
+              )
             : cashQ,
       },
       carriedPurse,

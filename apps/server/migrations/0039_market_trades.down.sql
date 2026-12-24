@@ -1,0 +1,2 @@
+drop index company_audit_events_gear_sales_idx;
+drop index company_audit_events_market_trades_idx;

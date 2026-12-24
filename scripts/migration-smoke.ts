@@ -31,6 +31,7 @@ const campaignMigrations = [
   '0036_finished_company_flag',
   '0037_recruit_tryouts',
   '0038_world_bands',
+  '0039_market_trades',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -134,6 +135,7 @@ try {
     ...campaignMigrations,
   ]);
 
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0036_finished_company_flag']);
@@ -159,7 +161,9 @@ try {
     '0036_finished_company_flag',
     '0037_recruit_tryouts',
     '0038_world_bands',
+    '0039_market_trades',
   ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0036_finished_company_flag']);
@@ -212,6 +216,7 @@ try {
     '0036_finished_company_flag',
     '0037_recruit_tryouts',
     '0038_world_bands',
+    '0039_market_trades',
   ]);
 
   await downAfterRecruitPool();
@@ -605,6 +610,7 @@ try {
       client.query("update world_bands set state = 'PATROL'"),
       /violates check constraint/u,
     );
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
     await assert.rejects(runMigrations(client, 'down'), /a company fights a roaming band/u);
     // The band has moved on, but the company still waits for the result of its battle.
     await client.query('delete from world_bands');
@@ -673,6 +679,7 @@ try {
       '0036_finished_company_flag',
       '0037_recruit_tryouts',
       '0038_world_bands',
+      '0039_market_trades',
     ]);
     const original = await client.query<{
       state: unknown;

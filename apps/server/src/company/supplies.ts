@@ -17,7 +17,7 @@ import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
 import type { GearOfferDto, SupplyShopDto } from '@warwrit/protocol';
 import { describeItem } from './holdings.js';
-import { gearOnShelf, readMarketTrades } from './market-trades.js';
+import { readGearShelf } from './market-trades.js';
 import { lockCompanyAggregate } from './repository.js';
 import { readWorldClock } from '../world/clock.js';
 import { readLocalPriceChange } from '../contracts/company-record.js';
@@ -82,10 +82,8 @@ async function readGearOffers(
   priceChange: number,
 ): Promise<readonly GearOfferDto[]> {
   const root = materializeCompanyPhysicalState(company.economy);
-  const shelf = gearOnShelf(
-    await readMarketTrades(transaction, company.economy.lifecycle.worldId),
-    worldTick,
-  );
+  const { worldId } = company.economy.lifecycle;
+  const shelf = await readGearShelf(transaction, worldId, GEAR_GOOD_IDS, worldTick);
   return GEAR_GOOD_IDS.map((goodId) => {
     const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === goodId)!;
     const condition = definition.maxArmor ?? PHYSICAL_RULES.defaultConditionMaximum;

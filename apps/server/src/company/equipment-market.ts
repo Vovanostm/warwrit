@@ -46,7 +46,7 @@ import {
   readCompanySourceReceipt,
   updateCompanyAggregateWithReceipt,
 } from './repository.js';
-import { readMarketTrades } from './market-trades.js';
+import { readLastMarketTradeTick } from './market-trades.js';
 import { prepareStationaryFoodFacts } from './travel-food.js';
 import { readCarriedSupplyPurse } from './supplies.js';
 import { prepareCourseAdvance, prepareCourseInterruption } from './courses.js';
@@ -107,7 +107,7 @@ export function registerEquipmentMarketRoutes(
           .forUpdate()
           .executeTakeFirstOrThrow();
         const clock = await readWorldClock(transaction, worldId);
-        const lastTrade = (await readMarketTrades(transaction, worldId)).at(-1);
+        const lastTradeTick = await readLastMarketTradeTick(transaction, worldId);
         const shop: SettlementSupplies = {
           worldId,
           siteId: SITE_ID,
@@ -116,7 +116,7 @@ export function registerEquipmentMarketRoutes(
           herbalistMedicalUnits: row.herbalist_medical_units,
           repairUnits: repairUnitStock(SITE_ID, row.repair_units_sold, clock.tick),
           chapelCashQ: String(row.chapel_cash_q),
-          cashQ: marketPurseQ(String(row.cash_q), lastTrade?.at_tick, clock.tick),
+          cashQ: marketPurseQ(String(row.cash_q), lastTradeTick, clock.tick),
         };
         const carriedPurse = await readCarriedSupplyPurse(
           transaction,
@@ -376,7 +376,7 @@ export function registerEquipmentMarketRoutes(
           .where('site_id', '=', SITE_ID)
           .forUpdate()
           .executeTakeFirst();
-        const lastTrade = (await readMarketTrades(transaction, worldId)).at(-1);
+        const lastTradeTick = await readLastMarketTradeTick(transaction, worldId);
         const shop: SettlementSupplies = {
           worldId,
           siteId: SITE_ID,
@@ -385,11 +385,7 @@ export function registerEquipmentMarketRoutes(
           herbalistMedicalUnits: shopRow?.herbalist_medical_units ?? 0,
           repairUnits: repairUnitStock(SITE_ID, shopRow?.repair_units_sold ?? 0, clock.tick),
           chapelCashQ: shopRow ? String(shopRow.chapel_cash_q) : '0',
-          cashQ: marketPurseQ(
-            shopRow ? String(shopRow.cash_q) : '0',
-            lastTrade?.at_tick,
-            clock.tick,
-          ),
+          cashQ: marketPurseQ(shopRow ? String(shopRow.cash_q) : '0', lastTradeTick, clock.tick),
         };
         const carriedPurse = await readCarriedSupplyPurse(
           transaction,
