@@ -7,6 +7,7 @@ import {
   bandPatrolAt,
   COMPANY_CATALOGUE,
   hexDistance,
+  huntProfile,
   MICRO_FP_PER_FP,
   PAINTED_ATLAS_REGION,
   PAINTED_ATLAS_SITES,
@@ -14,6 +15,7 @@ import {
   readCompanyCombatAggregateState,
   type BattleState,
   type PointMicroFp,
+  WHOSE_WOLVES_INSTANCE_ID,
 } from '@warwrit/game-core';
 import type {
   CompanyHoldingsDto,
@@ -21,10 +23,13 @@ import type {
   HostileLootAvailabilityDto,
   OrdinaryPlayerCompanyCommandV2Dto,
   RoadBandDto,
+  WorldFreeMovementV2RequestDto,
+  WorldFreeMovementV2ResponseDto,
 } from '@warwrit/protocol';
 import { sql } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { ensureHuntGenesisInTransaction } from '../contracts/first-hunt-runtime.js';
 import { huntFixture, type Company } from '../contracts/hunt.fixture.js';
 import { applyPendingFirstHuntTerminalEffects } from '../encounters/effects.js';
 import {
@@ -45,6 +50,10 @@ const worldId = PAINTED_GAME_WORLD_ID;
 const bandId = 'south-road';
 
 type App = ReturnType<typeof fixture.startServer>;
+type MovementTarget = Extract<
+  WorldFreeMovementV2RequestDto['action'],
+  { readonly kind: 'MOVE_TO' }
+>['target'];
 
 const headersOf = (company: Company) => ({
   ...company.headers,
@@ -165,7 +174,14 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     return company;
   }
 
-  async function walkTo(app: App, company: Company, point: PointMicroFp) {
+  const walkTo = (app: App, company: Company, point: PointMicroFp) =>
+    travel(app, company, {
+      kind: 'TERRAIN',
+      xFp: Math.round(Number(point.xMicroFp) / MICRO_FP_PER_FP),
+      zFp: Math.round(Number(point.zMicroFp) / MICRO_FP_PER_FP),
+    });
+
+  async function travel(app: App, company: Company, target: MovementTarget) {
     const read = await app.inject({
       method: 'GET',
       url: '/world/free-movement?schemaVersion=2',
@@ -185,11 +201,7 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
         action: {
           kind: 'MOVE_TO',
           mapEdition: PAINTED_ATLAS_REGION.mapEdition,
-          target: {
-            kind: 'TERRAIN',
-            xFp: Math.round(Number(point.xMicroFp) / MICRO_FP_PER_FP),
-            zFp: Math.round(Number(point.zMicroFp) / MICRO_FP_PER_FP),
-          },
+          target,
         },
       },
     });
@@ -824,6 +836,56 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     expect(await battles()).toEqual([encounterId]);
     await fixture.playBattle(restarted, [company], encounterId);
     expect((await look(restarted, company)).truce).not.toBeNull();
+  });
+
+  it('keeps the way that Efim showed after a fight on it', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await fixture.found(worldId, app, 'Проводница');
+    await arm(app, company);
+    const gat = PAINTED_ATLAS_SITES.find(({ siteId }) => siteId === 'tikhaya-gat')!;
+    await fixture.setCompanyLocation(worldId, company.companyId, {
+      kind: 'AT',
+      siteId: gat.siteId,
+      areaId: gat.areaId,
+    });
+    const quest = huntProfile(WHOSE_WOLVES_INSTANCE_ID)!;
+    await db
+      .transaction()
+      .execute((transaction) => ensureHuntGenesisInTransaction(transaction, worldId, quest));
+    const { companyId } = company;
+    const told = {
+      schemaVersion: 1,
+      companies: [{ companyId, findings: [], refusalPending: false }],
+      outcome: {
+        kind: 'PACK_SPARED_AND_EXPOSED',
+        companyId,
+        sourceEventId: 'wolf-guide-source',
+        atTick: '700',
+      },
+    };
+    await sql`
+      update world_hunt_states set quest_state = ${JSON.stringify(told)}::jsonb
+      where world_id = ${worldId} and instance_id = ${WHOSE_WOLVES_INSTANCE_ID}
+    `.execute(db);
+    const toDvor = async () => {
+      const response = await travel(app, company, { kind: 'SITE', siteId: 'severny-dvor' });
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<WorldFreeMovementV2ResponseDto>().plan;
+    };
+    await enter(app, company);
+    expect(await toDvor()).toMatchObject({
+      travelModifiers: { wolvesGuideSourceEventId: 'wolf-guide-source' },
+    });
+    const battle = await until('BATTLE', [() => look(app, company)]);
+    if (battle.state !== 'BATTLE') throw new Error('No battle');
+    await fixture.playBattle(app, [company], battle.encounterId, true);
+
+    expect(await toDvor()).toMatchObject({
+      travelModifiers: { wolvesGuideSourceEventId: 'wolf-guide-source' },
+    });
+    // Whoever turns aside has left that way, and Efim is not there to show it again.
+    expect((await walkTo(app, company, patrolAt(60_000))).statusCode).toBe(200);
+    expect(await toDvor()).not.toHaveProperty('travelModifiers');
   });
 
   it('gives peace to a company that cannot fight', async () => {

@@ -1203,8 +1203,14 @@ export async function executeContinuousMovement(
       const guide = wolfGuideState
         ? whoseWolvesGuideEntitlement(wolfGuideState, companyId, originSiteId, site?.siteId ?? '')
         : undefined;
+      // A stop on the way, by order or by a fight, does not make the company forget the way.
+      const interrupted =
+        site && stored && stored.status !== 'ARRIVED' && stored.execution.siteId === site.siteId
+          ? stored.execution.plan.travelModifiers
+          : undefined;
+      const guideSourceEventId = guide?.sourceEventId ?? interrupted?.wolvesGuideSourceEventId;
       const travelModifiers =
-        guests.length > 0 || guide !== undefined
+        guests.length > 0 || guideSourceEventId !== undefined
           ? {
               ...(guests.some((guest) => guest.travelMode)
                 ? {
@@ -1214,7 +1220,7 @@ export async function executeContinuousMovement(
                   }
                 : {}),
               ...(guests.length > 0 ? { additionalFoodPersons: guests.length } : {}),
-              ...(guide ? { wolvesGuideSourceEventId: guide.sourceEventId } : {}),
+              ...(guideSourceEventId ? { wolvesGuideSourceEventId: guideSourceEventId } : {}),
             }
           : undefined;
       const plan = compileMovementPlan({
