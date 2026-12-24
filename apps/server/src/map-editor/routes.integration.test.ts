@@ -226,7 +226,8 @@ describe.skipIf(!url)('Map Editor: authoritative isolated PostgreSQL authoring',
     expect(
       (await sql`select * from world_first_hunt_state order by world_id`.execute(db)).rows,
     ).toEqual(before);
-  }, 60000);
+    // With coverage a remote runner needed 37, 41 and 68 seconds for the same steps.
+  }, 180_000);
   it('battle journey: paint, invalid spawn/deployment, correction, current renderer projection, clone and import validation', async () => {
     const retained = (
       await sql`select * from world_first_hunt_state where world_id=${retainedWorld}`.execute(db)
