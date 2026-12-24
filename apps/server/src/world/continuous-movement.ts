@@ -1295,8 +1295,8 @@ export async function executeContinuousMovement(
       );
       {
         // Forecast the actual accepted schedule; unavailable stock must not strand a saved trip.
-        // A settlement that sells food stays reachable on an empty stomach. Rescued people need
-        // food to set out, but whoever already stands between places must be able to go on.
+        // A settlement that sells food stays reachable on an empty stomach, and rescued people
+        // go hungry together with the company.
         const supply = prepareTravelFoodFacts(
           current,
           arrivesAt,
@@ -1307,9 +1307,7 @@ export async function executeContinuousMovement(
             segmentId: plan.planId,
             settledThroughTick: arrivesAt,
           },
-          site !== undefined &&
-            SUPPLY_SHOPS.includes(site.siteId) &&
-            (originSiteId === '' || !plan.travelModifiers?.additionalFoodPersons),
+          site !== undefined && SUPPLY_SHOPS.includes(site.siteId),
         );
         if (supply.kind !== 'PREPARED')
           throw new MovementRejection(

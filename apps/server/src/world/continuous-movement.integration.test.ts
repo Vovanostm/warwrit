@@ -265,24 +265,39 @@ describe('continuous movement executor (PostgreSQL)', () => {
         expect(
           Number(meal!.toTick) - Number(meal!.fromTick) - Number(meal!.uncoveredTickUnits),
         ).toBe(1);
-        // Setting out from a place still needs food for everyone.
+        // From a place they may set out unfed as well, but only towards a shop.
         const route = await db
           .selectFrom('world_party_routes')
           .select('route_epoch')
           .where('world_id', '=', scenario.worldId)
           .where('company_id', '=', scenario.companyId)
           .executeTakeFirstOrThrow();
+        const here = {
+          publicRevision: arrived.economy.lifecycle.knowledge.revision,
+          movementEpoch: route.route_epoch,
+        };
         await expect(
           act(
-            goTo('kamenny-brod'),
-            'rescued-hungry-again',
             {
-              publicRevision: arrived.economy.lifecycle.knowledge.revision,
-              movementEpoch: route.route_epoch,
+              kind: 'MOVE_TO',
+              mapEdition: MAP_EDITION,
+              target: { kind: 'TERRAIN', xFp: 0, zFp: 0 },
             },
+            'rescued-hungry-wild',
+            here,
             new Date(arrival + 1000),
           ),
         ).rejects.toMatchObject({ code: 'KNOWN_SUPPLY_SHORTAGE' });
+        const again = await act(
+          goTo('kamenny-brod'),
+          'rescued-hungry-again',
+          here,
+          new Date(arrival + 1000),
+        );
+        expect(again).toMatchObject({
+          mode: 'MOVING',
+          plan: { travelModifiers: { additionalFoodPersons: 2 } },
+        });
       } finally {
         await forgetRescuedTravellers(db, scenario);
         await cleanupScenario(db, [scenario]);
