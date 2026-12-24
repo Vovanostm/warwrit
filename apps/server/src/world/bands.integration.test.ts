@@ -1392,12 +1392,15 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     expect(ordered.statusCode, ordered.body).toBe(200);
     const battle = await until('BATTLE', [() => look(app, company)], pack);
     if (battle.state !== 'BATTLE') throw new Error('No battle');
-    // The tab is closed. The rules fight on for him, and beasts leave nothing behind.
+    // The tab is closed. The rules fight on for him, and beasts leave their hides at most.
     await playUnattended(battle.encounterId);
     await fixture.settle(app, [company], battle.encounterId);
     const after = await look(fixture.startServer(worldId), company);
     expect(after.lastBattle).toMatchObject({ instanceId });
-    expect((await readLoot(app, company, instanceId)).sources).toEqual([]);
+    const left = (await readLoot(app, company, instanceId)).sources.flatMap(({ items }) =>
+      items.map(({ definitionId }) => definitionId),
+    );
+    expect(left.filter((id) => id !== 'wolf-hide')).toEqual([]);
     // Morning comes, whatever became of the pack.
     await pass(300_000);
     await tick();

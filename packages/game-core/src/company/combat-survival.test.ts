@@ -55,6 +55,11 @@ it('finds nobody alive unless their own company holds the field', () => {
   expect(survivors({}, 'wolf')).toEqual([]);
 });
 
+it('leaves out a body that a beast has eaten', () => {
+  const [fallen, ...others] = battle('any').units;
+  expect(survivors({ units: [{ ...fallen, eaten: true }, ...others] })).toEqual([]);
+});
+
 it('gives an injury the fighter does not have yet until they have all seven', () => {
   const held: string[] = [];
   for (let injury; (injury = permanentInjury('battle', 'fallen', held)) !== undefined;)

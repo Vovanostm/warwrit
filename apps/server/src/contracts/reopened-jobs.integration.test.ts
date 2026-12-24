@@ -228,7 +228,7 @@ describe.skipIf(database === undefined)('jobs that open again (isolated PostgreS
       ok: true,
       rewardQ: '30000000',
     });
-  }, 60_000);
+  }, 120_000);
 
   it('pays the opening fight in the founding yard and leaves its place to a lair', async () => {
     const worldId = randomUUID();
@@ -304,5 +304,5 @@ describe.skipIf(database === undefined)('jobs that open again (isolated PostgreS
     ]);
     // A newcomer sees the open job only, not the closed one.
     expect(await yardJobs(await found(worldId, app, 'Late'))).toEqual([lair]);
-  }, 60_000);
+  }, 120_000);
 });

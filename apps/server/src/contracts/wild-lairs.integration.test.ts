@@ -36,7 +36,7 @@ const {
 type App = ReturnType<typeof buildApp>;
 
 /** Real minutes on foot, from SANDBOX-DEPTH.md section 1. */
-const ROADS = { bridge: 4, redoubt: 6, ruin: 7, graves: 10, tollhouse: 14 };
+const ROADS = { bridge: 4, redoubt: 6, ruin: 7, graves: 10, tollhouse: 14, 'clay-bank': 8 };
 const MINUTE = 60_000;
 
 const headersOf = (company: Company) => ({
@@ -156,9 +156,9 @@ describe.skipIf(database === undefined)('lairs in the wilds (isolated PostgreSQL
     const first = await found(worldId, app, 'First');
     const next = await found(worldId, app, 'Next');
 
-    // Two far lairs stand beside the ordinary five.
+    // Two far lairs stand beside the ordinary six.
     expect(await farLairs(app, first)).toEqual([bridge, redoubt]);
-    expect((await huntList(app, first)).filter(({ lair }) => lair)).toHaveLength(7);
+    expect((await huntList(app, first)).filter(({ lair }) => lair)).toHaveLength(8);
     for (const company of [first, next]) await goTo(company, place(bridge).issuerLocation);
 
     const before = await surroundings(app, first);
