@@ -74,14 +74,11 @@ export function readHuntAgreement(
   if (canonicalJson(stored) === canonicalJson(offered)) return { terms: offered };
   if (!readHeavyOrder(profile.instanceId) || !isRecord(stored)) return undefined;
   const { signedByCompanyId, deadlineAtTick, rewardQ } = stored;
-  if (
-    typeof signedByCompanyId !== 'string' ||
-    !isDecimal(deadlineAtTick) ||
-    !isDecimal(rewardQ) ||
-    !isHuntPay(profile, rewardQ)
-  )
-    return undefined;
+  if (!isDecimal(rewardQ) || !isHuntPay(profile, rewardQ)) return undefined;
   const terms = { ...offered, rewardQ };
+  // An offer from before pay was rounded waits for its company at today's price.
+  if (canonicalJson(stored) === canonicalJson(terms)) return { terms: offered };
+  if (typeof signedByCompanyId !== 'string' || !isDecimal(deadlineAtTick)) return undefined;
   const signed = { ...terms, signedByCompanyId, deadlineAtTick };
   return canonicalJson(stored) === canonicalJson(signed) ? { terms, signed } : undefined;
 }

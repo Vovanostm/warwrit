@@ -278,7 +278,7 @@ const veterans: FirstHuntContractViewDto = {
   ...hunt,
   instanceId: 'ci.m1.heavy-kamenny-brod-veterans.0',
   definitionEdition: 'ct.m1.heavy-kamenny-brod-veterans.v1',
-  terms: { ...hunt.terms, profileId: 'ct.m1.heavy-kamenny-brod-veterans.v1', rewardQ: '131250000' },
+  terms: { ...hunt.terms, profileId: 'ct.m1.heavy-kamenny-brod-veterans.v1', rewardQ: '131000000' },
   heavy: {
     foes: [
       { kind: 'VETERAN', count: 2 },
@@ -292,8 +292,8 @@ const veterans: FirstHuntContractViewDto = {
 const { refusal: _refusal, ...open } = veterans.heavy!;
 const known: FirstHuntContractViewDto = {
   ...veterans,
-  terms: { ...veterans.terms, rewardQ: '144375000' },
-  heavy: { ...open, renownRaiseQ: '13125000' },
+  terms: { ...veterans.terms, rewardQ: '144000000' },
+  heavy: { ...open, renownRaiseQ: '13000000' },
 };
 const watch: ContractVisit = { siteId: 'kamenny-brod', building: 'watch' };
 const accept = 'Договориться и взять поручение';
@@ -310,14 +310,14 @@ it('shows a little known company the heavy order and what it lacks', async () =>
     expect(host.textContent).toContain(text);
   await show('kamenny-brod', watch);
   expect(host.textContent).toContain('Личный боевой заказ');
-  expect(host.textContent).toContain('131,25 кроны');
+  expect(host.textContent).toContain('131 крон');
   expect(host.textContent).toContain('Нужно 25 очков славы, у вас 7.');
   expect(host.textContent).not.toContain(accept);
 
   server.hunt = known;
   await click('Обновить контракт');
-  expect(host.textContent).toContain('144,375 кроны');
-  expect(host.textContent).toContain('Плата уже включает 13,125 кр. за славу отряда.');
+  expect(host.textContent).toContain('144 крон');
+  expect(host.textContent).toContain('Плата уже включает 13 кр. за славу отряда.');
   expect(host.textContent).toContain('Срок — четыре игровых дня (24 часа).');
   await click(accept);
   expect(posts).toEqual(['ACCEPT']);

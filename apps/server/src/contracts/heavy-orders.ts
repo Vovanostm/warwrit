@@ -10,10 +10,10 @@ import {
   HEAVY_ORDER_RENOWN,
   heavyOrderAdvice,
   heavyOrderId,
+  heavyOrderPayQ,
   heavyOrderProfile,
   heavyOrderRefusal,
   heavyOrdersOnDay,
-  raisedPayQ,
   readHeavyOrder,
   type Dealing,
   type HuntProfile,
@@ -186,7 +186,7 @@ export const heavyOrderOffer = (
   dealings: readonly Dealing[],
 ): FirstHuntTermsDto => ({
   ...huntTerms(profile),
-  rewardQ: raisedPayQ(profile.rewardQ, companyRenown(dealings).current.payRaisePercent),
+  rewardQ: heavyOrderPayQ(profile, companyRenown(dealings).current.payRaisePercent),
 });
 
 export const signHeavyOrder = (

@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
-import { huntProfile } from '@warwrit/game-core';
+import { canonicalJson, huntProfile } from '@warwrit/game-core';
 import {
   isFirstHuntReadResponse,
   type FirstHuntReadResponseDto,
@@ -107,6 +107,26 @@ async function standing(app: App, company: Company) {
   return { points, city: at('kamenny-brod'), village: at('tikhaya-gat') };
 }
 
+/** Leaves an order as it was stored while pay still had parts of a crown. */
+async function priceAsBefore(worldId: string, instanceId: string, rewardQ: string) {
+  const { terms } = await database!
+    .selectFrom('contract_instances')
+    .select('terms')
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', instanceId)
+    .executeTakeFirstOrThrow();
+  const before = { ...(terms as object), rewardQ };
+  await database!
+    .updateTable('contract_instances')
+    .set({
+      terms: before,
+      terms_digest: createHash('sha256').update(canonicalJson(before), 'utf8').digest(),
+    })
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', instanceId)
+    .execute();
+}
+
 async function stored(worldId: string) {
   const { rows } = await sql<{ readonly instance_id: string; readonly wallet_q: string }>`
     select c.instance_id, h.wallet_q
@@ -133,7 +153,7 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
     const refused = (await hunt(app, newcomer, VETERANS))!;
     expect(refused).toMatchObject({
       knownState: 'OFFERED',
-      terms: { rewardQ: '131250000' },
+      terms: { rewardQ: '131000000' },
       heavy: {
         foes: [
           { kind: 'VETERAN', count: 2 },
@@ -156,10 +176,11 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
     // The other payer remembers nothing bad.
     expect((await hunt(app, distrusted, CAPTAIN))!.heavy!.refusal).toBeUndefined();
 
+    await priceAsBefore(worldId, VETERANS, '131250000');
     const offer = (await hunt(app, known, VETERANS))!;
     expect(offer).toMatchObject({
-      terms: { rewardQ: '144375000' },
-      heavy: { renownRaiseQ: '13125000' },
+      terms: { rewardQ: '144000000' },
+      heavy: { renownRaiseQ: '13000000' },
     });
     const body = { schemaVersion: 1, publicRevision: '0', contract: offer };
     expect(isFirstHuntReadResponse(JSON.parse(JSON.stringify(body)))).toBe(true);
@@ -173,7 +194,7 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
     expect(await heavyIds(app, rival)).toEqual([CAPTAIN]);
     expect((await hunt(app, known, VETERANS))!).toMatchObject({
       yourRole: 'OWNER',
-      terms: { rewardQ: '144375000' },
+      terms: { rewardQ: '144000000' },
     });
 
     // They walk away from the first fight and come back for the second one.
@@ -193,7 +214,7 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
 
     // A restarted server still knows the price that was signed.
     const restarted = startServer(worldId);
-    expect(await bringTrophy(restarted, known, VETERANS)).toBe(144_375_000n);
+    expect(await bringTrophy(restarted, known, VETERANS)).toBe(144_000_000n);
     expect(await huntCommand(restarted, known, VETERANS, 'PRESENT')).toMatchObject({ ok: false });
     expect((await standing(app, known)).points).toBe(25 + 7);
 
@@ -215,6 +236,7 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
     const rival = await found(worldId, app, 'Rival');
     expect(huntProfile(VETERANS)!.objectiveLocation).toEqual(huntProfile(GATE)!.objectiveLocation);
     await take(app, known, VETERANS);
+    await priceAsBefore(worldId, VETERANS, '144375000');
     await take(app, known, GATE);
     await goTo(known, VETERANS, 'objectiveLocation');
     await weaken(worldId, VETERANS);
@@ -265,7 +287,7 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
         'ci.m1.heavy-tikhaya-gat-deserters.4',
       ].toSorted(),
     );
-    expect(await bringTrophy(app, winner, VETERANS)).toBe(144_375_000n);
+    expect(await bringTrophy(app, winner, VETERANS)).toBe(144_000_000n);
 
     // The fight is lost and there is no time for another.
     await playBattle(app, [late], encounterId!, true);
@@ -302,7 +324,7 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
     await goTo(helper, VETERANS, 'objectiveLocation');
     await weaken(worldId, VETERANS);
     await win(app, [helper], VETERANS);
-    expect(await bringTrophy(app, helper, VETERANS)).toBe(144_375_000n);
+    expect(await bringTrophy(app, helper, VETERANS)).toBe(144_000_000n);
 
     // Without a helper the work is over for everyone until the payer asks anew.
     await take(app, rival, CAPTAIN);

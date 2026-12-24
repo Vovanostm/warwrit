@@ -7,16 +7,18 @@ import { foeKind } from './bandits.js';
 import {
   heavyOrderAdvice,
   heavyOrderId,
+  heavyOrderPayQ,
   heavyOrderProfile,
   heavyOrderRefusal,
   heavyOrdersOnDay,
+  isHuntPay,
   readHeavyOrder,
 } from './heavy-orders.js';
 import { huntProfile } from './lairs.js';
 
 /** The rotation from day 0, with the measured advice. */
 const SPEC = [
-  ['kamenny-brod', 'veterans', 'FOUR', ['veteran', 'veteran', 'bow'], '131250000'],
+  ['kamenny-brod', 'veterans', 'FOUR', ['veteran', 'veteran', 'bow'], '131000000'],
   [
     'tikhaya-gat',
     'captain',
@@ -31,8 +33,8 @@ const SPEC = [
     ['deserter', 'deserter', 'deserter-archer'],
     '200000000',
   ],
-  ['tikhaya-gat', 'veterans', 'FOUR', ['veteran', 'great-weapon', 'bow'], '131250000'],
-  ['kamenny-brod', 'captain', 'FOUR_ARMORED', ['captain', 'raider-weapon', 'bow'], '187500000'],
+  ['tikhaya-gat', 'veterans', 'FOUR', ['veteran', 'great-weapon', 'bow'], '131000000'],
+  ['kamenny-brod', 'captain', 'FOUR_ARMORED', ['captain', 'raider-weapon', 'bow'], '187000000'],
   [
     'tikhaya-gat',
     'deserters',
@@ -58,7 +60,7 @@ describe('heavy orders', () => {
       expect(heavyOrderAdvice(order)).toBe(advice);
       expect(hunt.hostiles.map(foeKind)).toEqual(foes);
       expect(hunt.rewardQ).toBe(rewardQ);
-      expect(hunt.genesisWalletQ).toBe(String((BigInt(rewardQ) * 120n) / 100n));
+      expect(BigInt(hunt.genesisWalletQ)).toBe(BigInt(heavyOrderPayQ(hunt, 20)));
       expect(hunt.issuerLocation.siteId).toBe(siteId);
     }
   });
@@ -99,6 +101,25 @@ describe('heavy orders', () => {
   ])('refuses the ID %j', (id) => {
     expect(readHeavyOrder(id)).toBeUndefined();
     expect(huntProfile(id)).toBeUndefined();
+  });
+
+  it('pays whole crowns, and what was signed before that', () => {
+    const [veterans, captain] = heavyOrdersOnDay(0).map(heavyOrderProfile);
+    expect([0, 5, 10, 15, 20].map((raise) => heavyOrderPayQ(veterans!, raise))).toEqual([
+      '131000000',
+      '137000000',
+      '144000000',
+      '150000000',
+      '157000000',
+    ]);
+    expect(heavyOrderPayQ(captain!, 5)).toBe('262000000');
+    for (const signedQ of ['131000000', '144000000', '131250000', '144375000'])
+      expect(isHuntPay(veterans!, signedQ), signedQ).toBe(true);
+    for (const wrongQ of ['130000000', '144100000', '145000000', '250000000'])
+      expect(isHuntPay(veterans!, wrongQ), wrongQ).toBe(false);
+    const lair = huntProfile('ci.m1.lair-gate.0.1')!;
+    expect(isHuntPay(lair, lair.rewardQ)).toBe(true);
+    expect(isHuntPay(lair, heavyOrderPayQ(lair, 10))).toBe(false);
   });
 
   it('opens to a known company and closes to one that broke its word there', () => {

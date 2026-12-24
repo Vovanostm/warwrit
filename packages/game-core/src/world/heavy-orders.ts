@@ -3,6 +3,7 @@ import {
   companyRenown,
   highestPayQ,
   isRaisedPay,
+  raisedPayQ,
   RENOWN,
   settlementMemory,
   type Dealing,
@@ -177,9 +178,27 @@ export function heavyOrderRefusal(
   return companyRenown(dealings).points < HEAVY_ORDER_RENOWN ? 'RENOWN' : undefined;
 }
 
+const CROWN_Q = 1_000_000n;
+const wholeCrownsQ = (amountQ: string) => ((BigInt(amountQ) / CROWN_Q) * CROWN_Q).toString();
+
+/** The price of the foes and a quarter more. */
+const exactPayQ = ({ siteId, group }: HeavyOrder) =>
+  (foesPriceCrowns(groupsOf(siteId)[group].foes) * 1_250_000n).toString();
+
+/** What a company with this raise is paid. Nobody counts out parts of a crown. */
+export const heavyOrderPayQ = ({ rewardQ }: HuntProfile, payRaisePercent: number) =>
+  wholeCrownsQ(raisedPayQ(rewardQ, payRaisePercent));
+
 /** Whether a hunt can cost its payer this much. Renown raises the pay of a heavy order alone. */
-export const isHuntPay = ({ instanceId, rewardQ }: HuntProfile, paidQ: string) =>
-  readHeavyOrder(instanceId) ? isRaisedPay(rewardQ, paidQ) : paidQ === rewardQ;
+export function isHuntPay(profile: HuntProfile, paidQ: string): boolean {
+  const order = readHeavyOrder(profile.instanceId);
+  if (!order) return paidQ === profile.rewardQ;
+  return (
+    RENOWN.some(({ payRaisePercent }) => heavyOrderPayQ(profile, payRaisePercent) === paidQ) ||
+    // The first orders were signed for exact quarters, and they are paid as they were signed.
+    isRaisedPay(exactPayQ(order), paidQ)
+  );
+}
 
 /** Everything about a heavy order follows from its ID, except the raise for renown. */
 export function heavyOrderProfile(order: HeavyOrder): HuntProfile {
@@ -189,8 +208,7 @@ export function heavyOrderProfile(order: HeavyOrder): HuntProfile {
   const payer = authoredHunt(PAYERS[siteId].hunt)!;
   const repeatHostileSlots = ownSlots ?? field.repeatHostileSlots;
   const name = nameOf(order);
-  // The price of the foes and a quarter more.
-  const rewardQ = (foesPriceCrowns(foes) * 1_250_000n).toString();
+  const rewardQ = wholeCrownsQ(exactPayQ(order));
   return {
     instanceId: heavyOrderId(order),
     profileId: profileId(name),
@@ -198,7 +216,7 @@ export function heavyOrderProfile(order: HeavyOrder): HuntProfile {
     issuerLocation: payer.issuerLocation,
     objectiveLocation: field.objectiveLocation,
     walletId: `wallet.${name}.${day}`,
-    genesisWalletQ: highestPayQ(rewardQ),
+    genesisWalletQ: wholeCrownsQ(highestPayQ(rewardQ)),
     rewardQ,
     proofId: `proof.${name}.${day}`,
     proofDefinitionId: payer.proofDefinitionId,
