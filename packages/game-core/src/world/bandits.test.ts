@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { sha256Hex } from '../company/digest.js';
 import { canonicalJson } from '../company/input.js';
-import { isRolledNamedItem, rollNamedItem } from '../company/named-items.js';
+import { isRolledNamedItem, itemMaximumArmor, rollNamedItem } from '../company/named-items.js';
 import { bandit, foeGear, foeGearConditions, huntHostiles, isHumanFoe } from './bandits.js';
 import { authoredHunt, HUNT_PROFILES } from './hunts.js';
-import { huntProfile } from './lairs.js';
+import { huntProfile, LAIR_PLACE_IDS } from './lairs.js';
 
 const captainOf = (birthDay: number) => huntProfile(`ci.m1.lair-mill.${birthDay}.3`)!.hostiles[3]!;
 
@@ -74,6 +74,19 @@ describe('better bandits', () => {
     // An authored raider may start with a worn coat.
     const [raider] = authoredHunt('ci.m1.toll-post.01')!.hostiles;
     expect(foeGearConditions(foeGear('world-1', raider!)!, raider!, 17)).toEqual([10000, 17]);
+  });
+
+  it('leaves whatever a fresh foe of any lair carries whole', () => {
+    // Every battle is joined with this: a beast's hide is no coat, and must not count as one.
+    const foes = LAIR_PLACE_IDS.flatMap((place) =>
+      [1, 2, 3].flatMap((step) => huntProfile(`ci.m1.lair-${place}.4.${step}`)?.hostiles ?? []),
+    );
+    expect(new Set(foes.map(({ weaponItemId }) => weaponItemId)).size).toBeGreaterThan(8);
+    for (const foe of foes) {
+      const gear = foeGear('world-1', foe)!;
+      const whole = gear.map((item) => itemMaximumArmor(item) ?? foe.weaponCondition);
+      expect(foeGearConditions(gear, foe, foe.attributes.armor), foe.entityId).toEqual(whole);
+    }
   });
 
   it('gives about one captain in three a named sword or plate, and nobody else', () => {

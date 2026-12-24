@@ -172,6 +172,8 @@ export function foeGearConditions(
   armorPoints: number,
 ): readonly number[] {
   const armor = gear.flatMap((item) => itemMaximumArmor(item) ?? []);
+  // A beast is no coat: its hide lies whole, however thick it was in the fight.
+  if (armor.length === 0) return gear.map(() => foe.weaponCondition);
   const loss = armor.reduce((sum, points) => sum + points, 0) - armorPoints;
   const worn = wearArmorPieces(armor, loss).values();
   return gear.map((item) =>

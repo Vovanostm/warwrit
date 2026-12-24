@@ -403,7 +403,7 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
         board.json<OrdinaryContractBoardDto>();
       const parcels = contracts.filter(({ instanceId }) => instanceId.includes('order-siege'));
       const inNorth = situations!.find(
-        ({ kind, siteId }) => siteId === 'severny-dvor' && kind !== 'EVE',
+        ({ kind, siteId }) => siteId === 'severny-dvor' && kind !== 'EVE' && kind !== 'ROBBED',
       );
       return { siege, inNorth, parcels, warMemory, goals };
     };
