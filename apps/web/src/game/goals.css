@@ -11,6 +11,14 @@
   border-top: 1px solid var(--line);
 }
 
+.goal-list .state-note {
+  margin: 0;
+}
+
 .goal-reminder p {
   margin: 0.4rem 0;
+}
+
+.goal-reminder .quiet-action {
+  margin-top: 0;
 }

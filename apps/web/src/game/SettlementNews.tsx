@@ -83,14 +83,17 @@ export function SettlementNews(props: {
       {elsewhere.length > 0 && (
         <>
           <h3 className="panel-subtitle">Что слышно из других мест</h3>
-          <ul>
-            {elsewhere.map(({ kind, siteId, helpFrom }) => (
-              <li key={`${siteId}:${kind}`}>
+          {elsewhere.map(({ kind, siteId, helpFrom }) => (
+            <details key={`${siteId}:${kind}`} className="local-group">
+              <summary>
+                <strong>{PLACES[siteId]!.name}</strong> {WORDS[kind].title.toLowerCase()}
+              </summary>
+              <p>
                 {PLACES[siteId]!.inside} {WORDS[kind].rumour}
                 {helpFrom && PLACES[helpFrom] && ` ${help(kind, helpFrom, props.siteId)}`}
-              </li>
-            ))}
-          </ul>
+              </p>
+            </details>
+          ))}
         </>
       )}
     </section>
