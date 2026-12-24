@@ -273,6 +273,8 @@ describe('company return report (PostgreSQL)', () => {
         .where('world_id', '=', worldId)
         .where('company_id', '=', companyId)
         .executeTakeFirstOrThrow();
+      // The numbers of these events gain a digit, 99999 and then 100000.
+      await sql`select setval('company_audit_events_sequence_seq', 99998)`.execute(database);
       await database
         .insertInto('company_audit_events')
         .values([

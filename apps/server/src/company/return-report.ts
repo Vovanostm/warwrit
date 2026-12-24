@@ -877,7 +877,8 @@ async function auditRows(
     .where('world_id', '=', worldId)
     .where('company_id', '=', companyId)
     .where(sql<boolean>`sequence > ${afterSequence}::bigint`)
-    .orderBy('sequence', 'asc')
+    // The bare name means the text above, and as text 999 comes after 1000.
+    .orderBy('company_audit_events.sequence', 'asc')
     .execute();
   if (rows.some((row) => !/^(0|[1-9][0-9]*)$/.test(row.sequence))) return undefined;
   return rows;

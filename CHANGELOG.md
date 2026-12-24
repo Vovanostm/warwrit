@@ -9,6 +9,13 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The report on return no longer
+  tells again of fights that the player has closed. It sorted events by their number as text, so
+  the bookmark went back whenever a number gained a digit. The long playtest found it.
+  Paths: `apps/server/src/company/return-report.ts` and its database test.
+  Checks: the test on PostgreSQL PASS, and it fails with the old order. A company whose bookmark
+  is already behind sees the old fights once more and then never again.
+
 - 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. Four new foes, each with one habit
   and an answer to it. Boars strike harder the longer they run and throw a fighter back. Grave
   beasts look for the wounded and eat the fallen, and a fighter who was eaten is dead. A bear
