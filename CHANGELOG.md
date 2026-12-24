@@ -9,6 +9,15 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The remote check can pass again.
+  `pnpm test:unit` also ran the database tests whenever `DATABASE_URL` was set, as it is
+  on the runner, against a database without tables. It leaves them to
+  `pnpm test:migrations` now, and a failed check names its tests in the remote log. The
+  migration smoke expected the refusal of `0040` one step too early since `0041`.
+  Paths: `package.json`, `scripts/verify.mjs`, `scripts/migration-smoke.ts`.
+  Checks: unit tests with `DATABASE_URL` set, full migration smoke PASS. The browser
+  steps of the remote check NOT_RUN locally.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company can part with a fighter.
   The accelerated playtest found that a bad hire kept one of the three places until
   death. «Расстаться» on the card of a fighter asks once, pays the earned wages, returns

@@ -650,7 +650,9 @@ try {
       [originalWorldId],
     );
 
-    // Only a band from a lair holds back the newest step: the older code knows no such battle.
+    // Nothing holds back the daily supplies. A battle with a band from a lair holds back the
+    // step below: the older code knows no such battle.
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
     const lairBattle = 'ci.m1.band-wood-road.bridge.0';
     await client.query(
       `insert into world_bands
@@ -670,7 +672,6 @@ try {
     await awaitResult(lairBattle);
     await assert.rejects(runMigrations(client, 'down'), /a company fights a band from a lair/u);
     await forgetBattle(lairBattle);
-    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
     assert.deepEqual((await client.query('select band_id, state from world_bands')).rows, [
       { band_id: 'south-road', state: 'BATTLE' },
