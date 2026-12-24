@@ -204,7 +204,7 @@ describe('ordinary contract command recovery', () => {
       root = createRoot(container);
       await act(async () => renderBoard(root!));
       if (carrier) {
-        expect(container.textContent).toContain('выполнен без выплаты');
+        expect(container.textContent).toContain('выполнен, платы не было');
         expect(container.textContent).toContain('Привести Сидора к Агафье');
         expect(container.querySelector('button')).toBeNull();
       } else {
@@ -291,7 +291,7 @@ describe('ordinary contract command recovery', () => {
       'contract-card-ci.m1.road-tracks.01',
       'contract-card-ci.m1.cellar-rescue.01',
     ]);
-    expect(container.textContent).toContain('выполнен, оплачен вам');
+    expect(container.textContent).toContain('выполнен, плату получили вы');
     expect(container.textContent).toContain('Следы уходят к Старой мельнице');
     expect([...container.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
       'Повторить',

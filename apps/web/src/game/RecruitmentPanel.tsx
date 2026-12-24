@@ -25,7 +25,8 @@ const REQUESTS = {
     unknown: 'Результат найма неизвестен. Повторите тот же запрос.',
     retry: 'Повторить тот же найм',
     accepted: (name?: string) => (name ? `${name} теперь в компании.` : 'Найм подтверждён.'),
-    rejected: 'Найм отклонён. Сведения об отряде обновлены.',
+    rejected:
+      'Нанять не удалось. Возможно, человека уже наняли или изменилась цена. Список обновлён.',
     unaffordable: 'Найм отклонён: в казне не хватает денег.',
   },
   TryOutRecruit: {
@@ -238,8 +239,8 @@ export function RecruitmentPanel(props: {
       )}
       {offers.some((offer) => offer.tryoutQ !== undefined) && (
         <p className="state-note">
-          Проверка в деле покажет характер и талант. Деньги получит сам человек. Если не наймёте, он
-          их не вернёт.
+          Проверка в деле покажет характер и талант. Деньги получит сам человек. Цена найма от этого
+          не снизится.
         </p>
       )}
       {pending && (
@@ -257,7 +258,10 @@ export function RecruitmentPanel(props: {
       )}
       {!loaded && <p className="state-note">Спрашиваем о местных…</p>}
       {loaded && offers.length === 0 && (
-        <p className="state-note">Свободных наёмников здесь нет. Новые приходят раз в три дня.</p>
+        <p className="state-note">
+          Свободных наёмников здесь нет.
+          {!props.atCamp && ' Новые приходят раз в три игровых дня.'}
+        </p>
       )}
       {offers.map((offer) => (
         <article className="recruit-offer" key={offer.offerId}>
@@ -277,8 +281,7 @@ export function RecruitmentPanel(props: {
             {offer.stamina.current}/{offer.stamina.maximum}
           </p>
           <p>
-            Состояние:{' '}
-            {offer.conditions.length ? conditionSummary(offer.conditions) : 'без известных ран'}
+            Состояние: {offer.conditions.length ? conditionSummary(offer.conditions) : 'ран нет'}
           </p>
           <p>
             Найм {formatCrowns(offer.signingQ)} кр. · жалованье{' '}

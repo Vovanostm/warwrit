@@ -91,7 +91,7 @@ describe('repeat orders on the board', () => {
     const open = card(offer, visit);
     expect(open).toContain('Три головки сыра');
     expect(open).toContain('21 кр.');
-    expect(open).toContain('Срок — четыре дня кампании');
+    expect(open).toContain('Срок — четыре игровых дня (24 часа)');
     expect(open).toContain('Договориться и взять поручение');
 
     const full = card({ ...offer, canAccept: false, orderLimitReached: true }, visit);

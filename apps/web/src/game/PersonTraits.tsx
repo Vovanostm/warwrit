@@ -42,7 +42,7 @@ function gendered([male, female = male]: Forms, sex?: string) {
 
 function waitLabel({ battles, days }: { readonly battles: number; readonly days: number }) {
   const form = plural.select(days);
-  const word = form === 'one' ? 'день' : form === 'few' ? 'дня' : 'дней';
+  const word = form === 'one' ? 'игровой день' : form === 'few' ? 'игровых дня' : 'игровых дней';
   return `после ${battles === 1 ? 'боя' : `${battles} боёв`} или через ${days} ${word}`;
 }
 

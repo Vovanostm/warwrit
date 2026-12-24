@@ -41,13 +41,13 @@ export function CompanyRenown(props: { readonly standing: CompanyStandingDto | u
       </p>
       {next && (
         <p>
-          Дальше — «{RENOWN_LABELS[next.name]}», нужно {countPoints(next.points)}. За эти заказы
-          будут платить на {next.payRaisePercent}% больше.
+          Дальше — «{RENOWN_LABELS[next.name]}», нужно {countPoints(next.points)}. Тогда за доставку
+          будут прибавлять {next.payRaisePercent}%.
         </p>
       )}
       <p className="state-note">
-        Каждые 20 кр. награды дают очко, любая оплаченная работа — хотя бы одно. Брошенная работа
-        отнимает 2 очка, просроченная — 3.
+        Каждые 20 кр. награды дают очко, любая оплаченная работа — хотя бы одно. Отказ от поручения
+        отнимает 2 очка, опоздание — 3. Отказ от заказа, открытого для всех, очков не отнимает.
       </p>
     </section>
   );
@@ -73,8 +73,8 @@ export function SettlementMemory(props: {
       <h3 className="panel-subtitle">Что о вас помнят</h3>
       <p>
         {dealings.length > 0
-          ? `Последние работы для местных: ${dealings.join(', ')}.`
-          : 'На местных вы ещё не работали.'}{' '}
+          ? `Последние поручения местных: ${dealings.join(', ')}.`
+          : 'Поручений от местных вы ещё не выполняли.'}{' '}
         {change === 0
           ? 'Припасы и найм — по обычной цене.'
           : `Припасы и найм для вас ${change > 0 ? 'дороже' : 'дешевле'} на ${Math.abs(change)}%.`}
@@ -87,6 +87,8 @@ export function RenownRaise(props: { readonly contract: OrdinaryContractDto }) {
   const { renownRaiseQ } = props.contract;
   if (renownRaiseQ === undefined) return null;
   return (
-    <p className="state-note">За славу отряда платят на {formatCrowns(renownRaiseQ)} кр. больше.</p>
+    <p className="state-note">
+      Плата уже включает {formatCrowns(renownRaiseQ)} кр. за славу отряда.
+    </p>
   );
 }

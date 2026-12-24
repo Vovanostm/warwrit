@@ -141,7 +141,7 @@ function deadlineText(contract: OrdinaryContractDto, clock: ContractVisitProps['
     if (remaining * clock.msPerTick < 60_000) return 'До конца срока меньше минуты.';
     return `До конца срока около ${formatTickDuration(remaining, clock.msPerTick)}.`;
   }
-  return `Срок — ${deadlineDays(contract.deadlineTicks ?? '1000')} кампании с момента принятия поручения.`;
+  return `Срок — ${deadlineDays(contract.deadlineTicks ?? '1000')}. Отсчёт начнётся, когда вы возьмёте поручение.`;
 }
 
 /** Ordinary contracts offered where the party stands, and those the company has taken. */
@@ -542,11 +542,11 @@ export function ContractConversation(props: ConversationProps) {
         {contract.yourRole === 'HELPER' && ` · ${lookup('journey.offer.helper')}`}
         {contract.state === 'COMPLETED' &&
           (contract.terminalPayout === 'NO_PAYOUT'
-            ? ' · выполнен без выплаты'
+            ? ' · выполнен, платы не было'
             : contract.completedByYou
-              ? ' · выполнен, оплачен вам'
+              ? ' · выполнен, плату получили вы'
               : ' · выполнен')}
-        {contract.state === 'EXPIRED' && ' · срок истёк без выплаты'}
+        {contract.state === 'EXPIRED' && ' · срок вышел, платы не будет'}
       </p>
       {!unpaid && <RenownRaise contract={contract} />}
       {!archived &&
@@ -614,6 +614,11 @@ export function ContractConversation(props: ConversationProps) {
         <>
           <p className="contract-brief">{brief}</p>
           <p>{terms}</p>
+          {isRepeatOrder(contract.instanceId) && (
+            <p className="state-note">
+              Заказ ждёт до конца игрового дня. Потом здесь появится другой.
+            </p>
+          )}
         </>
       ) : atIssuer ? (
         <>

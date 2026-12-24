@@ -2116,7 +2116,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
   expect([...lada.querySelectorAll('.person-traits li')].map((line) => line.textContent)).toEqual([
     'Прошлое: старая наёмница',
     'Характер: подслеповатая (точность −4), двужильная (здоровье +8)',
-    'Талант проявится после 2 боёв или через 4 дня',
+    'Талант проявится после 2 боёв или через 4 игровых дня',
   ]);
   expect(ivan.querySelector('.person-traits')).toBeNull();
   expect(ui.element.textContent).not.toContain('Уход за ранами и отдых ↓');

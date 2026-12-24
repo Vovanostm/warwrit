@@ -522,8 +522,8 @@ describe('contract conversation and journal boundaries', () => {
         { siteId: 'kamenny-brod', building: 'market' },
         'kamenny-brod',
       );
-      expect(markup).toContain('выполнен без выплаты');
-      expect(markup).not.toContain('оплачен вам');
+      expect(markup).toContain('выполнен, платы не было');
+      expect(markup).not.toContain('плату получили вы');
       expect(markup).not.toContain('оплачен другой компании');
     }
   });
@@ -1250,7 +1250,7 @@ it('opens Tikhon’s receipt quest and requires the right meeting for each clue 
     expect(readback).toContain('Бляху с отбитым краем люди Обуха забрали');
     expect(readback).toContain(ending);
     expect(readback).not.toContain(otherEnding);
-    expect(readback).toContain('выполнен, оплачен вам');
+    expect(readback).toContain('выполнен, плату получили вы');
     expect(readback).not.toContain(
       winner === 'report-tikhon' ? 'Рассказать и Тихону' : 'Рассказать только Тихону',
     );
@@ -1325,7 +1325,7 @@ it('shows the scout’s next destination and reveals each scene only when establ
   };
   const after = render(delivered, watch, watch.siteId, undefined, undefined, travel);
   expect(after).toContain('Гордей подхватывает Ивашку');
-  expect(after).toContain('выполнен, оплачен вам');
+  expect(after).toContain('выполнен, плату получили вы');
   expect(after).not.toContain('Выступить');
 });
 
@@ -1406,7 +1406,9 @@ it('shows returned sack custody and the saved grain and company knowledge conseq
     'severny-dvor',
   );
   expect(activeSackView).toContain('мешок с мукой');
-  expect(activeSackView).toContain('один день кампании с момента принятия поручения');
+  expect(activeSackView).toContain(
+    'один игровой день (6 часов). Отсчёт начнётся, когда вы возьмёте поручение',
+  );
   const timed = (tick: number, overrides: Partial<OrdinaryContractDto> = {}) =>
     renderToStaticMarkup(
       <ContractConversation
@@ -1424,7 +1426,7 @@ it('shows returned sack custody and the saved grain and company knowledge conseq
   expect(timed(510)).toContain('До конца срока около 3 ч 00 мин');
   expect(timed(1009, { yourRole: 'HELPER' })).toContain('меньше минуты');
   expect(timed(1010)).toContain('Дождитесь обновления журнала');
-  expect(timed(1010)).not.toContain('срок истёк без выплаты');
+  expect(timed(1010)).not.toContain('срок вышел, платы не будет');
   expect(timed(510, { yourRole: 'NONE' })).not.toContain('До конца срока');
   expect(timed(1011, { state: 'EXPIRED' })).not.toContain('Дождитесь обновления');
   expect(activeSackView).not.toContain('Вёз муку из Каменного Брода');
@@ -1469,7 +1471,7 @@ it('shows returned sack custody and the saved grain and company knowledge conseq
     { siteId: 'severny-dvor', building: 'elder' },
     'severny-dvor',
   );
-  expect(expiredView).toContain('срок истёк без выплаты');
+  expect(expiredView).toContain('срок вышел, платы не будет');
   expect(expiredView).toContain('Вернуть мешок заказчику без выплаты');
   expect(expiredView).not.toContain('один день с момента принятия поручения');
 
@@ -1559,7 +1561,7 @@ it('shows a physical unpaid return action for a withdrawn rescue holder', () => 
     issuerVisit,
     issuer.siteId,
   );
-  expect(completed).toContain('выполнен без выплаты');
+  expect(completed).toContain('выполнен, платы не было');
 });
 
 it('keeps the unpaid return in the journal and hands it back only at the sender’s inn', () => {

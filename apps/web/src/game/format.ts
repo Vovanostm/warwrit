@@ -227,10 +227,17 @@ export function formatTickDuration(ticks: number, msPerTick: number): string {
   return `${seconds} с`;
 }
 
-/** Campaign days allowed for a job, in the nominative: «Срок — четыре дня». */
+/** Time allowed for a job, in the nominative: «Срок — четыре игровых дня (24 часа)». */
 export function deadlineDays(deadlineTicks: string): string {
   const days = Number(deadlineTicks) / 1000;
-  return { 1: 'один день', 4: 'четыре дня' }[days] ?? `${days.toLocaleString('ru-RU')} дн.`;
+  const hours = days * 6;
+  const hourWord = { one: 'час', few: 'часа' }[
+    new Intl.PluralRules('ru-RU').select(hours) as 'one' | 'few'
+  ];
+  const dayText =
+    { 1: 'один игровой день', 4: 'четыре игровых дня' }[days] ??
+    `${days.toLocaleString('ru-RU')} игр. дн.`;
+  return `${dayText} (${hours.toLocaleString('ru-RU')} ${hourWord ?? 'часов'})`;
 }
 
 export function skillLabel(skillId: string): string {
