@@ -9,6 +9,34 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The wilds have a reason to go
+  there. Five old places of the painted atlas, from the guarded bridge to the empty
+  tollhouse, become harder and richer lairs, two or three at a time. Whoever pays
+  shows the road, so the order puts it on the company's map and one click leads
+  there. A place has its own panel with what is seen and the start of the fight. The
+  captain of the tollhouse always carries a named item. A build before this one
+  cannot show the hunt board while a trophy of such a place is unpaid. Rules and
+  simulated win rates in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#lairs-in-the-wilds).
+  Paths: `packages/game-core/src/world/lairs.ts`, `apps/server/src/contracts/`,
+  `apps/web/src/game/GameShell.tsx`. Checks: 178 database tests of jobs, the world,
+  companies and battles, 2,357 unit tests, types, lint PASS; one flaky old test of
+  lessons is under investigation. In headless Chrome the bridge was played with a
+  takeover, loot, payment and a restart. Human play NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The southern road is dangerous.
+  Two axemen walk it instead of the painted scouts. They notice a company, chase it
+  and attack; a company can turn back, outrun them, or attack first. The battle takes
+  place in open country, loot and the gear of the fallen are taken on the spot, and a
+  truce follows. The AI plays for a player who left or stays silent, and whoever
+  returns is left in peace for 60 seconds. Rescued people may now walk on hungry with
+  the company. Migration `0038_world_bands`, its rollback refuses while a road battle
+  is unsettled. Rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#6-bands-that-roam-and-attack).
+  Paths: `packages/game-core/src/world/bands.ts`, `apps/server/src/world/`,
+  `apps/web/src/game/RoadBandPanel.tsx`. Checks: 227 database tests, 2,388 unit
+  tests, types, lint PASS after an independent review and its fixes. The author
+  played sighting, attack, defeat, victory, pickup and a restart in the browser
+  before those fixes; the fixed panels NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Money buys gear, and a known name
   opens serious work. Нил at Каменный Брод sells weapons and armour of tiers 1 and 2
   from a shelf shared by all, and his purse for buying loot fills to 60 crowns once

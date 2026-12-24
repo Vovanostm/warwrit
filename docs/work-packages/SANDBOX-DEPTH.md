@@ -191,6 +191,31 @@ navigation field.
 - Only the painted world has these places. The old test map keeps its nine.
 - The advice is measured the same way as in the table above, before the texts name it.
 
+Automated play on both sides, 200 battles per cell, commit `5a93adcd`. Not human win
+rates (`NOT_MEASURED`). «2 of 3» are two companies of three people each.
+
+| Lair, step     | Pay | Captain and swordsman | Three |  Four | Four, tier 2 armour | Four, full tier 3 | 2 of 3 | 2 of 3, tier 2 armour | 2 of 4 | 2 of 4, tier 2 armour | Advice                 |
+| -------------- | --: | --------------------: | ----: | ----: | ------------------: | ----------------: | -----: | --------------------: | -----: | --------------------: | ---------------------- |
+| `bridge`, 1    |  65 |                 82.5% |  100% |  100% |                100% |              100% |   100% |                  100% |   100% |                  100% | two                    |
+| `bridge`, 2    |  95 |                    1% |   73% |  100% |                100% |              100% |   100% |                  100% |   100% |                  100% | four                   |
+| `bridge`, 3    | 135 |                    0% |  2.5% |   57% |               96.5% |              100% |    99% |                  100% |  99.5% |                  100% | four in armour         |
+| `redoubt`, 1   |  75 |                 30.5% | 91.5% |  100% |                100% |              100% |   100% |                  100% |   100% |                  100% | three                  |
+| `redoubt`, 2   | 105 |                    0% |    9% | 83.5% |                100% |              100% |  99.5% |                  100% |   100% |                  100% | four                   |
+| `redoubt`, 3   | 145 |                    0% |  0.5% | 45.5% |               74.5% |               95% |  83.5% |                  100% |   100% |                  100% | two companies          |
+| `ruin`, 1      | 100 |                  4.5% |   38% |   98% |                100% |              100% |   100% |                  100% |   100% |                  100% | four                   |
+| `ruin`, 2      | 130 |                    0% |    0% |   34% |               90.5% |             99.5% |   100% |                  100% |   100% |                  100% | four in armour         |
+| `ruin`, 3      | 170 |                    0% |    0% |  1.5% |                8.5% |             49.5% |  84.5% |                  100% |    85% |                  100% | two companies          |
+| `graves`, 1    |  90 |                 12.5% |   83% |  100% |                100% |              100% |   100% |                  100% |   100% |                  100% | three                  |
+| `graves`, 2    | 110 |                  0.5% |   40% |  100% |                100% |              100% |   100% |                  100% |   100% |                  100% | four                   |
+| `graves`, 3    | 130 |                    0% | 22.5% |   85% |               97.5% |              100% |   100% |                  100% |   100% |                  100% | four                   |
+| `tollhouse`, 1 | 130 |                    1% |   63% | 97.5% |                100% |              100% |   100% |                  100% |   100% |                  100% | four                   |
+| `tollhouse`, 2 | 185 |                    0% |    0% | 11.5% |               84.5% |              100% |    89% |                  100% |  98.5% |                  100% | four in armour         |
+| `tollhouse`, 3 | 280 |                    0% |    0% |    1% |               13.5% |               75% |    53% |                   91% |  86.5% |                 98.5% | two armoured companies |
+
+Three standing lairs hold at most 595 crowns in unpaid rewards. A build before this
+step does not know these places and its hunt board fails while a trophy from one is
+unpaid, so 1B only rolls forward once a company has won such a lair.
+
 ### Repeat orders
 
 A captain who has no strength for a fight today still earns the day's wages on the
@@ -216,7 +241,7 @@ road, and later meets the bands that watch it.
 
 - [x] **1A. Lairs at the known places.** Fight, lose, let another company win, be
       paid once, see a new one the next day, restart the server.
-- [ ] **1B. Lairs in the wilds.** Take the order, walk there along the shown road, see
+- [x] **1B. Lairs in the wilds.** Take the order, walk there along the shown road, see
       the foes, win, take the loot, return for the pay. Then let another company clear
       it first, lose once, find it empty, restart the server.
 - [x] **1C. Repeat orders.** One delivery per settlement per campaign day. Take one,
@@ -582,7 +607,7 @@ always watched. Four more bands depend on lairs:
 
 ### Steps
 
-- [ ] **6A.** One band on the southern road instead of the painted scouts: warning,
+- [x] **6A.** One band on the southern road instead of the painted scouts: warning,
       escape, battle in the open field, loot, truce, restart.
 - [ ] **6B.** Bands of grown lairs and a wolf pack at night. Meet one, beat it, learn
       its lair, clear the lair and see the road free the next day.
