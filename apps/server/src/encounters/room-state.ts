@@ -40,6 +40,9 @@ export const EncounterUnitStateSchema = schema(
     /** Append to preserve previous field indices. */
     survived: t.boolean(),
     injuryId: t.string(),
+    feasts: t.number(),
+    eaten: t.boolean(),
+    exposed: t.boolean(),
   },
   'EncounterUnitState',
 );

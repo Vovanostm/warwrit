@@ -296,6 +296,12 @@ export interface EncounterPublicUnitDto {
   readonly survived?: boolean;
   /** The lasting injury the survivor keeps, once the battle is resolved. */
   readonly injuryId?: string;
+  /** Bodies this beast has eaten. Each one makes its blows heavier. */
+  readonly feasts?: number;
+  /** A beast ate this body, so nobody will be found alive. */
+  readonly eaten?: boolean;
+  /** Open to every blow until its next activation. */
+  readonly exposed?: boolean;
 }
 
 export const ENCOUNTER_MOTION_CUE_LIMIT = 32;
@@ -315,6 +321,8 @@ export const ENCOUNTER_EVENT_LOG_TYPES = [
   'skill.used',
   'unit.retreated',
   'unit.surrendered',
+  'unit.pushed',
+  'unit.fed',
   'threat.prepared',
   'threat.retargeted',
   'threat.cancelled',

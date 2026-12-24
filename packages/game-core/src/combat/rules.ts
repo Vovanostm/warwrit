@@ -272,12 +272,25 @@ export function isCombatPanicked(state: BattleState, unit: CombatUnitState): boo
   );
 }
 
+/** Points slip between bones, a heavy blade breaks them. */
+const BONES_DAMAGE_PERCENT: Readonly<Record<WeaponId, number>> = {
+  bow: 35,
+  spear: 45,
+  fists: 50,
+  raider: 100,
+  'sword-shield': 100,
+  'great-weapon': 130,
+};
+export const EXPOSED_DEFENSE_LOSS = 20;
+
 export function combatGuardedDamage(
   rawDamage: number,
   target: CombatUnitState,
   rules: CombatRules,
-  weapon?: Pick<CombatUnitWeapon, 'ignoresShieldGuard'>,
+  weapon?: Pick<WeaponProfile, 'id' | 'ignoresShieldGuard'>,
 ): number {
+  if (weapon && target.threatProfile === 'bones')
+    rawDamage = Math.max(1, Math.floor((rawDamage * BONES_DAMAGE_PERCENT[weapon.id]) / 100));
   if (weapon?.ignoresShieldGuard && target.weaponId === 'sword-shield') return rawDamage;
   return isSpriteS4Ruleset(rules.id) && target.guarding
     ? Math.max(
@@ -513,7 +526,8 @@ export function combatHitChance(
       unitWeapon(rules, target).defenseModifier +
       (target.guarding ? rules.defend.defenseBonus : 0) -
       woundPenalty(target) -
-      (targetShaken ? rules.hit.shakenPenalty : 0),
+      (targetShaken ? rules.hit.shakenPenalty : 0) -
+      (target.exposed ? EXPOSED_DEFENSE_LOSS : 0),
   );
   const weapon = unitWeapon(rules, actor);
   return Math.min(

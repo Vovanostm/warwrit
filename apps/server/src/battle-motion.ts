@@ -30,6 +30,14 @@ export function projectBattleMotion(
           });
         }
         break;
+      case 'unit.pushed':
+        if (visible.has(event.unitId))
+          cues.push({
+            kind: 'move',
+            unitId: event.unitId,
+            path: [event.from, event.to].map(({ q, r }) => ({ q, r })),
+          });
+        break;
       case 'skill.used': {
         const targetId = event.targetId ?? event.unitId;
         if (!visible.has(event.unitId) || !visible.has(targetId)) break;

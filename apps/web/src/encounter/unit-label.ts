@@ -1,4 +1,5 @@
 import type { EncounterPublicUnitDto } from '@warwrit/protocol';
+import { beastOf } from './beasts.js';
 
 const HOSTILE_LABELS: Readonly<Record<string, string>> = {
   front: 'Налётчик с топором',
@@ -51,13 +52,11 @@ export function encounterUnitLabel(
 
   return (
     huntTargetLabel(unit.id) ??
-    (unit.id.startsWith('world.wolf.')
-      ? unit.id.includes('.leader.')
-        ? 'Вожак волков'
-        : 'Волк'
+    (unit.id.startsWith('world.wolf.') && unit.id.includes('.leader.')
+      ? 'Вожак волков'
       : unit.id.startsWith('world.beast.')
         ? 'Огромный зверь'
-        : undefined) ??
+        : beastOf(unit.id)?.one) ??
     (unit.sideId === 'first-hunt-companies'
       ? 'Боец второй компании'
       : 'Участник без открытого имени')

@@ -141,9 +141,8 @@ export function validateBattleSetupV3(setup: BattleSetupV3): BattleSetupV3 {
     invariant(sideCount <= 12, `Side ${unit.sideId} exceeds twelve units`);
     validateUnitPosition(unit, mapKeys, blockedKeys, occupied);
     invariant(
-      unit.threatProfile === undefined ||
-        (unit.threatProfile === 'mill-slam' && party.kind === 'npc'),
-      `Unit ${unit.id} has an invalid V6 threat profile for its party`,
+      unit.threatProfile === undefined || party.kind === 'npc',
+      `Unit ${unit.id} has an invalid threat profile for its party`,
     );
     validatePersistentTacticalInputs(unit, setup.rulesetId, party.kind);
     invariant(

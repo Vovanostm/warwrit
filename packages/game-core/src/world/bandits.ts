@@ -23,6 +23,10 @@ export const foeKind = ({ role, weaponItemId }: Pick<UnnamedFoe, 'role' | 'weapo
 
 const CROWNS: Readonly<Record<string, bigint>> = {
   'wolf-fangs': 15n,
+  'boar-tusks': 25n,
+  'grave-claws': 25n,
+  'bare-bones': 30n,
+  'bear-claws': 80n,
   'raider-weapon': 25n,
   bow: 25n,
   'great-weapon': 35n,
@@ -47,11 +51,21 @@ const OLD_RAIDERS: Readonly<Record<string, string>> = {
   'great-weapon': 'heavy',
 };
 
+/** The battle tells a beast by the word of its ID, so a released word stays. It leaves a part. */
+const BEASTS: Readonly<Record<string, { readonly name: string; readonly part: string }>> = {
+  'wolf-fangs': { name: 'wolf', part: 'wolf-hide' },
+  'boar-tusks': { name: 'boar', part: 'boar-hide' },
+  'grave-claws': { name: 'gravebeast', part: 'grave-hide' },
+  'bear-claws': { name: 'bear', part: 'bear-hide' },
+  'bare-bones': { name: 'bones', part: 'old-bone' },
+};
+
 /** The name of one foe in the world: which group he belongs to, since which day, and his number. */
 export function foeEntityId(foe: UnnamedFoe, group: string, day: number, number: number): string {
   const kind = foeKind(foe);
-  return kind === 'wolf-fangs'
-    ? `world.wolf.${group}.${day}.${number}`
+  const beast = BEASTS[kind]?.name;
+  return beast
+    ? `world.${beast}.${group}.${day}.${number}`
     : `world.raider.${group}.${OLD_RAIDERS[kind] ?? kind}.${day}.${number}`;
 }
 
@@ -130,11 +144,16 @@ function namedDefinitionId(worldId: string, foeId: string, foe: Dressed): string
   return draw(1, 2) === 0 ? foe.weaponItemId : foe.armorItemId;
 }
 
-/** What lies on the ground afterwards: weapon, body armour, then helmet and shield if any. */
+/**
+ * What lies on the ground afterwards: weapon, body armour, then helmet and shield if any. A beast
+ * leaves its hide or a bone.
+ */
 export function foeGear(
   worldId: string,
   foe: Dressed & { readonly entityId: string },
 ): readonly FoeItem[] | undefined {
+  const part = BEASTS[foe.weaponItemId]?.part;
+  if (part) return [{ definitionId: part }];
   if (!isHumanFoe(foe)) return undefined;
   const shield = COMPANY_CATALOGUE.items.find(({ id }) => id === foe.weaponItemId)?.requiresOffHand;
   const namedId = namedDefinitionId(worldId, foe.entityId, foe);

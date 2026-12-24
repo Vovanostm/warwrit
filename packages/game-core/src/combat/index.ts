@@ -15,4 +15,5 @@ export * from './setup-v2.js';
 export * from './setup-v3.js';
 export * from './types.js';
 export * from './skills.js';
+export { FEED, previewCombatFeeds } from './habits.js';
 export { advanceCombatAutoplay, type CombatAutoplayResult } from './autobattle.js';

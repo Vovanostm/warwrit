@@ -14,6 +14,7 @@ import {
   lairOnDay,
   lairPlacesDue,
   lairRaidDay,
+  lairRobs,
   lairProfileId,
   readLair,
   successfulRaids,
@@ -32,8 +33,11 @@ const SPEC = {
   landing: { foes: 2, pay: [55, 95, 135], advice: ['TWO', 'FOUR', 'TWO_COMPANIES'] },
   gate: { foes: 2, pay: [55, 95], advice: ['THREE', 'FOUR'] },
   ferry: { foes: 2, pay: [65, 95, 125], advice: ['THREE', 'FOUR', 'TWO_COMPANIES'] },
+  oats: { foes: 2, pay: [55, 85, 115], advice: ['THREE', 'FOUR', 'FOUR_ARMORED'] },
   pack: { foes: 3, pay: [55, 75, 95, 115], advice: ['THREE', 'THREE', 'FOUR', 'FOUR'] },
+  burial: { foes: 3, pay: [85, 115, 145], advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'] },
   'night-fold': { foes: 3, pay: [55, 75], advice: ['THREE', 'FOUR'] },
+  hives: { foes: 1, pay: [80], advice: ['FOUR'] },
   stray: { foes: 2, pay: [35, 55], advice: ['TWO', 'THREE'] },
   mill: { foes: 2, pay: [80, 135, 230], advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES_ARMORED'] },
   bridge: { foes: 2, pay: [65, 95, 135], advice: ['TWO', 'FOUR', 'FOUR_ARMORED'] },
@@ -44,6 +48,11 @@ const SPEC = {
     foes: 2,
     pay: [130, 185, 280],
     advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES_ARMORED'],
+  },
+  'clay-bank': {
+    foes: 3,
+    pay: [140, 175, 210],
+    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'],
   },
 } as const;
 
@@ -77,7 +86,7 @@ describe('lairs', () => {
     });
     expect(lairAdvice(lair)).toBe(spec.advice[lair.step - 1]);
     expect(lairGrows(lair)).toBe(lair.step < spec.pay.length);
-    expect(hunt.nightOnly).toBe(['night-fold', 'graves'].includes(lair.place));
+    expect(hunt.nightOnly).toBe(['night-fold', 'graves', 'clay-bank'].includes(lair.place));
 
     // A loot ID embeds the foe ID twice and the world ID once, in 256 characters. The painted
     // world has a shorter ID than the worlds named by a UUID.
@@ -139,6 +148,7 @@ describe('lairs', () => {
       ruin: 'raider-weapon raider-weapon raider-weapon bow great-weapon',
       graves: Array(6).fill('wolf-fangs').join(' '),
       tollhouse: 'deserter deserter-archer deserter captain',
+      'clay-bank': Array(5).fill('bare-bones').join(' '),
     });
   });
 
@@ -197,6 +207,12 @@ describe('lairs', () => {
     }
   });
 
+  it('leaves the living alone when the dead lie down again', () => {
+    const robs = (place: LairPlaceId) => lairRobs({ place, birthDay: 10, step: 1 });
+    expect(LAIR_PLACE_IDS.filter((place) => !robs(place))).toEqual(['clay-bank']);
+    expect(lairRaidDay({ place: 'clay-bank', birthDay: 10, step: 1 })).toBe(14);
+  });
+
   it('lets one raid a day succeed, against the settlement with the longest peace', () => {
     const raid = (siteId: string, day: number) => ({ siteId, day });
     const [gat, brod, late, again] = [
@@ -213,8 +229,8 @@ describe('lairs', () => {
     expect(successfulRaids([], [raid('brod', 4)])).toEqual(new Set());
   });
 
-  it('opens one lair for each active company, from five to eight', () => {
-    expect([0, 5, 6, 8, 40].map(lairCount)).toEqual([5, 5, 6, 8, 8]);
+  it('opens one lair for each active company, from six to nine', () => {
+    expect([0, 6, 7, 9, 40].map(lairCount)).toEqual([6, 6, 7, 9, 9]);
     expect([0, 5, 6, 40].map(wildLairCount)).toEqual([2, 2, 3, 3]);
   });
 
@@ -227,7 +243,10 @@ describe('lairs', () => {
       'local-warning-keeper',
       'city-watch-contact',
       'local-warning-keeper',
+      'woodland-village-caller',
       'local-warning-keeper',
+      'local-warning-keeper',
+      'northern-grain-hauler',
       'northern-grain-hauler',
       'woodland-village-caller',
       'city-watch-contact',
@@ -236,6 +255,7 @@ describe('lairs', () => {
       'woodland-village-caller',
       'local-warning-keeper',
       'city-watch-contact',
+      'northern-grain-hauler',
     ]);
   });
 
@@ -277,15 +297,16 @@ describe('lairs', () => {
     board.set('gate', 3);
     board.set('meadow', 3);
     expect(open(5, 3)).toEqual([]);
-    expect(open(5, 4)).toEqual(['meadow', 'pack']);
+    expect(open(5, 4)).toEqual(['meadow', 'oats']);
     board.set('landing', 5);
-    expect(open(5, 6)).toEqual(['night-fold']);
-    board.set('pack', 7);
-    expect(open(6, 8)).toEqual(['stray', 'mill']);
+    expect(open(5, 6)).toEqual(['pack']);
+    board.set('oats', 7);
+    expect(open(6, 8)).toEqual(['burial', 'night-fold']);
     board.set('fold', 9);
     // An easy place opens even when the board is full.
     expect(open(5, 10)).toEqual(['fold']);
-    expect(open(8, 10)).toEqual(['gate', 'landing']);
+    expect(open(9, 10)).toEqual(['hives', 'stray', 'mill']);
+    expect(open(11, 10)).toEqual(['gate', 'landing']);
   });
 
   it('lets the far places take turns among themselves', () => {
@@ -299,6 +320,8 @@ describe('lairs', () => {
     expect(lairPlacesDue(board, 2, 5)).toEqual(['ruin']);
     board.set('ruin', 6);
     board.set('graves', 'STANDING').set('tollhouse', 5);
-    expect(lairPlacesDue(board, 3, 7)).toEqual(['bridge']);
+    expect(lairPlacesDue(board, 3, 7)).toEqual(['clay-bank']);
+    board.set('clay-bank', 'STANDING');
+    expect(lairPlacesDue(board, 4, 7)).toEqual(['bridge']);
   });
 });

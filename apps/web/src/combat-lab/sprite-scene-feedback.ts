@@ -7,6 +7,8 @@ type FeedbackView = Pick<
 const feedbackText: Partial<Record<CombatLabEvent['type'], string>> = {
   'unit.died': 'ПАДАЕТ',
   'unit.surrendered': 'СДАЛСЯ',
+  'unit.pushed': 'ОТБРОШЕН',
+  'unit.fed': 'ЕСТ ТЕЛО',
   'threat.prepared': 'ГОТОВИТ УДАР',
   'threat.retargeted': 'НОВОЕ НАВЕДЕНИЕ',
   'threat.cancelled': 'УДАР ОТМЕНЁН',
@@ -83,7 +85,8 @@ function duplicatesThreatBadge(unit: BattleUnit, event: CombatLabEvent): boolean
   return event.type === (unit.threat.retargeted === true ? 'threat.retargeted' : 'threat.prepared');
 }
 function eventSubject(event: CombatLabEvent): string | null {
-  return event.type.startsWith('threat.') && event.type !== 'threat.executed'
+  return (event.type.startsWith('threat.') && event.type !== 'threat.executed') ||
+    event.type === 'unit.fed'
     ? event.unitId
     : (event.targetId ?? event.unitId);
 }
@@ -112,6 +115,11 @@ export function eventFeedback(
       }
       if (cue.kind === 'gesture' && cue.action === 'rally' && !labels.has(cue.targetId))
         labels.set(cue.targetId, 'ПОДДЕРЖКА');
+    }
+    for (const event of view.eventLog?.events ?? []) {
+      if (event.revision !== view.viewRevision || !event.unitId) continue;
+      if (event.type === 'unit.pushed' || event.type === 'unit.fed')
+        labels.set(event.unitId, feedbackText[event.type]!);
     }
   }
   return labels;

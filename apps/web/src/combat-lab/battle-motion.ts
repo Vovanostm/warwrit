@@ -98,6 +98,16 @@ const beasts: Readonly<
     contact: 0.63,
     attack: { duration: 365, windup: 0.35, impact: 0.58, advance: 0.5, tilt: 0.06, rise: 0.15 },
   },
+  B017: {
+    stepMs: 172,
+    contact: 0.78,
+    attack: { duration: 430, windup: 0.36, impact: 0.57, advance: 0.46, tilt: 0.09 },
+  },
+  B019: {
+    stepMs: 224,
+    contact: 0.87,
+    attack: { duration: 540, windup: 0.45, impact: 0.62, advance: 0.32, tilt: 0.14 },
+  },
 };
 const crossbow: AttackStyle = { ...weapons.bow, duration: 530, windup: 0.48, projectile: 'bolt' };
 const profiledAttacks: Readonly<Partial<Record<string, readonly [Weapon, AttackStyle]>>> = {

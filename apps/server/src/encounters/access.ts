@@ -210,6 +210,9 @@ export function toEncounterPublicProjection(
         status: unit.status,
         ...(survivors.has(unit.id) ? { survived: true } : {}),
         ...(injuryId === undefined ? {} : { injuryId }),
+        ...(unit.feasts && { feasts: unit.feasts }),
+        ...(unit.eaten && { eaten: true }),
+        ...(unit.exposed && { exposed: true }),
       };
     }),
   };

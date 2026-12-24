@@ -10,6 +10,7 @@ import { invariant } from '../primitives.js';
 import {
   M0_WEAPON_IDS,
   COMBAT_SKILL_IDS,
+  COMBAT_THREAT_PROFILES,
   type BattleId,
   type CombatMap,
   type CombatSideSetup,
@@ -60,6 +61,14 @@ export function validateCombatCapabilities(
     'Bridge-v3 requires four boolean capabilities',
   );
 }
+
+/** Bridge-v7 knows every habit. A battle stored before the later ones simply names none of them,
+ *  so it replays as it did. */
+export const isThreatProfile = (value: unknown, rulesetId: unknown): boolean =>
+  value === undefined ||
+  value === 'mill-slam' ||
+  (rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID &&
+    COMBAT_THREAT_PROFILES.some((known) => known === value));
 
 const UNIT_WEAPON_BOUNDS = {
   actionPointCost: [1, 4],
@@ -272,7 +281,7 @@ export function validatePersistentTacticalInputs(
     unit.trainedMelee === undefined &&
       unit.incorporeal === undefined &&
       (party === 'npc'
-        ? unit.threatProfile === undefined || unit.threatProfile === 'mill-slam'
+        ? isThreatProfile(unit.threatProfile, rulesetId)
         : unit.threatProfile === undefined),
     'Unmapped campaign traits are unavailable',
   );

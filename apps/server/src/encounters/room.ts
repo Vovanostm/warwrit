@@ -323,6 +323,9 @@ function unitConditionFields(unit: PublicUnit) {
     panicking: unit.panicking ?? false,
     survived: unit.survived ?? false,
     injuryId: unit.injuryId ?? '',
+    feasts: unit.feasts ?? 0,
+    eaten: unit.eaten ?? false,
+    exposed: unit.exposed ?? false,
   };
 }
 

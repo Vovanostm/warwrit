@@ -1,13 +1,21 @@
 import type { CompanyFieldGuideResponseDto, CompanyFieldGuideSpeciesId } from '@warwrit/protocol';
 import { huntProfile, type CompanyCombatAggregateState } from '@warwrit/game-core';
 
+/** A beast is known by what it fights with. In this order it stands in the guide. */
+const SPECIES: readonly (readonly [weaponItemId: string, CompanyFieldGuideSpeciesId])[] = [
+  ['wolf-fangs', 'wolf'],
+  ['boar-tusks', 'boar'],
+  ['grave-claws', 'grave-beast'],
+  ['bear-claws', 'bear'],
+  ['bare-bones', 'bones'],
+  ['beast-claws', 'mill-beast'],
+];
+
 function speciesOfHunt(instanceId: string): CompanyFieldGuideSpeciesId | undefined {
-  if (instanceId === 'ci.m1.mill-beast.01') return 'mill-beast';
-  return huntProfile(instanceId)?.hostiles.every(
-    ({ weaponItemId }) => weaponItemId === 'wolf-fangs',
-  )
-    ? 'wolf'
-    : undefined;
+  const foes = huntProfile(instanceId)?.hostiles ?? [];
+  return SPECIES.find(
+    ([weapon]) => foes.length > 0 && foes.every(({ weaponItemId }) => weaponItemId === weapon),
+  )?.[1];
 }
 
 export interface FieldGuideAdmission {
@@ -42,7 +50,7 @@ export function projectCompanyFieldGuide(
     counts.set(species, (counts.get(species) ?? 0) + 1);
   return {
     companyId: state.economy.lifecycle.companyId,
-    entries: (['wolf', 'mill-beast'] as const).flatMap((speciesId) => {
+    entries: SPECIES.flatMap(([, speciesId]) => {
       const encounterCount = counts.get(speciesId);
       return encounterCount ? [{ speciesId, encounterCount }] : [];
     }),

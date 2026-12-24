@@ -717,7 +717,7 @@ it('tells a battle with a band on the road from a fight for an order', () => {
   expect(html).toContain('Вернуться к отряду');
   expect(html).not.toMatch(/поручени|трофе/iu);
 
-  // A pack leaves nothing on the ground, so nobody is told to look for it.
+  // A pack leaves its hides.
   const pack = toEncounterBattlePresentation(
     {
       ...projection,
@@ -740,7 +740,7 @@ it('tells a battle with a band on the road from a fight for an order', () => {
     [hunter!.id],
   );
   expect(pack.roadBattle).toBe(true);
-  expect(pack.outcomeNote).toBeUndefined();
+  expect(pack.outcomeNote).toBe('Шкуры лежат на месте боя. Заберите их, пока отряд не ушёл.');
 });
 
 it('marks a known winning hunt unfinished when some prey escaped', () => {
@@ -885,7 +885,8 @@ it('explains a full campaign withdrawal and leaves mixed casualties explicit', (
 it.each([
   [['world.wolf.tikhaya-gat.05'], 'Волк ушёл.'],
   [['world.wolf.tikhaya-gat.03', 'world.wolf.tikhaya-gat.05'], 'Волки ушли.'],
-  [['world.wolf.unknown.01'], 'Противник отступил.'],
+  [['world.boar.lair-oats.4.1', 'world.boar.lair-oats.4.2'], 'Вепри ушли.'],
+  [['world.raider.unknown.01'], 'Противник отступил.'],
 ] as const)('leads with the unfinished hunt when all opponents escaped (%j)', (ids, summary) => {
   const sideId = 'first-hunt-companies';
   const hunter = { ...projection.units[0]!, health: 24, sideId };

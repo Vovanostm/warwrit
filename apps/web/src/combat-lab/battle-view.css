@@ -379,6 +379,12 @@
   height: 13px;
   color: var(--battle-gold);
 }
+.battle-unit-habit {
+  margin: 8px 0 0;
+  color: #cbd3bb;
+  font-size: 11px;
+  line-height: 1.4;
+}
 .battle-card-foot {
   display: block;
   margin-top: 10px;

@@ -1021,8 +1021,8 @@ it('shows only known live hostile art while the fresh observation matches the vi
     world: { ...props.world, party: { ...props.world.party!, location: 'bereznyak' } },
   });
 
-  expect(ui.element.querySelectorAll('[data-art="B001"]')).toHaveLength(1);
-  expect(ui.element.querySelectorAll('.observed-hostile-art')).toHaveLength(1);
+  expect(ui.element.querySelectorAll('[data-art="B001"]')).toHaveLength(3);
+  expect(ui.element.querySelectorAll('.observed-hostile-art')).toHaveLength(3);
   expect(
     [...ui.element.querySelectorAll('.hostiles li')].map((row) =>
       [...row.querySelectorAll('span')].map((cell) => cell.textContent),

@@ -60,11 +60,21 @@ const optionalUnitKeys = [
   'weaponReach',
   'survived',
   'injuryId',
+  'feasts',
+  'eaten',
+  'exposed',
 ];
 const unitStatuses = ['active', 'dead', 'retreated', 'surrendered'];
 const weaponIds = ['bow', 'great-weapon', 'raider', 'spear', 'sword-shield', 'fists'];
 const unitResourceKeys = ['armor', 'stamina', 'morale'] as const;
-const unitBooleanKeys = ['guarding', 'panicking', 'incapacitated', 'survived'] as const;
+const unitBooleanKeys = [
+  'guarding',
+  'panicking',
+  'incapacitated',
+  'survived',
+  'eaten',
+  'exposed',
+] as const;
 
 function isSafeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value);
@@ -102,7 +112,7 @@ function validUnitOptionalFields(value: Record<string, unknown>): boolean {
   if (Object.hasOwn(value, 'weaponId') && !weaponIds.includes(value['weaponId'] as string))
     return false;
   if (
-    unitResourceKeys.some(
+    [...unitResourceKeys, 'feasts'].some(
       (key) =>
         Object.hasOwn(value, key) && (!isSafeInteger(value[key]) || (value[key] as number) < 0),
     )
@@ -195,6 +205,9 @@ function readUnit(value: unknown): EncounterPublicUnitDto | undefined {
     ...(weaponReach.value ? { weaponReach: weaponReach.value } : {}),
     ...(value['survived'] === true ? { survived: true } : {}),
     ...(Object.hasOwn(value, 'injuryId') ? { injuryId: value['injuryId'] as string } : {}),
+    ...(Object.hasOwn(value, 'feasts') ? { feasts: value['feasts'] as number } : {}),
+    ...(value['eaten'] === true ? { eaten: true } : {}),
+    ...(value['exposed'] === true ? { exposed: true } : {}),
     status: status as EncounterPublicUnitDto['status'],
   });
 }
@@ -820,6 +833,9 @@ function copyRoomUnit(key: string, raw: unknown): Record<string, unknown> | unde
       : {}),
     ...(raw['survived'] === true ? { survived: true } : {}),
     ...(raw['injuryId'] ? { injuryId: raw['injuryId'] } : {}),
+    ...(raw['feasts'] ? { feasts: raw['feasts'] } : {}),
+    ...(raw['eaten'] === true ? { eaten: true } : {}),
+    ...(raw['exposed'] === true ? { exposed: true } : {}),
     status: raw['status'],
   };
 }

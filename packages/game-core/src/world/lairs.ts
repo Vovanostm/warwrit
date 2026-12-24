@@ -8,6 +8,7 @@ import {
   type PartyAdvice,
   type UnnamedFoe,
 } from './bandits.js';
+import { beast, type BeastKind } from './beasts.js';
 import type { PointFp } from './continuous-types.js';
 import { HEAVY_ORDER_PROFILE_IDS, heavyOrderProfile, readHeavyOrder } from './heavy-orders.js';
 import { authoredHunt, HUNT_PROFILES, type HuntProfile } from './hunts.js';
@@ -26,9 +27,13 @@ interface LairPlace {
   readonly repeatHostileSlots?: readonly Hex[];
   /** The authored hunt whose payer asks for this one, when it is not the same person. */
   readonly payer?: string;
+  /** What proves the victory, when it is not the trophy of the authored hunt. */
+  readonly proof?: string;
   /** Foes on the first day. One more comes each day until the advice runs out. */
   readonly firstFoes: number;
   readonly nightOnly: boolean;
+  /** The dead keep to their graves: when their time is over they are gone and nobody is robbed. */
+  readonly robsNobody?: true;
   readonly advice: readonly PartyAdvice[];
   /** Bounties fought on this very spot. An unpaid one keeps the place for itself. */
   readonly bounties: readonly string[];
@@ -58,6 +63,11 @@ const [axeman] = FIRST_HUNT_HOSTILE_GENESIS;
 const [riverAxeman, riverHeavy, riverArcher] = authoredHunt('ci.m1.river-camp.01')!.hostiles;
 const [campAxeman, otherCampAxeman, campHeavy] = authoredHunt('ci.m1.raid-camp.01')!.hostiles;
 const tollArcher = authoredHunt('ci.m1.toll-post.01')!.hostiles[1]!;
+
+const beasts = (
+  kind: BeastKind,
+  ...positions: readonly (readonly [q: number, r: number])[]
+): readonly UnnamedFoe[] => positions.map(([q, r]) => beast(kind, { q, r }));
 
 /** Released numbers never change: other foes or gear come as a new place. */
 const PLACES = {
@@ -124,6 +134,21 @@ const PLACES = {
     advice: ['THREE', 'FOUR', 'TWO_COMPANIES'],
     bounties: [],
   },
+  oats: {
+    field: 'ci.m1.wolf-trail.01',
+    proof: 'boar-tusk-trophy',
+    foes: beasts('boar', [2, 0], [2, -1], [3, -2], [2, -3]),
+    repeatHostileSlots: [
+      { q: 0, r: 0 },
+      { q: 0, r: -1 },
+      { q: 0, r: 1 },
+      { q: 1, r: -1 },
+    ],
+    firstFoes: 2,
+    nightOnly: false,
+    advice: ['THREE', 'FOUR', 'FOUR_ARMORED'],
+    bounties: [],
+  },
   pack: {
     field: 'ci.m1.whose-wolves.01',
     payer: 'ci.m1.river-camp.01',
@@ -132,12 +157,31 @@ const PLACES = {
     advice: ['THREE', 'THREE', 'FOUR', 'FOUR'],
     bounties: [],
   },
+  burial: {
+    field: 'ci.m1.whose-wolves.01',
+    payer: 'ci.m1.river-camp.01',
+    proof: 'grave-jaw-trophy',
+    foes: beasts('grave-beast', [2, 0], [2, -1], [2, -2], [3, -3], [3, -2]),
+    firstFoes: 3,
+    nightOnly: false,
+    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'],
+    bounties: [],
+  },
   'night-fold': {
     field: 'ci.m1.sheepfold.01',
     firstFoes: 3,
     nightOnly: true,
     advice: ['THREE', 'FOUR'],
     bounties: ['ci.m1.bounty-severny-dvor.02', 'ci.m1.bounty-severny-dvor.03'],
+  },
+  hives: {
+    field: 'ci.m1.sheepfold.01',
+    proof: 'bear-paw-trophy',
+    foes: beasts('bear', [2, -1]),
+    firstFoes: 1,
+    nightOnly: false,
+    advice: ['FOUR'],
+    bounties: [],
   },
   stray: {
     field: 'ci.m1.not-one-pack.01',
@@ -294,6 +338,29 @@ const PLACES = {
       ),
     },
   },
+  'clay-bank': {
+    field: 'ci.m1.not-one-pack.01',
+    payer: 'ci.m1.sheepfold.01',
+    proof: 'burial-cloth-trophy',
+    foes: beasts('bones', [2, 0], [2, -1], [2, -2], [3, -2], [3, -1]),
+    repeatHostileSlots: [
+      { q: 0, r: 0 },
+      { q: 0, r: -1 },
+      { q: 0, r: 1 },
+      { q: 1, r: -1 },
+      { q: 1, r: 0 },
+    ],
+    firstFoes: 3,
+    nightOnly: true,
+    robsNobody: true,
+    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'],
+    bounties: [],
+    wild: {
+      location: atlasSite('10'),
+      roadCrowns: 40n,
+      road: road([-238, 1145], [-273, 532], [-588, 270], [-903, 287]),
+    },
+  },
 } as const satisfies Record<string, LairPlace>;
 
 export type LairPlaceId = keyof typeof PLACES;
@@ -332,7 +399,7 @@ export const lairInstanceId = ({ place, birthDay, step, paysDouble }: Lair) =>
 export const campaignDay = (tick: string) => Number(BigInt(tick) / 1000n);
 
 /** One lair for each active company, so the board neither dries up nor floods. */
-export const lairCount = (activeCompanies: number) => Math.min(8, Math.max(5, activeCompanies));
+export const lairCount = (activeCompanies: number) => Math.min(9, Math.max(6, activeCompanies));
 
 /** Far places stand beside that number, so a beginner's board stays as it is. */
 export const wildLairCount = (activeCompanies: number) => (activeCompanies > 5 ? 3 : 2);
@@ -376,6 +443,9 @@ export const lairGrows = ({ place, step }: Lair) => step < placeOf(place).advice
  */
 export const lairRaidDay = ({ place, birthDay }: Lair): number | undefined =>
   EASY_PLACES.has(place) ? undefined : birthDay + placeOf(place).advice.length + 1;
+
+/** Whether anyone suffers when this lair empties on its raid day. */
+export const lairRobs = ({ place }: Lair): boolean => !placeOf(place).robsNobody;
 
 /** People who left their lair on this day to rob this settlement. */
 export interface Raid {
@@ -429,7 +499,7 @@ export function readLair(instanceId: string): Lair | undefined {
 /** Everything about a lair follows from its ID. Who comes to fight it changes nothing. */
 function lairProfile(lair: Lair): HuntProfile {
   const { place, birthDay, step } = lair;
-  const { field: fieldId, payer, firstFoes, nightOnly, wild, ...own } = placeOf(place);
+  const { field: fieldId, payer, proof, firstFoes, nightOnly, wild, ...own } = placeOf(place);
   const field = authoredHunt(fieldId)!;
   const repeatHostileSlots = own.repeatHostileSlots ?? field.repeatHostileSlots;
   const { issuerId, issuerLocation } = payer ? authoredHunt(payer)! : field;
@@ -454,7 +524,7 @@ function lairProfile(lair: Lair): HuntProfile {
     genesisWalletQ: rewardQ,
     rewardQ,
     proofId: `proof.${suffix}`,
-    proofDefinitionId: field.proofDefinitionId,
+    proofDefinitionId: proof ?? field.proofDefinitionId,
     combatMap: field.combatMap,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
     ...(field.repeatAlliedSlots && { repeatAlliedSlots: field.repeatAlliedSlots }),

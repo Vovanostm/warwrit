@@ -1,4 +1,5 @@
 import { previewWeaponDamage } from './damage-preview.js';
+import { strikeWeapon } from './habits.js';
 import { M1_DOMAIN_BRIDGE_V7_RULESET_ID } from './setup-v2.js';
 import { isSpriteS4Ruleset, SPRITE_PROTOTYPE_FIRE_DAMAGE } from './rules.js';
 import { previewCombatReactions, type CombatReactionPreview } from './reaction.js';
@@ -315,7 +316,7 @@ function displayReactions(
     if (index === 0) return reaction;
     const attacker = state.units.find(({ id }) => id === reaction.attackerId);
     invariant(attacker !== undefined, 'Reaction requires an attacker');
-    const weapon = unitWeapon(rules, attacker);
+    const weapon = strikeWeapon(rules, attacker, mover);
     const { maximum } = previewWeaponDamage(mover, weapon, rules).armor;
     const { damage } = reaction;
     if (maximum <= damage.armor.maximum) return reaction;
@@ -641,7 +642,7 @@ export function previewCombatAttacks(state: BattleState): readonly CombatAttackP
         hitChance: combatHitChance(actor, target, rules),
         actionPointCost: weapon.actionPointCost,
         staminaCost: weapon.staminaCost,
-        damage: previewWeaponDamage(target, weapon, rules),
+        damage: previewWeaponDamage(target, strikeWeapon(rules, actor, target), rules),
       };
     });
 }

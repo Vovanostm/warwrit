@@ -4,6 +4,7 @@ import type {
   WorldSurroundingsDto,
 } from '@warwrit/protocol';
 import { creatureArt } from '../combat-lab/creature-art.js';
+import { beastOf } from '../encounter/beasts.js';
 import {
   huntTargetLabel,
   isSoldier,
@@ -63,11 +64,15 @@ const lairGrounds: Readonly<Partial<Record<string, string>> & Record<LairPlaceId
   ruin: 'У разрушенного моста',
   graves: 'У могил',
   tollhouse: 'На дороге у будки',
+  oats: 'В овсе за лугом',
+  burial: 'У свежих могил',
+  hives: 'У ульев за овчарней',
+  'clay-bank': 'У размытых могил',
 };
 
 /** The hunt of a group. A foe knows the day its lair opened, but not how far it has grown. */
 function groundFor(id: string): { readonly hunt: string; readonly where: string } | undefined {
-  const lair = /^world\.(?:wolf|raider)\.lair-([a-z-]+?)(?:\.[a-z-]+)?\.(\d+)\.\d$/.exec(id);
+  const lair = /^world\.[a-z]+\.lair-([a-z-]+?)(?:\.[a-z-]+)?\.(\d+)\.\d$/.exec(id);
   if (lair) {
     const where = lairGrounds[lair[1]!];
     return where === undefined ? undefined : { hunt: `ci.m1.lair-${lair[1]}.${lair[2]}.`, where };
@@ -88,8 +93,10 @@ function groundFor(id: string): { readonly hunt: string; readonly where: string 
 function hostileLabel({ entityId, weaponItemId }: Hostile): string {
   const identifiedTarget = huntTargetLabel(entityId);
   if (identifiedTarget) return identifiedTarget;
-  if (entityId.startsWith('world.wolf.'))
-    return entityId.includes('.leader.') ? 'Вожак волчьей стаи' : 'Волк';
+  if (entityId.startsWith('world.wolf.') && entityId.includes('.leader.'))
+    return 'Вожак волчьей стаи';
+  const beast = beastOf(entityId);
+  if (beast) return beast.one;
   if (entityId.startsWith('world.beast.')) return 'Огромный зверь';
   const weapon = itemLabel(weaponItemId);
   return weapon === weaponItemId ? 'Налётчик' : `Налётчик · ${weapon.toLowerCase()}`;
@@ -97,14 +104,14 @@ function hostileLabel({ entityId, weaponItemId }: Hostile): string {
 
 export function nearbyKinds(observed: readonly Hostile[]) {
   const kinds = new Set(
-    observed.map(({ entityId }) =>
-      entityId.startsWith('world.wolf.')
-        ? 'волки'
-        : entityId.startsWith('world.beast.')
+    observed.map(
+      ({ entityId }) =>
+        beastOf(entityId)?.plural.toLowerCase() ??
+        (entityId.startsWith('world.beast.')
           ? 'огромный зверь'
           : isSoldier(entityId)
             ? 'солдаты'
-            : 'налётчики',
+            : 'налётчики'),
     ),
   );
   return [...kinds].join(', ');
@@ -124,9 +131,10 @@ function summary(members: Hostile[]) {
     const label = hostileLabel(first);
     return groundFor(first.entityId) ? label.toLowerCase() : label;
   }
-  if (recognizedWolfPackId(first.entityId)) {
+  const beast = beastOf(first.entityId);
+  if (beast) {
     const tornEar = members.some(({ entityId }) => entityId === 'world.wolf.krivonos.leader.01');
-    return `${members.length} ${members.length < 5 ? 'волка' : 'волков'}${tornEar ? '. У вожака рваное ухо' : ''}`;
+    return `${members.length} ${members.length < 5 ? beast.few : beast.many}${tornEar ? '. У вожака рваное ухо' : ''}`;
   }
   const deserters = members.some(({ entityId }) => raiderRole(entityId)?.startsWith('deserter'));
   const [few, many] = deserters ? ['врага', 'врагов'] : ['налётчика', 'налётчиков'];
@@ -189,11 +197,10 @@ export function LocalSightings(props: {
               </summary>
               <ul className="supplies hostiles">
                 {observedRows(members).map((entry) => {
-                  const art = recognizedWolfPackId(entry.entityId)
-                    ? 'B001'
-                    : entry.entityId === 'world.beast.old-mill.01'
-                      ? 'B053'
-                      : undefined;
+                  const beast = beastOf(entry.entityId);
+                  const art =
+                    beast?.art ??
+                    (entry.entityId === 'world.beast.old-mill.01' ? 'B053' : undefined);
                   const plural = entry.count > 1;
                   return (
                     <li key={entry.entityId}>
@@ -207,7 +214,7 @@ export function LocalSightings(props: {
                       )}
                       <span>
                         {plural
-                          ? `${art === 'B001' ? 'Волки' : (several[raiderRole(entry.entityId) ?? ''] ?? 'Топорники')} · ${entry.count}`
+                          ? `${beast?.plural ?? several[raiderRole(entry.entityId) ?? ''] ?? 'Топорники'} · ${entry.count}`
                           : hostileLabel(entry)}
                       </span>
                       <span>

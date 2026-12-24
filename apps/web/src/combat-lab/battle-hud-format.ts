@@ -15,10 +15,16 @@ const femaleStatus = {
 /** Until the battle ends nobody knows which of our fallen will be found alive. */
 export function unitStatus(
   view: Pick<BattlePresentationView, 'status' | 'controlledSideId'>,
-  { status, sex, survived, sideId }: Pick<Unit, 'status' | 'sex' | 'survived' | 'sideId'>,
+  {
+    status,
+    sex,
+    survived,
+    sideId,
+    eaten,
+  }: Pick<Unit, 'status' | 'sex' | 'survived' | 'sideId' | 'eaten'>,
 ) {
   if (survived) return sex === 'female' ? 'Выжила' : 'Выжил';
-  if (status === 'dead' && view.status === 'active' && sideId === view.controlledSideId)
+  if (status === 'dead' && view.status === 'active' && sideId === view.controlledSideId && !eaten)
     return sex === 'female' ? 'Упала' : 'Упал';
   return (sex === 'female' ? femaleStatus : statusLabels)[status];
 }
@@ -73,6 +79,8 @@ const eventLabels: Record<string, string> = {
   'unit.fire-damaged': 'Урон от огня',
   'unit.wounded': 'Ранение',
   'unit.defended': 'Защита',
+  'unit.pushed': 'Отброшен ударом с разбега',
+  'unit.fed': 'Ест тело',
   'threat.prepared': 'Готовит тяжёлый удар',
   'threat.retargeted': 'Изменил цель тяжёлого удара',
   'threat.cancelled': 'Тяжёлый удар отменён',
@@ -97,7 +105,8 @@ function logUnitName(view: BattlePresentationView, id: string | null): string | 
 function eventSubject(view: BattlePresentationView, event: Event): string | undefined {
   const actor = logUnitName(view, event.unitId);
   const target = logUnitName(view, event.targetId);
-  if (event.type === 'attack.resolved' && actor && target) return `${actor} → ${target}`;
+  if ((event.type === 'attack.resolved' || event.type === 'unit.fed') && actor && target)
+    return `${actor} → ${target}`;
   if (event.type.startsWith('threat.')) {
     return `${actor ?? 'Тварь'}${target ? ` → ${target}` : ''}`;
   }

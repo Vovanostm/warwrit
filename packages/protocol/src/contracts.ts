@@ -43,8 +43,11 @@ export const LAIR_PLACES = [
   'landing',
   'gate',
   'ferry',
+  'oats',
   'pack',
+  'burial',
   'night-fold',
+  'hives',
   'stray',
   'mill',
   'bridge',
@@ -52,6 +55,7 @@ export const LAIR_PLACES = [
   'ruin',
   'graves',
   'tollhouse',
+  'clay-bank',
 ] as const;
 export type LairPlaceId = (typeof LAIR_PLACES)[number];
 
@@ -106,6 +110,10 @@ export function isHuntInstanceId(value: unknown): value is HuntInstanceId {
 
 const LAIR_FOES = [
   'WOLF',
+  'BOAR',
+  'GRAVE_BEAST',
+  'BEAR',
+  'BONES',
   'AXEMAN',
   'HEAVY',
   'ARCHER',
@@ -134,7 +142,8 @@ export interface HuntLairDto {
   readonly days: number;
   /** One more foe comes on the next campaign day unless a company takes the work. */
   readonly growing: boolean;
-  /** Present once nobody else comes: they rob the paying settlement tomorrow or a day later. */
+  /** Present once nobody else comes: they leave tomorrow or a day later. All but the dead rob the
+   *  paying settlement then. */
   readonly raidsTomorrow?: boolean;
   /** The smallest party that won at least 80% of simulated battles. */
   readonly advice: (typeof LAIR_ADVICE)[number];

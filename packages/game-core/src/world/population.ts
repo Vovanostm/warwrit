@@ -52,12 +52,17 @@ export interface FirstHuntHostileDefinition {
     | 'great-weapon'
     | 'wolf-fangs'
     | 'beast-claws'
+    | 'boar-tusks'
+    | 'grave-claws'
+    | 'bear-claws'
+    | 'bare-bones'
     | 'war-axe'
     | 'knight-sword'
     | 'war-bow'
     | 'great-sword';
   readonly weaponId: WeaponId;
-  readonly armorItemId: 'padded-coat' | 'thick-hide' | 'leather-coat' | 'mail-coat' | 'plate-coat';
+  readonly armorItemId:
+    'padded-coat' | 'thick-hide' | 'dry-bones' | 'leather-coat' | 'mail-coat' | 'plate-coat';
   readonly helmetItemId?: 'kettle-helmet' | 'mail-helmet' | 'great-helmet';
   readonly position: Hex;
   readonly attributes: UnitAttributes;

@@ -50,7 +50,7 @@ const perk = object({
 });
 const item = object({
   id,
-  kind: choice('weapon', 'shield', 'armor', 'consumable', 'book', 'permission', 'trophy'),
+  kind: choice('weapon', 'shield', 'armor', 'consumable', 'book', 'permission', 'trophy', 'part'),
   weightG: natural(),
   stackMax: natural(1),
   enabled: bool,
@@ -555,6 +555,16 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
       { id: 'raider-standard-trophy', kind: 'trophy', weightG: 1000 },
       { id: 'wolf-pelt-trophy', kind: 'trophy', weightG: 1500 },
       { id: 'beast-claw-trophy', kind: 'trophy', weightG: 400 },
+      { id: 'boar-tusk-trophy', kind: 'trophy', weightG: 400 },
+      { id: 'grave-jaw-trophy', kind: 'trophy', weightG: 500 },
+      { id: 'bear-paw-trophy', kind: 'trophy', weightG: 1500 },
+      { id: 'burial-cloth-trophy', kind: 'trophy', weightG: 300 },
+      // What a killed beast leaves: the master in town sews it onto armour.
+      { id: 'wolf-hide', kind: 'part', weightG: 1500 },
+      { id: 'boar-hide', kind: 'part', weightG: 2500 },
+      { id: 'grave-hide', kind: 'part', weightG: 1500 },
+      { id: 'bear-hide', kind: 'part', weightG: 7000 },
+      { id: 'old-bone', kind: 'part', weightG: 500 },
     ] as const
   ).map((item) => ({ stackMax: 1, enabled: true, ...item })),
   works: (

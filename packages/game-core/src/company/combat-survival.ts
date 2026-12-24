@@ -20,13 +20,14 @@ const fallRoll = (battleId: string, unitId: string, slice: 0 | 1) =>
 
 /**
  * Whether a fighter who fell to zero health is found alive. Their own company has to hold the
- * field. The roll depends on the battle and the fighter alone, so every retry agrees.
+ * field, and no scavenger may have reached the body. The roll depends on the battle and the fighter alone, so every retry agrees.
  */
 export function survivesFall(state: BattleState, unitId: string): boolean {
   const fallen = state.units.find((unit) => unit.id === unitId);
   return (
     state.status === 'resolved' &&
     fallen?.health === 0 &&
+    fallen.eaten !== true &&
     state.outcome?.winnerSideId === fallen.sideId &&
     state.units.some(
       (unit) =>

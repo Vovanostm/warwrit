@@ -18,9 +18,11 @@ describe('better bandits', () => {
       expect(huntHostiles('world-1', hostiles)).toEqual(hostiles);
       for (const foe of hostiles)
         expect(foeGear('world-1', foe)).toEqual(
-          foe.weaponItemId.startsWith('wolf') || foe.weaponItemId.startsWith('beast')
+          foe.weaponItemId === 'beast-claws'
             ? undefined
-            : [{ definitionId: foe.weaponItemId }, { definitionId: 'padded-coat' }],
+            : foe.weaponItemId === 'wolf-fangs'
+              ? [{ definitionId: 'wolf-hide' }]
+              : [{ definitionId: foe.weaponItemId }, { definitionId: 'padded-coat' }],
         );
     }
   });

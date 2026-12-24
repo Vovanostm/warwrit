@@ -122,8 +122,9 @@ export function prepareHuntBattle(input: {
     };
   });
   const worldParticipants = survivors.map((hostile, index) => {
+    const beast = combat.beastInBattle(hostile.weaponItemId);
     const [weaponItem] = combat.foeGear(worldId, hostile) ?? [];
-    const weapon = weaponItem && combat.itemWeaponNumbers(weaponItem);
+    const weapon = beast?.weapon ?? (weaponItem && combat.itemWeaponNumbers(weaponItem));
     return {
       entityId: hostile.entityId,
       sourceId: `first-hunt:${worldId}:${hostile.entityId}:genesis`,
@@ -145,10 +146,10 @@ export function prepareHuntBattle(input: {
         ? ('human' as const)
         : hostile.weaponItemId === 'wolf-fangs'
           ? ('beast' as const)
-          : ('steady' as const),
+          : (beast?.moralePolicy ?? ('steady' as const)),
       ...(profile.instanceId === 'ci.m1.mill-beast.01'
         ? { threatProfile: 'mill-slam' as const }
-        : {}),
+        : beast && { threatProfile: beast.threatProfile }),
       initialPools: {
         health: hostile.currentPools['health']!,
         armor: hostile.currentPools['armor']!,

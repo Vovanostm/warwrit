@@ -6,6 +6,7 @@ import type {
 } from '@warwrit/protocol';
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
 import { companyFighterSkin, readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
+import { beastOf } from './beasts.js';
 import { raiderRole, recognizedWolfPackId } from './unit-label.js';
 
 /** The IDs of a roaming band's people say so, whoever they are. */
@@ -24,11 +25,13 @@ function outcomeNote(
     const someoneCanTake = projection.units.some(
       (unit) => unit.sideId === companySideId && !lies(unit),
     );
-    // Wolves leave nothing to take.
-    return someoneCanTake &&
-      projection.units.some((unit) => lies(unit) && !unit.id.startsWith('world.wolf.'))
-      ? { outcomeNote: 'Вещи павших лежат на месте боя. Заберите их, пока отряд не ушёл.' }
-      : {};
+    const fallen = projection.units.filter(lies);
+    if (!someoneCanTake || !fallen.length) return {};
+    return {
+      outcomeNote: fallen.every(({ id }) => beastOf(id))
+        ? 'Шкуры лежат на месте боя. Заберите их, пока отряд не ушёл.'
+        : 'Вещи павших лежат на месте боя. Заберите их, пока отряд не ушёл.',
+    };
   }
   if (escaped.length)
     return {
@@ -217,6 +220,7 @@ function campaignUnitFieldLocation(
   const pack = recognizedWolfPackId(id);
   if (
     /^world\.raider\.(?:toll-post|lair-gate|heavy-brod|war-[zp]-brod)\./.test(id) ||
+    id.startsWith('world.boar.lair-oats.') ||
     pack === 'bereznyak'
   )
     return 'wood';
@@ -225,11 +229,17 @@ function campaignUnitFieldLocation(
     /^world\.raider\.(?:river-camp|raid-camp|lair-(?:ferry|landing|bridge|ruin)|heavy-gat|war-[zp]-gat)\./.test(
       id,
     ) ||
+    /^world\.(?:gravebeast\.lair-burial|bones\.lair-clay-bank)\./.test(id) ||
     pack === 'krivonos' ||
     pack === 'tikhaya-gat'
   )
     return 'gat';
-  if (/^world\.raider\.war-[zp]-dvor\./.test(id) || pack === 'sheepfold') return 'fold';
+  if (
+    /^world\.raider\.war-[zp]-dvor\./.test(id) ||
+    id.startsWith('world.bear.lair-hives.') ||
+    pack === 'sheepfold'
+  )
+    return 'fold';
   return undefined;
 }
 
@@ -313,8 +323,10 @@ function encounterSides(projection: EncounterPublicProjectionDto) {
 }
 
 function escapeSummary(escaped: EncounterPublicProjectionDto['units']) {
-  if (escaped.every(({ id }) => recognizedWolfPackId(id)))
-    return escaped.length === 1 ? 'Волк ушёл.' : 'Волки ушли.';
+  const [first] = escaped;
+  const beast = first && beastOf(first.id);
+  if (beast && escaped.every(({ id }) => beastOf(id) === beast))
+    return escaped.length === 1 ? `${beast.one} ушёл.` : `${beast.plural} ушли.`;
   return 'Противник отступил.';
 }
 
@@ -335,6 +347,7 @@ function presentationUnit(
 ): Unit {
   const target = unit.threat ? unitsById.get(unit.threat.targetId) : undefined;
   const raiderSkin = RAIDER_SKINS[raiderRole(unit.id) ?? ''];
+  const beast = beastOf(unit.id);
   return {
     id: unit.id,
     name,
@@ -345,8 +358,11 @@ function presentationUnit(
     ...(unit.survived ? { survived: true } : {}),
     ...(unit.injuryId !== undefined ? { injuryId: unit.injuryId } : {}),
     ...(unit.incapacitated !== undefined ? { incapacitated: unit.incapacitated } : {}),
+    ...(unit.feasts && { feasts: unit.feasts }),
+    ...(unit.eaten && { eaten: true }),
+    ...(unit.exposed && { exposed: true }),
     visualKind: visualKind(unit, controlledIds),
-    ...(unit.id.startsWith('world.wolf.') && { profileId: 'B001' }),
+    ...(beast && { profileId: beast.art, ...(beast.habit && { habit: beast.habit }) }),
     ...(unit.id.endsWith('.leader.01') &&
       recognizedWolfPackId(unit.id) && {
         packLeader: true,
@@ -386,7 +402,7 @@ function visualKind(
   unit: EncounterPublicProjectionDto['units'][number],
   controlledIds: ReadonlySet<string>,
 ): NonNullable<Unit['visualKind']> {
-  if (unit.id.startsWith('world.wolf.') || unit.id.startsWith('world.beast.')) return 'creature';
+  if (beastOf(unit.id) || unit.id.startsWith('world.beast.')) return 'creature';
   if (
     unit.weaponId !== undefined ||
     unit.id.startsWith('world.raider.') ||

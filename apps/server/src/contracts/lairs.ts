@@ -13,6 +13,7 @@ import {
   lairPlacesDue,
   lairProfileId,
   lairRaidDay,
+  lairRobs,
   readLair,
   successfulRaids,
   WILD_LAIR_PLACE_IDS,
@@ -223,7 +224,7 @@ async function readDueChanges(
       : [{ lair, siteId: payingSite(lair), day: state.givenUp ? today : day }];
   });
   const successful = successfulRaids(
-    raids,
+    raids.filter(({ lair }) => lairRobs(lair)),
     raids.length ? await readRobbedSites(executor, worldId) : [],
   );
   const leftOn = new Map(await readLastRaids(executor, worldId));
@@ -405,6 +406,10 @@ export async function readLairBoard(
 
 const FOE_KINDS: Readonly<Record<string, HuntLairDto['foes'][number]['kind']>> = {
   'wolf-fangs': 'WOLF',
+  'boar-tusks': 'BOAR',
+  'grave-claws': 'GRAVE_BEAST',
+  'bear-claws': 'BEAR',
+  'bare-bones': 'BONES',
   'raider-weapon': 'AXEMAN',
   'great-weapon': 'HEAVY',
   bow: 'ARCHER',

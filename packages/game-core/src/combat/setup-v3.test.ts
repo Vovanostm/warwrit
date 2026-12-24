@@ -359,7 +359,7 @@ describe('combat setup schema 3', () => {
         index === 0 ? { ...unit, threatProfile: 'mill-slam' as const } : unit,
       ),
     };
-    expect(() => validateBattleSetupV3(playerTrait)).toThrow(/invalid V6 threat profile/);
+    expect(() => validateBattleSetupV3(playerTrait)).toThrow(/invalid threat profile/);
     expect(() =>
       validateBattleSetupV3({
         ...base,
@@ -367,7 +367,7 @@ describe('combat setup schema 3', () => {
           index === 6 ? { ...unit, threatProfile: 'unknown' as never } : unit,
         ),
       }),
-    ).toThrow(/invalid V6 threat profile/);
+    ).toThrow(/Unmapped campaign traits/);
   });
 
   it('skips incapable V6 fighters without treating them as casualties', () => {
@@ -562,7 +562,7 @@ describe('combat setup schema 3', () => {
           index === 6 ? { ...unit, threatProfile: 'unknown' as never } : unit,
         ),
       }),
-    ).toThrow(/Unknown V6 threat profile/);
+    ).toThrow(/Unknown threat profile/);
   });
 
   it('previews enemies from both other sides as hostile targets', () => {

@@ -128,7 +128,8 @@ function nightHunt(id: string | undefined) {
     id === 'ci.m1.bounty-severny-dvor.02' ||
     id === 'ci.m1.bounty-severny-dvor.03' ||
     id?.startsWith('ci.m1.lair-night-fold.') === true ||
-    id?.startsWith('ci.m1.lair-graves.') === true
+    id?.startsWith('ci.m1.lair-graves.') === true ||
+    id?.startsWith('ci.m1.lair-clay-bank.') === true
   );
 }
 
@@ -161,7 +162,9 @@ const HUNT_ISSUER_PORTRAITS: Readonly<Record<string, string>> = {
   'ci.m1.lair-landing': 'npc.local-warning-keeper.tikhaya-gat.01',
   'ci.m1.lair-gate': 'npc.city-watch-contact.kamenny-brod.01',
   'ci.m1.lair-ferry': 'npc.local-warning-keeper.tikhaya-gat.01',
+  'ci.m1.lair-oats': 'npc.woodland-village-caller.bereznyak.01',
   'ci.m1.lair-pack': 'npc.local-warning-keeper.tikhaya-gat.01',
+  'ci.m1.lair-burial': 'npc.local-warning-keeper.tikhaya-gat.01',
   'ci.m1.lair-stray': 'npc.woodland-village-caller.bereznyak.01',
   'ci.m1.lair-mill': 'npc.city-watch-contact.kamenny-brod.01',
   'ci.m1.lair-bridge': 'npc.woodland-village-caller.bereznyak.01',
@@ -185,6 +188,10 @@ const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
   'ci.m1.lair-landing': 'raider-standard-trophy',
   'ci.m1.lair-gate': 'raider-standard-trophy',
   'ci.m1.lair-ferry': 'raider-standard-trophy',
+  'ci.m1.lair-oats': 'boar-tusk-trophy',
+  'ci.m1.lair-burial': 'grave-jaw-trophy',
+  'ci.m1.lair-hives': 'bear-paw-trophy',
+  'ci.m1.lair-clay-bank': 'burial-cloth-trophy',
   'ci.m1.lair-mill': 'raider-standard-trophy',
   'ci.m1.lair-bridge': 'raider-standard-trophy',
   'ci.m1.lair-redoubt': 'raider-standard-trophy',
@@ -203,6 +210,7 @@ const FOLD_FIGHTS: ReadonlySet<string> = new Set([
   'ci.m1.bounty-severny-dvor',
   'ci.m1.lair-fold',
   'ci.m1.lair-night-fold',
+  'ci.m1.lair-hives',
 ]);
 
 const followUpHints: Readonly<Record<string, string>> = {
@@ -233,8 +241,11 @@ const HUNT_TROPHIES = {
   'ci.m1.lair-landing': 'знамя налётчиков',
   'ci.m1.lair-gate': 'знамя налётчиков',
   'ci.m1.lair-ferry': 'знамя налётчиков',
+  'ci.m1.lair-oats': 'клык вепря',
   'ci.m1.lair-pack': 'волчью шкуру',
+  'ci.m1.lair-burial': 'челюсть зверя',
   'ci.m1.lair-night-fold': 'волчью шкуру',
+  'ci.m1.lair-hives': 'медвежью лапу',
   'ci.m1.lair-stray': 'волчью шкуру',
   'ci.m1.lair-mill': 'знамя налётчиков',
   'ci.m1.lair-bridge': 'знамя налётчиков',
@@ -242,6 +253,7 @@ const HUNT_TROPHIES = {
   'ci.m1.lair-ruin': 'знамя налётчиков',
   'ci.m1.lair-graves': 'волчью шкуру',
   'ci.m1.lair-tollhouse': 'знамя налётчиков',
+  'ci.m1.lair-clay-bank': 'обрывок савана',
   'ci.m1.heavy-kamenny-brod': 'знамя налётчиков',
   'ci.m1.heavy-tikhaya-gat': 'знамя налётчиков',
   'ci.m1.heavy-war.kamenny-brod': 'вражеское знамя',

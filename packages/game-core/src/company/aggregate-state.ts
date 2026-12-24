@@ -18,6 +18,7 @@ import {
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   M1_DOMAIN_BRIDGE_V7_RULESET_ID,
   isBattleSetupV3Ruleset,
+  isThreatProfile,
   isCombatUnitWeapon,
   campaignOrderLimit,
   validCampaignRanks,
@@ -573,7 +574,7 @@ function worldParticipantsShape(value: unknown, setup: unknown): boolean {
         (entry['moralePolicy'] === undefined ||
           ['human', 'beast', 'steady'].includes(entry['moralePolicy'] as string)) &&
         (!Object.hasOwn(entry, 'threatProfile') ||
-          (allowMillSlam && entry['threatProfile'] === 'mill-slam')) &&
+          (plainObject(setup) && threatProfileShape(entry, setup['rulesetId']))) &&
         entry['entityId'] === entry['unitId'] &&
         hexShape(entry['position']) &&
         combatUnitValuesShape(entry),
@@ -909,7 +910,7 @@ function setupV3Shape(value: unknown): boolean {
           ['threatProfile', 'weapon'],
         ) &&
         unitWeaponShape(entry, value['rulesetId']) &&
-        (!Object.hasOwn(entry, 'threatProfile') || entry['threatProfile'] === 'mill-slam') &&
+        threatProfileShape(entry, value['rulesetId']) &&
         capabilitiesShape(entry['capabilities'], value['rulesetId']) &&
         tacticalProjectionFieldsShape(entry, value['rulesetId']) &&
         isEntityId(entry['id']) &&
@@ -1135,11 +1136,31 @@ function threatProfilesUseNpcParties(units: unknown, parties: unknown): boolean 
   if (!Array.isArray(units) || !Array.isArray(parties)) return false;
   return units.every((unit) => {
     if (!plainObject(unit) || !Object.hasOwn(unit, 'threatProfile')) return true;
-    if (unit['threatProfile'] !== 'mill-slam' || typeof unit['partyId'] !== 'string') return false;
+    if (typeof unit['partyId'] !== 'string') return false;
     return parties.some(
       (party) => plainObject(party) && party['id'] === unit['partyId'] && party['kind'] === 'npc',
     );
   });
+}
+
+const threatProfileShape = (unit: Record<string, unknown>, rulesetId: unknown): boolean =>
+  !Object.hasOwn(unit, 'threatProfile') ||
+  (unit['threatProfile'] !== undefined && isThreatProfile(unit['threatProfile'], rulesetId));
+
+/** What the habits of foes leave on them and on the bodies. */
+function habitStateShape(unit: Record<string, unknown>): boolean {
+  const run = unit['run'];
+  return (
+    (run === undefined ||
+      (unit['threatProfile'] === 'charge' &&
+        shape(run, ['q', 'r', 'hexes']) &&
+        Object.values(run).every(Number.isSafeInteger))) &&
+    (unit['feasts'] === undefined ||
+      (unit['threatProfile'] === 'scavenge' && [1, 2, 3].includes(unit['feasts'] as number))) &&
+    (unit['eaten'] === undefined || (unit['eaten'] === true && unit['status'] === 'dead')) &&
+    (unit['exposed'] === undefined ||
+      (unit['exposed'] === true && unit['threatProfile'] === 'maul'))
+  );
 }
 
 /** Item numbers belong to bridge-v7 alone and never to bare hands. */
@@ -1179,7 +1200,18 @@ function battleUnitShape(value: unknown, rulesetId: unknown): boolean {
               : []),
       ],
       isBattleSetupV3Ruleset(rulesetId)
-        ? ['shieldBraceRank', 'reactionSpent', 'threatProfile', 'threat', 'escapePlan', 'weapon']
+        ? [
+            'shieldBraceRank',
+            'reactionSpent',
+            'threatProfile',
+            'threat',
+            'escapePlan',
+            'weapon',
+            'run',
+            'feasts',
+            'eaten',
+            'exposed',
+          ]
         : [],
     ) &&
     unitWeaponShape(value, rulesetId) &&
@@ -1206,7 +1238,8 @@ function battleUnitShape(value: unknown, rulesetId: unknown): boolean {
     (!Object.hasOwn(value, 'shieldBraceRank') ||
       [1, 2, 3].includes(value['shieldBraceRank'] as number)) &&
     (!Object.hasOwn(value, 'reactionSpent') || typeof value['reactionSpent'] === 'boolean') &&
-    (!Object.hasOwn(value, 'threatProfile') || value['threatProfile'] === 'mill-slam') &&
+    threatProfileShape(value, rulesetId) &&
+    habitStateShape(value) &&
     (!Object.hasOwn(value, 'threat') || combatThreatShape(value['threat'])) &&
     (!Object.hasOwn(value, 'escapePlan') || combatEscapePlanShape(value['escapePlan'])) &&
     Array.isArray(value['wounds']) &&

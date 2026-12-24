@@ -93,6 +93,33 @@ function ThreatState({
     </>
   );
 }
+/** What a beast has eaten or left open, and a body that nobody will save any more. */
+function BeastState({ unit, compact = false }: { unit: Unit; compact?: boolean }) {
+  return (
+    <>
+      {' '}
+      {unit.status === 'active' && unit.feasts && (
+        <span
+          title={`Съел павших: ${unit.feasts}. Урон +${unit.feasts * 20}%.`}
+          aria-label={`Сыт: урон +${unit.feasts * 20}%`}
+        >
+          <Icon name="health" />
+          {!compact && `Сыт · урон +${unit.feasts * 20}%`}
+        </span>
+      )}{' '}
+      {unit.status === 'active' && unit.exposed && (
+        <span
+          title="Открылся после тяжёлого удара. Защита −20 до его следующего хода."
+          aria-label="Открыт: защита −20"
+        >
+          <Icon name="armor" />
+          {!compact && 'Открыт'}
+        </span>
+      )}{' '}
+      {unit.eaten && !compact && <span>Тело съедено</span>}
+    </>
+  );
+}
 function ShakenState({
   unit,
   view,
@@ -252,6 +279,7 @@ export function UnitStates({
     <div className={compact ? 'battle-effects' : 'battle-unit-states'}>
       <PanicState unit={unit} view={view} compact={compact} />
       <ThreatState unit={unit} view={view} compact={compact} />
+      <BeastState unit={unit} compact={compact} />
       <ShakenState unit={unit} view={view} compact={compact} />
       <ExhaustedState unit={unit} view={view} compact={compact} />
       <GuardState unit={unit} view={view} compact={compact} />
@@ -376,6 +404,7 @@ function UnitCardContents({
         </div>
       </div>
       <UnitStates unit={unit} view={view} />
+      {unit.habit && <p className="battle-unit-habit">{unit.habit}</p>}
     </>
   );
 }

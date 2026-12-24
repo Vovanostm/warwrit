@@ -6,6 +6,7 @@ import {
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
   M1_DOMAIN_BRIDGE_V7_RULESET_ID,
   isBattleSetupV3Ruleset,
+  isThreatProfile,
   type BattleSetupV3RulesetId,
   type BattleSetupV2,
 } from '../combat/setup-v2.js';
@@ -14,6 +15,7 @@ import type {
   BattleId,
   CombatMap,
   CombatSideSetup,
+  CombatThreatProfile,
   CombatTransition,
   CombatUnitWeapon,
   Hex,
@@ -94,7 +96,7 @@ export interface EncounterWorldParticipant {
   readonly attributes: BattleSetupV2['units'][number]['attributes'];
   readonly initialPools: BattleSetupV2['units'][number]['initialPools'];
   readonly moralePolicy?: 'human' | 'beast' | 'steady';
-  readonly threatProfile?: 'mill-slam';
+  readonly threatProfile?: CombatThreatProfile;
 }
 
 /** Legacy evidence bytes remain company-only; world bindings require their own version. */
@@ -329,7 +331,7 @@ export function prepareEncounterBinding(
         (participant.threatProfile === undefined ||
           (evidence.setup.schemaVersion === 3 &&
             isBattleSetupV3Ruleset(evidence.setup.rulesetId) &&
-            participant.threatProfile === 'mill-slam')) &&
+            isThreatProfile(participant.threatProfile, evidence.setup.rulesetId))) &&
         (participant.weapon === undefined ||
           evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID),
     ),

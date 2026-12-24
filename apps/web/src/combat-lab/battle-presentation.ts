@@ -36,6 +36,11 @@ export type BattlePresentationUnit = Omit<
   /** Fell in a won battle and was found alive, with the injury they keep if any. */
   readonly survived?: boolean;
   readonly injuryId?: string;
+  /** What this kind of foe does that others do not, in one or two sentences. */
+  readonly habit?: string;
+  readonly feasts?: number;
+  readonly eaten?: boolean;
+  readonly exposed?: boolean;
   readonly threat?: Omit<
     NonNullable<CombatLabUnit['threat']>,
     'range' | 'retargeted' | 'targetHex'

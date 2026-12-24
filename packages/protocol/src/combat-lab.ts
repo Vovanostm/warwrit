@@ -329,6 +329,8 @@ export interface CombatLabEvent {
     | 'skill.used'
     | 'unit.retreated'
     | 'unit.surrendered'
+    | 'unit.pushed'
+    | 'unit.fed'
     | 'threat.prepared'
     | 'threat.retargeted'
     | 'threat.cancelled'

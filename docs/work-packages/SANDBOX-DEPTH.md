@@ -38,18 +38,23 @@ by practice, no PvP.
 
 ## Owner decisions, 24 December 2026
 
-| Question                                      | Owner's answer                                                                                                                                                                                                                                                       |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What a fight should earn                      | Fight jobs and trophies pay more, so a won fight covers wounds and hiring. Deliveries stay the quiet reserve income                                                                                                                                                  |
-| What happens to a lair that nobody clears     | It raids. After two days at its peak the band robs the settlement, prices there rise for a while, the lair stands empty, and later a new weak one opens in its place                                                                                                 |
-| Where the situations of settlements come from | From lairs and from time. A lair nearby makes bread dearer and people do not hire on until it is dealt with. A fair, recruiters and cattle plague come on their own days. Each has a cause, an effect on prices or hiring, and work that ends it                     |
-| What a company plays for between crises       | It chooses one goal out of three, such as beating a pack at night, dressing four people in leather or clearing the mill. The reward is renown and a sign on the banner or a nickname. Then it chooses again                                                          |
-| Why carrying pays more than fighting          | A parcel attracts bands. They notice a loaded company from farther away and chase it for longer. A closed tab no longer protects a company on the road: the AI fights for it and retreats from a stronger foe, as decided on 7 October. The pay for deliveries stays |
-| How fighters get back to a fight sooner       | A victory lifts spirits: 10 morale to everybody who still stands on a field that was held, up to the usual 50. After a defeat only rest helps                                                                                                                        |
-| The next large step                           | The war of the duchies, the first crisis                                                                                                                                                                                                                             |
-| What begins that war                          | The day of the world. Signs from campaign day 16, war from day 20, about three real days, then the world recovers                                                                                                                                                    |
+| Question                                                   | Owner's answer                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What a fight should earn                                   | Fight jobs and trophies pay more, so a won fight covers wounds and hiring. Deliveries stay the quiet reserve income                                                                                                                                                  |
+| What happens to a lair that nobody clears                  | It raids. After two days at its peak the band robs the settlement, prices there rise for a while, the lair stands empty, and later a new weak one opens in its place                                                                                                 |
+| Where the situations of settlements come from              | From lairs and from time. A lair nearby makes bread dearer and people do not hire on until it is dealt with. A fair, recruiters and cattle plague come on their own days. Each has a cause, an effect on prices or hiring, and work that ends it                     |
+| What a company plays for between crises                    | It chooses one goal out of three, such as beating a pack at night, dressing four people in leather or clearing the mill. The reward is renown and a sign on the banner or a nickname. Then it chooses again                                                          |
+| Why carrying pays more than fighting                       | A parcel attracts bands. They notice a loaded company from farther away and chase it for longer. A closed tab no longer protects a company on the road: the AI fights for it and retreats from a stronger foe, as decided on 7 October. The pay for deliveries stays |
+| How fighters get back to a fight sooner                    | A victory lifts spirits: 10 morale to everybody who still stands on a field that was held, up to the usual 50. After a defeat only rest helps                                                                                                                        |
+| The next large step                                        | The war of the duchies, the first crisis                                                                                                                                                                                                                             |
+| What begins that war                                       | The day of the world. Signs from campaign day 16, war from day 20, about three real days, then the world recovers                                                                                                                                                    |
+| The next step after the war                                | New foes                                                                                                                                                                                                                                                             |
+| Which new foes come first                                  | All four: grave beasts, bone keepers, boars and a bear                                                                                                                                                                                                               |
+| What if a grave beast reaches the body of a fallen fighter | The fighter dies: nobody finds an eaten one alive, and the beast grows stronger. A body that was defended in time keeps its chance                                                                                                                                   |
+| How common are the walking dead                            | Rare and only at night: one or two places, empty by day, well paid, and people speak of them in whispers                                                                                                                                                             |
+| What a killed beast leaves besides the pay                 | Hides, tusks and bones for gear: a master in town makes something special of them                                                                                                                                                                                    |
 
-The last four came after the [fourth replay](PUBLIC-TEST.md#6-accelerated-playthroughs).
+Rows five to eight came after the [fourth replay](PUBLIC-TEST.md#6-accelerated-playthroughs).
 
 ## Order of work
 
@@ -65,6 +70,7 @@ Each step must be playable before the next one starts.
 8. **Pay for fights.** Lets a fighting company live by fighting.
 9. **Goals of the company.** Give a captain something of their own to play for.
 10. **War of the duchies.** Gives strong companies an end to play for and changes the settlements.
+11. **New foes.** Makes one fight unlike another and gives a reason to hunt beyond money.
 
 ## 1. Living threats and the renewing board
 
@@ -1151,3 +1157,90 @@ past day 35 has no war.
 - [x] **10D. Memory of the war.** Choose the goal of the war and reach it, hear who won, find
       the own part in the company book. Check with real SQL: a second company, a goal after
       the war, a look long after the peace.
+
+## 11. New foes
+
+**Player goal.** Read on the board what waits there, change the weapons and the plan for it,
+and see that the change won the fight.
+
+**Today.** A company meets wolves and people. Wolves only bite and people only hit, so one
+plan and one set of weapons wins everywhere. The one beast with a habit of its own, the one at the
+mill, comes once in a world.
+
+### Rules
+
+- Each kind has **one habit** that nobody else has, and an answer that any opening company can
+  give. The card of the order, the card of the foe in battle and the field guide say both.
+
+| Kind          | Name            | Habit                                                                                                                                                                                                                                                    | Answer                                                                                    |
+| ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `boar`        | Вепрь           | Each hex of a straight run adds 25% damage, up to three. After two hexes a hit also throws the target one hex back and breaks its guard. One blow takes the whole activation                                                                             | Stand close or out of its line, keep somebody behind. A spear strikes first, just as hard |
+| `grave-beast` | Могильный зверь | Goes for the most wounded. Eats a body within reach that no foe stands on: 40% of its health back and 20% more damage, up to three times. Eating takes the rest of the activation                                                                        | Stand on the body of the fallen, kill the fed ones first                                  |
+| `bear`        | Медведь         | Rears up, and one activation later strikes for half as much again through armour. It keeps that target. When the target has stepped away, it drops the blow for 1 AP and claws somebody near. After the blow its defence is 20 lower until it acts again | Step away or take the blow in guard, strike while it stands open                          |
+| `bones`       | Костяной сторож | Never loses heart. An arrow does 35% of its damage, a spear 45%, a fist 50%, a great-weapon 130%. Leaves nothing to eat                                                                                                                                  | Swords, axes and great-weapons                                                            |
+
+- **An eaten fighter is dead.** The roll for [survival](#2-survival-with-permanent-injury) leaves
+  them out. Bodies of foes are food as well, so a lost beast feeds the rest.
+- Boars and grave beasts lose heart like wolves. A bear and the bones fight to the end.
+- Beasts that announce a blow hold nobody near them, as the beast at the mill does.
+
+| Place       | Where, payer                                            | Foes, first → cap   | First pay       |
+| ----------- | ------------------------------------------------------- | ------------------- | --------------- |
+| `oats`      | The meadow of Березняк, Тихон                           | 2 → 4 boars         | 55 → 85 → 115   |
+| `burial`    | The bank at Тихая Гать, Фрол                            | 3 → 5 grave beasts  | 85 → 115 → 145  |
+| `hives`     | Behind the sheepfold of Северный Двор, Ерёма            | a bear, never grows | 80              |
+| `clay-bank` | Глинистый берег, 8 minutes from Северный Двор, by night | 3 → 5 bone keepers  | 140 → 175 → 210 |
+
+- They are [lairs](#1-living-threats-and-the-renewing-board) and follow every rule of one, with
+  twice this pay. The village board holds six to nine lairs instead of five to eight, because
+  there are twelve places now. The far places keep their count, so with six of them the
+  bones are there about a third of the time.
+- Boars, grave beasts and the bear raid like a pack. **The dead rob nobody.** They keep to
+  their graves, and on the day of their raid they only lie down again.
+- A trophy of its own for each kind: a tusk, a jaw, a paw and a scrap of a shroud.
+
+### How it is stored
+
+- The habit is the existing field `threatProfile` of an NPC unit with new values. The name fixes
+  the rules, so released numbers never change and a stronger beast comes under a new name. A
+  battle stored before names none of them and replays as it did. There is no new ruleset.
+- The unit state may carry `run`, `feasts`, `eaten` and `exposed`, and the battle knows the
+  command `feed` and the events `unit.pushed` and `unit.fed`. The checks of stored battles are
+  strict, so an older build refuses such a fight instead of misreading it: this only rolls
+  forward once a company has met one.
+- IDs name the kind: `world.boar.lair-oats.12.1`, `world.gravebeast.…`, `world.bear.…`,
+  `world.bones.…`.
+
+### Hides and bones, step 11B
+
+- Every killed beast leaves one thing, wolves too. It lies on the field like the gear of
+  a bandit, and nobody has to take it. A beast that fled leaves nothing.
+- Нил at the market of Каменный Брод knows a master who sews them onto **body armour** as a
+  lining. It takes the parts and money, and the coat is ready at once.
+- One lining to a coat. A new one replaces the old one, which is lost.
+- The coat keeps its wear: a lining that adds armour adds whole points, and one that takes them
+  away again never leaves less than nothing.
+- A lined coat stays the same thing. It can be worn, handed over, repaired, lost and sold. The
+  buyer pays for the coat alone.
+
+| Part         | Name           | From        | Weight, kg | Resale | Lining                                   | Takes | Crowns | Effect                         |
+| ------------ | -------------- | ----------- | ---------: | -----: | ---------------------------------------- | ----: | -----: | ------------------------------ |
+| `wolf-hide`  | Волчий мех     | wolf        |        1.5 |      3 | `wolf-fur`, only on a coat with a burden |     3 |     15 | burden −3, never below nothing |
+| `boar-hide`  | Кабанья кожа   | boar        |        2.5 |      5 | `boar-leather`                           |     3 |     25 | armour +10                     |
+| `grave-hide` | Серая кожа     | grave beast |        1.5 |      5 | `grave-leather`                          |     3 |     30 | armour +5, burden −2           |
+| `bear-hide`  | Медвежья шкура | bear        |          7 |     25 | `bear-fur`                               |     1 |     40 | armour +20, burden +2          |
+| `old-bone`   | Старая кость   | bone keeper |        0.5 |      6 | `bone-charm`                             |     3 |     40 | defence +3                     |
+
+`ItemInstance` gets an optional field `lining` with one of these IDs. It is absent from every
+stored item. The numbers follow from the ID, so nothing else is saved, and `COMPANY_CATALOGUE_VERSION`
+stays.
+
+### Steps
+
+- [ ] **11A. Four kinds in their lairs.** Read who waits, choose weapons, see each habit and beat
+      it, lose a fighter to a grave beast and save another by standing on the body, find the
+      bones only at night. Check with real SQL: an eaten fighter, a raid of each kind, the dead
+      who rob nobody.
+- [ ] **11B. Linings.** Carry hides to Каменный Брод, line a coat, see its new points, wear it
+      in the next fight, sell a spare hide. Check with real SQL: too few parts, a repeated
+      request, a coat on somebody else, a restart.

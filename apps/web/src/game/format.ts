@@ -106,6 +106,15 @@ const ITEM_LABELS: Readonly<Record<string, string>> = {
   'repair-unit': 'Ремонтный набор',
   'beast-claw-trophy': 'Коготь зверя',
   'raider-standard-trophy': 'Вражеское знамя',
+  'boar-tusk-trophy': 'Клык вепря',
+  'grave-jaw-trophy': 'Челюсть могильного зверя',
+  'bear-paw-trophy': 'Медвежья лапа',
+  'burial-cloth-trophy': 'Обрывок савана',
+  'wolf-hide': 'Волчий мех',
+  'boar-hide': 'Кабанья кожа',
+  'grave-hide': 'Серая кожа',
+  'bear-hide': 'Медвежья шкура',
+  'old-bone': 'Старая кость',
 };
 
 export function itemLabel(definitionId: string): string {
