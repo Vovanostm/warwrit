@@ -9,6 +9,18 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Work never runs out for a company
+  that cannot fight. Each of the four settlements asks for one delivery a campaign
+  day, 20 to 35 crowns by the length of the road, twelve roads in turn. Paid work
+  makes a company known: from 8 points daily deliveries pay 5% more, up to 20% at 120. Each settlement remembers the last ten dealings and moves its supply and
+  hiring prices by up to 10%. Both are computed from kept receipts, nothing new is
+  counted. A buyer now sends the price on the screen and a changed one is refused.
+  Rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#5-renown-and-settlement-memory).
+  Paths: `packages/game-core/src/contracts/{repeat-orders,standing}.ts`,
+  `apps/server/src/contracts/`, `apps/web/src/game/standing.tsx`. Checks: 130
+  database tests of jobs, companies and the world, 2,275 unit tests, types, lint
+  PASS. A look in the browser NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Better gear comes off stronger
   bandits. Grown raider camps hold a veteran with a war axe and a leather coat, and
   deserters in mail with a captain in plate sit at the old mill. What they wear

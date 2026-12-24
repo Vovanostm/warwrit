@@ -165,7 +165,8 @@ road, and later meets the bands that watch it.
 
 - Each of the four settlements keeps one delivery on its board. Every campaign day
   it asks for a new one. An untouched order is replaced, and its money goes with it.
-- An accepted order stays with that company and its helper. The settlement offers
+- An accepted order stays with that company. Like every delivery it takes no helper.
+  The settlement offers
   another one on the next day, so the board gives at most four orders a day.
 - Each settlement sends to the other three in turn, with its own cargo and words
   for each road. The day alone decides, so every company reads the same board.
@@ -184,7 +185,7 @@ road, and later meets the bands that watch it.
       paid once, see a new one the next day, restart the server.
 - [ ] **1B. Lairs in the wilds.** Old ruins, bridges and woods of the atlas become
       places a company can walk to, scout and clear.
-- [ ] **1C. Repeat orders.** One delivery per settlement per campaign day. Take one,
+- [x] **1C. Repeat orders.** One delivery per settlement per campaign day. Take one,
       deliver it, be paid, see tomorrow's order, let another expire. Heavy personal
       hunts are step 5B.
 
@@ -325,6 +326,19 @@ What a foe wears is what lies on the ground afterwards, worn by the fight.
 - A foe with a shield mostly attacks. In simulation he raised his guard about once for
   every 34 attacks or less often.
 
+**The shop.** Нил at the market of Каменный Брод sells gear of tiers 1 and 2, new
+and whole. A hunter can buy a bow, and a company that lost its armour can arm again.
+
+- **Prices.** Sword, spear, axe and bow 20 crowns, great-weapon 40, shield 15, simple
+  helmet 20, padded coat 25. Tier 2 as in the tables above. Settlement memory moves
+  them like other supplies.
+- **Shelf.** Three of each tier 1 item, one more a day. One of each tier 2 item, one
+  more every second day. All companies share it.
+- **Loot buyer.** Every campaign day begins with at least 60 crowns in his purse for
+  buying loot, so the first trophies of a new world find a buyer. Selling a thing
+  back always loses money.
+- Tier 3 and better is never sold. It comes off a foe.
+
 **Held back.** A mace, a war hammer and a halberd need their own frames in a
 company fighter's hands, because one weapon may not be drawn as another
 ([combat](../wiki/combat.md)). A dagger has no job without swapping weapons
@@ -337,7 +351,8 @@ in battle.
       mail coat changes the next battle.
 - [x] **3B. Foes wear it and drop it.** Only on new lairs. Check with real SQL:
       loot keeps its condition, is worn and counts in the next fight.
-- [ ] **3C. The shop sells tiers 1 and 2** at Каменный Брод, with a finite shelf.
+- [ ] **3C. The shop sells tiers 1 and 2** at Каменный Брод, with a finite shelf and a
+      buyer for loot.
 
 ## 4. Pasts, traits and hidden talents
 
@@ -412,6 +427,13 @@ still remembers the parcel you lost.
 - **Heavy orders** are personal hunts for veterans and deserters. Only the company
   that signed and its helper may finish one, nobody can take it over, and it must be
   done within four campaign days. Simple work, lairs and hiring never close.
+  - Гордей in Каменный Брод and Фрол in Тихая Гать each have at most one on offer, and
+    ask anew every second campaign day. An untouched one is replaced.
+  - The foes are fixed by the order: veterans, deserters or a captain with his men.
+    They do not grow. After a lost fight the same company may try again in time.
+  - Pay is the price of the foes and a quarter more, then the raise for renown.
+  - A less known company sees the card and what it lacks, so it has something to aim
+    for. A settlement with memory of −5 or lower refuses and says why.
 - A company sees its points, its name and what the next name gives. In a settlement
   it sees what is remembered there and what that does to prices. Other companies
   see only the name.
@@ -427,7 +449,7 @@ still remembers the parcel you lost.
 
 ### Steps
 
-- [ ] **5A. Renown and memory.** Two companies see different pay for the same
+- [x] **5A. Renown and memory.** Two companies see different pay for the same
       repeat order and the same bounty for the same lair. Abandoning an order raises
       prices in that settlement alone. Comes with the repeat orders of 1C.
 - [ ] **5B. Heavy orders** at Каменный Брод and Тихая Гать for a known company.
