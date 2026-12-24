@@ -8,7 +8,7 @@ import {
   type HostileLootPickupRequestDto,
   type HostileLootPickupResponseDto,
 } from '@warwrit/protocol';
-import { itemTitle } from './format.js';
+import { isPart, itemTitle } from './format.js';
 import { encounterUnitLabel } from '../encounter/unit-label.js';
 import './hostile-loot.css';
 
@@ -458,11 +458,13 @@ export function HostileLootPanel(props: {
                 <li key={item.itemId}>
                   <div>
                     <strong>{itemTitle(item)}</strong>
-                    <span className="state-note">
-                      {' '}
-                      · Состояние{' '}
-                      {Math.round((item.currentCondition / item.maximumCondition) * 100)}%
-                    </span>
+                    {!isPart(item.definitionId) && (
+                      <span className="state-note">
+                        {' '}
+                        · Состояние{' '}
+                        {Math.round((item.currentCondition / item.maximumCondition) * 100)}%
+                      </span>
+                    )}
                   </div>
                   {targets.length > 1 && (
                     <label className="company-field">

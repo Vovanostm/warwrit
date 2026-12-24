@@ -371,6 +371,7 @@ export function EncounterPanel(props: {
     (unit) =>
       unit.id === inspectedUnitId && unit.status === 'active' && unit.sideId !== actorUnit?.sideId,
   );
+  const enemyView = presentation?.units.find(({ id }) => id === inspectedEnemy?.id);
   const selectHex = (hex: CombatLabHex) => {
     setInspectedUnitId(null);
     setInspectedHex(hex);
@@ -600,8 +601,7 @@ export function EncounterPanel(props: {
                     actorUnit?.panicking
                       ? 'Боец в панике'
                       : inspectedEnemy
-                        ? (presentation.units.find(({ id }) => id === inspectedEnemy.id)?.name ??
-                          encounterUnitLabel(inspectedEnemy, ourNames))
+                        ? (enemyView?.name ?? encounterUnitLabel(inspectedEnemy, ourNames))
                         : 'Выберите цель'
                   }
                   destination={destination}
@@ -647,7 +647,9 @@ export function EncounterPanel(props: {
                   surrenderAllowed={Boolean(tactical) && conditionAllows('surrender')}
                   {...(onlyWait
                     ? { feedback: 'Из основных приказов доступно только завершение хода.' }
-                    : {})}
+                    : enemyView?.habit
+                      ? { feedback: enemyView.habit }
+                      : {})}
                   busy={Boolean(scopedState?.commandPending)}
                   onAct={(intent) => void submitIntent(intent)}
                 />
