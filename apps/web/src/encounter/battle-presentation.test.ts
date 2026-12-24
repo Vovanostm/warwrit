@@ -658,7 +658,7 @@ it('names a fallen survivor and their injury instead of counting them dead', () 
       onContinue: undefined,
     }),
   );
-  expect(html).toContain('<span>Выжила</span><span>Хромота (инициатива −12)</span>');
+  expect(html).toContain('<span>Выжила</span><span>Увечье: хромота (инициатива −12)</span>');
   expect(html.match(/<span>Погиб<\/span>/g)).toHaveLength(1);
   expect(html).toContain('Погибли <b>1</b>');
   expect(html).toContain('Тяжело ранены <b>1</b>');

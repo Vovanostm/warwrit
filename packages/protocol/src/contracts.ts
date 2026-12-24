@@ -73,7 +73,14 @@ const LAIR_FOES = [
   'DESERTER_ARCHER',
   'CAPTAIN',
 ] as const;
-const LAIR_ADVICE = ['TWO', 'THREE', 'FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'] as const;
+const LAIR_ADVICE = [
+  'TWO',
+  'THREE',
+  'FOUR',
+  'FOUR_ARMORED',
+  'TWO_COMPANIES',
+  'TWO_COMPANIES_ARMORED',
+] as const;
 
 /** What the village tells everyone about a danger that lives near it. */
 export interface HuntLairDto {

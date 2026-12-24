@@ -12,6 +12,8 @@ const THREE = 'Нужны трое бойцов.';
 const FOUR = 'Нужны четверо бойцов или помощь второго отряда.';
 const FOUR_ARMORED =
   'Нужны четверо бойцов, на каждом доспех не хуже кожаного. Или помощь второго отряда.';
+const TWO_COMPANIES_ARMORED =
+  'Одному отряду, скорее всего, не победить. Нужна помощь второго, и у всех бойцов доспехи не хуже кожаных.';
 const TWO_COMPANIES = 'Одному отряду, скорее всего, не победить. Нужна помощь второго.';
 
 const HUNT_ADVICE: Readonly<Record<string, string>> = {
@@ -38,7 +40,7 @@ const HUNT_ADVICE: Readonly<Record<string, string>> = {
   'ci.m1.bounty-kamenny-brod.03': THREE,
 };
 
-const LAIR_ADVICE = { TWO, THREE, FOUR, FOUR_ARMORED, TWO_COMPANIES };
+const LAIR_ADVICE = { TWO, THREE, FOUR, FOUR_ARMORED, TWO_COMPANIES, TWO_COMPANIES_ARMORED };
 
 type AdvisedHunt = Pick<FirstHuntContractViewDto, 'instanceId' | 'lair'>;
 

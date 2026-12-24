@@ -1,7 +1,12 @@
-import type { FirstHuntReadResponseDto, WorldSurroundingsDto } from '@warwrit/protocol';
+import type {
+  FirstHuntReadResponseDto,
+  LairPlaceId,
+  WorldSurroundingsDto,
+} from '@warwrit/protocol';
 import { creatureArt } from '../combat-lab/creature-art.js';
 import { huntTargetLabel, recognizedWolfPackId } from '../encounter/unit-label.js';
 import { lookup } from '../i18n/index.js';
+import { huntTextId } from './contract-visits.js';
 import { itemLabel } from './format.js';
 
 type Hostile = WorldSurroundingsDto['observedHostiles'][number];
@@ -38,7 +43,25 @@ const bountyGrounds = new Map<string, { hunt: HuntId; where: string }>(
   ),
 );
 
-function groundFor(id: string) {
+const lairGrounds: Readonly<Partial<Record<string, string>> & Record<LairPlaceId, string>> = {
+  fold: grounds.sheepfold.where,
+  'night-fold': grounds.sheepfold.where,
+  meadow: grounds.bereznyak.where,
+  landing: grounds['raid-camp'].where,
+  gate: grounds['toll-post'].where,
+  ferry: grounds['river-camp'].where,
+  pack: grounds['tikhaya-gat'].where,
+  stray: grounds.krivonos.where,
+  mill: grounds['old-mill'].where,
+};
+
+/** The hunt of a group. A foe knows the day its lair opened, but not how far it has grown. */
+function groundFor(id: string): { readonly hunt: string; readonly where: string } | undefined {
+  const lair = /^world\.(?:wolf|raider)\.lair-([a-z-]+?)(?:\.[a-z-]+)?\.(\d+)\.\d$/.exec(id);
+  if (lair) {
+    const where = lairGrounds[lair[1]!];
+    return where === undefined ? undefined : { hunt: `ci.m1.lair-${lair[1]}.${lair[2]}.`, where };
+  }
   const bounty = /^world\.(wolf|raider)\.([a-z-]+)\.(?:(?:front|bow)\.)?([1-3])0[1-3]$/.exec(id);
   if (bounty) return bountyGrounds.get(`${bounty[1]}.${bounty[2]}.${bounty[3]}`);
   const pack = recognizedWolfPackId(id);
@@ -113,9 +136,9 @@ export function LocalSightings(props: {
   readonly onOpen: (id: string) => void;
 }) {
   if (!props.observed.length) return null;
-  const groups = new Map<ReturnType<typeof groundFor> | string, Hostile[]>();
+  const groups = new Map<string, Hostile[]>();
   for (const entry of props.observed) {
-    const key = groundFor(entry.entityId) ?? entry.entityId;
+    const key = groundFor(entry.entityId)?.hunt ?? entry.entityId;
     const members = groups.get(key);
     if (members) members.push(entry);
     else groups.set(key, [entry]);
@@ -128,12 +151,16 @@ export function LocalSightings(props: {
       tabIndex={-1}
     >
       <h3 className="panel-subtitle panel-subtitle-danger">В окрестностях</h3>
-      {[...groups].map(([group, members]) => {
-        const ground = typeof group === 'string' ? undefined : group;
-        const id = ground?.hunt;
-        const title = id && props.localHunts.has(id) && lookup(`contract.${id}.title`);
+      {[...groups].map(([key, members]) => {
+        const ground = groundFor(members[0]!.entityId);
+        const id =
+          ground &&
+          [...props.localHunts].find(
+            (hunt) => hunt === ground.hunt || (key.endsWith('.') && hunt.startsWith(key)),
+          );
+        const title = id && lookup(`contract.${huntTextId(id)}.title`);
         return (
-          <div className="local-group" key={id ?? members[0]!.entityId}>
+          <div className="local-group" key={key}>
             <details>
               <summary>
                 {ground && <strong>{ground.where}</strong>} {summary(members)}

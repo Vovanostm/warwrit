@@ -25,14 +25,14 @@ const TRAITS: Readonly<Record<string, readonly [Forms, effect: string]>> = {
   'trait-evasive': [['увёртливый', 'увёртливая'], 'защита +3'],
   'trait-clumsy': [['неуклюжий', 'неуклюжая'], 'защита −3'],
   'trait-hardy': [['двужильный', 'двужильная'], 'здоровье +8'],
-  'trait-sickly': [['хворый', 'хворая'], 'здоровье −8'],
-  'trait-steadfast': [['неробкий', 'неробкая'], 'мораль в начале боя +10'],
+  'trait-sickly': [['болезненный', 'болезненная'], 'здоровье −8'],
+  'trait-steadfast': [['смелый', 'смелая'], 'мораль в начале боя +10'],
   'trait-fearful': [['пугливый', 'пугливая'], 'мораль в начале боя −10'],
   'trait-quick-learner': [['смекалистый', 'смекалистая'], 'опыт +15%'],
   'trait-slow-learner': [['тугодум'], 'опыт −15%'],
 };
 
-const TALENT_SPEED = { 1: 'опыт +25%', 2: 'опыт +50%', 3: 'опыт вдвое' } as const;
+const TALENT_SPEED = { 1: 'опыт +25%', 2: 'опыт +50%', 3: 'опыт +100%' } as const;
 
 const plural = new Intl.PluralRules('ru-RU');
 

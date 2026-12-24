@@ -115,6 +115,9 @@ export function CompanyRecoveryPanel(props: {
       <p className="state-note">
         На отдыхе боец сохраняет место в отряде. Следите за запасом еды. Когда боец поправится,
         верните его в строй.
+        {props.holdings.people.some(
+          (person) => !person.fallen && person.conditions.some((id) => !needsHealing(id)),
+        ) && ' Увечья остаются навсегда, лечить их не нужно.'}
       </p>
       <button
         type="button"

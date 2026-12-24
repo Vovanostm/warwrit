@@ -111,30 +111,30 @@ fields, commit `db1d8908`; the steps with a veteran and all of `mill` were measu
 with step 3B. The fourth person is trained. These are not human win rates
 (`NOT_MEASURED`).
 
-| Lair, foes            | Captain and swordsman | Captain and spearman | Three | Four | Advice         |
-| --------------------- | --------------------: | -------------------: | ----: | ---: | -------------- |
-| `fold`, 2 wolves      |                   99% |                  94% |  100% | 100% | two            |
-| `fold`, 3             |                   68% |                  22% |   99% | 100% | three          |
-| `meadow`, 2 wolves    |                   99% |                  98% |  100% | 100% | two            |
-| `stray`, 2 wolves     |                  100% |                  99% |  100% | 100% | two            |
-| `stray`, 3            |                   49% |                  22% |  100% | 100% | three          |
-| `landing`, 2 axemen   |                   94% |                  81% |  100% | 100% | two            |
-| `landing`, + heavy    |                    1% |                   0% |   29% |  96% | four           |
-| `landing`, + veteran  |                    0% |                   0% |    1% |  33% | two companies  |
-| `gate`, axe and bow   |                   68% |                  52% |  100% | 100% | three          |
-| `gate`, + veteran     |                    1% |                   0% |   46% |  97% | four           |
-| `ferry`, axe, heavy   |                   25% |                  21% |   89% | 100% | three          |
-| `ferry`, + bow        |                    1% |                   0% |   46% |  99% | four           |
-| `ferry`, + 2 bows     |                    0% |                   0% |    2% |  58% | two companies  |
-| `pack`, 3 wolves      |                   69% |                  39% |  100% | 100% | three          |
-| `pack`, 4             |                   24% |                   3% |   80% |  99% | three          |
-| `pack`, 5             |                    3% |                   0% |   57% |  98% | four           |
-| `pack`, 6             |                    0% |                   0% |   31% |  97% | four           |
-| `night-fold`, 3       |                   68% |                  22% |   99% | 100% | three          |
-| `night-fold`, 4       |                   16% |                   2% |   64% | 100% | four           |
-| `mill`, deserter, axe |                    3% |                   5% |   76% | 100% | four           |
-| `mill`, + archer      |                    0% |                   0% |    1% |  30% | four in armour |
-| `mill`, + captain     |                    0% |                   0% |    0% |   3% | two companies  |
+| Lair, foes            | Captain and swordsman | Captain and spearman | Three | Four | Advice                 |
+| --------------------- | --------------------: | -------------------: | ----: | ---: | ---------------------- |
+| `fold`, 2 wolves      |                   99% |                  94% |  100% | 100% | two                    |
+| `fold`, 3             |                   68% |                  22% |   99% | 100% | three                  |
+| `meadow`, 2 wolves    |                   99% |                  98% |  100% | 100% | two                    |
+| `stray`, 2 wolves     |                  100% |                  99% |  100% | 100% | two                    |
+| `stray`, 3            |                   49% |                  22% |  100% | 100% | three                  |
+| `landing`, 2 axemen   |                   94% |                  81% |  100% | 100% | two                    |
+| `landing`, + heavy    |                    1% |                   0% |   29% |  96% | four                   |
+| `landing`, + veteran  |                    0% |                   0% |    1% |  33% | two companies          |
+| `gate`, axe and bow   |                   68% |                  52% |  100% | 100% | three                  |
+| `gate`, + veteran     |                    1% |                   0% |   46% |  97% | four                   |
+| `ferry`, axe, heavy   |                   25% |                  21% |   89% | 100% | three                  |
+| `ferry`, + bow        |                    1% |                   0% |   46% |  99% | four                   |
+| `ferry`, + 2 bows     |                    0% |                   0% |    2% |  58% | two companies          |
+| `pack`, 3 wolves      |                   69% |                  39% |  100% | 100% | three                  |
+| `pack`, 4             |                   24% |                   3% |   80% |  99% | three                  |
+| `pack`, 5             |                    3% |                   0% |   57% |  98% | four                   |
+| `pack`, 6             |                    0% |                   0% |   31% |  97% | four                   |
+| `night-fold`, 3       |                   68% |                  22% |   99% | 100% | three                  |
+| `night-fold`, 4       |                   16% |                   2% |   64% | 100% | four                   |
+| `mill`, deserter, axe |                    3% |                   5% |   76% | 100% | four                   |
+| `mill`, + archer      |                    0% |                   0% |    1% |  30% | four in armour         |
+| `mill`, + captain     |                    0% |                   0% |    0% |   3% | two armoured companies |
 
 Better gear and more people open the hardest steps. «Armour» changes only the
 armour, «full» the weapons too.
@@ -210,15 +210,15 @@ decide whether a man with one eye still belongs in the front line.
 - The result is decided when the battle settles. Combat commands, random numbers
   and replays do not change.
 
-| ID                      | Name                  | Effect                             |
-| ----------------------- | --------------------- | ---------------------------------- |
-| `injury-lost-eye`       | Потерян глаз          | Accuracy −10                       |
-| `injury-broken-hand`    | Искалеченная кисть    | Accuracy −5                        |
-| `injury-limp`           | Хромота               | Initiative −12                     |
-| `injury-deaf-ear`       | Глухота на одно ухо   | Initiative −5                      |
-| `injury-stiff-shoulder` | Перебитое плечо       | Defence −5                         |
-| `injury-bad-ribs`       | Плохо сросшиеся рёбра | Defence −3                         |
-| `injury-head`           | Травма головы         | Cannot study from books or lessons |
+| ID                      | Name                | Effect                             |
+| ----------------------- | ------------------- | ---------------------------------- |
+| `injury-lost-eye`       | Потерян глаз        | Accuracy −10                       |
+| `injury-broken-hand`    | Искалеченная кисть  | Accuracy −5                        |
+| `injury-limp`           | Хромота             | Initiative −12                     |
+| `injury-deaf-ear`       | Глухота на одно ухо | Initiative −5                      |
+| `injury-stiff-shoulder` | Перебитое плечо     | Defence −5                         |
+| `injury-bad-ribs`       | Перебитые рёбра     | Defence −3                         |
+| `injury-head`           | Разбитая голова     | Cannot study from books or lessons |
 
 An injury cannot be treated and does not ask for care. The battle result and the
 roster name it and state its effect. An older build cannot read a save with an
@@ -254,13 +254,13 @@ ruleset, so a better axe would hit exactly like a poor one.
 - Loot keeps the condition it had at the end of the fight.
 - `COMPANY_CATALOGUE_VERSION` stays. Item IDs are only added.
 
-| Weapon         | Name          | Tier | Class, skill         | Damage |  AP | Stamina | Penetration | Armour damage | Price, resale |
-| -------------- | ------------- | ---: | -------------------- | ------ | --: | ------: | ----------: | ------------: | ------------- |
-| `war-axe`      | Боевой топор  |    2 | raider, blades       | 24 ± 4 |   3 |      14 |         20% |          110% | 60, 12        |
-| `war-spear`    | Боевое копьё  |    2 | spear, polearms      | 23 ± 3 |   3 |      15 |         20% |           95% | 55, 11        |
-| `knight-sword` | Рыцарский меч |    3 | sword-shield, blades | 26 ± 4 |   3 |      12 |         25% |           85% | not sold, 30  |
-| `great-sword`  | Большой меч   |    3 | great-weapon, heavy  | 36 ± 5 |   4 |      20 |         40% |          140% | not sold, 35  |
-| `war-bow`      | Боевой лук    |    3 | bow, archery         | 22 ± 4 |   4 |      18 |         30% |           80% | not sold, 28  |
+| Weapon         | Name             | Tier | Class, skill         | Damage |  AP | Stamina | Penetration | Armour damage | Price, resale |
+| -------------- | ---------------- | ---: | -------------------- | ------ | --: | ------: | ----------: | ------------: | ------------- |
+| `war-axe`      | Боевой топор     |    2 | raider, blades       | 24 ± 4 |   3 |      14 |         20% |          110% | 60, 12        |
+| `war-spear`    | Боевое копьё     |    2 | spear, polearms      | 23 ± 3 |   3 |      15 |         20% |           95% | 55, 11        |
+| `knight-sword` | Рыцарский меч    |    3 | sword-shield, blades | 26 ± 4 |   3 |      12 |         25% |           85% | not sold, 30  |
+| `great-sword`  | Боевой двуручник |    3 | great-weapon, heavy  | 36 ± 5 |   4 |      20 |         40% |          140% | not sold, 35  |
+| `war-bow`      | Боевой лук       |    3 | bow, archery         | 22 ± 4 |   4 |      18 |         30% |           80% | not sold, 28  |
 
 | Armour          | Name                | Tier | Slot | Points | Weight, kg | Burden | Price, resale |
 | --------------- | ------------------- | ---: | ---- | -----: | ---------: | -----: | ------------- |
@@ -335,7 +335,7 @@ in battle.
 - [x] **3A. Numbers from the item.** Catalogue, optional combat field, burden,
       named items in the save. Check: a stored battle replays the same, and a
       mail coat changes the next battle.
-- [ ] **3B. Foes wear it and drop it.** Only on new lairs. Check with real SQL:
+- [x] **3B. Foes wear it and drop it.** Only on new lairs. Check with real SQL:
       loot keeps its condition, is worn and counts in the next fight.
 - [ ] **3C. The shop sells tiers 1 and 2** at Каменный Брод, with a finite shelf.
 

@@ -29,7 +29,7 @@ const SPEC = {
   pack: { foes: 3, pay: [55, 75, 95, 115], advice: ['THREE', 'THREE', 'FOUR', 'FOUR'] },
   'night-fold': { foes: 3, pay: [55, 75], advice: ['THREE', 'FOUR'] },
   stray: { foes: 2, pay: [35, 55], advice: ['TWO', 'THREE'] },
-  mill: { foes: 2, pay: [80, 135, 230], advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'] },
+  mill: { foes: 2, pay: [80, 135, 230], advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES_ARMORED'] },
 } as const;
 
 const steps = LAIR_PLACE_IDS.flatMap((place) =>

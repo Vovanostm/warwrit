@@ -9,6 +9,20 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Better gear comes off stronger
+  bandits. Grown raider camps hold a veteran with a war axe and a leather coat, and
+  deserters in mail with a captain in plate sit at the old mill. What they wear
+  lies on the ground in the state the fight left it. One captain in three carries a
+  named sword or plate. Released fights keep their foes and gear. Texts of the new
+  mechanics went through an independent review, 19 of 20 remarks applied: lair
+  briefs now stay true for many days, and an injury says that it is for ever. A
+  sighting of lair foes links to their own card. Rules and simulated win rates in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#3-gear-tiers-and-named-items).
+  Paths: `packages/game-core/src/world/bandits.ts`, `apps/server/src/contracts/first-hunt-gear.ts`,
+  `apps/web/src/`. Checks: 75 database tests of jobs and battles, 1,141 web and
+  protocol tests, types, lint PASS. The bandits use existing figures, so mail and
+  plate are not drawn. A look in the browser NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. One stranger differs from
   another. A recruit has one of ten pasts that sets the starting skills, price and
   wage, one or two traits, and a talent that learns one skill faster. Traits show

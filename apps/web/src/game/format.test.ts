@@ -29,13 +29,13 @@ describe('better and named gear', () => {
     expect(itemTitle({ definitionId: 'war-axe', nameId: 'later-name' })).toBe('Боевой топор');
   });
 
-  it('shows tier and burden only for gear that has them', () => {
+  it('shows the burden only for gear that has them', () => {
     expect(armorGrade({})).toBe('');
-    expect(armorGrade({ tier: 3, burden: 10 })).toBe('ступень 3 · тяжесть 10');
+    expect(armorGrade({ burden: 10 })).toBe('выносливость −10');
     expect(wornBurden([{}, {}])).toBeUndefined();
-    expect(wornBurden([{ burden: 1 }])).toBe('Доспех в бою: запас сил −1');
+    expect(wornBurden([{ burden: 1 }])).toBe('Доспех в бою: выносливость −1');
     expect(wornBurden([{ burden: 10 }, { burden: 3 }])).toBe(
-      'Доспех в бою: запас сил −13, инициатива −6',
+      'Доспех в бою: выносливость −13, инициатива −6',
     );
   });
 });

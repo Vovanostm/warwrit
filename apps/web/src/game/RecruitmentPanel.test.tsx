@@ -236,7 +236,7 @@ it('shows the hidden side of a stranger after a paid tryout whose reply was lost
   expect(facts()).toEqual([
     'Прошлое: охотница',
     'Характер: пугливая (мораль в начале боя −10)',
-    'Талант: стрельба ★★★ (опыт вдвое)',
+    'Талант: стрельба ★★★ (опыт +100%)',
   ]);
   expect(panel.textContent).not.toContain('Проверить в деле');
   expect(button('Нанять →')?.disabled).toBe(false);

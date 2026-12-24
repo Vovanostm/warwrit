@@ -93,7 +93,7 @@ const ITEM_LABELS: Readonly<Record<string, string>> = {
   'war-axe': 'Боевой топор',
   'war-spear': 'Боевое копьё',
   'knight-sword': 'Рыцарский меч',
-  'great-sword': 'Большой меч',
+  'great-sword': 'Боевой двуручник',
   'war-bow': 'Боевой лук',
   'leather-coat': 'Кожаный доспех',
   'kettle-helmet': 'Железная шапка',
@@ -148,8 +148,8 @@ export function itemTitle(item: { readonly definitionId: string; readonly nameId
 
 type HeldItem = CompanyHoldingsDto['items'][number];
 
-export function armorGrade({ tier, burden }: Pick<HeldItem, 'tier' | 'burden'>) {
-  return [tier && `ступень ${tier}`, burden && `тяжесть ${burden}`].filter(Boolean).join(' · ');
+export function armorGrade({ burden }: Pick<HeldItem, 'burden'>) {
+  return burden ? `выносливость −${burden}` : '';
 }
 
 /** What the worn armour costs its bearer in the next battle. */
@@ -157,7 +157,7 @@ export function wornBurden(worn: readonly Pick<HeldItem, 'burden'>[]) {
   const burden = worn.reduce((sum, item) => sum + (item.burden ?? 0), 0);
   if (!burden) return undefined;
   const slower = Math.floor(burden / 2);
-  return `Доспех в бою: запас сил −${burden}${slower ? `, инициатива −${slower}` : ''}`;
+  return `Доспех в бою: выносливость −${burden}${slower ? `, инициатива −${slower}` : ''}`;
 }
 
 const CONDITION_LABELS: Readonly<Record<string, string>> = {
@@ -165,13 +165,13 @@ const CONDITION_LABELS: Readonly<Record<string, string>> = {
   'severe-stable-wound': 'Тяжёлая рана',
   'critical-bleed': 'Сильное кровотечение',
   'old-impairment': 'Старое увечье',
-  'injury-lost-eye': 'Потерян глаз (точность −10)',
-  'injury-broken-hand': 'Искалеченная кисть (точность −5)',
-  'injury-limp': 'Хромота (инициатива −12)',
-  'injury-deaf-ear': 'Глухота на одно ухо (инициатива −5)',
-  'injury-stiff-shoulder': 'Перебитое плечо (защита −5)',
-  'injury-bad-ribs': 'Плохо сросшиеся рёбра (защита −3)',
-  'injury-head': 'Травма головы (не может учиться по книгам и урокам)',
+  'injury-lost-eye': 'Увечье: потерян глаз (точность −10)',
+  'injury-broken-hand': 'Увечье: искалеченная кисть (точность −5)',
+  'injury-limp': 'Увечье: хромота (инициатива −12)',
+  'injury-deaf-ear': 'Увечье: глухота на одно ухо (инициатива −5)',
+  'injury-stiff-shoulder': 'Увечье: перебитое плечо (защита −5)',
+  'injury-bad-ribs': 'Увечье: перебитые рёбра (защита −3)',
+  'injury-head': 'Увечье: разбитая голова (не может учиться по книгам и на занятиях)',
 };
 
 /** A lasting injury needs neither care nor rest. */

@@ -9,7 +9,8 @@ import {
 
 /** The smallest party that won at least 80% of simulated battles, in opening gear or in tier 2
  *  armour. */
-export type LairPartyAdvice = 'TWO' | 'THREE' | 'FOUR' | 'FOUR_ARMORED' | 'TWO_COMPANIES';
+export type LairPartyAdvice =
+  'TWO' | 'THREE' | 'FOUR' | 'FOUR_ARMORED' | 'TWO_COMPANIES' | 'TWO_COMPANIES_ARMORED';
 
 interface LairPlace {
   /** The authored hunt whose battlefield this place reuses. */
@@ -134,7 +135,7 @@ const PLACES = {
     ],
     firstFoes: 2,
     nightOnly: false,
-    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'],
+    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES_ARMORED'],
     bounties: [],
   },
 } as const satisfies Record<string, LairPlace>;

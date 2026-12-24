@@ -181,11 +181,15 @@ it('tells who holds the old mill and that the fighters need better armour', asyn
 it.each<[FirstHuntContractViewDto, string]>([
   [
     mill('DESERTER', 'AXEMAN', 'DESERTER_ARCHER', 'CAPTAIN'),
-    'Врагов четверо: дезертир с мечом и щитом, налётчик с топором, дезертир с луком и главарь с большим мечом. Пришли вчера.',
+    'Врагов четверо: дезертир с мечом и щитом, налётчик с топором, дезертир с луком и главарь с двуручником. Пришли вчера.',
   ],
   [
     { ...youngGate, lair: { ...youngGate.lair!, foes: [...youngGate.lair!.foes, veteran] } },
     'Налётчиков трое: один с топором, один с луком и ветеран с боевым топором. Пришли сегодня.',
+  ],
+  [
+    { ...youngGate, lair: { ...youngGate.lair!, foes: [{ kind: 'AXEMAN', count: 2 }] } },
+    'Налётчиков двое, оба с топорами. Пришли сегодня.',
   ],
 ])('names every kind of foe on the card', (hunt, text) => {
   expect(lairFacts(hunt.lair!)).toBe(text);
@@ -197,7 +201,7 @@ it('replaces an order that grew before it was taken and says why', async () => {
   expect(host.textContent).toContain('Паром на том берегу');
   expect(host.textContent).toContain('65');
   expect(host.textContent).toContain(
-    'Налётчиков двое: один с топором и один с двуручным мечом. Пришли сегодня. Завтра придёт ещё один',
+    'Налётчиков двое: один с топором и один с двуручным мечом. Пришли сегодня. Если заказ никто не возьмёт, завтра придёт ещё один',
   );
   expect(host.textContent).toContain('Нужны трое бойцов.');
 
@@ -228,7 +232,7 @@ it('replaces an order that grew before it was taken and says why', async () => {
     'Налётчиков четверо: один с топором, один с двуручным мечом и двое с луками. Они здесь уже 2 дня.',
   );
   expect(host.textContent).toContain('125 крон');
-  expect(host.textContent).not.toContain('Завтра придёт');
+  expect(host.textContent).not.toContain('завтра придёт');
 });
 
 it('lets a company far from the payer take the reward at the lair', async () => {
@@ -253,10 +257,10 @@ it('tells a company on the road that its order was taken over and offers it back
   };
   const { server, posts, host, show, click } = board(lost);
   await show(null);
-  expect(host.textContent).toContain('награда снова открыта');
+  expect(host.textContent).toContain('Награда всё ещё открыта');
   expect(host.textContent).not.toContain('Взять заказ здесь');
   await show('tikhaya-gat');
-  expect(host.textContent).toContain('награда снова открыта');
+  expect(host.textContent).toContain('Награда всё ещё открыта');
   await click('Взять заказ здесь');
   expect(posts).toEqual(['ACCEPT']);
 

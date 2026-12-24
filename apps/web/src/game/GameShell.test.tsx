@@ -662,8 +662,8 @@ it('shows the name, tier and battle cost of better armour on the roster', async 
   await ui.click('Отряд');
   const roster = ui.element.querySelector('.company-panel')?.textContent;
   expect(roster).toContain('Кольчуга «Дубовая дверь» · надето');
-  expect(roster).toContain('Защита 50/93 · ступень 3 · тяжесть 5');
-  expect(roster).toContain('Доспех в бою: запас сил −5, инициатива −2');
+  expect(roster).toContain('Защита 50/93 · выносливость −5');
+  expect(roster).toContain('Доспех в бою: выносливость −5, инициатива −2');
 });
 
 it('shows the server repair quote on armor and reflects refreshed protection', async () => {
@@ -2110,7 +2110,9 @@ it('reviews only present field fighters and actual equipped hands before a paint
     holdings: { ...holdings, people: maimed },
   });
   expect(lada.querySelector('.person-name')?.textContent).toContain('Лада · «Живучая»');
-  expect(lada.querySelector('.person-conditions')?.textContent).toBe('Потерян глаз (точность −10)');
+  expect(lada.querySelector('.person-conditions')?.textContent).toBe(
+    'Увечье: потерян глаз (точность −10)',
+  );
   expect([...lada.querySelectorAll('.person-traits li')].map((line) => line.textContent)).toEqual([
     'Прошлое: старая наёмница',
     'Характер: подслеповатая (точность −4), двужильная (здоровье +8)',

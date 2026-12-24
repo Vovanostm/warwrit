@@ -14,7 +14,7 @@ const ARMED: Readonly<
   VETERAN: ['ветеран', 'с боевым топором', 'ветеранов', 'с боевыми топорами'],
   DESERTER: ['дезертир', 'с мечом и щитом', 'дезертиров', 'с мечами и щитами'],
   DESERTER_ARCHER: ['дезертир', 'с луком', 'дезертиров', 'с луками'],
-  CAPTAIN: ['главарь', 'с большим мечом', 'главарей', 'с большими мечами'],
+  CAPTAIN: ['главарь', 'с двуручником', 'главарей', 'с двуручниками'],
 };
 const list = new Intl.ListFormat('ru-RU');
 const dayRule = new Intl.PluralRules('ru-RU');
@@ -33,6 +33,9 @@ function foesText(foes: readonly Foe[]) {
     return [count === 1 ? `${one} ${weapon}` : `${people(count)} ${many} ${weapons}`];
   });
   if (!armed.length) return `Волков ${total}.`;
+  // «Налётчиков двое, оба с топорами», not «двое: двое».
+  if (foes.length === 1 && foes[0]!.count > 1 && !deserters)
+    return `Налётчиков ${total}, ${foes[0]!.count === 2 ? 'оба' : 'все'} ${ARMED[foes[0]!.kind as Exclude<Foe['kind'], 'WOLF'>][3]}.`;
   return `${deserters ? 'Врагов' : 'Налётчиков'} ${total}: ${list.format(armed)}.`;
 }
 

@@ -238,8 +238,8 @@ export function RecruitmentPanel(props: {
       )}
       {offers.some((offer) => offer.tryoutQ !== undefined) && (
         <p className="state-note">
-          Проверка в деле покажет характер и талант. Плату за неё берёт сам человек, и она не
-          возвращается.
+          Проверка в деле покажет характер и талант. Деньги получит сам человек. Если не наймёте, он
+          их не вернёт.
         </p>
       )}
       {pending && (
