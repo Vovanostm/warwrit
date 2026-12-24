@@ -337,8 +337,8 @@ the contract engine does. Names and facts still need the text and lore pass.
   while another goes hungry. It changes only the hunger shown.
 - A trader has money only from supplies sold there, so the first loot in a new
   world may find no buyer.
-- About 1,000 ticks of walking without rest, six real hours, exhausts people.
-  The road screen does not warn of it.
+- About 1,000 ticks of walking without rest, six real hours, exhausts people. The screens
+  before a road and a battle name everybody who has less than 40 points of stamina left.
 - An ended company has no page. Its record stays in the database.
 - A company's save grows with every receipt it keeps. After 15 game days of the
   fourth replay the three saves held 4.3, 5.7 and 7.5 MB. The same saves without

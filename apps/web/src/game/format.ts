@@ -44,6 +44,13 @@ export function panicRisk(person: CompanyHoldingsDto['people'][number] | undefin
     : undefined;
 }
 
+// A rested fighter brings up to 80 points into battle, and every blow takes 12 or more.
+export function tiredness(person: CompanyHoldingsDto['people'][number] | undefined) {
+  return !person?.fallen && person?.currentStamina != null && person.currentStamina < 40
+    ? `Выносливость ${person.currentStamina} · мало сил для боя`
+    : undefined;
+}
+
 export function weaponRole(gearIds: readonly string[]) {
   if (gearIds.includes('spear') || gearIds.includes('war-spear'))
     return 'Бьёт копьём на две клетки';

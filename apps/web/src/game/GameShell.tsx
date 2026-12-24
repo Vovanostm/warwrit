@@ -46,6 +46,7 @@ import {
   itemLabel,
   itemTitle,
   panicRisk,
+  tiredness,
   rosterName,
   siteKindLabel,
 } from './format.js';
@@ -494,15 +495,16 @@ export function GameShell(props: {
     kits.find((kit) => kit.lessonItem);
   const firstItem = firstKit?.lessonItem;
   const kitWarnings = kits
-    .map((kit) => ({
-      ...kit,
-      risk: panicRisk(
-        props.holdings?.people.find((person) => person.characterId === kit.member.characterId),
-      ),
-    }))
+    .map((kit) => {
+      const person = props.holdings?.people.find(
+        ({ characterId }) => characterId === kit.member.characterId,
+      );
+      return { ...kit, risk: panicRisk(person), tired: tiredness(person) };
+    })
     .filter(
       (kit) =>
         kit.risk ||
+        kit.tired ||
         !kit.weapon ||
         kit.missing ||
         kit.conflict ||
@@ -873,7 +875,7 @@ export function GameShell(props: {
               canOrder={objectiveTravel !== undefined}
               refuge={nearestRefuge()}
               message={road.message}
-              unready={<UnreadyFighters kits={kits} />}
+              unready={<UnreadyFighters kits={kitWarnings} />}
               onRefuge={(siteId) => objectiveTravel?.start(siteId)}
               onAttack={(bandId) => void attackBand(bandId)}
               loot={(instanceId) => props.bandLoot?.(instanceId)}
@@ -1448,6 +1450,7 @@ export function GameShell(props: {
                           unprotected,
                           packed,
                           risk,
+                          tired,
                         }) => (
                           <button
                             className="departure-fighter"
@@ -1466,6 +1469,7 @@ export function GameShell(props: {
                             <span>
                               <strong>{rosterName(member)}</strong>
                               {risk && <span className="person-warning"> · {risk}</span>}
+                              {tired && <span className="person-warning"> · {tired}</span>}
                               {!weapon && (
                                 <span className="person-warning">
                                   {shield
@@ -1905,16 +1909,22 @@ function ArmorAdvice({ kits }: { kits: readonly ReturnType<typeof departureKit>[
   );
 }
 
-/** The advice about a band on the road counts on armed fighters in whole coats too. */
-function UnreadyFighters({ kits }: { kits: readonly ReturnType<typeof departureKit>[] }) {
+/** The advice about a band on the road counts on armed and rested fighters in whole coats too. */
+function UnreadyFighters({
+  kits,
+}: {
+  kits: readonly (ReturnType<typeof departureKit> & { readonly tired: string | undefined })[];
+}) {
   const names = (unready: typeof kits) => unready.map((kit) => rosterName(kit.member)).join(', ');
   const unarmed = names(kits.filter((kit) => !kit.weapon));
   const unprotected = names(kits.filter((kit) => kit.unprotected));
-  return unarmed || unprotected ? (
+  const tired = names(kits.filter((kit) => kit.tired));
+  return unarmed || unprotected || tired ? (
     <p className="person-warning">
       {unarmed && `Без оружия: ${unarmed}. `}
       {unprotected && `Почти без защиты: ${unprotected}. `}
-      Число бойцов рассчитано на вооружённых и в крепких доспехах.
+      {tired && `Мало сил: ${tired}. `}
+      Число бойцов рассчитано на отдохнувших людей с оружием и в крепких доспехах.
     </p>
   ) : null;
 }
@@ -1964,6 +1974,7 @@ function DepartureReview({
         const person = holdings.people.find((entry) => entry.characterId === characterId)!;
         const resting = person.recovery?.assignment === 'RECOVERY';
         const risk = panicRisk(person);
+        const tired = tiredness(person);
         return (
           <button
             type="button"
@@ -1977,6 +1988,7 @@ function DepartureReview({
             <span id={`departure-kit-${characterId}`}>
               <strong>{name}</strong>
               {risk && <span className="person-warning"> · {risk}</span>}
+              {tired && <span className="person-warning"> · {tired}</span>}
               {resting && <span className="person-warning"> · на восстановлении</span>} ·{' '}
               {weapon ? itemTitle(weapon) : <span className="person-warning">без оружия</span>}
               {shield && <> · {itemLabel(shield.definitionId)}</>}

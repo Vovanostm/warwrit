@@ -2001,7 +2001,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
       fallen: characterId === 'Павшая',
       currentHealth: characterId === 'Иван' ? 100 : 55,
       maximumHealth: 100,
-      currentStamina: 60,
+      currentStamina: characterId === 'Лада' ? 25 : 60,
       maximumStamina: 100,
       conditions: ['Лада', 'Иван'].includes(characterId)
         ? ['minor-field-wound', 'minor-field-wound']
@@ -2052,7 +2052,10 @@ it('reviews only present field fighters and actual equipped hands before a paint
     onToggleCamp: command,
   });
   const review = () => ui.element.querySelector('.departure-review');
-  expect(review()?.textContent).toContain('Лада · «Живучая» · Меч · возьмите щит');
+  expect(review()?.textContent).toContain(
+    'Лада · «Живучая» · Выносливость 25 · мало сил для боя · Меч · возьмите щит',
+  );
+  expect(review()?.textContent?.match(/мало сил/gu)).toHaveLength(1);
   expect(review()?.textContent).toContain('Здоровье 55/100 · Лёгкая рана × 2');
   expect(review()?.textContent?.match(/Лёгкая рана × 2/gu)).toHaveLength(2);
   expect(review()?.textContent).toContain('Броня 0/40 · не защищает');
@@ -2111,7 +2114,7 @@ it('reviews only present field fighters and actual equipped hands before a paint
   await ui.rerender({
     holdings: equippedHoldings,
   });
-  expect(review()?.textContent).toContain('Лада · «Живучая» · Меч · Щит');
+  expect(review()?.textContent).toContain('мало сил для боя · Меч · Щит');
   expect(review()?.textContent).toContain('Здесь остались ваши вещи');
   expect(review()?.textContent).not.toContain('возьмите щит');
   await ui.click('Снарядить отряд');
@@ -2572,7 +2575,7 @@ it('warns of a pursuit on every page, takes orders, and opens the battle once', 
   const holdings = {
     ...emptyHoldings(),
     items: kit,
-    people: [healthyFighter(armed), healthyFighter(unarmed)],
+    people: [{ ...healthyFighter(armed), currentStamina: 39 }, healthyFighter(unarmed)],
   };
   const ui = await mount({
     company: { ...props.company, characters: [armed, unarmed] },
@@ -2585,7 +2588,7 @@ it('warns of a pursuit on every page, takes orders, and opens the battle once', 
     'Двое с топорами к юго-востоку от вас, до них шагов 180.',
   );
   expect(ui.element.querySelector('.road-band')?.textContent).toContain(
-    'Хватит двоих бойцов.Без оружия: Иван. Почти без защиты: Иван. Число бойцов рассчитано',
+    'Хватит двоих бойцов.Без оружия: Иван. Почти без защиты: Иван. Мало сил: Лада. Число',
   );
   expect(ui.element.textContent).toContain('За вами пока не идут.');
   expect(ui.element.textContent).not.toContain('Вооружённый отряд');
