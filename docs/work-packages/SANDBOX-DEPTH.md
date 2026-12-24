@@ -600,8 +600,11 @@ always watched. Four more bands depend on lairs:
   and which one. Clearing it frees the road, and the card says so.
 - Wolves chase like people but give up after one minute, because they want sheep and
   not a fight. They carry nothing. They never leave their wood by day.
-- At most three bands walk at once, and never two on one road. When more could, those
-  whose lair is oldest walk.
+- At most three bands walk at once, the southern one among them, and never two on one
+  road. When more could, those whose lair is oldest walk.
+- **No farming.** A beaten band comes back only when its lair grows again, so a fully
+  grown lair never replaces its band. Only the southern road gets new people each day.
+- **Gear** follows the same tiers as in the lair that sent them, without named items.
 - Strength never follows the company. The advice for each band is measured as in
   section 1 and shown when the band is in sight, in the same words as on the board.
 
