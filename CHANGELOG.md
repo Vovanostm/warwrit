@@ -9,6 +9,19 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The war of the duchies, first step. From
+  campaign day 16 people hear that regiments are coming. From day 20 Житное and Полесское
+  besiege Северный Двор, Тихая Гать and Каменный Брод in turn, four days each. Both sides
+  pay for parcels, and the side with more of them takes the settlement until the truce. A
+  company serves one side in one siege. Prices and hiring follow. The owner chose the war and
+  its calendar on 24 December. Rules and next steps are in
+  [step 10](docs/work-packages/SANDBOX-DEPTH.md#10-war-of-the-duchies). No migration. A world
+  past day 35 has no war. New order IDs, so this only rolls forward.
+  Paths: `packages/game-core/src/contracts/war.ts`, `apps/server/src/contracts/war.ts`,
+  `apps/web/src/game/SettlementNews.tsx`, `apps/web/src/i18n/orders.ru.ts`.
+  Checks: war rules, siege database test, client tests, types, one parcel through Chrome PASS.
+  Several companies on both sides at once NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A parcel attracts armed people, and a
   closed tab no longer hides a walking company. In the fourth replay carriers earned five
   times as much as fighters without one fight. The owner chose this rule on 24 December;

@@ -71,6 +71,9 @@ it('shows the scales of a siege, here and from afar, and where to help', () => {
   expect(city).toContain('Вы служите житному полку, пока идёт эта осада.');
   expect(city).toContain('Посылку житному полку даст Нил здесь.');
   expect(city).not.toContain('Тихон');
+  expect(told('kamenny-brod', { yourSide: 'zhitnoe', parcelsFrom: {} })).toContain(
+    'Сегодня посылок для него больше нет.',
+  );
   const { winner: _, ...even } = siege;
   expect(
     renderToStaticMarkup(

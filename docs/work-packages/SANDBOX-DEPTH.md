@@ -977,7 +977,9 @@ never fight each other. Everything below is a proposal within these answers.
 ### Rules
 
 - **Calendar.** One war for each world. A campaign day is six real hours, so one siege
-  is one real day and everybody who plays daily meets every siege.
+  is one real day and everybody who plays daily meets every siege. Days count from zero
+  here, as everywhere in this specification. The screen counts from one and shows day 17
+  for the first signs and day 21 for the first siege.
 
 | Campaign days | What happens                                                  |
 | ------------- | ------------------------------------------------------------- |
@@ -1043,7 +1045,7 @@ past day 35 has no war.
 
 ### Steps
 
-- [ ] **10A. Sieges and parcels.** Read the signs, hire cheaply, sign for a side, be
+- [x] **10A. Sieges and parcels.** Read the signs, hire cheaply, sign for a side, be
       refused by the other, deliver, see the scales move and the settlement change hands
       for another company too, bring the order to withdraw. Check with real SQL: nobody
       plays, equal deeds, a late parcel, an abandoned order, a restart.
