@@ -7,10 +7,17 @@ import {
   type OrdinaryContractBoardDto,
 } from '@warwrit/protocol';
 import { sql } from 'kysely';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { buildApp } from '../app.js';
+import type * as CompanyRecord from './company-record.js';
+import { readCompanyRecord } from './company-record.js';
 import { huntFixture, paid, type Company } from './hunt.fixture.js';
+
+vi.mock('./company-record.js', async (load) => {
+  const actual = await load<typeof CompanyRecord>();
+  return { ...actual, readCompanyRecord: vi.fn(actual.readCompanyRecord) };
+});
 
 const {
   database,
@@ -173,6 +180,10 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
       ok: false,
       code: 'ISSUER_DISTRUST',
     });
+    // Two offers ask what the company did before, and one answer serves both.
+    vi.mocked(readCompanyRecord).mockClear();
+    expect(await heavyIds(app, distrusted)).toEqual([VETERANS, CAPTAIN].toSorted());
+    expect(vi.mocked(readCompanyRecord)).toHaveBeenCalledTimes(1);
     // The other payer remembers nothing bad.
     expect((await hunt(app, distrusted, CAPTAIN))!.heavy!.refusal).toBeUndefined();
 
@@ -191,7 +202,9 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
     expect(seen).toMatchObject({ yourRole: 'NONE', knownState: 'ACTIVE' });
     expect(await huntCommand(app, rival, VETERANS, 'ACCEPT')).toMatchObject({ ok: false });
     expect(await huntCommand(app, newcomer, VETERANS, 'HELP')).toMatchObject(OK);
+    // With the helper's place taken, neither the board nor a direct question tells of it.
     expect(await heavyIds(app, rival)).toEqual([CAPTAIN]);
+    expect(await hunt(app, rival, VETERANS)).toBeNull();
     expect((await hunt(app, known, VETERANS))!).toMatchObject({
       yourRole: 'OWNER',
       terms: { rewardQ: '144000000' },
@@ -318,6 +331,29 @@ describe.skipIf(database === undefined)('heavy orders (isolated PostgreSQL)', ()
       points: 23,
       city: { abandoned: 1, expired: 0, priceChangePercent: 2 },
     });
+    // Who gave its word up has no way back, even while the helper's place is free.
+    const { publicRevision, contract } = (
+      await app.inject({
+        method: 'GET',
+        url: `/contracts/first-hunt?instanceId=${VETERANS}`,
+        headers: helper.headers,
+      })
+    ).json() as FirstHuntReadResponseDto;
+    expect(contract).toMatchObject({ yourRole: 'OWNER', helperSlot: 'AVAILABLE' });
+    expect(await hunt(app, signer, VETERANS)).toBeNull();
+    const back = await app.inject({
+      method: 'POST',
+      url: '/contracts/commands',
+      headers: signer.headers,
+      payload: {
+        schemaVersion: 1,
+        commandId: randomUUID(),
+        expectedPublicRevision: publicRevision,
+        type: 'HELP',
+        payload: { instanceId: VETERANS, termsDigest: contract!.termsDigest },
+      },
+    });
+    expect(back.json()).toMatchObject({ ok: false, code: 'NOT_AVAILABLE' });
     await goTo(rival, VETERANS, 'issuerLocation');
     expect(await huntCommand(app, rival, VETERANS, 'ACCEPT')).toMatchObject({ ok: false });
 

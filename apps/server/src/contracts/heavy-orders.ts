@@ -22,7 +22,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 import { readWorldClock } from '../world/clock.js';
-import { HEAVY_ORDER_ABANDONED_EVENT, readCompanyRecord } from './company-record.js';
+import { HEAVY_ORDER_ABANDONED_EVENT } from './company-record.js';
 import {
   ensureHuntGenesisInTransaction,
   huntTerms,
@@ -224,34 +224,32 @@ export async function recordHeavyOrderAbandoned(
     .execute();
 }
 
-/** What the payer tells one company: what it can sign and what it lacks, or what was signed. */
-export async function readHeavyOrderView(
-  transaction: Transaction<DatabaseSchema>,
-  input: {
-    readonly worldId: string;
-    readonly companyId: string | undefined;
-    readonly profile: HuntProfile;
-    readonly storedTerms: unknown;
-  },
-): Promise<{
+interface HeavyOrderView {
   readonly terms: FirstHuntTermsDto;
   readonly termsDigest: string;
-  readonly isSigned: boolean;
+  readonly signedByCompanyId?: string;
   readonly heavy: HuntHeavyOrderDto;
-}> {
-  const { worldId, companyId, profile, storedTerms } = input;
+}
+
+/** What the payer tells one company: what it can sign and what it lacks, or what was signed. */
+export async function readHeavyOrderView(input: {
+  readonly companyId: string | undefined;
+  readonly readDealings: () => Promise<readonly Dealing[]>;
+  readonly profile: HuntProfile;
+  readonly storedTerms: unknown;
+}): Promise<HeavyOrderView> {
+  const { companyId, readDealings, profile, storedTerms } = input;
   const agreement = readHuntAgreement(profile, storedTerms);
   if (!agreement) throw new TypeError('Heavy order row does not match its immutable profile');
   const { signed } = agreement;
-  const dealings =
-    signed || !companyId ? undefined : await readCompanyRecord(transaction, worldId, companyId);
+  const dealings = signed || !companyId ? undefined : await readDealings();
   const terms = dealings ? heavyOrderOffer(profile, dealings) : agreement.terms;
   const raiseQ = BigInt(terms.rewardQ) - BigInt(profile.rewardQ);
   const refusal = dealings && heavyOrderRefusal(dealings, profile.issuerLocation.siteId);
   return {
     terms,
     termsDigest: huntTermsDigest(signed ?? terms).toString('hex'),
-    isSigned: signed !== undefined,
+    ...(signed && { signedByCompanyId: signed.signedByCompanyId }),
     heavy: {
       foes: countFoes(profile),
       advice: heavyOrderAdvice(readHeavyOrder(profile.instanceId)!),
@@ -273,7 +271,7 @@ export async function readHeavyOrderView(
 
 /**
  * Heavy orders that may concern one company: every open one, and its last result with each
- * payer. The view of each order then says whether this company sees it.
+ * payer. The view of each order then hides what this company may not know.
  */
 export async function readHeavyBoard(
   transaction: Transaction<DatabaseSchema>,
@@ -315,9 +313,20 @@ export async function readHeavyBoard(
     .map(({ instance_id }) => instance_id);
 }
 
-/** Signed work is on the board only for its company and for one that can still help. */
-export const isHeavyOrderShown = (order: FirstHuntContractViewDto) =>
+/**
+ * Signed work is known only to its company and to one that can still help. Who signed it and gave
+ * it up has no way back.
+ */
+export const isHeavyOrderShown = (
+  order: FirstHuntContractViewDto,
+  { signedByCompanyId }: HeavyOrderView,
+  companyId: string | undefined,
+) =>
   order.yourRole !== 'NONE' ||
   order.yourProof !== null ||
-  order.knownState === 'OFFERED' ||
-  (order.knownState === 'ACTIVE' && order.helperSlot === 'AVAILABLE');
+  order.rewardReceived === true ||
+  (signedByCompanyId === undefined
+    ? order.knownState === 'OFFERED'
+    : order.knownState === 'ACTIVE' &&
+      order.helperSlot === 'AVAILABLE' &&
+      signedByCompanyId !== companyId);

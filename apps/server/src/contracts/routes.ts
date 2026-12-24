@@ -23,6 +23,7 @@ import {
   readHeavyOrder,
   readLair,
   readOrdinaryContractState,
+  type Dealing,
   type HuntProfile,
   readCompanyCombatAggregateState,
   receiveExternalPayment,
@@ -190,7 +191,6 @@ export function registerFirstHuntRoutes(
             continue;
           const view = await readHuntView(transaction, worldId, profile, viewer);
           if (!view?.contract) continue;
-          if (view.contract.heavy && !isHeavyOrderShown(view.contract)) continue;
           if (profile.needsMillWorkerClues && !unlocked && view.contract.yourRole === 'NONE')
             continue;
           hunts.push(view);
@@ -573,6 +573,9 @@ async function executeContractCommand(input: {
         (worldState.walletQ === '0' || BigInt(clock.tick) >= BigInt(signed.deadlineAtTick))
       )
         return reject('ORDER_EXPIRED', contract.revision);
+      // Who gave a personal order up cannot come back to it as a helper.
+      if (commandType === 'HELP' && signed?.signedByCompanyId === companyId)
+        return reject('NOT_AVAILABLE', contract.revision);
       let offer: FirstHuntTermsDto | undefined;
       if (heavy && commandType === 'ACCEPT') {
         // The first signature is the only one: nobody takes this work over.
@@ -1412,6 +1415,8 @@ interface HuntViewer {
   readonly company: Awaited<ReturnType<typeof loadCompanyAggregate>>;
   readonly finished: ReadonlySet<string>;
   readonly today: number;
+  /** The company's past work, read when the first heavy offer asks for it. */
+  readonly readDealings: () => Promise<readonly Dealing[]>;
 }
 
 async function readHuntViewer(
@@ -1421,12 +1426,17 @@ async function readHuntViewer(
   today: number,
 ): Promise<HuntViewer> {
   const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
+  let dealings: Promise<readonly Dealing[]> | undefined;
   return {
     accountId,
     companyId,
     company: companyId ? await loadCompanyAggregate(transaction, worldId, companyId) : undefined,
     finished: await readFinishedHuntHolders(transaction, worldId),
     today,
+    readDealings: () =>
+      (dealings ??= companyId
+        ? readCompanyRecord(transaction, worldId, companyId)
+        : Promise.resolve([])),
   };
 }
 
@@ -1435,7 +1445,7 @@ async function readHuntView(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   profile: HuntProfile,
-  { accountId, companyId, company, finished: finishedHolders, today }: HuntViewer,
+  { accountId, companyId, company, finished: finishedHolders, today, readDealings }: HuntViewer,
 ): Promise<FirstHuntReadResponseDto | null> {
   const storedContract = await readContract(transaction, worldId, profile.instanceId);
   if (!storedContract) return null;
@@ -1508,23 +1518,15 @@ async function readHuntView(
         ? 'HELPER'
         : 'NONE';
   const personal = readHeavyOrder(profile.instanceId)
-    ? await readHeavyOrderView(transaction, {
-        worldId,
+    ? await readHeavyOrderView({
         companyId,
+        readDealings,
         profile,
         storedTerms: storedContract.terms,
       })
     : undefined;
   const settled = Boolean(proof?.redemption_receipt_id);
-  const closed = personal?.isSigned === true && worldState?.walletQ === '0';
-  // Finished personal work is known only to those who took part in it.
-  if (
-    personal?.isSigned &&
-    role === 'NONE' &&
-    (settled || closed || contract.owner_company_id === null) &&
-    !(companyId && [proof?.custodian_company_id, proof?.redeemed_company_id].includes(companyId))
-  )
-    return { schemaVersion: 1, publicRevision: contract.revision, contract: null };
+  const closed = personal?.signedByCompanyId !== undefined && worldState?.walletQ === '0';
   const state = settled
     ? 'SETTLED'
     : closed
@@ -1671,7 +1673,9 @@ async function readHuntView(
         }
       : null,
   };
-  return body;
+  return personal && body.contract && !isHeavyOrderShown(body.contract, personal, companyId)
+    ? { schemaVersion: 1, publicRevision: '0', contract: null }
+    : body;
 }
 
 function compareIds(left: string, right: string): number {
