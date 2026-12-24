@@ -220,7 +220,12 @@ export function HostileLootPanel(props: {
       if (!availability) throw new Error('Сервер вернул неполный список добычи.');
       const containers = readContainers(companyValue, companyId);
       if (current === generation.current)
-        setState({ availability, ...(containers ? { containers } : {}), busy: false });
+        setState((previous) => ({
+          ...previous,
+          availability,
+          ...(containers ? { containers } : {}),
+          busy: false,
+        }));
     } catch (error) {
       if (current === generation.current)
         setState((previous) => ({
@@ -300,14 +305,14 @@ export function HostileLootPanel(props: {
           setPending(undefined);
           props.onRefresh();
           await refresh();
-          setState((previous) => ({ ...previous, busy: false, message: 'Вещь забрана.' }));
+          // The new company revision may have started another reading, which ends the wait itself.
+          setState((previous) => ({ ...previous, message: 'Вещь забрана.' }));
         } else {
           sessionStorage.removeItem(key);
           setPending(undefined);
           await refresh();
           setState((previous) => ({
             ...previous,
-            busy: false,
             refused: true,
             message: pickupMessage(result.code ?? 'UNKNOWN'),
           }));
@@ -384,7 +389,22 @@ export function HostileLootPanel(props: {
     <section className="hostile-loot" aria-label="Добыча после боя">
       <h3 className="panel-subtitle">Добыча после боя</h3>
       {props.note && sources.length > 0 && <p>{props.note}</p>}
-      {pendingRequest ? (
+      {free.length > 1 && !pending && targets.includes(usual) && (
+        <button
+          className="action"
+          type="button"
+          disabled={state.busy || takingAll}
+          onClick={() => setTakingAll(true)}
+        >
+          {takingAll ? `Забираем. Осталось: ${free.length}` : 'Забрать всё'}
+        </button>
+      )}
+      {pendingRequest && state.busy ? (
+        <p role="status" className="state-note">
+          Забираем: {pendingItem ? itemTitle(pendingItem) : 'предмет'}.
+          {takingAll && ` Осталось: ${free.length}.`}
+        </p>
+      ) : pendingRequest ? (
         <div className="hostile-loot-pending" role="status">
           <p>
             Приказ забрать {pendingItem ? itemTitle(pendingItem) : 'предмет'} ещё не подтверждён.
@@ -402,7 +422,7 @@ export function HostileLootPanel(props: {
               )
             }
           >
-            {state.busy ? 'Повторяем приказ…' : 'Повторить тот же приказ'}
+            Повторить тот же приказ
           </button>
         </div>
       ) : (
@@ -430,25 +450,27 @@ export function HostileLootPanel(props: {
                       {Math.round((item.currentCondition / item.maximumCondition) * 100)}%
                     </span>
                   </div>
-                  <label className="company-field" hidden={targets.length === 1}>
-                    <span>Куда забрать</span>
-                    <select
-                      aria-label={`Куда забрать: ${itemTitle(item)}`}
-                      disabled={state.busy || targets.length === 0}
-                      value={destinationOf(item.itemId)}
-                      onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        setDestinations((current) => ({ ...current, [item.itemId]: value }));
-                      }}
-                    >
-                      <option value="">Выберите контейнер</option>
-                      {targets.map((id) => (
-                        <option key={id} value={id}>
-                          {containerLabel(id, state.containers, props.company)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  {targets.length !== 1 && (
+                    <label className="company-field">
+                      <span>Куда забрать</span>
+                      <select
+                        aria-label={`Куда забрать: ${itemTitle(item)}`}
+                        disabled={state.busy || targets.length === 0}
+                        value={destinationOf(item.itemId)}
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          setDestinations((current) => ({ ...current, [item.itemId]: value }));
+                        }}
+                      >
+                        <option value="">Выберите контейнер</option>
+                        {targets.map((id) => (
+                          <option key={id} value={id}>
+                            {containerLabel(id, state.containers, props.company)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <button
                     type="button"
                     className="gear-action"
@@ -464,16 +486,6 @@ export function HostileLootPanel(props: {
             </ul>
           </div>
         ))
-      )}
-      {free.length > 1 && !pending && targets.includes(usual) && (
-        <button
-          className="action"
-          type="button"
-          disabled={state.busy || takingAll}
-          onClick={() => setTakingAll(true)}
-        >
-          {takingAll ? `Забираем. Осталось: ${free.length}` : 'Забрать всё'}
-        </button>
       )}
       {state.message && (
         <p role="status" className="state-note">
