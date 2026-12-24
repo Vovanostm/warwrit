@@ -489,6 +489,25 @@ hand current-game checkpoint changes to the game integrator.
 
 ## Focused checks
 
+Start here after any change:
+
+```bash
+pnpm test:changed           # tests near your uncommitted work, or near the last commit
+pnpm test:changed --list    # show the choice and run nothing
+```
+
+It rebuilds stale `packages/*/dist`, then runs the nearest tests within two
+imports of the change: at most 40 unit files, and six database files on a free
+slot that it removes again. It says how many it left out; `--all` runs those
+too, and `--since REF` covers a branch. A migration adds the migration smoke test.
+
+The server compiles its map on import, and every test file imports the server
+anew. [`shared-navigation.ts`](../../scripts/shared-navigation.ts) therefore
+compiles each map once and shares it; [`vitest.config.ts`](../../vitest.config.ts)
+selects it, and production code does not know it. Local runs keep the compiled
+maps in `node_modules/.cache/warwrit-navigation` until the build of `game-core`
+changes. CI and coverage compile them anew.
+
 Start with the nearest scenario that can fail for the reported reason.
 Change the input and keep the expected result in the test. For a variation
 of the same behavior, add a row to the existing case. Use the smallest
@@ -585,8 +604,10 @@ base ref advancing after the synthetic merge does not create an unrelated
 up-to-date-base failure. Frozen install enables the pinned pnpm shim first. Product tests, browser
 journeys and measured quality audit are skipped for that documented scope.
 Mixed changes, scripts/workflows, config, dependencies, assets and unknown paths
-use the full bootstrap/coverage/browser/audit path. Main pushes and manual runs
-also use the full path. Failed classification fails CI. Review affected local
+use the full path: static checks and the migration smoke test first, then units and
+four parts of the database tests side by side, then browser journeys with the
+audit. Main pushes and manual runs skip only the last job. `scripts/bootstrap.sh` runs the
+same checks in one place on a clean checkout. Failed classification fails CI. Review affected local
 links and deleted targets explicitly. Adding runtime Markdown consumption under
 `docs/` requires updating this classifier contract.
 Local focused success does not waive full-route PR CI. For a tooling-only assignment run the
