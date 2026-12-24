@@ -17,6 +17,9 @@ import { formatCrowns } from './format.js';
 
 const REFRESH_MS = 15_000;
 
+export const ORDER_LIMIT_TEXT =
+  'У отряда уже два заказа на доставку. Сначала закончите один из них.';
+
 const REJECTION_TEXT: Readonly<Record<string, string>> = {
   STALE_REVISION: 'Поручение изменилось. Сверьте условия, прежде чем продолжить.',
   NOT_AVAILABLE: 'Это действие сейчас недоступно.',
@@ -30,6 +33,7 @@ const REJECTION_TEXT: Readonly<Record<string, string>> = {
   INSUFFICIENT_PURCHASE_FUNDS: 'У отряда не хватает денег на покупку комплекта.',
   OUT_OF_STOCK: 'Комплектов больше нет в запасе.',
   CAPACITY: 'В отряде нет места для комплекта.',
+  ORDER_LIMIT: ORDER_LIMIT_TEXT,
   NOT_AUTHORIZED: 'Сеанс не подтверждён. Войдите снова.',
   INVALID_COMMAND: 'Сервер отклонил запрос.',
 };

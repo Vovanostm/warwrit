@@ -5,7 +5,7 @@ import type { OrdinaryContractAttemptScope } from './ordinary-contract-attempt-s
 
 import { useEffect, type ReactNode } from 'react';
 import { lookup } from '../i18n/index.js';
-import { formatCrowns, formatRations, formatTickDuration } from './format.js';
+import { deadlineDays, formatCrowns, formatRations, formatTickDuration } from './format.js';
 import {
   contractCardId,
   issuerBuilding,
@@ -16,12 +16,13 @@ import {
   visitingIssuer,
   contractTerrainTargetMarkers,
   hasCompanyRecord,
+  isRepeatOrder,
   separateLukaHandover,
   knowsMillDirections,
   type ContractVisitProps,
   type FirstJobReading,
 } from './contract-visits.js';
-import { useOrdinaryContractBoard } from './use-ordinary-contract-board.js';
+import { ORDER_LIMIT_TEXT, useOrdinaryContractBoard } from './use-ordinary-contract-board.js';
 
 const siteName = (siteId: string) => lookup(`place.${siteId}.name`) ?? siteId;
 const siteIn = (siteId: string) => lookup(`place.${siteId}.in`) ?? siteId;
@@ -72,8 +73,10 @@ export function selectFirstJobReading(input: {
     contract.steps.some((step) => step.stepId === 'collect-parcel') &&
     contract.steps.some((step) => step.stepId === 'deliver-parcel');
   const offer =
-    offers.find(isCourier) ??
-    offers.find((contract) => contract.template === 'INVESTIGATE') ??
+    offers.find((contract) => isCourier(contract) && !isRepeatOrder(contract.instanceId)) ??
+    offers.find(
+      (contract) => contract.template === 'INVESTIGATE' && !isRepeatOrder(contract.instanceId),
+    ) ??
     offers[0];
   let completed: OrdinaryContractDto | undefined;
   let travelFoodPersons = 0;
@@ -137,7 +140,7 @@ function deadlineText(contract: OrdinaryContractDto, clock: ContractVisitProps['
     if (remaining * clock.msPerTick < 60_000) return 'До конца срока меньше минуты.';
     return `До конца срока около ${formatTickDuration(remaining, clock.msPerTick)}.`;
   }
-  return 'Срок — один день кампании с момента принятия поручения.';
+  return `Срок — ${deadlineDays(contract.deadlineTicks ?? '1000')} кампании с момента принятия поручения.`;
 }
 
 /** Ordinary contracts offered where the party stands, and those the company has taken. */
@@ -245,7 +248,9 @@ export function ContractBoard(
     (!visit ||
       !messageFor ||
       pending ||
-      visible.some((contract) => contract.instanceId === messageFor));
+      visible.some((contract) => contract.instanceId === messageFor) ||
+      // An order of yesterday has left the board together with its card.
+      !contracts.some((contract) => contract.instanceId === messageFor));
   if (visible.length === 0 && !showNotice && !readFailed) {
     if (!board || !visit || closed || !props.canVisit || props.siteId !== visit.siteId) return null;
     const speaker =
@@ -272,7 +277,7 @@ export function ContractBoard(
             title={contractText(lead.instanceId, 'title') ?? lead.instanceId}
             issuer={contractText(lead.instanceId, 'issuer')}
             rewardQ={lead.rewardQ}
-            detail={lead.deadlineTicks ? 'Срок — один день' : undefined}
+            detail={lead.deadlineTicks && `Срок — ${deadlineDays(lead.deadlineTicks)}`}
             canVisit={!commandBusy}
             onVisitIssuer={props.onVisitIssuer}
           />
@@ -399,10 +404,15 @@ export function ContractConversation(props: ConversationProps) {
         title={title ?? contract.instanceId}
         issuer={issuer}
         rewardQ={contract.canAccept ? contract.rewardQ : undefined}
-        detail={contract.canAccept && contract.deadlineTicks ? 'Срок — один день' : undefined}
+        detail={
+          contract.canAccept &&
+          contract.deadlineTicks &&
+          `Срок — ${deadlineDays(contract.deadlineTicks)}`
+        }
         canVisit={props.canVisit}
         onVisitIssuer={props.onVisitIssuer}
       >
+        {contract.orderLimitReached && <p className="contract-message">{ORDER_LIMIT_TEXT}</p>}
         {contract.issuerRefusedOffer ? (
           <p className="contract-message">{lookup('journey.offer.refused')}</p>
         ) : (
@@ -670,6 +680,7 @@ export function ContractConversation(props: ConversationProps) {
         contract.state === 'ACTIVE' &&
         !unpaidReturn &&
         !contract.canAccept && <p className="state-note">{lookup('journey.offer.taken')}</p>}
+      {atIssuer && contract.orderLimitReached && <p className="state-note">{ORDER_LIMIT_TEXT}</p>}
       {atIssuer && (contract.canAccept || contract.canHelp) && (
         <button
           type="button"

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ordinaryContractGenesis,
-  ordinaryContractProfile,
   prepareOrdinaryContractCommand,
   readOrdinaryContractState,
   releaseFinishedOrdinaryCompany,
@@ -11,6 +10,7 @@ import {
   type OrdinaryContractProfile,
   type OrdinaryContractState,
 } from './ordinary.js';
+import { ordinaryContractProfile } from './repeat-orders.js';
 
 const CITY: ContractPlace = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
 const RIVER: ContractPlace = { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' };

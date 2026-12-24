@@ -1,0 +1,285 @@
+import {
+  campaignDay,
+  MAX_REPEAT_ORDERS,
+  ORDINARY_CONTRACT_PROFILES,
+  ordinaryContractGenesis,
+  ordinaryContractProfile,
+  ordinaryContractProfileVersion,
+  readOrdinaryContractState,
+  readRepeatOrder,
+  repeatOrderId,
+  repeatOrdersOfDay,
+  type OrdinaryContractState,
+} from '@warwrit/game-core';
+import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
+
+import type { DatabaseSchema } from '../db/database.js';
+import { readWorldClock } from '../world/clock.js';
+
+/** SQL pattern of every repeat order ID. */
+export const REPEAT_ORDERS = 'ci.m1.order-%';
+const AUTHORED_WITH_DEADLINE = ORDINARY_CONTRACT_PROFILES.filter(
+  ({ deadlineTicks }) => deadlineTicks !== undefined,
+).map(({ instanceId }) => instanceId);
+
+/** The board asks for this many orders, far more than one company can have open. */
+const RECENT_ORDERS = 40;
+
+export const JOB_EXPIRED_EVENT = 'OrdinaryContractExpired';
+const EXPIRY_EVENT_PREFIX = 'ordinary-contract-expired:';
+
+type ContractRow = Pick<
+  Selectable<DatabaseSchema['ordinary_contracts']>,
+  'instance_id' | 'profile_id' | 'state'
+>;
+
+const idsOfDay = (day: number) => repeatOrdersOfDay(day).map(repeatOrderId);
+
+function readState(row: ContractRow): OrdinaryContractState {
+  const profile = ordinaryContractProfileVersion(row.instance_id, row.profile_id);
+  if (!profile)
+    throw new TypeError('Ordinary contract row has no retained immutable profile version');
+  return readOrdinaryContractState(profile, row.state, row.profile_id);
+}
+
+const deadlinePassed = (state: OrdinaryContractState, tick: string) =>
+  state.acceptedTerms?.deadlineAtTick !== undefined &&
+  BigInt(tick) >= BigInt(state.acceptedTerms.deadlineAtTick);
+
+/** An empty purse marks an order as closed, so past orders cost a reader nothing. */
+function unsettledJobs(executor: Kysely<DatabaseSchema>, worldId: string) {
+  return executor
+    .selectFrom('ordinary_contracts as job')
+    .select(['job.instance_id', 'job.profile_id', 'job.state'])
+    .where('job.world_id', '=', worldId)
+    .where(
+      sql<boolean>`(
+        (job.instance_id like ${REPEAT_ORDERS} and job.wallet_q > 0)
+        or (
+          job.instance_id in (${sql.join(AUTHORED_WITH_DEADLINE)})
+          and job.state ->> 'ownerCompanyId' is not null
+          and not exists (
+            select from company_audit_events as event
+            where event.world_id = job.world_id
+              and event.company_id = job.state ->> 'ownerCompanyId'
+              and event.event_id = ${EXPIRY_EVENT_PREFIX} || job.instance_id
+          )
+        )
+      )`,
+    );
+}
+
+type DueChange =
+  | { readonly kind: 'REPLACED' | 'CLOSED'; readonly instanceId: string }
+  | {
+      readonly kind: 'EXPIRED';
+      readonly instanceId: string;
+      readonly companyId: string;
+      readonly atTick: string;
+    };
+
+function dueChange(row: ContractRow, tick: string): readonly DueChange[] {
+  const instanceId = row.instance_id;
+  const state = readState(row);
+  if (state.ownerCompanyId !== null)
+    return state.outcome?.kind !== 'SUCCESS' && deadlinePassed(state, tick)
+      ? [
+          {
+            kind: 'EXPIRED',
+            instanceId,
+            companyId: state.ownerCompanyId,
+            atTick: state.acceptedTerms!.deadlineAtTick!,
+          },
+        ]
+      : [];
+  const order = readRepeatOrder(instanceId);
+  if (!order || order.day >= campaignDay(tick)) return [];
+  return [{ kind: state.revision === '0' ? 'REPLACED' : 'CLOSED', instanceId }];
+}
+
+/**
+ * Gives every settlement its order of the day, takes back the money of the past ones and
+ * records what expired. Returns the campaign day. The clock lock lets one reader do it at a
+ * time. Commands lock a job and a company before the clock, so busy rows wait for the next
+ * reader.
+ */
+export async function openDueOrders(
+  database: Kysely<DatabaseSchema>,
+  worldId: string,
+): Promise<number> {
+  const now = new Date();
+  const { tick } = await database
+    .transaction()
+    .execute((transaction) => readWorldClock(transaction, worldId, now));
+  const today = campaignDay(tick);
+  const { opened } = await database
+    .selectFrom('ordinary_contracts')
+    .select(sql<number>`count(*)::integer`.as('opened'))
+    .where('world_id', '=', worldId)
+    .where('instance_id', 'in', idsOfDay(today))
+    .executeTakeFirstOrThrow();
+  const jobs = await unsettledJobs(database, worldId).execute();
+  if (opened === idsOfDay(today).length && jobs.every((job) => dueChange(job, tick).length === 0))
+    return today;
+
+  await database.transaction().execute(async (transaction) => {
+    await readWorldClock(transaction, worldId, now, true);
+    const locked = await unsettledJobs(transaction, worldId)
+      .forUpdate('job')
+      .skipLocked()
+      .execute();
+    for (const change of locked.flatMap((job) => dueChange(job, tick)))
+      await applyChange(transaction, worldId, change);
+    await transaction
+      .insertInto('ordinary_contracts')
+      .values(
+        idsOfDay(today).map((instanceId) => {
+          const profile = ordinaryContractProfile(instanceId)!;
+          return {
+            world_id: worldId,
+            instance_id: profile.instanceId,
+            profile_id: profile.definitionId,
+            revision: '0',
+            wallet_id: profile.walletId,
+            wallet_q: profile.genesisWalletQ,
+            state: ordinaryContractGenesis(profile),
+          };
+        }),
+      )
+      .onConflict((conflict) => conflict.columns(['world_id', 'instance_id']).doNothing())
+      .execute();
+  });
+  return today;
+}
+
+async function applyChange(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  change: DueChange,
+): Promise<void> {
+  if (change.kind === 'REPLACED') {
+    await transaction
+      .deleteFrom('ordinary_contracts')
+      .where('world_id', '=', worldId)
+      .where('instance_id', '=', change.instanceId)
+      .execute();
+    return;
+  }
+  if (change.kind === 'EXPIRED') {
+    const owner = await transaction
+      .selectFrom('company_snapshots')
+      .select('canonical_revision')
+      .where('world_id', '=', worldId)
+      .where('company_id', '=', change.companyId)
+      .forKeyShare()
+      .skipLocked()
+      .executeTakeFirst();
+    if (!owner) return;
+    await transaction
+      .insertInto('company_audit_events')
+      .values({
+        world_id: worldId,
+        company_id: change.companyId,
+        revision: owner.canonical_revision,
+        event_id: `${EXPIRY_EVENT_PREFIX}${change.instanceId}`,
+        event: {
+          schemaVersion: 1,
+          type: JOB_EXPIRED_EVENT,
+          instanceId: change.instanceId,
+          atTick: change.atTick,
+        },
+      })
+      .onConflict((conflict) =>
+        conflict.columns(['world_id', 'company_id', 'event_id']).doNothing(),
+      )
+      .execute();
+    if (!readRepeatOrder(change.instanceId)) return;
+  }
+  await transaction
+    .updateTable('ordinary_contracts')
+    .set({ wallet_q: '0' })
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', change.instanceId)
+    .execute();
+}
+
+/** The orders of today and the recent ones that this company has dealt with. */
+export function readOrderRows(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  companyId: string | undefined,
+  today: number,
+) {
+  return transaction
+    .selectFrom('ordinary_contracts')
+    .select(['instance_id', 'profile_id', 'wallet_id', 'state'])
+    .where('world_id', '=', worldId)
+    .where(({ eb, or, selectFrom }) =>
+      or([
+        eb('instance_id', 'in', idsOfDay(today)),
+        ...(companyId === undefined
+          ? []
+          : [
+              eb(
+                'instance_id',
+                'in',
+                selectFrom('ordinary_contract_receipts as receipt')
+                  .select('receipt.instance_id')
+                  .where('receipt.world_id', '=', worldId)
+                  .where('receipt.company_id', '=', companyId)
+                  .where('receipt.instance_id', 'like', REPEAT_ORDERS),
+              ),
+            ]),
+      ]),
+    )
+    .orderBy(sql`split_part(instance_id, '.', 4)::bigint`, 'desc')
+    .orderBy('instance_id')
+    .limit(RECENT_ORDERS)
+    .execute();
+}
+
+const isHeld = (state: OrdinaryContractState, companyId: string, tick: string) =>
+  state.ownerCompanyId === companyId && state.outcome === null && !deadlinePassed(state, tick);
+
+/**
+ * What one company sees of these orders, newest first: those anyone can take today, those it
+ * carries, and its last result with each settlement.
+ */
+export function chooseOrders(
+  states: readonly OrdinaryContractState[],
+  viewer: { readonly companyId: string | undefined; readonly today: number; readonly tick: string },
+): { readonly shown: readonly OrdinaryContractState[]; readonly limitReached: boolean } {
+  const { companyId, today, tick } = viewer;
+  const remembered = new Set<string>();
+  const shown = states.filter((state) => {
+    const { from, day } = readRepeatOrder(state.instanceId)!;
+    if (companyId !== undefined && isHeld(state, companyId, tick)) return true;
+    const result =
+      companyId !== undefined &&
+      !remembered.has(from) &&
+      (state.ownerCompanyId === companyId ||
+        state.cargoCustody.some((parcel) => parcel.companyId === companyId));
+    if (result) remembered.add(from);
+    return result || (day === today && state.outcome === null);
+  });
+  const held = shown.filter((state) => companyId !== undefined && isHeld(state, companyId, tick));
+  return { shown, limitReached: held.length >= MAX_REPEAT_ORDERS };
+}
+
+/** The caller holds the company lock, so two orders cannot take the last place together. */
+export async function holdsMostOrders(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  companyId: string,
+  tick: string,
+): Promise<boolean> {
+  const rows = await transaction
+    .selectFrom('ordinary_contracts')
+    .select(['instance_id', 'profile_id', 'state'])
+    .where('world_id', '=', worldId)
+    .where('instance_id', 'like', REPEAT_ORDERS)
+    .where('wallet_q', '>', '0')
+    .where(sql`state ->> 'ownerCompanyId'`, '=', companyId)
+    .execute();
+  return rows.filter((row) => isHeld(readState(row), companyId, tick)).length >= MAX_REPEAT_ORDERS;
+}

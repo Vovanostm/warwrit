@@ -3,14 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   ordinaryContractGenesis,
   ordinaryCustodyTravelLoads,
-  ordinaryContractProfile,
-  ordinaryContractProfileVersion,
   prepareOrdinaryContractCommand,
   readOrdinaryContractState,
   releaseFinishedOrdinaryCompany,
   type ContractPlace,
   type OrdinaryContractState,
 } from './ordinary.js';
+import { ordinaryContractProfile, ordinaryContractProfileVersion } from './repeat-orders.js';
 import { CONTRACT_M1_CATALOGUE } from './manifest.js';
 import { validateContractCatalogue } from './validate.js';
 import {

@@ -227,6 +227,12 @@ export function formatTickDuration(ticks: number, msPerTick: number): string {
   return `${seconds} с`;
 }
 
+/** Campaign days allowed for a job, in the nominative: «Срок — четыре дня». */
+export function deadlineDays(deadlineTicks: string): string {
+  const days = Number(deadlineTicks) / 1000;
+  return { 1: 'один день', 4: 'четыре дня' }[days] ?? `${days.toLocaleString('ru-RU')} дн.`;
+}
+
 export function skillLabel(skillId: string): string {
   const labels: Readonly<Record<string, string>> = {
     medicine: 'Медицина',

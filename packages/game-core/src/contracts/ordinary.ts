@@ -25,7 +25,9 @@ export type OrdinaryContractInstanceId =
   | 'ci.m1.watch-letter.01'
   | 'ci.m1.toll-notice.01'
   | 'ci.m1.river-arrows.01'
-  | 'ci.m1.fold-bells.01';
+  | 'ci.m1.fold-bells.01'
+  /** A repeat order: the road it takes and the campaign day it was given. */
+  | `ci.m1.order-${string}.${number}`;
 
 export interface ContractPlace {
   readonly siteId: string;
@@ -152,7 +154,7 @@ function freeze<T>(value: T): T {
   return value;
 }
 
-function courierSteps(
+export function courierSteps(
   slug: string,
   origin: ContractPlace,
   destination: ContractPlace,
@@ -1293,11 +1295,11 @@ export const MILL_BEAST_UNLOCK_SLOTS = Object.freeze([
   'mill-worker-human-report',
 ] as const);
 
-export function ordinaryContractProfile(instanceId: string): OrdinaryContractProfile | undefined {
+export function authoredContract(instanceId: string): OrdinaryContractProfile | undefined {
   return ORDINARY_CONTRACT_PROFILES.find((profile) => profile.instanceId === instanceId);
 }
 
-export function ordinaryContractProfileVersion(
+export function authoredContractVersion(
   instanceId: string,
   definitionId: string,
 ): OrdinaryContractProfile | undefined {
@@ -1956,6 +1958,10 @@ export function readOrdinaryContractState(
   const ownerCompanyId = record['ownerCompanyId'];
   const acceptedTerms = record['acceptedTerms'];
   const lastWithdrawal = record['lastWithdrawal'];
+  const retainedProfile = (definitionId: string) =>
+    definitionId === profile.definitionId
+      ? profile
+      : authoredContractVersion(profile.instanceId, definitionId);
   const acceptedAtTickFor = (acceptedProfile: OrdinaryContractProfile): string | undefined => {
     if (!acceptedProfile.acceptanceSlot || !Array.isArray(facts)) return undefined;
     const acceptance = facts.find(
@@ -1971,7 +1977,7 @@ export function readOrdinaryContractState(
     if (acceptedTerms === undefined) {
       // State v1 predates the snapshot; hydrate from its explicitly retained profile version.
       if (ownerCompanyId === null) return null;
-      const legacyProfile = ordinaryContractProfileVersion(profile.instanceId, storedProfileId);
+      const legacyProfile = retainedProfile(storedProfileId);
       return legacyProfile
         ? ordinaryContractTerms(legacyProfile, acceptedAtTickFor(legacyProfile))
         : fail();
@@ -1980,10 +1986,7 @@ export function readOrdinaryContractState(
     if (!acceptedTerms || typeof acceptedTerms !== 'object' || Array.isArray(acceptedTerms))
       return fail();
     const terms = acceptedTerms as Record<string, unknown>;
-    const termsProfile = ordinaryContractProfileVersion(
-      profile.instanceId,
-      terms['profileId'] as string,
-    );
+    const termsProfile = retainedProfile(terms['profileId'] as string);
     const hasDeadline =
       terms['deadlineTicks'] !== undefined ||
       terms['acceptedAtTick'] !== undefined ||

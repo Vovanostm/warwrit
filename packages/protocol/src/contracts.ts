@@ -542,6 +542,8 @@ export interface OrdinaryContractDto {
       };
   /** True only for the company whose next offer from this issuer was refused. */
   readonly issuerRefusedOffer?: true;
+  /** True on an open repeat order while the company already carries as many as it may. */
+  readonly orderLimitReached?: true;
   readonly canAccept: boolean;
   readonly canHelp: boolean;
   readonly canWithdraw: boolean;
@@ -624,7 +626,8 @@ export type OrdinaryContractCommandResponseDto =
         | 'INSUFFICIENT_FUNDS'
         | 'INSUFFICIENT_PURCHASE_FUNDS'
         | 'OUT_OF_STOCK'
-        | 'CAPACITY';
+        | 'CAPACITY'
+        | 'ORDER_LIMIT';
     };
 
 export function isOrdinaryContractCommand(value: unknown): value is OrdinaryContractCommandDto {

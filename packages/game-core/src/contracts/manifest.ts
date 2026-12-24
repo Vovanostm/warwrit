@@ -1,5 +1,5 @@
 import { authoredHunt } from '../world/hunts.js';
-import { ordinaryContractProfile } from './ordinary.js';
+import { authoredContract } from './ordinary.js';
 import type {
   ContractCatalogue,
   ContractDefinition,
@@ -1111,7 +1111,7 @@ const paidHunts = [
 
 const deliveries = ['ferry-nails', 'watch-letter', 'toll-notice', 'river-arrows', 'fold-bells'].map(
   (slug) => {
-    const profile = ordinaryContractProfile(`ci.m1.${slug}.01`)!;
+    const profile = authoredContract(`ci.m1.${slug}.01`)!;
     const id = profile.definitionId;
     const sceneId = `DELIVER-${slug.toUpperCase()}`;
     const delivery = profile.steps.find(({ stepId }) => stepId === 'deliver-parcel')!;

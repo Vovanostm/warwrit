@@ -5,9 +5,11 @@ import { randomInt, randomUUID } from 'node:crypto';
 import {
   canonicalJson,
   canonicalStateJson,
+  campaignDay,
   canPerform,
   companyHoldsSlot,
   continuousLocationPoint,
+  contractTextId,
   CONTINUOUS_WORLD_REGION,
   huntProfile,
   ORDINARY_CONTRACT_PROFILES,
@@ -29,6 +31,7 @@ import {
   prepareOrdinaryContractCommand,
   PAINTED_ATLAS_REGION,
   readOrdinaryContractState,
+  readRepeatOrder,
   releaseFinishedOrdinaryCompany,
   refuseNextWhoseWolvesIssuerOffer,
   whoseWolvesOfferWasRefused,
@@ -59,6 +62,13 @@ import { readCarriedSupplyPurse } from '../company/supplies.js';
 import { CHARGED_RESCUE_PROFILE_IDS } from './rescue-food.js';
 import { grantEmptyWatchOldFordMarker } from './cartography.js';
 import { readFinishedCompanies } from './finished-companies.js';
+import {
+  chooseOrders,
+  holdsMostOrders,
+  openDueOrders,
+  readOrderRows,
+  REPEAT_ORDERS,
+} from './repeat-orders.js';
 import { catchUpStationaryCompany } from '../company/executor.js';
 import {
   findOwnedCompanyId,
@@ -605,7 +615,7 @@ export function contractView(
     ...(foulWellPublicConsequences ? { publicConsequences: foulWellPublicConsequences } : {}),
     ...(terminalStep?.returnsCargoAfterWithdrawal && terminalStep.resultTextKey
       ? {
-          terminalFindingTextKey: `contract.${profile.instanceId}.result.${terminalStep.resultTextKey}`,
+          terminalFindingTextKey: `contract.${contractTextId(profile.instanceId)}.result.${terminalStep.resultTextKey}`,
         }
       : {}),
     ...(draggedSackPublicConsequences ? { publicConsequences: draggedSackPublicConsequences } : {}),
@@ -692,7 +702,9 @@ export function contractView(
           ...(step.terrainTarget ? { terrainTarget: { ...step.terrainTarget } } : {}),
           doneByYou,
           ...(doneByYou && step.resultTextKey !== undefined
-            ? { findingTextKey: `contract.${profile.instanceId}.result.${step.resultTextKey}` }
+            ? {
+                findingTextKey: `contract.${contractTextId(profile.instanceId)}.result.${step.resultTextKey}`,
+              }
             : {}),
           blocker:
             companyId === undefined
@@ -816,8 +828,9 @@ async function executeOrdinaryCommand(
   const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
   if (!companyId) return reject('NOT_AUTHORIZED');
   const unlocked = await ensureOrdinaryGenesis(transaction, worldId);
+  const order = readRepeatOrder(offeredProfile.instanceId);
 
-  if (request.type === 'ACCEPT' && !unlocked.includes(offeredProfile))
+  if (request.type === 'ACCEPT' && !order && !unlocked.includes(offeredProfile))
     return reject('NOT_AVAILABLE');
   const row = await transaction
     .selectFrom('ordinary_contracts')
@@ -826,7 +839,8 @@ async function executeOrdinaryCommand(
     .where('instance_id', '=', offeredProfile.instanceId)
     .forUpdate()
     .executeTakeFirst();
-  if (!row) return reject('NOT_AVAILABLE');
+  // Only the board opens orders. One that is gone was replaced by the next day.
+  if (!row) return reject(order ? 'STALE_REVISION' : 'NOT_AVAILABLE');
   const profile = ordinaryContractProfileVersion(offeredProfile.instanceId, row.profile_id);
   if (!profile)
     throw new TypeError('Ordinary contract row has no retained immutable profile version');
@@ -857,6 +871,8 @@ async function executeOrdinaryCommand(
   let company = await loadCompanyAggregate(transaction, worldId, companyId);
   if (!company) return reject('NOT_AUTHORIZED');
   const clock = await readWorldClock(transaction, worldId, new Date(), true);
+  if (request.type === 'ACCEPT' && order && order.day !== campaignDay(clock.tick))
+    return reject('STALE_REVISION');
   company = await settleDueContinuousMovementInTransaction(transaction, company, accountId, clock);
   const gates = await readGates(transaction, worldId, clock, 'command');
   const storedState = readOrdinaryContractState(profile, row.state, row.profile_id);
@@ -907,6 +923,12 @@ async function executeOrdinaryCommand(
     },
   );
   if (prepared.kind === 'REJECTED') return reject(prepared.code);
+  if (
+    request.type === 'ACCEPT' &&
+    order &&
+    (await holdsMostOrders(transaction, worldId, companyId, clock.tick))
+  )
+    return reject('ORDER_LIMIT');
 
   const issuerNpcId = ordinaryIssuerNpcByRole[profile.issuerRoleId];
   if (request.type === 'ACCEPT' && issuerNpcId === WHOSE_WOLVES_ISSUER_ID) {
@@ -1076,7 +1098,8 @@ async function executeOrdinaryCommand(
     });
     if (caughtUp === undefined) return reject('NOT_AVAILABLE');
     company = caughtUp;
-    walletQ -= rewardQ;
+    // An order keeps no money after its payment. The unused part belongs to nobody.
+    walletQ = order ? 0n : walletQ - rewardQ;
   }
 
   const response: OrdinaryContractCommandResponseDto = {
@@ -1136,6 +1159,7 @@ export function registerOrdinaryContractRoutes(
   app.get('/contracts/board', async (request, reply) => {
     const accountId = await resolveSessionAccount(request, database);
     if (!accountId) return reply.code(401).send({ error: 'authentication required' });
+    const today = await openDueOrders(database, worldId);
     const body = await database.transaction().execute(async (transaction) => {
       const unlocked = await ensureOrdinaryGenesis(transaction, worldId);
       const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
@@ -1158,7 +1182,9 @@ export function registerOrdinaryContractRoutes(
         .selectFrom('ordinary_contracts')
         .select(['instance_id', 'profile_id', 'wallet_id', 'state'])
         .where('world_id', '=', worldId)
+        .where('instance_id', 'not like', REPEAT_ORDERS)
         .execute();
+      const orderRows = await readOrderRows(transaction, worldId, companyId, today);
       const whoseWolvesProfile = huntProfile(WHOSE_WOLVES_INSTANCE_ID);
       const whoseWolvesRow =
         companyId && whoseWolvesProfile
@@ -1169,7 +1195,7 @@ export function registerOrdinaryContractRoutes(
           ? readHuntWorldState(worldId, whoseWolvesProfile, whoseWolvesRow).questState
           : undefined;
       const states = new Map(
-        rows.map((row) => {
+        [...rows, ...orderRows].map((row) => {
           const profile = ordinaryContractProfileVersion(row.instance_id, row.profile_id);
           if (!profile)
             throw new TypeError('Ordinary contract row has no retained immutable profile version');
@@ -1258,6 +1284,32 @@ export function registerOrdinaryContractRoutes(
               ordinaryIssuerNpcByRole[profileVersion.issuerRoleId] === WHOSE_WOLVES_ISSUER_ID &&
               whoseWolvesOfferWasRefused(whoseWolvesState, companyId, profile.instanceId),
           ),
+        );
+      }
+      const orders = chooseOrders(
+        orderRows.map((row) =>
+          releaseFinished(
+            ordinaryContractProfile(row.instance_id)!,
+            states.get(row.instance_id)!,
+            finished,
+          ),
+        ),
+        { companyId, today, tick: clock.tick },
+      );
+      for (const state of orders.shown) {
+        const view = contractView(
+          ordinaryContractProfile(state.instanceId)!,
+          state,
+          companyId,
+          company ? standingPlace(company) : null,
+          gates,
+          clock.tick,
+          readRepeatOrder(state.instanceId)!.day === today && !orders.limitReached,
+        );
+        contracts.push(
+          orders.limitReached && view.state === 'OFFERED'
+            ? { ...view, orderLimitReached: true }
+            : view,
         );
       }
       const board: OrdinaryContractBoardDto = { schemaVersion: 1, contracts };

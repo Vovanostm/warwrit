@@ -71,6 +71,23 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.fold-bells.01': 'elder',
 };
 
+/** People who send repeat orders and take them in, by settlement. */
+const ORDER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
+  'severny-dvor': 'elder',
+  'kamenny-brod': 'market',
+  'tikhaya-gat': 'inn',
+  bereznyak: 'elder',
+};
+
+export const isRepeatOrder = (instanceId: string) => instanceId.startsWith('ci.m1.order-');
+
+function orderSender(instanceId: string): BuildingType | undefined {
+  const site = Object.keys(ORDER_BUILDINGS).find((siteId) =>
+    instanceId.startsWith(`ci.m1.order-${siteId}-`),
+  );
+  return site === undefined ? undefined : ORDER_BUILDINGS[site];
+}
+
 export const contractCardId = (instanceId: string) => `contract-card-${instanceId}`;
 
 export interface ContractVisit {
@@ -340,7 +357,7 @@ export interface ContractVisitProps {
 }
 
 export function issuerBuilding(instanceId: string): BuildingType | undefined {
-  return ISSUER_BUILDINGS[huntSeries(instanceId)];
+  return ISSUER_BUILDINGS[huntSeries(instanceId)] ?? orderSender(instanceId);
 }
 
 export function issuerVenue(instanceId: string): string {
@@ -393,6 +410,7 @@ export function ordinaryStepVenue(instanceId: string, step: OrdinaryContractDto[
   if (instanceId === 'ci.m1.light-sack.01' && stepId === 'inspect-granary') return 'granary';
   if (instanceId === 'ci.m1.light-sack.01' && stepId === 'ask-gate') return 'watch';
   if (stepId === 'deliver-parcel') {
+    if (isRepeatOrder(instanceId)) return ORDER_BUILDINGS[step.location.siteId];
     if (instanceId === 'ci.m1.ferry-nails.01') return 'inn';
     if (instanceId === 'ci.m1.watch-letter.01' || instanceId === 'ci.m1.river-arrows.01')
       return 'watch';
