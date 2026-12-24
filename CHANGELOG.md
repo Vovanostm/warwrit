@@ -9,6 +9,23 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Fighters learn defence in ordinary
+  fights. In the third replay two of 25 veterans gained one level of it. Now an enemy blow
+  that misses the fighter teaches as much as one taken on guard; a landed blow off guard
+  still teaches nothing. Battles open during the update settle by the new rule.
+  Rules in [skill tree](docs/wiki/skill-tree.md#what-the-player-gets).
+  Paths: `packages/game-core/src/company/combat-practice.ts`, `docs/wiki/combat-guide.md`.
+  Checks: company rules tests and battle database tests PASS. Growth over many fights
+  NOT_MEASURED until the next replay.
+
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. An independent text review corrected
+  the words of raids, relief orders and goals: wolves no longer loot storerooms, terms say
+  how long help is wanted, goals name what counts, and two nicknames changed to
+  «Именная сталь» and «Гроза главарей».
+  Paths: `apps/web/src/i18n/orders.ru.ts`, `apps/web/src/game/SettlementNews.tsx`,
+  `apps/web/src/game/goals.tsx`, `apps/web/src/game/GameShell.tsx`.
+  Checks: client tests, types, lint, text check PASS.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The game says when armour no longer
   protects. The third replay won 23 of 35 fights at exactly the advised number of fighters
   instead of 80%. Broken coats explain it: 16 of 19 with at most one, 7 of 16 with more.

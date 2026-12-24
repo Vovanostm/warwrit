@@ -843,14 +843,31 @@ function guardPracticeInteraction(input: PracticeStrike): DerivedInteraction | u
     attacker,
     defender,
     externalAttacker,
+    kernelCommand,
+    tactical,
   } = input;
   const before = validatedJournal.receipts[ordinal - 1]!.transition.state;
-  if (
-    defender?.companyId !== validatedJournal.companyId ||
-    !externalAttacker ||
-    !before.units.find((unit) => unit.id === event.targetId)?.guarding
-  )
-    return undefined;
+  if (defender?.companyId !== validatedJournal.companyId || !externalAttacker) return undefined;
+  const credit = {
+    sourceEventId,
+    characterId: defender.projection.characterId,
+    skillId: 'defense',
+    methodId: 'guard-interaction',
+    attackerId: attacker?.projection.characterId ?? event.attackerId,
+    defenderId: defender.projection.characterId,
+    receiptOrdinal: ordinal,
+    outcome: 'SUCCESS',
+  } as const;
+  if (!before.units.find((unit) => unit.id === event.targetId)?.guarding)
+    // Off guard a fighter learns by getting out of the way; a landed blow teaches nothing.
+    return tactical && !event.hit
+      ? {
+          ...credit,
+          startedAt: input.receiptTick,
+          activationId: `${kernelCommand.activationId}:struck:${event.targetId}`,
+          startReceiptOrdinal: ordinal,
+        }
+      : undefined;
   const defend = validatedJournal.receipts
     .slice(1, ordinal)
     .toReversed()
@@ -863,16 +880,9 @@ function guardPracticeInteraction(input: PracticeStrike): DerivedInteraction | u
   const start = starts.get(defend.kernelCommand.activationId);
   requirePhysical(start?.unitId === event.targetId, 'INVALID_SOURCE');
   return {
-    sourceEventId,
-    characterId: defender.projection.characterId,
-    skillId: 'defense',
-    methodId: 'guard-interaction',
-    outcome: 'SUCCESS',
+    ...credit,
     startedAt: start.startedAt,
-    attackerId: attacker?.projection.characterId ?? event.attackerId,
-    defenderId: defender.projection.characterId,
     activationId: defend.kernelCommand.activationId,
-    receiptOrdinal: ordinal,
     startReceiptOrdinal: start.startReceiptOrdinal,
   };
 }

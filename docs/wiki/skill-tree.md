@@ -19,6 +19,11 @@ one from Defense 3 and one from level 5 of a weapon skill. Both show in battle w
 own price, targets and refusal reason. Every choice is free and final, except
 Blades 25, which the paid course in Каменный Брод can switch.
 
+Defence grows from an enemy blow that misses the fighter. On guard, a blow that lands
+teaches as well. Each gives 20 points, half of a hit with a weapon. Before 2026-12-24 only
+blows on guard counted, and in 25 fights nobody gained more than one level. A landed blow
+off guard teaches nothing, so nobody trains by taking wounds.
+
 A choice is a pair, and a fighter takes one side. Level 15 offers the side of the
 level 5 pair that the fighter passed over.
 

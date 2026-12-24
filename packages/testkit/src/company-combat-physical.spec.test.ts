@@ -4132,3 +4132,68 @@ it.each([false, true])(
     expect(canonicalJson(f.root)).toBe(before);
   },
 );
+
+it('teaches defence by a blow on guard and, off guard, only by one that misses', () => {
+  const original = fixture(10000, true);
+  const evidence = {
+    ...original.evidence,
+    setup: {
+      ...original.evidence.setup,
+      seed: 1,
+      rulesetId: 'm1-domain-bridge-v4' as const,
+    },
+  };
+  const binding = prepareEncounterBinding(original.sources, original.request, evidence);
+  const { companyId, campaignTick } = original.root.lifecycle;
+  const f = { ...original, binding, journal: createCombatReceiptJournal(binding, companyId) };
+  let journal = accept(f, f.journal, binding.initial, null);
+  const seen = new Set<string>();
+  for (let index = 1; index <= 60 && seen.size < 3; index++) {
+    const before = journal.receipts.at(-1)!.transition.state;
+    const command = chooseAiCommand(before);
+    const result = applyCombatCommand(before, command);
+    // This plain opponent does not know how a panicked fighter flees.
+    if (!result.ok) break;
+    journal = accept(f, journal, { state: result.state, events: result.events }, command);
+    const receiptTicks = journal.receipts.map(() => campaignTick);
+    const produced = deriveCombatPracticeProfile({
+      root: f.root,
+      journal,
+      receiptTicks,
+      profileId: 'struck-off-guard',
+      challengeLevel: 3,
+    });
+    if (produced.status !== 'READY') throw new Error('profile not ready');
+    const starts = [...produced.profile.actionStarts, ...produced.profile.leadershipCycles];
+    const credits = prepareCombatPracticeCredits({
+      root: f.root,
+      journal,
+      receiptIndex: index,
+      profile: produced.profile,
+      receiptTicks,
+      savedStarts: starts.flatMap((start) =>
+        (['blades', 'defense', 'leadership'] as const).map((skillId) => ({
+          sourceId: 'activationId' in start ? start.activationId : start.cycleId,
+          startReceiptOrdinal: start.startReceiptOrdinal,
+          characterId: 'unitId' in start ? start.unitId.replace(/-unit$/u, '') : start.commanderId,
+          skillId,
+          levelAtStart: 0,
+          aptitudeAtStartBps: 10000,
+        })),
+      ),
+      context: combatContext(f, { financeFacts: [], physicalFacts: [] }),
+    });
+    const blows = result.events.flatMap((event) => {
+      if (event.type !== 'attack.resolved' || !event.targetId.startsWith('a-')) return [];
+      const guarding = before.units.find((unit) => unit.id === event.targetId)!.guarding;
+      seen.add(guarding ? 'guard' : event.hit ? 'hit' : 'miss');
+      return guarding || !event.hit ? [event.targetId.replace(/-unit$/u, '')] : [];
+    });
+    expect(
+      credits.flatMap(({ command: { payload } }) =>
+        payload.skillId === 'defense' ? [payload.characterId] : [],
+      ),
+    ).toEqual(blows);
+  }
+  expect([...seen]).toEqual(expect.arrayContaining(['hit', 'miss']));
+});

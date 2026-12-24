@@ -263,7 +263,7 @@ for dressings. Both are older than the double pay, the raids and the situations.
 | A fight costs 8 to 31 crowns more than it pays, mostly for gear      | Pay for lairs and heavy orders doubled. Recheck in the next replay             |
 | The advised number of fighters wins 66%, not 80%                     | Broken armour, see [section 5](#5-how-hard-the-fights-are). The game warns now |
 | Grown lairs for two companies block the boards from day 3 on         | They raid and leave. Recheck in the next replay                                |
-| Weapon skill grows from 5 to about 19 in 25 fights, defence does not | Open: defence learns only from attacks on a fighter on guard                   |
+| Weapon skill grows from 5 to about 19 in 25 fights, defence does not | Now a dodged blow teaches it too. Recheck in the next replay                   |
 | A company founded after a defeat starts with 800 crowns again        | Accepted: it loses people, gear and renown                                     |
 | Nobody fought the new bands or used the chapel without a healer      | `NOT_MEASURED`                                                                 |
 
