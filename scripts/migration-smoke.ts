@@ -606,8 +606,41 @@ try {
       /violates check constraint/u,
     );
     await assert.rejects(runMigrations(client, 'down'), /a company fights a roaming band/u);
-    await client.query('delete from encounters where id = $1', [bandEncounterId]);
+    // The band has moved on, but the company still waits for the result of its battle.
+    await client.query('delete from world_bands');
+    const bandInstance = [originalWorldId, 'ci.m1.band-south-road.0'];
+    await client.query(
+      `insert into world_first_hunt_state
+         (world_id, schema_version, profile_id, genesis_source_id, revision, seed,
+          issuer_id, issuer_area_id, wallet_id, wallet_q, hostiles)
+       values ($1, 1, 'test', 'test', 0, 1, 'test', 'test', 'test', 0, '[]'::jsonb)`,
+      [originalWorldId],
+    );
+    await client.query(
+      `insert into contract_instances
+         (world_id, instance_id, profile_id, terms, terms_digest, revision)
+       values ($1, $2, 'test-band', '{}'::jsonb, decode(repeat('00', 32), 'hex'), 0)`,
+      bandInstance,
+    );
+    await client.query(
+      `insert into encounter_admissions
+         (world_id, instance_id, encounter_id, binding_version, binding, terminal_revision)
+       values ($1, $2, $3, 2, '{}'::jsonb, 4)`,
+      [...bandInstance, bandEncounterId],
+    );
+    await assert.rejects(runMigrations(client, 'down'), /a company fights a roaming band/u);
+    await client.query(
+      `update encounter_admissions set effects_source_id = 'settled', effects_applied_at = now()
+       where encounter_id = $1`,
+      [bandEncounterId],
+    );
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
+    await client.query('delete from encounter_admissions where encounter_id = $1', [
+      bandEncounterId,
+    ]);
+    await client.query('delete from contract_instances where instance_id = $1', [bandInstance[1]]);
+    await client.query('delete from world_first_hunt_state where world_id = $1', [originalWorldId]);
+    await client.query('delete from encounters where id = $1', [bandEncounterId]);
     await assert.rejects(runMigrations(client, 'down'), /companies hold paid recruit tryouts/u);
     assert.deepEqual(
       (await client.query('select character_id, amount_q::text from recruit_tryouts')).rows,
