@@ -9,6 +9,20 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Money buys gear, and a known name
+  opens serious work. Нил at Каменный Брод sells weapons and armour of tiers 1 and 2
+  from a shelf shared by all, and his purse for buying loot fills to 60 crowns once
+  a campaign day. From 25 points of renown Гордей and Фрол give a personal order
+  against veterans, deserters or a captain: only the signer and one helper may finish
+  it, within four campaign days. A less known company sees the card and what it lacks.
+  Deadlines on the board now name their real hours. No migration. Rules and simulated
+  win rates in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#5-renown-and-settlement-memory).
+  Paths: `packages/game-core/src/company/gear-shop.ts`,
+  `apps/server/src/company/market-trades.ts`, `apps/server/src/contracts/`,
+  `apps/web/src/game/GearShop.tsx`. Checks: 202 database tests of jobs, companies,
+  battles and the world, 2,306 unit tests, types, lint PASS. A look in the browser
+  NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Work never runs out for a company
   that cannot fight. Each of the four settlements asks for one delivery a campaign
   day, 20 to 35 crowns by the length of the road, twelve roads in turn. Paid work

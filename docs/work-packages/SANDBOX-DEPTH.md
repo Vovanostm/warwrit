@@ -385,7 +385,7 @@ in battle.
       mail coat changes the next battle.
 - [x] **3B. Foes wear it and drop it.** Only on new lairs. Check with real SQL:
       loot keeps its condition, is worn and counts in the next fight.
-- [ ] **3C. The shop sells tiers 1 and 2** at Каменный Брод, with a finite shelf and a
+- [x] **3C. The shop sells tiers 1 and 2** at Каменный Брод, with a finite shelf and a
       buyer for loot.
 
 ## 4. Pasts, traits and hidden talents
@@ -468,6 +468,18 @@ still remembers the parcel you lost.
   - Pay is the price of the foes and a quarter more, then the raise for renown.
   - A less known company sees the card and what it lacks, so it has something to aim
     for. A settlement with memory of −5 or lower refuses and says why.
+  - The groups take turns. Automated play, 200 battles per cell, opening morale, commit
+    `9b666e56`; not human win rates (`NOT_MEASURED`). Pay is before the renown raise.
+
+| Order, foes                                       |    Pay | Three | Four | Four, tier 2 armour | Four, full tier 3 | Two companies of three | The same, tier 2 armour | Advice         |
+| ------------------------------------------------- | -----: | ----: | ---: | ------------------: | ----------------: | ---------------------: | ----------------------: | -------------- |
+| Гордей: 2 veterans, archer                        | 131.25 |   17% |  94% |                100% |              100% |                   100% |                    100% | four           |
+| Гордей: captain, axeman, archer                   |  187.5 |    3% |  61% |                 94% |              100% |                    98% |                    100% | four in armour |
+| Гордей: 2 deserters, deserter archer              |    200 |    0% |   4% |                 53% |              100% |                    96% |                    100% | two companies  |
+| Фрол: veteran, heavy, archer                      | 131.25 |   10% |  84% |                100% |              100% |                   100% |                    100% | four           |
+| Фрол: 2 deserters, deserter archer, another field |    200 |    0% |  36% |                 86% |               99% |                   100% |                    100% | four in armour |
+| Фрол: captain, deserter, deserter archer          |    250 |    0% |   8% |                 33% |               99% |                    93% |                     99% | two companies  |
+
 - A company sees its points, its name and what the next name gives. In a settlement
   it sees what is remembered there and what that does to prices. Other companies
   see only the name.
@@ -486,7 +498,7 @@ still remembers the parcel you lost.
 - [x] **5A. Renown and memory.** Two companies see different pay for the same
       repeat order and the same bounty for the same lair. Abandoning an order raises
       prices in that settlement alone. Comes with the repeat orders of 1C.
-- [ ] **5B. Heavy orders** at Каменный Брод and Тихая Гать for a known company.
+- [x] **5B. Heavy orders** at Каменный Брод and Тихая Гать for a known company.
       Needs the foes of 3B.
 
 ## 6. Bands that roam and attack
