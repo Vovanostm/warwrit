@@ -51,6 +51,15 @@ export const BAND_RULES = Object.freeze({
     /** For a player who has just come into the game: time to look around. */
     RETURN: 60_000,
   }),
+  /** Nobody gets that minute again sooner than this after the last one. */
+  returnPauseMs: 240_000,
+  /** People go after a parcel from farther away, for longer, and soon try again. */
+  cargo: Object.freeze({
+    noticeFp: Object.freeze({ day: 600, night: 350 }),
+    breakOffFp: 900,
+    chaseMs: 180_000,
+    escapeTruceMs: 60_000,
+  }),
 });
 
 export type BandTruceReason = keyof typeof BAND_RULES.truceMs;
@@ -91,6 +100,20 @@ const ROUNDS: Readonly<Record<BandId, Round>> = {
   },
 };
 const PATROL_PAUSE_MS = 75_000;
+
+/** Wolves do not care what a wagon carries. */
+const wantsCargo = (bandId: BandId, loaded: boolean) => loaded && !ROUNDS[bandId].nocturnal;
+
+/** How near this band lets a company come before it goes after it. */
+export const bandNoticeFp = (
+  bandId: BandId,
+  time: WorldSightConditions['time'],
+  loaded: boolean,
+): number => (wantsCargo(bandId, loaded) ? BAND_RULES.cargo : BAND_RULES).noticeFp[time];
+
+/** How long nobody touches a company that got away from this band. */
+export const bandEscapeTruceMs = (bandId: BandId, loaded: boolean): number =>
+  wantsCargo(bandId, loaded) ? BAND_RULES.cargo.escapeTruceMs : BAND_RULES.truceMs.ESCAPE;
 
 /** Does this band walk at this time? By day a pack is in its lair, unless it is after somebody. */
 export const isBandAbroad = (bandId: BandId, time: WorldSightConditions['time']) =>
@@ -155,9 +178,10 @@ export function bandNotices(
   band: PointMicroFp,
   company: PointMicroFp,
   conditions: WorldSightConditions,
+  noticeFp: number = BAND_RULES.noticeFp[conditions.time],
 ): boolean {
   return (
-    bandDistanceFp(band, company) <= BAND_RULES.noticeFp[conditions.time] &&
+    bandDistanceFp(band, company) <= noticeFp &&
     !isBandSafeGround(country, company) &&
     canObserveWorldPoint(country.sight, toFp(band), toFp(company), conditions)
   );
@@ -234,10 +258,17 @@ export function advanceBandChase(input: {
   readonly toMs: string;
   readonly companyAt: (ms: string) => PointMicroFp;
   readonly conditionsAt: (ms: string) => WorldSightConditions;
+  /** The company carries a parcel. */
+  readonly loaded?: boolean;
 }): BandChaseResult {
   const { country, patrol, companyAt, conditionsAt } = input;
   const toMs = BigInt(input.toMs);
-  const chaseMs = BAND_RULES.chaseMs[ROUNDS[patrol.bandId].nocturnal ? 'beasts' : 'people'];
+  const { breakOffFp, chaseMs } = wantsCargo(patrol.bandId, input.loaded === true)
+    ? BAND_RULES.cargo
+    : {
+        breakOffFp: BAND_RULES.breakOffFp,
+        chaseMs: BAND_RULES.chaseMs[ROUNDS[patrol.bandId].nocturnal ? 'beasts' : 'people'],
+      };
   let chase = input.chase;
   // Nobody is caught for the time a server was down: the company walked on, the band did not.
   if (toMs - BigInt(chase.atMs) > BigInt(BAND_RULES.downtimeMs)) {
@@ -269,7 +300,7 @@ export function advanceBandChase(input: {
     const distance = bandDistanceFp(point, companyPoint);
     if (distance <= BAND_RULES.contactFp) return { kind: 'CONTACT', atMs, point, companyPoint };
     const seenAtMs = seen ? atMs : chase.seenAtMs;
-    if (distance > BAND_RULES.breakOffFp) return ended('TOO_FAR', point);
+    if (distance > breakOffFp) return ended('TOO_FAR', point);
     if (at - BigInt(seenAtMs) >= BigInt(BAND_RULES.outOfSightMs))
       return ended('OUT_OF_SIGHT', point);
     if (at - BigInt(chase.startedAtMs) >= BigInt(chaseMs)) return ended('TIRED', point);

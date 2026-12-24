@@ -9,6 +9,25 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A parcel attracts armed people, and a
+  closed tab no longer hides a walking company. In the fourth replay carriers earned five
+  times as much as fighters without one fight. The owner chose this rule on 24 December;
+  numbers and limits are in
+  [step 6D](docs/work-packages/SANDBOX-DEPTH.md#parcels-and-closed-tabs-step-6d). The minute
+  of peace after a return comes at most once in five minutes. No migration.
+  Paths: `packages/game-core/src/world/bands.ts`, `apps/server/src/world/`,
+  `apps/server/src/contracts/cargo.ts`, `apps/web/src/game/`.
+  Checks: band rules, band database tests, client tests, types PASS. Income of carriers with
+  the new rule NOT_MEASURED until the next replay.
+
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A victory lifts spirits: everybody who
+  still stands on a held field gets 10 morale, up to 50. Fighters waited in camp for morale
+  most of the fourth replay. The owner chose this rule on 24 December. Battles open during
+  the update settle by the new rule.
+  Paths: `packages/game-core/src/company/{combat-morale,combat-aggregate}.ts`,
+  `apps/web/src/combat-lab/BattleOutcome.tsx`.
+  Checks: company rules and settlement tests PASS.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The bazaar at Каменный Брод keeps 240
   repair kits instead of 120 and gets 120 a day instead of ten. In the fourth replay two
   fighting companies bought all 280 of 17 days and began 16 of 55 fights with two or more

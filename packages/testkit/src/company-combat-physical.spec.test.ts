@@ -36,6 +36,7 @@ import {
   prepareCompanyEconomy,
   prepareCompanyEconomyWithLearning,
   prepareCombatPracticeEffects,
+  moraleAfterVictory,
   persistentMoraleAfterCombat,
   COMBAT_PRACTICE_PROFILE_VERSION,
   PROGRESSION_RULES,
@@ -2725,7 +2726,12 @@ describe('G10 — atomic combat company aggregate', () => {
         (entry) => entry.characterId === earlierCharacterId,
       )?.morale,
     ).toBe(
-      persistentMoraleAfterCombat(earlierPresentParticipant.projection.morale, earlierUnit.morale),
+      moraleAfterVictory(
+        persistentMoraleAfterCombat(
+          earlierPresentParticipant.projection.morale,
+          earlierUnit.morale,
+        ),
+      ),
     );
 
     const retry = prepareFinalizeCombatAggregate(finalized.next, finalizeInput);

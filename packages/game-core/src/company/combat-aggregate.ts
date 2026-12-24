@@ -32,7 +32,7 @@ import { dropSurrenderedCharacterGear } from './physical-items.js';
 import { deriveCombatReceiptDomainCommands } from './combat-consequences.js';
 import { reviveSurvivor, survivesFall } from './combat-survival.js';
 import { applyCombatInitialReceipt, applyCombatPhysicalReceipt } from './combat-physical.js';
-import { persistentMoraleAfterCombat } from './combat-morale.js';
+import { moraleAfterVictory, persistentMoraleAfterCombat } from './combat-morale.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import type { SocialState } from './social.js';
 import type { FinancialSocialInput, FinancialSocialKnowledge } from './social-finance.js';
@@ -1324,7 +1324,11 @@ export function prepareFinalizeCombatAggregate(
       }
       const vitals = root.physical.vitals.find((entry) => entry.characterId === characterId);
       requirePhysical(vitals && unit, 'INVALID_STATE');
-      const morale = persistentMoraleAfterCombat(participant.projection.morale, unit.morale);
+      const kept = persistentMoraleAfterCombat(participant.projection.morale, unit.morale);
+      const morale =
+        unit.status === 'active' && final.outcome?.winnerSideId === unit.sideId
+          ? moraleAfterVictory(kept)
+          : kept;
       root = {
         ...root,
         physical: {

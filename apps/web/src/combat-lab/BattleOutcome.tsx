@@ -95,6 +95,10 @@ export function BattleOutcome({
           <h2>{outcomeTitle(view)}</h2>
           <small>{outcomeDescription(view)}</small>
           {fighters.length > 0 && <HuntCompany view={view} fighters={fighters} />}
+          {view.outcome.winnerSideId === view.controlledSideId &&
+            fighters.some((unit) => unit.status === 'active') && (
+              <small>Победа подняла дух бойцов, которые устояли.</small>
+            )}
           {view.outcomeNote && <p className="battle-outcome-note">{view.outcomeNote}</p>}
           <div className="battle-outcome-sides">
             {outcomeSideIds(view).map((sideId) => (

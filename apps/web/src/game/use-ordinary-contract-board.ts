@@ -29,6 +29,9 @@ const REFRESH_MS = 15_000;
 export const ORDER_LIMIT_TEXT =
   'У отряда уже два заказа на доставку. Сначала закончите один из них.';
 
+export const PARCEL_RISK_TEXT =
+  'За посылками охотятся. На дороге вооружённые люди заметят ваш обоз издалека и будут дольше гнаться.';
+
 const REJECTION_TEXT: Readonly<Record<string, string>> = {
   STALE_REVISION: 'Поручение изменилось или пропало с доски. Посмотрите доску ещё раз.',
   NOT_AVAILABLE: 'Это действие сейчас недоступно.',

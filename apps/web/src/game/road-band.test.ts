@@ -15,6 +15,7 @@ const seen = (bandId: string, x: number, change: Partial<SeenBandDto> = {}): See
   ...change,
 });
 const answer = (...bands: readonly SeenBandDto[]): RoadBandDto => ({
+  carriesParcel: false,
   schemaVersion: 1,
   serverTimeMs: '0',
   bands,

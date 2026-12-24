@@ -2521,6 +2521,7 @@ it('warns of a pursuit on every page, takes orders, and opens the battle once', 
   movement.mode = 'MOVING';
   const point = { xMicroFp: '6553600', zMicroFp: '-6553600' };
   const road: RoadBandDto = {
+    carriesParcel: false,
     schemaVersion: 1,
     serverTimeMs: '0',
     bands: [

@@ -24,6 +24,7 @@ const wolves: SeenBandDto = {
   distanceFp: 422,
 };
 const road: RoadBandDto = {
+  carriesParcel: false,
   schemaVersion: 1,
   serverTimeMs: '0',
   bands: [axemen],
@@ -67,6 +68,15 @@ it('sends a beaten company away from an enemy who is leaving too', () => {
     truce: { reason: 'RETREAT', untilMs: '600000' },
   });
   expect(lost).toContain('Враг уходит. Вас не тронут ещё 10 мин 00 с. Уведите отряд подальше.');
+});
+
+it('says what a parcel does to people, and that wolves do not want it', () => {
+  const carriesParcel = true;
+  expect(show({ carriesParcel })).toContain('вы везёте посылку, и её заметят издалека');
+  expect(show({ carriesParcel, bands: [wolves] })).not.toContain('посылку');
+  const chase = { pursued: true, bands: [{ ...axemen, pursuing: true }] };
+  expect(show(chase)).toContain('дольше двух минут');
+  expect(show({ ...chase, carriesParcel })).toContain('дольше трёх минут');
 });
 
 it('does not promise a free road to a winner who stays there', () => {

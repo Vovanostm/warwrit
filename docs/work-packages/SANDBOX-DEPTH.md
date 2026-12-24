@@ -38,12 +38,18 @@ by practice, no PvP.
 
 ## Owner decisions, 24 December 2026
 
-| Question                                      | Owner's answer                                                                                                                                                                                                                                   |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| What a fight should earn                      | Fight jobs and trophies pay more, so a won fight covers wounds and hiring. Deliveries stay the quiet reserve income                                                                                                                              |
-| What happens to a lair that nobody clears     | It raids. After two days at its peak the band robs the settlement, prices there rise for a while, the lair stands empty, and later a new weak one opens in its place                                                                             |
-| Where the situations of settlements come from | From lairs and from time. A lair nearby makes bread dearer and people do not hire on until it is dealt with. A fair, recruiters and cattle plague come on their own days. Each has a cause, an effect on prices or hiring, and work that ends it |
-| What a company plays for between crises       | It chooses one goal out of three, such as beating a pack at night, dressing four people in leather or clearing the mill. The reward is renown and a sign on the banner or a nickname. Then it chooses again                                      |
+| Question                                      | Owner's answer                                                                                                                                                                                                                                                       |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What a fight should earn                      | Fight jobs and trophies pay more, so a won fight covers wounds and hiring. Deliveries stay the quiet reserve income                                                                                                                                                  |
+| What happens to a lair that nobody clears     | It raids. After two days at its peak the band robs the settlement, prices there rise for a while, the lair stands empty, and later a new weak one opens in its place                                                                                                 |
+| Where the situations of settlements come from | From lairs and from time. A lair nearby makes bread dearer and people do not hire on until it is dealt with. A fair, recruiters and cattle plague come on their own days. Each has a cause, an effect on prices or hiring, and work that ends it                     |
+| What a company plays for between crises       | It chooses one goal out of three, such as beating a pack at night, dressing four people in leather or clearing the mill. The reward is renown and a sign on the banner or a nickname. Then it chooses again                                                          |
+| Why carrying pays more than fighting          | A parcel attracts bands. They notice a loaded company from farther away and chase it for longer. A closed tab no longer protects a company on the road: the AI fights for it and retreats from a stronger foe, as decided on 7 October. The pay for deliveries stays |
+| How fighters get back to a fight sooner       | A victory lifts spirits: 10 morale to everybody who still stands on a field that was held, up to the usual 50. After a defeat only rest helps                                                                                                                        |
+| The next large step                           | The war of the duchies, the first crisis                                                                                                                                                                                                                             |
+| What begins that war                          | The day of the world. Signs from campaign day 16, war from day 20, about three real days, then the world recovers                                                                                                                                                    |
+
+The last four came after the [fourth replay](PUBLIC-TEST.md#6-accelerated-playthroughs).
 
 ## Order of work
 
@@ -58,6 +64,7 @@ Each step must be playable before the next one starts.
 7. **Raids and situations of settlements.** Give waiting a price and each settlement its own days.
 8. **Pay for fights.** Lets a fighting company live by fighting.
 9. **Goals of the company.** Give a captain something of their own to play for.
+10. **War of the duchies.** Gives strong companies an end to play for and changes the settlements.
 
 ## 1. Living threats and the renewing board
 
@@ -756,6 +763,28 @@ out at every phase of the patrol. Figures are the least, the median and the most
 - [x] **6B.** Bands of grown lairs and a wolf pack at night. Meet one, beat it, learn
       its lair, clear the lair and see the road free the next day.
 - [ ] **6C.** Camps of absent players, a second company joining the fight.
+- [x] **6D.** Parcels attract people, and a company that walks without its player is found.
+
+### Parcels and closed tabs, step 6D
+
+**Today.** In the fourth replay the carriers earned 25 crowns a real hour and never fought.
+Nobody noticed a company whose player had closed the game, and whoever came back got a
+minute of peace each time.
+
+- **A parcel** is anything a company carries for somebody else, also one that it has to
+  bring back. People notice such a company at 600 units by day and 350 at night instead of
+  420 and 250. They chase it for three minutes instead of two and up to 900 units instead of 600. After an escape it has one minute of peace instead of five.
+- **Wolves do not care** for parcels.
+- **A company sees 1,088 units by day**, so it still sees the band first and can turn back.
+  Simulated on two roads for 40 phases of the round: a company that turned back ten seconds
+  after the first sight was never noticed, with a parcel or without. One that walked on was
+  caught in 311 of 320 walks.
+- **Without its player a walking company is found** like any other. The AI fights and
+  retreats for it. A company that stands in the open without a player is still left alone;
+  that belongs to 6C.
+- **The minute of peace after a return** comes at most once in five minutes.
+- The delivery card and the road card say what a parcel does. The travel panel says what
+  happens when the game is closed.
 
 ## 7. Raids and situations of settlements
 
@@ -880,6 +909,12 @@ never fought and earned 12.3 crowns an hour. Bot figures of one run, not human p
 
 - [x] **8A.** Take a new lair for the new pay, be paid for an old one at the old pay, find
       150 crowns at the market every morning. Check with real SQL and an old world.
+
+- [x] **8B. Spirits after a victory.** In the fourth replay fighters stood in camp 14 of 17
+      days, mostly for morale. A won fight took 8 morale from a survivor on average and gave
+      nothing back. Now everybody still standing on a field that was held gets 10, up to 50.
+      Counted on the 51 victories of that replay, the lowest fighter has 40 again at once
+      after 73% of them instead of 27%. Whoever fled, surrendered or fell gets nothing.
 
 ## 9. Goals of the company
 

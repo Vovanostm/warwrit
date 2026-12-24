@@ -2,7 +2,9 @@ import {
   advanceBandChase,
   BAND_RULES,
   bandDistanceFp,
+  bandEscapeTruceMs,
   bandHunt,
+  bandNoticeFp,
   bandNotices,
   beginBandChase,
   campaignDay,
@@ -19,6 +21,7 @@ import {
   loadCompanyAggregate,
   lockCompanyAggregate,
 } from '../company/repository.js';
+import { carriesParcel } from '../contracts/cargo.js';
 import {
   ensureHuntGenesisInTransaction,
   selectHuntWorldRow,
@@ -42,7 +45,7 @@ import {
   type WorldBand,
 } from './band-store.js';
 import { readWorldClock, type WorldClockReading } from './clock.js';
-import { companyRoutePosition } from './continuous-movement.js';
+import { companyRoutePosition, walkingPosition } from './continuous-movement.js';
 import { fieldPartySize, PAINTED_GAME_WORLD_ID } from './map-context.js';
 import { readPartyRoute, type StoredPartyRoute } from './repository.js';
 import {
@@ -51,6 +54,7 @@ import {
   hasTruce,
   isPlayerOnline,
   listPlayedCompanies,
+  listUnattendedWalkers,
   readRoadStatus,
   wantsToAttack,
   type RoadStatus,
@@ -60,7 +64,7 @@ type Tx = Transaction<DatabaseSchema>;
 type Chase = Extract<BandActivity, { readonly state: 'CHASE' }>;
 
 /** The last report of a company is a few seconds old, so look a little beyond the notice distance. */
-const SEARCH_FP = BAND_RULES.noticeFp.day + 100;
+const SEARCH_FP = BAND_RULES.cargo.noticeFp.day + 100;
 /** A finished battle may wait for its player to name an heir. The band does not wait with him. */
 const UNSETTLED_BATTLE_MS = 900_000;
 
@@ -141,8 +145,8 @@ const isFairGame = (seen: WorldBand, status: RoadStatus, nowMs: string) =>
 interface BandWorld {
   readonly clock: WorldClockReading;
   readonly bands: readonly WorldBand[];
-  /** Companies whose player is here. */
-  readonly played: readonly RoadStatus[];
+  /** Companies whose player is here, and those that walk without him. */
+  readonly abroad: readonly RoadStatus[];
 }
 
 const microFp = BigInt(SEARCH_FP * MICRO_FP_PER_FP);
@@ -154,7 +158,7 @@ const isAbout = (left: string, right: string) => {
 async function noticeSomebody(
   database: Kysely<DatabaseSchema>,
   seen: WorldBand,
-  { clock, bands, played }: BandWorld,
+  { clock, bands, abroad }: BandWorld,
   now: () => Date,
   onError: (error: unknown) => void,
 ): Promise<void> {
@@ -162,11 +166,20 @@ async function noticeSomebody(
   // By day a pack is in its lair.
   const place = bandNow(seen, clock)?.point;
   if (!place) return;
-  const inSight = (from: PointMicroFp, company: PointMicroFp, at: WorldClockReading) =>
-    bandNotices(bandCountry, from, company, bandSightConditions(at)(at.nowMs));
+  const { bandId } = seen.band;
+  const inSight = (
+    from: PointMicroFp,
+    company: PointMicroFp,
+    at: WorldClockReading,
+    loaded: boolean,
+  ) => {
+    const conditions = bandSightConditions(at)(at.nowMs);
+    const noticeFp = bandNoticeFp(bandId, conditions.time, loaded);
+    return bandNotices(bandCountry, from, company, conditions, noticeFp);
+  };
 
   const noticed: { readonly companyId: string; readonly distance: number }[] = [];
-  for (const status of played) {
+  for (const status of abroad) {
     const reported = { xMicroFp: status.x_micro_fp, zMicroFp: status.z_micro_fp };
     // Most companies near a road sit in a village. Their saves are large, so leave them closed.
     if (
@@ -179,11 +192,12 @@ async function noticeSomebody(
       continue;
     try {
       const companyId = status.company_id;
-      const position = await database
-        .transaction()
-        .execute((transaction) => readCompanyPosition(transaction, worldId, companyId));
+      const { position, loaded } = await database.transaction().execute(async (transaction) => ({
+        position: await readCompanyPosition(transaction, worldId, companyId),
+        loaded: await carriesParcel(transaction, worldId, companyId),
+      }));
       const point = position?.(clock.nowMs);
-      if (point && inSight(place, point, clock))
+      if (point && inSight(place, point, clock, loaded))
         noticed.push({ companyId, distance: bandDistanceFp(place, point) });
     } catch (error) {
       // One unreadable company must not make the band blind to the others.
@@ -207,13 +221,14 @@ async function noticeSomebody(
     if (
       JSON.stringify(current) !== JSON.stringify(seen) ||
       !status ||
-      !isPlayerOnline(status, at.nowMs) ||
+      (!isPlayerOnline(status, at.nowMs) && !walkingPosition(company.route)) ||
       !isFairGame(seen, status, at.nowMs) ||
       !point
     )
       return;
     const from = bandNow(seen, at)?.point;
-    if (!from || !inSight(from, point, at)) return;
+    const loaded = await carriesParcel(transaction, worldId, nearest.companyId);
+    if (!from || !inSight(from, point, at, loaded)) return;
     await saveWorldBand(transaction, {
       ...seen,
       activity: {
@@ -250,13 +265,19 @@ async function followCompany(
     if (current?.activity.state !== 'CHASE' || !isSameChase(current.activity, seen.activity))
       return;
     const { chase } = current.activity;
+    const loaded = await carriesParcel(transaction, worldId, companyId);
     const goHome = async (
       reason: 'ESCAPE' | 'REFUSED',
       point: PointMicroFp,
       fromMs: string,
     ): Promise<void> => {
       await saveWorldBand(transaction, sentHome(current, point, fromMs));
-      await grantTruce(transaction, worldId, companyId, { reason, fromMs, bandId: band.bandId });
+      await grantTruce(transaction, worldId, companyId, {
+        reason,
+        fromMs,
+        bandId: band.bandId,
+        ...(reason === 'ESCAPE' && { lastsMs: bandEscapeTruceMs(band.bandId, loaded) }),
+      });
     };
 
     const companyAt = company && companyPosition(company.state, company.route);
@@ -269,6 +290,7 @@ async function followCompany(
       toMs: clock.nowMs,
       companyAt,
       conditionsAt: bandSightConditions(clock),
+      loaded,
     });
     switch (result.kind) {
       case 'ONGOING':
@@ -375,9 +397,25 @@ async function stepBand(
   await noticeSomebody(database, seen, world, now, onError);
 }
 
+/** Those who walk without a player are where their route says, not where he last saw them. */
+const placeWalkers = (
+  walkers: Awaited<ReturnType<typeof listUnattendedWalkers>>,
+  nowMs: string,
+  onError: (error: unknown) => void,
+) =>
+  walkers.flatMap(({ status, route }) => {
+    try {
+      const point = walkingPosition(route)?.(nowMs);
+      return point ? [{ ...status, x_micro_fp: point.xMicroFp, z_micro_fp: point.zMicroFp }] : [];
+    } catch (error) {
+      onError(error);
+      return [];
+    }
+  });
+
 /**
  * One step of all bands. Several servers may take it at once: the row of a band decides. While
- * no player is here and nobody is busy, a step is three small reads and writes nothing.
+ * nobody is on the road and no band is busy, a step is four small reads and writes nothing.
  */
 export async function tickWorldBands(
   database: Kysely<DatabaseSchema>,
@@ -390,7 +428,14 @@ export async function tickWorldBands(
     return {
       clock,
       bands: await readWorldBands(transaction, worldId),
-      played: await listPlayedCompanies(transaction, worldId, clock.nowMs),
+      abroad: [
+        ...(await listPlayedCompanies(transaction, worldId, clock.nowMs)),
+        ...placeWalkers(
+          await listUnattendedWalkers(transaction, worldId, clock.nowMs),
+          clock.nowMs,
+          onError,
+        ),
+      ],
     };
   });
   try {

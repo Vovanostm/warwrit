@@ -698,18 +698,25 @@ export async function settleDueContinuousMovementInTransaction(
   return candidate.state;
 }
 
+/** Where a company on this route is at any moment. Nothing when it does not walk. */
+export function walkingPosition(
+  row: StoredPartyRoute | undefined,
+): ((atMs: string) => PointMicroFp) | undefined {
+  const stored = readContinuous(row);
+  if (stored?.status !== 'MOVING') return undefined;
+  const { plan } = stored.execution;
+  return (atMs) =>
+    positionAt(plan, BigInt(atMs) < BigInt(plan.startedAtMs) ? plan.startedAtMs : atMs);
+}
+
 /** Where the company of this route is at any moment. Before the accepted route it is at its start. */
 export function companyRoutePosition(
   state: CompanyCombatAggregateState,
   row: StoredPartyRoute | undefined,
   region: NavigationRegion,
 ): ((atMs: string) => PointMicroFp) | undefined {
-  const stored = readContinuous(row);
-  if (stored?.status === 'MOVING') {
-    const { plan } = stored.execution;
-    return (atMs) =>
-      positionAt(plan, BigInt(atMs) < BigInt(plan.startedAtMs) ? plan.startedAtMs : atMs);
-  }
+  const walking = walkingPosition(row);
+  if (walking) return walking;
   const location = state.economy.lifecycle.parties[0]?.location;
   const point = location && continuousLocationPoint(location, region);
   return point && (() => point);

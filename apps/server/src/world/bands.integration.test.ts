@@ -14,6 +14,8 @@ import {
   PAINTED_ATLAS_SITES,
   previewCombatMovement,
   readCompanyCombatAggregateState,
+  repeatOrderId,
+  repeatOrdersOfDay,
   type BandId,
   type BattleState,
   type LairPlaceId,
@@ -640,7 +642,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     ).toMatchObject({ ok: true });
   });
 
-  it('never touches a company in a village or one whose player is away', async () => {
+  it('never touches a company in a village or one that stands without its player', async () => {
     const app = fixture.startServer(worldId);
     const gat = PAINTED_ATLAS_SITES.find(({ siteId }) => siteId === 'tikhaya-gat')!;
     const guest = await fixture.found(worldId, app, 'Гостья');
@@ -673,6 +675,69 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     expect(await activity()).toMatchObject({ state: 'CHASE', targetCompanyId: away.companyId });
   });
 
+  it('finds a company that walks without its player', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Бредущая', patrolAt(200_000));
+    await look(app, company);
+    expect((await walkTo(app, company, ahead)).statusCode).toBe(200);
+    // The tab is closed at once, and the first minute of peace runs out on the way.
+    await db
+      .updateTable('company_road_status')
+      .set({ truce_reason: null, truce_until_ms: null })
+      .where('company_id', '=', company.companyId)
+      .execute();
+    await pass(PLAYER_ONLINE_MS + 1000);
+    const chase = await until('CHASE');
+    expect(chase).toMatchObject({ targetCompanyId: company.companyId });
+    const battle = await until('BATTLE');
+    if (battle.state !== 'BATTLE') throw new Error('No battle');
+    await playUnattended(battle.encounterId);
+    expect(await applyPendingFirstHuntTerminalEffects(db)).toContain(battle.encounterId);
+    expect((await look(app, company)).lastBattle).not.toBeNull();
+  });
+
+  it('goes after a parcel from farther away and leaves its owner less peace', async () => {
+    const app = fixture.startServer(worldId);
+    const far = patrolAt(130_000);
+    expect(bandDistanceFp(patrolAt(0), far)).toBeGreaterThan(BAND_RULES.noticeFp.day);
+    expect(bandDistanceFp(patrolAt(0), far)).toBeLessThan(BAND_RULES.cargo.noticeFp.day);
+    const company = await foundOnRoad(app, 'Обозная', far);
+    await enter(app, company);
+    await tick();
+    expect((await activity()).state).toBe('PATROL');
+    expect((await look(app, company)).carriesParcel).toBe(false);
+
+    const order = repeatOrderId(repeatOrdersOfDay(day)[0]!);
+    await sql`
+      insert into ordinary_contracts
+        (world_id, instance_id, profile_id, revision, wallet_id, wallet_q, state)
+      values (${worldId}, ${order}, 'test', 1, ${`wallet.${order}`}, 0,
+        ${JSON.stringify({ cargoCustody: [{ companyId: company.companyId }] })}::jsonb)
+    `.execute(db);
+    try {
+      expect((await look(app, company)).carriesParcel).toBe(true);
+      await tick();
+      expect(await activity()).toMatchObject({
+        state: 'CHASE',
+        targetCompanyId: company.companyId,
+      });
+      // It comes to a village, and the next people may try soon.
+      const gat = PAINTED_ATLAS_SITES.find(({ siteId }) => siteId === 'tikhaya-gat')!;
+      await fixture.setCompanyLocation(worldId, company.companyId, {
+        kind: 'AT',
+        siteId: gat.siteId,
+        areaId: gat.areaId,
+      });
+      await pass(1000);
+      await tick();
+      const free = await look(app, company);
+      expect(free.truce).toMatchObject({ reason: 'ESCAPE' });
+      expect(truceMs(free)).toBeLessThanOrEqual(BAND_RULES.cargo.escapeTruceMs);
+    } finally {
+      await db.deleteFrom('ordinary_contracts').where('instance_id', '=', order).execute();
+    }
+  });
+
   it('gives a player who comes back a minute to look around', async () => {
     const app = fixture.startServer(worldId);
     const company = await foundOnRoad(app, 'Вернувшаяся', ahead);
@@ -693,8 +758,12 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     }
     expect((await look(app, company)).truce).toBeNull();
 
-    // A server that was down is as good as a closed game. A longer peace stays as it is.
+    // Coming and going does not make one peace after another.
     await pass(PLAYER_ONLINE_MS + 1000);
+    expect((await look(app, company)).truce).toBeNull();
+
+    // A server that was down is as good as a closed game. A longer peace stays as it is.
+    await pass(BAND_RULES.returnPauseMs);
     const back = await look(fixture.startServer(worldId), company);
     expect(back.truce).toMatchObject({ reason: 'RETURN' });
     const longer = String(BigInt(back.serverTimeMs) + BigInt(BAND_RULES.truceMs.RETREAT));

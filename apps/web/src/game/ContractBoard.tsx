@@ -30,7 +30,11 @@ import {
   type FirstJobReading,
 } from './contract-visits.js';
 import { RenownRaise } from './standing.js';
-import { ORDER_LIMIT_TEXT, useOrdinaryContractBoard } from './use-ordinary-contract-board.js';
+import {
+  ORDER_LIMIT_TEXT,
+  PARCEL_RISK_TEXT,
+  useOrdinaryContractBoard,
+} from './use-ordinary-contract-board.js';
 
 const siteName = (siteId: string) => lookup(`place.${siteId}.name`) ?? siteId;
 const siteIn = (siteId: string) => lookup(`place.${siteId}.in`) ?? siteId;
@@ -556,6 +560,11 @@ export function ContractConversation(props: ConversationProps) {
               props.campaignClock,
             )}
           </p>
+        )}
+      {!archived &&
+        (contract.canAccept || contract.yourCargo.length > 0) &&
+        contract.steps.some(({ stepId }) => stepId === 'collect-parcel') && (
+          <p className="state-note">{PARCEL_RISK_TEXT}</p>
         )}
       {!archived &&
         !blueKerchief &&

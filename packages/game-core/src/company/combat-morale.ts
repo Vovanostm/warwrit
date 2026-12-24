@@ -9,6 +9,7 @@ import type {
   CharacterCombatProjectionV6,
   CharacterCombatProjectionV7,
 } from './combat-projection.js';
+import { COMPANY_RULES } from './definitions.js';
 import { natural } from './input.js';
 import { person } from './lifecycle-state.js';
 import { fieldPartyStatus } from './membership.js';
@@ -201,5 +202,13 @@ export function persistentMoraleAfterCombat(
       PHYSICAL_RULES.maximumMorale,
       saved.persistentBefore + finalTactical - saved.actualInitialTactical,
     ),
+  );
+}
+
+/** Holding the field lifts everybody still standing on it, up to the spirits of a rested company. */
+export function moraleAfterVictory(morale: number): number {
+  return Math.max(
+    morale,
+    Math.min(PHYSICAL_RULES.openingMorale, morale + COMPANY_RULES.victoryMorale),
   );
 }

@@ -7,10 +7,11 @@ import {
 import { sql, type Selectable, type Transaction, type UpdateObject } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
+import type { StoredPartyRoute } from './repository.js';
 
 /**
  * An open game asks for the road every few seconds, on every page. A company counts as played
- * for this long after the last question, in world time. Whoever cannot be warned is not hunted.
+ * for this long after the last question, in world time.
  */
 export const PLAYER_ONLINE_MS = 15_000;
 /** An order to attack holds while the company walks to the band. */
@@ -48,7 +49,8 @@ export async function readRoadStatus(
 
 /**
  * The player is here, and his company is at this point. Whoever comes back after a silence gets
- * a minute of peace, unless a band is after him already. A longer peace stays as it is.
+ * a minute of peace, unless a band is after him already. A longer peace stays as it is, and
+ * leaving the game again and again does not make a peace of many minutes.
  */
 export async function reportPlayerOnline(
   transaction: Transaction<DatabaseSchema>,
@@ -63,9 +65,12 @@ export async function reportPlayerOnline(
   const { worldId, companyId, point, nowMs, pursued } = report;
   const seen = { online_at_ms: nowMs, x_micro_fp: point.xMicroFp, z_micro_fp: point.zMicroFp };
   const silentSince = String(BigInt(nowMs) - BigInt(PLAYER_ONLINE_MS));
+  const lastReturn = String(BigInt(nowMs) - BigInt(BAND_RULES.returnPauseMs));
   const cameBack = sql`not ${pursued}::boolean
     and company_road_status.online_at_ms <= ${silentSince}::bigint
-    and coalesce(company_road_status.truce_until_ms, 0) < excluded.truce_until_ms`;
+    and coalesce(company_road_status.truce_until_ms, 0) < excluded.truce_until_ms
+    and (company_road_status.truce_reason is distinct from 'RETURN'
+      or company_road_status.truce_until_ms <= ${lastReturn}::bigint)`;
   return transaction
     .insertInto('company_road_status')
     .values({
@@ -103,6 +108,57 @@ export async function listPlayedCompanies(
     .execute();
 }
 
+/** Companies on their way while nobody has the game open, each with its route. */
+export async function listUnattendedWalkers(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  nowMs: string,
+) {
+  const rows = await transaction
+    .selectFrom('company_road_status as status')
+    .innerJoin('world_party_routes as route', (join) =>
+      join
+        .onRef('route.world_id', '=', 'status.world_id')
+        .onRef('route.company_id', '=', 'status.company_id'),
+    )
+    .selectAll('status')
+    .select([
+      'route.party_id',
+      'route.route_epoch',
+      'route.segment_id',
+      'route.profile_id',
+      'route.region_version',
+      'route.accepted_route',
+    ])
+    .where('status.world_id', '=', worldId)
+    .where('status.online_at_ms', '<=', String(BigInt(nowMs) - BigInt(PLAYER_ONLINE_MS)))
+    .where('route.status', '=', 'IN_TRANSIT')
+    .orderBy('status.company_id')
+    .execute();
+  return rows.map(
+    ({
+      party_id,
+      route_epoch,
+      segment_id,
+      profile_id,
+      region_version,
+      accepted_route,
+      ...status
+    }): { readonly status: RoadStatus; readonly route: StoredPartyRoute } => ({
+      status,
+      route: {
+        party_id,
+        route_epoch,
+        segment_id,
+        profile_id,
+        region_version,
+        accepted_route,
+        status: 'IN_TRANSIT',
+      },
+    }),
+  );
+}
+
 async function updateRoadStatus(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
@@ -129,14 +185,16 @@ export const grantTruce = (
     /** The one that lets the company go. An order to attack another band still holds. */
     readonly bandId: BandId;
     readonly won?: boolean;
+    /** When this peace is not as long as others of its kind. */
+    readonly lastsMs?: number;
   },
 ) => {
-  const { reason, fromMs, bandId, won } = truce;
+  const { reason, fromMs, bandId, won, lastsMs = BAND_RULES.truceMs[reason] } = truce;
   const unlessForThisBand = (column: 'attack_band_id' | 'attack_until_ms') =>
     sql<string | null>`case when attack_band_id = ${bandId} then null else ${sql.ref(column)} end`;
   return updateRoadStatus(transaction, worldId, companyId, {
     truce_reason: reason,
-    truce_until_ms: until(fromMs, BAND_RULES.truceMs[reason]),
+    truce_until_ms: until(fromMs, lastsMs),
     attack_band_id: unlessForThisBand('attack_band_id'),
     attack_until_ms: unlessForThisBand('attack_until_ms'),
     ...(won !== undefined && { battle_won: won }),

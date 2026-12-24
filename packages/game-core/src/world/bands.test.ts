@@ -16,7 +16,9 @@ import {
   advanceBandChase,
   BAND_RULES,
   bandDistanceFp,
+  bandEscapeTruceMs,
   bandGroundAt,
+  bandNoticeFp,
   bandNotices,
   bandPatrolAt,
   bandReturnAt,
@@ -161,6 +163,18 @@ describe('notice', () => {
     expect(seenFrom(235, night)).toBe(true);
   });
 
+  it('comes from farther away for a parcel, but wolves do not want it', () => {
+    const { cargo, noticeFp } = BAND_RULES;
+    expect(bandNoticeFp('south-road', 'day', true)).toBe(cargo.noticeFp.day);
+    expect(bandNoticeFp('south-road', 'night', false)).toBe(noticeFp.night);
+    expect(bandNoticeFp('grey-pack', 'night', true)).toBe(noticeFp.night);
+    const loaded = micro(pointAt(fork, home, 560));
+    expect(bandNotices(country, micro(home), loaded, day)).toBe(false);
+    expect(bandNotices(country, micro(home), loaded, day, cargo.noticeFp.day)).toBe(true);
+    // A company sees 1,088 units by day, so it still sees the band first.
+    expect(cargo.noticeFp.day).toBeLessThan(1088);
+  });
+
   it('never reaches a company at the edge of a village', () => {
     const edge = pointAt(home, village, 150);
     expect(bandDistanceFp(micro(home), micro(edge))).toBeLessThan(BAND_RULES.noticeFp.day);
@@ -231,6 +245,30 @@ describe('chase', () => {
       reason: 'OUT_OF_SIGHT',
       atMs: '21000',
     });
+  });
+
+  it('for a parcel ends after three minutes and beyond 900 units', () => {
+    const after = (distance: number, atMs: string, loaded: boolean) =>
+      advanceBandChase({
+        country,
+        patrol,
+        chase: {
+          ...beginBandChase(micro(home), micro(home), '1000'),
+          atMs,
+          seenAtMs: atMs,
+        },
+        toMs: String(Number(atMs) + 1000),
+        companyAt: standing(pointAt(fork, home, distance)),
+        conditionsAt: () => day,
+        loaded,
+      });
+    expect(after(580, '150000', false)).toMatchObject({ kind: 'ENDED', reason: 'TIRED' });
+    expect(after(580, '150000', true).kind).toBe('ONGOING');
+    expect(after(580, '180000', true)).toMatchObject({ kind: 'ENDED', reason: 'TIRED' });
+    expect(after(700, '2000', false)).toMatchObject({ kind: 'ENDED', reason: 'TOO_FAR' });
+    expect(after(700, '2000', true).kind).toBe('ONGOING');
+    expect(bandEscapeTruceMs('south-road', true)).toBe(BAND_RULES.cargo.escapeTruceMs);
+    expect(bandEscapeTruceMs('grey-pack', true)).toBe(BAND_RULES.truceMs.ESCAPE);
   });
 
   it('of a pack ends after one minute', () => {

@@ -916,6 +916,9 @@ export function GameShell(props: {
                       ? `Разведываем путь. Цель — ${scoutSite.name}. У отметки отряд остановится и будет ждать приказа.`
                       : `Цель перехода — ${acceptedDestination?.name ?? questDestination?.label ?? 'точка на местности'}.`}
                     {guestFood && ` ${guestFood}`}
+                    {
+                      ' Если закроете игру, отряд продолжит путь. Нападут в дороге — бойцы будут драться без вас.'
+                    }
                   </p>
                 )}
                 <RoadObservation

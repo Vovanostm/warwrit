@@ -852,6 +852,7 @@ export const COMPANY_RULES = freezeRegistry({
   restHealthTicks: '100',
   restStaminaTicks: '10',
   restMoralePerDay: 25,
+  victoryMorale: 10,
   farewellMaxDays: 7,
   economy: {
     version: 's02-economy-parameters-1',
