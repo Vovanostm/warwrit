@@ -48,6 +48,8 @@ export const BAND_RULES = Object.freeze({
     ESCAPE: 300_000,
     RETREAT: 600_000,
     REFUSED: 300_000,
+    /** For a player who has just come into the game: time to look around. */
+    RETURN: 60_000,
   }),
 });
 
@@ -107,11 +109,14 @@ const SETTLEMENT_IDS = new Set(
   SEROE_PORECHYE.sites.filter(({ kind }) => kind !== 'LANDMARK').map(({ siteId }) => siteId),
 );
 
-/** The villages and the town. The mill and the ruins shelter nobody. */
+/**
+ * The villages and the town, which a band does not even come near. Bands do pass the mill and
+ * the ruins, but there too a company that has stopped is inside the place and out of reach.
+ */
 export const bandSettlements = ({ navigation }: BandCountry) =>
   navigation.region.sites.filter(({ siteId }) => SETTLEMENT_IDS.has(siteId));
 
-/** Inside a village and on its very edge a company is safe. */
+/** The road at a village is safe as well as the village itself. */
 export const isBandSafeGround = (country: BandCountry, point: PointMicroFp): boolean =>
   bandSettlements(country).some(
     ({ anchorFp }) => distanceFp(anchorFp, toFp(point)) <= BAND_RULES.settlementFp,

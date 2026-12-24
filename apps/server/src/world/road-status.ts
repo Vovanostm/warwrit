@@ -47,19 +47,44 @@ export async function readRoadStatus(
   return query.executeTakeFirst();
 }
 
-/** The player is here, and his company is at this point. */
+/**
+ * The player is here, and his company is at this point. Whoever comes back after a silence gets
+ * a minute of peace, unless a band is after him already. A longer peace stays as it is.
+ */
 export async function reportPlayerOnline(
   transaction: Transaction<DatabaseSchema>,
-  worldId: string,
-  companyId: string,
-  point: PointMicroFp,
-  nowMs: string,
+  report: {
+    readonly worldId: string;
+    readonly companyId: string;
+    readonly point: PointMicroFp;
+    readonly nowMs: string;
+    readonly pursued: boolean;
+  },
 ): Promise<RoadStatus> {
+  const { worldId, companyId, point, nowMs, pursued } = report;
   const seen = { online_at_ms: nowMs, x_micro_fp: point.xMicroFp, z_micro_fp: point.zMicroFp };
+  const silentSince = String(BigInt(nowMs) - BigInt(PLAYER_ONLINE_MS));
+  const cameBack = sql`not ${pursued}::boolean
+    and company_road_status.online_at_ms <= ${silentSince}::bigint
+    and coalesce(company_road_status.truce_until_ms, 0) < excluded.truce_until_ms`;
   return transaction
     .insertInto('company_road_status')
-    .values({ world_id: worldId, company_id: companyId, ...seen })
-    .onConflict((conflict) => conflict.columns(['world_id', 'company_id']).doUpdateSet(seen))
+    .values({
+      world_id: worldId,
+      company_id: companyId,
+      ...seen,
+      truce_reason: 'RETURN',
+      truce_until_ms: until(nowMs, BAND_RULES.truceMs.RETURN),
+    })
+    .onConflict((conflict) =>
+      conflict.columns(['world_id', 'company_id']).doUpdateSet({
+        ...seen,
+        truce_reason: sql`case when ${cameBack}
+          then excluded.truce_reason else company_road_status.truce_reason end`,
+        truce_until_ms: sql`case when ${cameBack}
+          then excluded.truce_until_ms else company_road_status.truce_until_ms end`,
+      }),
+    )
     .returningAll()
     .executeTakeFirstOrThrow();
 }
@@ -116,7 +141,7 @@ export const grantTruce = (
     ...(battle && { battle_won: battle.won }),
   });
 
-/** Whoever attacks gives up his truce. */
+/** Peace lasts until the band answers. The order alone overrides it. */
 export const orderAttack = (
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
@@ -125,11 +150,17 @@ export const orderAttack = (
   nowMs: string,
 ) =>
   updateRoadStatus(transaction, worldId, companyId, {
-    truce_reason: null,
-    truce_until_ms: null,
     attack_band_id: bandId,
     attack_until_ms: until(nowMs, ATTACK_ORDER_MS),
   });
+
+/** A band goes after this company, which has no peace or has given it up. */
+export const endTruce = (
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  companyId: string,
+) =>
+  updateRoadStatus(transaction, worldId, companyId, { truce_reason: null, truce_until_ms: null });
 
 export const recordBandBattle = (
   transaction: Transaction<DatabaseSchema>,

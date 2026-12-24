@@ -7,6 +7,7 @@ import {
   bandNotices,
   beginBandChase,
   campaignDay,
+  isBandSafeGround,
   PAINTED_ATLAS_REGION,
   type BandId,
   type CompanyCombatAggregateState,
@@ -31,6 +32,7 @@ import {
   bandPatrol,
   bandReturn,
   bandSightConditions,
+  countBandPeople,
   createWorldBand,
   readWorldBand,
   saveWorldBand,
@@ -42,6 +44,7 @@ import { companyRoutePosition } from './continuous-movement.js';
 import { fieldPartySize, PAINTED_GAME_WORLD_ID } from './map-context.js';
 import { readPartyRoute, type StoredPartyRoute } from './repository.js';
 import {
+  endTruce,
   grantTruce,
   hasTruce,
   isPlayerOnline,
@@ -151,7 +154,9 @@ async function noticeSomebody(
     );
   const noticed: { readonly companyId: string; readonly distance: number }[] = [];
   for (const status of near) {
-    if (!isFairGame(seen, status, clock.nowMs)) continue;
+    const reported = { xMicroFp: status.x_micro_fp, zMicroFp: status.z_micro_fp };
+    // Most companies near a road sit in a village. Their saves are large, so leave them closed.
+    if (!isFairGame(seen, status, clock.nowMs) || isBandSafeGround(bandCountry, reported)) continue;
     try {
       const companyId = status.company_id;
       const position = await database
@@ -194,6 +199,7 @@ async function noticeSomebody(
         chase: beginBandChase(from, point, at.nowMs),
       },
     });
+    await endTruce(transaction, worldId, nearest.companyId);
   });
 }
 
@@ -317,9 +323,15 @@ export async function tickWorldBand(
   const patrol = { state: 'PATROL', sinceMs: clock.nowMs } as const;
   if (!seen) {
     const band = { bandId, day: today };
-    await database
-      .transaction()
-      .execute((transaction) => createWorldBand(transaction, { worldId, band, activity: patrol }));
+    await database.transaction().execute(async (transaction) => {
+      // Today's people may have fallen already, before this row was lost to a rollback.
+      const people = await countBandPeople(transaction, worldId, band);
+      await createWorldBand(transaction, {
+        worldId,
+        band,
+        activity: people ? patrol : { state: 'BEATEN', sinceMs: clock.nowMs, backOnDay: today + 1 },
+      });
+    });
     return;
   }
 

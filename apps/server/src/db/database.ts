@@ -231,7 +231,7 @@ interface CompanyRoadStatusTable {
   readonly x_micro_fp: string;
   readonly z_micro_fp: string;
   readonly truce_until_ms: string | null;
-  readonly truce_reason: 'WIN' | 'ESCAPE' | 'RETREAT' | 'REFUSED' | null;
+  readonly truce_reason: 'WIN' | 'ESCAPE' | 'RETREAT' | 'REFUSED' | 'RETURN' | null;
   readonly attack_band_id: string | null;
   readonly attack_until_ms: string | null;
   readonly battle_instance_id: string | null;

@@ -36,6 +36,7 @@ import {
 import { bandPatrol, readWorldBand } from './band-store.js';
 import { tickWorldBand } from './band-worker.js';
 import { PAINTED_GAME_WORLD_ID } from './map-context.js';
+import { PLAYER_ONLINE_MS } from './road-status.js';
 
 const fixture = huntFixture();
 const { database } = fixture;
@@ -259,14 +260,23 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
   /** The band starts at home and walks this way. A company here is noticed at once. */
   const ahead = patrolAt(40_000);
 
-  /** Bring a company and the band together, the foes one blow from death if asked. */
-  async function meet(app: App, company: Company, weak = false) {
+  /** The player has been in the game for a while, so his first minute of peace is over. */
+  async function enter(app: App, company: Company) {
+    await look(app, company);
+    await db
+      .updateTable('company_road_status')
+      .set({ truce_reason: null, truce_until_ms: null })
+      .where('company_id', '=', company.companyId)
+      .execute();
+  }
+
+  /** Bring a company and the band together. */
+  async function meet(app: App, company: Company) {
     const ask = () => look(app, company);
-    await ask();
+    await enter(app, company);
     await until('CHASE', [ask]);
     await pass(1000);
     await tick();
-    if (weak) await fixture.weaken(worldId, bandInstanceId({ bandId, day }));
     const battle = await until('BATTLE', [ask]);
     if (battle.state !== 'BATTLE') throw new Error('No battle');
     return battle;
@@ -275,6 +285,7 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
   it('meets a company once, leaves its gear, and is gone until the next day', async () => {
     const app = fixture.startServer(worldId);
     const company = await foundOnRoad(app, 'Дозорная', ahead);
+    await enter(app, company);
     await tick();
     const warned = await look(app, company);
     expect(warned).toMatchObject({
@@ -368,6 +379,10 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     expect((await readLoot(fixture.startServer(worldId), company)).sources).toEqual([]);
     expect((await look(app, company)).lastBattle).toBeNull();
 
+    // Even a server that has forgotten the band finds its people dead, not a band of nobody.
+    await db.deleteFrom('world_bands').execute();
+    await tick();
+    expect(await activity()).toMatchObject({ state: 'BEATEN', backOnDay: day + 1 });
     await tick();
     expect((await activity()).state).toBe('BEATEN');
     await fixture.setTick(worldId, (day + 1) * 1000);
@@ -400,19 +415,23 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     }
     expect((await activity()).state).toBe('RETURN');
 
-    // Peace ends when the company itself wants to fight on.
+    // Peace ends when the company itself goes to fight on, not when it only gives the order.
     const order = await app.inject({
       method: 'POST',
       url: '/world/road-band/attack',
       headers: headersOf(company),
       payload: { schemaVersion: 1, bandId },
     });
-    expect(order.json(), order.body).toMatchObject({ attacking: true, truce: null });
+    expect(order.json(), order.body).toMatchObject({
+      attacking: true,
+      truce: { reason: 'RETREAT', untilMs: road.truce!.untilMs },
+    });
     await tick();
     expect(await activity()).toMatchObject({
       state: 'CHASE',
       targetCompanyId: company.companyId,
     });
+    expect(await look(app, company)).toMatchObject({ pursued: true, truce: null });
   });
 
   /** The next blow kills this person. */
@@ -602,15 +621,72 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     });
     expect(order.statusCode).toBe(409);
     // He is back, and now he can be warned.
-    await look(app, away);
+    await enter(app, away);
     await tick();
     expect(await activity()).toMatchObject({ state: 'CHASE', targetCompanyId: away.companyId });
+  });
+
+  it('gives a player who comes back a minute to look around', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Вернувшаяся', ahead);
+    const first = await look(app, company);
+    expect(first.truce).toMatchObject({ reason: 'RETURN' });
+    expect(truceMs(first)).toBe(BAND_RULES.truceMs.RETURN);
+    // The band is right there and leaves the company alone.
+    for (let second = 0; second < 5; second += 1) {
+      await tick();
+      expect((await activity()).state).toBe('PATROL');
+      await pass(1000);
+      await look(app, company);
+    }
+    // Asking on and on does not renew the peace.
+    for (let step = 0; step < 6; step += 1) {
+      await pass(10_000);
+      await look(app, company);
+    }
+    expect((await look(app, company)).truce).toBeNull();
+
+    // A server that was down is as good as a closed game. A longer peace stays as it is.
+    await pass(PLAYER_ONLINE_MS + 1000);
+    const back = await look(fixture.startServer(worldId), company);
+    expect(back.truce).toMatchObject({ reason: 'RETURN' });
+    const longer = String(BigInt(back.serverTimeMs) + BigInt(BAND_RULES.truceMs.RETREAT));
+    await db
+      .updateTable('company_road_status')
+      .set({ truce_reason: 'RETREAT', truce_until_ms: longer })
+      .where('company_id', '=', company.companyId)
+      .execute();
+    await pass(PLAYER_ONLINE_MS + 1000);
+    expect((await look(app, company)).truce).toEqual({ reason: 'RETREAT', untilMs: longer });
+  });
+
+  it('does not even open the save of a company that shelters in a village', async () => {
+    const app = fixture.startServer(worldId);
+    const gat = PAINTED_ATLAS_SITES.find(({ siteId }) => siteId === 'tikhaya-gat')!;
+    const guest = await fixture.found(worldId, app, 'Гостья');
+    await fixture.setCompanyLocation(worldId, guest.companyId, {
+      kind: 'AT',
+      siteId: gat.siteId,
+      areaId: gat.areaId,
+    });
+    await tick();
+    await enter(app, guest);
+    const reported = await db
+      .selectFrom('company_road_status')
+      .select(['x_micro_fp as xMicroFp', 'z_micro_fp as zMicroFp'])
+      .where('company_id', '=', guest.companyId)
+      .executeTakeFirstOrThrow();
+    expect(bandDistanceFp(reported, patrolAt(0))).toBeLessThan(BAND_RULES.noticeFp.day);
+    await sql`update company_snapshots set state = state #- '{economy,lifecycle}'
+      where world_id = ${worldId} and company_id = ${guest.companyId}`.execute(db);
+    await tick();
+    expect((await activity()).state).toBe('PATROL');
   });
 
   it('goes on without the player and ends the battle for him', async () => {
     const app = fixture.startServer(worldId);
     const company = await foundOnRoad(app, 'Брошенная', ahead);
-    await look(app, company);
+    await enter(app, company);
     await until('CHASE', [() => look(app, company)]);
     // The tab is closed: nobody asks any more.
     const battle = await until('BATTLE');
@@ -639,7 +715,7 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
   it('survives a restart during the pursuit and during the battle', async () => {
     const before = fixture.startServer(worldId);
     const company = await foundOnRoad(before, 'Стойкая', ahead);
-    await look(before, company);
+    await enter(before, company);
     const chase = await until('CHASE', [() => look(before, company)]);
     if (chase.state !== 'CHASE') throw new Error('No chase');
     const gap = bandDistanceFp(chase.chase.point, ahead);
@@ -648,7 +724,7 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     // The band needs less than this, but it caught nobody while the server was down.
     await pass(40_000);
     const after = fixture.startServer(worldId);
-    await look(after, company);
+    expect(await look(after, company)).toMatchObject({ pursued: true, truce: null });
     await tick();
     const resumed = await activity();
     if (resumed.state !== 'CHASE') throw new Error(`Not a chase but ${resumed.state}`);
@@ -671,7 +747,7 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     const app = fixture.startServer(worldId);
     // A sword without its shield is no loadout, so no battle can be set up.
     const company = await foundOnRoad(app, 'Неполная', ahead, (id) => id === 'sword');
-    await look(app, company);
+    await enter(app, company);
     await until('CHASE', [() => look(app, company)]);
     const { revision } = (await stateOf(company)).economy.lifecycle;
     await until('RETURN', [() => look(app, company)]);
@@ -689,7 +765,8 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     const near = await foundOnRoad(app, 'Ближняя', ahead);
     const farther = await foundOnRoad(app, 'Дальняя', patrolAt(80_000));
     const ask = [() => look(app, near), () => look(app, farther)];
-    for (const one of ask) await one();
+    await enter(app, near);
+    await enter(app, farther);
     const chase = await until('CHASE', ask);
     expect(chase).toMatchObject({ targetCompanyId: near.companyId });
     // Nobody is told whom the band is after.
@@ -719,8 +796,8 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     const app = fixture.startServer(worldId);
     const damaged = await foundOnRoad(app, 'Испорченная', ahead);
     const sound = await foundOnRoad(app, 'Целая', patrolAt(80_000));
-    await look(app, damaged);
-    await look(app, sound);
+    await enter(app, damaged);
+    await enter(app, sound);
     const damage = (company: Company) =>
       sql`update company_snapshots set state = state #- '{economy,lifecycle}'
           where world_id = ${worldId} and company_id = ${company.companyId}`.execute(db);

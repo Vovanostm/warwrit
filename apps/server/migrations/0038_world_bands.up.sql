@@ -44,7 +44,7 @@ create table company_road_status (
   x_micro_fp bigint not null,
   z_micro_fp bigint not null,
   truce_until_ms bigint check (truce_until_ms >= 0),
-  truce_reason text check (truce_reason in ('WIN', 'ESCAPE', 'RETREAT', 'REFUSED')),
+  truce_reason text check (truce_reason in ('WIN', 'ESCAPE', 'RETREAT', 'REFUSED', 'RETURN')),
   attack_band_id text,
   attack_until_ms bigint check (attack_until_ms >= 0),
   battle_instance_id text,

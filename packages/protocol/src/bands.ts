@@ -19,7 +19,8 @@ export interface RoadBandDto {
   readonly attacking: boolean;
   /** Until then no band touches this company, unless the company attacks. */
   readonly truce: {
-    readonly reason: 'WIN' | 'ESCAPE' | 'RETREAT' | 'REFUSED';
+    /** RETURN is the minute that a player gets when he comes into the game. */
+    readonly reason: 'WIN' | 'ESCAPE' | 'RETREAT' | 'REFUSED' | 'RETURN';
     readonly untilMs: string;
   } | null;
   /** The company's own battle with a band, while it lasts. */

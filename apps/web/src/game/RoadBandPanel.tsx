@@ -12,6 +12,13 @@ const steps = (distanceFp: number) =>
 
 type Band = NonNullable<RoadBandDto['band']>;
 
+const PEACE_REASONS = {
+  ESCAPE: 'Погоня отстала.',
+  RETREAT: 'Отряд ушёл с места боя.',
+  REFUSED: 'Вас догнали, но боя не было: отряд не готов драться. Проверьте людей и оружие.',
+  RETURN: 'Есть время осмотреться.',
+};
+
 export const bandPeople = ({ count }: Pick<Band, 'count'>) =>
   count === 1 ? 'Один с топором' : count === 2 ? 'Двое с топорами' : `Люди с топорами: ${count}`;
 
@@ -124,9 +131,9 @@ export function RoadBandPanel(props: {
             : attacking
               ? 'Встретитесь — начнётся бой.'
               : inPlace
-                ? 'В поселении вас не тронут.'
+                ? 'Здесь вас не тронут.'
                 : peace
-                  ? `Вас не тронут ещё ${peace}, если не нападёте сами.`
+                  ? `${truce?.reason === 'RETURN' ? 'Есть время осмотреться: вас' : 'Вас'} не тронут ещё ${peace}, если не нападёте сами.`
                   : 'За вами пока не идут. Подойдёте ближе — заметят.'}
         </p>
         {orders}
@@ -134,17 +141,13 @@ export function RoadBandPanel(props: {
       </section>
     );
 
-  // Nobody is in sight, but the player should know why the chase ended.
-  if (!peace || truce?.reason === 'WIN') return null;
+  // Nobody is in sight, but the player should know why the chase ended or why it is quiet.
+  if (!peace || !truce || truce.reason === 'WIN') return null;
+  if (truce.reason === 'RETURN' && (!movement || inPlace)) return null;
   return (
     <section className="road-band" aria-label="Передышка на дороге">
       <p>
-        {truce?.reason === 'ESCAPE'
-          ? 'Погоня отстала.'
-          : truce?.reason === 'REFUSED'
-            ? 'Вас догнали, но боя не было: отряд не готов драться. Проверьте людей и оружие.'
-            : 'Отряд ушёл с места боя.'}{' '}
-        Вас не тронут ещё {peace}.
+        {PEACE_REASONS[truce.reason]} Вас не тронут ещё {peace}.
       </p>
     </section>
   );

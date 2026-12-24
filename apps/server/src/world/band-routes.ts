@@ -87,7 +87,13 @@ async function readRoad(
     inOpenCountry: party.location.kind !== 'AT' && state.encounter.active === null,
     clock,
     bands,
-    status: await reportPlayerOnline(transaction, worldId, companyId, point, clock.nowMs),
+    status: await reportPlayerOnline(transaction, {
+      worldId,
+      companyId,
+      point,
+      nowMs: clock.nowMs,
+      pursued: bands.some((live) => isAgainst(live, companyId, 'CHASE')),
+    }),
   };
 }
 
