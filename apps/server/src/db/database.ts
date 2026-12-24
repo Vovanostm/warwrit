@@ -241,6 +241,8 @@ interface CompanyRoadStatusTable {
   readonly battle_x_micro_fp: string | null;
   readonly battle_z_micro_fp: string | null;
   readonly battle_won: boolean | null;
+  /** The battle that ended without the player. The rules still have to lead his company on. */
+  readonly onward_encounter_id: Generated<string | null>;
 }
 
 interface WorldPartyRouteTable {
@@ -651,7 +653,8 @@ export function createDatabaseReadinessProbe(
           resulting_public_revision from world_route_receipts limit 0
       `.execute(database);
       await sql`
-        select bands.generation_day, bands.asked_on_day, status.online_at_ms, status.battle_won
+        select bands.generation_day, bands.asked_on_day, status.online_at_ms,
+          status.battle_won, status.onward_encounter_id
         from world_bands as bands cross join company_road_status as status limit 0
       `.execute(database);
     }

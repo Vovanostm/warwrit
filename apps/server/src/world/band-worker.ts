@@ -16,11 +16,7 @@ import {
 } from '@warwrit/game-core';
 import type { Kysely, Transaction } from 'kysely';
 
-import {
-  findOwnedCompanyId,
-  loadCompanyAggregate,
-  lockCompanyAggregate,
-} from '../company/repository.js';
+import { loadCompanyAggregate } from '../company/repository.js';
 import { carriesParcel } from '../contracts/cargo.js';
 import {
   ensureHuntGenesisInTransaction,
@@ -45,16 +41,17 @@ import {
   type WorldBand,
 } from './band-store.js';
 import { readWorldClock, type WorldClockReading } from './clock.js';
-import { companyRoutePosition, walkingPosition } from './continuous-movement.js';
+import { companyRoutePosition, readWay } from './continuous-movement.js';
 import { fieldPartySize, PAINTED_GAME_WORLD_ID } from './map-context.js';
+import { leadCompaniesOnward } from './onward.js';
 import { readPartyRoute, type StoredPartyRoute } from './repository.js';
+import { lockCompany } from './road-company.js';
 import {
   endTruce,
   grantTruce,
   hasTruce,
-  isPlayerOnline,
   listPlayedCompanies,
-  listUnattendedWalkers,
+  listUnattended,
   readRoadStatus,
   wantsToAttack,
   type RoadStatus,
@@ -100,30 +97,6 @@ async function readCompanyPosition(transaction: Tx, worldId: string, companyId: 
   );
 }
 
-/** Account, company, route and clock, in the order that every other command takes them. */
-async function lockCompany(transaction: Tx, worldId: string, companyId: string) {
-  const owner = await transaction
-    .selectFrom('company_account_owners')
-    .select('account_id')
-    .where('world_id', '=', worldId)
-    .where('company_id', '=', companyId)
-    .executeTakeFirst();
-  if (!owner) return undefined;
-  const accountId = owner.account_id;
-  await transaction
-    .selectFrom('identity_accounts')
-    .select('id')
-    .where('id', '=', accountId)
-    .forUpdate()
-    .execute();
-  if ((await findOwnedCompanyId(transaction, worldId, accountId)) !== companyId) return undefined;
-  const state = await lockCompanyAggregate(transaction, worldId, companyId);
-  const party = state?.economy.lifecycle.parties[0];
-  if (!state || !party) return undefined;
-  const route = await readPartyRoute(transaction, worldId, companyId, party.partyId, true);
-  return { accountId, state, route };
-}
-
 /** Write a change that concerns nobody but the band, if it still does what this server saw. */
 async function changeBand(
   database: Kysely<DatabaseSchema>,
@@ -145,7 +118,7 @@ const isFairGame = (seen: WorldBand, status: RoadStatus, nowMs: string) =>
 interface BandWorld {
   readonly clock: WorldClockReading;
   readonly bands: readonly WorldBand[];
-  /** Companies whose player is here, and those that walk without him. */
+  /** Companies whose player is here, and those outside every place without him. */
   readonly abroad: readonly RoadStatus[];
 }
 
@@ -221,7 +194,6 @@ async function noticeSomebody(
     if (
       JSON.stringify(current) !== JSON.stringify(seen) ||
       !status ||
-      (!isPlayerOnline(status, at.nowMs) && !walkingPosition(company.route)) ||
       !isFairGame(seen, status, at.nowMs) ||
       !point
     )
@@ -397,16 +369,18 @@ async function stepBand(
   await noticeSomebody(database, seen, world, now, onError);
 }
 
-/** Those who walk without a player are where their route says, not where he last saw them. */
-const placeWalkers = (
-  walkers: Awaited<ReturnType<typeof listUnattendedWalkers>>,
+/** Those without a player are where their route says, not where he last saw them. */
+const placeUnattended = (
+  companies: Awaited<ReturnType<typeof listUnattended>>,
   nowMs: string,
   onError: (error: unknown) => void,
 ) =>
-  walkers.flatMap(({ status, route }) => {
+  companies.flatMap(({ status, route }) => {
     try {
-      const point = walkingPosition(route)?.(nowMs);
-      return point ? [{ ...status, x_micro_fp: point.xMicroFp, z_micro_fp: point.zMicroFp }] : [];
+      const point = readWay(route)?.at(nowMs);
+      return [
+        point ? { ...status, x_micro_fp: point.xMicroFp, z_micro_fp: point.zMicroFp } : status,
+      ];
     } catch (error) {
       onError(error);
       return [];
@@ -415,7 +389,7 @@ const placeWalkers = (
 
 /**
  * One step of all bands. Several servers may take it at once: the row of a band decides. While
- * nobody is on the road and no band is busy, a step is four small reads and writes nothing.
+ * nobody is on the road and no band is busy, a step is five small reads and writes nothing.
  */
 export async function tickWorldBands(
   database: Kysely<DatabaseSchema>,
@@ -430,8 +404,8 @@ export async function tickWorldBands(
       bands: await readWorldBands(transaction, worldId),
       abroad: [
         ...(await listPlayedCompanies(transaction, worldId, clock.nowMs)),
-        ...placeWalkers(
-          await listUnattendedWalkers(transaction, worldId, clock.nowMs),
+        ...placeUnattended(
+          await listUnattended(transaction, worldId, clock.nowMs),
           clock.nowMs,
           onError,
         ),
@@ -445,6 +419,7 @@ export async function tickWorldBands(
     // Lairs that cannot answer must not stop those who walk already.
     onError(error);
   }
+  await leadCompaniesOnward(database, worldId, world.clock.nowMs, onError);
   for (const seen of world.bands) {
     try {
       await stepBand(database, seen, world, onError, now);

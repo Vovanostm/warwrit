@@ -762,8 +762,9 @@ out at every phase of the patrol. Figures are the least, the median and the most
       escape, battle in the open field, loot, truce, restart.
 - [x] **6B.** Bands of grown lairs and a wolf pack at night. Meet one, beat it, learn
       its lair, clear the lair and see the road free the next day.
-- [ ] **6C.** Camps of absent players, a second company joining the fight.
+- [x] **6C.** A company without its player finishes its way, and one left in the open is found.
 - [x] **6D.** Parcels attract people, and a company that walks without its player is found.
+- [ ] **6E.** A second company joins a fight on the road.
 
 ### Parcels and closed tabs, step 6D
 
@@ -780,11 +781,57 @@ minute of peace each time.
   after the first sight was never noticed, with a parcel or without. One that walked on was
   caught in 311 of 320 walks.
 - **Without its player a walking company is found** like any other. The AI fights and
-  retreats for it. A company that stands in the open without a player is still left alone;
-  that belongs to 6C.
+  retreats for it.
 - **The minute of peace after a return** comes at most once in five minutes.
 - The delivery card and the road card say what a parcel does. The travel panel says what
   happens when the game is closed.
+
+### The way without a player, step 6C
+
+**Player goal.** Send the company to a settlement, close the game and find it there, with a
+clear account of what happened on the way.
+
+**Today.** The owner decided on
+[7 October](../wiki/vision.md#компания-без-игрока) that the AI plays the fights on the way and
+brings the company to its settlement. After such a fight it stands where it fought until the
+player returns, its loot lies beside it, and nobody tells him about the fight. A company left
+standing in the open is never touched, so closing the game near a band is the best defence.
+
+- **Left in the open is found.** Bands notice a company that stands outside every place
+  without its player as they notice one that walks. The first 15 seconds after the last word
+  from the game still count as played.
+- **Places stay safe.** A camp can be made only inside a named place, and bands do not enter
+  those. A camp by the road will need its own step if camps ever leave these places.
+- **It walks on after the fight.** When the battle ends and the player is still away, the
+  company first takes what the beaten people left, the dearest things first, as far as it can
+  carry. Then it goes on to the place it was going to. A company that stood, or was going to
+  a point in the open, goes to the nearest settlement that it knows a way to.
+- **It stays** when no such way is open, for example when nobody can walk. A company whose
+  captain fell waits for the player to name an heir, as before, and nobody touches it.
+- **A player who is back gives the orders himself.** The rules lead only a company whose player
+  is still away when the battle has been settled.
+- **The report on return** names each such fight, its result, how many things were taken and
+  where the company went. It opens after an absence of 90 minutes, and after a shorter one when
+  such a fight or a late job outcome belongs to it. The server alone decides this. A report that
+  nobody is shown is not kept, because the next one could never replace it.
+- The travel panel says before leaving that the company fights and walks on without the player,
+  and warns when it stands in the open.
+
+**Stored.** `company_road_status.onward_encounter_id` holds the battle after which the company
+still has to be led on. It is set when the battle is settled and cleared once the company
+walks or cannot walk, so a restart continues and two servers do it once. The report reads two
+company events, `RoadBattleWithoutPlayer` and `RoadWalkedOn`.
+
+**Checks.** On PostgreSQL: a company left standing is found, wins, takes its loot and walks to
+the nearest settlement; one that walked reaches its own settlement; a restart between the
+battle and the walk; a player who came back is not led; the report names it once. In Chrome:
+the warning, the report.
+
+**Result, 24 December.** PASS in a real database and in Chrome against weakened foes: a company
+left near the southern road was attacked, won, took four things, walked to Тихая Гать, and the
+report told of it. The same run showed that this branch had opened no absence report since
+23 December: the server kept the first short report, the page hid it, and nobody could close
+it. The server no longer keeps such a report, and companies that have one get their next one.
 
 ## 7. Raids and situations of settlements
 

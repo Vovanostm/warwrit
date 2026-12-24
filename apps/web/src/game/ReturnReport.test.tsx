@@ -71,29 +71,30 @@ it('shows no report when the server returns null and never acknowledges on read'
   expect(calls).toEqual(['/api/company/return-report']);
 });
 
-it.each([
-  ['a refresh', '249', undefined, false],
-  ['a real absence', '250', undefined, true],
-  ['a late job outcome', '5', 'WOLVES_RAID', true],
-] as const)('opens after %s only when it matters', async (_, ticks, outcome, opens) => {
-  const calls: string[] = [];
-  vi.stubGlobal('fetch', async (input: string) => {
-    calls.push(input);
-    return Response.json({
-      report: {
-        ...report(),
-        elapsedCampaignTicks: ticks,
-        ...(outcome && {
-          contractOutcomes: [{ instanceId: 'ci.m1.whose-wolves.01', outcome, atTick: '2000' }],
-        }),
-      },
-    });
-  });
-
+it('tells of the fights on the road without the player', async () => {
+  const battle = { atTick: '1200', wolves: true, won: true, taken: 3, walkedTo: 'tikhaya-gat' };
+  const roadBattles = [
+    battle,
+    { ...battle, wolves: false, won: false, taken: 0, walkedTo: null },
+    { ...battle, taken: 0, walkedTo: 'unknown-place' },
+  ];
+  vi.stubGlobal('fetch', async () => Response.json({ report: { ...report(), roadBattles } }));
   await mount();
+  const [heading, fights] = [...container!.querySelectorAll('.return-report-events')][0]!.children;
+  expect(heading?.textContent).toBe('В дороге');
+  expect([...fights!.children].map(({ textContent }) => textContent)).toEqual([
+    'Бой на дороге с волками: бойцы победили без вас. Взяли трофеев: 3. Потом пошли дальше, цель — Тихая Гать.',
+    'Бой на дороге с вооружёнными людьми: бойцы отступили без вас. Остались на месте боя.',
+    'Бой на дороге с волками: бойцы победили без вас. Потом пошли дальше.',
+  ]);
+});
 
-  expect(container?.querySelector('[role="dialog"]') !== null).toBe(opens);
-  expect(calls).toEqual(['/api/company/return-report']);
+it('refuses a road fight that it cannot read', async () => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ report: { ...report(), roadBattles: [{ atTick: '1200', won: true }] } }),
+  );
+  await mount();
+  expect(container?.textContent).toContain('Не удалось получить сводку');
 });
 
 it('accepts canonical large amounts and a report with more than two hundred events', async () => {

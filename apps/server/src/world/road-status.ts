@@ -108,15 +108,18 @@ export async function listPlayedCompanies(
     .execute();
 }
 
-/** Companies on their way while nobody has the game open, each with its route. */
-export async function listUnattendedWalkers(
+/**
+ * Companies outside every place while nobody has the game open, each with its last route. They
+ * walk, or stand where a way ended. Whoever never set out is where its player last saw it.
+ */
+export async function listUnattended(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   nowMs: string,
 ) {
   const rows = await transaction
     .selectFrom('company_road_status as status')
-    .innerJoin('world_party_routes as route', (join) =>
+    .leftJoin('world_party_routes as route', (join) =>
       join
         .onRef('route.world_id', '=', 'status.world_id')
         .onRef('route.company_id', '=', 'status.company_id'),
@@ -129,10 +132,18 @@ export async function listUnattendedWalkers(
       'route.profile_id',
       'route.region_version',
       'route.accepted_route',
+      'route.status as route_status',
     ])
     .where('status.world_id', '=', worldId)
     .where('status.online_at_ms', '<=', String(BigInt(nowMs) - BigInt(PLAYER_ONLINE_MS)))
-    .where('route.status', '=', 'IN_TRANSIT')
+    .where(({ eb, or }) =>
+      or([
+        eb('route.status', '=', 'IN_TRANSIT'),
+        // Those who arrived in a place are out of reach. Their saves stay closed.
+        sql<boolean>`route.accepted_route ->> 'status' = 'STOPPED'`,
+        sql<boolean>`route.accepted_route #>> '{execution,siteId}' is null`,
+      ]),
+    )
     .orderBy('status.company_id')
     .execute();
   return rows.map(
@@ -143,18 +154,27 @@ export async function listUnattendedWalkers(
       profile_id,
       region_version,
       accepted_route,
+      route_status,
       ...status
-    }): { readonly status: RoadStatus; readonly route: StoredPartyRoute } => ({
+    }): { readonly status: RoadStatus; readonly route: StoredPartyRoute | undefined } => ({
       status,
-      route: {
-        party_id,
-        route_epoch,
-        segment_id,
-        profile_id,
-        region_version,
-        accepted_route,
-        status: 'IN_TRANSIT',
-      },
+      route:
+        party_id !== null &&
+        route_epoch !== null &&
+        segment_id !== null &&
+        profile_id !== null &&
+        region_version !== null &&
+        route_status !== null
+          ? {
+              party_id,
+              route_epoch,
+              segment_id,
+              profile_id,
+              region_version,
+              accepted_route,
+              status: route_status,
+            }
+          : undefined,
     }),
   );
 }
@@ -222,6 +242,44 @@ export const endTruce = (
 ) =>
   updateRoadStatus(transaction, worldId, companyId, { truce_reason: null, truce_until_ms: null });
 
+/** This battle ended without the player, so the rules have to lead his company on. */
+export const oweOnward = (
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  companyId: string,
+  encounterId: string,
+) => updateRoadStatus(transaction, worldId, companyId, { onward_encounter_id: encounterId });
+
+/** The company walks again, or cannot. True for the one server that settles this. */
+export const payOnward = async (
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  companyId: string,
+  encounterId: string,
+): Promise<boolean> => {
+  const { numUpdatedRows } = await transaction
+    .updateTable('company_road_status')
+    .set({ onward_encounter_id: null })
+    .where('world_id', '=', worldId)
+    .where('company_id', '=', companyId)
+    .where('onward_encounter_id', '=', encounterId)
+    .executeTakeFirst();
+  return numUpdatedRows > 0n;
+};
+
+/** Companies that still have to be led on after such a battle. */
+export const listOwedOnward = (
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+): Promise<readonly RoadStatus[]> =>
+  transaction
+    .selectFrom('company_road_status')
+    .selectAll()
+    .where('world_id', '=', worldId)
+    .where('onward_encounter_id', 'is not', null)
+    .orderBy('company_id')
+    .execute();
+
 export const recordBandBattle = (
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
@@ -236,4 +294,5 @@ export const recordBandBattle = (
     battle_x_micro_fp: point.xMicroFp,
     battle_z_micro_fp: point.zMicroFp,
     battle_won: null,
+    onward_encounter_id: null,
   });

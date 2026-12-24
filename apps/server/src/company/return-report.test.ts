@@ -8,7 +8,9 @@ import {
   parseContractOutcomeIds,
   serializeContractOutcomeIds,
   consumedReturnReportRations,
+  describeRoadBattles,
   hasReturnReportFacts,
+  isWorthTelling,
   projectReturnReportEvent,
   projectEmptyWatchReturnOutcome,
   projectStretcherReturnOutcome,
@@ -219,19 +221,63 @@ describe('company return report facts', () => {
   it('formats partial campaign days and suppresses a factually empty interval', () => {
     expect(returnReportElapsedDays(1n)).toBe('0.001');
     expect(returnReportElapsedDays(1250n)).toBe('1.25');
+    const quiet = {
+      elapsedTicks: 2000n,
+      rationsConsumed: 0n,
+      paidQ: 0n,
+      accruedQ: 0n,
+      oldOwedQ: 4n,
+      owedQ: 4n,
+      oldDebtQ: 0n,
+      debtQ: 0n,
+      eventCount: 0,
+    };
+    expect(hasReturnReportFacts(quiet)).toBe(false);
+    expect(hasReturnReportFacts({ ...quiet, roadBattleCount: 1 })).toBe(true);
+  });
+
+  it.each([
+    ['a refresh', '249', {}, false],
+    ['a real absence', '250', {}, true],
+    [
+      'a late job outcome',
+      '5',
+      {
+        contractOutcomes: [
+          { instanceId: 'ci.m1.whose-wolves.01', outcome: 'WOLVES_RAID', atTick: '2000' },
+        ],
+      },
+      true,
+    ],
+    [
+      'a fight on the road',
+      '5',
+      { roadBattles: [{ atTick: '5', wolves: true, won: true, taken: 0, walkedTo: null }] },
+      true,
+    ],
+  ] as const)('tells of %s only when it matters', (_, elapsedCampaignTicks, facts, told) => {
+    expect(isWorthTelling({ elapsedCampaignTicks, ...facts })).toBe(told);
+  });
+
+  it('joins each fight on the road with what the company did after it', () => {
+    const battle = {
+      type: 'RoadBattleWithoutPlayer',
+      encounterId: 'first',
+      instanceId: 'ci.m1.band-grey-pack.pack.4',
+      won: true,
+      atTick: '4100',
+    } as const;
     expect(
-      hasReturnReportFacts({
-        elapsedTicks: 2000n,
-        rationsConsumed: 0n,
-        paidQ: 0n,
-        accruedQ: 0n,
-        oldOwedQ: 4n,
-        owedQ: 4n,
-        oldDebtQ: 0n,
-        debtQ: 0n,
-        eventCount: 0,
-      }),
-    ).toBe(false);
+      describeRoadBattles([
+        battle,
+        { type: 'RoadWalkedOn', encounterId: 'first', taken: 2, siteId: 'bereznyak' },
+        { ...battle, encounterId: 'second', instanceId: 'not a band', won: false },
+        { type: 'RoadWalkedOn', encounterId: 'acknowledged before', taken: 9, siteId: null },
+      ]),
+    ).toEqual([
+      { atTick: '4100', wolves: true, won: true, taken: 2, walkedTo: 'bereznyak' },
+      { atTick: '4100', wolves: false, won: false, taken: 0, walkedTo: null },
+    ]);
   });
 
   it('accepts an exact duplicate acknowledgement but rejects any unoffered report ID', () => {

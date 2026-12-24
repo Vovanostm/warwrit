@@ -198,6 +198,7 @@ async function applyOne(
           worldId: terminal.worldId,
           encounterId: terminal.encounterId,
           companyId,
+          companyRevision: told.economy.lifecycle.revision,
           won: finalState.outcome?.winnerSideId === COMPANY_SIDE_ID,
         },
         clock,

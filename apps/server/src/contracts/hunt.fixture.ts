@@ -177,7 +177,13 @@ export function huntFixture() {
   }
 
   /** Play one battle through the public command route. Both sides use the game's own tactics. */
-  async function playBattle(
+  async function playBattle(...battle: Parameters<typeof fight>) {
+    await fight(...battle);
+    const [app, companies, encounterId] = battle;
+    await settle(app, companies, encounterId);
+  }
+
+  async function fight(
     app: ReturnType<typeof buildApp>,
     companies: readonly Company[],
     encounterId: string,
@@ -235,7 +241,6 @@ export function huntFixture() {
       });
       expect(response.json(), response.body).toMatchObject({ status: 'accepted' });
     }
-    await settle(app, companies, encounterId);
   }
 
   /** Close a finished battle. A company that lost its captain names a successor first. */
@@ -402,6 +407,7 @@ export function huntFixture() {
     huntList,
     huntCommand,
     playBattle,
+    fight,
     settle,
     win,
     rest,

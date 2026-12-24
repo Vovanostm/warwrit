@@ -3,9 +3,11 @@ import type {
   CompanyReturnReportDto,
   CompanyReturnReportEventDto,
   CompanyReturnReportEventType,
+  CompanyRoadBattleReportDto,
 } from '@warwrit/protocol';
 import {
   COMPANY_RETURN_REPORT_EVENT_TYPES,
+  isCompanyRoadBattleReport,
   WORLD_EXPECTED_COMPANY_ID_HEADER,
 } from '@warwrit/protocol';
 import { formatCrowns } from './format.js';
@@ -34,8 +36,6 @@ type State =
 const API_BASE_URL = import.meta.env['VITE_API_BASE_URL'] ?? '/api';
 const INTEGER = /^(0|[1-9][0-9]{0,127})$/u;
 const MONEY = /^-?(0|[1-9][0-9]{0,127})$/u;
-/** 90 minutes. A page refresh is not an absence; its facts stay for the next report. */
-const SHORTEST_ABSENCE_TICKS = 250n;
 const DECIMAL_DAYS = /^(0|[1-9][0-9]{0,127})(?:\.[0-9]{1,3})?$/u;
 const EVENT_TYPES = new Set<string>(COMPANY_RETURN_REPORT_EVENT_TYPES);
 
@@ -80,6 +80,18 @@ function contractOutcomeTextKey(
           ? 'camp-removed'
           : 'old-ford-revealed';
   return `contract.ci.m1.empty-watch-record.01.report.${key}`;
+}
+
+/** What the people did on the road by themselves, in the order in which it happened. */
+function roadBattleText({ wolves, won, taken, walkedTo }: CompanyRoadBattleReportDto): string {
+  const goal = walkedTo && lookup(`place.${walkedTo}.name`);
+  return [
+    `Бой на дороге с ${wolves ? 'волками' : 'вооружёнными людьми'}: бойцы ${won ? 'победили' : 'отступили'} без вас.`,
+    taken > 0 ? `Взяли трофеев: ${taken}.` : '',
+    walkedTo ? `Потом пошли дальше${goal ? `, цель — ${goal}` : ''}.` : 'Остались на месте боя.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function ReturnReport(props: {
@@ -127,7 +139,7 @@ export function ReturnReport(props: {
         )
           return;
         setState(
-          report === null || isTooShort(report)
+          report === null
             ? { scopeKey, status: 'empty' }
             : {
                 scopeKey,
@@ -333,6 +345,16 @@ export function ReturnReport(props: {
                 В сумму вошёл расход пайков из более раннего периода.
               </p>
             )}
+            {(visibleState.report.roadBattles?.length ?? 0) > 0 && (
+              <div className="return-report-events">
+                <h2>В дороге</h2>
+                <ul>
+                  {visibleState.report.roadBattles!.map((battle, index) => (
+                    <li key={`${battle.atTick}:${index}`}>{roadBattleText(battle)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {visibleState.report.events.length > 0 && (
               <div className="return-report-events">
                 <h2>События компании</h2>
@@ -391,12 +413,6 @@ export function ReturnReport(props: {
   );
 }
 
-function isTooShort(report: SafeReturnReport): boolean {
-  return (
-    BigInt(report.elapsedCampaignTicks) < SHORTEST_ABSENCE_TICKS && !report.contractOutcomes?.length
-  );
-}
-
 function readReportResponse(value: unknown): SafeReturnReport | null | undefined {
   if (!isRecord(value) || !Object.hasOwn(value, 'report')) return undefined;
   if (value['report'] === null) return null;
@@ -423,6 +439,9 @@ function readReportResponse(value: unknown): SafeReturnReport | null | undefined
     !isRecord(report['debt']) ||
     !isMoney(report['debt']['currentQ']) ||
     !Array.isArray(report['events']) ||
+    (Object.hasOwn(report, 'roadBattles') &&
+      (!Array.isArray(report['roadBattles']) ||
+        !report['roadBattles'].every(isCompanyRoadBattleReport))) ||
     (Object.hasOwn(report, 'contractOutcomes') &&
       (!Array.isArray(report['contractOutcomes']) ||
         !report['contractOutcomes'].every((outcome) => {
@@ -499,6 +518,9 @@ function readReportResponse(value: unknown): SafeReturnReport | null | undefined
     },
     debt: { currentQ: report['debt']['currentQ'] },
     events,
+    ...(Array.isArray(report['roadBattles'])
+      ? { roadBattles: report['roadBattles'] as readonly CompanyRoadBattleReportDto[] }
+      : {}),
     ...(Array.isArray(report['contractOutcomes'])
       ? {
           contractOutcomes: report['contractOutcomes'] as NonNullable<

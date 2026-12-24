@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { OrdinaryContractDto, RoadBandDto, WorldSurroundingsDto } from '@warwrit/protocol';
 import { ContractBoard, ContractConversation } from './ContractBoard.js';
@@ -325,6 +325,10 @@ function captureFrames() {
 }
 
 let cleanup: (() => void) | undefined;
+// What the party sees goes stale after 18 seconds. A slow machine must not spend them.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['performance'] });
+});
 afterEach(() => {
   unmount();
   localStorage.clear();
@@ -1184,7 +1188,6 @@ it.each([
     row: 'Волки · 2',
   },
 ])('shows fresh $kind sightings at their observed site on a night reading', async (scenario) => {
-  vi.useFakeTimers({ toFake: ['performance'] });
   paintedMap.enabled = true;
   paintedMap.mill = scenario.siteId === 'staraya-melnitsa' ? 'OBSERVED' : null;
   surroundingsState.phase = 'NIGHT';
@@ -1323,7 +1326,6 @@ it('drops local sightings on a mismatched site, slow read, phase boundary and st
 });
 
 it('keeps separate bank groups and focuses the matching journal card from Path', async () => {
-  vi.useFakeTimers({ toFake: ['performance'] });
   paintedMap.enabled = true;
   surroundingsState.observerSiteId = 'tikhaya-gat';
   surroundingsState.observedHostiles = [
@@ -1509,9 +1511,12 @@ it.each([true, false])(
     expect(ui.element.textContent).toContain('Отряд движется.');
     const route = ui.element.querySelector('[data-testid="journal-route"]');
     expect(route?.textContent).toContain('Каменный Брод · в пути ещё');
+    expect(ui.element.textContent).toContain('бойцы будут драться без вас, а потом пойдут дальше.');
+    expect(ui.element.textContent).not.toContain('на отряд могут напасть');
     movement.mode = 'STATIONARY_TERRAIN';
     await ui.rerender({});
     expect(route?.textContent).toBe('');
+    expect(ui.element.textContent).toContain('Если закроете игру здесь, на отряд могут напасть.');
   },
 );
 

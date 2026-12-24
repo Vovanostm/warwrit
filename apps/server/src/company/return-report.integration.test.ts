@@ -411,39 +411,30 @@ describe('company return report (PostgreSQL)', () => {
       });
       expect(duplicateAck.json()).toEqual({ ok: true, duplicate: true });
 
+      // An older server offered every page refresh, and no screen could close such a report.
+      const stuckId = randomUUID();
+      await database
+        .updateTable('company_return_report_cursors')
+        .set((eb) => ({
+          offered_report_id: stuckId,
+          offered_tick: eb.ref('acknowledged_tick'),
+          offered_event_sequence: eb.ref('acknowledged_event_sequence'),
+          offered_movement_count: eb.ref('acknowledged_movement_count'),
+          offered_food: eb.ref('acknowledged_food'),
+          offered_contract_outcomes: eb.ref('acknowledged_contract_outcomes'),
+          offered_owed_q: eb.ref('acknowledged_owed_q'),
+          offered_debt_q: eb.ref('acknowledged_debt_q'),
+          offered_report: { ...offered, reportId: stuckId, elapsedCampaignTicks: '1' },
+        }))
+        .where('world_id', '=', worldId)
+        .where('company_id', '=', companyId)
+        .executeTakeFirstOrThrow();
       const afterAck = await app.inject({
         method: 'GET',
         url: '/company/return-report',
         headers: ownerHeaders,
       });
-      expect(afterAck.json().report).toMatchObject({
-        fromTick: '2000',
-        toTick: '2000',
-        elapsedDays: '0',
-        rationsConsumed: '0',
-        wages: { accruedQ: '0', paidQ: '20', currentOwedQ: '0' },
-        events: [],
-      });
-      const nextId = afterAck.json().report.reportId as string;
-      expect(
-        (
-          await app.inject({
-            method: 'POST',
-            url: '/company/return-report/ack',
-            headers: ownerPostHeaders,
-            payload: { schemaVersion: 1, reportId: nextId },
-          })
-        ).json(),
-      ).toEqual({ ok: true, duplicate: false });
-      expect(
-        (
-          await app.inject({
-            method: 'GET',
-            url: '/company/return-report',
-            headers: ownerHeaders,
-          })
-        ).json(),
-      ).toEqual({ report: null });
+      expect(afterAck.json()).toEqual({ report: null });
 
       const emptyWatch = ordinaryContractProfile('ci.m1.empty-watch-record.01')!;
       const terminalSourceEventId = 'empty-watch-after-same-tick-ack';
@@ -489,6 +480,8 @@ describe('company return report (PostgreSQL)', () => {
       expect(terminalReport).toMatchObject({
         fromTick: '2000',
         toTick: '2000',
+        // The late wage waited for a report that is worth reading.
+        wages: { accruedQ: '0', paidQ: '20', currentOwedQ: '0' },
         contractOutcomes: [
           {
             instanceId: 'ci.m1.empty-watch-record.01',
@@ -497,6 +490,7 @@ describe('company return report (PostgreSQL)', () => {
           },
         ],
       });
+      expect(terminalReport.reportId).not.toBe(stuckId);
       const repeatSameTickReport = await app.inject({
         method: 'GET',
         url: '/company/return-report',

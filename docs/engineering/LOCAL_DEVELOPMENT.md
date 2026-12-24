@@ -138,8 +138,9 @@ account. Atlas bytes and draft API are served only through that protected scope.
 See [Map Editor journeys and lifecycle](UNIFIED_MAP_EDITOR.md).
 Its same-run browser/server/SQL reports supplement unit coverage through the
 source-checking merger before the unchanged audit. Missing/stale reports fail;
-previous local evidence is not uploaded as CI proof. The job budget is35 minutes
-since2026-11-05: run42044643870 exhausted the previous30-minute job cap during
+previous local evidence is not uploaded as CI proof. The job budget is 75 minutes
+since 2026-12-24: run 51597088285 was stopped at 35 minutes while its database tests still
+ran. It was 35 minutes since 2026-11-05: run 42044643870 exhausted the previous30-minute job cap during
 the ordinary-browser step after successful bootstrap, measured units and world
 journey. Browser/launcher PASS messages preceded cancellation; the CI step was
 cancelled and audit was NOT_RUN. The whole-job allowance adds headroom for measured execution variance; individual

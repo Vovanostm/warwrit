@@ -35,7 +35,14 @@ import {
 import { readWorldLight, type WorldClockReading } from './clock.js';
 import { MovementRejection, persistSystemStop, prepareSystemStop } from './continuous-movement.js';
 import type { StoredPartyRoute } from './repository.js';
-import { grantTruce, isPlayerOnline, readRoadStatus, recordBandBattle } from './road-status.js';
+import { recordRoadEvent } from './road-events.js';
+import {
+  grantTruce,
+  isPlayerOnline,
+  oweOnward,
+  readRoadStatus,
+  recordBandBattle,
+} from './road-status.js';
 
 type Tx = Transaction<DatabaseSchema>;
 
@@ -140,7 +147,7 @@ export async function readLairBehind(transaction: Tx, worldId: string, band: Ban
 /**
  * What the committed battle means for the road. A beaten band is gone, and the company learns
  * which lair it came from. Otherwise the band walks home with its wounds, and the company gets
- * time to get away.
+ * time to get away. Without its player it will be led on.
  */
 export async function settleBandBattle(
   transaction: Tx,
@@ -149,11 +156,12 @@ export async function settleBandBattle(
     readonly worldId: string;
     readonly encounterId: string;
     readonly companyId: string;
+    readonly companyRevision: string;
     readonly won: boolean;
   },
   clock: WorldClockReading,
 ): Promise<void> {
-  const { worldId, encounterId, companyId, won } = battle;
+  const { worldId, encounterId, companyId, companyRevision, won } = battle;
   await seatCompany(transaction, worldId, band, null);
 
   const activity = live?.activity;
@@ -175,12 +183,25 @@ export async function settleBandBattle(
     await grantHuntObjective(transaction, worldId, companyId, profile, new Date());
   }
   // The time counts from the result, not from the last blow: only now can the company walk.
-  await grantTruce(transaction, worldId, companyId, {
+  const status = await grantTruce(transaction, worldId, companyId, {
     reason: won ? 'WIN' : 'RETREAT',
     fromMs: clock.nowMs,
     bandId: band.bandId,
     won,
   });
+  if (isPlayerOnline(status, clock.nowMs)) return;
+  await oweOnward(transaction, worldId, companyId, encounterId);
+  await recordRoadEvent(
+    transaction,
+    { worldId, companyId, revision: companyRevision },
+    {
+      type: 'RoadBattleWithoutPlayer',
+      encounterId,
+      instanceId: bandHunt(band).instanceId,
+      won,
+      atTick: clock.tick,
+    },
+  );
 }
 
 /** The band that this lair may have sent out, locked before the hunt row of the lair. */

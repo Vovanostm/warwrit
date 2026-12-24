@@ -17,7 +17,8 @@ jobs:
   verify:
     name: Verify clean checkout
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # Database tests alone take about 30 minutes with coverage in one worker.
+    timeout-minutes: 75
     env:
       FORCE_COLOR: '1'
     steps:

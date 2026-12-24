@@ -698,15 +698,24 @@ export async function settleDueContinuousMovementInTransaction(
   return candidate.state;
 }
 
-/** Where a company on this route is at any moment. Nothing when it does not walk. */
-export function walkingPosition(
-  row: StoredPartyRoute | undefined,
-): ((atMs: string) => PointMicroFp) | undefined {
+/** The last way of a company, where it led, and where that puts the company at any moment. */
+export function readWay(row: StoredPartyRoute | undefined):
+  | {
+      readonly state: 'MOVING' | 'STOPPED' | 'ARRIVED';
+      readonly siteId: string | null;
+      readonly at: (atMs: string) => PointMicroFp;
+    }
+  | undefined {
   const stored = readContinuous(row);
-  if (stored?.status !== 'MOVING') return undefined;
-  const { plan } = stored.execution;
-  return (atMs) =>
-    positionAt(plan, BigInt(atMs) < BigInt(plan.startedAtMs) ? plan.startedAtMs : atMs);
+  if (!stored) return undefined;
+  const { status: state, lastBoundaryMs } = stored;
+  const { plan, siteId } = stored.execution;
+  const boundMs = (atMs: string) => {
+    if (state === 'ARRIVED') return plan.arrivesAtMs;
+    if (state === 'STOPPED') return lastBoundaryMs ?? plan.startedAtMs;
+    return BigInt(atMs) < BigInt(plan.startedAtMs) ? plan.startedAtMs : atMs;
+  };
+  return { state, siteId, at: (atMs) => positionAt(plan, boundMs(atMs)) };
 }
 
 /** Where the company of this route is at any moment. Before the accepted route it is at its start. */
@@ -715,8 +724,8 @@ export function companyRoutePosition(
   row: StoredPartyRoute | undefined,
   region: NavigationRegion,
 ): ((atMs: string) => PointMicroFp) | undefined {
-  const walking = walkingPosition(row);
-  if (walking) return walking;
+  const way = readWay(row);
+  if (way?.state === 'MOVING') return way.at;
   const location = state.economy.lifecycle.parties[0]?.location;
   const point = location && continuousLocationPoint(location, region);
   return point && (() => point);

@@ -9,6 +9,24 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. A company finishes its way
+  without its player. After a fight on the road it takes the spoils that fit and walks on to its
+  settlement or to the nearest one. A company left standing in the open can now be attacked, and
+  the travel panel warns of it. The report on return tells of each such fight. That report opens
+  again at all: since short reports were hidden on 23 December, the first page refresh of a
+  company had blocked every later one. Rules are in
+  [step 6C](docs/work-packages/SANDBOX-DEPTH.md#the-way-without-a-player-step-6c). Migration
+  `0044` adds one empty column, and an older build ignores it.
+  Paths: `apps/server/src/world/{onward,road-events,road-company,band-worker}.ts`,
+  `apps/server/src/contracts/hostile-loot-store.ts`, `apps/server/src/company/return-report.ts`,
+  `packages/protocol/src/return-report.ts`, `apps/web/src/game/{ReturnReport,GameShell}.tsx`.
+  Checks: database tests of bands, spoils, orders, lairs and the report, client tests, types,
+  the warning, an unattended fight, the walk and the report through Chrome PASS. The foes in
+  Chrome were weakened. Two kinds of tests no longer depend on the speed of the machine: the
+  map screen, and the bands whose foes were weakened after the fight had begun. The remote
+  check may now take 75 minutes: on `a35bd7fe` it was stopped at 35 with every finished test
+  green.
+
 - 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. Road battle tests name an heir
   when the captain falls. Battle dice differ in every run, and the remote check on `c164a947`
   failed once because the test expected a result that waits for the player's choice. The game

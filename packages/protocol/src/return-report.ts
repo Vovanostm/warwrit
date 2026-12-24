@@ -24,6 +24,31 @@ export interface CompanyReturnReportEventDto {
   readonly subjectIds: readonly string[];
 }
 
+/** A fight on the road that ended while the player was away. */
+export interface CompanyRoadBattleReportDto {
+  readonly atTick: string;
+  readonly wolves: boolean;
+  readonly won: boolean;
+  /** Things of the beaten that the company took along. */
+  readonly taken: number;
+  /** Where it went on to. Nothing when it stayed where it fought. */
+  readonly walkedTo: string | null;
+}
+
+export function isCompanyRoadBattleReport(value: unknown): value is CompanyRoadBattleReportDto {
+  if (typeof value !== 'object' || value === null) return false;
+  const { atTick, wolves, won, taken, walkedTo } = value as Record<string, unknown>;
+  return (
+    typeof atTick === 'string' &&
+    /^(0|[1-9][0-9]{0,127})$/.test(atTick) &&
+    typeof wolves === 'boolean' &&
+    typeof won === 'boolean' &&
+    Number.isSafeInteger(taken) &&
+    (taken as number) >= 0 &&
+    (walkedTo === null || typeof walkedTo === 'string')
+  );
+}
+
 /** Amounts are exact integer money-Q strings; elapsedDays is a decimal string. */
 export interface CompanyReturnReportDto {
   readonly schemaVersion: 1;
@@ -42,6 +67,7 @@ export interface CompanyReturnReportDto {
   };
   readonly debt: { readonly currentQ: string };
   readonly events: readonly CompanyReturnReportEventDto[];
+  readonly roadBattles?: readonly CompanyRoadBattleReportDto[];
   readonly contractOutcomes?: readonly {
     readonly instanceId:
       | 'ci.m1.empty-watch-record.01'

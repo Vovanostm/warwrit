@@ -9,7 +9,7 @@ import {
   WHOSE_WOLVES_INSTANCE_ID,
 } from '@warwrit/game-core';
 import type { CompanyCombatAggregateState, OrdinaryContractState } from '@warwrit/game-core';
-import { huntProfile } from '@warwrit/game-core';
+import { huntProfile, readBand } from '@warwrit/game-core';
 import type { WhoseWolvesQuestState } from '@warwrit/game-core';
 import type {
   CompanyReturnReportAcknowledgeRequestDto,
@@ -18,6 +18,7 @@ import type {
   CompanyReturnReportEventDto,
   CompanyReturnReportEventType,
   CompanyReturnReportReadResponseDto,
+  CompanyRoadBattleReportDto,
 } from '@warwrit/protocol';
 import {
   COMPANY_RETURN_REPORT_EVENT_TYPES,
@@ -30,6 +31,7 @@ import { findOwnedCompanyId, lockCompanyAggregate } from './repository.js';
 import { observeLocalFieldParty } from './observation.js';
 import { projectPayroll } from './payroll-view.js';
 import { readHuntWorldState } from '../contracts/first-hunt-runtime.js';
+import { readRoadEvent, type RoadEvent } from '../world/road-events.js';
 import {
   foulWellHerbalistRemoved,
   readFoulWellOutcome,
@@ -399,6 +401,7 @@ export function hasReturnReportFacts(input: {
   readonly debtQ: bigint;
   readonly eventCount: number;
   readonly contractOutcomeCount?: number;
+  readonly roadBattleCount?: number;
 }): boolean {
   return (
     input.rationsConsumed > 0n ||
@@ -407,8 +410,45 @@ export function hasReturnReportFacts(input: {
     input.owedQ !== input.oldOwedQ ||
     input.debtQ !== input.oldDebtQ ||
     input.eventCount > 0 ||
-    (input.contractOutcomeCount ?? 0) > 0
+    (input.contractOutcomeCount ?? 0) > 0 ||
+    (input.roadBattleCount ?? 0) > 0
   );
+}
+
+/** 90 minutes. A page refresh is not an absence, and its facts stay for the next report. */
+const SHORTEST_ABSENCE_TICKS = 250n;
+
+/** A short absence is told of only when an outcome or a fight on the road came with it. */
+export function isWorthTelling(
+  report: Pick<CompanyReturnReportDto, 'elapsedCampaignTicks' | 'contractOutcomes' | 'roadBattles'>,
+): boolean {
+  return (
+    BigInt(report.elapsedCampaignTicks) >= SHORTEST_ABSENCE_TICKS ||
+    Boolean(report.contractOutcomes?.length) ||
+    Boolean(report.roadBattles?.length)
+  );
+}
+
+/** Each fight without the player, with what the company did after it. */
+export function describeRoadBattles(
+  events: readonly RoadEvent[],
+): readonly CompanyRoadBattleReportDto[] {
+  return events.flatMap((battle) => {
+    if (battle.type !== 'RoadBattleWithoutPlayer') return [];
+    const walk = events.find(
+      (event) => event.type === 'RoadWalkedOn' && event.encounterId === battle.encounterId,
+    );
+    const { taken, siteId } = walk?.type === 'RoadWalkedOn' ? walk : { taken: 0, siteId: null };
+    return [
+      {
+        atTick: battle.atTick,
+        wolves: readBand(battle.instanceId)?.bandId === 'grey-pack',
+        won: battle.won,
+        taken,
+        walkedTo: siteId,
+      },
+    ];
+  });
 }
 
 export function projectEmptyWatchReturnOutcome(
@@ -933,9 +973,9 @@ async function getReturnReport(
     .where('company_id', '=', companyId)
     .forUpdate()
     .executeTakeFirstOrThrow();
-  if (cursor.offered_report !== null) {
-    return { report: cursor.offered_report as CompanyReturnReportDto };
-  }
+  // Older servers also kept the reports that no player was shown, and those can never be closed.
+  const offered = cursor.offered_report as CompanyReturnReportDto | null;
+  if (offered && isWorthTelling(offered)) return { report: offered };
 
   const fromTick = cursor.acknowledged_tick;
   if (BigInt(throughTick) < BigInt(fromTick)) return { report: null };
@@ -967,6 +1007,7 @@ async function getReturnReport(
   if (!rows) return { report: null };
   let eventSequence = BigInt(cursor.acknowledged_event_sequence);
   const events: CompanyReturnReportEventDto[] = [];
+  const onRoad: RoadEvent[] = [];
   const knownEventIds = new Set(state.economy.lifecycle.knowledge.eventIds);
   const knownCharacterIds = new Set(
     state.economy.lifecycle.knowledge.characters.map((character) => character.identity.characterId),
@@ -974,6 +1015,8 @@ async function getReturnReport(
   for (const row of rows) {
     if (!isReportableAuditLifecycleEvent(row.event)) {
       eventSequence = BigInt(row.sequence);
+      const roadEvent = readRoadEvent(row.event);
+      if (roadEvent) onRoad.push(roadEvent);
       continue;
     }
     const rawAtTick = row.event['atTick'];
@@ -1024,6 +1067,7 @@ async function getReturnReport(
       acknowledgedContractOutcomeIds,
     ),
   ];
+  const roadBattles = describeRoadBattles(onRoad);
   const elapsedTicks = BigInt(throughTick) - BigInt(fromTick);
   if (
     !hasReturnReportFacts({
@@ -1037,6 +1081,7 @@ async function getReturnReport(
       debtQ: BigInt(debtQ),
       eventCount: events.length,
       contractOutcomeCount: contractOutcomes.length,
+      roadBattleCount: roadBattles.length,
     })
   )
     return { report: null };
@@ -1056,8 +1101,10 @@ async function getReturnReport(
     wages: { accruedQ: accruedQ.toString(), paidQ: paidQ.toString(), currentOwedQ: owedQ },
     debt: { currentQ: debtQ },
     events,
+    ...(roadBattles.length > 0 ? { roadBattles } : {}),
     ...(contractOutcomes.length > 0 ? { contractOutcomes } : {}),
   };
+  if (!isWorthTelling(report)) return { report: null };
   const offeredContractOutcomeIds = new Set(acknowledgedContractOutcomeIds);
   if (contractOutcomes.length > 0) {
     for (const outcome of contractOutcomes) {

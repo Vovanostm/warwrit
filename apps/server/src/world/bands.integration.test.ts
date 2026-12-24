@@ -24,6 +24,7 @@ import {
 } from '@warwrit/game-core';
 import type {
   CompanyHoldingsDto,
+  CompanyReturnReportReadResponseDto,
   DeceasedWageQuoteDto,
   HostileLootAvailabilityDto,
   OrdinaryPlayerCompanyCommandV2Dto,
@@ -37,6 +38,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ensureHuntGenesisInTransaction } from '../contracts/first-hunt-runtime.js';
 import { huntFixture, type Company } from '../contracts/hunt.fixture.js';
+import { applyPendingFirstHuntTerminalEffects } from '../encounters/effects.js';
 import {
   executeEncounterAiWake,
   executeEncounterTimeout,
@@ -311,6 +313,16 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
       .execute();
   }
 
+  /** The band's people are in the world before they meet anybody, and so weak that they lose. */
+  async function weakenBand(instanceId = bandInstanceId({ bandId, day })) {
+    await db
+      .transaction()
+      .execute((transaction) =>
+        ensureHuntGenesisInTransaction(transaction, worldId, huntProfile(instanceId)!),
+      );
+    await fixture.weaken(worldId, instanceId);
+  }
+
   /** Bring a company and the band together. */
   async function meet(app: App, company: Company, id: BandId = bandId) {
     const ask = () => look(app, company);
@@ -345,14 +357,12 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     });
     expect(seenOf(warned)!.distanceFp).toBeLessThanOrEqual(BAND_RULES.noticeFp.day);
 
+    const instanceId = bandInstanceId({ bandId, day });
+    await weakenBand(instanceId);
     await until('CHASE', [() => look(app, company)]);
     const chased = await look(app, company);
     expect(chased.pursued).toBe(true);
     expect(seenOf(chased)).toMatchObject({ pursuing: true });
-    await pass(1000);
-    await tick();
-    const instanceId = bandInstanceId({ bandId, day });
-    await fixture.weaken(worldId, instanceId);
     // Two servers and the player's own orders, all at the same moment.
     const answers: number[] = [];
     for (let second = 0; (await activity()).state === 'CHASE' && second < 120; second += 1) {
@@ -641,7 +651,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     ).toMatchObject({ ok: true });
   });
 
-  it('never touches a company in a village or one that stands without its player', async () => {
+  it('never touches a company in a village', async () => {
     const app = fixture.startServer(worldId);
     const gat = PAINTED_ATLAS_SITES.find(({ siteId }) => siteId === 'tikhaya-gat')!;
     const guest = await fixture.found(worldId, app, 'Гостья');
@@ -650,10 +660,6 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
       siteId: gat.siteId,
       areaId: gat.areaId,
     });
-    const away = await foundOnRoad(app, 'Ушедшая', ahead);
-    await look(app, away);
-    // The player closed the game before the band came near.
-    await pass(20_000);
     for (let second = 0; second < 40; second += 1) {
       await tick();
       expect((await activity()).state).toBe('PATROL');
@@ -668,31 +674,126 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
       payload: { schemaVersion: 1, bandId },
     });
     expect(order.statusCode).toBe(409);
-    // He is back, and now he can be warned.
-    await enter(app, away);
-    await tick();
-    expect(await activity()).toMatchObject({ state: 'CHASE', targetCompanyId: away.companyId });
   });
 
-  it('finds a company that walks without its player', async () => {
-    const app = fixture.startServer(worldId);
-    const company = await foundOnRoad(app, 'Бредущая', patrolAt(200_000));
-    await look(app, company);
-    expect((await walkTo(app, company, ahead)).statusCode).toBe(200);
-    // The tab is closed at once, and the first minute of peace runs out on the way.
-    await db
-      .updateTable('company_road_status')
-      .set({ truce_reason: null, truce_until_ms: null })
+  const statusOf = (company: Company) =>
+    db
+      .selectFrom('company_road_status')
+      .selectAll()
       .where('company_id', '=', company.companyId)
-      .execute();
+      .executeTakeFirstOrThrow();
+  /** Where the company walks to by itself. */
+  const goalOf = async (company: Company) =>
+    (
+      await db
+        .selectFrom('world_party_routes')
+        .select(sql<string | null>`accepted_route #>> '{execution,siteId}'`.as('siteId'))
+        .where('company_id', '=', company.companyId)
+        .where('status', '=', 'IN_TRANSIT')
+        .executeTakeFirst()
+    )?.siteId;
+  const readReport = async (app: App, company: Company) => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/company/return-report',
+      headers: headersOf(company),
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<CompanyReturnReportReadResponseDto>().report;
+  };
+
+  /** The tab is closed, the band comes, and its people are so weak that the company wins. */
+  async function winUnattended(app: App, company: Company) {
+    await weakenBand();
     await pass(PLAYER_ONLINE_MS + 1000);
-    const chase = await until('CHASE');
-    expect(chase).toMatchObject({ targetCompanyId: company.companyId });
+    expect(await until('CHASE')).toMatchObject({ targetCompanyId: company.companyId });
     const battle = await until('BATTLE');
     if (battle.state !== 'BATTLE') throw new Error('No battle');
     await playUnattended(battle.encounterId);
     await fixture.settle(app, [company], battle.encounterId);
-    expect((await look(app, company)).lastBattle).not.toBeNull();
+    expect(await statusOf(company)).toMatchObject({
+      battle_won: true,
+      onward_encounter_id: battle.encounterId,
+    });
+    expect(await partyLocation(company)).toEqual(locationAt(battle.point));
+    return battle;
+  }
+
+  it('finds a company left in the open, which wins, takes the spoils and goes to shelter', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Оставленная', ahead);
+    await enter(app, company);
+    expect(await readReport(app, company)).toBeNull();
+    const before = (await stateOf(company)).economy.physical!.items.length;
+    const { encounterId } = await winUnattended(app, company);
+
+    await tick();
+    expect(await goalOf(company)).toBe('tikhaya-gat');
+    expect((await statusOf(company)).onward_encounter_id).toBeNull();
+    const taken = (await stateOf(company)).economy.physical!.items.length - before;
+    expect(taken).toBeGreaterThan(0);
+    // Another server and another second change nothing.
+    await tick();
+    expect((await stateOf(company)).economy.physical!.items.length - before).toBe(taken);
+
+    const report = await readReport(app, company);
+    expect(report!.roadBattles).toEqual([
+      expect.objectContaining({ wolves: false, won: true, taken, walkedTo: 'tikhaya-gat' }),
+    ]);
+    const told = await db
+      .selectFrom('company_audit_events')
+      .select('event_id')
+      .where('company_id', '=', company.companyId)
+      .where('event_id', 'like', `Road%:${encounterId}`)
+      .execute();
+    expect(told).toHaveLength(2);
+  });
+
+  it('finds a company that walks without its player, which then goes on where it was going', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Бредущая', patrolAt(5000));
+    await enter(app, company);
+    // Another settlement is nearer, but this is where the player sent them.
+    const goal = { kind: 'SITE', siteId: 'kamenny-brod' } as const;
+    const sent = await travel(app, company, goal);
+    expect(sent.statusCode, sent.body).toBe(200);
+    await winUnattended(app, company);
+    await tick();
+    expect(await goalOf(company)).toBe('kamenny-brod');
+  });
+
+  it('gives the orders back to a player who returns before his people set out', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Застигнутая', ahead);
+    await enter(app, company);
+    const { point } = await winUnattended(app, company);
+    expect((await look(app, company)).lastBattle).toMatchObject({ won: true });
+    await tick();
+    expect(await partyLocation(company)).toEqual(locationAt(point));
+    expect((await statusOf(company)).onward_encounter_id).toBeNull();
+    // What the beaten left still lies there for him.
+    expect((await readLoot(app, company)).sources.length).toBeGreaterThan(0);
+  });
+
+  it('waits where it fought until its player names an heir', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Осиротевшая', ahead);
+    const captainId = (await stateOf(company)).economy.lifecycle.company!.currentLeaderId!;
+    await bringNearDeath(company, captainId);
+    const { encounterId, point } = await meet(app, company);
+    await loseComrade(app, company, encounterId, captainId);
+    await fixture.fight(app, [company], encounterId, true);
+
+    // Nobody decides this for him, and nobody touches those who wait.
+    await pass(PLAYER_ONLINE_MS + 1000);
+    expect(await applyPendingFirstHuntTerminalEffects(db)).not.toContain(encounterId);
+    await tick();
+    expect((await stateOf(company)).encounter.active).not.toBeNull();
+
+    await look(app, company);
+    await fixture.settle(app, [company], encounterId);
+    await tick();
+    expect(await partyLocation(company)).toEqual(locationAt(point));
   });
 
   it('goes after a parcel from farther away and leaves its owner less peace', async () => {
@@ -1148,10 +1249,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     });
 
     await enter(app, company);
-    await until('CHASE', [() => look(app, company)], bridge);
-    await pass(1000);
-    await tick();
-    await fixture.weaken(worldId, instanceId);
+    await weakenBand(instanceId);
     const battle = await until('BATTLE', [() => look(app, company)], bridge);
     if (battle.state !== 'BATTLE') throw new Error('No battle');
     await fixture.playBattle(app, [company], battle.encounterId);

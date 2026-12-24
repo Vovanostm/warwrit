@@ -924,8 +924,13 @@ export function GameShell(props: {
                       : `Цель перехода — ${acceptedDestination?.name ?? questDestination?.label ?? 'точка на местности'}.`}
                     {guestFood && ` ${guestFood}`}
                     {
-                      ' Если закроете игру, отряд продолжит путь. Нападут в дороге — бойцы будут драться без вас.'
+                      ' Если закроете игру, отряд продолжит путь. Нападут в дороге — бойцы будут драться без вас, а потом пойдут дальше.'
                     }
+                  </p>
+                )}
+                {movement.current?.mode === 'STATIONARY_TERRAIN' && (
+                  <p className="state-note">
+                    Если закроете игру здесь, на отряд могут напасть. В поселении его не тронут.
                   </p>
                 )}
                 <RoadObservation
