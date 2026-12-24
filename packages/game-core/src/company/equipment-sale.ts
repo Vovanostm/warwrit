@@ -7,7 +7,14 @@ import type { ItemInstance } from './physical-types.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
 import { SUPPLY_SHOPS } from './supplies.js';
 import type { SettlementSupplies } from './supplies.js';
-import { canonicalRevision, isExactInteger, moneyQ, publicRevision } from './values.js';
+import {
+  MAX_ID_LENGTH,
+  canonicalRevision,
+  isExactInteger,
+  moneyQ,
+  publicRevision,
+} from './values.js';
+import { sha256Hex } from './digest.js';
 
 const CROWN_Q = 1_000_000n;
 const SALE_PRICES_Q: Readonly<Record<string, bigint>> = Object.freeze({
@@ -72,6 +79,14 @@ export type EquipmentSale =
       readonly priceQ: string;
     };
 
+/** Spoils carry the whole story of their foe in the ID, so a long one is named by its digest. */
+function saleKey(itemId: string): string {
+  const key = JSON.stringify(['equipment-sale', itemId]);
+  return key.length <= MAX_ID_LENGTH
+    ? key
+    : JSON.stringify(['equipment-sale', `sha256:${sha256Hex(itemId)}`]);
+}
+
 type CarriedPurse = { readonly walletId: string; readonly partyId: string };
 
 /** One equipment instance, one exact buyback and one finite trader balance. */
@@ -105,7 +120,7 @@ export function prepareEquipmentSale(
   const marketAreaId = party.location.areaId;
   if (root.finance.movements.some((movement) => movement.movementId === command.commandId))
     return reject('IDEMPOTENCY_CONFLICT');
-  const saleSourceKey = JSON.stringify(['equipment-sale', itemId]);
+  const saleSourceKey = saleKey(itemId);
   if (root.physical.sourceEffects.some((effect) => effect.key === saleSourceKey))
     return reject('IDEMPOTENCY_CONFLICT');
   if (shopRevision !== shop.revision) return reject('STALE_REVISION');

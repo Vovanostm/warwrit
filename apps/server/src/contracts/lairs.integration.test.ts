@@ -239,6 +239,25 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
       rewardReceived: true,
     });
 
+    // Spoils name their foe at length, and the trader still buys them.
+    await goTo(next, { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' });
+    const { itemId } = source.items[0]!;
+    const sale = async () => {
+      const url = '/company/equipment-market/kamenny-brod';
+      const market = (await app.inject({ method: 'GET', url, headers })).json();
+      const payload = {
+        schemaVersion: 1,
+        commandId: randomUUID(),
+        expectedRevision: market.publicRevision,
+        shopRevision: market.revision,
+        itemId,
+      };
+      return (await app.inject({ method: 'POST', url: `${url}/sell`, headers, payload })).json();
+    };
+    expect(JSON.stringify(['equipment-sale', itemId]).length).toBeGreaterThan(256);
+    expect(await sale()).toMatchObject({ ok: true });
+    expect(await sale()).toMatchObject({ ok: false });
+
     // The victory stays on the winner's board only. The place itself rests until tomorrow.
     const landings = async (server: App, company: Company) =>
       (await lairs(server, company)).filter((id) => id.includes('landing'));

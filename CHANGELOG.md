@@ -14,7 +14,8 @@ requests.
   the wagon. The shop offers a bought thing to a fighter beside its price, and one
   button carries all spoils to the wagon. An open building no longer closes for a
   moment after every order: this wiped the shop's own answer. Hungry companies may
-  start a hunt they already reached. New companies get people with different Russian
+  start a hunt they already reached. The trader now buys spoils with long IDs. They used
+  to end in HTTP 500, which the accelerated playtest found. New companies get people with different Russian
   names. The header shows the time left until the next campaign day instead of ticks.
   Rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#3-gear-tiers-and-named-items).
   Paths: `packages/game-core/src/company/physical-items.ts`,
