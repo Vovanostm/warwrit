@@ -1,5 +1,6 @@
 // Runs every repository check and reports all failures at once.
 // Independent static checks share one batch. Types and tests read build output, so they wait for it.
+// `--static` leaves the tests out; CI runs those in jobs of their own.
 import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,7 +11,7 @@ const logs = join(root, 'output', 'verify');
 const batches = [
   ['format', 'lint', 'check:architecture', 'check:dead-code', 'check:patterns', 'validate:content'],
   ['build'],
-  ['typecheck', 'test:unit'],
+  process.argv.includes('--static') ? ['typecheck'] : ['typecheck', 'test:unit'],
 ];
 mkdirSync(logs, { recursive: true });
 

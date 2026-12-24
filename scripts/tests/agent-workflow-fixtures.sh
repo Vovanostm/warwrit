@@ -346,19 +346,25 @@ grep -q 'diagnostic-start-marker' "$repo/.orca/validate-tests.log" || fail 'full
 echo 'PASS commands: docs omit game checks; shared contracts check consumers; unknown uses verify; zero-tests failure/repair/log retained; long diagnostics bounded'
 echo 'PASS scope: small/large/multiple issues/deletion/rename; missing linkage/description/body/base/diff fail'
 
-# The actual workflow must reject a capture before spending measured-unit time.
-phase_order="$(awk '/^      - name: (Bootstrap and verify|Install pinned browser|Capture real world-map journeys|Capture ordinary painted-map journey|Measure unit-test coverage for the audit|Merge captured browser measurements|Reject quality regressions in changed files)$/ { sub(/^      - name: /, ""); print }' "$root/.github/workflows/ci.yml")"
+# Browser journeys start only after the tests that feed the audit, and merge only after both captures.
+workflow="$root/.github/workflows/ci.yml"
+phase_order="$(awk '/^      - name: (Migrate up, down and up again|Measure unit-test coverage for the audit|Run database tests|Install pinned browser|Capture real world-map journeys|Capture ordinary painted-map journey|Merge captured browser measurements|Reject quality regressions in changed files)$/ { sub(/^      - name: /, ""); print }' "$workflow")"
 expected_order="$(cat <<'ORDER'
-Bootstrap and verify
+Migrate up, down and up again
+Measure unit-test coverage for the audit
+Run database tests
 Install pinned browser
 Capture real world-map journeys
 Capture ordinary painted-map journey
-Measure unit-test coverage for the audit
 Merge captured browser measurements
 Reject quality regressions in changed files
 ORDER
 )"
 [[ "$phase_order" == "$expected_order" ]] || fail 'browser capture/measurement/aggregation order changed'
+job_needs() { awk -v job="  $1:" '$0 == job { selected = 1; next } selected && /^  [a-z]/ { exit } selected && /^    needs:/ { sub(/^    needs: /, ""); print }' "$workflow"; }
+[[ "$(job_needs units)" == static && "$(job_needs database)" == static ]] || fail 'tests no longer wait for the cheap checks'
+[[ "$(job_needs quality)" == '[static, units, database]' ]] || fail 'the audit no longer waits for its measurements'
+[[ "$(job_needs verify)" == '[static, units, database, quality]' ]] || fail 'the summary job misses a job'
 capture_world="$(ci_step_script 'Capture real world-map journeys')"
 capture_painted="$(ci_step_script 'Capture ordinary painted-map journey')"
 merge_browsers="$(ci_step_script 'Merge captured browser measurements')"
@@ -377,29 +383,26 @@ case "$*" in
   *) exit 97 ;;
 esac
 STUB
-cat > "$fixture/phasebin/pnpm" <<'STUB'
-#!/bin/bash
-[[ "$*" == 'test:coverage --maxWorkers=1' ]] || exit 97
-echo measured-units >> "$FIXTURE_PHASE_LOG"
-exit "$FIXTURE_UNIT_EXIT"
-STUB
 chmod +x "$fixture/phasebin/"*
-phase_script="$capture_world"$'\n'"$capture_painted"$'\n''pnpm test:coverage --maxWorkers=1'$'\n'"$merge_browsers"
+phase_script="$capture_world"$'\n'"$capture_painted"$'\n'"$merge_browsers"
 real_bash="$(command -v bash)"
 export FIXTURE_PHASE_LOG="$fixture/phase-commands"
 for failed in none world painted; do
   : > "$FIXTURE_PHASE_LOG"
   expected=0
   [[ "$failed" == none ]] || expected=47
-  expect_exit "$expected" env PATH="$fixture/phasebin:$PATH" FIXTURE_CAPTURE_FAIL="$failed" FIXTURE_UNIT_EXIT=0 "$real_bash" -e -c "$phase_script"
+  expect_exit "$expected" env PATH="$fixture/phasebin:$PATH" FIXTURE_CAPTURE_FAIL="$failed" "$real_bash" -e -c "$phase_script"
   if [[ "$failed" == none ]]; then
-    [[ "$(wc -l < "$FIXTURE_PHASE_LOG")" -eq 5 ]] || fail 'success repeated or omitted a phase'
-    [[ "$(sed -n '3p' "$FIXTURE_PHASE_LOG")" == measured-units ]] || fail 'units did not follow both captures'
-  else
-    if grep -qE 'measured-units|--merge' "$FIXTURE_PHASE_LOG"; then fail 'failed capture reached expensive units or merge'; fi
+    [[ "$(wc -l < "$FIXTURE_PHASE_LOG")" -eq 4 ]] || fail 'success repeated or omitted a phase'
+  elif grep -q -- --merge "$FIXTURE_PHASE_LOG"; then
+    fail 'failed capture reached merge'
   fi
 done
-: > "$FIXTURE_PHASE_LOG"
-expect_exit 48 env PATH="$fixture/phasebin:$PATH" FIXTURE_CAPTURE_FAIL=none FIXTURE_UNIT_EXIT=48 "$real_bash" -e -c "$phase_script"
-if grep -q -- --merge "$FIXTURE_PHASE_LOG"; then fail 'failed units reached merge'; fi
-echo 'PASS browser phases: actual workflow order, one capture/merge each; capture failure skips measured units; failed units skip merge'
+# The summary job accepts skipped jobs and nothing worse.
+summary="$(ci_step_script 'Require every job that ran')"
+[[ -n "$summary" ]] || fail 'CI summary command missing'
+expect_exit 0 env STATIC=success RESULTS='success success success skipped' "$real_bash" -e -c "$summary"
+expect_exit 1 env STATIC=success RESULTS='success failure success skipped' "$real_bash" -e -c "$summary"
+expect_exit 1 env STATIC=failure RESULTS='failure skipped skipped skipped' "$real_bash" -e -c "$summary"
+expect_exit 1 env STATIC=cancelled RESULTS='cancelled skipped skipped skipped' "$real_bash" -e -c "$summary"
+echo 'PASS browser phases: actual job and step order, one capture/merge each; failed capture skips merge; summary fails on any failed job'
