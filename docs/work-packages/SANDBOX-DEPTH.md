@@ -523,16 +523,46 @@ sixteen minutes of road ask for no decision.
 - **Truce.** After a win or an escape no band attacks that company for five
   minutes, after a retreat for ten, unless the player attacks. After a retreat the
   company stands at the meeting point and the band walks home.
+- **A silent player.** The AI plays the turn whenever the player of a band battle has
+  left the game or lets the turn timer run out. Nobody chose this fight, so skipped
+  turns would be unfair. In contract battles a silent company still waits.
 - With two companies near, the band takes the nearest one it sees. The other can
   pass. Joining the fight comes later.
 - A restart continues a pursuit by world time and catches nobody retroactively.
 
 Numbers are provisional.
 
+### Bands of the lairs, step 6B
+
+The southern band of 6A walks its road whatever happens to the lairs, so one road is
+always watched. Four more bands depend on lairs:
+
+| Band         | Sent by, from its second step | Who                     | Walks                                               |
+| ------------ | ----------------------------- | ----------------------- | --------------------------------------------------- |
+| `wood-road`  | `gate` or `bridge`            | axeman, archer          | the road between Березняк and Северный Двор         |
+| `mill-road`  | `mill` or `tollhouse`         | deserter, axeman        | the road from Каменный Брод towards the mill        |
+| `river-road` | `ferry` or `landing`          | 2 axemen and an archer  | the river road west of Тихая Гать                   |
+| `grey-pack`  | `pack`, `stray` or `graves`   | 3 wolves, only at night | the southern wood; by day the pack lies in its lair |
+
+- **It comes and goes with its lair.** A band gathers when one of its lairs reaches the
+  second step. It is gone when no such lair is left. A chase or a battle that has begun
+  is played to the end.
+- **It leads back to the lair.** A company that beats the band learns where it came
+  from: the lair is marked on its map and the result says who asks for it to be
+  cleared. This is how a company without an order finds a lair in the wilds.
+- **The board warns.** The card of such a lair says that its people also watch a road,
+  and which one. Clearing it frees the road, and the card says so.
+- Wolves chase like people but give up after one minute, because they want sheep and
+  not a fight. They carry nothing. They never leave their wood by day.
+- At most three bands walk at once, and never two on one road. When more could, those
+  whose lair is oldest walk.
+- Strength never follows the company. The advice for each band is measured as in
+  section 1 and shown when the band is in sight, in the same words as on the board.
+
 ### Steps
 
 - [ ] **6A.** One band on the southern road instead of the painted scouts: warning,
       escape, battle in the open field, loot, truce, restart.
-- [ ] **6B.** Bands from every grown lair, wolves off the road at night, an order
-      to follow.
+- [ ] **6B.** Bands of grown lairs and a wolf pack at night. Meet one, beat it, learn
+      its lair, clear the lair and see the road free the next day.
 - [ ] **6C.** Camps of absent players, a second company joining the fight.
