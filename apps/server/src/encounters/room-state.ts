@@ -1,4 +1,7 @@
-import { schema, t, type SchemaType } from '@colyseus/schema';
+import { Encoder, schema, t, type SchemaType } from '@colyseus/schema';
+
+// A battlefield does not fit into the default 8 KB, and the library warns about every growth.
+Encoder.BUFFER_SIZE = 32 * 1024;
 
 export const EncounterMapHexStateSchema = schema(
   {
