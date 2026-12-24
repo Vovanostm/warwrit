@@ -2,16 +2,19 @@ import {
   companyRenown,
   HUNT_PROFILES,
   huntProfile,
+  localPrices,
   ordinaryContractProfile,
   settlementMemory,
   SUPPLY_SHOPS,
   type Dealing,
+  type LocalPrices,
 } from '@warwrit/game-core';
 import type { CompanyStandingDto } from '@warwrit/protocol';
 import { sql, type Kysely } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 import { JOB_EXPIRED_EVENT } from './repeat-orders.js';
+import { readLocalSituations } from './situations.js';
 
 export const HEAVY_ORDER_ABANDONED_EVENT = 'HeavyOrderAbandoned';
 
@@ -115,4 +118,25 @@ export function projectStanding(record: readonly Dealing[]): CompanyStandingDto 
     ...(next && { next: { ...next } }),
     settlements: SUPPLY_SHOPS.map((siteId) => ({ siteId, ...settlementMemory(record, siteId) })),
   };
+}
+
+/** The one price change that both the quote and the charge of a settlement use. */
+export async function readLocalPrices(
+  executor: Kysely<DatabaseSchema>,
+  input: {
+    readonly worldId: string;
+    readonly companyId: string;
+    readonly siteId: string;
+    readonly today: number;
+  },
+): Promise<LocalPrices> {
+  const { worldId, companyId, siteId, today } = input;
+  const { priceChangePercent } = settlementMemory(
+    await readCompanyRecord(executor, worldId, companyId),
+    siteId,
+  );
+  return localPrices(
+    priceChangePercent,
+    await readLocalSituations(executor, worldId, siteId, today),
+  );
 }

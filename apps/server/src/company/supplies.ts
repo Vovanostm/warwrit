@@ -24,7 +24,7 @@ import { describeItem } from './holdings.js';
 import { readGearShelf } from './market-trades.js';
 import { lockCompanyAggregate } from './repository.js';
 import { readWorldClock } from '../world/clock.js';
-import { readLocalPrices } from '../contracts/situations.js';
+import { readLocalPrices } from '../contracts/company-record.js';
 import { foulWellHerbalistRemoved, readFoulWellOutcome } from '../contracts/foul-well-state.js';
 
 type StoredShelves = Pick<

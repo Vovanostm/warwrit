@@ -23,6 +23,7 @@ import {
   contractTerrainTargetMarkers,
   hasCompanyRecord,
   isRepeatOrder,
+  orderWaits,
   separateLukaHandover,
   knowsMillDirections,
   type ContractVisitProps,
@@ -615,9 +616,7 @@ export function ContractConversation(props: ConversationProps) {
           <p className="contract-brief">{brief}</p>
           <p>{terms}</p>
           {isRepeatOrder(contract.instanceId) && (
-            <p className="state-note">
-              Заказ ждёт до конца игрового дня. Потом здесь появится другой.
-            </p>
+            <p className="state-note">{orderWaits(contract.instanceId)}</p>
           )}
         </>
       ) : atIssuer ? (

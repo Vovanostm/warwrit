@@ -28,7 +28,8 @@ import {
   foulWellHerbalistRemoved,
   readFoulWellOutcome,
 } from '../contracts/foul-well-state.js';
-import { readLocalPrices, readLocalSituations } from '../contracts/situations.js';
+import { readLocalPrices } from '../contracts/company-record.js';
+import { readLocalSituations } from '../contracts/situations.js';
 import { assignmentFunding } from './assignment-funding.js';
 import { observeLocalRecruit } from './observation.js';
 import {

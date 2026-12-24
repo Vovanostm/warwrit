@@ -9,12 +9,16 @@ import {
   readRepeatOrder,
   repeatOrderId,
   repeatOrdersOfDay,
+  situationOrder,
   type OrdinaryContractState,
+  type RepeatOrder,
+  type Situation,
 } from '@warwrit/game-core';
 import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 import { readWorldClock } from '../world/clock.js';
+import { readSituations } from './situations.js';
 
 /** SQL pattern of every repeat order ID. */
 export const REPEAT_ORDERS = 'ci.m1.order-%';
@@ -33,7 +37,28 @@ type ContractRow = Pick<
   'instance_id' | 'profile_id' | 'state'
 >;
 
-const idsOfDay = (day: number) => repeatOrdersOfDay(day).map(repeatOrderId);
+/** What anybody can take now: the orders of the day, and help for settlements that need it. */
+export const offeredOrderIds = (
+  today: number,
+  situations: readonly Situation[],
+): readonly string[] => [
+  ...repeatOrdersOfDay(today).map(repeatOrderId),
+  ...situations.flatMap((situation) => {
+    const order = situationOrder(situation);
+    return order ? [repeatOrderId(order)] : [];
+  }),
+];
+
+export async function isOrderOffered(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  order: RepeatOrder,
+  today: number,
+): Promise<boolean> {
+  if (!order.relief) return order.day === today;
+  const situations = await readSituations(executor, worldId, today);
+  return offeredOrderIds(today, situations).includes(repeatOrderId(order));
+}
 
 function readState(row: ContractRow): OrdinaryContractState {
   const profile = ordinaryContractProfileVersion(row.instance_id, row.profile_id);
@@ -115,7 +140,11 @@ type DueChange =
       readonly atTick: string;
     };
 
-function dueChange(row: ContractRow, tick: string): readonly DueChange[] {
+function dueChange(
+  row: ContractRow,
+  tick: string,
+  offered: readonly string[],
+): readonly DueChange[] {
   const instanceId = row.instance_id;
   const state = readState(row);
   if (state.ownerCompanyId !== null)
@@ -130,13 +159,13 @@ function dueChange(row: ContractRow, tick: string): readonly DueChange[] {
         ]
       : [];
   const order = readRepeatOrder(instanceId);
-  if (!order || order.day >= campaignDay(tick)) return [];
+  if (!order || offered.includes(instanceId) || order.day >= campaignDay(tick)) return [];
   return [{ kind: state.revision === '0' ? 'REPLACED' : 'CLOSED', instanceId }];
 }
 
 /**
- * Gives every settlement its order of the day, takes back the money of the past ones and
- * records what expired. Returns the campaign day. The clock lock lets one reader do it at a
+ * Gives every settlement its order of the day and help to those that need it, takes back the
+ * money of the past ones and records what expired. Returns the campaign day. The clock lock lets one reader do it at a
  * time. Commands lock a job and a company before the clock, so busy rows wait for the next
  * reader.
  */
@@ -149,28 +178,30 @@ export async function openDueOrders(
     .transaction()
     .execute((transaction) => readWorldClock(transaction, worldId, now));
   const today = campaignDay(tick);
+  const seen = offeredOrderIds(today, await readSituations(database, worldId, today));
   const { opened } = await database
     .selectFrom('ordinary_contracts')
     .select(sql<number>`count(*)::integer`.as('opened'))
     .where('world_id', '=', worldId)
-    .where('instance_id', 'in', idsOfDay(today))
+    .where('instance_id', 'in', seen)
     .executeTakeFirstOrThrow();
   const jobs = await unsettledJobs(database, worldId).execute();
-  if (opened === idsOfDay(today).length && jobs.every((job) => dueChange(job, tick).length === 0))
+  if (opened === seen.length && jobs.every((job) => dueChange(job, tick, seen).length === 0))
     return today;
 
   await database.transaction().execute(async (transaction) => {
     await readWorldClock(transaction, worldId, now, true);
+    const offered = offeredOrderIds(today, await readSituations(transaction, worldId, today));
     const locked = await unsettledJobs(transaction, worldId)
       .forUpdate('job')
       .skipLocked()
       .execute();
-    for (const change of locked.flatMap((job) => dueChange(job, tick)))
+    for (const change of locked.flatMap((job) => dueChange(job, tick, offered)))
       await applyChange(transaction, worldId, change);
     await transaction
       .insertInto('ordinary_contracts')
       .values(
-        idsOfDay(today).map((instanceId) => {
+        offered.map((instanceId) => {
           const profile = ordinaryContractProfile(instanceId)!;
           return {
             world_id: worldId,
@@ -214,12 +245,12 @@ async function applyChange(
     .execute();
 }
 
-/** The orders of today and the recent ones that this company has dealt with. */
+/** The orders offered now and the recent ones that this company has dealt with. */
 export function readOrderRows(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   companyId: string | undefined,
-  today: number,
+  offered: readonly string[],
 ) {
   return transaction
     .selectFrom('ordinary_contracts')
@@ -227,7 +258,7 @@ export function readOrderRows(
     .where('world_id', '=', worldId)
     .where(({ eb, or, selectFrom }) =>
       or([
-        eb('instance_id', 'in', idsOfDay(today)),
+        eb('instance_id', 'in', offered),
         ...(companyId === undefined
           ? []
           : [
@@ -253,17 +284,21 @@ const isHeld = (state: OrdinaryContractState, companyId: string, tick: string) =
   state.ownerCompanyId === companyId && state.outcome === null && !deadlinePassed(state, tick);
 
 /**
- * What one company sees of these orders, newest first: those anyone can take today, those it
+ * What one company sees of these orders, newest first: those anyone can take now, those it
  * carries, and its last result with each settlement.
  */
 export function chooseOrders(
   states: readonly OrdinaryContractState[],
-  viewer: { readonly companyId: string | undefined; readonly today: number; readonly tick: string },
+  viewer: {
+    readonly companyId: string | undefined;
+    readonly offered: readonly string[];
+    readonly tick: string;
+  },
 ): { readonly shown: readonly OrdinaryContractState[]; readonly limitReached: boolean } {
-  const { companyId, today, tick } = viewer;
+  const { companyId, offered, tick } = viewer;
   const remembered = new Set<string>();
   const shown = states.filter((state) => {
-    const { from, day } = readRepeatOrder(state.instanceId)!;
+    const { from } = readRepeatOrder(state.instanceId)!;
     if (companyId !== undefined && isHeld(state, companyId, tick)) return true;
     const result =
       companyId !== undefined &&
@@ -271,7 +306,7 @@ export function chooseOrders(
       (state.ownerCompanyId === companyId ||
         state.cargoCustody.some((parcel) => parcel.companyId === companyId));
     if (result) remembered.add(from);
-    return result || (day === today && state.outcome === null);
+    return result || (offered.includes(state.instanceId) && state.outcome === null);
   });
   const held = shown.filter((state) => companyId !== undefined && isHeld(state, companyId, tick));
   return { shown, limitReached: held.length >= MAX_REPEAT_ORDERS };

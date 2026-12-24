@@ -31,35 +31,94 @@ const PAY: Readonly<Record<string, number>> = {
   'tikhaya-gat-bereznyak': 35,
 };
 
+/** Events of a settlement that a delivery helps, each with the other settlement it needs. */
+const RELIEF_PARTNERS = {
+  ROBBED: {
+    'severny-dvor': 'bereznyak',
+    'kamenny-brod': 'tikhaya-gat',
+    'tikhaya-gat': 'kamenny-brod',
+    bereznyak: 'severny-dvor',
+  },
+  // The healer of the forest village cooks the remedy and has none left for her own herd.
+  PLAGUE: {
+    'severny-dvor': 'bereznyak',
+    'kamenny-brod': 'bereznyak',
+    'tikhaya-gat': 'bereznyak',
+    bereznyak: 'kamenny-brod',
+  },
+  // The city can send recruiters away. Its own ones only wait for a boat.
+  RECRUITERS: {
+    'severny-dvor': 'kamenny-brod',
+    'kamenny-brod': 'tikhaya-gat',
+    'tikhaya-gat': 'kamenny-brod',
+    bereznyak: 'kamenny-brod',
+  },
+  FAIR: {
+    'severny-dvor': 'tikhaya-gat',
+    'kamenny-brod': 'severny-dvor',
+    'tikhaya-gat': 'bereznyak',
+    bereznyak: 'kamenny-brod',
+  },
+} as const satisfies Record<string, Record<OrderSettlementId, OrderSettlementId>>;
+
+export type ReliefKind = keyof typeof RELIEF_PARTNERS;
+
 /** A parcel of one settlement for another, ordered on one campaign day. */
 export interface RepeatOrder {
   readonly from: OrderSettlementId;
   readonly to: OrderSettlementId;
+  /** For relief, the first day of the event it helps with. */
   readonly day: number;
+  readonly relief?: ReliefKind;
 }
 
 /** A company carries at most this many repeat orders at once. */
 export const MAX_REPEAT_ORDERS = 2;
 
-const roadOf = ({ from, to }: Pick<RepeatOrder, 'from' | 'to'>) => `${from}-${to}`;
+type Errand = Omit<RepeatOrder, 'day'>;
 
-const ROADS: ReadonlyMap<string, Pick<RepeatOrder, 'from' | 'to'>> = new Map(
-  ORDER_SETTLEMENT_IDS.flatMap((from) =>
-    ORDER_SETTLEMENT_IDS.filter((to) => to !== from).map((to) => [
-      roadOf({ from, to }),
-      { from, to },
-    ]),
-  ),
+const roadOf = ({ from, to }: Pick<Errand, 'from' | 'to'>) => `${from}-${to}`;
+
+/** Only a complaint about recruiters leaves the settlement in trouble. Other help comes to it. */
+const reliefFor = (relief: ReliefKind, siteId: OrderSettlementId): Errand => {
+  const other = RELIEF_PARTNERS[relief][siteId];
+  return relief === 'RECRUITERS'
+    ? { from: siteId, to: other, relief }
+    : { from: other, to: siteId, relief };
+};
+
+/** What a settlement asks for from the first day of this event on. */
+export const reliefOrder = (
+  relief: ReliefKind,
+  siteId: OrderSettlementId,
+  day: number,
+): RepeatOrder => ({ ...reliefFor(relief, siteId), day });
+
+/** The part of an ID between `order-` and the day: a road, or the event and its settlement. */
+const nameOf = (errand: Errand) =>
+  errand.relief
+    ? `${errand.relief.toLowerCase()}-${errand.relief === 'RECRUITERS' ? errand.from : errand.to}`
+    : roadOf(errand);
+
+const ERRANDS: ReadonlyMap<string, Errand> = new Map(
+  [
+    ...ORDER_SETTLEMENT_IDS.flatMap((from) =>
+      ORDER_SETTLEMENT_IDS.filter((to) => to !== from).map((to): Errand => ({ from, to })),
+    ),
+    ...(Object.keys(RELIEF_PARTNERS) as ReliefKind[]).flatMap((relief) =>
+      ORDER_SETTLEMENT_IDS.map((siteId) => reliefFor(relief, siteId)),
+    ),
+  ].map((errand) => [nameOf(errand), errand]),
 );
 
 export const repeatOrderId = (order: RepeatOrder) =>
-  `ci.m1.order-${roadOf(order)}.${order.day}` as const;
+  `ci.m1.order-${nameOf(order)}.${order.day}` as const;
 
 /** Reads only the one spelling that `repeatOrderId` writes. */
 export function readRepeatOrder(instanceId: string): RepeatOrder | undefined {
   const match = /^ci\.m1\.order-([a-z-]+)\.(0|[1-9]\d{0,6})$/.exec(instanceId);
-  const road = match && ROADS.get(match[1]!);
-  return road ? { ...road, day: Number(match[2]) } : undefined;
+  const errand = match && ERRANDS.get(match[1]!);
+  return errand ? { ...errand, day: Number(match[2]) } : undefined;
 }
 
 /**
@@ -75,10 +134,10 @@ export function repeatOrdersOfDay(day: number): readonly RepeatOrder[] {
   }));
 }
 
-/** Every order of one road tells the same story, so its words are kept without the day. */
+/** Every order of one name tells the same story, so its words are kept without the day. */
 export function contractTextId(instanceId: string): string {
   const order = readRepeatOrder(instanceId);
-  return order ? `ci.m1.order-${roadOf(order)}` : instanceId;
+  return order ? `ci.m1.order-${nameOf(order)}` : instanceId;
 }
 
 const placeOf = (siteId: OrderSettlementId): ContractPlace => ({
@@ -88,10 +147,11 @@ const placeOf = (siteId: OrderSettlementId): ContractPlace => ({
 
 /** Everything about an order follows from its ID. Who carries it changes nothing. */
 function repeatOrderProfile(order: RepeatOrder): OrdinaryContractProfile {
-  const { from, to, day } = order;
-  const slug = `order-${roadOf(order)}`;
+  const { from, to, day, relief } = order;
+  const slug = `order-${nameOf(order)}`;
   const crowns = PAY[roadOf(order)] ?? PAY[roadOf({ from: to, to: from })]!;
-  const rewardQ = (BigInt(crowns) * 1_000_000n).toString();
+  // A settlement in need pays half as much again, in whole crowns.
+  const rewardQ = (BigInt(relief ? Math.ceil(crowns * 1.5) : crowns) * 1_000_000n).toString();
   return {
     instanceId: repeatOrderId(order),
     definitionId: `ct.m1.${slug}.v1`,

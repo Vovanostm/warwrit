@@ -34,7 +34,7 @@ it('fills a poor purse to 60 crowns once a day', () => {
 it('never pays a company to buy gear and bring it back', () => {
   for (const goodId of GEAR_GOOD_IDS) {
     const whole = { definitionId: goodId, currentCondition: 1, maximumCondition: 1 };
-    const cheapest = BigInt(localPriceQ(gearPriceQ(goodId), -10));
+    const cheapest = BigInt(localPriceQ(gearPriceQ(goodId), -30));
     expect(BigInt(equipmentSaleQuote(whole)!), goodId).toBeLessThan(cheapest);
   }
 });

@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
 import { ordinaryContractProfile, readRepeatOrder } from '@warwrit/game-core';
-import type { OrdinaryContractBoardDto, OrdinaryContractCommandDto } from '@warwrit/protocol';
+import {
+  WORLD_EXPECTED_COMPANY_ID_HEADER,
+  type LocalRecruitOffersResponseDto,
+  type OrdinaryContractBoardDto,
+  type OrdinaryContractCommandDto,
+  type SupplyShopDto,
+} from '@warwrit/protocol';
 import { sql } from 'kysely';
 import { describe, expect, it } from 'vitest';
 
@@ -16,6 +22,7 @@ type App = ReturnType<typeof buildApp>;
 const NORTH = { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' };
 const CITY = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
 const RIVER = { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' };
+const FOREST = { siteId: 'bereznyak', areaId: 'bereznyak-green' };
 
 const cheese = 'ci.m1.order-severny-dvor-kamenny-brod.0';
 const oil = 'ci.m1.order-kamenny-brod-tikhaya-gat.0';
@@ -29,15 +36,18 @@ const secondDay = [
   'ci.m1.order-bereznyak-kamenny-brod.1',
 ];
 
-async function board(app: App, company: Company) {
+async function readBoard(app: App, company: Company) {
   const response = await app.inject({
     method: 'GET',
     url: '/contracts/board',
     headers: company.headers,
   });
   expect(response.statusCode, response.body).toBe(200);
-  return (response.json() as OrdinaryContractBoardDto).contracts;
+  return response.json<OrdinaryContractBoardDto>();
 }
+
+const board = async (app: App, company: Company) => (await readBoard(app, company)).contracts;
+const news = async (app: App, company: Company) => (await readBoard(app, company)).situations;
 
 async function orders(app: App, company: Company) {
   return (await board(app, company)).filter(({ instanceId }) => readRepeatOrder(instanceId));
@@ -90,6 +100,22 @@ async function expiries(company: Company) {
     order by instance
   `.execute(database!);
   return rows;
+}
+
+/** What a ration and the cheapest newcomer cost this company in one settlement. */
+async function pricesAt(app: App, company: Company, place: { siteId: string; areaId: string }) {
+  await goTo(company, place);
+  const read = async (what: string) =>
+    app.inject({
+      method: 'GET',
+      url: `/company/${what}/${place.siteId}`,
+      headers: { ...company.headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: company.companyId },
+    });
+  const { offers } = (await read('recruits')).json<LocalRecruitOffersResponseDto>();
+  return {
+    ration: Number((await read('supplies')).json<SupplyShopDto>().rationPriceQ),
+    signing: offers.map((offer) => Number(offer.signingQ)),
+  };
 }
 
 describe.skipIf(database === undefined)('repeat orders (isolated PostgreSQL)', () => {
@@ -215,5 +241,91 @@ describe.skipIf(database === undefined)('repeat orders (isolated PostgreSQL)', (
       rewardQ: null,
     });
     expect(await expiries(late)).toEqual(records);
+  }, 60_000);
+
+  it('sends help to a settlement in trouble, and its prices fall for everybody', async () => {
+    const worldId = randomUUID();
+    const [app, other] = [startServer(worldId), startServer(worldId)];
+    const carrier = await found(worldId, app, 'Carrier');
+    const buyer = await found(worldId, app, 'Buyer');
+    const deliver = async (id: string, from: typeof NORTH, to: typeof NORTH) => {
+      await goTo(carrier, from);
+      expect(await send(app, carrier, id, 'ACCEPT')).toMatchObject({ ok: true });
+      expect(await send(app, carrier, id, 'STEP', 'collect-parcel')).toMatchObject({ ok: true });
+      await goTo(carrier, to);
+      const before = await cash(carrier);
+      expect(await send(app, carrier, id, 'STEP', 'deliver-parcel')).toMatchObject({ ok: true });
+      return (await cash(carrier)) - before;
+    };
+    const usual = [await pricesAt(app, buyer, NORTH), await pricesAt(app, buyer, CITY)];
+
+    // A fair is cheap for three days and pays for one more cart.
+    await setTick(worldId, 4000);
+    const fair = { kind: 'FAIR', siteId: 'severny-dvor', daysLeft: 3 } as const;
+    const heard = await Promise.all([app, other, app].map((server) => news(server, buyer)));
+    for (const told of heard) expect(told).toEqual([{ ...fair, helpFrom: 'tikhaya-gat' }]);
+    const toFair = 'ci.m1.order-fair-severny-dvor.4';
+    expect((await purses(worldId))[toFair]).toBe('50400000');
+    expect((await pricesAt(app, buyer, NORTH)).ration).toBe(usual[0]!.ration * 0.8);
+    expect(await deliver(toFair, RIVER, NORTH)).toBe(42_000_000n);
+    expect(await news(app, buyer)).toEqual([fair]);
+    expect((await pricesAt(app, buyer, NORTH)).ration).toBe(usual[0]!.ration * 0.8);
+    await setTick(worldId, 5000);
+    expect(await orderIds(app, buyer)).not.toContain(toFair);
+    await setTick(worldId, 7000);
+    expect(await news(app, buyer)).toEqual([]);
+
+    // The remedy ends the plague at once. Nobody is asked for a second one.
+    await setTick(worldId, 8000);
+    const plague = 'ci.m1.order-plague-kamenny-brod.8';
+    expect(await news(app, buyer)).toEqual([
+      { kind: 'PLAGUE', siteId: 'kamenny-brod', daysLeft: 3, helpFrom: 'bereznyak' },
+    ]);
+    expect((await pricesAt(app, buyer, CITY)).ration).toBe(usual[1]!.ration * 1.5);
+    expect(await deliver(plague, FOREST, CITY)).toBe(42_000_000n);
+    const restarted = startServer(worldId);
+    expect((await pricesAt(restarted, buyer, CITY)).ration).toBe(usual[1]!.ration);
+    expect(await news(restarted, buyer)).toEqual([]);
+    expect(await orderIds(restarted, buyer)).not.toContain(plague);
+    expect((await purses(worldId))[plague]).toBe('0');
+  }, 60_000);
+
+  it('takes an unwanted plea off the board and still pays for one signed in time', async () => {
+    const worldId = randomUUID();
+    const app = startServer(worldId);
+    const carrier = await found(worldId, app, 'Carrier');
+    const late = await found(worldId, app, 'Late');
+    await setTick(worldId, 11_000);
+    const usual = await pricesAt(app, late, RIVER);
+
+    await setTick(worldId, 14_000);
+    const letter = 'ci.m1.order-recruiters-tikhaya-gat.12';
+    expect(await news(app, late)).toEqual([
+      { kind: 'RECRUITERS', siteId: 'tikhaya-gat', daysLeft: 1, helpFrom: 'tikhaya-gat' },
+    ]);
+    const dear = await pricesAt(app, late, RIVER);
+    expect(dear.ration).toBe(usual.ration);
+    expect(Math.min(...dear.signing)).toBeGreaterThan(Math.min(...usual.signing));
+    await goTo(carrier, RIVER);
+    expect(await send(app, carrier, letter, 'ACCEPT')).toMatchObject({ ok: true });
+    expect(await send(app, carrier, letter, 'STEP', 'collect-parcel')).toMatchObject({ ok: true });
+    expect((await news(app, late))![0]).not.toHaveProperty('helpFrom');
+
+    // The recruiters have left by themselves. The word given to the carrier still holds.
+    await setTick(worldId, 15_000);
+    expect(await news(app, late)).toEqual([]);
+    await goTo(carrier, CITY);
+    const before = await cash(carrier);
+    expect(await send(app, carrier, letter, 'STEP', 'deliver-parcel')).toMatchObject({ ok: true });
+    expect((await cash(carrier)) - before).toBe(32_000_000n);
+
+    await setTick(worldId, 16_000);
+    const pies = 'ci.m1.order-fair-bereznyak.16';
+    expect(await orderIds(app, late)).toContain(pies);
+    await setTick(worldId, 19_000);
+    expect(await orderIds(app, late)).not.toContain(pies);
+    expect(await purses(worldId)).not.toHaveProperty([pies]);
+    await goTo(late, CITY);
+    expect(await send(app, late, pies, 'ACCEPT')).toMatchObject({ code: 'STALE_REVISION' });
   }, 60_000);
 });

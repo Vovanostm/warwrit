@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
-import type {
-  CompanyStandingDto,
-  FirstHuntReadResponseDto,
-  HuntInstanceId,
-  OrdinaryContractBoardDto,
-  OrdinaryContractDto,
-  SettlementSituationDto,
+import {
+  RELIEF_ORDERS,
+  type CompanyStandingDto,
+  type FirstHuntReadResponseDto,
+  type HuntInstanceId,
+  type OrdinaryContractBoardDto,
+  type OrdinaryContractDto,
+  type ReliefOrderName,
+  type SettlementSituationDto,
 } from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import { BUILDINGS, type BuildingType } from './place-buildings.js';
@@ -103,12 +105,33 @@ const ORDER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
 
 export const isRepeatOrder = (instanceId: string) => instanceId.startsWith('ci.m1.order-');
 
+/** The name of an order that helps a settlement, without its day. */
+function reliefName(instanceId: string): ReliefOrderName | undefined {
+  const names = Object.keys(RELIEF_ORDERS) as ReliefOrderName[];
+  return names.find((name) => instanceId.startsWith(`ci.m1.order-${name}.`));
+}
+
 function orderSender(instanceId: string): BuildingType | undefined {
-  const site = Object.keys(ORDER_BUILDINGS).find((siteId) =>
-    instanceId.startsWith(`ci.m1.order-${siteId}-`),
-  );
+  const relief = reliefName(instanceId);
+  const site = relief
+    ? RELIEF_ORDERS[relief].from
+    : Object.keys(ORDER_BUILDINGS).find((siteId) =>
+        instanceId.startsWith(`ci.m1.order-${siteId}-`),
+      );
   return site === undefined ? undefined : ORDER_BUILDINGS[site];
 }
+
+const WAITS: Readonly<Record<string, string>> = {
+  robbed: 'Заказ ждёт, пока люди не оправятся от набега.',
+  plague: 'Заказ ждёт, пока болеет скот.',
+  recruiters: 'Заказ ждёт, пока не уедут вербовщики.',
+  fair: 'Заказ ждёт, пока идёт ярмарка.',
+};
+
+/** How long a delivery waits for somebody to take it. */
+export const orderWaits = (instanceId: string) =>
+  WAITS[reliefName(instanceId)?.split('-')[0] ?? ''] ??
+  'Заказ ждёт до конца игрового дня. Потом здесь появится другой.';
 
 export const contractCardId = (instanceId: string) => `contract-card-${instanceId}`;
 

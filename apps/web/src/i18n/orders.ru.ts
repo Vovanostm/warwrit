@@ -1,3 +1,5 @@
+import { RELIEF_ORDERS, type ReliefOrderName } from '@warwrit/protocol';
+
 /** Who sends and who receives in each settlement, in the forms the lines below need. */
 const PEOPLE = {
   'severny-dvor': {
@@ -170,15 +172,172 @@ const ORDERS: Readonly<Record<Settlement, Readonly<Partial<Record<Settlement, Or
   },
 };
 
-function orderLines(from: Settlement, to: Settlement, text: OrderText) {
+/** Help for a settlement: the same event comes back there, so these repeat as well. */
+const RELIEF: Readonly<Record<ReliefOrderName, OrderText>> = {
+  'robbed-severny-dvor': {
+    title: 'Еда для соседей',
+    brief:
+      'Северный Двор обобрали до последнего мешка. Мы собрали, кто что мог: крупу, сушёные грибы, хлеб. Отнесите узел Ерёме, пока там не голодают.',
+    cargo: 'узел с едой',
+    carry: 'узел',
+    collected: 'Тихон затягивает узел и суёт сверху ещё один хлеб.',
+    delivered: 'Ерёма развязывает узел на столе и зовёт соседей. Лавку снова открывают.',
+  },
+  'robbed-kamenny-brod': {
+    title: 'Рыба для пустых лавок',
+    brief:
+      'В городе разграбили лавки, Нил сидит без товара. Я насолил ему бочку рыбы. Раньше городские нос воротили, теперь съедят.',
+    cargo: 'бочка солёной рыбы',
+    carry: 'рыбу',
+    collected: 'Фрол стучит по обручу и катит бочку к вам.',
+    delivered: 'Нил ставит бочку у самого входа. За рыбой сразу встаёт очередь.',
+  },
+  'robbed-tikhaya-gat': {
+    title: 'Котёл для трактира',
+    brief:
+      'Из трактира Фрола унесли даже котёл. Вот другой, в нём крупа и соль. Отнесите. Я всё записал, отдаст, когда сможет.',
+    cargo: 'котёл с крупой',
+    carry: 'котёл',
+    collected: 'Нил привязывает крышку верёвкой, чтобы крупа не высыпалась.',
+    delivered: 'Фрол вешает котёл над огнём. — Зовите всех, на всех хватит.',
+  },
+  'robbed-bereznyak': {
+    title: 'Мука для Березняка',
+    brief:
+      'У Тихона вымели все кладовые. Он чинил мне телегу в долг, теперь моя очередь. Отнесите ему мешок муки.',
+    cargo: 'мешок муки',
+    carry: 'муку',
+    collected: 'Ерёма отряхивает мешок и помогает поднять его на плечо.',
+    delivered: 'Тихон сам несёт муку в кладовую и вешает на дверь новый замок.',
+  },
+  'plague-severny-dvor': {
+    title: 'Отвар для коров',
+    brief:
+      'В Северном Дворе коровы ложатся и не встают. Агафья сварила отвар. Отнесите Ерёме кувшин и скажите, чтобы поил и здоровых.',
+    cargo: 'кувшин отвара',
+    carry: 'отвар',
+    collected: 'Тихон обматывает кувшин тряпкой, чтобы не разбился.',
+    delivered: 'Ерёма уходит в хлев и долго не выходит. Потом слышно, как мычит корова.',
+  },
+  'plague-kamenny-brod': {
+    title: 'Отвар для городского скота',
+    brief:
+      'В городе боятся покупать мясо: в загонах у рынка падает скот. Агафья сварила целый бочонок отвара. Отнесите Нилу, он раздаст.',
+    cargo: 'бочонок отвара',
+    carry: 'отвар',
+    collected: 'Тихон забивает крышку и нюхает пальцы. — Горький. Значит, поможет.',
+    delivered: 'Нил зовёт пастухов с вёдрами и каждому наливает поровну.',
+  },
+  'plague-tikhaya-gat': {
+    title: 'Травы для больного скота',
+    brief:
+      'У Фрола коровы напились стоячей воды и не встают. Агафья дала травы, их надо заварить на месте. Донесите сухими.',
+    cargo: 'мешок сухих трав',
+    carry: 'травы',
+    collected: 'Тихон прячет мешок с травами в другой, промасленный.',
+    delivered: 'Фрол высыпает травы в кипяток и сам пробует первую ложку.',
+  },
+  'plague-bereznyak': {
+    title: 'Травы от купцов',
+    brief:
+      'У Тихона падает скот, а свои травы Агафья уже раздала. Я нашёл такие же у купцов. Отнесите, пока не поздно.',
+    cargo: 'связки купленных трав',
+    carry: 'травы',
+    collected: 'Нил пересчитывает связки и записывает цену каждой.',
+    delivered: 'Тихон сразу отправляет мальчишку с травами к Агафье.',
+  },
+  'recruiters-severny-dvor': {
+    title: 'Письмо с крестиками',
+    brief:
+      'Вербовщики ходят по дворам и суют парням деньги. Мы написали в город, подписались все, кто крестиком. Отдайте письмо Нилу.',
+    cargo: 'письмо с подписями',
+    carry: 'письмо',
+    collected: 'Ерёма дует на чернила и складывает письмо вчетверо.',
+    delivered: 'Нил читает письмо и зовёт стражника. К вербовщикам уже седлают коней.',
+  },
+  'recruiters-kamenny-brod': {
+    title: 'Лодка для вербовщиков',
+    brief:
+      'Вербовщики сидят в трактире, ждут лодку и переманивают моих грузчиков. Отнесите Фролу деньги за перевоз. Пусть заберёт их сегодня.',
+    cargo: 'кошель за перевоз',
+    carry: 'кошель',
+    collected: 'Нил пересчитывает монеты и туго затягивает шнурок.',
+    delivered: 'Фрол прячет кошель и отправляет лодку в город.',
+  },
+  'recruiters-tikhaya-gat': {
+    title: 'Чужая печать',
+    brief:
+      'Вербовщики поят рыбаков, утром никто не проверил сети. Одну их бумагу я забрал, печать на ней странная. Покажите Нилу.',
+    cargo: 'бумага с печатью',
+    carry: 'бумагу',
+    collected: 'Фрол достаёт бумагу из-за пазухи и ещё раз смотрит на печать.',
+    delivered: 'Нил подносит печать к свету. — Подделка. Сейчас же скажу страже.',
+  },
+  'recruiters-bereznyak': {
+    title: 'Письмо с именами',
+    brief:
+      'Вербовщики уже увели троих и обещают сапоги остальным. Я записал имена. Отнесите Нилу, город их сюда не пускал.',
+    cargo: 'письмо с именами',
+    carry: 'письмо',
+    collected: 'Тихон дописывает ещё одно имя и отдаёт письмо.',
+    delivered: 'Нил читает имена вслух и посылает стражу в Березняк.',
+  },
+  'fair-severny-dvor': {
+    title: 'Рыба на ярмарку',
+    brief:
+      'В Северном Дворе ярмарка, а мне отсюда не уйти. Отнесите Ерёме вяленую рыбу. Рядом с его хлебом её быстро разберут.',
+    cargo: 'связка вяленой рыбы',
+    carry: 'рыбу',
+    collected: 'Фрол снимает рыбу с верёвки и связывает по десять штук.',
+    delivered: 'Ерёма вешает рыбу над прилавком. Первую связку сразу покупают.',
+  },
+  'fair-kamenny-brod': {
+    title: 'Короб пирогов',
+    brief:
+      'У Нила ярмарка, а какая ярмарка без пирогов. Напекли полный короб. По дороге не ешьте, я считал.',
+    cargo: 'короб пирогов',
+    carry: 'пироги',
+    collected: 'Ерёма накрывает пироги полотенцем и грозит вам пальцем.',
+    delivered: 'Нил считает пироги, сходится. Один он тут же съедает.',
+  },
+  'fair-tikhaya-gat': {
+    title: 'Ложки и миски',
+    brief:
+      'Наши всю зиму резали ложки и миски, а ярмарка в Тихой Гати. Отнесите мешок Фролу, он торговаться умеет.',
+    cargo: 'мешок деревянной посуды',
+    carry: 'посуду',
+    collected: 'Тихон встряхивает мешок. Посуда гремит, но цела.',
+    delivered: 'Фрол раскладывает миски на досках и сразу просит за них вдвое.',
+  },
+  'fair-bereznyak': {
+    title: 'Ленты и бусы',
+    brief:
+      'В Березняке ярмарка. Купцы оставили у меня короб лент и бус, в городе их уже не берут. Отнесите Тихону, там разберут.',
+    cargo: 'короб лент и бус',
+    carry: 'короб',
+    collected: 'Нил вытирает с короба пыль и отдаёт его вам.',
+    delivered: 'Тихон открывает короб, и вокруг сразу становится тесно.',
+  },
+};
+
+/** What the delivery changes for everybody. A fair goes on as it was. */
+function reliefEffect(name: ReliefOrderName, settlement: Settlement): string {
+  const { site } = PEOPLE[settlement];
+  if (name.startsWith('robbed-')) return ` Тогда товары ${site} снова подешевеют.`;
+  if (name.startsWith('plague-')) return ` Тогда хлеб ${site} снова подешевеет.`;
+  if (name.startsWith('recruiters-'))
+    return ` Тогда новые люди ${site} снова попросят обычную плату.`;
+  return '';
+}
+
+function orderLines(slug: string, from: Settlement, to: Settlement, text: OrderText, effect = '') {
   const [sender, receiver] = [PEOPLE[from], PEOPLE[to]];
   const { carry } = text;
-  const slug = `order-${from}-${to}`;
   const lines: Readonly<Record<string, string>> = {
     title: text.title,
     issuer: sender.issuer,
     brief: text.brief,
-    terms: `Отнесите ${carry} ${receiver.to} ${receiver.house}. Там же вам заплатят. Если откажетесь или опоздаете, ${sender.site} это запомнят, а ${carry} придётся вернуть ${sender.to} без оплаты.`,
+    terms: `Отнесите ${carry} ${receiver.to} ${receiver.house}. Там же вам заплатят.${effect} Если откажетесь или опоздаете, ${sender.site} это запомнят, а ${carry} придётся вернуть ${sender.to} без оплаты.`,
     'step.collect-parcel': `Взять ${carry} у ${sender.of}`,
     'action.collect-parcel': `Взять ${carry} →`,
     'step.deliver-parcel': `Отдать ${carry} ${receiver.to} ${receiver.site}`,
@@ -195,9 +354,19 @@ function orderLines(from: Settlement, to: Settlement, text: OrderText) {
 }
 
 const ordersRu: ReadonlyMap<string, string> = new Map(
-  (Object.keys(PEOPLE) as Settlement[]).flatMap((from) =>
-    Object.entries(ORDERS[from]).flatMap(([to, text]) => orderLines(from, to as Settlement, text)),
-  ),
+  (Object.keys(PEOPLE) as Settlement[])
+    .flatMap((from) =>
+      Object.entries(ORDERS[from]).flatMap(([to, text]) =>
+        orderLines(`order-${from}-${to}`, from, to as Settlement, text),
+      ),
+    )
+    .concat(
+      (Object.keys(RELIEF) as ReliefOrderName[]).flatMap((name) => {
+        const { from, to } = RELIEF_ORDERS[name];
+        const troubled = name.startsWith('recruiters-') ? from : to;
+        return orderLines(`order-${name}`, from, to, RELIEF[name], reliefEffect(name, troubled));
+      }),
+    ),
 );
 
 /** Text of a repeat order. Its day is no part of the words. */

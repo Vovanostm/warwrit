@@ -22,6 +22,20 @@ it('tells what happens here and what is heard from the other settlements', () =>
   );
 });
 
+it('names who pays for help, here or in another settlement', () => {
+  const letter = { kind: 'RECRUITERS', siteId: 'bereznyak', daysLeft: 3, helpFrom: 'bereznyak' };
+  expect(news('bereznyak', [letter as SettlementSituationDto])).toContain(
+    'Тихон здесь заплатит тому, кто поможет.',
+  );
+  const fair = { kind: 'FAIR', siteId: 'bereznyak', daysLeft: 3, helpFrom: 'kamenny-brod' };
+  const pays = 'Нил в Каменном Броде заплатит тому, кто отвезёт товар на ярмарку.';
+  expect(news('bereznyak', [fair as SettlementSituationDto])).toContain(pays);
+  expect(news('severny-dvor', [fair as SettlementSituationDto])).toContain(
+    `В Березняке ярмарка. Все товары дешевле. ${pays}`,
+  );
+  expect(news('kamenny-brod', [fair as SettlementSituationDto])).toContain('Нил здесь заплатит');
+});
+
 it('stays silent where nobody brings news and when there are none', () => {
   expect(news('bereznyak', [])).toBe('');
   expect(news('porechye-atlas-site-06')).toBe('');

@@ -816,8 +816,13 @@ four fighters. Every settlement has the same prices on every day of the year.
   once with the ordinary ones, half as much pay again as for the same road. It is
   offered while the situation lasts and nobody has delivered it. An accepted one stays
   valid after the situation has ended. Delivering it ends the situation at once.
+- **Who asks.** After a raid the nearest neighbour sends food. The healer of Березняк
+  cooks the remedy for the others and buys herbs in Каменный Брод for her own village.
+  Complaints about recruiters go to Каменный Брод, which itself pays Тихая Гать for a
+  boat. A settlement far away sends goods to a fair.
 - **News travel.** The settlement shows its own situation above the prices. The board
-  tells what is heard from the other three, so a captain can choose where to go.
+  tells what is heard from the other three, so a captain can choose where to go. Both
+  name who pays for help while nobody has taken the delivery.
 - The price on the screen is the price paid. If the day changes between reading and
   buying, the order is refused and the shop refreshes, as before.
 
@@ -835,7 +840,7 @@ build does not know these IDs, so this only rolls forward.
       settlement and its prices, then a new weak lair. Check with real SQL: a taken
       lair, an abandoned one, a lost fight, an easy place, a skipped week, two readers
       at once, a restart.
-- [ ] **7B. Situations and relief.** Read the news, find the closed hiring, buy at the
+- [x] **7B. Situations and relief.** Read the news, find the closed hiring, buy at the
       price shown, deliver the relief and see the price fall for another company too.
 
 ## 8. Pay for fights

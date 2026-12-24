@@ -9,6 +9,7 @@ import {
   ordinaryContractProfile,
   ordinaryContractProfileVersion,
   readRepeatOrder,
+  reliefOrder,
   repeatOrderId,
   repeatOrdersOfDay,
   type OrderSettlementId,
@@ -76,6 +77,33 @@ describe('repeat orders', () => {
     );
   });
 
+  it.each(
+    (['ROBBED', 'PLAGUE', 'RECRUITERS', 'FAIR'] as const).flatMap((kind) =>
+      ORDER_SETTLEMENT_IDS.map((siteId) => ({ kind, siteId })),
+    ),
+  )('rebuilds help with $kind in $siteId and pays half as much again', ({ kind, siteId }) => {
+    const order = reliefOrder(kind, siteId, 12);
+    const id = repeatOrderId(order);
+    const profile = ordinaryContractProfile(id)!;
+    const usual = ordinaryContractProfile(
+      repeatOrderId({ from: order.from, to: order.to, day: 12 }),
+    )!;
+
+    expect(id).toBe(`ci.m1.order-${kind.toLowerCase()}-${siteId}.12`);
+    expect(readRepeatOrder(id)).toEqual(order);
+    expect(contractTextId(id)).toBe(id.replace('.12', ''));
+    expect(order.from).not.toBe(order.to);
+    expect(kind === 'RECRUITERS' ? order.from : order.to).toBe(siteId);
+    expect(profile.steps.map(({ place }) => place)).toEqual(usual.steps.map(({ place }) => place));
+    expect(profile.issuerPlace).toEqual(usual.issuerPlace);
+    const crowns = (q: string) => Number(q) / 1_000_000;
+    expect(crowns(profile.rewardQ)).toBe(Math.ceil(crowns(usual.rewardQ) * 1.5));
+    const genesis = ordinaryContractGenesis(profile);
+    expect(readOrdinaryContractState(profile, JSON.parse(JSON.stringify(genesis)))).toEqual(
+      genesis,
+    );
+  });
+
   it('pays by the length of the road, from 20 crowns to 35', () => {
     const field = buildNavigationField(PAINTED_ATLAS_REGION);
     const measured = roads.map((road) => {
@@ -100,6 +128,9 @@ describe('repeat orders', () => {
     'ci.m1.order-severny-dvor-severny-dvor.1',
     'ci.m1.order-severny-dvor-mill.1',
     'ci.m1.order-constructor.1',
+    'ci.m1.order-eve-bereznyak.4',
+    'ci.m1.order-plague-mill.4',
+    'ci.m1.order-PLAGUE-bereznyak.4',
   ])('refuses %s', (id) => {
     expect(readRepeatOrder(id)).toBeUndefined();
     expect(ordinaryContractProfile(id)).toBeUndefined();

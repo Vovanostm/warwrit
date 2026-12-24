@@ -734,13 +734,39 @@ export interface OrdinaryContractDto {
   readonly yourCargo: readonly string[];
 }
 
-export const SETTLEMENT_SITUATIONS = ['EVE', 'ROBBED'] as const;
+export const SETTLEMENT_SITUATIONS = ['EVE', 'ROBBED', 'PLAGUE', 'RECRUITERS', 'FAIR'] as const;
+
+/**
+ * Deliveries that help a settlement, by the event and the settlement in their ID:
+ * `ci.m1.order-plague-bereznyak.12`, where 12 is the first day of the event.
+ */
+export const RELIEF_ORDERS = {
+  'robbed-severny-dvor': { from: 'bereznyak', to: 'severny-dvor' },
+  'robbed-kamenny-brod': { from: 'tikhaya-gat', to: 'kamenny-brod' },
+  'robbed-tikhaya-gat': { from: 'kamenny-brod', to: 'tikhaya-gat' },
+  'robbed-bereznyak': { from: 'severny-dvor', to: 'bereznyak' },
+  'plague-severny-dvor': { from: 'bereznyak', to: 'severny-dvor' },
+  'plague-kamenny-brod': { from: 'bereznyak', to: 'kamenny-brod' },
+  'plague-tikhaya-gat': { from: 'bereznyak', to: 'tikhaya-gat' },
+  'plague-bereznyak': { from: 'kamenny-brod', to: 'bereznyak' },
+  'recruiters-severny-dvor': { from: 'severny-dvor', to: 'kamenny-brod' },
+  'recruiters-kamenny-brod': { from: 'kamenny-brod', to: 'tikhaya-gat' },
+  'recruiters-tikhaya-gat': { from: 'tikhaya-gat', to: 'kamenny-brod' },
+  'recruiters-bereznyak': { from: 'bereznyak', to: 'kamenny-brod' },
+  'fair-severny-dvor': { from: 'tikhaya-gat', to: 'severny-dvor' },
+  'fair-kamenny-brod': { from: 'severny-dvor', to: 'kamenny-brod' },
+  'fair-tikhaya-gat': { from: 'bereznyak', to: 'tikhaya-gat' },
+  'fair-bereznyak': { from: 'kamenny-brod', to: 'bereznyak' },
+} as const;
+export type ReliefOrderName = keyof typeof RELIEF_ORDERS;
 
 export interface SettlementSituationDto {
   readonly kind: (typeof SETTLEMENT_SITUATIONS)[number];
   readonly siteId: string;
   /** Campaign days that it still lasts, today included. */
   readonly daysLeft: number;
+  /** Where a paid delivery that helps still waits for a carrier. */
+  readonly helpFrom?: string;
 }
 
 export function isSettlementSituation(value: unknown): value is SettlementSituationDto {
@@ -748,7 +774,8 @@ export function isSettlementSituation(value: unknown): value is SettlementSituat
     isRecord(value) &&
     SETTLEMENT_SITUATIONS.some((kind) => kind === value['kind']) &&
     typeof value['siteId'] === 'string' &&
-    isCount(value['daysLeft'])
+    isCount(value['daysLeft']) &&
+    (value['helpFrom'] === undefined || typeof value['helpFrom'] === 'string')
   );
 }
 

@@ -9,6 +9,20 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Settlements have good and bad days.
+  Every fourth day a fair, a cattle plague or recruiters come to one of the four for three
+  days and move the prices of bread, goods or hiring. A neighbour pays half as much again
+  for a delivery that helps, also after a raid, and the misfortune ends for every company
+  once it arrives. The news name who pays. No migration; older builds cannot read the new
+  order IDs. Rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#7-raids-and-situations-of-settlements).
+  Paths: `packages/game-core/src/contracts/situations.ts`,
+  `packages/game-core/src/contracts/repeat-orders.ts`,
+  `apps/server/src/contracts/repeat-orders.ts`, `apps/web/src/i18n/orders.ru.ts`,
+  `apps/web/src/game/SettlementNews.tsx`.
+  Checks: all contract and company database tests, core, client and protocol tests, types,
+  lint, text check PASS. The browser NOT_RUN yet.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Fights pay twice as much. Owner
   decision of the same day: in the replay a won fight cost 138 crowns and a lair paid 54.
   Every lair and heavy order that opens from now on pays double and has an ID that ends

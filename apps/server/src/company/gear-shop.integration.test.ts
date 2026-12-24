@@ -192,7 +192,7 @@ describe.skipIf(database === undefined)('gear shop (isolated PostgreSQL)', () =>
     expect((await market(app, company)).merchantCashQ).toBe(crowns(150));
 
     // An old world where the merchant spent nearly everything long ago.
-    await setTick(worldId, 40_000);
+    await setTick(worldId, 43_000);
     await database!
       .updateTable('settlement_supplies')
       .set({ cash_q: crowns(5) })
@@ -227,7 +227,7 @@ describe.skipIf(database === undefined)('gear shop (isolated PostgreSQL)', () =>
     });
     expect(await view(restarted, company)).toEqual(kept);
 
-    await setTick(worldId, 41_000);
+    await setTick(worldId, 44_000);
     expect((await market(restarted, company)).merchantCashQ).toBe(crowns(150));
     expect(await sell(restarted, company, coat.itemId)).toMatchObject({ ok: true });
     expect((await market(restarted, company)).merchantCashQ).toBe(crowns(145));

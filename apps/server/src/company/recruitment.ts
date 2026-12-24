@@ -36,7 +36,7 @@ import type {
   Wallet,
 } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
-import { readLocalPrices } from '../contracts/situations.js';
+import { readLocalPrices } from '../contracts/company-record.js';
 import { readWorldClock } from '../world/clock.js';
 
 const RECRUIT_POOL_VERSION = 'local-recruit-pool-1';

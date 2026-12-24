@@ -370,7 +370,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     expect(await lairs(app, first)).not.toContain('ci.m1.lair-gate.0.2.2');
     expect(await news(app, first)).toEqual([
       { kind: 'EVE', siteId: 'tikhaya-gat', daysLeft: 1 },
-      { kind: 'ROBBED', siteId: 'kamenny-brod', daysLeft: 2 },
+      { kind: 'ROBBED', siteId: 'kamenny-brod', daysLeft: 2, helpFrom: 'tikhaya-gat' },
     ]);
     expect(await rationQ(first)).toBe('5000000');
     // Today nobody leaves home, and the order of an old page is refused too.

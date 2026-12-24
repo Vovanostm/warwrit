@@ -1,11 +1,19 @@
+import {
+  ORDER_SETTLEMENT_IDS,
+  reliefOrder,
+  type OrderSettlementId,
+  type RepeatOrder,
+} from './repeat-orders.js';
+
 /** What changes the prices or the hiring of one settlement for some days. */
-export const SITUATION_KINDS = ['EVE', 'ROBBED'] as const;
+export const SITUATION_KINDS = ['EVE', 'ROBBED', 'PLAGUE', 'RECRUITERS', 'FAIR'] as const;
 export type SituationKind = (typeof SITUATION_KINDS)[number];
 
 export interface Situation {
   readonly kind: SituationKind;
-  readonly siteId: string;
-  /** The last campaign day on which it holds. */
+  readonly siteId: OrderSettlementId;
+  readonly firstDay: number;
+  /** The last campaign day on which it holds, unless a delivery ends it. */
   readonly lastDay: number;
 }
 
@@ -20,10 +28,41 @@ export interface LocalPrices {
 const EFFECTS: Readonly<Record<SituationKind, Partial<LocalPrices>>> = {
   EVE: { rations: 25 },
   ROBBED: { rations: 25, goods: 25 },
+  PLAGUE: { rations: 50 },
+  RECRUITERS: { signing: 50 },
+  FAIR: { rations: -20, goods: -20 },
 };
 
 /** The day of the raid and the next one. */
 export const ROBBED_DAYS = 2;
+
+const TURNS = ['FAIR', 'PLAGUE', 'RECRUITERS'] as const;
+const DAYS_BETWEEN_TURNS = 4;
+const TURN_DAYS = 3;
+
+/**
+ * Every fourth day, from day 4 on, something happens in one settlement for three days. Kinds
+ * and settlements take turns, so all pairs come up in 48 days. The day alone decides.
+ */
+export function situationByTurn(today: number): Situation | undefined {
+  const turn = Math.floor(today / DAYS_BETWEEN_TURNS) - 1;
+  const firstDay = (turn + 1) * DAYS_BETWEEN_TURNS;
+  const lastDay = firstDay + TURN_DAYS - 1;
+  if (turn < 0 || today > lastDay) return undefined;
+  return {
+    kind: TURNS[turn % TURNS.length]!,
+    siteId: ORDER_SETTLEMENT_IDS[turn % ORDER_SETTLEMENT_IDS.length]!,
+    firstDay,
+    lastDay,
+  };
+}
+
+/** The delivery that people ask for while this lasts. Nobody can help on the eve of a raid. */
+export const situationOrder = ({ kind, siteId, firstDay }: Situation): RepeatOrder | undefined =>
+  kind === 'EVE' ? undefined : reliefOrder(kind, siteId, firstDay);
+
+/** Help ends a misfortune at once. A fair goes on with one more cart. */
+export const endsWithDelivery = ({ kind }: Situation) => kind !== 'EVE' && kind !== 'FAIR';
 
 /**
  * What one company pays here now. Misfortunes do not add up: the dearest one counts. A discount

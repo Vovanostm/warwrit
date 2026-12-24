@@ -32,6 +32,8 @@ import {
   PAINTED_ATLAS_REGION,
   readOrdinaryContractState,
   readRepeatOrder,
+  repeatOrderId,
+  situationOrder,
   releaseFinishedOrdinaryCompany,
   refuseNextWhoseWolvesIssuerOffer,
   whoseWolvesOfferWasRefused,
@@ -67,6 +69,8 @@ import { readFinishedCompanies } from './finished-companies.js';
 import {
   chooseOrders,
   holdsMostOrders,
+  isOrderOffered,
+  offeredOrderIds,
   openDueOrders,
   readOrderRows,
   REPEAT_ORDERS,
@@ -881,7 +885,11 @@ async function executeOrdinaryCommand(
   let company = await loadCompanyAggregate(transaction, worldId, companyId);
   if (!company) return reject('NOT_AUTHORIZED');
   const clock = await readWorldClock(transaction, worldId, new Date(), true);
-  if (request.type === 'ACCEPT' && order && order.day !== campaignDay(clock.tick))
+  if (
+    request.type === 'ACCEPT' &&
+    order &&
+    !(await isOrderOffered(transaction, worldId, order, campaignDay(clock.tick)))
+  )
     return reject('STALE_REVISION');
   company = await settleDueContinuousMovementInTransaction(transaction, company, accountId, clock);
   const gates = await readGates(transaction, worldId, clock, 'command');
@@ -1205,7 +1213,9 @@ export function registerOrdinaryContractRoutes(
         .where('world_id', '=', worldId)
         .where('instance_id', 'not like', REPEAT_ORDERS)
         .execute();
-      const orderRows = await readOrderRows(transaction, worldId, companyId, today);
+      const situations = await readSituations(transaction, worldId, today);
+      const offered = offeredOrderIds(today, situations);
+      const orderRows = await readOrderRows(transaction, worldId, companyId, offered);
       const whoseWolvesProfile = huntProfile(WHOSE_WOLVES_INSTANCE_ID);
       const whoseWolvesRow =
         companyId && whoseWolvesProfile
@@ -1315,7 +1325,7 @@ export function registerOrdinaryContractRoutes(
             finished,
           ),
         ),
-        { companyId, today, tick: clock.tick },
+        { companyId, offered, tick: clock.tick },
       );
       const standing =
         companyId && projectStanding(await readCompanyRecord(transaction, worldId, companyId));
@@ -1327,7 +1337,7 @@ export function registerOrdinaryContractRoutes(
           company ? standingPlace(company) : null,
           gates,
           clock.tick,
-          readRepeatOrder(state.instanceId)!.day === today && !orders.limitReached,
+          offered.includes(state.instanceId) && !orders.limitReached,
           undefined,
           undefined,
           false,
@@ -1343,9 +1353,18 @@ export function registerOrdinaryContractRoutes(
         schemaVersion: 1,
         contracts,
         ...(standing && { standing }),
-        situations: (await readSituations(transaction, worldId, today)).map(
-          ({ kind, siteId, lastDay }) => ({ kind, siteId, daysLeft: lastDay - today + 1 }),
-        ),
+        situations: situations.map((situation) => {
+          const { kind, siteId, lastDay } = situation;
+          const order = situationOrder(situation);
+          const id = order && repeatOrderId(order);
+          const waits = contracts.some((job) => job.instanceId === id && job.state === 'OFFERED');
+          return {
+            kind,
+            siteId,
+            daysLeft: lastDay - today + 1,
+            ...(order && waits && { helpFrom: order.from }),
+          };
+        }),
       };
       return board;
     });

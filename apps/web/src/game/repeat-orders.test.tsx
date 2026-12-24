@@ -1,4 +1,4 @@
-import type { OrdinaryContractDto } from '@warwrit/protocol';
+import { RELIEF_ORDERS, type OrdinaryContractDto } from '@warwrit/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
@@ -56,35 +56,52 @@ const card = (contract: OrdinaryContractDto, visit: ContractVisit | null) =>
   );
 
 describe('repeat orders on the board', () => {
-  it.each(SITES.flatMap((from) => SITES.filter((to) => to !== from).map((to) => [from, to])))(
-    'has every line for the order from %s to %s, whatever the day',
-    (from, to) => {
-      const slug = `order-${from}-${to}`;
-      const parts = [
-        'title',
-        'issuer',
-        'brief',
-        'terms',
-        'step.collect-parcel',
-        'action.collect-parcel',
-        'step.deliver-parcel',
-        'action.deliver-parcel',
-        'step.return-cargo-after-withdrawal',
-        `cargo.${slug}.01`,
-        'cargo-return-hint',
-        `result.${slug}.collected`,
-        `result.${slug}.delivered`,
-        `result.${slug}.returned`,
-        'done',
-      ];
-      for (const part of parts) {
-        const line = lookupForLocale('ru', `contract.ci.m1.${slug}.12.${part}`);
-        expect(line, part).toBeTruthy();
-        expect(lookupForLocale('en', `contract.ci.m1.${slug}.${part}`), part).toBe(line);
-      }
-      expect(issuerBuilding(`ci.m1.${slug}.12`)).toBeDefined();
-    },
-  );
+  it.each([
+    ...SITES.flatMap((from) => SITES.filter((to) => to !== from).map((to) => `${from}-${to}`)),
+    ...Object.keys(RELIEF_ORDERS),
+  ])('has every line for the order %s, whatever the day', (name) => {
+    const slug = `order-${name}`;
+    const parts = [
+      'title',
+      'issuer',
+      'brief',
+      'terms',
+      'step.collect-parcel',
+      'action.collect-parcel',
+      'step.deliver-parcel',
+      'action.deliver-parcel',
+      'step.return-cargo-after-withdrawal',
+      `cargo.${slug}.01`,
+      'cargo-return-hint',
+      `result.${slug}.collected`,
+      `result.${slug}.delivered`,
+      `result.${slug}.returned`,
+      'done',
+    ];
+    for (const part of parts) {
+      const line = lookupForLocale('ru', `contract.ci.m1.${slug}.12.${part}`);
+      expect(line, part).toBeTruthy();
+      expect(lookupForLocale('en', `contract.ci.m1.${slug}.${part}`), part).toBe(line);
+    }
+    expect(issuerBuilding(`ci.m1.${slug}.12`)).toBeDefined();
+  });
+
+  it('tells what help changes and how long it is wanted, and starts at the sender', () => {
+    const line = (name: string, part: string) =>
+      lookupForLocale('ru', `contract.ci.m1.order-${name}.12.${part}`);
+    expect(line('robbed-tikhaya-gat', 'terms')).toContain(
+      'Тогда товары в Тихой Гати снова подешевеют.',
+    );
+    expect(line('recruiters-bereznyak', 'terms')).toContain('Тогда новые люди в Березняке');
+    expect(line('fair-bereznyak', 'terms')).not.toContain('Тогда');
+    expect(issuerBuilding('ci.m1.order-plague-kamenny-brod.8')).toBe('elder');
+    expect(issuerBuilding('ci.m1.order-recruiters-kamenny-brod.8')).toBe('market');
+
+    const plague = { ...offer, instanceId: 'ci.m1.order-plague-kamenny-brod.8' };
+    const open = card(plague, { siteId: 'severny-dvor', building: 'elder' });
+    expect(open).toContain('Отвар для городского скота');
+    expect(open).toContain('Заказ ждёт, пока болеет скот.');
+  });
 
   it('shows words, pay and term to the visitor and says when two orders are enough', () => {
     const visit: ContractVisit = { siteId: 'severny-dvor', building: 'elder' };
