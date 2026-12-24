@@ -1,4 +1,5 @@
 import { combatRules } from '../combat/rules.js';
+import { traitBonus } from './backgrounds.js';
 import { projectCharacterCombat } from './combat-projection.js';
 import type {
   CharacterCombatProjection,
@@ -142,14 +143,21 @@ export function projectCharacterCombatWithMorale(
     natural(0, PHYSICAL_RULES.maximumMorale).read(persistentBefore) && isEntityId(vitals.sourceId),
     'INVALID_STATE',
   );
-  const partyId = person(root.lifecycle, characterId).presence.fieldPartyId;
+  const character = person(root.lifecycle, characterId);
+  const partyId = character.presence.fieldPartyId;
   requirePhysical(partyId !== null, 'INCOMPATIBLE_ACTIVITY');
   const party = fieldPartyStatus(root.lifecycle, partyId);
   const leader = evaluatePerkEffects(root, { kind: 'LEADER_GROUP' });
   const maximumTactical = combatRules(projection.combatRulesetId).morale.maximum;
   const actualInitialTactical = Math.max(
     1,
-    Math.min(maximumTactical, persistentBefore + leader.startingMorale + party.moraleModifier),
+    Math.min(
+      maximumTactical,
+      persistentBefore +
+        leader.startingMorale +
+        party.moraleModifier +
+        traitBonus(character.traitIds, 'startingMorale'),
+    ),
   );
   return ownPhysical({
     ...projection,

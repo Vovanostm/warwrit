@@ -1,42 +1,57 @@
 import { rosterId } from './roster-id.js';
-import type { CompanyFighterAppearanceDto, LocalRecruitOfferDto } from '@warwrit/protocol';
+import { randomInt } from 'node:crypto';
+import type {
+  CompanyFighterAppearanceDto,
+  LocalRecruitOfferDto,
+  PersonTraitsDto,
+} from '@warwrit/protocol';
 import { sql, type Transaction } from 'kysely';
 import {
   COMPANY_CATALOGUE,
   compareCodeUnits,
   COMPANY_RULES,
   PHYSICAL_RULES,
+  aptitudesFor,
+  backgroundOf,
   birthTick,
+  drawTraitIds,
   entityId,
   initialSkillProgress,
   moneyQ,
   skillLevel,
   ordinaryContractProfile,
   readOrdinaryContractState,
+  recruitTerms,
+  traitsOf,
+  untilTraitsLearned,
 } from '@warwrit/game-core';
 import type {
   CompanyCombatAggregateState,
   LifecycleCharacter,
   PhysicalVitals,
+  UntilLearned,
   Wallet,
 } from '@warwrit/game-core';
 import type { DatabaseSchema } from '../db/database.js';
 import { readWorldClock } from '../world/clock.js';
 
 const RECRUIT_POOL_VERSION = 'local-recruit-pool-1';
-export const RECRUIT_SIGNING_Q = moneyQ((50n * BigInt(COMPANY_RULES.moneyQPerCrown)).toString());
-export const RECRUIT_DAILY_WAGE_MILLI = '10000';
 
-export function recruitWageRates() {
-  return COMPANY_RULES.economy.qualificationBands.map((band) => ({
-    minimumLevel: band.level,
-    dailyWageMilli: (
-      (BigInt(RECRUIT_DAILY_WAGE_MILLI) * BigInt(band.multiplierBps)) /
-      10_000n
-    ).toString(),
-  }));
+/** The hire price and the wage that rises with skill. Both come from the visible past alone. */
+export function recruitHireTerms(offer: StoredRecruitOffer) {
+  const { originId } = (offer.candidate as LifecycleCharacter).identity;
+  const { signingQ, dailyWageMilli } = recruitTerms(originId);
+  return {
+    signingQ,
+    dailyWageMilli,
+    rates: COMPANY_RULES.economy.qualificationBands.map((band) => ({
+      minimumLevel: band.level,
+      dailyWageMilli: ((BigInt(dailyWageMilli) * BigInt(band.multiplierBps)) / 10_000n).toString(),
+    })),
+  };
 }
 
+/** The first person of each place is written; the healer's place is always taken by a healer. */
 const profiles = [
   {
     key: 'bereznyak-green-mercenary',
@@ -44,7 +59,7 @@ const profiles = [
     areaId: 'bereznyak-green',
     name: 'Аграфена',
     sex: 'female',
-    templateId: 'reach',
+    past: 'deserter',
     appearance: 'W13',
   },
   {
@@ -53,7 +68,7 @@ const profiles = [
     areaId: 'kamenny-brod-market',
     name: 'Ратко',
     sex: 'male',
-    templateId: 'support',
+    past: 'healer',
   },
   {
     key: 'kamenny-brod-vasilisa',
@@ -61,7 +76,7 @@ const profiles = [
     areaId: 'kamenny-brod-market',
     name: 'Василиса',
     sex: 'female',
-    templateId: 'reach',
+    past: 'boatman',
     appearance: 'W16',
   },
   {
@@ -70,7 +85,7 @@ const profiles = [
     areaId: 'bereznyak-green',
     name: 'Релл',
     sex: 'male',
-    templateId: 'front',
+    past: 'town-guard',
   },
   {
     key: 'tikhaya-gat-spearman',
@@ -78,7 +93,7 @@ const profiles = [
     areaId: 'tikhaya-gat-bank',
     name: 'Мора',
     sex: 'female',
-    templateId: 'reach',
+    past: 'deserter',
   },
   {
     key: 'tikhaya-gat-miron',
@@ -86,7 +101,7 @@ const profiles = [
     areaId: 'tikhaya-gat-bank',
     name: 'Мирон',
     sex: 'male',
-    templateId: 'front',
+    past: 'old-mercenary',
     appearance: 'W17',
   },
   {
@@ -95,7 +110,7 @@ const profiles = [
     areaId: 'severny-dvor-yard',
     name: 'Лука',
     sex: 'male',
-    templateId: 'front',
+    past: null,
   },
 ] as const satisfies readonly {
   key: string;
@@ -103,9 +118,16 @@ const profiles = [
   areaId: string;
   name: string;
   sex: 'male' | 'female';
-  templateId: string;
+  /** Null keeps the terms and skills his own story promises. */
+  past: string | null;
   appearance?: CompanyFighterAppearanceDto;
 }[];
+/** Who walks into each settlement looking for work. */
+const pastsBySite: Readonly<Record<string, readonly string[]>> = {
+  bereznyak: ['runaway-serf', 'shepherd', 'hunter', 'deserter'],
+  'kamenny-brod': ['scribe', 'blacksmith', 'town-guard', 'old-mercenary'],
+  'tikhaya-gat': ['boatman', 'hunter', 'runaway-serf', 'deserter'],
+};
 
 const lukaRecruitProfile = profiles.find((profile) => profile.key === 'stretcher-and-sword-luka')!;
 const lukaContractProfile = ordinaryContractProfile('ci.m1.stretcher-and-sword.01')!;
@@ -145,7 +167,7 @@ const newcomerNames = {
   ],
 } as const;
 
-/** Generation 0 is the authored person. Later people take over the same place and trade. */
+/** Generation 0 is the authored person. Later people take over the same place. */
 function arrival(profile: (typeof profiles)[number], generation: number) {
   if (generation === 0) return { key: profile.key, name: profile.name };
   const names = newcomerNames[profile.sex];
@@ -189,14 +211,24 @@ export function recruitFighterAppearance(
 
 function offerGenesis(worldId: string, profile: (typeof profiles)[number], generation = 0) {
   const { key, name } = arrival(profile, generation);
+  const pasts = pastsBySite[profile.siteId] ?? [];
+  const past =
+    generation === 0 || profile.past === 'healer'
+      ? profile.past
+      : (pasts[randomInt(pasts.length)] ?? null);
+  // Drawn here and kept in the offer row; a row that already exists wins over this draw.
+  const traitIds = past === null ? undefined : drawTraitIds(past, (size) => randomInt(size));
   const characterId = stableId(worldId, `character:${key}`);
   const offerId = stableId(worldId, `offer:${key}`);
   const genesisId = stableId(worldId, `genesis:${key}`);
-  const template = COMPANY_CATALOGUE.candidateTemplates.find(
-    (entry) => entry.id === profile.templateId,
-  );
+  const skills =
+    past === null
+      ? COMPANY_CATALOGUE.candidateTemplates
+          .find((entry) => entry.id === 'front')
+          ?.skills.map(({ skillId, level }) => [skillId, level] as const)
+      : Object.entries(backgroundOf(past)?.skills ?? {});
   const speciesId = COMPANY_CATALOGUE.species.find((entry) => entry.enabled)?.id;
-  if (!template || !speciesId) throw new Error('Recruit genesis definitions are unavailable');
+  if (!skills?.length || !speciesId) throw new Error('Recruit genesis definitions are unavailable');
   const location = {
     kind: 'AT' as const,
     siteId: profile.siteId,
@@ -209,7 +241,7 @@ function offerGenesis(worldId: string, profile: (typeof profiles)[number], gener
       sex: profile.sex,
       birthCultureId: entityId('north'),
       birthplaceId: entityId(profile.siteId),
-      originId: entityId('broken-company'),
+      originId: entityId(past ?? 'broken-company'),
       speciesId: entityId(speciesId),
       bornAt: birthTick('-10000000'),
     },
@@ -222,13 +254,12 @@ function offerGenesis(worldId: string, profile: (typeof profiles)[number], gener
       encounterBindingId: null,
     },
     skills: Object.fromEntries(
-      template.skills.map((entry) => [entry.skillId, initialSkillProgress(entry.level, genesisId)]),
+      skills.map(([skillId, level]) => [skillId, initialSkillProgress(level, genesisId)]),
     ),
-    aptitudeBySkill: Object.fromEntries(
-      COMPANY_CATALOGUE.skills.filter((entry) => entry.enabled).map((entry) => [entry.id, 10000]),
-    ),
+    aptitudeBySkill: aptitudesFor(traitIds ?? []),
     perks: [],
     conditionIds: [],
+    ...(traitIds && { traitIds }),
   };
   const vitals: PhysicalVitals = {
     characterId: entityId<'Character'>(characterId),
@@ -353,7 +384,7 @@ async function insertRecruitOffer(
   return priorHire !== undefined;
 }
 
-export async function lockRecruitOffer(
+async function lockRecruitOffer(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   offerId: string,
@@ -367,12 +398,39 @@ export async function lockRecruitOffer(
     .executeTakeFirst();
 }
 
+/** The named offer, locked, if this company stands beside the person and may hire them. */
+export async function lockLocalRecruitOffer(
+  transaction: Transaction<DatabaseSchema>,
+  state: CompanyCombatAggregateState,
+  companyId: string,
+  request: { readonly offerId: string; readonly offerRevision: string },
+): Promise<StoredRecruitOffer | undefined> {
+  const { worldId, parties } = state.economy.lifecycle;
+  const location = parties.length === 1 ? parties[0]?.location : undefined;
+  const offer = await lockRecruitOffer(transaction, worldId, request.offerId);
+  if (
+    !offer ||
+    offer.consumed_at !== null ||
+    offer.offer_revision !== request.offerRevision ||
+    location?.kind !== 'AT' ||
+    offer.site_id !== location.siteId ||
+    offer.area_id !== location.areaId ||
+    localCompanyContacts(state, companyId, location).length === 0
+  )
+    return undefined;
+  return !isLukaRecruitOffer(worldId, offer.offer_id) ||
+    (await companyHasLukaRecruitEntitlement(transaction, worldId, companyId))
+    ? offer
+    : undefined;
+}
+
 export async function readSiteRecruitOffers(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   siteId: string,
   areaId: string,
   companyId: string,
+  tried: ReadonlySet<string>,
 ): Promise<readonly LocalRecruitOfferDto[]> {
   const { tick } = await readWorldClock(transaction, worldId);
   await ensureWorldRecruitPool(transaction, worldId, tick);
@@ -392,11 +450,11 @@ export async function readSiteRecruitOffers(
     (await companyHasLukaRecruitEntitlement(transaction, worldId, companyId));
   return rows
     .filter((row) => row.offer_id !== lukaOfferId || canRecruitLuka)
-    .map(projectRecruitOffer);
+    .map((row) => projectRecruitOffer(row, tried.has(row.character_id)));
 }
 
 /** Luka's world-owned offer stays hidden until its company observes him after the delay. */
-export async function companyHasLukaRecruitEntitlement(
+async function companyHasLukaRecruitEntitlement(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   companyId: string,
@@ -417,11 +475,42 @@ export async function companyHasLukaRecruitEntitlement(
   );
 }
 
-export function isLukaRecruitOffer(worldId: string, offerId: string): boolean {
+function isLukaRecruitOffer(worldId: string, offerId: string): boolean {
   return offerGenesis(worldId, lukaRecruitProfile).offerId === offerId;
 }
 
-function projectRecruitOffer(row: StoredRecruitOffer): LocalRecruitOfferDto {
+/**
+ * The only way a person's traits reach the browser. `until` says what is still hidden; for
+ * somebody who serves no longer, the hidden part stays unknown for good.
+ */
+export function projectTraits(
+  candidate: Pick<LifecycleCharacter, 'identity' | 'traitIds'>,
+  until: { readonly traits: UntilLearned | null; readonly talent: UntilLearned | null },
+  serving = true,
+): { readonly backgroundId?: string; readonly traits?: PersonTraitsDto } {
+  const { traitIds, talent } = traitsOf(candidate.traitIds);
+  const after = (part: 'traitsAfter' | 'talentAfter', { battles, ticks }: UntilLearned) =>
+    serving && {
+      [part]: { battles, days: Math.ceil(Number(ticks) / Number(COMPANY_RULES.ticksPerDay)) },
+    };
+  return {
+    ...(backgroundOf(candidate.identity.originId) && {
+      backgroundId: candidate.identity.originId,
+    }),
+    ...(candidate.traitIds && {
+      traits: {
+        ...(until.traits ? after('traitsAfter', until.traits) : { traitIds }),
+        ...(until.talent ? after('talentAfter', until.talent) : talent && { talent }),
+      },
+    }),
+  };
+}
+
+const LEARNED = { traits: null, talent: null } as const;
+/** A stranger has not served a day yet. */
+const NOTHING_LEARNED = untilTraitsLearned([], [], '', '0');
+
+function projectRecruitOffer(row: StoredRecruitOffer, tried: boolean): LocalRecruitOfferDto {
   const candidate = row.candidate as LifecycleCharacter;
   const vitals = row.vitals as PhysicalVitals;
   if (
@@ -434,9 +523,7 @@ function projectRecruitOffer(row: StoredRecruitOffer): LocalRecruitOfferDto {
   const skills = Object.entries(candidate.skills)
     .map(([skillId, progress]) => ({ skillId, level: skillLevel(progress) }))
     .sort((a, b) => compareCodeUnits(a.skillId, b.skillId));
-  const aptitudes = Object.entries(candidate.aptitudeBySkill)
-    .map(([skillId, valueBps]) => ({ skillId, valueBps }))
-    .sort((a, b) => compareCodeUnits(a.skillId, b.skillId));
+  const terms = recruitTerms(candidate.identity.originId);
   return {
     offerId: row.offer_id,
     offerRevision: row.offer_revision,
@@ -444,13 +531,16 @@ function projectRecruitOffer(row: StoredRecruitOffer): LocalRecruitOfferDto {
     name: candidate.identity.birthName,
     sex: candidate.identity.sex,
     ...recruitFighterAppearance(row.world_id, row.character_id),
+    ...projectTraits(candidate, tried ? LEARNED : NOTHING_LEARNED),
+    ...(candidate.traitIds && !tried && { tryoutQ: terms.tryoutQ }),
     skills,
-    aptitudes,
+    // Practice speed gives the talent away; the field stays for older clients.
+    aptitudes: [],
     health: { current: vitals.currentHealth, maximum: vitals.maximumHealth },
     stamina: { current: vitals.currentStamina, maximum: vitals.maximumStamina },
     conditions: [...candidate.conditionIds],
-    signingQ: RECRUIT_SIGNING_Q,
-    dailyWageMilli: RECRUIT_DAILY_WAGE_MILLI,
+    signingQ: terms.signingQ,
+    dailyWageMilli: terms.dailyWageMilli,
     physician: (candidate.skills['medicine'] ? skillLevel(candidate.skills['medicine']) : 0) > 0,
   };
 }

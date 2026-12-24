@@ -28,15 +28,13 @@ import {
 import { assignmentFunding } from './assignment-funding.js';
 import { observeLocalRecruit } from './observation.js';
 import {
-  RECRUIT_DAILY_WAGE_MILLI,
-  RECRUIT_SIGNING_Q,
   attachRecruitGenesis,
-  companyHasLukaRecruitEntitlement,
-  isLukaRecruitOffer,
   localCompanyContacts,
-  lockRecruitOffer,
-  recruitWageRates,
+  lockLocalRecruitOffer,
+  recruitHireTerms,
 } from './recruitment.js';
+import { executeRecruitTryout } from './recruit-tryout.js';
+import { settleElapsedInterval } from './settled-interval.js';
 import {
   prepareSupplyPurchase,
   SUPPLY_INITIAL_RATIONS,
@@ -293,6 +291,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     input.request.type !== 'BuySupplies' &&
     input.request.type !== 'PayClaims' &&
     input.request.type !== 'Recruit' &&
+    input.request.type !== 'TryOutRecruit' &&
     input.request.type !== 'JoinFieldParty' &&
     input.request.type !== 'ResolveNickname' &&
     input.request.type !== 'RenameCompany' &&
@@ -726,42 +725,8 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     });
     if (!parsed.ok || parsed.command.type !== 'BuySupplies')
       return rejectRequest('INVALID_COMMAND', lifecycle.knowledge.revision);
-    // Close the old food/payroll interval before receiving the purchase. Bought food cannot fund the past.
-    const timedCommand = parseCompanyCommand({
-      ...parsed.command,
-      commandId: randomUUID(),
-      actorRef: { kind: 'SYSTEM', id: 'supply-clock' },
-      expectedRevision: lifecycle.revision,
-      sourceEventId: randomUUID(),
-      type: 'AdvanceCampaign',
-      payload: { toTick: clock.tick, authoritativeInputs: [] },
-    });
-    if (!timedCommand.ok) throw new Error('Invalid supply clock command');
-    const timed = prepareCompanyEconomy(state.economy, timedCommand.command, {
-      worldId: input.worldId,
-      companyId,
-      principal: { kind: 'SYSTEM', id: 'supply-clock' },
-      publicRevision: lifecycle.knowledge.revision,
-      canonicalRevision: lifecycle.revision,
-      atTick: campaignTick(clock.tick),
-      internalGrant: {
-        commandId: timedCommand.command.commandId,
-        sourceEventId: timedCommand.command.sourceEventId!,
-        canonicalRequest: canonicalJson(timedCommand.command),
-      },
-      completeGraph: true,
-      contactIds: [],
-      facts: [],
-      financeFacts: [],
-      physicalFacts: foodFacts,
-      practiceFacts: [],
-    });
-    if (
-      timed.kind !== 'PREPARED' ||
-      timed.receipt.requirements.length !== 0 ||
-      !timed.next.physical
-    )
-      return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
+    const settled = settleElapsedInterval(state, clock.tick, foodFacts);
+    if (!settled) return rejectRequest('UNSUPPORTED_ACTION', lifecycle.knowledge.revision);
     const siteId = input.request.payload.siteId;
     const row = await input.transaction
       .selectFrom('settlement_supplies')
@@ -779,7 +744,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       input.accountId,
     );
     const purchase = prepareSupplyPurchase(
-      { ...timed.next, physical: timed.next.physical },
+      settled,
       parsed.command,
       {
         worldId: input.worldId,
@@ -876,28 +841,33 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
     return { kind: 'COMMITTED', response };
   }
 
-  let recruitOffer: Awaited<ReturnType<typeof lockRecruitOffer>> | undefined;
+  if (input.request.type === 'TryOutRecruit') {
+    const tryout = await executeRecruitTryout({
+      transaction: input.transaction,
+      accountId: input.accountId,
+      companyId,
+      request: input.request,
+      requestKey: input.requestKey,
+      previousRevision: previousLifecycle.revision,
+      state,
+      tick: clock.tick,
+      foodFacts,
+      priorEvents: [...courseInterruptionEvents, ...due.events],
+    });
+    if (tryout.kind === 'REFUSED') return rejectRequest(tryout.code, lifecycle.knowledge.revision);
+    await persistDueContinuousMovementRoute(input.transaction, due);
+    return tryout;
+  }
+
+  let recruitOffer: Awaited<ReturnType<typeof lockLocalRecruitOffer>>;
   if (input.request.type === 'Recruit') {
-    recruitOffer = await lockRecruitOffer(
+    recruitOffer = await lockLocalRecruitOffer(
       input.transaction,
-      input.worldId,
-      input.request.payload.offerId,
+      state,
+      companyId,
+      input.request.payload,
     );
-    const lukaEntitled =
-      recruitOffer && isLukaRecruitOffer(input.worldId, recruitOffer.offer_id)
-        ? await companyHasLukaRecruitEntitlement(input.transaction, input.worldId, companyId)
-        : true;
-    if (
-      !recruitOffer ||
-      !lukaEntitled ||
-      recruitOffer.consumed_at !== null ||
-      recruitOffer.offer_revision !== input.request.payload.offerRevision ||
-      party?.location.kind !== 'AT' ||
-      recruitOffer.site_id !== party.location.siteId ||
-      recruitOffer.area_id !== party.location.areaId ||
-      localCompanyContacts(state, companyId, party.location).length === 0
-    )
-      return rejectRequest('OUT_OF_STOCK', lifecycle.knowledge.revision);
+    if (!recruitOffer) return rejectRequest('OUT_OF_STOCK', lifecycle.knowledge.revision);
     const carriedPurse = await readCarriedSupplyPurse(
       input.transaction,
       input.worldId,
@@ -953,8 +923,9 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
   const parsed = parseCompanyCommand(commandValue);
   if (!parsed.ok) return rejectRequest('INVALID_COMMAND', lifecycle.knowledge.revision);
 
+  const hireTerms = recruitOffer && recruitHireTerms(recruitOffer);
   const recruitEvidence =
-    input.request.type === 'Recruit' && recruitOffer
+    input.request.type === 'Recruit' && recruitOffer && hireTerms
       ? {
           id: recruitOffer.offer_id,
           sourceEventId: recruitOffer.offer_id,
@@ -967,8 +938,8 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
           basis: 'PAID' as const,
           offerRevision: recruitOffer.offer_revision,
           expiresAt: campaignTick((BigInt(clock.tick) + 1n).toString()),
-          signingQ: RECRUIT_SIGNING_Q,
-          dailyWageMilli: RECRUIT_DAILY_WAGE_MILLI,
+          signingQ: hireTerms.signingQ,
+          dailyWageMilli: hireTerms.dailyWageMilli,
           itemIds: [],
         }
       : undefined;
@@ -989,7 +960,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       : undefined;
   const recruitWallet = recruitOffer?.wallet as { readonly walletId: string } | undefined;
   const serviceTerms =
-    recruitOffer && recruitWallet
+    recruitOffer && recruitWallet && hireTerms
       ? {
           id: randomUUID(),
           sourceEventId: recruitOffer.offer_id,
@@ -1002,7 +973,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
           poolId: 'local',
           recipient: { kind: 'CHARACTER' as const, id: recruitOffer.character_id },
           signingWalletId: recruitWallet.walletId,
-          rates: recruitWageRates(),
+          rates: hireTerms.rates,
         }
       : undefined;
   const localMoneyAccess =

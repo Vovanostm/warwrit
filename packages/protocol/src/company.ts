@@ -112,6 +112,17 @@ export interface CompanyPerkDto {
   readonly effect: { readonly attribute: string; readonly value: number };
 }
 
+/**
+ * What a company has learned about a person's character. A part that is still unknown is absent
+ * and says instead how long it may take: enough survived battles or enough days, whichever is first.
+ */
+export interface PersonTraitsDto {
+  readonly traitIds?: readonly string[];
+  readonly traitsAfter?: { readonly battles: number; readonly days: number };
+  readonly talent?: { readonly skillId: string; readonly stars: 1 | 2 | 3 };
+  readonly talentAfter?: { readonly battles: number; readonly days: number };
+}
+
 /** Narrow allowlisted view derived from the company's observation projection. */
 export interface CompanySummaryDto {
   /** Public descriptions only. Only a member’s perkChoices are actionable. */
@@ -134,6 +145,9 @@ export interface CompanySummaryDto {
     readonly sex?: string;
     readonly appearance?: CompanyFighterAppearanceDto;
     readonly nicknameTextKey: string | null;
+    /** The past this person had before the company; absent for people from older worlds. */
+    readonly backgroundId?: string;
+    readonly traits?: PersonTraitsDto;
     readonly perkIds: readonly string[];
     /** Last observed skill levels for this company member. */
     readonly skills?: readonly { readonly skillId: string; readonly level: number }[];
@@ -378,6 +392,7 @@ export interface CompanyCommandRejectionDto {
 export const ORDINARY_PLAYER_COMPANY_COMMAND_TYPES = [
   'BuySupplies',
   'Recruit',
+  'TryOutRecruit',
   'JoinFieldParty',
   'SetAssignment',
   'RequestDeparture',
@@ -424,6 +439,8 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly payeeId?: string;
   };
   readonly Recruit: { readonly offerId: string; readonly offerRevision: string };
+  /** Pay a stranger to show traits and talent to this company before any hire. */
+  readonly TryOutRecruit: { readonly offerId: string; readonly offerRevision: string };
   readonly JoinFieldParty: { readonly characterId: string };
   readonly BuySupplies: {
     readonly siteId: string;
@@ -540,7 +557,12 @@ export interface LocalRecruitOfferDto {
   readonly name: string;
   readonly sex?: string;
   readonly appearance?: CompanyFighterAppearanceDto;
+  readonly backgroundId?: string;
+  readonly traits?: PersonTraitsDto;
+  /** Price of a tryout; absent when there is nothing left to learn this way. */
+  readonly tryoutQ?: string;
   readonly skills: readonly { readonly skillId: string; readonly level: number }[];
+  /** Always empty: hidden talents stay on the server. */
   readonly aptitudes: readonly { readonly skillId: string; readonly valueBps: number }[];
   readonly health: { readonly current: number; readonly maximum: number };
   readonly stamina: { readonly current: number; readonly maximum: number };

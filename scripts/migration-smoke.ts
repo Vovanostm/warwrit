@@ -29,6 +29,7 @@ const campaignMigrations = [
   '0034_company_road_observations',
   '0035_repair_kit_sales',
   '0036_finished_company_flag',
+  '0037_recruit_tryouts',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -132,6 +133,7 @@ try {
     ...campaignMigrations,
   ]);
 
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0036_finished_company_flag']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0035_repair_kit_sales']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, [
@@ -153,7 +155,9 @@ try {
     '0034_company_road_observations',
     '0035_repair_kit_sales',
     '0036_finished_company_flag',
+    '0037_recruit_tryouts',
   ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0036_finished_company_flag']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0035_repair_kit_sales']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, [
@@ -202,6 +206,7 @@ try {
     '0034_company_road_observations',
     '0035_repair_kit_sales',
     '0036_finished_company_flag',
+    '0037_recruit_tryouts',
   ]);
 
   await downAfterRecruitPool();
@@ -561,6 +566,21 @@ try {
        values ($1, 'kamenny-brod', 1, 300, 0, 2)`,
       [originalWorldId],
     );
+    await client.query(
+      `insert into recruit_tryouts (world_id, company_id, character_id, command_id, amount_q)
+       values ($1, $2, 'tried-stranger', 'tryout-1', 5000000)`,
+      roadOwner,
+    );
+    await assert.rejects(runMigrations(client, 'down'), /companies hold paid recruit tryouts/u);
+    assert.deepEqual(
+      (await client.query('select character_id, amount_q::text from recruit_tryouts')).rows,
+      [{ character_id: 'tried-stranger', amount_q: '5000000' }],
+    );
+    await client.query(
+      'delete from recruit_tryouts where world_id = $1 and company_id = $2',
+      roadOwner,
+    );
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0036_finished_company_flag']);
     await assert.rejects(runMigrations(client, 'down'), /record of sold repair kits/u);
     await client.query('delete from settlement_supplies where world_id = $1', [originalWorldId]);
@@ -581,6 +601,7 @@ try {
     assert.deepEqual((await runMigrations(client, 'up')).applied, [
       '0035_repair_kit_sales',
       '0036_finished_company_flag',
+      '0037_recruit_tryouts',
     ]);
     const original = await client.query<{
       state: unknown;

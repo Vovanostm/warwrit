@@ -34,6 +34,7 @@ import { PerkSelectionPanel } from './PerkSelectionPanel.js';
 import { NicknamePanel } from './NicknamePanel.js';
 import { GuardServicePanel } from './GuardServicePanel.js';
 import { FighterSkills } from './FighterSkills.js';
+import { PersonTraits } from './PersonTraits.js';
 import { WeaponComparison } from './WeaponComparison.js';
 import { CompanyFieldGuide } from './CompanyFieldGuide.js';
 
@@ -312,6 +313,10 @@ export function CompanyPanel(props: {
                   )}
                 </>
               )}
+              <PersonTraits
+                person={character}
+                hidden={archived || status === 'DEAD' ? 'silent' : 'companion'}
+              />
               {!archived && <FullPartyNotice character={character} status={status} />}
               {!archived && status !== 'DEAD' && (
                 <JoinPartyButton

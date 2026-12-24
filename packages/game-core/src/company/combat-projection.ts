@@ -13,6 +13,7 @@ import type {
   CombatSkillRanks,
   CombatUnitWeapon,
 } from '../combat/types.js';
+import { traitBonus } from './backgrounds.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { snapshotJson } from './input.js';
 import { person, requireLifecycle } from './lifecycle-state.js';
@@ -290,7 +291,7 @@ export function projectCharacterCombat(
     (sum, entry) => sum + (entry.definition.defense ?? 0),
     0,
   );
-  const maximumHealth = Math.max(1, BASE_HEALTH);
+  const maximumHealth = Math.max(1, BASE_HEALTH + traitBonus(character.traitIds, 'health'));
   const maximumStamina = Math.max(1, BASE_STAMINA + perk.additive.maxStamina - burden);
   const maximumArmor = armor.reduce((sum, entry) => sum + entry.maximumArmor, 0);
   const currentArmor = armor.reduce((sum, entry) => sum + entry.currentArmor, 0);
@@ -330,17 +331,26 @@ export function projectCharacterCombat(
         20 +
           (weapon ? Math.floor(level(weapon.skillId) / 2) : 0) +
           perk.additive.accuracy +
-          accuracyCondition,
+          accuracyCondition +
+          traitBonus(character.traitIds, 'accuracy'),
       ),
       armor: maximumArmor,
       defense: Math.max(
         0,
-        5 + Math.floor(level('defense') / 4) + perk.additive.defense + defenseCondition,
+        5 +
+          Math.floor(level('defense') / 4) +
+          perk.additive.defense +
+          defenseCondition +
+          traitBonus(character.traitIds, 'defense'),
       ),
       health: maximumHealth,
       initiative: Math.max(
         1,
-        40 + perk.additive.initiative + initiativeCondition - Math.floor(burden / 2),
+        40 +
+          perk.additive.initiative +
+          initiativeCondition +
+          traitBonus(character.traitIds, 'initiative') -
+          Math.floor(burden / 2),
       ),
       stamina: maximumStamina,
     },

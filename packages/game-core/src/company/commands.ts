@@ -109,6 +109,7 @@ export const COMPANY_COMMAND_INPUTS = freezeRegistry({
     offerRevision: unsigned,
     poolId: id,
   }),
+  TryOutRecruit: command('PLAYER', { offerId: id, characterId: id, offerRevision: unsigned }),
   JoinFieldParty: command('PLAYER', { characterId: id, partyId: id, coLocationEvidenceId: id }),
   SetAssignment: command('PLAYER', {
     characterId: id,

@@ -35,6 +35,8 @@ export interface LifecycleCharacter {
   readonly nickname?: { readonly proposalId: string; readonly textKey: string };
   /** Optional for legacy V1 snapshots; F02 materializes it only after a real service. */
   readonly presentation?: CharacterPresentation;
+  /** Drawn traits and the talent label. Hidden from the company until learned; absent for older people. */
+  readonly traitIds?: readonly string[];
 }
 export interface LifecycleCompany extends CompanyIdentity {
   readonly founderId: CharacterId;

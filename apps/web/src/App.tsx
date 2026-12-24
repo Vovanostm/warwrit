@@ -31,6 +31,7 @@ import {
   type CompanyRosterAttempt,
   type CompanyRosterScope,
 } from './game/company-roster-attempt.js';
+import { isPersonTraits } from './game/PersonTraits.js';
 import { RecruitmentPanel } from './game/RecruitmentPanel.js';
 import { FirstHunt } from './FirstHunt.js';
 import { ContractBoard } from './game/ContractBoard.js';
@@ -219,6 +220,8 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
       (character['lastBattlePractice'] === undefined ||
         (Array.isArray(character['lastBattlePractice']) &&
           character['lastBattlePractice'].every(isBattlePracticeSkill))) &&
+      (character['backgroundId'] === undefined || typeof character['backgroundId'] === 'string') &&
+      (character['traits'] === undefined || isPersonTraits(character['traits'])) &&
       ['AVAILABLE', 'IN_ENCOUNTER', 'OUT_OF_CONTACT', 'CAPTIVE', 'DEAD'].includes(
         String(character['knownStatus']),
       ),

@@ -312,7 +312,7 @@ battle is checked against them. An older build cannot read a person with traits.
 
 ### Steps
 
-- [ ] **4A.** Two strangers with different pasts and prices, a paid tryout, the hidden
+- [x] **4A.** Two strangers with different pasts and prices, a paid tryout, the hidden
       side of the other one shown after a battle. Check that no answer of the server
       contains a hidden fact before its time, including to a second company.
 

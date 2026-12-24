@@ -1,5 +1,16 @@
 export * from './values.js';
 export * from './model.js';
+export {
+  BACKGROUNDS,
+  TRAIT_IDS,
+  aptitudesFor,
+  backgroundOf,
+  drawTraitIds,
+  recruitTerms,
+  traitsOf,
+  untilTraitsLearned,
+} from './backgrounds.js';
+export type { Roll, Talent, UntilLearned } from './backgrounds.js';
 export * from './definitions.js';
 export * from './commands.js';
 export * from './guards.js';
@@ -122,6 +133,7 @@ export * from './social-finance.js';
 
 export { readFarewellOutcome } from './farewell-outcome.js';
 export {
+  prepareRecruitTryout,
   prepareSupplyPurchase,
   supplySpendableCashQ,
   SUPPLY_SHOPS,

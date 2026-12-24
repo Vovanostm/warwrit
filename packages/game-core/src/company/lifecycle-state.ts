@@ -1,3 +1,4 @@
+import { areTraitIds } from './backgrounds.js';
 import { COMPANY_CATALOGUE, COMPANY_RULES, catalogueHas } from './definitions.js';
 import type { CompanyCatalogue } from './definitions.js';
 import { canonicalJson, plainObject } from './input.js';
@@ -462,11 +463,12 @@ function lifecycleCharacterShape(value: unknown): boolean {
     !record(
       value,
       ['identity', 'presence', 'skills', 'aptitudeBySkill', 'perks', 'conditionIds'],
-      ['nickname', 'presentation'],
+      ['nickname', 'presentation', 'traitIds'],
     ) ||
     !lifecycleIdentityShape(value['identity']) ||
     !lifecyclePresenceShape(value['presence']) ||
-    !lifecyclePresentationShape(value)
+    !lifecyclePresentationShape(value) ||
+    (Object.hasOwn(value, 'traitIds') && !areTraitIds(value['traitIds']))
   )
     return false;
   const skills = value['skills'];

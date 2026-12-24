@@ -20,6 +20,7 @@ import {
   projectCompanyLifecycle,
   publicRevision,
   readCompanyCombatAggregateState,
+  untilTraitsLearned,
 } from '@warwrit/game-core';
 import type {
   CompanyCommandAcceptedDto,
@@ -67,9 +68,11 @@ import { isPayrollPayload } from './payroll-intent.js';
 import {
   ensureWorldRecruitPool,
   localCompanyContacts,
+  projectTraits,
   readSiteRecruitOffers,
   recruitFighterAppearance,
 } from './recruitment.js';
+import { readTriedRecruits } from './recruit-tryout.js';
 import { companyFieldGuideEncounterIds, projectCompanyFieldGuide } from './field-guide.js';
 
 import { readExpectedCompanyId, type CompanyRoutesOptions } from './request-scope.js';
@@ -119,6 +122,7 @@ export function registerCompanyRoutes(
           request.params.siteId,
           partyLocation.areaId,
           companyId,
+          await readTriedRecruits(transaction, worldId, companyId),
         ),
       } satisfies LocalRecruitOffersResponseDto;
     });
@@ -240,6 +244,8 @@ export function registerCompanyRoutes(
         (band) => band.level > (observedLeader?.skills['leadership'] ?? 0),
       );
       const practice = await readLastBattlePractice(transaction, state);
+      const tried = await readTriedRecruits(transaction, worldId, companyId);
+      const { tick: worldTick } = await readWorldClock(transaction, worldId);
       const appearances = openingAppearances(companyId);
       // Current options, plus the retired ones somebody in this company still holds.
       const perkCatalogue = COMPANY_CATALOGUE.perks
@@ -255,6 +261,25 @@ export function registerCompanyRoutes(
           .filter((membership) => membership.companyId === companyId && membership.endedAt === null)
           .map((membership) => membership.characterId),
       );
+      // A tryout shows everything at once; otherwise time and shared battles do.
+      const knownTraits = (characterId: string, serving: boolean) => {
+        const person = state.economy.lifecycle.characters.find(
+          (entry) => entry.identity.characterId === characterId,
+        );
+        if (!person) return {};
+        return projectTraits(
+          person,
+          tried.has(characterId)
+            ? { traits: null, talent: null }
+            : untilTraitsLearned(
+                state.economy.lifecycle.memberships,
+                state.encounter.completed,
+                characterId,
+                worldTick,
+              ),
+          serving,
+        );
+      };
       return {
         holdings,
         summary: {
@@ -306,6 +331,7 @@ export function registerCompanyRoutes(
                 : recruitFighterAppearance(worldId, character.characterId)),
               sex: observedById.get(character.characterId)?.identity.sex,
               nicknameTextKey: character.nicknameTextKey,
+              ...knownTraits(character.characterId, eligible),
               perkIds: [...character.perkIds],
               ...(perkChoices.length > 0 && { perkChoices }),
               ...(closedPerkIds.length > 0 && { closedPerkIds }),
@@ -606,7 +632,7 @@ function parseOrdinaryCompanyCommandV2(
     return undefined;
   }
 
-  if (value['type'] === 'Recruit') {
+  if (value['type'] === 'Recruit' || value['type'] === 'TryOutRecruit') {
     if (
       canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['offerId', 'offerRevision']) ||
       !isEntityId(payload['offerId']) ||

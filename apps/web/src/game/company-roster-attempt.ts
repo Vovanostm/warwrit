@@ -12,6 +12,7 @@ export type CompanyRosterCommand = Extract<
   {
     readonly type:
       | 'Recruit'
+      | 'TryOutRecruit'
       | 'JoinFieldParty'
       | 'SetAssignment'
       | 'EquipItem'
@@ -114,7 +115,7 @@ function isRosterCommand(
       isId(payload['characterId']) &&
       (payload['assignment'] === 'FIELD' || payload['assignment'] === 'RECOVERY')
     );
-  return type === 'Recruit'
+  return type === 'Recruit' || type === 'TryOutRecruit'
     ? Object.keys(payload).length === 2 &&
         isId(payload['offerId']) &&
         isRevision(payload['offerRevision'])

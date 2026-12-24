@@ -4,6 +4,8 @@ import { requirePartyTransportCapacity } from './physical-items.js';
 import { availableContainerG, validatePhysicalState } from './physical-state.js';
 import { moneyQ, canonicalRevision, publicRevision } from './values.js';
 import type { CompanyCommand } from './commands.js';
+import type { CashMovement } from './economy-types.js';
+import type { AtLocation } from './lifecycle-types.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
 
 /** Playtest catalogue. Food and medicine are finite; repair kits are restocked daily. */
@@ -87,6 +89,78 @@ function findSupplyWallet(root: SupplyFunds, siteId: string, carriedPurse?: Carr
       ((entry.location.siteId === siteId && entry.location.areaId === location.areaId) ||
         (entry.walletId === carriedPurse?.walletId && carriedPurse.partyId === party.partyId)),
   );
+}
+
+/** Pay from the local purse to somebody outside the company, as one new revision. */
+function spendLocalCash(
+  root: MaterializedCompanyState,
+  payment: {
+    readonly walletId: string;
+    readonly location: AtLocation;
+    readonly costQ: bigint;
+    readonly to: string;
+    readonly purpose: CashMovement['purpose'];
+    readonly movementId: string;
+  },
+): MaterializedCompanyState {
+  const { walletId, location, costQ } = payment;
+  return {
+    ...root,
+    lifecycle: {
+      ...root.lifecycle,
+      revision: canonicalRevision((BigInt(root.lifecycle.revision) + 1n).toString()),
+      knowledge: {
+        ...root.lifecycle.knowledge,
+        revision: publicRevision((BigInt(root.lifecycle.knowledge.revision) + 1n).toString()),
+      },
+    },
+    finance: {
+      ...root.finance,
+      wallets: root.finance.wallets.map((entry) =>
+        entry.walletId === walletId
+          ? { ...entry, location, cashQ: moneyQ((BigInt(entry.cashQ) - costQ).toString()) }
+          : entry,
+      ),
+      movements: [
+        ...root.finance.movements,
+        {
+          movementId: payment.movementId,
+          from: walletId,
+          to: payment.to,
+          amountQ: moneyQ(costQ.toString()),
+          purpose: payment.purpose,
+          atTick: root.lifecycle.campaignTick,
+        },
+      ],
+    },
+  };
+}
+
+/**
+ * Pay a stranger for a tryout before hiring. The candidate stays outside the company, so the
+ * adapter credits the wallet and records who paid. Undefined when the purse here is too light.
+ */
+export function prepareRecruitTryout(
+  root: MaterializedCompanyState,
+  command: Extract<CompanyCommand, { type: 'TryOutRecruit' }>,
+  candidate: { readonly walletId: string; readonly location: AtLocation; readonly priceQ: string },
+  carriedPurse?: CarriedSupplyPurse,
+): MaterializedCompanyState | undefined {
+  const { siteId } = candidate.location;
+  const wallet = findSupplyWallet(root, siteId, carriedPurse);
+  if (
+    !wallet ||
+    BigInt(supplySpendableCashQ(root, siteId, carriedPurse)) < BigInt(candidate.priceQ)
+  )
+    return undefined;
+  return spendLocalCash(root, {
+    walletId: wallet.walletId,
+    location: candidate.location,
+    costQ: BigInt(candidate.priceQ),
+    to: candidate.walletId,
+    purpose: 'SIGNING',
+    movementId: command.commandId,
+  });
 }
 
 /** Same actual wallet and reservations as the exchange, for the owning player's quote. */
@@ -185,37 +259,17 @@ export function prepareSupplyPurchase(
       [good.stock]: stock - quantity,
       cashQ: (BigInt(shop.cashQ) + cost).toString(),
     },
-    next: {
-      ...root,
-      physical,
-      lifecycle: {
-        ...root.lifecycle,
-        revision: canonicalRevision((BigInt(root.lifecycle.revision) + 1n).toString()),
-        knowledge: {
-          ...root.lifecycle.knowledge,
-          revision: publicRevision((BigInt(root.lifecycle.knowledge.revision) + 1n).toString()),
-        },
+    next: spendLocalCash(
+      { ...root, physical },
+      {
+        walletId: wallet.walletId,
+        location,
+        costQ: cost,
+        to: `supplies:${shop.worldId}:${siteId}`,
+        purpose: good.purpose,
+        movementId: command.commandId,
       },
-      finance: {
-        ...root.finance,
-        wallets: root.finance.wallets.map((entry) =>
-          entry.walletId === wallet.walletId
-            ? { ...entry, location, cashQ: moneyQ((BigInt(wallet.cashQ) - cost).toString()) }
-            : entry,
-        ),
-        movements: [
-          ...root.finance.movements,
-          {
-            movementId: command.commandId,
-            from: wallet.walletId,
-            to: `supplies:${shop.worldId}:${siteId}`,
-            amountQ: moneyQ(cost.toString()),
-            purpose: good.purpose,
-            atTick: root.lifecycle.campaignTick,
-          },
-        ],
-      },
-    },
+    ),
   };
 }
 

@@ -32,6 +32,219 @@ afterAll(async () => {
   await database?.destroy();
 });
 
+/** Two companies side by side in one settlement, each with `crowns` in the field purse. */
+async function twoCompanies(
+  database: NonNullable<ReturnType<typeof createDatabase>>,
+  connectionString: string,
+  place: { readonly siteId: string; readonly areaId: string },
+  crowns: bigint,
+) {
+  const worldId = randomUUID();
+  const companies = [randomUUID(), randomUUID()] as const;
+  const accounts = [randomUUID(), randomUUID()] as const;
+  const sessions = [randomUUID(), randomUUID()] as const;
+  const issuer = `recruit-test-${worldId}`;
+  const appConfig = loadServerConfig({
+    DATABASE_URL: connectionString,
+    OIDC_ISSUER: 'http://127.0.0.1:5557/dex',
+    OIDC_CLIENT_ID: 'warwrit-local',
+    OIDC_CLIENT_SECRET: 'local-only-secret',
+    OIDC_REDIRECT_URI: 'http://127.0.0.1:3107/auth/callback',
+    PUBLIC_ORIGIN: 'http://127.0.0.1:3107',
+    HOST: '127.0.0.1',
+    PORT: '3107',
+  });
+  const app = buildApp({
+    identity: { config: appConfig.identity!, database },
+    company: { database, worldId },
+  });
+  apps.push(app);
+  const location = { kind: 'AT' as const, ...place };
+  const fixture = createCompanyStateFixture();
+  const storedStates = companies.map((companyId) => {
+    const source = JSON.parse(
+      JSON.stringify(fixture)
+        .replaceAll('"world"', JSON.stringify(worldId))
+        .replaceAll('"a-company"', JSON.stringify(companyId))
+        .replaceAll('"purse"', JSON.stringify(`${companyId}:company-purse`)),
+    ) as typeof fixture;
+    const party = source.economy.lifecycle.parties[0];
+    if (!party) throw new Error('fixture has no field party');
+    const lifecycle = source.economy.lifecycle;
+    const active = new Set(
+      lifecycle.memberships
+        .filter((membership) => membership.endedAt === null)
+        .map((membership) => membership.characterId),
+    );
+    const physical = source.economy.physical;
+    if (!physical) throw new Error('fixture has no physical state');
+    const localCharacters = lifecycle.characters.map((character) =>
+      active.has(character.identity.characterId)
+        ? {
+            ...character,
+            presence: {
+              ...character.presence,
+              location,
+              ...(character.identity.characterId === 'a-worker-1'
+                ? { fieldPartyId: null, assignment: 'NONE' as const }
+                : {}),
+            },
+          }
+        : character,
+    );
+    return readCompanyCombatAggregateState({
+      ...source,
+      economy: {
+        ...source.economy,
+        lifecycle: {
+          ...lifecycle,
+          characters: localCharacters,
+          knowledge: {
+            ...lifecycle.knowledge,
+            characters: lifecycle.knowledge.characters.map(
+              (known) =>
+                localCharacters.find(
+                  (person) => person.identity.characterId === known.identity.characterId,
+                ) ?? known,
+            ),
+          },
+          parties: lifecycle.parties.map((entry) => ({ ...entry, location })),
+        },
+        finance: {
+          ...source.economy.finance,
+          wallets: source.economy.finance.wallets.map((wallet) => ({
+            ...wallet,
+            location: wallet.owner.kind === 'COMPANY' ? wallet.location : location,
+            cashQ:
+              wallet.walletId ===
+              source.economy.finance.pools.find((pool) => pool.poolId === 'local')?.walletId
+                ? (crowns * BigInt(COMPANY_RULES.moneyQPerCrown)).toString()
+                : wallet.cashQ,
+          })),
+        },
+        physical: {
+          ...physical,
+          containers: physical.containers.map((container) => ({ ...container, location })),
+        },
+      },
+    });
+  });
+  const headers = sessions.map((session, index) => ({
+    cookie: `warwrit_session=${session}`,
+    origin: 'http://127.0.0.1:3107',
+    [WORLD_EXPECTED_COMPANY_ID_HEADER]: companies[index]!,
+  }));
+
+  await database
+    .insertInto('identity_accounts')
+    .values(accounts.map((id, index) => ({ id, issuer, subject: String(index) })))
+    .execute();
+  await database
+    .insertInto('identity_sessions')
+    .values(
+      sessions.map((session, index) => ({
+        token_digest: createHash('sha256').update(session).digest(),
+        account_id: accounts[index]!,
+        expires_at: new Date(Date.now() + 60_000),
+      })),
+    )
+    .execute();
+  await database.transaction().execute(async (transaction) => {
+    for (const [index, state] of storedStates.entries()) {
+      await transaction
+        .insertInto('company_snapshots')
+        .values({
+          world_id: worldId,
+          company_id: companies[index]!,
+          schema_version: COMPANY_SCHEMA_VERSION,
+          ruleset_id: COMPANY_RULESET_ID,
+          catalogue_version: COMPANY_CATALOGUE_VERSION,
+          command_schema_version: COMPANY_COMMAND_SCHEMA_VERSION,
+          public_revision: state.economy.lifecycle.knowledge.revision,
+          canonical_revision: state.economy.lifecycle.revision,
+          state,
+        })
+        .execute();
+      await transaction
+        .insertInto('company_account_owners')
+        .values({
+          world_id: worldId,
+          company_id: companies[index]!,
+          account_id: accounts[index]!,
+        })
+        .execute();
+    }
+    await transaction
+      .insertInto('world_campaign_clocks')
+      .values({
+        world_id: worldId,
+        epoch_ms: String(Date.now()),
+        starting_tick: String(storedStates[0]!.economy.lifecycle.campaignTick),
+      })
+      .execute();
+  });
+  /** The opening evidence says which purse travels with the party; without it nobody can pay. */
+  const attestPurses = async () => {
+    for (const [index, companyId] of companies.entries()) {
+      await database
+        .insertInto('company_opening_options')
+        .values({
+          id: companyId,
+          world_id: worldId,
+          account_id: accounts[index]!,
+          company_id: companyId,
+          evidence: {
+            id: companyId,
+            worldId,
+            companyId,
+            partyId: storedStates[index]!.economy.lifecycle.parties[0]!.partyId,
+          },
+          expires_at: new Date(Date.now() + 60_000),
+          consumed_at: new Date(),
+          consumed_command_id: `opening-${companyId}`,
+          consumed_request_key: '{}',
+        })
+        .execute();
+    }
+  };
+  const cleanup = async () => {
+    await database.transaction().execute(async (transaction) => {
+      await transaction
+        .deleteFrom('world_recruit_offers')
+        .where('world_id', '=', worldId)
+        .execute();
+      await transaction
+        .deleteFrom('company_opening_options')
+        .where('world_id', '=', worldId)
+        .execute();
+      await transaction
+        .deleteFrom('company_account_owners')
+        .where('world_id', '=', worldId)
+        .execute();
+      await transaction
+        .deleteFrom('company_audit_events')
+        .where('world_id', '=', worldId)
+        .execute();
+      await transaction.deleteFrom('company_receipts').where('world_id', '=', worldId).execute();
+      await transaction
+        .deleteFrom('company_return_report_cursors')
+        .where('world_id', '=', worldId)
+        .execute();
+      await transaction.deleteFrom('company_snapshots').where('world_id', '=', worldId).execute();
+      await transaction
+        .deleteFrom('world_campaign_clocks')
+        .where('world_id', '=', worldId)
+        .execute();
+      await transaction
+        .deleteFrom('identity_sessions')
+        .where('account_id', 'in', accounts)
+        .execute();
+      await transaction.deleteFrom('identity_accounts').where('id', 'in', accounts).execute();
+    });
+  };
+  return { app, worldId, companies, headers, attestPurses, cleanup };
+}
+
 describe('local recruitment (PostgreSQL)', () => {
   it.skipIf(database === undefined).each([
     {
@@ -42,6 +255,10 @@ describe('local recruitment (PostgreSQL)', () => {
       offerCount: 2,
       sex: 'male',
       skillId: 'medicine',
+      level: 6,
+      past: 'healer',
+      signingQ: '70000000',
+      wageMilli: '12000',
     },
     {
       siteId: 'bereznyak',
@@ -51,6 +268,10 @@ describe('local recruitment (PostgreSQL)', () => {
       offerCount: 2,
       sex: 'female',
       skillId: 'polearms',
+      level: 6,
+      past: 'deserter',
+      signingQ: '45000000',
+      wageMilli: '10000',
       unmarkedName: 'Релл',
     },
     {
@@ -61,6 +282,10 @@ describe('local recruitment (PostgreSQL)', () => {
       offerCount: 2,
       sex: 'female',
       skillId: 'polearms',
+      level: 4,
+      past: 'boatman',
+      signingQ: '40000000',
+      wageMilli: '9000',
       unmarkedName: 'Ратко',
     },
     {
@@ -71,154 +296,40 @@ describe('local recruitment (PostgreSQL)', () => {
       offerCount: 2,
       sex: 'male',
       skillId: 'blades',
+      level: 8,
+      past: 'old-mercenary',
+      signingQ: '120000000',
+      wageMilli: '16000',
       unmarkedName: 'Мора',
     },
   ])(
     'charges once for $name, keeps joining separate, and lets one company consume a shared offer',
-    async ({ siteId, areaId, name, appearance, offerCount, sex, skillId, unmarkedName }) => {
+    async ({
+      siteId,
+      areaId,
+      name,
+      appearance,
+      offerCount,
+      sex,
+      skillId,
+      level,
+      past,
+      signingQ,
+      wageMilli,
+      unmarkedName,
+    }) => {
       if (database === undefined || connectionString === undefined)
         throw new Error('company test database missing');
 
-      const worldId = randomUUID();
-      const companies = [randomUUID(), randomUUID()] as const;
-      const accounts = [randomUUID(), randomUUID()] as const;
-      const sessions = [randomUUID(), randomUUID()] as const;
-      const issuer = `recruit-test-${worldId}`;
-      const appConfig = loadServerConfig({
-        DATABASE_URL: connectionString,
-        OIDC_ISSUER: 'http://127.0.0.1:5557/dex',
-        OIDC_CLIENT_ID: 'warwrit-local',
-        OIDC_CLIENT_SECRET: 'local-only-secret',
-        OIDC_REDIRECT_URI: 'http://127.0.0.1:3107/auth/callback',
-        PUBLIC_ORIGIN: 'http://127.0.0.1:3107',
-        HOST: '127.0.0.1',
-        PORT: '3107',
-      });
-      const app = buildApp({
-        identity: { config: appConfig.identity!, database },
-        company: { database, worldId },
-      });
-      apps.push(app);
-      const location = {
-        kind: 'AT' as const,
-        siteId,
-        areaId,
-      };
-      const fixture = createCompanyStateFixture();
-      const storedStates = companies.map((companyId) => {
-        const source = JSON.parse(
-          JSON.stringify(fixture)
-            .replaceAll('"world"', JSON.stringify(worldId))
-            .replaceAll('"a-company"', JSON.stringify(companyId))
-            .replaceAll('"purse"', JSON.stringify(`${companyId}:company-purse`)),
-        ) as typeof fixture;
-        const party = source.economy.lifecycle.parties[0];
-        if (!party) throw new Error('fixture has no field party');
-        const lifecycle = source.economy.lifecycle;
-        const active = new Set(
-          lifecycle.memberships
-            .filter((membership) => membership.endedAt === null)
-            .map((membership) => membership.characterId),
-        );
-        const physical = source.economy.physical;
-        if (!physical) throw new Error('fixture has no physical state');
-        const localCharacters = lifecycle.characters.map((character) =>
-          active.has(character.identity.characterId)
-            ? {
-                ...character,
-                presence: {
-                  ...character.presence,
-                  location,
-                  ...(character.identity.characterId === 'a-worker-1'
-                    ? { fieldPartyId: null, assignment: 'NONE' as const }
-                    : {}),
-                },
-              }
-            : character,
-        );
-        return readCompanyCombatAggregateState({
-          ...source,
-          economy: {
-            ...source.economy,
-            lifecycle: {
-              ...lifecycle,
-              characters: localCharacters,
-              knowledge: {
-                ...lifecycle.knowledge,
-                characters: lifecycle.knowledge.characters.map(
-                  (known) =>
-                    localCharacters.find(
-                      (person) => person.identity.characterId === known.identity.characterId,
-                    ) ?? known,
-                ),
-              },
-              parties: lifecycle.parties.map((entry) => ({ ...entry, location })),
-            },
-            finance: {
-              ...source.economy.finance,
-              wallets: source.economy.finance.wallets.map((wallet) => ({
-                ...wallet,
-                location: wallet.owner.kind === 'COMPANY' ? wallet.location : location,
-                cashQ:
-                  wallet.walletId ===
-                  source.economy.finance.pools.find((pool) => pool.poolId === 'local')?.walletId
-                    ? (100n * BigInt(COMPANY_RULES.moneyQPerCrown)).toString()
-                    : wallet.cashQ,
-              })),
-            },
-            physical: {
-              ...physical,
-              containers: physical.containers.map((container) => ({ ...container, location })),
-            },
-          },
-        });
-      });
-      const headers = sessions.map((session, index) => ({
-        cookie: `warwrit_session=${session}`,
-        origin: 'http://127.0.0.1:3107',
-        [WORLD_EXPECTED_COMPANY_ID_HEADER]: companies[index]!,
-      }));
+      const { app, worldId, companies, headers, attestPurses, cleanup } = await twoCompanies(
+        database,
+        connectionString,
+        { siteId, areaId },
+        300n,
+      );
 
       try {
-        await database
-          .insertInto('identity_accounts')
-          .values(accounts.map((id, index) => ({ id, issuer, subject: String(index) })))
-          .execute();
-        await database
-          .insertInto('identity_sessions')
-          .values(
-            sessions.map((session, index) => ({
-              token_digest: createHash('sha256').update(session).digest(),
-              account_id: accounts[index]!,
-              expires_at: new Date(Date.now() + 60_000),
-            })),
-          )
-          .execute();
         await database.transaction().execute(async (transaction) => {
-          for (const [index, state] of storedStates.entries()) {
-            await transaction
-              .insertInto('company_snapshots')
-              .values({
-                world_id: worldId,
-                company_id: companies[index]!,
-                schema_version: COMPANY_SCHEMA_VERSION,
-                ruleset_id: COMPANY_RULESET_ID,
-                catalogue_version: COMPANY_CATALOGUE_VERSION,
-                command_schema_version: COMPANY_COMMAND_SCHEMA_VERSION,
-                public_revision: state.economy.lifecycle.knowledge.revision,
-                canonical_revision: state.economy.lifecycle.revision,
-                state,
-              })
-              .execute();
-            await transaction
-              .insertInto('company_account_owners')
-              .values({
-                world_id: worldId,
-                company_id: companies[index]!,
-                account_id: accounts[index]!,
-              })
-              .execute();
-          }
           await ensureWorldRecruitPool(transaction, worldId);
           await transaction
             .deleteFrom('world_recruit_offers')
@@ -264,14 +375,6 @@ describe('local recruitment (PostgreSQL)', () => {
               candidate: {},
               vitals: {},
               wallet: {},
-            })
-            .execute();
-          await transaction
-            .insertInto('world_campaign_clocks')
-            .values({
-              world_id: worldId,
-              epoch_ms: String(Date.now()),
-              starting_tick: String(storedStates[0]!.economy.lifecycle.campaignTick),
             })
             .execute();
         });
@@ -403,28 +506,26 @@ describe('local recruitment (PostgreSQL)', () => {
         );
         for (const preview of previews) expect(preview.statusCode).toBe(200);
         const offers = previews.map(
-          (preview) =>
-            preview.json().offers as readonly {
-              offerId: string;
-              offerRevision: string;
-              name: string;
-              physician: boolean;
-              appearance?: string;
-              signingQ: string;
-              skills: readonly { skillId: string; level: number }[];
-              aptitudes: readonly { skillId: string; valueBps: number }[];
-            }[],
+          (preview) => preview.json<LocalRecruitOffersResponseDto>().offers,
         );
         const candidate = offers[0]!.find((offer) => offer.name === name);
         expect(candidate).toMatchObject({
           name,
           sex,
-          signingQ: '50000000',
+          backgroundId: past,
+          signingQ,
+          dailyWageMilli: wageMilli,
           physician: appearance === undefined,
         });
         expect(candidate?.appearance).toBe(appearance);
-        expect(candidate?.skills.find((entry) => entry.skillId === skillId)?.level).toBe(5);
-        expect(candidate?.aptitudes.find((entry) => entry.skillId === skillId)).toBeDefined();
+        expect(candidate?.skills.find((entry) => entry.skillId === skillId)?.level).toBe(level);
+        // Nothing hidden: neither the traits nor the practice speed that would give a talent away.
+        expect(candidate?.aptitudes).toEqual([]);
+        expect(candidate?.traits).toEqual({
+          traitsAfter: { battles: 1, days: 3 },
+          talentAfter: { battles: 3, days: 7 },
+        });
+        for (const preview of previews) expect(preview.body).not.toMatch(/"(trait|talent)-/u);
         expect(offers[1]!.find((offer) => offer.name === name)).toEqual(candidate);
         if (appearance)
           expect(offers[0]!.find((offer) => offer.name === unmarkedName)).not.toHaveProperty(
@@ -461,27 +562,7 @@ describe('local recruitment (PostgreSQL)', () => {
         });
         expect(unattestedHire.statusCode).toBe(409);
         expect(unattestedHire.json().code).toBe('CONTACT_OR_ACCESS_REQUIRED');
-        for (const [index, companyId] of companies.entries()) {
-          await database
-            .insertInto('company_opening_options')
-            .values({
-              id: companyId,
-              world_id: worldId,
-              account_id: accounts[index]!,
-              company_id: companyId,
-              evidence: {
-                id: companyId,
-                worldId,
-                companyId,
-                partyId: currentStates[index]!.economy.lifecycle.parties[0]!.partyId,
-              },
-              expires_at: new Date(Date.now() + 60_000),
-              consumed_at: new Date(),
-              consumed_command_id: `opening-${companyId}`,
-              consumed_request_key: '{}',
-            })
-            .execute();
-        }
+        await attestPurses();
         const hires = await Promise.all(
           hireRequests.map(({ header, payload }) =>
             app.inject({ method: 'POST', url: '/company/commands', headers: header, payload }),
@@ -528,7 +609,7 @@ describe('local recruitment (PostgreSQL)', () => {
             wallet.owner.kind === 'CHARACTER' &&
             wallet.owner.id === hiredCharacter!.identity.characterId,
         );
-        expect(candidateWallet?.cashQ).toBe('50000000');
+        expect(candidateWallet?.cashQ).toBe(signingQ);
         const recruitedMembership = winnerState.economy.lifecycle.memberships.find(
           (membership) =>
             membership.characterId === hiredCharacter!.identity.characterId &&
@@ -540,7 +621,7 @@ describe('local recruitment (PostgreSQL)', () => {
         expect(recruitedAccount?.schedule?.rates).toEqual(
           COMPANY_RULES.economy.qualificationBands.map((band) => ({
             minimumLevel: band.level,
-            dailyWageMilli: ((BigInt('10000') * BigInt(band.multiplierBps)) / 10_000n).toString(),
+            dailyWageMilli: ((BigInt(wageMilli) * BigInt(band.multiplierBps)) / 10_000n).toString(),
           })),
         );
         expect(
@@ -863,43 +944,242 @@ describe('local recruitment (PostgreSQL)', () => {
           },
         });
         expect(newcomerHire.statusCode, newcomerHire.body).toBe(200);
+        expect(newcomer!.traits).toBeDefined();
+        if (skillId === 'medicine') expect(newcomer!.backgroundId).toBe('healer');
+        else expect(newcomer!.backgroundId).toBeTruthy();
         expect(await arrivals()).toHaveLength(offerCount - 1);
       } finally {
-        await database.transaction().execute(async (transaction) => {
-          await transaction
-            .deleteFrom('world_recruit_offers')
-            .where('world_id', '=', worldId)
-            .execute();
-          await transaction
-            .deleteFrom('company_opening_options')
-            .where('world_id', '=', worldId)
-            .execute();
-          await transaction
-            .deleteFrom('company_account_owners')
-            .where('world_id', '=', worldId)
-            .execute();
-          await transaction
-            .deleteFrom('company_audit_events')
-            .where('world_id', '=', worldId)
-            .execute();
-          await transaction
-            .deleteFrom('company_receipts')
-            .where('world_id', '=', worldId)
-            .execute();
-          await transaction
-            .deleteFrom('company_snapshots')
-            .where('world_id', '=', worldId)
-            .execute();
-          await transaction
-            .deleteFrom('world_campaign_clocks')
-            .where('world_id', '=', worldId)
-            .execute();
-          await transaction
-            .deleteFrom('identity_sessions')
-            .where('account_id', 'in', accounts)
-            .execute();
-          await transaction.deleteFrom('identity_accounts').where('id', 'in', accounts).execute();
+        await cleanup();
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'shows the traits of a stranger only to the company that paid for a tryout',
+    async () => {
+      if (database === undefined || connectionString === undefined)
+        throw new Error('company test database missing');
+      const { app, worldId, companies, headers, attestPurses, cleanup } = await twoCompanies(
+        database,
+        connectionString,
+        { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+        300n,
+      );
+      const [payer, other] = [0, 1] as const;
+      const load = (company: 0 | 1) =>
+        database
+          .transaction()
+          .execute((transaction) => loadCompanyAggregate(transaction, worldId, companies[company]))
+          .then((state) => state!.economy);
+      const get = async (company: 0 | 1, url: string) => {
+        const response = await app.inject({ method: 'GET', url, headers: headers[company]! });
+        expect(response.statusCode, response.body).toBe(200);
+        return response;
+      };
+      const offerOf = async (company: 0 | 1, offerId: string) =>
+        (await get(company, '/company/recruits/bereznyak'))
+          .json<LocalRecruitOffersResponseDto>()
+          .offers.find((offer) => offer.offerId === offerId);
+      const send = async (company: 0 | 1, type: string, commandId: string, payload: object) =>
+        app.inject({
+          method: 'POST',
+          url: '/company/commands',
+          headers: headers[company]!,
+          payload: {
+            schemaVersion: 2,
+            commandId: `${commandId}-${worldId}`,
+            expectedPublicRevision: (await get(company, '/company')).json<CompanyReadResponseDto>()
+              .company!.revision,
+            type,
+            payload,
+          },
         });
+      const purse = async (company: 0 | 1) => {
+        const { finance } = await load(company);
+        const pool = finance.pools.find(({ poolId }) => poolId === 'local');
+        return BigInt(finance.wallets.find(({ walletId }) => walletId === pool?.walletId)!.cashQ);
+      };
+      const stranger = async (offerId: string) => {
+        const row = await database
+          .selectFrom('world_recruit_offers')
+          .select(['candidate', 'wallet', 'character_id'])
+          .where('world_id', '=', worldId)
+          .where('offer_id', '=', offerId)
+          .executeTakeFirstOrThrow();
+        return {
+          characterId: row.character_id,
+          cashQ: BigInt((row.wallet as { readonly cashQ: string }).cashQ),
+          ids: (row.candidate as { readonly traitIds: readonly string[] }).traitIds,
+        };
+      };
+      /** Everything a company can read about its own people, as raw text. */
+      const everything = async (company: 0 | 1) =>
+        (
+          await Promise.all(
+            [
+              '/company',
+              '/company/recruits/bereznyak',
+              '/company/return-report',
+              '/company/field-guide',
+              '/company/nicknames',
+              '/company/courses/bereznyak',
+              '/company/equipment-market/bereznyak',
+            ].map((url) =>
+              app.inject({ method: 'GET', url, headers: headers[company]! }).then((r) => r.body),
+            ),
+          )
+        ).join('\n');
+      const person = async (company: 0 | 1, characterId: string) =>
+        (await get(company, '/company'))
+          .json<CompanyReadResponseDto>()
+          .company!.characters.find((entry) => entry.characterId === characterId);
+
+      try {
+        const offers = (
+          await get(payer, '/company/recruits/bereznyak')
+        ).json<LocalRecruitOffersResponseDto>().offers;
+        const [agrafena, rell] = ['Аграфена', 'Релл'].map((name) =>
+          offers.find((offer) => offer.name === name)!,
+        );
+        // Two strangers with different pasts and prices; the tryout costs a fifth of the hire.
+        expect(agrafena).toMatchObject({
+          backgroundId: 'deserter',
+          signingQ: '45000000',
+          tryoutQ: '9000000',
+        });
+        expect(rell).toMatchObject({
+          backgroundId: 'town-guard',
+          signingQ: '80000000',
+          tryoutQ: '16000000',
+        });
+        const terms = { offerId: rell!.offerId, offerRevision: rell!.offerRevision };
+        const hidden = await stranger(rell!.offerId);
+        const talentId = hidden.ids.find((id) => id.startsWith('talent-'))!;
+        const [, skillId, stars] = talentId.split('-');
+        const talent = { skillId, stars: Number(stars) };
+        const traitIds = hidden.ids.filter((id) => id !== talentId);
+
+        // An unattested purse cannot pay, and a refusal shows and changes nothing.
+        const penniless = await send(payer, 'TryOutRecruit', 'penniless', terms);
+        expect(penniless.statusCode, penniless.body).toBe(409);
+        expect(penniless.json()).toMatchObject({ code: 'INSUFFICIENT_FUNDS' });
+        expect((await stranger(rell!.offerId)).cashQ).toBe(0n);
+        expect(await offerOf(payer, rell!.offerId)).toEqual(rell);
+        await attestPurses();
+
+        const before = await purse(payer);
+        const paid = await send(payer, 'TryOutRecruit', 'tryout', terms);
+        expect(paid.statusCode, paid.body).toBe(200);
+        expect(paid.body).not.toMatch(/trait|talent/u);
+        // What the company lost is exactly what the stranger now carries.
+        expect(before - (await purse(payer))).toBe(16_000_000n);
+        expect((await stranger(rell!.offerId)).cashQ).toBe(16_000_000n);
+        const shown = await offerOf(payer, rell!.offerId);
+        expect(shown).toEqual({
+          ...rell,
+          traits: { traitIds, talent },
+          tryoutQ: undefined,
+        });
+
+        // The very same request answers from the receipt; a second tryout is refused.
+        const tryoutRequest = {
+          schemaVersion: 2,
+          commandId: `tryout-${worldId}`,
+          expectedPublicRevision: (BigInt(paid.json().publicRevision) - 1n).toString(),
+          type: 'TryOutRecruit',
+          payload: terms,
+        };
+        const replay = await app.inject({
+          method: 'POST',
+          url: '/company/commands',
+          headers: headers[payer]!,
+          payload: tryoutRequest,
+        });
+        expect(replay.statusCode, replay.body).toBe(200);
+        expect(replay.json()).toEqual(paid.json());
+        const again = await send(payer, 'TryOutRecruit', 'tryout-again', terms);
+        expect(again.statusCode).toBe(409);
+        expect(again.json()).toMatchObject({ code: 'UNSUPPORTED_ACTION' });
+        expect(before - (await purse(payer))).toBe(16_000_000n);
+        expect((await stranger(rell!.offerId)).cashQ).toBe(16_000_000n);
+        const audit = await database
+          .selectFrom('company_audit_events')
+          .select('event')
+          .where('world_id', '=', worldId)
+          .execute();
+        expect(audit).toContainEqual({
+          event: expect.objectContaining({
+            type: 'RecruitTriedOut',
+            characterId: hidden.characterId,
+            costQ: '16000000',
+          }) as unknown,
+        });
+        expect(JSON.stringify(audit)).not.toMatch(/"(trait|talent)-/u);
+
+        // The second company still meets a stranger, and hiring him teaches it nothing yet.
+        expect(await offerOf(other, rell!.offerId)).toEqual(rell);
+        expect(await everything(other)).not.toMatch(/"(trait|talent)-|traitIds/u);
+        const hire = await send(other, 'Recruit', 'hire', terms);
+        expect(hire.statusCode, hire.body).toBe(200);
+        const hired = await load(other);
+        expect(
+          hired.lifecycle.characters.find(
+            (entry) => entry.identity.characterId === hidden.characterId,
+          )?.traitIds,
+        ).toEqual(hidden.ids);
+        // The first company's money left with him.
+        expect(
+          hired.finance.wallets.find((wallet) => wallet.owner.id === hidden.characterId)?.cashQ,
+        ).toBe('96000000');
+        expect(await person(other, hidden.characterId)).toMatchObject({
+          backgroundId: 'town-guard',
+          traits: {
+            traitsAfter: { battles: 1, days: 3 },
+            talentAfter: { battles: 3, days: 7 },
+          },
+        });
+        expect(await everything(other)).not.toMatch(/"(trait|talent)-|traitIds|"talent":/u);
+        expect((await load(payer)).lifecycle.characters).not.toContainEqual(
+          expect.objectContaining({ traitIds: hidden.ids }),
+        );
+
+        // The payer hires the other stranger after a tryout and keeps what it learned.
+        const hers = { offerId: agrafena!.offerId, offerRevision: agrafena!.offerRevision };
+        const tryHer = await send(payer, 'TryOutRecruit', 'try-her', hers);
+        expect(tryHer.statusCode, tryHer.body).toBe(200);
+        const known = await offerOf(payer, agrafena!.offerId);
+        const hireHer = await send(payer, 'Recruit', 'hire-her', hers);
+        expect(hireHer.statusCode, hireHer.body).toBe(200);
+        expect(await person(payer, agrafena!.characterId)).toMatchObject({
+          backgroundId: 'deserter',
+          traits: known!.traits,
+        });
+
+        // Three days show his character, seven show the talent.
+        const start = BigInt(
+          hired.lifecycle.memberships.find((entry) => entry.characterId === hidden.characterId)!
+            .startedAt,
+        );
+        const afterDays = async (days: number) => {
+          await database
+            .updateTable('world_campaign_clocks')
+            .set({
+              epoch_ms: String(Date.now()),
+              starting_tick: (start + BigInt(days) * 1000n).toString(),
+            })
+            .where('world_id', '=', worldId)
+            .execute();
+          return (await person(other, hidden.characterId))?.traits;
+        };
+        expect(await afterDays(2)).toEqual({
+          traitsAfter: { battles: 1, days: 1 },
+          talentAfter: { battles: 3, days: 5 },
+        });
+        expect(await afterDays(3)).toEqual({ traitIds, talentAfter: { battles: 3, days: 4 } });
+        expect(await everything(other)).not.toMatch(/"talent-|"talent":/u);
+        expect(await afterDays(7)).toEqual({ traitIds, talent });
+      } finally {
+        await cleanup();
       }
     },
   );

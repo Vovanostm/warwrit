@@ -32,6 +32,7 @@ export type {
   CompanyCourseResponseDto,
   CompanyGuardServiceResponseDto,
   LocalRecruitOfferDto,
+  PersonTraitsDto,
   LocalRecruitOffersResponseDto,
   CompanyCommandAcceptedDto,
   CompanyCommandRejectionDto,

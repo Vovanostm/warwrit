@@ -2093,8 +2093,30 @@ it('reviews only present field fighters and actual equipped hands before a paint
   const placeSlot = vi.fn<ComponentProps<typeof GameShell>['placeSlot']>(() => null);
   const unwounded = holdings.people.map((person) => ({ ...person, conditions: [] }));
   const maimed = unwounded.map((person) => ({ ...person, conditions: ['injury-lost-eye'] }));
-  await ui.rerender({ placeSlot, holdings: { ...holdings, people: maimed } });
-  expect(ui.element.textContent).toContain('Потерян глаз (точность −10)');
+  const learned = {
+    ...fighters.find((person) => person.name === 'Лада')!,
+    backgroundId: 'old-mercenary',
+    traits: {
+      traitIds: ['trait-weak-sighted', 'trait-hardy'],
+      talentAfter: { battles: 2, days: 4 },
+    },
+  };
+  await ui.rerender({
+    placeSlot,
+    company: {
+      ...props.company,
+      characters: fighters.map((person) => (person.name === 'Лада' ? learned : person)),
+    },
+    holdings: { ...holdings, people: maimed },
+  });
+  expect(lada.querySelector('.person-name')?.textContent).toContain('Лада · «Живучая»');
+  expect(lada.querySelector('.person-conditions')?.textContent).toBe('Потерян глаз (точность −10)');
+  expect([...lada.querySelectorAll('.person-traits li')].map((line) => line.textContent)).toEqual([
+    'Прошлое: старая наёмница',
+    'Характер: подслеповатая (точность −4), двужильная (здоровье +8)',
+    'Талант проявится после 2 боёв или через 4 дня',
+  ]);
+  expect(ivan.querySelector('.person-traits')).toBeNull();
   expect(ui.element.textContent).not.toContain('Уход за ранами и отдых ↓');
   await ui.rerender({ holdings: { ...holdings, people: unwounded } });
   expect(ui.element.textContent).not.toContain('Уход за ранами и отдых ↓');

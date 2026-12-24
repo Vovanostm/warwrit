@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { PersonTraitsDto } from '@warwrit/protocol';
 import { RecruitmentPanel } from './RecruitmentPanel.js';
 import { companyRosterAttemptKey, readCompanyRosterAttempt } from './company-roster-attempt.js';
 
@@ -35,7 +36,7 @@ it.each([
         appearance,
         sex,
         skills: [{ skillId: 'polearms', level: 5 }],
-        aptitudes: [{ skillId: 'polearms', valueBps: 10000 }],
+        aptitudes: [],
         health: { current: 100, maximum: 100 },
         stamina: { current: 100, maximum: 100 },
         conditions: [],
@@ -142,4 +143,100 @@ it('shows who can join from the refreshed roster even after the last offer disap
   }
   await act(async () => root?.render(<RecruitmentPanel {...props} atCamp characters={[]} />));
   expect(container.textContent).toBe('');
+});
+
+it('shows the hidden side of a stranger after a paid tryout whose reply was lost', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const scope = { accountId: 'account-one', companyId: 'company-one' };
+  const stranger = {
+    offerId: 'offer-one',
+    offerRevision: '1',
+    characterId: 'recruit-1',
+    name: 'Веда',
+    sex: 'female',
+    backgroundId: 'hunter',
+    traits: {
+      traitsAfter: { battles: 1, days: 3 },
+      talentAfter: { battles: 3, days: 7 },
+    } as PersonTraitsDto,
+    tryoutQ: '12000000' as string | undefined,
+    skills: [
+      { skillId: 'archery', level: 6 },
+      { skillId: 'defense', level: 2 },
+    ],
+    aptitudes: [],
+    health: { current: 100, maximum: 100 },
+    stamina: { current: 100, maximum: 100 },
+    conditions: [],
+    signingQ: '60000000',
+    dailyWageMilli: '10000',
+    physician: false,
+  };
+  let offer = stranger;
+  let reply: 'refuse' | 'lose' | 'accept' = 'refuse';
+  const posted: { body: string; type: string }[] = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input.includes('/company/recruits/')) return Response.json({ offers: [offer] });
+    const body = String(init?.body);
+    const command = JSON.parse(body) as { commandId: string; type: string };
+    posted.push({ body, type: command.type });
+    if (reply === 'lose') throw new Error('Lost reply');
+    if (reply === 'refuse')
+      return Response.json(
+        {
+          commandId: command.commandId,
+          ok: false,
+          code: 'INSUFFICIENT_FUNDS',
+          publicRevision: '7',
+        },
+        { status: 409 },
+      );
+    offer = {
+      ...stranger,
+      traits: { traitIds: ['trait-fearful'], talent: { skillId: 'archery', stars: 3 } },
+      tryoutQ: undefined,
+    };
+    return Response.json({ commandId: command.commandId, ok: true, publicRevision: '8' });
+  });
+  container = document.createElement('div');
+  document.body.append(container);
+  const panel = container;
+  const button = (label: string) =>
+    [...panel.querySelectorAll('button')].find((entry) => entry.textContent?.trim() === label);
+  const facts = () =>
+    [...panel.querySelectorAll('.person-traits li')].map((line) => line.textContent);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <RecruitmentPanel
+        apiBaseUrl="/api"
+        {...scope}
+        characters={[]}
+        expectedPublicRevision="7"
+        siteId="bereznyak"
+        onRefresh={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    ),
+  );
+  expect(facts()).toEqual(['Прошлое: охотница', 'Характер неизвестен']);
+  expect(panel.textContent).toContain('Стрельба 6 · Защита 2');
+
+  await act(async () => button('Проверить в деле · 12 кр.')?.click());
+  expect(panel.textContent).toContain('в казне не хватает денег');
+
+  reply = 'lose';
+  await act(async () => button('Проверить в деле · 12 кр.')?.click());
+  expect(button('Нанять →')?.disabled).toBe(true);
+  reply = 'accept';
+  await act(async () => button('Повторить ту же проверку')?.click());
+  expect(posted.map(({ type }) => type)).toEqual(Array(3).fill('TryOutRecruit'));
+  expect(posted[2]?.body).toBe(posted[1]?.body);
+  expect(facts()).toEqual([
+    'Прошлое: охотница',
+    'Характер: пугливая (мораль в начале боя −10)',
+    'Талант: стрельба ★★★ (опыт вдвое)',
+  ]);
+  expect(panel.textContent).not.toContain('Проверить в деле');
+  expect(button('Нанять →')?.disabled).toBe(false);
 });

@@ -198,6 +198,15 @@ interface WorldRecruitOfferTable {
   readonly consumed_at: Generated<Date | null>;
 }
 
+interface RecruitTryoutTable {
+  readonly world_id: string;
+  readonly company_id: string;
+  readonly character_id: string;
+  readonly command_id: string;
+  readonly amount_q: string;
+  readonly tried_at: Generated<Date>;
+}
+
 interface WorldPartyRouteTable {
   readonly world_id: string;
   readonly company_id: string;
@@ -365,6 +374,7 @@ export interface DatabaseSchema {
   readonly company_opening_options: CompanyOpeningOptionTable;
   readonly world_campaign_clocks: WorldCampaignClockTable;
   readonly world_recruit_offers: WorldRecruitOfferTable;
+  readonly recruit_tryouts: RecruitTryoutTable;
   readonly world_party_routes: WorldPartyRouteTable;
   readonly world_route_receipts: WorldRouteReceiptTable;
   readonly world_first_hunt_state: WorldFirstHuntStateTable;
