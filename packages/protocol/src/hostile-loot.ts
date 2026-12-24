@@ -13,7 +13,8 @@ export interface HostileLootSourceDto {
   readonly hostileId: string;
   readonly terminalSourceId: string;
   readonly terminalRevision: number;
-  readonly location: { readonly siteId: string; readonly areaId: string };
+  /** Nothing for gear that lies in open country, where the company stands. */
+  readonly location: { readonly siteId: string; readonly areaId: string } | null;
   readonly items: readonly HostileLootItemDto[];
 }
 

@@ -1,4 +1,4 @@
-import type { AtLocation } from './lifecycle-types.js';
+import type { AtLocation, StandingLocation } from './lifecycle-types.js';
 import type { LocationRef, OwnerRef } from './model.js';
 import type { CampaignTick, CanonicalRevision, MoneyQ } from './values.js';
 
@@ -237,7 +237,8 @@ interface PhysicalScope {
 export interface ItemAccessEvidence extends PhysicalScope {
   readonly kind: 'ITEM_ACCESS';
   readonly operatorId: string;
-  readonly location: AtLocation;
+  /** In open country only the bodies of a finished battle are in reach. */
+  readonly location: StandingLocation;
   readonly containerIds: readonly string[];
   readonly itemIds: readonly string[];
   readonly purpose: 'TRANSFER' | 'EQUIP' | 'REPAIR' | 'LOOT' | 'STUDY';

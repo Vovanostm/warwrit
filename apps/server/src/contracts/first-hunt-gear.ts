@@ -6,8 +6,9 @@ import {
   isBattleSetupV3Ruleset,
   isEntityId,
   isRolledNamedItem,
+  isContinuousRegionVersion,
   itemMaximumArmor,
-  type AtLocation,
+  type StandingLocation,
   type FoeItem,
   type HuntProfile,
   type ItemInstance,
@@ -31,16 +32,19 @@ export function initializeHostileGearForAdmission(input: {
   readonly world: FirstHuntWorldState;
   readonly encounterId: string;
   readonly rulesetId: string;
-  readonly location: AtLocation;
+  readonly location: StandingLocation;
 }): readonly FirstHuntHostileState[] {
   if (
     !isBattleSetupV3Ruleset(input.rulesetId) ||
     !isEntityId(input.encounterId) ||
-    !isAtLocation(input.location)
+    !isStandingLocation(input.location)
   )
     throw new TypeError('Hostile gear requires a validated V3 combat admission');
 
   return input.world.hostiles.map((hostile) => {
+    if (hostile.gear?.status === 'HELD' && isAvailableFoe(hostile))
+      // A roaming foe carries his gear to wherever he is met again.
+      return { ...hostile, gear: movedTo(hostile.gear, input.location) };
     if (hostile.gear !== undefined || hostile.currentPools['health'] === 0) return hostile;
     const gear = foeGear(input.world.worldId, hostile);
     if (!gear) return hostile;
@@ -87,7 +91,7 @@ export function groundSurrenderedHostileGear(input: {
   readonly hostile: FirstHuntHostileState;
   readonly terminalSourceId: string;
   readonly terminalRevision: number;
-  readonly location: AtLocation;
+  readonly location: StandingLocation;
 }): FirstHuntHostileState {
   const { hostile } = input;
   if (
@@ -96,7 +100,7 @@ export function groundSurrenderedHostileGear(input: {
     !isEntityId(input.terminalSourceId) ||
     !Number.isSafeInteger(input.terminalRevision) ||
     input.terminalRevision < 0 ||
-    !isAtLocation(input.location)
+    !isStandingLocation(input.location)
   )
     throw new TypeError('Only a living surrendered hostile can drop gear');
   if (!hostile.gear) return hostile;
@@ -277,7 +281,6 @@ export function validateFirstHuntHostileGear(
   )
     throw new TypeError('Hostile gear claimed-item set is invalid');
 
-  const profileLocation = expectedLocation(profile);
   const container = value['container'];
   if (!isRecord(container)) throw new TypeError('Hostile gear container is invalid');
   const expectedContainerId =
@@ -285,7 +288,6 @@ export function validateFirstHuntHostileGear(
       ? deterministicId(sourceId, hostileId, 'container')
       : deterministicId(sourceId, dropSourceId as string, 'ground');
   const expectedKind = status === 'HELD' ? 'STATIC' : 'GROUND_BUNDLE';
-  const containerLocation = profileLocation;
   if (
     !exactKeys(container, [
       'containerId',
@@ -299,8 +301,7 @@ export function validateFirstHuntHostileGear(
     ]) ||
     container['containerId'] !== expectedContainerId ||
     container['kind'] !== expectedKind ||
-    !isAtLocation(containerLocation) ||
-    canonicalJson(container['location']) !== canonicalJson(containerLocation) ||
+    !isGearLocation(profile, container['location']) ||
     !isWorldOwner(container['custodian'], worldId) ||
     container['carrier'] !== null ||
     container['capacityG'] !== gearWeightG(expectedGear) ||
@@ -363,7 +364,7 @@ function createHostileGear(input: {
   readonly worldId: string;
   readonly hostile: FirstHuntHostileState;
   readonly encounterId: string;
-  readonly location: AtLocation;
+  readonly location: StandingLocation;
   readonly gear: readonly FoeItem[];
 }): FirstHuntHostileGearState {
   const sourceId = gearSourceId(input.worldId, input.encounterId, input.hostile.entityId);
@@ -430,17 +431,37 @@ function deterministicId(...parts: readonly string[]): string {
   return JSON.stringify(parts);
 }
 
-function expectedLocation(profile: HuntProfile): AtLocation {
-  return { kind: 'AT', ...profile.objectiveLocation };
+const isAvailableFoe = ({ currentPools, disposition }: FirstHuntHostileState) =>
+  currentPools['health']! > 0 && disposition !== 'surrendered';
+
+const movedTo = (gear: FirstHuntHostileGearState, location: StandingLocation) => ({
+  ...gear,
+  container: { ...gear.container, location },
+});
+
+/** Gear lies where its owner fights: at the objective, or wherever a roaming foe was met. */
+function isGearLocation(profile: HuntProfile, value: unknown): boolean {
+  return profile.roaming
+    ? isStandingLocation(value) && value.kind === 'TERRAIN'
+    : canonicalJson(value) === canonicalJson({ kind: 'AT', ...profile.objectiveLocation });
 }
 
-function isAtLocation(value: unknown): value is AtLocation {
+function isStandingLocation(value: unknown): value is StandingLocation {
+  if (!isRecord(value)) return false;
+  if (value['kind'] === 'AT')
+    return (
+      exactKeys(value, ['kind', 'siteId', 'areaId']) &&
+      typeof value['siteId'] === 'string' &&
+      typeof value['areaId'] === 'string'
+    );
   return (
-    isRecord(value) &&
-    exactKeys(value, ['kind', 'siteId', 'areaId']) &&
-    value['kind'] === 'AT' &&
-    typeof value['siteId'] === 'string' &&
-    typeof value['areaId'] === 'string'
+    exactKeys(value, ['kind', 'regionVersion', 'q', 'r']) &&
+    value['kind'] === 'TERRAIN' &&
+    typeof value['regionVersion'] === 'string' &&
+    isContinuousRegionVersion(value['regionVersion']) &&
+    [value['q'], value['r']].every(
+      (entry) => typeof entry === 'string' && /^(0|-?[1-9]\d*)$/u.test(entry),
+    )
   );
 }
 

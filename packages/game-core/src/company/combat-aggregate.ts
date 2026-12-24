@@ -40,6 +40,7 @@ import type { FarewellNotice } from './farewell-social.js';
 import {
   canLead,
   effectiveLeaderId,
+  isStanding,
   replacePerson,
   validateLifecycleGraph,
 } from './lifecycle-state.js';
@@ -1078,7 +1079,7 @@ export function prepareFinalizeCombatAggregate(
           id.read(evidence.sourceEventId) &&
           evidence.sourceEventId === input.terminal.sourceEventId &&
           evidence.characterId === characterId &&
-          evidence.location.kind === 'AT' &&
+          isStanding(evidence.location) &&
           canonicalJson(evidence.location) === canonicalJson(active.binding.location),
         'INVALID_SOURCE',
       );

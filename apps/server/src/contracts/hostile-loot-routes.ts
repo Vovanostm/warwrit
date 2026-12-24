@@ -7,7 +7,9 @@ import {
   huntProfile,
   isEntityId,
   readCompanyCombatAggregateState,
+  sameLocation,
 } from '@warwrit/game-core';
+import type { LocationRef } from '@warwrit/game-core';
 import type {
   HostileLootAvailabilityDto,
   HostileLootPickupResponseDto,
@@ -69,10 +71,15 @@ export function registerHostileLootRoutes(
             targetContainerIds: [],
           };
         const candidates: HostileLootSourceDto[] = [];
+        const here = state.economy.lifecycle.parties[0]?.location;
+        const atHand = (location: LocationRef) =>
+          here !== undefined && sameLocation(here, location);
         for (const hostile of world.hostiles) {
           const gear = hostile.gear;
           if (
             !gear ||
+            // What lies on a road is known only to those who stand there.
+            (profile.roaming && !atHand(gear.container.location)) ||
             (hostile.currentPools['health'] !== 0 && hostile.disposition !== 'surrendered') ||
             !gear.terminalSourceId ||
             gear.terminalRevision === undefined ||
@@ -92,7 +99,7 @@ export function registerHostileLootRoutes(
             hostileId: hostile.entityId,
             terminalSourceId: gear.terminalSourceId,
             terminalRevision: gear.terminalRevision,
-            location: profile.objectiveLocation,
+            location: profile.roaming ? null : profile.objectiveLocation,
             items: items.map((item) => ({
               itemId: item.itemId,
               definitionId: item.definitionId,
@@ -102,6 +109,10 @@ export function registerHostileLootRoutes(
             })),
           });
         }
+        const isLootPlace = (location: LocationRef) =>
+          profile.roaming
+            ? atHand(location)
+            : sameLocation(location, { kind: 'AT', ...profile.objectiveLocation });
         const targetContainerIds = physical.containers
           .filter((container) => {
             const owned =
@@ -117,9 +128,7 @@ export function registerHostileLootRoutes(
               container.access === 'COMPANY' &&
               container.closed === null &&
               ['CARRIED', 'PARTY_SUPPLY', 'STATIC'].includes(container.kind) &&
-              container.location.kind === 'AT' &&
-              container.location.siteId === profile.objectiveLocation.siteId &&
-              container.location.areaId === profile.objectiveLocation.areaId &&
+              isLootPlace(container.location) &&
               candidates.some((candidate) =>
                 candidate.items.some((item) => {
                   const definition = COMPANY_CATALOGUE.items.find(
@@ -237,7 +246,6 @@ export function registerHostileLootRoutes(
           accountId,
           request: requestDto,
           worldId,
-          profile,
           hostile,
           terminalSourceId: gear.terminalSourceId,
           terminalRevision: gear.terminalRevision,

@@ -29,8 +29,8 @@ import {
   type CharacterCombatMoraleProjectionV6,
   type CharacterCombatMoraleProjectionV7,
 } from './combat-morale.js';
-import { canPerform, sameLocation, validateLifecycleGraph } from './lifecycle-state.js';
-import type { AtLocation, LifecycleContext } from './lifecycle-types.js';
+import { canPerform, isStanding, sameLocation, validateLifecycleGraph } from './lifecycle-state.js';
+import type { LifecycleContext, StandingLocation } from './lifecycle-types.js';
 import type { MaterializedCompanyState } from './physical-root-types.js';
 import {
   itemDefinition,
@@ -66,7 +66,7 @@ interface EncounterPositionEvidenceBase {
   readonly bindingId: string;
   readonly worldId: string;
   readonly atTick: CampaignTick;
-  readonly location: AtLocation;
+  readonly location: StandingLocation;
   readonly setup: EncounterSetupEvidence;
   readonly parties: readonly {
     readonly companyId: string;
@@ -121,7 +121,7 @@ type FrozenBindingBase = {
   readonly sourceId: string;
   readonly sourceEventId: string;
   readonly atTick: CampaignTick;
-  readonly location: AtLocation;
+  readonly location: StandingLocation;
   readonly participants: readonly {
     readonly companyId: string;
     readonly partyId: string;
@@ -199,7 +199,7 @@ export function prepareEncounterBinding(
       ((evidence.setup.schemaVersion === 3 && isBattleSetupV3Ruleset(evidence.setup.rulesetId)) ||
         (evidence.setup.schemaVersion === 2 &&
           !isBattleSetupV3Ruleset(evidence.setup.rulesetId))) &&
-      evidence.location.kind === 'AT',
+      isStanding(evidence.location),
     'INVALID_SOURCE',
   );
   const companies = new Map<string, EncounterCompanySource>();

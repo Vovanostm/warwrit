@@ -1,6 +1,6 @@
 import { COMPANY_CATALOGUE, COMPANY_RULES } from './definitions.js';
 import { canonicalJson, natural, snapshotJson } from './input.js';
-import { sameLocation } from './lifecycle-state.js';
+import { isStanding, sameLocation } from './lifecycle-state.js';
 import type { LifecycleCharacter, LifecycleState } from './lifecycle-types.js';
 import type { LocationRef, OwnerRef } from './model.js';
 import { isEntityId, isExactInteger } from './values.js';
@@ -383,16 +383,14 @@ export function requireItemAccess(
       context.contactIds.includes(fact.operatorId) &&
       operator.presence.availability === 'AVAILABLE' &&
       operator.presence.encounterBindingId === null &&
-      operator.presence.location.kind === 'AT' &&
+      (fact.location.kind === 'AT' || purpose === 'LOOT') &&
+      isStanding(operator.presence.location) &&
       sameLocation(operator.presence.location, fact.location),
     'CONTACT_OR_ACCESS_REQUIRED',
   );
   for (const containerId of containerIds) {
     const container = physicalContainer(root.physical, containerId);
-    requirePhysical(
-      container.location.kind === 'AT' && sameLocation(container.location, fact.location),
-      'CONTACT_OR_ACCESS_REQUIRED',
-    );
+    requirePhysical(sameLocation(container.location, fact.location), 'CONTACT_OR_ACCESS_REQUIRED');
   }
   return fact;
 }

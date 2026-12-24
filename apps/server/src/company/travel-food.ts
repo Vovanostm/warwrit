@@ -12,10 +12,11 @@ import {
   assessPhysicalFoodStock,
   acceptedWorldRegion,
   accrueFinance,
-  canonicalJson,
   entityId,
   isEntityId,
   isExactInteger,
+  isStanding,
+  sameLocation,
 } from '@warwrit/game-core';
 import type {
   CompanyCombatAggregateState,
@@ -304,13 +305,13 @@ function prepareFoodFacts(
         !party ||
         (party.location.kind !== 'AT' && party.location.kind !== 'TERRAIN') ||
         (routeBoundary.location.kind !== 'AT' && routeBoundary.location.kind !== 'TERRAIN') ||
-        !samePhysicalLocation(party.location, routeBoundary.location) ||
+        !sameLocation(party.location, routeBoundary.location) ||
         partyMembers.length === 0 ||
         partyMembers.some(
           (character) =>
             (character.presence.location.kind !== 'AT' &&
               character.presence.location.kind !== 'TERRAIN') ||
-            !samePhysicalLocation(character.presence.location, routeBoundary.location),
+            !sameLocation(character.presence.location, routeBoundary.location),
         )
       )
         return { kind: 'REJECTED', reason: 'INVALID_STATE' };
@@ -432,7 +433,7 @@ function prepareFoodFacts(
           (departureFoodAccess !== undefined &&
             (departureFoodAccess.partyId === character.presence.fieldPartyId ||
               character.presence.availability === 'AVAILABLE') &&
-            samePhysicalLocation(location, departureFoodAccess.location)));
+            sameLocation(location, departureFoodAccess.location)));
       const safeV1SiteAllowed =
         location.kind === 'AT' &&
         (location.siteId === SAFE_TRAVEL_ALPHA_V1.fromSiteId ||
@@ -446,7 +447,7 @@ function prepareFoodFacts(
         !(
           (location.kind === 'TERRAIN' &&
             departureFoodAccess?.partyId === character.presence.fieldPartyId &&
-            samePhysicalLocation(location, departureFoodAccess.location)) ||
+            sameLocation(location, departureFoodAccess.location)) ||
           (location.kind === 'AT' && (partyRouteSiteAllowed || safeV1SiteAllowed))
         )
       )
@@ -467,7 +468,7 @@ function prepareFoodFacts(
           (freeMovementAllowed
             ? container.location.kind === 'MOVING' &&
               container.location.segmentId === location.segmentId
-            : samePhysicalLocation(container.location, location)) &&
+            : sameLocation(container.location, location)) &&
           (container.kind === 'STATIC' ||
             (container.kind === 'PARTY_SUPPLY' &&
               container.carrier?.kind === 'PARTY' &&
@@ -563,7 +564,7 @@ export function prepareEncounterFoodFacts(
     !isEntityId(lifecycle.companyId) ||
     lifecycle.company?.runStatus !== 'ACTIVE' ||
     binding.worldId !== lifecycle.worldId ||
-    binding.location.kind !== 'AT' ||
+    !isStanding(binding.location) ||
     lifecycle.campaignTick !== finance.processedTick ||
     finance.processedTick !== physical.processedTick ||
     BigInt(toTick) < BigInt(lifecycle.campaignTick)
@@ -597,14 +598,12 @@ export function prepareEncounterFoodFacts(
   if (
     participantIds.size !== companyParticipants.length ||
     !party ||
-    party.location.kind !== 'AT' ||
-    !sameAtLocation(party.location, binding.location) ||
+    !sameLocation(party.location, binding.location) ||
     currentPartyMembers.length !== participantIds.size ||
     currentPartyMembers.some(
       (character) =>
         !participantIds.has(character.identity.characterId) ||
-        character.presence.location.kind !== 'AT' ||
-        !sameAtLocation(character.presence.location, binding.location),
+        !sameLocation(character.presence.location, binding.location),
     )
   )
     return { kind: 'REJECTED', reason: 'INVALID_STATE' };
@@ -647,8 +646,7 @@ export function prepareEncounterFoodFacts(
       if (
         !participantIds.has(character.identity.characterId) ||
         character.presence.fieldPartyId !== partyId ||
-        character.presence.location.kind !== 'AT' ||
-        !sameAtLocation(character.presence.location, binding.location)
+        !sameLocation(character.presence.location, binding.location)
       )
         return { kind: 'REJECT', reason: 'INVALID_STATE' };
       const containers = physical.containers.filter(
@@ -658,8 +656,7 @@ export function prepareEncounterFoodFacts(
           container.access === 'COMPANY' &&
           container.custodian.kind === 'COMPANY' &&
           container.custodian.id === lifecycle.companyId &&
-          container.location.kind === 'AT' &&
-          sameAtLocation(container.location, binding.location) &&
+          sameLocation(container.location, binding.location) &&
           ((container.kind === 'PARTY_SUPPLY' &&
             container.carrier?.kind === 'PARTY' &&
             container.carrier.id === partyId) ||
@@ -692,17 +689,6 @@ export function prepareEncounterFoodFacts(
     // A finished battle must settle even when the last ration went before it ended.
     true,
   );
-}
-
-function sameAtLocation(
-  left: { readonly kind: 'AT'; readonly siteId: string; readonly areaId: string },
-  right: { readonly kind: 'AT'; readonly siteId: string; readonly areaId: string },
-): boolean {
-  return left.siteId === right.siteId && left.areaId === right.areaId;
-}
-
-function samePhysicalLocation(left: LocationRef, right: LocationRef): boolean {
-  return canonicalJson(left) === canonicalJson(right);
 }
 
 function validFirstHuntExecution(

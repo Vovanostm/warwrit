@@ -20,6 +20,8 @@ import type {
 
 export const PRESENTATION_SCHEMA_VERSION = 1 as const;
 export type AtLocation = Extract<LocationRef, { kind: 'AT' }>;
+/** Where people stand and can fight: inside a place or at a point of open country. */
+export type StandingLocation = Extract<LocationRef, { kind: 'AT' | 'TERRAIN' }>;
 export interface CharacterPresentation {
   readonly schemaVersion: typeof PRESENTATION_SCHEMA_VERSION;
   readonly hairStyleId: string;

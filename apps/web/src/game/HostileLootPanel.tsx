@@ -48,9 +48,10 @@ function readAvailability(value: unknown): HostileLootAvailabilityDto | undefine
         typeof source['hostileId'] !== 'string' ||
         typeof source['terminalSourceId'] !== 'string' ||
         !Number.isSafeInteger(source['terminalRevision']) ||
-        !isRecord(source['location']) ||
-        typeof source['location']['siteId'] !== 'string' ||
-        typeof source['location']['areaId'] !== 'string' ||
+        (source['location'] !== null &&
+          (!isRecord(source['location']) ||
+            typeof source['location']['siteId'] !== 'string' ||
+            typeof source['location']['areaId'] !== 'string')) ||
         !Array.isArray(source['items'])
       )
         return true;

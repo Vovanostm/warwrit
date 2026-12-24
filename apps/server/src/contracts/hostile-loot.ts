@@ -7,12 +7,13 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   entityId,
+  isStanding,
   parseCompanyCommand,
   PHYSICAL_POLICY_VERSION,
   prepareCompanyEconomy,
   readCompanyCombatAggregateState,
+  sameLocation,
   type CompanyCombatAggregateState,
-  type HuntProfile,
   type ItemAccessEvidence,
   type LootAuthorizationEvidence,
   type PhysicalContainer,
@@ -37,7 +38,6 @@ export function prepareHostileLootPickup(input: {
   readonly accountId: string;
   readonly request: HostileLootPickupRequestDto;
   readonly worldId: string;
-  readonly profile: HuntProfile;
   readonly hostile: FirstHuntHostileState;
   readonly terminalSourceId: string;
   readonly terminalRevision: number;
@@ -47,12 +47,14 @@ export function prepareHostileLootPickup(input: {
   const lifecycle = previous.economy.lifecycle;
   const physical = previous.economy.physical;
   const gear = input.hostile.gear;
-  const location = { kind: 'AT' as const, ...input.profile.objectiveLocation };
+  const location = gear?.container.location;
   if (
     !physical ||
     lifecycle.worldId !== input.worldId ||
     previous.encounter.active !== null ||
     !gear ||
+    !location ||
+    !isStanding(location) ||
     (input.hostile.currentPools['health'] !== 0 && input.hostile.disposition !== 'surrendered') ||
     gear.terminalSourceId !== input.terminalSourceId ||
     gear.terminalRevision !== input.terminalRevision ||
@@ -85,9 +87,7 @@ export function prepareHostileLootPickup(input: {
       (character) =>
         character.presence.availability === 'AVAILABLE' &&
         character.presence.encounterBindingId === null &&
-        character.presence.location.kind === 'AT' &&
-        character.presence.location.siteId === location.siteId &&
-        character.presence.location.areaId === location.areaId &&
+        sameLocation(character.presence.location, location) &&
         activeCharacterIds.has(String(character.identity.characterId)) &&
         canPerform(character, 'travel'),
     )
@@ -104,9 +104,7 @@ export function prepareHostileLootPickup(input: {
     target.access !== 'COMPANY' ||
     target.closed !== null ||
     !['CARRIED', 'PARTY_SUPPLY', 'STATIC'].includes(target.kind) ||
-    target.location.kind !== 'AT' ||
-    target.location.siteId !== location.siteId ||
-    target.location.areaId !== location.areaId ||
+    !sameLocation(target.location, location) ||
     !operator
   )
     return { kind: 'REJECTED', code: 'NOT_AVAILABLE' };

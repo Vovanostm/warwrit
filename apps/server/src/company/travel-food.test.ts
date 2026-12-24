@@ -494,7 +494,6 @@ describe('encounter food preparation', () => {
 
   it('does not treat static, unrelated, closed or remote stock as encounter supplies', () => {
     const state = encounterState();
-    const binding = state.encounter.active!.binding;
     const valid = partySupply(state, 'invalid-supply');
     const providerId = state.economy.lifecycle.characters.find(
       (character) => character.presence.assignment === 'NONE',
@@ -513,7 +512,7 @@ describe('encounter food preparation', () => {
       {
         ...valid,
         containerId: 'remote',
-        location: { ...binding.location, areaId: 'other-area' },
+        location: { kind: 'AT', siteId: 'camp', areaId: 'other-area' },
       },
       {
         ...valid,

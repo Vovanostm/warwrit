@@ -688,6 +688,9 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
   if (terminalPools.size !== admittedHostiles.length)
     throw new TypeError('FIRST HUNT terminal hostile pool set is incomplete');
 
+  const battlefield = previousByCompany.get(lockSet.companyIds[0]!)?.encounter.active?.binding
+    .location;
+  if (!battlefield) throw new TypeError('FIRST HUNT bound company has no active encounter root');
   const hostiles: readonly FirstHuntHostileState[] = world.hostiles.map((hostile) => {
     if (!isAvailableHuntHostile(hostile)) return hostile;
     const pools = terminalPools.get(String(hostile.entityId));
@@ -731,7 +734,7 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
       hostile: { ...reconciled, disposition: 'surrendered' },
       terminalSourceId: proofSourceId,
       terminalRevision: input.terminalRevision,
-      location: { kind: 'AT', ...hunt.objectiveLocation },
+      location: battlefield,
     });
   });
 
@@ -857,7 +860,8 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
     state.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
     state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
     isBattleSetupV3Ruleset(state.rulesetId);
-  if (hasCompanyVictory && (!tactical || objectivesDefeated)) {
+  // A roaming band has no issuer, so nobody would pay for its trophy.
+  if (hasCompanyVictory && !hunt.roaming && (!tactical || objectivesDefeated)) {
     const groundItem = createGroundProof(input.worldId, proofSourceId, hunt);
     await transaction
       .insertInto('world_proof_claims')

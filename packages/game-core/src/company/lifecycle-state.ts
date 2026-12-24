@@ -3,6 +3,7 @@ import { COMPANY_CATALOGUE, COMPANY_RULES, catalogueHas } from './definitions.js
 import type { CompanyCatalogue } from './definitions.js';
 import { canonicalJson, plainObject } from './input.js';
 import { ASSIGNMENTS, AVAILABILITIES } from './model.js';
+import type { LocationRef } from './model.js';
 import { isSkillProgress, skillLevel } from './skill-progress.js';
 import type { SkillProgress } from './skill-progress.js';
 import { entityId, isEntityId, isExactInteger } from './values.js';
@@ -14,6 +15,7 @@ import type {
   LifecycleEvidence,
   LifecycleError,
   LifecycleEvent,
+  StandingLocation,
 } from './lifecycle-types.js';
 import {
   companyLocationShape as locationShape,
@@ -92,6 +94,9 @@ export function sameLocation(
   b: LifecycleCharacter['presence']['location'],
 ): boolean {
   return canonicalJson(a) === canonicalJson(b);
+}
+export function isStanding(location: LocationRef): location is StandingLocation {
+  return location.kind === 'AT' || location.kind === 'TERRAIN';
 }
 export function replacePerson(
   state: LifecycleState,

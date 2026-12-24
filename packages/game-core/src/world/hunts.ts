@@ -47,6 +47,10 @@ export interface HuntProfile {
   readonly repeatAlliedSlots?: readonly Hex[];
   /** Subsequent attempts intercept survivors inside the field, away from their exits. */
   readonly repeatHostileSlots?: readonly Hex[];
+  /** Set when the foes meet a company in open country instead of waiting at the objective. */
+  readonly roaming?: true;
+  /** Where roaming foes stand on this ground, in every battle. */
+  readonly hostileSlots?: readonly Hex[];
   readonly retreatHexes: { readonly allied: readonly Hex[]; readonly hostile: readonly Hex[] };
   readonly hostiles: readonly FirstHuntHostileDefinition[];
   /** The threat only shows itself at night: JOIN needs the Light night phase. */
