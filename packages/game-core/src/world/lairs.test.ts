@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { hexKey } from '../combat/hex.js';
 import { areBattleSpawnsConnected } from '../combat/map-connectivity.js';
+import { foeKind } from './bandits.js';
 import { authoredHunt } from './hunts.js';
 import {
-  foeKind,
   huntProfile,
   LAIR_PLACE_IDS,
   lairAdvice,

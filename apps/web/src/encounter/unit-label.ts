@@ -64,7 +64,7 @@ export function huntTargetLabel(unitId: string): string | undefined {
 
 /** The public ID of a raider says what he fights with. */
 export function raiderRole(unitId: string): string | undefined {
-  return /^world\.raider\.(?:old-mill|toll-post|river-camp|raid-camp|lair-[a-z]+)\.(front|bow|heavy|veteran|deserter|deserter-archer|captain)\.[\d.]+$/.exec(
+  return /^world\.raider\.(?:old-mill|toll-post|river-camp|raid-camp|(?:lair|heavy)-[a-z]+)\.(front|bow|heavy|veteran|deserter|deserter-archer|captain)\.[\d.]+$/.exec(
     unitId,
   )?.[1];
 }

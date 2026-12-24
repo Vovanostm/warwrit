@@ -4,15 +4,16 @@ import type { CompanySummaryDto, FirstHuntReadResponseDto } from '@warwrit/proto
 
 import { FirstHunt } from '../FirstHunt.js';
 import type { FirstHuntScope } from '../first-hunt-attempt.js';
-import { huntTextId, localHuntNews, type ContractVisitProps } from './contract-visits.js';
+import { huntSeries, localHuntNews, type ContractVisitProps } from './contract-visits.js';
 import { huntDifficulty } from './hunt-advice.js';
 import { HostileLootPanel } from './HostileLootPanel.js';
 
 const REFRESH_MS = 15_000;
 
-/** The company's own hunts, then the offers it can most likely win, then old victories at lairs. */
+/** The company's own hunts, then the offers it can most likely win, then old results. */
 function boardOrder({ contract }: FirstHuntReadResponseDto) {
-  if (contract?.lair && contract.knownState === 'SETTLED') return Number.MAX_SAFE_INTEGER;
+  const over = contract?.knownState === 'SETTLED' || contract?.knownState === 'EXPIRED';
+  if (over && (contract.lair || contract.heavy)) return Number.MAX_SAFE_INTEGER;
   if (!contract || contract.yourRole !== 'NONE' || contract.lair?.takenOver) return -1;
   return huntDifficulty(contract);
 }
@@ -45,7 +46,7 @@ export function HuntList(
   },
 ) {
   const [hunts, setHunts] = useState<readonly FirstHuntReadResponseDto[]>([]);
-  const [replaced, setReplaced] = useState<{ readonly textId: string; readonly notice: string }>();
+  const [replaced, setReplaced] = useState<{ readonly series: string; readonly notice: string }>();
   const [reloads, setReloads] = useState(0);
   const { onUnauthorized } = props;
 
@@ -102,7 +103,7 @@ export function HuntList(
         .map(({ contract }) => {
           if (!contract) return null;
           const scope = { ...props.scope, instanceId: contract.instanceId };
-          const textId = huntTextId(contract.instanceId);
+          const series = huntSeries(contract.instanceId);
           return (
             <div className="hunt-journey" key={contract.instanceId}>
               <FirstHunt
@@ -113,6 +114,7 @@ export function HuntList(
                   onMillHuntChange: props.onMillHuntChange,
                 })}
                 {...(props.lightPhase && { lightPhase: props.lightPhase })}
+                {...(props.campaignClock && { campaignClock: props.campaignClock })}
                 {...(props.restingFighters && { restingFighters: props.restingFighters })}
                 {...(props.objectiveTravel && { objectiveTravel: props.objectiveTravel })}
                 canVisit={props.canVisit}
@@ -128,9 +130,9 @@ export function HuntList(
                 onUnauthorized={props.onUnauthorized}
                 refreshKey={props.refreshKey}
                 onEncounterDiscovered={props.onEncounterDiscovered}
-                notice={replaced?.textId === textId ? replaced.notice : undefined}
+                notice={replaced?.series === series ? replaced.notice : undefined}
                 onReplaced={(notice) => {
-                  if (notice) setReplaced({ textId, notice });
+                  if (notice) setReplaced({ series, notice });
                   setReloads((count) => count + 1);
                 }}
                 {...(props.onRewardPaid ? { onRewardPaid: props.onRewardPaid } : {})}

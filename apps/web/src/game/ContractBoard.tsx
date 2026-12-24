@@ -5,7 +5,13 @@ import type { OrdinaryContractAttemptScope } from './ordinary-contract-attempt-s
 
 import { useEffect, type ReactNode } from 'react';
 import { lookup } from '../i18n/index.js';
-import { deadlineDays, formatCrowns, formatRations, formatTickDuration } from './format.js';
+import {
+  deadlineDays,
+  deadlineText,
+  formatCrowns,
+  formatRations,
+  formatTickDuration,
+} from './format.js';
 import {
   contractCardId,
   issuerBuilding,
@@ -127,21 +133,6 @@ function journalPriority(contract: OrdinaryContractDto, noticeId: string | undef
   if (contract.yourCargo.length || contract.yourCustody.length) return 0;
   if (contract.yourRole === 'NONE') return 1;
   return contract.state === 'ACTIVE' ? 0 : 2;
-}
-
-function deadlineText(contract: OrdinaryContractDto, clock: ContractVisitProps['campaignClock']) {
-  if (
-    contract.state === 'ACTIVE' &&
-    contract.yourRole !== 'NONE' &&
-    contract.deadlineAtTick &&
-    clock
-  ) {
-    const remaining = Number(contract.deadlineAtTick) - clock.tick;
-    if (remaining <= 0) return 'Срок мог истечь. Дождитесь обновления журнала.';
-    if (remaining * clock.msPerTick < 60_000) return 'До конца срока меньше минуты.';
-    return `До конца срока около ${formatTickDuration(remaining, clock.msPerTick)}.`;
-  }
-  return `Срок — ${deadlineDays(contract.deadlineTicks ?? '1000')}. Отсчёт начнётся, когда вы возьмёте поручение.`;
 }
 
 /** Ordinary contracts offered where the party stands, and those the company has taken. */
@@ -416,7 +407,7 @@ export function ContractConversation(props: ConversationProps) {
         canVisit={props.canVisit}
         onVisitIssuer={props.onVisitIssuer}
       >
-        {contract.canAccept && <RenownRaise contract={contract} />}
+        {contract.canAccept && <RenownRaise raiseQ={contract.renownRaiseQ} />}
         {contract.orderLimitReached && <p className="contract-message">{ORDER_LIMIT_TEXT}</p>}
         {contract.issuerRefusedOffer ? (
           <p className="contract-message">{lookup('journey.offer.refused')}</p>
@@ -548,12 +539,20 @@ export function ContractConversation(props: ConversationProps) {
               : ' · выполнен')}
         {contract.state === 'EXPIRED' && ' · срок вышел, платы не будет'}
       </p>
-      {!unpaid && <RenownRaise contract={contract} />}
+      {!unpaid && <RenownRaise raiseQ={contract.renownRaiseQ} />}
       {!archived &&
         contract.deadlineTicks &&
         !returning &&
         (contract.state === 'OFFERED' || contract.state === 'ACTIVE') && (
-          <p className="state-note">{deadlineText(contract, props.campaignClock)}</p>
+          <p className="state-note">
+            {deadlineText(
+              contract.deadlineTicks,
+              contract.state === 'ACTIVE' && contract.yourRole !== 'NONE'
+                ? contract.deadlineAtTick
+                : undefined,
+              props.campaignClock,
+            )}
+          </p>
         )}
       {!archived &&
         !blueKerchief &&

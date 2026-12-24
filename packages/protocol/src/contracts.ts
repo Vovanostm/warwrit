@@ -50,16 +50,37 @@ export type LairPlaceId = (typeof LAIR_PLACES)[number];
 
 /** A lair ID ends with the campaign day it opened and its step of growth. */
 export type LairInstanceId = `ci.m1.lair-${LairPlaceId}.${number}.${number}`;
-export type HuntInstanceId = (typeof HUNT_INSTANCE_IDS)[number] | LairInstanceId;
+
+/** Work against strong foes, by the settlement that pays and the group it wants gone. */
+export const HEAVY_ORDERS = [
+  'kamenny-brod-veterans',
+  'kamenny-brod-deserters',
+  'kamenny-brod-captain',
+  'tikhaya-gat-captain',
+  'tikhaya-gat-veterans',
+  'tikhaya-gat-deserters',
+] as const;
+export type HeavyOrderName = (typeof HEAVY_ORDERS)[number];
+
+/** A heavy order ID ends with the campaign day on which the payer asked for it. */
+export type HeavyOrderInstanceId = `ci.m1.heavy-${HeavyOrderName}.${number}`;
+export type HuntInstanceId =
+  (typeof HUNT_INSTANCE_IDS)[number] | LairInstanceId | HeavyOrderInstanceId;
 
 const LAIR_INSTANCE_ID = new RegExp(
   `^ci\\.m1\\.lair-(?:${LAIR_PLACES.join('|')})\\.(?:0|[1-9][0-9]{0,6})\\.[1-9]$`,
 );
 
+const HEAVY_ORDER_INSTANCE_ID = new RegExp(
+  `^ci\\.m1\\.heavy-(?:${HEAVY_ORDERS.join('|')})\\.(?:0|[1-9][0-9]{0,6})$`,
+);
+
 export function isHuntInstanceId(value: unknown): value is HuntInstanceId {
   return (
     typeof value === 'string' &&
-    (LAIR_INSTANCE_ID.test(value) || (HUNT_INSTANCE_IDS as readonly string[]).includes(value))
+    (LAIR_INSTANCE_ID.test(value) ||
+      HEAVY_ORDER_INSTANCE_ID.test(value) ||
+      (HUNT_INSTANCE_IDS as readonly string[]).includes(value))
   );
 }
 
@@ -96,6 +117,22 @@ export interface HuntLairDto {
   readonly takenOver?: true;
 }
 
+/** Personal work for a known company: nobody can take it over, and it has a deadline. */
+export interface HuntHeavyOrderDto {
+  readonly foes: HuntLairDto['foes'];
+  readonly advice: HuntLairDto['advice'];
+  /** The part of the reward that the signing company gets for its renown. */
+  readonly renownRaiseQ?: string;
+  /** Campaign ticks allowed from acceptance. */
+  readonly deadlineTicks: string;
+  /** The campaign tick at which a signed order ends unpaid. */
+  readonly deadlineAtTick?: string;
+  /** Why the payer will not give this offer to the viewing company. */
+  readonly refusal?:
+    | { readonly kind: 'DISTRUST' }
+    | { readonly kind: 'RENOWN'; readonly points: number; readonly needed: number };
+}
+
 export interface FirstHuntTermsDto {
   readonly profileId: string;
   readonly issuerId: string;
@@ -128,7 +165,14 @@ export interface FirstHuntContractViewDto {
   readonly terms: FirstHuntTermsDto;
   readonly yourRole: 'NONE' | 'OWNER' | 'HELPER';
   readonly knownState:
-    'OFFERED' | 'ACTIVE' | 'ENCOUNTER_ACTIVE' | 'PROOF_AVAILABLE' | 'PROOF_HELD' | 'SETTLED';
+    | 'OFFERED'
+    | 'ACTIVE'
+    | 'ENCOUNTER_ACTIVE'
+    | 'PROOF_AVAILABLE'
+    | 'PROOF_HELD'
+    | 'SETTLED'
+    /** The deadline of a heavy order passed. Nobody will be paid for it. */
+    | 'EXPIRED';
   readonly yourJoinIntent: boolean;
   readonly joinConfirmationExpired?: true;
   readonly repeatAvailable?: boolean;
@@ -145,6 +189,7 @@ export interface FirstHuntContractViewDto {
   readonly whoseWolves?: WhoseWolvesQuestViewDto;
   readonly issuerRefusedOffer?: boolean;
   readonly lair?: HuntLairDto;
+  readonly heavy?: HuntHeavyOrderDto;
   readonly yourProof: null | {
     readonly itemId: string;
     readonly containerId: string;
@@ -221,7 +266,11 @@ export interface FirstHuntCommandRejectedDto {
     | 'INCOMPLETE_LOADOUT'
     | 'JOIN_CONFIRMATION_EXPIRED'
     | 'CAPACITY'
-    | 'INSUFFICIENT_FUNDS';
+    | 'INSUFFICIENT_FUNDS'
+    /** A heavy order: its deadline passed, the company is little known, or the payer is angry. */
+    | 'ORDER_EXPIRED'
+    | 'RENOWN_TOO_LOW'
+    | 'ISSUER_DISTRUST';
   /** Additional public detail for a known reason behind an otherwise generic activity refusal. */
   readonly reason?: 'INCOMPLETE_WEAPON_PAIR';
 }
@@ -363,9 +412,11 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
       ...(Object.hasOwn(contract, 'whoseWolves') ? ['whoseWolves'] : []),
       ...(Object.hasOwn(contract, 'issuerRefusedOffer') ? ['issuerRefusedOffer'] : []),
       ...(Object.hasOwn(contract, 'lair') ? ['lair'] : []),
+      ...(Object.hasOwn(contract, 'heavy') ? ['heavy'] : []),
     ]) ||
     !isHuntInstanceId(contract['instanceId']) ||
     (Object.hasOwn(contract, 'lair') && !isHuntLair(contract['lair'])) ||
+    (Object.hasOwn(contract, 'heavy') && !isHeavyOrder(contract['heavy'])) ||
     !isText(contract['definitionEdition']) ||
     !isText(contract['termsDigest']) ||
     !isRecord(contract['terms']) ||
@@ -386,9 +437,15 @@ export function isFirstHuntReadResponse(value: unknown): value is FirstHuntReadR
     contract['terms']['claimPolicy'] !== 'UNIQUE_CURRENT_BEARER' ||
     contract['terms']['maximumHelpers'] !== 1 ||
     !['NONE', 'OWNER', 'HELPER'].includes(String(contract['yourRole'])) ||
-    !['OFFERED', 'ACTIVE', 'ENCOUNTER_ACTIVE', 'PROOF_AVAILABLE', 'PROOF_HELD', 'SETTLED'].includes(
-      String(contract['knownState']),
-    ) ||
+    ![
+      'OFFERED',
+      'ACTIVE',
+      'ENCOUNTER_ACTIVE',
+      'PROOF_AVAILABLE',
+      'PROOF_HELD',
+      'SETTLED',
+      'EXPIRED',
+    ].includes(String(contract['knownState'])) ||
     typeof contract['yourJoinIntent'] !== 'boolean' ||
     (Object.hasOwn(contract, 'rewardReceived') &&
       (contract['rewardReceived'] !== true || contract['knownState'] !== 'SETTLED')) ||
@@ -482,21 +539,51 @@ function isHuntLair(value: unknown): value is HuntLairDto {
       'advice',
       ...(Object.hasOwn(value, 'takenOver') ? ['takenOver'] : []),
     ]) &&
-    Array.isArray(value['foes']) &&
-    value['foes'].length > 0 &&
-    value['foes'].every(
-      (foe) =>
-        isRecord(foe) &&
-        hasExactKeys(foe, ['kind', 'count']) &&
-        LAIR_FOES.some((kind) => kind === foe['kind']) &&
-        isCount(foe['count']),
-    ) &&
+    isFoeList(value['foes']) &&
     isCount(value['days']) &&
     typeof value['growing'] === 'boolean' &&
     LAIR_ADVICE.some((advice) => advice === value['advice']) &&
     (!Object.hasOwn(value, 'takenOver') || value['takenOver'] === true)
   );
 }
+
+const isFoeList = (value: unknown) =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every(
+    (foe) =>
+      isRecord(foe) &&
+      hasExactKeys(foe, ['kind', 'count']) &&
+      LAIR_FOES.some((kind) => kind === foe['kind']) &&
+      isCount(foe['count']),
+  );
+
+function isHeavyOrder(value: unknown): value is HuntHeavyOrderDto {
+  return (
+    isRecord(value) &&
+    hasExactKeys(value, [
+      'foes',
+      'advice',
+      'deadlineTicks',
+      ...['renownRaiseQ', 'deadlineAtTick', 'refusal'].filter((key) => Object.hasOwn(value, key)),
+    ]) &&
+    isFoeList(value['foes']) &&
+    LAIR_ADVICE.some((advice) => advice === value['advice']) &&
+    isDecimal(value['deadlineTicks']) &&
+    (!Object.hasOwn(value, 'renownRaiseQ') || isDecimal(value['renownRaiseQ'])) &&
+    (!Object.hasOwn(value, 'deadlineAtTick') || isDecimal(value['deadlineAtTick'])) &&
+    (!Object.hasOwn(value, 'refusal') || isRefusal(value['refusal']))
+  );
+}
+
+const isRefusal = (value: unknown) =>
+  isRecord(value) &&
+  (value['kind'] === 'DISTRUST'
+    ? hasExactKeys(value, ['kind'])
+    : value['kind'] === 'RENOWN' &&
+      hasExactKeys(value, ['kind', 'points', 'needed']) &&
+      isCount(value['points']) &&
+      isCount(value['needed']));
 
 function isLocation(value: unknown): value is FirstHuntLocationDto {
   return (

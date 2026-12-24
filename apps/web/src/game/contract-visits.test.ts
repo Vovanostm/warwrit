@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { HUNT_INSTANCE_IDS, LAIR_PLACES, type LairInstanceId } from '@warwrit/protocol';
+import {
+  HEAVY_ORDERS,
+  HUNT_INSTANCE_IDS,
+  LAIR_PLACES,
+  type HeavyOrderInstanceId,
+  type LairInstanceId,
+} from '@warwrit/protocol';
 import { lookup } from '../i18n/index.js';
 import {
   huntTextId,
@@ -28,6 +34,14 @@ it.each(LAIR_PLACES)(
     expect(issuerBuilding(id)).toBeDefined();
   },
 );
+
+it.each(HEAVY_ORDERS)('gives the heavy order %s its own title and a short offer', (name) => {
+  const id: HeavyOrderInstanceId = `ci.m1.heavy-${name}.120`;
+  expect(huntTextId(id)).toBe(`ci.m1.heavy-${name}`);
+  expect(lookup(`contract.${huntTextId(id)}.title`)).toBeTruthy();
+  expect(lookup(`contract.${huntTextId(id)}.brief`)!.split(' ').length).toBeLessThanOrEqual(25);
+  expect(issuerBuilding(id)).toBe(name.startsWith('kamenny-brod') ? 'watch' : 'inn');
+});
 
 it('lists the fight a new company can win before the ones that need help', () => {
   const yard = HUNT_INSTANCE_IDS.filter((id) => /severny-dvor|sheepfold|whose-wolves/.test(id));

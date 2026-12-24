@@ -57,8 +57,8 @@ import {
   type PrepareFirstHuntTerminalEvidence,
 } from './terminal-evidence-types.js';
 import {
-  huntTerms,
   isAvailableHuntHostile,
+  readHuntAgreement,
   readHuntWorldState,
   selectHuntWorldRow,
   updateHuntWorldRow,
@@ -501,7 +501,7 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
     .update(canonicalJson(contract.terms), 'utf8')
     .digest('hex');
   if (
-    canonicalJson(contract.terms) !== canonicalJson(huntTerms(hunt)) ||
+    readHuntAgreement(hunt, contract.terms) === undefined ||
     contract.terms_digest.toString('hex') !== contractTermsDigest
   )
     throw new TypeError('FIRST HUNT contract terms are not the locked approved profile');

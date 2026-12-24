@@ -13,20 +13,32 @@ type HuntSeries<Id extends string> = Id extends `ci.m1.bounty-${infer Site}.0${n
   ? `ci.m1.bounty-${Site}`
   : Id extends `ci.m1.lair-${infer Place}.${number}.${number}`
     ? `ci.m1.lair-${Place}`
-    : Id;
+    : Id extends `ci.m1.heavy-kamenny-brod-${string}`
+      ? 'ci.m1.heavy-kamenny-brod'
+      : Id extends `ci.m1.heavy-tikhaya-gat-${string}`
+        ? 'ci.m1.heavy-tikhaya-gat'
+        : Id;
 export type HuntSeriesId = HuntSeries<HuntInstanceId>;
 
-/** Bounties of one site, and lairs of one place, share a payer, a meeting point and a trophy. */
+/**
+ * Bounties of one site, lairs of one place and heavy orders of one settlement share a payer, a
+ * meeting point and a trophy.
+ */
 export function huntSeries(instanceId: string): string {
-  return instanceId.replace(/^(ci\.m1\.(?:bounty|lair)-[a-z-]+)\.\d+(?:\.\d+)?$/, '$1');
+  return instanceId
+    .replace(/^(ci\.m1\.(?:bounty|lair)-[a-z-]+)\.\d+(?:\.\d+)?$/, '$1')
+    .replace(/^(ci\.m1\.heavy-[a-z-]+)-[a-z]+\.\d+$/, '$1');
 }
 
 export const isLair = (instanceId: string | undefined) =>
   instanceId?.startsWith('ci.m1.lair-') === true;
 
-/** Every lair of a place shares its text. Each other hunt has its own. */
+export const isHeavyOrder = (instanceId: string | undefined) =>
+  instanceId?.startsWith('ci.m1.heavy-') === true;
+
+/** Every lair of a place and every order against the same foes share a text. */
 export const huntTextId = (instanceId: string) =>
-  isLair(instanceId) ? huntSeries(instanceId) : instanceId;
+  isLair(instanceId) || isHeavyOrder(instanceId) ? instanceId.replace(/[.\d]+$/, '') : instanceId;
 
 /** Authored meeting points inside the existing canonical issuer areas. */
 const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
@@ -68,6 +80,8 @@ const ISSUER_BUILDINGS: Readonly<Record<string, BuildingType>> = {
   'ci.m1.lair-night-fold': 'elder',
   'ci.m1.lair-stray': 'elder',
   'ci.m1.lair-mill': 'watch',
+  'ci.m1.heavy-kamenny-brod': 'watch',
+  'ci.m1.heavy-tikhaya-gat': 'inn',
   'ci.m1.toll-notice.01': 'watch',
   'ci.m1.river-arrows.01': 'inn',
   'ci.m1.fold-bells.01': 'elder',

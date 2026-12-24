@@ -141,6 +141,37 @@ export const contractsRu = {
   'contract.ci.m1.lair-mill.terms':
     'Дезертира узнаете по кольчуге и шлему. Из войска он уже сбежал. Прижмёте, побежит и от вас.',
 
+  'contract.ci.m1.heavy-kamenny-brod-veterans.title': 'Стражники без шлемов',
+  'contract.ci.m1.heavy-kamenny-brod-veterans.brief':
+    'В Березняке на дороге встали старые бойцы с топорами. Я послал троих стражников. Вернулись пешком и без шлемов. Разбейте банду и принесите знамя.',
+  'contract.ci.m1.heavy-kamenny-brod-veterans.terms':
+    'Лучник стоит на склоне и прикрывает тех, кто на дороге.',
+  'contract.ci.m1.heavy-kamenny-brod-deserters.title': 'Расписка за хлеб',
+  'contract.ci.m1.heavy-kamenny-brod-deserters.brief':
+    'Дезертиры в Березняке забрали у косарей хлеб и оставили расписку. Заплатит, написано, стража. Разбейте их, пока вторую не написали. Знамя несите мне.',
+  'contract.ci.m1.heavy-kamenny-brod-deserters.terms':
+    'На дезертирах кольчуги, в руках щиты. Быстро их не свалить.',
+  'contract.ci.m1.heavy-kamenny-brod-captain.title': 'Главарь на дороге',
+  'contract.ci.m1.heavy-kamenny-brod-captain.brief':
+    'Главарь сам вышел на дорогу в Березняке и берёт с возов плату. Своим людям он денег не доверяет. Правильно делает. Убейте его, знамя принесите.',
+  'contract.ci.m1.heavy-kamenny-brod-captain.terms':
+    'Главарь в тяжёлом доспехе. Лучник стоит на склоне и прикрывает его.',
+  'contract.ci.m1.heavy-tikhaya-gat-captain.title': 'Паром для главаря',
+  'contract.ci.m1.heavy-tikhaya-gat-captain.brief':
+    'На пристани главарь с дезертирами. Велел возить своих даром, и паромщик сбежал. Сидит у меня на кухне, а паром стоит. Выгоните их.',
+  'contract.ci.m1.heavy-tikhaya-gat-captain.terms':
+    'Главарь в тяжёлом доспехе, дезертиры в кольчугах. По сухому берегу идти быстрее, на отмели вязнут ноги.',
+  'contract.ci.m1.heavy-tikhaya-gat-veterans.title': 'Портянки на сетях',
+  'contract.ci.m1.heavy-tikhaya-gat-veterans.brief':
+    'У пристани старые налётчики сушат портянки на наших сетях. Рыбаки посмотрели на их топоры и ушли. Прогоните этих, а сети оставьте, постираем.',
+  'contract.ci.m1.heavy-tikhaya-gat-veterans.terms':
+    'По сухому берегу идти быстрее, на отмели вязнут ноги.',
+  'contract.ci.m1.heavy-tikhaya-gat-deserters.title': 'Гости к ужину',
+  'contract.ci.m1.heavy-tikhaya-gat-deserters.brief':
+    'Дезертиры ночуют за осокой, а ужинать ходят к нам. Стучат рукоятью меча, дверь уже треснула. Выгоните их с берега и принесите знамя.',
+  'contract.ci.m1.heavy-tikhaya-gat-deserters.terms':
+    'На дезертирах кольчуги. Вдоль берега тянется сухой гребень. Внизу, у воды, сапоги вязнут в иле.',
+
   'contract.ci.m1.toll-notice.01.title': 'Грамота для косарей',
   'contract.ci.m1.toll-notice.01.issuer': 'Гордей Лапа, десятник стражи',
   'contract.ci.m1.toll-notice.01.brief':
@@ -663,6 +694,17 @@ export const contractsRu = {
   'contract.lair.won': 'Другой отряд победил и забирает трофей. Этот заказ закрыт.',
   'contract.lair.grown':
     'Заказ не принят: пока вы договаривались, врагов стало больше. Прочтите новые условия.',
+  'contract.heavy.personal':
+    'Это личный заказ: перехватить его нельзя, помочь может один отряд. Если откажетесь или опоздаете, потеряете славу, и здесь это запомнят.',
+  'contract.heavy.changed': 'Заказ не принят: условия изменились. Прочтите их ещё раз.',
+  'contract.heavy.unknown-company':
+    'Заказ не принят: об отряде ещё мало слышали. Такую работу дают только известным отрядам.',
+  'contract.heavy.distrust':
+    'Заказ не принят: здесь помнят, как вы бросали поручения и опаздывали.',
+  'contract.heavy.expired': 'Срок вышел. За этот заказ уже не заплатят.',
+  'contract.heavy.expiry-cost': 'Отряд потерял 3 очка славы, и здесь помнят об опоздании.',
+  'contract.heavy.leaving-costs': 'Отказ отнимет 2 очка славы, и здесь это запомнят.',
+  'contract.heavy.leaving-closes': 'Другим отрядам этот заказ уже не дадут.',
   'contract.ci.m1.mill-beast.01.title': 'Ночной зверь у мельницы',
   'contract.ci.m1.mill-beast.01.brief':
     'После сражения у брода оно и пришло. Раньше у мельницы только совы были. Там много закопано, неглубоко. Убейте его и принесите коготь.',

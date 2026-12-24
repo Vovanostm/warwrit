@@ -13,6 +13,8 @@ import { sql, type Kysely } from 'kysely';
 import type { DatabaseSchema } from '../db/database.js';
 import { JOB_EXPIRED_EVENT } from './repeat-orders.js';
 
+export const HEAVY_ORDER_ABANDONED_EVENT = 'HeavyOrderAbandoned';
+
 /** The best name takes 120 points, so older dealings than these change nothing worth showing. */
 const NEWEST_DEALINGS = 500;
 
@@ -27,7 +29,7 @@ interface StoredDealing {
 function payerSite(source: string): string | null {
   const hunt =
     HUNT_PROFILES.find(({ proofId }) => proofId === source) ??
-    // A lair names its trophy after itself.
+    // A lair and a heavy order name their trophies after themselves.
     huntProfile(source.replace(/^proof\./, 'ci.m1.'));
   return hunt?.issuerLocation.siteId ?? ordinaryContractProfile(source)?.issuerPlace.siteId ?? null;
 }
@@ -50,13 +52,19 @@ export async function readCompanyRecords(
       select * from (
         (
           select created_at,
-            case event ->> 'type' when ${JOB_EXPIRED_EVENT} then 'EXPIRED' else 'PAID' end as kind,
+            case event ->> 'type'
+              when ${JOB_EXPIRED_EVENT} then 'EXPIRED'
+              when ${HEAVY_ORDER_ABANDONED_EVENT} then 'ABANDONED'
+              else 'PAID'
+            end as kind,
             coalesce(event ->> 'instanceId', event ->> 'itemId') as source,
             event ->> 'rewardQ' as reward_q
           from company_audit_events
           where world_id = ${worldId} and company_id = company.id
-            and event ->> 'type'
-              in ('ContractRewardPaid', 'FirstHuntProofPresented', ${JOB_EXPIRED_EVENT})
+            and event ->> 'type' in (
+              'ContractRewardPaid', 'FirstHuntProofPresented',
+              ${JOB_EXPIRED_EVENT}, ${HEAVY_ORDER_ABANDONED_EVENT}
+            )
           order by sequence desc
           limit ${NEWEST_DEALINGS}
         )

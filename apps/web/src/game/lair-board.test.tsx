@@ -132,6 +132,7 @@ function board(initial: FirstHuntContractViewDto) {
             location={location}
             visit={visit}
             canVisit
+            campaignClock={{ tick: 1_000, msPerTick: 21_600 }}
             refreshKey={0}
             onUnauthorized={vi.fn()}
             onRefreshCompany={vi.fn()}
@@ -270,4 +271,75 @@ it('tells a company on the road that its order was taken over and offers it back
   await click('Обновить контракт');
   expect(host.textContent).toContain('Там сейчас бьётся другой отряд');
   expect(host.textContent).not.toContain('Взять заказ здесь');
+});
+
+const { lair: _lair, ...hunt } = youngGate;
+const veterans: FirstHuntContractViewDto = {
+  ...hunt,
+  instanceId: 'ci.m1.heavy-kamenny-brod-veterans.0',
+  definitionEdition: 'ct.m1.heavy-kamenny-brod-veterans.v1',
+  terms: { ...hunt.terms, profileId: 'ct.m1.heavy-kamenny-brod-veterans.v1', rewardQ: '131250000' },
+  heavy: {
+    foes: [
+      { kind: 'VETERAN', count: 2 },
+      { kind: 'ARCHER', count: 1 },
+    ],
+    advice: 'FOUR',
+    deadlineTicks: '4000',
+    refusal: { kind: 'RENOWN', points: 7, needed: 25 },
+  },
+};
+const { refusal: _refusal, ...open } = veterans.heavy!;
+const known: FirstHuntContractViewDto = {
+  ...veterans,
+  terms: { ...veterans.terms, rewardQ: '144375000' },
+  heavy: { ...open, renownRaiseQ: '13125000' },
+};
+const watch: ContractVisit = { siteId: 'kamenny-brod', building: 'watch' };
+const accept = 'Договориться и взять поручение';
+
+it('shows a little known company the heavy order and what it lacks', async () => {
+  const { server, host, show, posts, click } = board(veterans);
+  await show('kamenny-brod');
+  for (const text of [
+    'Стражники без шлемов',
+    'Налётчиков трое: двое ветеранов с боевыми топорами и один с луком.',
+    'Нужны четверо бойцов или помощь второго отряда.',
+    'Нужно 25 очков славы, у вас 7.',
+  ])
+    expect(host.textContent).toContain(text);
+  await show('kamenny-brod', watch);
+  expect(host.textContent).toContain('Личный боевой заказ');
+  expect(host.textContent).toContain('131,25 кроны');
+  expect(host.textContent).toContain('Нужно 25 очков славы, у вас 7.');
+  expect(host.textContent).not.toContain(accept);
+
+  server.hunt = known;
+  await click('Обновить контракт');
+  expect(host.textContent).toContain('144,375 кроны');
+  expect(host.textContent).toContain('Плата уже включает 13,125 кр. за славу отряда.');
+  expect(host.textContent).toContain('Срок — четыре игровых дня (24 часа).');
+  await click(accept);
+  expect(posts).toEqual(['ACCEPT']);
+});
+
+it('counts the time of a signed heavy order and tells when it has run out', async () => {
+  const signed: FirstHuntContractViewDto = {
+    ...known,
+    yourRole: 'OWNER',
+    knownState: 'ACTIVE',
+    heavy: { ...known.heavy!, deadlineAtTick: '4000' },
+  };
+  const { server, host, show, click } = board(signed);
+  await show('kamenny-brod', watch);
+  expect(host.textContent).toContain('До конца срока около 18 ч 00 мин.');
+  expect(host.textContent).toContain('Отказ отнимет 2 очка славы, и здесь это запомнят.');
+  expect(host.textContent).toContain('Другим отрядам этот заказ уже не дадут.');
+
+  server.hunt = { ...signed, knownState: 'EXPIRED' };
+  await click('Обновить контракт');
+  expect(host.textContent).toContain('Срок вышел. За этот заказ уже не заплатят.');
+  expect(host.textContent).toContain('Отряд потерял 3 очка славы');
+  for (const gone of ['Отказаться от поручения', 'кроны', 'До конца срока'])
+    expect(host.textContent).not.toContain(gone);
 });

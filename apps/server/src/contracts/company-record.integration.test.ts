@@ -13,9 +13,9 @@ import { sql } from 'kysely';
 import { describe, expect, it } from 'vitest';
 
 import type { buildApp } from '../app.js';
-import { huntFixture, type Company } from './hunt.fixture.js';
+import { huntFixture, paid, type Company } from './hunt.fixture.js';
 
-const { database, setCompanyLocation, cash, startServer, found, endCompany, huntList } =
+const { database, setCompanyLocation, cash, startServer, found, endCompany, huntList, remember } =
   huntFixture();
 
 type App = ReturnType<typeof buildApp>;
@@ -86,33 +86,6 @@ async function companyCommand(app: App, company: Company, type: string, payload:
   return response.json() as { ok: boolean; code?: string };
 }
 
-/** Past work, in the shape that its payment or its expiry leaves behind. */
-async function remember({ worldId, companyId }: Company, events: readonly object[]) {
-  const { canonical_revision: revision } = await database!
-    .selectFrom('company_snapshots')
-    .select('canonical_revision')
-    .where('world_id', '=', worldId)
-    .where('company_id', '=', companyId)
-    .executeTakeFirstOrThrow();
-  for (const event of events)
-    await database!
-      .insertInto('company_audit_events')
-      .values({
-        world_id: worldId,
-        company_id: companyId,
-        revision,
-        event_id: randomUUID(),
-        event: { schemaVersion: 1, ...event },
-      })
-      .execute();
-}
-
-const paid = (crowns: number) => ({
-  type: 'ContractRewardPaid',
-  instanceId: 'ci.m1.watch-letter.01',
-  rewardQ: `${crowns}000000`,
-});
-
 describe.skipIf(database === undefined)('company standing (isolated PostgreSQL)', () => {
   it('pays a known company more for an order, the same for a lair, and keeps a signed pay', async () => {
     const worldId = randomUUID();
@@ -137,7 +110,9 @@ describe.skipIf(database === undefined)('company standing (isolated PostgreSQL)'
     expect(plain.rewardQ).toBe('21000000');
     expect(plain).not.toHaveProperty('renownRaiseQ');
     const bounties = async (company: Company) =>
-      (await huntList(app, company)).map(({ instanceId, terms }) => [instanceId, terms.rewardQ]);
+      (await huntList(app, company)).flatMap(({ instanceId, terms, heavy }) =>
+        heavy ? [] : [[instanceId, terms.rewardQ]],
+      );
     const seen = await bounties(known);
     expect(seen.some(([instanceId]) => instanceId!.startsWith('ci.m1.lair-'))).toBe(true);
     expect(await bounties(nobody)).toEqual(seen);

@@ -1,16 +1,18 @@
 import type { Hex } from '../combat/types.js';
-import { bandit, type UnnamedFoe } from './bandits.js';
+import {
+  bandit,
+  foeEntityId,
+  foesPriceCrowns,
+  type PartyAdvice,
+  type UnnamedFoe,
+} from './bandits.js';
+import { HEAVY_ORDER_PROFILE_IDS, heavyOrderProfile, readHeavyOrder } from './heavy-orders.js';
 import { authoredHunt, HUNT_PROFILES, type HuntProfile } from './hunts.js';
 import {
   FIRST_HUNT_ALLIED_SLOTS,
   FIRST_HUNT_HOSTILE_GENESIS,
   FIRST_HUNT_INSTANCE_ID,
 } from './population.js';
-
-/** The smallest party that won at least 80% of simulated battles, in opening gear or in tier 2
- *  armour. */
-export type LairPartyAdvice =
-  'TWO' | 'THREE' | 'FOUR' | 'FOUR_ARMORED' | 'TWO_COMPANIES' | 'TWO_COMPANIES_ARMORED';
 
 interface LairPlace {
   /** The authored hunt whose battlefield this place reuses. */
@@ -24,7 +26,7 @@ interface LairPlace {
   /** Foes on the first day. One more comes each day until the advice runs out. */
   readonly firstFoes: number;
   readonly nightOnly: boolean;
-  readonly advice: readonly LairPartyAdvice[];
+  readonly advice: readonly PartyAdvice[];
   /** Bounties fought on this very spot. An unpaid one keeps the place for itself. */
   readonly bounties: readonly string[];
 }
@@ -215,43 +217,6 @@ export function readLair(instanceId: string): Lair | undefined {
   return lair.step <= placeOf(lair.place).advice.length ? lair : undefined;
 }
 
-/** Better gear makes a foe of its own kind; the rest are told apart by their weapon. */
-export const foeKind = ({ role, weaponItemId }: Pick<UnnamedFoe, 'role' | 'weaponItemId'>) =>
-  role ?? weaponItemId;
-
-const CROWNS: Readonly<Record<string, bigint>> = {
-  'wolf-fangs': 15n,
-  'raider-weapon': 25n,
-  bow: 25n,
-  'great-weapon': 35n,
-  veteran: 35n,
-  deserter: 50n,
-  'deserter-archer': 50n,
-  captain: 90n,
-};
-
-/** Pay follows the foes: each has a price, and every one after the first adds five crowns. */
-function lairPayQ(foes: readonly UnnamedFoe[]): string {
-  const crowns = foes.reduce(
-    (sum, foe) => sum + CROWNS[foeKind(foe)]!,
-    5n * BigInt(foes.length - 1),
-  );
-  return (crowns * 1_000_000n).toString();
-}
-
-const OLD_RAIDERS: Readonly<Record<string, string>> = {
-  'raider-weapon': 'front',
-  'great-weapon': 'heavy',
-};
-
-/** The number stays with a foe while the lair grows, so the ID leaves out the step. */
-function lairFoeId({ place, birthDay }: Lair, foe: UnnamedFoe, number: number): string {
-  const kind = foeKind(foe);
-  return kind === 'wolf-fangs'
-    ? `world.wolf.lair-${place}.${birthDay}.${number}`
-    : `world.raider.lair-${place}.${OLD_RAIDERS[kind] ?? kind}.${birthDay}.${number}`;
-}
-
 /** Everything about a lair follows from its ID. Who comes to fight it changes nothing. */
 function lairProfile(lair: Lair): HuntProfile {
   const { place, birthDay, step } = lair;
@@ -261,8 +226,12 @@ function lairProfile(lair: Lair): HuntProfile {
   const { issuerId, issuerLocation } = payer ? authoredHunt(payer)! : field;
   const hostiles = (own.foes ?? field.hostiles)
     .slice(0, firstFoes + step - 1)
-    .map((foe, index) => ({ ...foe, entityId: lairFoeId(lair, foe, index + 1) }));
-  const rewardQ = lairPayQ(hostiles);
+    // The number stays with a foe while the lair grows, so the ID leaves out the step.
+    .map((foe, index) => ({
+      ...foe,
+      entityId: foeEntityId(foe, `lair-${place}`, birthDay, index + 1),
+    }));
+  const rewardQ = (foesPriceCrowns(hostiles) * 1_000_000n).toString();
   const suffix = `lair-${place}.${birthDay}.${step}`;
   return {
     instanceId: lairInstanceId(lair),
@@ -286,14 +255,17 @@ function lairProfile(lair: Lair): HuntProfile {
   };
 }
 
-/** An authored hunt, or the lair that this ID describes. */
+/** An authored hunt, or the lair or heavy order that this ID describes. */
 export function huntProfile(instanceId: string): HuntProfile | undefined {
   const authored = authoredHunt(instanceId);
   if (authored) return authored;
   const lair = readLair(instanceId);
-  return lair && lairProfile(lair);
+  if (lair) return lairProfile(lair);
+  const order = readHeavyOrder(instanceId);
+  return order && heavyOrderProfile(order);
 }
 
 export const isHuntProfileId = (profileId: string): boolean =>
   HUNT_PROFILES.some((hunt) => hunt.profileId === profileId) ||
-  LAIR_PLACE_IDS.some((place) => lairProfileId(place) === profileId);
+  LAIR_PLACE_IDS.some((place) => lairProfileId(place) === profileId) ||
+  HEAVY_ORDER_PROFILE_IDS.includes(profileId);

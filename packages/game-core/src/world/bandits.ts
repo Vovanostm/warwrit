@@ -12,6 +12,43 @@ export type FoeItem = Pick<ItemInstance, 'definitionId' | 'named'>;
 /** A foe that still needs a name of its own in the world. */
 export type UnnamedFoe = Omit<FirstHuntHostileDefinition, 'entityId'>;
 
+/** The smallest party that won at least 80% of simulated battles, in opening gear or in tier 2
+ *  armour. */
+export type PartyAdvice =
+  'TWO' | 'THREE' | 'FOUR' | 'FOUR_ARMORED' | 'TWO_COMPANIES' | 'TWO_COMPANIES_ARMORED';
+
+/** Better gear makes a foe of its own kind; the rest are told apart by their weapon. */
+export const foeKind = ({ role, weaponItemId }: Pick<UnnamedFoe, 'role' | 'weaponItemId'>) =>
+  role ?? weaponItemId;
+
+const CROWNS: Readonly<Record<string, bigint>> = {
+  'wolf-fangs': 15n,
+  'raider-weapon': 25n,
+  bow: 25n,
+  'great-weapon': 35n,
+  veteran: 35n,
+  deserter: 50n,
+  'deserter-archer': 50n,
+  captain: 90n,
+};
+
+/** Pay follows the foes: each has a price, and every one after the first adds five crowns. */
+export const foesPriceCrowns = (foes: readonly UnnamedFoe[]): bigint =>
+  foes.reduce((sum, foe) => sum + CROWNS[foeKind(foe)]!, 5n * BigInt(foes.length - 1));
+
+const OLD_RAIDERS: Readonly<Record<string, string>> = {
+  'raider-weapon': 'front',
+  'great-weapon': 'heavy',
+};
+
+/** The name of one foe in the world: which group he belongs to, since which day, and his number. */
+export function foeEntityId(foe: UnnamedFoe, group: string, day: number, number: number): string {
+  const kind = foeKind(foe);
+  return kind === 'wolf-fangs'
+    ? `world.wolf.${group}.${day}.${number}`
+    : `world.raider.${group}.${OLD_RAIDERS[kind] ?? kind}.${day}.${number}`;
+}
+
 interface Bandit {
   readonly weaponId: WeaponId;
   readonly weaponItemId: FirstHuntHostileDefinition['weaponItemId'];

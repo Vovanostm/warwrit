@@ -69,6 +69,43 @@ function unsettledJobs(executor: Kysely<DatabaseSchema>, worldId: string) {
     );
 }
 
+/**
+ * Records that a company missed a deadline. A command locks its company before the clock, so
+ * this never waits for a busy one and returns false: the next reader tries again.
+ */
+export async function recordJobExpiry(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  job: { readonly instanceId: string; readonly companyId: string; readonly atTick: string },
+): Promise<boolean> {
+  const owner = await transaction
+    .selectFrom('company_snapshots')
+    .select('canonical_revision')
+    .where('world_id', '=', worldId)
+    .where('company_id', '=', job.companyId)
+    .forKeyShare()
+    .skipLocked()
+    .executeTakeFirst();
+  if (!owner) return false;
+  await transaction
+    .insertInto('company_audit_events')
+    .values({
+      world_id: worldId,
+      company_id: job.companyId,
+      revision: owner.canonical_revision,
+      event_id: `${EXPIRY_EVENT_PREFIX}${job.instanceId}`,
+      event: {
+        schemaVersion: 1,
+        type: JOB_EXPIRED_EVENT,
+        instanceId: job.instanceId,
+        atTick: job.atTick,
+      },
+    })
+    .onConflict((conflict) => conflict.columns(['world_id', 'company_id', 'event_id']).doNothing())
+    .execute();
+  return true;
+}
+
 type DueChange =
   | { readonly kind: 'REPLACED' | 'CLOSED'; readonly instanceId: string }
   | {
@@ -166,33 +203,7 @@ async function applyChange(
     return;
   }
   if (change.kind === 'EXPIRED') {
-    const owner = await transaction
-      .selectFrom('company_snapshots')
-      .select('canonical_revision')
-      .where('world_id', '=', worldId)
-      .where('company_id', '=', change.companyId)
-      .forKeyShare()
-      .skipLocked()
-      .executeTakeFirst();
-    if (!owner) return;
-    await transaction
-      .insertInto('company_audit_events')
-      .values({
-        world_id: worldId,
-        company_id: change.companyId,
-        revision: owner.canonical_revision,
-        event_id: `${EXPIRY_EVENT_PREFIX}${change.instanceId}`,
-        event: {
-          schemaVersion: 1,
-          type: JOB_EXPIRED_EVENT,
-          instanceId: change.instanceId,
-          atTick: change.atTick,
-        },
-      })
-      .onConflict((conflict) =>
-        conflict.columns(['world_id', 'company_id', 'event_id']).doNothing(),
-      )
-      .execute();
+    if (!(await recordJobExpiry(transaction, worldId, change))) return;
     if (!readRepeatOrder(change.instanceId)) return;
   }
   await transaction

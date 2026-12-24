@@ -195,7 +195,7 @@ describe('protocol foundation', () => {
     ).toBe(false);
   });
 
-  it('accepts a lair with public facts only', () => {
+  it('accepts a lair and a heavy order with public facts only', () => {
     const terms = {
       profileId: 'ct.m1.lair-ferry.v1',
       issuerId: 'npc.local-warning-keeper.tikhaya-gat.01',
@@ -215,7 +215,7 @@ describe('protocol foundation', () => {
       growing: true,
       advice: 'FOUR',
     };
-    const read = (instanceId: string, facts: unknown) =>
+    const read = (instanceId: string, facts: unknown, heavy?: unknown) =>
       isFirstHuntReadResponse({
         schemaVersion: 1,
         publicRevision: '0',
@@ -231,7 +231,7 @@ describe('protocol foundation', () => {
           encounterId: null,
           pickupTargets: [],
           yourProof: null,
-          lair: facts,
+          ...(heavy === undefined ? { lair: facts } : { heavy }),
         },
       });
     expect(read('ci.m1.lair-ferry.12.2', lair)).toBe(true);
@@ -254,6 +254,27 @@ describe('protocol foundation', () => {
       { ...lair, takenOver: false },
     ])
       expect(read('ci.m1.lair-ferry.12.2', facts)).toBe(false);
+
+    const order = 'ci.m1.heavy-tikhaya-gat-captain.12';
+    const heavy = { foes: lair.foes, advice: 'TWO_COMPANIES', deadlineTicks: '4000' };
+    const readHeavy = (facts: unknown) => read(order, undefined, facts);
+    expect(readHeavy(heavy)).toBe(true);
+    expect(
+      readHeavy({
+        ...heavy,
+        renownRaiseQ: '5000000',
+        refusal: { kind: 'RENOWN', points: 7, needed: 25 },
+      }),
+    ).toBe(true);
+    for (const id of ['ci.m1.heavy-tikhaya-gat-wolves.12', 'ci.m1.heavy-tikhaya-gat-captain.012'])
+      expect(read(id, undefined, heavy)).toBe(false);
+    for (const facts of [
+      { ...heavy, deadlineTicks: 4000 },
+      { ...heavy, refusal: { kind: 'DISTRUST', memory: -6 } },
+      { ...heavy, refusal: { kind: 'RENOWN' } },
+      { ...heavy, signedByCompanyId: 'hidden' },
+    ])
+      expect(readHeavy(facts)).toBe(false);
   });
 
   it('accepts only an unprivileged authored-edge travel preview request', () => {

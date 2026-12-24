@@ -4,7 +4,7 @@ import type { FirstHuntContractViewDto } from '@warwrit/protocol';
  * How many fighters a battle job asks for. Taken from automated battles with
  * opening equipment, plus a trained fourth fighter: the smallest party that won
  * at least four times in five. See docs/work-packages/PUBLIC-TEST.md, section 5.
- * A lair grows, so the server sends its advice with each step.
+ * The server sends the advice for lairs, which grow, and for heavy orders.
  * Measure again after changing enemies, equipment or combat rules.
  */
 const TWO = 'Хватит двоих бойцов.';
@@ -42,10 +42,12 @@ const HUNT_ADVICE: Readonly<Record<string, string>> = {
 
 const LAIR_ADVICE = { TWO, THREE, FOUR, FOUR_ARMORED, TWO_COMPANIES, TWO_COMPANIES_ARMORED };
 
-type AdvisedHunt = Pick<FirstHuntContractViewDto, 'instanceId' | 'lair'>;
+type AdvisedHunt = Pick<FirstHuntContractViewDto, 'instanceId' | 'lair' | 'heavy'>;
 
-export const huntAdvice = ({ instanceId, lair }: AdvisedHunt): string | undefined =>
-  lair ? LAIR_ADVICE[lair.advice] : HUNT_ADVICE[instanceId];
+export function huntAdvice({ instanceId, lair, heavy }: AdvisedHunt): string | undefined {
+  const sent = (lair ?? heavy)?.advice;
+  return sent ? LAIR_ADVICE[sent] : HUNT_ADVICE[instanceId];
+}
 
 /** Easier jobs come first on the board; a job without a measurement goes last. */
 export function huntDifficulty(hunt: AdvisedHunt): number {

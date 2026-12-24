@@ -12,6 +12,7 @@ import {
   lairOnDay,
   lairPlacesDue,
   readLair,
+  type HuntProfile,
   type Lair,
 } from '@warwrit/game-core';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -268,21 +269,24 @@ const FOE_KINDS: Readonly<Record<string, HuntLairDto['foes'][number]['kind']>> =
   captain: 'CAPTAIN',
 };
 
-/** What the village tells about its lair. Wounds of the foes are for scouts to learn, and the
- *  public profile it reads knows nothing of a named item. */
-export function projectLair(
-  lair: Lair,
-  today: number,
-  state: { readonly untouched: boolean; readonly takenOver: boolean },
-): HuntLairDto {
-  const { hostiles } = huntProfile(lairInstanceId(lair))!;
+/** The public profile it reads knows nothing of a named item. */
+export function countFoes({ hostiles }: HuntProfile): HuntLairDto['foes'] {
   const counts = new Map<HuntLairDto['foes'][number]['kind'], number>();
   for (const foe of hostiles) {
     const kind = FOE_KINDS[foeKind(foe)]!;
     counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
+  return [...counts].map(([kind, count]) => ({ kind, count }));
+}
+
+/** What the village tells about its lair. Wounds of the foes are for scouts to learn. */
+export function projectLair(
+  lair: Lair,
+  today: number,
+  state: { readonly untouched: boolean; readonly takenOver: boolean },
+): HuntLairDto {
   return {
-    foes: [...counts].map(([kind, count]) => ({ kind, count })),
+    foes: countFoes(huntProfile(lairInstanceId(lair))!),
     // Another reader may have opened it after this one read the clock.
     days: Math.max(0, today - lair.birthDay),
     growing: state.untouched && lairGrows(lair),

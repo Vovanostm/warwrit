@@ -12,6 +12,8 @@ import {
   emptyWhoseWolvesQuestState,
   huntHostiles,
   huntProfile,
+  isHuntPay,
+  readHeavyOrder,
   readWhoseWolvesQuestState,
   type HuntProfile,
   type WhoseWolvesQuestState,
@@ -45,6 +47,42 @@ export function huntTerms(profile: HuntProfile): FirstHuntTermsDto {
 }
 
 export const FIRST_HUNT_TERMS: FirstHuntTermsDto = huntTerms(FIRST_HUNT);
+
+export const huntTermsDigest = (terms: object): Buffer =>
+  createHash('sha256').update(canonicalJson(terms), 'utf8').digest();
+
+/** What one company signed for. Its pay already includes the raise for renown. */
+export interface SignedHuntTerms extends FirstHuntTermsDto {
+  readonly signedByCompanyId: string;
+  readonly deadlineAtTick: string;
+}
+
+export interface HuntAgreement {
+  readonly terms: FirstHuntTermsDto;
+  /** Only a heavy order is signed: other hunts keep the terms they were offered with. */
+  readonly signed?: SignedHuntTerms;
+}
+
+/** Reads the stored terms of a contract, or nothing when they are not what the rules allow. */
+export function readHuntAgreement(
+  profile: HuntProfile,
+  stored: unknown,
+): HuntAgreement | undefined {
+  const offered = huntTerms(profile);
+  if (canonicalJson(stored) === canonicalJson(offered)) return { terms: offered };
+  if (!readHeavyOrder(profile.instanceId) || !isRecord(stored)) return undefined;
+  const { signedByCompanyId, deadlineAtTick, rewardQ } = stored;
+  if (
+    typeof signedByCompanyId !== 'string' ||
+    !isDecimal(deadlineAtTick) ||
+    !isDecimal(rewardQ) ||
+    !isHuntPay(profile, rewardQ)
+  )
+    return undefined;
+  const terms = { ...offered, rewardQ };
+  const signed = { ...terms, signedByCompanyId, deadlineAtTick };
+  return canonicalJson(stored) === canonicalJson(signed) ? { terms, signed } : undefined;
+}
 
 export function isAvailableHuntHostile(hostile: FirstHuntHostileState): boolean {
   return hostile.currentPools['health']! > 0 && hostile.disposition !== 'surrendered';
@@ -237,7 +275,6 @@ export async function ensureHuntGenesisInTransaction(
       .onConflict((conflict) => conflict.column('world_id').doNothing())
       .execute();
 
-  const termsDigest = createHash('sha256').update(canonicalJson(terms)).digest();
   await transaction
     .insertInto('contract_instances')
     .values({
@@ -245,7 +282,7 @@ export async function ensureHuntGenesisInTransaction(
       instance_id: profile.instanceId,
       profile_id: profile.profileId,
       terms,
-      terms_digest: termsDigest,
+      terms_digest: huntTermsDigest(terms),
       revision: '0',
       owner_company_id: null,
       helper_company_id: null,
@@ -282,11 +319,11 @@ async function readHuntGenesisInTransaction(
   if (lock) query = query.forUpdate();
   const contract = await query.executeTakeFirst();
   if (!contract) return undefined;
-  const terms = canonicalJson(huntTerms(profile));
+  const terms = huntTerms(profile);
   if (
     contract.profile_id !== profile.profileId ||
-    canonicalJson(contract.terms) !== terms ||
-    !contract.terms_digest.equals(createHash('sha256').update(terms).digest())
+    canonicalJson(contract.terms) !== canonicalJson(terms) ||
+    !contract.terms_digest.equals(huntTermsDigest(terms))
   )
     throw new TypeError('Hunt immutable contract terms do not match the runtime profile');
   return readHuntWorldState(worldId, profile, world);

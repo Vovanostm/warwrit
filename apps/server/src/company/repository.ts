@@ -14,6 +14,7 @@ import {
   type WhoseWolvesQuestState,
   entityId,
   huntProfile,
+  isHuntPay,
   availableContainerG,
   campaignTick,
   canonicalJson,
@@ -1196,7 +1197,7 @@ export function validProofPresentationDelta(
     recipient?.owner.kind !== 'COMPANY' ||
     recipient.owner.id !== companyId ||
     transition.issuerWalletId !== hunt.walletId ||
-    transition.rewardQ !== hunt.rewardQ ||
+    !isHuntPay(hunt, transition.rewardQ) ||
     !isRevision(transition.atTick) ||
     !isRevision(transition.worldWalletBeforeQ) ||
     !isRevision(transition.worldRevisionBefore) ||

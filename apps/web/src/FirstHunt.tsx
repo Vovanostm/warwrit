@@ -1,12 +1,15 @@
 import { ContractTravel } from './game/ContractTravel.js';
 import { ContractLead } from './game/ContractLead.js';
 import { huntAdvice } from './game/hunt-advice.js';
-import { lairFacts, lairOutsiderNote } from './game/lair-text.js';
+import { deadlineText, formatCrowns } from './game/format.js';
+import { foesText, lairFacts, lairOutsiderNote } from './game/lair-text.js';
+import { heavyOrderRefusal, RenownRaise } from './game/standing.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   contractCardId,
   huntSeries,
   huntTextId,
+  isHeavyOrder,
   isLair,
   issuerBuilding,
   issuerVenue,
@@ -75,7 +78,14 @@ export function firstHuntCommandError(
       return 'Состояние контракта изменилось. Данные обновлены; проверьте условия перед новым действием.';
     case 'TERMS_CHANGED':
       if (isLair(instanceId)) return lookup('contract.lair.grown');
+      if (isHeavyOrder(instanceId)) return lookup('contract.heavy.changed');
       return 'Условия изменились; контракт не принят.';
+    case 'ORDER_EXPIRED':
+      return lookup('contract.heavy.expired');
+    case 'RENOWN_TOO_LOW':
+      return lookup('contract.heavy.unknown-company');
+    case 'ISSUER_DISTRUST':
+      return lookup('contract.heavy.distrust');
     case 'INCOMPATIBLE_ACTIVITY':
       return reason === 'INCOMPLETE_WEAPON_PAIR'
         ? 'Бойцу с мечом нужен щит. Дайте ему щит или уберите меч в обоз.'
@@ -97,6 +107,10 @@ export function firstHuntCommandError(
       return 'Действие пока недоступно для этого состояния контракта.';
   }
 }
+
+/** These leave the board on their own: a lair grows, and a payer asks for other work. */
+const isReplaceable = (instanceId: string | undefined) =>
+  isLair(instanceId) || isHeavyOrder(instanceId);
 
 /** Container ids are opaque; the player sees where the item is carried. */
 function containerLabel(containerId: string): string {
@@ -145,6 +159,8 @@ const HUNT_ISSUER_PORTRAITS: Readonly<Record<string, string>> = {
   'ci.m1.lair-pack': 'npc.local-warning-keeper.tikhaya-gat.01',
   'ci.m1.lair-stray': 'npc.woodland-village-caller.bereznyak.01',
   'ci.m1.lair-mill': 'npc.city-watch-contact.kamenny-brod.01',
+  'ci.m1.heavy-kamenny-brod': 'npc.city-watch-contact.kamenny-brod.01',
+  'ci.m1.heavy-tikhaya-gat': 'npc.local-warning-keeper.tikhaya-gat.01',
 };
 const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
   [FIRST_HUNT_INSTANCE_ID]: 'raider-standard-trophy',
@@ -158,6 +174,8 @@ const HUNT_PROOF_DEFINITIONS: Readonly<Record<string, string>> = {
   'ci.m1.lair-gate': 'raider-standard-trophy',
   'ci.m1.lair-ferry': 'raider-standard-trophy',
   'ci.m1.lair-mill': 'raider-standard-trophy',
+  'ci.m1.heavy-kamenny-brod': 'raider-standard-trophy',
+  'ci.m1.heavy-tikhaya-gat': 'raider-standard-trophy',
 };
 
 const FOLD_FIGHTS: ReadonlySet<string> = new Set([
@@ -199,6 +217,8 @@ const HUNT_TROPHIES = {
   'ci.m1.lair-night-fold': 'волчью шкуру',
   'ci.m1.lair-stray': 'волчью шкуру',
   'ci.m1.lair-mill': 'знамя налётчиков',
+  'ci.m1.heavy-kamenny-brod': 'знамя налётчиков',
+  'ci.m1.heavy-tikhaya-gat': 'знамя налётчиков',
 } satisfies Record<HuntSeriesId, string>;
 
 const huntTrophy = (instanceId: string) => HUNT_TROPHIES[huntSeries(instanceId) as HuntSeriesId];
@@ -213,9 +233,9 @@ export function FirstHunt(
     readonly returnedEncounterId?: string | undefined;
     readonly onEncounterDiscovered?: () => void;
     readonly onRewardPaid?: () => void;
-    /** What happened to the lair this card replaced. */
+    /** What happened to the lair or the order this card replaced. */
     readonly notice?: string | undefined;
-    /** The lair has grown: its next step has an ID, and so a card, of its own. */
+    /** The lair has grown or the order is gone: what comes next has an ID and a card of its own. */
     readonly onReplaced?: (notice: string | undefined) => void;
   },
 ) {
@@ -245,7 +265,7 @@ export function FirstHunt(
           return undefined;
         }
         setView(firstHuntReadyView(value, restoredAttempt(props.scope), preservedCommandError));
-        if (!value.contract && isLair(props.scope.instanceId))
+        if (!value.contract && isReplaceable(props.scope.instanceId))
           replacedRef.current?.(preservedCommandError);
         return value;
       } catch (error) {
@@ -482,8 +502,10 @@ export function FirstHunt(
   const waitingForNight = nightHunt(huntId) && props.lightPhase === 'DAY';
   const textId = huntTextId(huntId);
   const lair = contract?.lair;
+  const heavy = contract?.heavy;
+  const foes = lair ? lairFacts(lair) : heavy && foesText(heavy.foes);
   const huntText = {
-    terms: [lair && lairFacts(lair), lookup(`contract.${textId}.terms`)].filter(Boolean).join(' '),
+    terms: [foes, lookup(`contract.${textId}.terms`)].filter(Boolean).join(' '),
     title: lookup(`contract.${textId}.title`) ?? 'Охота',
     brief: lookup(`contract.${textId}.brief`),
   };
@@ -522,6 +544,7 @@ export function FirstHunt(
     `${locationLabel(objective.siteId)}, ${FOLD_FIGHTS.has(series) ? 'у овчарни' : areaLabel(objective.areaId)}`;
   const offered = contract?.knownState === 'OFFERED' && !props.companyRunEnded;
   const settled = contract?.knownState === 'SETTLED';
+  const expired = contract?.knownState === 'EXPIRED';
   const closed = props.companyRunEnded && !settled;
   const accepted =
     !closed &&
@@ -613,10 +636,10 @@ export function FirstHunt(
               <>
                 {nightHunt(huntId) ? 'Охота · только ночью' : 'Боевой заказ'} ·{' '}
                 {locationLabel(contract.terms.objectiveLocation.siteId)}
-                {lair && (
+                {foes && (
                   <>
                     <br />
-                    {lairFacts(lair)}
+                    {foes}
                   </>
                 )}
                 {advice && <br />}
@@ -638,6 +661,8 @@ export function FirstHunt(
             <p className="contract-message">{notice ?? lookup('journey.offer.refused')}</p>
           ) : note ? (
             <p className="contract-message">{note}</p>
+          ) : heavy?.refusal ? (
+            <p className="contract-message">{heavyOrderRefusal(heavy.refusal)}</p>
           ) : (
             contract.knownState === 'ACTIVE' && (
               <p className="contract-message">Поручение уже взяли. Можно предложить помощь.</p>
@@ -656,7 +681,9 @@ export function FirstHunt(
       className="first-hunt"
       aria-label={`Контракт: ${huntText.title}`}
     >
-      <p className="eyebrow">{nightHunt(huntId) ? 'Ночная охота' : 'Боевой заказ'}</p>
+      <p className="eyebrow">
+        {nightHunt(huntId) ? 'Ночная охота' : heavy ? 'Личный боевой заказ' : 'Боевой заказ'}
+      </p>
       <h2>{huntText.title}</h2>
       {view.status === 'failed' && (
         <p className="opening-error" role="alert">
@@ -668,7 +695,7 @@ export function FirstHunt(
           {props.notice}
         </p>
       )}
-      {view.status === 'ready' && !contract && !isLair(huntId) && (
+      {view.status === 'ready' && !contract && !isReplaceable(huntId) && (
         <p className="state-note">Сервер пока не сообщил доступный контракт этого цикла.</p>
       )}
       {contract && (
@@ -687,7 +714,7 @@ export function FirstHunt(
               Кондрат отворачивается к амбару: «Работу ищите в другом месте».
             </p>
           )}
-          {settled ? (
+          {settled || expired ? (
             guidance
           ) : !contract.issuerRefusedOffer && !whoseWolvesSpared ? (
             <>
@@ -697,7 +724,7 @@ export function FirstHunt(
               {!afterVictory &&
                 huntText.terms &&
                 contract.knownState !== 'ENCOUNTER_ACTIVE' &&
-                (!contract.terminal || (lair && contract.yourRole === 'NONE')) && (
+                (!contract.terminal || (foes && contract.yourRole === 'NONE')) && (
                   <p>
                     {huntText.terms}
                     {contract.repeatAvailable && ' Там уже был бой. Врагов могло остаться меньше.'}
@@ -710,6 +737,21 @@ export function FirstHunt(
                   <p className="contract-reward">
                     {rewardLabel(contract.terms.rewardQ)} за {trophy}
                   </p>
+                  {heavy && (
+                    <>
+                      <RenownRaise raiseQ={heavy.renownRaiseQ} />
+                      <p className="state-note">
+                        {deadlineText(
+                          heavy.deadlineTicks,
+                          heavy.deadlineAtTick,
+                          props.campaignClock,
+                        )}
+                      </p>
+                    </>
+                  )}
+                  {offered && heavy?.refusal && (
+                    <p className="contract-message">{heavyOrderRefusal(heavy.refusal)}</p>
+                  )}
                 </>
               ) : (
                 <p>Награда: {rewardLabel(contract.terms.rewardQ)}.</p>
@@ -740,6 +782,7 @@ export function FirstHunt(
               </p>
               <p>{lookup('contract.hunt.payment-rule')}</p>
               {lair && !accepted && <p>{lookup('contract.lair.open-reward')}</p>}
+              {heavy && !accepted && <p>{lookup('contract.heavy.personal')}</p>}
             </details>
           )}
           {showWolfFindings && (
@@ -792,7 +835,7 @@ export function FirstHunt(
               <dd>{closed ? 'участие завершено' : firstHuntStateLabel(contract)}</dd>
             </dl>
           )}
-          {!settled && !offered && guidance}
+          {!settled && !expired && !offered && guidance}
           {atField && availableActions.includes('JOIN') && !!props.restingFighters?.length && (
             <p className="person-warning">
               На отдыхе: {props.restingFighters.join(', ')}. Отдых не освобождает от боя.
@@ -1044,9 +1087,12 @@ export function FirstHunt(
             )}
             {availableActions.includes('LEAVE') && contract.yourRole === 'OWNER' && (
               <p className="state-note">
+                {signedHeavyOrder(contract) && `${lookup('contract.heavy.leaving-costs')} `}
                 {contract.helperSlot === 'OCCUPIED'
                   ? 'Если откажетесь, поручение перейдёт к отряду помощника.'
-                  : 'Если откажетесь, поручение сможет взять другой отряд.'}
+                  : heavy
+                    ? lookup('contract.heavy.leaving-closes')
+                    : 'Если откажетесь, поручение сможет взять другой отряд.'}
               </p>
             )}
             {availableActions.includes('LEAVE') && (
@@ -1139,6 +1185,8 @@ export function firstHuntStateLabel(
       return contract.yourProof ? 'трофей у вашей компании' : 'трофей у другого отряда';
     case 'SETTLED':
       return lookup('journey.hunt.settled');
+    case 'EXPIRED':
+      return 'срок вышел';
   }
 }
 
@@ -1158,8 +1206,12 @@ function rewardLabel(rewardQ: string): string {
   const reward = BigInt(rewardQ);
   const crowns = reward / 1_000_000n;
   const remainder = reward % 1_000_000n;
-  return remainder === 0n ? `${crowns} крон` : `${crowns} крон и ${remainder} долей`;
+  return remainder === 0n ? `${crowns} крон` : `${formatCrowns(rewardQ)} кроны`;
 }
+
+/** Only a signer sees its raise for renown, and no unknown company can sign. */
+const signedHeavyOrder = ({ yourRole, heavy }: NonNullable<FirstHuntReadResponseDto['contract']>) =>
+  yourRole === 'OWNER' && heavy?.renownRaiseQ !== undefined;
 
 export function firstHuntGuidance(
   contract: NonNullable<FirstHuntReadResponseDto['contract']>,
@@ -1249,6 +1301,13 @@ export function firstHuntGuidance(
       return currentSiteId === issuer
         ? `Покажите ${huntTrophy(contract.instanceId)} заказчику. Он заплатит ${rewardLabel(contract.terms.rewardQ)}.`
         : `Отнесите ${huntTrophy(contract.instanceId)} заказчику. Место встречи — ${locationLabel(issuer)}, ${issuerVenue(contract.instanceId)}.`;
+    case 'EXPIRED':
+      return [
+        lookup('contract.heavy.expired'),
+        signedHeavyOrder(contract) && lookup('contract.heavy.expiry-cost'),
+      ]
+        .filter(Boolean)
+        .join(' ');
     case 'SETTLED':
       if (!contract.rewardReceived) return lookup('journey.hunt.settled-guidance');
       return [

@@ -1,4 +1,4 @@
-import type { CompanyStandingDto, OrdinaryContractDto, RenownName } from '@warwrit/protocol';
+import type { CompanyStandingDto, HuntHeavyOrderDto, RenownName } from '@warwrit/protocol';
 import { formatCrowns } from './format.js';
 
 export const RENOWN_LABELS: Readonly<Record<RenownName, string>> = {
@@ -36,13 +36,15 @@ export function CompanyRenown(props: { readonly standing: CompanyStandingDto | u
       </p>
       <p>
         {payRaisePercent > 0
-          ? `За ежедневные заказы на доставку вам платят на ${payRaisePercent}% больше.`
+          ? `За ежедневные доставки и личные боевые заказы вам платят на ${payRaisePercent}% больше.`
           : 'За ежедневные заказы на доставку вам платят обычную цену.'}
       </p>
       {next && (
         <p>
-          Дальше — «{RENOWN_LABELS[next.name]}», нужно {countPoints(next.points)}. Тогда за доставку
-          будут прибавлять {next.payRaisePercent}%.
+          Дальше — «{RENOWN_LABELS[next.name]}», нужно {countPoints(next.points)}. Тогда за такую
+          работу будут прибавлять {next.payRaisePercent}%.
+          {next.name === 'KNOWN' &&
+            ' В Каменном Броде и Тихой Гати вам начнут давать личные боевые заказы.'}
         </p>
       )}
       <p className="state-note">
@@ -83,12 +85,16 @@ export function SettlementMemory(props: {
   );
 }
 
-export function RenownRaise(props: { readonly contract: OrdinaryContractDto }) {
-  const { renownRaiseQ } = props.contract;
-  if (renownRaiseQ === undefined) return null;
+export function RenownRaise({ raiseQ }: { readonly raiseQ: string | undefined }) {
+  if (raiseQ === undefined) return null;
   return (
-    <p className="state-note">
-      Плата уже включает {formatCrowns(renownRaiseQ)} кр. за славу отряда.
-    </p>
+    <p className="state-note">Плата уже включает {formatCrowns(raiseQ)} кр. за славу отряда.</p>
   );
+}
+
+/** What a company lacks before a payer gives it a personal battle order. */
+export function heavyOrderRefusal(refusal: NonNullable<HuntHeavyOrderDto['refusal']>): string {
+  return refusal.kind === 'RENOWN'
+    ? `Такую работу дают только известным отрядам. Нужно ${countPoints(refusal.needed)} славы, у вас ${refusal.points}. Их приносит любая оплаченная работа.`
+    : 'Здесь помнят, как вы бросали поручения и опаздывали. Такую работу вам не дадут, пока не выполните несколько обычных заказов.';
 }

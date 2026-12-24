@@ -189,7 +189,12 @@ export function availableFirstHuntActions(
         (contract.knownState === 'ACTIVE' &&
           (contract.encounterId === null || contract.repeatAvailable === true))
       : atIssuer && contract.knownState === 'OFFERED';
-  if (contract.yourRole === 'NONE' && claimable && contract.issuerRefusedOffer !== true)
+  if (
+    contract.yourRole === 'NONE' &&
+    claimable &&
+    contract.issuerRefusedOffer !== true &&
+    !contract.heavy?.refusal
+  )
     actions.push('ACCEPT');
   const whoseWolves = contract.whoseWolves;
   const bonesObserved = whoseWolves?.findings.includes('bones-and-fish-guts') === true;
@@ -217,6 +222,7 @@ export function availableFirstHuntActions(
   if (
     (contract.yourRole === 'HELPER' &&
       contract.knownState !== 'ENCOUNTER_ACTIVE' &&
+      contract.knownState !== 'EXPIRED' &&
       contract.knownState !== 'SETTLED') ||
     // An owner may leave a lost hunt, but not with the trophy in its own or a partner's hands.
     (contract.yourRole === 'OWNER' &&
@@ -310,6 +316,9 @@ const rejectedCodes = new Set([
   'JOIN_CONFIRMATION_EXPIRED',
   'CAPACITY',
   'INSUFFICIENT_FUNDS',
+  'ORDER_EXPIRED',
+  'RENOWN_TOO_LOW',
+  'ISSUER_DISTRUST',
 ]);
 
 /** Accept only the stored command's exact public reply shape and identity. */

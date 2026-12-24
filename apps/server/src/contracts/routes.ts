@@ -16,9 +16,11 @@ import {
   HUNT_PROFILES,
   RAID_CAMP_INSTANCE_ID,
   huntProfile,
+  heavyOrderRefusal,
   MILL_BEAST_UNLOCK_SLOTS,
   ordinaryContractProfile,
   publicRevision,
+  readHeavyOrder,
   readLair,
   readOrdinaryContractState,
   type HuntProfile,
@@ -45,6 +47,7 @@ import type {
   FirstHuntCommandDto,
   FirstHuntCommandResponseDto,
   FirstHuntReadResponseDto,
+  FirstHuntTermsDto,
 } from '@warwrit/protocol';
 import { isFirstHuntCommand } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
@@ -81,6 +84,16 @@ import {
   releaseHuntSeats,
   returnFinishedCompanyProof,
 } from './finished-companies.js';
+import { readCompanyRecord } from './company-record.js';
+import {
+  heavyOrderOffer,
+  isHeavyOrderShown,
+  openDueHeavyOrders,
+  readHeavyBoard,
+  readHeavyOrderView,
+  recordHeavyOrderAbandoned,
+  signHeavyOrder,
+} from './heavy-orders.js';
 import {
   openDueLairs,
   projectLair,
@@ -92,6 +105,8 @@ import {
   ensureFirstHuntGenesis,
   ensureHuntGenesisInTransaction,
   huntTerms,
+  huntTermsDigest,
+  readHuntAgreement,
   readHuntWorldState,
   selectHuntWorldRow,
   type FirstHuntWorldState,
@@ -125,6 +140,8 @@ export function registerFirstHuntRoutes(
     // Only a lair counts its days. Other hunts must not wait for the clock behind a command.
     const lair = readLair(profile.instanceId);
     const today = lair ? await openDueLairs(database, worldId) : 0;
+    const heavy = readHeavyOrder(profile.instanceId);
+    if (heavy) await openDueHeavyOrders(database, worldId);
     const response = await database
       .transaction()
       .setIsolationLevel('repeatable read')
@@ -132,8 +149,8 @@ export function registerFirstHuntRoutes(
       .execute(async (transaction) => {
         const viewer = await readHuntViewer(transaction, worldId, accountId, today);
         const view = await readHuntView(transaction, worldId, profile, viewer);
-        // The lair has grown or its place holds a newer one.
-        if (!view && lair)
+        // The lair has grown or its place holds a newer one. The payer now asks for other work.
+        if (!view && (lair || heavy))
           return { schemaVersion: 1 as const, publicRevision: '0', contract: null };
         return view;
       });
@@ -151,6 +168,7 @@ export function registerFirstHuntRoutes(
       .transaction()
       .execute((transaction) => materializeWhoseWolvesRaidIfDue(transaction, worldId));
     const today = await openDueLairs(database, worldId);
+    await openDueHeavyOrders(database, worldId);
     const response = await database
       .transaction()
       .setIsolationLevel('repeatable read')
@@ -161,8 +179,10 @@ export function registerFirstHuntRoutes(
         const unlocked = await millBeastUnlocked(transaction, worldId);
         const bounties = await readBounties(transaction, worldId);
         const lairs = await readLairBoard(transaction, worldId, companyId, viewer.finished);
+        const heavyOrders = await readHeavyBoard(transaction, worldId, companyId);
+        const opened = [...lairs, ...heavyOrders].map((id) => huntProfile(id)!);
         const hunts: FirstHuntReadResponseDto[] = [];
-        for (const profile of [...HUNT_PROFILES, ...lairs.map((id) => huntProfile(id)!)]) {
+        for (const profile of [...HUNT_PROFILES, ...opened]) {
           if (profile.instanceId === FIRST_HUNT_INSTANCE_ID) continue;
           // Read a bounty in full only while it is open or in the company's own record.
           const bounty = bounties.get(profile.instanceId);
@@ -170,6 +190,7 @@ export function registerFirstHuntRoutes(
             continue;
           const view = await readHuntView(transaction, worldId, profile, viewer);
           if (!view?.contract) continue;
+          if (view.contract.heavy && !isHeavyOrderShown(view.contract)) continue;
           if (profile.needsMillWorkerClues && !unlocked && view.contract.yourRole === 'NONE')
             continue;
           hunts.push(view);
@@ -279,9 +300,13 @@ async function executeContractCommand(input: {
   const { database, worldId, accountId, request, requestKey } = input;
   const profile = huntProfile(request.payload.instanceId);
   const lair = readLair(request.payload.instanceId);
+  const heavy = readHeavyOrder(request.payload.instanceId);
+  // Only a reader opens these. A missing one was replaced since the company read about it.
+  const openedByReader = lair !== undefined || heavy !== undefined;
   await ensureFirstHuntGenesis(database, worldId);
   // A lair that is due to grow must not be taken for yesterday's pay.
   if (lair && request.type === 'ACCEPT') await openDueLairs(database, worldId);
+  if (heavy && request.type === 'ACCEPT') await openDueHeavyOrders(database, worldId);
   return executeCommandTransaction(
     database,
     async (transaction) => {
@@ -307,7 +332,7 @@ async function executeContractCommand(input: {
       if (!profile) return reject('NOT_AVAILABLE');
       const observedContract = await readContract(transaction, worldId, profile.instanceId);
       if (!observedContract || observedContract.profile_id !== profile.profileId)
-        return reject(lair ? 'TERMS_CHANGED' : 'NOT_AVAILABLE');
+        return reject(openedByReader ? 'TERMS_CHANGED' : 'NOT_AVAILABLE');
       // A finished bearer may hold no seat, and its trophy can only move under its own lock.
       const observedBearer = await readUnpaidProofBearer(transaction, worldId, profile);
       const finishedBearers = await readFinishedCompanies(
@@ -371,12 +396,10 @@ async function executeContractCommand(input: {
         .execute();
       const now = new Date();
       const clock = await readWorldClock(transaction, worldId, now, true);
-      // Only the reader opens lairs. A missing one has grown since the company read about it.
-      if (!lair) await ensureHuntGenesisInTransaction(transaction, worldId, profile);
+      if (!openedByReader) await ensureHuntGenesisInTransaction(transaction, worldId, profile);
       const world = await selectHuntWorldRow(transaction, worldId, profile);
-      if (!world) return reject(lair ? 'TERMS_CHANGED' : 'NOT_AVAILABLE');
+      if (!world) return reject(openedByReader ? 'TERMS_CHANGED' : 'NOT_AVAILABLE');
       const worldState = readHuntWorldState(worldId, profile, world);
-      const terms = huntTerms(profile);
 
       const storedContract = await transaction
         .selectFrom('contract_instances')
@@ -392,6 +415,9 @@ async function executeContractCommand(input: {
         storedContract.helper_company_id !== observedContract.helper_company_id
       )
         return reject('NOT_AVAILABLE', storedContract.revision);
+      const agreement = readHuntAgreement(profile, storedContract.terms);
+      if (!agreement) return reject('NOT_AVAILABLE', storedContract.revision);
+      const { terms, signed } = agreement;
 
       if (request.expectedPublicRevision !== storedContract.revision)
         return reject('STALE_REVISION', storedContract.revision);
@@ -537,6 +563,28 @@ async function executeContractCommand(input: {
         !canFirstHuntHelperOptIn(attempt.admission !== undefined, attempt.repeatAvailable)
       )
         return reject('NOT_AVAILABLE', contract.revision);
+      // A running battle or a trophy holds the deadline. Until then a late company can only wait
+      // for the payer to write the order off.
+      if (
+        signed &&
+        proofClaim === undefined &&
+        (commandType === 'HELP' || commandType === 'JOIN' || commandType === 'LEAVE') &&
+        (worldState.walletQ === '0' || BigInt(clock.tick) >= BigInt(signed.deadlineAtTick))
+      )
+        return reject('ORDER_EXPIRED', contract.revision);
+      let offer: FirstHuntTermsDto | undefined;
+      if (heavy && commandType === 'ACCEPT') {
+        // The first signature is the only one: nobody takes this work over.
+        if (signed) return reject('NOT_AVAILABLE', contract.revision);
+        const dealings = await readCompanyRecord(transaction, worldId, companyId);
+        const refusal = heavyOrderRefusal(dealings, heavy.siteId);
+        if (refusal)
+          return reject(
+            refusal === 'DISTRUST' ? 'ISSUER_DISTRUST' : 'RENOWN_TOO_LOW',
+            contract.revision,
+          );
+        offer = heavyOrderOffer(profile, dealings);
+      }
       const joinAttemptNo = attempt.joinAttemptNo ?? attempt.admission?.attempt_no ?? 1;
       const displacedCompanyIds: string[] = [];
       if (lair && commandType === 'ACCEPT' && proofClaim === undefined) {
@@ -951,7 +999,10 @@ async function executeContractCommand(input: {
               companyId,
               accountId,
               expectedRevision: request.expectedPublicRevision,
-              expectedTermsDigest: contract.terms_digest.toString('hex'),
+              expectedTermsDigest: (offer
+                ? huntTermsDigest(offer)
+                : contract.terms_digest
+              ).toString('hex'),
               termsDigest: request.payload.termsDigest,
               // A company that already stands at a lair may take its reward there.
               atIssuer: atIssuer || (lair !== undefined && commandType === 'ACCEPT' && atObjective),
@@ -1038,9 +1089,14 @@ async function executeContractCommand(input: {
       if (shouldActivate && activeEncounterId === undefined)
         return reject('NOT_AVAILABLE', contract.revision);
 
+      const signing = offer && signHeavyOrder(offer, companyId, clock.tick);
       const committed = await transaction
         .updateTable('contract_instances')
-        .set({ ...values, revision: nextRevision })
+        .set({
+          ...values,
+          ...(signing && { terms: signing, terms_digest: huntTermsDigest(signing) }),
+          revision: nextRevision,
+        })
         .where('world_id', '=', worldId)
         .where('instance_id', '=', contract.instance_id)
         .where('revision', '=', contract.revision)
@@ -1050,6 +1106,22 @@ async function executeContractCommand(input: {
 
       if (commandType === 'ACCEPT' || commandType === 'HELP')
         await grantHuntObjective(transaction, worldId, companyId, profile, now);
+      if (commandType === 'LEAVE' && signed && role === 'OWNER') {
+        if (signed.signedByCompanyId === companyId)
+          await recordHeavyOrderAbandoned(transaction, {
+            worldId,
+            companyId,
+            companyRevision: state.economy.lifecycle.revision,
+            instanceId: profile.instanceId,
+            atTick: clock.tick,
+          });
+        // A helper that stays may still finish the work. Without one it is over for everybody.
+        if (values.owner_company_id === null)
+          await updateHuntWorldRow(transaction, worldState, {
+            revision: (BigInt(worldState.revision) + 1n).toString(),
+            walletQ: '0',
+          });
+      }
       for (const displacedId of displacedCompanyIds)
         await recordLairTakeover(transaction, {
           worldId,
@@ -1434,17 +1506,37 @@ async function readHuntView(
       : companyId && contract.helper_company_id === companyId
         ? 'HELPER'
         : 'NONE';
-  const state = proof?.redemption_receipt_id
+  const personal = readHeavyOrder(profile.instanceId)
+    ? await readHeavyOrderView(transaction, {
+        worldId,
+        companyId,
+        profile,
+        storedTerms: storedContract.terms,
+      })
+    : undefined;
+  const settled = Boolean(proof?.redemption_receipt_id);
+  const closed = personal?.isSigned === true && worldState?.walletQ === '0';
+  // Finished personal work is known only to those who took part in it.
+  if (
+    personal?.isSigned &&
+    role === 'NONE' &&
+    (settled || closed || contract.owner_company_id === null) &&
+    !(companyId && [proof?.custodian_company_id, proof?.redeemed_company_id].includes(companyId))
+  )
+    return { schemaVersion: 1, publicRevision: contract.revision, contract: null };
+  const state = settled
     ? 'SETTLED'
-    : proof?.custodian_company_id
-      ? 'PROOF_HELD'
-      : encounter?.status === 'active'
-        ? 'ENCOUNTER_ACTIVE'
-        : contract.owner_company_id === null
-          ? 'OFFERED'
-          : proof
-            ? 'PROOF_AVAILABLE'
-            : 'ACTIVE';
+    : closed
+      ? 'EXPIRED'
+      : proof?.custodian_company_id
+        ? 'PROOF_HELD'
+        : encounter?.status === 'active'
+          ? 'ENCOUNTER_ACTIVE'
+          : contract.owner_company_id === null
+            ? 'OFFERED'
+            : proof
+              ? 'PROOF_AVAILABLE'
+              : 'ACTIVE';
   const proofCompanyId =
     companyId &&
     ((proof?.custodian_company_id === companyId && proof.redemption_receipt_id === null) ||
@@ -1496,8 +1588,8 @@ async function readHuntView(
       ? {
           instanceId: profile.instanceId as HuntInstanceId,
           definitionEdition: profile.profileId,
-          termsDigest: contract.terms_digest.toString('hex'),
-          terms: huntTerms(profile),
+          termsDigest: personal?.termsDigest ?? contract.terms_digest.toString('hex'),
+          terms: personal?.terms ?? huntTerms(profile),
           yourRole: role,
           knownState: state,
           yourJoinIntent: ownJoin !== undefined && !joinConfirmationExpired,
@@ -1506,7 +1598,7 @@ async function readHuntView(
           encounterId: admission?.encounter_id ?? null,
           ...(terminal ? { terminal } : {}),
           // Outsiders need it to see that a lost attempt left room for help.
-          repeatAvailable: attempt?.repeatAvailable === true,
+          repeatAvailable: attempt?.repeatAvailable === true && state !== 'EXPIRED',
           ...(state === 'SETTLED' && companyId && proof?.redeemed_company_id === companyId
             ? { rewardReceived: true as const }
             : {}),
@@ -1547,6 +1639,7 @@ async function readHuntView(
             ? { issuerRefusedOffer: true }
             : {}),
           ...(lair ? { lair: projectLair(lair, today, { untouched, takenOver }) } : {}),
+          ...(personal ? { heavy: personal.heavy } : {}),
           pickupTargets:
             companyId &&
             (role === 'OWNER' || role === 'HELPER') &&

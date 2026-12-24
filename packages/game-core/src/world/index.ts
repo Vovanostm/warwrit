@@ -3,6 +3,7 @@ export * from './knowledge.js';
 export * from './population.js';
 export * from './hunts.js';
 export * from './bandits.js';
+export * from './heavy-orders.js';
 export * from './lairs.js';
 export * from './region.js';
 export * from './route.js';

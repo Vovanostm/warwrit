@@ -21,7 +21,7 @@ const dayRule = new Intl.PluralRules('ru-RU');
 
 const people = (count: number) => PEOPLE[count] ?? String(count);
 
-function foesText(foes: readonly Foe[]) {
+export function foesText(foes: readonly Foe[]) {
   const total = people(foes.reduce((sum, { count }) => sum + count, 0));
   const deserters = foes.some(({ kind }) => kind === 'DESERTER');
   const armed = foes.flatMap(({ kind, count }) => {

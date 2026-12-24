@@ -25,6 +25,13 @@ export interface Company {
   readonly companyId: string;
 }
 
+/** Past work, in the shape that its payment leaves behind. */
+export const paid = (crowns: number) => ({
+  type: 'ContractRewardPaid',
+  instanceId: 'ci.m1.watch-letter.01',
+  rewardQ: `${crowns}000000`,
+});
+
 /** Plays hunts through the public routes over a real database. */
 export function huntFixture() {
   const { database, setCompanyLocation } = contractFixture();
@@ -234,7 +241,8 @@ export function huntFixture() {
       const read = await app.inject({ method: 'GET', url, headers });
       if (read.statusCode !== 200) continue;
       const leadership = read.json() as EncounterLeadershipDto;
-      if (!leadership.required) continue;
+      // When everyone fell, there is nobody to choose.
+      if (!leadership.required || leadership.candidates.length === 0) continue;
       const chosen = await app.inject({
         method: 'POST',
         url,
@@ -290,14 +298,18 @@ export function huntFixture() {
     `.execute(database!);
   }
 
-  /** Leave the foes alive and bold, but spent and one blow from death, so no result depends on luck. */
+  /**
+   * Leave the foes alive and bold, but bare, spent and one blow from death, so no result depends
+   * on luck. After a fight their stored gear has to agree with their armour, so it stays as it is.
+   */
   async function weaken(worldId: string, instanceId: string) {
     const first = instanceId === combat.FIRST_HUNT_INSTANCE_ID;
     await sql`
       update ${sql.table(first ? 'world_first_hunt_state' : 'world_hunt_states')} set hostiles = (
         select jsonb_agg(
           jsonb_set(foe, '{currentPools}', foe -> 'currentPools' || jsonb_build_object(
-            'health', 1, 'stamina', 0, 'morale', foe #> '{initialPools,morale}'
+            'health', 1, 'stamina', 0, 'morale', foe #> '{initialPools,morale}',
+            'armor', case when foe ? 'gear' then foe #> '{currentPools,armor}' else '0' end
           )) order by ordinal
         )
         from jsonb_array_elements(hostiles) with ordinality as entry(foe, ordinal)
@@ -350,8 +362,30 @@ export function huntFixture() {
       .reduce((sum, { cashQ }) => sum + BigInt(cashQ), 0n);
   }
 
+  /** Past work, as the server's own events. */
+  async function remember({ worldId, companyId }: Company, events: readonly object[]) {
+    const { canonical_revision: revision } = await database!
+      .selectFrom('company_snapshots')
+      .select('canonical_revision')
+      .where('world_id', '=', worldId)
+      .where('company_id', '=', companyId)
+      .executeTakeFirstOrThrow();
+    for (const event of events)
+      await database!
+        .insertInto('company_audit_events')
+        .values({
+          world_id: worldId,
+          company_id: companyId,
+          revision,
+          event_id: randomUUID(),
+          event: { schemaVersion: 1, ...event },
+        })
+        .execute();
+  }
+
   return {
     database,
+    remember,
     setCompanyLocation,
     cash,
     startServer,

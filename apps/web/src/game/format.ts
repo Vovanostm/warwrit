@@ -240,6 +240,20 @@ export function deadlineDays(deadlineTicks: string): string {
   return `${dayText} (${hours.toLocaleString('ru-RU')} ${hourWord ?? 'часов'})`;
 }
 
+/** How long a job allows, and once it is taken, how much of that is left. */
+export function deadlineText(
+  deadlineTicks: string,
+  deadlineAtTick: string | null | undefined,
+  clock: { readonly tick: number; readonly msPerTick: number } | undefined,
+): string {
+  if (!deadlineAtTick || !clock)
+    return `Срок — ${deadlineDays(deadlineTicks)}. Отсчёт начнётся, когда вы возьмёте поручение.`;
+  const remaining = Number(deadlineAtTick) - clock.tick;
+  if (remaining <= 0) return 'Срок мог истечь. Дождитесь обновления журнала.';
+  if (remaining * clock.msPerTick < 60_000) return 'До конца срока меньше минуты.';
+  return `До конца срока около ${formatTickDuration(remaining, clock.msPerTick)}.`;
+}
+
 export function skillLabel(skillId: string): string {
   const labels: Readonly<Record<string, string>> = {
     medicine: 'Медицина',

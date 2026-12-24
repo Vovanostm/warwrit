@@ -191,9 +191,10 @@ function campaignUnitFieldLocation(
   )
     return 'mill';
   const pack = recognizedWolfPackId(id);
-  if (/^world\.raider\.(?:toll-post|lair-gate)\./.test(id) || pack === 'bereznyak') return 'wood';
+  if (/^world\.raider\.(?:toll-post|lair-gate|heavy-brod)\./.test(id) || pack === 'bereznyak')
+    return 'wood';
   if (
-    /^world\.raider\.(?:river-camp|raid-camp|lair-ferry|lair-landing)\./.test(id) ||
+    /^world\.raider\.(?:river-camp|raid-camp|lair-ferry|lair-landing|heavy-gat)\./.test(id) ||
     pack === 'krivonos' ||
     pack === 'tikhaya-gat'
   )

@@ -1,0 +1,323 @@
+import type {
+  FirstHuntContractViewDto,
+  FirstHuntTermsDto,
+  HuntHeavyOrderDto,
+} from '@warwrit/protocol';
+import {
+  campaignDay,
+  companyRenown,
+  HEAVY_ORDER_DEADLINE_TICKS,
+  HEAVY_ORDER_RENOWN,
+  heavyOrderAdvice,
+  heavyOrderId,
+  heavyOrderProfile,
+  heavyOrderRefusal,
+  heavyOrdersOnDay,
+  raisedPayQ,
+  readHeavyOrder,
+  type Dealing,
+  type HuntProfile,
+} from '@warwrit/game-core';
+import { sql, type Kysely, type Transaction } from 'kysely';
+
+import type { DatabaseSchema } from '../db/database.js';
+import { readWorldClock } from '../world/clock.js';
+import { HEAVY_ORDER_ABANDONED_EVENT, readCompanyRecord } from './company-record.js';
+import {
+  ensureHuntGenesisInTransaction,
+  huntTerms,
+  huntTermsDigest,
+  readHuntAgreement,
+  type SignedHuntTerms,
+} from './first-hunt-runtime.js';
+import { countFoes } from './lairs.js';
+import { recordJobExpiry } from './repeat-orders.js';
+
+const HEAVY_ORDERS = 'ct.m1.heavy-%';
+
+/** An empty purse marks an order as closed, as it does for repeat orders. */
+function openOrders(executor: Kysely<DatabaseSchema>, worldId: string) {
+  return executor
+    .selectFrom('contract_instances as contract')
+    .innerJoin('world_hunt_states as state', (join) =>
+      join
+        .onRef('state.world_id', '=', 'contract.world_id')
+        .onRef('state.instance_id', '=', 'contract.instance_id'),
+    )
+    .leftJoin('encounter_admissions as battle', (join) =>
+      join
+        .onRef('battle.world_id', '=', 'contract.world_id')
+        .onRef('battle.instance_id', '=', 'contract.instance_id')
+        .on('battle.is_current', '=', true),
+    )
+    .leftJoin('world_proof_claims as trophy', (join) =>
+      join
+        .onRef('trophy.world_id', '=', 'contract.world_id')
+        .onRef('trophy.encounter_id', '=', 'battle.encounter_id'),
+    )
+    .select([
+      'contract.instance_id',
+      'contract.terms',
+      'contract.owner_company_id',
+      'trophy.item_id as trophy_id',
+      'trophy.redemption_receipt_id',
+      sql<boolean>`battle.encounter_id is not null and battle.effects_applied_at is null`.as(
+        'fighting',
+      ),
+      sql<boolean>`exists (
+        select from company_snapshots as company
+        where company.world_id = contract.world_id and company.run_over is not true
+          and company.company_id in (
+            contract.owner_company_id, contract.helper_company_id, trophy.custodian_company_id
+          )
+      )`.as('held'),
+    ])
+    .where('contract.world_id', '=', worldId)
+    .where('contract.profile_id', 'like', HEAVY_ORDERS)
+    .where('state.wallet_q', '>', '0');
+}
+
+type OpenOrder = Awaited<ReturnType<ReturnType<typeof openOrders>['execute']>>[number];
+
+type DueChange =
+  | { readonly kind: 'REPLACED' | 'CLOSED'; readonly instanceId: string }
+  | { readonly kind: 'EXPIRED'; readonly instanceId: string; readonly companyId: string };
+
+function dueChange(row: OpenOrder, tick: string): readonly DueChange[] {
+  const instanceId = row.instance_id;
+  const order = readHeavyOrder(instanceId);
+  const agreement = order && readHuntAgreement(heavyOrderProfile(order), row.terms);
+  if (!agreement) throw new TypeError('Heavy order row does not match its immutable profile');
+  const { signed } = agreement;
+  if (!signed)
+    return heavyOrdersOnDay(campaignDay(tick)).some(({ day }) => order.day < day)
+      ? [{ kind: 'REPLACED', instanceId }]
+      : [];
+  if (row.fighting) return [];
+  if (row.redemption_receipt_id !== null || !row.held) return [{ kind: 'CLOSED', instanceId }];
+  if (row.trophy_id !== null || BigInt(tick) < BigInt(signed.deadlineAtTick)) return [];
+  // A helper that was left alone with the order gave its word to nobody.
+  return row.owner_company_id === signed.signedByCompanyId
+    ? [{ kind: 'EXPIRED', instanceId, companyId: signed.signedByCompanyId }]
+    : [{ kind: 'CLOSED', instanceId }];
+}
+
+async function readMissingOffers(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  tick: string,
+): Promise<readonly string[]> {
+  const offers = heavyOrdersOnDay(campaignDay(tick)).map(heavyOrderId);
+  const known = await executor
+    .selectFrom('contract_instances')
+    .select('instance_id')
+    .where('world_id', '=', worldId)
+    .where('instance_id', 'in', offers)
+    .execute();
+  return offers.filter((offer) => !known.some((row) => row.instance_id === offer));
+}
+
+/**
+ * Gives both payers the heavy order they now ask for and closes the past ones. As with repeat
+ * orders, the clock lock lets one reader do it at a time, and rows that a command holds wait
+ * for the next reader.
+ */
+export async function openDueHeavyOrders(
+  database: Kysely<DatabaseSchema>,
+  worldId: string,
+): Promise<void> {
+  const now = new Date();
+  const { tick } = await database
+    .transaction()
+    .execute((transaction) => readWorldClock(transaction, worldId, now));
+  const open = await openOrders(database, worldId).execute();
+  if (
+    open.every((row) => dueChange(row, tick).length === 0) &&
+    (await readMissingOffers(database, worldId, tick)).length === 0
+  )
+    return;
+
+  await database.transaction().execute(async (transaction) => {
+    await readWorldClock(transaction, worldId, now, true);
+    const locked = await openOrders(transaction, worldId)
+      .forUpdate(['contract', 'state'])
+      .skipLocked()
+      .execute();
+    for (const change of locked.flatMap((row) => dueChange(row, tick)))
+      await applyChange(transaction, worldId, change, tick);
+    for (const instanceId of await readMissingOffers(transaction, worldId, tick))
+      await ensureHuntGenesisInTransaction(
+        transaction,
+        worldId,
+        heavyOrderProfile(readHeavyOrder(instanceId)!),
+      );
+  });
+}
+
+async function applyChange(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  change: DueChange,
+  atTick: string,
+): Promise<void> {
+  const { kind, instanceId } = change;
+  if (kind === 'REPLACED') {
+    for (const table of ['world_hunt_states', 'contract_instances'] as const)
+      await transaction
+        .deleteFrom(table)
+        .where('world_id', '=', worldId)
+        .where('instance_id', '=', instanceId)
+        .execute();
+    return;
+  }
+  if (kind === 'EXPIRED' && !(await recordJobExpiry(transaction, worldId, { ...change, atTick })))
+    return;
+  await transaction
+    .updateTable('world_hunt_states')
+    .set({ wallet_q: '0' })
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', instanceId)
+    .execute();
+}
+
+/** What this company would sign: its renown raises the pay, and the price then stays. */
+export const heavyOrderOffer = (
+  profile: HuntProfile,
+  dealings: readonly Dealing[],
+): FirstHuntTermsDto => ({
+  ...huntTerms(profile),
+  rewardQ: raisedPayQ(profile.rewardQ, companyRenown(dealings).current.payRaisePercent),
+});
+
+export const signHeavyOrder = (
+  offer: FirstHuntTermsDto,
+  signedByCompanyId: string,
+  tick: string,
+): SignedHuntTerms => ({
+  ...offer,
+  signedByCompanyId,
+  deadlineAtTick: (BigInt(tick) + BigInt(HEAVY_ORDER_DEADLINE_TICKS)).toString(),
+});
+
+/** Breaking a signed word costs the company its name, here and in renown. */
+export async function recordHeavyOrderAbandoned(
+  transaction: Transaction<DatabaseSchema>,
+  input: {
+    readonly worldId: string;
+    readonly companyId: string;
+    readonly companyRevision: string;
+    readonly instanceId: string;
+    readonly atTick: string;
+  },
+): Promise<void> {
+  const { worldId, companyId, companyRevision, instanceId, atTick } = input;
+  await transaction
+    .insertInto('company_audit_events')
+    .values({
+      world_id: worldId,
+      company_id: companyId,
+      revision: companyRevision,
+      event_id: `heavy-order-abandoned:${instanceId}`,
+      event: { schemaVersion: 1, type: HEAVY_ORDER_ABANDONED_EVENT, instanceId, atTick },
+    })
+    .onConflict((conflict) => conflict.columns(['world_id', 'company_id', 'event_id']).doNothing())
+    .execute();
+}
+
+/** What the payer tells one company: what it can sign and what it lacks, or what was signed. */
+export async function readHeavyOrderView(
+  transaction: Transaction<DatabaseSchema>,
+  input: {
+    readonly worldId: string;
+    readonly companyId: string | undefined;
+    readonly profile: HuntProfile;
+    readonly storedTerms: unknown;
+  },
+): Promise<{
+  readonly terms: FirstHuntTermsDto;
+  readonly termsDigest: string;
+  readonly isSigned: boolean;
+  readonly heavy: HuntHeavyOrderDto;
+}> {
+  const { worldId, companyId, profile, storedTerms } = input;
+  const agreement = readHuntAgreement(profile, storedTerms);
+  if (!agreement) throw new TypeError('Heavy order row does not match its immutable profile');
+  const { signed } = agreement;
+  const dealings =
+    signed || !companyId ? undefined : await readCompanyRecord(transaction, worldId, companyId);
+  const terms = dealings ? heavyOrderOffer(profile, dealings) : agreement.terms;
+  const raiseQ = BigInt(terms.rewardQ) - BigInt(profile.rewardQ);
+  const refusal = dealings && heavyOrderRefusal(dealings, profile.issuerLocation.siteId);
+  return {
+    terms,
+    termsDigest: huntTermsDigest(signed ?? terms).toString('hex'),
+    isSigned: signed !== undefined,
+    heavy: {
+      foes: countFoes(profile),
+      advice: heavyOrderAdvice(readHeavyOrder(profile.instanceId)!),
+      deadlineTicks: HEAVY_ORDER_DEADLINE_TICKS,
+      ...(signed && { deadlineAtTick: signed.deadlineAtTick }),
+      ...(raiseQ > 0n &&
+        (!signed || signed.signedByCompanyId === companyId) && { renownRaiseQ: `${raiseQ}` }),
+      ...(refusal === 'DISTRUST' && { refusal: { kind: refusal } }),
+      ...(refusal === 'RENOWN' && {
+        refusal: {
+          kind: refusal,
+          points: companyRenown(dealings!).points,
+          needed: HEAVY_ORDER_RENOWN,
+        },
+      }),
+    },
+  };
+}
+
+/**
+ * Heavy orders that may concern one company: every open one, and its last result with each
+ * payer. The view of each order then says whether this company sees it.
+ */
+export async function readHeavyBoard(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  companyId: string | undefined,
+): Promise<readonly string[]> {
+  const rows = await transaction
+    .selectFrom('contract_instances as contract')
+    .innerJoin('world_hunt_states as state', (join) =>
+      join
+        .onRef('state.world_id', '=', 'contract.world_id')
+        .onRef('state.instance_id', '=', 'contract.instance_id'),
+    )
+    .select(['contract.instance_id', sql<boolean>`state.wallet_q > 0`.as('open')])
+    .where('contract.world_id', '=', worldId)
+    .where('contract.profile_id', 'like', HEAVY_ORDERS)
+    .where(({ eb, or }) =>
+      or([
+        eb('state.wallet_q', '>', '0'),
+        ...(companyId === undefined
+          ? []
+          : [
+              eb('contract.owner_company_id', '=', companyId),
+              eb('contract.helper_company_id', '=', companyId),
+            ]),
+      ]),
+    )
+    .orderBy(sql`split_part(contract.instance_id, '.', 4)::bigint`, 'desc')
+    .execute();
+  const remembered = new Set<string>();
+  return rows
+    .filter(({ instance_id, open }) => {
+      const { siteId } = readHeavyOrder(instance_id)!;
+      if (open) return true;
+      if (remembered.has(siteId)) return false;
+      remembered.add(siteId);
+      return true;
+    })
+    .map(({ instance_id }) => instance_id);
+}
+
+/** Signed work is on the board only for its company and for one that can still help. */
+export const isHeavyOrderShown = (order: FirstHuntContractViewDto) =>
+  order.yourRole !== 'NONE' ||
+  order.yourProof !== null ||
+  order.knownState === 'OFFERED' ||
+  (order.knownState === 'ACTIVE' && order.helperSlot === 'AVAILABLE');
