@@ -4,6 +4,7 @@ import { localPriceQ } from '../contracts/standing.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import { equipmentSaleQuote } from './equipment-sale.js';
 import { GEAR_GOOD_IDS, gearPriceQ, gearShelf, marketPurseQ } from './gear-shop.js';
+import { supplyPriceQ } from './supplies.js';
 
 it('restocks an ordinary thing every day and a better one every second day', () => {
   expect(gearShelf('bow', [], '30000')).toEqual({ left: 3 });
@@ -37,14 +38,27 @@ it('never pays a company to buy gear and bring it back', () => {
   }
 });
 
-it('pays for better loot by its condition, less than the repair would cost', () => {
+it('pays for better loot by its condition', () => {
   const mail = { definitionId: 'mail-coat', maximumCondition: 85 };
   expect(equipmentSaleQuote({ ...mail, currentCondition: 85 })).toBe('28000000');
   expect(equipmentSaleQuote({ ...mail, currentCondition: 43 })).toBe('14164705');
-  for (const { id, maxArmor, tier } of COMPANY_CATALOGUE.items)
-    if (maxArmor && tier) {
-      const whole = { definitionId: id, currentCondition: maxArmor, maximumCondition: maxArmor };
-      // Five points of repair cost two crowns.
-      expect(Number(equipmentSaleQuote(whole)) / maxArmor, id).toBeLessThanOrEqual(400_000);
-    }
+});
+
+it('never pays more for a repaired thing than the cheapest kits cost', () => {
+  const kit = COMPANY_CATALOGUE.items.find(({ id }) => id === 'repair-unit')!.repairArmorPoints!;
+  const kitQ = BigInt(supplyPriceQ('REPAIR_UNIT', -10));
+  expect(kitQ).toBe(1_800_000n);
+  for (const { id, maxArmor } of COMPANY_CATALOGUE.items) {
+    if (!maxArmor) continue;
+    const quote = (condition: number) =>
+      BigInt(
+        equipmentSaleQuote({
+          definitionId: id,
+          currentCondition: Math.min(condition, maxArmor),
+          maximumCondition: maxArmor,
+        }) ?? '0',
+      );
+    for (let worn = 0; worn < maxArmor; worn += 1)
+      expect(quote(worn + kit) - quote(worn), `${id} at ${worn}`).toBeLessThanOrEqual(kitQ);
+  }
 });

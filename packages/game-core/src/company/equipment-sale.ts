@@ -28,8 +28,8 @@ const SALE_PRICES_Q: Readonly<Record<string, bigint>> = Object.freeze({
   'kettle-helmet': 8n * CROWN_Q,
   'mail-coat': 28n * CROWN_Q,
   'mail-helmet': 16n * CROWN_Q,
-  'plate-coat': 45n * CROWN_Q,
-  'great-helmet': 24n * CROWN_Q,
+  'plate-coat': 41n * CROWN_Q,
+  'great-helmet': 21n * CROWN_Q,
 });
 
 type OfferedItem = Pick<ItemInstance, 'definitionId' | 'currentCondition' | 'maximumCondition'>;
