@@ -1,6 +1,5 @@
 import {
   advanceBandChase,
-  BAND_IDS,
   BAND_RULES,
   bandDistanceFp,
   bandHunt,
@@ -8,8 +7,8 @@ import {
   beginBandChase,
   campaignDay,
   isBandSafeGround,
+  MICRO_FP_PER_FP,
   PAINTED_ATLAS_REGION,
-  type BandId,
   type CompanyCombatAggregateState,
   type PointMicroFp,
 } from '@warwrit/game-core';
@@ -26,16 +25,19 @@ import {
 } from '../contracts/first-hunt-runtime.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { startBandBattle } from './band-battle.js';
+import { isMusterDue, musterBands } from './band-muster.js';
 import {
   bandCountry,
   bandNow,
   bandPatrol,
   bandReturn,
   bandSightConditions,
-  countBandPeople,
-  createWorldBand,
+  bandTarget,
+  beaten,
   readWorldBand,
+  readWorldBands,
   saveWorldBand,
+  sentHome,
   type BandActivity,
   type WorldBand,
 } from './band-store.js';
@@ -48,7 +50,7 @@ import {
   grantTruce,
   hasTruce,
   isPlayerOnline,
-  listCompaniesNear,
+  listPlayedCompanies,
   readRoadStatus,
   wantsToAttack,
   type RoadStatus,
@@ -135,28 +137,46 @@ const isFairGame = (seen: WorldBand, status: RoadStatus, nowMs: string) =>
   wantsToAttack(status, seen.band.bandId, nowMs) ||
   (seen.activity.state === 'PATROL' && !hasTruce(status, nowMs));
 
+/** The world as one step finds it. */
+interface BandWorld {
+  readonly clock: WorldClockReading;
+  readonly bands: readonly WorldBand[];
+  /** Companies whose player is here. */
+  readonly played: readonly RoadStatus[];
+}
+
+const microFp = BigInt(SEARCH_FP * MICRO_FP_PER_FP);
+const isAbout = (left: string, right: string) => {
+  const gap = BigInt(left) - BigInt(right);
+  return gap <= microFp && gap >= -microFp;
+};
+
 async function noticeSomebody(
   database: Kysely<DatabaseSchema>,
   seen: WorldBand,
-  clock: WorldClockReading,
+  { clock, bands, played }: BandWorld,
   now: () => Date,
   onError: (error: unknown) => void,
 ): Promise<void> {
   const { worldId } = seen;
-  const place = bandNow(seen, clock)!.point;
+  // By day a pack is in its lair.
+  const place = bandNow(seen, clock)?.point;
+  if (!place) return;
   const inSight = (from: PointMicroFp, company: PointMicroFp, at: WorldClockReading) =>
     bandNotices(bandCountry, from, company, bandSightConditions(at)(at.nowMs));
 
-  const near = await database
-    .transaction()
-    .execute((transaction) =>
-      listCompaniesNear(transaction, worldId, place, clock.nowMs, SEARCH_FP),
-    );
   const noticed: { readonly companyId: string; readonly distance: number }[] = [];
-  for (const status of near) {
+  for (const status of played) {
     const reported = { xMicroFp: status.x_micro_fp, zMicroFp: status.z_micro_fp };
     // Most companies near a road sit in a village. Their saves are large, so leave them closed.
-    if (!isFairGame(seen, status, clock.nowMs) || isBandSafeGround(bandCountry, reported)) continue;
+    if (
+      !isAbout(reported.xMicroFp, place.xMicroFp) ||
+      !isAbout(reported.zMicroFp, place.zMicroFp) ||
+      bands.some((other) => bandTarget(other) === status.company_id) ||
+      !isFairGame(seen, status, clock.nowMs) ||
+      isBandSafeGround(bandCountry, reported)
+    )
+      continue;
     try {
       const companyId = status.company_id;
       const position = await database
@@ -178,6 +198,9 @@ async function noticeSomebody(
     const company = await lockCompany(transaction, worldId, nearest.companyId);
     if (!company || hasCamp(company.state)) return;
     const at = await readWorldClock(transaction, worldId, now(), true);
+    // Another band may have been faster. Whoever sets a target holds the lock of that company.
+    const others = await readWorldBands(transaction, worldId);
+    if (others.some((other) => bandTarget(other) === nearest.companyId)) return;
     const current = await readWorldBand(transaction, worldId, seen.band.bandId, true);
     const status = await readRoadStatus(transaction, worldId, nearest.companyId, true);
     const point = companyPosition(company.state, company.route)?.(at.nowMs);
@@ -189,8 +212,8 @@ async function noticeSomebody(
       !point
     )
       return;
-    const from = bandNow(seen, at)!.point;
-    if (!inSight(from, point, at)) return;
+    const from = bandNow(seen, at)?.point;
+    if (!from || !inSight(from, point, at)) return;
     await saveWorldBand(transaction, {
       ...seen,
       activity: {
@@ -230,13 +253,10 @@ async function followCompany(
     const goHome = async (
       reason: 'ESCAPE' | 'REFUSED',
       point: PointMicroFp,
-      sinceMs: string,
+      fromMs: string,
     ): Promise<void> => {
-      await saveWorldBand(transaction, {
-        ...seen,
-        activity: { state: 'RETURN', sinceMs, point },
-      });
-      await grantTruce(transaction, worldId, companyId, reason, sinceMs);
+      await saveWorldBand(transaction, sentHome(current, point, fromMs));
+      await grantTruce(transaction, worldId, companyId, { reason, fromMs, bandId: band.bandId });
     };
 
     const companyAt = company && companyPosition(company.state, company.route);
@@ -254,7 +274,7 @@ async function followCompany(
       case 'ONGOING':
         if (result.chase !== chase)
           await saveWorldBand(transaction, {
-            ...seen,
+            ...current,
             activity: { ...current.activity, chase: result.chase },
           });
         return;
@@ -264,7 +284,7 @@ async function followCompany(
         if (
           !(await startBandBattle(
             transaction,
-            { ...seen, company, contactMs: result.atMs },
+            { live: current, company, contactMs: result.atMs },
             clock,
             now(),
           ))
@@ -290,11 +310,12 @@ async function abandonChase(
     const current = await readWorldBand(transaction, worldId, band.bandId, true);
     if (current?.activity.state !== 'CHASE' || !isSameChase(current.activity, activity)) return;
     const { point } = current.activity.chase;
-    await saveWorldBand(transaction, {
-      ...seen,
-      activity: { state: 'RETURN', sinceMs: clock.nowMs, point },
+    await saveWorldBand(transaction, sentHome(current, point, clock.nowMs));
+    await grantTruce(transaction, worldId, activity.targetCompanyId, {
+      reason: 'REFUSED',
+      fromMs: clock.nowMs,
+      bandId: band.bandId,
     });
-    await grantTruce(transaction, worldId, activity.targetCompanyId, 'REFUSED', clock.nowMs);
   });
 }
 
@@ -307,53 +328,31 @@ async function isBattleUnsettled(database: Kysely<DatabaseSchema>, encounterId: 
   return encounter?.status === 'resolved';
 }
 
-/** One step of one band. Several servers may take it at once: the row of the band decides. */
-export async function tickWorldBand(
+async function stepBand(
   database: Kysely<DatabaseSchema>,
-  worldId: string,
-  bandId: BandId,
-  onError: (error: unknown) => void = () => undefined,
-  now: () => Date = () => new Date(),
+  seen: WorldBand,
+  world: BandWorld,
+  onError: (error: unknown) => void,
+  now: () => Date,
 ): Promise<void> {
-  const { clock, seen } = await database.transaction().execute(async (transaction) => ({
-    clock: await readWorldClock(transaction, worldId, now()),
-    seen: await readWorldBand(transaction, worldId, bandId),
-  }));
-  const today = campaignDay(clock.tick);
+  const { clock } = world;
+  const { band, activity } = seen;
   const patrol = { state: 'PATROL', sinceMs: clock.nowMs } as const;
-  if (!seen) {
-    const band = { bandId, day: today };
-    await database.transaction().execute(async (transaction) => {
-      // Today's people may have fallen already, before this row was lost to a rollback.
-      const people = await countBandPeople(transaction, worldId, band);
-      await createWorldBand(transaction, {
-        worldId,
-        band,
-        activity: people ? patrol : { state: 'BEATEN', sinceMs: clock.nowMs, backOnDay: today + 1 },
-      });
-    });
-    return;
-  }
-
-  const { activity } = seen;
   switch (activity.state) {
-    case 'BEATEN':
-      if (today >= activity.backOnDay)
-        await changeBand(database, seen, {
-          worldId,
-          band: { bandId, day: today },
-          activity: patrol,
-        });
+    case 'AWAY':
       return;
+    case 'BEATEN': {
+      const day = campaignDay(clock.tick);
+      if (day >= activity.backOnDay)
+        await changeBand(database, seen, { ...seen, band: { ...band, day }, activity: patrol });
+      return;
+    }
     case 'BATTLE':
       if (
         BigInt(clock.nowMs) - BigInt(activity.sinceMs) > BigInt(UNSETTLED_BATTLE_MS) &&
         (await isBattleUnsettled(database, activity.encounterId))
       )
-        await changeBand(database, seen, {
-          ...seen,
-          activity: { state: 'BEATEN', sinceMs: clock.nowMs, backOnDay: today + 1 },
-        });
+        await changeBand(database, seen, beaten(seen, clock));
       return;
     case 'CHASE':
       try {
@@ -363,15 +362,51 @@ export async function tickWorldBand(
         await abandonChase(database, { ...seen, activity }, now);
       }
       return;
-    case 'RETURN':
-      if (BigInt(clock.nowMs) >= BigInt(bandReturn(bandId, activity, clock.epochMs).resumesAtMs)) {
+    case 'RETURN': {
+      const { resumesAtMs } = bandReturn(band.bandId, activity, clock.epochMs);
+      if (BigInt(clock.nowMs) >= BigInt(resumesAtMs)) {
         await changeBand(database, seen, { ...seen, activity: patrol });
         return;
       }
       break;
+    }
     case 'PATROL':
   }
-  await noticeSomebody(database, seen, clock, now, onError);
+  await noticeSomebody(database, seen, world, now, onError);
+}
+
+/**
+ * One step of all bands. Several servers may take it at once: the row of a band decides. While
+ * no player is here and nobody is busy, a step is three small reads and writes nothing.
+ */
+export async function tickWorldBands(
+  database: Kysely<DatabaseSchema>,
+  worldId: string,
+  onError: (error: unknown) => void = () => undefined,
+  now: () => Date = () => new Date(),
+): Promise<void> {
+  const world = await database.transaction().execute(async (transaction): Promise<BandWorld> => {
+    const clock = await readWorldClock(transaction, worldId, now());
+    return {
+      clock,
+      bands: await readWorldBands(transaction, worldId),
+      played: await listPlayedCompanies(transaction, worldId, clock.nowMs),
+    };
+  });
+  try {
+    if (isMusterDue(world.bands, campaignDay(world.clock.tick)))
+      return await musterBands(database, worldId, now);
+  } catch (error) {
+    // Lairs that cannot answer must not stop those who walk already.
+    onError(error);
+  }
+  for (const seen of world.bands) {
+    try {
+      await stepBand(database, seen, world, onError, now);
+    } catch (error) {
+      onError(error);
+    }
+  }
 }
 
 /** Walk the bands of the painted world once a second. Other worlds have none. */
@@ -383,19 +418,12 @@ export function startWorldBandWorker(
 ): () => Promise<void> {
   if (worldId !== PAINTED_GAME_WORLD_ID) return () => Promise.resolve();
   let active: Promise<void> | undefined;
-  const tick = async () => {
-    for (const bandId of BAND_IDS) {
-      try {
-        await tickWorldBand(database, worldId, bandId, onError);
-      } catch (error) {
-        onError(error);
-      }
-    }
-  };
   const timer = setInterval(() => {
-    active ??= tick().finally(() => {
-      active = undefined;
-    });
+    active ??= tickWorldBands(database, worldId, onError)
+      .catch(onError)
+      .finally(() => {
+        active = undefined;
+      });
   }, intervalMs);
   timer.unref();
   return async () => {

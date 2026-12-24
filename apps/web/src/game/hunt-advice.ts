@@ -1,4 +1,4 @@
-import type { FirstHuntContractViewDto } from '@warwrit/protocol';
+import type { FirstHuntContractViewDto, HuntLairDto } from '@warwrit/protocol';
 
 /**
  * How many fighters a battle job asks for. Taken from automated battles with
@@ -41,6 +41,10 @@ const HUNT_ADVICE: Readonly<Record<string, string>> = {
 };
 
 const LAIR_ADVICE = { TWO, THREE, FOUR, FOUR_ARMORED, TWO_COMPANIES, TWO_COMPANIES_ARMORED };
+
+/** The same words for a band on the road, where no second company can join the fight. */
+export const bandAdviceText = (advice: HuntLairDto['advice']): string =>
+  advice === 'FOUR' ? 'Нужны четверо бойцов.' : LAIR_ADVICE[advice];
 
 type AdvisedHunt = Pick<FirstHuntContractViewDto, 'instanceId' | 'lair' | 'heavy'>;
 

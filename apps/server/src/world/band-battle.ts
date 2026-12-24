@@ -1,9 +1,13 @@
 import {
   bandGroundAt,
   bandHunt,
-  campaignDay,
+  bandSentFrom,
+  hasSent,
+  huntProfile,
+  lairInstanceId,
   PAINTED_ATLAS_REGION,
   readBand,
+  readLair,
   type Band,
   type CompanyCombatAggregateState,
 } from '@warwrit/game-core';
@@ -14,10 +18,20 @@ import {
   readHuntWorldState,
   selectHuntWorldRow,
 } from '../contracts/first-hunt-runtime.js';
+import { grantHuntObjective } from '../contracts/cartography.js';
+import { readStandingLairs } from '../contracts/lairs.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { readHuntAttempt } from '../encounters/hunt-attempt.js';
 import { prepareHuntBattle, storeHuntBattle } from '../encounters/hunt-battle.js';
-import { bandCountry, readWorldBand, saveWorldBand, type WorldBand } from './band-store.js';
+import {
+  bandCountry,
+  beaten,
+  homeless,
+  readWorldBand,
+  saveWorldBand,
+  sentHome,
+  type WorldBand,
+} from './band-store.js';
 import { readWorldLight, type WorldClockReading } from './clock.js';
 import { MovementRejection, persistSystemStop, prepareSystemStop } from './continuous-movement.js';
 import type { StoredPartyRoute } from './repository.js';
@@ -41,7 +55,9 @@ const seatCompany = (transaction: Tx, worldId: string, band: Band, companyId: st
  */
 export async function startBandBattle(
   transaction: Tx,
-  meeting: Pick<WorldBand, 'worldId' | 'band'> & {
+  meeting: {
+    /** Read under the lock of the band. */
+    readonly live: WorldBand;
     readonly company: {
       readonly accountId: string;
       readonly state: CompanyCombatAggregateState;
@@ -52,7 +68,8 @@ export async function startBandBattle(
   clock: WorldClockReading,
   now: Date,
 ): Promise<boolean> {
-  const { worldId, band, company, contactMs } = meeting;
+  const { live, company, contactMs } = meeting;
+  const { worldId, band } = live;
   const { accountId, state, route } = company;
   const { companyId } = state.economy.lifecycle;
   let stop: ReturnType<typeof prepareSystemStop>;
@@ -94,8 +111,7 @@ export async function startBandBattle(
     absent: !isPlayerOnline(status, clock.nowMs),
   });
   await saveWorldBand(transaction, {
-    worldId,
-    band,
+    ...live,
     activity: {
       state: 'BATTLE',
       sinceMs: stop.clock.nowMs,
@@ -114,9 +130,17 @@ export const lockBattleBand = async (transaction: Tx, worldId: string, instanceI
   return band && { band, live: await readWorldBand(transaction, worldId, band.bandId, true) };
 };
 
+/** The lair that sent this band, unless it has been cleared since. */
+export async function readLairBehind(transaction: Tx, worldId: string, band: Band) {
+  if (!band.place) return undefined;
+  const lairs = await readStandingLairs(transaction, worldId, [band.place]);
+  return lairs.find((lair) => hasSent(lair, band));
+}
+
 /**
- * What the committed battle means for the road. A beaten band is gone until the next campaign
- * day. Otherwise it walks home with its wounds, and the company gets time to get away.
+ * What the committed battle means for the road. A beaten band is gone, and the company learns
+ * which lair it came from. Otherwise the band walks home with its wounds, and the company gets
+ * time to get away.
  */
 export async function settleBandBattle(
   transaction: Tx,
@@ -134,25 +158,46 @@ export async function settleBandBattle(
 
   const activity = live?.activity;
   // A band whose battle waited too long for its player has already moved on.
-  if (activity?.state === 'BATTLE' && activity.encounterId === encounterId) {
+  if (live && activity?.state === 'BATTLE' && activity.encounterId === encounterId) {
     const profile = bandHunt(band);
     const row = await selectHuntWorldRow(transaction, worldId, profile);
     const survived =
       row !== undefined &&
       readHuntWorldState(worldId, profile, row).hostiles.some(isAvailableHuntHostile);
-    await saveWorldBand(transaction, {
-      worldId,
-      band,
-      activity:
-        won || !survived
-          ? {
-              state: 'BEATEN',
-              sinceMs: clock.nowMs,
-              backOnDay: campaignDay(clock.tick) + 1,
-            }
-          : { state: 'RETURN', sinceMs: clock.nowMs, point: activity.point },
-    });
+    await saveWorldBand(
+      transaction,
+      won || !survived ? beaten(live, clock) : sentHome(live, activity.point, clock.nowMs),
+    );
+  }
+  const lair = won ? await readLairBehind(transaction, worldId, band) : undefined;
+  if (lair) {
+    const profile = huntProfile(lairInstanceId(lair))!;
+    await grantHuntObjective(transaction, worldId, companyId, profile, new Date());
   }
   // The time counts from the result, not from the last blow: only now can the company walk.
-  await grantTruce(transaction, worldId, companyId, won ? 'WIN' : 'RETREAT', clock.nowMs, { won });
+  await grantTruce(transaction, worldId, companyId, {
+    reason: won ? 'WIN' : 'RETREAT',
+    fromMs: clock.nowMs,
+    bandId: band.bandId,
+    won,
+  });
+}
+
+/** The band that this lair may have sent out, locked before the hunt row of the lair. */
+export const lockSentBand = async (transaction: Tx, worldId: string, instanceId: string) => {
+  const lair = readLair(instanceId);
+  const bandId = lair && bandSentFrom(lair.place);
+  const live = bandId && (await readWorldBand(transaction, worldId, bandId, true));
+  return live && hasSent(lair, live.band) ? { lair, live } : undefined;
+};
+
+/** Once their lair has been cleared, its people leave the road. Survivors keep it. */
+export async function settleLairBattle(
+  transaction: Tx,
+  { lair, live }: NonNullable<Awaited<ReturnType<typeof lockSentBand>>>,
+  clock: WorldClockReading,
+): Promise<void> {
+  const standing = await readStandingLairs(transaction, live.worldId, [lair.place]);
+  if (standing.some(({ birthDay }) => birthDay === lair.birthDay)) return;
+  await saveWorldBand(transaction, homeless(live, clock));
 }

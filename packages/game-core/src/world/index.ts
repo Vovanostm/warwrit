@@ -6,6 +6,7 @@ export * from './bandits.js';
 export * from './heavy-orders.js';
 export * from './lairs.js';
 export * from './band-hunts.js';
+export * from './band-roster.js';
 export * from './region.js';
 export * from './route.js';
 export * from './travel.js';

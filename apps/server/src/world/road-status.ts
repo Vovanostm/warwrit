@@ -1,11 +1,10 @@
 import {
   BAND_RULES,
-  MICRO_FP_PER_FP,
   type BandId,
   type BandTruceReason,
   type PointMicroFp,
 } from '@warwrit/game-core';
-import { sql, type Selectable, type Transaction } from 'kysely';
+import { sql, type Selectable, type Transaction, type UpdateObject } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 
@@ -89,22 +88,17 @@ export async function reportPlayerOnline(
     .executeTakeFirstOrThrow();
 }
 
-/** Companies whose player is here and which were near this point when last heard of. */
-export async function listCompaniesNear(
+/** Companies whose player is here, each at the place where it was last heard of. */
+export async function listPlayedCompanies(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
-  point: PointMicroFp,
   nowMs: string,
-  withinFp: number,
 ): Promise<readonly RoadStatus[]> {
-  const within = withinFp * MICRO_FP_PER_FP;
   return transaction
     .selectFrom('company_road_status')
     .selectAll()
     .where('world_id', '=', worldId)
     .where('online_at_ms', '>', String(BigInt(nowMs) - BigInt(PLAYER_ONLINE_MS)))
-    .where(sql<boolean>`abs(x_micro_fp - ${point.xMicroFp}::bigint) <= ${within}::bigint`)
-    .where(sql<boolean>`abs(z_micro_fp - ${point.zMicroFp}::bigint) <= ${within}::bigint`)
     .orderBy('company_id')
     .execute();
 }
@@ -113,7 +107,7 @@ async function updateRoadStatus(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   companyId: string,
-  change: Partial<Omit<RoadStatus, 'world_id' | 'company_id'>>,
+  change: UpdateObject<DatabaseSchema, 'company_road_status'>,
 ): Promise<RoadStatus | undefined> {
   return transaction
     .updateTable('company_road_status')
@@ -124,22 +118,30 @@ async function updateRoadStatus(
     .executeTakeFirst();
 }
 
-/** No band touches this company for a while, unless it attacks first. */
+/** No band touches this company for a while, unless it attacks first or has ordered it already. */
 export const grantTruce = (
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   companyId: string,
-  reason: BandTruceReason,
-  fromMs: string,
-  battle?: { readonly won: boolean },
-) =>
-  updateRoadStatus(transaction, worldId, companyId, {
+  truce: {
+    readonly reason: BandTruceReason;
+    readonly fromMs: string;
+    /** The one that lets the company go. An order to attack another band still holds. */
+    readonly bandId: BandId;
+    readonly won?: boolean;
+  },
+) => {
+  const { reason, fromMs, bandId, won } = truce;
+  const unlessForThisBand = (column: 'attack_band_id' | 'attack_until_ms') =>
+    sql<string | null>`case when attack_band_id = ${bandId} then null else ${sql.ref(column)} end`;
+  return updateRoadStatus(transaction, worldId, companyId, {
     truce_reason: reason,
     truce_until_ms: until(fromMs, BAND_RULES.truceMs[reason]),
-    attack_band_id: null,
-    attack_until_ms: null,
-    ...(battle && { battle_won: battle.won }),
+    attack_band_id: unlessForThisBand('attack_band_id'),
+    attack_until_ms: unlessForThisBand('attack_until_ms'),
+    ...(won !== undefined && { battle_won: won }),
   });
+};
 
 /** Peace lasts until the band answers. The order alone overrides it. */
 export const orderAttack = (

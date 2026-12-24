@@ -24,7 +24,9 @@ function outcomeNote(
     const someoneCanTake = projection.units.some(
       (unit) => unit.sideId === companySideId && !lies(unit),
     );
-    return someoneCanTake && projection.units.some(lies)
+    // Wolves leave nothing to take.
+    return someoneCanTake &&
+      projection.units.some((unit) => lies(unit) && !unit.id.startsWith('world.wolf.'))
       ? { outcomeNote: 'Вещи павших лежат на месте боя. Заберите их, пока отряд не ушёл.' }
       : {};
   }

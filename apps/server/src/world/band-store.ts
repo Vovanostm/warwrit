@@ -1,16 +1,22 @@
 import {
+  BAND_IDS,
   bandInstanceId,
+  bandLairPlaces,
   bandPatrolAt,
   bandReturnAt,
   campaignDay,
   compileBandPatrol,
   compileBandReturn,
+  hasSent,
   huntProfile,
+  isBandAbroad,
   type Band,
   type BandChase,
   type BandId,
   type BandPatrol,
   type BandReturn,
+  type HuntProfile,
+  type Lair,
   type PointMicroFp,
 } from '@warwrit/game-core';
 import type { Selectable, Transaction } from 'kysely';
@@ -42,12 +48,20 @@ export type BandActivity =
       readonly encounterId: string;
     }
   | { readonly state: 'RETURN'; readonly sinceMs: string; readonly point: PointMicroFp }
-  | { readonly state: 'BEATEN'; readonly sinceMs: string; readonly backOnDay: number };
+  /** The southern road gets new people on this day. */
+  | { readonly state: 'BEATEN'; readonly sinceMs: string; readonly backOnDay: number }
+  /** No lair sends anybody here now. */
+  | { readonly state: 'AWAY'; readonly sinceMs: string };
 
 export interface WorldBand {
   readonly worldId: string;
+  /** Who walks, or who walked here last. */
   readonly band: Band;
   readonly activity: BandActivity;
+  /** The last campaign day on which a band from a lair was beaten or lost that lair. */
+  readonly brokenOnDay?: number;
+  /** The campaign day on which the lairs were last asked for people. */
+  readonly askedOnDay?: number;
 }
 
 type BandRow = Selectable<DatabaseSchema['world_bands']>;
@@ -80,12 +94,15 @@ export function bandReturn(
 export const bandSightConditions = (clock: WorldClockReading) => (atMs: string) =>
   worldSightConditionsAt(clock.epochMs, atMs);
 
-/** Where the band is at this moment, and who walks in it. Nothing while it is gone. */
+/** Where the band is at this moment, and who walks in it. Nothing while it is gone or asleep. */
 export function bandNow(
   { band, activity }: WorldBand,
   clock: WorldClockReading,
 ): { readonly band: Band; readonly point: PointMicroFp; readonly moving: boolean } | undefined {
+  const { time } = bandSightConditions(clock)(clock.nowMs);
+  const abroad = isBandAbroad(band.bandId, time);
   const onPatrol = (walking: Band) => {
+    if (!abroad) return undefined;
     const elapsedMs = Number(BigInt(clock.nowMs) - BigInt(clock.epochMs));
     const { point, state } = bandPatrolAt(bandPatrol(band.bandId), elapsedMs);
     return { band: walking, point, moving: state === 'MOVING' };
@@ -101,13 +118,89 @@ export function bandNow(
       const way = bandReturn(band.bandId, activity, clock.epochMs);
       if (BigInt(clock.nowMs) >= BigInt(way.resumesAtMs)) return onPatrol(band);
       const { point, state } = bandReturnAt(way, clock.nowMs);
-      return { band, point, moving: state === 'MOVING' };
+      return abroad ? { band, point, moving: state === 'MOVING' } : undefined;
     }
     case 'BEATEN': {
       const day = campaignDay(clock.tick);
       return day >= activity.backOnDay ? onPatrol({ ...band, day }) : undefined;
     }
+    case 'AWAY':
+      return undefined;
   }
+}
+
+/** It is after a company, or fights one. */
+export const isBandBusy = ({ activity }: WorldBand) =>
+  activity.state === 'CHASE' || activity.state === 'BATTLE';
+
+/** The company that this band is after or fights. */
+export const bandTarget = ({ activity }: WorldBand): string | undefined =>
+  activity.state === 'CHASE' || activity.state === 'BATTLE' ? activity.targetCompanyId : undefined;
+
+/** Its lair fell while the band was busy, so it has nowhere to go back to. */
+const hasLostItsLair = ({ band, brokenOnDay = -1 }: WorldBand) =>
+  band.place !== undefined && brokenOnDay >= band.day;
+
+/** The band that this lair keeps on a road or in a wood now. */
+export const bandSentBy = (bands: readonly WorldBand[], lair: Lair): BandId | undefined =>
+  bands.find(
+    (live) => hasSent(lair, live.band) && live.activity.state !== 'AWAY' && !hasLostItsLair(live),
+  )?.band.bandId;
+
+/** What a band does when nobody holds it any longer: it walks home, if it still has a home. */
+export const sentHome = (live: WorldBand, point: PointMicroFp, sinceMs: string): WorldBand => ({
+  ...live,
+  activity: hasLostItsLair(live) ? { state: 'AWAY', sinceMs } : { state: 'RETURN', sinceMs, point },
+});
+
+/**
+ * Nobody of the band is left. The southern road gets others tomorrow, a lair sends others only
+ * when it grows again.
+ */
+export function beaten(live: WorldBand, clock: WorldClockReading): WorldBand {
+  const today = campaignDay(clock.tick);
+  const sinceMs = clock.nowMs;
+  return live.band.place === undefined
+    ? { ...live, activity: { state: 'BEATEN', sinceMs, backOnDay: today + 1 } }
+    : { ...live, activity: { state: 'AWAY', sinceMs }, brokenOnDay: today };
+}
+
+/** The lair of this band has fallen. Whoever chases or fights somebody plays that out first. */
+export const homeless = (live: WorldBand, clock: WorldClockReading): WorldBand => ({
+  ...live,
+  ...(!isBandBusy(live) && { activity: { state: 'AWAY', sinceMs: clock.nowMs } }),
+  brokenOnDay: campaignDay(clock.tick),
+});
+
+const readRow =
+  (worldId: string) =>
+  (row: BandRow): WorldBand | undefined => {
+    // A later build may have sent out a band that this one does not know.
+    const bandId = BAND_IDS.find((known) => known === row.band_id);
+    if (!bandId) return undefined;
+    const place = bandLairPlaces(bandId).find((sender) => sender === row.lair_place);
+    return {
+      worldId,
+      band: { bandId, ...(place && { place }), day: row.generation_day },
+      activity: readActivity(row),
+      ...(row.broken_on_day !== null && { brokenOnDay: row.broken_on_day }),
+      ...(row.asked_on_day !== null && { askedOnDay: row.asked_on_day }),
+    };
+  };
+
+/** All bands of the world, always in the same order. */
+export async function readWorldBands(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  lock = false,
+): Promise<readonly WorldBand[]> {
+  let query = transaction
+    .selectFrom('world_bands')
+    .selectAll()
+    .where('world_id', '=', worldId)
+    .orderBy('band_id');
+  if (lock) query = query.forUpdate();
+  return (await query.execute()).flatMap((row) => readRow(worldId)(row) ?? []);
 }
 
 export async function readWorldBand(
@@ -123,13 +216,7 @@ export async function readWorldBand(
     .where('band_id', '=', bandId);
   if (lock) query = query.forUpdate();
   const row = await query.executeTakeFirst();
-  return (
-    row && {
-      worldId,
-      band: { bandId, day: row.generation_day },
-      activity: readActivity(row),
-    }
-  );
+  return row && readRow(worldId)(row);
 }
 
 function readActivity(row: BandRow): BandActivity {
@@ -162,6 +249,8 @@ function readActivity(row: BandRow): BandActivity {
       return { state: 'RETURN', sinceMs, point };
     case 'BEATEN':
       return { state: 'BEATEN', sinceMs, backOnDay: row.back_on_day! };
+    case 'AWAY':
+      return { state: 'AWAY', sinceMs };
   }
 }
 
@@ -177,13 +266,12 @@ const NOTHING_ELSE = {
   back_on_day: null,
 };
 
-function activityColumns(
-  activity: BandActivity,
-): Omit<BandRow, 'world_id' | 'band_id' | 'generation_day'> {
+function activityColumns(activity: BandActivity) {
   const at = (point: PointMicroFp) => ({ x_micro_fp: point.xMicroFp, z_micro_fp: point.zMicroFp });
   const { state } = activity;
   switch (state) {
     case 'PATROL':
+    case 'AWAY':
       return { ...NOTHING_ELSE, state, since_ms: activity.sinceMs };
     case 'CHASE': {
       const { chase } = activity;
@@ -220,45 +308,52 @@ function activityColumns(
   }
 }
 
-/** The caller holds the lock of this band. */
+const columnsOf = ({ band, activity, brokenOnDay, askedOnDay }: WorldBand) => ({
+  generation_day: band.day,
+  lair_place: activity.state === 'AWAY' ? null : (band.place ?? null),
+  broken_on_day: brokenOnDay ?? null,
+  asked_on_day: askedOnDay ?? null,
+  ...activityColumns(activity),
+});
+
+/** The caller holds the lock of this band and changes what it has read under that lock. */
 export async function saveWorldBand(
   transaction: Transaction<DatabaseSchema>,
-  { worldId, band, activity }: WorldBand,
+  live: WorldBand,
 ): Promise<void> {
   await transaction
     .updateTable('world_bands')
-    .set({ generation_day: band.day, ...activityColumns(activity) })
-    .where('world_id', '=', worldId)
-    .where('band_id', '=', band.bandId)
+    .set(columnsOf(live))
+    .where('world_id', '=', live.worldId)
+    .where('band_id', '=', live.band.bandId)
     .execute();
 }
 
-/** A new world gets its bands with the first tick. */
+/** A world gets the row of a band when it first needs it. */
 export async function createWorldBand(
   transaction: Transaction<DatabaseSchema>,
-  { worldId, band, activity }: WorldBand,
+  live: WorldBand,
 ): Promise<void> {
   await transaction
     .insertInto('world_bands')
-    .values({
-      world_id: worldId,
-      band_id: band.bandId,
-      generation_day: band.day,
-      ...activityColumns(activity),
-    })
+    .values({ world_id: live.worldId, band_id: live.band.bandId, ...columnsOf(live) })
     .onConflict((conflict) => conflict.columns(['world_id', 'band_id']).doNothing())
     .execute();
 }
 
-/** How many of its people still walk. Before the first battle they are all there. */
-export async function countBandPeople(
+/** Those of the band who still walk. Before the first battle they are all there. */
+export async function readBandPeople(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   band: Band,
-): Promise<number> {
+): Promise<HuntProfile['hostiles']> {
   const profile = huntProfile(bandInstanceId(band))!;
   const row = await selectHuntWorldRow(transaction, worldId, profile, false);
-  return row
-    ? readHuntWorldState(worldId, profile, row).hostiles.filter(isAvailableHuntHostile).length
-    : profile.hostiles.length;
+  if (!row) return profile.hostiles;
+  const alive = new Set(
+    readHuntWorldState(worldId, profile, row)
+      .hostiles.filter(isAvailableHuntHostile)
+      .map(({ entityId }) => entityId),
+  );
+  return profile.hostiles.filter(({ entityId }) => alive.has(entityId));
 }

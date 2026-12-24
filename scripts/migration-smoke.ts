@@ -32,6 +32,7 @@ const campaignMigrations = [
   '0037_recruit_tryouts',
   '0038_world_bands',
   '0039_market_trades',
+  '0040_lair_bands',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -135,6 +136,7 @@ try {
     ...campaignMigrations,
   ]);
 
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
@@ -162,7 +164,9 @@ try {
     '0037_recruit_tryouts',
     '0038_world_bands',
     '0039_market_trades',
+    '0040_lair_bands',
   ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
@@ -217,6 +221,7 @@ try {
     '0037_recruit_tryouts',
     '0038_world_bands',
     '0039_market_trades',
+    '0040_lair_bands',
   ]);
 
   await downAfterRecruitPool();
@@ -610,11 +615,28 @@ try {
       client.query("update world_bands set state = 'PATROL'"),
       /violates check constraint/u,
     );
-    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
-    await assert.rejects(runMigrations(client, 'down'), /a company fights a roaming band/u);
-    // The band has moved on, but the company still waits for the result of its battle.
-    await client.query('delete from world_bands');
-    const bandInstance = [originalWorldId, 'ci.m1.band-south-road.0'];
+    /** The company still waits for the result of its battle, whatever the band does meanwhile. */
+    const awaitResult = async (instanceId: string) => {
+      const bandInstance = [originalWorldId, instanceId];
+      await client.query(
+        `insert into contract_instances
+           (world_id, instance_id, profile_id, terms, terms_digest, revision)
+         values ($1, $2, 'test-band', '{}'::jsonb, decode(repeat('00', 32), 'hex'), 0)`,
+        bandInstance,
+      );
+      await client.query(
+        `insert into encounter_admissions
+           (world_id, instance_id, encounter_id, binding_version, binding, terminal_revision)
+         values ($1, $2, $3, 2, '{}'::jsonb, 4)`,
+        [...bandInstance, bandEncounterId],
+      );
+    };
+    const forgetBattle = async (instanceId: string) => {
+      await client.query('delete from encounter_admissions where encounter_id = $1', [
+        bandEncounterId,
+      ]);
+      await client.query('delete from contract_instances where instance_id = $1', [instanceId]);
+    };
     await client.query(
       `insert into world_first_hunt_state
          (world_id, schema_version, profile_id, genesis_source_id, revision, seed,
@@ -622,18 +644,37 @@ try {
        values ($1, 1, 'test', 'test', 0, 1, 'test', 'test', 'test', 0, '[]'::jsonb)`,
       [originalWorldId],
     );
+
+    // Only a band from a lair holds back the newest step: the older code knows no such battle.
+    const lairBattle = 'ci.m1.band-wood-road.bridge.0';
     await client.query(
-      `insert into contract_instances
-         (world_id, instance_id, profile_id, terms, terms_digest, revision)
-       values ($1, $2, 'test-band', '{}'::jsonb, decode(repeat('00', 32), 'hex'), 0)`,
-      bandInstance,
+      `insert into world_bands
+         (world_id, band_id, lair_place, asked_on_day, generation_day, state, since_ms,
+          x_micro_fp, z_micro_fp)
+       values ($1, 'wood-road', 'bridge', 0, 0, 'RETURN', 100, 10, 20)`,
+      [originalWorldId],
     );
-    await client.query(
-      `insert into encounter_admissions
-         (world_id, instance_id, encounter_id, binding_version, binding, terminal_revision)
-       values ($1, $2, $3, 2, '{}'::jsonb, 4)`,
-      [...bandInstance, bandEncounterId],
+    await assert.rejects(
+      client.query(
+        `update world_bands set state = 'BATTLE', target_company_id = $1,
+         encounter_id = $2 where band_id = 'wood-road'`,
+        [originalCompanyId, bandEncounterId],
+      ),
+      /world_bands_target_key/u,
     );
+    await awaitResult(lairBattle);
+    await assert.rejects(runMigrations(client, 'down'), /a company fights a band from a lair/u);
+    await forgetBattle(lairBattle);
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
+    assert.deepEqual((await client.query('select band_id, state from world_bands')).rows, [
+      { band_id: 'south-road', state: 'BATTLE' },
+    ]);
+
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
+    await assert.rejects(runMigrations(client, 'down'), /a company fights a roaming band/u);
+    // The band has moved on.
+    await client.query('delete from world_bands');
+    await awaitResult('ci.m1.band-south-road.0');
     await assert.rejects(runMigrations(client, 'down'), /a company fights a roaming band/u);
     await client.query(
       `update encounter_admissions set effects_source_id = 'settled', effects_applied_at = now()
@@ -641,10 +682,7 @@ try {
       [bandEncounterId],
     );
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
-    await client.query('delete from encounter_admissions where encounter_id = $1', [
-      bandEncounterId,
-    ]);
-    await client.query('delete from contract_instances where instance_id = $1', [bandInstance[1]]);
+    await forgetBattle('ci.m1.band-south-road.0');
     await client.query('delete from world_first_hunt_state where world_id = $1', [originalWorldId]);
     await client.query('delete from encounters where id = $1', [bandEncounterId]);
     await assert.rejects(runMigrations(client, 'down'), /companies hold paid recruit tryouts/u);
@@ -680,6 +718,7 @@ try {
       '0037_recruit_tryouts',
       '0038_world_bands',
       '0039_market_trades',
+      '0040_lair_bands',
     ]);
     const original = await client.query<{
       state: unknown;

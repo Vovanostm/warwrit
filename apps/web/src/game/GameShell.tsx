@@ -2,7 +2,7 @@ import { focusPanelTarget } from './panel-focus.js';
 import { WorldAmbience } from './WorldAmbience.js';
 import { ReportProblem } from '../ops/ReportProblem.js';
 import { ROAD_SIGHT_MAX_AGE_MS, RoadObservation } from './RoadObservation.js';
-import { bandLabel, RoadBandPanel } from './RoadBandPanel.js';
+import { bandDescription, bandLabel, RoadBandPanel } from './RoadBandPanel.js';
 import { refugeFrom, useRoadBand } from './road-band.js';
 import { MovementTerrain } from './MovementTerrain.js';
 import { ContinuousMapCanvas } from './ContinuousMapCanvas.js';
@@ -53,6 +53,7 @@ import { departureKey, TravelPanel } from './TravelPanel.js';
 import { WorldMap, type PartyMarker } from './WorldMap.js';
 import { WorldMapCanvas } from './WorldMapCanvas.js';
 import { BUILDINGS, type BuildingType } from './place-buildings.js';
+import { areWolves } from './lair-text.js';
 import { LocalSightings, nearbyKinds } from './LocalSightings.js';
 import {
   contractCardId,
@@ -307,8 +308,9 @@ export function GameShell(props: {
   const sightAge = Math.floor(sightElapsed / 1000);
   const freshSight = !surroundings.stale && sightElapsed < ROAD_SIGHT_MAX_AGE_MS;
   const watching = paintedPlayable && !archived;
-  // The band has its own fresher answer, so the slower survey of the road speaks of others only.
+  // The bands have their own fresher answer, so the slower survey of the road speaks of others only.
   const band = watching && road.isFresh(now) ? road.reading : undefined;
+  const peopleInSight = band?.dto.bands.some(({ foes }) => !areWolves(foes));
   const roadSightings =
     watching && freshSight
       ? (reading.dto.roadSightings ?? []).filter(({ kind }) => !band || kind !== 'ARMED_GROUP')
@@ -322,7 +324,7 @@ export function GameShell(props: {
           sightTime < Number(record.expiresAtMs) &&
           !roadSightings.some(({ kind }) => kind === record.kind) &&
           // Whoever is in sight or beaten is no memory.
-          !(record.kind === 'ARMED_GROUP' && (band?.dto.band || band?.dto.truce?.reason === 'WIN')),
+          !(record.kind === 'ARMED_GROUP' && (peopleInSight || band?.dto.truce?.reason === 'WIN')),
       )
     : [];
   const tick = estimatedTick(reading, now);
@@ -558,15 +560,12 @@ export function GameShell(props: {
         const place = cartography.sites.find(({ siteId }) => siteId === site.siteId);
         return place ? [{ site, point: place.point }] : [];
       });
-    return refugeFrom(from, band?.dto.band?.point, known)?.site;
+    const enemies = band?.dto.bands.map(({ point }) => point) ?? [];
+    return refugeFrom(from, enemies, known)?.site;
   };
-  const canAttack =
-    band?.dto.band &&
-    !band.dto.band.busy &&
-    objectiveTravel !== undefined &&
-    movement.current?.mode !== 'STATIONARY_SITE';
-  const attackBand = async () => {
-    const point = await road.attack();
+  const canAttack = objectiveTravel !== undefined && movement.current?.mode !== 'STATIONARY_SITE';
+  const attackBand = async (bandId: string) => {
+    const point = await road.attack(bandId);
     if (point)
       objectiveTravel?.startTerrain(
         Math.round(Number(point.xMicroFp) / 65_536),
@@ -726,15 +725,15 @@ export function GameShell(props: {
               questTargets={archived ? [] : markedTargets}
               roadSightings={roadSightings}
               roadMemories={memories}
-              {...(band?.dto.band &&
-                band.track && {
-                  band: {
-                    track: band.track,
-                    label: bandLabel(band.dto.band, band.dto.pursued),
-                    chasing: band.dto.pursued,
-                    ...(canAttack && { onAttack: () => void attackBand() }),
-                  },
-                })}
+              bands={(band?.dto.bands ?? []).map((seen) => ({
+                bandId: seen.bandId,
+                track: band!.tracks.get(seen.bandId)!,
+                icon: areWolves(seen.foes) ? 'wildlife' : 'bandits',
+                label: bandLabel(seen),
+                description: bandDescription(seen),
+                chasing: seen.pursuing,
+                ...(canAttack && !seen.busy && { onAttack: () => void attackBand(seen.bandId) }),
+              }))}
               current={movement.current}
               clock={movement.clock.current}
               night={light.phase === 'NIGHT'}
@@ -852,7 +851,7 @@ export function GameShell(props: {
               refuge={nearestRefuge()}
               message={road.message}
               onRefuge={(siteId) => objectiveTravel?.start(siteId)}
-              onAttack={() => void attackBand()}
+              onAttack={(bandId) => void attackBand(bandId)}
               loot={(instanceId) => props.bandLoot?.(instanceId)}
             />
           )}
@@ -920,7 +919,7 @@ export function GameShell(props: {
                     {formatTickDuration(sightTime - Number(observedAtMs), 1)} назад.
                   </p>
                 ))}
-                {halt && !roadSightings.length && !memories.length && !band?.dto.band && (
+                {halt && !roadSightings.length && !memories.length && !peopleInSight && (
                   <p className="state-note">
                     {!freshSight
                       ? 'Пока не удалось осмотреть дорогу.'

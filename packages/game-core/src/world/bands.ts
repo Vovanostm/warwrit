@@ -36,7 +36,7 @@ export const BAND_RULES = Object.freeze({
   breakOffFp: 600,
   homeFp: 1200,
   outOfSightMs: 20_000,
-  chaseMs: 120_000,
+  chaseMs: Object.freeze({ people: 120_000, beasts: 60_000 }),
   /** Of the company's own pace on the same ground. */
   pacePermille: 1150,
   /** The chase is worked out in these steps of world time, whatever the server's rhythm. */
@@ -55,19 +55,46 @@ export const BAND_RULES = Object.freeze({
 
 export type BandTruceReason = keyof typeof BAND_RULES.truceMs;
 
-const ROUTES: Readonly<
-  Record<
-    BandId,
-    { readonly home: readonly [string, 0 | 1]; readonly lookout: readonly [string, 0 | 1] }
-  >
-> = {
+/** A turn of a painted road, or a point of its own. */
+type RoundEnd = readonly [shapeId: string, index: 0 | 1] | PointFp;
+
+interface Round {
+  readonly home: RoundEnd;
+  readonly lookout: RoundEnd;
+  /** Beasts lie in their lair by day and do not run after people for long. */
+  readonly nocturnal?: true;
+}
+
+const ROUNDS: Readonly<Record<BandId, Round>> = {
   // From the bend before Tikhaya Gat up to the fork below Kamenny Brod.
   'south-road': {
     home: ['center-trunk-south-junction-3', 1],
     lookout: ['center-trunk-south-junction-0', 0],
   },
+  // The open middle of the road between Bereznyak and Severny Dvor.
+  'wood-road': {
+    home: ['center-north-villages-2', 0],
+    lookout: ['center-north-villages-2', 1],
+  },
+  // From the last bend before the old mill, past the mass graves, towards the bridge.
+  'mill-road': { home: ['center-mill-path-2', 0], lookout: { xFp: 1050, zFp: -240 } },
+  // The field road from the southern wood to the southern road, west of Tikhaya Gat.
+  'river-road': {
+    home: ['center-south-field-link-9', 0],
+    lookout: ['center-south-field-link-14', 1],
+  },
+  // The wood south of the old mill, up to its edge at the trail from the guard bridge.
+  'grey-pack': {
+    home: { xFp: -150, zFp: -900 },
+    lookout: { xFp: -400, zFp: -720 },
+    nocturnal: true,
+  },
 };
 const PATROL_PAUSE_MS = 75_000;
+
+/** Does this band walk at this time? By day a pack is in its lair, unless it is after somebody. */
+export const isBandAbroad = (bandId: BandId, time: WorldSightConditions['time']) =>
+  !ROUNDS[bandId].nocturnal || time === 'night';
 
 /** Immutable map data that every step of a chase needs. */
 export interface BandCountry {
@@ -82,9 +109,9 @@ export interface BandPatrol {
 }
 
 export function compileBandPatrol({ navigation }: BandCountry, bandId: BandId): BandPatrol {
-  const route = ROUTES[bandId];
-  const home = roadStation(navigation, ...route.home);
-  const lookout = roadStation(navigation, ...route.lookout);
+  const point = (end: RoundEnd) => ('xFp' in end ? end : roadStation(navigation, ...end));
+  const home = point(ROUNDS[bandId].home);
+  const lookout = point(ROUNDS[bandId].lookout);
   return {
     bandId,
     home,
@@ -210,6 +237,7 @@ export function advanceBandChase(input: {
 }): BandChaseResult {
   const { country, patrol, companyAt, conditionsAt } = input;
   const toMs = BigInt(input.toMs);
+  const chaseMs = BAND_RULES.chaseMs[ROUNDS[patrol.bandId].nocturnal ? 'beasts' : 'people'];
   let chase = input.chase;
   // Nobody is caught for the time a server was down: the company walked on, the band did not.
   if (toMs - BigInt(chase.atMs) > BigInt(BAND_RULES.downtimeMs)) {
@@ -244,7 +272,7 @@ export function advanceBandChase(input: {
     if (distance > BAND_RULES.breakOffFp) return ended('TOO_FAR', point);
     if (at - BigInt(seenAtMs) >= BigInt(BAND_RULES.outOfSightMs))
       return ended('OUT_OF_SIGHT', point);
-    if (at - BigInt(chase.startedAtMs) >= BigInt(BAND_RULES.chaseMs)) return ended('TIRED', point);
+    if (at - BigInt(chase.startedAtMs) >= BigInt(chaseMs)) return ended('TIRED', point);
     if (distanceFp(toFp(point), patrol.home) > BAND_RULES.homeFp)
       return ended('FAR_FROM_HOME', point);
     chase = { ...chase, atMs, point, seenAtMs, seenPoint };

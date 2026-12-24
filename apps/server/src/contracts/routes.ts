@@ -68,6 +68,7 @@ import {
   persistFirstHuntCompanyTransition,
 } from '../company/executor.js';
 import { admitFirstHuntInTransaction } from '../encounters/admission.js';
+import { bandSentBy, readWorldBands, type WorldBand } from '../world/band-store.js';
 import { readWorldClock, readWorldLight } from '../world/clock.js';
 import { readFirstHuntReceipt, persistFirstHuntReceipt } from './repository.js';
 import { grantHuntObjective } from './cartography.js';
@@ -1452,6 +1453,8 @@ interface HuntViewer {
   readonly company: Awaited<ReturnType<typeof loadCompanyAggregate>>;
   readonly finished: ReadonlySet<string>;
   readonly today: number;
+  /** Only to tell on the card of a lair whether its people walk outside. */
+  readonly bands: readonly WorldBand[];
   /** The company's past work, read when the first heavy offer asks for it. */
   readonly readDealings: () => Promise<readonly Dealing[]>;
 }
@@ -1470,6 +1473,7 @@ async function readHuntViewer(
     company: companyId ? await loadCompanyAggregate(transaction, worldId, companyId) : undefined,
     finished: await readFinishedHuntHolders(transaction, worldId),
     today,
+    bands: await readWorldBands(transaction, worldId),
     readDealings: () =>
       (dealings ??= companyId
         ? readCompanyRecord(transaction, worldId, companyId)
@@ -1482,8 +1486,9 @@ async function readHuntView(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   profile: HuntProfile,
-  { accountId, companyId, company, finished: finishedHolders, today, readDealings }: HuntViewer,
+  viewer: HuntViewer,
 ): Promise<FirstHuntReadResponseDto | null> {
+  const { accountId, companyId, company, finished: finishedHolders, readDealings } = viewer;
   const storedContract = await readContract(transaction, worldId, profile.instanceId);
   if (!storedContract) return null;
   const worldRow = await selectHuntWorldRow(transaction, worldId, profile, false);
@@ -1705,7 +1710,15 @@ async function readHuntView(
           whoseWolvesOfferWasRefused(whoseWolvesState, companyId, profile.instanceId)
             ? { issuerRefusedOffer: true }
             : {}),
-          ...(lair ? { lair: projectLair(lair, today, { untouched, takenOver }) } : {}),
+          ...(lair
+            ? {
+                lair: projectLair(lair, viewer.today, {
+                  untouched,
+                  takenOver,
+                  band: bandSentBy(viewer.bands, lair),
+                }),
+              }
+            : {}),
           ...(personal ? { heavy: personal.heavy } : {}),
           pickupTargets:
             companyId &&

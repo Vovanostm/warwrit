@@ -108,6 +108,9 @@ const LAIR_ADVICE = [
   'TWO_COMPANIES_ARMORED',
 ] as const;
 
+/** The roads and the wood where people or wolves from a lair walk. */
+const LAIR_BANDS = ['wood-road', 'mill-road', 'river-road', 'grey-pack'] as const;
+
 /** What the village tells everyone about a danger that lives near it. */
 export interface HuntLairDto {
   /** Everyone who came, including those already killed in an earlier battle. */
@@ -120,6 +123,8 @@ export interface HuntLairDto {
   readonly advice: (typeof LAIR_ADVICE)[number];
   /** Another company took the work from this one. The reward is open to both. */
   readonly takenOver?: true;
+  /** Its people also walk here, and they leave when the lair falls. */
+  readonly watches?: (typeof LAIR_BANDS)[number];
 }
 
 /** Personal work for a known company: nobody can take it over, and it has a deadline. */
@@ -569,13 +574,14 @@ function isHuntLair(value: unknown): value is HuntLairDto {
       'days',
       'growing',
       'advice',
-      ...(Object.hasOwn(value, 'takenOver') ? ['takenOver'] : []),
+      ...['takenOver', 'watches'].filter((key) => Object.hasOwn(value, key)),
     ]) &&
     isFoeList(value['foes']) &&
     isCount(value['days']) &&
     typeof value['growing'] === 'boolean' &&
     LAIR_ADVICE.some((advice) => advice === value['advice']) &&
-    (!Object.hasOwn(value, 'takenOver') || value['takenOver'] === true)
+    (!Object.hasOwn(value, 'takenOver') || value['takenOver'] === true) &&
+    (!Object.hasOwn(value, 'watches') || LAIR_BANDS.some((band) => band === value['watches']))
   );
 }
 

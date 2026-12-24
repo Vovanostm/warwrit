@@ -595,30 +595,95 @@ Numbers are provisional.
 The southern band of 6A walks its road whatever happens to the lairs, so one road is
 always watched. Four more bands depend on lairs:
 
-| Band         | Sent by, from its second step | Who                     | Walks                                               |
-| ------------ | ----------------------------- | ----------------------- | --------------------------------------------------- |
-| `wood-road`  | `gate` or `bridge`            | axeman, archer          | the road between Березняк and Северный Двор         |
-| `mill-road`  | `mill` or `tollhouse`         | deserter, axeman        | the road from Каменный Брод towards the mill        |
-| `river-road` | `ferry` or `landing`          | 2 axemen and an archer  | the river road west of Тихая Гать                   |
-| `grey-pack`  | `pack`, `stray` or `graves`   | 3 wolves, only at night | the southern wood; by day the pack lies in its lair |
+| Band         | Sent by, from its second step | Who                     | Walks                                                                                  |
+| ------------ | ----------------------------- | ----------------------- | -------------------------------------------------------------------------------------- |
+| `wood-road`  | `gate` or `bridge`            | axeman, archer          | the road between Березняк and Северный Двор                                            |
+| `mill-road`  | `mill` or `tollhouse`         | deserter, axeman        | the road from Каменный Брод towards the mill, past Братские ямы                        |
+| `river-road` | `ferry` or `landing`          | 2 axemen and an archer  | the field road west of Тихая Гать, from the southern wood to the southern road         |
+| `grey-pack`  | `pack`, `stray` or `graves`   | 3 wolves, only at night | the wood south of Старая мельница; by day the pack lies in its lair and nobody sees it |
+
+The river road itself belongs to the southern band, so `river-road` watches the field
+road beside it. The rounds stay 420 units or more apart.
 
 - **It comes and goes with its lair.** A band gathers when one of its lairs reaches the
   second step. It is gone when no such lair is left. A chase or a battle that has begun
-  is played to the end.
+  is played to the end, and then those people go home for good.
 - **It leads back to the lair.** A company that beats the band learns where it came
   from: the lair is marked on its map and the result says who asks for it to be
-  cleared. This is how a company without an order finds a lair in the wilds.
+  cleared. This is how a company without an order finds a lair in the wilds. The mark
+  names the place and never the foes. When the lair fell meanwhile, the result says
+  nothing about it.
 - **The board warns.** The card of such a lair says that its people also watch a road,
-  and which one. Clearing it frees the road, and the card says so.
+  and which one. Clearing it frees the road, and the card says so. The line appears
+  only while the band really walks.
 - Wolves chase like people but give up after one minute, because they want sheep and
-  not a fight. They carry nothing. They never leave their wood by day.
+  not a fight. They carry nothing. They never leave their wood by day: at dawn a pack
+  that is not chasing or fighting is gone at once. A company may attack them first at
+  night. A pack leaves no line «Вооружённый отряд видели» in the road memories.
 - At most three bands walk at once, the southern one among them, and never two on one
-  road. When more could, those whose lair is oldest walk.
-- **No farming.** A beaten band comes back only when its lair grows again, so a fully
-  grown lair never replaces its band. Only the southern road gets new people each day.
+  road. When more could, those whose lair is oldest walk. A band that is chasing or
+  fighting keeps its turn until it is done. Two bands never go after one company.
+- **No farming.** A beaten band comes back only when a lair of its road grows again, so
+  a fully grown lair never replaces its band. Only the southern road gets new people
+  each day. An unbeaten band stays the same people while its lair stands. Those who
+  lost comrades in a battle walk on as they are.
+- **One truce for all.** A win, an escape or a retreat keeps every band off the company,
+  not only the one it met. The company may still attack.
+- **Once a day.** The lairs are asked for their bands once a campaign day, a second or
+  two after it begins. The answer follows from the lairs, the day and what the band
+  rows remember, so a restart, a skipped day or a second server changes nothing.
 - **Gear** follows the same tiers as in the lair that sent them, without named items.
-- Strength never follows the company. The advice for each band is measured as in
-  section 1 and shown when the band is in sight, in the same words as on the board.
+- Strength never follows the company. The advice is shown when the band is in sight, in
+  the words of the board, until one of them has fallen. No second company can join a
+  fight on the road yet, so the advice for four fighters does not offer one.
+
+**Advice.** Measured as in section 1: 200 automated battles per cell, the same party
+columns, percent of wins. The hardest ground that the patrol crosses decides. People
+walk on roads alone and the pack in the wood alone. The other grounds matter when the
+company chooses where to meet them.
+
+| Band         | Ground | Captain, swordsman | Captain, spearman | Three | Four | Advice |
+| ------------ | ------ | ------------------ | ----------------- | ----- | ---- | ------ |
+| `south-road` | road   | 90                 | 82.5              | 100   | 100  | two    |
+|              | wood   | 98.5               | 70.5              | 100   | 100  |        |
+|              | bank   | 98.5               | 59.5              | 100   | 100  |        |
+| `wood-road`  | road   | 99.5               | 98.5              | 100   | 100  | two    |
+|              | wood   | 89                 | 87                | 100   | 100  |        |
+|              | bank   | 75.5               | 29                | 100   | 100  |        |
+| `mill-road`  | road   | 14                 | 8.5               | 91    | 100  | three  |
+|              | wood   | 36.5               | 8.5               | 97.5  | 100  |        |
+|              | bank   | 37                 | 5                 | 100   | 100  |        |
+| `river-road` | road   | 2                  | 0                 | 30    | 97   | four   |
+|              | wood   | 0.5                | 1                 | 33.5  | 98.5 |        |
+|              | bank   | 5                  | 0                 | 43.5  | 100  |        |
+| `grey-pack`  | wood   | 71.5               | 23                | 97.5  | 100  | three  |
+|              | road   | 52                 | 22                | 95    | 100  |        |
+|              | bank   | 47                 | 26.5              | 97.5  | 100  |        |
+
+**Sight.** Simulated on the released navigation field for a company on foot that sets
+out at every phase of the patrol. Figures are the least, the median and the most.
+«Warning» is the time from the first sight to being noticed when the company walks on.
+
+| Road, by day in clear weather      | First seen, units | Warning, seconds |
+| ---------------------------------- | ----------------- | ---------------- |
+| Березняк to Северный Двор          | 651, 920, 1149    | 58, 120, 193     |
+| Северный Двор to Березняк          | 599, 880, 1120    | 45, 110, 180     |
+| Каменный Брод to Старая мельница   | 781, 1019, 1130   | 116, 287, 386    |
+| Старая мельница to Каменный Брод   | 332, 619, 913     | 0, 70, 176       |
+| Тихая Гать to Братские ямы         | 1071, 1123, 1170  | 129, 285, 425    |
+| Тихая Гать by the field road south | 913, 1095, 1160   | 91, 216, 268     |
+| Каменный Брод by the field road    | 947, 1059, 1171   | 170, 296, 354    |
+
+- On these roads a company that never turns has at least 48 seconds between the first
+  sight and contact, in any weather.
+- A company that turned back ten seconds after the first sight was never caught: not in
+  clear weather, rain or fog, from any phase and any side. In fog it may be noticed
+  first, but the chase ends without a battle.
+- At night the pack is first seen at 323 to 608 units in clear weather. Walking the
+  trail between Караульный мост and the mill, a company is noticed in a quarter of the
+  phases and never caught.
+- The rounds stay 599, 781, 913 and 1,872 units from every settlement, in the order of
+  the table of bands.
 
 ### Steps
 

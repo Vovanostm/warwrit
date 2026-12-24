@@ -21,10 +21,12 @@ const dayRule = new Intl.PluralRules('ru-RU');
 
 const people = (count: number) => PEOPLE[count] ?? String(count);
 
-export function foesText(foes: readonly Foe[]) {
-  const total = people(foes.reduce((sum, { count }) => sum + count, 0));
+const countOf = (foes: readonly Foe[]) => foes.reduce((sum, { count }) => sum + count, 0);
+
+/** Each kind with its number and weapon. The heading already says who raiders are. */
+function armedText(foes: readonly Foe[]): readonly string[] {
   const deserters = foes.some(({ kind }) => kind === 'DESERTER');
-  const armed = foes.flatMap(({ kind, count }) => {
+  return foes.flatMap(({ kind, count }) => {
     if (kind === 'WOLF') return [];
     const [one, weapon, many, weapons] = ARMED[kind];
     // «Налётчиков двое: один с топором». The heading has already named them.
@@ -32,11 +34,41 @@ export function foesText(foes: readonly Foe[]) {
       return [`${people(count)} ${count === 1 ? weapon : weapons}`];
     return [count === 1 ? `${one} ${weapon}` : `${people(count)} ${many} ${weapons}`];
   });
+}
+
+export function foesText(foes: readonly Foe[]) {
+  const total = people(countOf(foes));
+  const deserters = foes.some(({ kind }) => kind === 'DESERTER');
+  const armed = armedText(foes);
   if (!armed.length) return `Волков ${total}.`;
   // «Налётчиков двое, оба с топорами», not «двое: двое».
   if (foes.length === 1 && foes[0]!.count > 1 && !deserters)
     return `Налётчиков ${total}, ${foes[0]!.count === 2 ? 'оба' : 'все'} ${ARMED[foes[0]!.kind as Exclude<Foe['kind'], 'WOLF'>][3]}.`;
   return `${deserters ? 'Врагов' : 'Налётчиков'} ${total}: ${list.format(armed)}.`;
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const WOLVES = ['', 'Волк', 'Два волка', 'Три волка'];
+
+export const areWolves = (foes: readonly Foe[]) => foes.every(({ kind }) => kind === 'WOLF');
+
+/** Who walks on the road, for a sentence of its own: «Двое: один с топором и один с луком». */
+export function roadFoesText(foes: readonly Foe[]): string {
+  const count = countOf(foes);
+  if (areWolves(foes)) return WOLVES[count] ?? `Волки: ${count}`;
+  const armed = armedText(foes);
+  return capital(armed.length > 1 ? `${people(count)}: ${list.format(armed)}` : armed[0]!);
+}
+
+/** The same in two or three words, for the map. */
+export const shortFoesText = (foes: readonly Foe[]): string =>
+  foes.length > 1 ? `${capital(people(countOf(foes)))} вооружённых` : roadFoesText(foes);
+
+/** One of them alone, seen from afar. */
+export function loneFoeText([foe]: readonly Foe[]): string {
+  if (!foe || foe.kind === 'WOLF') return 'волк';
+  const [one, weapon] = ARMED[foe.kind];
+  return `${one === 'налётчик' ? 'человек' : one} ${weapon}`;
 }
 
 function ageText(days: number) {
@@ -46,12 +78,13 @@ function ageText(days: number) {
   return `Они здесь уже ${days} ${rule === 'one' ? 'день' : rule === 'few' ? 'дня' : 'дней'}.`;
 }
 
-/** How many foes came, how long ago, and what waiting costs. */
-export function lairFacts({ foes, days, growing }: HuntLairDto): string {
+/** How many foes came, how long ago, what waiting costs and which road they make unsafe. */
+export function lairFacts({ foes, days, growing, watches }: HuntLairDto): string {
   return [
     foesText(foes),
     ageText(days),
     ...(growing ? [lookup('contract.lair.growing')] : []),
+    ...(watches ? [lookup(`contract.lair.watches.${watches}`)] : []),
   ].join(' ');
 }
 

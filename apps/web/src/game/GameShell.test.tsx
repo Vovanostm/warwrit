@@ -2519,17 +2519,20 @@ it('warns of a pursuit on every page, takes orders, and opens the battle once', 
   const road: RoadBandDto = {
     schemaVersion: 1,
     serverTimeMs: '0',
-    band: {
-      bandId: 'south-road',
-      kind: 'AXEMEN',
-      count: 2,
-      point,
-      moving: true,
-      distanceFp: 281,
-      busy: false,
-    },
+    bands: [
+      {
+        bandId: 'south-road',
+        foes: [{ kind: 'AXEMAN', count: 2 }],
+        advice: 'TWO',
+        point,
+        moving: true,
+        distanceFp: 281,
+        busy: false,
+        pursuing: false,
+        attacked: false,
+      },
+    ],
     pursued: false,
-    attacking: false,
     truce: null,
     encounterId: null,
     lastBattle: null,
@@ -2562,7 +2565,7 @@ it('warns of a pursuit on every page, takes orders, and opens the battle once', 
   expect(ui.element.textContent).not.toContain('Вооружённый отряд');
 
   await ui.click('Отряд');
-  await next({ pursued: true });
+  await next({ pursued: true, bands: [{ ...road.bands[0]!, pursuing: true }] });
   expect(ui.element.querySelector('[role="alert"]')?.textContent).toContain('За вами погоня');
   await ui.click('Повернуть в поселение · Северный Двор');
   expect(movement.send).toHaveBeenLastCalledWith(
@@ -2577,25 +2580,25 @@ it('warns of a pursuit on every page, takes orders, and opens the battle once', 
   expect(movement.send).toHaveBeenLastCalledWith(
     expect.objectContaining({ target: { kind: 'TERRAIN', xFp: 100, zFp: -100 } }),
   );
-  await next({ pursued: true, band: null });
+  await next({ pursued: true, bands: [] });
   expect(ui.element.textContent).toContain('погоню не видно, но она не отстала');
 
   await ui.click('Место');
-  await next({ band: null, encounterId: 'battle' });
-  await next({ band: null, encounterId: 'battle' });
+  await next({ bands: [], encounterId: 'battle' });
+  await next({ bands: [], encounterId: 'battle' });
   expect(onBandBattle).toHaveBeenCalledTimes(1);
 
   movement.mode = 'STATIONARY_TERRAIN';
   await next({
-    band: null,
+    bands: [],
     lastBattle: { instanceId: 'ci.m1.band-south-road.4', won: true },
     truce: { reason: 'WIN', untilMs: '300000' },
   });
   expect(ui.element.textContent).toContain('Вы победили');
   expect(ui.element.textContent).toContain('Добыча ci.m1.band-south-road.4');
-  await next({ band: null, truce: { reason: 'REFUSED', untilMs: '300000' } });
+  await next({ bands: [], truce: { reason: 'REFUSED', untilMs: '300000' } });
   expect(ui.element.textContent).toContain('отряд не готов к бою');
-  await next({ band: null });
+  await next({ bands: [] });
   expect(ui.element.querySelector('.road-band')).toBeNull();
 });
 

@@ -3,6 +3,7 @@ import {
   WORLD_EXPECTED_COMPANY_ID_HEADER,
   type RoadBandAttackRequestDto,
   type RoadBandDto,
+  type SeenBandDto,
 } from '@warwrit/protocol';
 
 const url = `${(import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '')}/world/road-band`;
@@ -12,7 +13,7 @@ const POLL_MS = { quiet: 5_000, inSight: 2_000, chase: 1_000 } as const;
 /** An older answer says nothing about armed people who walk. */
 const STALE_MS = 12_000;
 
-type Point = NonNullable<RoadBandDto['band']>['point'];
+type Point = SeenBandDto['point'];
 
 /** Where the marker walks from and to between two answers, in local monotonic time. */
 export interface BandTrack {
@@ -25,8 +26,13 @@ export interface BandTrack {
 export interface RoadBandReading {
   readonly dto: RoadBandDto;
   readonly receivedAt: number;
-  readonly track: BandTrack | null;
+  /** One for each band in sight, by its ID. */
+  readonly tracks: ReadonlyMap<string, BandTrack>;
 }
+
+/** The band that matters now: the one after the company, its own target, or the nearest. */
+export const mainBand = ({ bands }: RoadBandDto): SeenBandDto | undefined =>
+  bands.find(({ pursuing }) => pursuing) ?? bands.find(({ attacked }) => attacked) ?? bands[0];
 
 /** The marker follows what was seen. It never runs ahead of the last answer. */
 export function bandPositionAt({ from, to, startsAt, endsAt }: BandTrack, now: number): Point {
@@ -45,21 +51,18 @@ export function nextReading(
   dto: RoadBandDto,
   receivedAt: number,
 ): RoadBandReading {
-  if (!dto.band) return { dto, receivedAt, track: null };
-  const to = dto.band.point;
-  const known = previous?.dto.band?.bandId === dto.band.bandId ? previous : undefined;
-  return {
-    dto,
-    receivedAt,
-    track: known?.track
+  const follow = ({ bandId, point: to }: SeenBandDto): BandTrack => {
+    const known = previous?.tracks.get(bandId);
+    return previous && known
       ? {
-          from: bandPositionAt(known.track, receivedAt),
+          from: bandPositionAt(known, receivedAt),
           to,
           startsAt: receivedAt,
-          endsAt: receivedAt + (receivedAt - known.receivedAt),
+          endsAt: receivedAt + (receivedAt - previous.receivedAt),
         }
-      : { from: to, to, startsAt: receivedAt, endsAt: receivedAt },
+      : { from: to, to, startsAt: receivedAt, endsAt: receivedAt };
   };
+  return { dto, receivedAt, tracks: new Map(dto.bands.map((band) => [band.bandId, follow(band)])) };
 }
 
 const isRoadBand = (value: unknown): value is RoadBandDto =>
@@ -69,7 +72,8 @@ const isRoadBand = (value: unknown): value is RoadBandDto =>
   value.schemaVersion === 1 &&
   'pursued' in value &&
   typeof value.pursued === 'boolean' &&
-  'band' in value &&
+  'bands' in value &&
+  Array.isArray(value.bands) &&
   'truce' in value &&
   'encounterId' in value;
 
@@ -79,10 +83,10 @@ export const ATTACK_REFUSALS: Readonly<Record<string, string>> = {
   NOT_ON_THE_ROAD: 'Напасть можно только в дороге.',
 };
 
-/** The nearest village that the band does not bar: turning back must not lead into its arms. */
+/** The nearest village that no band bars: turning back must not lead into its arms. */
 export function refugeFrom<Place extends { readonly point: Point }>(
   from: Point,
-  band: Point | undefined,
+  bands: readonly Point[],
   places: readonly Place[],
 ): Place | undefined {
   const distance = (left: Point, right: Point) =>
@@ -94,7 +98,7 @@ export function refugeFrom<Place extends { readonly point: Point }>(
     (left, right) => distance(left.point, from) - distance(right.point, from),
   );
   const isOpen = ({ point }: Place) =>
-    band === undefined || distance(point, from) < distance(point, band);
+    bands.every((band) => distance(point, from) < distance(point, band));
   return nearest.find(isOpen) ?? nearest[0];
 }
 
@@ -142,7 +146,8 @@ export function useRoadBand(
       }
       if (controller.signal.aborted) return;
       const dto = latest.current?.dto;
-      const rhythm = dto?.pursued || dto?.attacking ? 'chase' : dto?.band ? 'inSight' : 'quiet';
+      const urgent = dto?.pursued || dto?.bands.some(({ attacked }) => attacked);
+      const rhythm = urgent ? 'chase' : dto?.bands.length ? 'inSight' : 'quiet';
       timer = setTimeout(() => void ask(), POLL_MS[rhythm]);
     };
     void ask();
@@ -153,36 +158,37 @@ export function useRoadBand(
   }, [accept, companyId, enabled]);
 
   /** Order an attack. The caller sends the company to the band only after a yes. */
-  const attack = useCallback(async (): Promise<Point | undefined> => {
-    const band = latest.current?.dto.band;
-    if (!band) return undefined;
-    setMessage(undefined);
-    try {
-      const response = await fetch(`${url}/attack`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'content-type': 'application/json',
-          [WORLD_EXPECTED_COMPANY_ID_HEADER]: companyId,
-        },
-        body: JSON.stringify({
-          schemaVersion: 1,
-          bandId: band.bandId,
-        } satisfies RoadBandAttackRequestDto),
-      });
-      const body: unknown = await response.json();
-      if (response.ok && isRoadBand(body)) {
-        accept(body);
-        return body.band?.point;
+  const attack = useCallback(
+    async (bandId: string): Promise<Point | undefined> => {
+      setMessage(undefined);
+      try {
+        const response = await fetch(`${url}/attack`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'content-type': 'application/json',
+            [WORLD_EXPECTED_COMPANY_ID_HEADER]: companyId,
+          },
+          body: JSON.stringify({
+            schemaVersion: 1,
+            bandId,
+          } satisfies RoadBandAttackRequestDto),
+        });
+        const body: unknown = await response.json();
+        if (response.ok && isRoadBand(body)) {
+          accept(body);
+          return body.bands.find((band) => band.bandId === bandId)?.point;
+        }
+        const code =
+          typeof body === 'object' && body !== null && 'code' in body ? String(body.code) : '';
+        setMessage(ATTACK_REFUSALS[code] ?? 'Приказ не дошёл. Повторите.');
+      } catch {
+        setMessage('Приказ не дошёл. Повторите.');
       }
-      const code =
-        typeof body === 'object' && body !== null && 'code' in body ? String(body.code) : '';
-      setMessage(ATTACK_REFUSALS[code] ?? 'Приказ не дошёл. Повторите.');
-    } catch {
-      setMessage('Приказ не дошёл. Повторите.');
-    }
-    return undefined;
-  }, [accept, companyId]);
+      return undefined;
+    },
+    [accept, companyId],
+  );
 
   const isFresh = (now: number) => reading !== undefined && now - reading.receivedAt < STALE_MS;
   return { reading, isFresh, attack, message };

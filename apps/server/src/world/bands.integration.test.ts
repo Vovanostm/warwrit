@@ -8,12 +8,15 @@ import {
   COMPANY_CATALOGUE,
   hexDistance,
   huntProfile,
+  lairInstanceId,
   MICRO_FP_PER_FP,
   PAINTED_ATLAS_REGION,
   PAINTED_ATLAS_SITES,
   previewCombatMovement,
   readCompanyCombatAggregateState,
+  type BandId,
   type BattleState,
+  type LairPlaceId,
   type PointMicroFp,
   WHOSE_WOLVES_INSTANCE_ID,
 } from '@warwrit/game-core';
@@ -25,6 +28,7 @@ import type {
   RoadBandDto,
   WorldFreeMovementV2RequestDto,
   WorldFreeMovementV2ResponseDto,
+  WorldSurroundingsDto,
 } from '@warwrit/protocol';
 import { sql } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -39,8 +43,15 @@ import {
   listDueEncounterTimeouts,
   verifyEncounterReplay,
 } from '../encounters/executor.js';
-import { bandPatrol, readWorldBand } from './band-store.js';
-import { tickWorldBand } from './band-worker.js';
+import {
+  bandPatrol,
+  homeless,
+  readWorldBand,
+  readWorldBands,
+  saveWorldBand,
+} from './band-store.js';
+import { tickWorldBands } from './band-worker.js';
+import { readWorldClock } from './clock.js';
 import { PAINTED_GAME_WORLD_ID } from './map-context.js';
 import { PLAYER_ONLINE_MS } from './road-status.js';
 
@@ -59,9 +70,13 @@ const headersOf = (company: Company) => ({
   ...company.headers,
   'x-warwrit-expected-company-id': company.companyId,
 });
-const patrolAt = (elapsedMs: number) => bandPatrolAt(bandPatrol(bandId), elapsedMs).point;
+const patrolAt = (elapsedMs: number, id: BandId = bandId) =>
+  bandPatrolAt(bandPatrol(id), elapsedMs).point;
+/** What a company sees of one band. */
+const seenOf = (road: RoadBandDto, id: BandId = bandId) =>
+  road.bands.find((band) => band.bandId === id);
 
-describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL)', () => {
+describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () => {
   const db = database!;
   let day = 0;
 
@@ -82,11 +97,12 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     sql`update world_campaign_clocks set qa_offset_ms = qa_offset_ms + ${ms}
         where world_id = ${worldId}`.execute(db);
   const tick = () =>
-    tickWorldBand(db, worldId, bandId, (error) => {
+    tickWorldBands(db, worldId, (error) => {
       throw error;
     });
-  const activity = async () =>
-    (await db.transaction().execute((tx) => readWorldBand(tx, worldId, bandId)))!.activity;
+  const readBandRow = async (id: BandId = bandId) =>
+    (await db.transaction().execute((tx) => readWorldBand(tx, worldId, id)))!;
+  const activity = async (id: BandId = bandId) => (await readBandRow(id)).activity;
   const stateOf = async (company: Company) =>
     readCompanyCombatAggregateState(
       (
@@ -98,14 +114,15 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
           .executeTakeFirstOrThrow()
       ).state,
     );
-  const battles = async () =>
+  const battlesOf = async (instanceId: string) =>
     (
       await db
         .selectFrom('encounter_admissions')
         .select(['encounter_id', 'instance_id'])
-        .where('instance_id', '=', bandInstanceId({ bandId, day }))
+        .where('instance_id', '=', instanceId)
         .execute()
     ).map((row) => row.encounter_id);
+  const battles = () => battlesOf(bandInstanceId({ bandId, day }));
 
   async function look(app: App, company: Company): Promise<RoadBandDto> {
     const response = await app.inject({
@@ -212,15 +229,16 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
   async function until(
     state: Awaited<ReturnType<typeof activity>>['state'],
     playing: readonly (() => Promise<unknown>)[] = [],
+    id: BandId = bandId,
   ) {
     for (let second = 0; second < 200; second += 1) {
       await tick();
-      const now = await activity();
+      const now = await activity(id);
       if (now.state === state) return now;
       await pass(1000);
       for (const ask of playing) await ask();
     }
-    throw new Error(`The band never came to ${state}: ${JSON.stringify(await activity())}`);
+    throw new Error(`The band never came to ${state}: ${JSON.stringify(await activity(id))}`);
   }
 
   /** Nobody gives an order. The battle goes on until its end, or until somebody has seen enough. */
@@ -255,10 +273,14 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     throw new Error('The battle never ended');
   }
 
-  const readLoot = async (app: App, company: Company) => {
+  const readLoot = async (
+    app: App,
+    company: Company,
+    instanceId = bandInstanceId({ bandId, day }),
+  ) => {
     const response = await app.inject({
       method: 'GET',
-      url: `/company/hostile-loot/${bandInstanceId({ bandId, day })}`,
+      url: `/company/hostile-loot/${instanceId}`,
       headers: headersOf(company),
     });
     expect(response.statusCode, response.body).toBe(200);
@@ -289,13 +311,13 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
   }
 
   /** Bring a company and the band together. */
-  async function meet(app: App, company: Company) {
+  async function meet(app: App, company: Company, id: BandId = bandId) {
     const ask = () => look(app, company);
     await enter(app, company);
-    await until('CHASE', [ask]);
+    await until('CHASE', [ask], id);
     await pass(1000);
     await tick();
-    const battle = await until('BATTLE', [ask]);
+    const battle = await until('BATTLE', [ask], id);
     if (battle.state !== 'BATTLE') throw new Error('No battle');
     return battle;
   }
@@ -307,17 +329,25 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     await tick();
     const warned = await look(app, company);
     expect(warned).toMatchObject({
-      band: { bandId, kind: 'AXEMEN', count: 2, moving: true, busy: false },
       pursued: false,
-      attacking: false,
       truce: null,
       encounterId: null,
       lastBattle: null,
     });
-    expect(warned.band!.distanceFp).toBeLessThanOrEqual(BAND_RULES.noticeFp.day);
+    expect(seenOf(warned)).toMatchObject({
+      foes: [{ kind: 'AXEMAN', count: 2 }],
+      advice: 'TWO',
+      moving: true,
+      busy: false,
+      pursuing: false,
+      attacked: false,
+    });
+    expect(seenOf(warned)!.distanceFp).toBeLessThanOrEqual(BAND_RULES.noticeFp.day);
 
     await until('CHASE', [() => look(app, company)]);
-    expect((await look(app, company)).pursued).toBe(true);
+    const chased = await look(app, company);
+    expect(chased.pursued).toBe(true);
+    expect(seenOf(chased)).toMatchObject({ pursuing: true });
     await pass(1000);
     await tick();
     const instanceId = bandInstanceId({ bandId, day });
@@ -353,16 +383,16 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
       .execute();
     expect(stops).toHaveLength(1);
     expect((await walkTo(app, company, ahead)).statusCode).not.toBe(200);
-    expect(await look(app, company)).toMatchObject({ band: null, pursued: false, encounterId });
+    const fighting = await look(app, company);
+    expect(fighting).toMatchObject({ pursued: false, encounterId });
+    expect(seenOf(fighting)).toBeUndefined();
 
     await fixture.playBattle(app, [company], encounterId);
     const won = await look(app, company);
-    expect(won).toMatchObject({
-      band: null,
-      encounterId: null,
-      truce: { reason: 'WIN' },
-      lastBattle: { instanceId, won: true },
-    });
+    // The people of the southern road come from no lair.
+    expect(won.lastBattle).toEqual({ instanceId, won: true });
+    expect(won).toMatchObject({ encounterId: null, truce: { reason: 'WIN' } });
+    expect(seenOf(won)).toBeUndefined();
     expect(truceMs(won)).toBeGreaterThan(BAND_RULES.truceMs.WIN - 20_000);
     expect(await activity()).toMatchObject({ state: 'BEATEN', backOnDay: day + 1 });
 
@@ -404,9 +434,8 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     await tick();
     expect((await activity()).state).toBe('BEATEN');
     await fixture.setTick(worldId, (day + 1) * 1000);
-    await tick();
-    const back = await db.transaction().execute((tx) => readWorldBand(tx, worldId, bandId));
-    expect(back).toMatchObject({ band: { day: day + 1 }, activity: { state: 'PATROL' } });
+    await until('PATROL');
+    expect((await readBandRow()).band).toEqual({ bandId, day: day + 1 });
   });
 
   it('lets a company retreat, and gives it a longer peace on the spot', async () => {
@@ -441,9 +470,9 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
       payload: { schemaVersion: 1, bandId },
     });
     expect(order.json(), order.body).toMatchObject({
-      attacking: true,
       truce: { reason: 'RETREAT', untilMs: road.truce!.untilMs },
     });
+    expect(seenOf(order.json())).toMatchObject({ attacked: true });
     await tick();
     expect(await activity()).toMatchObject({
       state: 'CHASE',
@@ -920,11 +949,9 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     expect(JSON.stringify(other)).not.toContain(near.companyId);
 
     await until('BATTLE', ask);
-    expect(await look(app, farther)).toMatchObject({
-      band: { busy: true },
-      pursued: false,
-      encounterId: null,
-    });
+    const passing = await look(app, farther);
+    expect(passing).toMatchObject({ pursued: false, encounterId: null });
+    expect(seenOf(passing)).toMatchObject({ busy: true });
     const order = await app.inject({
       method: 'POST',
       url: '/world/road-band/attack',
@@ -947,7 +974,7 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
       sql`update company_snapshots set state = state #- '{economy,lifecycle}'
           where world_id = ${worldId} and company_id = ${company.companyId}`.execute(db);
     const errors: unknown[] = [];
-    const step = () => tickWorldBand(db, worldId, bandId, (error) => errors.push(error));
+    const step = () => tickWorldBands(db, worldId, (error) => errors.push(error));
 
     await damage(damaged);
     await step();
@@ -961,5 +988,249 @@ describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL
     await step();
     expect(errors).toHaveLength(2);
     expect((await activity()).state).toBe('RETURN');
+  });
+
+  /** The only lairs of the world, a day old. Today each of them grows to its second step. */
+  async function plant(...places: readonly LairPlaceId[]) {
+    await sql`
+      with gone as (
+        delete from contract_instances as lair
+        where lair.world_id = ${worldId} and lair.profile_id like 'ct.m1.lair-%'
+          and not exists (
+            select 1 from encounter_admissions as battle
+            where battle.world_id = lair.world_id and battle.instance_id = lair.instance_id
+          )
+        returning instance_id
+      )
+      delete from world_hunt_states where world_id = ${worldId}
+        and instance_id in (select instance_id from gone)
+    `.execute(db);
+    for (const place of places)
+      await db
+        .transaction()
+        .execute((tx) =>
+          ensureHuntGenesisInTransaction(
+            tx,
+            worldId,
+            huntProfile(lairInstanceId({ place, birthDay: day - 1, step: 1 }))!,
+          ),
+        );
+  }
+  const walking = async () =>
+    (await db.transaction().execute((tx) => readWorldBands(tx, worldId)))
+      .filter(({ activity: { state } }) => state !== 'AWAY')
+      .map(({ band }) => bandInstanceId(band));
+  const lairCard = async (app: App, company: Company, place: LairPlaceId) =>
+    (await fixture.huntList(app, company)).find(({ instanceId }) =>
+      instanceId.startsWith(`ci.m1.lair-${place}.`),
+    )!;
+  const surroundings = async (app: App, company: Company) =>
+    (
+      await app.inject({ method: 'GET', url: '/world/surroundings', headers: company.headers })
+    ).json<WorldSurroundingsDto>();
+
+  it('come from the oldest lairs, the same for every server and after days without anybody', async () => {
+    await plant('mill', 'gate', 'pack');
+    const expected = [
+      `ci.m1.band-grey-pack.pack.${day}`,
+      `ci.m1.band-south-road.${day}`,
+      `ci.m1.band-wood-road.gate.${day}`,
+    ];
+    await Promise.all([tick(), tick(), tick()]);
+    expect(await walking()).toEqual(expected);
+    // Nobody looked at the world for three days. A server that forgot its bands finds the same.
+    await fixture.setTick(worldId, (day + 3) * 1000);
+    await tick();
+    expect((await walking()).filter((id) => !id.includes('south-road'))).toEqual(
+      expected.filter((id) => !id.includes('south-road')),
+    );
+    await db.deleteFrom('world_bands').execute();
+    await tick();
+    expect(await walking()).toEqual([expected[0], `ci.m1.band-south-road.${day + 3}`, expected[2]]);
+  });
+
+  it('lead back to the lair in the wilds, and leave the road when it falls', async () => {
+    const app = fixture.startServer(worldId);
+    const bridge = 'wood-road';
+    await plant('bridge');
+    await tick();
+    const instanceId = `ci.m1.band-wood-road.bridge.${day}`;
+    expect(await walking()).toContain(instanceId);
+
+    const company = await foundOnRoad(app, 'Разведка', patrolAt(40_000, bridge));
+    const lair = await lairCard(app, company, 'bridge');
+    expect(lair.lair).toMatchObject({ watches: 'wood-road' });
+    expect((await lairCard(app, company, 'meadow')).lair).not.toHaveProperty('watches');
+    const { siteId } = lair.terms.objectiveLocation;
+    const known = async () =>
+      (await surroundings(app, company)).map.cartography!.sites.some(
+        (site) => site.siteId === siteId && 'questMarker' in site,
+      );
+    expect(await known()).toBe(false);
+    expect(seenOf(await look(app, company), bridge)).toMatchObject({
+      foes: [
+        { kind: 'AXEMAN', count: 1 },
+        { kind: 'ARCHER', count: 1 },
+      ],
+      advice: 'TWO',
+    });
+
+    await enter(app, company);
+    await until('CHASE', [() => look(app, company)], bridge);
+    await pass(1000);
+    await tick();
+    await fixture.weaken(worldId, instanceId);
+    const battle = await until('BATTLE', [() => look(app, company)], bridge);
+    if (battle.state !== 'BATTLE') throw new Error('No battle');
+    await fixture.playBattle(app, [company], battle.encounterId);
+    expect((await look(app, company)).lastBattle).toEqual({
+      instanceId,
+      won: true,
+      from: 'bridge',
+    });
+    expect(await known()).toBe(true);
+    const gear = (await readLoot(app, company, instanceId)).sources.flatMap(({ items }) =>
+      items.map(({ definitionId }) => definitionId),
+    );
+    expect(gear.toSorted()).toEqual(['bow', 'padded-coat', 'padded-coat', 'raider-weapon']);
+    // The road is quiet, and the card no longer warns of it.
+    expect(await walking()).not.toContain(instanceId);
+    expect((await lairCard(app, company, 'bridge')).lair).not.toHaveProperty('watches');
+    await pass(60_000);
+    await tick();
+    expect((await activity(bridge)).state).toBe('AWAY');
+
+    // The lair grows once more and sends others. They leave as soon as it is cleared.
+    day += 1;
+    await fixture.setTick(worldId, day * 1000);
+    await tick();
+    expect(await walking()).toContain(`ci.m1.band-wood-road.bridge.${day}`);
+    const grown = await lairCard(app, company, 'bridge');
+    expect(grown.lair).toMatchObject({ watches: 'wood-road' });
+    await fixture.setCompanyLocation(worldId, company.companyId, grown.terms.objectiveLocation);
+    await fixture.rest(company);
+    expect(await fixture.huntCommand(app, company, grown.instanceId, 'ACCEPT')).toMatchObject({
+      ok: true,
+    });
+    await fixture.weaken(worldId, grown.instanceId);
+    await fixture.win(app, [company], grown.instanceId);
+    expect((await activity(bridge)).state).toBe('AWAY');
+    expect((await look(app, company)).lastBattle?.from).toBeUndefined();
+    // Another lair at the same road has grown long ago. It sends nobody to a road just freed.
+    await fixture.setTick(worldId, (day + 1) * 1000);
+    await tick();
+    expect((await activity(bridge)).state).toBe('AWAY');
+  });
+
+  it('play a chase to its end after their lair has fallen', async () => {
+    const app = fixture.startServer(worldId);
+    await plant('ferry');
+    await tick();
+    const company = await foundOnRoad(app, 'Последняя', patrolAt(40_000, 'river-road'));
+    await enter(app, company);
+    await until('CHASE', [() => look(app, company)], 'river-road');
+    const chasing = await readBandRow('river-road');
+    await db.transaction().execute(async (tx) => {
+      const live = await readWorldBand(tx, worldId, 'river-road', true);
+      await saveWorldBand(tx, homeless(live!, await readWorldClock(tx, worldId, new Date(), true)));
+    });
+    expect((await activity('river-road')).state).toBe('CHASE');
+    expect((await lairCard(app, company, 'ferry')).lair).not.toHaveProperty('watches');
+    const battle = await until('BATTLE', [() => look(app, company)], 'river-road');
+    if (battle.state !== 'BATTLE') throw new Error('No battle');
+    expect(await battlesOf(bandInstanceId(chasing.band))).toEqual([battle.encounterId]);
+    await fixture.playBattle(app, [company], battle.encounterId, true);
+    expect(await activity('river-road')).toMatchObject({ state: 'AWAY' });
+  });
+
+  it('never set two bands on one company', async () => {
+    const app = fixture.startServer(worldId);
+    await plant('gate');
+    await tick();
+    const company = await foundOnRoad(app, 'Одинокая', patrolAt(40_000, 'wood-road'));
+    await enter(app, company);
+    // As if the southern band had followed it all the way here.
+    const point = patrolAt(40_000, 'wood-road');
+    const south = await readBandRow();
+    await db.transaction().execute(async (tx) => {
+      const { nowMs } = await readWorldClock(tx, worldId);
+      const far = { xMicroFp: point.xMicroFp, zMicroFp: patrolAt(0).zMicroFp };
+      await saveWorldBand(tx, {
+        ...south,
+        activity: {
+          state: 'CHASE',
+          targetCompanyId: company.companyId,
+          chase: { startedAtMs: nowMs, atMs: nowMs, point: far, seenAtMs: nowMs, seenPoint: far },
+        },
+      });
+    });
+    await tick();
+    expect((await activity('wood-road')).state).toBe('PATROL');
+    // The southern band gives up. Its peace holds for every band, but not against an own attack.
+    await until('RETURN', [() => look(app, company)]);
+    expect((await look(app, company)).truce).toMatchObject({ reason: 'ESCAPE' });
+    await pass(1000);
+    await tick();
+    expect((await activity('wood-road')).state).toBe('PATROL');
+    const ordered = await app.inject({
+      method: 'POST',
+      url: '/world/road-band/attack',
+      headers: headersOf(company),
+      payload: { schemaVersion: 1, bandId: 'wood-road' },
+    });
+    expect(seenOf(ordered.json(), 'wood-road')).toMatchObject({ attacked: true });
+    await tick();
+    expect(await activity('wood-road')).toMatchObject({
+      state: 'CHASE',
+      targetCompanyId: company.companyId,
+    });
+  });
+
+  it('are wolves only at night, and a silent player is fought for as on any road', async () => {
+    const app = fixture.startServer(worldId);
+    const pack = 'grey-pack';
+    await plant('graves');
+    await tick();
+    const instanceId = `ci.m1.band-grey-pack.graves.${day}`;
+    expect(await walking()).toContain(instanceId);
+    // Night falls after ten minutes. A company sits right on the way of the pack.
+    const nightMs = 601_000;
+    const company = await foundOnRoad(app, 'Полуночная', patrolAt(nightMs + 30_000, pack));
+    await enter(app, company);
+    for (let ms = 0; ms < nightMs - 60_000; ms += 60_000) {
+      await tick();
+      expect((await activity(pack)).state).toBe('PATROL');
+      expect(seenOf(await look(app, company), pack)).toBeUndefined();
+      await pass(60_000);
+    }
+    await pass(61_000);
+    // He was away for a minute at a time, so his peace is fresh. He may still attack first.
+    const night = await look(app, company);
+    expect(seenOf(night, pack)).toMatchObject({
+      foes: [{ kind: 'WOLF', count: 3 }],
+      advice: 'THREE',
+    });
+    const { roadSightings, lastRoadSightings } = await surroundings(app, company);
+    expect(roadSightings).toEqual([]);
+    expect(lastRoadSightings).toEqual([]);
+    const ordered = await app.inject({
+      method: 'POST',
+      url: '/world/road-band/attack',
+      headers: headersOf(company),
+      payload: { schemaVersion: 1, bandId: pack },
+    });
+    expect(ordered.statusCode, ordered.body).toBe(200);
+    const battle = await until('BATTLE', [() => look(app, company)], pack);
+    if (battle.state !== 'BATTLE') throw new Error('No battle');
+    // The tab is closed. The rules fight on for him, and beasts leave nothing behind.
+    await playUnattended(battle.encounterId);
+    expect(await applyPendingFirstHuntTerminalEffects(db)).toContain(battle.encounterId);
+    const after = await look(fixture.startServer(worldId), company);
+    expect(after.lastBattle).toMatchObject({ instanceId });
+    expect((await readLoot(app, company, instanceId)).sources).toEqual([]);
+    // Morning comes, whatever became of the pack.
+    await pass(300_000);
+    await tick();
+    expect(seenOf(await look(app, company), pack)).toBeUndefined();
   });
 });

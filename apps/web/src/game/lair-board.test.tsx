@@ -198,6 +198,13 @@ it.each<[FirstHuntContractViewDto, string]>([
     { ...youngGate, lair: { ...youngGate.lair!, foes: [{ kind: 'AXEMAN', count: 2 }] } },
     'Налётчиков двое, оба с топорами. Пришли сегодня.',
   ],
+  [
+    {
+      ...youngGate,
+      lair: { ...youngGate.lair!, foes: [{ kind: 'AXEMAN', count: 2 }], watches: 'wood-road' },
+    },
+    'Налётчиков двое, оба с топорами. Пришли сегодня. Их люди ходят и по дороге между Березняком и Северным Двором. Победите здесь, и дорога освободится.',
+  ],
 ])('names every kind of foe on the card', (hunt, text) => {
   expect(lairFacts(hunt.lair!)).toBe(text);
 });

@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { hexKey } from '../combat/hex.js';
 import { areBattleSpawnsConnected } from '../combat/map-connectivity.js';
-import { bandHunt, bandInstanceId, readBand, type BandGround } from './band-hunts.js';
+import {
+  bandAdvice,
+  BAND_IDS,
+  bandHunt,
+  bandInstanceId,
+  bandLairPlaces,
+  readBand,
+  type Band,
+  type BandGround,
+} from './band-hunts.js';
 import {
   advanceBandChase,
   BAND_RULES,
@@ -15,6 +24,7 @@ import {
   beginBandChase,
   compileBandPatrol,
   compileBandReturn,
+  isBandAbroad,
   isBandSafeGround,
   type BandChase,
   type BandChaseResult,
@@ -27,6 +37,7 @@ import {
   type PointFp,
   type PointMicroFp,
 } from './continuous-movement.js';
+import { foeKind } from './bandits.js';
 import { huntProfile, isHuntProfileId } from './lairs.js';
 import { PAINTED_ATLAS_REGION, PAINTED_ATLAS_SITES } from './painted-atlas/region.js';
 import { createWorldSightField, type WorldSightConditions } from './world-observation.js';
@@ -98,15 +109,37 @@ function chase({ from, companyAt, toMs, start, conditions = day }: Chased, tickM
   return result;
 }
 
+/** Every place where the band stands on its round, 4 seconds apart. */
+function roundOf(bandId: Band['bandId']) {
+  const round = compileBandPatrol(country, bandId);
+  return Array.from(
+    { length: Math.ceil(round.shift.periodMs / 4000) },
+    (_, step) => bandPatrolAt(round, step * 4000).point,
+  );
+}
+
 describe('band patrol', () => {
   it('keeps 160 units from every settlement on its whole round', () => {
     expect(bandSettlements(country).map(({ siteId }) => siteId)).toHaveLength(4);
-    for (let ms = 0; ms < patrol.shift.periodMs; ms += 1000) {
-      const { point } = bandPatrolAt(patrol, ms);
-      expect(isBandSafeGround(country, point)).toBe(false);
-      for (const { anchorFp } of PAINTED_ATLAS_SITES)
-        expect(bandDistanceFp(point, micro(anchorFp))).toBeGreaterThan(BAND_RULES.settlementFp);
-    }
+    for (const bandId of BAND_IDS)
+      for (const point of roundOf(bandId)) expect(isBandSafeGround(country, point)).toBe(false);
+  });
+
+  it('has a road of its own, and no other band notices a company there', () => {
+    const rounds = BAND_IDS.map(roundOf);
+    for (const [index, round] of rounds.entries())
+      for (const other of rounds.slice(index + 1))
+        for (const point of round)
+          expect(Math.min(...other.map((far) => bandDistanceFp(point, far)))).toBeGreaterThan(
+            BAND_RULES.noticeFp.day,
+          );
+  });
+
+  it('keeps the pack in its wood, and at home by day', () => {
+    for (const point of roundOf('grey-pack')) expect(bandGroundAt(country, point)).toBe('WOOD');
+    expect(isBandAbroad('grey-pack', 'day')).toBe(false);
+    expect(isBandAbroad('grey-pack', 'night')).toBe(true);
+    expect(isBandAbroad('river-road', 'day')).toBe(true);
   });
 
   it('is a matter of world time alone', () => {
@@ -200,6 +233,25 @@ describe('chase', () => {
     });
   });
 
+  it('of a pack ends after one minute', () => {
+    const pack = compileBandPatrol(country, 'grey-pack');
+    const chasing = (atMs: string) =>
+      advanceBandChase({
+        country,
+        patrol: pack,
+        chase: {
+          ...beginBandChase(micro(pack.home), micro(pack.home), '1000'),
+          atMs,
+          seenAtMs: atMs,
+        },
+        toMs: String(Number(atMs) + 1000),
+        companyAt: standing({ xFp: pack.home.xFp + 100, zFp: pack.home.zFp }),
+        conditionsAt: () => day,
+      });
+    expect(chasing('59000').kind).toBe('ONGOING');
+    expect(chasing('60000')).toMatchObject({ kind: 'ENDED', reason: 'TIRED' });
+  });
+
   it('catches nobody for the time a server was down', () => {
     const companyAt = standing(pointAt(fork, home, 200));
     expect(chase({ from: home, companyAt, toMs: '61000' }).kind).toBe('CONTACT');
@@ -225,9 +277,15 @@ describe('return', () => {
   });
 });
 
-describe('band as a hunt', () => {
-  const band = { bandId: 'south-road', day: 9_999_999 } as const;
+const DAY = 9_999_999;
+const band = { bandId: 'south-road', day: DAY } as const;
+const ALL_BANDS: readonly Band[] = BAND_IDS.flatMap((bandId): Band[] =>
+  bandLairPlaces(bandId).length
+    ? bandLairPlaces(bandId).map((place) => ({ bandId, place, day: DAY }))
+    : [{ bandId, day: DAY }],
+);
 
+describe('band as a hunt', () => {
   it('is rebuilt from its ID, pays nothing and has nobody waiting at a place', () => {
     const id = bandInstanceId(band);
     expect(readBand(id)).toEqual(band);
@@ -241,20 +299,47 @@ describe('band as a hunt', () => {
       'raider-weapon',
       'raider-weapon',
     ]);
-    for (const { entityId } of hunt.hostiles) expect(entityId.length).toBeLessThanOrEqual(51);
+  });
+
+  // From the table in SANDBOX-DEPTH.md, section 6.
+  it.each([
+    ['south-road', 'TWO', ['raider-weapon', 'raider-weapon']],
+    ['wood-road', 'TWO', ['raider-weapon', 'bow']],
+    ['mill-road', 'THREE', ['deserter', 'raider-weapon']],
+    ['river-road', 'FOUR', ['raider-weapon', 'raider-weapon', 'bow']],
+    ['grey-pack', 'THREE', ['wolf-fangs', 'wolf-fangs', 'wolf-fangs']],
+  ] as const)('sends the same foes to %s as those measured for the advice', (id, advice, foes) => {
+    const each = ALL_BANDS.find(({ bandId }) => bandId === id)!;
+    expect(bandAdvice(id)).toBe(advice);
+    expect(huntProfile(bandInstanceId(each))!.hostiles.map(foeKind)).toEqual(foes);
+  });
+
+  it('names the lair that sent it, and only a lair that can', () => {
+    for (const each of ALL_BANDS) {
+      const id = bandInstanceId(each);
+      expect(readBand(id)).toEqual(each);
+      const { hostiles } = huntProfile(id)!;
+      expect(new Set(hostiles.map(({ entityId }) => entityId)).size).toBe(hostiles.length);
+      // The world keeps names of up to 57 characters for the gear of a foe.
+      for (const { entityId } of hostiles) expect(entityId.length).toBeLessThanOrEqual(57);
+    }
+    for (const id of ['wood-road.1', 'wood-road.mill.1', 'south-road.gate.1', 'wood-road..1'])
+      expect(readBand(`ci.m1.band-${id}`)).toBeUndefined();
   });
 
   it.each<BandGround>(['ROAD', 'WOOD', 'BANK'])('gives everyone a level start on %s', (ground) => {
-    const { alliedSlots, combatMap, hostiles, hostileSlots } = bandHunt(band, ground);
-    expect(hostileSlots).toHaveLength(hostiles.length);
-    const taken = [...alliedSlots, ...combatMap.blocked, ...hostileSlots!].map(hexKey);
-    expect(new Set(taken).size).toBe(taken.length);
-    expect(areBattleSpawnsConnected(combatMap, [...alliedSlots, ...hostileSlots!])).toBe(true);
-    for (const slot of hostileSlots!)
-      expect(combatMap.tiles!.find((tile) => hexKey(tile) === hexKey(slot))).toMatchObject({
-        height: 0,
-        terrain: 'plain',
-      });
+    for (const each of ALL_BANDS) {
+      const { alliedSlots, combatMap, hostiles, hostileSlots } = bandHunt(each, ground);
+      expect(hostileSlots).toHaveLength(hostiles.length);
+      const taken = [...alliedSlots, ...combatMap.blocked, ...hostileSlots!].map(hexKey);
+      expect(new Set(taken).size).toBe(taken.length);
+      expect(areBattleSpawnsConnected(combatMap, [...alliedSlots, ...hostileSlots!])).toBe(true);
+      for (const slot of hostileSlots!)
+        expect(combatMap.tiles!.find((tile) => hexKey(tile) === hexKey(slot))).toMatchObject({
+          height: 0,
+          terrain: 'plain',
+        });
+    }
   });
 
   it('takes the field from the ground under the meeting point', () => {

@@ -1,22 +1,31 @@
-/** What the company itself sees of a band on the road, and what stands between them. */
+import type { HuntLairDto } from './contracts.js';
+
+/** A band as the company sees it. Its aims and its other enemies are never told. */
+export interface SeenBandDto {
+  readonly bandId: string;
+  /** Those who still walk. */
+  readonly foes: HuntLairDto['foes'];
+  /** The smallest party that is enough for them, while none of them has fallen. */
+  readonly advice?: HuntLairDto['advice'];
+  readonly point: { readonly xMicroFp: string; readonly zMicroFp: string };
+  readonly moving: boolean;
+  readonly distanceFp: number;
+  /** It is in a fight already, so nobody can attack it now. */
+  readonly busy: boolean;
+  /** It is after this company. */
+  readonly pursuing: boolean;
+  /** The company has ordered an attack on it, and the order still holds. */
+  readonly attacked: boolean;
+}
+
+/** What the company itself sees of the bands on its road, and what stands between them. */
 export interface RoadBandDto {
   readonly schemaVersion: 1;
   readonly serverTimeMs: string;
-  /** Only while the company sees it. Its aims and its other enemies are never told. */
-  readonly band: {
-    readonly bandId: string;
-    readonly kind: 'AXEMEN';
-    readonly count: number;
-    readonly point: { readonly xMicroFp: string; readonly zMicroFp: string };
-    readonly moving: boolean;
-    readonly distanceFp: number;
-    /** It is in a fight already, so nobody can attack it now. */
-    readonly busy: boolean;
-  } | null;
+  /** Only those in sight, the nearest first. */
+  readonly bands: readonly SeenBandDto[];
   /** A band is after this company. This stays true while a wood or a hill hides it. */
   readonly pursued: boolean;
-  /** The company has ordered an attack, and the order still holds. */
-  readonly attacking: boolean;
   /** Until then no band touches this company, unless the company attacks. */
   readonly truce: {
     /** RETURN is the minute that a player gets when he comes into the game. */
@@ -26,8 +35,17 @@ export interface RoadBandDto {
   /** The company's own battle with a band, while it lasts. */
   readonly encounterId: string | null;
   /** The last battle with a band, while the company still stands where it took place. */
-  readonly lastBattle: { readonly instanceId: string; readonly won: boolean } | null;
+  readonly lastBattle: {
+    readonly instanceId: string;
+    readonly won: boolean;
+    /** Whose lair the beaten band came from, as long as that lair stands. */
+    readonly from?: BandLairPlace;
+  } | null;
 }
+
+/** A place whose lair sends people out to a road or a wood. */
+export type BandLairPlace =
+  'gate' | 'bridge' | 'mill' | 'tollhouse' | 'ferry' | 'landing' | 'pack' | 'stray' | 'graves';
 
 export interface RoadBandAttackRequestDto {
   readonly schemaVersion: 1;

@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import type { WorldLabCartographyDto } from '@warwrit/protocol';
@@ -205,8 +206,8 @@ it('shows only supplied road sightings as named, noninteractive markers and clea
   expect(cleared).not.toContain('class="painted-road-sighting"');
 });
 
-it('names a band in words, says that it is chasing the company, and offers an attack', () => {
-  const render = (chasing: boolean, onAttack?: () => void) =>
+it('names bands in words, says who is chasing the company, and offers an attack', () => {
+  const render = (bands: NonNullable<ComponentProps<typeof PaintedMapCanvas>['bands']>) =>
     renderToStaticMarkup(
       <PaintedMapCanvas
         companyId="company-1"
@@ -219,20 +220,40 @@ it('names a band in words, says that it is chasing the company, and offers an at
         onRefreshCartography={() => undefined}
         onMove={() => undefined}
         onSelectSite={() => undefined}
-        band={{
-          track: { from: point, to: point, startsAt: 0, endsAt: 0 },
-          label: 'Двое с топорами · идут за вами',
-          chasing,
-          ...(onAttack && { onAttack }),
-        }}
+        bands={bands}
       />,
     );
-  const chased = render(true, () => undefined);
-  expect(chased).toContain('Двое с топорами · идут за вами</text>');
+  const track = { from: point, to: point, startsAt: 0, endsAt: 0 };
+  const people = {
+    bandId: 'wood-road',
+    track,
+    icon: 'bandits' as const,
+    label: 'Двое вооружённых · идут за вами',
+    description: 'Двое: один с топором и один с луком · идут за вами',
+    chasing: true,
+    onAttack: () => undefined,
+  };
+  const wolves = {
+    bandId: 'grey-pack',
+    track,
+    icon: 'wildlife' as const,
+    label: 'Три волка · в пути',
+    description: 'Три волка · в пути',
+    chasing: false,
+  };
+  const chased = render([people]);
+  expect(chased).toContain('Двое вооружённых · идут за вами</text>');
   expect(chased).toContain('data-chasing="true"');
+  expect(chased).toContain('#bandits"');
   expect(chased).toContain('role="button"');
-  expect(chased).toContain('aria-label="Двое с топорами · идут за вами. Напасть"');
-  const passing = render(false);
+  expect(chased).toContain(
+    'aria-label="Двое: один с топором и один с луком · идут за вами. Напасть"',
+  );
+  const passing = render([wolves]);
+  expect(passing).toContain('aria-label="Три волка · в пути"');
+  expect(passing).toContain('#wildlife"');
+  expect(passing).not.toContain('#bandits"');
   expect(passing).not.toContain('data-chasing');
   expect(passing).not.toContain('role="button"');
+  expect(render([people, wolves]).match(/class="painted-map-band"/gu)).toHaveLength(2);
 });

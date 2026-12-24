@@ -211,7 +211,7 @@ interface WorldBandTable {
   readonly world_id: string;
   readonly band_id: string;
   readonly generation_day: number;
-  readonly state: 'PATROL' | 'CHASE' | 'BATTLE' | 'RETURN' | 'BEATEN';
+  readonly state: 'PATROL' | 'CHASE' | 'BATTLE' | 'RETURN' | 'BEATEN' | 'AWAY';
   readonly since_ms: string;
   readonly x_micro_fp: string | null;
   readonly z_micro_fp: string | null;
@@ -222,6 +222,9 @@ interface WorldBandTable {
   readonly seen_z_micro_fp: string | null;
   readonly encounter_id: string | null;
   readonly back_on_day: number | null;
+  readonly lair_place: string | null;
+  readonly broken_on_day: number | null;
+  readonly asked_on_day: number | null;
 }
 
 interface CompanyRoadStatusTable {
@@ -626,7 +629,7 @@ export function createDatabaseReadinessProbe(
           resulting_public_revision from world_route_receipts limit 0
       `.execute(database);
       await sql`
-        select bands.generation_day, bands.back_on_day, status.online_at_ms, status.battle_won
+        select bands.generation_day, bands.asked_on_day, status.online_at_ms, status.battle_won
         from world_bands as bands cross join company_road_status as status limit 0
       `.execute(database);
     }

@@ -15,7 +15,12 @@ import {
 import { selectHuntWorldRow } from '../contracts/first-hunt-runtime.js';
 import { readFirstHuntTerminalLockSet } from '../contracts/repository.js';
 import { TerminalAwaitingLeadershipChoice } from '../contracts/terminal-evidence-types.js';
-import { lockBattleBand, settleBandBattle } from '../world/band-battle.js';
+import {
+  lockBattleBand,
+  lockSentBand,
+  settleBandBattle,
+  settleLairBattle,
+} from '../world/band-battle.js';
 import { readWorldClock } from '../world/clock.js';
 import { prepareCompanyTerminalEvidence } from './executor.js';
 
@@ -108,6 +113,7 @@ async function applyOne(
     .execute();
   const clock = await readWorldClock(transaction, lockSet.worldId, new Date(), true);
   const roaming = await lockBattleBand(transaction, lockSet.worldId, lockSet.instanceId);
+  const sent = await lockSentBand(transaction, lockSet.worldId, lockSet.instanceId);
 
   const hunt = huntProfile(lockSet.instanceId);
   const world = hunt ? await selectHuntWorldRow(transaction, lockSet.worldId, hunt) : undefined;
@@ -198,6 +204,7 @@ async function applyOne(
       );
     }
   }
+  if (sent) await settleLairBattle(transaction, sent, clock);
   return true;
 }
 

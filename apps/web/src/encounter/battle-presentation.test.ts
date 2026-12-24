@@ -716,6 +716,31 @@ it('tells a battle with a band on the road from a fight for an order', () => {
   expect(html).toContain('Вещи павших лежат на месте боя. Заберите их, пока отряд не ушёл.');
   expect(html).toContain('Вернуться к отряду');
   expect(html).not.toMatch(/поручени|трофе/iu);
+
+  // A pack leaves nothing on the ground, so nobody is told to look for it.
+  const pack = toEncounterBattlePresentation(
+    {
+      ...projection,
+      status: 'resolved',
+      activationId: null,
+      actorUnitId: null,
+      outcome: { reason: 'last-side-standing', winnerSideId: 'first-hunt-companies' },
+      units: [
+        units[0]!,
+        {
+          ...wolf!,
+          id: 'world.wolf.band-grey-pack-pack.4.1',
+          sideId: 'first-hunt-hostiles',
+          status: 'dead',
+        },
+      ],
+    },
+    undefined,
+    label,
+    [hunter!.id],
+  );
+  expect(pack.roadBattle).toBe(true);
+  expect(pack.outcomeNote).toBeUndefined();
 });
 
 it('marks a known winning hunt unfinished when some prey escaped', () => {

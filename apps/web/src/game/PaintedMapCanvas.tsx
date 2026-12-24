@@ -39,10 +39,14 @@ const toPixel = (
   y: sheet.height / 2 - Number(point.zMicroFp) / 65536 / sheet.fpPerPixel,
 });
 
-/** Armed people in sight now. The marker walks between the places where they were seen. */
+/** People or wolves in sight now. The marker walks between the places where they were seen. */
 type PaintedBandProps = {
+  readonly bandId: string;
   readonly track: BandTrack;
+  readonly icon: 'bandits' | 'wildlife';
+  /** A few words for the map, and all that is known for a screen reader. */
   readonly label: string;
+  readonly description: string;
   readonly chasing: boolean;
   readonly onAttack?: () => void;
 };
@@ -53,7 +57,7 @@ type PaintedMapProps = {
   readonly sites: readonly MapSite[];
   readonly roadSightings?: WorldSurroundingsDto['roadSightings'];
   readonly roadMemories?: WorldSurroundingsDto['lastRoadSightings'];
-  readonly band?: PaintedBandProps;
+  readonly bands?: readonly PaintedBandProps[];
   readonly selectedSiteId?: string | null;
   readonly questTargets: readonly ContractTerrainTargetMarker[];
   readonly current: WorldFreeMovementV2ResponseDto | null;
@@ -137,20 +141,23 @@ function updateMapPartyFrame(context: MapFrameContext, now: number) {
   });
 }
 
-function updateBandFrame({ svg, latest }: MapFrameContext, now: number) {
-  const { band, cartography } = latest.current;
-  const marker = band && svg.querySelector<SVGGElement>('.painted-map-band');
-  if (!marker) return;
-  const { x, y } = toPixel(bandPositionAt(band.track, now), cartography.sheet);
-  marker.dataset['x'] = String(x);
-  marker.dataset['y'] = String(y);
-  marker.setAttribute('transform', `translate(${x} ${y})`);
+function updateBandFrames({ svg, latest }: MapFrameContext, now: number) {
+  const { bands = [], cartography } = latest.current;
+  if (!bands.length) return;
+  for (const marker of svg.querySelectorAll<SVGGElement>('.painted-map-band')) {
+    const band = bands.find(({ bandId }) => bandId === marker.dataset['band']);
+    if (!band) continue;
+    const { x, y } = toPixel(bandPositionAt(band.track, now), cartography.sheet);
+    marker.dataset['x'] = String(x);
+    marker.dataset['y'] = String(y);
+    marker.setAttribute('transform', `translate(${x} ${y})`);
+  }
 }
 
 function advancePaintedMapFrame(context: MapFrameContext, now: number, elapsed: number) {
   updateMapCameraFrame(context, elapsed);
   updateMapPartyFrame(context, now);
-  updateBandFrame(context, now);
+  updateBandFrames(context, now);
   if (now - context.lastLayout.current > 180) {
     context.lastLayout.current = now;
     const scale = context.updateSiteMarkerScale();
@@ -172,7 +179,6 @@ function updateRoadSightingLayout(
   const markers = Array.from(svg.querySelectorAll<SVGGElement>('.painted-road-sighting'));
   const badge = player && svg.querySelector<SVGGElement>('.painted-party-badge');
   if (badge) markers.unshift(badge);
-  const band = svg.querySelector<SVGGElement>('.painted-map-band');
   if (!markers.length) return;
   const safeScale = Math.max(0.0001, scale);
   const obstacles = latest.cartography.sites.map(({ point }) =>
@@ -190,12 +196,13 @@ function updateRoadSightingLayout(
     [52, 0],
   ] as const;
   for (const [index, marker] of markers.entries()) {
-    // The parent of the party and of the band follows its exact position every frame. Move only
+    // The parent of the party and of each band follows its exact position every frame. Move only
     // the badge within it.
+    const band = marker.closest<SVGGElement>('.painted-map-band');
     const own =
       marker === badge
         ? player
-        : band && marker.parentElement === (band as Element)
+        : band
           ? { x: Number(band.dataset['x']), y: Number(band.dataset['y']) }
           : undefined;
     const anchorX = own?.x ?? Number(marker.dataset['x']);
@@ -675,22 +682,22 @@ function PaintedBand({
   readonly band: PaintedBandProps;
   readonly sheet: PaintedCartography['sheet'];
 }) {
-  const { track, label, chasing, onAttack } = band;
+  const { bandId, track, icon, label, description, chasing, onAttack } = band;
   const position = toPixel(track.from, sheet);
   return (
     <g
       className="painted-map-band"
+      data-band={bandId}
       data-x={position.x}
       data-y={position.y}
       transform={`translate(${position.x} ${position.y})`}
     >
       <g
         className="painted-road-sighting"
-        data-kind="ARMED_GROUP"
         data-chasing={chasing || undefined}
         role={onAttack ? 'button' : 'img'}
         tabIndex={onAttack ? 0 : undefined}
-        aria-label={onAttack ? `${label}. Напасть` : label}
+        aria-label={onAttack ? `${description}. Напасть` : description}
         onClick={onAttack}
         onKeyDown={(event) => {
           if (!onAttack || (event.key !== 'Enter' && event.key !== ' ')) return;
@@ -699,18 +706,11 @@ function PaintedBand({
           onAttack();
         }}
       >
-        <title>{onAttack ? `${label}. Нажмите, чтобы напасть` : label}</title>
+        <title>{onAttack ? `${description}. Нажмите, чтобы напасть` : description}</title>
         <line className="road-sighting-tether" visibility="hidden" />
         <line className="site-leader" />
         <circle className="road-sighting-disc" r="13" />
-        <use
-          className="map-icon"
-          href={mapIconHref('bandits')}
-          x="-10"
-          y="-10"
-          width="20"
-          height="20"
-        />
+        <use className="map-icon" href={mapIconHref(icon)} x="-10" y="-10" width="20" height="20" />
         <text key={label} className="site-label" data-major="true" textAnchor="middle" y="-29">
           {label}
         </text>
@@ -879,7 +879,9 @@ export function PaintedMapCanvas(props: PaintedMapProps) {
           questTargets={props.questTargets}
         />
         <g className="painted-map-road-sightings">
-          {props.band && <PaintedBand band={props.band} sheet={props.cartography.sheet} />}
+          {props.bands?.map((band) => (
+            <PaintedBand key={band.bandId} band={band} sheet={props.cartography.sheet} />
+          ))}
           {props.roadSightings?.map((sighting) => (
             <PaintedRoadSighting
               key={sighting.id}

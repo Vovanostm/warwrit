@@ -1,9 +1,11 @@
 import {
-  BAND_IDS,
+  bandAdvice,
   bandDistanceFp,
+  bandHunt,
   canObserveWorldPoint,
   MICRO_FP_PER_FP,
   PAINTED_ATLAS_REGION,
+  readBand,
   type PointMicroFp,
 } from '@warwrit/game-core';
 import {
@@ -11,6 +13,7 @@ import {
   type RoadBandAttackRefusalDto,
   type RoadBandAttackRequestDto,
   type RoadBandDto,
+  type SeenBandDto,
 } from '@warwrit/protocol';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Transaction } from 'kysely';
@@ -18,13 +21,15 @@ import type { Transaction } from 'kysely';
 import { resolveSessionAccount } from '../auth/session.js';
 import { findOwnedCompanyId, loadCompanyAggregate } from '../company/repository.js';
 import { readExpectedCompanyId, type CompanyRoutesOptions } from '../company/request-scope.js';
+import { countFoes } from '../contracts/lairs.js';
 import type { DatabaseSchema } from '../db/database.js';
+import { readLairBehind } from './band-battle.js';
 import {
   bandCountry,
   bandNow,
   bandSightConditions,
-  countBandPeople,
-  readWorldBand,
+  readBandPeople,
+  readWorldBands,
   type WorldBand,
 } from './band-store.js';
 import { readWorldClock, type WorldClockReading } from './clock.js';
@@ -76,11 +81,7 @@ async function readRoad(
   const clock = await readWorldClock(transaction, worldId);
   const point = companyRoutePosition(state, route, PAINTED_ATLAS_REGION)?.(clock.nowMs);
   if (!point) return undefined;
-  const bands: WorldBand[] = [];
-  for (const bandId of BAND_IDS) {
-    const band = await readWorldBand(transaction, worldId, bandId);
-    if (band) bands.push(band);
-  }
+  const bands = await readWorldBands(transaction, worldId);
   return {
     companyId,
     point,
@@ -100,16 +101,49 @@ async function readRoad(
 const isAgainst = ({ activity }: WorldBand, companyId: string, state: 'CHASE' | 'BATTLE') =>
   activity.state === state && activity.targetCompanyId === companyId;
 
-/** The nearest band in sight, unless the company is fighting it already. */
-function bandInSight({ bands, companyId, point, clock }: RoadView) {
-  return bands
+/** The bands in sight, the nearest first, without the one that the company is fighting. */
+const bandsInSight = ({ bands, companyId, point, clock }: RoadView) =>
+  bands
     .flatMap((live) => {
       const now = bandNow(live, clock);
       return now && !isAgainst(live, companyId, 'BATTLE') && seesPoint(point, now.point, clock)
         ? [{ live, ...now, distanceFp: bandDistanceFp(point, now.point) }]
         : [];
     })
-    .toSorted((left, right) => left.distanceFp - right.distanceFp)[0];
+    .toSorted((left, right) => left.distanceFp - right.distanceFp);
+
+async function describeBand(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  { companyId, status, clock }: RoadView,
+  { live, band, point, moving, distanceFp }: ReturnType<typeof bandsInSight>[number],
+): Promise<SeenBandDto> {
+  const people = await readBandPeople(transaction, worldId, band);
+  return {
+    bandId: band.bandId,
+    foes: countFoes({ hostiles: people }),
+    ...(people.length === bandHunt(band).hostiles.length && { advice: bandAdvice(band.bandId) }),
+    point,
+    moving,
+    distanceFp: Math.round(distanceFp),
+    busy: live.activity.state === 'BATTLE',
+    pursuing: isAgainst(live, companyId, 'CHASE'),
+    attacked: wantsToAttack(status, band.bandId, clock.nowMs),
+  };
+}
+
+async function describeLastBattle(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  { status, point }: RoadView,
+): Promise<RoadBandDto['lastBattle']> {
+  const { battle_instance_id: instanceId, battle_won: won } = status;
+  const place = { xMicroFp: status.battle_x_micro_fp!, zMicroFp: status.battle_z_micro_fp! };
+  if (instanceId === null || won === null || !isSamePoint(point, place)) return null;
+  const band = won ? readBand(instanceId) : undefined;
+  // Somebody else may have cleared that lair since.
+  const from = band && (await readLairBehind(transaction, worldId, band)) ? band.place : undefined;
+  return { instanceId, won, ...(from && { from }) };
 }
 
 async function describeRoad(
@@ -117,8 +151,7 @@ async function describeRoad(
   worldId: string,
   road: RoadView,
 ): Promise<RoadBandDto> {
-  const { bands, companyId, clock, point, status } = road;
-  const seen = bandInSight(road);
+  const { bands, companyId, clock, status } = road;
   const battle = bands.find((live) => isAgainst(live, companyId, 'BATTLE'))?.activity;
   const encounter =
     battle?.state === 'BATTLE'
@@ -129,33 +162,19 @@ async function describeRoad(
           .where('status', '=', 'active')
           .executeTakeFirst()
       : undefined;
-  const battlePoint = { xMicroFp: status.battle_x_micro_fp!, zMicroFp: status.battle_z_micro_fp! };
+  const seen: SeenBandDto[] = [];
+  for (const band of bandsInSight(road))
+    seen.push(await describeBand(transaction, worldId, road, band));
   return {
     schemaVersion: 1,
     serverTimeMs: clock.nowMs,
-    band: seen
-      ? {
-          bandId: seen.band.bandId,
-          kind: 'AXEMEN',
-          count: await countBandPeople(transaction, worldId, seen.band),
-          point: seen.point,
-          moving: seen.moving,
-          distanceFp: Math.round(seen.distanceFp),
-          busy: seen.live.activity.state === 'BATTLE',
-        }
-      : null,
+    bands: seen,
     pursued: bands.some((live) => isAgainst(live, companyId, 'CHASE')),
-    attacking: BAND_IDS.some((bandId) => wantsToAttack(status, bandId, clock.nowMs)),
     truce: hasTruce(status, clock.nowMs)
       ? { reason: status.truce_reason!, untilMs: status.truce_until_ms! }
       : null,
     encounterId: encounter?.id ?? null,
-    lastBattle:
-      status.battle_instance_id !== null &&
-      status.battle_won !== null &&
-      isSamePoint(point, battlePoint)
-        ? { instanceId: status.battle_instance_id, won: status.battle_won }
-        : null,
+    lastBattle: await describeLastBattle(transaction, worldId, road),
   };
 }
 
@@ -204,9 +223,9 @@ export function registerRoadBandRoutes(
     if (!input) return reply.code(400).send({ error: 'invalid attack order' });
     const refuse = (code: RoadBandAttackRefusalDto['code']) => ({ status: 409, body: { code } });
     const result = await onRoad(request, accountId, async (transaction, road) => {
-      const seen = bandInSight(road);
+      const seen = bandsInSight(road).find(({ band }) => band.bandId === input.bandId);
       if (!road.inOpenCountry) return refuse('NOT_ON_THE_ROAD');
-      if (seen?.band.bandId !== input.bandId) return refuse('NOT_IN_SIGHT');
+      if (!seen) return refuse('NOT_IN_SIGHT');
       if (seen.live.activity.state === 'BATTLE') return refuse('BUSY');
       const { companyId, clock } = road;
       const { bandId } = seen.band;

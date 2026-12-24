@@ -1,6 +1,7 @@
 import {
-  BAND_IDS,
+  bandHunt,
   compileRoadWatch,
+  isHumanFoe,
   roadWatchAt,
   sightHasCell,
   worldSightIndex,
@@ -11,7 +12,7 @@ import type { DatabaseSchema } from '../db/database.js';
 import type { readPaintedCartography } from './cartography.js';
 import type { WorldSurroundingsDto } from '@warwrit/protocol';
 import { navigationField, sightField } from '../world-lab/cartography-field.js';
-import { bandNow, readWorldBand } from './band-store.js';
+import { bandNow, readWorldBands } from './band-store.js';
 import type { WorldClockReading } from './clock.js';
 
 let shifts: ReturnType<typeof compileRoadWatch> | undefined;
@@ -43,18 +44,16 @@ export function visibleRoadGroups(
   );
 }
 
-async function readBandsNow(
+/** A pack leaves no memory of armed people: the game tells of it only while it is in sight. */
+async function readPeopleNow(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   clock: WorldClockReading,
 ) {
-  const bands = [];
-  for (const bandId of BAND_IDS) {
-    const live = await readWorldBand(transaction, worldId, bandId);
-    const now = live && bandNow(live, clock);
-    if (now) bands.push(now);
-  }
-  return bands;
+  return (await readWorldBands(transaction, worldId)).flatMap((live) => {
+    const now = bandNow(live, clock);
+    return now && bandHunt(now.band).hostiles.every(isHumanFoe) ? [now] : [];
+  });
 }
 
 // A night of evidence, measured from the actual sighting, even while disconnected.
@@ -70,7 +69,7 @@ export async function observeRoad(
   const roadSightings = visibleRoadGroups(
     cartography.visible,
     Number(clock.nowMs) - Number(clock.epochMs),
-    await readBandsNow(transaction, worldId, clock),
+    await readPeopleNow(transaction, worldId, clock),
   );
   const expiresAt = (BigInt(clock.nowMs) + BigInt(ROAD_MEMORY_MS)).toString();
   for (const { kind, point } of roadSightings) {

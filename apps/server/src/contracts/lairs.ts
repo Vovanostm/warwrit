@@ -11,9 +11,11 @@ import {
   lairInstanceId,
   lairOnDay,
   lairPlacesDue,
+  lairProfileId,
   readLair,
   WILD_LAIR_PLACE_IDS,
   wildLairCount,
+  type BandId,
   type HuntProfile,
   type Lair,
   type LairPlaceId,
@@ -45,6 +47,7 @@ interface HuntProgress {
 async function readProgress(
   executor: Kysely<DatabaseSchema>,
   worldId: string,
+  places: readonly LairPlaceId[] = LAIR_PLACE_IDS,
 ): Promise<ReadonlyMap<string, HuntProgress>> {
   const { rows } = await sql<{
     readonly instance_id: string;
@@ -59,7 +62,7 @@ async function readProgress(
       (
         select distinct on (profile_id) instance_id, owner_company_id, helper_company_id
         from contract_instances
-        where world_id = ${worldId} and profile_id like 'ct.m1.lair-%'
+        where world_id = ${worldId} and profile_id in (${sql.join(places.map(lairProfileId))})
         order by profile_id, split_part(instance_id, '.', 4)::bigint desc
       )
       union all
@@ -102,6 +105,18 @@ async function readProgress(
       ];
     }),
   );
+}
+
+/** The lairs of these places that nobody has cleared yet, taken or not. */
+export async function readStandingLairs(
+  executor: Kysely<DatabaseSchema>,
+  worldId: string,
+  places?: readonly LairPlaceId[],
+): Promise<readonly Lair[]> {
+  return [...(await readProgress(executor, worldId, places))].flatMap(([instanceId, state]) => {
+    const lair = readLair(instanceId);
+    return lair && state.clearedDay === undefined ? [lair] : [];
+  });
 }
 
 async function countActiveCompanies(
@@ -173,8 +188,8 @@ async function readDueChanges(
 export async function openDueLairs(
   database: Kysely<DatabaseSchema>,
   worldId: string,
+  now = new Date(),
 ): Promise<number> {
-  const now = new Date();
   const clock = await database
     .transaction()
     .execute((transaction) => readWorldClock(transaction, worldId, now));
@@ -225,9 +240,7 @@ export async function readLairBoard(
   companyId: string | undefined,
   finishedCompanies: ReadonlySet<string>,
 ): Promise<readonly string[]> {
-  const board = [...(await readProgress(transaction, worldId))].flatMap(([instanceId, state]) =>
-    readLair(instanceId) && state.clearedDay === undefined ? [instanceId] : [],
-  );
+  const board = (await readStandingLairs(transaction, worldId)).map(lairInstanceId);
   if (companyId === undefined) return board;
   const trophies = await transaction
     .selectFrom('world_proof_claims as trophy')
@@ -286,7 +299,7 @@ const FOE_KINDS: Readonly<Record<string, HuntLairDto['foes'][number]['kind']>> =
 };
 
 /** The public profile it reads knows nothing of a named item. */
-export function countFoes({ hostiles }: HuntProfile): HuntLairDto['foes'] {
+export function countFoes({ hostiles }: Pick<HuntProfile, 'hostiles'>): HuntLairDto['foes'] {
   const counts = new Map<HuntLairDto['foes'][number]['kind'], number>();
   for (const foe of hostiles) {
     const kind = FOE_KINDS[foeKind(foe)]!;
@@ -299,7 +312,12 @@ export function countFoes({ hostiles }: HuntProfile): HuntLairDto['foes'] {
 export function projectLair(
   lair: Lair,
   today: number,
-  state: { readonly untouched: boolean; readonly takenOver: boolean },
+  state: {
+    readonly untouched: boolean;
+    readonly takenOver: boolean;
+    /** Those of its people who walk outside now. */
+    readonly band: BandId | undefined;
+  },
 ): HuntLairDto {
   return {
     foes: countFoes(huntProfile(lairInstanceId(lair))!),
@@ -308,6 +326,7 @@ export function projectLair(
     growing: state.untouched && lairGrows(lair),
     advice: lairAdvice(lair),
     ...(state.takenOver ? { takenOver: true as const } : {}),
+    ...(state.band && state.band !== 'south-road' ? { watches: state.band } : {}),
   };
 }
 

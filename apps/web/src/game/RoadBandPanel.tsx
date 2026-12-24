@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
-import type { RoadBandDto, WorldFreeMovementV2ResponseDto } from '@warwrit/protocol';
+import type { RoadBandDto, SeenBandDto, WorldFreeMovementV2ResponseDto } from '@warwrit/protocol';
 
 import { formatTickDuration } from './format.js';
+import { bandAdviceText } from './hunt-advice.js';
+import { areWolves, loneFoeText, roadFoesText, shortFoesText } from './lair-text.js';
+import { mainBand } from './road-band.js';
 import { relativePosition } from './RoadObservation.js';
 import './road-band.css';
 
@@ -10,8 +13,6 @@ const STEPS_PER_FP = 0.64;
 const steps = (distanceFp: number) =>
   Math.max(10, Math.round((distanceFp * STEPS_PER_FP) / 10) * 10);
 
-type Band = NonNullable<RoadBandDto['band']>;
-
 const PEACE_REASONS = {
   ESCAPE: 'Погоня отстала.',
   RETREAT: 'Отряд ушёл с места боя.',
@@ -19,18 +20,41 @@ const PEACE_REASONS = {
   RETURN: 'В дороге могут напасть. Есть время осмотреться.',
 };
 
-export const bandPeople = ({ count }: Pick<Band, 'count'>) =>
-  count === 1 ? 'Один с топором' : count === 2 ? 'Двое с топорами' : `Люди с топорами: ${count}`;
+type LairPlace = NonNullable<NonNullable<RoadBandDto['lastBattle']>['from']>;
 
-/** The marker says without colour what these people do. */
-export function bandLabel(band: Band, pursued: boolean) {
-  const [chasing, walking, standing] =
-    band.count === 1 ? ['идёт за вами', 'в пути', 'стоит'] : ['идут за вами', 'в пути', 'стоят'];
-  const doing = pursued ? chasing : band.busy ? 'идёт бой' : band.moving ? walking : standing;
-  return `${bandPeople(band)} · ${doing}`;
+/** Where the beaten came from, and who wants that place rid of them. */
+const LAIRS: Readonly<Record<LairPlace, readonly [where: string, payer: string]>> = {
+  gate: ['Их лагерь у дороги в Березняке', 'Гордей Лапа из Каменного Брода'],
+  bridge: ['Их лагерь на Караульном мосту', 'Тихон Бортник из Березняка'],
+  mill: ['Их лагерь у Старой мельницы', 'Гордей Лапа из Каменного Брода'],
+  tollhouse: ['Их лагерь у Пустой мытарни', 'Гордей Лапа из Каменного Брода'],
+  ferry: ['Их лагерь на пристани в Тихой Гати', 'Фрол Звонарь из Тихой Гати'],
+  landing: ['Их лагерь на берегу у Тихой Гати', 'Фрол Звонарь из Тихой Гати'],
+  pack: ['Стая живёт на берегу у Тихой Гати', 'Фрол Звонарь из Тихой Гати'],
+  stray: ['Стая живёт на берегу у Тихой Гати', 'Тихон Бортник из Березняка'],
+  graves: ['Стая живёт у Братских ям', 'Фрол Звонарь из Тихой Гати'],
+};
+function lairText(place: LairPlace) {
+  const [where, payer] = LAIRS[place];
+  return `${where}, место отмечено на карте. Избавиться от ${where.startsWith('Стая') ? 'неё' : 'него'} просит ${payer}.`;
 }
 
-/** The band on the road in words: who, how far, and what the company can do about it. */
+const isAlone = ({ foes }: SeenBandDto) => foes.length === 1 && foes[0]!.count === 1;
+
+/** What a band does, in the same words for the map and for a screen reader. */
+function bandDoing(band: SeenBandDto) {
+  if (band.pursuing) return isAlone(band) ? 'идёт за вами' : 'идут за вами';
+  if (band.busy) return 'идёт бой';
+  if (band.moving) return 'в пути';
+  return isAlone(band) ? 'стоит' : 'стоят';
+}
+
+/** The marker says without colour who they are and what they do. */
+export const bandLabel = (band: SeenBandDto) => `${shortFoesText(band.foes)} · ${bandDoing(band)}`;
+export const bandDescription = (band: SeenBandDto) =>
+  `${roadFoesText(band.foes)} · ${bandDoing(band)}`;
+
+/** The bands on the road in words: who, how far, and what the company can do about them. */
 export function RoadBandPanel(props: {
   readonly road: RoadBandDto;
   /** World time by the last answer, moved on by the local clock. */
@@ -40,11 +64,11 @@ export function RoadBandPanel(props: {
   readonly refuge: { readonly siteId: string; readonly name: string } | undefined;
   readonly message: string | undefined;
   readonly onRefuge: (siteId: string) => void;
-  readonly onAttack: () => void;
+  readonly onAttack: (bandId: string) => void;
   readonly loot: (instanceId: string) => ReactNode;
 }) {
   const { road, movement, refuge } = props;
-  const { band, pursued, attacking, truce, lastBattle } = road;
+  const { bands, pursued, truce, lastBattle } = road;
   if (road.encounterId) return null;
   const inPlace = movement?.mode === 'STATIONARY_SITE';
   const moving = movement?.mode === 'MOVING';
@@ -53,10 +77,21 @@ export function RoadBandPanel(props: {
       ? formatTickDuration(Number(truce.untilMs) - props.nowMs, 1)
       : undefined;
 
-  const bearing = band && movement && relativePosition(band.point, movement.point).bearing;
-  const where =
-    band &&
-    `${bandPeople(band)}${bearing && bearing !== 'рядом' ? ` ${bearing} от вас` : ''}, до ${band.count === 1 ? 'него' : 'них'} шагов ${steps(band.distanceFp)}.`;
+  const band = mainBand(road);
+  const attacking = band?.attacked === true;
+  const whereIs = (seen: SeenBandDto) => {
+    const bearing = movement && relativePosition(seen.point, movement.point).bearing;
+    const direction = bearing && bearing !== 'рядом' ? ` ${bearing} от вас` : '';
+    const [they, to] = isAlone(seen) ? ['Он', 'него'] : ['Они', 'них'];
+    const who = roadFoesText(seen.foes);
+    const distance = `до ${to} шагов ${steps(seen.distanceFp)}`;
+    if (seen.foes.length === 1) return `${who}${direction}, ${distance}.`;
+    return `${who}. ${direction ? `${they}${direction}, ${distance}` : `До ${to} шагов ${steps(seen.distanceFp)}`}.`;
+  };
+  const where = band && whereIs(band);
+  const advice = band?.advice && <p>{bandAdviceText(band.advice)}</p>;
+  const others = bands.filter((seen) => seen !== band);
+  const farther = others.length > 0 && <p>Видны и другие. {others.map(whereIs).join(' ')}</p>;
   const attackable = band && !band.busy && !inPlace && !(attacking && moving);
   const orders = (attackable || (refuge && !inPlace)) && (
     <div className="road-band-orders">
@@ -75,7 +110,7 @@ export function RoadBandPanel(props: {
           type="button"
           className="action"
           disabled={!props.canOrder}
-          onClick={props.onAttack}
+          onClick={() => props.onAttack(band.bandId)}
         >
           Напасть первыми
         </button>
@@ -88,49 +123,69 @@ export function RoadBandPanel(props: {
     </p>
   );
 
-  if (pursued)
+  if (pursued) {
+    // Whoever is in sight may be somebody else, while a wood hides the pursuit.
+    const pursuer = band?.pursuing ? band : undefined;
     return (
       <section className="road-band road-band--chase" aria-label="Погоня">
         <h3 role="alert">
           <span aria-hidden="true">! </span>
-          {attacking ? 'Вас заметили' : 'За вами погоня'}
+          {pursuer?.attacked ? 'Вас заметили' : 'За вами погоня'}
         </h3>
-        <p>{where || 'Сейчас погоню не видно, но она не отстала.'}</p>
+        <p>{pursuer ? where : 'Сейчас погоню не видно, но она не отстала.'}</p>
         <p>
-          {attacking
+          {pursuer?.attacked
             ? 'Встретитесь — начнётся бой.'
-            : 'Догонят — начнётся бой. В поселение за вами не пойдут.'}
-          {!attacking && ' Уходите от погони: дольше двух минут гнаться не станут.'}
+            : `Догонят — начнётся бой. В поселение за вами не пойдут. Уходите от погони: дольше ${pursuer && areWolves(pursuer.foes) ? 'минуты' : 'двух минут'} гнаться не станут.`}
         </p>
+        {pursuer && advice}
+        {pursuer ? farther : band && <p>Видны и другие. {bands.map(whereIs).join(' ')}</p>}
         {orders}
         {answer}
       </section>
     );
+  }
 
-  if (lastBattle)
+  if (lastBattle) {
+    const { instanceId, won, from } = lastBattle;
+    const wolves = instanceId.startsWith('ci.m1.band-grey-pack.');
+    // Only the southern road gets other people every day.
+    const daily = instanceId.startsWith('ci.m1.band-south-road.');
     return (
       <section className="road-band" aria-label="После боя">
-        <h3>{lastBattle.won ? 'Вы победили' : 'Бой окончен'}</h3>
+        <h3>{won ? 'Вы победили' : 'Бой окончен'}</h3>
         <p>
-          {lastBattle.won
-            ? 'Этот враг больше не нападёт. На другой день могут прийти новые.'
+          {won
+            ? `${wolves ? 'Эти волки больше не нападут.' : 'Этот враг больше не нападёт.'}${daily ? ' На другой день могут прийти новые.' : ''}`
             : peace
               ? `Враг уходит. Вас не тронут ещё ${peace}. Уведите отряд подальше.`
               : 'Враг ушёл, но может вернуться. Уведите отряд подальше.'}
         </p>
+        {from && <p>{lairText(from)}</p>}
         {/* The company may stay here for days, and by then others walk this road. */}
         {band && <p>{where}</p>}
-        {props.loot(lastBattle.instanceId)}
-        {(band || !lastBattle.won) && orders}
+        {band && farther}
+        {props.loot(instanceId)}
+        {(band || !won) && orders}
         {answer}
       </section>
     );
+  }
 
-  if (band)
+  if (band) {
+    const alone = isAlone(band);
+    const wolves = areWolves(band.foes);
     return (
-      <section className="road-band" aria-label="Вооружённые люди">
-        <h3>{band.count === 1 ? 'Виден человек с топором' : 'Видны вооружённые люди'}</h3>
+      <section className="road-band" aria-label={wolves ? 'Волки' : 'Вооружённые люди'}>
+        <h3>
+          {alone
+            ? `Виден ${loneFoeText(band.foes)}`
+            : wolves
+              ? 'Видны волки'
+              : 'Видны вооружённые люди'}
+        </h3>
         <p>{where}</p>
+        {advice}
         <p>
           {band.busy
             ? 'Там уже идёт бой.'
@@ -142,10 +197,12 @@ export function RoadBandPanel(props: {
                   ? `${truce?.reason === 'RETURN' ? 'Есть время осмотреться: вас' : 'Вас'} не тронут ещё ${peace}, если не нападёте сами.`
                   : 'За вами пока не идут. Окажетесь ближе — могут заметить.'}
         </p>
+        {farther}
         {orders}
         {answer}
       </section>
     );
+  }
 
   // Nobody is in sight, but the player should know why the chase ended or why it is quiet.
   if (!peace || !truce || truce.reason === 'WIN') return null;
