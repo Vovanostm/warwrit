@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { hexKey } from '../combat/hex.js';
+import { areBattleSpawnsConnected } from '../combat/map-connectivity.js';
 import { authoredHunt } from './hunts.js';
 import {
+  foeKind,
   huntProfile,
   LAIR_PLACE_IDS,
   lairAdvice,
@@ -20,12 +23,13 @@ import {
 const SPEC = {
   fold: { foes: 2, pay: [35, 55], advice: ['TWO', 'THREE'] },
   meadow: { foes: 2, pay: [35], advice: ['TWO'] },
-  landing: { foes: 2, pay: [55, 95], advice: ['TWO', 'FOUR'] },
-  gate: { foes: 2, pay: [55], advice: ['THREE'] },
+  landing: { foes: 2, pay: [55, 95, 135], advice: ['TWO', 'FOUR', 'TWO_COMPANIES'] },
+  gate: { foes: 2, pay: [55, 95], advice: ['THREE', 'FOUR'] },
   ferry: { foes: 2, pay: [65, 95, 125], advice: ['THREE', 'FOUR', 'TWO_COMPANIES'] },
   pack: { foes: 3, pay: [55, 75, 95, 115], advice: ['THREE', 'THREE', 'FOUR', 'FOUR'] },
   'night-fold': { foes: 3, pay: [55, 75], advice: ['THREE', 'FOUR'] },
   stray: { foes: 2, pay: [35, 55], advice: ['TWO', 'THREE'] },
+  mill: { foes: 2, pay: [80, 135, 230], advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'] },
 } as const;
 
 const steps = LAIR_PLACE_IDS.flatMap((place) =>
@@ -51,14 +55,46 @@ describe('lairs', () => {
     expect(lairGrows(lair)).toBe(lair.step < spec.pay.length);
     expect(hunt.nightOnly).toBe(lair.place === 'night-fold');
 
-    // A loot ID embeds the foe ID twice and still has to fit in 128 characters.
+    // A loot ID embeds the foe ID twice and still has to fit in 256 characters.
     const foes = hunt.hostiles.map(({ entityId }) => entityId);
     expect(new Set(foes).size).toBe(foes.length);
-    for (const foe of foes) expect(foe.length).toBeLessThanOrEqual(58);
+    for (const foe of foes) expect(foe.length).toBeLessThanOrEqual(51);
+  });
 
+  it.each(steps)('gives everyone at step $step of $place a place to stand', (lair) => {
+    const hunt = huntProfile(lairInstanceId(lair))!;
     // Survivors of a lost battle need their own positions for the next company.
+    const lines = [
+      { allies: hunt.alliedSlots, foes: hunt.hostiles.map(({ position }) => position) },
+      { allies: hunt.repeatAlliedSlots ?? hunt.alliedSlots, foes: hunt.repeatHostileSlots ?? [] },
+    ];
+    for (const { allies, foes } of lines) {
+      const taken = [...allies, ...hunt.combatMap.blocked, ...foes].map(hexKey);
+      expect(new Set(taken).size).toBe(taken.length);
+      expect(areBattleSpawnsConnected(hunt.combatMap, [...allies, ...foes])).toBe(true);
+    }
     if (hunt.repeatHostileSlots)
-      expect(hunt.repeatHostileSlots.length).toBeGreaterThanOrEqual(foes.length);
+      expect(hunt.repeatHostileSlots.length).toBeGreaterThanOrEqual(hunt.hostiles.length);
+  });
+
+  it('brings the better bandits last, and only to three places', () => {
+    const kinds = (id: string) => huntProfile(id)!.hostiles.map(foeKind);
+    expect(kinds('ci.m1.lair-gate.1.2')).toEqual(['raider-weapon', 'bow', 'veteran']);
+    expect(kinds('ci.m1.lair-landing.1.3')).toEqual([
+      'raider-weapon',
+      'raider-weapon',
+      'great-weapon',
+      'veteran',
+    ]);
+    expect(kinds('ci.m1.lair-mill.1.3')).toEqual([
+      'deserter',
+      'raider-weapon',
+      'deserter-archer',
+      'captain',
+    ]);
+    const others = steps.filter(({ place }) => !['gate', 'landing', 'mill'].includes(place));
+    for (const lair of others)
+      expect(huntProfile(lairInstanceId(lair))!.hostiles.some(({ role }) => role)).toBe(false);
   });
 
   it('keeps every foe while the lair grows', () => {
@@ -92,6 +128,7 @@ describe('lairs', () => {
       'local-warning-keeper',
       'northern-grain-hauler',
       'woodland-village-caller',
+      'city-watch-contact',
     ]);
   });
 
@@ -133,10 +170,10 @@ describe('lairs', () => {
     board.set('landing', 5);
     expect(open(5, 6)).toEqual(['night-fold']);
     board.set('pack', 7);
-    expect(open(6, 8)).toEqual(['stray', 'gate']);
+    expect(open(6, 8)).toEqual(['stray', 'mill']);
     board.set('fold', 9);
     // An easy place opens even when the board is full.
     expect(open(5, 10)).toEqual(['fold']);
-    expect(open(8, 10)).toEqual(['landing', 'pack']);
+    expect(open(8, 10)).toEqual(['gate', 'landing']);
   });
 });

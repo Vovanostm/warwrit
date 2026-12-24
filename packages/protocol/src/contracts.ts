@@ -44,6 +44,7 @@ export const LAIR_PLACES = [
   'pack',
   'night-fold',
   'stray',
+  'mill',
 ] as const;
 export type LairPlaceId = (typeof LAIR_PLACES)[number];
 
@@ -62,8 +63,17 @@ export function isHuntInstanceId(value: unknown): value is HuntInstanceId {
   );
 }
 
-const LAIR_FOES = ['WOLF', 'AXEMAN', 'HEAVY', 'ARCHER'] as const;
-const LAIR_ADVICE = ['TWO', 'THREE', 'FOUR', 'TWO_COMPANIES'] as const;
+const LAIR_FOES = [
+  'WOLF',
+  'AXEMAN',
+  'HEAVY',
+  'ARCHER',
+  'VETERAN',
+  'DESERTER',
+  'DESERTER_ARCHER',
+  'CAPTAIN',
+] as const;
+const LAIR_ADVICE = ['TWO', 'THREE', 'FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'] as const;
 
 /** What the village tells everyone about a danger that lives near it. */
 export interface HuntLairDto {

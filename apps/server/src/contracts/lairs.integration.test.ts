@@ -133,7 +133,7 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     expect(accepted).toMatchObject({ ok: false, code: 'TERMS_CHANGED' });
     const grown = [
       'ci.m1.lair-ferry.0.2',
-      'ci.m1.lair-gate.0.1',
+      'ci.m1.lair-gate.0.2',
       landing,
       'ci.m1.lair-meadow.0.1',
       'ci.m1.lair-pack.0.2',
@@ -158,8 +158,9 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
     const first = await found(worldId, app, 'First');
     const next = await found(worldId, app, 'Next');
     const third = await found(worldId, app, 'Third');
-    // Seven active companies keep every free place in use.
-    for (const name of ['Fourth', 'Fifth', 'Sixth', 'Seventh']) await found(worldId, app, name);
+    // The opening bounty closes one of nine places, and eight companies keep the rest in use.
+    for (const name of ['Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'])
+      await found(worldId, app, name);
     const landing = 'ci.m1.lair-landing.0.1';
     expect(await lairs(app, first)).toContain(landing);
     await goTo(first, place(landing, 'issuerLocation'));

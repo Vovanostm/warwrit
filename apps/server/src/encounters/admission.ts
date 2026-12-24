@@ -310,38 +310,42 @@ export async function admitFirstHuntInTransaction(input: {
       })),
     };
   });
-  const worldParticipants = survivors.map((hostile, index) => ({
-    entityId: hostile.entityId,
-    sourceId: `first-hunt:${worldId}:${hostile.entityId}:genesis`,
-    unitId: combat.unitId(hostile.entityId),
-    sideId: hostileSideId,
-    position: hostileSlots?.[index] ?? hostile.position,
-    weaponId: firstHuntWeaponId(hostile.weaponId),
-    attributes: {
-      accuracy: hostile.attributes['accuracy']!,
-      armor: hostile.attributes['armor']!,
-      defense: hostile.attributes['defense']!,
-      health: hostile.attributes['health']!,
-      initiative: hostile.attributes['initiative']!,
-      morale: hostile.attributes['morale']!,
-      stamina: hostile.attributes['stamina']!,
-    },
-    moralePolicy:
-      hostile.armorItemId === 'padded-coat'
+  const worldParticipants = survivors.map((hostile, index) => {
+    const [weaponItem] = combat.foeGear(worldId, hostile) ?? [];
+    const weapon = weaponItem && combat.itemWeaponNumbers(weaponItem);
+    return {
+      entityId: hostile.entityId,
+      sourceId: `first-hunt:${worldId}:${hostile.entityId}:genesis`,
+      unitId: combat.unitId(hostile.entityId),
+      sideId: hostileSideId,
+      position: hostileSlots?.[index] ?? hostile.position,
+      weaponId: firstHuntWeaponId(hostile.weaponId),
+      ...(weapon && { weapon }),
+      attributes: {
+        accuracy: hostile.attributes['accuracy']!,
+        armor: hostile.attributes['armor']!,
+        defense: hostile.attributes['defense']!,
+        health: hostile.attributes['health']!,
+        initiative: hostile.attributes['initiative']!,
+        morale: hostile.attributes['morale']!,
+        stamina: hostile.attributes['stamina']!,
+      },
+      moralePolicy: combat.isHumanFoe(hostile)
         ? ('human' as const)
         : hostile.weaponItemId === 'wolf-fangs'
           ? ('beast' as const)
           : ('steady' as const),
-    ...(profile.instanceId === 'ci.m1.mill-beast.01'
-      ? { threatProfile: 'mill-slam' as const }
-      : {}),
-    initialPools: {
-      health: hostile.currentPools['health']!,
-      armor: hostile.currentPools['armor']!,
-      stamina: hostile.currentPools['stamina']!,
-      morale: hostile.currentPools['morale']!,
-    },
-  }));
+      ...(profile.instanceId === 'ci.m1.mill-beast.01'
+        ? { threatProfile: 'mill-slam' as const }
+        : {}),
+      initialPools: {
+        health: hostile.currentPools['health']!,
+        armor: hostile.currentPools['armor']!,
+        stamina: hostile.currentPools['stamina']!,
+        morale: hostile.currentPools['morale']!,
+      },
+    };
+  });
   const evidence = {
     id: `first-hunt:${worldId}:${encounterId}`,
     sourceEventId: `first-hunt:${worldId}:${profile.instanceId}:${encounterId}:activation`,
@@ -652,6 +656,7 @@ function firstHuntWeaponId(value: string): combat.BattleSetupV2['units'][number]
     case 'bow':
     case 'great-weapon':
     case 'raider':
+    case 'sword-shield':
       return value;
     default:
       throw new TypeError('FIRST HUNT hostile weapon is outside the V2 combat profile');

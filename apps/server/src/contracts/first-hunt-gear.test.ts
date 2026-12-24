@@ -5,6 +5,10 @@ import {
   HUNT_PROFILES,
   M1_DOMAIN_BRIDGE_V6_RULESET_ID,
   M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+  foeGear,
+  huntHostiles,
+  huntProfile,
+  rollNamedItem,
 } from '@warwrit/game-core';
 
 import { readHuntWorldState, type FirstHuntHostileState } from './first-hunt-runtime.js';
@@ -332,6 +336,122 @@ describe('canonical hostile gear', () => {
     const gear = first['gear'] as { items: Record<string, unknown>[] };
     gear.items[0] = { ...gear.items[0]!, owner: { kind: 'COMPANY', id: worldId } };
     expect(() => world(hostiles)).toThrow('item does not match');
+  });
+});
+
+describe('gear of better bandits', () => {
+  const mill = huntProfile('ci.m1.lair-mill.0.3')!;
+  const captain = mill.hostiles[3]!;
+  const namedIn = (id: string) => foeGear(id, captain)!.find(({ named }) => named)?.definitionId;
+  const worldWith = (definitionId: string | undefined) =>
+    Array.from({ length: 200 }, (_, index) => `world.named.${index}`).find(
+      (id) => namedIn(id) === definitionId,
+    )!;
+  const read = (id: string, hostiles: readonly unknown[]) =>
+    readHuntWorldState(id, mill, {
+      world_id: id,
+      instance_id: mill.instanceId,
+      schema_version: 1,
+      profile_id: mill.profileId,
+      genesis_source_id: `hunt-world-genesis-v1:${mill.instanceId}`,
+      revision: '0',
+      seed: '2',
+      issuer_id: mill.issuerId,
+      issuer_area_id: mill.issuerLocation.areaId,
+      wallet_id: mill.walletId,
+      wallet_q: mill.genesisWalletQ,
+      hostiles: JSON.parse(JSON.stringify(hostiles)),
+    });
+  const admitted = (id: string) =>
+    initializeHostileGearForAdmission({
+      world: read(
+        id,
+        huntHostiles(id, mill.hostiles).map((foe) => ({ ...foe, currentPools: foe.initialPools })),
+      ),
+      encounterId,
+      rulesetId: M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+      location: { kind: 'AT', ...mill.objectiveLocation },
+    });
+
+  it('spends the body armour first and keeps the rest of the gear whole', () => {
+    const id = worldWith(undefined);
+    const [deserter] = admitted(id);
+    const worn = reconcileHostileGearPools(id, mill, deserter!, {
+      ...deserter!.currentPools,
+      health: 0,
+      armor: 52,
+    });
+    expect(
+      worn.gear!.items.map((item) => [
+        item.definitionId,
+        item.currentCondition,
+        item.maximumCondition,
+      ]),
+    ).toEqual([
+      ['knight-sword', 10000, 10000],
+      ['mail-coat', 7, 85],
+      ['mail-helmet', 45, 45],
+      ['shield', 10000, 10000],
+    ]);
+  });
+
+  it('refuses a named item that this captain could not carry', () => {
+    const id = worldWith('plate-coat');
+    const hostiles = admitted(id);
+    const plate = hostiles[3]!.gear!.items[1]!;
+    expect(plate.named).toEqual(rollNamedItem(id, captain.entityId, 'plate-coat'));
+    expect(plate.currentCondition).toBe(plate.maximumCondition);
+    expect(read(id, hostiles).hostiles).toEqual(hostiles);
+
+    const changed = (
+      foe: number,
+      index: number,
+      change: (item: Record<string, unknown>) => void,
+    ) => {
+      const copy = structuredClone(hostiles);
+      change(copy[foe]!.gear!.items[index] as unknown as Record<string, unknown>);
+      return () => read(id, copy);
+    };
+    const { armorPointsPercent = 0, burdenPercent = 0 } = plate.named!.bonuses;
+    for (const named of [
+      { ...plate.named!, nameId: plate.named!.nameId === 'oak-door' ? 'dry-road' : 'oak-door' },
+      {
+        ...plate.named!,
+        bonuses: { armorPointsPercent, burdenPercent: burdenPercent === -50 ? -49 : -50 },
+      },
+      undefined,
+    ])
+      expect(
+        changed(3, 1, (item) => {
+          if (named) item['named'] = named;
+          else delete item['named'];
+        }),
+      ).toThrow('item does not match');
+    // Neither his other gear nor his men carry a name.
+    expect(
+      changed(3, 0, (item) => {
+        item['named'] = rollNamedItem(id, captain.entityId, 'great-sword');
+      }),
+    ).toThrow('item does not match');
+    expect(
+      changed(0, 1, (item) => {
+        item['named'] = rollNamedItem(id, mill.hostiles[0]!.entityId, 'mail-coat');
+      }),
+    ).toThrow('item does not match');
+  });
+
+  it('refuses a stored foe with another role, helmet or strength', () => {
+    const id = worldWith('plate-coat');
+    const hostiles = admitted(id);
+    for (const change of [
+      { role: 'veteran' },
+      { role: undefined },
+      { helmetItemId: 'kettle-helmet' },
+      { attributes: captain.attributes, initialPools: captain.initialPools },
+    ])
+      expect(() => read(id, [...hostiles.slice(0, 3), { ...hostiles[3], ...change }])).toThrow(
+        'does not match its retained genesis',
+      );
   });
 });
 

@@ -1,6 +1,7 @@
 import type { HuntLairDto } from '@warwrit/protocol';
 import {
   campaignDay,
+  foeKind,
   huntProfile,
   LAIR_PLACE_IDS,
   lairAdvice,
@@ -261,9 +262,14 @@ const FOE_KINDS: Readonly<Record<string, HuntLairDto['foes'][number]['kind']>> =
   'raider-weapon': 'AXEMAN',
   'great-weapon': 'HEAVY',
   bow: 'ARCHER',
+  veteran: 'VETERAN',
+  deserter: 'DESERTER',
+  'deserter-archer': 'DESERTER_ARCHER',
+  captain: 'CAPTAIN',
 };
 
-/** What the village tells about its lair. Wounds of the foes are for scouts to learn. */
+/** What the village tells about its lair. Wounds of the foes are for scouts to learn, and the
+ *  public profile it reads knows nothing of a named item. */
 export function projectLair(
   lair: Lair,
   today: number,
@@ -271,8 +277,8 @@ export function projectLair(
 ): HuntLairDto {
   const { hostiles } = huntProfile(lairInstanceId(lair))!;
   const counts = new Map<HuntLairDto['foes'][number]['kind'], number>();
-  for (const { weaponItemId } of hostiles) {
-    const kind = FOE_KINDS[weaponItemId]!;
+  for (const foe of hostiles) {
+    const kind = FOE_KINDS[foeKind(foe)]!;
     counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
   return {

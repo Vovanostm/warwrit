@@ -10,6 +10,7 @@ import {
   RAID_CAMP_INSTANCE_ID,
   WHOSE_WOLVES_INSTANCE_ID,
   emptyWhoseWolvesQuestState,
+  huntHostiles,
   huntProfile,
   readWhoseWolvesQuestState,
   type HuntProfile,
@@ -208,7 +209,10 @@ export async function ensureHuntGenesisInTransaction(
     await ensureHuntGenesisInTransaction(transaction, worldId, FIRST_HUNT);
   const terms = huntTerms(profile);
   const hostileGenesis = canonicalJson(
-    profile.hostiles.map((hostile) => ({ ...hostile, currentPools: hostile.initialPools })),
+    huntHostiles(worldId, profile.hostiles).map((hostile) => ({
+      ...hostile,
+      currentPools: hostile.initialPools,
+    })),
   );
   const genesis = {
     world_id: worldId,
@@ -338,15 +342,18 @@ function readHostiles(
 ): readonly FirstHuntHostileState[] {
   if (!Array.isArray(value) || value.length !== profile.hostiles.length)
     throw new TypeError('Hunt hostile state is invalid');
+  const expected = huntHostiles(worldId, profile.hostiles);
   const byId = new Map<string, FirstHuntHostileState>();
   for (const hostile of value) {
     if (!isRecord(hostile)) throw new TypeError('Hunt hostile state is invalid');
     const entityId = hostile['entityId'];
     if (typeof entityId !== 'string') throw new TypeError('Hunt hostile state is invalid');
-    const genesis = profile.hostiles.find((entry) => entry.entityId === entityId);
+    const genesis = expected.find((entry) => entry.entityId === entityId);
     if (
       !genesis ||
       byId.has(entityId) ||
+      hostile['role'] !== genesis.role ||
+      hostile['helmetItemId'] !== genesis.helmetItemId ||
       canonicalJson({
         entityId,
         weaponItemId: hostile['weaponItemId'],

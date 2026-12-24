@@ -1,0 +1,170 @@
+import type { Hex, UnitAttributes, WeaponId } from '../combat/types.js';
+import { COMPANY_CATALOGUE } from '../company/definitions.js';
+import { sha256Hex } from '../company/digest.js';
+import { wearArmorPieces } from '../company/combat-physical.js';
+import { canonicalJson } from '../company/input.js';
+import { itemBurden, itemMaximumArmor, rollNamedItem } from '../company/named-items.js';
+import type { ItemInstance } from '../company/physical-types.js';
+import type { BanditRole, FirstHuntHostileDefinition } from './population.js';
+
+export type FoeItem = Pick<ItemInstance, 'definitionId' | 'named'>;
+
+/** A foe that still needs a name of its own in the world. */
+export type UnnamedFoe = Omit<FirstHuntHostileDefinition, 'entityId'>;
+
+interface Bandit {
+  readonly weaponId: WeaponId;
+  readonly weaponItemId: FirstHuntHostileDefinition['weaponItemId'];
+  readonly armorItemId: FirstHuntHostileDefinition['armorItemId'];
+  /** The person without gear: armour points come from it, and its burden slows them. */
+  readonly person: Omit<UnitAttributes, 'armor'>;
+}
+
+/** The authored raider without his coat. */
+const RAIDER: Bandit['person'] = {
+  accuracy: 22,
+  defense: 6,
+  health: 60,
+  stamina: 80,
+  morale: 100,
+  initiative: 40,
+};
+
+/**
+ * Better bandits are the same people in better gear, and the gear alone makes them dangerous.
+ * A veteran carries his coat with ease. Those who once ran from a war give up sooner. The
+ * numbers are provisional and come from simulated battles, see SANDBOX-DEPTH.md section 3.
+ */
+const BANDITS: Readonly<Record<BanditRole, Bandit>> = {
+  veteran: {
+    weaponId: 'raider',
+    weaponItemId: 'war-axe',
+    armorItemId: 'leather-coat',
+    person: { ...RAIDER, stamina: 84, initiative: 42 },
+  },
+  deserter: {
+    weaponId: 'sword-shield',
+    weaponItemId: 'knight-sword',
+    armorItemId: 'mail-coat',
+    person: { ...RAIDER, morale: 65 },
+  },
+  'deserter-archer': {
+    weaponId: 'bow',
+    weaponItemId: 'war-bow',
+    armorItemId: 'mail-coat',
+    person: { ...RAIDER, morale: 65 },
+  },
+  captain: {
+    weaponId: 'great-weapon',
+    weaponItemId: 'great-sword',
+    armorItemId: 'plate-coat',
+    person: { ...RAIDER, morale: 65 },
+  },
+};
+
+/** Also fits a stored foe, whose names have already been checked against the profile. */
+interface Dressed {
+  readonly role?: string;
+  readonly weaponItemId: string;
+  readonly armorItemId: string;
+  readonly helmetItemId?: string;
+}
+
+/** Old raiders have no role; everybody who wears their coat is a person too. */
+export const isHumanFoe = ({ role, armorItemId }: Dressed): boolean =>
+  role !== undefined || armorItemId === 'padded-coat';
+
+/** One captain in three carries one, and only his body or his hands show it. */
+function namedDefinitionId(worldId: string, foeId: string, foe: Dressed): string | undefined {
+  if (foe.role !== 'captain') return undefined;
+  const digest = sha256Hex(canonicalJson(['named-foe-v1', worldId, foeId]));
+  const draw = (index: number, size: number) =>
+    Number.parseInt(digest.slice(index * 8, index * 8 + 8), 16) % size;
+  if (draw(0, 3) !== 0) return undefined;
+  return draw(1, 2) === 0 ? foe.weaponItemId : foe.armorItemId;
+}
+
+/** What lies on the ground afterwards: weapon, body armour, then helmet and shield if any. */
+export function foeGear(
+  worldId: string,
+  foe: Dressed & { readonly entityId: string },
+): readonly FoeItem[] | undefined {
+  if (!isHumanFoe(foe)) return undefined;
+  const shield = COMPANY_CATALOGUE.items.find(({ id }) => id === foe.weaponItemId)?.requiresOffHand;
+  const namedId = namedDefinitionId(worldId, foe.entityId, foe);
+  return [foe.weaponItemId, foe.armorItemId, foe.helmetItemId, shield].flatMap((definitionId) => {
+    if (definitionId === undefined) return [];
+    const named =
+      definitionId === namedId ? rollNamedItem(worldId, foe.entityId, definitionId) : undefined;
+    return [{ definitionId, ...(named && { named }) }];
+  });
+}
+
+/** The condition of each item of `foeGear` when so many of the foe's armour points are left. */
+export function foeGearConditions(
+  gear: readonly FoeItem[],
+  foe: { readonly weaponCondition: number },
+  armorPoints: number,
+): readonly number[] {
+  const armor = gear.flatMap((item) => itemMaximumArmor(item) ?? []);
+  const loss = armor.reduce((sum, points) => sum + points, 0) - armorPoints;
+  const worn = wearArmorPieces(armor, loss).values();
+  return gear.map((item) =>
+    itemMaximumArmor(item) === undefined ? foe.weaponCondition : worn.next().value!,
+  );
+}
+
+/** Armour and its burden count for a foe exactly as they do for people of a company. */
+function wearing(person: Bandit['person'], gear: readonly FoeItem[]) {
+  const armor = gear.reduce((sum, item) => sum + (itemMaximumArmor(item) ?? 0), 0);
+  const burden = gear.reduce((sum, item) => sum + itemBurden(item), 0);
+  const attributes: UnitAttributes = {
+    ...person,
+    armor,
+    stamina: person.stamina - burden,
+    initiative: person.initiative - Math.floor(burden / 2),
+  };
+  const { health, stamina, morale } = attributes;
+  return {
+    attributes,
+    initialPools: { health, stamina, armor, morale },
+    armorCondition: armor,
+  };
+}
+
+export function bandit(
+  role: BanditRole,
+  position: Hex,
+  helmetItemId?: FirstHuntHostileDefinition['helmetItemId'],
+): UnnamedFoe {
+  const { person, ...gear } = BANDITS[role];
+  const worn = [gear.armorItemId, ...(helmetItemId ? [helmetItemId] : [])];
+  return {
+    role,
+    ...gear,
+    ...(helmetItemId && { helmetItemId }),
+    position,
+    ...wearing(
+      person,
+      worn.map((definitionId) => ({ definitionId })),
+    ),
+    weaponCondition: 10000,
+    doctrine: 'aggressive',
+  };
+}
+
+/**
+ * The foes of a hunt as they stand in this world. Only a captain with a named item differs from
+ * the public profile, so nothing that is built from the profile can give him away.
+ */
+export function huntHostiles(
+  worldId: string,
+  hostiles: readonly FirstHuntHostileDefinition[],
+): readonly FirstHuntHostileDefinition[] {
+  return hostiles.map((foe) => {
+    const gear = foe.role && foeGear(worldId, foe);
+    return gear?.some(({ named }) => named)
+      ? { ...foe, ...wearing(BANDITS[foe.role!].person, gear) }
+      : foe;
+  });
+}

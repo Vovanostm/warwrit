@@ -1,4 +1,9 @@
-import type { ItemInstance, PhysicalContainer, WhoseWolvesQuestState } from '@warwrit/game-core';
+import type {
+  BanditRole,
+  ItemInstance,
+  PhysicalContainer,
+  WhoseWolvesQuestState,
+} from '@warwrit/game-core';
 
 export interface FirstHuntWorldState {
   readonly worldId: string;
@@ -16,9 +21,12 @@ export interface FirstHuntWorldState {
 
 export interface FirstHuntHostileState {
   readonly entityId: string;
+  /** Absent for beasts and for the raiders of the authored hunts. */
+  readonly role?: BanditRole;
   readonly weaponItemId: string;
   readonly weaponId: string;
   readonly armorItemId: string;
+  readonly helmetItemId?: string;
   readonly position: { readonly q: number; readonly r: number };
   readonly attributes: Readonly<Record<string, number>>;
   readonly initialPools: Readonly<Record<string, number>>;

@@ -38,12 +38,27 @@ export const FIRST_HUNT_RETREAT_HEXES = Object.freeze({
   hostile: Object.freeze(combatHexes.filter(({ q }) => q === 3)),
 });
 
+/** Bandits in better gear than the raiders of the authored hunts. They live only in lairs. */
+export type BanditRole = 'veteran' | 'deserter' | 'deserter-archer' | 'captain';
+
 export interface FirstHuntHostileDefinition {
   readonly entityId: string;
-  /** Descriptive gear; never loot. Beasts fight with an existing combat weapon profile. */
-  readonly weaponItemId: 'raider-weapon' | 'bow' | 'great-weapon' | 'wolf-fangs' | 'beast-claws';
+  /** Absent for beasts and for the raiders of the authored hunts. */
+  readonly role?: BanditRole;
+  /** People drop this gear. Beasts fight with an existing combat weapon profile. */
+  readonly weaponItemId:
+    | 'raider-weapon'
+    | 'bow'
+    | 'great-weapon'
+    | 'wolf-fangs'
+    | 'beast-claws'
+    | 'war-axe'
+    | 'knight-sword'
+    | 'war-bow'
+    | 'great-sword';
   readonly weaponId: WeaponId;
-  readonly armorItemId: 'padded-coat' | 'thick-hide';
+  readonly armorItemId: 'padded-coat' | 'thick-hide' | 'leather-coat' | 'mail-coat' | 'plate-coat';
+  readonly helmetItemId?: 'kettle-helmet' | 'mail-helmet' | 'great-helmet';
   readonly position: Hex;
   readonly attributes: UnitAttributes;
   readonly initialPools: {
@@ -52,6 +67,7 @@ export interface FirstHuntHostileDefinition {
     readonly armor: number;
     readonly morale: number;
   };
+  /** Points of the body armour and the helmet together. */
   readonly armorCondition: number;
   readonly weaponCondition: 10000;
   readonly doctrine: 'aggressive';

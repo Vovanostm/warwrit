@@ -236,12 +236,21 @@ describe('protocol foundation', () => {
       });
     expect(read('ci.m1.lair-ferry.12.2', lair)).toBe(true);
     expect(read('ci.m1.lair-ferry.12.2', { ...lair, takenOver: true })).toBe(true);
+    const mill = ['DESERTER', 'AXEMAN', 'DESERTER_ARCHER', 'CAPTAIN'].map((kind) => ({
+      kind,
+      count: 1,
+    }));
+    expect(read('ci.m1.lair-mill.12.3', { ...lair, foes: mill, advice: 'FOUR_ARMORED' })).toBe(
+      true,
+    );
     for (const id of ['ci.m1.lair-cave.12.2', 'ci.m1.lair-ferry.012.2', 'ci.m1.lair-ferry.12'])
       expect(read(id, lair)).toBe(false);
     for (const facts of [
       { ...lair, days: -1 },
       { ...lair, foes: [] },
       { ...lair, foes: [{ kind: 'WOLF', count: 2, health: 7 }] },
+      // The board never tells what a captain carries.
+      { ...lair, foes: [{ kind: 'CAPTAIN', count: 1, named: true }] },
       { ...lair, takenOver: false },
     ])
       expect(read('ci.m1.lair-ferry.12.2', facts)).toBe(false);

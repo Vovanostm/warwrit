@@ -1,12 +1,23 @@
+import type { Hex } from '../combat/types.js';
+import { bandit, type UnnamedFoe } from './bandits.js';
 import { authoredHunt, HUNT_PROFILES, type HuntProfile } from './hunts.js';
-import { FIRST_HUNT_ALLIED_SLOTS, type FirstHuntHostileDefinition } from './population.js';
+import {
+  FIRST_HUNT_ALLIED_SLOTS,
+  FIRST_HUNT_HOSTILE_GENESIS,
+  FIRST_HUNT_INSTANCE_ID,
+} from './population.js';
 
-/** The smallest party that won at least 80% of simulated battles. */
-export type LairPartyAdvice = 'TWO' | 'THREE' | 'FOUR' | 'TWO_COMPANIES';
+/** The smallest party that won at least 80% of simulated battles, in opening gear or in tier 2
+ *  armour. */
+export type LairPartyAdvice = 'TWO' | 'THREE' | 'FOUR' | 'FOUR_ARMORED' | 'TWO_COMPANIES';
 
 interface LairPlace {
-  /** The authored hunt whose battlefield, foes and positions this place reuses. */
+  /** The authored hunt whose battlefield this place reuses. */
   readonly field: string;
+  /** Who joins in which order. Absent when they are the foes of the authored hunt. */
+  readonly foes?: readonly UnnamedFoe[];
+  /** Positions of survivors for the next company, when there are more foes than in the hunt. */
+  readonly repeatHostileSlots?: readonly Hex[];
   /** The authored hunt whose payer asks for this one, when it is not the same person. */
   readonly payer?: string;
   /** Foes on the first day. One more comes each day until the advice runs out. */
@@ -16,6 +27,8 @@ interface LairPlace {
   /** Bounties fought on this very spot. An unpaid one keeps the place for itself. */
   readonly bounties: readonly string[];
 }
+
+const [axeman] = FIRST_HUNT_HOSTILE_GENESIS;
 
 /** Released numbers never change: other foes or gear come as a new place. */
 const PLACES = {
@@ -39,9 +52,19 @@ const PLACES = {
   },
   landing: {
     field: 'ci.m1.raid-camp.01',
+    foes: [
+      ...authoredHunt('ci.m1.raid-camp.01')!.hostiles,
+      bandit('veteran', { q: 2, r: -3 }, 'kettle-helmet'),
+    ],
+    repeatHostileSlots: [
+      { q: 0, r: -1 },
+      { q: 0, r: 1 },
+      { q: 1, r: 0 },
+      { q: 1, r: 1 },
+    ],
     firstFoes: 2,
     nightOnly: false,
-    advice: ['TWO', 'FOUR'],
+    advice: ['TWO', 'FOUR', 'TWO_COMPANIES'],
     bounties: [
       'ci.m1.bounty-tikhaya-gat.01',
       'ci.m1.bounty-tikhaya-gat.02',
@@ -50,9 +73,15 @@ const PLACES = {
   },
   gate: {
     field: 'ci.m1.toll-post.01',
+    foes: [...authoredHunt('ci.m1.toll-post.01')!.hostiles, bandit('veteran', { q: 1, r: -2 })],
+    repeatHostileSlots: [
+      { q: 0, r: 0 },
+      { q: 1, r: -1 },
+      { q: 1, r: 0 },
+    ],
     firstFoes: 2,
     nightOnly: false,
-    advice: ['THREE'],
+    advice: ['THREE', 'FOUR'],
     bounties: [
       'ci.m1.bounty-kamenny-brod.01',
       'ci.m1.bounty-kamenny-brod.02',
@@ -89,6 +118,25 @@ const PLACES = {
     advice: ['TWO', 'THREE'],
     bounties: [],
   },
+  mill: {
+    field: FIRST_HUNT_INSTANCE_ID,
+    foes: [
+      bandit('deserter', { q: 2, r: -1 }, 'mail-helmet'),
+      { ...axeman!, position: { q: 2, r: 0 } },
+      bandit('deserter-archer', { q: 2, r: -2 }, 'mail-helmet'),
+      bandit('captain', { q: 1, r: -3 }, 'great-helmet'),
+    ],
+    repeatHostileSlots: [
+      { q: 0, r: -1 },
+      { q: 0, r: 1 },
+      { q: 1, r: -1 },
+      { q: 1, r: 0 },
+    ],
+    firstFoes: 2,
+    nightOnly: false,
+    advice: ['FOUR', 'FOUR_ARMORED', 'TWO_COMPANIES'],
+    bounties: [],
+  },
 } as const satisfies Record<string, LairPlace>;
 
 export type LairPlaceId = keyof typeof PLACES;
@@ -113,8 +161,7 @@ export const lairInstanceId = ({ place, birthDay, step }: Lair) =>
 export const campaignDay = (tick: string) => Number(BigInt(tick) / 1000n);
 
 /** One lair for each active company, so the board neither dries up nor floods. */
-export const lairCount = (activeCompanies: number) =>
-  Math.min(LAIR_PLACE_IDS.length, Math.max(5, activeCompanies));
+export const lairCount = (activeCompanies: number) => Math.min(8, Math.max(5, activeCompanies));
 
 /** A company of two can win here, so these places never wait for their turn. */
 const EASY_PLACES: ReadonlySet<LairPlaceId> = new Set(['fold', 'meadow']);
@@ -167,45 +214,53 @@ export function readLair(instanceId: string): Lair | undefined {
   return lair.step <= placeOf(lair.place).advice.length ? lair : undefined;
 }
 
+/** Better gear makes a foe of its own kind; the rest are told apart by their weapon. */
+export const foeKind = ({ role, weaponItemId }: Pick<UnnamedFoe, 'role' | 'weaponItemId'>) =>
+  role ?? weaponItemId;
+
 const CROWNS: Readonly<Record<string, bigint>> = {
   'wolf-fangs': 15n,
   'raider-weapon': 25n,
   bow: 25n,
   'great-weapon': 35n,
+  veteran: 35n,
+  deserter: 50n,
+  'deserter-archer': 50n,
+  captain: 90n,
 };
 
 /** Pay follows the foes: each has a price, and every one after the first adds five crowns. */
-function lairPayQ(foes: readonly FirstHuntHostileDefinition[]): string {
+function lairPayQ(foes: readonly UnnamedFoe[]): string {
   const crowns = foes.reduce(
-    (sum, { weaponItemId }) => sum + CROWNS[weaponItemId]!,
+    (sum, foe) => sum + CROWNS[foeKind(foe)]!,
     5n * BigInt(foes.length - 1),
   );
   return (crowns * 1_000_000n).toString();
 }
 
-const ROLES: Readonly<Record<string, string>> = {
+const OLD_RAIDERS: Readonly<Record<string, string>> = {
   'raider-weapon': 'front',
   'great-weapon': 'heavy',
-  bow: 'bow',
 };
 
 /** The number stays with a foe while the lair grows, so the ID leaves out the step. */
-function lairFoeId({ place, birthDay }: Lair, weaponItemId: string, number: number): string {
-  return weaponItemId === 'wolf-fangs'
+function lairFoeId({ place, birthDay }: Lair, foe: UnnamedFoe, number: number): string {
+  const kind = foeKind(foe);
+  return kind === 'wolf-fangs'
     ? `world.wolf.lair-${place}.${birthDay}.${number}`
-    : `world.raider.lair-${place}.${ROLES[weaponItemId]}.${birthDay}.${number}`;
+    : `world.raider.lair-${place}.${OLD_RAIDERS[kind] ?? kind}.${birthDay}.${number}`;
 }
 
 /** Everything about a lair follows from its ID. Who comes to fight it changes nothing. */
 function lairProfile(lair: Lair): HuntProfile {
   const { place, birthDay, step } = lair;
-  const { field: fieldId, payer, firstFoes, nightOnly } = placeOf(place);
+  const { field: fieldId, payer, firstFoes, nightOnly, ...own } = placeOf(place);
   const field = authoredHunt(fieldId)!;
+  const repeatHostileSlots = own.repeatHostileSlots ?? field.repeatHostileSlots;
   const { issuerId, issuerLocation } = payer ? authoredHunt(payer)! : field;
-  const hostiles = field.hostiles.slice(0, firstFoes + step - 1).map((foe, index) => ({
-    ...foe,
-    entityId: lairFoeId(lair, foe.weaponItemId, index + 1),
-  }));
+  const hostiles = (own.foes ?? field.hostiles)
+    .slice(0, firstFoes + step - 1)
+    .map((foe, index) => ({ ...foe, entityId: lairFoeId(lair, foe, index + 1) }));
   const rewardQ = lairPayQ(hostiles);
   const suffix = `lair-${place}.${birthDay}.${step}`;
   return {
@@ -222,7 +277,7 @@ function lairProfile(lair: Lair): HuntProfile {
     combatMap: field.combatMap,
     alliedSlots: FIRST_HUNT_ALLIED_SLOTS,
     ...(field.repeatAlliedSlots && { repeatAlliedSlots: field.repeatAlliedSlots }),
-    ...(field.repeatHostileSlots && { repeatHostileSlots: field.repeatHostileSlots }),
+    ...(repeatHostileSlots && { repeatHostileSlots }),
     retreatHexes: field.retreatHexes,
     hostiles,
     nightOnly,

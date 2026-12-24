@@ -1,9 +1,14 @@
 import {
   COMPANY_CATALOGUE,
   canonicalJson,
+  foeGear,
+  foeGearConditions,
   isBattleSetupV3Ruleset,
   isEntityId,
+  isRolledNamedItem,
+  itemMaximumArmor,
   type AtLocation,
+  type FoeItem,
   type HuntProfile,
   type ItemInstance,
   type PhysicalContainer,
@@ -17,14 +22,6 @@ import type {
 } from './first-hunt-state.js';
 
 const GEAR_SCHEMA_VERSION = 1 as const;
-
-/** These authored combat profiles have matching physical catalogue definitions. */
-const HUMANOID_GEAR_DEFINITIONS = Object.freeze({
-  'raider-weapon': 'raider-weapon',
-  bow: 'bow',
-  'great-weapon': 'great-weapon',
-  'padded-coat': 'padded-coat',
-} as const);
 
 /**
  * Initialize canonical, world-owned physical gear only at a newly validated V6/V7 admission.
@@ -45,8 +42,8 @@ export function initializeHostileGearForAdmission(input: {
 
   return input.world.hostiles.map((hostile) => {
     if (hostile.gear !== undefined || hostile.currentPools['health'] === 0) return hostile;
-    const definitions = gearDefinitions(hostile);
-    if (!definitions) return hostile;
+    const gear = foeGear(input.world.worldId, hostile);
+    if (!gear) return hostile;
     return {
       ...hostile,
       gear: createHostileGear({
@@ -54,7 +51,7 @@ export function initializeHostileGearForAdmission(input: {
         hostile,
         encounterId: input.encounterId,
         location: input.location,
-        definitions,
+        gear,
       }),
     };
   });
@@ -73,12 +70,11 @@ export function reconcileHostileGearPools(
   if (!hostile.gear) return next;
 
   validateFirstHuntHostileGear(worldId, profile, hostile, hostile.gear);
-  const armorId = gearDefinitions(hostile)?.[1];
-  const items = hostile.gear.items.map((item) =>
-    item.definitionId === armorId
-      ? { ...item, currentCondition: Math.min(hostile.armorCondition, newPools['armor']!) }
-      : item,
-  );
+  const conditions = gearConditions(foeGear(worldId, hostile)!, next);
+  const items = hostile.gear.items.map((item) => ({
+    ...item,
+    currentCondition: conditions[item.provenance.ordinal]!,
+  }));
   const gear: FirstHuntHostileGearState = { ...hostile.gear, items };
   validateFirstHuntHostileGear(worldId, profile, { ...next, gear }, gear);
   return { ...next, gear };
@@ -115,18 +111,13 @@ export function groundSurrenderedHostileGear(input: {
   }
 
   const containerId = deterministicId(hostile.gear.sourceId, input.terminalSourceId, 'ground');
-  const totalWeight = hostile.gear.items.reduce((weight, item) => {
-    const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === item.definitionId);
-    if (!definition?.enabled) throw new TypeError('Hostile gear definition is unavailable');
-    return weight + definition.weightG * item.quantity;
-  }, 0);
   const container: PhysicalContainer = {
     containerId,
     kind: 'GROUND_BUNDLE',
     location: input.location,
     custodian: { kind: 'WORLD', id: input.worldId },
     carrier: null,
-    capacityG: totalWeight,
+    capacityG: gearWeightG(hostile.gear.items),
     access: 'CUSTODIAN',
     closed: null,
   };
@@ -266,16 +257,17 @@ export function validateFirstHuntHostileGear(
   if (status === 'DROPPED' && !isEntityId(dropSourceId))
     throw new TypeError('Hostile gear drop source is invalid');
   const rawItems = value['items'];
-  const expectedDefinitions = gearDefinitions(hostileValue as unknown as FirstHuntHostileState);
+  const hostile = hostileValue as unknown as FirstHuntHostileState;
+  const expectedGear = foeGear(worldId, hostile);
   if (
-    !expectedDefinitions ||
+    !expectedGear ||
     !Array.isArray(rawItems) ||
     !Array.isArray(claimedItemIds) ||
     claimedItemIds.some((id) => typeof id !== 'string')
   )
     throw new TypeError('Hostile gear is outside the authored equipment source');
 
-  const allItemIds = expectedDefinitions.map((definitionId) =>
+  const allItemIds = expectedGear.map(({ definitionId }) =>
     deterministicId(sourceId, hostileId, definitionId),
   );
   if (
@@ -286,11 +278,6 @@ export function validateFirstHuntHostileGear(
     throw new TypeError('Hostile gear claimed-item set is invalid');
 
   const profileLocation = expectedLocation(profile);
-  const itemDefinitions = expectedDefinitions.map((id) => {
-    const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === id && entry.enabled);
-    if (!definition) throw new TypeError('Hostile gear definition is unavailable');
-    return definition;
-  });
   const container = value['container'];
   if (!isRecord(container)) throw new TypeError('Hostile gear container is invalid');
   const expectedContainerId =
@@ -316,27 +303,19 @@ export function validateFirstHuntHostileGear(
     canonicalJson(container['location']) !== canonicalJson(containerLocation) ||
     !isWorldOwner(container['custodian'], worldId) ||
     container['carrier'] !== null ||
-    container['capacityG'] !== itemDefinitions.reduce((sum, entry) => sum + entry.weightG, 0) ||
+    container['capacityG'] !== gearWeightG(expectedGear) ||
     container['access'] !== 'CUSTODIAN' ||
     container['closed'] !== null ||
     (status === 'HELD' ? dropSourceId !== undefined : !isEntityId(dropSourceId))
   )
     throw new TypeError('Hostile gear container does not match its retained source');
 
-  const expectedItems = expectedDefinitions.flatMap((definitionId, index) => {
+  const conditions = gearConditions(expectedGear, hostile);
+  const expectedItems = expectedGear.flatMap((expected, index) => {
     const itemId = allItemIds[index]!;
     if (claimedItemIds.includes(itemId)) return [];
     const item = rawItems.find((entry) => isRecord(entry) && entry['itemId'] === itemId);
     if (!isRecord(item)) throw new TypeError('Hostile gear item is invalid');
-    const definition = itemDefinitions[index]!;
-    const condition =
-      index === 0
-        ? hostileValue['weaponCondition']
-        : Math.min(
-            Number(hostileValue['armorCondition']),
-            Number((hostileValue['currentPools'] as Record<string, unknown>)['armor']),
-          );
-    const maximumCondition = definition.maxArmor ?? 10000;
     if (
       !exactKeys(item, [
         'itemId',
@@ -350,14 +329,17 @@ export function validateFirstHuntHostileGear(
         'provenance',
         'equipped',
         'tombstone',
+        ...(expected.named ? ['named'] : []),
       ]) ||
       item['itemId'] !== itemId ||
-      item['definitionId'] !== definitionId ||
+      item['definitionId'] !== expected.definitionId ||
+      (expected.named !== undefined &&
+        !isRolledNamedItem(worldId, hostileId, item as unknown as ItemInstance)) ||
       !isWorldOwner(item['owner'], worldId) ||
       item['containerId'] !== expectedContainerId ||
       item['quantity'] !== 1 ||
-      item['currentCondition'] !== condition ||
-      item['maximumCondition'] !== maximumCondition ||
+      item['currentCondition'] !== conditions[index] ||
+      item['maximumCondition'] !== (itemMaximumArmor(expected) ?? 10000) ||
       item['contentRevision'] !== '0' ||
       !isRecord(item['provenance']) ||
       !exactKeys(item['provenance'], ['sourceId', 'parentItemId', 'ordinal']) ||
@@ -382,36 +364,29 @@ function createHostileGear(input: {
   readonly hostile: FirstHuntHostileState;
   readonly encounterId: string;
   readonly location: AtLocation;
-  readonly definitions: readonly [string, string];
+  readonly gear: readonly FoeItem[];
 }): FirstHuntHostileGearState {
   const sourceId = gearSourceId(input.worldId, input.encounterId, input.hostile.entityId);
   const containerId = deterministicId(sourceId, input.hostile.entityId, 'container');
-  const definitions = input.definitions.map((id) => {
-    const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === id && entry.enabled);
-    if (!definition) throw new TypeError(`Authored hostile gear definition ${id} is unavailable`);
-    return definition;
-  });
   const container: PhysicalContainer = {
     containerId,
     kind: 'STATIC',
     location: input.location,
     custodian: { kind: 'WORLD', id: input.worldId },
     carrier: null,
-    capacityG: definitions.reduce((sum, definition) => sum + definition.weightG, 0),
+    capacityG: gearWeightG(input.gear),
     access: 'CUSTODIAN',
     closed: null,
   };
-  const items: ItemInstance[] = definitions.map((definition, ordinal) => ({
-    itemId: deterministicId(sourceId, input.hostile.entityId, definition.id),
-    definitionId: definition.id,
+  const conditions = gearConditions(input.gear, input.hostile);
+  const items: ItemInstance[] = input.gear.map((item, ordinal) => ({
+    ...item,
+    itemId: deterministicId(sourceId, input.hostile.entityId, item.definitionId),
     owner: { kind: 'WORLD', id: input.worldId },
     containerId,
     quantity: 1,
-    currentCondition:
-      ordinal === 0
-        ? input.hostile.weaponCondition
-        : Math.min(input.hostile.armorCondition, input.hostile.currentPools['armor']!),
-    maximumCondition: definition.maxArmor ?? 10000,
+    currentCondition: conditions[ordinal]!,
+    maximumCondition: itemMaximumArmor(item) ?? 10000,
     contentRevision: '0',
     provenance: { sourceId, parentItemId: null, ordinal },
     equipped: null,
@@ -427,16 +402,24 @@ function createHostileGear(input: {
   };
 }
 
-function gearDefinitions(hostile: FirstHuntHostileState): readonly [string, string] | undefined {
-  if (
-    !Object.hasOwn(HUMANOID_GEAR_DEFINITIONS, hostile.weaponItemId) ||
-    hostile.armorItemId !== 'padded-coat'
-  )
-    return undefined;
-  return [
-    HUMANOID_GEAR_DEFINITIONS[hostile.weaponItemId as keyof typeof HUMANOID_GEAR_DEFINITIONS],
-    'padded-coat',
-  ];
+/** What the fight has left of each item. A coat may have been worn before the first battle. */
+function gearConditions(
+  gear: readonly FoeItem[],
+  hostile: Pick<FirstHuntHostileState, 'armorCondition' | 'currentPools' | 'weaponCondition'>,
+): readonly number[] {
+  return foeGearConditions(
+    gear,
+    hostile,
+    Math.min(hostile.armorCondition, hostile.currentPools['armor']!),
+  );
+}
+
+function gearWeightG(gear: readonly FoeItem[]): number {
+  return gear.reduce((weight, { definitionId }) => {
+    const definition = COMPANY_CATALOGUE.items.find((entry) => entry.id === definitionId);
+    if (!definition?.enabled) throw new TypeError('Hostile gear definition is unavailable');
+    return weight + definition.weightG;
+  }, 0);
 }
 
 function gearSourceId(worldId: string, admissionId: string, hostileId: string): string {
