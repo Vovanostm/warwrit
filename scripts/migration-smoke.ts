@@ -36,6 +36,7 @@ const campaignMigrations = [
   '0041_daily_supplies',
   '0042_settlement_raids',
   '0043_company_goals',
+  '0044_onward_companies',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -139,6 +140,7 @@ try {
     ...campaignMigrations,
   ]);
 
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0044_onward_companies']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0043_company_goals']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
@@ -174,7 +176,9 @@ try {
     '0041_daily_supplies',
     '0042_settlement_raids',
     '0043_company_goals',
+    '0044_onward_companies',
   ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0044_onward_companies']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0043_company_goals']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
@@ -237,6 +241,7 @@ try {
     '0041_daily_supplies',
     '0042_settlement_raids',
     '0043_company_goals',
+    '0044_onward_companies',
   ]);
 
   await downAfterRecruitPool();
@@ -662,6 +667,7 @@ try {
 
     // Nothing holds back the raids or the daily supplies. A battle with a band from a lair holds back the
     // step below: the older code knows no such battle.
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0044_onward_companies']);
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0043_company_goals']);
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
     assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
@@ -741,6 +747,7 @@ try {
       '0041_daily_supplies',
       '0042_settlement_raids',
       '0043_company_goals',
+      '0044_onward_companies',
     ]);
     const original = await client.query<{
       state: unknown;
