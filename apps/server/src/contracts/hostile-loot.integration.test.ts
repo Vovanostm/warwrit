@@ -41,8 +41,9 @@ describe('hostile loot routes (isolated PostgreSQL)', () => {
       const location = { kind: 'AT' as const, ...profile.objectiveLocation };
       const actors = [createActor(worldId, location), createActor(worldId, location)] as const;
       const [first, second] = actors;
+      const stranger = createActor(worldId, location);
 
-      for (const actor of actors) await seedActor(database, actor, worldId);
+      for (const actor of [...actors, stranger]) await seedActor(database, actor, worldId);
       await database
         .insertInto('world_campaign_clocks')
         .values({
@@ -186,6 +187,30 @@ describe('hostile loot routes (isolated PostgreSQL)', () => {
         itemId,
         toContainerId: 'fixture-supply',
       });
+
+      // Whoever only stands nearby cannot take the winners' loot by guessing its ID.
+      expect((await getAvailability(app, profile.instanceId, stranger)).sources).toEqual([]);
+      expect(
+        await pickup(
+          app,
+          stranger,
+          stranger.companyId,
+          requestFor(stranger, loot!.itemId, 'stranger'),
+        ),
+      ).toMatchObject({ ok: false, code: 'NOT_AVAILABLE' });
+      // After a lost fight the gear stays for the company that takes the job over.
+      const setOwner = (companyId: string | null) =>
+        database
+          .updateTable('contract_instances')
+          .set({ owner_company_id: companyId })
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', profile.instanceId)
+          .execute();
+      await setOwner(stranger.companyId);
+      expect((await getAvailability(app, profile.instanceId, stranger)).sources).toEqual(
+        available.sources,
+      );
+      await setOwner(null);
 
       const held = escaped.gear!.items.find((item) => item.definitionId === 'great-weapon')!;
       const unavailable = await pickup(app, first, first.companyId, {

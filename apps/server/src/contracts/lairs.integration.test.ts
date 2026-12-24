@@ -215,6 +215,11 @@ describe.skipIf(database === undefined)('lairs (isolated PostgreSQL)', () => {
       },
     });
     expect(taken.json(), taken.body).toMatchObject({ ok: true });
+    // The company that lost here earlier still stands by, but this victory was not its own.
+    const others = { ...first.headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: first.companyId };
+    expect(
+      (await app.inject({ method: 'GET', url: lootUrl, headers: others })).json(),
+    ).toMatchObject({ sources: [] });
 
     expect(await huntCommand(app, first, landing, 'ACCEPT')).toMatchObject({ ok: false });
     expect(await huntCommand(app, next, landing, 'PICKUP')).toMatchObject({ ok: true });

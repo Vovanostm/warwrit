@@ -17,7 +17,7 @@ import type {
 } from '@warwrit/protocol';
 import { isHostileLootPickupRequestDto, WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
-import type { Kysely, Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 
 import { lockIdentityAccount, resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
@@ -70,6 +70,7 @@ export function registerHostileLootRoutes(
             sources: [],
             targetContainerIds: [],
           };
+        const holdsJob = await holdsHuntSeat(transaction, worldId, profile.instanceId, companyId);
         const candidates: HostileLootSourceDto[] = [];
         const here = state.economy.lifecycle.parties[0]?.location;
         const atHand = (location: LocationRef) =>
@@ -83,16 +84,18 @@ export function registerHostileLootRoutes(
             (hostile.currentPools['health'] !== 0 && hostile.disposition !== 'surrendered') ||
             !gear.terminalSourceId ||
             gear.terminalRevision === undefined ||
-            gear.items.length === 0 ||
-            !(await hasVerifiedTerminal(
-              transaction,
-              worldId,
-              profile.instanceId,
-              gear.terminalSourceId,
-              gear.terminalRevision,
-            ))
+            gear.items.length === 0
           )
             continue;
+          const terminal = await lockVerifiedTerminal(
+            transaction,
+            worldId,
+            profile.instanceId,
+            gear.terminalSourceId,
+            gear.terminalRevision,
+            companyId,
+          );
+          if (!terminal || !(terminal.fought || holdsJob)) continue;
           const items = gear.items.filter((item) => !gear.claimedItemIds?.includes(item.itemId));
           if (items.length === 0) continue;
           candidates.push({
@@ -219,6 +222,7 @@ export function registerHostileLootRoutes(
           profile.instanceId,
           hintGear.terminalSourceId,
           hintGear.terminalRevision,
+          companyId,
         );
         if (!admission) return rejection(requestDto.commandId, 'NOT_AVAILABLE', '0');
         const state = await lockCompanyAggregate(transaction, worldId, companyId);
@@ -236,7 +240,12 @@ export function registerHostileLootRoutes(
           !gear?.terminalSourceId ||
           gear.terminalRevision === undefined ||
           gear.terminalSourceId !== hintGear.terminalSourceId ||
-          gear.terminalRevision !== hintGear.terminalRevision
+          gear.terminalRevision !== hintGear.terminalRevision ||
+          // Every change of a seat locks the hunt row first, so the job stays with its holder.
+          !(
+            admission.fought ||
+            (await holdsHuntSeat(transaction, worldId, profile.instanceId, companyId))
+          )
         )
           return rejection(requestDto.commandId, 'NOT_AVAILABLE', publicRevision);
         const previous = readCompanyCombatAggregateState(state);
@@ -367,17 +376,26 @@ function acceptedReceipt(
   return value as HostileLootPickupResponseDto;
 }
 
-async function hasVerifiedTerminal(
+/**
+ * Loot belongs to the companies that fought for it. What a lost fight left on the ground waits
+ * for whoever holds the job now.
+ */
+async function holdsHuntSeat(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   instanceId: string,
-  sourceId: string,
-  terminalRevision: number,
+  companyId: string,
 ): Promise<boolean> {
-  return (
-    (await lockVerifiedTerminal(transaction, worldId, instanceId, sourceId, terminalRevision)) !==
-    undefined
-  );
+  const seat = await transaction
+    .selectFrom('contract_instances')
+    .select('instance_id')
+    .where('world_id', '=', worldId)
+    .where('instance_id', '=', instanceId)
+    .where(({ eb, or }) =>
+      or([eb('owner_company_id', '=', companyId), eb('helper_company_id', '=', companyId)]),
+    )
+    .executeTakeFirst();
+  return seat !== undefined;
 }
 
 async function lockVerifiedTerminal(
@@ -386,12 +404,20 @@ async function lockVerifiedTerminal(
   instanceId: string,
   sourceId: string,
   terminalRevision: number,
+  companyId: string,
 ) {
   const match = /^encounter:([^:]+):terminal$/.exec(sourceId);
   if (!match || !isEntityId(match[1])) return undefined;
   const admission = await transaction
     .selectFrom('encounter_admissions')
-    .select(['encounter_id', 'terminal_revision', 'effects_applied_at'])
+    .select([
+      'encounter_id',
+      'terminal_revision',
+      'effects_applied_at',
+      sql<boolean>`binding -> 'participants' @> ${JSON.stringify([{ companyId }])}::jsonb`.as(
+        'fought',
+      ),
+    ])
     .where('world_id', '=', worldId)
     .where('instance_id', '=', instanceId)
     .where('encounter_id', '=', match[1])
