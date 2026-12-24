@@ -21,7 +21,7 @@ import type { Transaction } from 'kysely';
 import { resolveSessionAccount } from '../auth/session.js';
 import { findOwnedCompanyId, loadCompanyAggregate } from '../company/repository.js';
 import { readExpectedCompanyId, type CompanyRoutesOptions } from '../company/request-scope.js';
-import { carriesParcel } from '../contracts/cargo.js';
+import { readCompanyLoad } from '../contracts/cargo.js';
 import { countFoes } from '../contracts/lairs.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { readLairBehind } from './band-battle.js';
@@ -170,7 +170,7 @@ async function describeRoad(
     schemaVersion: 1,
     serverTimeMs: clock.nowMs,
     bands: seen,
-    carriesParcel: await carriesParcel(transaction, worldId, companyId),
+    ...(await readCompanyLoad(transaction, worldId, companyId, clock.tick)),
     pursued: bands.some((live) => isAgainst(live, companyId, 'CHASE')),
     truce: hasTruce(status, clock.nowMs)
       ? { reason: status.truce_reason!, untilMs: status.truce_until_ms! }

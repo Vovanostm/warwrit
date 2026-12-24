@@ -29,8 +29,11 @@ import {
   type ContractVisitProps,
   type FirstJobReading,
 } from './contract-visits.js';
+import { EscortedPeople } from './EscortedPeople.js';
 import { RenownRaise } from './standing.js';
 import {
+  ESCORT_LIMIT_TEXT,
+  ESCORT_RISK_TEXT,
   ORDER_LIMIT_TEXT,
   OTHER_SIDE_TEXT,
   PARCEL_RISK_TEXT,
@@ -385,7 +388,11 @@ export function ContractConversation(props: ConversationProps) {
   const brief = contractText(contract.instanceId, 'brief');
   const scene = lookup(`contract.${contract.instanceId}.scene`);
   const terms = lookup(`contract.${contract.instanceId}.terms`);
-  const price = lookup('journey.offer.price').replace('{amount}', formatCrowns(contract.rewardQ));
+  const { escort } = contract;
+  const someLost = escort?.people.some(({ lost }) => lost) === true;
+  const paysQ = escort?.paysNowQ ?? contract.rewardQ;
+  const price = lookup('journey.offer.price').replace('{amount}', formatCrowns(paysQ));
+  const limitText = escort ? ESCORT_LIMIT_TEXT : ORDER_LIMIT_TEXT;
   const archived = props.companyRunEnded;
   const atIssuer =
     !archived && visitingIssuer(props.visit, contract.instanceId, contract.issuerLocation.siteId);
@@ -418,7 +425,7 @@ export function ContractConversation(props: ConversationProps) {
         onVisitIssuer={props.onVisitIssuer}
       >
         {contract.canAccept && <RenownRaise raiseQ={contract.renownRaiseQ} />}
-        {contract.orderLimitReached && <p className="contract-message">{ORDER_LIMIT_TEXT}</p>}
+        {contract.orderLimitReached && <p className="contract-message">{limitText}</p>}
         {contract.servesOtherSide && <p className="contract-message">{OTHER_SIDE_TEXT}</p>}
         {contract.issuerRefusedOffer ? (
           <p className="contract-message">{lookup('journey.offer.refused')}</p>
@@ -453,7 +460,8 @@ export function ContractConversation(props: ConversationProps) {
     );
   const foundTravellers =
     blueKerchief && contract.steps.some((step) => step.stepId === 'search-road' && step.doneByYou);
-  const courierContract = contract.steps.some((step) => step.stepId === 'collect-parcel');
+  const courierContract =
+    escort !== undefined || contract.steps.some((step) => step.stepId === 'collect-parcel');
   const sack = contract.instanceId === 'ci.m1.dragged-sack.01';
   const searchOver =
     sack &&
@@ -548,9 +556,12 @@ export function ContractConversation(props: ConversationProps) {
             : contract.completedByYou
               ? ' · выполнен, плату получили вы'
               : ' · выполнен')}
-        {contract.state === 'EXPIRED' && ' · срок вышел, платы не будет'}
+        {contract.state === 'EXPIRED' &&
+          (escort?.people.every(({ lost }) => lost)
+            ? ' · никто не дошёл, платы не будет'
+            : ' · срок вышел, платы не будет')}
       </p>
-      {!unpaid && <RenownRaise raiseQ={contract.renownRaiseQ} />}
+      {!unpaid && !someLost && <RenownRaise raiseQ={contract.renownRaiseQ} />}
       {!archived &&
         contract.deadlineTicks &&
         !returning &&
@@ -570,6 +581,9 @@ export function ContractConversation(props: ConversationProps) {
         contract.steps.some(({ stepId }) => stepId === 'collect-parcel') && (
           <p className="state-note">{PARCEL_RISK_TEXT}</p>
         )}
+      {!archived && escort && (contract.canAccept || contract.yourCustody.length > 0) && (
+        <p className="state-note">{ESCORT_RISK_TEXT}</p>
+      )}
       {!archived &&
         !blueKerchief &&
         !roadside &&
@@ -702,7 +716,7 @@ export function ContractConversation(props: ConversationProps) {
         contract.state === 'ACTIVE' &&
         !unpaidReturn &&
         !contract.canAccept && <p className="state-note">{lookup('journey.offer.taken')}</p>}
-      {atIssuer && contract.orderLimitReached && <p className="state-note">{ORDER_LIMIT_TEXT}</p>}
+      {atIssuer && contract.orderLimitReached && <p className="state-note">{limitText}</p>}
       {atIssuer && contract.servesOtherSide && <p className="state-note">{OTHER_SIDE_TEXT}</p>}
       {atIssuer && (contract.canAccept || contract.canHelp) && (
         <button
@@ -832,9 +846,13 @@ export function ContractConversation(props: ConversationProps) {
           {lookup('journey.offer.withdraw')}
         </button>
       )}
-      {!archived && !exiledReturn && contract.canWithdraw && contract.yourCustody.length > 0 && (
-        <p className="contract-custody">После отказа придётся довести спасённых без оплаты.</p>
-      )}
+      {!archived &&
+        !exiledReturn &&
+        !escort &&
+        contract.canWithdraw &&
+        contract.yourCustody.length > 0 && (
+          <p className="contract-custody">После отказа придётся довести спасённых без оплаты.</p>
+        )}
       {contract.canReturnCargo && atIssuer && (
         <button
           type="button"
@@ -845,7 +863,8 @@ export function ContractConversation(props: ConversationProps) {
           {stepText(contract.instanceId, 'return-cargo-after-withdrawal')}
         </button>
       )}
-      {contract.yourCustody.length > 0 && (
+      {escort && contract.yourRole === 'OWNER' && <EscortedPeople contract={contract} />}
+      {!escort && contract.yourCustody.length > 0 && (
         <p className="contract-custody">
           С отрядом: {contract.yourCustody.map(personName).join(', ')}
         </p>

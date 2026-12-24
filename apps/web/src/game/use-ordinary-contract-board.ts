@@ -30,14 +30,19 @@ import { formatCrowns } from './format.js';
 
 const REFRESH_MS = 15_000;
 
-export const ORDER_LIMIT_TEXT =
-  'У отряда уже два заказа на доставку. Сначала закончите один из них.';
+export const ORDER_LIMIT_TEXT = 'У отряда уже два заказа. Сначала закончите один из них.';
+
+export const ESCORT_LIMIT_TEXT =
+  'Вести можно только одну группу людей, а заказов брать не больше двух. Сначала закончите начатое.';
 
 export const OTHER_SIDE_TEXT =
   'В этой осаде вы уже служите другому полку. Когда она закончится, сможете выбрать снова.';
 
 export const PARCEL_RISK_TEXT =
   'За посылками охотятся. На дороге вооружённые люди заметят ваш обоз издалека и будут дольше гнаться.';
+
+export const ESCORT_RISK_TEXT =
+  'Пока вы ведёте людей, вас видно издалека. Вооружённые люди на дороге будут дольше гнаться.';
 
 const REJECTION_TEXT: Readonly<Record<string, string>> = {
   STALE_REVISION: 'Поручение изменилось или пропало с доски. Посмотрите доску ещё раз.',

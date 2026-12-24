@@ -1,4 +1,4 @@
-import { huntProfile } from '@warwrit/game-core';
+import { huntProfile, readBand } from '@warwrit/game-core';
 import type { BattleState, CompanyCombatAggregateState } from '@warwrit/game-core';
 import { sql, type Kysely, type Transaction } from 'kysely';
 
@@ -12,6 +12,7 @@ import {
   applyFirstHuntTerminalEffectsInTransaction,
   COMPANY_SIDE_ID,
 } from '../contracts/executor.js';
+import { lockLedOrders } from '../contracts/escorts.js';
 import { selectHuntWorldRow } from '../contracts/first-hunt-runtime.js';
 import { readFirstHuntTerminalLockSet } from '../contracts/repository.js';
 import { TerminalAwaitingLeadershipChoice } from '../contracts/terminal-evidence-types.js';
@@ -97,6 +98,8 @@ async function applyOne(
   )
     return false;
 
+  if (readBand(lockSet.instanceId))
+    await lockLedOrders(transaction, lockSet.worldId, lockSet.companyIds);
   const beforeByCompany = new Map<string, CompanyCombatAggregateState>();
   for (const companyId of lockSet.companyIds) {
     const state = await lockCompanyAggregate(transaction, lockSet.worldId, companyId);
@@ -200,6 +203,7 @@ async function applyOne(
           companyId,
           companyRevision: told.economy.lifecycle.revision,
           won: finalState.outcome?.winnerSideId === COMPANY_SIDE_ID,
+          units: finalState.units,
         },
         clock,
       );

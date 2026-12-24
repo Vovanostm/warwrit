@@ -926,7 +926,7 @@
 
   .encounter-panel--fullscreen
     .battle-outcome-panel
-    :is(.hunt-company, .hunt-health-note, .battle-outcome-note) {
+    :is(.hunt-company, .hunt-company ~ small, .battle-outcome-note) {
     margin-top: 5px;
     line-height: 1.25;
   }

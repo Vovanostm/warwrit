@@ -16,6 +16,9 @@ import {
   FIRST_HUNT_INSTANCE_ID,
   FIRST_HUNT_PROOF_ID,
   ordinaryContractGenesis,
+  canLeavePeople,
+  escortedPeople,
+  escortPayQ,
   ordinaryContractProfile,
   ordinaryContractProfileVersion,
   ordinaryContractTerms,
@@ -76,7 +79,8 @@ import {
 import { readFinishedCompanies } from './finished-companies.js';
 import {
   chooseOrders,
-  holdsMostOrders,
+  readHeldOrders,
+  isOrderLimitReached,
   isOrderOffered,
   offeredOrderIds,
   openDueOrders,
@@ -387,6 +391,20 @@ async function readGates(
   };
 }
 
+function describeEscort(
+  profile: OrdinaryContractProfile,
+  state: OrdinaryContractState,
+  rewardQ: string,
+): NonNullable<OrdinaryContractDto['escort']> {
+  const { people, ownFood } = profile.escort!;
+  const lost = new Set(state.lostPeople?.map(({ personId }) => personId));
+  return {
+    people: people.map((personId) => ({ personId, lost: lost.has(personId) })),
+    ownFood,
+    paysNowQ: escortPayQ(profile, state, rewardQ),
+  };
+}
+
 export function contractView(
   profile: OrdinaryContractProfile,
   state: OrdinaryContractState,
@@ -449,9 +467,15 @@ export function contractView(
   const outcome = projectedState.outcome;
   const yourOutcome =
     outcome?.kind === 'SUCCESS' && outcome.companyId === companyId ? outcome : undefined;
-  const yourCustody = state.custody
-    .filter((entry) => entry.companyId === companyId)
-    .map((entry) => entry.personId);
+  const yourCustody =
+    profile.escort && companyId
+      ? escortedPeople(profile, state, companyId, currentTick).people
+      : state.custody
+          .filter((entry) => entry.companyId === companyId)
+          .map((entry) => entry.personId);
+  const feedsPeople = profile.escort
+    ? !profile.escort.ownFood
+    : CHARGED_RESCUE_PROFILE_IDS.includes(profile.instanceId);
   const emptyWatchTerminal =
     profile.instanceId === 'ci.m1.empty-watch-record.01' && state.outcome
       ? emptyWatchTerminalFact(state)
@@ -622,9 +646,15 @@ export function contractView(
       : {}),
     completedByYou: yourOutcome !== undefined && !noPayout,
     ...(yourOutcome && { yourCompletionTick: yourOutcome.atTick }),
-    ...(yourCustody.length > 0 && CHARGED_RESCUE_PROFILE_IDS.includes(profile.instanceId)
-      ? { yourTravelFoodPersons: yourCustody.length }
-      : {}),
+    // Who died on the way is between that company and the payer.
+    ...(profile.escort && {
+      escort: describeEscort(
+        profile,
+        role === 'NONE' ? { ...state, lostPeople: [] } : state,
+        rewardQ,
+      ),
+    }),
+    ...(yourCustody.length > 0 && feedsPeople ? { yourTravelFoodPersons: yourCustody.length } : {}),
     ...(noPayout
       ? { terminalPayout: 'NO_PAYOUT' as const }
       : terminalStep
@@ -664,6 +694,7 @@ export function contractView(
       companyId !== undefined &&
       (role === 'OWNER' || role === 'HELPER') &&
       projectedState.outcome === null &&
+      canLeavePeople(profile, state, standingAt) &&
       state.custody.every((entry) => entry.companyId === companyId) &&
       !(
         role === 'OWNER' &&
@@ -962,7 +993,7 @@ async function executeOrdinaryCommand(
   if (
     request.type === 'ACCEPT' &&
     order &&
-    (await holdsMostOrders(transaction, worldId, companyId, clock.tick))
+    isOrderLimitReached(await readHeldOrders(transaction, worldId, companyId, clock.tick), order)
   )
     return reject('ORDER_LIMIT');
   if (
@@ -1166,6 +1197,7 @@ async function executeOrdinaryCommand(
         type: 'ContractRewardPaid',
         instanceId: profile.instanceId,
         rewardQ: prepared.payout.rewardQ,
+        ...(state.lostPeople && { peopleLost: state.lostPeople.length }),
       },
     });
   }
@@ -1346,8 +1378,10 @@ export function registerOrdinaryContractRoutes(
         companyId && projectStanding(await readCompanyRecord(transaction, worldId, companyId));
       const yourSide = companyId && (await readServedSide(transaction, worldId, companyId, today));
       for (const state of orders.shown) {
-        const { side } = readRepeatOrder(state.instanceId)!;
+        const order = readRepeatOrder(state.instanceId)!;
+        const { side } = order;
         const isOtherSide = Boolean(side && yourSide && side !== yourSide);
+        const limitReached = isOrderLimitReached(orders.held, order);
         const view = contractView(
           ordinaryContractProfile(state.instanceId)!,
           state,
@@ -1355,7 +1389,7 @@ export function registerOrdinaryContractRoutes(
           company ? standingPlace(company) : null,
           gates,
           clock.tick,
-          offered.includes(state.instanceId) && !orders.limitReached && !isOtherSide,
+          offered.includes(state.instanceId) && !limitReached && !isOtherSide,
           undefined,
           undefined,
           false,
@@ -1366,7 +1400,7 @@ export function registerOrdinaryContractRoutes(
           ...(view.state === 'OFFERED' && {
             ...(isOtherSide
               ? { servesOtherSide: true }
-              : orders.limitReached && { orderLimitReached: true }),
+              : limitReached && { orderLimitReached: true }),
           }),
         });
       }

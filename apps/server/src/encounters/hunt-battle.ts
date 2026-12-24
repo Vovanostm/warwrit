@@ -14,6 +14,7 @@ import { initializeHostileGearForAdmission } from '../contracts/first-hunt-gear.
 import type { FirstHuntWorldState } from '../contracts/first-hunt-runtime.js';
 import { isAvailableHuntHostile, updateHuntWorldRow } from '../contracts/first-hunt-runtime.js';
 import { persistFirstHuntBinding } from '../contracts/repository.js';
+import type { LedGroup } from '../contracts/escorts.js';
 import type { DatabaseSchema } from '../db/database.js';
 import type { readHuntAttempt } from './hunt-attempt.js';
 
@@ -43,9 +44,11 @@ export function prepareHuntBattle(input: {
   readonly location: StandingLocation;
   /** In the order of company IDs. */
   readonly entrants: readonly BattleEntrant[];
+  /** People whom the companies protect. They stand behind the fighters. */
+  readonly led?: LedGroup;
   readonly atTick: string;
 }) {
-  const { worldId, profile, world, attempt, location, entrants, atTick } = input;
+  const { worldId, profile, world, attempt, location, entrants, led, atTick } = input;
   const attemptNo = attempt.joinAttemptNo;
   const survivors = world.hostiles.filter(isAvailableHuntHostile);
   if (!attemptNo || survivors.length === 0) return undefined;
@@ -92,7 +95,7 @@ export function prepareHuntBattle(input: {
   const hostileSlots =
     profile.hostileSlots ?? (attemptNo > 1 ? profile.repeatHostileSlots : undefined);
   if (
-    totalMembers > alliedSlots.length ||
+    totalMembers + (led?.people.length ?? 0) > alliedSlots.length ||
     (hostileSlots && survivors.length > hostileSlots.length) ||
     totalMembers > 12 ||
     survivors.length > 12 ||
@@ -121,7 +124,7 @@ export function prepareHuntBattle(input: {
       })),
     };
   });
-  const worldParticipants = survivors.map((hostile, index) => {
+  const hostiles = survivors.map((hostile, index) => {
     const beast = combat.beastInBattle(hostile.weaponItemId);
     const [weaponItem] = combat.foeGear(worldId, hostile) ?? [];
     const weapon = beast?.weapon ?? (weaponItem && combat.itemWeaponNumbers(weaponItem));
@@ -158,6 +161,14 @@ export function prepareHuntBattle(input: {
       },
     };
   });
+  const guarded = (led?.people ?? []).map((personId, index) => ({
+    entityId: personId,
+    sourceId: led!.instanceId,
+    unitId: combat.unitId(personId),
+    sideId: ALLIED_SIDE_ID,
+    position: alliedSlots.at(-1 - index)!,
+    ...combat.escortedInBattle(led!.travelMode),
+  }));
   const evidence = {
     id: `first-hunt:${worldId}:${encounterId}`,
     sourceEventId: `first-hunt:${worldId}:${profile.instanceId}:${encounterId}:activation`,
@@ -178,7 +189,7 @@ export function prepareHuntBattle(input: {
       ] as const,
     },
     parties,
-    worldParticipants,
+    worldParticipants: [...hostiles, ...guarded],
   };
 
   const begun = new Map<string, CompanyCombatAggregateState>();
@@ -214,23 +225,24 @@ export async function storeHuntBattle(
     readonly absent?: boolean;
   },
 ): Promise<string> {
-  const { worldId, world, profile, attempt, entrants, atTick, location } = battle;
+  const { worldId, world, profile, attempt, entrants, led, atTick, location } = battle;
   const { attemptNo, encounterId, bindingId, binding, begun, survivors } = battle;
   const { now } = at;
   const initial = binding.initial;
   const activation = initial.state.activation!;
-  const activatedHostile = survivors.some(({ entityId }) => entityId === activation.unitId);
   const actorCompanyId = binding.participants.find(
     ({ unitId }) => unitId === activation.unitId,
   )?.companyId;
+  // Foes and people under protection act by the rules.
+  const actsByRules = actorCompanyId === undefined;
   const accountId = entrants.find(
     ({ state }) => state.economy.lifecycle.companyId === actorCompanyId,
   )?.accountId;
   const policyVersion = at.absent ? ABSENT_POLICY_VERSION : HUMAN_DEADLINE_POLICY;
-  const deadlineAt = activatedHostile
+  const deadlineAt = actsByRules
     ? null
     : new Date(now.getTime() + (at.absent ? ABSENT_DEADLINE_MS : HUMAN_DEADLINE_MS));
-  const aiWakeAt = activatedHostile ? now : null;
+  const aiWakeAt = actsByRules ? now : null;
 
   const hostilesWithGear = initializeHostileGearForAdmission({
     world,
@@ -275,13 +287,17 @@ export async function storeHuntBattle(
       })
       .execute();
   }
-  for (const hostile of survivors) {
+  const controlled = [
+    ...survivors.map(({ entityId, doctrine }) => ({ entityId, doctrine })),
+    ...(led?.people ?? []).map((entityId) => ({ entityId, doctrine: 'survivor' as const })),
+  ];
+  for (const { entityId, doctrine } of controlled) {
     await transaction
       .insertInto('encounter_ai_controllers')
       .values({
         encounter_id: encounterId,
-        unit_id: hostile.entityId,
-        doctrine: hostile.doctrine,
+        unit_id: entityId,
+        doctrine,
         admission_source: 'world_hostile',
       })
       .execute();
@@ -319,7 +335,7 @@ export async function storeHuntBattle(
       effects_applied_at: null,
     })
     .execute();
-  if (!activatedHostile) {
+  if (!actsByRules) {
     if (!accountId) throw new TypeError('FIRST HUNT opening activation is not participant-owned');
     const timeoutCommandId = firstHuntTimeoutCommandId(encounterId, activation.id, policyVersion);
     await transaction

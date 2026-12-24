@@ -20,6 +20,35 @@ const SOLDIER_LABELS: Readonly<Record<string, string>> = {
   captain: 'Сотник',
 };
 
+/** People whom a company protects on the way: one of them, and several together. */
+const ESCORTED: Readonly<Record<string, readonly [one: string, several: string]>> = {
+  merchant: ['Купец', 'купцов'],
+  driver: ['Работник', 'работников'],
+  refugee: ['Беженец', 'беженцев'],
+  wounded: ['Раненый', 'раненых'],
+};
+
+/** Their ID says who they are. */
+const escortedRole = (personId: string) => /^escort\.([a-z]+)\./.exec(personId)?.[1] ?? '';
+export const escortedLabel = (personId: string): string | undefined =>
+  ESCORTED[escortedRole(personId)]?.[0];
+
+/** Escorted people in a line of text: «купец, работник» or «трое беженцев». */
+export function escortedNames(personIds: readonly string[]): string {
+  const roles = personIds.map(escortedRole);
+  return [...new Set(roles)]
+    .map((role) => {
+      const [one, several] = ESCORTED[role] ?? ['Человек', 'людей'];
+      const count = roles.filter((other) => other === role).length;
+      return count === 1 ? one.toLowerCase() : `${count === 2 ? 'двое' : 'трое'} ${several}`;
+    })
+    .join(', ');
+}
+
+/** Who died on the way, as a sentence. */
+export const lostPeopleText = (personIds: readonly string[]): string =>
+  `${personIds.length === 1 ? 'Погиб' : 'Погибли'} ${escortedNames(personIds)}.`;
+
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export type RecognizedWolfPackId = 'bereznyak' | 'krivonos' | 'tikhaya-gat' | 'sheepfold';
 
@@ -52,6 +81,7 @@ export function encounterUnitLabel(
 
   return (
     huntTargetLabel(unit.id) ??
+    escortedLabel(unit.id) ??
     (unit.id.startsWith('world.wolf.') && unit.id.includes('.leader.')
       ? 'Вожак волков'
       : unit.id.startsWith('world.beast.')

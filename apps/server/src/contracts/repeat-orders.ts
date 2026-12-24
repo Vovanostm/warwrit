@@ -1,6 +1,7 @@
 import {
   campaignDay,
   MAX_REPEAT_ORDERS,
+  merchantsOfDay,
   ORDINARY_CONTRACT_PROFILES,
   ordinaryContractGenesis,
   ordinaryContractProfile,
@@ -10,6 +11,7 @@ import {
   repeatOrderId,
   repeatOrdersOfDay,
   siegeOrders,
+  situationEscorts,
   situationOrder,
   type OrdinaryContractState,
   type RepeatOrder,
@@ -38,15 +40,31 @@ type ContractRow = Pick<
   'instance_id' | 'profile_id' | 'state'
 >;
 
-/** What anybody can take now: the orders of the day, and help for settlements and regiments. */
+/** Nobody sets out from a besieged settlement or to it. */
+const merchantsSettingOut = (today: number, situations: readonly Situation[]) =>
+  merchantsOfDay(today).filter(
+    ({ from, to }) =>
+      !situations.some(
+        ({ kind, siteId }) => kind === 'SIEGE' && (siteId === from || siteId === to),
+      ),
+  );
+
+/**
+ * What anybody can take now: the orders of the day, those who look for an escort, and help for
+ * settlements and regiments.
+ */
 export const offeredOrderIds = (
   today: number,
   situations: readonly Situation[],
 ): readonly string[] => [
-  ...[...repeatOrdersOfDay(today), ...siegeOrders(today)].map(repeatOrderId),
+  ...[
+    ...repeatOrdersOfDay(today),
+    ...siegeOrders(today),
+    ...merchantsSettingOut(today, situations),
+  ].map(repeatOrderId),
   ...situations.flatMap((situation) => {
     const order = situationOrder(situation);
-    return order ? [repeatOrderId(order)] : [];
+    return [...(order ? [order] : []), ...situationEscorts(situation)].map(repeatOrderId);
   }),
 ];
 
@@ -56,7 +74,8 @@ export async function isOrderOffered(
   order: RepeatOrder,
   today: number,
 ): Promise<boolean> {
-  const situations = order.relief ? await readSituations(executor, worldId, today) : [];
+  const situations =
+    order.relief || order.escort ? await readSituations(executor, worldId, today) : [];
   return offeredOrderIds(today, situations).includes(repeatOrderId(order));
 }
 
@@ -294,7 +313,10 @@ export function chooseOrders(
     readonly offered: readonly string[];
     readonly tick: string;
   },
-): { readonly shown: readonly OrdinaryContractState[]; readonly limitReached: boolean } {
+): {
+  readonly shown: readonly OrdinaryContractState[];
+  readonly held: readonly OrdinaryContractState[];
+} {
   const { companyId, offered, tick } = viewer;
   const remembered = new Set<string>();
   const shown = states.filter((state) => {
@@ -309,16 +331,24 @@ export function chooseOrders(
     return result || (offered.includes(state.instanceId) && state.outcome === null);
   });
   const held = shown.filter((state) => companyId !== undefined && isHeld(state, companyId, tick));
-  return { shown, limitReached: held.length >= MAX_REPEAT_ORDERS };
+  return { shown, held };
 }
 
+/** A company has two places for orders and leads one group of people at a time. */
+export const isOrderLimitReached = (
+  held: readonly OrdinaryContractState[],
+  { escort }: RepeatOrder,
+): boolean =>
+  held.length >= MAX_REPEAT_ORDERS ||
+  (escort !== undefined && held.some((state) => readRepeatOrder(state.instanceId)?.escort));
+
 /** The caller holds the company lock, so two orders cannot take the last place together. */
-export async function holdsMostOrders(
+export async function readHeldOrders(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   companyId: string,
   tick: string,
-): Promise<boolean> {
+): Promise<readonly OrdinaryContractState[]> {
   const rows = await transaction
     .selectFrom('ordinary_contracts')
     .select(['instance_id', 'profile_id', 'state'])
@@ -327,5 +357,5 @@ export async function holdsMostOrders(
     .where('wallet_q', '>', '0')
     .where(sql`state ->> 'ownerCompanyId'`, '=', companyId)
     .execute();
-  return rows.filter((row) => isHeld(readState(row), companyId, tick)).length >= MAX_REPEAT_ORDERS;
+  return rows.map(readState).filter((state) => isHeld(state, companyId, tick));
 }

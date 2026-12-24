@@ -6,19 +6,22 @@ import { Icon, Portrait } from './BattleUnitCard.js';
 function HuntCompany({
   view,
   fighters,
+  label = 'Бойцы вашей компании',
 }: {
   view: BattlePresentationView;
   fighters: BattlePresentationView['units'];
+  label?: string;
 }) {
   const explainHealth = fighters.some(
-    ({ status, pools: { health } }) =>
+    ({ id, status, pools: { health } }) =>
+      !view.escortedUnitIds?.includes(id) &&
       status !== 'dead' &&
       health &&
       (health.maximum === undefined || health.current < health.maximum),
   );
   return (
     <>
-      <ul className="hunt-company" aria-label="Бойцы вашей компании">
+      <ul className="hunt-company" aria-label={label}>
         {fighters.map((unit) => (
           <li key={unit.id} data-status={unit.status}>
             <Portrait unit={unit} view={view} />
@@ -78,13 +81,15 @@ export function BattleOutcome({
   onEditor: (() => void) | undefined;
   onContinue: (() => void) | undefined;
 }) {
-  const fighters =
+  const party =
     view.status === 'resolved' && view.returnToHunt && view.viewerSideKnown
       ? view.units.filter(
           (unit) =>
             unit.sideId === view.controlledSideId && !view.otherCompanyUnitIds?.includes(unit.id),
         )
       : [];
+  const escorted = party.filter(({ id }) => view.escortedUnitIds?.includes(id));
+  const fighters = party.filter((unit) => !escorted.includes(unit));
   const allFallen = fighters.length > 0 && fighters.every((unit) => unit.status === 'dead');
   return (
     <>
@@ -95,6 +100,12 @@ export function BattleOutcome({
           <h2>{outcomeTitle(view)}</h2>
           <small>{outcomeDescription(view)}</small>
           {fighters.length > 0 && <HuntCompany view={view} fighters={fighters} />}
+          {escorted.length > 0 && (
+            <>
+              <small>Под вашей охраной</small>
+              <HuntCompany view={view} fighters={escorted} label="Люди под вашей охраной" />
+            </>
+          )}
           {view.outcome.winnerSideId === view.controlledSideId &&
             fighters.some((unit) => unit.status === 'active') && (
               <small>Победа подняла дух бойцов, которые устояли.</small>
@@ -182,7 +193,9 @@ function outcomeSideIds(view: BattlePresentationView): string[] {
 }
 
 function OutcomeSide({ sideId, view }: { sideId: string; view: BattlePresentationView }) {
-  const units = view.units.filter((unit) => unit.sideId === sideId);
+  const units = view.units.filter(
+    (unit) => unit.sideId === sideId && !view.escortedUnitIds?.includes(unit.id),
+  );
   const survived = units.filter((unit) => unit.survived).length;
   const label =
     outcomeSideIds(view).length > 2 || view.viewerSideKnown === false

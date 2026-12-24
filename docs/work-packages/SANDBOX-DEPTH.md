@@ -1352,11 +1352,33 @@ it. Every fight has one aim: beat the others.
 
 ### Steps
 
-- [ ] **12A. A merchant on the road.** Take the order, collect two people, see the road take
+- [x] **12A. A merchant on the road.** Take the order, collect two people, see the road take
       longer, be found by a band, protect them in the battle, lose one and be paid half, lose
       both and see the order end, bring both and get renown. Give them up in a third settlement.
       Close the game on the way and read the report. Check with real SQL, a restart in the middle
       of the battle and an old world.
-- [ ] **12B. Refugees and wounded** from robbed and besieged settlements, with food and memory.
+- [x] **12B. Refugees and wounded** from robbed and besieged settlements, with food and memory.
 - [ ] **12C. The convoy and its ambush.** Read the warning, be stopped in the open once, win and
       go on. Advice from 200 automated battles per cell, with the share of people who survive.
+
+### Results of 12A and 12B, 24 December
+
+- **Automated battles**, the share in which all people live. Each cell is a band of the road on
+  the three grounds where it is met.
+
+  | Company                 | Two foes on `south-road`, `wood-road` | `mill-road`     | Three foes on `river-road` | `grey-pack`  |
+  | ----------------------- | ------------------------------------- | --------------- | -------------------------- | ------------ |
+  | Three fighters, walking | 100%                                  | 93%, 100%, 100% | 80%, 100%, 85%             | 100%         |
+  | Two fighters, walking   | 80–100%                               | 15%, 70%, 80%   | NOT_MEASURED               | NOT_MEASURED |
+  | Three, on stretchers    | NOT_MEASURED                          | NOT_MEASURED    | 30%, 80%, 55%              | NOT_MEASURED |
+
+  The advice on the road counts fighters for a victory. It does not promise that everybody lives.
+
+- **A death weighs on the fighters**: each loses 18 morale, as for a fallen comrade. A fighter who
+  flees takes the people off the field, even when the others win later.
+- **Played in the browser:** the board and the terms, two people collected, the band that notices
+  the group, the battle with the people behind the fighters, the panel of results, 42 crowns on
+  arrival; refugees taken out of a siege on day 20 and a second battle with three of them.
+- **Checked with SQL, not in the browser:** half pay after a loss, the end of the order when
+  nobody is left, the memory of the settlement that takes refugees in, and the report on return.
+- NOT_RUN: the wounded in the browser, a restart in the middle of such a battle, landscape mobile.

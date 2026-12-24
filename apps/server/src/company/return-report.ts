@@ -446,6 +446,7 @@ export function describeRoadBattles(
         won: battle.won,
         taken,
         walkedTo: siteId,
+        ...(battle.lostPeople && { lostPeople: battle.lostPeople }),
       },
     ];
   });

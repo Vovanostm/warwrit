@@ -70,7 +70,7 @@ export function RoadBandPanel(props: {
   readonly loot: (instanceId: string) => ReactNode;
 }) {
   const { road, movement, refuge } = props;
-  const { bands, pursued, truce, lastBattle, carriesParcel } = road;
+  const { bands, pursued, truce, lastBattle, carriesParcel, leadsPeople } = road;
   if (road.encounterId) return null;
   const inPlace = movement?.mode === 'STATIONARY_SITE';
   const moving = movement?.mode === 'MOVING';
@@ -143,7 +143,7 @@ export function RoadBandPanel(props: {
         <p>
           {pursuer?.attacked
             ? 'Встретитесь — начнётся бой.'
-            : `Догонят — начнётся бой. В поселение за вами не пойдут. Уходите от погони: дольше ${pursuer && areWolves(pursuer.foes) ? 'минуты' : carriesParcel ? 'трёх минут' : 'двух минут'} гнаться не станут.`}
+            : `Догонят — начнётся бой. В поселение за вами не пойдут. Уходите от погони: дольше ${pursuer && areWolves(pursuer.foes) ? 'минуты' : carriesParcel || leadsPeople ? 'трёх минут' : 'двух минут'} гнаться не станут.`}
         </p>
         {pursuer && advice}
         {pursuer ? farther : band && <p>Видны и другие. {bands.map(whereIs).join(' ')}</p>}
@@ -202,8 +202,8 @@ export function RoadBandPanel(props: {
                 ? 'Здесь вас не тронут.'
                 : peace
                   ? `${truce?.reason === 'RETURN' ? 'Есть время осмотреться: вас' : 'Вас'} не тронут ещё ${peace}, если не нападёте сами.`
-                  : carriesParcel && !wolves
-                    ? 'За вами пока не идут. Но вы везёте посылку, и её заметят издалека.'
+                  : (carriesParcel || leadsPeople) && !wolves
+                    ? `За вами пока не идут. Но ${leadsPeople ? 'с вами люди под охраной, и вас' : 'вы везёте посылку, и её'} заметят издалека.`
                     : 'За вами пока не идут. Окажетесь ближе — могут заметить.'}
         </p>
         {farther}

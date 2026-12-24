@@ -29,6 +29,7 @@ interface StoredDealing {
   /** The job, the trophy of a paid hunt, or the goal. */
   readonly source: string;
   readonly reward_q: string | null;
+  readonly people_lost: number | null;
 }
 
 /** The job behind a paid ID, which is the job itself or the trophy of a hunt. */
@@ -37,10 +38,11 @@ export function paidJob(source: string): { instanceId: string; siteId: string | 
     HUNT_PROFILES.find(({ proofId }) => proofId === source) ??
     // A lair and a heavy order name their trophies after themselves.
     huntProfile(source.replace(/^proof\./, 'ci.m1.'));
+  const job = hunt ? undefined : ordinaryContractProfile(source);
   return {
     instanceId: hunt?.instanceId ?? source,
     siteId:
-      hunt?.issuerLocation.siteId ?? ordinaryContractProfile(source)?.issuerPlace.siteId ?? null,
+      hunt?.issuerLocation.siteId ?? job?.rememberedAtSiteId ?? job?.issuerPlace.siteId ?? null,
   };
 }
 
@@ -56,7 +58,8 @@ export async function readCompanyRecords(
   const records = new Map<string, Dealing[]>(companyIds.map((companyId) => [companyId, []]));
   if (companyIds.length === 0) return records;
   const { rows } = await sql<StoredDealing>`
-    select company.id as company_id, dealing.kind, dealing.source, dealing.reward_q
+    select company.id as company_id, dealing.kind, dealing.source, dealing.reward_q,
+      dealing.people_lost
     from unnest(${sql.val(companyIds)}::text[]) as company(id)
     cross join lateral (
       select * from (
@@ -68,7 +71,8 @@ export async function readCompanyRecords(
               else 'PAID'
             end as kind,
             coalesce(event ->> 'instanceId', event ->> 'itemId') as source,
-            event ->> 'rewardQ' as reward_q
+            event ->> 'rewardQ' as reward_q,
+            (event ->> 'peopleLost')::integer as people_lost
           from company_audit_events
           where world_id = ${worldId} and company_id = company.id
             and event ->> 'type' in (
@@ -80,7 +84,7 @@ export async function readCompanyRecords(
         )
         union all
         (
-          select created_at, 'ABANDONED', instance_id, null
+          select created_at, 'ABANDONED', instance_id, null, null
           from (
             select created_at, instance_id, request_key,
               lag(request_key) over (partition by instance_id order by created_at) as before
@@ -94,7 +98,7 @@ export async function readCompanyRecords(
         )
         union all
         (
-          select reached_at, 'GOAL', goal_id, null
+          select reached_at, 'GOAL', goal_id, null, null
           from company_goals
           where world_id = ${worldId} and company_id = company.id and reached_at is not null
         )
@@ -110,6 +114,7 @@ export async function readCompanyRecords(
       siteId: row.kind === 'GOAL' ? null : paidJob(row.source).siteId,
       ...(row.kind === 'GOAL' && { points: isGoalId(row.source) ? goalPoints(row.source) : 0 }),
       ...(row.reward_q !== null && { rewardQ: row.reward_q }),
+      ...(row.people_lost !== null && { peopleLost: row.people_lost }),
     });
   return records;
 }

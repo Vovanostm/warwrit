@@ -14,6 +14,8 @@ export type RoadEvent =
       readonly instanceId: string;
       readonly won: boolean;
       readonly atTick: string;
+      /** Those of the escorted people whom the company could not protect. */
+      readonly lostPeople?: readonly string[];
     }
   | {
       readonly type: 'RoadWalkedOn';
@@ -44,17 +46,21 @@ export async function recordRoadEvent(
     .execute();
 }
 
+const isTexts = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+
 export function readRoadEvent(value: unknown): RoadEvent | undefined {
   if (!isRecord(value) || typeof value['encounterId'] !== 'string') return undefined;
-  const { type, encounterId, instanceId, won, atTick, taken, siteId } = value;
+  const { type, encounterId, instanceId, won, atTick, lostPeople, taken, siteId } = value;
   if (
     type === 'RoadBattleWithoutPlayer' &&
     typeof instanceId === 'string' &&
     typeof won === 'boolean' &&
     typeof atTick === 'string' &&
-    /^(0|[1-9][0-9]*)$/.test(atTick)
+    /^(0|[1-9][0-9]*)$/.test(atTick) &&
+    (lostPeople === undefined || isTexts(lostPeople))
   )
-    return { type, encounterId, instanceId, won, atTick };
+    return { type, encounterId, instanceId, won, atTick, ...(lostPeople && { lostPeople }) };
   if (
     type === 'RoadWalkedOn' &&
     Number.isSafeInteger(taken) &&

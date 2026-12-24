@@ -1,4 +1,5 @@
 import {
+  fleeingOrders,
   isReliefKind,
   ORDER_SETTLEMENT_IDS,
   reliefOrder,
@@ -81,6 +82,10 @@ export function situationByTurn(today: number): Situation | undefined {
 /** The delivery that people ask for while this lasts. Nothing helps against a raid or a siege. */
 export const situationOrder = ({ kind, siteId, firstDay }: Situation): RepeatOrder | undefined =>
   isReliefKind(kind) ? reliefOrder(kind, siteId, firstDay) : undefined;
+
+/** Those who ask for company on their way out of a robbed or besieged settlement. */
+export const situationEscorts = ({ kind, siteId, firstDay }: Situation): readonly RepeatOrder[] =>
+  kind === 'ROBBED' || kind === 'SIEGE' ? fleeingOrders(siteId, firstDay) : [];
 
 /** Help ends a misfortune at once. A fair goes on with one more cart. */
 export const endsWithDelivery = ({ kind }: Situation) => isReliefKind(kind) && kind !== 'FAIR';

@@ -87,6 +87,8 @@ export type BattlePresentationView = Omit<
   readonly controlledUnitIds: readonly string[];
   readonly skippingTurns?: boolean;
   readonly otherCompanyUnitIds?: readonly string[];
+  /** People whom the company protects. They act by themselves and never strike. */
+  readonly escortedUnitIds?: readonly string[];
   readonly viewRevision: number;
   readonly motion?: readonly EncounterMotionCueDto[];
   readonly eventLog?: EncounterEventLogDto;

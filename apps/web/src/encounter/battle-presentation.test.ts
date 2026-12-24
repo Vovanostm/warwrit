@@ -1336,3 +1336,22 @@ it.each(['W01S', 'W04F', 'W13', 'W15', 'W16', 'W17'] as const)(
     }
   },
 );
+
+it('shows no reach for people under protection, who never strike', () => {
+  const [fighter] = projection.units;
+  const weaponReach = { minimumRange: 1, maximumRange: 1, cells: [{ q: 1, r: 0 }] };
+  const id = 'escort.driver.merchant-severny-dvor-kamenny-brod.12.2';
+  const view = toEncounterBattlePresentation(
+    {
+      ...projection,
+      units: [
+        { ...fighter!, weaponReach },
+        { ...fighter!, id, weaponReach },
+      ],
+    },
+    undefined,
+    (unit) => unit.id,
+  );
+  expect(view.escortedUnitIds).toEqual([id]);
+  expect(view.units.map((unit) => unit.weaponReach)).toEqual([weaponReach, undefined]);
+});

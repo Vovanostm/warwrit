@@ -9,7 +9,9 @@ import {
   hexDistance,
   huntProfile,
   lairInstanceId,
+  merchantsOfDay,
   MICRO_FP_PER_FP,
+  ordinaryContractProfile,
   PAINTED_ATLAS_REGION,
   PAINTED_ATLAS_SITES,
   previewCombatMovement,
@@ -836,6 +838,79 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     } finally {
       await db.deleteFrom('ordinary_contracts').where('instance_id', '=', order).execute();
     }
+  });
+
+  it('attacks a company with people under its protection, and they are lost for good', async () => {
+    const app = fixture.startServer(worldId);
+    const far = patrolAt(130_000);
+    const company = await foundOnRoad(app, 'Провожатая', far);
+    const onRoad = await partyLocation(company);
+    const instanceId = repeatOrderId(merchantsOfDay(day)[0]!);
+    const { issuerPlace, escort } = ordinaryContractProfile(instanceId)!;
+    await fixture.setCompanyLocation(worldId, company.companyId, issuerPlace);
+    for (const [type, stepId, expectedRevision] of [
+      ['ACCEPT', null, '0'],
+      ['STEP', 'gather-people', '1'],
+    ] as const) {
+      // The board opens the orders of the day.
+      await app.inject({ method: 'GET', url: '/contracts/board', headers: company.headers });
+      const response = await app.inject({
+        method: 'POST',
+        url: '/contracts/ordinary/commands',
+        headers: company.headers,
+        payload: {
+          schemaVersion: 1,
+          commandId: randomUUID(),
+          instanceId,
+          expectedRevision,
+          type,
+          stepId,
+        },
+      });
+      expect(response.json(), response.body).toMatchObject({ ok: true });
+    }
+    await fixture.setCompanyLocation(worldId, company.companyId, onRoad);
+    await enter(app, company);
+    expect(await look(app, company)).toMatchObject({ carriesParcel: false, leadsPeople: true });
+    // They slow the whole company down and eat what they carry themselves.
+    const walk = await walkTo(app, company, patrolAt(90_000));
+    expect(walk.json<{ plan: { travelModifiers?: object } }>().plan.travelModifiers).toEqual({
+      custodyModes: ['ON_FOOT'],
+    });
+
+    const { encounterId } = await meet(app, company);
+    const people = escort!.people;
+    const readBattle = async () =>
+      (
+        await db
+          .selectFrom('encounters')
+          .select('state')
+          .where('id', '=', encounterId)
+          .executeTakeFirstOrThrow()
+      ).state as BattleState;
+    const seats = (await readBattle()).units.filter(({ id }) => people.includes(id));
+    expect(seats.map(({ capabilities }) => capabilities?.attack)).toEqual([false, false]);
+    await fixture.playBattle(app, [company], encounterId);
+
+    expect(await verifyEncounterReplay(db, encounterId)).toBe(true);
+    const { units, outcome } = await readBattle();
+    const lost = units
+      .filter(
+        ({ id, status }) =>
+          people.includes(id) &&
+          (status === 'dead' ||
+            (status === 'surrendered' && outcome?.winnerSideId !== seats[0]!.sideId)),
+      )
+      .map(({ id }): string => id);
+    const { state } = await db
+      .selectFrom('ordinary_contracts')
+      .select('state')
+      .where('world_id', '=', worldId)
+      .where('instance_id', '=', instanceId)
+      .executeTakeFirstOrThrow();
+    const saved = (state as { lostPeople?: { personId: string }[] }).lostPeople ?? [];
+    expect(saved.map(({ personId }) => personId).toSorted()).toEqual(lost.toSorted());
+    expect((await look(app, company)).leadsPeople).toBe(lost.length < people.length);
   });
 
   it('gives a player who comes back a minute to look around', async () => {

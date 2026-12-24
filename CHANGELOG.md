@@ -9,6 +9,35 @@ requests.
 
 ## Unreleased
 
+- 2026-12-25, `codex/beta-readiness-plan` — LOCAL. The board now asks for protection of people
+  on the road. Two merchants look for a company every day, and a settlement that is robbed or
+  besieged sends refugees and wounded away. Bands see such a group from farther off and chase it
+  longer. In the battle the people hide behind the fighters by themselves and never strike. Pay
+  goes by those who arrive, and renown only when all do. When nobody is left, the order ends and
+  is remembered. Rules, numbers and the open third step, a convoy with an ambush, are in
+  [section 12](docs/work-packages/SANDBOX-DEPTH.md#12-escorts).
+  An older build cannot read a battle with these people and would pay in full after losses, so
+  this only rolls forward. There is no migration.
+  Paths: `packages/game-core/src/combat/shelter.ts`, `packages/game-core/src/world/escorted.ts`,
+  `packages/game-core/src/contracts/{ordinary,repeat-orders,standing,situations}.ts`,
+  `apps/server/src/contracts/{escorts,cargo,repeat-orders,ordinary}.ts`,
+  `apps/server/src/world/{band-battle,band-worker}.ts`,
+  `apps/server/src/encounters/hunt-battle.ts`,
+  `apps/web/src/game/EscortedPeople.tsx`, `apps/web/src/i18n/orders.ru.ts`,
+  `apps/web/src/combat-lab/BattleOutcome.tsx`.
+  Checks: 99 unit files near the change (1,297 tests), six database files (58 tests), types,
+  lint, architecture, patterns and migrations PASS. Two orders played in Chrome to the end of a
+  battle, one of them to the payment. The dead-code check ran out of time on a busy Mac.
+  Limits: a restart in the middle of such a battle, the wounded in the browser and landscape
+  mobile are NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The coverage merge in CI accepts a later
+  checkout again. It refused files that looked newer than the measured run, because every job
+  checks the sources out anew (run 51673454357). A step now dates the sources by their commit.
+  The long journey of the map editor may take 180 s on a slow runner.
+  Paths: `.github/workflows/ci.yml` and the test of the map editor.
+  Checks: workflow fixtures PASS locally; the workflow on GitHub is NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The report on return no longer
   tells again of fights that the player has closed. It sorted events by their number as text, so
   the bookmark went back whenever a number gained a digit. The long playtest found it.

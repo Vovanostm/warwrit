@@ -33,11 +33,13 @@ export interface CompanyRoadBattleReportDto {
   readonly taken: number;
   /** Where it went on to. Nothing when it stayed where it fought. */
   readonly walkedTo: string | null;
+  /** Those of the escorted people whom the company could not protect. */
+  readonly lostPeople?: readonly string[];
 }
 
 export function isCompanyRoadBattleReport(value: unknown): value is CompanyRoadBattleReportDto {
   if (typeof value !== 'object' || value === null) return false;
-  const { atTick, wolves, won, taken, walkedTo } = value as Record<string, unknown>;
+  const { atTick, wolves, won, taken, walkedTo, lostPeople } = value as Record<string, unknown>;
   return (
     typeof atTick === 'string' &&
     /^(0|[1-9][0-9]{0,127})$/.test(atTick) &&
@@ -45,7 +47,9 @@ export function isCompanyRoadBattleReport(value: unknown): value is CompanyRoadB
     typeof won === 'boolean' &&
     Number.isSafeInteger(taken) &&
     (taken as number) >= 0 &&
-    (walkedTo === null || typeof walkedTo === 'string')
+    (walkedTo === null || typeof walkedTo === 'string') &&
+    (lostPeople === undefined ||
+      (Array.isArray(lostPeople) && lostPeople.every((person) => typeof person === 'string')))
   );
 }
 

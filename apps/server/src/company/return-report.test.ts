@@ -271,12 +271,25 @@ describe('company return report facts', () => {
       describeRoadBattles([
         battle,
         { type: 'RoadWalkedOn', encounterId: 'first', taken: 2, siteId: 'bereznyak' },
-        { ...battle, encounterId: 'second', instanceId: 'not a band', won: false },
+        {
+          ...battle,
+          encounterId: 'second',
+          instanceId: 'not a band',
+          won: false,
+          lostPeople: ['escort.driver.one'],
+        },
         { type: 'RoadWalkedOn', encounterId: 'acknowledged before', taken: 9, siteId: null },
       ]),
     ).toEqual([
       { atTick: '4100', wolves: true, won: true, taken: 2, walkedTo: 'bereznyak' },
-      { atTick: '4100', wolves: false, won: false, taken: 0, walkedTo: null },
+      {
+        atTick: '4100',
+        wolves: false,
+        won: false,
+        taken: 0,
+        walkedTo: null,
+        lostPeople: ['escort.driver.one'],
+      },
     ]);
   });
 

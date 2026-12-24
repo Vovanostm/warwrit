@@ -7,7 +7,7 @@ import type {
 import type { BattlePresentationView, Unit } from '../combat-lab/battle-presentation.js';
 import { companyFighterSkin, readyLoadoutArt } from '../combat-lab/fighter-loadouts.js';
 import { beastOf } from './beasts.js';
-import { raiderRole, recognizedWolfPackId } from './unit-label.js';
+import { escortedLabel, raiderRole, recognizedWolfPackId } from './unit-label.js';
 
 /** The IDs of a roaming band's people say so, whoever they are. */
 export const isRoadBattle = ({ units }: Pick<EncounterPublicProjectionDto, 'units'>) =>
@@ -22,10 +22,10 @@ function outcomeNote(
   if (isRoadBattle(projection)) {
     const lies = ({ status, survived }: EncounterPublicProjectionDto['units'][number]) =>
       status === 'dead' && !survived;
-    const someoneCanTake = projection.units.some(
-      (unit) => unit.sideId === companySideId && !lies(unit),
-    );
-    const fallen = projection.units.filter(lies);
+    // Those whom the company protects take nothing and leave nothing.
+    const fighters = projection.units.filter(({ id }) => !escortedLabel(id));
+    const someoneCanTake = fighters.some((unit) => unit.sideId === companySideId && !lies(unit));
+    const fallen = fighters.filter(lies);
     if (!someoneCanTake || !fallen.length) return {};
     return {
       outcomeNote: fallen.every(({ id }) => beastOf(id))
@@ -61,6 +61,7 @@ export function toEncounterBattlePresentation(
   );
   const controlledIds = new Set(controlledUnitIds);
   const controlledSideId = controlledSide(projection, controlledIds, knownOwnUnitIds);
+  const escortedUnitIds = projection.units.flatMap(({ id }) => (escortedLabel(id) ? [id] : []));
   const otherCompanyUnitIds =
     controlledSideId === 'first-hunt-companies'
       ? projection.units
@@ -68,6 +69,7 @@ export function toEncounterBattlePresentation(
             ({ id, sideId }) =>
               sideId === controlledSideId &&
               !controlledIds.has(id) &&
+              !escortedUnitIds.includes(id) &&
               !knownOwnUnitIds.includes(id),
           )
           .map(({ id }) => id)
@@ -115,6 +117,7 @@ export function toEncounterBattlePresentation(
     controlledUnitIds,
     ...(matchingGrant?.selfAfk && { skippingTurns: true }),
     ...(otherCompanyUnitIds ? { otherCompanyUnitIds } : {}),
+    ...(escortedUnitIds.length > 0 && { escortedUnitIds }),
     viewRevision: projection.revision,
     ...(projection.motion ? { motion: projection.motion } : {}),
     ...(projection.eventLog ? { eventLog: projection.eventLog } : {}),
@@ -373,7 +376,7 @@ function presentationUnit(
       readyLoadoutArt(raiderSkin, unit.weaponId) && { fighterSkin: raiderSkin }),
     ...(sex === undefined ? {} : { sex }),
     ...(unit.weaponId !== undefined ? { weaponId: unit.weaponId } : {}),
-    ...(unit.weaponReach ? { weaponReach: unit.weaponReach } : {}),
+    ...(unit.weaponReach && !escortedLabel(unit.id) ? { weaponReach: unit.weaponReach } : {}),
     ...(unit.guarding !== undefined ? { guarding: unit.guarding } : {}),
     ...(unit.panicking !== undefined ? { panicking: unit.panicking } : {}),
     pools: {

@@ -130,7 +130,7 @@ describe('repeat orders on the board', () => {
     expect(open).toContain('Договориться и взять поручение');
 
     const full = card({ ...offer, canAccept: false, orderLimitReached: true }, visit);
-    expect(full).toContain('У отряда уже два заказа на доставку');
+    expect(full).toContain('У отряда уже два заказа.');
     expect(full).not.toContain('Договориться и взять поручение');
   });
 
@@ -146,6 +146,85 @@ describe('repeat orders on the board', () => {
       'Отдать сыр Нилу →',
     );
     expect(card(carried, null)).toContain('три головки сыра');
+  });
+
+  it.each<readonly [kind: string, from: string, to: string]>([
+    ...SITES.flatMap((from) =>
+      SITES.filter((to) => to !== from).map((to) => ['merchant', from, to] as const),
+    ),
+    ['refugees', 'severny-dvor', 'bereznyak'],
+    ['refugees', 'kamenny-brod', 'tikhaya-gat'],
+    ['refugees', 'tikhaya-gat', 'kamenny-brod'],
+    ['refugees', 'bereznyak', 'severny-dvor'],
+    ['wounded', 'severny-dvor', 'bereznyak'],
+    ['wounded', 'kamenny-brod', 'bereznyak'],
+    ['wounded', 'tikhaya-gat', 'bereznyak'],
+    ['wounded', 'bereznyak', 'kamenny-brod'],
+  ])('has words for the escort of %s from %s to %s', (kind, from, to) => {
+    const slug = `order-escort-${kind}-${from}-${to}`;
+    const instanceId = `ci.m1.${slug}.7`;
+    for (const part of [
+      'title',
+      'issuer',
+      'brief',
+      'terms',
+      'done',
+      'step.gather-people',
+      'action.gather-people',
+      'step.bring-people',
+      'action.bring-people',
+      `result.${slug}.gathered`,
+      `result.${slug}.brought`,
+    ])
+      expect(lookupForLocale('ru', `contract.${instanceId}.${part}`), part).toBeTruthy();
+    expect(issuerBuilding(instanceId)).toBe(issuerBuilding(`ci.m1.order-${from}-${to}.7`));
+  });
+
+  it('says who is still with the company and what they are worth', () => {
+    const id = 'severny-dvor-kamenny-brod.12';
+    const [merchant, driver] = [
+      `escort.merchant.merchant-${id}.1`,
+      `escort.driver.merchant-${id}.2`,
+    ];
+    const people = (...lost: string[]) => ({
+      people: [merchant, driver].map((personId) => ({ personId, lost: lost.includes(personId) })),
+      ownFood: true,
+    });
+    const escorted: OrdinaryContractDto = {
+      ...offer,
+      instanceId: `ci.m1.order-escort-merchant-${id}`,
+      rewardQ: '42000000',
+      steps: [step('gather-people', north), step('bring-people', city)],
+      escort: { ...people(), paysNowQ: '42000000' },
+    };
+    const visit: ContractVisit = { siteId: 'severny-dvor', building: 'elder' };
+    const open = card(escorted, visit);
+    expect(open).toContain('42 кр.');
+    expect(open).toContain('Там вам заплатят за тех, кто дошёл');
+    expect(open).toContain('Пока вы ведёте людей, вас видно издалека');
+    expect(open).toContain('Купец ждёт до конца игрового дня');
+    expect(card({ ...escorted, canAccept: false, orderLimitReached: true }, visit)).toContain(
+      'Вести можно только одну группу людей',
+    );
+
+    const led = { ...escorted, state: 'ACTIVE', yourRole: 'OWNER', canAccept: false } as const;
+    const onRoad = card({ ...led, yourCustody: [merchant, driver] }, null);
+    expect(onRoad).toContain('С отрядом: купец, работник');
+    expect(onRoad).toContain('Отказаться можно только в поселении');
+    const hurt = { ...led, escort: { ...people(driver), paysNowQ: '21000000' } };
+    const half = card(
+      { ...hurt, yourCustody: [merchant], canWithdraw: true },
+      { siteId: 'kamenny-brod', building: 'market' },
+    );
+    expect(half).toContain('21 кр.');
+    expect(half).toContain('Погиб работник.');
+    expect(half).toContain('Получить плату →');
+    expect(half).not.toContain('спасённых');
+
+    const nobody = { ...led, escort: { ...people(merchant, driver), paysNowQ: '0' } };
+    const over = card({ ...nobody, state: 'EXPIRED', terminalPayout: 'NO_PAYOUT' }, null);
+    expect(over).toContain('никто не дошёл, платы не будет');
+    expect(over).toContain('Погибли купец, работник.');
   });
 
   it('still leads a new company to a written job first', () => {

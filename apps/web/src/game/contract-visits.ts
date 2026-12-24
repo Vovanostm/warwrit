@@ -141,7 +141,7 @@ function orderSender(instanceId: string): BuildingType | undefined {
   const site = event
     ? EVENT_ORDERS[event].from
     : Object.keys(ORDER_BUILDINGS).find((siteId) =>
-        instanceId.startsWith(`ci.m1.order-${siteId}-`),
+        instanceId.replace(/order-escort-[a-z]+-/u, 'order-').startsWith(`ci.m1.order-${siteId}-`),
       );
   return site === undefined ? undefined : ORDER_BUILDINGS[site];
 }
@@ -152,12 +152,16 @@ const WAITS: Readonly<Record<string, string>> = {
   recruiters: 'Заказ ждёт, пока не уедут вербовщики.',
   fair: 'Заказ ждёт, пока идёт ярмарка.',
   leaving: 'Заказ ждёт, пока полк не уйдёт сам.',
+  merchant: 'Купец ждёт до конца игрового дня.',
+  refugees: 'Люди ждут, пока здесь не станет тише.',
+  wounded: 'Раненые ждут, пока здесь не станет тише.',
 };
 
-/** How long a delivery waits for somebody to take it. */
+/** How long an order waits for somebody to take it. */
 export const orderWaits = (instanceId: string) =>
-  WAITS[eventName(instanceId)?.split('-')[0] ?? ''] ??
-  'Заказ ждёт до конца игрового дня. Потом здесь появится другой.';
+  WAITS[
+    /order-escort-([a-z]+)-/u.exec(instanceId)?.[1] ?? eventName(instanceId)?.split('-')[0] ?? ''
+  ] ?? 'Заказ ждёт до конца игрового дня. Потом здесь появится другой.';
 
 export const contractCardId = (instanceId: string) => `contract-card-${instanceId}`;
 
@@ -485,6 +489,7 @@ export function ordinaryStepVenue(instanceId: string, step: OrdinaryContractDto[
     return 'watch';
   if (instanceId === 'ci.m1.light-sack.01' && stepId === 'inspect-granary') return 'granary';
   if (instanceId === 'ci.m1.light-sack.01' && stepId === 'ask-gate') return 'watch';
+  if (stepId === 'bring-people') return ORDER_BUILDINGS[step.location.siteId];
   if (stepId === 'deliver-parcel') {
     if (isRepeatOrder(instanceId)) return ORDER_BUILDINGS[step.location.siteId];
     if (instanceId === 'ci.m1.ferry-nails.01') return 'inn';

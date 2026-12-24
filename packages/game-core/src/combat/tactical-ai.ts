@@ -1,6 +1,6 @@
 import { isTacticalV3Ruleset } from './rules.js';
 import { invariant } from '../primitives.js';
-import { chooseAiCommand, chooseUnattendedRetreat } from './ai.js';
+import { chooseAiCommand, chooseRetreatCommand, chooseUnattendedRetreat } from './ai.js';
 import { compareHex, hexDistance, hexEquals, hexKey } from './hex.js';
 import {
   combatRules,
@@ -10,15 +10,8 @@ import {
   isSpritePrototypeRuleset,
   unitWeapon,
 } from './rules.js';
-import {
-  feedingHexes,
-  isFood,
-  isHungry,
-  FEED,
-  previewCombatFeeds,
-  runAlong,
-  withoutRun,
-} from './habits.js';
+import { feedingHexes, isFood, isHungry, FEED, previewCombatFeeds, runAlong } from './habits.js';
+import { chooseShelterMove, isGuarded, replyState, shouldLeaveWithFighters } from './shelter.js';
 import { previewCombatSkills } from './skills.js';
 import { choosePrototypeSpecialCommand } from './sprite-s4.js';
 import {
@@ -78,32 +71,6 @@ function afterPreviewedMove(
             stamina: unit.stamina - move.staminaCost,
             health: unit.health - move.fireDamage - expectedMovementReactionDamage(move, 'health'),
             armor: Math.max(0, unit.armor - expectedMovementReactionDamage(move, 'armor')),
-          }
-        : unit,
-    ),
-  };
-}
-
-/** A reply projection is a resource envelope, not a predicted turn or RNG result. */
-function replyState(state: BattleState, enemy: CombatUnitState): BattleState {
-  invariant(state.activation !== null, 'Tactical reply requires an activation');
-  const rules = combatRules(state.rulesetId);
-  return {
-    ...state,
-    activation: {
-      ...state.activation,
-      unitId: enemy.id,
-      remainingActionPoints: rules.actionPointsPerActivation,
-    },
-    units: state.units.map((unit) =>
-      unit.id === enemy.id
-        ? {
-            ...withoutRun(unit),
-            guarding: false,
-            stamina: Math.min(
-              unit.attributes.stamina,
-              unit.stamina + rules.recovery.staminaPerActivation,
-            ),
           }
         : unit,
     ),
@@ -516,6 +483,20 @@ function feedCommand(
   return move && { type: 'move', to: move.to, ...commandBase(state, 'to-food') };
 }
 
+/** Somebody under protection keeps behind the fighters and leaves the field with them. */
+function chooseShelterCommand(
+  state: BattleState,
+  actor: CombatUnitState,
+  moves: readonly CombatMovementPreview[],
+): CombatCommand {
+  if (shouldLeaveWithFighters(state, actor))
+    return chooseRetreatCommand(state) ?? tacticalHoldCommand(state, actor);
+  const move = chooseShelterMove(state, actor, moves);
+  return move === undefined
+    ? tacticalHoldCommand(state, actor)
+    : { type: 'move', to: move.to, ...commandBase(state, 'shelter') };
+}
+
 /** Opt-in sprite policy. Legacy rulesets and chooseAiCommand retain their existing behavior. */
 export function chooseTacticalCombatCommand(state: BattleState): CombatCommand {
   if (!isSpritePrototypeRuleset(state.rulesetId)) return chooseAiCommand(state);
@@ -537,6 +518,7 @@ export function chooseTacticalCombatCommand(state: BattleState): CombatCommand {
           : expectedMovementReactionDamage(move, 'health')) <
       actor.health,
   );
+  if (isGuarded(state, actor)) return chooseShelterCommand(state, actor, moves);
   const feed = feedCommand(state, actor, moves);
   if (feed !== undefined) return feed;
   for (const move of moves) {

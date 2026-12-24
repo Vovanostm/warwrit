@@ -692,6 +692,10 @@
   list-style: none;
   text-align: left;
 }
+.hunt-company ~ small {
+  display: block;
+  margin-top: 12px;
+}
 .hunt-company li {
   display: flex;
   align-items: center;

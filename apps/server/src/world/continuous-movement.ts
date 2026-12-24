@@ -59,6 +59,7 @@ import type {
 } from '@warwrit/protocol';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import { prepareCourseInterruption } from '../company/courses.js';
+import { readLedGroup } from '../contracts/escorts.js';
 import { CHARGED_RESCUE_PROFILE_IDS } from '../contracts/rescue-food.js';
 import { readHuntWorldState } from '../contracts/first-hunt-runtime.js';
 import { prepareStationaryFoodFacts } from '../company/travel-food.js';
@@ -1196,6 +1197,11 @@ export async function executeContinuousMovement(
           guests.push(...ordinaryCustodyTravelLoads(contractState, companyId));
         }
       }
+      const group = await readLedGroup(tx, worldId, companyId, clock.tick);
+      const fedGuests = guests.length + (group && !group.ownFood ? group.people.length : 0);
+      const custodyModes = [...guests, ...(group ? [group] : [])].flatMap(({ travelMode }) =>
+        travelMode ? [travelMode] : [],
+      );
       const originSiteId =
         current.economy.lifecycle.parties[0]!.location.kind === 'AT'
           ? current.economy.lifecycle.parties[0]!.location.siteId
@@ -1224,16 +1230,10 @@ export async function executeContinuousMovement(
           : undefined;
       const guideSourceEventId = guide?.sourceEventId ?? interrupted?.wolvesGuideSourceEventId;
       const travelModifiers =
-        guests.length > 0 || guideSourceEventId !== undefined
+        fedGuests > 0 || custodyModes.length > 0 || guideSourceEventId !== undefined
           ? {
-              ...(guests.some((guest) => guest.travelMode)
-                ? {
-                    custodyModes: guests.flatMap((guest) =>
-                      guest.travelMode ? [guest.travelMode] : [],
-                    ),
-                  }
-                : {}),
-              ...(guests.length > 0 ? { additionalFoodPersons: guests.length } : {}),
+              ...(custodyModes.length > 0 ? { custodyModes } : {}),
+              ...(fedGuests > 0 ? { additionalFoodPersons: fedGuests } : {}),
               ...(guideSourceEventId ? { wolvesGuideSourceEventId: guideSourceEventId } : {}),
             }
           : undefined;

@@ -460,6 +460,7 @@ function cardHeading(
     if (!view.skippingTurns) return 'Ваш ход';
     return view.roadBattle ? 'Действует без приказа' : 'Пропуск хода';
   }
+  if (view.escortedUnitIds?.includes(unit.id)) return 'Под вашей охраной';
   if (view.otherCompanyUnitIds) {
     if (unit.sideId !== view.controlledSideId) return 'Ход противника';
     return view.otherCompanyUnitIds.includes(unit.id) ? 'Ход союзного отряда' : 'Ход вашего отряда';

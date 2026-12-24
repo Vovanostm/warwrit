@@ -3,7 +3,9 @@ import {
   authoredContractVersion,
   courierSteps,
   type ContractPlace,
+  type EscortedGroup,
   type OrdinaryContractProfile,
+  type OrdinaryStepDefinition,
 } from './ordinary.js';
 import { highestPayQ } from './standing.js';
 import { siegeErrand, SIEGES, WAR_SIDES, type WarSide } from './war.js';
@@ -70,7 +72,44 @@ const RELIEF_PARTNERS = {
 
 export type ReliefKind = keyof typeof RELIEF_PARTNERS;
 
-/** A parcel of one settlement for another, ordered on one campaign day. */
+interface EscortDefinition {
+  /** What each person is. The part of an ID that says it. */
+  readonly people: readonly string[];
+  readonly travelMode: NonNullable<OrdinaryStepDefinition['custodyTravelMode']>;
+  /** Of what a parcel on the same road pays. */
+  readonly payPercent: number;
+  readonly ownFood: boolean;
+  /** Where people will tell what became of the group. Usually those who sent it do. */
+  readonly rememberedBy?: 'RECEIVER';
+}
+
+/** People who walk with a company from one settlement to another. Released groups never change. */
+const ESCORTS = {
+  merchant: {
+    people: ['merchant', 'driver'],
+    travelMode: 'ON_FOOT',
+    payPercent: 200,
+    ownFood: true,
+  },
+  refugees: {
+    people: ['refugee', 'refugee', 'refugee'],
+    travelMode: 'ON_FOOT',
+    payPercent: 50,
+    ownFood: false,
+    rememberedBy: 'RECEIVER',
+  },
+  wounded: {
+    people: ['wounded', 'wounded'],
+    travelMode: 'STRETCHER',
+    payPercent: 150,
+    ownFood: false,
+  },
+} as const satisfies Record<string, EscortDefinition>;
+
+export type EscortKind = keyof typeof ESCORTS;
+const ESCORT_KINDS = Object.keys(ESCORTS) as EscortKind[];
+
+/** A parcel or a group of people of one settlement for another, ordered on one campaign day. */
 export interface RepeatOrder {
   readonly from: OrderSettlementId;
   readonly to: OrderSettlementId;
@@ -79,6 +118,8 @@ export interface RepeatOrder {
   readonly relief?: ReliefKind;
   /** The duchy whose regiment waits for this parcel at a besieged settlement. */
   readonly side?: WarSide;
+  /** Who has to be brought there alive. */
+  readonly escort?: EscortKind;
 }
 
 /** A company carries at most this many repeat orders at once. */
@@ -110,16 +151,20 @@ export const reliefOrder = (
 /** The part of an ID between `order-` and the day: a road, or the event and its settlement. */
 function nameOf(errand: Errand): string {
   if (errand.side) return `siege-${errand.side}-${errand.to}`;
+  if (errand.escort) return `escort-${errand.escort}-${roadOf(errand)}`;
   return errand.relief
     ? `${errand.relief.toLowerCase()}-${errand.relief === 'RECRUITERS' ? errand.from : errand.to}`
     : roadOf(errand);
 }
 
+const ROADS = ORDER_SETTLEMENT_IDS.flatMap((from) =>
+  ORDER_SETTLEMENT_IDS.filter((to) => to !== from).map((to): Errand => ({ from, to })),
+);
+
 const ERRANDS: ReadonlyMap<string, Errand> = new Map(
   [
-    ...ORDER_SETTLEMENT_IDS.flatMap((from) =>
-      ORDER_SETTLEMENT_IDS.filter((to) => to !== from).map((to): Errand => ({ from, to })),
-    ),
+    ...ROADS,
+    ...ESCORT_KINDS.flatMap((escort) => ROADS.map((road): Errand => ({ ...road, escort }))),
     ...(Object.keys(RELIEF_PARTNERS) as ReliefKind[]).flatMap((relief) =>
       (Object.keys(RELIEF_PARTNERS[relief]) as OrderSettlementId[]).map((siteId) =>
         reliefFor(relief, siteId),
@@ -152,6 +197,35 @@ export function repeatOrdersOfDay(day: number): readonly RepeatOrder[] {
   }));
 }
 
+/**
+ * Two merchants look for an escort every campaign day, in opposite settlements of the circle.
+ * Each settlement has one every second day and sends them to the other three in turn.
+ */
+export function merchantsOfDay(day: number): readonly RepeatOrder[] {
+  const count = ORDER_SETTLEMENT_IDS.length;
+  const turn = 1 + (Math.floor(day / 2) % (count - 1));
+  return [day % count, (day + count / 2) % count].map((sender) => ({
+    from: ORDER_SETTLEMENT_IDS[sender]!,
+    to: ORDER_SETTLEMENT_IDS[(sender + turn) % count]!,
+    day,
+    escort: 'merchant',
+  }));
+}
+
+/** The healer lives in the forest village. Her own neighbours have to go to the city. */
+const HEALERS = {
+  'severny-dvor': 'bereznyak',
+  'kamenny-brod': 'bereznyak',
+  'tikhaya-gat': 'bereznyak',
+  bereznyak: 'kamenny-brod',
+} as const satisfies Record<OrderSettlementId, OrderSettlementId>;
+
+/** Who has to leave a settlement in trouble, from the first day of its trouble on. */
+export const fleeingOrders = (from: OrderSettlementId, day: number): readonly RepeatOrder[] => [
+  { from, to: RELIEF_PARTNERS.ROBBED[from], day, escort: 'refugees' },
+  { from, to: HEALERS[from], day, escort: 'wounded' },
+];
+
 /** Every order of one name tells the same story, so its words are kept without the day. */
 export function contractTextId(instanceId: string): string {
   const order = readRepeatOrder(instanceId);
@@ -163,15 +237,62 @@ const placeOf = (siteId: OrderSettlementId): ContractPlace => ({
   areaId: SENDERS[siteId].areaId,
 });
 
+function escortOf({ escort, from, to, day }: RepeatOrder): EscortedGroup | undefined {
+  if (!escort) return undefined;
+  const name = `${escort}-${roadOf({ from, to })}.${day}`;
+  const { people, ownFood }: EscortDefinition = ESCORTS[escort];
+  return {
+    groupId: `escort.${name}`,
+    // The ID says what the person is, so a battle can name them without another list.
+    people: people.map((role, index) => `escort.${role}.${name}.${index + 1}`),
+    ownFood,
+    shelterSiteIds: ORDER_SETTLEMENT_IDS,
+  };
+}
+
+const escortSteps = (
+  slug: string,
+  { groupId }: EscortedGroup,
+  { from, to, escort }: RepeatOrder,
+): readonly OrdinaryStepDefinition[] => [
+  {
+    stepId: 'gather-people',
+    action: 'ASK',
+    place: placeOf(from),
+    requires: [],
+    gates: [],
+    produces: [`${slug}-gathered`],
+    takesCustodyOf: groupId,
+    custodyTravelMode: ESCORTS[escort!].travelMode,
+    resultTextKey: `${slug}.gathered`,
+  },
+  {
+    stepId: 'bring-people',
+    action: 'DELIVER',
+    place: placeOf(to),
+    requires: [`${slug}-gathered`],
+    gates: [],
+    produces: [`${slug}-brought`],
+    needsCustodyOf: groupId,
+    resultTextKey: `${slug}.brought`,
+    completes: true,
+  },
+];
+
+/** What a parcel, or half as much again for those in need and the regiments, pays on a road. */
+function crownsFor({ relief, side, escort, ...road }: RepeatOrder): number {
+  const crowns = PAY[roadOf(road)] ?? PAY[roadOf({ from: road.to, to: road.from })]!;
+  const percent = escort ? ESCORTS[escort].payPercent : relief || side ? 150 : 100;
+  return Math.ceil((crowns * percent) / 100);
+}
+
 /** Everything about an order follows from its ID. Who carries it changes nothing. */
 function repeatOrderProfile(order: RepeatOrder): OrdinaryContractProfile {
-  const { from, to, day, relief, side } = order;
+  const { from, to, day } = order;
   const slug = `order-${nameOf(order)}`;
-  const crowns = PAY[roadOf(order)] ?? PAY[roadOf({ from: to, to: from })]!;
-  // A settlement in need and a regiment pay half as much again, in whole crowns.
-  const rewardQ = (
-    BigInt(relief || side ? Math.ceil(crowns * 1.5) : crowns) * 1_000_000n
-  ).toString();
+  const rewardQ = (BigInt(crownsFor(order)) * 1_000_000n).toString();
+  const escort = escortOf(order);
+  const { rememberedBy }: Partial<EscortDefinition> = order.escort ? ESCORTS[order.escort] : {};
   return {
     instanceId: repeatOrderId(order),
     definitionId: `ct.m1.${slug}.v1`,
@@ -184,7 +305,11 @@ function repeatOrderProfile(order: RepeatOrder): OrdinaryContractProfile {
     paysForRenown: true,
     deadlineTicks: '4000',
     allowHelper: false,
-    steps: courierSteps(slug, placeOf(from), placeOf(to)),
+    ...(escort && { escort }),
+    ...(rememberedBy && { rememberedAtSiteId: to }),
+    steps: escort
+      ? escortSteps(slug, escort, order)
+      : courierSteps(slug, placeOf(from), placeOf(to)),
   };
 }
 

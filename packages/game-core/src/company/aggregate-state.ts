@@ -5,6 +5,7 @@ import {
   ENCOUNTER_BINDING_VERSION,
   FIRST_HUNT_WORLD_BINDING_VERSION,
   supportsBindingSchema,
+  worldParticipantCapabilities,
 } from './encounter-binding.js';
 import { assertBattleState } from '../combat/engine.js';
 import { startBattleV2 } from '../combat/runtime-v2.js';
@@ -544,7 +545,7 @@ function worldParticipantsShape(value: unknown, setup: unknown): boolean {
     plainObject(setup) &&
     setup['schemaVersion'] === 3 &&
     isBattleSetupV3Ruleset(setup['rulesetId']);
-  const allowWeapon = plainObject(setup) && setup['rulesetId'] === M1_DOMAIN_BRIDGE_V7_RULESET_ID;
+  const bridgeV7 = plainObject(setup) && setup['rulesetId'] === M1_DOMAIN_BRIDGE_V7_RULESET_ID;
   return !(
     !Array.isArray(value) ||
     value.length === 0 ||
@@ -563,9 +564,9 @@ function worldParticipantsShape(value: unknown, setup: unknown): boolean {
           ...(allowMillSlam && plainObject(entry) && Object.hasOwn(entry, 'threatProfile')
             ? ['threatProfile']
             : []),
-          ...(allowWeapon && plainObject(entry) && Object.hasOwn(entry, 'weapon')
-            ? ['weapon']
-            : []),
+          ...['weapon', 'guarded'].filter(
+            (key) => bridgeV7 && plainObject(entry) && Object.hasOwn(entry, key),
+          ),
         ]) &&
         (!Object.hasOwn(entry, 'weapon') || isCombatUnitWeapon(entry['weapon'])) &&
         ['entityId', 'sourceId', 'unitId', 'sideId', 'weaponId'].every((key) =>
@@ -748,8 +749,17 @@ function worldBindingMembersMatch(value: Record<string, unknown>): boolean {
     );
   });
   if (!companyParticipantsMatch) return false;
+  const companySides = new Set(
+    participants.map((entry) => (plainObject(entry) ? entry['sideId'] : undefined)),
+  );
   const participantsMatch = worldParticipants.every((participant) => {
     if (!plainObject(participant)) return false;
+    const capabilities = worldParticipantCapabilities(
+      participant,
+      setup['rulesetId'],
+      companySides,
+    );
+    if (capabilities === undefined) return false;
     const setupUnit = setupUnits.find(
       (unit) => plainObject(unit) && unit['id'] === participant['unitId'],
     );
@@ -774,7 +784,7 @@ function worldBindingMembersMatch(value: Record<string, unknown>): boolean {
           : {}),
         ...(setup['rulesetId'] === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
         isTacticalBridgeRuleset(setup['rulesetId'])
-          ? { capabilities: { move: true, attack: true, defend: true, retreat: true } }
+          ? { capabilities }
           : {}),
         ...(isBattleSetupV3Ruleset(setup['rulesetId']) &&
         Object.hasOwn(participant, 'threatProfile')

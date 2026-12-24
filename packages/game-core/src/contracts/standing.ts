@@ -4,6 +4,8 @@ export interface Dealing {
   /** Where the payer lives. Null when the job is no longer known to this version. */
   readonly siteId: string | null;
   readonly rewardQ?: string;
+  /** Escorted people who did not arrive. Such work is paid, but earns no thanks. */
+  readonly peopleLost?: number;
   /** What a reached goal brings. */
   readonly points?: number;
 }
@@ -25,9 +27,10 @@ const BROKEN = { ABANDONED: -2, EXPIRED: -3 } as const;
 const REMEMBERED_DEALINGS = 10;
 const MAX_PRICE_CHANGE = 10;
 
-function renownPoints({ kind, rewardQ, points = 0 }: Dealing): number {
+function renownPoints({ kind, rewardQ, peopleLost, points = 0 }: Dealing): number {
   if (kind === 'GOAL') return points;
   if (kind !== 'PAID') return BROKEN[kind];
+  if (peopleLost) return 0;
   return Math.max(1, Number(BigInt(rewardQ ?? '0') / POINT_Q));
 }
 
@@ -54,7 +57,7 @@ export interface SettlementMemory {
 /** People remember the last ten dealings and forget the older ones. */
 export function settlementMemory(dealings: readonly Dealing[], siteId: string): SettlementMemory {
   const remembered = dealings
-    .filter((dealing) => dealing.siteId === siteId)
+    .filter((dealing) => dealing.siteId === siteId && !dealing.peopleLost)
     .slice(-REMEMBERED_DEALINGS);
   const count = (kind: Dealing['kind']) =>
     remembered.filter((dealing) => dealing.kind === kind).length;

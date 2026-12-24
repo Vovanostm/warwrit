@@ -17,7 +17,7 @@ import {
 import type { Kysely, Transaction } from 'kysely';
 
 import { loadCompanyAggregate } from '../company/repository.js';
-import { carriesParcel } from '../contracts/cargo.js';
+import { isWorthRobbing } from '../contracts/cargo.js';
 import {
   ensureHuntGenesisInTransaction,
   selectHuntWorldRow,
@@ -167,7 +167,7 @@ async function noticeSomebody(
       const companyId = status.company_id;
       const { position, loaded } = await database.transaction().execute(async (transaction) => ({
         position: await readCompanyPosition(transaction, worldId, companyId),
-        loaded: await carriesParcel(transaction, worldId, companyId),
+        loaded: await isWorthRobbing(transaction, worldId, companyId, clock.tick),
       }));
       const point = position?.(clock.nowMs);
       if (point && inSight(place, point, clock, loaded))
@@ -199,7 +199,7 @@ async function noticeSomebody(
     )
       return;
     const from = bandNow(seen, at)?.point;
-    const loaded = await carriesParcel(transaction, worldId, nearest.companyId);
+    const loaded = await isWorthRobbing(transaction, worldId, nearest.companyId, at.tick);
     if (!from || !inSight(from, point, at, loaded)) return;
     await saveWorldBand(transaction, {
       ...seen,
@@ -237,7 +237,7 @@ async function followCompany(
     if (current?.activity.state !== 'CHASE' || !isSameChase(current.activity, seen.activity))
       return;
     const { chase } = current.activity;
-    const loaded = await carriesParcel(transaction, worldId, companyId);
+    const loaded = await isWorthRobbing(transaction, worldId, companyId, clock.tick);
     const goHome = async (
       reason: 'ESCAPE' | 'REFUSED',
       point: PointMicroFp,

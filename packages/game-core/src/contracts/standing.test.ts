@@ -25,6 +25,12 @@ describe('renown', () => {
     expect(companyRenown([{ kind: 'PAID', siteId: null, rewardQ: '60000000' }]).points).toBe(3);
   });
 
+  it('gives no thanks for an escort who lost people, in renown or in memory', () => {
+    const halved: Dealing = { ...paid(40), peopleLost: 1 };
+    expect(companyRenown([paid(40), halved]).points).toBe(2);
+    expect(settlementMemory([halved], 'bereznyak')).toMatchObject({ paid: 0, expired: 0 });
+  });
+
   it('never falls below zero and never leaves a debt', () => {
     expect(companyRenown([expired, abandoned, expired]).points).toBe(0);
     expect(companyRenown([expired, paid(20)]).points).toBe(1);

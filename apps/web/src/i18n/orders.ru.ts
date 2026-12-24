@@ -62,6 +62,13 @@ interface OrderText {
   readonly delivered: string;
 }
 
+interface EscortText {
+  readonly title: string;
+  readonly brief: string;
+  readonly gathered: string;
+  readonly brought: string;
+}
+
 /** Each comes back every third day, so none tells of something that happens only once. */
 const ORDERS: Readonly<Record<Settlement, Readonly<Partial<Record<Settlement, OrderText>>>>> = {
   'severny-dvor': {
@@ -415,6 +422,231 @@ const SIEGE: Readonly<Record<SiegeOrderName, OrderText>> = {
   },
 };
 
+/** A merchant and his driver, who look for an escort. Each road comes back every sixth day. */
+const MERCHANTS: Readonly<Record<Settlement, Readonly<Partial<Record<Settlement, EscortText>>>>> = {
+  'severny-dvor': {
+    'kamenny-brod': {
+      title: 'Шерсть на базар',
+      brief:
+        'У меня ночует купец с работником, телега полна шерсти. Вчера на дороге видели чужих, и одни они не поедут. Доведите обоих до базара.',
+      gathered: 'Работник берёт лошадь под уздцы. Купец пересчитывает ваших людей и кивает.',
+      brought: 'Телега въезжает на базар. Купец впервые за дорогу улыбается.',
+    },
+    'tikhaya-gat': {
+      title: 'Купец спешит к лодке',
+      brief:
+        'Купцу надо к переправе, лодка ждать не станет. Работник у него старый, бегать не умеет. Идите рядом и никого к ним не подпускайте.',
+      gathered: 'Купец торопит работника. Тот молча затягивает подпругу и никуда не спешит.',
+      brought: 'Лодка ещё у берега. Работник садится на бревно и снимает сапоги.',
+    },
+    bereznyak: {
+      title: 'Купец едет за мёдом',
+      brief:
+        'Купец едет в Березняк за мёдом, с собой везёт полный кошель. Он уже всему двору об этом рассказал. Проводите его с работником, пока ещё кто-нибудь не услышал.',
+      gathered: 'Купец хлопает себя по кошелю. Работник закрывает глаза.',
+      brought: 'Купец идёт к Тихону пробовать мёд. Работник остаётся сторожить телегу.',
+    },
+  },
+  'kamenny-brod': {
+    'severny-dvor': {
+      title: 'Полотно для Северного Двора',
+      brief:
+        'Купец везёт в Северный Двор полотно. Прошлой зимой его на этой дороге раздели до рубахи. Теперь он без охраны за ворота не выходит.',
+      gathered: 'Купец просит поставить по человеку с каждой стороны телеги.',
+      brought: 'Купец разматывает полотно прямо на телеге. Хозяйки уже щупают край.',
+    },
+    'tikhaya-gat': {
+      title: 'Телега с железом',
+      brief:
+        'Телега с железом едет медленно, и слышно её далеко. Купец это понимает и платит за охрану. Проводите его с работником до трактира.',
+      gathered: 'Работник подкладывает под железо солому. Гремит всё равно.',
+      brought: 'Кузнец с переправы сразу забирает железо. Телега наконец молчит.',
+    },
+    bereznyak: {
+      title: 'Горшки в соломе',
+      brief:
+        'Купец везёт в Березняк горшки, просит идти ровно и не гнать. Кому нужны его горшки, не знаю, а вот лошадь у него хорошая.',
+      gathered: 'Купец стучит по горшку пальцем и слушает. Работник трогает лошадь.',
+      brought: 'Купец перебирает солому. Треснул один горшок, остальные целы.',
+    },
+  },
+  'tikhaya-gat': {
+    'kamenny-brod': {
+      title: 'Купец с переправы',
+      brief:
+        'Купец приплыл вчера, товар перегрузили на телегу. Дорогу до города он знает только по рассказам. Проводите его с работником до базара.',
+      gathered: 'Купец спрашивает, далеко ли до города. Работник показывает рукой на холмы.',
+      brought: 'Купец смотрит на городские ворота и прячет нож, который держал всю дорогу.',
+    },
+    'severny-dvor': {
+      title: 'Две бочки рыбы',
+      brief:
+        'Купец набрал у нас рыбы, две бочки. Пахнет от телеги на весь лес, а волки тоже не дураки. Доведите его с работником до Северного Двора.',
+      gathered: 'Работник накрывает бочки мокрой мешковиной. Пахнет всё равно.',
+      brought: 'За телегой бегут все собаки Северного Двора. Купец доволен.',
+    },
+    bereznyak: {
+      title: 'Третий день без охраны',
+      brief:
+        'Купец третий день сидит у меня и ждёт, с кем идти. Работник от скуки починил мне все лавки. Доведите их до Березняка, хорошие люди.',
+      gathered: 'Работник уже сидит на телеге. Купец допивает и выходит следом.',
+      brought: 'Купец здоровается с Тихоном. Работник смотрит, что тут можно починить.',
+    },
+  },
+  bereznyak: {
+    'severny-dvor': {
+      title: 'Воск через лес',
+      brief:
+        'Купец купил у нас воск. Через лес один не поедет, и правильно делает. Проводите его с работником до Северного Двора.',
+      gathered: 'Работник привязывает короб с воском. Купец проверяет узлы.',
+      brought: 'Купец открывает короб. Воск цел, только сверху налипла хвоя.',
+    },
+    'kamenny-brod': {
+      title: 'Меха для города',
+      brief:
+        'У купца в телеге меха, они стоят дороже лошади. Работник уже два раза просил его об этом не говорить. Доведите обоих до города.',
+      gathered: 'Работник прячет меха под рогожу. Купец называет вам их цену.',
+      brought: 'Нил щупает мех. Купец называет цену, и Нил сразу отдёргивает руку.',
+    },
+    'tikhaya-gat': {
+      title: 'Доски к переправе',
+      brief:
+        'Купец везёт к переправе доски. Телега тяжёлая, в гору придётся толкать. Проводите его с работником, в лесу опять кто-то ходит.',
+      gathered: 'Работник показывает, где браться, если телега встанет.',
+      brought: 'Плотник с переправы стучит по доскам и велит сгружать.',
+    },
+  },
+};
+
+/** People who leave a robbed or besieged settlement. */
+const REFUGEES: Readonly<Record<Settlement, EscortText & { readonly to: Settlement }>> = {
+  'severny-dvor': {
+    to: 'bereznyak',
+    title: 'Трое в Березняк',
+    brief:
+      'Трое соседей уходят в Березняк, здесь они больше ночевать не станут. Денег собрали немного, еды у них нет совсем. Возьмите их с собой.',
+    gathered: 'Старшая закрывает дверь на засов, потом машет рукой и снимает засов обратно.',
+    brought: 'Тихон ведёт всех троих к себе и кричит, чтобы ставили котёл.',
+  },
+  'kamenny-brod': {
+    to: 'tikhaya-gat',
+    title: 'Семья с базара',
+    brief:
+      'Семья с базара уходит в Тихую Гать, у них там родня. Заплатят тем, что осталось. Кормить их в дороге придётся вам.',
+    gathered: 'Отец несёт узел с вещами. Больше у них ничего нет.',
+    brought: 'Из трактира выбегает женщина и обнимает всех троих сразу.',
+  },
+  'tikhaya-gat': {
+    to: 'kamenny-brod',
+    title: 'В город, за стены',
+    brief:
+      'Трое рыбаков хотят в город, за стены. Лодку у них забрали, пойдут пешком. Собрали вам немного денег, а кормить их в дороге нечем.',
+    gathered: 'Рыбаки в последний раз смотрят на реку и идут за вами.',
+    brought: 'Стража у ворот записывает троих и пропускает. Нил уже знает, куда их поселить.',
+  },
+  bereznyak: {
+    to: 'severny-dvor',
+    title: 'Дети и бабушка',
+    brief:
+      'Двое ребят и их бабка идут к Ерёме, у него тише. Денег у них горсть, еды и того меньше. Не гоните их, ноги у бабки старые.',
+    gathered: 'Бабка берёт внуков за руки и спрашивает, кто из вас старший.',
+    brought: 'Ерёма пускает всех троих в дом. Бабка садится у печи и сразу засыпает.',
+  },
+};
+
+/** Those whom a robbed or besieged settlement cannot heal by itself. */
+const WOUNDED: Readonly<Record<Settlement, EscortText & { readonly to: Settlement }>> = {
+  'severny-dvor': {
+    to: 'bereznyak',
+    title: 'Двое к травнице',
+    brief:
+      'Двое наших лежат, сами не встанут. Агафья в Березняке таких поднимала. Носилки я сколотил, несите ровно.',
+    gathered: 'Ерёма подкладывает под головы раненым свёрнутую мешковину.',
+    brought: 'Агафья смотрит раны, гонит всех из избы и просит воды.',
+  },
+  'kamenny-brod': {
+    to: 'bereznyak',
+    title: 'Раненые из города',
+    brief:
+      'Двоих зашили, но жар не проходит. Лекарь говорит, без трав не обойтись. Отнесите их в Березняк к Агафье, город заплатит.',
+    gathered: 'Нил сам поправляет ремни на носилках и отходит.',
+    brought: 'Агафья трогает лоб одному, потом другому. — Успели.',
+  },
+  'tikhaya-gat': {
+    to: 'bereznyak',
+    title: 'Дальняя дорога к Агафье',
+    brief:
+      'Двое у меня в трактире лежат, с каждым днём им хуже. До Агафьи далеко, один я их не дотащу. Отнесите, они за рекой меня отбили.',
+    gathered: 'Фрол даёт каждому раненому отпить из своей фляги.',
+    brought: 'Агафья велит нести обоих к окну, где светлее.',
+  },
+  bereznyak: {
+    to: 'kamenny-brod',
+    title: 'В город к лекарю',
+    brief:
+      'Агафья сделала что могла, дальше нужен городской лекарь. Двое на носилках, идти сами не могут. Нил знает, к какой двери стучать.',
+    gathered: 'Агафья показывает, как менять повязки, если пойдёт кровь.',
+    brought: 'Лекарь открывает на второй стук. Нил остаётся платить за обоих.',
+  },
+};
+
+interface GroupWords {
+  /** Whom to bring, whom to walk out with, and who was seen off. */
+  readonly whom: string;
+  readonly withWhom: string;
+  readonly share: string;
+  readonly way: string;
+}
+
+const GROUPS: Readonly<Record<'merchant' | 'refugees' | 'wounded', GroupWords>> = {
+  merchant: {
+    whom: 'купца и работника',
+    withWhom: 'с купцом и работником',
+    share: 'за одного — половину',
+    way: 'Еда у них своя, но с телегой вы пойдёте медленнее. В бою они прячутся за вами.',
+  },
+  refugees: {
+    whom: 'троих беженцев',
+    withWhom: 'с беженцами',
+    share: 'за каждого — треть',
+    way: 'Есть они будут ваши пайки, и пойдёте вы медленнее. В бою они прячутся за вами.',
+  },
+  wounded: {
+    whom: 'двоих раненых',
+    withWhom: 'с ранеными',
+    share: 'за одного — половину',
+    way: 'Есть они будут ваши пайки, а с носилками вы пойдёте намного медленнее. В бою они лежат там, где их положили.',
+  },
+};
+
+/** What the company promises, and what its captain has to reckon with. */
+function escortLines(
+  kind: keyof typeof GROUPS,
+  from: Settlement,
+  to: Settlement,
+  text: EscortText,
+) {
+  const slug = `order-escort-${kind}-${from}-${to}`;
+  const [sender, receiver] = [PEOPLE[from], PEOPLE[to]];
+  const { whom, withWhom, share, way } = GROUPS[kind];
+  // Refugees tell their story where they arrive.
+  const { site } = kind === 'refugees' ? receiver : sender;
+  const lines: Readonly<Record<string, string>> = {
+    title: text.title,
+    issuer: sender.issuer,
+    brief: text.brief,
+    terms: `Доведите ${whom} ${receiver.house}. Там вам заплатят за тех, кто дошёл: ${share}. ${way} Если откажетесь, опоздаете или потеряете всех, ${site} это запомнят.`,
+    'step.gather-people': `Встретиться ${withWhom} ${sender.site}`,
+    'action.gather-people': `Выйти ${withWhom} →`,
+    'step.bring-people': `Довести ${whom} ${receiver.house}`,
+    'action.bring-people': 'Получить плату →',
+    [`result.${slug}.gathered`]: text.gathered,
+    [`result.${slug}.brought`]: text.brought,
+    done: `Вы довели ${whom} ${receiver.house}.`,
+  };
+  return Object.entries(lines).map(([part, line]) => [`ci.m1.${slug}.${part}`, line] as const);
+}
+
 /** What a parcel for a regiment does, and what the company gives up with it. */
 function siegeEffect(name: SiegeOrderName, settlement: Settlement): string {
   const { who, name: place } = PEOPLE[settlement];
@@ -468,6 +700,15 @@ const ordersRu: ReadonlyMap<string, string> = new Map(
       ),
     )
     .concat(
+      (Object.keys(PEOPLE) as Settlement[]).flatMap((from) =>
+        Object.entries(MERCHANTS[from]).flatMap(([to, text]) =>
+          escortLines('merchant', from, to as Settlement, text),
+        ),
+      ),
+      (Object.keys(PEOPLE) as Settlement[]).flatMap((from) => [
+        ...escortLines('refugees', from, REFUGEES[from].to, REFUGEES[from]),
+        ...escortLines('wounded', from, WOUNDED[from].to, WOUNDED[from]),
+      ]),
       (Object.keys(RELIEF) as ReliefOrderName[]).flatMap((name) => {
         const { from, to } = RELIEF_ORDERS[name];
         const troubled = name.startsWith('recruiters-') ? from : to;

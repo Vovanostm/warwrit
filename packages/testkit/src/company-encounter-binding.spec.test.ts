@@ -892,6 +892,96 @@ describe('G05 — whole-candidate real participant binding', () => {
     ).toThrow();
   });
 
+  it('freezes the people a company protects and refuses anybody else in their place', () => {
+    const f = fixture();
+    const pools = { health: 50, armor: 0, stamina: 80, morale: 60 };
+    const bystander = (id: string, side: 0 | 1, r: number) => ({
+      entityId: id,
+      sourceId: `${id}-source`,
+      unitId: unitId(id),
+      sideId: f.evidence.setup.sides[side]!.id,
+      position: { q: side ? 1 : -2, r },
+      weaponId: side ? 'raider' : 'fists',
+      moralePolicy: 'human',
+      attributes: { ...pools, accuracy: 0, defense: 5, initiative: 30, morale: 100 },
+      initialPools: pools,
+    });
+    const evidence = (
+      changes: object = {},
+      rulesetId: string = M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+    ): EncounterPositionEvidence =>
+      ({
+        ...f.evidence,
+        version: FIRST_HUNT_WORLD_BINDING_VERSION,
+        setup: { ...f.evidence.setup, schemaVersion: 3, rulesetId },
+        parties: [f.party],
+        worldParticipants: [
+          { ...bystander('merchant', 0, 0), guarded: 'WALKING', ...changes },
+          { ...bystander('wounded', 0, 1), guarded: 'CARRIED' },
+          bystander('raider', 1, 0),
+        ],
+      }) as unknown as EncounterPositionEvidence;
+    const sources = [f.sources[0]!];
+    const begun = prepareBeginCombatAggregate(
+      {
+        economy: f.root,
+        learning: createCompanyLearningState(),
+        social: createSocialState(),
+        encounter: createCombatEncounterApplication(),
+      },
+      sources,
+      f.request,
+      evidence(),
+    );
+    if (begun.kind !== 'PREPARED') throw new Error(begun.error);
+    const { units } = begun.binding.setup;
+    const abilities = { move: true, attack: true, defend: true, retreat: true };
+    expect(units.find(({ id }) => id === 'raider')!.capabilities).toEqual(abilities);
+    expect(units.find(({ id }) => id === 'merchant')!.capabilities).toEqual({
+      ...abilities,
+      attack: false,
+    });
+    expect(units.find(({ id }) => id === 'wounded')!.capabilities).toEqual({
+      move: false,
+      attack: false,
+      defend: true,
+      retreat: false,
+    });
+    expect(units.some((unit) => Object.hasOwn(unit, 'guarded'))).toBe(false);
+
+    const restored = readCompanyCombatAggregateState(JSON.parse(JSON.stringify(begun.next)));
+    expect(restored).toEqual(begun.next);
+    for (const [index, guarded] of [
+      [0, undefined],
+      [0, 'CARRIED'],
+      [0, 'RUNNING'],
+      [2, 'WALKING'],
+    ] as const) {
+      const saved = structuredClone(restored);
+      const active = saved.encounter.active!;
+      const participant = active.binding.worldParticipants![index]!;
+      if (guarded) Object.assign(participant, { guarded });
+      else Reflect.deleteProperty(participant, 'guarded');
+      Reflect.set(active, 'bindingDigest', canonicalJson(active.binding));
+      expect(() => readCompanyCombatAggregateState(saved)).toThrow(TypeError);
+    }
+
+    for (const changes of [
+      { guarded: 'RUNNING' },
+      { weaponId: 'raider' },
+      { weapon: itemWeaponNumbers({ definitionId: 'war-axe' }) },
+      { threatProfile: 'charge' },
+      { moralePolicy: 'beast' },
+      { sideId: f.evidence.setup.sides[1]!.id },
+    ])
+      expect(() => prepareEncounterBinding(sources, f.request, evidence(changes))).toThrow(
+        'INVALID_SOURCE',
+      );
+    expect(() =>
+      prepareEncounterBinding(sources, f.request, evidence({}, M1_DOMAIN_BRIDGE_V6_RULESET_ID)),
+    ).toThrow('INVALID_SOURCE');
+  });
+
   it('rejects a world mill-slam trait on the legacy V2 binding path', () => {
     const f = fixture();
     const evidence: EncounterPositionEvidence = {

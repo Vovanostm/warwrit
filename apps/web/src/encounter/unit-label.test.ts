@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { encounterUnitLabel, recognizedWolfPackId } from './unit-label.js';
+import {
+  encounterUnitLabel,
+  escortedNames,
+  lostPeopleText,
+  recognizedWolfPackId,
+} from './unit-label.js';
 
 const uuid = '9434760c-5462-4f7f-9862-a3c1001c0001';
 
@@ -23,6 +28,15 @@ it('keeps company names, hides UUID-valued fixture names, and labels others trut
   expect(encounterUnitLabel({ id: 'unknown-1', sideId: uuid }, {})).toBe(
     'Участник без открытого имени',
   );
+});
+
+it('names the people whom a company protects by what they are', () => {
+  const id = 'escort.driver.merchant-severny-dvor-kamenny-brod.12.2';
+  expect(encounterUnitLabel({ id, sideId: 'first-hunt-companies' }, {})).toBe('Работник');
+  const refugees = [1, 2, 3].map((n) => `escort.refugee.refugees-bereznyak-severny-dvor.7.${n}`);
+  expect(escortedNames(refugees)).toBe('трое беженцев');
+  expect(lostPeopleText([id])).toBe('Погиб работник.');
+  expect(lostPeopleText(refugees.slice(1))).toBe('Погибли двое беженцев.');
 });
 
 it.each([

@@ -13,6 +13,7 @@ import {
 import type { BattleSetupV3, CombatPartySetupV3 } from '../combat/setup-v3.js';
 import type {
   BattleId,
+  CombatCapabilities,
   CombatMap,
   CombatSideSetup,
   CombatThreatProfile,
@@ -97,6 +98,31 @@ export interface EncounterWorldParticipant {
   readonly initialPools: BattleSetupV2['units'][number]['initialPools'];
   readonly moralePolicy?: 'human' | 'beast' | 'steady';
   readonly threatProfile?: CombatThreatProfile;
+  /** A person the companies protect, on their feet or on a stretcher, bridge-v7 only. */
+  readonly guarded?: 'WALKING' | 'CARRIED';
+}
+
+/**
+ * What a world participant can do in battle, or nothing for a guarded person who is no bare-handed
+ * human beside a company. The binding and the reader of stored battles both ask here.
+ */
+export function worldParticipantCapabilities(
+  participant: { readonly [Key in keyof EncounterWorldParticipant]?: unknown },
+  rulesetId: unknown,
+  companySides: ReadonlySet<unknown>,
+): CombatCapabilities | undefined {
+  const { guarded } = participant;
+  if (guarded === undefined) return { move: true, attack: true, defend: true, retreat: true };
+  const walks = guarded === 'WALKING';
+  return (walks || guarded === 'CARRIED') &&
+    rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID &&
+    participant.weaponId === 'fists' &&
+    participant.weapon === undefined &&
+    participant.threatProfile === undefined &&
+    participant.moralePolicy === 'human' &&
+    companySides.has(participant.sideId)
+    ? { move: walks, attack: false, defend: true, retreat: walks }
+    : undefined;
 }
 
 /** Legacy evidence bytes remain company-only; world bindings require their own version. */
@@ -325,9 +351,13 @@ export function prepareEncounterBinding(
     );
     return ownPhysical(participant);
   });
+  const companySides = new Set(evidence.parties.map(({ sideId }) => sideId));
+  const capabilitiesOf = (participant: EncounterWorldParticipant) =>
+    worldParticipantCapabilities(participant, evidence.setup.rulesetId, companySides);
   requirePhysical(
     worldParticipants.every(
       (participant) =>
+        capabilitiesOf(participant) !== undefined &&
         (participant.threatProfile === undefined ||
           (evidence.setup.schemaVersion === 3 &&
             isBattleSetupV3Ruleset(evidence.setup.rulesetId) &&
@@ -396,7 +426,7 @@ export function prepareEncounterBinding(
       : {}),
     ...(tacticalWorld ? { skillRanks: {}, moralePolicy: participant.moralePolicy } : {}),
     ...(evidence.setup.rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID || tacticalWorld
-      ? { capabilities: { move: true, attack: true, defend: true, retreat: true } }
+      ? { capabilities: capabilitiesOf(participant)! }
       : {}),
   }));
   let setup: BattleSetupV2 | BattleSetupV3;

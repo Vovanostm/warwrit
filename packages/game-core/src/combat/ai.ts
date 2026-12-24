@@ -15,6 +15,7 @@ import {
   previewCombatMovement,
   hasWeaponLine,
 } from './sprite-prototype.js';
+import { isGuarded } from './shelter.js';
 import { SPRITE_PROTOTYPE_RULESET_ID } from './types.js';
 import { M1_DOMAIN_BRIDGE_V7_RULESET_ID } from './setup-v2.js';
 import {
@@ -285,7 +286,7 @@ function survivorRetreatCommand(
 }
 
 /** The next step off the field, if this fighter may still take one. */
-function chooseRetreatCommand(state: BattleState): CombatCommand | undefined {
+export function chooseRetreatCommand(state: BattleState): CombatCommand | undefined {
   const actor = activeActor(state);
   return combatActionAllowed(state, actor, 'retreat') && combatActionAllowed(state, actor, 'move')
     ? survivorRetreatCommand(state, actor, combatRules(state.rulesetId))
@@ -294,13 +295,16 @@ function chooseRetreatCommand(state: BattleState): CombatCommand | undefined {
 
 /**
  * Fighters whose player is away leave the field when the enemy has the upper hand: when there
- * are more enemies than comrades, or when the fighter himself is badly hurt or shaken.
+ * are more enemies than comrades, or when the fighter himself is badly hurt or shaken. People
+ * under protection help nobody to win, so they do not count.
  */
 export function chooseUnattendedRetreat(state: BattleState): CombatCommand | undefined {
   const actor = activeActor(state);
-  const enemies = enemiesOf(state, actor).length;
-  const active = state.units.filter(({ status }) => status === 'active').length;
-  return enemies > active - enemies || shouldRetreat(actor, combatRules(state.rulesetId))
+  const fighters = state.units.filter(
+    (unit) => unit.status === 'active' && !isGuarded(state, unit),
+  );
+  const comrades = fighters.filter(({ sideId }) => sideId === actor.sideId).length;
+  return fighters.length - comrades > comrades || shouldRetreat(actor, combatRules(state.rulesetId))
     ? chooseRetreatCommand(state)
     : undefined;
 }

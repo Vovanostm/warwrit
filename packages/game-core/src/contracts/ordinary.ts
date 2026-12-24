@@ -114,7 +114,21 @@ export interface OrdinaryContractProfile {
   readonly allowHelper?: boolean;
   /** Authored journal actions in the open at their named site. Terrain targets are always outdoor. */
   readonly outdoorStepIds?: readonly string[];
+  /** People whom the company brings to another settlement alive. */
+  readonly escort?: EscortedGroup;
+  /** The settlement that remembers how this job ended, unless the payer's own does. */
+  readonly rememberedAtSiteId?: string;
   readonly steps: readonly OrdinaryStepDefinition[];
+}
+
+/** The group travels as one custody entry. Its people are lost one by one. */
+export interface EscortedGroup {
+  readonly groupId: string;
+  readonly people: readonly string[];
+  /** They carry their own food, so the company does not feed them on the way. */
+  readonly ownFood: boolean;
+  /** Settlements where a company may leave them. */
+  readonly shelterSiteIds: readonly string[];
 }
 
 /** The accepted copy of an ordinary offer; profile IDs are immutable contract versions. */
@@ -1384,6 +1398,8 @@ export interface OrdinaryContractState {
     readonly sourceEventId: string;
     readonly atTick: string;
   };
+  /** Escorted people who died on the way, each with the battle that killed them. */
+  readonly lostPeople?: readonly LostPerson[];
   readonly outcome:
     | null
     | {
@@ -1400,6 +1416,12 @@ export interface OrdinaryContractState {
         readonly atTick: string;
         readonly payoutPolicy?: 'FULL_REWARD' | 'NO_PAYOUT';
       };
+}
+
+export interface LostPerson {
+  readonly personId: string;
+  readonly sourceEventId: string;
+  readonly atTick: string;
 }
 
 export function ordinaryContractGenesis(profile: OrdinaryContractProfile): OrdinaryContractState {
@@ -1544,6 +1566,79 @@ export function ordinaryCustodyTravelLoads(
   );
 }
 
+const livingPeople = ({ people }: EscortedGroup, { lostPeople = [] }: OrdinaryContractState) =>
+  people.filter((personId) => !lostPeople.some((lost) => lost.personId === personId));
+
+/** Whom this company leads now. After the deadline the group finds its own way. */
+export function escortedPeople(
+  { escort }: Pick<OrdinaryContractProfile, 'escort'>,
+  state: OrdinaryContractState,
+  companyId: string,
+  atTick: string,
+): { readonly people: readonly string[]; readonly travelMode?: OrdinaryCustodyTravelMode } {
+  const held = state.custody.find((entry) => entry.companyId === companyId);
+  if (!escort || !held || state.outcome !== null || contractDeadlinePassed(state, atTick))
+    return { people: [] };
+  return {
+    people: livingPeople(escort, state),
+    ...(held.travelMode && { travelMode: held.travelMode }),
+  };
+}
+
+type ContractSource = Omit<OrdinaryContractFact, 'slotId'>;
+
+/** The group stays behind for good, so nobody can take this order any more. */
+const closeEscort = (
+  state: OrdinaryContractState,
+  source: ContractSource,
+): OrdinaryContractState => ({
+  ...state,
+  custody: [],
+  outcome: { kind: 'EXPIRED', ...source, payoutPolicy: 'NO_PAYOUT' },
+});
+
+/** Record who died in a battle on the way. Without anybody left the order is over. */
+export function loseEscortedPeople(
+  { escort }: Pick<OrdinaryContractProfile, 'escort'>,
+  state: OrdinaryContractState,
+  fallen: readonly string[],
+  source: ContractSource,
+): OrdinaryContractState {
+  if (!escort || !state.custody.some((entry) => entry.companyId === source.companyId)) return state;
+  const { sourceEventId, atTick } = source;
+  const lost = livingPeople(escort, state)
+    .filter((personId) => fallen.includes(personId))
+    .map((personId): LostPerson => ({ personId, sourceEventId, atTick }));
+  if (lost.length === 0) return state;
+  const next: OrdinaryContractState = {
+    ...state,
+    revision: (BigInt(state.revision) + 1n).toString(),
+    lostPeople: [...(state.lostPeople ?? []), ...lost],
+  };
+  return freeze(livingPeople(escort, next).length === 0 ? closeEscort(next, source) : next);
+}
+
+/** People who are already on the way can be left only in a settlement. */
+export const canLeavePeople = (
+  { escort }: Pick<OrdinaryContractProfile, 'escort'>,
+  state: OrdinaryContractState,
+  standingAt: ContractPlace | null | undefined,
+): boolean =>
+  !escort || state.custody.length === 0 || escort.shelterSiteIds.includes(standingAt?.siteId ?? '');
+
+/** Pay by those who arrive, in whole crowns. */
+export function escortPayQ(
+  { escort }: Pick<OrdinaryContractProfile, 'escort'>,
+  state: OrdinaryContractState,
+  rewardQ: string,
+): string {
+  if (!escort) return rewardQ;
+  const arrived = livingPeople(escort, state).length;
+  if (arrived === escort.people.length) return rewardQ;
+  const crowns = (BigInt(rewardQ) * BigInt(arrived)) / BigInt(escort.people.length) / 1_000_000n;
+  return (crowns * 1_000_000n).toString();
+}
+
 /** Why a step is not available to this company now, or null when it can be taken. */
 export function ordinaryStepBlocker(
   state: OrdinaryContractState,
@@ -1684,6 +1779,14 @@ export function releaseFinishedOrdinaryCompany(
   const cargo = state.cargoCustody.filter((entry) => entry.companyId === companyId);
   if (state.outcome !== null || !(isOwner || isHelper || people.length > 0 || cargo.length > 0))
     return state;
+  if (profile.escort && people.length > 0) {
+    const [{ sourceEventId, atTick }] = state.facts as [OrdinaryContractFact];
+    return freeze({
+      ...closeEscort(state, { companyId, sourceEventId, atTick }),
+      ownerCompanyId: null,
+      acceptedTerms: null,
+    });
+  }
   const steps = state.acceptedTerms?.steps ?? profile.steps;
   const personSlots = steps
     .filter((step) =>
@@ -1748,6 +1851,25 @@ export function prepareOrdinaryContractCommand(
         kind: 'REJECTED',
         code: isOwner || isHelper ? 'NOT_AVAILABLE' : 'NOT_A_PARTICIPANT',
       };
+    if (!canLeavePeople(profile, state, context.standingAt))
+      return { kind: 'REJECTED', code: 'WRONG_PLACE' };
+    const { companyId, sourceEventId, atTick } = context;
+    const lastWithdrawal = { companyId, sourceEventId, atTick };
+    if (profile.escort && state.custody.length > 0) {
+      const isBack =
+        context.standingAt?.siteId === profile.issuerPlace.siteId && !state.lostPeople?.length;
+      return {
+        kind: 'PREPARED',
+        payout: null,
+        next: freeze({
+          ...(isBack ? { ...state, facts: [], custody: [] } : closeEscort(state, lastWithdrawal)),
+          revision,
+          ownerCompanyId: null,
+          acceptedTerms: null,
+          lastWithdrawal,
+        }),
+      };
+    }
     return {
       kind: 'PREPARED',
       payout: null,
@@ -1757,11 +1879,7 @@ export function prepareOrdinaryContractCommand(
         ownerCompanyId: isOwner ? null : state.ownerCompanyId,
         helperCompanyId: isOwner || isHelper ? null : state.helperCompanyId,
         acceptedTerms: isOwner && state.custody.length === 0 ? null : state.acceptedTerms,
-        lastWithdrawal: {
-          companyId: context.companyId,
-          sourceEventId: context.sourceEventId,
-          atTick: context.atTick,
-        },
+        lastWithdrawal,
       }),
     };
   }
@@ -1895,6 +2013,7 @@ export function prepareOrdinaryContractCommand(
               atTick: context.atTick,
             })),
     );
+  const rewardQ = state.acceptedTerms?.rewardQ ?? profile.rewardQ;
   return {
     kind: 'PREPARED',
     payout:
@@ -1902,7 +2021,10 @@ export function prepareOrdinaryContractCommand(
       state.outcome === null &&
       step.payoutPolicy !== 'NO_PAYOUT' &&
       !withdrawnRescueStep
-        ? { companyId: context.companyId, rewardQ: state.acceptedTerms?.rewardQ ?? profile.rewardQ }
+        ? {
+            companyId: context.companyId,
+            rewardQ: escortPayQ(profile, state, rewardQ),
+          }
         : null,
     next: freeze({
       ...state,
@@ -1962,6 +2084,7 @@ export function readOrdinaryContractState(
   const cargoCustody = record['cargoCustody'] ?? [];
   const outcome = record['outcome'];
   const ownerCompanyId = record['ownerCompanyId'];
+  const lostPeople = record['lostPeople'] ?? [];
   const acceptedTerms = record['acceptedTerms'];
   const lastWithdrawal = record['lastWithdrawal'];
   const retainedProfile = (definitionId: string) =>
@@ -2232,6 +2355,16 @@ export function readOrdinaryContractState(
             entry['atTick'] === entry['pickupAtTick'];
       return pickupIsRecorded && currentIsRecorded;
     }) ||
+    !Array.isArray(lostPeople) ||
+    !lostPeople.every(
+      (lost: unknown) =>
+        isRecord(lost) &&
+        profile.escort?.people.some((personId) => personId === lost['personId']) &&
+        isText(lost['sourceEventId']) &&
+        isTick(lost['atTick']),
+    ) ||
+    new Set(lostPeople.map((lost: Record<string, unknown>) => lost['personId'])).size !==
+      lostPeople.length ||
     new Set(cargoCustody.map((entry: Record<string, unknown>) => entry['cargoId'])).size !==
       cargoCustody.length ||
     !cargoStateMatchesHistory ||

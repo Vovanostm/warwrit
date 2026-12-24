@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import { ordinaryContractProfile, readRepeatOrder, REGIMENT_CAMPS } from '@warwrit/game-core';
+import {
+  ordinaryContractProfile,
+  PAINTED_ATLAS_REGION,
+  readRepeatOrder,
+  REGIMENT_CAMPS,
+  type BattleState,
+} from '@warwrit/game-core';
 import {
   WORLD_EXPECTED_COMPANY_ID_HEADER,
   type LocalRecruitOffersResponseDto,
@@ -12,6 +18,7 @@ import { sql } from 'kysely';
 import { describe, expect, it } from 'vitest';
 
 import type { buildApp } from '../app.js';
+import { settleEscortedPeople } from './escorts.js';
 import { huntFixture, type Company } from './hunt.fixture.js';
 
 const { database, setCompanyLocation, cash, startServer, found, endCompany, setTick } =
@@ -28,12 +35,16 @@ const cheese = 'ci.m1.order-severny-dvor-kamenny-brod.0';
 const oil = 'ci.m1.order-kamenny-brod-tikhaya-gat.0';
 const fish = 'ci.m1.order-tikhaya-gat-bereznyak.0';
 const wheel = 'ci.m1.order-bereznyak-severny-dvor.0';
-const firstDay = [cheese, oil, fish, wheel];
+const merchantNorth = 'ci.m1.order-escort-merchant-severny-dvor-kamenny-brod.0';
+const merchantRiver = 'ci.m1.order-escort-merchant-tikhaya-gat-bereznyak.0';
+const firstDay = [cheese, oil, fish, wheel, merchantNorth, merchantRiver];
 const secondDay = [
   'ci.m1.order-severny-dvor-tikhaya-gat.1',
   'ci.m1.order-kamenny-brod-bereznyak.1',
   'ci.m1.order-tikhaya-gat-severny-dvor.1',
   'ci.m1.order-bereznyak-kamenny-brod.1',
+  'ci.m1.order-escort-merchant-kamenny-brod-tikhaya-gat.1',
+  'ci.m1.order-escort-merchant-bereznyak-severny-dvor.1',
 ];
 
 async function readBoard(app: App, company: Company) {
@@ -119,7 +130,7 @@ async function pricesAt(app: App, company: Company, place: { siteId: string; are
 }
 
 describe.skipIf(database === undefined)('repeat orders (isolated PostgreSQL)', () => {
-  it('opens four orders for everybody, pays one delivery once and replaces the rest', async () => {
+  it('opens the orders of the day for everybody, pays one delivery once and replaces the rest', async () => {
     const worldId = randomUUID();
     const [app, other] = [startServer(worldId), startServer(worldId)];
     const first = await found(worldId, app, 'First');
@@ -329,6 +340,147 @@ describe.skipIf(database === undefined)('repeat orders (isolated PostgreSQL)', (
     expect(await send(app, late, pies, 'ACCEPT')).toMatchObject({ code: 'STALE_REVISION' });
   }, 60_000);
 
+  /** A battle on the way, as its settlement sees it. */
+  const loseOnTheWay = (company: Company, people: readonly string[], won = true) =>
+    database!.transaction().execute((transaction) =>
+      settleEscortedPeople(transaction, {
+        worldId: company.worldId,
+        companyId: company.companyId,
+        encounterId: randomUUID(),
+        units: people.map((id) => ({ id, status: 'dead' })) as unknown as BattleState['units'],
+        won,
+        atTick: '100',
+      }),
+    );
+  const cardOf = async (app: App, company: Company, id: string) =>
+    (await orders(app, company)).find(({ instanceId }) => instanceId === id);
+  const [merchant, driver] = ordinaryContractProfile(merchantNorth)!.escort!.people as [
+    string,
+    string,
+  ];
+
+  it('leads one group of people at a time and leaves them only in a settlement', async () => {
+    const worldId = randomUUID();
+    const app = startServer(worldId);
+    const guard = await found(worldId, app, 'Guard');
+    const next = await found(worldId, app, 'Next');
+    await goTo(guard, NORTH);
+    expect(await cardOf(app, guard, merchantNorth)).toMatchObject({
+      canAccept: true,
+      rewardQ: '42000000',
+      escort: { ownFood: true, paysNowQ: '42000000' },
+      yourCustody: [],
+    });
+    expect(await send(app, guard, merchantNorth, 'ACCEPT')).toMatchObject({ ok: true });
+    await goTo(guard, RIVER);
+    expect(await cardOf(app, guard, merchantRiver)).toMatchObject({
+      canAccept: false,
+      orderLimitReached: true,
+    });
+    expect(await send(app, guard, merchantRiver, 'ACCEPT')).toMatchObject({ code: 'ORDER_LIMIT' });
+    // The second place is still free for a parcel.
+    expect(await send(app, guard, fish, 'ACCEPT')).toMatchObject({ ok: true });
+
+    await goTo(guard, NORTH);
+    expect(await send(app, guard, merchantNorth, 'STEP', 'gather-people')).toMatchObject({
+      ok: true,
+    });
+    const led = await cardOf(app, guard, merchantNorth);
+    expect(led).toMatchObject({ yourCustody: [merchant, driver], canWithdraw: true });
+    expect(led).not.toHaveProperty('yourTravelFoodPersons');
+
+    await setCompanyLocation(worldId, guard.companyId, {
+      kind: 'TERRAIN',
+      regionVersion: PAINTED_ATLAS_REGION.mapEdition,
+      q: '0',
+      r: '0',
+    });
+    expect(await cardOf(app, guard, merchantNorth)).toMatchObject({ canWithdraw: false });
+    expect(await send(app, guard, merchantNorth, 'WITHDRAW')).toMatchObject({
+      code: 'WRONG_PLACE',
+    });
+
+    // Back at the start with everybody alive, the next company can take them.
+    for (const company of [guard, next]) await goTo(company, NORTH);
+    expect(await send(app, guard, merchantNorth, 'WITHDRAW')).toMatchObject({ ok: true });
+    expect(await send(app, next, merchantNorth, 'ACCEPT')).toMatchObject({ ok: true });
+    expect(await send(app, next, merchantNorth, 'STEP', 'gather-people')).toMatchObject({
+      ok: true,
+    });
+    await goTo(next, CITY);
+    const before = await cash(next);
+    expect(await send(app, next, merchantNorth, 'STEP', 'bring-people')).toMatchObject({
+      ok: true,
+      rewardQ: '42000000',
+    });
+    expect((await cash(next)) - before).toBe(42_000_000n);
+    const { standing } = await readBoard(app, next);
+    expect(standing!.points).toBeGreaterThan(0);
+    expect((await purses(worldId))[merchantNorth]).toBe('0');
+  }, 60_000);
+
+  it('pays for those who arrive and thanks nobody for the rest', async () => {
+    const worldId = randomUUID();
+    const app = startServer(worldId);
+    const guard = await found(worldId, app, 'Guard');
+    await goTo(guard, NORTH);
+    const start = (await readBoard(app, guard)).standing!;
+    expect(await send(app, guard, merchantNorth, 'ACCEPT')).toMatchObject({ ok: true });
+    expect(await send(app, guard, merchantNorth, 'STEP', 'gather-people')).toMatchObject({
+      ok: true,
+    });
+    expect(await loseOnTheWay(guard, [driver])).toEqual([driver]);
+    expect(await loseOnTheWay(guard, [driver])).toEqual([]);
+    expect(await cardOf(app, guard, merchantNorth)).toMatchObject({
+      state: 'ACTIVE',
+      yourCustody: [merchant],
+      escort: {
+        people: [
+          { personId: merchant, lost: false },
+          { personId: driver, lost: true },
+        ],
+        paysNowQ: '21000000',
+      },
+    });
+    await goTo(guard, CITY);
+    const before = await cash(guard);
+    expect(await send(app, guard, merchantNorth, 'STEP', 'bring-people')).toMatchObject({
+      ok: true,
+      rewardQ: '21000000',
+    });
+    expect((await cash(guard)) - before).toBe(21_000_000n);
+    expect((await readBoard(app, guard)).standing).toEqual(start);
+  }, 60_000);
+
+  it('ends the order at once when nobody is left to bring', async () => {
+    const worldId = randomUUID();
+    const app = startServer(worldId);
+    const guard = await found(worldId, app, 'Guard');
+    await goTo(guard, NORTH);
+    expect(await send(app, guard, merchantNorth, 'ACCEPT')).toMatchObject({ ok: true });
+    expect(await send(app, guard, merchantNorth, 'STEP', 'gather-people')).toMatchObject({
+      ok: true,
+    });
+    expect(await loseOnTheWay(guard, [merchant, driver], false)).toEqual([merchant, driver]);
+    const card = await cardOf(app, guard, merchantNorth);
+    expect(card).toMatchObject({ state: 'EXPIRED', terminalPayout: 'NO_PAYOUT', yourCustody: [] });
+    expect((await expiries(guard)).map(({ instance }) => instance)).toEqual([merchantNorth]);
+    expect((await purses(worldId))[merchantNorth]).toBe('0');
+    const { standing } = await readBoard(app, guard);
+    expect(standing!.settlements.find(({ siteId }) => siteId === 'severny-dvor')).toMatchObject({
+      expired: 1,
+    });
+
+    // The deadline of an order that is already over is no second failure.
+    await setTick(worldId, 5000);
+    await orders(app, guard);
+    expect(await expiries(guard)).toHaveLength(1);
+    await goTo(guard, CITY);
+    expect(await send(app, guard, merchantNorth, 'STEP', 'bring-people')).toMatchObject({
+      ok: false,
+    });
+  }, 60_000);
+
   it('lets companies decide who takes a besieged settlement', async () => {
     const worldId = randomUUID();
     const [app, other] = [startServer(worldId), startServer(worldId)];
@@ -364,6 +516,29 @@ describe.skipIf(database === undefined)('repeat orders (isolated PostgreSQL)', (
     expect((await pricesAt(app, buyer, NORTH)).ration).toBe(usual.ration * 1.25);
 
     await setTick(worldId, 20_000);
+    // Both merchants of this day would have to pass the regiments. Others want to get out.
+    const [refugees, wounded] = [
+      'ci.m1.order-escort-refugees-severny-dvor-bereznyak.20',
+      'ci.m1.order-escort-wounded-severny-dvor-bereznyak.20',
+    ];
+    expect((await orderIds(app, buyer)).filter((id) => id.includes('escort'))).toEqual([
+      refugees,
+      wounded,
+    ]);
+    await goTo(buyer, NORTH);
+    expect(await send(app, buyer, refugees, 'ACCEPT')).toMatchObject({ ok: true });
+    expect(await send(app, buyer, refugees, 'STEP', 'gather-people')).toMatchObject({ ok: true });
+    expect(await cardOf(app, buyer, refugees)).toMatchObject({ yourTravelFoodPersons: 3 });
+    await goTo(buyer, FOREST);
+    expect(await send(app, buyer, refugees, 'STEP', 'bring-people')).toMatchObject({
+      ok: true,
+      rewardQ: '10000000',
+    });
+    // Those who took them in remember it, not those whom they left.
+    const thankful = (await readBoard(app, buyer)).standing!.settlements;
+    expect(thankful.filter(({ paid }) => paid > 0).map(({ siteId }) => siteId)).toEqual([
+      'bereznyak',
+    ]);
     const views = await Promise.all([siege(south), siege(north, other), siege(buyer)]);
     for (const view of views)
       expect(view).toEqual({

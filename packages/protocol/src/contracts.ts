@@ -691,6 +691,14 @@ export interface OrdinaryContractDto {
   readonly completedByYou: boolean;
   /** Saved completion tick, visible only to the company that settled successfully. */
   readonly yourCompletionTick?: string;
+  /** The people whom this job brings to another settlement alive. */
+  readonly escort?: {
+    readonly people: readonly { readonly personId: string; readonly lost: boolean }[];
+    /** They eat what they carry themselves. */
+    readonly ownFood: boolean;
+    /** What the job pays for those who are still alive. */
+    readonly paysNowQ: string;
+  };
   /** Rescued people whose food this company will pay while travelling. */
   readonly yourTravelFoodPersons?: number;
   /** Actual payout policy for the recorded terminal step. */

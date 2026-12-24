@@ -26,6 +26,8 @@ export interface RoadBandDto {
   readonly bands: readonly SeenBandDto[];
   /** A parcel is in the wagon. People notice it from farther away and chase it for longer. */
   readonly carriesParcel: boolean;
+  /** People walk with the company. Bands treat them like a parcel. */
+  readonly leadsPeople: boolean;
   /** A band is after this company. This stays true while a wood or a hill hides it. */
   readonly pursued: boolean;
   /** Until then no band touches this company, unless the company attacks. */

@@ -25,6 +25,7 @@ const wolves: SeenBandDto = {
 };
 const road: RoadBandDto = {
   carriesParcel: false,
+  leadsPeople: false,
   schemaVersion: 1,
   serverTimeMs: '0',
   bands: [axemen],
@@ -74,6 +75,7 @@ it('says what a parcel does to people, and that wolves do not want it', () => {
   const carriesParcel = true;
   expect(show({ carriesParcel })).toContain('вы везёте посылку, и её заметят издалека');
   expect(show({ carriesParcel, bands: [wolves] })).not.toContain('посылку');
+  expect(show({ leadsPeople: true })).toContain('с вами люди под охраной, и вас заметят издалека');
   const chase = { pursued: true, bands: [{ ...axemen, pursuing: true }] };
   expect(show(chase)).toContain('дольше двух минут');
   expect(show({ ...chase, carriesParcel })).toContain('дольше трёх минут');

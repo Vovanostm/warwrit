@@ -478,6 +478,35 @@ it('marks a resolved hunt unfinished without changing the tactical victory', () 
   expect(html).toContain('Не все враги погибли. Трофея нет.');
 });
 
+it('counts people under protection apart from the fighters', () => {
+  const resolved = {
+    ...fromCombatLabView(view),
+    status: 'resolved' as const,
+    activation: null,
+    outcome: { reason: 'last-side-standing' as const, winnerSideId: 'human' },
+    returnToHunt: true,
+    viewerSideKnown: true,
+  };
+  const outcome = (escortedUnitIds: readonly string[]) => {
+    const html = renderToStaticMarkup(
+      <BattleView
+        view={{ ...resolved, escortedUnitIds }}
+        selectedUnitId={null}
+        selectedHex={null}
+        onSelectUnit={() => {}}
+        onSelectHex={() => {}}
+      />,
+    );
+    return html.slice(html.indexOf('class="battle-outcome-panel"'));
+  };
+  const own = resolved.units.filter(({ sideId }) => sideId === 'human');
+  expect(outcome([])).toContain(`Ваш отряд</strong><span>В строю <b>${own.length}</b>`);
+  expect(outcome([])).not.toContain('Под вашей охраной');
+  const guarded = outcome([own[0]!.id]);
+  expect(guarded).toContain(`Ваш отряд</strong><span>В строю <b>${own.length - 1}</b>`);
+  expect(guarded).toContain('Под вашей охраной');
+});
+
 it('does not infer an unfinished hunt from a combat-lab retreat', () => {
   const resolved = {
     ...view,

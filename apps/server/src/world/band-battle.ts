@@ -9,6 +9,7 @@ import {
   readBand,
   readLair,
   type Band,
+  type BattleState,
   type CompanyCombatAggregateState,
 } from '@warwrit/game-core';
 import { sql, type Transaction } from 'kysely';
@@ -19,6 +20,7 @@ import {
   selectHuntWorldRow,
 } from '../contracts/first-hunt-runtime.js';
 import { grantHuntObjective } from '../contracts/cartography.js';
+import { readLedGroup, settleEscortedPeople } from '../contracts/escorts.js';
 import { readStandingLairs } from '../contracts/lairs.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { readHuntAttempt } from '../encounters/hunt-attempt.js';
@@ -94,6 +96,7 @@ export async function startBandBattle(
   const row = await selectHuntWorldRow(transaction, worldId, profile);
   if (!row) return false;
   const world = readHuntWorldState(worldId, profile, row);
+  const led = await readLedGroup(transaction, worldId, companyId, stop.clock.tick);
   const battle = prepareHuntBattle({
     worldId,
     profile,
@@ -101,6 +104,7 @@ export async function startBandBattle(
     attempt: await readHuntAttempt(transaction, world),
     location,
     entrants: [{ accountId, state: stop.state }],
+    ...(led && { led }),
     atTick: stop.clock.tick,
   });
   if (!battle) return false;
@@ -158,6 +162,7 @@ export async function settleBandBattle(
     readonly companyId: string;
     readonly companyRevision: string;
     readonly won: boolean;
+    readonly units: BattleState['units'];
   },
   clock: WorldClockReading,
 ): Promise<void> {
@@ -189,6 +194,7 @@ export async function settleBandBattle(
     bandId: band.bandId,
     won,
   });
+  const lostPeople = await settleEscortedPeople(transaction, { ...battle, atTick: clock.tick });
   if (isPlayerOnline(status, clock.nowMs)) return;
   await oweOnward(transaction, worldId, companyId, encounterId);
   await recordRoadEvent(
@@ -200,6 +206,7 @@ export async function settleBandBattle(
       instanceId: bandHunt(band).instanceId,
       won,
       atTick: clock.tick,
+      ...(lostPeople.length > 0 && { lostPeople }),
     },
   );
 }

@@ -11,6 +11,7 @@ import {
   WORLD_EXPECTED_COMPANY_ID_HEADER,
 } from '@warwrit/protocol';
 import { formatCrowns } from './format.js';
+import { lostPeopleText } from '../encounter/unit-label.js';
 import { lookup } from '../i18n/index.js';
 import './ReturnReport.css';
 
@@ -83,10 +84,12 @@ function contractOutcomeTextKey(
 }
 
 /** What the people did on the road by themselves, in the order in which it happened. */
-function roadBattleText({ wolves, won, taken, walkedTo }: CompanyRoadBattleReportDto): string {
+function roadBattleText(battle: CompanyRoadBattleReportDto): string {
+  const { wolves, won, taken, walkedTo, lostPeople } = battle;
   const goal = walkedTo && lookup(`place.${walkedTo}.name`);
   return [
     `Бой на дороге с ${wolves ? 'волками' : 'вооружёнными людьми'}: бойцы ${won ? 'победили' : 'отступили'} без вас.`,
+    lostPeople?.length ? lostPeopleText(lostPeople) : '',
     taken > 0 ? `Взяли трофеев: ${taken}.` : '',
     walkedTo ? `Потом пошли дальше${goal ? `, цель — ${goal}` : ''}.` : 'Остались на месте боя.',
   ]
