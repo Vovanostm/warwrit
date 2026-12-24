@@ -28,10 +28,32 @@ const location = { kind: 'AT' as const, siteId: 'severny-dvor', areaId: 'severny
 const contactId = 'local-village-steward';
 const providerId = 'village-provisioner';
 const openingCandidates = [
-  { templateId: 'front', name: 'Rell', sex: 'male' },
-  { templateId: 'reach', name: 'Mora', sex: 'female' },
-  { templateId: 'support', name: 'Kest', sex: 'male' },
+  { templateId: 'front', sex: 'male' },
+  { templateId: 'reach', sex: 'female' },
+  { templateId: 'support', sex: 'male' },
 ] as const;
+
+/** Nobody of the settlements and none of the later recruits is called so. */
+const companionNames = {
+  male: 'Любим Нечай Радим Трифон Архип Влас Ермолай Клим Лаврентий Осип Панкрат'.split(' '),
+  female: 'Акулина Забава Прасковья Фёкла Ксения Лукерья Меланья Таисья Глафира Домна Анисья'.split(
+    ' ',
+  ),
+};
+
+/** Each company gets its own companions; two of them never share a name. */
+function drawCompanions(companyId: string) {
+  const free = { male: [...companionNames.male], female: [...companionNames.female] };
+  return openingCandidates.map((candidate) => {
+    const names = free[candidate.sex];
+    const [name] = names.splice(randomInt(names.length), 1);
+    return {
+      ...candidate,
+      name: name!,
+      characterId: companionId(companyId, candidate.templateId),
+    };
+  });
+}
 
 const portraits = { front: 'W01S', reach: 'W04F', support: 'W15' } as const;
 
@@ -78,10 +100,7 @@ export function issueOpeningOption(
     leaderId: randomUUID(),
     partyId: randomUUID(),
     seed: randomInt(1, 2_147_483_647),
-    candidates: openingCandidates.map((candidate) => ({
-      ...candidate,
-      characterId: companionId(companyId, candidate.templateId),
-    })),
+    candidates: drawCompanions(companyId),
     relatives: [],
     contactId,
     providerId,

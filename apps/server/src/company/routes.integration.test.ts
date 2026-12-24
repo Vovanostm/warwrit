@@ -2116,10 +2116,10 @@ describe('authenticated company read (PostgreSQL)', () => {
       const reference = await foreign.company();
       const terms = ({ company, holdings }: typeof refounded) => ({
         runStatus: company.runStatus,
-        // Characters are listed by their random IDs; each offer rolls its own skill levels.
+        // Each offer draws its own companions, and rolls their skill levels.
         people: company.characters
           .map((entry: CompanySummaryDto['characters'][number]) => [
-            entry.name,
+            entry.characterId === company.leaderId,
             entry.knownStatus,
             entry.skills?.map(({ skillId }) => skillId),
           ])
