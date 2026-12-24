@@ -37,7 +37,8 @@ const fish = 'ci.m1.order-tikhaya-gat-bereznyak.0';
 const wheel = 'ci.m1.order-bereznyak-severny-dvor.0';
 const merchantNorth = 'ci.m1.order-escort-merchant-severny-dvor-kamenny-brod.0';
 const merchantRiver = 'ci.m1.order-escort-merchant-tikhaya-gat-bereznyak.0';
-const firstDay = [cheese, oil, fish, wheel, merchantNorth, merchantRiver];
+const convoy = 'ci.m1.order-escort-convoy-severny-dvor-tikhaya-gat.0';
+const firstDay = [cheese, oil, fish, wheel, merchantNorth, merchantRiver, convoy];
 const secondDay = [
   'ci.m1.order-severny-dvor-tikhaya-gat.1',
   'ci.m1.order-kamenny-brod-bereznyak.1',
@@ -516,12 +517,15 @@ describe.skipIf(database === undefined)('repeat orders (isolated PostgreSQL)', (
     expect((await pricesAt(app, buyer, NORTH)).ration).toBe(usual.ration * 1.25);
 
     await setTick(worldId, 20_000);
-    // Both merchants of this day would have to pass the regiments. Others want to get out.
-    const [refugees, wounded] = [
+    // Both merchants of this day would have to pass the regiments, and the convoy goes elsewhere.
+    // Others want to get out.
+    const [convoyOfDay, refugees, wounded] = [
+      'ci.m1.order-escort-convoy-tikhaya-gat-kamenny-brod.20',
       'ci.m1.order-escort-refugees-severny-dvor-bereznyak.20',
       'ci.m1.order-escort-wounded-severny-dvor-bereznyak.20',
     ];
     expect((await orderIds(app, buyer)).filter((id) => id.includes('escort'))).toEqual([
+      convoyOfDay,
       refugees,
       wounded,
     ]);

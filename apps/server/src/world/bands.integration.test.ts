@@ -873,11 +873,16 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     expect(response.json(), response.body).toMatchObject({ ok: true });
   }
 
-  /** Nobody sets out to a besieged settlement, so the scene moves to the next free day. */
-  async function whenOffered(orderOf: (today: number) => RepeatOrder): Promise<RepeatOrder> {
-    while (!(await isOrderOffered(db, worldId, orderOf(day), day))) day += 2;
-    await dawn();
-    return orderOf(day);
+  /** Not every day has such an order, and nobody sets out to a besieged settlement. */
+  async function whenOffered(
+    orderOf: (today: number) => RepeatOrder | undefined,
+  ): Promise<RepeatOrder> {
+    for (; ; day += 1) {
+      const order = orderOf(day);
+      if (!order || !(await isOrderOffered(db, worldId, order, day))) continue;
+      await dawn();
+      return order;
+    }
   }
 
   /** Take the order where it waits, and the people with it. */
@@ -890,7 +895,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
 
   it('lets a convoy be ambushed once in the open, then brings it to the goal', async () => {
     const app = fixture.startServer(worldId);
-    const convoy = await whenOffered((today) => convoysOfDay(today)[0]!);
+    const convoy = await whenOffered((today) => convoysOfDay(today)[0]);
     const orderId = repeatOrderId(convoy);
     const ambushId = ambushInstanceId(convoy);
     const { steps, escort } = ordinaryContractProfile(orderId)!;
@@ -975,7 +980,7 @@ describe.skipIf(database === undefined)('bands on the roads (PostgreSQL)', () =>
     const far = patrolAt(130_000);
     const company = await foundOnRoad(app, 'Провожатая', far);
     const onRoad = await partyLocation(company);
-    const merchant = await whenOffered((today) => merchantsOfDay(today)[0]!);
+    const merchant = await whenOffered((today) => merchantsOfDay(today)[0]);
     const instanceId = repeatOrderId(merchant);
     const { escort } = ordinaryContractProfile(instanceId)!;
     await gatherPeople(app, company, instanceId);

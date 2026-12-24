@@ -18,11 +18,12 @@ requests.
   `apps/server/src/world/{ambush,band-battle,band-routes,road-company}.ts`,
   `apps/web/src/game/ContractBoard.tsx`, `apps/web/src/i18n/orders.ru.ts`,
   [section 12](docs/work-packages/SANDBOX-DEPTH.md#results-of-12c-25-december).
-  Checks: 7 unit files, 135 tests PASS. The road battle tests against PostgreSQL PASS: the convoy,
-  the company left in the open and the merchant's people. The last two needed a fixture that keeps
-  a slow machine's player online. Types, lint, architecture, patterns and migrations PASS. Played
-  once in the browser with weakened foes, from the board to the pay. The full suite is left to
-  GitHub CI.
+  Checks: 40 unit files near the change, 740 tests PASS. Types, lint, architecture, patterns and
+  migrations PASS. Played once in the browser with weakened foes, from the board to the pay.
+  Run 51688713235 on GitHub failed three database tests: two still expected a board without the
+  convoy, and the scene of the ambush broke on a day that has none. Only the tests changed. The
+  board file then passed on PostgreSQL, 9 of 9, and the road file 24 of 26. The other two passed
+  on GitHub in 7 and 10 seconds, but took over 20 on a busy Mac.
   Limits: advice comes from automated battles, not from people. An older build does not know the
   new order, so this only rolls forward. There is no migration.
 
