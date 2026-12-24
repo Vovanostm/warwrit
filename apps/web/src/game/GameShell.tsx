@@ -419,7 +419,9 @@ export function GameShell(props: {
     acceptedDestination?.siteId !== 'staraya-melnitsa' &&
     (!mill || (mill.source === 'CHART' && mill.questMarker && !mill.visited));
   const selectedSite = map.sites.find((site) => site.siteId === focusSiteId);
-  const visiting = tab === 'place' && currentSite;
+  // A place in the wilds has no scene to walk through: its look is told, and the map stays open.
+  const wildLook = currentSite && lookup(`place.${currentSite.siteId}.look`);
+  const visiting = tab === 'place' && currentSite && !wildLook;
   const canEnter = Boolean(currentSite);
   const contractVisit =
     canEnter && buildingVisit?.siteId === currentSite?.siteId ? buildingVisit : null;
@@ -1081,6 +1083,7 @@ export function GameShell(props: {
                   <p className="place-kind">
                     {siteKindLabel(currentSite.kind, currentSite.danger === 'DANGEROUS')}
                   </p>
+                  {wildLook && <p>{wildLook}</p>}
                   <p className="state-note">Ваш отряд здесь.</p>
                   {currentSite.siteId === 'severny-dvor' &&
                     canVisit &&
@@ -1177,6 +1180,9 @@ export function GameShell(props: {
                         localHunts={localHunts}
                         onOpen={focusContract}
                       />
+                      {wildLook && !observedHostiles.length && (
+                        <p className="state-note">Врагов сейчас не видно.</p>
+                      )}
                       <ObservedCompanies observed={observedCompanies} />
                     </>
                   ) : (

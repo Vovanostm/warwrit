@@ -172,6 +172,14 @@ vi.mock('./surroundings.js', async (original) => ({
                 },
               }),
           sites: [
+            {
+              siteId: 'porechye-atlas-site-08',
+              name: 'Земляные редуты',
+              kind: 'LANDMARK',
+              danger: 'DANGEROUS',
+              q: 0,
+              r: 0,
+            },
             ...(paintedMap.mill
               ? [
                   {
@@ -1188,6 +1196,43 @@ it.each([
   expect(local?.querySelector(`[data-art="${scenario.art}"]`)).not.toBeNull();
   expect(local?.querySelector('.hostiles')?.textContent).toContain(scenario.row);
   expect(local?.querySelector('.hostiles')?.textContent).toContain('ранен');
+});
+
+it('tells what a place in the wilds looks like and who is there, with the map still open', async () => {
+  paintedMap.enabled = true;
+  const siteId = 'porechye-atlas-site-08';
+  const foe = (role: string, number: number) => ({
+    entityId: `world.raider.lair-redoubt.${role}.12.${number}`,
+    siteId,
+    weaponItemId: 'battle-axe',
+    wounded: false,
+  });
+  surroundingsState.observerSiteId = siteId;
+  surroundingsState.observedHostiles = [
+    foe('veteran', 1),
+    foe('front', 2),
+    foe('bow', 3),
+    foe('veteran', 4),
+  ];
+  const ui = await mount({
+    initialTab: 'place',
+    world: { ...props.world, party: { ...props.world.party!, location: siteId } },
+  });
+  const panel = ui.element.querySelector('.place-panel')!;
+  expect(panel.querySelector('h2')?.textContent).toBe('Земляные редуты');
+  expect(panel.textContent).toContain('Опасное место');
+  expect(panel.textContent).toContain('Старые земляные насыпи у реки.');
+  expect(panel.querySelector('summary')?.textContent).toBe('За насыпями 4 налётчика');
+  expect(panel.querySelector('.hostiles')?.textContent).toContain('Ветераны налётчиков · 2');
+  expect(panel.textContent).toContain('Здесь нельзя разбить лагерь');
+  expect(ui.element.querySelector('[aria-label="Локация: Земляные редуты"]')).toBeNull();
+  expect(ui.element.querySelector('.map-frame-visiting')).toBeNull();
+
+  surroundingsState.observedHostiles = [];
+  await ui.rerender({});
+  expect(panel.querySelector('.local-sightings')).toBeNull();
+  expect(panel.textContent).toContain('Врагов сейчас не видно.');
+  expect(panel.querySelector('.camp-row button')?.textContent).toBe('Разбить лагерь');
 });
 
 it('drops local sightings on a mismatched site, slow read, phase boundary and stale read, then restores', async () => {
