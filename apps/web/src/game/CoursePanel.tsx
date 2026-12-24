@@ -140,6 +140,11 @@ export function CoursePanel(props: {
   const resources = activeLearner?.resourceIds ?? [];
   const tuition = activeLearner?.tuition;
   const cannotAfford = tuition?.ticks === '0';
+  // Pay, food and wages change the company while this panel stays open. The terms of the lesson stay.
+  const newestRevision =
+    course?.publicRevision && BigInt(course.publicRevision) > BigInt(props.company.revision)
+      ? course.publicRevision
+      : props.company.revision;
 
   async function command(request?: CourseCommand) {
     if (lock.current) return;
@@ -198,7 +203,7 @@ export function CoursePanel(props: {
     void command({
       schemaVersion: 2,
       commandId: crypto.randomUUID(),
-      expectedPublicRevision: course.publicRevision ?? props.company.revision,
+      expectedPublicRevision: newestRevision,
       type: 'StartLearning',
       payload: {
         courseId: course.courseId,
@@ -213,7 +218,7 @@ export function CoursePanel(props: {
     void command({
       schemaVersion: 2,
       commandId: crypto.randomUUID(),
-      expectedPublicRevision: course.publicRevision ?? props.company.revision,
+      expectedPublicRevision: newestRevision,
       type: 'StopLearning',
       payload: { taskId: course.progress.taskId },
     });

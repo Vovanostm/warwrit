@@ -12,6 +12,7 @@ import { itemTitle } from './format.js';
 import { encounterUnitLabel } from '../encounter/unit-label.js';
 import './hostile-loot.css';
 
+const STALE_ANSWERS = 3;
 const api = (import.meta.env['VITE_API_BASE_URL'] ?? '/api').replace(/\/$/u, '');
 
 interface PickupAttempt {
@@ -25,8 +26,6 @@ interface LootState {
   readonly containers?: CompanyContainers;
   readonly busy: boolean;
   readonly message?: string;
-  /** The last order was refused or left without an answer. */
-  readonly refused?: boolean;
 }
 
 type CompanyContainers = NonNullable<NonNullable<CompanyHoldingsDto['transfer']>['containers']>;
@@ -174,14 +173,16 @@ export function HostileLootPanel(props: {
   );
   const [destinations, setDestinations] = useState<Readonly<Record<string, string>>>({});
   const [state, setState] = useState<LootState>({ busy: false });
-  const [takingAll, setTakingAll] = useState(false);
+  /** What the player asked for and has not got yet. The orders go out one by one. */
+  const [wanted, setWanted] = useState<readonly string[]>([]);
+  const staleAnswers = useRef(0);
   const requestLock = useRef(false);
   const generation = useRef(0);
 
   const refresh = useCallback(async () => {
     const current = ++generation.current;
     setState((previous) => {
-      const { message: _message, refused: _refused, ...rest } = previous;
+      const { message: _message, ...rest } = previous;
       return { ...rest, busy: true };
     });
     try {
@@ -249,7 +250,7 @@ export function HostileLootPanel(props: {
     if (!pending && !availability?.targetContainerIds.includes(toContainerId)) return;
     requestLock.current = true;
     setState((previous) => {
-      const { message: _message, refused: _refused, ...rest } = previous;
+      const { message: _message, ...rest } = previous;
       return { ...rest, busy: true };
     });
     let attempt = pending;
@@ -303,37 +304,46 @@ export function HostileLootPanel(props: {
         if (result.ok) {
           sessionStorage.removeItem(key);
           setPending(undefined);
+          staleAnswers.current = 0;
+          setWanted((all) => all.filter((itemId) => itemId !== attempt.request.itemId));
           props.onRefresh();
           await refresh();
           // The new company revision may have started another reading, which ends the wait itself.
           setState((previous) => ({ ...previous, message: 'Вещь забрана.' }));
         } else {
+          // Food and wages of the passing time change the company too. Nothing was taken then, so
+          // the same wish goes out again.
+          const again = result.code === 'STALE_REVISION' && staleAnswers.current < STALE_ANSWERS;
+          staleAnswers.current = again ? staleAnswers.current + 1 : 0;
+          if (!again) setWanted([]);
           sessionStorage.removeItem(key);
           setPending(undefined);
           await refresh();
-          setState((previous) => ({
-            ...previous,
-            refused: true,
-            message: pickupMessage(result.code ?? 'UNKNOWN'),
-          }));
+          if (!again)
+            setState((previous) => ({
+              ...previous,
+              message: pickupMessage(result.code ?? 'UNKNOWN'),
+            }));
         }
       } else {
+        setWanted([]);
         setState((previous) => ({
           ...previous,
           busy: false,
-          refused: true,
           message: pickupMessage('UNKNOWN'),
         }));
       }
     } catch {
+      setWanted([]);
       setState((previous) => ({
         ...previous,
         busy: false,
-        refused: true,
         message: pickupMessage('UNKNOWN'),
       }));
     } finally {
       requestLock.current = false;
+      // Wake the effect below: the list may have come while this order still held the lock.
+      setState((previous) => ({ ...previous }));
     }
   }
 
@@ -347,12 +357,12 @@ export function HostileLootPanel(props: {
   );
 
   useEffect(() => {
-    if (!takingAll || state.busy || requestLock.current) return;
-    const next = free[0];
-    if (!next || pending || state.refused || !targets.includes(destinationOf(next.itemId)))
-      setTakingAll(false);
-    else void pickup(next.hostileId, next.itemId, destinationOf(next.itemId));
-  }, [takingAll, state, pending]);
+    if (!wanted.length || pending || state.busy || requestLock.current) return;
+    const next = free.find(({ itemId }) => wanted.includes(itemId));
+    if (next && targets.includes(destinationOf(next.itemId)))
+      void pickup(next.hostileId, next.itemId, destinationOf(next.itemId));
+    else setWanted([]);
+  }, [wanted, state, pending]);
 
   if (props.company.runStatus === 'GAME_OVER' && !pending)
     return state.message ? (
@@ -381,6 +391,8 @@ export function HostileLootPanel(props: {
     );
   if (sources.length === 0 && !pending && state.busy) return null;
 
+  /** The company has no bag or wagon beside the things. */
+  const away = state.availability !== undefined && targets.length === 0;
   const pendingRequest = pending?.request;
   const pendingItem = sources
     .flatMap((source) => source.items)
@@ -389,20 +401,21 @@ export function HostileLootPanel(props: {
     <section className="hostile-loot" aria-label="Добыча после боя">
       <h3 className="panel-subtitle">Добыча после боя</h3>
       {props.note && sources.length > 0 && <p>{props.note}</p>}
+      {away && <p>Вещи лежат на месте боя. Вернитесь туда, чтобы их забрать.</p>}
       {free.length > 1 && !pending && targets.includes(usual) && (
         <button
           className="action"
           type="button"
-          disabled={state.busy || takingAll}
-          onClick={() => setTakingAll(true)}
+          disabled={state.busy || wanted.length > 0}
+          onClick={() => setWanted(free.map(({ itemId }) => itemId))}
         >
-          {takingAll ? `Забираем. Осталось: ${free.length}` : 'Забрать всё'}
+          {wanted.length > 1 ? `Забираем. Осталось: ${free.length}` : 'Забрать всё'}
         </button>
       )}
       {pendingRequest && state.busy ? (
         <p role="status" className="state-note">
           Забираем: {pendingItem ? itemTitle(pendingItem) : 'предмет'}.
-          {takingAll && ` Осталось: ${free.length}.`}
+          {wanted.length > 1 && ` Осталось: ${free.length}.`}
         </p>
       ) : pendingRequest ? (
         <div className="hostile-loot-pending" role="status">
@@ -414,13 +427,14 @@ export function HostileLootPanel(props: {
             className="action"
             type="button"
             disabled={state.busy}
-            onClick={() =>
+            onClick={() => {
+              setWanted([pendingRequest.itemId]);
               void pickup(
                 pendingRequest.hostileId,
                 pendingRequest.itemId,
                 pendingRequest.toContainerId,
-              )
-            }
+              );
+            }}
           >
             Повторить тот же приказ
           </button>
@@ -450,12 +464,12 @@ export function HostileLootPanel(props: {
                       {Math.round((item.currentCondition / item.maximumCondition) * 100)}%
                     </span>
                   </div>
-                  {targets.length !== 1 && (
+                  {targets.length > 1 && (
                     <label className="company-field">
                       <span>Куда забрать</span>
                       <select
                         aria-label={`Куда забрать: ${itemTitle(item)}`}
-                        disabled={state.busy || targets.length === 0}
+                        disabled={state.busy}
                         value={destinationOf(item.itemId)}
                         onChange={(event) => {
                           const value = event.currentTarget.value;
@@ -471,16 +485,16 @@ export function HostileLootPanel(props: {
                       </select>
                     </label>
                   )}
-                  <button
-                    type="button"
-                    className="gear-action"
-                    disabled={state.busy || !targets.includes(destinationOf(item.itemId))}
-                    onClick={() =>
-                      void pickup(source.hostileId, item.itemId, destinationOf(item.itemId))
-                    }
-                  >
-                    {state.busy ? 'Забираем…' : 'Забрать'}
-                  </button>
+                  {!away && (
+                    <button
+                      type="button"
+                      className="gear-action"
+                      disabled={state.busy || !targets.includes(destinationOf(item.itemId))}
+                      onClick={() => setWanted([item.itemId])}
+                    >
+                      {state.busy ? 'Забираем…' : 'Забрать'}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

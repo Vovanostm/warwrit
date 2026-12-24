@@ -25,6 +25,14 @@ requests.
   smoke, types, lint PASS. In headless Chrome four of the five bands were met, with
   scripted places, time and weakened foes. Human play NOT_RUN.
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Orders survive wages paid in
+  between. «Забрать всё» used to stop on the road, and a lesson started right after a
+  payment was refused, because both sent an older state of the company. Spoils that
+  stay on the battlefield now say so in a town instead of offering an empty choice.
+  Paths: `apps/web/src/game/HostileLootPanel.tsx`, `apps/web/src/game/CoursePanel.tsx`.
+  Checks: their 12 unit tests, types, lint PASS. Both were played in headless Chrome.
+  Human play NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A fighter is armed with one order.
   A thing goes from the wagon straight onto a fighter, and what it replaces returns to
   the wagon. The shop offers a bought thing to a fighter beside its price, and one

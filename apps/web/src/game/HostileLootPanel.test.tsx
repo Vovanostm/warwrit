@@ -181,6 +181,7 @@ it('carries the spoils to the wagon one by one and stops at the first refusal', 
   let left = ['axe', 'spear', 'bow', 'shield'];
   const orders: { itemId: string; toContainerId: string }[] = [];
   let revision = 8;
+  let hungry = true;
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     if (!input.endsWith('/pickup')) await pause(4);
@@ -217,6 +218,11 @@ it('carries the spoils to the wagon one by one and stops at the first refusal', 
       });
     const order = JSON.parse(String(init?.body));
     orders.push(order);
+    if (order.itemId === 'spear' && hungry) {
+      // The company eats between the reading and the order.
+      hungry = false;
+      revision++;
+    }
     const stale = order.expectedPublicRevision !== String(revision);
     const ok = !stale && order.itemId !== 'bow';
     if (ok) {
@@ -258,8 +264,25 @@ it('carries the spoils to the wagon one by one and stops at the first refusal', 
   expect(orders.map(({ itemId, toContainerId }) => [itemId, toContainerId])).toEqual([
     ['axe', 'wagon'],
     ['spear', 'wagon'],
+    ['spear', 'wagon'],
     ['bow', 'wagon'],
   ]);
   expect(container.textContent).toContain('В контейнере не хватает места');
   expect(takeAll().disabled).toBe(false);
+});
+
+it('sends a company that has left back to the things instead of offering them', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', async (input: string) => {
+    if (input === '/api/auth/session') return Response.json({ accountId: 'account-one' });
+    if (input === '/api/company') return Response.json({ company });
+    return Response.json({ ...availability, targetContainerIds: [] });
+  });
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => root?.render(<HostileLootPanel {...scope} />));
+  expect(container.textContent).toContain('Вернитесь туда, чтобы их забрать.');
+  expect(container.textContent).toContain('Лук');
+  expect(container.querySelectorAll('select, .gear-action')).toHaveLength(0);
 });

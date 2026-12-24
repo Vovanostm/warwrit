@@ -212,6 +212,31 @@ it('shows course terms, starts with a selected offered learner and resource, the
   expect(refresh).toHaveBeenCalledTimes(3);
 });
 
+it('starts a lesson after the company was paid while the terms stayed open', async () => {
+  const sent: { expectedPublicRevision: string }[] = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (!input.endsWith('/company/commands')) return Response.json(offer({ publicRevision: '18' }));
+    const request = JSON.parse(String(init?.body));
+    sent.push(request);
+    return Response.json({ commandId: request.commandId, ok: true, publicRevision: '23' });
+  });
+  await mount();
+  await act(async () =>
+    root?.render(
+      <CoursePanel
+        accountId={accountId}
+        company={{ ...company, revision: '22' }}
+        holdings={holdings}
+        onRefresh={refresh}
+      />,
+    ),
+  );
+
+  await act(async () => button('Начать обучение').click());
+
+  expect(sent.map(({ expectedPublicRevision }) => expectedPublicRevision)).toEqual(['22']);
+});
+
 it.each([
   [{ before: 6, after: 6 }, 'Клинки · уровень 6 без изменений.'],
   [undefined, null],
