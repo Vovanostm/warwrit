@@ -458,7 +458,7 @@ it.each([
   ['Ferry lair', ['world.raider.lair-ferry.heavy.120.2'], 'gat'],
   ['Ruin lair', ['world.raider.lair-ruin.front.12.1', 'world.raider.lair-ruin.bow.12.4'], 'gat'],
   ['Graves lair', ['world.wolf.lair-graves.12.1', 'world.wolf.lair-graves.12.6'], 'gat'],
-  ['Redoubt lair', ['world.raider.lair-redoubt.veteran.12.1'], 'camp'],
+  ['Redoubt lair', ['world.raider.lair-redoubt.veteran.12.1'], 'field'],
   ['Tollhouse lair', ['world.raider.lair-tollhouse.captain.12.4'], 'field'],
   [
     'Mill lair',

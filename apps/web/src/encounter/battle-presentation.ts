@@ -193,8 +193,7 @@ function campaignUnitFieldLocation(
   const pack = recognizedWolfPackId(id);
   if (/^world\.raider\.(?:toll-post|lair-gate|heavy-brod)\./.test(id) || pack === 'bereznyak')
     return 'wood';
-  if (id.startsWith('world.raider.lair-tollhouse.')) return 'field';
-  if (id.startsWith('world.raider.lair-redoubt.')) return 'camp';
+  if (/^world\.raider\.lair-(?:redoubt|tollhouse)\./.test(id)) return 'field';
   if (
     /^world\.raider\.(?:river-camp|raid-camp|lair-(?:ferry|landing|bridge|ruin)|heavy-gat)\./.test(
       id,

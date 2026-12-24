@@ -1198,7 +1198,7 @@ it.each([
   expect(local?.querySelector('.hostiles')?.textContent).toContain('ранен');
 });
 
-it('tells what a place in the wilds looks like and who is there, with the map still open', async () => {
+it('tells what a place in the wilds looks like and who is there over the open map', async () => {
   paintedMap.enabled = true;
   const siteId = 'porechye-atlas-site-08';
   const foe = (role: string, number: number) => ({
@@ -1221,7 +1221,7 @@ it('tells what a place in the wilds looks like and who is there, with the map st
   const panel = ui.element.querySelector('.place-panel')!;
   expect(panel.querySelector('h2')?.textContent).toBe('Земляные редуты');
   expect(panel.textContent).toContain('Опасное место');
-  expect(panel.textContent).toContain('Старые земляные насыпи у реки.');
+  expect(panel.textContent).toContain('Низкие старые насыпи.');
   expect(panel.querySelector('summary')?.textContent).toBe('За насыпями 4 налётчика');
   expect(panel.querySelector('.hostiles')?.textContent).toContain('Ветераны налётчиков · 2');
   expect(panel.textContent).toContain('Здесь нельзя разбить лагерь');

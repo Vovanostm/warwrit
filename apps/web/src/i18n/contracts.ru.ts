@@ -27,7 +27,7 @@ export const contractsRu = {
   'place.porechye-atlas-site-08.name': 'Земляные редуты',
   'place.porechye-atlas-site-08.in': 'в Земляных редутах',
   'place.porechye-atlas-site-08.look':
-    'Старые земляные насыпи у реки. Лежать за ними можно, стоять в рост уже нет.',
+    'Низкие старые насыпи. Лежать за ними можно, стоять в рост уже нет.',
   'place.porechye-atlas-site-09.name': 'Братские ямы',
   'place.porechye-atlas-site-09.in': 'у Братских ям',
   'place.porechye-atlas-site-09.look':
