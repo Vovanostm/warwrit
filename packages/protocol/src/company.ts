@@ -139,6 +139,8 @@ export interface CompanySummaryDto {
     readonly current: number;
     readonly next?: { readonly leadershipLevel: number; readonly capacity: number };
   };
+  /** People who left alive and may still be owed pay. They are not in `characters`. */
+  readonly former?: readonly { readonly characterId: string; readonly name: string }[];
   readonly characters: readonly {
     readonly characterId: string;
     readonly name: string;
@@ -485,6 +487,8 @@ export interface OrdinaryPlayerCompanyPayloads {
     readonly quoteRevision: string;
   };
   readonly EndSafeService: { readonly agreementId: string };
+  /** Part with a companion in a settlement: they are paid, their company gear stays. */
+  readonly RequestDeparture: { readonly characterId: string };
   /** Put an item the character already carries into a body slot; access is server-attested. */
   readonly EquipItem: {
     readonly characterId: string;

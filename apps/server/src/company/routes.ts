@@ -212,17 +212,31 @@ export function registerCompanyRoutes(
         const carried = await readCarriedSupplyPurse(transaction, worldId, companyId, accountId);
         holdingsState = locateCarriedCompanyPurse(state, carried);
       }
+      // Knowledge keeps everybody the company ever knew. Those who left alive are not its people.
+      // An unreported death also ends a membership, so it must not show here.
+      const { characters: actual, memberships } = state.economy.lifecycle;
+      const hasLeft = ({ characterId }: (typeof view.characters)[number]) => {
+        const own = memberships.filter((entry) => entry.characterId === characterId);
+        const person = actual.find((entry) => entry.identity.characterId === characterId);
+        return (
+          person?.presence.availability !== 'DEAD' &&
+          own.length > 0 &&
+          own.every((entry) => entry.endedAt !== null)
+        );
+      };
+      const former = view.characters.filter(hasLeft);
+      const people = view.characters.filter((character) => !hasLeft(character));
       const holdings = projectCompanyHoldings(
         holdingsState,
         companyId,
-        view.characters.map((character) => character.characterId),
+        people.map((character) => character.characterId),
         companyCareOptions(holdingsState, chapelPriceQ),
       );
       // Holdings already exposes witnessed deaths from this company's completed encounters.
       const fallen = new Set(
         holdings.people.filter((person) => person.fallen).map((person) => person.characterId),
       );
-      const knownMembers = view.characters.filter(
+      const knownMembers = people.filter(
         (character) =>
           character.fieldPartyId === party?.partyId && !fallen.has(character.characterId),
       );
@@ -254,7 +268,7 @@ export function registerCompanyRoutes(
           (perk) =>
             inTree(perk) &&
             (!RETIRED_PERK_IDS.has(perk.id) ||
-              view.characters.some((character) => character.perkIds.includes(perk.id))),
+              people.some((character) => character.perkIds.includes(perk.id))),
         )
         .map(perkDto);
       const activeMemberIds = new Set(
@@ -306,7 +320,10 @@ export function registerCompanyRoutes(
                   }),
               },
             }),
-          characters: view.characters.map((character) => {
+          ...(former.length > 0 && {
+            former: former.map(({ characterId, name }) => ({ characterId, name })),
+          }),
+          characters: people.map((character) => {
             const eligible =
               runStatus === 'ACTIVE' &&
               activeMemberIds.has(character.characterId) &&
@@ -643,7 +660,7 @@ function parseOrdinaryCompanyCommandV2(
       (quoted && !isExactInteger(payload['signingQ']))
     )
       return undefined;
-  } else if (value['type'] === 'JoinFieldParty') {
+  } else if (value['type'] === 'JoinFieldParty' || value['type'] === 'RequestDeparture') {
     if (
       canonicalJson(Object.keys(payload).sort()) !== canonicalJson(['characterId']) ||
       !isEntityId(payload['characterId'])

@@ -38,6 +38,7 @@ async function twoCompanies(
   connectionString: string,
   place: { readonly siteId: string; readonly areaId: string },
   crowns: bigint,
+  { wagon = false } = {},
 ) {
   const worldId = randomUUID();
   const companies = [randomUUID(), randomUUID()] as const;
@@ -124,7 +125,15 @@ async function twoCompanies(
         },
         physical: {
           ...physical,
-          containers: physical.containers.map((container) => ({ ...container, location })),
+          containers: physical.containers.map((container) => ({
+            ...container,
+            location,
+            ...(wagon &&
+              container.containerId === 'fixture-supply' && {
+                kind: 'PARTY_SUPPLY' as const,
+                carrier: { kind: 'PARTY' as const, id: party.partyId },
+              }),
+          })),
         },
       },
     });
@@ -1178,6 +1187,157 @@ describe('local recruitment (PostgreSQL)', () => {
         expect(await afterDays(3)).toEqual({ traitIds, talentAfter: { battles: 3, days: 4 } });
         expect(await everything(other)).not.toMatch(/"talent-|"talent":/u);
         expect(await afterDays(7)).toEqual({ traitIds, talent });
+      } finally {
+        await cleanup();
+      }
+    },
+  );
+
+  it.skipIf(database === undefined).each([
+    { purseText: 'a full purse', crowns: 1n },
+    { purseText: 'an empty purse, which leaves a debt', crowns: 0n },
+  ])(
+    'parts with a fighter once from $purseText, returns the gear and frees the place',
+    async ({ crowns }) => {
+      if (database === undefined || connectionString === undefined)
+        throw new Error('company test database missing');
+      const { app, worldId, companies, headers, attestPurses, cleanup } = await twoCompanies(
+        database,
+        connectionString,
+        { siteId: 'bereznyak', areaId: 'bereznyak-green' },
+        crowns,
+        { wagon: true },
+      );
+      const load = () =>
+        database
+          .transaction()
+          .execute((transaction) => loadCompanyAggregate(transaction, worldId, companies[0]))
+          .then((state) => state!.economy);
+      const read = async () => {
+        const response = await app.inject({
+          method: 'GET',
+          url: '/company',
+          headers: headers[0]!,
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        return response.json<CompanyReadResponseDto>();
+      };
+      const order = async (characterId: string) => ({
+        schemaVersion: 2,
+        commandId: randomUUID(),
+        expectedPublicRevision: (await read()).company!.revision,
+        type: 'RequestDeparture',
+        payload: { characterId },
+      });
+      const send = (payload: object) =>
+        app.inject({
+          method: 'POST',
+          url: '/company/commands',
+          headers: headers[0]!,
+          payload,
+        });
+      const purse = async () => {
+        const { finance } = await load();
+        const pool = finance.pools.find(({ poolId }) => poolId === 'local');
+        return BigInt(finance.wallets.find(({ walletId }) => walletId === pool?.walletId)!.cashQ);
+      };
+      const owed = async (characterId: string) =>
+        (await read())
+          .holdings!.payroll!.claims.filter((claim) => claim.payee.id === characterId)
+          .reduce((sum, claim) => sum + BigInt(claim.unsecuredQ), 0n);
+      try {
+        await attestPurses();
+        const { lifecycle } = await load();
+        const leaderId = lifecycle.company!.currentLeaderId!;
+        const worker = lifecycle.characters.find(
+          ({ presence, identity }) =>
+            presence.fieldPartyId !== null && identity.characterId !== leaderId,
+        )!.identity;
+        const { characterId } = worker;
+
+        for (const [id, code] of [
+          [leaderId, 'UNSUPPORTED_ACTION'],
+          ['nobody', 'CONTACT_OR_ACCESS_REQUIRED'],
+        ] as const) {
+          const before = await load();
+          const refused = await send(await order(id));
+          expect(refused.statusCode, refused.body).toBe(409);
+          expect(refused.json()).toMatchObject({ code });
+          expect((await load()).lifecycle.memberships).toEqual(before.lifecycle.memberships);
+        }
+
+        // Half a day of work is owed to everybody by now.
+        await database
+          .updateTable('world_campaign_clocks')
+          .set({
+            epoch_ms: String(Date.now()),
+            starting_tick: (BigInt(lifecycle.campaignTick) + 500n).toString(),
+          })
+          .where('world_id', '=', worldId)
+          .execute();
+        const debtQ = await owed(characterId);
+        expect(debtQ).toBeGreaterThan(0n);
+        const cashQ = await purse();
+
+        const request = await order(characterId);
+        const parted = await send(request);
+        expect(parted.statusCode, parted.body).toBe(200);
+        const after = await load();
+        expect(
+          after.lifecycle.memberships.find((entry) => entry.characterId === characterId)!.endedAt,
+        ).not.toBeNull();
+        const paidQ = cashQ - (await purse());
+        expect(paidQ).toBe(crowns === 0n ? 0n : debtQ);
+        expect(await owed(characterId)).toBe(debtQ - paidQ);
+        const bags = after.physical!.containers.filter(
+          (entry) => entry.carrier?.id === characterId,
+        );
+        expect(
+          after.physical!.items.filter(
+            (item) =>
+              item.owner.kind === 'COMPANY' &&
+              bags.some((bag) => bag.containerId === item.containerId),
+          ),
+        ).toEqual([]);
+        const shown = await read();
+        expect(shown.company!.characters.map((entry) => entry.characterId)).not.toContain(
+          characterId,
+        );
+        expect(shown.holdings!.people.map((entry) => entry.characterId)).not.toContain(characterId);
+        expect(shown.company!.former).toEqual([{ characterId, name: worker.birthName }]);
+
+        // The same order again answers from its receipt.
+        const replay = await send(request);
+        expect(replay.statusCode, replay.body).toBe(200);
+        expect(replay.json()).toEqual(parted.json());
+        expect((await load()).lifecycle.revision).toBe(after.lifecycle.revision);
+        const gone = await send(await order(characterId));
+        expect(gone.json()).toMatchObject({ code: 'CONTACT_OR_ACCESS_REQUIRED' });
+        if (crowns > 0n) return;
+
+        // Money comes in while the company still stands where the person stayed.
+        await sql`update company_snapshots set state = jsonb_set(
+          state, '{economy,finance,wallets}',
+          (select jsonb_agg(case when wallet->>'walletId' = ${`${companies[0]}:company-purse`}
+            then jsonb_set(wallet, '{cashQ}', '"1000000"') else wallet end order by place)
+            from jsonb_array_elements(state->'economy'->'finance'->'wallets')
+              with ordinality as entry(wallet, place)))
+          where world_id = ${worldId} and company_id = ${companies[0]}`.execute(database);
+        const settled = await send({
+          schemaVersion: 2,
+          commandId: randomUUID(),
+          expectedPublicRevision: (await read()).company!.revision,
+          type: 'PayClaims',
+          payload: {
+            poolId: 'local',
+            amountQ: debtQ.toString(),
+            claimIds: [],
+            mode: 'TARGETED',
+            payeeId: characterId,
+          },
+        });
+        expect(settled.statusCode, settled.body).toBe(200);
+        expect(await owed(characterId)).toBe(0n);
       } finally {
         await cleanup();
       }

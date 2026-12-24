@@ -14,6 +14,7 @@ export type CompanyRosterCommand = Extract<
       | 'Recruit'
       | 'TryOutRecruit'
       | 'JoinFieldParty'
+      | 'RequestDeparture'
       | 'SetAssignment'
       | 'EquipItem'
       | 'RepairItem'

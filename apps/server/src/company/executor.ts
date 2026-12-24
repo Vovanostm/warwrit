@@ -5,6 +5,7 @@ import {
 } from '../world/continuous-movement.js';
 import { readPartyRoute } from '../world/repository.js';
 import { randomUUID } from 'node:crypto';
+import { prepareDismissal } from './dismissal.js';
 import {
   locateCarriedCompanyPurse,
   locateMemberPurses,
@@ -293,6 +294,7 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
   if (
     input.request.type !== 'BuySupplies' &&
     input.request.type !== 'PayClaims' &&
+    input.request.type !== 'RequestDeparture' &&
     input.request.type !== 'Recruit' &&
     input.request.type !== 'TryOutRecruit' &&
     input.request.type !== 'JoinFieldParty' &&
@@ -365,6 +367,8 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       (input.request.type === 'SetAssignment' &&
         input.request.payload.characterId === task.characterId &&
         input.request.payload.assignment === 'RECOVERY') ||
+      (input.request.type === 'RequestDeparture' &&
+        input.request.payload.characterId === task.characterId) ||
       (input.request.type === 'TransferItem' &&
         learningStartResourceIds(activeCourse.start).includes(input.request.payload.itemId)) ||
       input.request.type === 'BeginFieldCamp';
@@ -713,6 +717,69 @@ export async function executeOrdinaryPlayerCompanyCommand(input: {
       foodFacts,
       courseEvents: courseInterruptionEvents,
     });
+
+  if (input.request.type === 'RequestDeparture') {
+    const { characterId } = input.request.payload;
+    const carriedPurse = await readCarriedSupplyPurse(
+      input.transaction,
+      input.worldId,
+      companyId,
+      input.accountId,
+    );
+    const located = locateMemberPurses(locateCarriedCompanyPurse(state, carriedPurse));
+    const dismissal = prepareDismissal(located.economy, {
+      worldId: input.worldId,
+      companyId,
+      accountId: input.accountId,
+      characterId,
+      atTick: campaignTick(clock.tick),
+      commandId: input.request.commandId,
+      sourceEventId: randomUUID(),
+      poolId: 'local',
+      carriedPurse,
+      foodFacts,
+    });
+    if (dismissal.kind !== 'PREPARED')
+      return rejectRequest(mapDomainError(dismissal.error), lifecycle.knowledge.revision);
+    const next = readCompanyCombatAggregateState({ ...located, economy: dismissal.next });
+    const { revision, knowledge } = next.economy.lifecycle;
+    const response: CompanyCommandAcceptedDto = {
+      commandId: input.request.commandId,
+      ok: true,
+      publicRevision: knowledge.revision,
+    };
+    await updateCompanyAggregateWithReceipt(
+      input.transaction,
+      previousLifecycle.revision,
+      revision,
+      next,
+      {
+        command: dismissal.command,
+        receipt: {
+          receiptId: randomUUID(),
+          commandId: input.request.commandId,
+          sourceKey: companySourceKey(dismissal.command),
+          requestKey: input.requestKey,
+          response,
+          resultingRevision: revision,
+        },
+        auditEvents: [
+          ...courseInterruptionEvents,
+          ...due.events,
+          ...dismissal.events,
+          {
+            type: 'CompanionDismissed',
+            commandId: input.request.commandId,
+            characterId,
+            paidQ: dismissal.paidQ,
+            atTick: clock.tick,
+          },
+        ].map((event) => ({ eventId: randomUUID(), revision, event })),
+      },
+    );
+    await persistDueContinuousMovementRoute(input.transaction, due);
+    return { kind: 'COMMITTED', response };
+  }
 
   if (input.request.type === 'BuySupplies') {
     const { unitPriceQ, ...payload } = input.request.payload;

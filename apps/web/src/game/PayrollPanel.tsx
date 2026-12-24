@@ -55,9 +55,10 @@ export function PayrollPanel(props: Props) {
       .map((claim) => claim.payee.id),
   );
   // People in the field party carry their purse, so wages reach them where they stand.
-  const absentPayees = props.company.characters.filter(
-    (person) => duePeople.has(person.characterId) && !person.inFieldParty,
-  );
+  const absentPayees = [
+    ...props.company.characters.filter((person) => !person.inFieldParty),
+    ...(props.company.former ?? []),
+  ].filter((person) => duePeople.has(person.characterId));
   const history = [...payroll.claims].sort((a, b) => comparePayrollHistory(a, b, props.company));
   const settled = history.filter(isSettled);
   const rows = payroll.pools.map((pool) => {

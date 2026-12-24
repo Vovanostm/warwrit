@@ -18,6 +18,7 @@ type Action = Extract<
     type:
       | 'EquipItem'
       | 'RepairItem'
+      | 'RequestDeparture'
       | 'BeginFieldCamp'
       | 'EndFieldCamp'
       | 'AcceptSafeService'
@@ -28,6 +29,7 @@ type Action = Extract<
 const types = [
   'EquipItem',
   'RepairItem',
+  'RequestDeparture',
   'BeginFieldCamp',
   'EndFieldCamp',
   'AcceptSafeService',
@@ -164,6 +166,14 @@ export function useCompanyAction(
         )
           setMessage(
             'Предложение Гордея изменилось. Проверьте обновлённые сведения о службе и попробуйте снова.',
+          );
+        else if (completedType === 'RequestDeparture')
+          setMessage(
+            rejectionCode === 'CAPACITY'
+              ? 'В обозе нет места для вещей этого бойца. Освободите место и попробуйте снова.'
+              : rejectionCode === 'STALE_REVISION'
+                ? 'Сведения об отряде изменились. Проверьте выплату и повторите.'
+                : 'Расстаться сейчас нельзя. Боец должен стоять рядом с вами в поселении, держаться на ногах и не нести службу у Гордея.',
           );
         else setMessage('Приказ не выполнен. Проверьте сведения об отряде.');
       }

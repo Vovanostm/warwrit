@@ -45,7 +45,8 @@ function contactedPayees(root: CompanyEconomyState, contactIds: readonly string[
   return contactIds.filter((id) => subjects.has(id));
 }
 
-function currentContext(
+/** The local pay context of one state. Every order of a draft needs the one of its own state. */
+export function currentPayrollContext(
   root: CompanyEconomyState,
   scope: ObservationInput,
   access: LocalMoneyAccess,
@@ -186,7 +187,7 @@ export function observeLocalPayees(
   const subjects = contactedPayees(root, local.contactIds);
   const receipts: EconomyReceipt[] = [];
   for (const [ordinal, subjectId] of subjects.entries()) {
-    const context = currentContext(next, scope, local.access, local.contactIds);
+    const context = currentPayrollContext(next, scope, local.access, local.contactIds);
     const result = observation(next, scope, subjectId, ordinal, context);
     if (result?.kind !== 'PREPARED' || result.replayed || result.receipt.requirements.length > 0)
       return rejected;
@@ -199,7 +200,7 @@ export function observeLocalPayees(
     kind: 'PREPARED',
     next,
     access: local.access,
-    context: currentContext(next, scope, local.access, local.contactIds),
+    context: currentPayrollContext(next, scope, local.access, local.contactIds),
     receipts,
     events: receipts.flatMap((receipt) => receipt.events),
     allocations: receipts.flatMap((receipt) => receipt.allocations),

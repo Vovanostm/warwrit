@@ -9,6 +9,18 @@ requests.
 
 ## Unreleased
 
+- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. A company can part with a fighter.
+  The accelerated playtest found that a bad hire kept one of the three places until
+  death. «Расстаться» on the card of a fighter asks once, pays the earned wages, returns
+  the company gear to the wagon and frees the place. A short purse leaves a debt under
+  the person's name, payable where they stayed. No stored format changes. Rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#parting-with-a-fighter-step-4b).
+  Paths: `apps/server/src/company/dismissal.ts`, `apps/server/src/company/executor.ts`,
+  `apps/server/src/company/routes.ts`, `apps/web/src/game/PartingAction.tsx`.
+  Checks: all 242 database tests, unit tests, types, lint PASS. In headless Chrome a fighter was dismissed, the company walked on and
+  hired somebody else into the free place. Dismissal of a wounded person or of a learner
+  in the browser and human play NOT_RUN.
+
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Grown lairs make the roads
   dangerous. A lair that reaches its second step sends its people to one of four
   roads or woods, and a wolf pack walks only at night. At most three bands walk at
@@ -35,8 +47,9 @@ requests.
   [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#care-and-supplies-for-a-shared-world-step-2b).
   Paths: `packages/game-core/src/company/supplies.ts`, `apps/server/src/company/care.ts`,
   `apps/server/src/company/supplies.ts`, `apps/web/src/game/CompanyCarePanel.tsx`.
-  Checks: 34 database tests of company orders, shop tests, types, lint PASS. Browser
-  and human play NOT_RUN. The daily amounts are not measured yet.
+  Checks: 34 database tests of company orders, shop tests, types, lint PASS. Dressings
+  on the shelf of Каменный Брод seen in headless Chrome. The chapel in a browser and
+  human play NOT_RUN. The daily amounts are not measured yet.
 
 - 2026-12-24, `codex/beta-readiness-plan` — LOCAL. Orders survive wages paid in
   between. «Забрать всё» used to stop on the road, and a lesson started right after a

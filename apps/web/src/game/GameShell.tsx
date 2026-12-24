@@ -120,6 +120,7 @@ export function GameShell(props: {
   readonly onEquip: (characterId: string, item: CompanyHoldingsDto['items'][number]) => void;
   readonly onRepairItem: (itemId: string, kits?: number) => void;
   readonly onJoinFieldParty: (characterId: string) => void;
+  readonly onDismiss?: (characterId: string) => void;
   readonly joinAttemptPending: boolean;
   readonly joinAttemptMessage?: string;
   readonly onRetryJoinFieldParty: () => void;
@@ -1562,6 +1563,7 @@ export function GameShell(props: {
               onEquip={props.onEquip}
               onRepairItem={props.onRepairItem}
               onJoinFieldParty={props.onJoinFieldParty}
+              onDismiss={props.onDismiss}
             />
           </div>
         </aside>

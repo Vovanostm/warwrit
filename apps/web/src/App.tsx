@@ -1862,6 +1862,15 @@ export function App() {
               payload: { itemId, ...(kits !== undefined && { kits }) },
             })
           }
+          onDismiss={(characterId) =>
+            void companyAction.send({
+              schemaVersion: 2,
+              commandId: crypto.randomUUID(),
+              expectedPublicRevision: journey.company.revision,
+              type: 'RequestDeparture',
+              payload: { characterId },
+            })
+          }
           onJoinFieldParty={(characterId) =>
             void joinFieldParty(scope, journey.company.revision, characterId)
           }

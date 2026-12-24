@@ -503,6 +503,31 @@ battle is checked against them. An older build cannot read a person with traits.
 - [x] **4A.** Two strangers with different pasts and prices, a paid tryout, the hidden
       side of the other one shown after a battle. Check that no answer of the server
       contains a hidden fact before its time, including to a second company.
+- [x] **4B. Parting with a fighter.** Dismiss a weak hire at a settlement, see the pay
+      given, the gear in the wagon and the free place, then hire somebody better. Check
+      with real SQL: a short purse, a wounded person, the captain, a repeated order.
+
+### Parting with a fighter (step 4B)
+
+Three places and slow growth mean that a bad hire blocks a good one for the whole
+campaign. The replay found no way out: a company could only wait for the person to die.
+
+- Any fighter except the captain can be dismissed on their own card, «Расстаться». The
+  company stands in a settlement and the person is there, on their feet, not in a battle
+  and not on guard duty with Гордей.
+- The confirmation says what happens: the person leaves for good, their company gear
+  goes to the wagon and all earned pay is due now. Nothing changes before «Да».
+- The pay comes from the company purse. A short purse gives what it has. The rest stays
+  a debt in «Жалованье» under the person's name and can be paid later in the settlement
+  where they stayed. A debt never disappears because of a dismissal ([economy](../wiki/economy-quests/economy.md)).
+- Gear must fit into the wagon, otherwise the order is refused and nothing is lost.
+- A lesson of that person stops, as it does when the learner leaves for recovery.
+- They do not return to the hiring list and their hidden traits stay unknown.
+- One server order does all of it in one transaction and one receipt, so a repeated order
+  changes nothing more. It uses the existing `RequestDeparture` and `ExecuteDeparture`
+  rules of the core. No stored format changes.
+- Excluded: a farewell gift, the opinion of the others, a person who leaves on their own
+  over unpaid wages.
 
 ## 5. Renown and settlement memory
 

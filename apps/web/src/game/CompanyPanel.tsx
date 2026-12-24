@@ -25,6 +25,7 @@ import {
 } from './format.js';
 import { orderedSkills } from './skills.js';
 import { ItemTransferPanel, type ReviewTransfer } from './ItemTransferPanel.js';
+import { PartingAction } from './PartingAction.js';
 import { PayrollPanel } from './PayrollPanel.js';
 import { DeceasedPayrollPanel } from './DeceasedPayrollPanel.js';
 import { CompanyCarePanel } from './CompanyCarePanel.js';
@@ -102,6 +103,7 @@ export function CompanyPanel(props: {
   readonly onEquip: (characterId: string, item: HeldItem) => void;
   readonly onRepairItem: (itemId: string, kits?: number) => void;
   readonly onJoinFieldParty: (characterId: string) => void;
+  readonly onDismiss?: ((characterId: string) => void) | undefined;
   readonly companyActionPending?: boolean;
   readonly companyActionMessage?: string;
   readonly onRetryCompanyAction?: () => void;
@@ -547,6 +549,20 @@ export function CompanyPanel(props: {
                 active={company.runStatus === 'ACTIVE'}
                 onVisitWatch={props.onVisitWatch}
               />
+              {!archived &&
+                holdings &&
+                props.onDismiss &&
+                status === 'AVAILABLE' &&
+                equipmentLocation === 'site' &&
+                character.characterId !== company.leaderId && (
+                  <PartingAction
+                    characterId={character.characterId}
+                    name={rosterName(character)}
+                    holdings={holdings}
+                    busy={props.equipBusy}
+                    onDismiss={props.onDismiss}
+                  />
+                )}
             </li>
           );
         })}
