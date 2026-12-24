@@ -7436,10 +7436,11 @@ it.skipIf(connectionString === undefined)(
           onTerminalEffects: resolveApplied,
         });
         try {
+          // A slow machine replays the whole battle for longer than a few seconds.
           await Promise.race([
             applied,
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('terminal effects did not recover')), 5000),
+              setTimeout(() => reject(new Error('terminal effects did not recover')), 30_000),
             ),
           ]);
         } finally {

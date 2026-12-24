@@ -9,7 +9,7 @@ requests.
 
 ## Unreleased
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The duchies hire for fights, the second
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The duchies hire for fights, the second
   step of the war. During a siege each side pays a known company to beat soldiers of the
   other, and a won fight moves the scales as far as two parcels. The side that lost a
   settlement pays to beat its garrison, and the regiment then leaves at once. One master in
@@ -23,7 +23,7 @@ requests.
   pay and a freed settlement through Chrome PASS. Battles there were won with weakened foes.
   Balance in play NOT_MEASURED.
 
-- 2026-12-24, `codex/beta-readiness-plan` — LOCAL. The war of the duchies, first step. From
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The war of the duchies, first step. From
   campaign day 16 people hear that regiments are coming. From day 20 Житное and Полесское
   besiege Северный Двор, Тихая Гать and Каменный Брод in turn, four days each. Both sides
   pay for parcels, and the side with more of them takes the settlement until the truce. A
