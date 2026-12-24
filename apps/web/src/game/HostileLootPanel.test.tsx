@@ -140,7 +140,7 @@ it('keeps an exact hostile-loot pickup after a lost reply and retries it across 
   expect(postedBodies).toEqual([postedBodies[0], postedBodies[0]]);
   expect(window.sessionStorage.length).toBe(0);
   expect(scope.onRefresh).toHaveBeenCalledOnce();
-  expect(container.textContent).toContain('Вещь забрана.');
+  expect(container.textContent).toContain('Забрано.');
   expect(apiCalls).toContain('/api/company');
 });
 

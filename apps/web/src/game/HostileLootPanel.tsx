@@ -309,7 +309,7 @@ export function HostileLootPanel(props: {
           props.onRefresh();
           await refresh();
           // The new company revision may have started another reading, which ends the wait itself.
-          setState((previous) => ({ ...previous, message: 'Вещь забрана.' }));
+          setState((previous) => ({ ...previous, message: 'Забрано.' }));
         } else {
           // Food and wages of the passing time change the company too. Nothing was taken then, so
           // the same wish goes out again.
