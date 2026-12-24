@@ -1,4 +1,5 @@
 import type { Hex } from '../combat/types.js';
+import { BAND_IDS, bandHunt, bandProfileId, readBand } from './band-hunts.js';
 import {
   bandit,
   foeEntityId,
@@ -423,17 +424,20 @@ function lairProfile(lair: Lair): HuntProfile {
   };
 }
 
-/** An authored hunt, or the lair or heavy order that this ID describes. */
+/** An authored hunt, or the lair, heavy order or roaming band that this ID describes. */
 export function huntProfile(instanceId: string): HuntProfile | undefined {
   const authored = authoredHunt(instanceId);
   if (authored) return authored;
   const lair = readLair(instanceId);
   if (lair) return lairProfile(lair);
   const order = readHeavyOrder(instanceId);
-  return order && heavyOrderProfile(order);
+  if (order) return heavyOrderProfile(order);
+  const band = readBand(instanceId);
+  return band && bandHunt(band);
 }
 
 export const isHuntProfileId = (profileId: string): boolean =>
   HUNT_PROFILES.some((hunt) => hunt.profileId === profileId) ||
   LAIR_PLACE_IDS.some((place) => lairProfileId(place) === profileId) ||
-  HEAVY_ORDER_PROFILE_IDS.includes(profileId);
+  HEAVY_ORDER_PROFILE_IDS.includes(profileId) ||
+  BAND_IDS.some((bandId) => bandProfileId(bandId) === profileId);

@@ -70,7 +70,7 @@ import {
   recordHostileGearTerminal,
 } from './first-hunt-gear.js';
 
-const COMPANY_SIDE_ID = 'first-hunt-companies';
+export const COMPANY_SIDE_ID = 'first-hunt-companies';
 const HOSTILE_SIDE_ID = 'first-hunt-hostiles';
 const GROUND_CONTAINER_ID = 'first-hunt-ground-proof';
 

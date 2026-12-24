@@ -5,10 +5,14 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import type { DatabaseSchema } from '../db/database.js';
 import { lockCompanyAggregate } from '../company/repository.js';
 import { applyTerminalResilientNicknameEffects } from '../company/observation.js';
-import { applyFirstHuntTerminalEffectsInTransaction } from '../contracts/executor.js';
+import {
+  applyFirstHuntTerminalEffectsInTransaction,
+  COMPANY_SIDE_ID,
+} from '../contracts/executor.js';
 import { selectHuntWorldRow } from '../contracts/first-hunt-runtime.js';
 import { readFirstHuntTerminalLockSet } from '../contracts/repository.js';
 import { TerminalAwaitingLeadershipChoice } from '../contracts/terminal-evidence-types.js';
+import { lockBattleBand, settleBandBattle } from '../world/band-battle.js';
 import { readWorldClock } from '../world/clock.js';
 import { prepareCompanyTerminalEvidence } from './executor.js';
 
@@ -99,7 +103,8 @@ async function applyOne(
     .orderBy('party_id', 'asc')
     .forUpdate()
     .execute();
-  await readWorldClock(transaction, lockSet.worldId, new Date(), true);
+  const clock = await readWorldClock(transaction, lockSet.worldId, new Date(), true);
+  const roaming = await lockBattleBand(transaction, lockSet.worldId, lockSet.instanceId);
 
   const hunt = huntProfile(lockSet.instanceId);
   const world = hunt ? await selectHuntWorldRow(transaction, lockSet.worldId, hunt) : undefined;
@@ -175,6 +180,18 @@ async function applyOne(
       atTick: after.economy.lifecycle.campaignTick,
       witnessCharacterIds,
     });
+    if (roaming)
+      await settleBandBattle(
+        transaction,
+        roaming,
+        {
+          worldId: terminal.worldId,
+          encounterId: terminal.encounterId,
+          companyId,
+          won: finalState.outcome?.winnerSideId === COMPANY_SIDE_ID,
+        },
+        clock,
+      );
   }
   return true;
 }

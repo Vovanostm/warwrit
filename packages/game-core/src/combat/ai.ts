@@ -284,6 +284,27 @@ function survivorRetreatCommand(
   return undefined;
 }
 
+/** The next step off the field, if this fighter may still take one. */
+function chooseRetreatCommand(state: BattleState): CombatCommand | undefined {
+  const actor = activeActor(state);
+  return combatActionAllowed(state, actor, 'retreat') && combatActionAllowed(state, actor, 'move')
+    ? survivorRetreatCommand(state, actor, combatRules(state.rulesetId))
+    : undefined;
+}
+
+/**
+ * Fighters whose player is away leave the field when the enemy has the upper hand: when there
+ * are more enemies than comrades, or when the fighter himself is badly hurt or shaken.
+ */
+export function chooseUnattendedRetreat(state: BattleState): CombatCommand | undefined {
+  const actor = activeActor(state);
+  const enemies = enemiesOf(state, actor).length;
+  const active = state.units.filter(({ status }) => status === 'active').length;
+  return enemies > active - enemies || shouldRetreat(actor, combatRules(state.rulesetId))
+    ? chooseRetreatCommand(state)
+    : undefined;
+}
+
 export function chooseAiCommand(
   state: BattleState,
   doctrine: AiDoctrine = 'aggressive',
@@ -294,11 +315,8 @@ export function chooseAiCommand(
   invariant(state.activation !== null, 'AI command requires an activation');
 
   const retreat =
-    doctrine === 'survivor' &&
-    combatActionAllowed(state, actor, 'retreat') &&
-    combatActionAllowed(state, actor, 'move') &&
-    shouldRetreat(actor, rules)
-      ? survivorRetreatCommand(state, actor, rules)
+    doctrine === 'survivor' && shouldRetreat(actor, rules)
+      ? chooseRetreatCommand(state)
       : undefined;
   if (retreat !== undefined) return retreat;
 

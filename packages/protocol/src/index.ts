@@ -132,3 +132,4 @@ export type {
   EquipmentSaleResponseDto,
 } from './equipment-market.js';
 export * from './hostile-loot.js';
+export type * from './bands.js';

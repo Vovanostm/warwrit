@@ -14,7 +14,8 @@ import type { DatabaseSchema } from '../db/database.js';
 import { loadCompanyAggregate } from '../company/repository.js';
 import { worldClockAt } from '../world/clock.js';
 import { createCombatLabFixture } from '../combat-lab/scenario.js';
-import { firstHuntTimeoutCommandId } from './admission.js';
+import { absentCommandFor, isAbsentFromBandBattle } from './absent-player.js';
+import { ABSENT_POLICY_VERSION, firstHuntTimeoutCommandId } from './hunt-battle.js';
 import { prepareFirstHuntTerminalEvidence } from './terminal-evidence.js';
 import type { TerminalCommandRow } from './terminal-evidence.js';
 
@@ -280,12 +281,12 @@ export async function readVerifiedEncounterEvents(
           !Array.isArray(timeoutGrant.unit_ids) ||
           !timeoutGrant.unit_ids.includes(policy.unit_id) ||
           (policy.mode === 'HUMAN' && policy.policy_version !== HUMAN_POLICY_VERSION) ||
-          (policy.mode === 'AFK' && policy.policy_version !== AFK_POLICY_VERSION) ||
+          (policy.mode === 'AFK' &&
+            policy.policy_version !== AFK_POLICY_VERSION &&
+            policy.policy_version !== ABSENT_POLICY_VERSION) ||
           policy.activation_id !== row.command.activationId ||
           policy.unit_id !== row.command.actorId ||
-          policy.timeout_command_id !== row.command_id ||
           row.command.commandId !== row.command_id ||
-          row.command.type !== 'wait' ||
           actorController !== undefined ||
           !row.body_digest.equals(
             systemCommandDigest('system_timeout', encounter.id, row.command),
@@ -294,9 +295,17 @@ export async function readVerifiedEncounterEvents(
           !/^(0|[1-9][0-9]*)$/u.test(row.campaign_tick)
         )
           return false;
+        const passed =
+          row.command.type === 'wait' &&
+          policy.policy_version !== ABSENT_POLICY_VERSION &&
+          policy.timeout_command_id === row.command_id &&
+          row.command_id ===
+            firstHuntTimeoutCommandId(encounter.id, policy.activation_id, policy.policy_version);
+        // Otherwise the rules played for an absent player, and only the turn they choose will do.
         if (
-          row.command_id !==
-          firstHuntTimeoutCommandId(encounter.id, policy.activation_id, policy.policy_version)
+          !passed &&
+          combat.canonicalJson(absentCommandFor(encounter.id, sourceReplayState)) !==
+            combat.canonicalJson(row.command)
         )
           return false;
       }
@@ -642,7 +651,8 @@ type TransitionAuthority = {
   | {
       readonly kind: 'system_timeout';
       readonly accountId: null;
-      readonly timedOutAccountId: string;
+      /** Absent when the rules played on for a player who has left. */
+      readonly timedOutAccountId?: string;
     }
 );
 
@@ -705,13 +715,22 @@ async function persistTransition(
           !participant.unit_ids.includes(nextActor!)
         )
           return undefined;
+        const absent = await isAbsentFromBandBattle(
+          transaction,
+          encounter.id,
+          participant.account_id,
+        );
         // A timeout also applies to an immediately following turn of the same company.
         const skipping = participant.afk === true || participant.account_id === timedOutAccountId;
         const resumeDue =
           participant.resume_requested_after_epoch != null &&
           participant.resume_requested_after_epoch <= encounter.activation_epoch;
-        const mode = skipping && !resumeDue ? 'AFK' : 'HUMAN';
-        const policyVersion = mode === 'AFK' ? AFK_POLICY_VERSION : HUMAN_POLICY_VERSION;
+        const mode = absent || (skipping && !resumeDue) ? 'AFK' : 'HUMAN';
+        const policyVersion = absent
+          ? ABSENT_POLICY_VERSION
+          : mode === 'AFK'
+            ? AFK_POLICY_VERSION
+            : HUMAN_POLICY_VERSION;
         const startedAt = new Date();
         const deadline = new Date(
           startedAt.getTime() +
@@ -731,7 +750,8 @@ async function persistTransition(
           timeout_command_id: firstHuntTimeoutCommandId(encounter.id, activationId, policyVersion),
         };
         deadlineAt = deadline;
-        if (resumeDue) clearAfkAccountId = participant.account_id;
+        // An absent player plays again as soon as he is back, without asking for it.
+        if (resumeDue || absent) clearAfkAccountId = participant.account_id;
       } else {
         deadlineAt = new Date(Date.now() + HUMAN_ACTIVATION_DEADLINE_MS);
       }
@@ -1353,22 +1373,27 @@ export async function executeEncounterTimeout(
       now.getTime(),
     );
     if (tick === null) return undefined;
+    const absent =
+      policy.policy_version === ABSENT_POLICY_VERSION ||
+      (await isAbsentFromBandBattle(transaction, encounter.id, policy.account_id));
     const commandId = firstHuntTimeoutCommandId(
       encounter.id,
       policy.activation_id,
       policy.policy_version,
     );
     if (commandId !== policy.timeout_command_id) return undefined;
-    const command: combat.CombatCommand = {
-      type: 'wait',
-      commandId: combat.commandId(commandId),
-      activationId: policy.activation_id,
-      actorId: combat.unitId(policy.unit_id),
-    };
+    const command: combat.CombatCommand = absent
+      ? absentCommandFor(encounter.id, encounter.state)
+      : {
+          type: 'wait',
+          commandId: combat.commandId(commandId),
+          activationId: policy.activation_id,
+          actorId: combat.unitId(policy.unit_id),
+        };
     return persistTransition(transaction, encounter, command, {
       kind: 'system_timeout',
       accountId: null,
-      timedOutAccountId: policy.account_id,
+      ...(absent ? {} : { timedOutAccountId: policy.account_id }),
       digest: systemCommandDigest('system_timeout', encounter.id, command),
       activationPolicyId: policy.activation_id,
       campaignTick: tick,

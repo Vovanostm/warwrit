@@ -5,6 +5,7 @@ export * from './hunts.js';
 export * from './bandits.js';
 export * from './heavy-orders.js';
 export * from './lairs.js';
+export * from './band-hunts.js';
 export * from './region.js';
 export * from './route.js';
 export * from './travel.js';
@@ -20,3 +21,4 @@ export * from './world-observation.js';
 export * from './road-diagnostics.js';
 
 export * from './painted-atlas/road-watch.js';
+export * from './bands.js';

@@ -2,6 +2,7 @@ import { readContinuousMovementProjection } from './continuous-movement.js';
 import { registerCartographyMap, grantCompanyMap } from '../world-lab/cartography-store.js';
 import { knownSiteSnapshot } from '../world-lab/cartography-field.js';
 import { sql } from 'kysely';
+import { createWorldBand } from './band-store.js';
 import { PAINTED_GAME_WORLD_ID } from './map-context.js';
 import {
   PAINTED_ATLAS_SHEET,
@@ -4577,6 +4578,13 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
           .set({ epoch_ms: testEpochMs, starting_tick: '0', qa_offset_ms: '0' })
           .where('world_id', '=', PAINTED_GAME_WORLD_ID)
           .executeTakeFirstOrThrow();
+        await db.transaction().execute((transaction) =>
+          createWorldBand(transaction, {
+            worldId: PAINTED_GAME_WORLD_ID,
+            band: { bandId: 'south-road', day: 0 },
+            activity: { state: 'PATROL', sinceMs: testEpochMs },
+          }),
+        );
 
         const readSurroundings = async (observer: SyntheticCompany) => {
           const response = await observer.app.inject({
@@ -4674,6 +4682,10 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
         expect(expired.roadSightings).toEqual([]);
         expect(expired.lastRoadSightings).toEqual([]);
       } finally {
+        await db
+          .deleteFrom('world_bands')
+          .where('world_id', '=', PAINTED_GAME_WORLD_ID)
+          .execute();
         for (const observer of seeded.reverse()) {
           for (const table of [
             'company_exploration_chunks',

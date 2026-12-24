@@ -207,6 +207,39 @@ interface RecruitTryoutTable {
   readonly tried_at: Generated<Date>;
 }
 
+interface WorldBandTable {
+  readonly world_id: string;
+  readonly band_id: string;
+  readonly generation_day: number;
+  readonly state: 'PATROL' | 'CHASE' | 'BATTLE' | 'RETURN' | 'BEATEN';
+  readonly since_ms: string;
+  readonly x_micro_fp: string | null;
+  readonly z_micro_fp: string | null;
+  readonly target_company_id: string | null;
+  readonly chase_at_ms: string | null;
+  readonly seen_at_ms: string | null;
+  readonly seen_x_micro_fp: string | null;
+  readonly seen_z_micro_fp: string | null;
+  readonly encounter_id: string | null;
+  readonly back_on_day: number | null;
+}
+
+interface CompanyRoadStatusTable {
+  readonly world_id: string;
+  readonly company_id: string;
+  readonly online_at_ms: string;
+  readonly x_micro_fp: string;
+  readonly z_micro_fp: string;
+  readonly truce_until_ms: string | null;
+  readonly truce_reason: 'WIN' | 'ESCAPE' | 'RETREAT' | 'REFUSED' | null;
+  readonly attack_band_id: string | null;
+  readonly attack_until_ms: string | null;
+  readonly battle_instance_id: string | null;
+  readonly battle_x_micro_fp: string | null;
+  readonly battle_z_micro_fp: string | null;
+  readonly battle_won: boolean | null;
+}
+
 interface WorldPartyRouteTable {
   readonly world_id: string;
   readonly company_id: string;
@@ -375,6 +408,8 @@ export interface DatabaseSchema {
   readonly world_campaign_clocks: WorldCampaignClockTable;
   readonly world_recruit_offers: WorldRecruitOfferTable;
   readonly recruit_tryouts: RecruitTryoutTable;
+  readonly world_bands: WorldBandTable;
+  readonly company_road_status: CompanyRoadStatusTable;
   readonly world_party_routes: WorldPartyRouteTable;
   readonly world_route_receipts: WorldRouteReceiptTable;
   readonly world_first_hunt_state: WorldFirstHuntStateTable;
@@ -589,6 +624,10 @@ export function createDatabaseReadinessProbe(
       await sql`
         select world_id, company_id, command_id, account_id, request_key, response,
           resulting_public_revision from world_route_receipts limit 0
+      `.execute(database);
+      await sql`
+        select bands.generation_day, bands.back_on_day, status.online_at_ms, status.battle_won
+        from world_bands as bands cross join company_road_status as status limit 0
       `.execute(database);
     }
     if (firstHuntStorageEnabled) {

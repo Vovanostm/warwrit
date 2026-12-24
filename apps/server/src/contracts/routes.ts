@@ -128,7 +128,7 @@ export function registerFirstHuntRoutes(
     const profile = huntProfile(
       typeof query?.['instanceId'] === 'string' ? query['instanceId'] : FIRST_HUNT_INSTANCE_ID,
     );
-    if (!profile) return reply.code(404).send({ error: 'unknown hunt' });
+    if (!profile || profile.roaming) return reply.code(404).send({ error: 'unknown hunt' });
     await ensureFirstHuntGenesis(database, worldId);
     if (
       profile.instanceId === WHOSE_WOLVES_INSTANCE_ID ||
@@ -329,7 +329,8 @@ async function executeContractCommand(input: {
       const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
       if (!companyId) return reject('NOT_AUTHORIZED');
 
-      if (!profile) return reject('NOT_AVAILABLE');
+      // Nobody hires against a roaming band: it is met on the road.
+      if (!profile || profile.roaming) return reject('NOT_AVAILABLE');
       const observedContract = await readContract(transaction, worldId, profile.instanceId);
       if (!observedContract || observedContract.profile_id !== profile.profileId)
         return reject(openedByReader ? 'TERMS_CHANGED' : 'NOT_AVAILABLE');

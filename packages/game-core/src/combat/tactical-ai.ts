@@ -1,6 +1,6 @@
 import { isTacticalV3Ruleset } from './rules.js';
 import { invariant } from '../primitives.js';
-import { chooseAiCommand } from './ai.js';
+import { chooseAiCommand, chooseUnattendedRetreat } from './ai.js';
 import { compareHex, hexDistance, hexKey } from './hex.js';
 import {
   combatRules,
@@ -509,4 +509,14 @@ export function chooseTacticalCombatCommand(state: BattleState): CombatCommand {
   }
 
   return tacticalApproach(state, actor, moves);
+}
+
+/** Plays a turn for a company whose player is away, by the same rules and with the same commands. */
+export function chooseUnattendedCommand(state: BattleState): CombatCommand {
+  // Panic leaves no choice, so it comes before any plan.
+  return (
+    choosePrototypeSpecialCommand(state) ??
+    chooseUnattendedRetreat(state) ??
+    chooseTacticalCombatCommand(state)
+  );
 }

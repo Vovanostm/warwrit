@@ -30,6 +30,7 @@ const campaignMigrations = [
   '0035_repair_kit_sales',
   '0036_finished_company_flag',
   '0037_recruit_tryouts',
+  '0038_world_bands',
 ];
 
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
@@ -133,6 +134,7 @@ try {
     ...campaignMigrations,
   ]);
 
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0036_finished_company_flag']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0035_repair_kit_sales']);
@@ -156,7 +158,9 @@ try {
     '0035_repair_kit_sales',
     '0036_finished_company_flag',
     '0037_recruit_tryouts',
+    '0038_world_bands',
   ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0036_finished_company_flag']);
   assert.deepEqual((await runMigrations(client, 'down')).applied, ['0035_repair_kit_sales']);
@@ -207,6 +211,7 @@ try {
     '0035_repair_kit_sales',
     '0036_finished_company_flag',
     '0037_recruit_tryouts',
+    '0038_world_bands',
   ]);
 
   await downAfterRecruitPool();
@@ -571,6 +576,38 @@ try {
        values ($1, $2, 'tried-stranger', 'tryout-1', 5000000)`,
       roadOwner,
     );
+    await client.query(
+      `insert into company_road_status
+         (world_id, company_id, online_at_ms, x_micro_fp, z_micro_fp, truce_until_ms, truce_reason)
+       values ($1, $2, 100, -10, 30, 300100, 'ESCAPE')`,
+      roadOwner,
+    );
+    await assert.rejects(
+      client.query('update company_road_status set truce_reason = null'),
+      /violates check constraint/u,
+    );
+    const bandEncounterId = '00000000-0000-4000-8000-000000000038';
+    await client.query(
+      `insert into encounters
+        (id, world_id, schema_version, setup, state, revision, status,
+         activation_id, activation_epoch, deadline_at)
+       values ($1, $2, 1, '{}'::json, '{}'::json, 0, 'resolved', null, 0, null)`,
+      [bandEncounterId, originalWorldId],
+    );
+    await client.query(
+      `insert into world_bands
+         (world_id, band_id, generation_day, state, since_ms, x_micro_fp, z_micro_fp,
+          target_company_id, encounter_id)
+       values ($1, 'south-road', 0, 'BATTLE', 100, -10, 30, $2, $3)`,
+      [...roadOwner, bandEncounterId],
+    );
+    await assert.rejects(
+      client.query("update world_bands set state = 'PATROL'"),
+      /violates check constraint/u,
+    );
+    await assert.rejects(runMigrations(client, 'down'), /a company fights a roaming band/u);
+    await client.query('delete from encounters where id = $1', [bandEncounterId]);
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
     await assert.rejects(runMigrations(client, 'down'), /companies hold paid recruit tryouts/u);
     assert.deepEqual(
       (await client.query('select character_id, amount_q::text from recruit_tryouts')).rows,
@@ -602,6 +639,7 @@ try {
       '0035_repair_kit_sales',
       '0036_finished_company_flag',
       '0037_recruit_tryouts',
+      '0038_world_bands',
     ]);
     const original = await client.query<{
       state: unknown;

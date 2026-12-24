@@ -84,6 +84,7 @@ import {
   stableCompanyRequestKey,
 } from '../company/executor.js';
 import { readWorldClock } from './clock.js';
+import { registerRoadBandRoutes } from './band-routes.js';
 import { registerWorldSurroundingsRoute } from './surroundings.js';
 import {
   readRouteExecutionEnvelope,
@@ -362,6 +363,7 @@ export function registerWorldRoutes(
   registerWorldSurroundingsRoute(app, { database, worldId });
   if (worldId === PAINTED_GAME_WORLD_ID) {
     registerPaintedCartographyRoutes(app, { database, worldId });
+    registerRoadBandRoutes(app, { database, worldId });
     app.addHook('preHandler', async (request, reply) => {
       const path = request.url.split('?')[0];
       const oldFreeRead =

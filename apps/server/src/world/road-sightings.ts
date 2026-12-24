@@ -1,9 +1,18 @@
-import { compileRoadWatch, roadWatchAt, sightHasCell, worldSightIndex } from '@warwrit/game-core';
+import {
+  BAND_IDS,
+  compileRoadWatch,
+  roadWatchAt,
+  sightHasCell,
+  worldSightIndex,
+  type PointMicroFp,
+} from '@warwrit/game-core';
 import { sql, type Transaction } from 'kysely';
 import type { DatabaseSchema } from '../db/database.js';
 import type { readPaintedCartography } from './cartography.js';
 import type { WorldSurroundingsDto } from '@warwrit/protocol';
 import { navigationField, sightField } from '../world-lab/cartography-field.js';
+import { bandNow, readWorldBand } from './band-store.js';
+import type { WorldClockReading } from './clock.js';
 
 let shifts: ReturnType<typeof compileRoadWatch> | undefined;
 
@@ -11,25 +20,41 @@ let shifts: ReturnType<typeof compileRoadWatch> | undefined;
 export function visibleRoadGroups(
   visible: string,
   elapsedMs: number,
+  bands: readonly { readonly point: PointMicroFp; readonly moving: boolean }[],
 ): NonNullable<WorldSurroundingsDto['roadSightings']> {
   const mask = Buffer.from(visible, 'base64');
   shifts ??= compileRoadWatch(navigationField);
-  return roadWatchAt(shifts, elapsedMs)
-    .filter(({ point }) =>
-      sightHasCell(
-        mask,
-        worldSightIndex(sightField, {
-          xFp: Number(point.xMicroFp) / 65_536,
-          zFp: Number(point.zMicroFp) / 65_536,
-        }),
-      ),
-    )
-    .map(({ id, kind, point, state }) => ({
-      id: kind === 'PATROL' ? id : 'group-v1',
-      kind: kind === 'PATROL' ? 'PATROL' : 'ARMED_GROUP',
+  return [
+    ...roadWatchAt(shifts, elapsedMs),
+    ...bands.map(({ point, moving }, index) => ({
+      id: `group-v${index + 1}`,
+      kind: 'ARMED_GROUP' as const,
       point,
-      state,
-    }));
+      state: moving ? ('MOVING' as const) : ('IDLE' as const),
+    })),
+  ].filter(({ point }) =>
+    sightHasCell(
+      mask,
+      worldSightIndex(sightField, {
+        xFp: Number(point.xMicroFp) / 65_536,
+        zFp: Number(point.zMicroFp) / 65_536,
+      }),
+    ),
+  );
+}
+
+async function readBandsNow(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  clock: WorldClockReading,
+) {
+  const bands = [];
+  for (const bandId of BAND_IDS) {
+    const live = await readWorldBand(transaction, worldId, bandId);
+    const now = live && bandNow(live, clock);
+    if (now) bands.push(now);
+  }
+  return bands;
 }
 
 // A night of evidence, measured from the actual sighting, even while disconnected.
@@ -45,6 +70,7 @@ export async function observeRoad(
   const roadSightings = visibleRoadGroups(
     cartography.visible,
     Number(clock.nowMs) - Number(clock.epochMs),
+    await readBandsNow(transaction, worldId, clock),
   );
   const expiresAt = (BigInt(clock.nowMs) + BigInt(ROAD_MEMORY_MS)).toString();
   for (const { kind, point } of roadSightings) {

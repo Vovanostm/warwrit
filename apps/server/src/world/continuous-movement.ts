@@ -49,6 +49,7 @@ import type {
   FreeMovementExecution,
   NavigationRegion,
   PointFp,
+  PointMicroFp,
   TrustedTransitSegment,
 } from '@warwrit/game-core';
 import type {
@@ -72,7 +73,7 @@ import {
 import { prepareTravelFoodFacts, travelAdvanceSourceEventId } from '../company/travel-food.js';
 import type { TravelFoodRouteBoundary } from '../company/travel-food.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { readWorldClock, type WorldClockReading } from './clock.js';
+import { readWorldClock, worldMoment, type WorldClockReading } from './clock.js';
 import { readPartyRoute, readWorldRouteReceipt, type StoredPartyRoute } from './repository.js';
 
 interface ContinuousMovementOptions {
@@ -697,6 +698,107 @@ export async function settleDueContinuousMovementInTransaction(
     await persistDueContinuousMovementRoute(transaction, candidate);
   }
   return candidate.state;
+}
+
+/** Where the company of this route is at any moment. Before the accepted route it is at its start. */
+export function companyRoutePosition(
+  state: CompanyCombatAggregateState,
+  row: StoredPartyRoute | undefined,
+  region: NavigationRegion,
+): ((atMs: string) => PointMicroFp) | undefined {
+  const stored = readContinuous(row);
+  if (stored?.status === 'MOVING') {
+    const { plan } = stored.execution;
+    return (atMs) =>
+      positionAt(plan, BigInt(atMs) < BigInt(plan.startedAtMs) ? plan.startedAtMs : atMs);
+  }
+  const location = state.economy.lifecycle.parties[0]?.location;
+  const point = location && continuousLocationPoint(location, region);
+  return point && (() => point);
+}
+
+/**
+ * Stop a company where it is at this moment, because something on its way holds it. Food, wages
+ * and fatigue are settled up to then. Writes nothing.
+ */
+export function prepareSystemStop(
+  state: CompanyCombatAggregateState,
+  row: StoredPartyRoute | undefined,
+  atMs: string,
+  now: WorldClockReading,
+  region: NavigationRegion,
+) {
+  const commandId = randomUUID();
+  const moment = worldMoment(now, atMs);
+  // A new order or a purchase may have settled the company beyond that moment already.
+  const clock =
+    BigInt(atMs) < BigInt(readContinuous(row)?.lastBoundaryMs ?? '0') ||
+    BigInt(moment.tick) < BigInt(state.economy.lifecycle.campaignTick)
+      ? now
+      : moment;
+  const settled = prepareDueContinuousMovement(state, row, clock, commandId, region);
+  const party = settled.state.economy.lifecycle.parties[0];
+  if (!party) throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
+  const events = [...settled.events];
+  const prior = settled.stored?.status === 'MOVING' ? settled.stored.execution : null;
+  let current = advance(
+    settled.state,
+    clock.tick,
+    `${commandId}.advance`,
+    prior ?? undefined,
+    prior?.plan.planId,
+    events,
+  );
+  let { stored, epoch } = settled;
+  if (prior && stored) {
+    const stopped = stopContinuousMovement(
+      current,
+      stored,
+      party.partyId,
+      prior,
+      clock.nowMs,
+      events,
+      region,
+    );
+    current = stopped.state;
+    stored = stopped.stored;
+    epoch = (BigInt(epoch) + 1n).toString();
+  }
+  return {
+    commandId,
+    previous: state,
+    clock,
+    state: current,
+    settled,
+    stored,
+    epoch,
+    events,
+    stopped: prior !== null,
+    response: responseFor(current, stored, epoch, clock, commandId, region),
+  };
+}
+
+/** Save a prepared stop with a receipt of its own. */
+export async function persistSystemStop(
+  transaction: Transaction<DatabaseSchema>,
+  stop: ReturnType<typeof prepareSystemStop>,
+  accountId: string,
+  cause: Readonly<Record<string, string>>,
+) {
+  const { previous, state, settled, stored, epoch } = stop;
+  if (state === previous) return;
+  await persistCandidate(
+    transaction,
+    previous,
+    state,
+    accountId,
+    stop.commandId,
+    canonicalJson(cause),
+    stop.response,
+    stop.events,
+  );
+  if (stop.stopped && stored) await storeRoute(transaction, state, stored, epoch);
+  else await persistDueContinuousMovementRoute(transaction, settled);
 }
 
 async function lockOwnedMovementCompany(

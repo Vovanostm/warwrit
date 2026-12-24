@@ -1,0 +1,564 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  BAND_RULES,
+  bandDistanceFp,
+  bandInstanceId,
+  bandPatrolAt,
+  COMPANY_CATALOGUE,
+  MICRO_FP_PER_FP,
+  PAINTED_ATLAS_REGION,
+  PAINTED_ATLAS_SITES,
+  readCompanyCombatAggregateState,
+  type PointMicroFp,
+} from '@warwrit/game-core';
+import type { HostileLootAvailabilityDto, RoadBandDto } from '@warwrit/protocol';
+import { sql } from 'kysely';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { huntFixture, type Company } from '../contracts/hunt.fixture.js';
+import { applyPendingFirstHuntTerminalEffects } from '../encounters/effects.js';
+import {
+  executeEncounterAiWake,
+  executeEncounterTimeout,
+  listDueEncounterAiWakes,
+  listDueEncounterTimeouts,
+} from '../encounters/executor.js';
+import { bandPatrol, readWorldBand } from './band-store.js';
+import { tickWorldBand } from './band-worker.js';
+import { PAINTED_GAME_WORLD_ID } from './map-context.js';
+
+const fixture = huntFixture();
+const { database } = fixture;
+const worldId = PAINTED_GAME_WORLD_ID;
+const bandId = 'south-road';
+
+type App = ReturnType<typeof fixture.startServer>;
+
+const headersOf = (company: Company) => ({
+  ...company.headers,
+  'x-warwrit-expected-company-id': company.companyId,
+});
+const patrolAt = (elapsedMs: number) => bandPatrolAt(bandPatrol(bandId), elapsedMs).point;
+
+describe.skipIf(database === undefined)('a band on the southern road (PostgreSQL)', () => {
+  const db = database!;
+  let day = 0;
+
+  /** Every scene starts at dawn of its own campaign day, with nobody else on the road. */
+  beforeEach(async () => {
+    day += 10;
+    await db.deleteFrom('world_bands').execute();
+    await db.deleteFrom('company_road_status').execute();
+    await sql`
+      insert into world_campaign_clocks (world_id, epoch_ms, starting_tick, qa_offset_ms)
+      values (${worldId}, ${String(Date.now())}, ${String(day * 1000)}, 0)
+      on conflict (world_id) do update set epoch_ms = excluded.epoch_ms,
+        starting_tick = excluded.starting_tick, qa_offset_ms = 0
+    `.execute(db);
+  });
+
+  const pass = (ms: number) =>
+    sql`update world_campaign_clocks set qa_offset_ms = qa_offset_ms + ${ms}
+        where world_id = ${worldId}`.execute(db);
+  const tick = () =>
+    tickWorldBand(db, worldId, bandId, (error) => {
+      throw error;
+    });
+  const activity = async () =>
+    (await db.transaction().execute((tx) => readWorldBand(tx, worldId, bandId)))!.activity;
+  const stateOf = async (company: Company) =>
+    readCompanyCombatAggregateState(
+      (
+        await db
+          .selectFrom('company_snapshots')
+          .select('state')
+          .where('world_id', '=', worldId)
+          .where('company_id', '=', company.companyId)
+          .executeTakeFirstOrThrow()
+      ).state,
+    );
+  const battles = async () =>
+    (
+      await db
+        .selectFrom('encounter_admissions')
+        .select(['encounter_id', 'instance_id'])
+        .where('instance_id', '=', bandInstanceId({ bandId, day }))
+        .execute()
+    ).map((row) => row.encounter_id);
+
+  async function look(app: App, company: Company): Promise<RoadBandDto> {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/world/road-band',
+      headers: headersOf(company),
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json();
+  }
+
+  /** Everyone puts on what he carries, as a player would have him do. */
+  async function arm(
+    app: App,
+    company: Company,
+    wanted: (definitionId: string) => boolean = () => true,
+  ) {
+    const { physical } = (await stateOf(company)).economy;
+    for (const item of physical!.items) {
+      const { carrier } = physical!.containers.find(
+        ({ containerId }) => containerId === item.containerId,
+      )!;
+      const slotId = COMPANY_CATALOGUE.items.find(({ id }) => id === item.definitionId)!.slot;
+      if (carrier?.kind !== 'CHARACTER' || !slotId || !wanted(item.definitionId)) continue;
+      const response = await app.inject({
+        method: 'POST',
+        url: '/company/commands',
+        headers: headersOf(company),
+        payload: {
+          schemaVersion: 2,
+          commandId: randomUUID(),
+          expectedPublicRevision: (await stateOf(company)).economy.lifecycle.knowledge.revision,
+          type: 'EquipItem',
+          payload: { characterId: carrier.id, itemId: item.itemId, slotId },
+        },
+      });
+      expect(response.statusCode, response.body).toBe(200);
+    }
+  }
+
+  async function foundOnRoad(
+    app: App,
+    name: string,
+    point: PointMicroFp,
+    wanted?: (definitionId: string) => boolean,
+  ): Promise<Company> {
+    const company = await fixture.found(worldId, app, name);
+    await arm(app, company, wanted);
+    await fixture.setCompanyLocation(worldId, company.companyId, {
+      kind: 'TERRAIN',
+      regionVersion: PAINTED_ATLAS_REGION.mapEdition,
+      q: point.xMicroFp,
+      r: point.zMicroFp,
+    });
+    return company;
+  }
+
+  async function walkTo(app: App, company: Company, point: PointMicroFp) {
+    const read = await app.inject({
+      method: 'GET',
+      url: '/world/free-movement?schemaVersion=2',
+      headers: headersOf(company),
+    });
+    expect(read.statusCode, read.body).toBe(200);
+    const { publicRevision, movementEpoch } = read.json();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/world/free-movement',
+      headers: headersOf(company),
+      payload: {
+        schemaVersion: 2,
+        commandId: randomUUID(),
+        expectedPublicRevision: publicRevision,
+        expectedMovementEpoch: movementEpoch,
+        action: {
+          kind: 'MOVE_TO',
+          mapEdition: PAINTED_ATLAS_REGION.mapEdition,
+          target: {
+            kind: 'TERRAIN',
+            xFp: Math.round(Number(point.xMicroFp) / MICRO_FP_PER_FP),
+            zFp: Math.round(Number(point.zMicroFp) / MICRO_FP_PER_FP),
+          },
+        },
+      },
+    });
+    return response;
+  }
+
+  /** One second after another until the band does this. The open game keeps asking. */
+  async function until(
+    state: Awaited<ReturnType<typeof activity>>['state'],
+    playing: readonly (() => Promise<unknown>)[] = [],
+  ) {
+    for (let second = 0; second < 200; second += 1) {
+      await tick();
+      const now = await activity();
+      if (now.state === state) return now;
+      await pass(1000);
+      for (const ask of playing) await ask();
+    }
+    throw new Error(`The band never came to ${state}: ${JSON.stringify(await activity())}`);
+  }
+
+  async function playUnattended(encounterId: string) {
+    for (let step = 0; step < 2000; step += 1) {
+      const row = await db
+        .selectFrom('encounters')
+        .select('status')
+        .where('id', '=', encounterId)
+        .executeTakeFirstOrThrow();
+      if (row.status === 'resolved') return;
+      // No turn has to wait for its second here. World time still runs on evenly.
+      await sql`
+        with due as (
+          update encounters set deadline_at = clock_timestamp() - interval '5 seconds'
+          where id = ${encounterId} and deadline_at is not null returning activation_id, deadline_at
+        )
+        update encounter_activation_policies as policy
+        set started_at = due.deadline_at - interval '1 second', deadline_at = due.deadline_at
+        from due where policy.encounter_id = ${encounterId} and policy.activation_id = due.activation_id
+      `.execute(db);
+      const later = new Date(Date.now() + 60_000);
+      for (const wake of await listDueEncounterAiWakes(db, later))
+        await executeEncounterAiWake(db, wake);
+      for (const timeout of await listDueEncounterTimeouts(db))
+        await executeEncounterTimeout(db, timeout);
+    }
+    throw new Error('The battle never ended');
+  }
+
+  const readLoot = async (app: App, company: Company) => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/company/hostile-loot/${bandInstanceId({ bandId, day })}`,
+      headers: headersOf(company),
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<HostileLootAvailabilityDto>();
+  };
+  const truceMs = (road: RoadBandDto) =>
+    Number(BigInt(road.truce!.untilMs) - BigInt(road.serverTimeMs));
+  const locationAt = (point: PointMicroFp) => ({
+    kind: 'TERRAIN',
+    regionVersion: PAINTED_ATLAS_REGION.mapEdition,
+    q: point.xMicroFp,
+    r: point.zMicroFp,
+  });
+  const partyLocation = async (company: Company) =>
+    (await stateOf(company)).economy.lifecycle.parties[0]!.location;
+
+  /** The band starts at home and walks this way. A company here is noticed at once. */
+  const ahead = patrolAt(40_000);
+
+  /** Bring a company and the band together, the foes one blow from death if asked. */
+  async function meet(app: App, company: Company, weak = false) {
+    const ask = () => look(app, company);
+    await ask();
+    await until('CHASE', [ask]);
+    await pass(1000);
+    await tick();
+    if (weak) await fixture.weaken(worldId, bandInstanceId({ bandId, day }));
+    const battle = await until('BATTLE', [ask]);
+    if (battle.state !== 'BATTLE') throw new Error('No battle');
+    return battle;
+  }
+
+  it('meets a company once, leaves its gear, and is gone until the next day', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Дозорная', ahead);
+    await tick();
+    const warned = await look(app, company);
+    expect(warned).toMatchObject({
+      band: { bandId, kind: 'AXEMEN', count: 2, moving: true, busy: false },
+      pursued: false,
+      attacking: false,
+      truce: null,
+      encounterId: null,
+      lastBattle: null,
+    });
+    expect(warned.band!.distanceFp).toBeLessThanOrEqual(BAND_RULES.noticeFp.day);
+
+    await until('CHASE', [() => look(app, company)]);
+    expect((await look(app, company)).pursued).toBe(true);
+    await pass(1000);
+    await tick();
+    const instanceId = bandInstanceId({ bandId, day });
+    await fixture.weaken(worldId, instanceId);
+    // Two servers and the player's own orders, all at the same moment.
+    const answers: number[] = [];
+    for (let second = 0; (await activity()).state === 'CHASE' && second < 120; second += 1) {
+      await pass(1000);
+      const [walked] = await Promise.all([
+        walkTo(app, company, patrolAt(second % 2 ? 90_000 : 85_000)),
+        tick(),
+        tick(),
+        look(app, company),
+      ]);
+      answers.push(walked.statusCode);
+    }
+    expect(answers[0]).toBe(200);
+    const meeting = await activity();
+    if (meeting.state !== 'BATTLE') throw new Error(`No battle but ${meeting.state}`);
+    const { encounterId } = meeting;
+    expect(await battles()).toEqual([encounterId]);
+    expect(meeting.targetCompanyId).toBe(company.companyId);
+
+    // It stands where it was met, and everything is settled up to that moment.
+    expect(await partyLocation(company)).toEqual(locationAt(meeting.point));
+    const { economy } = await stateOf(company);
+    expect(economy.finance.processedTick).toBe(economy.lifecycle.campaignTick);
+    const stops = await db
+      .selectFrom('world_route_receipts')
+      .select('request_key')
+      .where('company_id', '=', company.companyId)
+      .where('request_key', 'like', '%SYSTEM_BAND_CONTACT%')
+      .execute();
+    expect(stops).toHaveLength(1);
+    expect((await walkTo(app, company, ahead)).statusCode).not.toBe(200);
+    expect(await look(app, company)).toMatchObject({ band: null, pursued: false, encounterId });
+
+    await fixture.playBattle(app, [company], encounterId);
+    const won = await look(app, company);
+    expect(won).toMatchObject({
+      band: null,
+      encounterId: null,
+      truce: { reason: 'WIN' },
+      lastBattle: { instanceId, won: true },
+    });
+    expect(truceMs(won)).toBeGreaterThan(BAND_RULES.truceMs.WIN - 20_000);
+    expect(await activity()).toMatchObject({ state: 'BEATEN', backOnDay: day + 1 });
+
+    // The gear shows the blows of this battle, and it stays with the company.
+    const loot = await readLoot(app, company);
+    expect(loot.sources.length).toBeGreaterThan(0);
+    const [body] = loot.sources;
+    expect(body!.location).toBeNull();
+    for (const item of body!.items)
+      expect(item.currentCondition).toBeLessThanOrEqual(item.maximumCondition);
+    const axe = body!.items[0]!;
+    const picked = await app.inject({
+      method: 'POST',
+      url: `/company/hostile-loot/${instanceId}/pickup`,
+      headers: headersOf(company),
+      payload: {
+        schemaVersion: 1,
+        commandId: randomUUID(),
+        expectedPublicRevision: loot.publicRevision,
+        instanceId,
+        hostileId: body!.hostileId,
+        itemId: axe.itemId,
+        toContainerId: loot.targetContainerIds[0]!,
+      },
+    });
+    expect(picked.json(), picked.body).toMatchObject({ ok: true });
+    expect(await fixture.itemHolders(worldId, axe.itemId)).toEqual([company.companyId]);
+
+    // Whoever walks away leaves the rest behind.
+    expect((await walkTo(app, company, patrolAt(90_000))).statusCode).toBe(200);
+    await pass(30_000);
+    expect((await readLoot(fixture.startServer(worldId), company)).sources).toEqual([]);
+    expect((await look(app, company)).lastBattle).toBeNull();
+
+    await tick();
+    expect((await activity()).state).toBe('BEATEN');
+    await fixture.setTick(worldId, (day + 1) * 1000);
+    await tick();
+    const back = await db.transaction().execute((tx) => readWorldBand(tx, worldId, bandId));
+    expect(back).toMatchObject({ band: { day: day + 1 }, activity: { state: 'PATROL' } });
+  });
+
+  it('lets a company retreat, and gives it a longer peace on the spot', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Отходящая', ahead);
+    const { encounterId, point } = await meet(app, company);
+    await fixture.playBattle(app, [company], encounterId, true);
+
+    const road = await look(app, company);
+    expect(road).toMatchObject({
+      truce: { reason: 'RETREAT' },
+      pursued: false,
+      encounterId: null,
+      lastBattle: { won: false },
+    });
+    expect(truceMs(road)).toBeGreaterThan(BAND_RULES.truceMs.RETREAT - 20_000);
+    expect(await partyLocation(company)).toEqual(locationAt(point));
+    expect(await activity()).toMatchObject({ state: 'RETURN', point });
+    // The band walks home past the company and leaves it alone.
+    for (let second = 0; second < 5; second += 1) {
+      await pass(1000);
+      await tick();
+      await look(app, company);
+    }
+    expect((await activity()).state).toBe('RETURN');
+
+    // Peace ends when the company itself wants to fight on.
+    const order = await app.inject({
+      method: 'POST',
+      url: '/world/road-band/attack',
+      headers: headersOf(company),
+      payload: { schemaVersion: 1, bandId },
+    });
+    expect(order.json(), order.body).toMatchObject({ attacking: true, truce: null });
+    await tick();
+    expect(await activity()).toMatchObject({
+      state: 'CHASE',
+      targetCompanyId: company.companyId,
+    });
+  });
+
+  it('never touches a company in a village or one whose player is away', async () => {
+    const app = fixture.startServer(worldId);
+    const gat = PAINTED_ATLAS_SITES.find(({ siteId }) => siteId === 'tikhaya-gat')!;
+    const guest = await fixture.found(worldId, app, 'Гостья');
+    await fixture.setCompanyLocation(worldId, guest.companyId, {
+      kind: 'AT',
+      siteId: gat.siteId,
+      areaId: gat.areaId,
+    });
+    const away = await foundOnRoad(app, 'Ушедшая', ahead);
+    await look(app, away);
+    // The player closed the game before the band came near.
+    await pass(20_000);
+    for (let second = 0; second < 40; second += 1) {
+      await tick();
+      expect((await activity()).state).toBe('PATROL');
+      await pass(1000);
+      await look(app, guest);
+    }
+    expect(await battles()).toEqual([]);
+    const order = await app.inject({
+      method: 'POST',
+      url: '/world/road-band/attack',
+      headers: headersOf(guest),
+      payload: { schemaVersion: 1, bandId },
+    });
+    expect(order.statusCode).toBe(409);
+    // He is back, and now he can be warned.
+    await look(app, away);
+    await tick();
+    expect(await activity()).toMatchObject({ state: 'CHASE', targetCompanyId: away.companyId });
+  });
+
+  it('goes on without the player and ends the battle for him', async () => {
+    const app = fixture.startServer(worldId);
+    const company = await foundOnRoad(app, 'Брошенная', ahead);
+    await look(app, company);
+    await until('CHASE', [() => look(app, company)]);
+    // The tab is closed: nobody asks any more.
+    const battle = await until('BATTLE');
+    if (battle.state !== 'BATTLE') throw new Error('No battle');
+    await playUnattended(battle.encounterId);
+    expect(await applyPendingFirstHuntTerminalEffects(db)).toContain(battle.encounterId);
+
+    const commands = await db
+      .selectFrom('encounter_commands')
+      .select('command')
+      .where('encounter_id', '=', battle.encounterId)
+      .where('activation_policy_id', 'is not', null)
+      .execute();
+    // The rules fought and withdrew for him. They did not stand and wait.
+    const played = commands.map(({ command }) => (command as { type: string }).type);
+    expect(played.length).toBeGreaterThan(2);
+    expect(played.some((type) => type !== 'wait')).toBe(true);
+    const { encounter, economy } = await stateOf(company);
+    expect(encounter.active).toBeNull();
+    expect(economy.lifecycle.parties[0]!.location).toEqual(locationAt(battle.point));
+    const road = await look(fixture.startServer(worldId), company);
+    expect(road.truce).not.toBeNull();
+    expect(road.lastBattle).not.toBeNull();
+  });
+
+  it('survives a restart during the pursuit and during the battle', async () => {
+    const before = fixture.startServer(worldId);
+    const company = await foundOnRoad(before, 'Стойкая', ahead);
+    await look(before, company);
+    const chase = await until('CHASE', [() => look(before, company)]);
+    if (chase.state !== 'CHASE') throw new Error('No chase');
+    const gap = bandDistanceFp(chase.chase.point, ahead);
+    expect(gap).toBeGreaterThan(BAND_RULES.contactFp);
+
+    // The band needs less than this, but it caught nobody while the server was down.
+    await pass(40_000);
+    const after = fixture.startServer(worldId);
+    await look(after, company);
+    await tick();
+    const resumed = await activity();
+    if (resumed.state !== 'CHASE') throw new Error(`Not a chase but ${resumed.state}`);
+    expect(resumed.chase.startedAtMs).toBe(chase.chase.startedAtMs);
+    expect(bandDistanceFp(resumed.chase.point, ahead)).toBeGreaterThan(gap - 10);
+    const { encounterId } = await until('BATTLE', [() => look(after, company)]).then((battle) => {
+      if (battle.state !== 'BATTLE') throw new Error('No battle');
+      return battle;
+    });
+
+    const restarted = fixture.startServer(worldId);
+    expect(await look(restarted, company)).toMatchObject({ encounterId });
+    await tick();
+    expect(await battles()).toEqual([encounterId]);
+    await fixture.playBattle(restarted, [company], encounterId);
+    expect((await look(restarted, company)).truce).not.toBeNull();
+  });
+
+  it('gives peace to a company that cannot fight', async () => {
+    const app = fixture.startServer(worldId);
+    // A sword without its shield is no loadout, so no battle can be set up.
+    const company = await foundOnRoad(app, 'Неполная', ahead, (id) => id === 'sword');
+    await look(app, company);
+    await until('CHASE', [() => look(app, company)]);
+    const { revision } = (await stateOf(company)).economy.lifecycle;
+    await until('RETURN', [() => look(app, company)]);
+    expect(await battles()).toEqual([]);
+    expect((await stateOf(company)).economy.lifecycle.revision).toBe(revision);
+    const road = await look(app, company);
+    expect(road).toMatchObject({ truce: { reason: 'REFUSED' }, pursued: false });
+    await pass(1000);
+    await tick();
+    expect((await activity()).state).toBe('RETURN');
+  });
+
+  it('takes the nearest of two companies and lets the other pass', async () => {
+    const app = fixture.startServer(worldId);
+    const near = await foundOnRoad(app, 'Ближняя', ahead);
+    const farther = await foundOnRoad(app, 'Дальняя', patrolAt(80_000));
+    const ask = [() => look(app, near), () => look(app, farther)];
+    for (const one of ask) await one();
+    const chase = await until('CHASE', ask);
+    expect(chase).toMatchObject({ targetCompanyId: near.companyId });
+    // Nobody is told whom the band is after.
+    const other = await look(app, farther);
+    expect(other).toMatchObject({ pursued: false, encounterId: null, truce: null });
+    expect(JSON.stringify(other)).not.toContain(near.companyId);
+
+    await until('BATTLE', ask);
+    expect(await look(app, farther)).toMatchObject({
+      band: { busy: true },
+      pursued: false,
+      encounterId: null,
+    });
+    const order = await app.inject({
+      method: 'POST',
+      url: '/world/road-band/attack',
+      headers: headersOf(farther),
+      payload: { schemaVersion: 1, bandId },
+    });
+    expect(order.json()).toEqual({ code: 'BUSY' });
+    expect((await walkTo(app, farther, patrolAt(100_000))).statusCode).toBe(200);
+    expect((await stateOf(farther)).encounter.active).toBeNull();
+    expect(await battles()).toHaveLength(1);
+  });
+
+  it('does not let one damaged save stop the band', async () => {
+    const app = fixture.startServer(worldId);
+    const damaged = await foundOnRoad(app, 'Испорченная', ahead);
+    const sound = await foundOnRoad(app, 'Целая', patrolAt(80_000));
+    await look(app, damaged);
+    await look(app, sound);
+    const damage = (company: Company) =>
+      sql`update company_snapshots set state = state #- '{economy,lifecycle}'
+          where world_id = ${worldId} and company_id = ${company.companyId}`.execute(db);
+    const errors: unknown[] = [];
+    const step = () => tickWorldBand(db, worldId, bandId, (error) => errors.push(error));
+
+    await damage(damaged);
+    await step();
+    await step();
+    expect(errors).toHaveLength(1);
+    expect(await activity()).toMatchObject({ state: 'CHASE', targetCompanyId: sound.companyId });
+
+    // The same happens in mid-pursuit. The band gives up instead of failing every second.
+    await damage(sound);
+    await pass(1000);
+    await step();
+    expect(errors).toHaveLength(2);
+    expect((await activity()).state).toBe('RETURN');
+  });
+});

@@ -51,6 +51,13 @@ export async function readWorldClock(
   return worldClockAt(row, nowMs);
 }
 
+/** The same world clock at another moment of world time. */
+export const worldMoment = (clock: WorldClockReading, atMs: string): WorldClockReading => ({
+  ...clock,
+  nowMs: atMs,
+  tick: campaignTickAt(createCampaignClock(clock.epochMs, clock.startingTick), atMs),
+});
+
 const LIGHT_DAY_MS = 600_000n;
 const LIGHT_NIGHT_MS = 300_000n;
 export const WORLD_LIGHT_CYCLE_MS = (LIGHT_DAY_MS + LIGHT_NIGHT_MS).toString();

@@ -57,7 +57,7 @@ import {
   prepareCompanyTerminalEvidence,
 } from './executor.js';
 import { readEncounterAccess, readEncounterProjection } from './access.js';
-import { firstHuntTimeoutCommandId } from './admission.js';
+import { firstHuntTimeoutCommandId } from './hunt-battle.js';
 import { startEncounterAiWorker } from './ai-worker.js';
 import { applyPendingFirstHuntTerminalEffects } from './effects.js';
 import { EncounterRoomState } from './room-state.js';

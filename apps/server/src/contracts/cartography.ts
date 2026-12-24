@@ -144,6 +144,7 @@ export async function grantAcceptedHuntObjectives(
     const profile = huntProfile(contract.instance_id);
     if (
       profile?.profileId !== contract.profile_id ||
+      profile.roaming ||
       grants.some((grant) => grant.sourceRef === huntObjectiveSourceRef(profile))
     )
       continue;
