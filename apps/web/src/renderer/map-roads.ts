@@ -1,4 +1,7 @@
-import { Mesh, VertexData, type Material, type Scene } from '@babylonjs/core';
+import type { Material } from '@babylonjs/core/Materials/material';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
 import type { WorldContinuousMapDto } from '@warwrit/protocol';
 type RoadMaterials = Readonly<Record<'trail' | 'dirt_road' | 'paved_road', Material>>;
 type Banks = WorldContinuousMapDto['overlayShapes'][number]['polygon'];

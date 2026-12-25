@@ -1,4 +1,6 @@
 import { previewWeaponDamage } from './damage-preview.js';
+import { strikeWeapon } from './habits.js';
+import { M1_DOMAIN_BRIDGE_V7_RULESET_ID } from './setup-v2.js';
 import { isSpriteS4Ruleset, SPRITE_PROTOTYPE_FIRE_DAMAGE } from './rules.js';
 import { previewCombatReactions, type CombatReactionPreview } from './reaction.js';
 import { isCombatPanicked } from './rules.js';
@@ -10,7 +12,7 @@ import {
   combatHitChance,
   combatRules,
   compareCombatUnitIds,
-  weaponProfile,
+  unitWeapon,
   type WeaponProfile,
 } from './rules.js';
 import {
@@ -254,7 +256,7 @@ function validAttackTargets(
 export function findPrototypeAttackRoute(state: BattleState): PrototypeAttackRoute | undefined {
   if (!isPrototype(state)) return undefined;
   const actor = activeActor(state);
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   const targets = validAttackTargets(state, actor);
   const valid = new Set(state.map.hexes.map(hexKey));
   const obstacles = movementObstacles(state, actor);
@@ -277,7 +279,7 @@ export function findPrototypeAttackRoute(state: BattleState): PrototypeAttackRou
       return (
         distance >= weapon.minimumRange &&
         distance <= weapon.maximumRange &&
-        (actor.weaponId !== 'bow' || prototypeLineOfSight(state, current.hex, candidate.position))
+        hasWeaponLine(state, actor, current.hex, candidate.position)
       );
     });
     if (target !== undefined) {
@@ -302,17 +304,40 @@ export function previewCombatMovement(state: BattleState): readonly CombatMoveme
   return movementField(state);
 }
 
+/** AI orders depend on the original ranges. A player must also see the risk
+ * when earlier strikes miss and a later hit lands on intact armor. */
+function displayReactions(
+  state: BattleState,
+  mover: CombatUnitState,
+  reactions: readonly CombatReactionPreview[],
+): readonly CombatReactionPreview[] {
+  const rules = combatRules(state.rulesetId);
+  return reactions.map((reaction, index) => {
+    if (index === 0) return reaction;
+    const attacker = state.units.find(({ id }) => id === reaction.attackerId);
+    invariant(attacker !== undefined, 'Reaction requires an attacker');
+    const weapon = strikeWeapon(rules, attacker, mover);
+    const { maximum } = previewWeaponDamage(mover, weapon, rules).armor;
+    const { damage } = reaction;
+    if (maximum <= damage.armor.maximum) return reaction;
+    return { ...reaction, damage: { ...damage, armor: { ...damage.armor, maximum } } };
+  });
+}
+
 /** Nominal post-path resource quote; survival, reaction RNG and targets are separate. */
 export function previewCombatMovementAttackAffordability(
   state: BattleState,
 ): readonly (CombatMovementPreview & { readonly attackAffordableAfter: boolean })[] {
   if (!isPrototype(state) || state.status !== 'active' || state.activation === null) return [];
   const actor = activeActor(state);
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   const capable = ordinaryCombatAttackFailure(state, actor) === undefined;
   const actionPoints = state.activation.remainingActionPoints;
   return previewCombatMovement(state).map((movement) => ({
     ...movement,
+    ...(movement.reactions === undefined || movement.reactions.length < 2
+      ? {}
+      : { reactions: displayReactions(state, actor, movement.reactions) }),
     attackAffordableAfter:
       capable &&
       combatAttackResourceFailure(
@@ -321,6 +346,30 @@ export function previewCombatMovementAttackAffordability(
         actor.stamina - movement.staminaCost,
       ) === undefined,
   }));
+}
+
+/** Targets at the destination if the fighter survives reactions along the way. */
+export function previewCombatMovementAttacks(
+  state: BattleState,
+): readonly (CombatMovementPreview & {
+  readonly attackAffordableAfter: boolean;
+  readonly attackTargetIdsAfter?: readonly UnitId[];
+})[] {
+  const movements = previewCombatMovementAttackAffordability(state);
+  if (movements.length === 0 || state.activation === null) return movements;
+  const actor = activeActor(state);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
+  const targets = validAttackTargets(state, actor);
+  return movements.map((movement) => {
+    if (!movement.attackAffordableAfter || movement.fireDamage >= actor.health) return movement;
+    const movedActor = { ...actor, position: movement.to };
+    return {
+      ...movement,
+      attackTargetIdsAfter: targets
+        .filter((target) => withinAttackRange(state, movedActor, target.position, weapon))
+        .map(({ id }) => id),
+    };
+  });
 }
 
 export function preparePrototypeMove(
@@ -363,7 +412,7 @@ function roundedCube(q: number, r: number): Hex {
   return { q: rx, r: rz };
 }
 
-/** Bow rays use rounded axial interpolation; blocked cells or intervening terrain above the ray block. */
+/** A blocked hex or terrain above the ray interrupts the line. Units alone do not. */
 export function prototypeLineOfSight(state: BattleState, from: Hex, to: Hex): boolean {
   const distance = hexDistance(from, to);
   if (distance <= 1) return true;
@@ -377,6 +426,21 @@ export function prototypeLineOfSight(state: BattleState, from: Hex, to: Hex): bo
     const lineHeight = sourceHeight + (targetHeight - sourceHeight) * t;
     if ((tileAt(state, hex)?.height ?? 0) > lineHeight) return false;
   }
+  return true;
+}
+
+/** Use the same attack line at the current position and when planning a move. */
+export function hasWeaponLine(
+  state: BattleState,
+  actor: CombatUnitState,
+  from: Hex,
+  to: Hex,
+): boolean {
+  if (
+    actor.weaponId === 'bow' ||
+    (actor.weaponId === 'spear' && state.rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID)
+  )
+    return prototypeLineOfSight(state, from, to);
   return true;
 }
 
@@ -454,12 +518,13 @@ export function combatWeaponTargetFailure(
     };
   if (
     isPrototype(state) &&
-    (actor.weaponId === 'bow' || threatExecution) &&
-    !prototypeLineOfSight(state, actor.position, target.position)
+    !(threatExecution
+      ? prototypeLineOfSight(state, actor.position, target.position)
+      : hasWeaponLine(state, actor, actor.position, target.position))
   )
     return {
       code: 'BLOCKED_LINE_OF_SIGHT',
-      message: `Target ${targetId} is blocked from bow line of sight`,
+      message: `Target ${targetId} is blocked from ${actor.weaponId === 'spear' ? 'spear' : 'bow'} line of sight`,
     };
   return combatAttackResourceFailure(
     weapon,
@@ -483,7 +548,7 @@ export function queryCombatWeaponAttack(
       state,
       actor,
       targetId,
-      weaponProfile(combatRules(state.rulesetId), actor.weaponId),
+      unitWeapon(combatRules(state.rulesetId), actor),
     )
   );
 }
@@ -510,7 +575,7 @@ function withinAttackRange(
   return (
     distance >= weapon.minimumRange &&
     distance <= weapon.maximumRange &&
-    (actor.weaponId !== 'bow' || prototypeLineOfSight(state, actor.position, position))
+    hasWeaponLine(state, actor, actor.position, position)
   );
 }
 
@@ -524,7 +589,7 @@ export function previewCombatWeaponReach(
   if (!isPrototype(state) || state.status !== 'active') return undefined;
   const inspected = state.units.find(({ id }) => id === inspectedId);
   if (!inspected || inspected.status !== 'active') return undefined;
-  const weapon = weaponProfile(combatRules(state.rulesetId), inspected.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), inspected);
   const blocked = new Set(state.map.blocked.map(hexKey));
   return {
     minimumRange: weapon.minimumRange,
@@ -543,7 +608,7 @@ export function previewCombatRangedArea(state: BattleState): readonly Hex[] {
   if (!isPrototype(state) || state.status !== 'active' || state.activation === null) return [];
   const actor = activeActor(state);
   if (actor.weaponId !== 'bow') return [];
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   if (!canAffordAttack(state, actor, weapon)) return [];
   const excluded = new Set([
     ...state.map.blocked.map(hexKey),
@@ -567,7 +632,7 @@ export function previewCombatAttacks(state: BattleState): readonly CombatAttackP
   if (!isPrototype(state) || state.status !== 'active' || state.activation === null) return [];
   const actor = activeActor(state);
   const rules = combatRules(state.rulesetId);
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const weapon = unitWeapon(rules, actor);
   if (!canAffordAttack(state, actor, weapon)) return [];
   return validAttackTargets(state, actor)
     .filter((target) => queryCombatWeaponAttack(state, target.id) === undefined)
@@ -577,7 +642,7 @@ export function previewCombatAttacks(state: BattleState): readonly CombatAttackP
         hitChance: combatHitChance(actor, target, rules),
         actionPointCost: weapon.actionPointCost,
         staminaCost: weapon.staminaCost,
-        damage: previewWeaponDamage(target, weapon, rules),
+        damage: previewWeaponDamage(target, strikeWeapon(rules, actor, target), rules),
       };
     });
 }

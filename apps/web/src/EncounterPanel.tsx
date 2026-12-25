@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { lookup } from './i18n/index.js';
 
 import type {
@@ -6,7 +6,7 @@ import type {
   EncounterControlGrantDto,
   EncounterPublicProjectionDto,
 } from '@warwrit/protocol';
-import type { CombatLabAction, CombatLabHex } from '@warwrit/protocol';
+import type { CombatLabAction, CombatLabHex, CompanyFighterAppearanceDto } from '@warwrit/protocol';
 
 import {
   startEncounterConnection,
@@ -15,10 +15,11 @@ import {
   type EncounterScope,
 } from './encounter/connection.js';
 import { BattleView } from './combat-lab/BattleView.js';
-import { toEncounterBattlePresentation } from './encounter/battle-presentation.js';
-import { EncounterCommandDesk } from './encounter/EncounterCommandDesk.js';
+import { isRoadBattle, toEncounterBattlePresentation } from './encounter/battle-presentation.js';
+import { EncounterCommandDesk, primaryCommands } from './encounter/EncounterCommandDesk.js';
 import { EncounterLiveLane } from './encounter/EncounterLiveLane.js';
-import { inspectEncounterUnit } from './encounter/selection.js';
+import { FirstOrderGuide, useFirstOrderGuide } from './encounter/FirstOrderGuide.js';
+import { attackApproach, inspectEncounterUnit } from './encounter/selection.js';
 import { encounterUnitLabel } from './encounter/unit-label.js';
 import { LeadershipChoice } from './encounter/LeadershipChoice.js';
 import {
@@ -52,6 +53,11 @@ interface EncounterPanelState {
 }
 
 const initialState: EncounterPanelState = { status: 'discovering' };
+const CUT_OFF: ReadonlySet<EncounterConnectionStatus> = new Set([
+  'reconnecting',
+  'failed',
+  'lost-access',
+]);
 
 const statusLabels: Record<EncounterConnectionStatus, string> = {
   discovering: 'Проверяем активный бой',
@@ -63,17 +69,6 @@ const statusLabels: Record<EncounterConnectionStatus, string> = {
   failed: 'Не удалось восстановить бой',
 };
 
-/** Wall-clock milliseconds refreshed every `intervalMs`, or null when not ticking. */
-function useWallClock(intervalMs: number | null): number | null {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (intervalMs === null) return;
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return intervalMs === null ? null : now;
-}
-
 function healthLabel(unit: EncounterPublicProjectionDto['units'][number]): string {
   return unit.maximumHealth === undefined
     ? `Здоровье ${unit.health} · максимум неизвестен`
@@ -81,21 +76,25 @@ function healthLabel(unit: EncounterPublicProjectionDto['units'][number]): strin
 }
 
 export function EncounterPanel(props: {
-  readonly hideWhenIdle?: boolean;
+  readonly idleContent?: ReactNode;
+  readonly knownFounderId?: string | undefined;
   readonly unitSexes?: Readonly<Record<string, string>>;
+  readonly unitAppearances?: Readonly<Record<string, CompanyFighterAppearanceDto>>;
   readonly unitNames?: Readonly<Record<string, string>>;
   readonly scope: EncounterScope;
   readonly onUnauthorized: () => void;
   readonly onTerminal?: () => void;
-  readonly onReturn?: () => void;
+  readonly onReturn?: (huntEncounterId?: string) => void;
+  /** Can the player command the running battle, or has the page lost it? */
+  readonly onLink?: (linked: boolean) => void;
 }) {
   const [state, setState] = useState<EncounterPanelState>(initialState);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [inspectedUnitId, setInspectedUnitId] = useState<string | null>(null);
   const [inspectedHex, setInspectedHex] = useState<CombatLabHex | null>(null);
-  const [selectedTargetId, setSelectedTargetId] = useState('');
-  const [destinationKey, setDestinationKey] = useState('');
   const [connectionGeneration, setConnectionGeneration] = useState(0);
+  const [clearedEncounter, setClearedEncounter] = useState<string | null>(null);
+  const firstOrderGuide = useFirstOrderGuide(props.scope);
   const projectionRef = useRef<EncounterPublicProjectionDto | undefined>(undefined);
   const grantRef = useRef<EncounterControlGrantDto | undefined>(undefined);
   const commandSenderRef = useRef<EncounterCommandSender | undefined>(undefined);
@@ -119,6 +118,7 @@ export function EncounterPanel(props: {
       selectedRef.current = next;
       setSelectedUnitId(next);
     };
+    setClearedEncounter(null);
     setState({ ...initialState, scopeKey });
     projectionRef.current = undefined;
     grantRef.current = undefined;
@@ -235,6 +235,10 @@ export function EncounterPanel(props: {
   const currentScopeKey = `${props.scope.accountId}:${props.scope.companyId}`;
   const scopedState = state.scopeKey === currentScopeKey ? state : undefined;
   const projection = scopedState?.projection;
+  useEffect(() => {
+    setInspectedUnitId(null);
+    setInspectedHex(null);
+  }, [projection?.encounterId, projection?.activationId]);
   const currentGrant =
     projection !== undefined &&
     scopedState?.grant !== undefined &&
@@ -242,7 +246,6 @@ export function EncounterPanel(props: {
     scopedState.grant.revision === projection.revision
       ? scopedState.grant
       : undefined;
-  const actorActions = currentGrant?.actorActions;
   const conditionAllows = (intent: EncounterCommandDto['intent']['type']) =>
     encounterConditionAllows(
       currentGrant,
@@ -264,21 +267,13 @@ export function EncounterPanel(props: {
     projection !== undefined &&
     actorUnitId !== null &&
     currentGrant?.controllableUnitIds.includes(actorUnitId) === true;
-  // When the server hands our unit the turn, select it so its actions appear at once.
+  // A new owned quote restores command selection even when the same fighter keeps the turn.
   useEffect(() => {
     if (actorIsOurs && actorUnitId !== null && selectedRef.current !== actorUnitId)
       updateUnitSelection(actorUnitId);
-  }, [actorIsOurs, actorUnitId]);
+  }, [actorIsOurs, actorUnitId, currentGrant?.revision]);
   const actorUnit = projection?.units.find((unit) => unit.id === actorUnitId);
-  const clock = useWallClock(projection?.status === 'active' ? 1000 : null);
-  const secondsLeft =
-    projection?.deadlineAt && clock !== null
-      ? Math.max(0, Math.ceil((Date.parse(projection.deadlineAt) - clock) / 1000))
-      : null;
   const ourNames = props.unitNames ?? {};
-  const actorLabel = actorUnit
-    ? encounterUnitLabel(actorUnit, ourNames)
-    : 'участник вне открытой сводки';
   const presentation = projection
     ? toEncounterBattlePresentation(
         projection,
@@ -286,6 +281,8 @@ export function EncounterPanel(props: {
         (unit) => encounterUnitLabel(unit, ourNames),
         Object.keys(ourNames),
         props.unitSexes,
+        props.knownFounderId,
+        props.unitAppearances,
       )
     : undefined;
   const isFullscreen = presentation !== undefined;
@@ -307,19 +304,46 @@ export function EncounterPanel(props: {
       retryButtonRef.current?.scrollIntoView?.({ block: 'center' });
   }, [isFullscreen, scopedState?.status]);
 
+  // Without idle content the page exists only for a running battle.
+  const fighting = useRef(props.idleContent === undefined);
+  const { onLink } = props;
+  const status = scopedState?.status;
+  const outcome = scopedState?.projection?.status;
+  useEffect(() => {
+    if (outcome !== undefined) fighting.current = outcome === 'active';
+    if (status === 'connected' || status === 'no-active') onLink?.(true);
+    else if (fighting.current && status !== undefined && CUT_OFF.has(status)) onLink?.(false);
+  }, [onLink, outcome, status]);
+
   const pendingCommand = scopedState?.pendingCommand;
+  const canShowFirstOrderGuide =
+    canIssue &&
+    !actorUnit?.panicking &&
+    scopedState?.message === undefined &&
+    pendingCommand === undefined &&
+    currentGrant?.selfAfk !== true;
+  const waitingForOwnControl =
+    projection?.status === 'active' &&
+    actorUnitId !== null &&
+    (actorIsOurs || Object.hasOwn(ourNames, actorUnitId)) &&
+    pendingCommand === undefined &&
+    (scopedState?.status === 'connecting' || scopedState?.status === 'reconnecting');
   const tactical =
     projection !== undefined &&
     projection.actorUnitId !== null &&
+    !currentGrant?.selfAfk &&
     currentGrant?.tactical !== undefined &&
     currentGrant.tactical.activationId === projection.activationId &&
     currentGrant.tactical.actorId === actorUnitId
       ? currentGrant.tactical
       : undefined;
+  const techniques = (conditionAllows('use-skill') && tactical?.techniques) || [];
+  const brace = techniques.find(({ skillId }) => skillId === 'shield-brace');
   const movePreview = tactical?.moves.find(
-    (move) => `${move.to.q},${move.to.r}` === destinationKey,
+    ({ to }) => to.q === inspectedHex?.q && to.r === inspectedHex?.r,
   );
-  const attackPreview = tactical?.attacks.find((attack) => attack.targetId === selectedTargetId);
+  const attackPreview = tactical?.attacks.find((attack) => attack.targetId === inspectedUnitId);
+  const attackCost = attackPreview ?? tactical?.ordinaryAttackCost;
   const attackTargets =
     actorUnit && projection
       ? projection.units.filter(
@@ -340,30 +364,107 @@ export function EncounterPanel(props: {
         const key = `${q},${r}`;
         return !blockedHexes.has(key) && !occupiedHexes.has(key);
       }) ?? []);
-  const destination = moveDestinations.find(({ q, r }) => `${q},${r}` === destinationKey) ?? null;
-  const selectedTarget = attackTargets.find((unit) => unit.id === selectedTargetId);
-  useEffect(() => {
-    if (!attackTargets.some((unit) => unit.id === selectedTargetId))
-      setSelectedTargetId(attackTargets[0]?.id ?? '');
-  }, [attackTargets, selectedTargetId]);
-  useEffect(() => {
-    if (!moveDestinations.some(({ q, r }) => `${q},${r}` === destinationKey))
-      setDestinationKey(
-        moveDestinations[0] ? `${moveDestinations[0].q},${moveDestinations[0].r}` : '',
-      );
-  }, [destinationKey, moveDestinations]);
+  const destination =
+    moveDestinations.find(({ q, r }) => q === inspectedHex?.q && r === inspectedHex?.r) ?? null;
+  const selectedTarget = attackTargets.find((unit) => unit.id === inspectedUnitId);
+  const inspectedEnemy = projection?.units.find(
+    (unit) =>
+      unit.id === inspectedUnitId && unit.status === 'active' && unit.sideId !== actorUnit?.sideId,
+  );
+  const enemyView = presentation?.units.find(({ id }) => id === inspectedEnemy?.id);
+  const selectHex = (hex: CombatLabHex) => {
+    setInspectedUnitId(null);
+    setInspectedHex(hex);
+  };
+  const retreatHexes = tactical?.retreatHexes ?? [];
+  const canMove = conditionAllows('move');
+  const afterBrace =
+    canIssue &&
+    canMove &&
+    currentGrant?.actorActions &&
+    actorUnit &&
+    !actorUnit.panicking &&
+    tactical &&
+    brace?.targets.some(({ targetId }) => targetId === actorUnit.id)
+      ? {
+          actionPoints: tactical.actionPoints - brace.actionPointCost,
+          stamina: tactical.stamina - brace.staminaCost,
+        }
+      : undefined;
+  const approachHex =
+    canIssue &&
+    canMove &&
+    conditionAllows('attack') &&
+    actorUnit &&
+    !actorUnit.panicking &&
+    tactical &&
+    inspectedEnemy &&
+    !attackPreview
+      ? attackApproach(tactical.moves, inspectedEnemy.id, actorUnit.health)
+      : undefined;
+  const available = {
+    attack:
+      Boolean(selectedTarget) && (!tactical || Boolean(attackPreview)) && conditionAllows('attack'),
+    move: destination !== null && (!tactical || Boolean(movePreview)) && canMove,
+    defend: conditionAllows('defend'),
+    wait: conditionAllows('wait'),
+    retreat:
+      conditionAllows('retreat') &&
+      retreatHexes.some(({ q, r }) => q === actorUnit?.q && r === actorUnit?.r),
+  };
+  const firstLegalAction = primaryCommands.find(({ intent }) => available[intent]);
+  const onlyWait =
+    firstLegalAction?.intent === 'wait' &&
+    !available.retreat &&
+    (!canMove || moveDestinations.length === 0) &&
+    (!conditionAllows('attack') || attackTargets.length === 0);
+  const guide =
+    canShowFirstOrderGuide && firstLegalAction && firstOrderGuide.progress.status !== 'complete' ? (
+      <FirstOrderGuide guide={firstOrderGuide} legalAction={firstLegalAction.label} />
+    ) : null;
+  const guideStep =
+    guide !== null &&
+    firstOrderGuide.progress.status === 'active' &&
+    !firstOrderGuide.progress.hidden
+      ? firstOrderGuide.progress.step
+      : undefined;
 
   const leadershipChoice =
     projection?.status === 'resolved' ? (
-      <LeadershipChoice encounterId={projection.encounterId} />
+      <LeadershipChoice encounterId={projection.encounterId} onClearance={setClearedEncounter} />
     ) : null;
 
-  if (props.hideWhenIdle && scopedState?.status === 'no-active') return null;
+  if (props.idleContent !== undefined) {
+    if (!scopedState || scopedState.status === 'discovering') return null;
+    if (scopedState.status === 'no-active') return props.idleContent;
+  }
+
+  const liveLane = isFullscreen ? (
+    <EncounterLiveLane
+      status={scopedState?.status ?? 'discovering'}
+      statusLabel={statusLabels[scopedState?.status ?? 'discovering']}
+      battleActive={projection?.status === 'active'}
+      roadBattle={projection !== undefined && isRoadBattle(projection)}
+      {...(scopedState?.message !== undefined ? { message: scopedState.message } : {})}
+      {...(scopedState?.grant !== undefined ? { grant: scopedState.grant } : {})}
+      resumePending={scopedState?.resumePending === true}
+      commandPending={scopedState?.commandPending === true}
+      retryAvailable={
+        scopedState?.status === 'connected' && scopedState.commandSender !== undefined
+      }
+      {...(pendingCommand !== undefined ? { pendingCommand } : {})}
+      onResume={() => void requestResume()}
+      onRetry={(command) => void submitIntent(command)}
+    />
+  ) : undefined;
 
   return (
     <section
       className={`encounter-panel${presentation ? ' encounter-panel--fullscreen' : ''}`}
       aria-label="Активное сражение"
+      onKeyDown={(event) => {
+        if (isFullscreen && event.key === 'Escape') event.stopPropagation();
+      }}
     >
       <div className="encounter-panel-heading">
         <div>
@@ -393,26 +494,17 @@ export function EncounterPanel(props: {
           {lookup('journey.encounter.retry')}
         </button>
       )}
-      {isFullscreen && (
-        <EncounterLiveLane
-          status={scopedState?.status ?? 'discovering'}
-          statusLabel={statusLabels[scopedState?.status ?? 'discovering']}
-          battleActive={projection?.status === 'active'}
-          {...(scopedState?.message !== undefined ? { message: scopedState.message } : {})}
-          {...(scopedState?.grant !== undefined ? { grant: scopedState.grant } : {})}
-          resumePending={scopedState?.resumePending === true}
-          commandPending={scopedState?.commandPending === true}
-          retryAvailable={
-            scopedState?.status === 'connected' && scopedState.commandSender !== undefined
-          }
-          {...(pendingCommand !== undefined ? { pendingCommand } : {})}
-          onResume={() => void requestResume()}
-          onRetry={(command) => void submitIntent(command)}
-        />
-      )}
+      {isFullscreen && projection?.status !== 'active' && liveLane}
       {scopedState?.status === 'no-active' && (
-        <p className="encounter-empty">Сохранённая компания сейчас не участвует в бою.</p>
+        <p className="encounter-empty">Отряд больше не участвует в бою.</p>
       )}
+      {!presentation &&
+        props.onReturn &&
+        (scopedState?.status === 'no-active' || scopedState?.status === 'lost-access') && (
+          <button type="button" className="quiet-action" onClick={() => props.onReturn?.()}>
+            Вернуться к отряду
+          </button>
+        )}
       {projection && (
         <>
           <p className="encounter-summary">
@@ -420,54 +512,52 @@ export function EncounterPanel(props: {
             {projection.round} · обновление {projection.revision}
           </p>
           {!presentation && leadershipChoice}
-          <p className="encounter-turn" role="status">
-            {projection.status !== 'active'
-              ? 'Бой завершён; команды недоступны.'
-              : actorUnitId === null
-                ? 'Сервер пока не назначил следующий ход.'
-                : actorIsOurs
-                  ? `Ваш ход · ${actorLabel}${secondsLeft === null ? '' : ` · осталось ${secondsLeft} с`}`
-                  : `Ход другого участника · ${actorLabel}`}
-          </p>
           {presentation && (
             <BattleView
-              view={presentation}
+              key={presentation.sceneKey}
+              view={afterBrace ? { ...presentation, afterBrace } : presentation}
+              canRetreat={canIssue && available.retreat}
               terminalNotice={leadershipChoice}
-              {...(props.onReturn ? { onContinue: props.onReturn } : {})}
+              statusNotice={liveLane}
+              guideNotice={guideStep !== undefined ? guide : null}
+              helpAction={guideStep !== undefined ? null : guide}
+              {...(props.onReturn && clearedEncounter === projection.encounterId
+                ? {
+                    onContinue: () =>
+                      props.onReturn?.(
+                        presentation.returnToHunt && !presentation.roadBattle
+                          ? projection.encounterId
+                          : undefined,
+                      ),
+                  }
+                : {})}
               selectedUnitId={
                 presentation.units.some((unit) => unit.id === inspectedUnitId)
                   ? inspectedUnitId
                   : selectedUnitId
               }
-              selectedHex={
-                presentation.units.some((unit) => unit.id === inspectedUnitId)
-                  ? null
-                  : (inspectedHex ?? movePreview?.to ?? null)
-              }
+              selectedHex={inspectedHex}
+              approachHex={approachHex}
               busy={scopedState?.commandPending === true}
               onSelectUnit={(unitId) => {
-                const selection = inspectEncounterUnit(
-                  unitId,
-                  new Set(attackTargets.map((unit) => unit.id)),
-                  actorIsOurs ? actorUnitId : null,
-                );
-                setInspectedUnitId(selection.inspectedUnitId);
-                setInspectedHex(null);
-                if (selection.targetUnitId) setSelectedTargetId(selection.targetUnitId);
-                else if (
+                if (guideStep !== undefined && unitId === actorUnitId) firstOrderGuide.actorFound();
+                if (
+                  guideStep !== undefined &&
+                  actorUnit &&
                   projection.units.some(
-                    (unit) => unit.id === unitId && unit.sideId !== actorUnit?.sideId,
+                    (unit) =>
+                      unit.id === unitId &&
+                      unit.status === 'active' &&
+                      unit.sideId !== actorUnit.sideId,
                   )
                 )
-                  setSelectedTargetId('');
+                  firstOrderGuide.targetInspected();
+                const selection = inspectEncounterUnit(unitId, actorIsOurs ? actorUnitId : null);
+                setInspectedUnitId(selection.inspectedUnitId);
+                setInspectedHex(null);
                 if (selection.commandUnitId) updateUnitSelection(selection.commandUnitId);
               }}
-              onSelectHex={(hex: CombatLabHex) => {
-                setInspectedUnitId(null);
-                setInspectedHex(hex);
-                if (moveDestinations.some((move) => move.q === hex.q && move.r === hex.r))
-                  setDestinationKey(`${hex.q},${hex.r}`);
-              }}
+              onSelectHex={selectHex}
               onAct={(action: CombatLabAction['intent']) => {
                 if (!canIssue) return;
                 if (
@@ -495,51 +585,84 @@ export function EncounterPanel(props: {
             >
               {canIssue && (
                 <EncounterCommandDesk
+                  suggestedIntent={guideStep === 2 ? firstLegalAction?.intent : undefined}
+                  techniques={techniques.map((technique) => {
+                    const id = technique === brace ? actorUnitId : inspectedUnitId;
+                    const name = presentation.units.find((unit) => unit.id === id)?.name;
+                    return {
+                      technique,
+                      target: id
+                        ? { id, name: name ?? (id === actorUnitId ? 'На себя' : 'Цель') }
+                        : undefined,
+                    };
+                  })}
                   targetId={selectedTarget?.id ?? ''}
                   targetLabel={
-                    selectedTarget ? encounterUnitLabel(selectedTarget, ourNames) : 'Выберите цель'
+                    actorUnit?.panicking
+                      ? 'Боец в панике'
+                      : inspectedEnemy
+                        ? (enemyView?.name ?? encounterUnitLabel(inspectedEnemy, ourNames))
+                        : 'Выберите цель'
                   }
                   destination={destination}
                   destinationLabel={
-                    destination ? `клетка ${destination.q}, ${destination.r}` : 'Выберите клетку'
+                    destination
+                      ? retreatHexes.some(({ q, r }) => q === destination.q && r === destination.r)
+                        ? `Клетка отхода (${destination.q}, ${destination.r})`
+                        : `клетка ${destination.q}, ${destination.r}`
+                      : actorUnit?.panicking
+                        ? 'Переместиться'
+                        : 'Выберите клетку'
                   }
-                  {...(attackPreview ? { attackCost: attackPreview } : {})}
+                  {...(attackCost ? { attackCost } : {})}
+                  {...(presentation.defendCost && { defendCost: presentation.defendCost })}
                   {...(movePreview ? { moveCost: movePreview } : {})}
-                  attackAllowed={
-                    Boolean(selectedTarget) &&
-                    (!tactical || Boolean(attackPreview)) &&
-                    conditionAllows('attack')
-                  }
-                  moveAllowed={
-                    destination !== null &&
-                    (!tactical || Boolean(movePreview)) &&
-                    conditionAllows('move')
-                  }
-                  defendAllowed={conditionAllows('defend')}
-                  waitAllowed={conditionAllows('wait')}
-                  retreatAllowed={
-                    conditionAllows('retreat') &&
-                    tactical?.retreatHexes?.some(
-                      ({ q, r }) => q === actorUnit?.q && r === actorUnit?.r,
-                    ) === true
-                  }
-                  retreatRequirement={
-                    tactical?.retreatHexes?.length
-                      ? `Клетки отхода вашей стороны · ${tactical.retreatHexes.map(({ q, r }) => `(${q}, ${r})`).join(' · ')}`
-                      : 'Клетки отхода не подтверждены'
-                  }
+                  attackAllowed={available.attack}
+                  moveAllowed={available.move}
+                  defendAllowed={available.defend}
+                  waitAllowed={available.wait}
+                  retreatAllowed={available.retreat}
+                  {...(actorUnit?.panicking
+                    ? {}
+                    : retreatHexes.length
+                      ? {
+                          retreatChoices: {
+                            cells: retreatHexes.map((hex) => {
+                              const move = canMove
+                                ? tactical?.moves.find(({ to }) => to.q === hex.q && to.r === hex.r)
+                                : undefined;
+                              return {
+                                ...hex,
+                                here: actorUnit?.q === hex.q && actorUnit.r === hex.r,
+                                ...(move && { actionPointCost: move.actionPointCost }),
+                              };
+                            }),
+                            onSelect: selectHex,
+                          },
+                        }
+                      : { retreatRequirement: 'Клетки отхода не подтверждены' })}
                   autoplayAllowed={Boolean(tactical) && conditionAllows('autoplay')}
                   fleeAllowed={Boolean(tactical) && conditionAllows('flee')}
+                  fleeBlocked={actorUnit?.panicking === true && tactical?.fleeBlocked === true}
                   surrenderAllowed={Boolean(tactical) && conditionAllows('surrender')}
-                  {...(actorActions && actorActions.permittedIntents.length < 5
-                    ? {
-                        feedback:
-                          'Состояние бойца ограничивает доступные действия. Переноска и спасение пока недоступны.',
-                      }
-                    : {})}
+                  {...(onlyWait
+                    ? { feedback: 'Из основных приказов доступно только завершение хода.' }
+                    : enemyView?.habit
+                      ? { feedback: enemyView.habit }
+                      : {})}
                   busy={Boolean(scopedState?.commandPending)}
                   onAct={(intent) => void submitIntent(intent)}
                 />
+              )}
+              {projection.status === 'active' &&
+                !presentation.skippingTurns &&
+                presentation.viewerSideKnown &&
+                actorUnit &&
+                actorUnit.sideId !== presentation.controlledSideId && (
+                  <p>Приказы появятся, когда начнётся ход вашего бойца.</p>
+                )}
+              {waitingForOwnControl && (
+                <p role="status">Ждём подтверждения управления. Приказы пока недоступны.</p>
               )}
             </BattleView>
           )}
@@ -563,7 +686,9 @@ export function EncounterPanel(props: {
                       {unit.status === 'active'
                         ? healthLabel(unit)
                         : unit.status === 'dead'
-                          ? 'Погиб'
+                          ? unit.survived
+                            ? 'Выжил'
+                            : 'Погиб'
                           : unit.status === 'surrendered'
                             ? 'Сдался'
                             : 'Отступил'}
@@ -611,11 +736,6 @@ export function EncounterPanel(props: {
               )}
             </div>
           )}
-          {!presentation && scopedState?.message && (
-            <p className="encounter-message" role="status">
-              {scopedState.message}
-            </p>
-          )}
         </>
       )}
     </section>
@@ -641,6 +761,7 @@ export function EncounterPanel(props: {
     const sender = commandSenderRef.current;
     const generation = commandGeneration.current;
     const retry = 'commandId' in intentOrCommand;
+    const guideVisibleAtChoice = !retry && guideStep === 2;
     const command = createEncounterCommand({
       value: intentOrCommand,
       projection,
@@ -722,6 +843,7 @@ export function EncounterPanel(props: {
         }));
         return;
       }
+      if (response.status === 'accepted' && guideVisibleAtChoice) firstOrderGuide.actionAccepted();
       pendingCommandRef.current = undefined;
       pendingAttemptRef.current = undefined;
       setState((current) => {
@@ -745,10 +867,22 @@ export function EncounterPanel(props: {
   }
 
   async function requestResume(): Promise<void> {
+    const generation = commandGeneration.current;
     const projection = projectionRef.current;
     const grant = grantRef.current;
-    if (!projection || !grant || grant.selfAfk !== true || grant.revision !== projection.revision)
+    if (
+      !projection ||
+      projection.status !== 'active' ||
+      grant?.selfAfk !== true ||
+      grant.encounterId !== projection.encounterId ||
+      grant.revision !== projection.revision ||
+      grant.resumeRequestedAfterEpoch != null
+    )
       return;
+    const stillActive = () =>
+      generation === commandGeneration.current &&
+      projectionRef.current?.encounterId === projection.encounterId &&
+      projectionRef.current.status === 'active';
     setState((current) => {
       const { message: _message, ...rest } = current;
       return { ...rest, resumePending: true };
@@ -761,9 +895,11 @@ export function EncounterPanel(props: {
           credentials: 'same-origin',
           cache: 'no-store',
           headers: { 'content-type': 'application/json' },
+          signal: AbortSignal.timeout(10000),
           body: JSON.stringify({ version: 1, encounterId: projection.encounterId }),
         },
       );
+      if (!stillActive()) return;
       if (response.status === 401) {
         unauthorizedRef.current();
         return;
@@ -785,17 +921,24 @@ export function EncounterPanel(props: {
         value.afterEpoch < 0
       )
         throw new Error('Сервер не подтвердил запрос на возвращение в бой.');
+      if (!stillActive()) return;
+      const afterEpoch = value.afterEpoch;
+      // The acknowledgement records a request. The room grants the next manual turn.
       setState((current) => ({
         ...current,
         resumePending: false,
-        message: 'Запрос на возвращение сохранён сервером; он подействует после следующего хода.',
+        ...(current.grant?.selfAfk && {
+          grant: { ...current.grant, resumeRequestedAfterEpoch: afterEpoch },
+        }),
       }));
-      setConnectionGeneration((generation) => generation + 1);
-    } catch (error) {
+    } catch {
+      if (!stillActive()) return;
       setState((current) => ({
         ...current,
         resumePending: false,
-        message: error instanceof Error ? error.message : 'Не удалось запросить возвращение.',
+        ...(current.grant?.selfAfk && {
+          message: 'Не удалось вернуть управление. Попробуйте ещё раз.',
+        }),
       }));
     }
   }

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { CombatLabBattleConfig, CombatLabCatalog } from '@warwrit/protocol';
 import {
   applyEditorBrush,
+  type EditorBrush,
   canDragPaint,
   editorCellCoordinates,
   parseSavedDrafts,
@@ -113,6 +114,45 @@ it('paints immutable drafts and never blocks or replaces an occupied cell', () =
     )?.terrain,
   ).toBe('fire');
   expect(applyEditorBrush(current, { q: 99, r: 99 }, 'place', 'fighter', 'human')).toBeNull();
+});
+
+it('paints only the matching edge and leaves each side a way to retreat', () => {
+  const legacy = battle();
+  const exits = {
+    human: { name: 'Тропа', hexes: [{ q: 0, r: 0 }] },
+    opponent: { name: 'Мост', hexes: [{ q: 14, r: 0 }] },
+  };
+  const current = {
+    ...legacy,
+    map: {
+      ...legacy.map,
+      exits,
+      tiles: legacy.map.tiles.map((tile) =>
+        tile.q === 0 && tile.r === 2 ? { ...tile, terrain: 'fire' as const } : tile,
+      ),
+    },
+  };
+  const paint = (value: CombatLabBattleConfig, q: number, r: number, brush: EditorBrush) =>
+    applyEditorBrush(value, { q, r }, brush, 'fighter', 'opponent')?.patch?.map;
+
+  expect(paint(legacy, 0, 1, 'add-exit')).toBeUndefined();
+  expect(paint(current, 1, 1, 'add-exit')).toBeUndefined();
+  expect(paint(current, 0, 2, 'add-exit')).toBeUndefined();
+  expect(paint(current, 0, 0, 'blocked')).toBeUndefined();
+  expect(paint(current, 0, 0, 'remove-exit')).toBeUndefined();
+
+  const added = paint(current, 0, 1, 'add-exit')!;
+  expect(added.exits?.human.hexes).toEqual([
+    { q: 0, r: 0 },
+    { q: 0, r: 1 },
+  ]);
+  expect(added.exits?.opponent).toBe(exits.opponent);
+  expect(added.tiles).toBe(current.map.tiles);
+  const moved = paint({ ...current, map: added }, 0, 0, 'remove-exit')!;
+  expect(moved.exits?.human).toEqual({ name: 'Тропа', hexes: [{ q: 0, r: 1 }] });
+  expect(prepareBattleImport({ ...current, map: moved }, 'battle', legacy, catalog).status).toBe(
+    'accepted',
+  );
 });
 
 it('reads local JSON defensively and filters damaged drafts before offering them for launch', () => {

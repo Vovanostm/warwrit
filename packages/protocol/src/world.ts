@@ -1,3 +1,6 @@
+import type { WarSideDto } from './contracts.js';
+import type { CompanyGoalId } from './goals.js';
+import type { RenownName } from './standing.js';
 import type { WorldLabCartographyDto } from './world-cartography.js';
 import type { WorldPointFpDto, WorldPointMicroFpDto } from './world-point.js';
 
@@ -214,6 +217,11 @@ export interface WorldFreeMovementV2ResponseDto {
   readonly worldTick: string;
   readonly mode: 'STATIONARY_TERRAIN' | 'STATIONARY_SITE' | 'MOVING';
   readonly point: WorldPointMicroFpDto;
+  /** Owner read only. Time left on the interrupted site order, before replanning. */
+  readonly haltedJourney?: {
+    readonly siteId: string;
+    readonly remainingMs: string;
+  };
   /** Surface at the server-projected anchor; absent on retained historical receipts. */
   readonly surface?: {
     readonly terrainId: string;
@@ -221,11 +229,16 @@ export interface WorldFreeMovementV2ResponseDto {
     readonly speedPermille: number;
   };
   readonly plan: null | {
-    readonly planVersion: 2 | 3;
+    readonly planVersion: 2 | 3 | 4;
     readonly navigationVersion?: 'polygon-v1';
     readonly planId: string;
     readonly mapEdition: string;
     readonly speedProfileId: string;
+    readonly travelModifiers?: {
+      readonly custodyModes?: readonly ('ON_FOOT' | 'STRETCHER')[];
+      readonly wolvesGuideSourceEventId?: string;
+      readonly additionalFoodPersons?: number;
+    };
     readonly movementEpoch: string;
     readonly from: WorldPointMicroFpDto;
     readonly goal: WorldPointMicroFpDto;
@@ -252,6 +265,8 @@ export interface WorldFreeMovementV2ResponseDto {
 }
 
 export interface WorldFreeMovementV2RejectionDto {
+  /** Optional known road stop on MAP_INFORMATION_REQUIRED. Never an accepted order. */
+  readonly approach?: { readonly xFp: number; readonly zFp: number };
   readonly schemaVersion: 2;
   readonly result: 'REJECTED';
   readonly commandId: string | null;
@@ -358,8 +373,28 @@ export interface WorldSurroundingsDto {
   readonly observerSiteId: string | null;
   readonly observedCompanies: readonly {
     readonly companyName: string;
+    /** How people call it. Its points and its past stay its own. */
+    readonly renown?: RenownName;
+    /** The last goal it reached gives it a nickname. */
+    readonly goalId?: CompanyGoalId;
     readonly siteId: string;
     readonly memberCount: number;
+  }[];
+  /** Painted map sightings, filtered by current sight. No predicted positions. */
+  readonly roadSightings?: readonly {
+    readonly id: string;
+    readonly kind: 'PATROL' | 'ARMED_GROUP' | 'REGIMENT';
+    /** The duchy that the soldiers of a regiment serve. */
+    readonly side?: WarSideDto;
+    readonly point: { readonly xMicroFp: string; readonly zMicroFp: string };
+    readonly state: 'MOVING' | 'IDLE';
+  }[];
+  /** Latest witnessed points, including live ones. Never extrapolate or issue orders to these. */
+  readonly lastRoadSightings?: readonly {
+    readonly kind: 'PATROL' | 'ARMED_GROUP';
+    readonly point: { readonly xMicroFp: string; readonly zMicroFp: string };
+    readonly observedAtMs: string;
+    readonly expiresAtMs: string;
   }[];
   /** Hostile world entities standing at the observer's site, as seen now. */
   readonly observedHostiles: readonly {

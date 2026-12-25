@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import * as combat from '@warwrit/game-core';
 import {
   PLAYGROUND_CONTENT_REVISION,
+  PLAYGROUND_MULTISIDE_CONTENT_REVISION,
   type EncounterCommandDto,
   type EncounterCommandResponse,
 } from '@warwrit/protocol';
@@ -13,7 +14,8 @@ import type { DatabaseSchema } from '../db/database.js';
 import { loadCompanyAggregate } from '../company/repository.js';
 import { worldClockAt } from '../world/clock.js';
 import { createCombatLabFixture } from '../combat-lab/scenario.js';
-import { firstHuntTimeoutCommandId } from './admission.js';
+import { absentCommandFor, isAbsentFromBandBattle, isBandBattle } from './absent-player.js';
+import { ABSENT_POLICY_VERSION, firstHuntTimeoutCommandId } from './hunt-battle.js';
 import { prepareFirstHuntTerminalEvidence } from './terminal-evidence.js';
 import type { TerminalCommandRow } from './terminal-evidence.js';
 
@@ -25,9 +27,10 @@ const HUMAN_POLICY_VERSION = 'first-hunt-human-deadline-v1';
 const AFK_POLICY_VERSION = 'first-hunt-afk-v1';
 export interface EncounterStoredRow {
   readonly world_id?: string;
+  readonly admission_light?: 'DAY' | 'NIGHT' | null;
   readonly id: string;
   readonly schema_version: number;
-  readonly setup: combat.BattleSetup | combat.BattleSetupV2;
+  readonly setup: combat.BattleSetup | combat.BattleSetupV2 | combat.BattleSetupV3;
   readonly state: combat.BattleState;
   readonly revision: number;
   readonly status: 'active' | 'resolved';
@@ -35,6 +38,17 @@ export interface EncounterStoredRow {
   readonly activation_epoch: number;
   readonly deadline_at: Date | null;
   readonly ai_wake_at: Date | null;
+}
+
+function replayForEncounter(
+  setup: EncounterStoredRow['setup'],
+  commands: readonly combat.CombatCommand[],
+): combat.VersionedCombatReplay {
+  if (setup.schemaVersion === combat.COMBAT_V3_SCHEMA_VERSION)
+    return { schemaVersion: combat.COMBAT_V3_SCHEMA_VERSION, setup, commands };
+  if (setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION)
+    return { schemaVersion: combat.COMBAT_V2_SCHEMA_VERSION, setup, commands };
+  return { schemaVersion: combat.COMBAT_SCHEMA_VERSION, setup, commands };
 }
 
 interface ParticipantRow {
@@ -82,7 +96,7 @@ function aiWakeAdmissionAuthority(
         where participant.encounter_id = ${encounterId}
           and participant.admission_source <> 'fixture'
       )) or
-    (${controllerSource} = 'world_hostile' and ${schemaVersion} = 2 and
+    (${controllerSource} = 'world_hostile' and ${schemaVersion} in (2, 3) and
       exists (
         select 1 from encounter_admissions as admission
         where admission.encounter_id = ${encounterId}
@@ -101,16 +115,21 @@ function systemCommandDigest(
     .digest();
 }
 
-async function replayMatches(
+export async function readVerifiedEncounterEvents(
   executor: SqlExecutor,
   encounter: EncounterStoredRow,
   sandbox = false,
-): Promise<boolean> {
+): Promise<readonly combat.CombatEvent[] | false> {
   try {
     if (
       sandbox &&
-      (encounter.setup.schemaVersion !== 2 ||
-        encounter.setup.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+      (!(
+        (encounter.setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION &&
+          encounter.setup.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID) ||
+        (encounter.setup.schemaVersion === combat.COMBAT_V3_SCHEMA_VERSION &&
+          encounter.setup.rulesetId === combat.M1_DOMAIN_BRIDGE_V6_RULESET_ID)
+      ) ||
+        encounter.schema_version !== encounter.setup.schemaVersion ||
         encounter.deadline_at !== null ||
         encounter.ai_wake_at !== null)
     )
@@ -120,9 +139,7 @@ async function replayMatches(
       (encounter.schema_version === 1 &&
         encounter.setup.schemaVersion === combat.COMBAT_SCHEMA_VERSION &&
         encounter.setup.rulesetId === combat.M0_COMBAT_RULESET_ID);
-    const companyBindingEncounter =
-      encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION &&
-      isPersistentEncounterSetup(encounter.setup);
+    const companyBindingEncounter = isCompanyEncounter(encounter);
     if (
       (!fixtureEncounter && !companyBindingEncounter) ||
       encounter.setup.battleId !== encounter.id ||
@@ -161,18 +178,10 @@ async function replayMatches(
       commandResult.rows.some(({ revision }, index) => revision !== index + 1)
     )
       return false;
-    const replay: combat.VersionedCombatReplay =
-      encounter.setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION
-        ? {
-            schemaVersion: combat.COMBAT_V2_SCHEMA_VERSION,
-            setup: encounter.setup,
-            commands: commandResult.rows.map(({ command }) => command),
-          }
-        : {
-            schemaVersion: combat.COMBAT_SCHEMA_VERSION,
-            setup: encounter.setup,
-            commands: commandResult.rows.map(({ command }) => command),
-          };
+    const replay = replayForEncounter(
+      encounter.setup,
+      commandResult.rows.map(({ command }) => command),
+    );
     const grantsResult = await sql<ParticipantRow & { readonly account_id: string }>`
       select account_id, side_id, unit_ids, admission_source
       from encounter_participants where encounter_id = ${encounter.id}
@@ -206,11 +215,10 @@ async function replayMatches(
       from encounter_activation_policies where encounter_id = ${encounter.id}
     `.execute(executor);
     const policies = new Map(policiesResult.rows.map((policy) => [policy.activation_id, policy]));
-    let sourceReplayState = combat.replayCombat(
-      encounter.setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION
-        ? { schemaVersion: combat.COMBAT_V2_SCHEMA_VERSION, setup: encounter.setup, commands: [] }
-        : { schemaVersion: combat.COMBAT_SCHEMA_VERSION, setup: encounter.setup, commands: [] },
-    ).state;
+    let sourceReplayState = combat.replayCombat(replayForEncounter(encounter.setup, [])).state;
+    const inBandBattle =
+      commandResult.rows.some((row) => row.source_kind === 'system_timeout') &&
+      (await isBandBattle(executor, encounter.id));
     const accountedUnits = new Set<string>();
     const expectedParticipantSource = fixtureEncounter ? 'fixture' : 'company_binding';
     const expectedControllerSource = fixtureEncounter ? 'fixture' : 'world_hostile';
@@ -276,12 +284,12 @@ async function replayMatches(
           !Array.isArray(timeoutGrant.unit_ids) ||
           !timeoutGrant.unit_ids.includes(policy.unit_id) ||
           (policy.mode === 'HUMAN' && policy.policy_version !== HUMAN_POLICY_VERSION) ||
-          (policy.mode === 'AFK' && policy.policy_version !== AFK_POLICY_VERSION) ||
+          (policy.mode === 'AFK' &&
+            policy.policy_version !== AFK_POLICY_VERSION &&
+            policy.policy_version !== ABSENT_POLICY_VERSION) ||
           policy.activation_id !== row.command.activationId ||
           policy.unit_id !== row.command.actorId ||
-          policy.timeout_command_id !== row.command_id ||
           row.command.commandId !== row.command_id ||
-          row.command.type !== 'wait' ||
           actorController !== undefined ||
           !row.body_digest.equals(
             systemCommandDigest('system_timeout', encounter.id, row.command),
@@ -290,16 +298,22 @@ async function replayMatches(
           !/^(0|[1-9][0-9]*)$/u.test(row.campaign_tick)
         )
           return false;
-        if (
-          row.command_id !==
-          firstHuntTimeoutCommandId(encounter.id, policy.activation_id, policy.policy_version)
-        )
-          return false;
+        // Against a band the rules played this turn, and only the command they choose will do.
+        // In any other battle the people of a silent player waited.
+        const isLawful = inBandBattle
+          ? combat.canonicalJson(absentCommandFor(encounter.id, sourceReplayState)) ===
+            combat.canonicalJson(row.command)
+          : row.command.type === 'wait' &&
+            policy.policy_version !== ABSENT_POLICY_VERSION &&
+            policy.timeout_command_id === row.command_id &&
+            row.command_id ===
+              firstHuntTimeoutCommandId(encounter.id, policy.activation_id, policy.policy_version);
+        if (!isLawful) return false;
       }
       if (
         !sandbox &&
         row.source_kind === 'account' &&
-        encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION &&
+        isCompanyEncounter(encounter) &&
         (row.activation_policy_id !== row.command.activationId ||
           row.campaign_tick === null ||
           !/^(0|[1-9][0-9]*)$/u.test(row.campaign_tick))
@@ -307,7 +321,7 @@ async function replayMatches(
         return false;
       if (
         row.source_kind === 'system_ai' &&
-        encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION &&
+        isCompanyEncounter(encounter) &&
         (row.campaign_tick === null || !/^(0|[1-9][0-9]*)$/u.test(row.campaign_tick))
       )
         return false;
@@ -372,7 +386,7 @@ async function replayMatches(
     if (!receiptsMatch) return false;
     if (eventResult.rows.length !== replayed.events.length) return false;
     const ordinals = new Map<number, number>();
-    return eventResult.rows.every((stored, index) => {
+    const eventsMatch = eventResult.rows.every((stored, index) => {
       const event = replayed.events[index];
       if (event === undefined) return false;
       const ordinal = ordinals.get(event.revision) ?? 0;
@@ -384,9 +398,27 @@ async function replayMatches(
         JSON.stringify(stored.event) === JSON.stringify(event)
       );
     });
+    return eventsMatch ? replayed.events : false;
   } catch {
     return false;
   }
+}
+
+async function replayMatches(
+  executor: SqlExecutor,
+  encounter: EncounterStoredRow,
+  sandbox = false,
+): Promise<boolean> {
+  return Boolean(await readVerifiedEncounterEvents(executor, encounter, sandbox));
+}
+
+/** A system step has no player to refuse, so a diverged battle must reach the log. */
+async function requireReplay(
+  transaction: Transaction<DatabaseSchema>,
+  encounter: EncounterStoredRow,
+): Promise<void> {
+  if (!(await replayMatches(transaction, encounter)))
+    throw new Error('Encounter replay does not match its stored history');
 }
 
 export function verifyEncounterReplayRow(
@@ -431,11 +463,7 @@ export async function prepareCompanyTerminalEvidence(
   const persisted = await loadCompanyAggregate(transaction, input.worldId, input.companyId);
   const previous = combat.readCompanyCombatAggregateState(input.previous);
   const active = previous.encounter.active;
-  if (
-    !persisted ||
-    combat.canonicalStateJson(persisted) !== combat.canonicalStateJson(previous) ||
-    active === null
-  )
+  if (!persisted || !combat.sameStateJson(persisted, previous) || active === null)
     return { status: 'NOT_READY', residuals: Object.freeze(['COMPANY_ROOT_NOT_ACTIVE']) };
   if (
     previous.economy.lifecycle.worldId !== input.worldId ||
@@ -483,7 +511,8 @@ function chooseEncounterAi(
   doctrine: combat.AiDoctrine,
 ): combat.CombatCommand {
   return state.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    combat.isBattleSetupV3Ruleset(state.rulesetId)
     ? combat.chooseTacticalCombatCommand(state)
     : combat.chooseAiCommand(state, doctrine);
 }
@@ -609,13 +638,20 @@ async function controllerFor(
   return result.rows[0];
 }
 
-interface TransitionAuthority {
-  readonly kind: 'account' | 'system_ai' | 'system_timeout';
-  readonly accountId: string | null;
+type TransitionAuthority = {
   readonly digest: Buffer;
   readonly activationPolicyId: string | null;
   readonly campaignTick: string | null;
-}
+} & (
+  | { readonly kind: 'account'; readonly accountId: string }
+  | { readonly kind: 'system_ai'; readonly accountId: null }
+  | {
+      readonly kind: 'system_timeout';
+      readonly accountId: null;
+      /** Missing when the player has left. He takes his people back by coming back. */
+      readonly timedOutAccountId?: string;
+    }
+);
 
 interface ActivationPolicyRow {
   readonly activation_id: string;
@@ -646,6 +682,8 @@ async function persistTransition(
   let deadlineAt = encounter.deadline_at;
   let aiWakeAt = encounter.ai_wake_at;
   let nextPolicy: Omit<ActivationPolicyRow, 'activation_epoch'> | undefined;
+  const timedOutAccountId =
+    authority.kind === 'system_timeout' ? authority.timedOutAccountId : undefined;
   let clearAfkAccountId: string | undefined;
   if (sandbox || result.state.status === 'resolved') {
     deadlineAt = null;
@@ -658,7 +696,7 @@ async function persistTransition(
         : await controllerFor(transaction, encounter.id, nextActor);
     if (nextController === undefined) {
       aiWakeAt = null;
-      if (encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION) {
+      if (isCompanyEncounter(encounter)) {
         const participantResult = await sql<ParticipantRow & { readonly account_id: string }>`
           select account_id, side_id, unit_ids, admission_source, afk,
             resume_requested_after_epoch
@@ -674,19 +712,22 @@ async function persistTransition(
           !participant.unit_ids.includes(nextActor!)
         )
           return undefined;
-        const resumeRequested =
-          participant.resume_requested_after_epoch !== null &&
-          participant.resume_requested_after_epoch !== undefined;
-        const mode =
-          participant.afk === true &&
-          !(
-            participant.resume_requested_after_epoch !== null &&
-            participant.resume_requested_after_epoch !== undefined &&
-            participant.resume_requested_after_epoch <= encounter.activation_epoch
-          )
-            ? 'AFK'
-            : 'HUMAN';
-        const policyVersion = mode === 'AFK' ? AFK_POLICY_VERSION : HUMAN_POLICY_VERSION;
+        const absent = await isAbsentFromBandBattle(
+          transaction,
+          encounter.id,
+          participant.account_id,
+        );
+        // A timeout also applies to an immediately following turn of the same company.
+        const skipping = participant.afk === true || participant.account_id === timedOutAccountId;
+        const resumeDue =
+          participant.resume_requested_after_epoch != null &&
+          participant.resume_requested_after_epoch <= encounter.activation_epoch;
+        const mode = absent || (skipping && !resumeDue) ? 'AFK' : 'HUMAN';
+        const policyVersion = absent
+          ? ABSENT_POLICY_VERSION
+          : mode === 'AFK'
+            ? AFK_POLICY_VERSION
+            : HUMAN_POLICY_VERSION;
         const startedAt = new Date();
         const deadline = new Date(
           startedAt.getTime() +
@@ -706,7 +747,8 @@ async function persistTransition(
           timeout_command_id: firstHuntTimeoutCommandId(encounter.id, activationId, policyVersion),
         };
         deadlineAt = deadline;
-        if (resumeRequested) clearAfkAccountId = participant.account_id;
+        // An absent player plays again as soon as he is back, without asking for it.
+        if (resumeDue || absent) clearAfkAccountId = participant.account_id;
       } else {
         deadlineAt = new Date(Date.now() + HUMAN_ACTIVATION_DEADLINE_MS);
       }
@@ -716,17 +758,6 @@ async function persistTransition(
     }
   }
 
-  let timedOutAccountId: string | undefined;
-  if (authority.kind === 'system_timeout' && authority.activationPolicyId !== null) {
-    const policy = await transaction
-      .selectFrom('encounter_activation_policies')
-      .select(['account_id', 'unit_id'])
-      .where('encounter_id', '=', encounter.id)
-      .where('activation_id', '=', authority.activationPolicyId)
-      .executeTakeFirst();
-    if (!policy) return undefined;
-    timedOutAccountId = policy.account_id;
-  }
   if (timedOutAccountId !== undefined) {
     await sql`
       update encounter_participants set afk = true
@@ -786,11 +817,7 @@ async function persistTransition(
       })
       .execute();
   }
-  if (
-    !sandbox &&
-    result.state.status === 'resolved' &&
-    encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION
-  ) {
+  if (!sandbox && result.state.status === 'resolved' && isCompanyEncounter(encounter)) {
     await transaction
       .updateTable('encounter_admissions')
       .set({ terminal_revision: result.state.revision })
@@ -920,7 +947,7 @@ export async function executeEncounterCommand(
         join encounters as encounter on encounter.sandbox_id = sandbox.id
         where encounter.id = ${dto.encounterId}::uuid and sandbox.owner_id = ${accountId}
         and sandbox.status = 'active' and sandbox.expires_at > now()
-        and sandbox.scenario->>'contentRevision' = ${PLAYGROUND_CONTENT_REVISION}
+        and sandbox.scenario->>'contentRevision' in (${PLAYGROUND_CONTENT_REVISION}, ${PLAYGROUND_MULTISIDE_CONTENT_REVISION})
         for update of sandbox`.execute(transaction);
       if (owned.rows.length !== 1) return rejected('NOT_FOUND');
     }
@@ -961,8 +988,7 @@ export async function executeEncounterCommand(
       return rejected('CONFLICT');
     const fixtureEncounter = sandbox || encounter.schema_version === FIXTURE_SCHEMA_VERSION;
     const companyBindingEncounter =
-      encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION &&
-      admitted.admission_source === 'company_binding';
+      isCompanyEncounter(encounter) && admitted.admission_source === 'company_binding';
     if (
       (!fixtureEncounter && (!companyBindingEncounter || !activeCompanyBinding)) ||
       (fixtureEncounter && admitted.admission_source !== 'fixture') ||
@@ -1043,7 +1069,8 @@ export async function executeEncounterCommand(
     if (
       dto.version === 2 &&
       state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID
+      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
+      !combat.isBattleSetupV3Ruleset(state.rulesetId)
     )
       return rejected('INVALID_COMMAND');
     const command =
@@ -1086,7 +1113,7 @@ export async function requestEncounterResume(
     const encounter = encounterResult.rows[0];
     if (
       encounter === undefined ||
-      encounter.schema_version !== combat.COMBAT_V2_SCHEMA_VERSION ||
+      !isCompanyEncounter(encounter) ||
       encounter.status !== 'active' ||
       encounter.activation_id === null ||
       !(await replayMatches(transaction, encounter))
@@ -1208,9 +1235,7 @@ export async function executeEncounterAiWake(
       encounter.setup.rulesetId === combat.M0_COMBAT_RULESET_ID &&
       controller?.admission_source === 'fixture';
     const worldHostileAi =
-      encounter.schema_version === combat.COMBAT_V2_SCHEMA_VERSION &&
-      isPersistentEncounterSetup(encounter.setup) &&
-      controller?.admission_source === 'world_hostile';
+      isCompanyEncounter(encounter) && controller?.admission_source === 'world_hostile';
     const admissionAuthority = await sql<{ readonly accepted: boolean }>`
       select ${aiWakeAdmissionAuthority(
         sql.val(encounter.id),
@@ -1219,12 +1244,9 @@ export async function executeEncounterAiWake(
         sql.val(controller?.admission_source ?? ''),
       )} as accepted
     `.execute(transaction);
-    if (
-      (!fixtureAi && !worldHostileAi) ||
-      admissionAuthority.rows[0]?.accepted !== true ||
-      !(await replayMatches(transaction, encounter))
-    )
+    if ((!fixtureAi && !worldHostileAi) || admissionAuthority.rows[0]?.accepted !== true)
       return undefined;
+    await requireReplay(transaction, encounter);
     const command = chooseEncounterAi(encounter.state, controller.doctrine);
     const nowMs = Date.now();
     const commandTick = worldHostileAi
@@ -1303,8 +1325,7 @@ export async function executeEncounterTimeout(
     const encounter = encounterResult.rows[0];
     if (
       encounter === undefined ||
-      encounter.schema_version !== combat.COMBAT_V2_SCHEMA_VERSION ||
-      encounter.setup.schemaVersion !== combat.COMBAT_V2_SCHEMA_VERSION ||
+      !isCompanyEncounter(encounter) ||
       encounter.status !== 'active' ||
       encounter.revision !== timeout.revision ||
       encounter.activation_id !== timeout.activationId ||
@@ -1338,10 +1359,10 @@ export async function executeEncounterTimeout(
       participant?.admission_source !== 'company_binding' ||
       !Array.isArray(participant.unit_ids) ||
       !participant.unit_ids.includes(actorId) ||
-      (await controllerFor(transaction, encounter.id, actorId)) !== undefined ||
-      !(await replayMatches(transaction, encounter))
+      (await controllerFor(transaction, encounter.id, actorId)) !== undefined
     )
       return undefined;
+    await requireReplay(transaction, encounter);
 
     const tick = await campaignTickAtRequest(
       transaction,
@@ -1349,21 +1370,27 @@ export async function executeEncounterTimeout(
       now.getTime(),
     );
     if (tick === null) return undefined;
+    const hasLeft =
+      policy.policy_version === ABSENT_POLICY_VERSION ||
+      (await isAbsentFromBandBattle(transaction, encounter.id, policy.account_id));
     const commandId = firstHuntTimeoutCommandId(
       encounter.id,
       policy.activation_id,
       policy.policy_version,
     );
     if (commandId !== policy.timeout_command_id) return undefined;
-    const command: combat.CombatCommand = {
-      type: 'wait',
-      commandId: combat.commandId(commandId),
-      activationId: policy.activation_id,
-      actorId: combat.unitId(policy.unit_id),
-    };
+    const command: combat.CombatCommand = (await isBandBattle(transaction, encounter.id))
+      ? absentCommandFor(encounter.id, encounter.state)
+      : {
+          type: 'wait',
+          commandId: combat.commandId(commandId),
+          activationId: policy.activation_id,
+          actorId: combat.unitId(policy.unit_id),
+        };
     return persistTransition(transaction, encounter, command, {
       kind: 'system_timeout',
       accountId: null,
+      ...(hasLeft ? {} : { timedOutAccountId: policy.account_id }),
       digest: systemCommandDigest('system_timeout', encounter.id, command),
       activationPolicyId: policy.activation_id,
       campaignTick: tick,
@@ -1394,7 +1421,16 @@ export async function verifyEncounterReplay(
     });
 }
 
+function isCompanyEncounter(encounter: EncounterStoredRow): boolean {
+  return (
+    encounter.schema_version === encounter.setup.schemaVersion &&
+    isPersistentEncounterSetup(encounter.setup)
+  );
+}
+
 function isPersistentEncounterSetup(setup: EncounterStoredRow['setup']): boolean {
+  if (setup.schemaVersion === combat.COMBAT_V3_SCHEMA_VERSION)
+    return combat.isBattleSetupV3Ruleset(setup.rulesetId);
   return (
     setup.schemaVersion === combat.COMBAT_V2_SCHEMA_VERSION &&
     [

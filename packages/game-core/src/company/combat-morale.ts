@@ -1,11 +1,15 @@
 import { combatRules } from '../combat/rules.js';
+import { traitBonus } from './backgrounds.js';
 import { projectCharacterCombat } from './combat-projection.js';
 import type {
   CharacterCombatProjection,
   CharacterCombatProjectionV3,
   CharacterCombatProjectionV4,
   CharacterCombatProjectionV5,
+  CharacterCombatProjectionV6,
+  CharacterCombatProjectionV7,
 } from './combat-projection.js';
+import { COMPANY_RULES } from './definitions.js';
 import { natural } from './input.js';
 import { person } from './lifecycle-state.js';
 import { fieldPartyStatus } from './membership.js';
@@ -61,6 +65,24 @@ export interface CharacterCombatMoraleProjectionV5 extends Omit<
   readonly morale: CombatMoraleSnapshot;
 }
 
+export interface CharacterCombatMoraleProjectionV6 extends Omit<
+  CharacterCombatProjectionV6,
+  'attributes' | 'current'
+> {
+  readonly attributes: CharacterCombatProjectionV6['attributes'] & { readonly morale: number };
+  readonly current: CharacterCombatProjectionV6['current'] & { readonly morale: number };
+  readonly morale: CombatMoraleSnapshot;
+}
+
+export interface CharacterCombatMoraleProjectionV7 extends Omit<
+  CharacterCombatProjectionV7,
+  'attributes' | 'current'
+> {
+  readonly attributes: CharacterCombatProjectionV7['attributes'] & { readonly morale: number };
+  readonly current: CharacterCombatProjectionV7['current'] & { readonly morale: number };
+  readonly morale: CombatMoraleSnapshot;
+}
+
 /** G04 only: a frozen projection, not encounter admission or a persistent write. */
 export function projectCharacterCombatWithMorale(
   root: MaterializedCompanyState,
@@ -84,20 +106,34 @@ export function projectCharacterCombatWithMorale(
 export function projectCharacterCombatWithMorale(
   root: MaterializedCompanyState,
   characterId: string,
-  version: 3 | 4 | 5,
-):
-  | CharacterCombatMoraleProjectionV3
-  | CharacterCombatMoraleProjectionV4
-  | CharacterCombatMoraleProjectionV5;
+  version: 6,
+): CharacterCombatMoraleProjectionV6;
 export function projectCharacterCombatWithMorale(
   root: MaterializedCompanyState,
   characterId: string,
-  version?: 3 | 4 | 5,
+  version: 7,
+): CharacterCombatMoraleProjectionV7;
+export function projectCharacterCombatWithMorale(
+  root: MaterializedCompanyState,
+  characterId: string,
+  version: 3 | 4 | 5 | 6 | 7,
+):
+  | CharacterCombatMoraleProjectionV3
+  | CharacterCombatMoraleProjectionV4
+  | CharacterCombatMoraleProjectionV5
+  | CharacterCombatMoraleProjectionV6
+  | CharacterCombatMoraleProjectionV7;
+export function projectCharacterCombatWithMorale(
+  root: MaterializedCompanyState,
+  characterId: string,
+  version?: 3 | 4 | 5 | 6 | 7,
 ):
   | CharacterCombatMoraleProjection
   | CharacterCombatMoraleProjectionV3
   | CharacterCombatMoraleProjectionV4
-  | CharacterCombatMoraleProjectionV5 {
+  | CharacterCombatMoraleProjectionV5
+  | CharacterCombatMoraleProjectionV6
+  | CharacterCombatMoraleProjectionV7 {
   const projection =
     version !== undefined
       ? projectCharacterCombat(root, characterId, version)
@@ -108,14 +144,21 @@ export function projectCharacterCombatWithMorale(
     natural(0, PHYSICAL_RULES.maximumMorale).read(persistentBefore) && isEntityId(vitals.sourceId),
     'INVALID_STATE',
   );
-  const partyId = person(root.lifecycle, characterId).presence.fieldPartyId;
+  const character = person(root.lifecycle, characterId);
+  const partyId = character.presence.fieldPartyId;
   requirePhysical(partyId !== null, 'INCOMPATIBLE_ACTIVITY');
   const party = fieldPartyStatus(root.lifecycle, partyId);
   const leader = evaluatePerkEffects(root, { kind: 'LEADER_GROUP' });
   const maximumTactical = combatRules(projection.combatRulesetId).morale.maximum;
   const actualInitialTactical = Math.max(
     1,
-    Math.min(maximumTactical, persistentBefore + leader.startingMorale + party.moraleModifier),
+    Math.min(
+      maximumTactical,
+      persistentBefore +
+        leader.startingMorale +
+        party.moraleModifier +
+        traitBonus(character.traitIds, 'startingMorale'),
+    ),
   );
   return ownPhysical({
     ...projection,
@@ -135,7 +178,9 @@ export function projectCharacterCombatWithMorale(
     | CharacterCombatMoraleProjection
     | CharacterCombatMoraleProjectionV3
     | CharacterCombatMoraleProjectionV4
-    | CharacterCombatMoraleProjectionV5;
+    | CharacterCombatMoraleProjectionV5
+    | CharacterCombatMoraleProjectionV6
+    | CharacterCombatMoraleProjectionV7;
 }
 
 /** C01 correction: only the actual tactical change persists, never the nominal aura. */
@@ -157,5 +202,13 @@ export function persistentMoraleAfterCombat(
       PHYSICAL_RULES.maximumMorale,
       saved.persistentBefore + finalTactical - saved.actualInitialTactical,
     ),
+  );
+}
+
+/** Holding the field lifts everybody still standing on it, up to the spirits of a rested company. */
+export function moraleAfterVictory(morale: number): number {
+  return Math.max(
+    morale,
+    Math.min(PHYSICAL_RULES.openingMorale, morale + COMPANY_RULES.victoryMorale),
   );
 }

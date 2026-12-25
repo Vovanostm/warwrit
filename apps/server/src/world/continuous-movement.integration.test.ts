@@ -9,15 +9,26 @@ import {
   COMPANY_SCHEMA_VERSION,
   FIRST_HUNT_INSTANCE_ID,
   CONTINUOUS_WORLD_REGION,
+  PAINTED_ATLAS_REGION,
+  COMPANY_RULES,
+  moneyQ,
+  ordinaryContractGenesis,
+  ordinaryContractProfile,
+  prepareOrdinaryContractCommand,
+  readOrdinaryContractState,
   readCompanyCombatAggregateState,
   type CompanyCombatAggregateState,
   type LocationRef,
 } from '@warwrit/game-core';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
-import type { WorldFreeMovementV2RequestDto } from '@warwrit/protocol';
+import { createCompanyStateFixture } from '@warwrit/testkit';
+import type {
+  OrdinaryPlayerCompanyCommandV2Dto,
+  WorldFreeMovementV2RequestDto,
+} from '@warwrit/protocol';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { ensureFirstHuntGenesisInTransaction } from '../contracts/first-hunt-runtime.js';
+import { courseResourceIds, KAMENNY_BROD_GUARD_COURSE } from '../company/courses.js';
 import { createDatabase } from '../db/database.js';
 import {
   executeContinuousMovement,
@@ -27,12 +38,349 @@ import {
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 const database = connectionString === undefined ? undefined : createDatabase(connectionString);
 const MAP_EDITION = CONTINUOUS_WORLD_REGION.mapEdition;
+const RESCUE_PROFILE_ID = 'ci.m1.stretcher-and-sword.01';
+const RESCUE_ROAD = { siteId: 'kamenny-brod', areaId: 'kamenny-brod-market' };
 
 afterAll(async () => {
   await database?.destroy();
 });
 
 describe('continuous movement executor (PostgreSQL)', () => {
+  it.skipIf(database === undefined)(
+    'feeds rescued travellers from moving rations and replays a stopped interval once',
+    async () => {
+      const db = requireDatabase();
+      const scenario = createScenario(randomUUID(), { kind: 'AT', ...RESCUE_ROAD });
+      await seedScenario(db, [scenario]);
+      try {
+        await seedRescuedTravellers(db, scenario);
+        const started = await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          {
+            schemaVersion: 2,
+            commandId: 'rescued-travellers-start',
+            expectedPublicRevision: scenario.state.economy.lifecycle.knowledge.revision,
+            expectedMovementEpoch: '0',
+            action: {
+              kind: 'MOVE_TO',
+              mapEdition: MAP_EDITION,
+              target: { kind: 'SITE', siteId: 'tikhaya-gat' },
+            },
+          },
+        );
+        if (!started.plan) throw new Error('Movement plan missing');
+        expect(started.plan.travelModifiers?.additionalFoodPersons).toBe(2);
+        const startedState = await readSnapshot(db, scenario);
+        const startingPhysical = startedState.economy.physical;
+        if (!startingPhysical) throw new Error('Physical company state missing at route start');
+        const startTick = startingPhysical.processedTick;
+        const stoppedAt = new Date(
+          Number(started.plan.startedAtMs) +
+            Math.floor((Number(started.plan.arrivesAtMs) - Number(started.plan.startedAtMs)) / 2),
+        );
+        const stopRequest: WorldFreeMovementV2RequestDto = {
+          schemaVersion: 2,
+          commandId: 'rescued-travellers-stop',
+          expectedPublicRevision: started.publicRevision,
+          expectedMovementEpoch: started.movementEpoch,
+          action: { kind: 'STOP' },
+        };
+        await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          stopRequest,
+          undefined,
+          stoppedAt,
+        );
+
+        const stoppedState = await readSnapshot(db, scenario);
+        const physical = stoppedState.economy.physical;
+        if (!physical) throw new Error('Physical company state missing');
+        const { parties, characters } = startedState.economy.lifecycle;
+        const travellers = characters.filter(
+          (character) => character.presence.fieldPartyId === parties[0]!.partyId,
+        );
+        const food = physical.food.filter(
+          (entry) => entry.fromTick === startTick && entry.toTick === physical.processedTick,
+        );
+        const elapsedTicks = BigInt(physical.processedTick) - BigInt(startTick);
+        expect(elapsedTicks).toBeGreaterThan(0n);
+        expect(elapsedTicks).toBeLessThan(BigInt(COMPANY_RULES.ticksPerDay));
+        expect(food).toHaveLength(travellers.length);
+        expect(food.filter((entry) => entry.travelGuestsV1 === 2)).toHaveLength(1);
+        expect(food.every((entry) => entry.channel === 'STOCK')).toBe(true);
+        const initialCarry = new Map(
+          startingPhysical.foodCarry.map((entry) => [entry.membershipId, BigInt(entry.tickUnits)]),
+        );
+        const currentCarry = new Map(
+          physical.foodCarry.map((entry) => [entry.membershipId, BigInt(entry.tickUnits)]),
+        );
+        const day = BigInt(COMPANY_RULES.ticksPerDay);
+        const unusedRationTicks = (carry: bigint) => (carry === 0n ? 0n : day - carry);
+        const actualTickUnits = food.reduce(
+          (sum, entry) =>
+            sum +
+            BigInt(entry.unitsConsumed) * day +
+            unusedRationTicks(initialCarry.get(entry.membershipId) ?? 0n) -
+            unusedRationTicks(currentCarry.get(entry.membershipId) ?? 0n),
+          0n,
+        );
+        const expectedTickUnits =
+          elapsedTicks *
+          BigInt(travellers.length + 2) *
+          BigInt(COMPANY_RULES.economy.foodUnitsPerPersonDay);
+        expect(actualTickUnits).toBe(expectedTickUnits);
+
+        await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          stopRequest,
+          undefined,
+          stoppedAt,
+        );
+        expect(await readSnapshot(db, scenario)).toEqual(stoppedState);
+      } finally {
+        await forgetRescuedTravellers(db, scenario);
+        await cleanupScenario(db, [scenario]);
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'lets a company with rescued people reach a settlement after its food runs out on the road',
+    async () => {
+      const db = requireDatabase();
+      const base = createScenario(randomUUID(), { kind: 'AT', ...RESCUE_ROAD });
+      const physical = base.state.economy.physical!;
+      const ration = physical.items.find((item) => item.definitionId === 'ration')!;
+      // Just enough to set out: one ration for each member opens the meal the guests share.
+      const scenario = {
+        ...base,
+        state: readCompanyCombatAggregateState({
+          ...base.state,
+          economy: {
+            ...base.state.economy,
+            physical: {
+              ...physical,
+              items: physical.items.flatMap((item) =>
+                item.itemId === ration.itemId
+                  ? [{ ...item, quantity: 3 }]
+                  : item.definitionId === 'ration'
+                    ? []
+                    : [item],
+              ),
+            },
+          },
+        }),
+      };
+      await seedScenario(db, [scenario]);
+      try {
+        await seedRescuedTravellers(db, scenario);
+        const act = (
+          action: WorldFreeMovementV2RequestDto['action'],
+          commandId: string,
+          after: { readonly publicRevision: string; readonly movementEpoch: string },
+          now?: Date,
+        ) =>
+          executeContinuousMovement(
+            db,
+            scenario.worldId,
+            scenario.accountId,
+            scenario.companyId,
+            {
+              schemaVersion: 2,
+              commandId,
+              expectedPublicRevision: after.publicRevision,
+              expectedMovementEpoch: after.movementEpoch,
+              action,
+            } as WorldFreeMovementV2RequestDto,
+            undefined,
+            now,
+          );
+        const goTo = (siteId: string) => ({
+          kind: 'MOVE_TO' as const,
+          mapEdition: MAP_EDITION,
+          target: { kind: 'SITE' as const, siteId },
+        });
+        const started = await act(goTo('tikhaya-gat'), 'rescued-hungry-start', {
+          publicRevision: scenario.state.economy.lifecycle.knowledge.revision,
+          movementEpoch: '0',
+        });
+        const halfway = Math.floor(
+          (Number(started.plan!.startedAtMs) + Number(started.plan!.arrivesAtMs)) / 2,
+        );
+        const stopped = await act(
+          { kind: 'STOP' },
+          'rescued-hungry-stop',
+          started,
+          new Date(halfway),
+        );
+        // The company waits between places until the shared ration holds one more tick for three.
+        const eaten = (await readSnapshot(db, scenario)).economy.physical!.foodCarry.reduce(
+          (most, entry) => Math.max(most, Number(entry.tickUnits)),
+          0,
+        );
+        const ticksPerDay = Number(COMPANY_RULES.ticksPerDay);
+        const campaignTickMs = (6 * 60 * 60 * 1000) / ticksPerDay;
+        const later = halfway + (ticksPerDay - eaten - 5) * campaignTickMs;
+        const resumed = await act(
+          goTo('tikhaya-gat'),
+          'rescued-hungry-resume',
+          stopped,
+          new Date(later),
+        );
+        expect(resumed.plan!.travelModifiers?.additionalFoodPersons).toBe(2);
+        const party = scenario.state.economy.lifecycle.parties[0]!;
+        const arrival = Number(resumed.plan!.arrivesAtMs);
+        await processContinuousMovementCandidate(
+          db,
+          scenario.worldId,
+          {
+            companyId: scenario.companyId,
+            partyId: party.partyId,
+            acceptedByAccountId: scenario.accountId,
+          },
+          () => new Date(arrival),
+        );
+        const arrived = await readSnapshot(db, scenario);
+        expect(arrived.economy.lifecycle.parties[0]!.location).toMatchObject({
+          kind: 'AT',
+          siteId: 'tikhaya-gat',
+        });
+        // Hunger is shared: the member who feeds the rescued people goes unfed as long as they do.
+        const shared = arrived.economy.physical!.food.filter(
+          (meal) => meal.travelGuestsV1 === 2 && meal.uncoveredTickUnits !== undefined,
+        );
+        expect(shared).toHaveLength(1);
+        const [meal] = shared;
+        expect(meal!.unitsConsumed).toBe('0');
+        expect(Number(meal!.uncoveredTickUnits)).toBeGreaterThan(0);
+        expect(
+          Number(meal!.toTick) - Number(meal!.fromTick) - Number(meal!.uncoveredTickUnits),
+        ).toBe(1);
+        // From a place they may set out unfed as well, but only towards a shop.
+        const route = await db
+          .selectFrom('world_party_routes')
+          .select('route_epoch')
+          .where('world_id', '=', scenario.worldId)
+          .where('company_id', '=', scenario.companyId)
+          .executeTakeFirstOrThrow();
+        const here = {
+          publicRevision: arrived.economy.lifecycle.knowledge.revision,
+          movementEpoch: route.route_epoch,
+        };
+        await expect(
+          act(
+            {
+              kind: 'MOVE_TO',
+              mapEdition: MAP_EDITION,
+              target: { kind: 'TERRAIN', xFp: 0, zFp: 0 },
+            },
+            'rescued-hungry-wild',
+            here,
+            new Date(arrival + 1000),
+          ),
+        ).rejects.toMatchObject({ code: 'KNOWN_SUPPLY_SHORTAGE' });
+        const again = await act(
+          goTo('kamenny-brod'),
+          'rescued-hungry-again',
+          here,
+          new Date(arrival + 1000),
+        );
+        expect(again).toMatchObject({
+          mode: 'MOVING',
+          plan: { travelModifiers: { additionalFoodPersons: 2 } },
+        });
+      } finally {
+        await forgetRescuedTravellers(db, scenario);
+        await cleanupScenario(db, [scenario]);
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'interrupts a local course before committing movement from Kamenny Brod',
+    async () => {
+      const db = requireDatabase();
+      const scenario = createScenario(randomUUID(), {
+        kind: 'AT',
+        siteId: 'kamenny-brod',
+        areaId: 'kamenny-brod-market',
+      });
+      await seedScenario(db, [scenario]);
+      try {
+        const learner = scenario.state.economy.lifecycle.characters.find(
+          (character) => character.presence.fieldPartyId !== null,
+        );
+        if (!learner) throw new Error('Course fixture learner missing');
+        const courseIntent = {
+          schemaVersion: 2,
+          commandId: randomUUID(),
+          expectedPublicRevision: scenario.state.economy.lifecycle.knowledge.revision,
+          type: 'StartLearning',
+          payload: {
+            courseId: KAMENNY_BROD_GUARD_COURSE.id,
+            characterId: learner.identity.characterId,
+            resourceIds: courseResourceIds(scenario.state),
+          },
+        } satisfies OrdinaryPlayerCompanyCommandV2Dto;
+        const start = await db.transaction().execute((transaction) =>
+          executeOrdinaryPlayerCompanyCommand({
+            transaction,
+            accountId: scenario.accountId,
+            expectedCompanyId: scenario.companyId,
+            worldId: scenario.worldId,
+            request: courseIntent,
+            requestKey: canonicalJson(courseIntent),
+            now: new Date(),
+          }),
+        );
+        expect(start.kind, JSON.stringify(start)).toBe('COMMITTED');
+
+        const startedState = await readSnapshot(db, scenario);
+        const course = startedState.learning.tasks.tasks.find(
+          (task) => !task.stop && !task.terminal && task.start.inputs?.kind === 'COURSE',
+        );
+        expect(course).toBeDefined();
+        const moved = await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          {
+            schemaVersion: 2,
+            commandId: randomUUID(),
+            expectedPublicRevision: startedState.economy.lifecycle.knowledge.revision,
+            expectedMovementEpoch: '0',
+            action: {
+              kind: 'MOVE_TO',
+              mapEdition: MAP_EDITION,
+              target: { kind: 'SITE', siteId: 'tikhaya-gat' },
+            },
+          },
+        );
+
+        expect(moved.mode).toBe('MOVING');
+        const after = await readSnapshot(db, scenario);
+        const interrupted = after.learning.tasks.tasks.find(
+          (task) => task.start.taskId === course?.start.taskId,
+        );
+        expect(interrupted?.stop?.payload.reason).toBe('PREREQUISITES');
+        expect(interrupted?.processedThroughTick).toBeDefined();
+        expect(await routeReceiptCount(db, scenario)).toBe(1);
+      } finally {
+        await cleanupScenario(db, [scenario]);
+      }
+    },
+  );
+
   it.skipIf(database === undefined)(
     'starts the new map edition from an exact retained older terrain position',
     async () => {
@@ -233,6 +581,99 @@ describe('continuous movement executor (PostgreSQL)', () => {
         });
         expect(await routeReceiptCount(db, scenario)).toBe(2);
         expect(await routeCount(db, scenario)).toBe(1);
+      } finally {
+        await cleanupScenario(db, [scenario]);
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'ignores an old arrival candidate after STOP and reroute',
+    async () => {
+      const db = requireDatabase();
+      const scenario = createScenario();
+      await seedScenario(db, [scenario]);
+      try {
+        const started = await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          moveRequest(scenario, 'stale-arrival-start', { xFp: 128, zFp: -64 }),
+        );
+        if (!started.plan) throw new Error('Movement plan missing');
+        const oldArrivalMs = Number(started.plan.arrivesAtMs);
+        const stoppedAt = new Date(
+          Number(started.plan.startedAtMs) +
+            Math.floor((oldArrivalMs - Number(started.plan.startedAtMs)) / 2),
+        );
+        const candidate = {
+          companyId: scenario.companyId,
+          partyId: scenario.state.economy.lifecycle.parties[0]!.partyId,
+          acceptedByAccountId: scenario.accountId,
+        };
+        const stopped = await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          {
+            schemaVersion: 2,
+            commandId: 'stale-arrival-stop',
+            expectedPublicRevision: started.publicRevision,
+            expectedMovementEpoch: started.movementEpoch,
+            action: { kind: 'STOP' },
+          },
+          undefined,
+          stoppedAt,
+        );
+        expect(stopped.mode).toMatch(/^STATIONARY_/);
+        const rerouted = await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          {
+            ...moveRequest(scenario, 'stale-arrival-reroute', { xFp: 128, zFp: -64 }),
+            expectedPublicRevision: stopped.publicRevision,
+            expectedMovementEpoch: stopped.movementEpoch,
+            action: {
+              kind: 'MOVE_TO',
+              mapEdition: MAP_EDITION,
+              target: { kind: 'SITE', siteId: 'tikhaya-gat' },
+            },
+          },
+          undefined,
+          new Date(stoppedAt.getTime() + 1),
+        );
+        if (!rerouted.plan) throw new Error('Reroute plan missing');
+        expect(Number(rerouted.plan.arrivesAtMs)).toBeGreaterThan(oldArrivalMs);
+
+        const beforeCandidate = await readSnapshot(db, scenario);
+        const routeBeforeCandidate = await db
+          .selectFrom('world_party_routes')
+          .selectAll()
+          .where('world_id', '=', scenario.worldId)
+          .where('company_id', '=', scenario.companyId)
+          .executeTakeFirstOrThrow();
+        const receiptsBeforeCandidate = await routeReceiptCount(db, scenario);
+        await processContinuousMovementCandidate(
+          db,
+          scenario.worldId,
+          candidate,
+          new Date(oldArrivalMs),
+        );
+
+        expect(await readSnapshot(db, scenario)).toEqual(beforeCandidate);
+        expect(
+          await db
+            .selectFrom('world_party_routes')
+            .selectAll()
+            .where('world_id', '=', scenario.worldId)
+            .where('company_id', '=', scenario.companyId)
+            .executeTakeFirstOrThrow(),
+        ).toEqual(routeBeforeCandidate);
+        expect(await routeReceiptCount(db, scenario)).toBe(receiptsBeforeCandidate);
       } finally {
         await cleanupScenario(db, [scenario]);
       }
@@ -617,7 +1058,7 @@ describe('continuous movement executor (PostgreSQL)', () => {
     },
   );
   it.skipIf(database === undefined)(
-    'rejects a safe trip with known insufficient stock before accepting any route',
+    'refuses an unfed trip into the wild but lets a hungry, exhausted company reach a settlement',
     async () => {
       const db = requireDatabase(),
         base = createScenario(),
@@ -632,6 +1073,10 @@ describe('continuous movement executor (PostgreSQL)', () => {
                 items: base.state.economy.physical!.items.filter(
                   (item) => item.definitionId !== 'ration',
                 ),
+                vitals: base.state.economy.physical!.vitals.map((row) => ({
+                  ...row,
+                  currentStamina: 2,
+                })),
               },
             },
           }),
@@ -650,6 +1095,51 @@ describe('continuous movement executor (PostgreSQL)', () => {
         expect(await readSnapshot(db, scenario)).toEqual(scenario.state);
         expect(await routeReceiptCount(db, scenario)).toBe(0);
         expect(await routeCount(db, scenario)).toBe(0);
+        await executeContinuousMovement(
+          db,
+          scenario.worldId,
+          scenario.accountId,
+          scenario.companyId,
+          {
+            ...moveRequest(scenario, 'hungry-walk', { xFp: 0, zFp: 0 }),
+            action: {
+              kind: 'MOVE_TO',
+              mapEdition: PAINTED_ATLAS_REGION.mapEdition,
+              target: { kind: 'SITE', siteId: 'tikhaya-gat' },
+            },
+          },
+          PAINTED_ATLAS_REGION,
+        );
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({ qa_offset_ms: '21600000' })
+          .where('world_id', '=', scenario.worldId)
+          .execute();
+        await processContinuousMovementCandidate(
+          db,
+          scenario.worldId,
+          {
+            companyId: scenario.companyId,
+            partyId: scenario.state.economy.lifecycle.parties[0]!.partyId,
+            acceptedByAccountId: scenario.accountId,
+          },
+          () => new Date(),
+          PAINTED_ATLAS_REGION,
+        );
+        const arrived = await readSnapshot(db, scenario);
+        expect(arrived.economy.lifecycle.parties[0]!.location).toMatchObject({
+          kind: 'AT',
+          siteId: 'tikhaya-gat',
+        });
+        // Strength runs out on the road, but nobody is left standing between places.
+        expect(arrived.economy.physical!.vitals.map((row) => row.currentStamina)).toEqual([
+          0, 0, 0,
+        ]);
+        expect(
+          arrived.economy.physical!.food.some(
+            (meal) => BigInt(meal.uncoveredTickUnits ?? '0') > 0n,
+          ),
+        ).toBe(true);
       } finally {
         await cleanupScenario(db, [scenario]);
       }
@@ -730,7 +1220,7 @@ function createScenario(
 ): Scenario {
   const companyId = randomUUID();
   const accountId = randomUUID();
-  const base = createCompanyCombatAggregateFixture().state;
+  const base = createCompanyStateFixture();
   const lifecycle = base.economy.lifecycle;
   const oldPartyId = lifecycle.parties[0]?.partyId;
   if (!oldPartyId) throw new Error('Fixture party missing');
@@ -781,6 +1271,17 @@ function createScenario(
             : character,
         ),
       },
+      finance:
+        origin.kind === 'AT' && origin.siteId === 'kamenny-brod'
+          ? {
+              ...remapped.economy.finance,
+              wallets: remapped.economy.finance.wallets.map((wallet) => ({
+                ...wallet,
+                location: origin,
+                ...(wallet.walletId === 'purse' ? { cashQ: moneyQ('20000000') } : {}),
+              })),
+            }
+          : remapped.economy.finance,
       physical: {
         ...physical,
         containers: physical.containers.map(ownContainer),
@@ -811,6 +1312,59 @@ function moveRequest(
     expectedMovementEpoch: '0',
     action: { kind: 'MOVE_TO', mapEdition: MAP_EDITION, target: { kind: 'TERRAIN', ...target } },
   };
+}
+
+/** Two people of the stretcher rescue already travel with the company. */
+async function seedRescuedTravellers(db: ReturnType<typeof createDatabase>, scenario: Scenario) {
+  const rescue = ordinaryContractProfile(RESCUE_PROFILE_ID);
+  if (!rescue) throw new Error('Stretcher rescue profile missing');
+  const gates = {
+    DAYLIGHT: true,
+    RAIDERS_DEFEATED: false,
+    BEAST_DEFEATED: false,
+    LIVING_MILL_BEAST_AT_NIGHT: false,
+    HERBALIST_PRESENT: true,
+    HERBALIST_EXILED: false,
+  };
+  let rescueState = ordinaryContractGenesis(rescue);
+  const rescueCommand = (
+    command: { readonly type: 'ACCEPT' } | { readonly type: 'STEP'; readonly stepId: string },
+  ) => {
+    const prepared = prepareOrdinaryContractCommand(rescue, rescueState, command, {
+      companyId: scenario.companyId,
+      standingAt: command.type === 'ACCEPT' ? rescue.issuerPlace : RESCUE_ROAD,
+      atTick: '10',
+      expectedRevision: rescueState.revision,
+      sourceEventId: `rescued-travellers-${rescueState.revision}`,
+      gates,
+    });
+    if (prepared.kind !== 'PREPARED')
+      throw new Error(`Could not prepare rescue step ${command.type}`);
+    rescueState = readOrdinaryContractState(rescue, prepared.next, rescue.definitionId);
+  };
+  rescueCommand({ type: 'ACCEPT' });
+  for (const stepId of ['search-road', 'carry-both', 'pick-up-nastya'])
+    rescueCommand({ type: 'STEP', stepId });
+  expect(rescueState.custody).toEqual([
+    { personId: 'person.luka.01', companyId: scenario.companyId, travelMode: 'STRETCHER' },
+    { personId: 'person.nastya.01', companyId: scenario.companyId, travelMode: 'STRETCHER' },
+  ]);
+  await db
+    .insertInto('ordinary_contracts')
+    .values({
+      world_id: scenario.worldId,
+      instance_id: rescue.instanceId,
+      profile_id: rescue.definitionId,
+      revision: rescueState.revision,
+      wallet_id: rescue.walletId,
+      wallet_q: rescue.genesisWalletQ,
+      state: rescueState,
+    })
+    .execute();
+}
+
+async function forgetRescuedTravellers(db: ReturnType<typeof createDatabase>, scenario: Scenario) {
+  await db.deleteFrom('ordinary_contracts').where('world_id', '=', scenario.worldId).execute();
 }
 
 async function seedScenario(db: ReturnType<typeof createDatabase>, scenarios: readonly Scenario[]) {

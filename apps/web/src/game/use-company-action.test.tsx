@@ -6,18 +6,31 @@ import { useCompanyAction } from './use-company-action.js';
 import { companyRosterAttemptKey } from './company-roster-attempt.js';
 
 const scope = { accountId: 'owner-a', companyId: 'company-a' };
+const hostileId = 'world.raider.old-mill.heavy.01';
+const hostileLootItemId = JSON.stringify([
+  JSON.stringify([
+    'first-hunt-hostile-gear-v1',
+    'world.porechye.atlas-v1',
+    '10ab0710-8dbf-4fb3-b059-4a4aa7f8fe4c',
+    hostileId,
+    'source',
+  ]),
+  hostileId,
+  'great-weapon',
+]);
 const request = {
   schemaVersion: 2 as const,
   commandId: 'equip-one',
   expectedPublicRevision: '8',
   type: 'EquipItem' as const,
-  payload: { characterId: 'fighter-a', itemId: 'sword-a', slotId: 'MAIN_HAND' as const },
+  payload: { characterId: 'fighter-a', itemId: hostileLootItemId, slotId: 'MAIN_HAND' as const },
 };
 let root: Root | undefined;
 let controls: ReturnType<typeof useCompanyAction>;
 const refresh = vi.fn(async () => {});
+const onEquipMessage = vi.fn();
 function Harness(props: { owner?: typeof scope }) {
-  controls = useCompanyAction('/api', props.owner, refresh, () => {});
+  controls = useCompanyAction('/api', props.owner, refresh, () => {}, onEquipMessage);
   return null;
 }
 async function mount(owner = scope) {
@@ -34,15 +47,55 @@ afterEach(async () => {
   if (root) await act(async () => root!.unmount());
   root = undefined;
   sessionStorage.clear();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   refresh.mockClear();
+  onEquipMessage.mockClear();
 });
 
-it.each(['EquipItem', 'BeginFieldCamp', 'EndFieldCamp'] as const)(
+it.each([
+  ['STALE_REVISION', 'выберите вещь заново'],
+  ['INSUFFICIENT_ITEMS', 'запасов нет на месте'],
+])('explains %s in the roster until a fresh equip succeeds', async (code, message) => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          commandId: request.commandId,
+          ok: false,
+          publicRevision: '9',
+          code,
+        }),
+        { status: 409 },
+      ),
+    )
+    .mockResolvedValueOnce(accepted('equip-two'));
+  vi.stubGlobal('fetch', fetcher);
+  await mount();
+  await act(async () => controls.send(request));
+  expect(controls.pending).toBe(false);
+  expect(controls.message).toBeUndefined();
+  expect(onEquipMessage).toHaveBeenLastCalledWith(expect.stringContaining(message));
+  expect(sessionStorage.getItem(companyRosterAttemptKey(scope, 'EquipItem'))).toBeNull();
+  await act(async () =>
+    controls.send({ ...request, commandId: 'equip-two', expectedPublicRevision: '9' }),
+  );
+  expect(controls.message).toBeUndefined();
+  expect(onEquipMessage).toHaveBeenLastCalledWith(undefined);
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+it.each(['EquipItem', 'RepairItem', 'BeginFieldCamp', 'EndFieldCamp'] as const)(
   'retains %s after lost reply and reload; retries exact ID/body before refreshing facts',
   async (type) => {
-    const action = type === 'EquipItem' ? request : { ...request, type, payload: {} };
+    const action =
+      type === 'EquipItem'
+        ? request
+        : type === 'RepairItem'
+          ? { ...request, type, payload: { itemId: 'company-item' } }
+          : { ...request, type, payload: {} };
     const bodies: unknown[] = [];
     vi.stubGlobal(
       'fetch',
@@ -66,9 +119,17 @@ it.each(['EquipItem', 'BeginFieldCamp', 'EndFieldCamp'] as const)(
         return accepted();
       }),
     );
+    vi.useFakeTimers();
     // A replacement click resolves the occupied slot, never sends a new command.
     await act(async () => controls.send({ ...request, commandId: 'replacement' }));
     expect(bodies).toEqual([JSON.stringify(action), JSON.stringify(action)]);
+    if (type !== 'EquipItem') {
+      expect(controls.message).toBeTruthy();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(6000);
+      });
+      expect(controls.message).toBeUndefined();
+    }
     expect(controls.pending).toBe(false);
     expect(refresh).toHaveBeenCalledExactlyOnceWith(scope);
     expect(sessionStorage.getItem(companyRosterAttemptKey(scope, type))).toBeNull();

@@ -14,6 +14,7 @@
   background: #27241e;
   cursor: grab;
   touch-action: none;
+  user-select: none;
   outline: none;
 }
 
@@ -63,10 +64,11 @@
 }
 
 .painted-site {
-  transform-box: fill-box;
-  transform-origin: center;
+  transform-box: view-box;
+  transform-origin: 0 0;
   scale: var(--painted-marker-scale, 1);
   cursor: pointer;
+  pointer-events: none;
 }
 
 .painted-site[role='img'] {
@@ -97,6 +99,14 @@
   fill: #5f4b2d;
 }
 
+.painted-site .site-focus-ring {
+  fill: none;
+  stroke: #f4d88c;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 .painted-site .site-label {
   fill: #f0e4cc;
   paint-order: stroke;
@@ -110,15 +120,73 @@
   pointer-events: none;
 }
 
-.painted-site .site-leader {
+.painted-site[role='button'] .site-label {
+  pointer-events: auto;
+}
+
+.painted-site [data-name-only] .site-last-seen {
+  display: none;
+}
+
+.painted-site .site-last-seen {
+  fill: #e1c58e;
+  paint-order: stroke;
+  stroke: rgb(20 18 15 / 94%);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  font:
+    600 10px Georgia,
+    'Times New Roman',
+    serif;
+  pointer-events: none;
+}
+
+.painted-site[data-source='observed'][data-visible='false'] .site-disc {
+  stroke-dasharray: 3 2;
+  opacity: 0.82;
+}
+
+.painted-quest-target {
+  pointer-events: none;
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.painted-quest-target .site-leader {
   stroke: #d0b981;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
 
-.painted-site[role='button'] .site-label {
-  pointer-events: bounding-box;
+.painted-quest-target .quest-target-halo {
+  fill: rgb(171 99 56 / 22%);
+  stroke: #e3c48d;
+  stroke-width: 2;
+}
+
+.painted-quest-target .quest-target-mark {
+  fill: #632b21;
+  stroke: #f0d19c;
+  stroke-width: 2;
+}
+
+.painted-quest-target .quest-target-label {
+  fill: #f1dfbd;
+  paint-order: stroke;
+  stroke: #30251e;
+  stroke-width: 3px;
+  font:
+    12px Georgia,
+    serif;
+}
+
+.painted-site .site-leader,
+.painted-road-sighting .site-leader {
+  stroke: #d0b981;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 
 .painted-site[role='button']:focus-visible .site-disc,
@@ -163,6 +231,88 @@
 
 .painted-map-party use {
   filter: drop-shadow(0 1px 2px #1b1710);
+}
+
+.painted-road-sighting {
+  pointer-events: none;
+}
+
+.painted-road-sighting[role='button'] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.painted-road-sighting[role='button']:focus-visible .road-sighting-disc,
+.painted-road-sighting[role='button']:hover .road-sighting-disc {
+  stroke: #fff0c5;
+  stroke-width: 2.5;
+}
+
+.painted-road-sighting .road-sighting-disc {
+  fill: rgb(28 24 18 / 92%);
+  stroke: #cbb98e;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.painted-road-sighting[data-chasing] .road-sighting-disc {
+  fill: #632b21;
+  stroke: #f0d19c;
+  stroke-width: 2.5;
+}
+
+/* The two duchies: ripe grain in the south, forest in the north. */
+.painted-road-sighting[data-side='zhitnoe'] .road-sighting-disc {
+  fill: #5a4215;
+  stroke: #f0cf7c;
+}
+
+.painted-road-sighting[data-side='polesye'] .road-sighting-disc {
+  fill: #20422f;
+  stroke: #a9d0a4;
+}
+
+.painted-road-sighting[data-memory] {
+  color: #d7cebb;
+}
+
+.painted-road-sighting[data-memory] .road-sighting-disc {
+  stroke: currentColor;
+  stroke-dasharray: 4 3;
+}
+
+.painted-party-badge .road-sighting-tether {
+  stroke: #ffe29b;
+  stroke-width: 1.75;
+  vector-effect: non-scaling-stroke;
+}
+
+.painted-road-sighting .road-sighting-tether {
+  stroke: #d3c09a;
+  stroke-dasharray: 2 2;
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.painted-road-sighting .map-icon {
+  color: #e0cfa1;
+  fill: currentColor;
+  stroke: none;
+  pointer-events: none;
+}
+
+.painted-road-sighting .site-label {
+  fill: #f0e4cc;
+  paint-order: stroke;
+  stroke: rgb(20 18 15 / 94%);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  font:
+    600 10px Georgia,
+    'Times New Roman',
+    serif;
+  pointer-events: none;
 }
 
 .painted-map-error {

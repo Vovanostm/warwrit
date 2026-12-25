@@ -298,8 +298,13 @@ it('keeps board hotkeys out of interactive focus and preserves global Escape can
   };
   const board = { closest: (selector: string) => selector === '.battle-view' };
   const input = { closest: () => true };
+  const journal = {
+    closest: (selector: string) =>
+      selector === '.battle-view' || selector.includes('.battle-log-content'),
+  };
   const outside = { closest: () => null };
-  for (const target of [input, outside, null]) handleCombatLabKey(event, target, actions, cancel);
+  for (const target of [input, journal, outside, null])
+    handleCombatLabKey(event, target, actions, cancel);
   for (const flag of ['repeat', 'altKey', 'ctrlKey', 'metaKey', 'shiftKey'])
     handleCombatLabKey({ ...event, [flag]: true }, board, actions, cancel);
   handleCombatLabKey({ ...event, key: '3' }, board, actions, cancel);

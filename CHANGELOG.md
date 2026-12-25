@@ -9,6 +9,1631 @@ requests.
 
 ## Unreleased
 
+- 2026-12-25, `codex/beta-readiness-plan` — PUBLISHED in PR 456. Two faults that the long playtest found. A
+  company that took the lair at the old mill may now walk there: the list of jobs that open this
+  road did not know it. Ruined better armour sells for one crown. It had no buyer and filled the
+  wagon for good.
+  Paths: `packages/game-core/src/world/route.ts`, `apps/server/src/contracts/repository.ts`,
+  `packages/game-core/src/company/equipment-sale.ts`.
+  Checks: 23 unit files and 10 database files near the change PASS, one of them a walk to the mill
+  and back that was refused before the order was taken. Types, lint and architecture PASS. Not
+  tried in the browser.
+  Limits: the way to the mill is marked but not charted, as for the first hunt. A road already
+  begun to such a lair is not understood by an older build. There is no migration.
+
+- 2026-12-25, `codex/beta-readiness-plan` — PUBLISHED in PR 456. A rich convoy looks for protection every second
+  day. It pays five times as much as a parcel, and three people wait for it on the way. The card
+  says so and advises four fighters. They strike once, in the open, whatever way the company takes.
+  The game now finds a battle on the road by the company's own record, not by the bands that walk.
+  Paths: `packages/game-core/src/world/{ambushes,band-hunts,lairs}.ts`,
+  `packages/game-core/src/contracts/repeat-orders.ts`,
+  `apps/server/src/world/{ambush,band-battle,band-routes,road-company}.ts`,
+  `apps/web/src/game/ContractBoard.tsx`, `apps/web/src/i18n/orders.ru.ts`,
+  [section 12](docs/work-packages/SANDBOX-DEPTH.md#results-of-12c-25-december).
+  Checks: 40 unit files near the change, 740 tests PASS. Types, lint, architecture, patterns and
+  migrations PASS. Played once in the browser with weakened foes, from the board to the pay.
+  Run 51688713235 on GitHub failed three database tests: two still expected a board without the
+  convoy, and the scene of the ambush broke on a day that has none. Only the tests changed. The
+  board file then passed on PostgreSQL, 9 of 9, and the road file 24 of 26. The other two passed
+  on GitHub in 7 and 10 seconds, but took over 20 on a busy Mac.
+  Limits: advice comes from automated battles, not from people. An older build does not know the
+  new order, so this only rolls forward. There is no migration.
+
+- 2026-12-25, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The board now asks for protection of people
+  on the road. Two merchants look for a company every day, and a settlement that is robbed or
+  besieged sends refugees and wounded away. Bands see such a group from farther off and chase it
+  longer. In the battle the people hide behind the fighters by themselves and never strike. Pay
+  goes by those who arrive, and renown only when all do. When nobody is left, the order ends and
+  is remembered. Rules and numbers are in
+  [section 12](docs/work-packages/SANDBOX-DEPTH.md#12-escorts).
+  An older build cannot read a battle with these people and would pay in full after losses, so
+  this only rolls forward. There is no migration.
+  Paths: `packages/game-core/src/combat/shelter.ts`, `packages/game-core/src/world/escorted.ts`,
+  `packages/game-core/src/contracts/{ordinary,repeat-orders,standing,situations}.ts`,
+  `apps/server/src/contracts/{escorts,cargo,repeat-orders,ordinary}.ts`,
+  `apps/server/src/world/{band-battle,band-worker}.ts`,
+  `apps/server/src/encounters/hunt-battle.ts`,
+  `apps/web/src/game/EscortedPeople.tsx`, `apps/web/src/i18n/orders.ru.ts`,
+  `apps/web/src/combat-lab/BattleOutcome.tsx`.
+  Checks: 99 unit files near the change (1,297 tests), six database files (58 tests), types,
+  lint, architecture, patterns and migrations PASS. Two orders played in Chrome to the end of a
+  battle, one of them to the payment. The dead-code check ran out of time on a busy Mac.
+  Limits: the wounded in the browser and landscape mobile are NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The coverage merge in CI accepts a later
+  checkout again. It refused files that looked newer than the measured run, because every job
+  checks the sources out anew (run 51673454357). A step now dates the sources by their commit.
+  The long journey of the map editor may take 180 s on a slow runner.
+  Paths: `.github/workflows/ci.yml` and the test of the map editor.
+  Checks: workflow fixtures PASS locally; the workflow on GitHub is NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The report on return no longer
+  tells again of fights that the player has closed. It sorted events by their number as text, so
+  the bookmark went back whenever a number gained a digit. The long playtest found it.
+  Paths: `apps/server/src/company/return-report.ts` and its database test.
+  Checks: the test on PostgreSQL PASS, and it fails with the old order. A company whose bookmark
+  is already behind sees the old fights once more and then never again.
+
+- 2026-12-24, `claude/faster-tests-7f0962` — PUBLISHED in PR 456. The quality audit can read its coverage again.
+  V8 miscounts code after a conditional await, and the coverage mapper then subtracts one count
+  from the other: the missing else of `apps/server/src/company/recruitment.ts:349` got a count
+  below zero, and the audit stopped on it (run 51654750967). The merge now sets such counts to 0
+  and says how many. When the audit writes no result, the next step says so in one line.
+  Paths: `scripts/world-map/runtime-coverage-merge.{mjs,test.ts}`,
+  `scripts/print-quality-audit.mjs`, `scripts/tests/agent-workflow-fixtures.sh`.
+  Checks: reproduced with `recruitment.integration.test.ts` alone (count -245); merge tests,
+  workflow fixtures, lint and format PASS. Upstream issue: AriPerkkio/ast-v8-to-istanbul 207.
+
+- 2026-12-24, `claude/faster-tests-7f0962` — PUBLISHED in PR 456. Tests are faster on a Mac and in CI, and
+  they prove the same. The server compiled the world map anew for every test file; now all files
+  share one compiled map. `pnpm test:changed` runs only the tests near a change and rebuilds
+  stale packages first. CI runs its checks as parallel jobs, and the cheap ones come first.
+  No test file, game rule or production code changed.
+  Paths: `vitest.config.ts`, `scripts/{shared-navigation,navigation-fields-setup}.ts`,
+  `scripts/{test-changed,merge-coverage,verify}.mjs`, `scripts/test-db.sh`,
+  `.github/workflows/ci.yml`, `.github/actions/workspace/action.yml`,
+  [focused checks](docs/engineering/LOCAL_DEVELOPMENT.md#focused-checks).
+  Checks, one worker on a busy Mac: 49 database files 495 s before and 282 s after, same cases;
+  all 50 database files, 275 cases, and 284 unit files, 2,677 cases, PASS; import of the unit
+  suite 441 s before and 185 s after; workflow fixtures and the static checks PASS. The first
+  run of ten hunt cases ran out of time while other programs loaded the machine, and passed alone.
+  Limits: the new workflow has not run on GitHub, so its times are estimates.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. Four new foes, each with one habit
+  and an answer to it. Boars strike harder the longer they run and throw a fighter back. Grave
+  beasts look for the wounded and eat the fallen, and a fighter who was eaten is dead. A bear
+  rears up and strikes one turn later. The walking bones rise only at night, and arrows and
+  spears hardly hurt them. The order, the panel of commands in battle and the field guide tell
+  the habit. Beasts leave hides and bones, and a master at Каменный Брод sews them onto body
+  armour. The screens before a road and a battle now name tired fighters too. Rules, numbers
+  and win rates of automated play are in
+  [section 11](docs/work-packages/SANDBOX-DEPTH.md#11-new-foes).
+  An older build cannot read a battle with these beasts or a company with a lined coat, so this
+  only rolls forward.
+  Paths: `packages/game-core/src/combat/habits.ts`,
+  `packages/game-core/src/world/{beasts,bandits,lairs}.ts`,
+  `packages/game-core/src/company/{linings,armor-lining}.ts`,
+  `apps/server/src/company/armor-lining.ts`, `apps/server/src/contracts/`,
+  `apps/web/src/encounter/beasts.ts`, `apps/web/src/game/{ArmorLining,GameShell}.tsx`,
+  `scripts/{migration-smoke.ts,check-migrations.mjs}`.
+  Checks: unit tests of the core and the client, types, lint, and orders, battles, spoils and a
+  lining played in the browser against a real server and database PASS. An independent review
+  found three faults in the habits, all fixed with a test: an opened bear was hardly easier to
+  hit, a boar at rest struck with its old run, and the order for the bear told the wrong answer.
+  All 50 files of database tests PASS on GitHub at `6f94fbc6`. 243 random battles without the
+  new foes run the same on the old and the new engine. The browser journey over the painted map
+  waited for a line that the travel panel had reworded, and now reads the new one.
+  Not checked: people playing it, a phone in landscape. The new trophies have no pictures yet.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. A company finishes its way
+  without its player. After a fight on the road it takes the spoils that fit and walks on to its
+  settlement or to the nearest one. A company left standing in the open can now be attacked, and
+  the travel panel warns of it. The report on return tells of each such fight. That report opens
+  again at all: since short reports were hidden on 23 December, the first page refresh of a
+  company had blocked every later one. Rules are in
+  [step 6C](docs/work-packages/SANDBOX-DEPTH.md#the-way-without-a-player-step-6c). Migration
+  `0044` adds one empty column, and an older build ignores it.
+  Paths: `apps/server/src/world/{onward,road-events,road-company,band-worker}.ts`,
+  `apps/server/src/contracts/hostile-loot-store.ts`, `apps/server/src/company/return-report.ts`,
+  `packages/protocol/src/return-report.ts`, `apps/web/src/game/{ReturnReport,GameShell}.tsx`.
+  Checks: database tests of bands, spoils, orders, lairs and the report, client tests, types,
+  the warning, an unattended fight, the walk and the report through Chrome PASS. The foes in
+  Chrome were weakened. Two kinds of tests no longer depend on the speed of the machine: the
+  map screen, and the bands whose foes were weakened after the fight had begun. The remote
+  check may now take 75 minutes: on `a35bd7fe` it was stopped at 35 with every finished test
+  green.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. Road battle tests name an heir
+  when the captain falls. Battle dice differ in every run, and the remote check on `c164a947`
+  failed once because the test expected a result that waits for the player's choice. The game
+  itself does not change.
+  Paths: `apps/server/src/contracts/hunt.fixture.ts`,
+  `apps/server/src/world/bands.integration.test.ts`.
+  Checks: database tests of bands and heavy orders, types, lint PASS.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The war is visible and
+  remembered, its last two steps. The map shows both camps beside a besieged settlement and the
+  regiment that holds a taken one, and a company meets patrols of both sides on the road. A
+  fourth goal stands beside the usual three while the war goes on. After it each settlement
+  tells who won, and the book of a company that took part keeps its share for good. Rules are
+  in [step 10](docs/work-packages/SANDBOX-DEPTH.md#10-war-of-the-duchies). No migration. An
+  older build ignores the new goal, and a page opened before the update has to be reloaded.
+  Paths: `packages/game-core/src/world/regiments.ts`, `packages/game-core/src/contracts/`,
+  `apps/server/src/world/road-sightings.ts`, `apps/server/src/contracts/war.ts`,
+  `apps/web/src/game/{regiments.ts,WarMemory.tsx,PaintedMapCanvas.tsx}`.
+  Checks: war, goal and map rules, patrols, the goal and the book in a real database, client
+  tests, types, camps, a garrison, the goal, the news and the book through Chrome PASS. A whole
+  war played by several companies NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The duchies
+  hire for fights, the second step of the war. During a siege each side pays a known company to beat soldiers of the
+  other, and a won fight moves the scales as far as two parcels. The side that lost a
+  settlement pays to beat its garrison, and the regiment then leaves at once. One master in
+  one siege counts for parcels, fights and help alike. Rules and measured odds are in
+  [step 10](docs/work-packages/SANDBOX-DEPTH.md#10-war-of-the-duchies). The trophy of every
+  armed band is now called «Вражеское знамя» in the baggage. No migration. New order IDs, so
+  this only rolls forward.
+  Paths: `packages/game-core/src/world/heavy-orders.ts`, `apps/server/src/contracts/`,
+  `apps/web/src/FirstHunt.tsx`, `apps/web/src/i18n/contracts.ru.ts`.
+  Checks: war and heavy order rules, database tests, client tests, types, a siege fight, its
+  pay and a freed settlement through Chrome PASS. Battles there were won with weakened foes.
+  Balance in play NOT_MEASURED.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PUBLISHED in PR 456. The war of
+  the duchies, first step. From campaign day 16 people hear that regiments are coming. From day 20 Житное and Полесское
+  besiege Северный Двор, Тихая Гать and Каменный Брод in turn, four days each. Both sides
+  pay for parcels, and the side with more of them takes the settlement until the truce. A
+  company serves one side in one siege. Prices and hiring follow. The owner chose the war and
+  its calendar on 24 December. Rules and next steps are in
+  [step 10](docs/work-packages/SANDBOX-DEPTH.md#10-war-of-the-duchies). No migration. A world
+  past day 35 has no war. New order IDs, so this only rolls forward.
+  Paths: `packages/game-core/src/contracts/war.ts`, `apps/server/src/contracts/war.ts`,
+  `apps/web/src/game/SettlementNews.tsx`, `apps/web/src/i18n/orders.ru.ts`.
+  Checks: war rules, siege database test, client tests, types, one parcel through Chrome PASS.
+  Several companies on both sides at once NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A parcel attracts armed people, and a
+  closed tab no longer hides a walking company. In the fourth replay carriers earned five
+  times as much as fighters without one fight. The owner chose this rule on 24 December;
+  numbers and limits are in
+  [step 6D](docs/work-packages/SANDBOX-DEPTH.md#parcels-and-closed-tabs-step-6d). The minute
+  of peace after a return comes at most once in five minutes. No migration.
+  Paths: `packages/game-core/src/world/bands.ts`, `apps/server/src/world/`,
+  `apps/server/src/contracts/cargo.ts`, `apps/web/src/game/`.
+  Checks: band rules, band database tests, client tests, types PASS. Income of carriers with
+  the new rule NOT_MEASURED until the next replay.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A victory lifts spirits: everybody who
+  still stands on a held field gets 10 morale, up to 50. Fighters waited in camp for morale
+  most of the fourth replay. The owner chose this rule on 24 December. Battles open during
+  the update settle by the new rule.
+  Paths: `packages/game-core/src/company/{combat-morale,combat-aggregate}.ts`,
+  `apps/web/src/combat-lab/BattleOutcome.tsx`.
+  Checks: company rules and settlement tests PASS.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The bazaar at Каменный Брод keeps 240
+  repair kits instead of 120 and gets 120 a day instead of ten. In the fourth replay two
+  fighting companies bought all 280 of 17 days and began 16 of 55 fights with two or more
+  broken coats. Existing worlds take the new numbers at once. No migration.
+  Results of that replay are in
+  [public test](docs/work-packages/PUBLIC-TEST.md#6-accelerated-playthroughs).
+  Paths: `packages/game-core/src/company/supplies.ts`.
+  Checks: supply rules and shop database tests PASS. Play with the new numbers NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. After a captain's death the heir leads
+  as many people as the heir's own Leadership allows. The company page kept asking the
+  dead captain, showed no limit and never offered a fourth place.
+  Paths: `apps/server/src/company/routes.ts`.
+  Checks: company database tests PASS; the new one fails without the fix.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Companies with a long history answer
+  faster. Picking up a trophy took 7 to 12 seconds in the fourth replay, because every new
+  entry was compared with every old one. A command also read and checked the whole company
+  four or five times; parts already checked are now taken as they are. On a 15-day save
+  one command takes 155 ms instead of 230 and reading an unchanged company takes none.
+  Paths: `packages/game-core/src/company/{aggregate-state,input}.ts`,
+  `apps/server/src/company/repository.ts`.
+  Checks: core, testkit and all database tests PASS. Trophy pickup in a large save
+  NOT_MEASURED.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Unit tests may take 20 seconds each
+  instead of 5. CI twice failed on one slow test that takes 2 seconds on a Mac.
+  Paths: `vitest.config.ts`. Checks: unit tests PASS.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The card of a band on the road names
+  fighters without a weapon or whole armour. It promised «Хватит двоих бойцов» to three
+  unarmed people, who then lost.
+  Paths: `apps/web/src/game/RoadBandPanel.tsx`, `apps/web/src/game/GameShell.tsx`.
+  Checks: shell and road tests, types, lint, text check, Chrome PASS.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Walking no longer downloads the whole
+  map again. Every step of exploration fetched all 17 visible tiles, 2.4 MB. Now the client
+  fetches a tile only when its known cells changed: one tile, 0.3 MB, in the same walk.
+  Paths: `scripts/world-map/cartography-view.ts`.
+  Checks: map tests, types, lint, a two-minute walk in Chrome PASS.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The client loads its pictures as WebP
+  copies, 31 MB instead of 186. In Chrome the map needs 3 MB, a settlement 1.5 to 3 and a
+  battle 5, so a first session takes about 10 MB instead of 40. The PNG files stay as
+  sources. The command is in
+  [art policy](docs/engineering/ART_LORE_POLICY.md).
+  Paths: `assets/art/**/*.webp`, `apps/web/src/renderer/art.ts`,
+  `apps/web/src/combat-lab/`, `apps/web/src/game/`.
+  Checks: transparency equal and colour at least 34 dB PSNR in all pictures, client tests,
+  types, production build PASS. Map, four settlements and a battle opened in Chrome. The
+  inn and other browsers NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A company's save grows about half as
+  fast. A save keeps only the latest look a company takes at itself, and a digest instead
+  of the full copy of evidence for meals, observed people and combat practice. Copies of three saves
+  of the fourth replay after seven game days shrank from 2.2, 2.4 and 4.2 MB to 0.8, 1.0
+  and 1.9 MB, and reading them takes half the time. Earlier saves load unchanged and
+  shrink with the next look; full receipts stay in their table. No migration.
+  Paths: `packages/game-core/src/company/{digest,physical-state,practice-credit}.ts`,
+  `apps/server/src/company/observation.ts`.
+  Checks: core and testkit tests, all database tests PASS. Older builds replaying a new
+  receipt NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Fighters learn defence in ordinary
+  fights. In the third replay two of 25 veterans gained one level of it. Now an enemy blow
+  that misses the fighter teaches as much as one taken on guard; a landed blow off guard
+  still teaches nothing. Battles open during the update settle by the new rule.
+  Rules in [skill tree](docs/wiki/skill-tree.md#what-the-player-gets).
+  Paths: `packages/game-core/src/company/combat-practice.ts`, `docs/wiki/combat-guide.md`.
+  Checks: company rules tests and battle database tests PASS. Growth over many fights
+  NOT_MEASURED until the next replay.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. An independent text review corrected
+  the words of raids, relief orders and goals: wolves no longer loot storerooms, terms say
+  how long help is wanted, goals name what counts, and two nicknames changed to
+  «Именная сталь» and «Гроза главарей».
+  Paths: `apps/web/src/i18n/orders.ru.ts`, `apps/web/src/game/SettlementNews.tsx`,
+  `apps/web/src/game/goals.tsx`, `apps/web/src/game/GameShell.tsx`.
+  Checks: client tests, types, lint, text check PASS.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The game says when armour no longer
+  protects. The third replay won 23 of 35 fights at exactly the advised number of fighters
+  instead of 80%. Broken coats explain it: 16 of 19 with at most one, 7 of 16 with more.
+  Before a departure and on the battle card the captain now reads who has no whole armour
+  and that the advice counts on it. News of other settlements take one line each. Replay
+  results and what follows are in
+  [public test](docs/work-packages/PUBLIC-TEST.md#6-accelerated-playthroughs).
+  Paths: `apps/web/src/game/GameShell.tsx`, `apps/web/src/game/SettlementNews.tsx`.
+  Checks: shell and news tests, types, lint, text check, 21,600 simulated battles PASS.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A company chooses its own goal.
+  Owner decision of the same day. The company book offers three goals, an easy, a harder
+  and a hard one, for 5, 10 and 20 renown. The server counts won fights, paid jobs and the
+  state of the company from saved results, writes a reached goal once and offers new ones.
+  A reached goal is a sign on the banner, in words, and the last one gives a nickname that
+  other captains read next to the name. Migration `0043_company_goals`. Rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#9-goals-of-the-company).
+  Paths: `packages/game-core/src/contracts/goals.ts`, `apps/server/src/company/goals.ts`,
+  `packages/protocol/src/goals.ts`, `apps/web/src/game/goals.tsx`.
+  Checks: all database tests (43 files), migration smoke, all core tests, client and
+  protocol tests, types, text check PASS. The browser NOT_RUN yet; no drawn banner.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Settlements have good and bad days.
+  Every fourth day a fair, a cattle plague or recruiters come to one of the four for three
+  days and move the prices of bread, goods or hiring. A neighbour pays half as much again
+  for a delivery that helps, also after a raid, and the misfortune ends for every company
+  once it arrives. The news name who pays. No migration; older builds cannot read the new
+  order IDs. Rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#7-raids-and-situations-of-settlements).
+  Paths: `packages/game-core/src/contracts/situations.ts`,
+  `packages/game-core/src/contracts/repeat-orders.ts`,
+  `apps/server/src/contracts/repeat-orders.ts`, `apps/web/src/i18n/orders.ru.ts`,
+  `apps/web/src/game/SettlementNews.tsx`.
+  Checks: all contract and company database tests, core, client and protocol tests, types,
+  lint, text check PASS. The browser NOT_RUN yet.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Fights pay twice as much. Owner
+  decision of the same day: in the replay a won fight cost 138 crowns and a lair paid 54.
+  Every lair and heavy order that opens from now on pays double and has an ID that ends
+  with `.2`; older ones keep their pay, and nobody asks twice for the same people. The
+  market opens each day with 150 crowns for loot instead of 60. Older builds cannot read
+  the new IDs. Rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#8-pay-for-fights).
+  Paths: `packages/game-core/src/world/lairs.ts`, `packages/game-core/src/world/heavy-orders.ts`,
+  `packages/game-core/src/company/gear-shop.ts`, `packages/protocol/src/contracts.ts`.
+  Checks: lair, heavy order, helper, loot and market database tests, core and protocol
+  tests, types, lint PASS. A replay with the new pay and the browser NOT_RUN yet.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A lair that nobody clears raids.
+  Owner decision of the same day. After two whole days at its peak the band robs the
+  settlement that pays for it: all goods there cost a quarter more for two days, the lair
+  is empty and another weak one opens. One raid a day succeeds and belongs to its own day,
+  because the browser check showed a player who comes once a day three or four robbed
+  settlements out of four. On the eve of a raid bread is dearer and nobody
+  signs on. The card counts the days, and every settlement hears the news of the others.
+  Boards no longer fill up with lairs that nobody can beat. Migration
+  `0042_settlement_raids`. Rules and measured shares in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#7-raids-and-situations-of-settlements).
+  Paths: `apps/server/src/contracts/lairs.ts`, `apps/server/src/contracts/situations.ts`,
+  `packages/game-core/src/contracts/situations.ts`, `apps/web/src/game/SettlementNews.tsx`.
+  Checks: lair, shop, hiring and migration database tests, core and client tests, types,
+  lint PASS. The migration smoke script and the browser NOT_RUN yet.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The remote check can pass again.
+  `pnpm test:unit` also ran the database tests whenever `DATABASE_URL` was set, as it is
+  on the runner, against a database without tables. It leaves them to
+  `pnpm test:migrations` now, and a failed check names its tests in the remote log. The
+  migration smoke expected the refusal of `0040` one step too early since `0041`.
+  Paths: `package.json`, `scripts/verify.mjs`, `scripts/migration-smoke.ts`.
+  Checks: unit tests with `DATABASE_URL` set, full migration smoke PASS. The browser
+  steps of the remote check NOT_RUN locally.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A company can part with a fighter.
+  The accelerated playtest found that a bad hire kept one of the three places until
+  death. «Расстаться» on the card of a fighter asks once, pays the earned wages, returns
+  the company gear to the wagon and frees the place. A short purse leaves a debt under
+  the person's name, payable where they stayed. No stored format changes. Rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#parting-with-a-fighter-step-4b).
+  Paths: `apps/server/src/company/dismissal.ts`, `apps/server/src/company/executor.ts`,
+  `apps/server/src/company/routes.ts`, `apps/web/src/game/PartingAction.tsx`.
+  Checks: all 242 database tests, unit tests, types, lint PASS. In headless Chrome a fighter was dismissed, the company walked on and
+  hired somebody else into the free place. A badly wounded
+  fighter could leave too, and the card fits landscape mobile. Dismissal of a learner in
+  the browser and human play NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Grown lairs make the roads
+  dangerous. A lair that reaches its second step sends its people to one of four
+  roads or woods, and a wolf pack walks only at night. At most three bands walk at
+  once. The panel and the map name who they are and how many fighters are enough. A
+  beaten band leads to its lair and to the one who pays for clearing it, and the road
+  is free as soon as the lair falls. The guard now teaches the sword to people who
+  never held one: the lesson used to offer them a place and then refuse. Migration
+  `0040_lair_bands`, its rollback refuses during such a battle. A tab opened before the
+  update shows no bands until it is reloaded. Rules, win rates and sight distances in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#bands-of-the-lairs-step-6b).
+  Paths: `packages/game-core/src/world/band-roster.ts`, `apps/server/src/world/`,
+  `apps/web/src/game/RoadBandPanel.tsx`, `packages/game-core/src/company/skill-progress.ts`.
+  Checks: all 239 database tests and 2,466 unit tests of this branch, migration
+  smoke, types, lint PASS. In headless Chrome four of the five bands were met, with
+  scripted places, time and weakened foes. Human play NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A company can always heal and eat.
+  The accelerated playtest found that a wound could not be treated without a healer of
+  the company's own, even at the chapel, and that food and dressings of the shared
+  world were never replaced. The chapel now treats anybody for its usual price, every
+  settlement gets new food each campaign day, and dressings are sold in Каменный Брод
+  too, so the exile of the herbalist no longer ends them for everyone. Migration
+  `0041_daily_supplies`. Rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#care-and-supplies-for-a-shared-world-step-2b).
+  Paths: `packages/game-core/src/company/supplies.ts`, `apps/server/src/company/care.ts`,
+  `apps/server/src/company/supplies.ts`, `apps/web/src/game/CompanyCarePanel.tsx`.
+  Checks: 34 database tests of company orders, shop tests, types, lint PASS. Dressings
+  on the shelf of Каменный Брод seen in headless Chrome. A company whose only
+  healer was hurt paid the chapel there. Human play NOT_RUN. The daily amounts are not
+  measured yet.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Orders survive wages paid in
+  between. «Забрать всё» used to stop on the road, and a lesson started right after a
+  payment was refused, because both sent an older state of the company. Spoils that
+  stay on the battlefield now say so in a town instead of offering an empty choice.
+  Paths: `apps/web/src/game/HostileLootPanel.tsx`, `apps/web/src/game/CoursePanel.tsx`.
+  Checks: their 12 unit tests, types, lint PASS. Both were played in headless Chrome.
+  Human play NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A fighter is armed with one order.
+  A thing goes from the wagon straight onto a fighter, and what it replaces returns to
+  the wagon. The shop offers a bought thing to a fighter beside its price, and one
+  button carries all spoils to the wagon. An open building no longer closes for a
+  moment after every order: this wiped the shop's own answer. Hungry companies may
+  start a hunt they already reached. The trader now buys spoils with long IDs. They used
+  to end in HTTP 500, which the accelerated playtest found. New companies get people with different Russian
+  names. The header shows the time left until the next campaign day instead of ticks.
+  Rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#3-gear-tiers-and-named-items).
+  Paths: `packages/game-core/src/company/physical-items.ts`,
+  `apps/server/src/company/item-transfer.ts`, `apps/server/src/encounters/admission.ts`,
+  `apps/web/src/game/`. Checks: 47 database tests of equipment, companies and helpers,
+  1,048 web tests, types, lint PASS. Arming, buying and wearing played in headless
+  Chrome. Human play NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Ten defects of the shop, orders and
+  lairs that a review found are fixed. Buying and selling back never earns money,
+  serious work pays whole crowns, and only its signer sees that it was taken. Loot
+  waits only for those who fought. The owner of a hunt may start without a helper who
+  is not there. Hungry guests can leave any place. A trophy of a place that this build
+  does not know no longer breaks the board. Nobody can camp at the mass graves by day,
+  and the button says why. Migration `0039_market_trades` adds an index. Paths:
+  `apps/server/src/company/market-trades.ts`, `apps/server/src/contracts/`,
+  `apps/web/src/FirstHunt.tsx`. Checks: 2,395 unit tests on this branch and 234
+  database tests in the author's worktree, types, lint PASS. Database tests of the
+  whole branch NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The wilds have a reason to go
+  there. Five old places of the painted atlas, from the guarded bridge to the empty
+  tollhouse, become harder and richer lairs, two or three at a time. Whoever pays
+  shows the road, so the order puts it on the company's map and one click leads
+  there. A place has its own panel with what is seen and the start of the fight. The
+  captain of the tollhouse always carries a named item. A build before this one
+  cannot show the hunt board while a trophy of such a place is unpaid. Rules and
+  simulated win rates in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#lairs-in-the-wilds).
+  Paths: `packages/game-core/src/world/lairs.ts`, `apps/server/src/contracts/`,
+  `apps/web/src/game/GameShell.tsx`. Checks: 178 database tests of jobs, the world,
+  companies and battles, 2,357 unit tests, types, lint PASS; one flaky old test of
+  lessons is under investigation. In headless Chrome the bridge was played with a
+  takeover, loot, payment and a restart. Human play NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. The southern road is dangerous.
+  Two axemen walk it instead of the painted scouts. They notice a company, chase it
+  and attack; a company can turn back, outrun them, or attack first. The battle takes
+  place in open country, loot and the gear of the fallen are taken on the spot, and a
+  truce follows. The AI plays for a player who left or stays silent, and whoever
+  returns is left in peace for 60 seconds. Rescued people may now walk on hungry with
+  the company. Migration `0038_world_bands`, its rollback refuses while a road battle
+  is unsettled. Rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#6-bands-that-roam-and-attack).
+  Paths: `packages/game-core/src/world/bands.ts`, `apps/server/src/world/`,
+  `apps/web/src/game/RoadBandPanel.tsx`. Checks: 227 database tests, 2,388 unit
+  tests, types, lint PASS after an independent review and its fixes. The author
+  played sighting, attack, defeat, victory, pickup and a restart in the browser
+  before those fixes; the fixed panels NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Money buys gear, and a known name
+  opens serious work. Нил at Каменный Брод sells weapons and armour of tiers 1 and 2
+  from a shelf shared by all, and his purse for buying loot fills to 60 crowns once
+  a campaign day. From 25 points of renown Гордей and Фрол give a personal order
+  against veterans, deserters or a captain: only the signer and one helper may finish
+  it, within four campaign days. A less known company sees the card and what it lacks.
+  Deadlines on the board now name their real hours. No migration. Rules and simulated
+  win rates in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#5-renown-and-settlement-memory).
+  Paths: `packages/game-core/src/company/gear-shop.ts`,
+  `apps/server/src/company/market-trades.ts`, `apps/server/src/contracts/`,
+  `apps/web/src/game/GearShop.tsx`. Checks: 202 database tests of jobs, companies,
+  battles and the world, 2,306 unit tests, types, lint PASS. A look in the browser
+  NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Work never runs out for a company
+  that cannot fight. Each of the four settlements asks for one delivery a campaign
+  day, 20 to 35 crowns by the length of the road, twelve roads in turn. Paid work
+  makes a company known: from 8 points daily deliveries pay 5% more, up to 20% at 120. Each settlement remembers the last ten dealings and moves its supply and
+  hiring prices by up to 10%. Both are computed from kept receipts, nothing new is
+  counted. A buyer now sends the price on the screen and a changed one is refused.
+  Rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#5-renown-and-settlement-memory).
+  Paths: `packages/game-core/src/contracts/{repeat-orders,standing}.ts`,
+  `apps/server/src/contracts/`, `apps/web/src/game/standing.tsx`. Checks: 130
+  database tests of jobs, companies and the world, 2,275 unit tests, types, lint
+  PASS. A look in the browser NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Better gear comes off stronger
+  bandits. Grown raider camps hold a veteran with a war axe and a leather coat, and
+  deserters in mail with a captain in plate sit at the old mill. What they wear
+  lies on the ground in the state the fight left it. One captain in three carries a
+  named sword or plate. Released fights keep their foes and gear. Texts of the new
+  mechanics went through an independent review, 19 of 20 remarks applied: lair
+  briefs now stay true for many days, and an injury says that it is for ever. A
+  sighting of lair foes links to their own card. Rules and simulated win rates in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#3-gear-tiers-and-named-items).
+  Paths: `packages/game-core/src/world/bandits.ts`, `apps/server/src/contracts/first-hunt-gear.ts`,
+  `apps/web/src/`. Checks: 75 database tests of jobs and battles, 1,141 web and
+  protocol tests, types, lint PASS. The bandits use existing figures, so mail and
+  plate are not drawn. A look in the browser NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. One stranger differs from
+  another. A recruit has one of ten pasts that sets the starting skills, price and
+  wage, one or two traits, and a talent that learns one skill faster. Traits show
+  after a battle or three campaign days, the talent after three battles or seven
+  days, or at once for a paid tryout. Offers used to send every practice speed to
+  the browser, which would have shown the talent; they no longer do. Migration
+  `0037_recruit_tryouts`. An older build cannot read a person with traits. People
+  already hired keep their numbers. Owner decision of 23 December, rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#4-pasts-traits-and-hidden-talents).
+  Paths: `packages/game-core/src/company/backgrounds.ts`,
+  `apps/server/src/company/recruit-tryout.ts`, `apps/web/src/game/`. Checks: 190
+  database tests before the merge with lairs, 2,164 unit tests after it, types and
+  lint PASS. Play in a signed-in browser NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Dangers renew by themselves.
+  Eight places get a wolf pack or a raiders' camp that grows each campaign day
+  until somebody touches it, and the village pays by what lives there. Another
+  company may take the reward until a battle starts. Whoever brings the trophy is
+  paid once, and a cleared lair is replaced the next day. Places take turns, and
+  two easy ones always reopen. Clock-gated bounties no longer open. Owner decision
+  of 23 December, rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#1-living-threats-and-the-renewing-board).
+  Paths: `packages/game-core/src/world/lairs.ts`, `apps/server/src/contracts/lairs.ts`,
+  `apps/web/src/game/`. Checks: 72 database tests of jobs and battles, unit tests,
+  types, lint PASS. In headless Chrome two companies saw growth, took a lair from
+  each other and got the notice. A lair battle and its pay in the browser NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. Better gear changes a fight.
+  Five weapons and six armours of tiers 2 to 4 carry their own numbers into battle,
+  heavy armour costs stamina and initiative, a war axe ignores a raised shield, and
+  a save can hold a named item with two rolled bonuses. Old battles replay
+  unchanged. Nobody can obtain the gear yet: foes and the shop come next. Rules in
+  [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#3-gear-tiers-and-named-items).
+  Paths: `packages/game-core/src/combat/`, `packages/game-core/src/company/named-items.ts`,
+  roster, loot and trader in `apps/web/src/game/`. Checks: unit tests, types, lint
+  PASS. Database tests on the merged branch and a browser view NOT_RUN.
+
+- 2026-12-24, `codex/beta-readiness-plan` — PR 456. A fallen fighter can come back
+  from a won battle. If the company still holds the field, half of its fallen are
+  found alive with 1 health, a severe wound and one of seven permanent injuries.
+  A captain who survives stays captain. Retreat, defeat and a wipe still kill.
+  During the battle the log says «Упал», because nobody knows yet. Owner decision
+  of 23 December, rules in [sandbox depth](docs/work-packages/SANDBOX-DEPTH.md#2-survival-with-permanent-injury).
+  Paths: `packages/game-core/src/company/combat-survival.ts`,
+  `apps/server/src/encounters/`, battle result and roster in `apps/web`. An older
+  build cannot read a save with an injury. Checks: 61 database tests and 2,047 unit
+  tests PASS. A look in the browser NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Naming an heir no longer fails
+  with a server error when the battle settles at the same moment. The two took the
+  account and the battle in opposite order and could deadlock. The choice now
+  takes the account first. The [test plan](docs/work-packages/PUBLIC-TEST.md)
+  records the repeat replay and says that a broke company cannot recover once work
+  runs out. Path: `apps/server/src/encounters/leadership.ts`. Checks: the
+  extended heir test failed before the fix with the same error, and 45 database
+  tests that name heirs or settle battles PASS. Full suite NOT_RUN after this fix.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. New people come to be hired. A
+  world had six open recruits, each hired once, so a company that lost two people
+  late could not rebuild. A hired person's place now gets a newcomer, one
+  per three campaign days at most. Provisional, waiting for the owner. The second replay of
+  four companies is recorded: nobody was blocked, work lasts about three real
+  days, and a company founded on day 20 earned nothing. Paths:
+  `apps/server/src/company/recruitment.ts`, `RecruitmentPanel.tsx`,
+  [test plan](docs/work-packages/PUBLIC-TEST.md). Checks: 204 database
+  tests and the nine-step `scripts/verify.mjs` PASS. The late starter with new
+  recruits NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. A running lesson no longer
+  blocks payment. The server refused to settle a waiting company's time while
+  someone was learning, so a trophy, a contract, a story reward or a dead
+  fighter's wages could not be paid until another order moved the clock. The
+  lesson now settles with that time and keeps its progress. The replay found it.
+  Paths: `apps/server/src/company/executor.ts`, `learning-observation.ts`. Check:
+  `reopened-jobs.integration.test.ts` failed before the fix. The full database
+  suite is in the [test plan](docs/work-packages/PUBLIC-TEST.md).
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. The hosting rehearsal passed
+  on the images of `5d875d35`. On the same images a company was founded, won a
+  battle over the secure WebSocket, was paid and survived a server restart. A
+  first session downloads about 40 MB. Results and limits are in the
+  [test plan](docs/work-packages/PUBLIC-TEST.md). Documents only. The packaged
+  site in Chrome and a real host NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Loot after a fight shows its
+  condition as a percentage and goes to the baggage in one click when that is the
+  only place for it. In Chrome all four battle orders worked. A spearman learned
+  the long thrust and the rally, used both in one fight, the page was reloaded,
+  and the job paid. The [test plan](docs/work-packages/PUBLIC-TEST.md) records it.
+  `node scripts/verify.mjs` passed on `913f26ff`, before this loot change. After
+  it, web game tests, typecheck and lint passed.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. In battle, retreat cells now
+  show their price in action points instead of map coordinates. Encounter tests,
+  typecheck and lint passed. In Chrome a company retreated from four wolves, gave
+  the hunt up and took it again. After it was wiped out, the same account founded
+  a new company and found that hunt open. All 38 database test files passed (204
+  tests).
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. The job board lists a
+  company's own hunts first, then offers from the easiest to the ones that need
+  help. New players used to find the opening fight last. Scrollbars are dark and
+  the page declares Russian. Web game tests, typecheck and lint passed. Chrome
+  showed the new order at 1440×900. The map, a place and the job board fit at
+  1280×720, and the map and a place at 844×390.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. The first session takes fewer
+  clicks. One button puts on everything still packed, the wage warning appears
+  only for people away from the party, and paid days fold away. The absence
+  report opens after 90 minutes or a late job, not on every refresh
+  ([rule](docs/work-packages/CAMPAIGN-DEPTH.md)). The battle overview button is an
+  icon that fits. The browser check caught a crash on loading the map that 366
+  unit tests and lint had missed. A test and an ast-grep rule now catch hooks
+  placed after an early return. Web game tests, typecheck, lint and a live
+  one-click outfit in Chrome at 1440×900 passed. Smaller sizes NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. One
+  [public test plan](docs/work-packages/PUBLIC-TEST.md) now owns the order of
+  work, the pass marks and the rules waiting for the owner. A
+  [comparison](docs/wiki/genre-pacing.md) with Battle Brothers and similar games
+  gives the reasons. The roadmap, release plan, beta checklist and wiki index
+  link to it. Documents only, no game tests needed.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Paid work lasts longer and
+  comes back. Twelve [watch bounties](docs/work-packages/M1-WATCH-BOUNTIES.md)
+  pay 560 crowns, and the first is a daylight fight in the founding yard. A
+  beaten company can leave a hunt, a finished company releases what it held, and
+  a returned parcel reopens its job. A trophy appears when the last foes
+  surrender. A fled foe regains its nerve before a rematch and keeps its wounds.
+  Battles of about 16 blows or more could fail to settle and now do. All rules
+  are provisional. Migration 0036 adds a derived finished-company column. Deploy
+  server and web together. Contract, encounter, company and world database tests
+  and 1,755 unit tests passed. Browser play NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. A fighter can know two battle
+  orders: one from Defense 3 and one from level 5 of a weapon skill. Each shows
+  its own price, targets and refusal reason. 24 weak options are no longer
+  offered, and their holders keep them. [Skill tree](docs/wiki/skill-tree.md).
+  No migration or new ruleset. Deploy server and web together and reload open
+  tabs. An older server cannot read a save with a `v4-*` choice. In 2,700
+  automated battles per row two orders win 64.0% against 63.3% for one, which is
+  noise. Unit, integration and one browser battle passed. Human play NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Rest in camp restores 25
+  morale a day instead of 10, and Каменный Брод gains ten repair kits a day up to 120. In 30 days of accelerated play the hunters rested 19.5 of 20.2 days, and
+  two companies bought 109 of 120 kits. Both rules are provisional. No migration:
+  stock follows from the sales count and the world tick. Affected unit and shop
+  database tests passed. The new pace is NOT_RUN in play.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. A closed test can run on one
+  small VM. Adds two images, `compose.production.yaml`, backup, restore and
+  rehearsal scripts, an invitation list, request limits, a problem report button
+  and the [runbook](docs/engineering/PUBLIC_TEST_RUNBOOK.md). A server failure no
+  longer sends its cause to the player. An earlier image passed the scripted
+  rehearsal, including a restore with 57 equal tables. The rehearsal of the final
+  image and a battle in the packaged stack are NOT_RUN. Nothing is deployed.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. `pnpm check:head [paths]`
+  builds, type-checks and tests HEAD from a clean export. A partly staged commit
+  in the shared checkout did not build while every check in the working tree
+  passed. That commit was amended before publication.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Every battle job says how
+  many fighters it needs, because the card showed pay and nothing about odds.
+  Figures come from 200 automated battles per party size, not from people.
+  `hunt-advice.ts`, `FirstHunt.tsx`. Hunt panel tests passed. Chrome NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. One armour repair can use
+  [several kits](docs/work-packages/M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026),
+  because a full coat took eight orders. `RepairItem` takes an optional `kits`
+  count and the roster offers the fullest repair the wagon allows. Deploy server
+  and web together. Company command database tests and roster tests passed.
+  Chrome NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. A finished battle adds about
+  5 KB to a company's save instead of up to 0.8 MB. `combat-aggregate.ts` now
+  keeps a SHA-256 digest of the battle's evidence, which is only compared for
+  equality on a retry. Older saves still load and retry. Measured on accelerated
+  playtest saves, where four battles took 2.4 of 3.5 MB. The digest test and the
+  combat consequence tests passed. Request time under live load NOT_MEASURED.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. `pnpm test:db <slot>` runs
+  database tests on a disposable PostgreSQL capped at 700 MB, after an uncapped
+  one exhausted Docker and killed an unrelated container. Added the Claude Code
+  role `warwrit-implementer`. Dated workflow history moved unchanged from
+  `AGENT_TEAM.md` to [its own page](docs/engineering/AGENT_TEAM_HISTORY.md).
+  The script was tried from a cold start. The role has not been used yet.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Каменный Брод sells [repair
+  kits](docs/work-packages/M1-SUPPLIES.md#repair-kits-for-sale--23-december-2026)
+  for 2 crowns, 120 per world, so armour can be restored. Adds migration 0035,
+  `REPAIR_UNIT` in `BuySupplies` and a third row in the shop. Deploy server and
+  web together. Affected PostgreSQL, web and migration checks passed. Price and
+  stock await the owner. Chrome NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. Purses travel with their
+  owners. Wages paid away from the founding town now reach people instead of
+  staying set aside, and the paid guard at Каменный Брод accepts a company that
+  has not traded there yet. In `apps/server/src/company/{executor,supplies}.ts`.
+  The guard-service test fails without the change. All 43 payroll and company
+  PostgreSQL cases passed. Wages already stuck settle at the next payment.
+  Chrome NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. A company can recover from
+  hunger and from defeat. [Past hungry time settles](docs/work-packages/M1-SUPPLIES.md#recovery-after-hunger--23-december-2026)
+  before an order, a settlement stays reachable unfed, and exhausted people
+  still arrive. An account whose company is finished can found another
+  ([ADR 0004](docs/architecture/0004-company-identity-succession-boundary.md#amendment-2026-12-23-a-new-company-after-the-run-ends)).
+  The fourth place opens at Leadership 5, and attacks, guards and command cycles
+  give twice the experience. Deploy with no active encounters. Affected
+  PostgreSQL files and unit tests passed. All three rules await the owner's
+  approval. Chrome NOT_RUN.
+
+- 2026-12-23, `codex/beta-readiness-plan` — PR 456. One battle that cannot settle
+  no longer blocks later payouts. Each battle takes its own enemy step per
+  worker pass, and a battle whose replay diverges now reaches the log. An
+  unreadable company no longer closes a place to visitors. Movement reads leave
+  the shared world clock unlocked until an arrival is due. Restored the lint,
+  format, pattern and unit baseline. `pnpm verify` reports every failure.
+  Claude Code roles are named in `AGENTS.md`. All nine verify checks and 77
+  focused PostgreSQL cases passed. Live load NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. [Two payments and two
+  restarts](docs/work-packages/BETA-READINESS.md#candidate-f1e951fd--20-december-2026)
+  verified in normal time. Fixed the new V7 admission check in server
+  encounters. Warned returning companies of [elapsed food shortages](docs/work-packages/M1-SUPPLIES.md#returning-after-the-last-ration--20-december-2026)
+  in protocol, server and web. Cleared stale order confirmations. Chrome
+  on restored saves, targeted PostgreSQL and web tests, types, scoped
+  lint and format passed. Starvation recovery and pilot remain open.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Opened an exit on
+  sheepfold rematches in `game-core`, corrected guard and retreat guidance
+  and removed the unrelated loading title in `web`. [Two Chrome runs](docs/work-packages/M1-CAMPAIGN-BATTLE.md#leave-room-to-act-at-the-sheepfold),
+  three replays, 20 core and 92 web tests, types, lint and format passed.
+  Travel and rest used QA time. No pilot or release.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Split the release handoff into
+  [specialist assignments](docs/engineering/RELEASE_ASSIGNMENTS.md) and aligned
+  the beta checklist with the current quest title and new V7 admissions.
+  Checked links, job coverage and diff. Planning only.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated the
+  [release handoff](docs/engineering/NEXT_SESSION_HANDOFF.md), roadmap and
+  beta checklist to separate pilot criteria from the complete private game.
+  Links, trace coverage and diff checked. Docs only. No release decision.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Shortened testing guidance in
+  `AGENTS.md` to prioritize product code and fixture reuse. Diff check passed. Docs only.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Shared
+  [contract and company fixtures](docs/engineering/HARNESS_EVAL.md#reuse-scenario-setup--20-december-2026)
+  across server and testkit, reused GameShell setup and updated AGENTS.md.
+  111 PostgreSQL cases and 167 focused tests passed with types, lint
+  and the architecture check. Full suite NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Server encounters now
+  [warn a trapped fighter before flight](docs/work-packages/M1-CAMPAIGN-BATTLE.md#when-flight-spends-a-turn-in-place).
+  Updated the combat guide. Private projection, types, scoped lint and
+  four mounted Chrome sizes passed. Native touch NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added
+  [shield timing and morale warnings](docs/work-packages/M1-CAMPAIGN-BATTLE.md#raise-the-shield-before-leaving-contact),
+  deferred late return reports and taught web and protocol to read blocked
+  flight. Updated the combat guide. Two saved losses replayed exactly.
+  Focused tests, Chrome, types, lint and web build passed with a chunk
+  warning. Live brace then move NOT_RUN. The server flag follows separately.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Kept the selected
+  [route visible and restored pending battles before the map](docs/work-packages/M1-CAMPAIGN-BATTLE.md#return-to-the-unfinished-battle-first).
+  Updated server encounter quotes, web startup, forecasts and combat guide.
+  Two saved V7 fights replayed exactly. Chrome recovery, focused tests,
+  types, lint and web build passed with a chunk warning. Native touch NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a
+  [route preview for screened enemies](docs/work-packages/M1-CAMPAIGN-BATTLE.md#find-a-line-around-the-fence)
+  and private defense price readers to web and protocol. Focused
+  tests, types, lint and four mounted Chrome sizes passed. The server
+  still sends the earlier fields at this step.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Matched
+  [overview markers to movement forecasts](docs/work-packages/M1-CAMPAIGN-BATTLE.md#which-wolf-is-it)
+  in the web battle HUD and guide so similar opponents are identifiable.
+  Mounted Chrome layouts, focused tests, types, lint and web build
+  passed with a chunk warning. Native touch NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Connected
+  [private departure forecasts](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-can-hit-me-if-i-leave)
+  in server encounters and updated the combat guide. Chrome and a
+  saved hunt confirmed attacker, chance and cost. Compared four weapons
+  offline. Projection checks, server types, lint and web build passed
+  with a chunk warning. Live multi-attacker withdrawal NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Corrected
+  [armor risk on withdrawal](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-can-hit-me-if-i-leave)
+  in game-core player forecasts and added protocol and web readers.
+  Core, protocol and web checks and 12 Chrome layouts passed.
+  Server emission follows separately. Native touch NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated the
+  [landscape battle camera and orders](docs/work-packages/M1-CAMPAIGN-BATTLE.md#reading-a-fight-on-a-short-screen)
+  under `apps/web/src` to separate crowded fighters and keep exits
+  reachable. Live Chrome confirmed portrait focus, Home and timed return.
+  Mounted controls passed 24 layouts. Focused tests, lint and web build
+  passed with a chunk warning. Native touch NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Server encounters now
+  quote reachable enemies privately and apply the AFK deadline on
+  consecutive turns. The [battle HUD and guide](docs/work-packages/M1-CAMPAIGN-BATTLE.md#expired-turns-and-a-return-to-manual-orders)
+  show route risks and the return to manual orders. Chrome, focused web,
+  server and PostgreSQL checks, types and lint passed. Live recovery
+  preceded the timer correction. Full suite NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added
+  [post-move targets and attack costs](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-can-i-reach-from-here)
+  to the core preview and the protocol and web readers. Checked resource
+  limits, stale grants and legacy input with focused tests, types and lint.
+  The server still sends the earlier fields at this step.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Enabled
+  [spear cover](docs/work-packages/M1-CAMPAIGN-BATTLE.md#a-clear-thrust-in-new-campaign-fights)
+  for new server admissions and aligned roster forecasts, skill text
+  and the combat guide. PostgreSQL admission and withdrawal, two hunt
+  maps, focused tests and builds passed. Preserve reader `100c5efe`
+  or later after V7 writes. Manual campaign testing remains open.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added
+  [V7 spear rules and save readers](docs/work-packages/M1-CAMPAIGN-BATTLE.md#a-clear-thrust-in-new-campaign-fights)
+  across core, protocol and server. The web battle panel explains blocked
+  and distant targets. New campaign fights still use V6 at this step.
+  Focused tests, V6 PostgreSQL JOIN, replay, types, Chrome fixtures and
+  web build passed with a bundle size warning. Live V7 play remains open.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a private
+  [weapon comparison](docs/work-packages/M1-CAMPAIGN-BATTLE.md#compare-weapons-before-an-order)
+  in protocol, server and web so players can review the exact handoff
+  before disarming a companion. Restored eligible loot in the hunt list
+  when another enemy escaped. Updated the combat guide. Chrome reload,
+  isolated PostgreSQL, focused tests, types and web build passed.
+  A mixed escape through pickup in live play remains unverified.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Charged
+  [passenger portions](docs/work-packages/M1-SUPPLIES.md#feeding-rescued-travellers)
+  in server and core. Show travel reserves in web using the private
+  protocol view. Corrected diversion hints and the return report.
+  Chrome, PostgreSQL, focused tests, builds and types passed. Keep
+  `a487c0d2` or later for saves with the new food entries.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a compatible
+  [guest ration reader](docs/work-packages/M1-SUPPLIES.md#feeding-rescued-travellers)
+  in game-core before enabling writes. Core build, 18 server food tests,
+  lint and format passed. No retroactive changes or new charges.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Compared
+  [rescue options](docs/work-packages/M1-QUESTS.md#from-the-granary-to-the-rescue)
+  side by side, restored the latest personal outcome and respected reduced
+  motion in web. Added private settlement time to server and protocol.
+  Chrome, restart, 446 tests, builds, types and lint passed. The trip
+  exposed missing food consumption for a rescued passenger.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added optional
+  [first orders](docs/work-packages/BETA-READINESS.md#from-the-bag-to-the-ford)
+  from the roster to a paid job in web and the guide. Server and protocol
+  expose weapon hand count to warn about incompatible shields. Two Chrome
+  companies, lost reply, restart, 395 tests, builds, types and lint passed.
+  No live fight or uncoached pilot in this run.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a
+  [pre-battle equipment check](docs/work-packages/M1-CAMPAIGN-BATTLE.md#check-the-company-before-confirming-readiness)
+  to web hunt cards and the guide. Return from the roster after equipping.
+  Two Chrome companies, restart, 390 tests, build, types and lint passed.
+  No combat or pilot in this check.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Linked
+  [nearby threats](docs/work-packages/M1-QUESTS.md#what-the-company-saw-outside-the-square)
+  to known hunt cards in web and the guide. Refresh at dawn and dusk.
+  Server sightings and service checks now exclude surrendered enemies.
+  Chrome, 411 checks, types, web build and lint passed. Pilot still open.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added private
+  [road sightings](docs/work-packages/M1-FREE-MOVEMENT.md#two-views-of-the-bridge)
+  to server, migration 0034, protocol, painted map and guide. Keep the
+  company flag and controls visible on short screens. Two Chrome accounts,
+  restarts, 364 tests, migration smoke, builds, types and lint passed.
+  Quiet-first pilot and forced contact remain open.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated game-core,
+  server, web and guide for [scouting and arrival](docs/work-packages/M1-FREE-MOVEMENT.md#follow-a-scouting-order-to-its-stop).
+  Avoid long detours, retain the intended site on reload, save confirmed
+  visits and refuse hex previews on the painted map. Two Chrome companies,
+  a separate QA hunt, 358 checks, builds, types and lint passed. No pilot.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added participant-only
+  [job deadlines and a shorter return journal](docs/work-packages/M1-QUESTS.md#follow-a-specific-lead)
+  in protocol, server, web and guide. Two Chrome accounts and PostgreSQL
+  confirmed one payment through restart. 351 tests passed serially after
+  one timeout. Builds, types and lint passed. Live expiry NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated the web
+  [departure list and roster](docs/work-packages/BETA-READINESS.md#a-coat-on-the-road)
+  and combat guide. Show usable bag items, equipped roles and when to
+  change gear after a roadside halt. Two Chrome companies, 302 tests,
+  lint, formatting and build passed. Unaided play NOT_MEASURED.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Corrected [fighter assets and local launch instructions](docs/work-packages/BETA-READINESS.md#match-the-release-to-its-sources)
+  in the manifest, validator, README, environment example and development guide.
+  Matched 427 packed frames against the build. Content, lint, formatting and
+  script checks passed. No binaries removed. Fresh bootstrap NOT_RUN.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Reused [battle drawings](docs/work-packages/BETA-READINESS.md#reuse-the-drawing-under-the-pointer)
+  in the web renderer. Fixed [keyboard focus](docs/work-packages/M1-CAMPAIGN-BATTLE.md#keep-keyboard-control-on-the-field)
+  and deferred the absence report on rejoin. Updated the guide. Chrome,
+  470 focused tests, types, lint, formatting and build passed. Timed QA
+  loss, no measured speedup. Vite chunk warning remains.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added [keyboard travel and destination changes](docs/work-packages/BETA-READINESS.md#choose-a-destination-without-a-right-click)
+  to the web map and guide. Continuous maps can offer named places without
+  WebGL. Two local companies, restart, 56 tests, lint, formatting, writing,
+  architecture and build passed. Combat still requires WebGL.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Reduced [login and map downloads](docs/work-packages/BETA-READINESS.md#first-map-and-rendering-cost--20-december-2026)
+  in the web renderer and combat scenes. Chrome, 373 tests, lint, formatting,
+  architecture and build passed. Timed fight ended in defeat. Final terrain
+  checked separately. Continuous map without WebGL still needs recovery.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Tightened web FirstHunt
+  spacing so the [sheepfold offer](docs/work-packages/M1-CAMPAIGN-BATTLE.md#night-and-recovery)
+  shows both actions at 1280 × 720. Chrome keyboard and reload, 79 tests,
+  lint, formatting and build passed. No unaided pilot. Bundle warning remains.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Broke eight
+  [battle dependency cycles](docs/work-packages/BETA-READINESS.md#battle-and-save-compatibility)
+  in protocol and web. Moved cross-package checks to root and testkit.
+  Linked previous treatment evidence. Architecture, types, lint, formatting,
+  build, 534 tests, 52 integration cases, Chrome replay and reconnect passed.
+  Campaign check ended in a timeout loss. QA advanced dusk. Bundle warning remains.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Made [first hire costs](docs/work-packages/COMBAT-SKILLS.md#know-the-cost-of-the-first-company)
+  and [current wages](docs/work-packages/WP-02.3.md#check-the-agreement-after-hiring)
+  visible across core, protocol, server, web and the guide. Kept names on
+  repricing. Two Chrome accounts, restart, five browser scenarios, 30 tests,
+  three PostgreSQL cases, lint, formatting, writing, types and build passed.
+  Unaided pilot pending. Existing architecture failures and bundle warning remain.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Changed core and server
+  [pursuit positions](docs/work-packages/M1-CAMPAIGN-BATTLE.md#cut-off-the-pack-at-the-footbridge)
+  so the captain can intercept the last wolf. Clarified web results and
+  landscape log layout. Updated the [guide](docs/wiki/combat-guide.md).
+  Chrome, restart, 161 focused tests, ten PostgreSQL cases, lint, formatting,
+  writing checks, types and web build passed. QA advanced time. The bundle
+  warning remains. Legacy AI was outside this change.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Compared target health
+  with damage and restored [combat log order](docs/work-packages/M1-CAMPAIGN-BATTLE.md#read-the-last-exchange-in-order)
+  in the web client. Matched [fighter scale and wounds](docs/work-packages/COMBAT-SKILLS.md#recognise-the-survivor-before-learning-a-technique)
+  across development, departure and recovery. Updated the
+  [guide](docs/wiki/combat-guide.md). Chrome, 163 tests, lint, formatting
+  and web build passed. QA advanced rest. Two pursuits ended before a
+  manual turn. The large web bundle warning persists.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Matched the web
+  [survivor nickname](docs/work-packages/WP-02.2.md#how-the-company-remembers-a-survivor)
+  to the observed fighter through acceptance, history and equipment.
+  Updated the combat guide. Chrome reload, 24 tests, lint, formatting
+  and web build passed. Unknown sex retains the previous wording.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Fixed survivor admission,
+  pursuit and payment for [Чьи волки](docs/work-packages/M1-QUESTS.md#two-outcomes-on-day-nine)
+  across core, server and web. Restored [payroll and rest after travel](docs/work-packages/WP-02.3.md#paying-at-the-next-stop)
+  and updated the [guide](docs/wiki/combat-guide.md). Both Chrome endings,
+  restarts, 251 focused tests, 41 PostgreSQL cases, the revised ten-case
+  hunt matrix, lint, formatting, types and web build passed. QA advanced
+  time. Personal wallet transport and the large bundle warning remain open.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Distinguished
+  [two wolf hunts](docs/work-packages/M1-QUESTS.md#two-returns-and-a-visitor)
+  in the web journal, sightings and combat. Added local news, the
+  [guide](docs/wiki/combat-guide.md) and server proof checks. Two Chrome
+  payments, restart, observer, 218 web and 38 PostgreSQL tests, lint,
+  types and build passed. QA travel used. Bundle warning remains.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Restored Тихон's
+  testimony and [both private report endings](docs/work-packages/M1-QUESTS.md#who-heard-the-report)
+  in the web journal and village. Added server projection and web focus
+  tests. Two Chrome returns, observer, restarts, 118 focused tests, lint,
+  formatting, types and web build passed. QA travel used. Helper play
+  checked in code. The bundle warning remains.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Connected the
+  [well and roadside rescue](docs/work-packages/M1-QUESTS.md#the-well-and-the-roadside)
+  across server, protocol, web journal, map and [guide](docs/wiki/economy-quests/available.md).
+  Fixed carried funds for chapel care, stale medical stock and lost
+  unpaid handovers. Four Chrome returns, two companies, restarts,
+  193 focused tests, 38 PostgreSQL tests, lint, formatting, types and
+  builds passed. QA clock used. Bundle warning and unaided play remain open.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Restored
+  [rescue returns](docs/work-packages/M1-QUESTS.md#bringing-nastya-home)
+  after withdrawal in game-core, server and web. Prevented split
+  custody, kept older saves playable and clarified the two routes in
+  the journal and [guide](docs/wiki/economy-quests/available.md).
+  Four Chrome returns, restart, 163 focused tests, eight PostgreSQL
+  tests, lint, formatting, types and builds passed. Old split saves
+  were reconstructed. Bundle warning remains. Unaided play unmeasured.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Clarified
+  [shared hunts](docs/work-packages/M1-CAMPAIGN-BATTLE.md#two-captains-at-the-mill)
+  in the web journal and map. Kept nicknames on departure and grouped
+  matching care notices. Updated the [guide](docs/wiki/combat-guide.md).
+  [Solo and cooperative Chrome runs](docs/work-packages/CAMPAIGN-DEPTH.md#from-the-hunt-to-payday),
+  restart, 151 web tests, lint, formatting, types and build passed.
+  QA clock used outside combat. Bundle warning and route detours remain.
+  Unaided play and balance unmeasured.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Kept [Frol's clue](docs/work-packages/M1-QUESTS.md#from-frol-to-the-old-mill)
+  on the web travel panel, fixed [interior proportions](docs/work-packages/M1-LIVING-PLACES.md#arrival-at-the-mill-and-forge)
+  and showed [repair stock](docs/work-packages/WP-02.4.md#repair-before-the-next-departure)
+  by damaged armour. Updated the combat guide. Chrome, QA travel,
+  restart, night withdrawal, 99 web tests, lint, types and build passed.
+  Bundle warning remains. Unaided play and balance unmeasured.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Updated web
+  [hunt cards](docs/work-packages/M1-CAMPAIGN-BATTLE.md#before-joining-a-hunt),
+  roster shortcuts, [payroll and the next lead](docs/work-packages/CAMPAIGN-DEPTH.md#from-the-hunt-to-payday)
+  and [combat guide](docs/wiki/combat-guide.md). Resting fighters still
+  fight. Chrome withdrawals, restart, QA payday, 134 web tests, lint,
+  types and build passed. Bundle warning remains. Balance and unaided
+  play are unmeasured.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Made [first hire,
+  equipment and offers](docs/work-packages/CAMPAIGN-DEPTH.md#from-the-first-purse-to-the-first-offer)
+  easier to compare and reach in web. Showed the confirmed route in the
+  journal. Preserved records after defeat and stopped [live server sightings](docs/work-packages/M1-FREE-MOVEMENT.md#after-the-last-observer-is-gone)
+  for empty or ended companies. Updated the guide. Chrome, restart,
+  177 focused tests, 19 PostgreSQL checks, lint, types and both builds
+  passed. The web bundle warning remains. Unaided play and balance
+  are unmeasured.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Aligned the web
+  [sheepfold grid and hurdles](docs/work-packages/M1-CAMPAIGN-BATTLE.md#reading-the-gap-and-the-free-strike)
+  with the yard. Kept combat feedback beside its target through zoom
+  and cleared it under the result. Updated the guide. Chrome at both
+  desktop sizes, 75 focused tests, lint, types and web build passed.
+  Full roster facing and unaided recognition remain open.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added private
+  move and attack costs to the campaign preview across server, protocol
+  and web. Kept the result open through succession checks and lost replies.
+  Updated the [guide](docs/wiki/combat-guide.md) and [sheepfold trials](docs/work-packages/M1-CAMPAIGN-BATTLE.md#two-ways-out-of-the-sheepfold).
+  Chrome, restart, 210 focused tests, 10 selected SQL tests, lint, types
+  and web build passed. Uncoached play and balance remain unmeasured.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Saved hunt lighting in
+  server migration 0033 and protocol. Fixed web battle startup, panic
+  orders, survivor readings and the no-successor report. Updated the
+  [guide](docs/wiki/combat-guide.md) and [campaign checks](docs/work-packages/M1-CAMPAIGN-BATTLE.md#from-sunset-to-the-company-archive).
+  Chrome, 254 focused tests, 184 SQL tests and web build passed.
+  Unaided play and the full facing comparison remain open.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Fixed misplaced battle
+  feedback and the return to [the active hunt](docs/work-packages/M1-CAMPAIGN-BATTLE.md#wolf-trail-trials)
+  in web. Corrected Tikhon's brief and updated the combat guide. Chrome
+  compared two openings and withdrawal on identical setups. 214 focused
+  checks and web build passed. Player preference remains unmeasured.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Added a roster shortcut,
+  self-care label, travel to the required wallet and named rest retries in
+  the [recovery panels](docs/work-packages/WP-02.4.md#rest-after-a-severe-wound).
+  Updated the guide and campaign trace. 39 focused checks and web build
+  passed. Chrome verified healing, family payments and the next delivery
+  after restart on QA time. Paid care remains untested on this route.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Connected the web
+  [mill rescue, hunt and investigation](docs/work-packages/M1-STORY-MISSIONS.md#finding-the-mill-job-from-the-square).
+  Fixed night lighting, missing testimony and the return to interviews.
+  Updated guides and campaign traces. 181 focused checks and web build
+  passed. Two companies verified separate payments and knowledge across
+  restart on QA time. Manual fight comparison remains open.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. The web journal now
+  [opens the chosen contract](docs/work-packages/M1-QUESTS.md#follow-a-specific-lead),
+  separates the flour choices and keeps unresolved replies visible.
+  Updated the guide and campaign trace. 82 focused tests and web build
+  passed. Two companies verified the outcome after restart using QA time.
+  The full-sack return was not replayed in Chrome.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Made
+  [armour repair and a recruit’s first handoff](docs/work-packages/WP-02.4.md#repair-before-the-next-departure)
+  playable in core, protocol, server and web. Updated the campaign trace
+  and guide. Chrome verified a lost reply and two existing hires. 109
+  focused checks and 36 integration-suite checks passed. Only wagon kits
+  are supported.
+
+- 2026-12-20, `codex/beta-readiness-plan` — LOCAL. Kept
+  [tavern recruits](docs/work-packages/COMBAT-SKILLS.md#replacing-a-fallen-companion)
+  recognizable and the next step visible after refresh. Updated recruitment,
+  protocol, web and combat guide. Chrome verified two hires and joins.
+  83 focused checks and four PostgreSQL cases passed. Faces can repeat.
+
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Named each fighter’s
+  [hunt outcome and family payment](docs/work-packages/M1-CAMPAIGN-BATTLE.md#who-came-home-from-the-hunt).
+  Kept abandoned gear out of the wagon and prevented stale
+  [story replies](docs/work-packages/M1-STORY-MISSIONS.md#after-a-refused-story-action).
+  Updated web, server holdings, protocol and combat guide. 124 focused
+  tests, six PostgreSQL cases and a projection check passed. Chrome verified a lost payment
+  reply, restart and cargo. The new outcome layout used a fixture.
+
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Returned interrupted
+  sign-ins to the game and kept each new companion recognizable from
+  [hiring through battle](docs/work-packages/COMBAT-SKILLS.md#from-first-hire-to-first-order).
+  Updated server, protocol, web, campaign goals and player guide.
+  149 focused and seven PostgreSQL checks passed. Chrome confirmed
+  shield practice and recovery across restart. Existing companies retain
+  their faces. Invitation delivery and account recovery remain open.
+
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. New hunts preserve
+  health and stamina above combat limits. Updated game-core, testkit,
+  server integration checks and the combat guide. [Fresh hunt and restart](docs/work-packages/M1-CAMPAIGN-BATTLE.md#lasting-health-and-stamina-after-a-hunt)
+  matched the log. 59 focused and 11 PostgreSQL tests passed. Existing
+  encounters retain their original settlement. Treatment remains open.
+
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Added a compatible
+  [hunt settlement reader](docs/work-packages/M1-CAMPAIGN-BATTLE.md#lasting-health-and-stamina-after-a-hunt)
+  in `packages/game-core` with `packages/testkit` checks for lasting
+  damage, recovery and replay. 113 tests, core build, testkit types and
+  lint passed. New writes and live verification follow separately.
+
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Keep both fighters,
+  the timer and the first order in view. Campaign orders now require a
+  chosen target or cell for attacks and moves, reject unaffordable defense
+  in the server preview and warn about free strikes. Updated `apps/server`,
+  `apps/web` and the [combat guide](docs/wiki/combat-guide.md).
+  [Campaign checks](docs/work-packages/CAMPAIGN-DEPTH.md#orders-and-recovery-in-play)
+  cover withdrawal, rest, payroll, 166 tests and the web build. Some world
+  time was accelerated. Lasting health loss on battle entry remains open.
+
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. A captain can stop to
+  watch road traffic, judge daylight, visit the observed ground or resume
+  a saved destination. Updated protocol, server, web, map labels and fog
+  guide. [Crossing results](docs/work-packages/M1-FREE-MOVEMENT.md#local-crossing-results)
+  cover Chrome travel and restart, 36 focused tests and four PostgreSQL
+  cases. Travel used QA time advances. No forced encounter or pursuit.
+
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Made the next departure
+  easier to plan, added visible road groups and optional first-turn guidance,
+  and fixed contract, payroll, daylight and defeat feedback. Changed
+  `packages/{game-core,protocol}`, `apps/{server,web}`, the player guide
+  and beta tasks. [Campaign evidence](docs/work-packages/CAMPAIGN-DEPTH.md#paid-company-run)
+  covers the 80-crown replay, recovery and a separate night defeat.
+  241 focused tests, 28 PostgreSQL cases, scoped lint, types and builds
+  passed. Natural wound care and an uninterrupted fresh run remain open.
+
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Charted the bridge road,
+  added a peaceful return from the wolf hunt and opened two leads in the
+  rye case. Updated core, server, web, map labels and quest wiki. Fixed an
+  early ford disclosure. [Playthroughs and limits](docs/work-packages/M1-QUESTS.md#the-bridge-road-and-the-watch--2026-12-19)
+  cover both rye endings, 95 focused tests and six PostgreSQL cases.
+  Natural-time pacing and the fight remain untested in this pass.
+
+- 2026-12-19, `codex/beta-readiness-plan` — LOCAL. Linked the
+  [campaign depth plan](docs/work-packages/CAMPAIGN-DEPTH.md) from the roadmap
+  and beta checklist. It orders the second departure, road and combat trials,
+  the nine additional jobs and comparative playtests. Checked links, task
+  coverage and formatting. Documentation only. Gameplay and preference untested.
+
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added a delayed raid
+  and three paid errands after trophy presentation in core, protocol, server
+  and web. Updated the [29-job wiki](docs/wiki/economy-quests/available.md)
+  and the testkit shop fixture. [Verification](docs/work-packages/M1-QUESTS.md#local-results-for-jobs-2629)
+  covered 186 focused tests, 17 PostgreSQL cases and four Chrome previews.
+  Rates are provisional. Full travel and restart remain untested.
+
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Expanded the
+  [campaign from 20 to 25 jobs](docs/wiki/economy-quests/available.md)
+  with three fights and paid freight in both directions. Updated core,
+  protocol, server and web. [Checks and limits](docs/work-packages/M1-QUESTS.md#local-results-for-jobs-2125)
+  cover 173 focused tests, seven PostgreSQL scenarios and Chrome cards.
+  Prices are provisional. Full solo travel and restart remain untested.
+
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added a
+  [choice of five campaign techniques](docs/work-packages/COMBAT-SKILLS.md#first-campaign-technique--2026-12-18)
+  so development changes combat orders. Updated core, protocol, server,
+  web and the [player guide](docs/wiki/combat-guide.md#как-выбрать-специализацию).
+  Passed 443 focused tests, six PostgreSQL scenarios, builds and Chrome
+  fixtures. Full campaign and balance untested. Testkit typecheck still
+  fails on the unrelated supplies fixture.
+
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Indexed all 20
+  [campaign quests](docs/wiki/economy-quests/available.md) by settlement
+  and separated offer requirements from conditions for rescue and payment.
+  [Checks](docs/work-packages/M1-QUESTS.md#campaign-quest-index--2026-12-18)
+  covered profiles, venues, rewards, links and both possible refusals.
+  Documentation only. No fresh playthrough.
+
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added four
+  [quest skills](.agents/skills/README.md#quests-and-player-text) and revised
+  the writer so paid work can stay short. Fixed the brief length check for
+  adjacent terms and replies. Recorded [draft trials](docs/work-packages/QUEST-CAMPAIGN-PLAN.md#10-проверка-авторского-процесса).
+  Five skill validations and 38 text checks passed. No runtime changes or
+  player measurements.
+
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Reused battle queue
+  profiles in the web specialization switcher so players can recognize
+  fighters by face. [Checks](docs/work-packages/COMBAT-SKILLS.md#fighter-profiles-in-the-specialization-switcher)
+  cover 119 focused tests, web build and Chrome fixtures with up to six
+  fighters. Live campaign not run.
+
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Expanded campaign
+  [fighter development](docs/wiki/combat-guide.md#как-выбрать-специализацию)
+  from one pair to 27 across core, protocol, server and web. Added early
+  equipment and stamina choices, licensed icons and a comparison sheet.
+  [Checks](docs/work-packages/COMBAT-SKILLS.md) include 265 focused tests,
+  seven SQL tests, Chrome and web build. Testkit typecheck has unrelated
+  supplies fixture errors. Campaign pacing unmeasured.
+
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Linked the
+  [campaign design plan](docs/work-packages/QUEST-CAMPAIGN-PLAN.md) from
+  M1-QUESTS and BETA-READINESS. Traced all 20 cases and tested both endings
+  of the standalone watch scene in Chrome at two sizes. Checked text and
+  links. No game changes or independent player measurements.
+
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Added a
+  [screen and copy review](docs/engineering/TEXT_REVIEW_2026-12-18.md)
+  and [text inventory](docs/engineering/TEXT_INVENTORY_2026-12-18.csv) to
+  BETA-READINESS 5.13. Traced story access, travel and quest feedback in
+  Chrome with two companies. Verified the CSV and 302 focused tests.
+  No gameplay edits, live battle or full beta sign-off.
+
+- 2026-12-18, `codex/beta-readiness-plan` — LOCAL. Compared five games to
+  [revisit fighter development](docs/wiki/skill-tree-references.md) and
+  linked the proposal from the ability catalogue and COMBAT-SKILLS. Checked
+  13 references and a local equipment and leadership prototype in Chrome.
+  No campaign changes, live playthrough or balance measurement.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Added a
+  [skill tree review](docs/wiki/skill-tree-review.md) to the wiki and
+  COMBAT-SKILLS to assess leadership, succession and progression pacing.
+  115 focused tests passed. Checked isolated calculations and first-skill
+  edge cases. No gameplay changes or live campaign run.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Grouped skills consistently
+  and rewrote Russian descriptions, specialization and training text in
+  `apps/web/src/game`. Updated the [guide](docs/wiki/combat-guide.md),
+  [study](docs/wiki/character-screen-review.md), screenshots and
+  [checks](docs/work-packages/COMBAT-SKILLS.md). Passed 197 game tests,
+  lint, web build, content validation and Chrome fixture checks. No live
+  campaign or new-player study.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Compared the
+  [character screen](docs/wiki/character-screen-review.md) with three RPGs
+  and recorded a proposal for keeping the fighter in view through training
+  and specialization. Updated COMBAT-SKILLS and added two design captures.
+  Verified the local prototype in Chrome at four sizes. No live UI or
+  campaign changes. Player comprehension remains unmeasured.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Replaced stray beams
+  and misplaced mill debris with [46 local obstacles](docs/work-packages/BATTLE-LANDSCAPE.md#obstacles-that-belong-to-the-site)
+  across twelve battle sites. Updated `apps/web`, `apps/server`,
+  `packages/protocol`, combat art, manifest and battlefield wiki. Passed
+  436 tests, types, lint, build, content validation, 1,008 route checks
+  and a Chrome sandbox replay. Campaign encounters used fixtures.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Shared training settlement
+  and request validation in `apps/server`, removed four import cycles and
+  switched `apps/web` to hunt IDs from `packages/protocol`. Updated SQL tests
+  and registered two art commands in `.fallowrc.jsonc`. Passed 255 server,
+  681 web and protocol tests, 30 focused PostgreSQL cases, builds, types
+  and lint. [Source cleanup](docs/work-packages/BETA-READINESS.md#4-remove-waste-safely)
+  records the remaining import issues and limits of the SQL reruns.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Made six unused exports
+  private in `apps/web/src/combat-lab` during [source cleanup](docs/work-packages/BETA-READINESS.md#4-remove-waste-safely).
+  Web types, focused web lint and 346 battle, renderer and protocol tests
+  passed. No visual or gameplay changes intended. No new browser run.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Added the illustrated
+  [combat guide](docs/wiki/combat-guide.md) and in-battle order help. Fixed
+  clipped retreat controls, disconnected fighter progression and unavailable
+  loadouts across `apps/web/src/{combat-lab,encounter,game,playground}`.
+  Passed 551 focused web tests, lint, build and content validation. Chrome
+  used test data. Live progression through level 25 was not run. The wider
+  [tree](docs/work-packages/COMBAT-SKILLS.md) remains a proposal.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Retired obsolete battle
+  filtering advice in `docs/wiki/battlefield-test-maps.md` and recorded the
+  cause in `docs/work-packages/BATTLE-LANDSCAPE.md`. Added a
+  [visual regression check](docs/engineering/VISUAL_CRITIQUE.md#battle-sprites-at-play-size)
+  with matched Chrome captures. Checked links and image provenance.
+  Documentation only. No new gameplay run.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed speckled
+  [fighters at play size](docs/work-packages/BATTLE-LANDSCAPE.md#fighter-detail-at-play-size)
+  in `apps/web/src/combat-lab/sprite-battle-scene.ts`. Units now use the same
+  filtering as scenery from first load. Chrome captures at 1× and 2×, lint,
+  388 focused tests and the web build passed. Motion was not measured.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Rebuilt the
+  [battlefield approaches](docs/work-packages/BATTLE-LANDSCAPE.md#ground-determines-the-road)
+  after a raised bank cut across a painted road. Updated workshop generation,
+  presets, terrain rendering and fighter cleanup in `apps/web` and
+  `apps/server`, with three landscape paintings in `assets/art/combat` and
+  `assets/manifest.json`. Passed 461 focused tests, lint, type checks, web
+  build, content validation and an 80-command Chrome replay. Fresh-player
+  height recognition and full campaign play remain open.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Reworked the
+  [battle landscapes](docs/work-packages/BATTLE-LANDSCAPE.md) after visual
+  rejection. Updated painted sites, orthographic framing, slopes, movement
+  cues and melee spacing in `apps/web`, `assets/art/combat` and the manifest.
+  Passed 403 focused tests, web build, content and a Chrome ridge replay
+  after 86 commands. Full campaign NOT_RUN. Visual target remains open.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Added two paid recruits,
+  a company field guide, a 12-creature editor and five distinct hunt maps
+  for [battle choices](docs/work-packages/BATTLE-FIELD-GUIDE.md). Updated
+  `apps/{web,server}`, `packages/{protocol,game-core}` and `assets/art/combat`.
+  Verified 393 focused tests, 36 PostgreSQL cases, 427 frames and a Chrome
+  Playground replay. Continuous campaign and network loss NOT_RUN.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Redrew W03 and W06
+  for [battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#fighter-consistency--2026-12-17).
+  Aligned portraits and standing pivots in `apps/web/src/combat-lab`.
+  Updated `assets/art` and `scripts/art` with reusable requests, crop
+  guidance and a Chrome scale check. Verified 379 frames, six directions,
+  267 web tests, 11 packer tests, lint, build and content. Live hunt
+  and network reconnect NOT_RUN.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed the opposing
+  bear in the [turn queue](docs/work-packages/M1-CAMPAIGN-BATTLE.md#battle-facing--2026-12-17)
+  and field turns in `apps/web/src/combat-lab`. Added paired previews in
+  `scripts/art`. Chrome covered 30 identities and six attack directions.
+  264 tests, lint, web build and content validation passed. Live hunt
+  and network reconnect NOT_RUN.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Retired the monochrome
+  shield fighter and its old W01 version from `assets/`. Updated the
+  [art policy](docs/engineering/ART_LORE_POLICY.md), wiki and artist guidance.
+  Content validation, Chrome portrait preview, lint and 100 focused tests
+  passed. Original generation records retain historical source names.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed overlapping
+  [turn portraits](docs/work-packages/M1-CAMPAIGN-BATTLE.md#battle-portrait-placement--2026-12-17)
+  in `apps/web/src/combat-lab`, added a shared marking tool in `scripts/art`
+  and restored the status slot in the encounter test double. Chrome hunt,
+  133 tests, web types, lint and build passed. Human recognition NOT_RUN.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Recorded the [first payment](docs/engineering/WLC_08_ACCEPTANCE.md#beta-hunt--17-december-2026)
+  on `5cb8031a` in [stage 2](docs/work-packages/BETA-READINESS.md#2-prove-a-reason-to-return)
+  and updated the [handoff](docs/engineering/NEXT_SESSION_HANDOFF.md). Chrome,
+  PostgreSQL, exact retries and restart passed. Second payment NOT_RUN.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Fixed readiness and the
+  migration smoke through 0032 in `apps/server/src/db` and `scripts/`. In
+  `apps/web/src`, disabled equipment changes in transit and kept confirmed
+  refusals in the roster. Reconciled [story funding](docs/work-packages/M1-STORY-MISSIONS.md#d1--proven-payment)
+  and [stage 1](docs/work-packages/BETA-READINESS.md#storage-and-first-launch).
+  Smoke, 17 SQL tests, 110 focused tests, types, lint, web build and Chrome
+  loss/restart passed. Populated 0025 upgrade and CI NOT_RUN.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Assembled the painted campaign
+  from `0890cb63..ecd85e7b` across apps, packages, assets, scripts and docs.
+  Preserved December cleanup and reconciled [hunt evidence](docs/engineering/WLC_08_ACCEPTANCE.md#native-hunt-outcomes).
+  Verified source parity, catalogue and whitespace. [Stage 1](docs/work-packages/BETA-READINESS.md#local-assembly--17-december)
+  launch and SQL checks pending.
+
+- 2026-12-17, `codex/beta-readiness-plan` — LOCAL. Registered three read-only
+  beta specialists in `.codex/` for asset, quest and persistence comparisons.
+  Verified TOML settings and dispatched the [handoff](docs/engineering/NEXT_SESSION_HANDOFF.md)
+  profiles through explicit Sol 6.2 sessions. Fresh-host discovery NOT_RUN.
+
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Updated the [implementation handoff](docs/engineering/NEXT_SESSION_HANDOFF.md)
+  and [stage 1](docs/work-packages/BETA-READINESS.md#1-assemble-one-candidate) with Sol 6.2 assignments,
+  local branch comparisons and WLC-08 gaps. Checked refs, links and formatting. Integration and game tests NOT_RUN.
+
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Expanded the [beta checklist](docs/work-packages/BETA-READINESS.md)
+  with stage dependencies and definitions of done. Mapped the [30 review criteria](docs/engineering/BETA-TRACES.md)
+  to retests and evidence. Checked scores, references and formatting. Integrated playtest and CI NOT_RUN.
+
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Added the [30-criterion player review](docs/engineering/PLAYER_REVIEW_2026-12-16.md)
+  to [beta readiness](docs/work-packages/BETA-READINESS.md). Tested two local games in Chrome
+  with isolated PostgreSQL and Dex. Later candidate legs used QA time. Links and
+  scores checked. External signup, human playtests and CI NOT_RUN.
+
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Consolidated stack guidance from
+  AGENTS.md into the [technology guide](docs/engineering/AI_TECHNOLOGY_HANDOFF.md).
+  Verified Colyseus wiring, toolchain, links and formatting. Game tests and CI NOT_RUN.
+
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Shortened [AGENTS.md](AGENTS.md#authority-and-scope)
+  to focus on local docs and the pinned toolchain. Links and formatting checked. Game tests and CI NOT_RUN.
+
+- 2026-12-16, `codex/beta-readiness-plan` — LOCAL. Added the [closed beta checklist](docs/work-packages/BETA-READINESS.md)
+  to the roadmap. [AGENTS.md](AGENTS.md#authority-and-scope) and the context and delivery
+  skills now use local docs. Architecture passed on main and failed on the painted
+  candidate. Game checks and CI NOT_RUN.
+
+- 2026-12-01 — Removed: superseded art studies, renderer capture archives and the historical inventory export from the active checkout. [Cleanup record](docs/engineering/LEGACY_INVENTORY.md#local-project-cleanup--2026-12-01). LOCAL.
+
+- 2026-11-30 — Added: the ochre spearman draws back and recovers with dedicated
+  poses around his ordinary thrust. [Animation gallery](docs/wiki/battlefield-test-maps.md#обычный-укол-копейщика-w01). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: hire Аграфена at the Bereznyak green for 50 crowns, then
+  bring her into the field party. Her green coat shows in the roster and across
+  six weapon stances. [Recruitment](docs/work-packages/WP-02.2.md#hire-agrafena-in-bereznyak).
+  PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: a 36-fighter editor battle can finish in one Chrome tab
+  after bounding retained React development timings during active sandbox play.
+  [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#uninterrupted-36-fighter-editor-battle). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: show both of Кондрат’s public lines when a different
+  company visits after «Кто выдал тайник» closes.
+  [Late story visit](docs/work-packages/M1-STORY-MISSIONS.md#hear-both-lines-as-a-late-visitor--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: play the complete false-accusation endings of «Кто выдал
+  тайник» and show the outcome summaries in the journal.
+  [Story endings](docs/work-packages/M1-STORY-MISSIONS.md#read-the-complete-false-accusation-endings--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Changed: verify the missing scout rescue from startup fog
+  through the saved handover and 80-crown payment.
+  [Scout playthrough](docs/work-packages/M1-QUESTS.md#the-missing-scout-from-startup-fog--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: show campaign command status and retry in the painted
+  inspection panel, keeping the field and retreat controls clear.
+  [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#command-feedback-in-the-painted-battle-hud). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: start ordinary local play from a fresh checkout with
+  isolated ports, PostgreSQL and Dex. The protected map generator opens for
+  an explicitly allowlisted account. [Local startup](docs/engineering/LOCAL_DEVELOPMENT.md#start-a-fresh-local-game-and-playground). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: pick a site by its painted label and show the accepted
+  terrain goal without issuing moves from drags or standalone context menus.
+  [Painted movement](docs/work-packages/M1-FREE-MOVEMENT.md#painted-site-labels-and-accepted-terrain-targets--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: report the delayed «Чьи волки» raid when the return
+  report opens before the hunt board, including a raid skipped by an earlier
+  report. [Quest consequence](docs/work-packages/M1-QUESTS.md#чьи-волки--delayed-raid-in-the-return-report). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: refresh surroundings when exploration supersedes map
+  tile requests during travel. Current tile failures still show their warning.
+  [Free movement](docs/work-packages/M1-FREE-MOVEMENT.md#refresh-the-atlas-during-travel--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: make «Чужая расписка» playable from Tikhon’s house through
+  the market clerk and watchhouse to either report. [Quest meetings](docs/work-packages/M1-QUESTS.md#чужая-расписка--local-meetings). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Changed: record the draft release’s twenty quests and where
+  each moral choice was verified. [Quest inventory](docs/work-packages/M1-QUESTS.md#release-inventory-and-branch-evidence--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: explain that guard service still requires issuing
+  reserved wages when payroll shows nothing overdue to allocate. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: show whose overdue wages block guard service and allow
+  entry after payment and a fresh quote. [Guard service](docs/work-packages/WP-02.3.md#overdue-wages-before-entering-guard-service). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: equip kept hostile loot even when its item ID exceeds
+  128 characters. An interrupted equip request can be retried from the company
+  panel. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#equip-retained-hostile-loot--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: show Gordey’s guard service as remote while the company is
+  on the road and offer a quote after arrival at Kamenny Brod. [Guard service](docs/work-packages/WP-02.3.md#guard-service-status-away-from-kamenny-brod). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: the green-coat mercenary draws, fires, moves and reacts
+  with twelve dedicated bow frames. [Animation gallery](docs/wiki/battlefield-test-maps.md#движения-наёмницы-w13-с-луком). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: refresh hunt offers while accepting Sidor’s roadside
+  contract without a PostgreSQL deadlock. [Quest journal](docs/work-packages/M1-QUESTS.md#hunt-journal-refresh-during-sidor-acceptance). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: let companies accompany Сидор at the roadside, deliver
+  him to Березняк after Агафья’s exile, and leave flour with the boys from the
+  journal at each step’s location. [Quest actions](docs/work-packages/M1-QUESTS.md#roadside-and-outdoor-quest-actions). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: rename and paint both retreat exits on generated fields in
+  the two-side battle editor. [Battlefield authoring](docs/wiki/battlefield-test-maps.md#выходы-с-поля-боя). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: select a reachable retreat cell and read its quoted cost
+  before issuing Move, then Retreat. Orders return with a fresh grant for the
+  same fighter. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#pick-a-retreat-cell-from-battle-orders--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: cover player withdrawal from the Wolf Trail, including
+  saved survivors and settlement with no proof. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#owned-withdrawal-from-the-wolf-trail--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: eight neutral poses complete all six weapon kits for each
+  of the nine fighters with interchangeable gear. [Animation gallery](docs/wiki/battlefield-test-maps.md#стойки-для-всех-комплектов-сменного-оружия). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: cover an owned order after socket recovery, including its
+  accepted receipt and public replay. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#owned-battle-order-after-socket-recovery--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: the automatic campaign battle camera keeps the company in
+  view while enemies move. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#company-camera-during-enemy-turns--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: download missing first stances for alternate fighter
+  kits and plan a drawing using a reference of the same fighter.
+  [Gallery and packer](docs/wiki/battlefield-test-maps.md#первые-стойки-для-нового-оружия). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Fixed: company fighters keep their battle portraits when switching
+  gear or when the roster changes. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#stable-company-fighter-appearances--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: the ginger archer keeps his appearance with a sword and
+  shield, hand axe, greatsword or bare fists. [Weapon stances](docs/wiki/battlefield-test-maps.md#сменное-оружие-рыжего-лучника-w05). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: the ochre W01 swordsman raises his shield in defense,
+  recovers after a swing, and shows two distinct armor-pressure phases.
+  [Battle and gallery](docs/wiki/battlefield-test-maps.md#защита-и-атаки-мечника-w01). PUBLISHED (draft PR455).
+
+- 2026-11-30 — Added: assemble the painted campaign, company services and battle
+  editor in one release candidate with stable fighter appearances and expanded
+  combat art. [Launch and verification](docs/engineering/WLC_08_ACCEPTANCE.md#painted-release-candidate--2026-11-30). PUBLISHED (draft PR455).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W09 gains nine halberd
+  motion and technique poses, and W10 gains a distinct guard and armor-pressure
+  preparation. Runtime scale was checked against each kit's existing frames;
+  the packer verifies 347 frames from 101 sheets. [Player path and limits](docs/wiki/battlefield-test-maps.md#алебарда-w09-и-меч-со-щитом-w10). PUBLISHED (PR445).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: W02, W03 and W04 now have dedicated strides, falls, reactions, defensive poses, rallies and their missing technique phases. The 27 drawings complete the current 336-frame source set. [Player path and checks](docs/wiki/battlefield-test-maps.md). PUBLISHED (PR445).
+
+- 2026-11-30 — Fixed: the Empty Watch journal names Прокоп's delayed
+  disclosure «Старый брод у ив». [Pilot](docs/work-packages/M1-QUESTS.md#empty-watch-in-the-painted-campaign). PUBLISHED (draft PR453).
+
+- 2026-11-30 — Fixed: battle control waits for the matching public revision, the painted dock has room for secondary orders, and an occupied hunt explains when helper entry has closed. [Campaign control checks](docs/engineering/WLC_08_ACCEPTANCE.md#control-of-an-admitted-company). PUBLISHED (PR452).
+
+- 2026-11-30 — Fixed: the painted HUD names parties and gate owners in Russian
+  and shows the visible turn range when initiative overflows. [Battle HUD](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#readable-party-gate-and-initiative-labels). PUBLISHED (PR451).
+
+- 2026-11-30 — Changed: when a battle action lacks a dedicated drawing, the fighter's own stance shows the weapon or technique motion. [Motion and gallery checks](docs/wiki/battlefield-test-maps.md#движения-без-отдельных-рисунков). PUBLISHED (PR454).
+
+- 2026-11-30 — Added: restore guard service and deceased wage settlement to the
+  ordinary company panel. [Company controls](docs/engineering/WLC_08_ACCEPTANCE.md#additional-company-controls). LOCAL.
+
+- 2026-11-30 — Added: company fighters can accept or refuse earned nicknames,
+  and the Kamenny Brod guard offers the established sword retraining. [Company progression](docs/work-packages/WP-02.2.md#earned-nicknames-and-retraining-in-the-painted-campaign--2026-11-30). LOCAL.
+
+- 2026-11-30 — Added: restore six named portraits and two illustrated hunt proofs
+  to the painted campaign. [Story and hunt art](docs/work-packages/M1-STORY-MISSIONS.md#portrait-integration-in-the-painted-campaign--2026-11-30). LOCAL.
+
+- 2026-11-30 — Added: connect ordinary quests, their delayed outcomes and the
+  return report to the painted campaign. [Quest journey](docs/work-packages/M1-QUESTS.md#painted-campaign-quest-path--2026-11-30). PUBLISHED (draft PR453).
+
+- 2026-11-30 — Changed: ordinary hunts use V6 for new encounters and retain
+  party control, saved proof and gear consequences. [Campaign battle](docs/work-packages/M1-CAMPAIGN-BATTLE.md#painted-campaign-bridge--2026-11-30). LOCAL.
+
+- 2026-11-30 — Added: the painted Combat Lab can save and replay a 36-fighter,
+  three-side scenario with its parties, atlas terrain and named exits. [Editor journey](docs/engineering/COMBAT_LAB_CONSOLIDATION.md#painted-campaign-editor-integration--2026-11-30). PUBLISHED (PR451).
+
+- 2026-11-30 — Fixed: battle recovery appears above the map, and a company whose run ended can read its hunt journal without being offered a rematch. [Recovery and saved loss](docs/engineering/WLC_08_ACCEPTANCE.md#battle-recovery-and-the-saved-loss). PUBLISHED (PR452).
+
+- 2026-11-30 — Changed: the campaign candidate combines company preparation, painted battles,
+  trophy payout, training and recovery. [Campaign journey and verification](docs/engineering/WLC_08_ACCEPTANCE.md#campaign-integration-candidate--2026-11-30). PUBLISHED (PR452).
+
+- 2026-11-29 — Fixed: keep equipment controls unavailable while the company reads back the previous order. [Successive equipment checks](docs/engineering/WLC_08_ACCEPTANCE.md#successive-equipment-orders). PUBLISHED (PR437).
+
+- 2026-11-28 — Changed: show companion roles and equipment before hiring, link to settlement offers from the map, and clarify provisions and contract ownership. [First-hour playtest](docs/engineering/WLC_08_ACCEPTANCE.md#first-contract-discovery-and-opening-choice--2026-11-28). LOCAL.
+
+- 2026-11-29 — Fixed: the guard course shows the lesson time and maximum charge the company can afford, then explains when tuition runs out. [Course and campaign checks](docs/work-packages/WP-02.2.md#course-time-the-company-can-afford). PUBLISHED (PR442).
+
+- 2026-11-28, `codex/guard-course-campaign` — Added: completed and stopped courses show the earned skill levels beside the fee. Checking progress supplies a current revision for subsequent course commands. [Course result and checks](docs/work-packages/WP-02.2.md#skill-result-beside-the-course-fee). PUBLISHED (PR442).
+
+- 2026-11-28, `codex/guard-course-campaign` — Added: enroll, stop and complete the guard's sword course in Kamenny Brod. [Course and verification](docs/work-packages/WP-02.2.md#guard-course-in-the-ordinary-campaign). PUBLISHED (PR442).
+
+- 2026-11-28, `codex/company-skill-progress` — Added: the roster explains the current field party limit and which Leadership level adds the next slot. [Player path and checks](docs/work-packages/WP-02.2.md#leadership-and-field-party-capacity). PUBLISHED (PR438).
+
+- 2026-11-28 — Added: show observed skill levels and practice earned in the last battle in the company roster. [Player path and checks](docs/work-packages/WP-02.2.md#campaign-skills-readback--2026-11-28). PUBLISHED (PR438).
+
+- 2026-11-28 — Fixed: allied swordsmen and unarmed fighters get matching, distinct figures and portraits in the opening campaign battle. [Fighter roster](docs/wiki/battlefield-test-maps.md#разные-портреты-союзников--28-ноября-2026). PUBLISHED (PR439).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Added: the Old Mill raider uses W15 axe art when the server discloses the supported kit; Combat Lab gains W15 axe/bow frames, W06 knife and W07 hammer armor-pressure phases, and W08 bare-hand movement. [W15 journey and asset checks](docs/wiki/battlefield-test-maps.md#наёмник-в-сером-кафтане--w15). PUBLISHED (PR445).
+
+- 2026-11-30, `codex/fighter-weapon-sprites` — Changed: artists can export the whole-roster frame queue, plan pose batches from its exact IDs and import reviewed geometry drafts atomically. [Fighter art workflow](assets/art/combat/fighter-loadouts/README.md#whole-roster-art-queue). PUBLISHED (PR445).
+
+- 2026-11-29, `codex/fighter-weapon-sprites` — Added: the ginger archer has drawn reactions with bow and spear, the crossbow fighter gains a guard stance, the axe-and-shield veteran joins Combat Lab, and the packer drafts named frames from mixed action rows. [Animations and checks](docs/wiki/battlefield-test-maps.md#рыжий-лучник-и-наёмница-с-топором-и-щитом). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the green-coat mercenary has drawn movement, guard and reactions with both weapons, and dedicated preparation for her sword and spear techniques. [Fighter animations](docs/wiki/battlefield-test-maps.md#шаг-защита-и-реакции-наёмницы). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: a green-coat mercenary and a spear loadout for the ginger archer, with illustrated techniques. Combat Lab shows missing phases for each weapon. [Fighter workshop](docs/wiki/battlefield-test-maps.md#сменное-оружие-и-проверка-кадров). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the braided crossbow fighter keeps her portrait across six loadouts and has dedicated technique frames. Combat Lab exposes three more fighters and the packer names attack cells by weapon. [Fighter loadouts and checks](docs/wiki/battlefield-test-maps.md#сменное-оружие-арбалетчицы). PUBLISHED (PR445).
+
+- 2026-11-29 — Fixed: a reloaded hunt explains the wait for commands and shows the final result after combat control ends. The open log keeps the active fighter’s card readable. [Hunt recovery and payout checks](docs/wiki/battlefield-test-maps.md#возврат-в-бой-и-итог-охоты). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the hooded archer takes drawn steps and falls with either the bow or sword and shield. Combat Lab can replay both motions for every fighter. [Movement and checks](docs/wiki/battlefield-test-maps.md#шаг-и-падение-лучницы). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the commander has his own sword-and-shield stance, attack, technique, step, reaction and fall drawings in Combat Lab. [Commander animations and checks](docs/wiki/battlefield-test-maps.md#командир-с-мечом-и-щитом). PUBLISHED (PR445).
+
+- 2026-11-29 — Changed: the campaign HUD distinguishes a partner company’s turn and labels combined allied losses. [Shared hunt and checks](docs/wiki/battlefield-test-maps.md#ход-союзного-отряда). PUBLISHED (PR445).
+
+- 2026-11-29 — Added: the braided crossbow fighter takes drawn steps, falls, recoils, dodges and kneels for an aimed shot. The sprite packer drafts named cells and preserves matching frames. [Crossbow animations and checks](docs/wiki/battlefield-test-maps.md#движения-арбалетчицы). PUBLISHED (PR445).
+
+- 2026-11-29 — Fixed: the campaign camera keeps the company and the relevant opponent in view. During an opposing turn the order panel explains when commands will be available. [Campaign camera and checks](docs/wiki/battlefield-test-maps.md#ракурс-на-первом-ходу-боя). PUBLISHED (PR445).
+
+- 2026-11-28 — Added: drawn steps and falls for the ochre swordsman and blue scout. The battle editor can save the scout and hooded archer as distinct profiles. [Human animations and checks](docs/wiki/battlefield-test-maps.md#шаг-и-падение-бойцов). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: the hooded archer keeps her portrait across six loadouts and gains drawn techniques and reactions. The sprite packer drafts crop and boot positions for regular source grids. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#сменное-оружие-лучницы-в-капюшоне). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: six dedicated scout frames distinguish armor strikes, long thrusts and aimed shots from ordinary attacks. Arrows and bolts stay visible against the terrain. [Technique animations and checks](docs/wiki/battlefield-test-maps.md#отдельные-рисунки-для-боевых-приёмов). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: drawn movement, attacks and reactions for the wolf, brown bear and wild boar. Automatic framing covers the movement path, and a softer hit flash keeps drawn reactions visible. [Beast animations and checks](docs/wiki/battlefield-test-maps.md#движения-зверей). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: distinct drawn attack phases for the remaining human weapon profiles, three sword fighter reactions, and grounded approaches to melee targets. [Weapon animations and checks](docs/wiki/battlefield-test-maps.md#фазы-атаки-для-профилей-оружия). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: six illustrated loadouts for the blue scout, dedicated crossbow animation for the braided fighter and a read-only check for packed sprite frames. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#копейщица-и-арбалетчица). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/fighter-weapon-sprites` — Added: three illustrated fighters keep their identities across six loadouts, with weapon-specific animation, five technique previews and repeatable sprite packing. [Fighter animation and checks](docs/wiki/battlefield-test-maps.md#оружие-стойки-и-приёмы). PUBLISHED (PR445).
+
+- 2026-11-28, `codex/hunt-trophy-handoff` — Changed: hunt results lead to the named trophy and the issuer. The recipient sees the confirmed payment and updated treasury. [Campaign hunt and payment](docs/engineering/WLC_08_ACCEPTANCE.md#from-a-won-hunt-to-payment). PUBLISHED.
+
+- 2026-11-29 — Added: the battlefield atlas downloads filtered map JSON and matching WebP illustrations in one ZIP, with optional height overlays and cancellable progress. [Export and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#export-the-filtered-maps-with-illustrations). PUBLISHED (PR444).
+
+- 2026-11-29, `codex/battlefield-atlas-editor` — Added: atlas previews show both companies’ routes to their gates and mark isolated fighters. Generated obstacles preserve connected ground. [Retreat routes and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#routes-to-retreat-gates). PUBLISHED (PR444).
+
+- 2026-11-28, `codex/battlefield-atlas-editor` — Added: the protected map editor and Combat Lab share an illustrated atlas of 240 fields in 12 places, with named retreat gates, seeded generation and PNG, JSON and filtered ZIP export. [Atlas and checks](docs/engineering/UNIFIED_MAP_EDITOR.md#illustrated-battlefield-atlas). PUBLISHED (PR444).
+
+- 2026-11-28, `codex/painted-campaign-motion` — Fixed: the campaign battle log shows confirmed attacks, damage and losses during battle and at the result screen. Long lists show a scrollbar and accept keyboard navigation. [Battle log and checks](docs/wiki/battlefield-test-maps.md#журнал-боя-в-кампании). PUBLISHED (PR441).
+
+- 2026-11-28, `codex/painted-campaign-motion` — Added: the ochre swordsman winds up, lunges and ducks behind his shield during campaign combat. [Drawn poses and checks](docs/wiki/battlefield-test-maps.md#рисованный-выпад-и-уклонение-мечника). PUBLISHED (PR441).
+
+- 2026-11-28, `codex/painted-campaign-motion` — Added: animate confirmed campaign battle actions and frame both fighters when needed. [Battle motion and checks](docs/wiki/battlefield-test-maps.md#движение-бойцов-в-кампании--28-ноября-2026). PUBLISHED (PR441).
+
+- 2026-11-28 — Fixed: restored Concept A in the shared campaign and editor battle HUD. [Battle UI and checks](docs/wiki/battlefield-test-maps.md#согласованный-интерфейс-боя--28-ноября-2026). PUBLISHED (PR440).
+
+- 2026-11-28 — Added: the missing scout contract shows the next destination, lets the company depart from the journal, and reveals the rescue and handover scenes after their confirmed steps. [Quest and checks](docs/work-packages/M1-QUESTS.md#the-missing-scout-in-the-ordinary-campaign). PUBLISHED (PR446).
+
+- 2026-11-29 — Fixed: a hunt shows when a waiting company must renew its readiness and lets its commander confirm again. [Shared hunt admission](docs/engineering/WLC_08_ACCEPTANCE.md#renewing-hunt-readiness). PUBLISHED (PR447).
+
+- 2026-11-29 — Fixed: a hunt explains how to finish an incomplete hand loadout, and the roster shows which item belongs with the weapon. [Battle entry and checks](docs/engineering/WLC_08_ACCEPTANCE.md#equipment-before-the-wolf-trail-fight). PUBLISHED (PR447).
+
+- 2026-11-29 — Added: recovery shows the remaining rest time and the whole party’s need for new rations. [Forecast and campaign checks](docs/work-packages/WP-02.4.md#time-and-provisions-for-recovery). PUBLISHED (PR449).
+
+- 2026-11-29 — Added: the roster explains what each observed wound needs and shows where to return when the recovery assignment needs its funding wallet. [Care and recovery checks](docs/work-packages/WP-02.4.md#wound-care-in-the-company-roster--2026-11-29). PUBLISHED (PR449).
+
 - 2026-11-28 — Fixed: restored the ink fighters in battles and portraits. [Roster and playable setup](docs/wiki/battlefield-test-maps.md). MERGED (PR435).
 
 - 2026-11-28 — Removed duplicate evidence and art references, retired the c06 kickoff and CURRENT_PLAN check,
@@ -2541,7 +4166,7 @@ requests.
   on session start. Consolidated AGENTS, scoped context/delivery guidance and
   moved superseded CURRENT_PLAN entries into dated history with repaired links.
   Recorded the mission's finite journey, two active writing worktrees and final
-  review correction. [Owning findings and limits](docs/engineering/AGENT_TEAM.md#harness-cleanup--2026-11-04).
+  review correction. [Owning findings and limits](docs/engineering/AGENT_TEAM_HISTORY.md#harness-cleanup--2026-11-04).
   Hook/startup regressions 3/3, scoped ESLint/format/syntax, plan, archive retention,
   new links and diff checks PASS. Final independent source review ACCEPT.
   Owner follow-up authorizes review, publication, merge and local main update.
@@ -5040,7 +6665,7 @@ requests.
   files at most three findings.
 - `orca-pipeline-tick.sh --loop` restarts on a newer script and polls every 10
   minutes; the digest includes the date so a new day wakes one tick.
-- Rationale and sources: [AGENT_TEAM](docs/engineering/AGENT_TEAM.md#pipeline-evidence-review--2026-10-21).
+- Rationale and sources: [AGENT_TEAM](docs/engineering/AGENT_TEAM_HISTORY.md#pipeline-evidence-review--2026-10-21).
   Checks: `bash -n`, Prettier. Effect on throughput NOT_MEASURED.
 
 ### Validate the persistent bow fixture repair — 2026-10-21, PUBLISHED
@@ -5229,7 +6854,7 @@ requests.
 - `claude/orca-pipeline-evidence` (stacked on PR252): owner request to improve
   the pipeline by best agentic practice with proof. Baseline, failure causes,
   sources and expected effects are in
-  [AGENT_TEAM § Pipeline evidence review](docs/engineering/AGENT_TEAM.md#pipeline-evidence-review--2026-10-21).
+  [AGENT_TEAM § Pipeline evidence review](docs/engineering/AGENT_TEAM_HISTORY.md#pipeline-evidence-review--2026-10-21).
 - Event-driven coordinator: `scripts/orca-state-digest.sh` + tick skip when the
   state is unchanged (3-hour heartbeat); the mailbox probe recreates a terminal
   that lost its stable pane.
@@ -6248,7 +7873,7 @@ requests.
   for art and scene), splits multi-issue slices, starts new epics with an epic
   contract PR ([prompt](.agents/skills/warwrit-orca/prompts/epic-contract.md)),
   reports state changes plus a daily digest; tick prompt updated. Diagnosis of
-  v2 and sources in [AGENT_TEAM](docs/engineering/AGENT_TEAM.md#workflow-v3--contract-first-one-issue-per-pr-merge-on-gates--2026-10-19).
+  v2 and sources in [AGENT_TEAM](docs/engineering/AGENT_TEAM_HISTORY.md#workflow-v3--contract-first-one-issue-per-pr-merge-on-gates--2026-10-19).
 
 ### Integrate current main before the approved PR229 merge
 
@@ -6302,7 +7927,7 @@ requests.
 - 2026-10-19, branch `claude/studio-operating-model`, published (PR pending
   owner merge label): owner «продолжай работать автономно, ты — директор
   студии и отвечаешь за качество продукта». Added the
-  [studio operating model](docs/engineering/AGENT_TEAM.md#studio-operating-model--2026-10-19)
+  [studio operating model](docs/engineering/AGENT_TEAM_HISTORY.md#studio-operating-model--2026-10-19)
   (decision rights, cells/lanes, daily digest, quality bar, retro, order of
   work). Director's audit found the mechanics wiki behind the code: zone of
   control, morale/flight/surrender, telegraphed intent and height/mud/fire are
@@ -6376,7 +8001,7 @@ requests.
   [PR221](https://github.com/Vovanostm/warwrit/pull/221) (585af1f). Smoke: setup,
   sandboxed commit, worker_done, orca/gh/git-push probe PASS; first full tick
   NOT_RUN at commit time.
-  [AGENT_TEAM](docs/engineering/AGENT_TEAM.md#issue-pipeline-in-orca--2026-10-18).
+  [AGENT_TEAM](docs/engineering/AGENT_TEAM_HISTORY.md#issue-pipeline-in-orca--2026-10-18).
 
 ### Run issues through an Orca pipeline
 
@@ -6387,7 +8012,7 @@ requests.
   GitHub `agent:*` labels; worker prompt templates; deterministic
   `scripts/orca-validate.sh` and `scripts/orca-issue-state.sh`. First wave
   launch failures and prerequisites recorded in
-  [AGENT_TEAM](docs/engineering/AGENT_TEAM.md#issue-pipeline-in-orca--2026-10-18).
+  [AGENT_TEAM](docs/engineering/AGENT_TEAM_HISTORY.md#issue-pipeline-in-orca--2026-10-18).
   Validate gate PASS on its own branch; end-to-end run NOT_RUN.
   Merged 2026-10-18 with owner approval: [PR220](https://github.com/Vovanostm/warwrit/pull/220),
   merge `e001c25`, CI PASS.
@@ -6400,7 +8025,7 @@ requests.
   command), `.worktreeinclude`, `scripts/orca-setup.sh` (frozen install, package
   builds, private combat-lab ports) and `scripts/orca-archive.sh`;
   `pnpm dev:combat` reads `.worktree-ports`; new `warwrit-orca` coordinator skill.
-  Research and limits in [AGENT_TEAM](docs/engineering/AGENT_TEAM.md#orca-parallel-worktrees--2026-10-18).
+  Research and limits in [AGENT_TEAM](docs/engineering/AGENT_TEAM_HISTORY.md#orca-parallel-worktrees--2026-10-18).
   Setup, dual-port combat lab and archive cleanup PASS on a fresh worktree;
   Orca hook execution and a supervised run NOT_RUN until merged.
   Merged 2026-10-18 with owner approval: [PR219](https://github.com/Vovanostm/warwrit/pull/219),

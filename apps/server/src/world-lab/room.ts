@@ -3,6 +3,7 @@ import { CloseCode, Room, type AuthContext, type Client } from '@colyseus/core';
 import type { WorldLabStateDto } from '@warwrit/protocol';
 import { sql, type Kysely } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import {
   isSessionTokenActive,
   resolveSessionPrincipalFromCookieHeader,
@@ -178,8 +179,4 @@ export function createWorldLabRoomClass(
       super(database, fixtures, now, timeScale, onError);
     }
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

@@ -6,7 +6,10 @@ import {
   randomUUID,
   type KeyObject,
 } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
@@ -267,7 +270,32 @@ describe.skipIf(testDatabaseUrl === undefined)('OIDC over PostgreSQL integration
 
     const unavailableProvider = await app!.inject({ method: 'GET', url: '/auth/login' });
     expect(unavailableProvider.statusCode).toBe(503);
+    const navigation = { accept: 'text/html', 'sec-fetch-mode': 'navigate' };
+    const unavailable = await app!.inject({
+      method: 'GET',
+      url: '/auth/login',
+      headers: navigation,
+    });
+    expect(unavailable.statusCode).toBe(302);
+    expect(unavailable.headers.location).toBe(`${publicOrigin}/?login=unavailable`);
+    expect(hasSessionCookie(unavailable)).toBe(false);
     issuerReady = true;
+    const abandoned = await startLogin();
+    const denied = new URLSearchParams({
+      state: abandoned.authorizationUrl.searchParams.get('state')!,
+      error: 'access_denied',
+      error_description: 'private-provider-message',
+    });
+    const canceled = await app!.inject({
+      method: 'GET',
+      url: '/auth/callback?' + denied.toString(),
+      headers: { ...navigation, cookie: abandoned.flowCookie },
+    });
+    expect(canceled.statusCode).toBe(302);
+    expect(canceled.headers.location).toBe(`${publicOrigin}/?login=retry`);
+    expect(canceled.headers['referrer-policy']).toBe('no-referrer');
+    expect(hasSessionCookie(canceled)).toBe(false);
+    expect((await completeLogin(abandoned)).statusCode).toBe(400);
 
     const first = await startLogin();
     const second = await startLogin();
@@ -371,5 +399,74 @@ describe.skipIf(testDatabaseUrl === undefined)('OIDC over PostgreSQL integration
       headers: { cookie: `warwrit_session=${expiredToken}` },
     });
     expect(expiredSession.statusCode).toBe(401);
+  });
+
+  it('admits only listed players and follows list edits without a restart', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'warwrit-invited-'));
+    const list = join(directory, 'invited-players.txt');
+    await writeFile(list, '# wave one\nanna@example.test\n');
+    const openApp = app;
+    issuerReady = true;
+    const config = loadServerConfig({
+      DATABASE_URL: testDatabaseUrl,
+      OIDC_ISSUER: issuer,
+      OIDC_CLIENT_ID: clientId,
+      OIDC_CLIENT_SECRET: clientSecret,
+      OIDC_REDIRECT_URI: redirectUri,
+      PUBLIC_ORIGIN: publicOrigin,
+      HOST: '127.0.0.1',
+      INVITED_PLAYERS_FILE: list,
+    });
+    app = buildApp({ logger: false, identity: { config: config.identity!, database: database! } });
+    try {
+      const attempt = async (claims: Readonly<Record<string, unknown>>) => {
+        const login = await startLogin();
+        expect(login.authorizationUrl.searchParams.get('scope')).toBe('openid email');
+        return completeLogin(login, claims);
+      };
+      const anna = { sub: `anna-${randomUUID()}`, email: 'Anna@example.test' };
+      const before = await countTestIdentities();
+      const refused = [
+        await attempt({ ...anna, email_verified: false }),
+        await attempt({ ...anna, email: 'other@example.test', email_verified: true }),
+        await attempt({ sub: 'no-email' }),
+      ];
+      for (const response of refused) {
+        expect(response.statusCode).toBe(403);
+        expect(response.json()).toEqual({ error: 'invitation required' });
+        expect(hasSessionCookie(response)).toBe(false);
+      }
+      expect((await countTestIdentities()).rows[0]).toEqual(before.rows[0]);
+
+      const admitted = await attempt({ ...anna, email_verified: true });
+      expect(admitted.statusCode).toBe(302);
+      const cookie = cookiePair(admitted, 'warwrit_session');
+      const session = () => app!.inject({ url: '/auth/session', headers: { cookie } });
+      expect((await session()).statusCode).toBe(200);
+
+      const bySubject = `subject-${randomUUID()}`;
+      expect((await attempt({ sub: bySubject })).statusCode).toBe(403);
+      await writeFile(list, `${bySubject}\n`);
+      expect((await attempt({ sub: bySubject })).statusCode).toBe(302);
+
+      // Removing Anna ends her open session at the next sign-in; the account row stays.
+      const beforeRemoval = await countTestIdentities();
+      expect((await attempt({ ...anna, email_verified: true })).statusCode).toBe(403);
+      expect((await session()).statusCode).toBe(401);
+      expect((await countTestIdentities()).rows[0]).toEqual(beforeRemoval.rows[0]);
+
+      await rm(list);
+      expect((await attempt({ sub: bySubject })).statusCode).toBe(503);
+      const unlisted = buildApp({
+        logger: false,
+        identity: { config: config.identity!, database: database! },
+      });
+      await expect(unlisted.ready()).rejects.toThrow('ENOENT');
+      await unlisted.close();
+    } finally {
+      await app.close();
+      app = openApp;
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

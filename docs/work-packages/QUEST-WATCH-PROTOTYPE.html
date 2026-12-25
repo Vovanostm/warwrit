@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Warwrit · Четыре мешка ржи</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #171916;
+        color: #eee8d8;
+        font: 17px/1.53 system-ui;
+      }
+      main {
+        max-width: 1160px;
+        margin: auto;
+        padding: 16px 3% 30px;
+      }
+      header,
+      footer,
+      .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      header {
+        margin-bottom: 20px;
+      }
+      header b {
+        font: 700 24px Georgia;
+        letter-spacing: 1px;
+        color: #e3c28a;
+      }
+      small,
+      footer {
+        font-size: 14px;
+        color: #c5bdad;
+      }
+      article {
+        background:
+          linear-gradient(90deg, rgba(17, 18, 16, 0.91), rgba(17, 18, 16, 0.12)),
+          url(../../assets/art/m1/places/settlements-v2/kamenny-brod-painting.png) center 52% /
+            cover;
+        padding: 25px 3%;
+        border: 1px solid #62533d;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font: clamp(34px, 4vw, 48px)/1.2 Georgia;
+        margin: 5px 0;
+        text-shadow: 0 2px 6px black;
+      }
+      h2 {
+        font: 30px Georgia;
+        margin-bottom: 17px;
+        outline: none;
+      }
+      h3,
+      .over {
+        font: 600 13px/1.5 system-ui;
+        color: #e3c28a;
+        letter-spacing: 1.8px;
+        text-transform: uppercase;
+      }
+      section {
+        display: grid;
+        grid-template-columns: 1.9fr 1fr;
+        gap: 5%;
+        padding: 28px 3% 0;
+      }
+      #scene {
+        font: 21px/1.5 Georgia;
+        white-space: pre-line;
+      }
+      #actions {
+        margin-top: 22px;
+        display: grid;
+        gap: 9px;
+      }
+      button,
+      input {
+        font: inherit;
+        border: 1px solid #786644;
+        background: #272821;
+        color: #efe9d9;
+        padding: 11px 16px;
+        text-align: left;
+        border-radius: 3px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus-visible {
+        background: #403926;
+        border-color: #e3c28a;
+        color: white;
+      }
+      button:before {
+        content: '›';
+        margin-right: 12px;
+        color: #e3c28a;
+      }
+      #actions button:first-child {
+        background: #493b25;
+        border-color: #bd9857;
+      }
+      #actions button:first-child:hover {
+        background: #5b4729;
+      }
+      aside {
+        background: #21231f;
+        padding: 22px;
+        border-top: 2px solid #ad8d58;
+        align-self: start;
+      }
+      aside p {
+        padding: 10px 0;
+        border-bottom: 1px solid #3b3b32;
+        font-size: 16px;
+      }
+      aside small {
+        display: block;
+        color: #ccad75;
+      }
+      #terms {
+        margin-top: 18px;
+        font-size: 16px;
+        color: #d9bd8f;
+        border-left: 2px solid;
+        padding-left: 13px;
+      }
+      #terms:empty {
+        display: none;
+      }
+      footer {
+        padding-top: 18px;
+        margin-top: 35px;
+        border-top: 1px solid #474435;
+      }
+      footer button {
+        padding: 6px 12px;
+        border-color: #514b3c;
+        background: none;
+      }
+      #draft {
+        width: 100%;
+        margin-top: 9px;
+        font-size: 16px;
+      }
+      label {
+        display: block;
+        font-size: 14px;
+        color: #c5bdad;
+        margin-top: 20px;
+      }
+      @media (max-width: 750px) {
+        section {
+          display: block;
+        }
+        aside {
+          margin-top: 25px;
+        }
+        #scene {
+          font-size: 19px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <b>WARWRIT</b><small>Проба сцены · Черновик вне игры · Сохранения не меняются</small>
+      </header>
+      <article>
+        <div class="over">Серое Поречье　/　Каменный Брод</div>
+        <h1>Четыре мешка ржи</h1>
+      </article>
+      <section>
+        <div>
+          <h2 tabindex="-1" id="place"></h2>
+          <p id="scene"></p>
+          <div id="terms"></div>
+          <div id="actions"></div>
+        </div>
+        <aside>
+          <h3>Книга компании</h3>
+          <div id="notes"></div>
+          <label for="draft">Ваша версия · до начала новой пробы</label
+          ><input
+            id="draft"
+            placeholder="Что стоит проверить?"
+            maxlength="180"
+            autocomplete="off"
+          />
+        </aside>
+      </section>
+      <footer>
+        Отдельная проба диалогов. Время между сценами пропущено.<button id="restart">
+          С начала
+        </button>
+      </footer>
+    </main>
+    <script>
+      const el = (id) => document.getElementById(id);
+      let seen, ending;
+      const facts = {
+        log: ['Журнал караула', 'Все три обхода записаны рукой Прокопа Сенцова.'],
+        witness: ['Сторож', 'Чужих не видел. По мосту ходил Прокоп.'],
+        camp: ['Под мостом', 'Здесь живут семь семей с того берега.'],
+        sack: ['Осмотр', 'У шалашей нашли пустой мешок с городским клеймом.'],
+        told: [
+          'Прокоп',
+          'Признался, что отнёс семьям четыре мешка ржи. На обход времени не осталось.',
+        ],
+        paid: ['Казна', 'Евсей принял мешок. Получено 65 крон.'],
+        lost: ['Казна', 'Мешок брошен в реку. Платы нет.'],
+        ford: ['Прокоп', 'Старый брод у ив. Об этом он рассказал только нам.'],
+      };
+      function show(where, story, choices, note = '', fact) {
+        if (fact) seen.add(fact);
+        el('place').textContent = where;
+        el('scene').textContent = story;
+        el('terms').textContent = note;
+        el('notes').replaceChildren();
+        for (const [who, what] of seen.size
+          ? [...seen].map((k) => facts[k])
+          : [['Просьба писаря', 'Выяснить, куда делась рожь.']]) {
+          const row = document.createElement('p'),
+            label = document.createElement('small');
+          label.textContent = who;
+          row.append(label, what);
+          el('notes').append(row);
+        }
+        el('actions').replaceChildren();
+        for (const [label, action] of choices) {
+          const btn = document.createElement('button');
+          btn.textContent = label;
+          btn.onclick = action;
+          el('actions').append(btn);
+        }
+        el('place').focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+      function start() {
+        seen = new Set();
+        ending = null;
+        el('draft').value = '';
+        show(
+          'Доска на базаре',
+          'За три ночи из городского амбара пропали четыре мешка ржи. Узнайте, куда их унесли.\n\nЕвсей Пыжов, писарь',
+          [['Поговорить с Евсеем', talk]],
+        );
+      }
+      function talk() {
+        show(
+          'Евсей Пыжов',
+          'Евсей разворачивает журнал и ведёт ногтем по строкам.\n\n— Вот три ночи подряд. Везде обход.\n— А сторож на мосту?\n— Чужих, говорит, не видел.',
+          [
+            ['Взяться за дело и прочитать журнал', log],
+            ['Вернуться к доске', start],
+          ],
+          'Город заплатит 65 крон. Евсею нужны признание и улика из амбара.',
+        );
+      }
+      function log() {
+        show(
+          'Журнал караула',
+          'Три записи. Под каждой аккуратно выведено одно и то же имя. Прокоп Сенцов.\n\n— Его рука, — говорит Евсей.',
+          [
+            ['Поговорить со сторожем на мосту', bridge],
+            [
+              'Спросить, видел ли Евсей сам обход',
+              () =>
+                show('У стола писаря', '— Я с утра здесь сижу. А ночью я дома.', [
+                  ['Выйти к мосту', bridge],
+                ]),
+            ],
+          ],
+          '',
+          'log',
+        );
+      }
+      function bridge() {
+        show(
+          'У моста',
+          'Сторож уступает вам дорогу.\n\n— Писарь уже спрашивал. Чужих я не видел.',
+          [
+            ['А из своих кто ходил?', witness],
+            [
+              'Значит, по мосту никто не ходил?',
+              () => show('У моста', '— Я сказал, чужих не видел.', [['А из своих?', witness]]),
+            ],
+          ],
+        );
+      }
+      function witness() {
+        show(
+          'У моста',
+          '— Прокоп ходил. Так он по службе.',
+          [
+            ['Посмотреть с моста на берег', bank],
+            ['Найти Прокопа в караульне', early],
+          ],
+          '',
+          'witness',
+        );
+      }
+      function early() {
+        show('Караульня', '— Был я на мосту. Сторож меня видел. Чего ещё вам надо?', [
+          ['Вернуться к мосту и осмотреть берег', bank],
+        ]);
+      }
+      function bank() {
+        show('С моста', 'Из-за перил видны крыши шалашей. С дороги их закрывает насыпь.', [
+          ['Спуститься к воде', camp],
+        ]);
+      }
+      function camp() {
+        show(
+          'Под мостом',
+          'В шалашах живут семь семей с того берега, из Полесского герцогства. У входа в ближайший шалаш лежит пустой мешок.',
+          [['Развернуть мешок', sack]],
+          '',
+          'camp',
+        );
+      }
+      function sack() {
+        show(
+          'У шалашей',
+          'На мешке городское клеймо. Вы забираете его с собой.',
+          [
+            ['Вернуться в караульню', question],
+            [
+              'Отнести мешок Евсею',
+              () =>
+                show(
+                  'На базаре',
+                  'Евсей вертит мешок в руках.\n\n— Из амбара, вижу. А вынес кто?\n\nОн возвращает вам мешок.',
+                  [['Пойти в караульню', question]],
+                ),
+            ],
+          ],
+          '',
+          'sack',
+        );
+      }
+      function question() {
+        show('Караульня', 'Прокоп снимает шапку и ждёт, пока вы заговорите.', [
+          [
+            'Сторож видел тебя. Зачем ты ходил на мост?',
+            () =>
+              show('Прокоп Сенцов', '— У меня там обход. В книге записано.', [
+                ['Показать мешок и спросить про обход', confess],
+              ]),
+          ],
+          ['Показать клеймо. Как мешок попал под мост?', confess],
+        ]);
+      }
+      function confess() {
+        show(
+          'Прокоп Сенцов',
+          '— Три ночи носил им рожь. Четыре мешка. Обход не ходил. Не успевал.\n\nОн мнёт шапку обеими руками.\n\n— Скажете Евсею — меня посадят под замок, а их выгонят за реку.',
+          [['Уйти с мешком', choose]],
+          '',
+          'told',
+        );
+      }
+      function choose() {
+        show(
+          'За дверью караульни',
+          'Мешок у вас. Отсюда можно вернуться к Евсею или спуститься к реке.',
+          [
+            ['Пойти на базар', () => confirmAt(true)],
+            ['Спуститься к реке', () => confirmAt(false)],
+            ['Ещё раз выслушать Прокопа', confess],
+          ],
+          'За мешок и признание город заплатит 65 крон. Без мешка платы не будет.',
+        );
+      }
+      function confirmAt(paid) {
+        show(
+          paid ? 'На базаре' : 'У воды',
+          paid ? 'Евсей придвигает к себе книгу.' : 'Вода у опоры моста идёт кругами.',
+          [
+            [
+              paid ? 'Отдать мешок Евсею за 65 крон' : 'Бросить мешок в реку и остаться без платы',
+              () => finish(paid),
+            ],
+            ['Пока оставить мешок у себя', choose],
+          ],
+          'После этого дело закроется для всех компаний.',
+        );
+      }
+      function finish(paid) {
+        if (ending !== null) return;
+        ending = paid;
+        if (paid)
+          show(
+            'Евсей Пыжов',
+            'Евсей кладёт мешок на стол, разглаживает клеймо ладонью и долго, красиво выводит в книге имя Прокопа.\n\n— Распишитесь вот тут.',
+            [['Пройти мимо моста через два дня', later]],
+            'Получено 65 крон. Прокоп под замком.',
+            'paid',
+          );
+        else
+          show(
+            'У воды',
+            'Мешок не сразу идёт ко дну. Сперва его несёт, раздутый, к опорам моста.',
+            [
+              [
+                'Вернуться к Евсею',
+                () =>
+                  show(
+                    'На базаре',
+                    '— Ничего?\n\nЕвсей вздыхает и закрывает книгу.\n\n— Значит, деньги остаются в казне.',
+                    [['Вернуться к мосту через несколько дней', later]],
+                  ),
+              ],
+            ],
+            'Платы не будет.',
+            'lost',
+          );
+      }
+      function later() {
+        show(
+          ending ? 'Через два дня' : 'Через несколько дней',
+          ending
+            ? 'Под мостом остались только чёрные круги от костров.'
+            : 'Шалаши стоят на месте. У моста вас догоняет Прокоп.\n\n— Беженцы с того берега ходят старым бродом у ив. Там никто не сторожит.\n\nГоворит и уходит, не дожидаясь ответа.',
+          [
+            [
+              'Сравнить с другим решением',
+              () => {
+                seen.delete('paid');
+                seen.delete('lost');
+                seen.delete('ford');
+                ending = null;
+                choose();
+              },
+            ],
+            ['Пройти с начала', start],
+          ],
+          'Конец пробы',
+          ending ? null : 'ford',
+        );
+      }
+      el('restart').onclick = start;
+      start();
+    </script>
+  </body>
+</html>

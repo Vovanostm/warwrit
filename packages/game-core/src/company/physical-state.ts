@@ -1,10 +1,13 @@
 import { COMPANY_CATALOGUE, COMPANY_RULES } from './definitions.js';
+import { evidenceDigest } from './digest.js';
 import { canonicalJson, natural, snapshotJson } from './input.js';
-import { sameLocation } from './lifecycle-state.js';
+import { isStanding, sameLocation } from './lifecycle-state.js';
 import type { LifecycleCharacter, LifecycleState } from './lifecycle-types.js';
 import type { LocationRef, OwnerRef } from './model.js';
 import { isEntityId, isExactInteger } from './values.js';
 import type { CampaignTick } from './values.js';
+import { isLiningShape } from './linings.js';
+import { isNamedItemShape, itemMaximumArmor } from './named-items.js';
 import {
   PHYSICAL_POLICY_VERSION,
   PHYSICAL_RULES,
@@ -305,12 +308,20 @@ export function recordPhysicalSource(
   fact: PhysicalEvidence,
 ): { readonly state: CompanyPhysicalState; readonly replayed: boolean } {
   const key = physicalEffectKey(fact);
-  const requestKey = evidenceBody(fact);
+  const body = evidenceBody(fact);
+  const digest = evidenceDigest(body);
   const previous = state.sourceEffects.find((entry) => entry.key === key);
   if (previous) {
-    requirePhysical(previous.requestKey === requestKey, 'IDEMPOTENCY_CONFLICT');
+    // Saves from before 2026-12-24 keep the whole body.
+    requirePhysical(
+      previous.requestKey === digest || previous.requestKey === body,
+      'IDEMPOTENCY_CONFLICT',
+    );
     return { state, replayed: true };
   }
+  // Every meal and every look adds one of these, so a long campaign keeps only their digests.
+  const requestKey =
+    fact.kind === 'FOOD_FULFILLMENT' || fact.kind === 'PHYSICAL_OBSERVATION' ? digest : body;
   return {
     state: {
       ...state,
@@ -382,16 +393,15 @@ export function requireItemAccess(
       context.contactIds.includes(fact.operatorId) &&
       operator.presence.availability === 'AVAILABLE' &&
       operator.presence.encounterBindingId === null &&
-      operator.presence.location.kind === 'AT' &&
+      // On the open road things may change hands, but nobody refits or repairs there.
+      (fact.location.kind === 'AT' || purpose === 'LOOT' || purpose === 'TRANSFER') &&
+      isStanding(operator.presence.location) &&
       sameLocation(operator.presence.location, fact.location),
     'CONTACT_OR_ACCESS_REQUIRED',
   );
   for (const containerId of containerIds) {
     const container = physicalContainer(root.physical, containerId);
-    requirePhysical(
-      container.location.kind === 'AT' && sameLocation(container.location, fact.location),
-      'CONTACT_OR_ACCESS_REQUIRED',
-    );
+    requirePhysical(sameLocation(container.location, fact.location), 'CONTACT_OR_ACCESS_REQUIRED');
   }
   return fact;
 }
@@ -467,6 +477,13 @@ export function validatePhysicalState(
         'INVALID_STATE',
       );
     if (definition.stackMax === 1) requirePhysical(item.quantity === 1, 'INVALID_STATE');
+    if (item.named !== undefined || item.lining !== undefined)
+      requirePhysical(
+        (item.named === undefined || isNamedItemShape(item.definitionId, item.named)) &&
+          (item.lining === undefined || isLiningShape(item.definitionId, item.lining)) &&
+          (definition.maxArmor === undefined || item.maximumCondition === itemMaximumArmor(item)),
+        'INVALID_STATE',
+      );
     if (item.equipped) {
       requirePhysical(item.containerId !== null && item.tombstone === null, 'INVALID_STATE');
       const carrier = physical.containers.find(
@@ -535,6 +552,15 @@ export function validatePhysicalState(
       vitals.morale === undefined ||
         (natural(0, PHYSICAL_RULES.maximumMorale).read(vitals.morale) &&
           isEntityId(vitals.sourceId)),
+      'INVALID_STATE',
+    );
+  for (const vitals of [...physical.vitals, ...physical.knowledge.vitalSnapshots])
+    requirePhysical(
+      vitals.moraleCarry === undefined ||
+        (vitals.morale !== undefined &&
+          isExactInteger(vitals.moraleCarry) &&
+          BigInt(vitals.moraleCarry) >= 0n &&
+          BigInt(vitals.moraleCarry) < BigInt(COMPANY_RULES.ticksPerDay)),
       'INVALID_STATE',
     );
   for (const vitals of physical.vitals)
@@ -660,20 +686,28 @@ function ownerShape(value: unknown): boolean {
 }
 export function isItemInstanceShape(value: unknown): boolean {
   return (
-    shapeObject(value, [
-      'itemId',
-      'definitionId',
-      'owner',
-      'containerId',
-      'quantity',
-      'currentCondition',
-      'maximumCondition',
-      'contentRevision',
-      'provenance',
-      'equipped',
-      'tombstone',
-    ]) &&
+    shapeObject(
+      value,
+      [
+        'itemId',
+        'definitionId',
+        'owner',
+        'containerId',
+        'quantity',
+        'currentCondition',
+        'maximumCondition',
+        'contentRevision',
+        'provenance',
+        'equipped',
+        'tombstone',
+      ],
+      ['named', 'lining'],
+    ) &&
     [value['itemId'], value['definitionId'], value['contentRevision']].every(isEntityId) &&
+    (!Object.hasOwn(value, 'named') ||
+      isNamedItemShape(String(value['definitionId']), value['named'])) &&
+    (!Object.hasOwn(value, 'lining') ||
+      isLiningShape(String(value['definitionId']), value['lining'])) &&
     ownerShape(value['owner']) &&
     (value['containerId'] === null || isEntityId(value['containerId'])) &&
     [value['quantity'], value['currentCondition'], value['maximumCondition']].every(
@@ -742,7 +776,7 @@ function vitalsShape(value: unknown): boolean {
         'currentStamina',
         'staminaCarry',
       ],
-      ['morale'],
+      ['morale', 'moraleCarry'],
     ) &&
     isEntityId(value['characterId']) &&
     isEntityId(value['sourceId']) &&
@@ -754,7 +788,9 @@ function vitalsShape(value: unknown): boolean {
     ].every(Number.isSafeInteger) &&
     isExactInteger(value['healthCarry']) &&
     isExactInteger(value['staminaCarry']) &&
-    (!Object.hasOwn(value, 'morale') || Number.isSafeInteger(value['morale']))
+    (!Object.hasOwn(value, 'morale') || Number.isSafeInteger(value['morale'])) &&
+    (!Object.hasOwn(value, 'moraleCarry') ||
+      (Object.hasOwn(value, 'morale') && isExactInteger(value['moraleCarry'])))
   );
 }
 function conditionShape(value: unknown): boolean {
@@ -807,7 +843,9 @@ function careShape(care: unknown): boolean {
       isEntityId(care['careDefinitionId']) &&
       isEntityId(care['sourceId']) &&
       isExactInteger(care['fulfilledAt']) &&
-      ['MATERIAL', 'PROVIDER', 'INHERITED_STABILIZATION'].includes(care['channel'] as string) &&
+      ['MATERIAL', 'PROVIDER', 'CHAPEL', 'INHERITED_STABILIZATION'].includes(
+        care['channel'] as string,
+      ) &&
       (!Object.hasOwn(care, 'providerId') || isEntityId(care['providerId'])) &&
       (!Object.hasOwn(care, 'recoveryTicksRequired') ||
         isExactInteger(care['recoveryTicksRequired'])))
@@ -823,22 +861,25 @@ function custodyShape(value: unknown): boolean {
     isExactInteger(value['sinceTick'])
   );
 }
+export function validTravelGuests(count: unknown): count is number {
+  return typeof count === 'number' && Number.isInteger(count) && count >= 1 && count <= 8;
+}
+
 function foodShape(value: unknown): boolean {
   return (
-    shapeObject(value, [
-      'sourceId',
-      'membershipId',
-      'fromTick',
-      'toTick',
-      'channel',
-      'unitsConsumed',
-    ]) &&
+    shapeObject(
+      value,
+      ['sourceId', 'membershipId', 'fromTick', 'toTick', 'channel', 'unitsConsumed'],
+      ['uncoveredTickUnits', 'travelGuestsV1'],
+    ) &&
     isEntityId(value['sourceId']) &&
     isEntityId(value['membershipId']) &&
     isExactInteger(value['fromTick']) &&
     isExactInteger(value['toTick']) &&
     ['STOCK', 'PROVIDER'].includes(value['channel'] as string) &&
-    isExactInteger(value['unitsConsumed'])
+    isExactInteger(value['unitsConsumed']) &&
+    (!Object.hasOwn(value, 'travelGuestsV1') || validTravelGuests(value['travelGuestsV1'])) &&
+    (!Object.hasOwn(value, 'uncoveredTickUnits') || isExactInteger(value['uncoveredTickUnits']))
   );
 }
 
@@ -862,6 +903,10 @@ function validateFoodHistory(lifecycle: LifecycleState, physical: CompanyPhysica
           isExactInteger(entry.fromTick) &&
           isExactInteger(entry.toTick) &&
           BigInt(entry.toTick) > BigInt(entry.fromTick) &&
+          isExactInteger(entry.uncoveredTickUnits ?? '0') &&
+          BigInt(entry.uncoveredTickUnits ?? '0') >= 0n &&
+          BigInt(entry.uncoveredTickUnits ?? '0') <=
+            BigInt(entry.toTick) - BigInt(entry.fromTick) &&
           isExactInteger(entry.unitsConsumed) &&
           ['STOCK', 'PROVIDER'].includes(entry.channel),
         'INVALID_STATE',
@@ -873,12 +918,18 @@ function validateFoodHistory(lifecycle: LifecycleState, physical: CompanyPhysica
     for (const entry of entries) {
       const from = BigInt(entry.fromTick);
       const to = BigInt(entry.toTick);
+      const uncovered = BigInt(entry.uncoveredTickUnits ?? '0');
+      if (entry.travelGuestsV1 !== undefined)
+        requirePhysical(
+          entry.channel === 'STOCK' && validTravelGuests(entry.travelGuestsV1),
+          'INVALID_STATE',
+        );
       requirePhysical(from >= end, 'INVALID_STATE');
       end = to;
       if (entry.channel === 'STOCK') {
-        demand += (to - from) * rate;
+        demand += (to - from - uncovered) * rate * BigInt(1 + (entry.travelGuestsV1 ?? 0));
         debited += BigInt(entry.unitsConsumed);
-      } else requirePhysical(entry.unitsConsumed === '0', 'INVALID_STATE');
+      } else requirePhysical(entry.unitsConsumed === '0' && uncovered === 0n, 'INVALID_STATE');
     }
     const carry =
       physical.foodCarry.find((entry) => entry.membershipId === membershipId)?.tickUnits ?? '0';

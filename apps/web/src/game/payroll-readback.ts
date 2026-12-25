@@ -12,10 +12,10 @@ export async function verifyPayrollSession(apiBaseUrl: string, accountId: string
     cache: 'no-store',
   });
   if (!response.ok)
-    throw new Error('Сессия закончилась. Войдите снова, затем обновите книгу компании.');
+    throw new Error('Сессия закончилась. Войдите снова, затем обновите «Жалованье» в «Отряде».');
   const value: unknown = await response.json();
   if (!isRecord(value) || value['accountId'] !== accountId)
-    throw new Error('Учётная запись изменилась. Обновите отряд перед выплатой.');
+    throw new Error('Учётная запись изменилась. Обновите «Жалованье» в «Отряде» перед выплатой.');
 }
 
 export async function fetchPayrollReadback(
@@ -26,10 +26,16 @@ export async function fetchPayrollReadback(
     credentials: 'same-origin',
     cache: 'no-store',
   });
-  if (!response.ok) throw new Error('Жалованье не обновлено. Обновите отряд и попробуйте снова.');
+  if (!response.ok)
+    throw new Error(
+      'Не удалось обновить сведения о жалованье. Попробуйте ещё раз в разделе «Отряд» → «Жалованье».',
+    );
   const value: unknown = await response.json();
   const readback = parsePayrollReadback(value, companyId);
-  if (!readback) throw new Error('Не удалось сверить жалованье с книгой компании.');
+  if (!readback)
+    throw new Error(
+      'Не удалось сверить жалованье. Обновите сведения в разделе «Отряд» → «Жалованье».',
+    );
   return readback;
 }
 

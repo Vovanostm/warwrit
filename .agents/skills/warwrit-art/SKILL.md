@@ -16,7 +16,7 @@ and its [provenance](https://github.com/Vovanostm/warwrit/blob/79a6ba025bba236df
 1. Select the current new-2D profile under `assets/art/styles/` and view its
    matching `references/` images. The default is `graphic-novel.json`.
    `fog-wet-stone.json` applies to an explicitly assigned environment override.
-   Use older M1/style-C images for place identity, geography and materials under
+   Use older M1 place images for place identity, geography and materials under
    ART_LORE_POLICY. Preserve the place across map and visit views.
 2. Read the place facts: `docs/wiki/world/porechye.md`, `docs/wiki/world/map.md`,
    `docs/content/world/places.csv`, `assets/art/world/stozhar-v3/places.json`.

@@ -36,11 +36,11 @@ export function BattleGuidance({
         <>
           {reach && (
             <span className="battle-weapon-reach" aria-label="Дальность выбранного оружия">
-              {reachUnit?.name ?? reachUnit?.id} ·{' '}
+              {reachUnit?.name ?? reachUnit?.id} · дальность атаки{' '}
               {reach.minimumRange === reach.maximumRange
                 ? reach.maximumRange
                 : `${reach.minimumRange}–${reach.maximumRange}`}{' '}
-              {reach.maximumRange === 1 ? 'гекс' : 'гекса'}
+              {reach.maximumRange === 1 ? 'клетка' : reach.maximumRange < 5 ? 'клетки' : 'клеток'}
               {reachNote && ` · ${reachNote}`}
             </span>
           )}
@@ -52,12 +52,12 @@ export function BattleGuidance({
             )}
             {movementBands.moveAttack && (
               <>
-                <i data-zone="move-attack" aria-hidden="true" /> Дойти и атаковать
+                <i data-zone="move-attack" aria-hidden="true" /> Хватит на удар
               </>
             )}
             {movementBands.movementOnly && (
               <>
-                <i data-zone="move-only" aria-hidden="true" /> Только движение
+                <i data-zone="move-only" aria-hidden="true" /> Без удара
               </>
             )}
             <i data-zone="weapon" aria-hidden="true" /> Оружие

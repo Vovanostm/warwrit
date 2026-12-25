@@ -46,11 +46,17 @@ it('retains a lost assignment across remount and refuses an opposite order until
         characterId: 'mora',
         fallen: false,
         currentHealth: 17,
+        currentMorale: 0,
         maximumHealth: 100,
         currentStamina: 80,
         maximumStamina: 100,
-        conditions: ['severe'],
-        recovery: { assignment: 'FIELD', canRest: true, canReturnToField: false },
+        conditions: ['severe-stable-wound', 'severe-stable-wound'],
+        recovery: {
+          assignment: 'FIELD',
+          canRest: true,
+          canReturnToField: false,
+          forecast: { ticks: 57, food: { newRations: 0, sufficient: true } },
+        },
       },
     ],
   };
@@ -74,6 +80,7 @@ it('retains a lost assignment across remount and refuses an opposite order until
       <CompanyRecoveryPanel
         accountId={scope.accountId}
         company={company}
+        msPerTick={21600}
         holdings={holdings}
         onRefresh={onRefresh}
       />,
@@ -83,15 +90,27 @@ it('retains a lost assignment across remount and refuses an opposite order until
     [...container!.querySelectorAll('button')].find(
       (entry) => entry.textContent?.trim() === label,
     )!;
+  expect(container.textContent).toContain('Мораль 0 · возможна паника');
+  expect(container.textContent).toContain('Разбейте лагерь');
+  expect(container.textContent).toContain('Потребуется около 20 мин 31 с отдыха.');
+  expect(container.textContent).toContain('Тяжёлая рана × 2');
+  expect(container.textContent).toContain('Новых пайков потребуется на весь отряд — 0.');
   await act(async () => button('Назначить отдых').click());
   expect(bodies).toHaveLength(1);
   await act(async () => root?.unmount());
   root = createRoot(container);
   const recovering: CompanyHoldingsDto = {
     ...holdings,
+    fieldCamp: true,
     people: holdings.people.map((person) => ({
       ...person,
-      recovery: { assignment: 'RECOVERY', canRest: false, canReturnToField: true },
+      currentMorale: 20,
+      recovery: {
+        assignment: 'RECOVERY',
+        canRest: false,
+        canReturnToField: true,
+        forecast: { ticks: 10, food: { newRations: 2, sufficient: false } },
+      },
     })),
   };
   await act(async () =>
@@ -99,12 +118,21 @@ it('retains a lost assignment across remount and refuses an opposite order until
       <CompanyRecoveryPanel
         accountId={scope.accountId}
         company={{ ...company, revision: '99' }}
+        msPerTick={21600}
         holdings={recovering}
         onRefresh={onRefresh}
       />,
     ),
   );
+  expect(container.textContent).toContain('Мораль 20 · возможна паника');
+  expect(container.textContent).toContain('по 25 единиц морали за день');
+  expect(container.textContent).not.toContain('Разбейте лагерь');
+  expect(container.textContent).toContain('Осталось около 3 мин 36 с отдыха.');
+  expect(container.textContent).toContain('Новых пайков потребуется на весь отряд — 2.');
+  expect(container.textContent).toContain('Доступной еды на этот срок не хватит.');
   expect(button('Вернуть в строй').disabled).toBe(true);
+  expect(container.textContent).toContain('Мора · назначить отдых');
+  expect(container.textContent).toContain('отдых прервётся');
   await act(async () => button('Вернуть в строй').click());
   expect(bodies).toHaveLength(1);
   await act(async () => button('Повторить то же назначение').click());
@@ -120,4 +148,98 @@ it('retains a lost assignment across remount and refuses an opposite order until
     expectedPublicRevision: '99',
     payload: { assignment: 'FIELD' },
   });
+});
+
+it('offers one trip to a known shared wallet site without auto-start or posting', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const company: CompanySummaryDto = {
+    companyId: 'company-one',
+    revision: '7',
+    companyPresentation: null,
+    leaderId: 'mora',
+    runStatus: 'ACTIVE',
+    characters: ['mora', 'zoya'].map((characterId) => ({
+      characterId,
+      name: characterId === 'mora' ? 'Мора' : 'Зоя',
+      nicknameTextKey: null,
+      perkIds: [],
+      knownStatus: 'AVAILABLE' as const,
+    })),
+  };
+  const holdings: CompanyHoldingsDto = {
+    cashQ: '0',
+    wallets: [],
+    items: [],
+    fieldCamp: false,
+    wagesOwedQ: '0',
+    wagesDueQ: '0',
+    people: ['mora', 'zoya'].map((characterId) => ({
+      characterId,
+      fallen: false,
+      currentHealth: 17,
+      maximumHealth: 100,
+      currentStamina: 80,
+      maximumStamina: 100,
+      conditions: ['severe-stable-wound', 'severe-stable-wound'],
+      recovery: {
+        assignment: 'FIELD' as const,
+        canRest: false,
+        canReturnToField: false,
+        requiredWalletSiteId: 'kamenny-brod',
+        forecast: { ticks: 57, food: { newRations: 0, sufficient: true } },
+      },
+    })),
+  };
+  const start = vi.fn();
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  const render = (sites: Set<string>, currentSiteId = 'severny-dvor', people = holdings.people) =>
+    act(async () =>
+      root!.render(
+        <CompanyRecoveryPanel
+          accountId="account-one"
+          company={company}
+          holdings={{ ...holdings, people }}
+          currentSiteId={currentSiteId}
+          objectiveTravel={{ sites, start }}
+          msPerTick={21600}
+          onRefresh={() => {}}
+        />,
+      ),
+    );
+  const charted = new Set(['kamenny-brod']);
+  await render(charted);
+  expect(container.textContent?.split('Тяжёлая рана × 2')).toHaveLength(3);
+  const travelButtons = () =>
+    [...container!.querySelectorAll('button')].filter(
+      (button) => button.textContent?.trim() === 'Выступить · Каменный Брод →',
+    );
+  expect(start).not.toHaveBeenCalled();
+  expect(travelButtons()).toHaveLength(1);
+  expect(container.textContent).toContain('Выносливость 80/100');
+  await act(async () => travelButtons()[0]!.click());
+  expect(start).toHaveBeenCalledOnce();
+  expect(start).toHaveBeenCalledWith('kamenny-brod');
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  await render(new Set());
+  expect(travelButtons()).toHaveLength(0);
+  await render(charted, 'kamenny-brod');
+  expect(travelButtons()).toHaveLength(0);
+  await render(
+    charted,
+    'severny-dvor',
+    holdings.people.map((person) => ({
+      ...person,
+      currentHealth: 100,
+      conditions: [],
+    })),
+  );
+  expect(container.textContent).toContain('Выносливость 80/100');
+  expect(travelButtons()).toHaveLength(0);
+  expect(start).toHaveBeenCalledOnce();
+  expect(fetchMock).not.toHaveBeenCalled();
 });

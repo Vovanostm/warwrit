@@ -9,10 +9,13 @@ import {
 import { invariant } from '../primitives.js';
 import {
   M0_WEAPON_IDS,
+  COMBAT_SKILL_IDS,
+  COMBAT_THREAT_PROFILES,
   type BattleId,
   type CombatMap,
   type CombatSideSetup,
   type CombatUnitSetup,
+  type CombatUnitWeapon,
   type CombatCapabilities,
 } from './types.js';
 
@@ -23,6 +26,16 @@ export const M1_DOMAIN_BRIDGE_V3_RULESET_ID = 'm1-domain-bridge-v3' as const;
 
 export const M1_DOMAIN_BRIDGE_V4_RULESET_ID = 'm1-domain-bridge-v4' as const;
 export const M1_DOMAIN_BRIDGE_V5_RULESET_ID = 'm1-domain-bridge-v5' as const;
+export const M1_DOMAIN_BRIDGE_V6_RULESET_ID = 'm1-domain-bridge-v6' as const;
+export const M1_DOMAIN_BRIDGE_V7_RULESET_ID = 'm1-domain-bridge-v7' as const;
+
+export type BattleSetupV3RulesetId =
+  typeof M1_DOMAIN_BRIDGE_V6_RULESET_ID | typeof M1_DOMAIN_BRIDGE_V7_RULESET_ID;
+
+/** Both rulesets retain parties, tactical skills and the same setup schema. */
+export function isBattleSetupV3Ruleset(value: unknown): value is BattleSetupV3RulesetId {
+  return value === M1_DOMAIN_BRIDGE_V6_RULESET_ID || value === M1_DOMAIN_BRIDGE_V7_RULESET_ID;
+}
 
 export function validateCombatCapabilities(
   value: CombatCapabilities | undefined,
@@ -31,7 +44,8 @@ export function validateCombatCapabilities(
   if (
     rulesetId !== M1_DOMAIN_BRIDGE_V3_RULESET_ID &&
     rulesetId !== M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-    rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
+    !isBattleSetupV3Ruleset(rulesetId)
   ) {
     invariant(value === undefined, 'Capabilities require bridge-v3');
     return;
@@ -46,6 +60,56 @@ export function validateCombatCapabilities(
       ),
     'Bridge-v3 requires four boolean capabilities',
   );
+}
+
+/** Bridge-v7 knows every habit. A battle stored before the later ones simply names none of them,
+ *  so it replays as it did. */
+export const isThreatProfile = (value: unknown, rulesetId: unknown): boolean =>
+  value === undefined ||
+  value === 'mill-slam' ||
+  (rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID &&
+    COMBAT_THREAT_PROFILES.some((known) => known === value));
+
+const UNIT_WEAPON_BOUNDS = {
+  actionPointCost: [1, 4],
+  staminaCost: [1, 40],
+  baseDamage: [1, 60],
+  damageVariance: [0, 20],
+  armorPenetrationPercent: [0, 100],
+  armorDamagePercent: [0, 250],
+} as const;
+
+/** One bounded shape for a weapon's own numbers, shared by battles, stored state and items. */
+export function isCombatUnitWeapon(value: unknown): value is CombatUnitWeapon {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  )
+    return false;
+  const { ignoresShieldGuard, ...numbers } = value as Record<string, unknown>;
+  const bounds = Object.entries(UNIT_WEAPON_BOUNDS);
+  return (
+    (!Object.hasOwn(value, 'ignoresShieldGuard') || ignoresShieldGuard === true) &&
+    Object.keys(numbers).length === bounds.length &&
+    bounds.every(([key, [minimum, maximum]]) => {
+      const entry = numbers[key];
+      return Number.isSafeInteger(entry) && Number(entry) >= minimum && Number(entry) <= maximum;
+    }) &&
+    Number(numbers['damageVariance']) < Number(numbers['baseDamage'])
+  );
+}
+
+/** Only bridge-v7 fights know item numbers; every earlier ruleset keeps its class profiles. */
+export function validateUnitWeapon(
+  unit: Pick<CombatUnitSetup, 'weaponId' | 'weapon'>,
+  rulesetId: string,
+): void {
+  if (unit.weapon === undefined) return;
+  invariant(rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID, 'Item weapon numbers require bridge-v7');
+  invariant(unit.weaponId !== 'fists', 'Bare hands have no item weapon numbers');
+  invariant(isCombatUnitWeapon(unit.weapon), 'Invalid item weapon numbers');
 }
 
 const V2_UNIT_LIMITS = {
@@ -150,7 +214,7 @@ export function validateBattleSetupV2(setup: BattleSetupV2): BattleSetupV2 {
   for (const unit of setup.units) {
     validateUnitIdentity(unit, unitIds, sideIds);
     if (tactical) {
-      validatePersistentTacticalInputs(unit);
+      validatePersistentTacticalInputs(unit, setup.rulesetId);
     } else {
       invariant(
         unit.trainedMelee === undefined && unit.incorporeal === undefined,
@@ -167,6 +231,7 @@ export function validateBattleSetupV2(setup: BattleSetupV2): BattleSetupV2 {
           unit.weaponId === 'fists'),
       `Unsupported V2 weapon profile: ${unit.weaponId}`,
     );
+    validateUnitWeapon(unit, setup.rulesetId);
     validateCombatCapabilities(unit.capabilities, setup.rulesetId);
     validateUnitPools(unit);
   }
@@ -178,19 +243,46 @@ export function validateBattleSetupV2(setup: BattleSetupV2): BattleSetupV2 {
   return setup;
 }
 
-/** The bounded campaign bridge has no accepted skill/trait mapping. */
-export function validatePersistentTacticalInputs(unit: CombatUnitSetup): void {
+/**
+ * Learned rank-one orders a player fighter may bring into battle. Bridge-v7 admits one from
+ * Defense and one from the weapon. The kernel already resolves any number of known orders,
+ * so the wider admission changes no stored v7 battle or replay.
+ */
+export function campaignOrderLimit(rulesetId: unknown): 0 | 1 | 2 {
+  if (rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID) return 2;
+  return rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID ? 1 : 0;
+}
+
+export function validCampaignRanks(ranks: unknown, orderLimit: number): boolean {
+  if (
+    !ranks ||
+    typeof ranks !== 'object' ||
+    Array.isArray(ranks) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(ranks))
+  )
+    return false;
+  const entries = Object.entries(ranks);
+  return (
+    entries.length <= orderLimit &&
+    entries.every(([id, rank]) => rank === 1 && COMBAT_SKILL_IDS.some((known) => known === id))
+  );
+}
+
+export function validatePersistentTacticalInputs(
+  unit: CombatUnitSetup,
+  rulesetId: string,
+  party?: 'player' | 'npc',
+): void {
   invariant(
-    unit.skillRanks !== null &&
-      typeof unit.skillRanks === 'object' &&
-      !Array.isArray(unit.skillRanks) &&
-      Object.keys(unit.skillRanks).length === 0,
+    validCampaignRanks(unit.skillRanks, party === 'player' ? campaignOrderLimit(rulesetId) : 0),
     'Unmapped campaign skills are unavailable',
   );
   invariant(
     unit.trainedMelee === undefined &&
       unit.incorporeal === undefined &&
-      unit.threatProfile === undefined,
+      (party === 'npc'
+        ? isThreatProfile(unit.threatProfile, rulesetId)
+        : unit.threatProfile === undefined),
     'Unmapped campaign traits are unavailable',
   );
   invariant(

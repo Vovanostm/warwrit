@@ -11,15 +11,26 @@ export function BattleLog({
   selectedUnitId: string | null;
   onSelectUnit: (id: string) => void;
 }) {
+  const events = view.eventLog?.events ?? view.events ?? [];
+  const omitted = view.eventLog?.omittedEventPrefix ?? view.omittedEventPrefix ?? 0;
   return (
-    <details className="battle-log">
-      <summary>События боя ({view.events?.length ?? 0})</summary>
-      <div className="battle-log-content">
+    <details
+      className="battle-log"
+      onToggle={({ currentTarget }) => {
+        if (currentTarget.open && view.eventLog) {
+          currentTarget.querySelector('li:last-child')?.scrollIntoView({ block: 'nearest' });
+        }
+      }}
+    >
+      <summary>
+        События боя ({omitted ? `${events.length} из ${omitted + events.length}` : events.length})
+      </summary>
+      <div className="battle-log-content" role="region" aria-label="Записи боя" tabIndex={0}>
         <p className="battle-status-line">{status}</p>
         <p>{view.sourceNote ?? view.label}</p>
-        {(view.omittedEventPrefix ?? 0) > 0 && <p>Ранние события: {view.omittedEventPrefix}</p>}
-        <ol>
-          {(view.events ?? []).map((event) => (
+        {omitted > 0 && <p>Пропущено ранних событий: {omitted}</p>}
+        <ol start={omitted + 1}>
+          {events.map((event) => (
             <li key={event.id}>{eventText(view, event)}</li>
           ))}
         </ol>
@@ -50,7 +61,7 @@ export function BattleLog({
               aria-pressed={selectedUnitId === unit.id}
               onClick={() => onSelectUnit(unit.id)}
             >
-              {unit.name ?? unit.id} · {unitStatus[unit.status]}
+              {unit.name ?? unit.id} · {unitStatus(view, unit)}
             </button>
           ))}
         </div>

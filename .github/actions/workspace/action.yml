@@ -1,0 +1,14 @@
+name: Install the workspace
+description: Pinned Node.js, dependencies and the package builds that tests import.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version-file: .node-version
+    # No store cache: a cold install takes five seconds.
+    - shell: bash
+      run: |
+        corepack enable
+        pnpm install --frozen-lockfile
+        pnpm --filter @warwrit/protocol --filter @warwrit/game-core --filter @warwrit/testkit build

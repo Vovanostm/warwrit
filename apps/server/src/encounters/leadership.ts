@@ -6,6 +6,7 @@ import { isEncounterId } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { Kysely, Transaction } from 'kysely';
 
+import { lockIdentityAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { loadCompanyAggregate } from '../company/repository.js';
 
@@ -53,7 +54,9 @@ async function readLeadership(
 
   const kernel = encounter.state as combat.BattleState;
   const deadUnits = new Set(
-    kernel.units.filter((unit) => unit.health === 0).map((unit) => unit.id),
+    kernel.units
+      .filter((unit) => unit.health === 0 && !combat.survivesFall(kernel, unit.id))
+      .map((unit) => unit.id),
   );
   const ours = active.binding.participants.filter(
     (participant) => participant.companyId === owned.company_id,
@@ -139,6 +142,8 @@ export function registerEncounterLeadershipRoutes(
       const candidateId = body['candidateId'];
       const mode = body['mode'] as Mode;
       const outcome = await database.transaction().execute(async (transaction) => {
+        // Settlement locks the account before the battle. The same order here avoids a deadlock.
+        await lockIdentityAccount(transaction, request.encounterAccountId);
         const current = await readLeadership(
           transaction,
           request.encounterAccountId,

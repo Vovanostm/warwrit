@@ -8,7 +8,7 @@ import { spriteForUnit } from './sprite-art.js';
 import { projectCameraPoint } from '../renderer/camera-projection.js';
 import { battleHexToWorld } from './battle-layout.js';
 
-const CAMERA_ELEVATION = Math.PI / 6;
+const CAMERA_ELEVATION = (35 * Math.PI) / 180;
 
 it('retains full-field limits separately from initial subjects and empty terminal fields', () => {
   const field = Object.freeze({ minX: -20, maxX: 60, minZ: -30, maxZ: 40 });
@@ -16,8 +16,8 @@ it('retains full-field limits separately from initial subjects and empty termina
   const squad = spriteFrameMapBounds(false, field, figures);
   expect(squad.minX).toBe(2);
   expect(squad.maxX).toBe(8);
-  expect(squad.minZ).toBeCloseTo(2, 12);
-  expect(squad.maxZ).toBeCloseTo(10, 12);
+  expect(squad.minZ * Math.sin(CAMERA_ELEVATION)).toBeCloseTo(1, 12);
+  expect(squad.maxZ * Math.sin(CAMERA_ELEVATION)).toBeCloseTo(5, 12);
   expect(spriteFrameMapBounds(true, field, figures)).toBe(field);
   expect(spriteFrameMapBounds(false, field, [])).toBe(field);
 });
@@ -81,3 +81,23 @@ it.each(['W01', 'B002', 'B053'])(
     }
   },
 );
+
+it('reflects asymmetric framing bounds about the planted foot', () => {
+  const unit = {
+    id: 'W03',
+    profileId: 'W03',
+    position: { q: 4, r: 2 },
+    sideId: 'company',
+    status: 'active',
+    pools: {},
+  } as const;
+  const footX = battleHexToWorld(unit.position).x;
+  const identity = (point: { x: number; z: number }) => point;
+  const right = spriteFigureBounds(unit, 0, identity, 1, 1);
+  const left = spriteFigureBounds(unit, 0, identity, 1, -1);
+  expect(left.minX).not.toBeCloseTo(right.minX);
+  expect(left.minX).toBeCloseTo(2 * footX - right.maxX);
+  expect(left.maxX).toBeCloseTo(2 * footX - right.minX);
+  expect(left.top).toBe(right.top);
+  expect(left.bottom).toBe(right.bottom);
+});

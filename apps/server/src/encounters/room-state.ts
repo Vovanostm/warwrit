@@ -1,4 +1,7 @@
-import { schema, t, type SchemaType } from '@colyseus/schema';
+import { Encoder, schema, t, type SchemaType } from '@colyseus/schema';
+
+// A battlefield does not fit into the default 8 KB, and the library warns about every growth.
+Encoder.BUFFER_SIZE = 32 * 1024;
 
 export const EncounterMapHexStateSchema = schema(
   {
@@ -12,6 +15,8 @@ export const EncounterUnitStateSchema = schema(
   {
     id: t.string(),
     sideId: t.string(),
+    partyId: t.string(),
+    incapacitated: t.boolean(),
     /** Empty string is the explicit transport sentinel for an unknown weapon. */
     weaponId: t.string(),
     q: t.number(),
@@ -32,6 +37,12 @@ export const EncounterUnitStateSchema = schema(
     weaponReachMinimum: t.number(),
     weaponReachMaximum: t.number(),
     weaponReachCells: t.array(EncounterMapHexStateSchema),
+    /** Append to preserve previous field indices. */
+    survived: t.boolean(),
+    injuryId: t.string(),
+    feasts: t.number(),
+    eaten: t.boolean(),
+    exposed: t.boolean(),
   },
   'EncounterUnitState',
 );
@@ -73,6 +84,13 @@ export const EncounterRoomState = schema(
     winnerSideId: t.string(),
     map: EncounterMapStateSchema,
     units: t.map(EncounterUnitStateSchema),
+    /** Bounded optional DTO encoded as one field so each patch replaces the whole batch. */
+    motion: t.string(),
+    eventLog: t.string(),
+    sides: t.string(),
+    parties: t.string(),
+    /** Append to preserve previous field indices. Older encounters use an empty string. */
+    admissionLight: t.string(),
   },
   'EncounterRoomState',
 );

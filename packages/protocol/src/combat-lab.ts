@@ -1,10 +1,17 @@
 export const COMBAT_LAB_VERSION = 1 as const;
+export const MULTISIDE_COMBAT_LAB_VERSION = 2 as const;
 export const COMBAT_LAB_SCENARIO = 'm0-3v3-v1' as const;
 export const SPRITE_COMBAT_LAB_SCENARIO = 'sprite-6v6-v1' as const;
 export const COMBAT_LAB_EVENT_LIMIT = 128;
 
-export type CombatLabSkillId =
-  'shield-brace' | 'armor-pressure' | 'reach-thrust' | 'aimed-shot' | 'rally';
+export const COMBAT_LAB_SKILL_IDS = [
+  'shield-brace',
+  'armor-pressure',
+  'reach-thrust',
+  'aimed-shot',
+  'rally',
+] as const;
+export type CombatLabSkillId = (typeof COMBAT_LAB_SKILL_IDS)[number];
 export type CombatLabSkillRanks = Readonly<Partial<Record<CombatLabSkillId, 1 | 2 | 3>>>;
 export interface CombatLabSkill {
   readonly skillId: CombatLabSkillId;
@@ -36,10 +43,101 @@ export interface CombatLabSkillPreview extends CombatLabSkill {
   readonly damageReductionPercent?: number;
 }
 
+export const COMBAT_LAB_OBSTACLES = [
+  'cart',
+  'millstone',
+  'timber',
+  'boulder',
+  'birch',
+  'fence',
+  'stump',
+  'skiff',
+  'sacks',
+  'hurdle',
+  'shelter',
+  'spruce',
+  'oak',
+  'thorn',
+  'windfall',
+  'alder',
+  'roots',
+  'slate',
+  'split-rock',
+  'rockfall',
+  'ledge',
+  'briar',
+  'juniper',
+  'logjam',
+  'willow',
+  'reeds',
+  'piles',
+  'crown',
+  'clay',
+  'river-rocks',
+  'revetment',
+  'snag',
+  'footing',
+  'foundation',
+  'chimney',
+  'truss',
+  'axle',
+  'wall',
+  'pier',
+  'breach',
+  'hedge',
+  'cairn',
+  'manger',
+  'pen',
+  'rick',
+  'oven',
+  'hearth',
+] as const;
+export type CombatLabObstacle = (typeof COMBAT_LAB_OBSTACLES)[number];
+
+export function isCombatLabObstacle(value: unknown): value is CombatLabObstacle {
+  return COMBAT_LAB_OBSTACLES.some((object) => object === value);
+}
+
+export const COMBAT_LAB_LOCATIONS = [
+  'mill',
+  'wood',
+  'ford',
+  'field',
+  'gat',
+  'chapel',
+  'bridge',
+  'willows',
+  'spring',
+  'granary',
+  'fold',
+  'camp',
+] as const;
+export const COMBAT_LAB_RELIEFS = ['ridge', 'hollow', 'knolls'] as const;
+export interface CombatLabFieldRecipe {
+  readonly location: (typeof COMBAT_LAB_LOCATIONS)[number];
+  readonly relief: (typeof COMBAT_LAB_RELIEFS)[number];
+  readonly seed: number;
+}
+
+export function isCombatLabFieldRecipe(value: unknown): value is CombatLabFieldRecipe {
+  if (value === null || typeof value !== 'object') return false;
+  const recipe = value as Partial<CombatLabFieldRecipe>;
+  return (
+    Object.keys(value).length === 3 &&
+    COMBAT_LAB_LOCATIONS.some((id) => recipe.location === id) &&
+    COMBAT_LAB_RELIEFS.some((id) => recipe.relief === id) &&
+    typeof recipe.seed === 'number' &&
+    Number.isInteger(recipe.seed) &&
+    recipe.seed >= 0 &&
+    recipe.seed <= 0xffff_ffff
+  );
+}
+
 export interface CombatLabTile extends CombatLabHex {
   readonly height: 0 | 1 | 2;
   readonly terrain: 'plain' | 'mud' | 'fire';
   readonly blocked: boolean;
+  readonly object?: CombatLabObstacle;
 }
 export interface CombatLabCustomUnit {
   readonly id: string;
@@ -48,18 +146,95 @@ export interface CombatLabCustomUnit {
   readonly position: CombatLabHex;
   readonly skillRanks?: CombatLabSkillRanks;
 }
+export const COMBAT_LAB_EXIT_EDGES = { human: 0, opponent: 14 } as const;
+export type CombatLabExits = Readonly<
+  Record<
+    keyof typeof COMBAT_LAB_EXIT_EDGES,
+    {
+      readonly name: string;
+      readonly hexes: readonly CombatLabHex[];
+    }
+  >
+>;
+
+/** A named gate occupies one or more distinct cells on its company's flank. */
+export function isCombatLabExits(value: unknown): value is CombatLabExits {
+  if (value === null || typeof value !== 'object' || Object.keys(value).length !== 2) return false;
+  return (['human', 'opponent'] as const).every((side) => {
+    const exit = (value as Partial<CombatLabExits>)[side];
+    if (
+      !exit ||
+      typeof exit !== 'object' ||
+      Object.keys(exit).length !== 2 ||
+      typeof exit.name !== 'string' ||
+      !exit.name.trim() ||
+      exit.name.length > 48 ||
+      !Array.isArray(exit.hexes) ||
+      !exit.hexes.length ||
+      exit.hexes.length > 11
+    )
+      return false;
+    const rows = new Set<number>();
+    return exit.hexes.every((cell: CombatLabHex) => {
+      if (
+        !cell ||
+        typeof cell !== 'object' ||
+        Object.keys(cell).length !== 2 ||
+        cell.q !== COMBAT_LAB_EXIT_EDGES[side] ||
+        !Number.isInteger(cell.r) ||
+        cell.r < 0 ||
+        cell.r > 10 ||
+        rows.has(cell.r)
+      )
+        return false;
+      rows.add(cell.r);
+      return true;
+    });
+  });
+}
+
 export interface CombatLabBattleConfig {
   readonly version: 1;
   readonly name: string;
   readonly seed: number;
-  readonly map: { readonly name: string; readonly tiles: readonly CombatLabTile[] };
+  readonly map: {
+    readonly name: string;
+    readonly tiles: readonly CombatLabTile[];
+    readonly recipe?: CombatLabFieldRecipe;
+    readonly exits?: CombatLabExits;
+  };
   readonly units: readonly CombatLabCustomUnit[];
 }
+export interface CombatLabBattleConfigV2 {
+  readonly version: 2;
+  readonly name: string;
+  readonly seed: number;
+  readonly map: CombatLabBattleConfig['map'];
+  readonly sides: readonly {
+    readonly id: string;
+    readonly retreatHexes: readonly CombatLabHex[];
+  }[];
+  readonly parties: readonly {
+    readonly id: string;
+    readonly sideId: string;
+    readonly kind: 'player' | 'npc';
+    readonly controllerId?: string;
+  }[];
+  readonly units: readonly {
+    readonly id: string;
+    readonly profileId: string;
+    readonly sideId: string;
+    readonly partyId: string;
+    readonly position: CombatLabHex;
+    readonly skillRanks?: CombatLabSkillRanks;
+  }[];
+}
+export type VersionedCombatLabBattleConfig = CombatLabBattleConfig | CombatLabBattleConfigV2;
 /** Optional lab-only export metadata; canonical replay schemas remain unchanged. */
 export interface CombatLabReplayPresentation {
-  readonly version: 1;
+  readonly version: 1 | 2;
   readonly controlledSideId: string;
-  readonly battle?: CombatLabBattleConfig;
+  readonly battle?: VersionedCombatLabBattleConfig;
   readonly units: readonly {
     readonly id: string;
     readonly name: string;
@@ -96,13 +271,14 @@ export interface CombatLabCreate {
   readonly battle?: CombatLabBattleConfig;
 }
 export interface CombatLabViewRequest {
-  readonly version: typeof COMBAT_LAB_VERSION;
+  readonly version: typeof COMBAT_LAB_VERSION | typeof MULTISIDE_COMBAT_LAB_VERSION;
   readonly sessionId: string;
   readonly battleId: string;
 }
 export type CombatLabHex = Readonly<{ q: number; r: number }>;
 export type CombatLabPool = Readonly<{ current: number; maximum: number }>;
 export interface CombatLabAction extends CombatLabViewRequest {
+  readonly version: typeof COMBAT_LAB_VERSION;
   readonly requestId: string;
   readonly expectedViewRevision: number;
   readonly activationId: string;
@@ -153,6 +329,8 @@ export interface CombatLabEvent {
     | 'skill.used'
     | 'unit.retreated'
     | 'unit.surrendered'
+    | 'unit.pushed'
+    | 'unit.fed'
     | 'threat.prepared'
     | 'threat.retargeted'
     | 'threat.cancelled'
@@ -188,7 +366,31 @@ export interface CombatLabAttackRefusal {
   readonly required?: { readonly actionPoints: number; readonly stamina: number };
   readonly available?: { readonly actionPoints: number; readonly stamina: number };
 }
+/** Small, public playback cues from the projection's committed revision. */
+export type EncounterMotionCueDto =
+  | {
+      readonly kind: 'move';
+      readonly unitId: string;
+      readonly path: readonly Readonly<{ q: number; r: number }>[];
+    }
+  | {
+      readonly kind: 'attack';
+      readonly unitId: string;
+      readonly targetId: string;
+      readonly hit: boolean;
+      readonly skillId?: CombatLabSkillId;
+    }
+  | {
+      readonly kind: 'gesture';
+      readonly unitId: string;
+      readonly targetId: string;
+      readonly action: 'defend' | 'shield-brace' | 'rally';
+    }
+  | { readonly kind: 'leave'; readonly unitId: string; readonly action: 'retreat' | 'surrender' }
+  | { readonly kind: 'fall'; readonly unitId: string };
+
 export interface CombatLabView extends CombatLabViewRequest {
+  readonly motion?: readonly EncounterMotionCueDto[];
   readonly ruleHints?: {
     readonly hit: {
       readonly shakenMoraleThreshold: number;
@@ -209,16 +411,20 @@ export interface CombatLabView extends CombatLabViewRequest {
     readonly recovery: { readonly staminaPerActivation: number };
   };
   readonly scenarioId: typeof COMBAT_LAB_SCENARIO | typeof SPRITE_COMBAT_LAB_SCENARIO;
-  readonly battle?: CombatLabBattleConfig;
+  readonly battle?: VersionedCombatLabBattleConfig;
   readonly controlledSideId: string;
   readonly viewRevision: number;
+  readonly parties?: CombatLabBattleConfigV2['parties'];
+  readonly controlledUnitIds?: readonly string[];
   readonly rulesetId?:
     | 'm0-prototype-v1'
     | 'sprite-prototype-v1'
     | 'sprite-prototype-v2'
     | 'sprite-prototype-v3'
     | 'sprite-prototype-v4'
-    | 'm1-domain-bridge-v5';
+    | 'm1-domain-bridge-v5'
+    | 'm1-domain-bridge-v6'
+    | 'm1-domain-bridge-v7';
   readonly status: 'active' | 'resolved';
   readonly round: number;
   readonly nextRoundInitiative?: { readonly round: number; readonly unitIds: readonly string[] };
@@ -277,9 +483,11 @@ export interface CombatLabView extends CombatLabViewRequest {
     readonly profileId?: string;
     readonly name?: string;
     readonly sideId: string;
+    readonly partyId?: string;
     readonly weaponId: 'bow' | 'great-weapon' | 'raider' | 'spear' | 'sword-shield';
     readonly position: CombatLabHex;
     readonly status: 'active' | 'dead' | 'retreated' | 'surrendered';
+    readonly incapacitated?: boolean;
     /** Inspection reach ignores turn/AP/stamina; attackPreview alone admits a current target. */
     readonly weaponReach?: {
       readonly minimumRange: number;

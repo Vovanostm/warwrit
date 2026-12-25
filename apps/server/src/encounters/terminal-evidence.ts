@@ -131,13 +131,14 @@ function startSnapshotsForReceipt(
       (entry) => entry.identity.characterId === participant?.projection.characterId,
     );
     const command = receipt.kernelCommand;
+    const action = combat.practiceAction(command);
     const skillId =
-      command?.type === 'attack'
+      action === 'attack'
         ? participant?.projection.weapon.skillId
-        : command?.type === 'defend'
+        : action === 'defend'
           ? 'defense'
           : undefined;
-    if (command?.type === 'attack' && skillId === null) continue;
+    if (action === 'attack' && skillId === null) continue;
     const aptitudeAtStartBps = skillId ? character?.aptitudeBySkill[skillId] : undefined;
     if (
       !participant ||
@@ -218,15 +219,26 @@ export function prepareFirstHuntTerminalEvidence(input: {
   )
     return notReady('ENCOUNTER_REPLAY_INVALID');
   if (
-    !combat.HUNT_PROFILES.some((hunt) => hunt.profileId === input.contractProfileId) ||
+    !combat.isHuntProfileId(input.contractProfileId) ||
     !/^[0-9a-f]{64}$/u.test(input.contractTermsDigest)
   )
     return notReady('PROFILE_INVALID');
   if (previous.learning.tasks.tasks.some((task) => !task.stop && !task.terminal))
     return notReady('LEARNING_EVIDENCE_MISSING');
 
+  let boundCompany: CompanyCombatAggregateState;
+  try {
+    boundCompany = combat.readCompanyCombatAggregateState({
+      ...previous,
+      economy: JSON.parse(active.initialRootDigest),
+      encounter: combat.createCombatEncounterApplication(),
+    });
+  } catch {
+    return notReady('COMPANY_BINDING_MISMATCH');
+  }
+  const initialRoot = materialized(boundCompany);
   let journal = combat.createCombatReceiptJournal(active.binding, input.companyId);
-  journal = appendReceipt(journal, previous, active.binding.initial, null);
+  journal = appendReceipt(journal, boundCompany, active.binding.initial, null);
   const receiptTicks = [active.binding.atTick];
   let priorTick = active.binding.atTick;
   let kernelState = active.binding.initial.state;
@@ -241,19 +253,16 @@ export function prepareFirstHuntTerminalEvidence(input: {
     const result = combat.applyCombatCommand(kernelState, row.command);
     if (!result.ok) return notReady('ENCOUNTER_REPLAY_INVALID');
     const transition = { state: result.state, events: result.events };
-    journal = appendReceipt(journal, previous, transition, row.command);
+    journal = appendReceipt(journal, boundCompany, transition, row.command);
     kernelState = transition.state;
     priorTick = combat.campaignTick(row.campaign_tick);
     receiptTicks.push(priorTick);
   }
-  if (
-    kernelState.status !== 'resolved' ||
-    combat.canonicalStateJson(kernelState) !== combat.canonicalStateJson(input.stored.state)
-  )
+  if (kernelState.status !== 'resolved' || !combat.sameStateJson(kernelState, input.stored.state))
     return notReady('ENCOUNTER_REPLAY_INVALID');
 
   const profileResult = combat.deriveCombatPracticeProfile({
-    root: materialized(previous),
+    root: initialRoot,
     journal,
     receiptTicks,
     profileId: combat.FIRST_HUNT_PRACTICE_PROFILE_ID,
@@ -290,13 +299,13 @@ export function prepareFirstHuntTerminalEvidence(input: {
             physicalFacts: [] as readonly combat.PhysicalEvidence[],
             financeFacts: [] as readonly combat.FinanceEvidence[],
           }
-        : combat.deriveCombatReceiptDomainEvidence(materialized(previous), journal, index, {
+        : combat.deriveCombatReceiptDomainEvidence(initialRoot, journal, index, {
             worldId: input.worldId,
             companyId: input.companyId,
-            canonicalRevision: previous.economy.lifecycle.revision,
+            canonicalRevision: initialRoot.lifecycle.revision,
             atTick: combat.campaignTick(atTick),
           });
-    const context = ownerContext(previous, atTick, sources.physicalFacts, sources.financeFacts);
+    const context = ownerContext(boundCompany, atTick, sources.physicalFacts, sources.financeFacts);
     const savedStarts = [
       ...(stateBefore.encounter.active?.practiceStartSnapshots ?? []),
       ...startSnapshotsForReceipt(stateBefore, journal, practiceProfile, index),
@@ -349,7 +358,7 @@ export function prepareFirstHuntTerminalEvidence(input: {
           profile: practiceProfile,
           receiptTicks,
           savedStarts,
-          context: ownerContext(previous, atTick),
+          context: ownerContext(boundCompany, atTick),
         });
       } catch {
         return notReady('PRACTICE_CREDIT_EVIDENCE_MISSING');
@@ -389,7 +398,8 @@ export function prepareFirstHuntTerminalEvidence(input: {
   );
   const leaderDied =
     leaderUnit !== undefined &&
-    kernelState.units.find((unit) => unit.id === leaderUnit.unitId)?.health === 0;
+    kernelState.units.find((unit) => unit.id === leaderUnit.unitId)?.health === 0 &&
+    !combat.survivesFall(kernelState, leaderUnit.unitId);
 
   if (
     (kernelState.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
@@ -418,7 +428,10 @@ export function prepareFirstHuntTerminalEvidence(input: {
         sourceEventId: terminalSourceEventId,
         unitId: participant.unitId,
         characterId: participant.projection.characterId,
-        status: unit.health === 0 ? ('DEAD' as const) : ('PRESENT' as const),
+        status:
+          unit.health === 0 && !combat.survivesFall(kernelState, participant.unitId)
+            ? ('DEAD' as const)
+            : ('PRESENT' as const),
         location: active.binding.location,
       };
     });

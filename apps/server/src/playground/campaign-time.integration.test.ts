@@ -1,11 +1,10 @@
 import { readWorldClock } from '../world/clock.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { Client } from 'pg';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sql } from 'kysely';
 import { buildApp } from '../app.js';
 import { createDatabase } from '../db/database.js';
-import { runMigrations } from '../db/migrator.js';
 import type { PlaygroundTimeReceipt } from '@warwrit/protocol';
 
 const url = process.env['DATABASE_URL'];
@@ -119,15 +118,13 @@ describe.skipIf(!url)('opt-in QA campaign time through the real authenticated bo
         )
       ).rows[0]?.count,
     ).toBe('1');
-    const rollback = new Client({ connectionString: url });
-    await rollback.connect();
-    try {
-      await expect(runMigrations(rollback, 'down')).rejects.toThrow(
-        'retain the simulation clock schema',
-      );
-    } finally {
-      await rollback.end();
-    }
+    const clockRollback = readFileSync(
+      new URL('../../migrations/0025_qa_world_clock.down.sql', import.meta.url),
+      'utf8',
+    );
+    await expect(
+      db.transaction().execute((tx) => sql.raw(clockRollback).execute(tx)),
+    ).rejects.toThrow('retain the simulation clock schema');
   });
   it('fails closed for disabled mode, invalid requests, other sessions/origins and active encounters', async () => {
     const disabled = makeApp(false);

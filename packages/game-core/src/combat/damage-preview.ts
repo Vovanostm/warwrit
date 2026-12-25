@@ -13,12 +13,17 @@ export function previewWeaponDamage(
   rules: CombatRules,
 ) {
   const low = combatAttackDamage(
-    combatGuardedDamage(Math.max(1, weapon.baseDamage - weapon.damageVariance), target, rules),
+    combatGuardedDamage(
+      Math.max(1, weapon.baseDamage - weapon.damageVariance),
+      target,
+      rules,
+      weapon,
+    ),
     target.armor,
     weapon,
   );
   const high = combatAttackDamage(
-    combatGuardedDamage(weapon.baseDamage + weapon.damageVariance, target, rules),
+    combatGuardedDamage(weapon.baseDamage + weapon.damageVariance, target, rules, weapon),
     target.armor,
     weapon,
   );

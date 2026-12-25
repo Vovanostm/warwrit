@@ -8,7 +8,7 @@
   --line: rgb(140 118 80 / 28%);
   min-height: 100vh;
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-rows: auto 1fr auto;
   grid-template-columns: minmax(0, 1fr);
   color: var(--ink);
 }
@@ -218,6 +218,17 @@
   animation: party-pulse 1.6s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .map-night,
+  .map-party {
+    transition: none;
+  }
+
+  .map-party-moving .map-party-halo {
+    animation: none;
+  }
+}
+
 .map-party-banner {
   fill: #7a2e22;
   stroke: #e8cf8e;
@@ -243,9 +254,51 @@
   min-height: 0;
   overflow-y: auto;
   max-height: calc(100vh - 7rem);
+  scroll-padding-top: 3rem;
+}
+
+.company-field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.company-field select,
+.company-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--bronze);
+  background: #171612;
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+.company-field select:focus-visible,
+.company-field input:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.company-field select:disabled,
+.company-field input:disabled {
+  opacity: 0.55;
+}
+
+.nickname-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
 .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #161514;
   display: flex;
   gap: 0.3rem;
 }
@@ -308,6 +361,29 @@
 .travel-transit p {
   margin: 0.3rem 0;
   line-height: 1.45;
+}
+
+.travel-approach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.travel-approach p {
+  margin: 0;
+  flex-basis: 100%;
+  line-height: 1.4;
+}
+
+.travel-bearing {
+  margin: 0.65rem 0;
+  padding-left: 0.7rem;
+  border-left: 2px solid var(--bronze);
+  color: #d6c6a5;
+  font:
+    italic 0.95rem/1.4 Georgia,
+    serif;
 }
 
 .travel-eta {
@@ -448,28 +524,45 @@
   border: 1px solid var(--line);
 }
 
-.person-dead {
-  opacity: 0.55;
+.person:focus,
+#place-contracts:focus {
+  outline: 1px solid var(--bronze);
+  outline-offset: -1px;
+}
+
+.person-dead .battle-portrait {
+  filter: grayscale(1);
+}
+
+.person-dead .person-status {
+  color: #efa28b;
 }
 
 .person-head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
   margin-bottom: 0.35rem;
 }
 
 .person-name {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 1.05rem;
 }
 
 .leader-mark {
+  display: block;
+  margin-top: 0.15rem;
   color: var(--gold);
   font-size: 0.8rem;
 }
 
 .person-status {
+  flex-shrink: 0;
   font-size: 0.75rem;
   color: var(--muted);
   text-transform: uppercase;
@@ -516,6 +609,10 @@
   background: #b39a5c;
 }
 
+.meter-morale .meter-fill {
+  background: #81a99b;
+}
+
 .meter-value {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -540,8 +637,79 @@
   color: var(--gold);
 }
 
+.local-look {
+  padding: 0.6rem 0.8rem 0.2rem;
+  margin-block: 0.8rem;
+  border-left: 2px solid #b77456;
+  background: #b7745610;
+}
+
+.local-look p {
+  margin: 0;
+  color: #ecc3a9;
+}
+
+.local-look .quiet-action {
+  margin-top: 0;
+}
+
+.local-sightings:focus-visible {
+  outline: 1px solid var(--bronze);
+  outline-offset: 3px;
+}
+
+.local-group {
+  border-top: 1px solid var(--line);
+}
+
+.local-group summary {
+  padding: 0.6rem 0;
+  line-height: 1.4;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+
+.local-group summary::marker {
+  color: var(--bronze);
+}
+
+.local-group summary strong {
+  margin-right: 0.45rem;
+  color: var(--gold);
+}
+
+.local-group summary:hover {
+  background: rgb(140 118 80 / 10%);
+}
+
+.local-group .quiet-action {
+  margin: 0 0 0.15rem 0.75rem;
+  padding: 0.35rem 0;
+}
+
+.supplies.hostiles li {
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.supplies.hostiles li span:last-child {
+  margin-left: auto;
+}
+
+.observed-hostile-art {
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+  background: radial-gradient(ellipse, #484239 0%, #272824 72%);
+}
+
 .game-battle {
   padding: 0.8rem 1.4rem 0;
+}
+
+.game-battle:empty {
+  display: none;
 }
 
 .game-footer {
@@ -590,6 +758,60 @@
   }
 }
 
+/* Keep the painted road and orders side by side on short landscape screens. */
+@media (orientation: landscape) and (height < 38rem) {
+  .game-shell:has(.painted-map-stage):not(:has(.encounter-panel--fullscreen)) {
+    --campaign-scale: 0.8;
+    height: 100dvh;
+    min-height: 0;
+
+    .game-topbar {
+      zoom: var(--campaign-scale);
+      gap: 0.7rem;
+      padding: 0.4rem 0.8rem;
+    }
+
+    .game-main {
+      grid-template-columns: minmax(0, 1fr) min(37vw, 21rem);
+      padding: 0.4rem 0.65rem 0;
+      gap: 0.65rem;
+    }
+
+    .map-frame,
+    .painted-map-stage,
+    .painted-world-map {
+      min-height: 0;
+    }
+
+    .map-frame-visiting {
+      align-self: stretch;
+      overflow-y: auto;
+    }
+
+    .game-side {
+      zoom: var(--campaign-scale);
+      max-height: none;
+      min-width: 0;
+      gap: 0.4rem;
+    }
+
+    /* Full-screen sheets already fit the viewport. */
+    .game-side dialog {
+      zoom: calc(1 / var(--campaign-scale));
+    }
+
+    .panel {
+      padding: 0.6rem;
+    }
+
+    .map-legend,
+    .game-footer {
+      padding: 0.25rem 0.65rem;
+      font-size: 0.7rem;
+    }
+  }
+}
+
 /* Contract and battle cards rendered inside the shell. */
 .game-side .first-hunt,
 .game-battle .encounter-panel {
@@ -597,6 +819,12 @@
   padding: 1rem;
   border: 1px solid var(--line);
   background: var(--panel);
+}
+
+/* The timed battle covers the campaign, including the sign-out button. */
+.game-shell:has(.encounter-panel--fullscreen) > :not(.game-header),
+.game-header:has(.encounter-panel--fullscreen) > :not(.game-battle) {
+  interactivity: inert;
 }
 
 .game-battle:has(.encounter-panel--fullscreen) {
@@ -629,9 +857,12 @@
   min-height: 0;
 }
 
+.encounter-panel--fullscreen .battle-view:has(.battle-action-dock) {
+  --hud-dock-height: clamp(150px, 24vh, 192px);
+}
+
 .encounter-panel--fullscreen .encounter-panel-heading,
 .encounter-panel--fullscreen .encounter-summary,
-.encounter-panel--fullscreen .encounter-turn,
 .encounter-panel--fullscreen .encounter-roster {
   display: none;
 }
@@ -646,7 +877,7 @@
   display: grid;
   gap: 1rem;
   overflow: auto;
-  transform: translateX(-50%);
+  translate: -50% 0;
 }
 
 .encounter-panel--fullscreen .battle-terminal-overlays > .leadership-choice,
@@ -664,7 +895,56 @@
   line-height: normal;
 }
 
-.encounter-panel--fullscreen .encounter-live-lane {
+@media (max-width: 1160px) and (orientation: landscape) {
+  .encounter-panel--fullscreen .battle-view:has(.battle-log[open]) .battle-terminal-overlays {
+    left: auto;
+    right: 1rem;
+    width: min(30rem, calc(100% - 12rem));
+    translate: none;
+  }
+
+  .encounter-panel--fullscreen .battle-view:has(.battle-terminal-overlays) .battle-log-content {
+    width: clamp(10rem, calc(100% - 33rem), 320px);
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .encounter-panel--fullscreen .battle-terminal-overlays {
+    top: 50%;
+    max-height: calc(100% - 1rem);
+    transform: translateY(-50%);
+  }
+
+  .encounter-panel--fullscreen .battle-outcome-panel {
+    padding: 8px 16px;
+  }
+
+  .encounter-panel--fullscreen .battle-outcome-panel h2 {
+    margin: 3px 0;
+    font-size: 23px;
+  }
+
+  .encounter-panel--fullscreen
+    .battle-outcome-panel
+    :is(.hunt-company, .hunt-company ~ small, .battle-outcome-note) {
+    margin-top: 5px;
+    line-height: 1.25;
+  }
+
+  .encounter-panel--fullscreen .battle-outcome-sides {
+    margin-block: 5px;
+  }
+
+  .encounter-panel--fullscreen .battle-outcome-sides > div {
+    gap: 2px;
+  }
+
+  .encounter-panel--fullscreen .battle-outcome-sides strong {
+    padding-bottom: 2px;
+  }
+}
+
+.encounter-panel--fullscreen > .encounter-live-lane {
   position: absolute;
   z-index: 20;
   top: 11rem;
@@ -676,11 +956,11 @@
   pointer-events: none;
 }
 
-.encounter-panel--fullscreen .encounter-live-lane > * {
+.encounter-panel--fullscreen > .encounter-live-lane > * {
   margin: 0;
 }
 
-.encounter-panel--fullscreen .encounter-live-lane > .encounter-status {
+.encounter-panel--fullscreen > .encounter-live-lane > .encounter-status {
   justify-self: end;
   width: fit-content;
   padding: 0.3rem 0.5rem;
@@ -689,38 +969,114 @@
 }
 
 .encounter-panel--fullscreen
-  .encounter-live-lane
+  > .encounter-live-lane
   > :is(.encounter-message, .encounter-afk, .encounter-command-pending) {
   padding: 0.7rem 0.9rem;
   border: 1px solid var(--line);
   background: var(--panel);
 }
 
-.encounter-panel--fullscreen .encounter-live-lane > .state-note {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: 0.78rem;
-  line-height: 1.35;
-}
-
-.encounter-panel--fullscreen .encounter-live-lane .encounter-afk {
+.encounter-panel--fullscreen > .encounter-live-lane .encounter-afk {
   pointer-events: auto;
 }
 
-.encounter-panel--fullscreen .encounter-live-lane .encounter-command-pending {
+.encounter-panel--fullscreen > .encounter-live-lane .encounter-command-pending {
   pointer-events: auto;
 }
 
-.encounter-panel--fullscreen .encounter-live-lane .encounter-status {
+.encounter-panel--fullscreen > .encounter-live-lane .encounter-status {
   text-align: left;
 }
 
-.encounter-panel--fullscreen .battle-command-group > .battle-secondary-actions {
+.encounter-panel--fullscreen .battle-information-surface > .encounter-live-lane {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  flex: none;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.25rem 0.4rem;
+  margin-bottom: 0.25rem;
+  border-left: 2px solid #8d7957;
+  background: #e2cfaa;
+  color: #30261b;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.encounter-panel--fullscreen .battle-information-surface .encounter-live-lane :is(p, span) {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.encounter-panel--fullscreen .battle-information-surface .encounter-live-lane button {
+  margin-top: 0.2rem;
+  min-height: 24px;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid #65533b;
+  border-radius: 3px;
+  background: #33291f;
+  color: #f0e5c9;
+}
+
+.encounter-panel--fullscreen .battle-information-surface .encounter-live-lane button:focus-visible {
+  outline: 2px solid #584324;
+  outline-offset: 2px;
+}
+
+.encounter-panel--fullscreen
+  .battle-information-surface:has(> .encounter-live-lane)
+  .battle-forecast-heading {
+  margin-bottom: 4px;
+}
+
+.encounter-panel--fullscreen
+  .battle-information-surface:has(> .encounter-live-lane)
+  .battle-move-ap {
+  padding-block: 2px 6px;
+}
+
+.encounter-panel--fullscreen .battle-view .battle-dock-orders {
+  margin-block: 0;
+}
+
+.encounter-panel--fullscreen .battle-dock-orders:has(.battle-secondary-actions) {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+
+.encounter-panel--fullscreen .battle-command-group {
+  grid-row: 2 / 4;
+}
+
+.encounter-panel--fullscreen .battle-help-slot {
+  display: flex;
+  align-items: center;
+}
+
+.encounter-panel--fullscreen .battle-help-slot > button {
+  min-width: 0;
+  padding-inline: 5px;
+  font-size: var(--hud-small);
+  line-height: 1.15;
+  min-height: 24px;
+  padding-block: 2px;
+}
+
+.encounter-panel--fullscreen .battle-feedback-row {
+  grid-row: 4;
+}
+
+.encounter-panel--fullscreen .battle-secondary-actions {
+  grid-column: 2;
+  grid-row: 3;
+  align-self: start;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 3px;
   width: min(24rem, 100%);
   max-width: 100%;
 }
@@ -732,16 +1088,114 @@
   white-space: normal;
 }
 
+@media (max-width: 960px) and (orientation: landscape) {
+  .encounter-panel--fullscreen .battle-view .battle-dock-orders:has(.battle-secondary-actions) {
+    --battle-icon-size: clamp(24px, 3.4vw, 31px);
+    grid-template-columns: minmax(0, 1fr) clamp(96px, 14.6vw, 108px);
+    grid-template-rows: auto auto auto minmax(20px, 1fr);
+    & .combat-lab-actions {
+      min-width: 0;
+      gap: 2px;
+    }
+    & .battle-command {
+      flex: 1;
+      min-width: 0;
+      max-width: 38px;
+      display: grid;
+      justify-items: center;
+    }
+    & .battle-command > .battle-action-cost {
+      width: 100%;
+      letter-spacing: -0.02em;
+    }
+    & .battle-order-guidance {
+      grid-column: 1;
+      gap: 1px 3px;
+      line-height: 1.1;
+    }
+    & .battle-weapon-reach {
+      font-size: inherit;
+    }
+    & .battle-range-legend {
+      gap: 2px;
+    }
+    & .first-order-guide {
+      grid-column: 1 / -1;
+      grid-template-columns: minmax(0, 1fr) 42%;
+    }
+    & .first-order-guide-actions {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+    }
+    & .first-order-guide-actions > button {
+      padding: 1px 2px;
+      line-height: 1.05;
+    }
+    & .first-order-guide ~ .battle-help-slot {
+      grid-row: 2;
+      & > small {
+        display: none;
+      }
+    }
+    & .battle-help-slot {
+      grid-row: 1 / 3;
+      flex-direction: column;
+      align-items: stretch;
+      padding-left: 0;
+      border: 0;
+      gap: 2px;
+    }
+    & :is(.battle-help-slot, .battle-secondary-actions) > button {
+      padding: 1px;
+      min-height: 20px;
+      line-height: 1.1;
+    }
+  }
+}
+
+.game-side .first-hunt {
+  padding-block: 0.75rem;
+}
+
 .game-side .first-hunt h2 {
-  margin: 0.2rem 0 0.6rem;
+  margin: 0.2rem 0 0.4rem;
   font-family: Georgia, 'Times New Roman', serif;
   font-weight: 400;
   font-size: 1.3rem;
 }
 
 .game-side .first-hunt p {
-  line-height: 1.45;
+  margin: 0.35rem 0;
+  line-height: 1.4;
   font-size: 0.92rem;
+}
+
+.game-side .first-hunt .eyebrow {
+  margin-top: 0;
+  font-size: 0.72rem;
+}
+
+.first-hunt .first-hunt-issuer,
+.first-hunt .hunt-party {
+  color: #bfb4a3;
+}
+
+.first-hunt .first-hunt-issuer p {
+  margin: 0;
+}
+
+.game-side .first-hunt .contract-conversation {
+  margin: 0.35rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.game-side .first-hunt .contract-conversation summary {
+  padding-block: 0.35rem;
+}
+
+.game-side .first-hunt .state-note {
+  color: var(--ink);
+  margin-bottom: 0.8rem;
 }
 
 .game-side .first-hunt dl {
@@ -765,6 +1219,42 @@
   gap: 0.5rem;
 }
 
+.game-side .first-hunt-actions button {
+  margin-top: 0;
+}
+
+.return-hunt {
+  flex: 0 0 auto;
+  color: var(--gold);
+  border-color: var(--bronze);
+  font-size: 0.88rem;
+}
+
+.hunt-equipment {
+  width: 100%;
+  border-block: 1px solid var(--line);
+  padding-block: 0.3rem;
+}
+
+.hunt-equipment .panel-subtitle {
+  margin: 0.2rem 0 0.4rem;
+}
+
+.game-side .first-hunt-actions .contract-enroute {
+  flex-basis: 100%;
+}
+
+.game-side .first-hunt-actions button:disabled {
+  border-color: var(--line);
+  background: #25221e;
+  color: #bfb4a3;
+  cursor: not-allowed;
+}
+
+.game-side .first-hunt .contract-reward {
+  white-space: normal;
+}
+
 .map-hostiles circle {
   fill: #7a2e22;
   stroke: #e08a7a;
@@ -782,6 +1272,108 @@
   color: #e08a7a;
 }
 
+.person-skills {
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.person-skills summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+
+.person-skills ul {
+  list-style: none;
+  display: grid;
+  margin: 0.25rem 0 0;
+  gap: 0.2rem;
+  padding: 0;
+}
+
+.skill-group {
+  margin-top: 0.65rem;
+}
+
+.skill-group > strong {
+  color: var(--gold);
+}
+
+.skill-group li > div,
+.skill-group summary {
+  display: flex;
+  gap: 0.4rem;
+  color: inherit;
+}
+
+.skill-group summary::before {
+  content: '▸';
+  color: var(--gold);
+}
+
+.skill-group details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.skill-group span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--gold);
+}
+
+.person-skills li {
+  padding: 0.25rem 0;
+  border-bottom: 1px solid #89785844;
+  font-variant-numeric: tabular-nums;
+}
+
+.person-skills small {
+  display: block;
+  margin-top: 0.15rem;
+  color: #b7cca4;
+  font-size: inherit;
+}
+
+.blade-path {
+  margin-block: 0.65rem;
+  padding: 0.4rem 0.75rem;
+  border-left: 2px solid var(--gold);
+  background: #89785817;
+}
+
+.blade-path strong {
+  color: var(--gold);
+}
+
+.blade-path button {
+  display: block;
+  margin: 0.5rem 0 0;
+}
+
+.person-skills p {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+}
+
+.person-role {
+  color: var(--gold);
+  font-size: 0.8rem;
+  margin: 0.15rem 0;
+}
+
+.person-traits {
+  list-style: none;
+  margin: 0.4rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.8rem;
+}
+
+.person-traits b {
+  color: var(--muted);
+  font-weight: normal;
+}
+
 .person-gear {
   list-style: none;
   margin: 0.4rem 0 0;
@@ -792,10 +1384,27 @@
 }
 
 .person-gear li {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.1rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.person-gear .gear-action {
+  min-width: 4.5rem;
+  min-height: 2rem;
+  font-size: inherit;
+}
+
+.person-gear li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 0.15rem;
+}
+
+.person-warning.gear-requirement {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 .gear-carried {
@@ -804,6 +1413,24 @@
 
 .gear-equipped {
   color: var(--ink);
+}
+
+.person-gear .armor-condition {
+  grid-column: 1 / -1;
+  margin: 0 0 0.25rem;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.company-panel .repair-stock,
+.departure-review .repair-stock {
+  margin: 0.35rem 0;
+  color: var(--gold);
+  font-size: 0.85rem;
 }
 
 .gear-action {
@@ -860,6 +1487,28 @@
   height: 100%;
   min-height: 26rem;
   outline: none;
+}
+
+.map-site-list {
+  overflow: auto;
+  line-height: 1.45;
+}
+
+.map-site-list > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.map-site-list .action[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: currentColor;
+  background: rgb(140 118 80 / 14%);
+}
+
+.map-site-list ~ .map-legend {
+  display: none;
 }
 
 .world-map-labels {
@@ -930,6 +1579,12 @@
   background: rgb(24 21 17 / 92%);
 }
 
+.contract-card:focus,
+.game-side .first-hunt:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
 .contract-card header {
   display: flex;
   justify-content: space-between;
@@ -940,6 +1595,46 @@
 .contract-card h4 {
   margin: 0;
   font-size: 1.05rem;
+}
+
+.contract-lead {
+  padding: 0.65rem 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+#place-contracts > .contract-lead {
+  margin-top: 0.7rem;
+}
+
+.contract-lead h4 {
+  font:
+    bold 1.1rem Georgia,
+    serif;
+}
+
+.contract-lead .contract-issuer {
+  color: #bfb4a3;
+}
+
+.lead-detail {
+  margin: 0.25rem 0 0;
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+
+.contract-lead footer {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.contract-lead footer .quiet-action {
+  flex: none;
+  margin: 0;
+  padding: 0.5rem 0;
 }
 
 .contract-conversation {
@@ -957,6 +1652,17 @@
 .contract-conversation summary:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
+}
+
+.contract-conversation + .state-note,
+.contract-conversation + .button-action,
+.contract-card > .state-note + .button-action {
+  margin-top: 0.5rem;
+}
+
+.contract-conversation p {
+  margin: 0.35rem 0;
+  line-height: 1.4;
 }
 
 .contract-reward {
@@ -992,9 +1698,90 @@
   margin-right: 0.5rem;
 }
 
+.mill-steps {
+  list-style: disc;
+  gap: 0.65rem;
+  line-height: 1.4;
+  margin-bottom: 0.75rem;
+}
+
+.mill-steps .contract-blocker {
+  display: block;
+}
+
+.contract-choices {
+  margin: 0.8rem 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  background: #b6955b14;
+}
+
+.contract-choices h5 {
+  margin: 0 0 0.35rem;
+  font: inherit;
+  font-weight: 700;
+}
+
+.contract-choices .contract-steps {
+  list-style: none;
+  padding: 0;
+}
+
+.contract-choices li:has(> .gear-action:not(.contract-travel)) > span:first-child {
+  display: none;
+}
+
+.contract-message button {
+  margin-left: 0.4rem;
+}
+
+.contract-message .gear-action,
+.contract-steps button {
+  min-height: 2rem;
+  padding: 0.35rem 0.65rem;
+  font-size: inherit;
+}
+
+.contract-steps li > span + button {
+  display: block;
+  margin: 0.3rem 0 0;
+}
+
+.contract-choices .gear-action {
+  width: 100%;
+}
+
+.rescue-choices p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+
+.rescue-choices .contract-steps {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 0.7rem;
+}
+
+.rescue-choices .gear-action {
+  min-height: 2.6em;
+  padding-inline: 0.2rem;
+}
+
+.contract-choice-cost {
+  display: block;
+  margin: 0.25rem 0 0.35rem;
+  color: #e3d3ad;
+  line-height: 1.3;
+}
+
 .contract-step-done > span:first-child {
   text-decoration: line-through;
   color: var(--muted);
+}
+
+.contract-brief,
+.contract-finding {
+  white-space: pre-line;
 }
 
 .contract-finding {
@@ -1003,18 +1790,16 @@
   font-style: italic;
 }
 
+.contract-enroute {
+  display: block;
+  margin-top: 0.3rem;
+  color: #d3c497;
+  font-variant-numeric: tabular-nums;
+}
+
 .contract-blocker {
   color: var(--muted);
   font-size: 0.78rem;
-}
-
-.place-illustration {
-  display: block;
-  width: calc(100% + 2rem);
-  margin: -1rem -1rem 0.8rem;
-  aspect-ratio: 12 / 5;
-  object-fit: cover;
-  border-bottom: 1px solid var(--line);
 }
 
 /* Cartographic route sizes are CSS pixels, independent of world zoom and DPR. */
@@ -1130,6 +1915,7 @@
   box-shadow: 1px 0 #241d16;
 }
 
+.battle-practice-summary,
 .supply-summary,
 .supply-shop {
   border: 1px solid var(--border, #514638);
@@ -1137,9 +1923,41 @@
   padding: 14px;
   margin-bottom: 16px;
 }
+.battle-practice-summary h3,
 .supply-summary h3 {
   margin: 0 0 8px;
   color: #d5be8b;
+}
+.battle-practice-summary ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.battle-practice-people {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.battle-practice-skills li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 0.6rem;
+  color: var(--muted);
+}
+.battle-practice-people p {
+  color: var(--muted);
+  margin: 0;
+}
+.supply-good {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.supply-good select {
+  width: 100%;
+  min-width: 0;
+  color-scheme: dark;
 }
 .supply-quantity {
   display: flex;
@@ -1149,6 +1967,9 @@
 }
 .supply-quantity input {
   width: 80px;
+}
+.supply-good select,
+.supply-quantity input {
   padding: 8px;
   background: #171612;
   border: 1px solid #6a5a43;
@@ -1192,4 +2013,204 @@
   background: var(--panel);
   border-bottom: 1px solid var(--line);
   color: var(--gold);
+}
+
+.recruitment-panel > h3,
+.recruitment-panel > .state-note,
+.recruit-offer h4,
+.recruit-offer p {
+  margin: 0 0 0.5rem;
+}
+
+.recruit-offer {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.recruit-offer .action-quiet {
+  margin-right: 0.5rem;
+}
+
+.recruit-offer h4 {
+  font:
+    bold 1.1rem Georgia,
+    serif;
+  color: var(--gold);
+}
+
+.departure-fighter .battle-portrait,
+.person-name .battle-portrait,
+.recruit-offer .battle-portrait {
+  flex: none;
+  position: relative;
+  display: inline-block;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-right: 0.45rem;
+  overflow: hidden;
+  vertical-align: middle;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+:is(.person-name, .recruit-offer, .development-inner, .departure-fighter) .battle-portrait-art {
+  position: absolute;
+  inset: 0;
+}
+
+:is(.person-name, .recruit-offer, .development-inner, .departure-fighter) .battle-portrait svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.travel-panel .road-memory {
+  margin: 0.6rem 0;
+  padding-left: 0.8rem;
+  border-left: 2px dashed #b5a589;
+  color: #d7cebb;
+}
+
+.travel-panel .road-observation {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 2px solid #c1a676;
+  background: #c1a6760e;
+}
+
+.travel-panel .road-observation .panel-subtitle {
+  margin-top: 0;
+}
+.travel-panel .road-observation .action {
+  margin: 0.6rem 0;
+}
+.travel-panel .road-observation small {
+  display: block;
+  line-height: 1.4;
+}
+
+.travel-panel .road-observation p {
+  margin: 0.25rem 0 0;
+  color: #eee1cb;
+}
+
+.encounter-panel--fullscreen
+  .battle-information-surface
+  > :is(.battle-target-forecast, .battle-inspected-unit) {
+  flex: none;
+  overflow: visible;
+}
+
+.travel-panel .departure-review {
+  margin-block: 0.9rem;
+  padding-block: 0.7rem;
+  border-block: 1px solid var(--line);
+}
+
+.departure-review p {
+  margin: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+
+.departure-review > div {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.65rem;
+}
+
+.departure-review .panel-subtitle {
+  margin-top: 0;
+}
+.departure-fighter {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0.3rem 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.departure-fighter::after {
+  content: '›';
+  margin-left: auto;
+  padding-inline: 0.45rem;
+  color: var(--gold);
+  font-size: 1.25rem;
+}
+
+.departure-fighter:is(:hover, :focus-visible) {
+  background: rgb(140 118 80 / 14%);
+  outline: 1px solid var(--bronze);
+}
+
+.departure-fighter .battle-portrait {
+  width: 2rem;
+  height: 2rem;
+}
+
+.departure-review .quiet-action,
+.contract-message .quiet-action {
+  flex: 1 1 auto;
+  margin-top: 0;
+  border: 1px solid var(--bronze);
+  padding: 0.48rem 0.4rem;
+  font-size: 0.85rem;
+}
+.departure-review .quiet-action:hover,
+.contract-message .quiet-action:hover {
+  border-color: var(--gold);
+  background: #c1a6760e;
+}
+
+.first-steps,
+.kit-lesson {
+  margin-block: 0.4rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.first-steps:has(section),
+.kit-lesson {
+  padding: 0.6rem 0.75rem;
+  background: #292319;
+  border-inline-start: 2px solid var(--bronze);
+}
+
+.first-steps .panel-subtitle {
+  margin: 0;
+  line-height: 2rem;
+}
+
+.first-steps p,
+.kit-lesson p {
+  margin: 0.3rem 0;
+  line-height: 1.35;
+}
+
+.first-steps .quiet-action,
+.kit-lesson .quiet-action {
+  margin: 0;
+  padding: 0.3rem 0;
+  min-height: 2rem;
+  color: var(--gold);
+}
+
+.first-steps > [aria-expanded='true'] {
+  float: right;
+}
+
+.first-steps .gear-action {
+  padding: 0.4rem 0.65rem;
+  min-height: 2rem;
+  font-size: 0.9rem;
 }

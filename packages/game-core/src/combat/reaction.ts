@@ -8,10 +8,10 @@ import {
   combatHitChance,
   combatRules,
   compareCombatUnitIds,
-  weaponProfile,
   SPRITE_PROTOTYPE_FIRE_DAMAGE,
 } from './rules.js';
 import { isCombatPanicked } from './rules.js';
+import { announcesBlow, strikeWeapon } from './habits.js';
 import { type BattleState, type CombatUnitState, type Hex, type UnitId } from './types.js';
 
 export interface CombatReactionPreview {
@@ -38,7 +38,7 @@ export function combatReactionControllers(
         unit.sideId !== mover.sideId &&
         unit.incorporeal !== true &&
         unit.weaponId !== 'bow' &&
-        unit.threatProfile !== 'mill-slam' &&
+        !announcesBlow(unit) &&
         !unit.reactionSpent &&
         !isCombatPanicked(state, unit) &&
         hexDistance(unit.position, from) === 1 &&
@@ -63,14 +63,19 @@ export function previewCombatReactions(
     for (const controller of combatReactionControllers(state, mover, from, to)) {
       if (seen.has(controller.id)) continue;
       seen.add(controller.id);
-      const weapon = weaponProfile(rules, controller.weaponId);
+      const weapon = strikeWeapon(rules, controller, mover);
       const min = combatAttackDamage(
-        combatGuardedDamage(Math.max(1, weapon.baseDamage - weapon.damageVariance), mover, rules),
+        combatGuardedDamage(
+          Math.max(1, weapon.baseDamage - weapon.damageVariance),
+          mover,
+          rules,
+          weapon,
+        ),
         mover.armor,
         weapon,
       );
       const max = combatAttackDamage(
-        combatGuardedDamage(weapon.baseDamage + weapon.damageVariance, mover, rules),
+        combatGuardedDamage(weapon.baseDamage + weapon.damageVariance, mover, rules, weapon),
         minimumArmor,
         weapon,
       );

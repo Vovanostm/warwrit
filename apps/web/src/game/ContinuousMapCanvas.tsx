@@ -6,6 +6,7 @@ import type {
   WorldSurroundingsDto,
 } from '@warwrit/protocol';
 import { mountContinuousMapScene } from '../renderer/continuous-map-scene.js';
+import { knownCompanyName } from './standing.js';
 import type { MapLabelPosition } from '../renderer/map-scene.js';
 import { mountRouteOverlay } from '../renderer/route-overlay.js';
 
@@ -82,6 +83,7 @@ function useMapLabels(observations: WorldSurroundingsDto | null | undefined) {
 export function ContinuousMapCanvas(props: {
   region: WorldContinuousMapDto;
   sites: WorldSurroundingsDto['map']['sites'];
+  selectedSiteId: string | null;
   current: WorldFreeMovementV2ResponseDto | null;
   clock: { serverMs: number; receivedAt: number };
   night: boolean;
@@ -159,14 +161,39 @@ export function ContinuousMapCanvas(props: {
       scene.current?.destroy();
       scene.current = undefined;
     };
-  }, [props.region.mapEdition]);
+  }, [props.region.mapEdition, failed]);
   useEffect(() => {
     scene.current?.update(props.current, props.clock, props.night);
   });
-  if (failed)
-    return (
-      <p role="alert">Не удалось открыть карту. Проверьте доступность WebGL и обновите страницу.</p>
+  if (failed) {
+    const destinations = props.sites.filter((site) =>
+      props.region.sites.some((anchor) => anchor.siteId === site.siteId),
     );
+    return (
+      <section className="world-map-canvas map-site-list panel" aria-label="Выбор места">
+        <h2 className="panel-title">Карта не открылась</h2>
+        <p role="status">
+          Для карты нужен WebGL. Можно выбрать место из списка и отдать приказ в разделе «Путь».
+        </p>
+        <div>
+          {destinations.map((site) => (
+            <button
+              type="button"
+              className="action"
+              key={site.siteId}
+              aria-pressed={props.selectedSiteId === site.siteId}
+              onClick={() => props.onSelectSite(site.siteId)}
+            >
+              {site.name}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="action action-quiet" onClick={() => setFailed(false)}>
+          Снова открыть карту
+        </button>
+      </section>
+    );
+  }
   return (
     <div className="world-map-canvas">
       <canvas
@@ -256,7 +283,7 @@ export function ContinuousMapCanvas(props: {
                 .filter((entry) => entry.siteId === l.siteId)
                 .map((entry, index) => (
                   <span className="map-observation" key={`${entry.companyName}:${index}`}>
-                    {entry.companyName} · {entry.memberCount} чел.
+                    {knownCompanyName(entry)} · {entry.memberCount} чел.
                   </span>
                 ))}
               {props.observations?.observedHostiles.some((entry) => entry.siteId === l.siteId) && (

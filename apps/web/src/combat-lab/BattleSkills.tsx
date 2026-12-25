@@ -1,8 +1,9 @@
+import { formatStamina } from '../game/format.js';
 import { BattleCost } from './BattleCost.js';
 import { useRef, useState } from 'react';
 import type { CombatLabSkillId } from '@warwrit/protocol';
 import type { BattlePresentationView } from './battle-presentation.js';
-import { CombatIcon } from './CombatIcon.js';
+import { CombatIcon, skillIcons } from './CombatIcon.js';
 import { combatSkillReasonText } from './controller.js';
 interface Props {
   view: BattlePresentationView;
@@ -29,7 +30,10 @@ export function BattleSkills({ view, selectedSkillId, onSelectSkill, skillDisabl
   const [moreSkills, setMoreSkills] = useState(false);
   const moreSkillsButtonRef = useRef<HTMLButtonElement>(null);
   const renderSkillSlot = (skill: NonNullable<BattlePresentationView['skills']>[number]) => {
-    const reason = skillDisabledReason || unavailableSkillReason(view, skill);
+    const reason =
+      skillDisabledReason ||
+      unavailableSkillReason(view, skill) ||
+      (!onSelectSkill ? 'Только просмотр.' : '');
     return (
       <span className="battle-ability-slot battle-control-slot" key={skill.skillId}>
         <button
@@ -55,7 +59,7 @@ export function BattleSkills({ view, selectedSkillId, onSelectSkill, skillDisabl
             {skill.name} · ранг {skill.rank}
           </strong>
           <span>
-            {skill.actionPointCost} ОД · {skill.staminaCost} сил
+            {skill.actionPointCost} ОД · {formatStamina(skill.staminaCost)}
           </span>
           <span>{skill.description}</span>
           <small className={reason ? 'battle-command-reason' : ''}>
@@ -125,11 +129,3 @@ export function BattleSkills({ view, selectedSkillId, onSelectSkill, skillDisabl
     </nav>
   );
 }
-
-const skillIcons = {
-  'shield-brace': 'brace',
-  rally: 'rally',
-  'aimed-shot': 'aim',
-  'reach-thrust': 'reach',
-  'armor-pressure': 'pressure',
-} as const;

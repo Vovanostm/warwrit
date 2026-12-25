@@ -26,7 +26,8 @@ function validatePresentation(
   state: combat.BattleState,
 ): void {
   combat.invariant(
-    presentation !== null && presentation.version === 1,
+    presentation !== null &&
+      presentation.version === (combat.isBattleSetupV3Ruleset(state.rulesetId) ? 2 : 1),
     'Unknown lab presentation version',
   );
   combat.invariant(

@@ -3,7 +3,9 @@ import { expect, it } from 'vitest';
 import type { CombatLabView } from '@warwrit/protocol';
 import { BattleView } from './BattleView.js';
 import { BattleHeading } from './BattleHeading.js';
-import { UnitCard } from './BattleUnitCard.js';
+import { portraitForUnit } from './sprite-art.js';
+import { Portrait, UnitCard } from './BattleUnitCard.js';
+import { battlefieldGateLabels } from './battle-hud-format.js';
 import { fromCombatLabView } from './battle-presentation.js';
 
 const view: CombatLabView = {
@@ -116,10 +118,10 @@ const view: CombatLabView = {
   outcome: null,
 };
 
-const render = (observation = view) =>
+const render = (observation = view, startsAtNight = false) =>
   renderToStaticMarkup(
     <BattleView
-      view={observation}
+      view={startsAtNight ? { ...fromCombatLabView(observation), startsAtNight } : observation}
       selectedUnitId="B001"
       selectedHex={null}
       onSelectUnit={() => {}}
@@ -145,6 +147,86 @@ it('labels control by the permitted fighters rather than an allied side id', () 
   expect(card).not.toContain('Ход противника');
   expect(heading).toContain('Под вашим управлением: 1');
   expect(heading).toContain('остальные участники: 1');
+});
+
+it('labels the active fighter’s party by its order within its side', () => {
+  const base = fromCombatLabView(view);
+  const actor = { ...base.units[0]!, partyId: 'player-party-b' };
+  const battle = {
+    ...base,
+    sides: [{ id: 'human' }, { id: 'middle' }, { id: 'south' }],
+    parties: [
+      { id: 'player-party-a', sideId: 'human', kind: 'player' as const },
+      { id: 'middle-party', sideId: 'middle', kind: 'npc' as const },
+      { id: 'player-party-b', sideId: 'human', kind: 'player' as const },
+    ],
+  };
+  const html = renderToStaticMarkup(<UnitCard unit={actor} actor view={battle} />);
+  expect(html).toContain('Сторона 1 · Отряд 2');
+  expect(html).not.toContain('player-party-b');
+});
+
+it('labels named gates from actual retreat cells in a three-side battle', () => {
+  const base = fromCombatLabView(view);
+  const fieldExits = {
+    human: {
+      name: 'Мостки перевозчика',
+      hexes: [
+        { q: 0, r: 5 },
+        { q: 0, r: 6 },
+      ],
+    },
+    opponent: { name: 'Тропа в камышах', hexes: [{ q: 14, r: 5 }] },
+  };
+  const gates = battlefieldGateLabels({
+    ...base,
+    fieldExits,
+    sides: [
+      { id: 'human', retreatHexes: [{ q: 7, r: 5 }] },
+      { id: 'middle', retreatHexes: [{ q: 0, r: 6 }] },
+      { id: 'south', retreatHexes: [{ q: 14, r: 4 }] },
+    ],
+  });
+  expect(gates.map(({ label }) => label)).toEqual([
+    'Сторона 2 · Мостки перевозчика',
+    'Тропа в камышах',
+  ]);
+});
+
+it('reads the observed log across revisions in order and names the fallen fighter consistently', () => {
+  const events = (['battle.started', 'round.started', 'unit.died', 'battle.resolved'] as const).map(
+    (type, index) => ({
+      type,
+      id: String(index),
+      revision: Math.floor(index / 2),
+      ordinal: index % 2,
+      unitId: type === 'unit.died' ? 'W01' : null,
+      targetId: null,
+      hit: null,
+      healthDamage: null,
+      armorDamage: null,
+    }),
+  );
+  const base = fromCombatLabView(view);
+  const html = renderToStaticMarkup(
+    <BattleView
+      view={{
+        ...base,
+        eventLog: { events, omittedEventPrefix: 0 },
+        units: base.units.map((unit) =>
+          unit.id === 'W01' ? { ...unit, sex: 'female', name: 'Мора', status: 'dead' } : unit,
+        ),
+      }}
+      selectedUnitId={null}
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+    />,
+  );
+  expect(html).toContain(
+    '<li>Бой начался</li><li>Новый раунд</li><li>Упала · Мора</li><li>Бой завершён</li>',
+  );
+  expect(html).toContain('Мора · Упала');
 });
 
 it('shows the approved command desk from observed resources and server attack previews', () => {
@@ -189,7 +271,7 @@ it('places canonical health, armor and morale bars under each full portrait', ()
   expect(healthIndex).toBeGreaterThanOrEqual(0);
   expect(armorIndex).toBeGreaterThan(healthIndex);
   expect(moraleIndex).toBeGreaterThan(armorIndex);
-  expect(html.match(/class="unit-vital" data-resource=/g)).toHaveLength(8);
+  expect(html.match(/class="unit-vital" data-resource=/g)).toHaveLength(6);
   expect(html).toContain('title="Здоровье: 9/31"');
   expect(html).toContain('title="Броня: 4/11"');
   expect(html).toContain('title="Мораль: 70/90"');
@@ -213,6 +295,26 @@ it('retains fallback inspection, utilities and honestly unavailable ability slot
   expect(html).toContain('Ночная сцена');
   expect(html).toContain('Нет изученных приёмов');
   expect(html).not.toContain('class="battle-ability-slot"');
+});
+
+it('opens a night hunt with the night field and the daylight control', () => {
+  const html = render(view, true);
+  expect(html).toContain('battle-view battle-night');
+  expect(html).toContain('aria-label="Дневной свет"');
+  expect(html).not.toContain('aria-label="Ночная сцена"');
+});
+
+it('keeps inspection available without inviting a panicked fighter to attack', () => {
+  const html = render({
+    ...view,
+    units: [{ ...view.units[0]!, panicking: true }, view.units[1]!],
+    attackPreview: [],
+    movementPreview: [],
+  });
+  expect(html).toContain('При бегстве боец сам выбирает путь.');
+  expect(html).toContain('ЛКМ закрепляет осмотр.');
+  expect(html).not.toContain('Наведите на противника');
+  expect(render()).toContain('Наведите на противника');
 });
 
 it('does not claim a winner absent a server outcome', () => {
@@ -244,7 +346,7 @@ it('does not show active stances or a future round after battle resolution', () 
   });
   expect(html).not.toContain('aria-label="Приказы действующему бойцу"');
   expect(html).not.toContain('Готовит тяжёлый удар');
-  expect(html).not.toContain('Паника · бежит');
+  expect(html).not.toContain('aria-label="Паника"');
   expect(html).not.toContain('до следующего хода');
   expect(html).not.toContain('ПОРЯДОК НЕИЗВЕСТЕН');
 });
@@ -353,6 +455,74 @@ it('explains defeat from the controlled side while enemies remain active', () =>
   expect(html).not.toContain('У противника не осталось бойцов в строю.');
 });
 
+it('marks a resolved hunt unfinished without changing the tactical victory', () => {
+  const resolved = {
+    ...fromCombatLabView(view),
+    status: 'resolved' as const,
+    activation: null,
+    outcome: { reason: 'last-side-standing' as const, winnerSideId: 'human' },
+    returnToHunt: true,
+    huntUnfinished: true as const,
+    outcomeNote: 'Не все враги погибли. Трофея нет.',
+  };
+  const html = renderToStaticMarkup(
+    <BattleView
+      view={resolved}
+      selectedUnitId={null}
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+    />,
+  );
+  expect(html).toContain('<h2>Победа · охота не завершена</h2>');
+  expect(html).toContain('Не все враги погибли. Трофея нет.');
+});
+
+it('counts people under protection apart from the fighters', () => {
+  const resolved = {
+    ...fromCombatLabView(view),
+    status: 'resolved' as const,
+    activation: null,
+    outcome: { reason: 'last-side-standing' as const, winnerSideId: 'human' },
+    returnToHunt: true,
+    viewerSideKnown: true,
+  };
+  const outcome = (escortedUnitIds: readonly string[]) => {
+    const html = renderToStaticMarkup(
+      <BattleView
+        view={{ ...resolved, escortedUnitIds }}
+        selectedUnitId={null}
+        selectedHex={null}
+        onSelectUnit={() => {}}
+        onSelectHex={() => {}}
+      />,
+    );
+    return html.slice(html.indexOf('class="battle-outcome-panel"'));
+  };
+  const own = resolved.units.filter(({ sideId }) => sideId === 'human');
+  expect(outcome([])).toContain(`Ваш отряд</strong><span>В строю <b>${own.length}</b>`);
+  expect(outcome([])).not.toContain('Под вашей охраной');
+  const guarded = outcome([own[0]!.id]);
+  expect(guarded).toContain(`Ваш отряд</strong><span>В строю <b>${own.length - 1}</b>`);
+  expect(guarded).toContain('Под вашей охраной');
+});
+
+it('does not infer an unfinished hunt from a combat-lab retreat', () => {
+  const resolved = {
+    ...view,
+    status: 'resolved' as const,
+    activation: null,
+    outcome: { reason: 'last-side-standing' as const, winnerSideId: 'human' },
+    units: view.units.map((unit) =>
+      unit.sideId === 'opponent' ? { ...unit, status: 'retreated' as const } : unit,
+    ),
+  };
+  const html = render(resolved);
+  expect(html).toContain('<h2>Победа</h2>');
+  expect(html).not.toContain('охота не завершена');
+  expect(html).not.toContain('Трофея нет');
+});
+
 it('keeps terminal outcome neutral when the viewer side is not known', () => {
   const html = renderToStaticMarkup(
     <BattleView
@@ -405,6 +575,29 @@ it('keeps acting authority independent of the inspected enemy and accepts parent
   expect(html).toContain('Состояние: Волк');
 });
 
+it('marks a pack leader in the queue before inspection, independently of attack range', () => {
+  const base = fromCombatLabView(view);
+  const html = renderToStaticMarkup(
+    <BattleView
+      view={{
+        ...base,
+        attackPreview: [],
+        units: base.units.map((unit) =>
+          unit.id === 'B001' ? { ...unit, packLeader: true, name: 'Вожак с рваным ухом' } : unit,
+        ),
+      }}
+      selectedUnitId={null}
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+    />,
+  );
+  expect(html.match(/class="battle-pack-leader"/g)).toHaveLength(1);
+  expect(html).toContain('Вожак с рваным ухом');
+  expect(html).not.toContain('data-attackable="true"');
+  expect(render()).not.toContain('battle-pack-leader');
+});
+
 it('marks only server-preview enemies attackable while keeping all units inspectable', () => {
   expect(render().match(/data-attackable="true"/g)).toHaveLength(1);
   expect(render({ ...view, attackPreview: [] })).not.toContain('data-attackable="true"');
@@ -423,14 +616,14 @@ it('renders path cost, remaining AP and lethal fire only from movement observati
       onSelectHex={() => {}}
     />,
   );
-  expect(html).toContain('2 клетки пути');
+  expect(html).toContain('2 клетки');
   expect(html).toContain('Будет потрачено 2 ОД, останется 1 из 4');
   expect(html.match(/data-ap="spent"/g)).toHaveLength(2);
   expect(html.match(/data-ap="remaining"/g)).toHaveLength(1);
   expect(html.match(/data-ap="empty"/g)).toHaveLength(1);
-  expect(html).toContain('цена пути');
+  expect(html).toContain('Путь');
   expect(html).toContain('останется');
-  expect(html).toContain('2 ОД · 3 сил');
+  expect(html).toContain('2 ОД · 3 силы');
   expect(html).toContain('Боец погибнет на пути и не достигнет клетки.');
 });
 
@@ -613,6 +806,47 @@ it('identifies the selected blocked hex without offering a move forecast', () =>
   expect(html).not.toContain('aria-label="Предпросмотр действия"');
 });
 
+it('distinguishes a screened target from distance and exhausted attack actions', () => {
+  const atRange = (q: number, clear: boolean) =>
+    render({
+      ...view,
+      attackPreview: [],
+      units: view.units.map((unit) =>
+        unit.id === 'W01'
+          ? {
+              ...unit,
+              weaponId: 'spear' as const,
+              weaponReach: { minimumRange: 1, maximumRange: 2, cells: clear ? [{ q, r: 0 }] : [] },
+            }
+          : { ...unit, position: { q, r: 0 } },
+      ),
+    });
+  const blocked = atRange(2, false);
+  expect(blocked).toContain('Линия до цели перекрыта. Смените позицию.');
+  expect(blocked).not.toContain('ПКМ — атаковать');
+  expect(atRange(3, false)).toContain('Слишком далеко. Подойдите ближе.');
+  expect(atRange(2, true)).not.toContain('Почему нельзя атаковать');
+});
+
+it('keeps the approach tied to the selected enemy even while comparing another forecast', () => {
+  const panel = (busy: boolean) =>
+    renderToStaticMarkup(
+      <BattleView
+        view={{ ...view, attackPreview: [] }}
+        selectedUnitId="B001"
+        selectedHex={null}
+        approachHex={{ q: 1, r: 0 }}
+        busy={busy}
+        onSelectUnit={() => {}}
+        onSelectHex={() => {}}
+      />,
+    );
+  const html = panel(false);
+  expect(html).toContain('Показать путь · Волк');
+  expect(html.indexOf('Показать путь')).toBeLessThan(html.indexOf('battle-inspected-unit'));
+  expect(panel(true)).not.toContain('Показать путь');
+});
+
 it('labels pinned weapon reach as inspection without changing the active fighter', () => {
   const inspected = {
     ...view,
@@ -631,8 +865,7 @@ it('labels pinned weapon reach as inspection without changing the active fighter
     />,
   );
   expect(html).toContain('Дальность выбранного оружия');
-  expect(html).toContain('Волк · ');
-  expect(html).toContain('1–2');
+  expect(html).toContain('Волк · дальность атаки 1–2 клетки');
   expect(html).toContain(' · осмотр');
   expect(html).toContain('Ход: Щитник');
 });
@@ -665,7 +898,7 @@ it('retains weapon reach with an explicit AP warning instead of implying a legal
   expect(html).not.toContain('Можно атаковать');
 });
 
-it('removes acted portraits and keeps the actual actor at the start of the received queue', () => {
+it('dims acted portraits in the received order and highlights the current fighter', () => {
   const html = renderToStaticMarkup(
     <BattleView
       view={{ ...view, turnIndex: 1, activation: { ...view.activation!, actorId: 'B001' } }}
@@ -675,8 +908,8 @@ it('removes acted portraits and keeps the actual actor at the start of the recei
       onSelectHex={() => {}}
     />,
   );
-  expect(html).not.toContain('data-unit-id="W01"');
-  expect(html).toContain('data-unit-id="B001"');
+  expect(html).toMatch(/data-unit-id="W01"[^>]*data-past="true"/);
+  expect(html.indexOf('data-unit-id="W01"')).toBeLessThan(html.indexOf('data-unit-id="B001"'));
   expect(html).toContain('aria-current="step"');
   expect(html).not.toContain('ПОРЯДОК НЕИЗВЕСТЕН');
 });
@@ -705,6 +938,29 @@ it('does not show an unavailable forecast or departed combatant in the live queu
   });
   expect(html).not.toContain('data-unit-id="B001"');
   expect(html).not.toContain('aria-label="Прогноз следующего раунда"');
+});
+
+it('compares the selected wolf’s current pools with damage before the full inspection', () => {
+  const html = render({
+    ...view,
+    attackPreview: [
+      {
+        targetId: 'B001',
+        hitChance: 68,
+        actionPointCost: 2,
+        staminaCost: 1,
+        damage: { health: { minimum: 3, maximum: 7 }, armor: { minimum: 0, maximum: 0 } },
+      },
+    ],
+  });
+  const forecast = html.slice(
+    html.indexOf('aria-label="Предпросмотр действия"'),
+    html.indexOf('aria-label="Состояние: Волк"'),
+  );
+  expect(forecast).toContain('Шанс попадания 68%');
+  expect(forecast).toContain('Здоровье</th><td>22</td><td><strong>3–7</strong>');
+  expect(forecast).toContain('Броня</th><td>0</td><td><strong>0</strong>');
+  expect(forecast).toContain('2 ОД · 1 сила');
 });
 
 it('shows one actor card without a duplicate inspection or neutral terrain badge', () => {
@@ -737,4 +993,75 @@ it('offers a separate accessible field overview without conflating the grid togg
   expect(html).toContain('aria-label="Обзор поля"');
   expect(html).toContain('Обзор поля (Home)');
   expect(html).toContain('aria-label="Показать всю сетку"');
+});
+
+it('puts the campaign command status in the inspection surface outside the field and orders', () => {
+  const markup = renderToStaticMarkup(
+    <BattleView
+      view={view}
+      selectedUnitId="B001"
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+      statusNotice={<p role="status">Команда принята сервером.</p>}
+    />,
+  );
+
+  expect(markup).toContain(
+    '<section class="battle-information-surface" aria-label="Прогноз и осмотр" tabindex="0"><p role="status">Команда принята сервером.</p>',
+  );
+  expect(markup.match(/Команда принята сервером\./gu)).toHaveLength(1);
+});
+
+it('keeps queue and inspection facing tied to the viewer side, independent of order rights', () => {
+  const base = fromCombatLabView(view);
+  const wolf = base.units[1]!;
+  const bear = { ...wolf, profileId: 'B002', id: 'bear', sideId: 'third' };
+  const battle = {
+    ...base,
+    sides: [{ id: 'human' }, { id: 'opponent' }, { id: 'third' }],
+    units: [...base.units, bear],
+    initiativeOrder: [...view.initiativeOrder, bear.id],
+    controlledUnitIds: [],
+  };
+  const html = renderToStaticMarkup(
+    <BattleView
+      view={battle}
+      selectedUnitId={bear.id}
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+    />,
+  );
+  const [x, , width] = portraitForUnit(bear).visibleBounds;
+  const transform = `translate(${2 * x + width} 0) scale(-1 1)`;
+  expect(html.split(transform).length - 1).toBeGreaterThanOrEqual(2);
+  const swapped = { ...battle, controlledSideId: wolf.sideId };
+  expect(renderToStaticMarkup(<Portrait unit={wolf} view={swapped} />)).toContain('scale(-1 1)');
+  expect(renderToStaticMarkup(<Portrait unit={base.units[0]!} view={swapped} />)).toContain(
+    'scale(-1 1)',
+  );
+  expect(
+    renderToStaticMarkup(<Portrait unit={bear} view={{ ...battle, viewerSideKnown: false }} />),
+  ).not.toContain('scale(-1 1)');
+  expect(
+    renderToStaticMarkup(<Portrait unit={{ ...bear, visualKind: 'unknown' }} view={battle} />),
+  ).not.toContain('scale(-1 1)');
+});
+
+it('replaces an empty technique strip in playable battles with an order reference', () => {
+  const html = renderToStaticMarkup(
+    <BattleView
+      view={view}
+      selectedUnitId={null}
+      selectedHex={null}
+      onSelectUnit={() => {}}
+      onSelectHex={() => {}}
+      onAct={() => {}}
+    />,
+  );
+  expect(html).toContain('Как отдать приказ');
+  expect(html).not.toContain('Нет изученных приёмов');
+  for (const icon of ['attack', 'move', 'defend', 'wait', 'retreat'])
+    expect(html).toContain(`data-icon="${icon}"`);
 });

@@ -12,37 +12,37 @@
       "subject": "mill",
       "path": "assets/art/styles/references/fog-wet-stone/mill.png",
       "role": "rendering, palette and visual hierarchy; canonical place brief owns geography",
-      "selected_from": "assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/mill.png"
+      "selected_from": "https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/mill.png"
     },
     {
       "subject": "town",
       "path": "assets/art/styles/references/fog-wet-stone/town.png",
       "role": "rendering, palette and visual hierarchy; canonical place brief owns geography",
-      "selected_from": "assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/town.png"
+      "selected_from": "https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/town.png"
     },
     {
       "subject": "village",
       "path": "assets/art/styles/references/fog-wet-stone/village.png",
       "role": "rendering, palette and visual hierarchy; canonical place brief owns geography",
-      "selected_from": "assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/village.png"
+      "selected_from": "https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/village.png"
     },
     {
       "subject": "field",
       "path": "assets/art/styles/references/fog-wet-stone/field.png",
       "role": "rendering, palette and visual hierarchy; canonical place brief owns geography",
-      "selected_from": "assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/field.png"
+      "selected_from": "https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/field.png"
     },
     {
       "subject": "marsh",
       "path": "assets/art/styles/references/fog-wet-stone/marsh.png",
       "role": "rendering, palette and visual hierarchy; canonical place brief owns geography",
-      "selected_from": "assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/marsh.png"
+      "selected_from": "https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/marsh.png"
     },
     {
       "subject": "forest",
       "path": "assets/art/styles/references/fog-wet-stone/forest.png",
       "role": "rendering, palette and visual hierarchy; canonical place brief owns geography",
-      "selected_from": "assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/forest.png"
+      "selected_from": "https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/assets/art/novel/style-study-2026-10-25/05-fog-wet-stone/forest.png"
     }
   ],
   "style_prompt": "Warwrit location variant: fog and wet stone, within the same grounded adult dark-fantasy family as the main graphic-novel direction. Broad cold mineral-grey and slate washes, peat-black shadow masses, restrained muted olive; damp matte stone and timber, calm long water reflections. A few clear ink accents define the focal structure or path; peripheral edges soften into two or three atmospheric layers. Keep the focal subject, entrance, path and relevant objects legible. No sparkling wavelets, all-over wet highlights, uniform grey veil or texture noise. On transparent object sprites express this variant through palette and materials, not a baked fog rectangle or translucent haze around the cutout.",

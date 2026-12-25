@@ -1,10 +1,20 @@
+import { formatStamina } from '../game/format.js';
 import type {
   CombatLabCatalog,
   CombatLabCustomUnit,
   CombatLabSkillDefinition,
   CombatLabSkillRanks,
 } from '@warwrit/protocol';
+import { CombatIcon, skillIcons } from './CombatIcon.js';
 import './skill-loadout.css';
+
+const equipmentNames = {
+  bow: 'лук',
+  spear: 'древковое оружие',
+  'great-weapon': 'тяжёлое оружие',
+  raider: 'лёгкое оружие',
+  'sword-shield': 'меч и щит',
+} as const;
 
 interface Props {
   readonly unit: CombatLabCustomUnit;
@@ -39,7 +49,10 @@ function SkillChoice({
   return (
     <li className="skill-loadout-choice" data-compatible={compatible}>
       <label>
-        <strong>{skill.name}</strong>
+        <strong>
+          <CombatIcon name={skillIcons[skill.skillId]} />
+          {skill.name}
+        </strong>
         <select
           aria-label={`${skill.name}: ${unit.id}`}
           value={rank}
@@ -60,14 +73,24 @@ function SkillChoice({
         </select>
       </label>
       <span>
-        {skill.actionPointCost} ОД · {skill.staminaCost} выносливости · дальность{' '}
-        {skill.minimumRange}–{skill.maximumRange}
+        {skill.actionPointCost} ОД · {formatStamina(skill.staminaCost)} ·{' '}
+        {skill.target === 'self' ? (
+          'на себя'
+        ) : (
+          <>
+            {skill.target === 'ally' ? 'союзник' : 'враг'} · дальность{' '}
+            {skill.minimumRange === skill.maximumRange
+              ? skill.minimumRange
+              : `${skill.minimumRange}–${skill.maximumRange}`}
+          </>
+        )}
       </span>
       <p>{skill.description}</p>
       {!compatible && (
         <p className="skill-loadout-warning">
-          Снаряжение не подходит.
-          {rank > 0 ? ' Изученный ранг сохранён; приём недоступен в бою.' : ''}
+          Снаряжение не подходит. Требуется{' '}
+          {skill.equipment.map((id) => equipmentNames[id]).join(' / ')}.
+          {rank > 0 ? ' Изученный ранг сохранён. Приём недоступен с этим оружием.' : ''}
         </p>
       )}
     </li>
@@ -77,12 +100,19 @@ function SkillChoice({
 /** Sandbox ranks are explicit setup values, never earned campaign experience. */
 export function SkillLoadout({ unit, catalog, onChange }: Props) {
   const profile = catalog.profiles.find(({ id }) => id === unit.profileId);
+  if (catalog.skills?.length === 0) {
+    return Object.keys(unit.skillRanks ?? {}).length ? (
+      <button type="button" onClick={() => onChange({})}>
+        Убрать недоступные приёмы
+      </button>
+    ) : null;
+  }
   return (
     <details className="skill-loadout">
       <summary>
         Приёмы · {Object.keys(unit.skillRanks ?? profile?.defaultSkillRanks ?? {}).length} изучено
       </summary>
-      <p>Ранги для этого боя; опыт кампании здесь не начисляется.</p>
+      <p>Ранги сохраняются в черновике карты. В кампанию и пробный бой они не переносятся.</p>
       <div className="skill-loadout-presets">
         <button type="button" onClick={() => onChange({})}>
           Без изученных приёмов
@@ -102,9 +132,7 @@ export function SkillLoadout({ unit, catalog, onChange }: Props) {
           />
         ))}
       </ul>
-      {!catalog.skills?.length && (
-        <p>Каталог приёмов недоступен. Обновите страницу перед настройкой.</p>
-      )}
+      {!catalog.skills?.length && <p>Каталог приёмов недоступен.</p>}
     </details>
   );
 }

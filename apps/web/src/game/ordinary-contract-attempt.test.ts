@@ -16,6 +16,20 @@ const command: OrdinaryContractCommandDto = {
 };
 
 describe('ordinary contract command attempts', () => {
+  it.each(['INSUFFICIENT_PURCHASE_FUNDS', 'OUT_OF_STOCK', 'CAPACITY'])(
+    'settles a matching material refusal %s without trapping the player in retry',
+    (code) => {
+      const response = { schemaVersion: 1, commandId: command.commandId, ok: false, code };
+      expect(classifyOrdinaryContractPost(409, response, command.commandId)).toEqual({
+        kind: 'REJECTED',
+        response,
+      });
+      expect(classifyOrdinaryContractPost(200, response, command.commandId)).toEqual({
+        kind: 'UNKNOWN',
+      });
+    },
+  );
+
   it('owns scoped readiness, pending retry availability and the rendered busy state', () => {
     const base = {
       scopeKey: 'account\u0000company',

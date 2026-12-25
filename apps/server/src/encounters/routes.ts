@@ -7,12 +7,14 @@ import { isEncounterCommandDto, isEncounterId, isEncounterResumeDto } from '@war
 import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import { resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import {
   InconsistentActiveEncounterError,
   readActiveEncounter,
   readEncounterAccess,
+  readEncounterProjection,
 } from './access.js';
 import { registerEncounterLeadershipRoutes } from './leadership.js';
 import {
@@ -38,9 +40,6 @@ export interface EncounterRoutesOptions {
     ip: string,
   ) => Promise<EncounterRoomTicketDto>;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function isFixtureCreate(value: unknown): value is EncounterFixtureCreateDto {
   return isRecord(value) && Object.keys(value).length === 1 && value['version'] === 1;
@@ -158,15 +157,17 @@ function registerAuthenticatedRoutes(app: FastifyInstance, options: EncounterRou
       if (!isEncounterId(request.params.encounterId)) {
         return reply.code(400).send({ error: 'invalid encounter id' });
       }
-      const access = await readEncounterAccess(
+      const projection = await readEncounterProjection(
         database,
         request.encounterAccountId,
         request.params.encounterId,
         options.fixtureAdmission === true,
       );
-      if (access === undefined) return reply.code(404).send({ error: 'encounter unavailable' });
+      if (projection === undefined) return reply.code(404).send({ error: 'encounter unavailable' });
       reply.header('cache-control', 'no-store');
-      return access.projection;
+      // An initial HTTP snapshot has no immediately preceding frame to animate.
+      const { motion: _motion, ...snapshot } = projection;
+      return snapshot;
     },
   );
 

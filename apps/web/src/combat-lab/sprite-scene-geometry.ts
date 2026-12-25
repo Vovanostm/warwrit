@@ -87,12 +87,49 @@ export function avoidAnchorOverlap(
   return result;
 }
 
+function clearOfReservations(candidate: LabelBox, reserved: readonly LabelBox[]) {
+  return reserved.every(
+    (box) =>
+      Math.abs(candidate.x - box.x) >= candidate.halfWidth + box.halfWidth ||
+      Math.abs(candidate.up - box.up) >= candidate.halfHeight + box.halfHeight,
+  );
+}
+
+/** Keep the result next to its own 56 × 16 vital strip, even in a crowded rank. */
+export function impactPlacement(
+  head: { x: number; up: number },
+  pixelsPerWorld: number,
+  reserved: readonly LabelBox[],
+  opening: LabelBox,
+): LabelBox | null {
+  const halfWidth = 62 / pixelsPerWorld;
+  const halfHeight = 14 / pixelsPerWorld;
+  const candidates = [
+    { x: head.x, up: head.up + 38 / pixelsPerWorld },
+    ...[1, -1].map((side) => ({
+      x: head.x + side * (halfWidth + 32 / pixelsPerWorld),
+      up: head.up + 18 / pixelsPerWorld,
+    })),
+  ];
+  return (
+    candidates
+      .map((point) => ({ ...point, halfWidth, halfHeight }))
+      .find(
+        (box) =>
+          Math.abs(box.x - opening.x) + halfWidth <= opening.halfWidth &&
+          Math.abs(box.up - opening.up) + halfHeight <= opening.halfHeight &&
+          clearOfReservations(box, reserved),
+      ) ?? null
+  );
+}
+
 /** Try the preferred overhead position and reservation edges; validate after containment. */
 export function actorBadgePlacement(
   badge: LabelBox,
   reserved: readonly LabelBox[],
   opening?: LabelBox,
   minimumUp = opening ? -Infinity : badge.up,
+  maximumUp = Infinity,
 ): LabelBox | null {
   const clamp = (value: number, center: number, room: number) =>
     Math.max(center - room, Math.min(center + room, value));
@@ -120,13 +157,10 @@ export function actorBadgePlacement(
       .find(
         (candidate) =>
           candidate.up >= minimumUp &&
+          candidate.up <= maximumUp &&
           (!opening ||
             (badge.halfWidth <= opening.halfWidth && badge.halfHeight <= opening.halfHeight)) &&
-          reserved.every(
-            (box) =>
-              Math.abs(candidate.x - box.x) >= badge.halfWidth + box.halfWidth ||
-              Math.abs(candidate.up - box.up) >= badge.halfHeight + box.halfHeight,
-          ),
+          clearOfReservations(candidate, reserved),
       ) ?? null
   );
 }

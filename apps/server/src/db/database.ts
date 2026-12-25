@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect, sql, type Generated } from 'kysely';
+import { Kysely, PostgresDialect, sql, type Generated, type GeneratedAlways } from 'kysely';
 import { Pool } from 'pg';
 import { createLogger } from '../logger.js';
 
@@ -48,6 +48,7 @@ interface EncounterTable {
   readonly activation_epoch: number;
   readonly deadline_at: Generated<Date | null>;
   readonly ai_wake_at: Generated<Date | null>;
+  readonly admission_light: Generated<'DAY' | 'NIGHT' | null>;
   readonly created_at: Generated<Date>;
 }
 
@@ -105,6 +106,8 @@ interface CompanySnapshotTable {
   readonly canonical_revision: string;
   readonly state: unknown;
   readonly updated_at: Generated<Date>;
+  /** PostgreSQL derives it from the state: the same answer as companyRunIsOver. */
+  readonly run_over: GeneratedAlways<boolean | null>;
 }
 
 interface CompanyReceiptTable {
@@ -134,6 +137,29 @@ interface CompanyAccountOwnerTable {
   readonly account_id: string;
   readonly company_id: string;
   readonly created_at: Generated<Date>;
+}
+
+interface CompanyReturnReportCursorTable {
+  readonly world_id: string;
+  readonly company_id: string;
+  readonly acknowledged_tick: string;
+  readonly acknowledged_event_sequence: string;
+  readonly acknowledged_movement_count: string;
+  readonly acknowledged_food: unknown;
+  readonly acknowledged_contract_outcomes: unknown;
+  readonly acknowledged_owed_q: string;
+  readonly acknowledged_debt_q: string;
+  readonly last_acknowledged_report_id: string | null;
+  readonly offered_report_id: string | null;
+  readonly offered_tick: string | null;
+  readonly offered_event_sequence: string | null;
+  readonly offered_movement_count: string | null;
+  readonly offered_food: unknown | null;
+  readonly offered_contract_outcomes: unknown;
+  readonly offered_owed_q: string | null;
+  readonly offered_debt_q: string | null;
+  readonly offered_report: unknown | null;
+  readonly updated_at: Generated<Date>;
 }
 
 interface CompanyOpeningOptionTable {
@@ -172,6 +198,53 @@ interface WorldRecruitOfferTable {
   readonly consumed_at: Generated<Date | null>;
 }
 
+interface RecruitTryoutTable {
+  readonly world_id: string;
+  readonly company_id: string;
+  readonly character_id: string;
+  readonly command_id: string;
+  readonly amount_q: string;
+  readonly tried_at: Generated<Date>;
+}
+
+interface WorldBandTable {
+  readonly world_id: string;
+  readonly band_id: string;
+  readonly generation_day: number;
+  readonly state: 'PATROL' | 'CHASE' | 'BATTLE' | 'RETURN' | 'BEATEN' | 'AWAY';
+  readonly since_ms: string;
+  readonly x_micro_fp: string | null;
+  readonly z_micro_fp: string | null;
+  readonly target_company_id: string | null;
+  readonly chase_at_ms: string | null;
+  readonly seen_at_ms: string | null;
+  readonly seen_x_micro_fp: string | null;
+  readonly seen_z_micro_fp: string | null;
+  readonly encounter_id: string | null;
+  readonly back_on_day: number | null;
+  readonly lair_place: string | null;
+  readonly broken_on_day: number | null;
+  readonly asked_on_day: number | null;
+}
+
+interface CompanyRoadStatusTable {
+  readonly world_id: string;
+  readonly company_id: string;
+  readonly online_at_ms: string;
+  readonly x_micro_fp: string;
+  readonly z_micro_fp: string;
+  readonly truce_until_ms: string | null;
+  readonly truce_reason: 'WIN' | 'ESCAPE' | 'RETREAT' | 'REFUSED' | 'RETURN' | null;
+  readonly attack_band_id: string | null;
+  readonly attack_until_ms: string | null;
+  readonly battle_instance_id: string | null;
+  readonly battle_x_micro_fp: string | null;
+  readonly battle_z_micro_fp: string | null;
+  readonly battle_won: boolean | null;
+  /** The battle that ended without the player. The rules still have to lead his company on. */
+  readonly onward_encounter_id: Generated<string | null>;
+}
+
 interface WorldPartyRouteTable {
   readonly world_id: string;
   readonly company_id: string;
@@ -208,6 +281,38 @@ interface WorldFirstHuntStateTable {
   readonly wallet_id: string;
   readonly wallet_q: string;
   readonly hostiles: unknown;
+}
+
+interface StoryWorldStateTable {
+  readonly world_id: string;
+  readonly mission_id: string;
+  readonly definition_version: number;
+  readonly revision: string;
+  readonly state: unknown;
+  readonly created_at: Generated<Date>;
+  readonly updated_at: Generated<Date>;
+}
+
+interface StoryCompanyStateTable {
+  readonly world_id: string;
+  readonly mission_id: string;
+  readonly company_id: string;
+  readonly definition_version: number;
+  readonly revision: string;
+  readonly state: unknown;
+  readonly created_at: Generated<Date>;
+  readonly updated_at: Generated<Date>;
+}
+
+interface StoryCommandReceiptTable {
+  readonly world_id: string;
+  readonly mission_id: string;
+  readonly company_id: string;
+  readonly command_id: string;
+  readonly account_id: string;
+  readonly request_key: string;
+  readonly response: unknown;
+  readonly created_at: Generated<Date>;
 }
 
 interface ContractInstanceTable {
@@ -270,6 +375,35 @@ export interface DatabaseSchema {
     readonly site_id: string;
     readonly revision: string;
     readonly rations: number;
+    readonly herbalist_medical_units: Generated<number>;
+    /** When the two shelves above were last written; deliveries count from here. */
+    readonly stocked_at_tick: Generated<string>;
+    readonly repair_units_sold: Generated<number>;
+    readonly chapel_cash_q: Generated<string>;
+    readonly cash_q: string;
+  };
+  readonly settlement_raids: {
+    readonly world_id: string;
+    /** The lair whose people came. */
+    readonly instance_id: string;
+    /** Null when others had robbed a settlement on that day. */
+    readonly robbed_site_id: string | null;
+    readonly campaign_day: number;
+  };
+  readonly company_goals: {
+    readonly id: GeneratedAlways<string>;
+    readonly world_id: string;
+    readonly company_id: string;
+    readonly goal_id: string;
+    readonly after_sequence: string;
+    readonly chosen_at: Generated<Date>;
+    readonly reached_at: Generated<Date | null>;
+  };
+  readonly mill_descent_kit_stock: {
+    readonly world_id: string;
+    readonly revision: string;
+    readonly quantity: number;
+    readonly price_q: string;
     readonly cash_q: string;
   };
   readonly engineering_schema_probe: EngineeringSchemaProbeTable;
@@ -293,12 +427,19 @@ export interface DatabaseSchema {
   readonly company_receipts: CompanyReceiptTable;
   readonly company_audit_events: CompanyAuditEventTable;
   readonly company_account_owners: CompanyAccountOwnerTable;
+  readonly company_return_report_cursors: CompanyReturnReportCursorTable;
   readonly company_opening_options: CompanyOpeningOptionTable;
   readonly world_campaign_clocks: WorldCampaignClockTable;
   readonly world_recruit_offers: WorldRecruitOfferTable;
+  readonly recruit_tryouts: RecruitTryoutTable;
+  readonly world_bands: WorldBandTable;
+  readonly company_road_status: CompanyRoadStatusTable;
   readonly world_party_routes: WorldPartyRouteTable;
   readonly world_route_receipts: WorldRouteReceiptTable;
   readonly world_first_hunt_state: WorldFirstHuntStateTable;
+  readonly story_world_states: StoryWorldStateTable;
+  readonly story_company_states: StoryCompanyStateTable;
+  readonly story_command_receipts: StoryCommandReceiptTable;
   readonly contract_instances: ContractInstanceTable;
   readonly encounter_admissions: EncounterAdmissionTable;
   readonly world_proof_claims: WorldProofClaimTable;
@@ -334,6 +475,7 @@ export interface DatabaseSchema {
     readonly issuer_area_id: string;
     readonly wallet_id: string;
     readonly wallet_q: string;
+    readonly quest_state: unknown;
     readonly hostiles: unknown;
   };
   readonly ordinary_contract_receipts: {
@@ -343,12 +485,24 @@ export interface DatabaseSchema {
     readonly instance_id: string;
     readonly request_key: string;
     readonly response: unknown;
+    readonly simulation_at_ms: string | null;
     readonly created_at: Generated<Date>;
   };
 }
 
 export function createDatabase(connectionString: string): Kysely<DatabaseSchema> {
-  const pool = new Pool({ connectionString, max: 5 });
+  const pool = new Pool({
+    connectionString,
+    max: 5,
+    // Fail a request instead of queueing players behind a stuck transaction.
+    connectionTimeoutMillis: 10_000,
+    idle_in_transaction_session_timeout: 30_000,
+  });
+  // pg removes its idle listener while a client is checked out. Query and
+  // transaction promises report the failure, while this handles its error event.
+  pool.on('connect', (client) => {
+    client.on('error', () => {});
+  });
   // pg removes the failed idle client. Handle its event so readiness can report
   // the outage and the pool can reconnect when PostgreSQL returns.
   pool.on('error', () => {
@@ -423,14 +577,24 @@ export function createDatabaseReadinessProbe(
       `.execute(database);
     }
     if (companyStorageEnabled) {
-      await sql`select world_id, site_id, revision, rations, cash_q from settlement_supplies limit 0`.execute(
+      await sql`
+        select world_id, item_id, site_id, owner_kind, owner_id, source_id,
+          acquired_by_company_id, item from settlement_equipment limit 0
+      `.execute(database);
+      await sql`select world_id, site_id, revision, rations, herbalist_medical_units, stocked_at_tick, repair_units_sold, chapel_cash_q, cash_q from settlement_supplies limit 0`.execute(
         database,
       );
+      await sql`
+        select world_id, revision, quantity, price_q, cash_q from mill_descent_kit_stock limit 0
+      `.execute(database);
+      await sql`
+        select world_id, instance_id, robbed_site_id, campaign_day from settlement_raids limit 0
+      `.execute(database);
       await sql`
         select owners.world_id, owners.account_id, owners.company_id,
           snapshots.schema_version, snapshots.ruleset_id, snapshots.catalogue_version,
           snapshots.command_schema_version, snapshots.public_revision,
-          snapshots.canonical_revision, snapshots.state
+          snapshots.canonical_revision, snapshots.state, snapshots.run_over
         from company_account_owners as owners
         join company_snapshots as snapshots
           on snapshots.world_id = owners.world_id and snapshots.company_id = owners.company_id
@@ -451,6 +615,30 @@ export function createDatabaseReadinessProbe(
         cross join company_audit_events as e
         limit 0
       `.execute(database);
+      await sql`
+        select world_id, company_id, acknowledged_tick, acknowledged_event_sequence,
+          acknowledged_movement_count, acknowledged_food, acknowledged_owed_q,
+          acknowledged_debt_q, acknowledged_contract_outcomes,
+          last_acknowledged_report_id, offered_report_id,
+          offered_tick, offered_event_sequence, offered_movement_count, offered_food,
+          offered_owed_q, offered_debt_q, offered_contract_outcomes, offered_report, updated_at
+        from company_return_report_cursors
+        limit 0
+      `.execute(database);
+      await sql`
+        select world_id, mission_id, definition_version, revision, state from story_world_states limit 0
+      `.execute(database);
+      await sql`
+        select world_id, mission_id, company_id, definition_version, revision, state
+        from story_company_states limit 0
+      `.execute(database);
+      await sql`
+        select world_id, mission_id, company_id, command_id, account_id, request_key,
+          response, created_at
+        from story_command_receipts
+        limit 0
+      `.execute(database);
+      await sql`select simulation_at_ms from ordinary_contract_receipts limit 0`.execute(database);
     }
     if (worldStorageEnabled) {
       await sql`
@@ -464,8 +652,18 @@ export function createDatabaseReadinessProbe(
         select world_id, company_id, command_id, account_id, request_key, response,
           resulting_public_revision from world_route_receipts limit 0
       `.execute(database);
+      await sql`
+        select bands.generation_day, bands.asked_on_day, status.online_at_ms,
+          status.battle_won, status.onward_encounter_id
+        from world_bands as bands cross join company_road_status as status limit 0
+      `.execute(database);
     }
     if (firstHuntStorageEnabled) {
+      await sql`
+        select world_id, instance_id, schema_version, profile_id, genesis_source_id, revision,
+          seed, issuer_id, issuer_area_id, wallet_id, wallet_q, hostiles, quest_state
+        from world_hunt_states limit 0
+      `.execute(database);
       await sql`
         select
           w.world_id, w.schema_version, w.profile_id, w.genesis_source_id, w.revision,

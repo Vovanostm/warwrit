@@ -1,86 +1,71 @@
-# ТЗ на текст квеста
+# Warwrit quest writing brief
 
-Обязательный состав и размеры текста одного квеста Warwrit. Приёмы взяты
-из устройства квестов «Ведьмака 3»
-([разбор](../../../../.studioigor/research/witcher-quest-writing.md)):
-маленькая работа оборачивается историей о людях, выбор серый, последствие
-приходит позже.
+## Ground the assignment
 
-## Что нужно до письма
+Check the [art and lore policy](../../../../docs/engineering/ART_LORE_POLICY.md),
+[world](../../../../docs/wiki/world/index.md), [places](../../../../docs/content/world/places.csv)
+and [people](../../../../docs/content/world/characters.csv) relevant to the job.
+Use the assigned page for the key, template, existing sequence, reward,
+proof, recipients and saved results. Check the [M1 roster](../../../../docs/work-packages/M1-QUESTS.md)
+and [approved manuscript](../../../../docs/wiki/economy-quests/m1-quest-texts.md)
+where they apply. Preserve the approved choices and distinguish proposed
+balance from live values. [Catalogue drafts](../../../../docs/wiki/economy-quests/catalogue.md)
+supply design ideas only.
 
-| Вход                   | Откуда                                                      |
-| ---------------------- | ----------------------------------------------------------- |
-| Ключ `ci.m1.<slug>.01` | Задача квеста                                               |
-| Шаблон                 | HUNT, INVESTIGATE или RESCUE                                |
-| Размер                 | Малый (простая работа) или сюжетный/моральный               |
-| Место и заказчик       | `places.csv`, `characters.csv`; новый человек — `proposal`  |
-| Награда                | Задача квеста или черновик каталога                         |
-| Рамка выбора           | Решение владельца, если квест моральный                     |
-| Связи и порядок        | После каких квестов появляется; что из канона нельзя менять |
+State assumptions and missing rules separately. Continue the supported work.
+Do not invent a payout, command, witness or canonical fact to close a gap.
+For a wording fix preserve the existing interaction and scope.
 
-Нет входа — задай владельцу один вопрос, не придумывай.
+## Choose by the player's task
 
-## Блоки текста
+| Requested work               | What earns its place in the manuscript                                                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Paid job                     | A concrete need, a useful decision and a verifiable result. A straightforward exchange and a brief handover can be enough.                                 |
+| Local story or arc           | A person's reason to act, a decision with an intelligible price and a changed encounter. Include a secret, reversal or delayed scene only where supported. |
+| Deduction within either form | A visible starting lead, evidence in discovery order, a point where the player can form a hypothesis and the supported ways to answer.                     |
 
-| #   | Блок              | Требование                                                                                                                                 |
-| --- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Питч (для автора) | 2–3 предложения: кто просит, что случилось, в чём поворот                                                                                  |
-| 2   | Заказчик          | Имя, место, дело. Чего хочет. **Не говорит** — одна вещь, которая потом сыграет                                                            |
-| 3   | `brief` на доске  | Голосом заказчика: что случилось + что сделать. До 25 слов. Без условий выплаты                                                            |
-| 4   | Сцена взятия      | 3–6 реплик. Заказчик говорит о своём, одна живая деталь, один вопрос игрока                                                                |
-| 5   | Находки           | Малый: 1–2. Сюжетный: 3 — очевидная, двусмысленная, поворотная. Каждая — что видно или кто сказал                                          |
-| 6   | Поворот           | Только сюжетный. Меняет смысл просьбы, понятен с первого раза, один на квест                                                               |
-| 7   | Выбор             | Два действия игрока («Убить стаю» / «Рассказать Кондрату»). У каждого своя ценность и цена. Малый квест — практическая развилка с разницей |
-| 8   | Исходы            | На каждую ветку и неудачу — сцена: ремарка с действием (1–2 фразы), 1–2 реплики, финал на детали. Последние фразы разные                   |
-| 9   | Позже             | Сюжетный: сцена-факт, которую компания увидит в мире позже. Не пересказ, а вещь: колокол ночью, заколоченная дверь                         |
-| 10  | Для дизайнера     | Таблица: шаблон, награда и кто платит, развилка, доказательство, что сохраняется, где видно, порядок                                       |
+## Full manuscript
 
-## Размеры
+Use only the applicable parts. Keep the existing key and template when given.
+For an unassigned idea mark it as a proposal. A designer's note may name
+future events. Keep those notes out of the player sequence.
 
-| Размер              | brief     | Сцена взятия | Находки | Поворот | Исходы                   |
-| ------------------- | --------- | ------------ | ------- | ------- | ------------------------ |
-| Малый               | ≤ 25 слов | 3–4 реплики  | 1–2     | —       | сцена на ветку + неудача |
-| Сюжетный, моральный | ≤ 25 слов | 4–6 реплик   | 3       | 1       | сцена на ветку + «Позже» |
+- Pitch the job in two or three sentences. Identify the issuer, place and need.
+  Keep hidden motives private when present.
+- Write the board line in the issuer's voice. Put amount, proof, recipient,
+  deadline and exceptions in the separate visible terms before acceptance
+  where applicable. If the screen lacks room for essential terms, flag the
+  missing presentation. Keep unresolved rules in design notes. Omit an
+  incomplete offer from the ready-to-play set.
+- Give the player a useful question when there is something to ask. For
+  existing M1 scenes retain their compact scale, typically 3–4
+  turns for small scenes and 4–6 turns for longer ones. Cut redundant
+  lines. Show observations only after the action that earns them.
+- Cover the supported decisions, failures and handovers. Ground each in an
+  action or reaction specific to the place. Include a later visit if the
+  outcome has one. Preserve established alternative endings.
+- Keep a designer record of the source, template, payer and amount, exact
+  proof, recipient, ordering, state changes and who sees them. Mark new
+  interactions as proposals. For a single line edit return just that scope.
 
-Реплика — обычно до 15 слов, не больше 18. Ремарка — 1–2 фразы.
+## Format for the Russian checker
 
-## Шаблон
+Use a separate quoted paragraph for the brief, then one speech turn per
+line. Keep the brief at most 25 words. Aim for 15 words per reply and
+at most 18 including the opening dash token. Use one or two sentences for
+a stage direction. Keep implementation notes in tables.
 
 ```markdown
-### Название — `ci.m1.<slug>.01`
+> **brief:** Из Северного Двора в Каменный Брод. Два мешка зерна. Сдать кладовщику.
 
-**Заказчик:** Имя, дело, место. **Не говорит:** одна вещь.
+> **Условия:** 25 крон за оба мешка с целыми пломбами. Если пломба сорвана, кладовщик сперва проверит зерно.
 
-> **brief:** Что случилось. Что сделать.
->
-> — Реплика заказчика.
-> — Вопрос игрока?
-> — Ответ с живой деталью.
+> — Можно взвесить здесь?
+> — Давайте сейчас, пока не погрузили.
 
-**Находки:** «Что видно». «Кто что сказал».
-
-**Ветка А.** Выплата или её нет.
-
-> Ремарка: что человек делает.
->
-> — Реплика.
->
-> Позже: вещь, которую компания увидит в мире.
-
-**Ветка Б.** …
-
-| Для дизайнера   |                           |
-| --------------- | ------------------------- |
-| Шаблон, награда | шаблон; сумма; кто платит |
-| Развилка        |                           |
-| Доказательство  |                           |
-| Сохраняется     |                           |
-| Где видно       |                           |
-| Порядок         |                           |
+> Кладовщик проверяет оба шнура и отсчитывает вам 25 крон.
 ```
 
-## Не входит в текст игрока
-
-Условия выплаты, доказательства и повторяемость — только в таблице.
-Механика (руки, узлы, шаги) — только если от неё зависит выбор.
-Английский перевод — только по просьбе владельца.
+This [Q001](../../../../docs/wiki/economy-quests/quests/q-001.md) excerpt shows a proposed
+successful delivery. A damaged seal needs a separate response. The draft
+defines no partial payout.

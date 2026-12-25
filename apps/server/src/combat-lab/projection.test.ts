@@ -82,8 +82,9 @@ function duel(profileId = 'W01', targetPosition = { q: 4, r: 5 }) {
     ...template,
     map: {
       ...template.map,
-      tiles: template.map.tiles.map((tile) => ({
-        ...tile,
+      tiles: template.map.tiles.map(({ q, r }) => ({
+        q,
+        r,
         blocked: false,
         height: 0,
         terrain: 'plain',
@@ -565,7 +566,7 @@ it('owns snapshot values independently of the accepted draft and later catalogue
   const profile = combatLabProfiles.find(({ id }) => id === 'B001')!;
   const originalName = profile.name;
   try {
-    profile.name = 'Лук';
+    profile.name = 'Рыжий лучник';
     (battle.map.tiles[0]! as { terrain: string }).terrain = 'fire';
     (battle.units[6]! as { profileId: string }).profileId = 'W01';
     const view = projectCombatLabView('names', 'human', state, events, snapshot.battle, snapshot);

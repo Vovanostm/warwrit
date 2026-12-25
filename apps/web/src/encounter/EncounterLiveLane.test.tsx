@@ -60,12 +60,12 @@ it('hides AFK controls after battle resolution but keeps an uncertain command re
     />,
   );
 
-  expect(html).not.toContain('Вы отмечены сервером как бездействующий участник.');
+  expect(html).not.toContain('Время вышло. Ваши бойцы пропускают ходы.');
   expect(html).not.toContain('Вернуться к управлению');
   expect(html).toContain('Повторить команду');
 });
 
-it('hides routine AFK state notices after battle resolution', () => {
+it('keeps the active field clear when the connection needs no player action', () => {
   const grants = [
     {
       version: 1 as const,
@@ -82,7 +82,7 @@ it('hides routine AFK state notices after battle resolution', () => {
       <EncounterLiveLane
         status="connected"
         statusLabel="Сводка боя синхронизирована"
-        battleActive={false}
+        battleActive
         {...(grant !== undefined ? { grant } : {})}
         resumePending={false}
         commandPending={false}
@@ -94,6 +94,7 @@ it('hides routine AFK state notices after battle resolution', () => {
 
     expect(html).not.toContain('Сервер не считает вас бездействующим участником.');
     expect(html).not.toContain('Состояние бездействия недоступно в этой версии службы.');
+    expect(html).not.toContain('Сводка боя синхронизирована');
   }
 });
 
@@ -126,7 +127,7 @@ it('shows active AFK resume progress and the accepted next-turn state', () => {
     );
 
   const pending = renderLane('connected', true, baseGrant);
-  expect(pending).toContain('Вы отмечены сервером как бездействующий участник.');
+  expect(pending).toContain('Время вышло. Ваши бойцы пропускают ходы.');
   expect(pending).toContain('disabled=""');
   expect(pending).toContain('Отправляем запрос…');
 
@@ -134,10 +135,52 @@ it('shows active AFK resume progress and the accepted next-turn state', () => {
   expect(reconnecting).toContain('Вернуться к управлению');
   expect(reconnecting).toContain('disabled=""');
 
+  const onRoad = renderToStaticMarkup(
+    <EncounterLiveLane
+      status="connected"
+      statusLabel="Бой продолжается"
+      battleActive
+      roadBattle
+      grant={baseGrant}
+      resumePending={false}
+      commandPending={false}
+      retryAvailable={false}
+      onResume={() => {}}
+      onRetry={() => {}}
+    />,
+  );
+  expect(onRoad).toContain('Время вышло. Ваши бойцы действуют сами.');
+  expect(onRoad).toContain('Вернуться к управлению');
+  expect(onRoad).not.toContain('пропускают');
+
   const accepted = renderLane('connected', false, {
     ...baseGrant,
     resumeRequestedAfterEpoch: 5,
   });
-  expect(accepted).toContain('Запрос на возвращение принят; он подействует после следующего хода.');
+  expect(accepted).toContain(
+    'Вы снова сможете отдавать приказы, когда начнётся следующий ход вашего бойца.',
+  );
   expect(accepted).not.toContain('Вернуться к управлению');
+});
+
+it('shows the precise uncertain reply once with an enabled same-command retry', () => {
+  const html = renderToStaticMarkup(
+    <EncounterLiveLane
+      status="connected"
+      statusLabel="Сводка боя синхронизирована"
+      battleActive
+      message="Ответ боя не подтверждает отправленную команду."
+      resumePending={false}
+      commandPending={false}
+      retryAvailable
+      pendingCommand={pendingCommand}
+      onResume={() => {}}
+      onRetry={() => {}}
+    />,
+  );
+
+  expect(html.match(/role="status"/gu)).toHaveLength(1);
+  expect(html).toContain('Ответ боя не подтверждает отправленную команду.');
+  expect(html).toContain('<button class="quiet-action" type="button">Повторить команду</button>');
+  expect(html).not.toContain('Ответ не подтверждён.');
 });

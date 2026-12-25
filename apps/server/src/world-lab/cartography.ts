@@ -2,6 +2,9 @@ import {
   PAINTED_ATLAS_REGION,
   PAINTED_ATLAS_SHEET,
   PAINTED_ATLAS_SITES,
+  COMPANY_RULES,
+  campaignTickAt,
+  createCampaignClock,
   mergeExploredBits,
   sightHasCell,
   worldSightCells,
@@ -13,9 +16,11 @@ import type {
   WorldFreeMovementTargetDto,
   WorldLabCartographyDto,
   WorldLabKnownSiteDto,
+  WorldLabObservationDateDto,
 } from '@warwrit/protocol';
 import type { Transaction } from 'kysely';
 import type { DatabaseSchema } from '../db/database.js';
+import { PAINTED_GAME_WORLD_ID } from '../world/map-context.js';
 import type { WorldClockReading } from '../world/clock.js';
 import type { WorldLabFixture } from './model.js';
 import {
@@ -28,6 +33,7 @@ import {
 } from './cartography-store.js';
 import {
   cartographyIdentity,
+  chartCoverage,
   knownSiteSnapshot,
   sightField,
   worldSightConditionsAt,
@@ -36,45 +42,24 @@ import { persistWorldLabExploration } from './cartography-progress.js';
 
 const WORLD_LAB_TILE_SIZE = 384;
 
-function distanceToSegment(p: PointFp, a: PointFp, b: PointFp): number {
-  const dx = b.xFp - a.xFp,
-    dz = b.zFp - a.zFp;
-  const t = Math.max(
-    0,
-    Math.min(1, ((p.xFp - a.xFp) * dx + (p.zFp - a.zFp) * dz) / (dx * dx + dz * dz || 1)),
-  );
-  return Math.hypot(p.xFp - a.xFp - t * dx, p.zFp - a.zFp - t * dz);
-}
-
-function homeChart(): CartographyMapManifest {
-  const coverageSnapshot = new Uint8Array(Math.ceil((sightField.columns * sightField.rows) / 8));
+function homeChart(bridgeRoad = false): CartographyMapManifest {
   // Authored road strips, not a pathfinder query into unexplored geography.
   const roads = PAINTED_ATLAS_REGION.overlayShapes.filter((shape) =>
-    /^center-(?:trunk-north|north-villages)-/u.test(shape.shapeId),
+    bridgeRoad
+      ? /^center-(?:brod-bridge-0|trunk-south-0|trunk-south-junction-\d+)$/u.test(shape.shapeId)
+      : /^center-(?:trunk-north|north-villages)-/u.test(shape.shapeId),
   );
   const homes = PAINTED_ATLAS_SITES.filter((site) =>
-    ['bereznyak', 'kamenny-brod'].includes(site.siteId),
+    bridgeRoad
+      ? site.siteId === 'tikhaya-gat'
+      : ['bereznyak', 'kamenny-brod'].includes(site.siteId),
   );
-  for (let index = 0; index < sightField.columns * sightField.rows; index++) {
-    const point = {
-      xFp: sightField.origin.xFp + ((index % sightField.columns) + 0.5) * sightField.cellSizeFp,
-      zFp:
-        sightField.origin.zFp +
-        (Math.floor(index / sightField.columns) + 0.5) * sightField.cellSizeFp,
-    };
-    const known =
-      homes.some(
-        (site) => Math.hypot(point.xFp - site.anchorFp.xFp, point.zFp - site.anchorFp.zFp) <= 280,
-      ) ||
-      roads.some((road) =>
-        road.stations
-          ?.slice(1)
-          .some((b, i) => distanceToSegment(point, road.stations![i]!, b) <= 96),
-      );
-    if (known) coverageSnapshot[index >>> 3]! |= 1 << (index & 7);
-  }
+  const coverageSnapshot = chartCoverage(
+    roads.map((road) => road.stations ?? []),
+    homes.map((site) => ({ center: site.anchorFp, radiusFp: bridgeRoad ? 96 : 280 })),
+  );
   return {
-    mapId: 'lab.porechye.home-chart',
+    mapId: bridgeRoad ? 'porechye.home-bridge-road' : 'lab.porechye.home-chart',
     edition: '1',
     regionId: cartographyIdentity('', '').regionId,
     gridEdition: cartographyIdentity('', '').gridEdition,
@@ -84,12 +69,15 @@ function homeChart(): CartographyMapManifest {
     originZQ: String(sightField.origin.zFp * 65_536),
     cellSizeFp: String(sightField.cellSizeFp),
     coverageSnapshot,
-    siteSnapshot: PAINTED_ATLAS_SITES.filter((site) =>
-      ['bereznyak', 'severny-dvor', 'kamenny-brod', 'tikhaya-gat'].includes(site.siteId),
-    ).map(knownSiteSnapshot),
+    siteSnapshot: bridgeRoad
+      ? []
+      : PAINTED_ATLAS_SITES.filter((site) =>
+          ['bereznyak', 'severny-dvor', 'kamenny-brod', 'tikhaya-gat'].includes(site.siteId),
+        ).map(knownSiteSnapshot),
   };
 }
 const HOME_CHART = homeChart();
+const BRIDGE_ROAD = homeChart(true);
 
 async function ensureWorldLabCartography(
   transaction: Transaction<DatabaseSchema>,
@@ -99,14 +87,17 @@ async function ensureWorldLabCartography(
 ) {
   await ensureCompanyCartography(transaction, cartographyIdentity(worldId, fixture.companyId));
   const grants = await readCompanyMapGrants(transaction, worldId, fixture.companyId);
-  if (!grants.some((grant) => grant.sourceRef === 'lab.home-region')) {
-    await registerCartographyMap(transaction, HOME_CHART);
+  const charts = worldId === PAINTED_GAME_WORLD_ID ? [HOME_CHART, BRIDGE_ROAD] : [HOME_CHART];
+  for (const chart of charts) {
+    const sourceRef = chart === HOME_CHART ? 'lab.home-region' : chart.mapId;
+    if (grants.some((grant) => grant.sourceRef === sourceRef)) continue;
+    await registerCartographyMap(transaction, chart);
     await grantCompanyMap(transaction, {
       worldId,
       companyId: fixture.companyId,
-      sourceRef: 'lab.home-region',
-      mapId: HOME_CHART.mapId,
-      edition: HOME_CHART.edition,
+      sourceRef,
+      mapId: chart.mapId,
+      edition: chart.edition,
       sourceKind: 'HOME',
       receiptId: null,
       grantedAt: new Date(Number(atMs)),
@@ -114,10 +105,11 @@ async function ensureWorldLabCartography(
   }
 }
 
-function knownSite(
+function projectKnownSite(
   snapshot: Readonly<Record<string, unknown>>,
   source: 'CHART' | 'OBSERVED',
   visited: boolean,
+  lastObservedAt?: WorldLabObservationDateDto,
 ): WorldLabKnownSiteDto {
   const point = snapshot['point'] as WorldLabKnownSiteDto['point'] | undefined;
   if (
@@ -136,21 +128,61 @@ function knownSite(
     point: { ...point },
     source,
     visited,
+    ...(lastObservedAt ? { lastObservedAt } : {}),
   };
+}
+
+function campaignObservationDate(
+  observedAt: Date,
+  clock: Pick<WorldClockReading, 'epochMs' | 'startingTick'>,
+): { readonly campaignDay: string; readonly tick: string } {
+  const absoluteTick = BigInt(
+    campaignTickAt(
+      createCampaignClock(clock.epochMs, clock.startingTick),
+      String(observedAt.getTime()),
+    ),
+  );
+  const ticksPerDay = BigInt(COMPANY_RULES.ticksPerDay);
+  return {
+    campaignDay: (absoluteTick / ticksPerDay + 1n).toString(),
+    tick: (absoluteTick % ticksPerDay).toString(),
+  };
+}
+
+function observationDate(
+  observedAt: Date,
+  clock: Pick<WorldClockReading, 'epochMs' | 'startingTick'>,
+): WorldLabObservationDateDto {
+  if (BigInt(observedAt.getTime()) < BigInt(clock.epochMs))
+    return { kind: 'TIMESTAMP', timestamp: observedAt.toISOString() };
+  return { kind: 'CAMPAIGN', ...campaignObservationDate(observedAt, clock) };
+}
+
+function siteIsVisible(site: WorldLabKnownSiteDto, visible: Uint8Array): boolean {
+  return sightHasCell(
+    visible,
+    worldSightIndex(sightField, {
+      xFp: Number(site.point.xMicroFp) / 65_536,
+      zFp: Number(site.point.zMicroFp) / 65_536,
+    }),
+  );
 }
 
 export async function readWorldLabCartography(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   fixture: Pick<WorldLabFixture, 'companyId' | 'partyId'>,
-  movement: WorldFreeMovementV2ResponseDto,
+  movement: WorldFreeMovementV2ResponseDto | null,
   clock: WorldClockReading,
 ): Promise<WorldLabCartographyDto> {
-  await ensureWorldLabCartography(transaction, worldId, fixture, movement.serverTimeMs);
-  await persistWorldLabExploration(transaction, fixture, worldId, movement, {
-    ...clock,
-    nowMs: movement.serverTimeMs,
-  });
+  // Without a field observer the archive has only saved places and map grants.
+  if (movement) {
+    await ensureWorldLabCartography(transaction, worldId, fixture, movement.serverTimeMs);
+    await persistWorldLabExploration(transaction, fixture, worldId, movement, {
+      ...clock,
+      nowMs: movement.serverTimeMs,
+    });
+  }
   const identity = cartographyIdentity(worldId, fixture.companyId);
   const stored = await readCompanyCartography(transaction, identity);
   let charted: Uint8Array = new Uint8Array(stored.exploredBits.length);
@@ -162,7 +194,7 @@ export async function readWorldLabCartography(
       throw new TypeError('Map grid mismatch');
     charted = mergeExploredBits(charted, grant.coverageSnapshot);
     for (const snapshot of grant.siteSnapshot) {
-      const site = knownSite(snapshot, 'CHART', false);
+      const site = projectKnownSite(snapshot, 'CHART', false);
       sites.set(site.siteId, {
         ...site,
         questMarker:
@@ -171,22 +203,25 @@ export async function readWorldLabCartography(
     }
   }
   for (const observation of stored.places) {
-    const site = knownSite(
+    const site = projectKnownSite(
       observation.knownSnapshot,
       'OBSERVED',
       observation.firstVisitedAt !== null,
+      observationDate(observation.lastObservedAt, clock),
     );
     sites.set(site.siteId, { ...site, questMarker: sites.get(site.siteId)?.questMarker === true });
   }
-  const conditions = worldSightConditionsAt(clock.epochMs, movement.serverTimeMs);
-  const visible = worldSightCells(
-    sightField,
-    {
-      xFp: Number(movement.point.xMicroFp) / 65_536,
-      zFp: Number(movement.point.zMicroFp) / 65_536,
-    },
-    conditions,
-  );
+  const conditions = worldSightConditionsAt(clock.epochMs, movement?.serverTimeMs ?? clock.nowMs);
+  const visible = movement
+    ? worldSightCells(
+        sightField,
+        {
+          xFp: Number(movement.point.xMicroFp) / 65_536,
+          zFp: Number(movement.point.zMicroFp) / 65_536,
+        },
+        conditions,
+      )
+    : new Uint8Array(stored.exploredBits.length);
   return {
     schemaVersion: 1,
     revision: stored.revision,
@@ -207,9 +242,9 @@ export async function readWorldLabCartography(
     charted: Buffer.from(charted).toString('base64'),
     explored: stored.exploredBits.toString('base64'),
     visible: Buffer.from(visible).toString('base64'),
-    sites: [...sites.values()].sort((a, b) =>
-      a.siteId < b.siteId ? -1 : a.siteId > b.siteId ? 1 : 0,
-    ),
+    sites: [...sites.values()]
+      .map((site) => ({ ...site, currentlyVisible: siteIsVisible(site, visible) }))
+      .sort((a, b) => (a.siteId < b.siteId ? -1 : a.siteId > b.siteId ? 1 : 0)),
     imageTileSize: WORLD_LAB_TILE_SIZE,
   };
 }

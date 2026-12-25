@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 import {
   canonicalJson,
+  localPrices,
   parseCompanyCommand,
   prepareSupplyPurchase,
+  supplyPriceQ,
   supplySpendableCashQ,
 } from '@warwrit/game-core';
 import { economy, command } from './company-economy-fixture.js';
@@ -42,6 +44,9 @@ it('exchanges local food for exact cash without mutation and rejects stale, remo
     revision: '0',
     rations: 300,
     cashQ: '0',
+    herbalistMedicalUnits: 0,
+    repairUnits: 0,
+    chapelCashQ: '0',
   };
   const order = (quantity: number, siteId = shop.siteId, shopRevision = shop.revision) => {
     const parsed = parseCompanyCommand(
@@ -73,6 +78,16 @@ it('exchanges local food for exact cash without mutation and rejects stale, remo
     kind: 'REJECTED',
     code: 'STALE_REVISION',
   });
+  // A settlement that was let down asks more, and nobody pays a price other than the one shown.
+  const local = localPrices(3, []);
+  const dearer = { local, quotedQ: supplyPriceQ('RATION', 'kamenny-brod', local) };
+  expect(prepareSupplyPurchase(root, order(10), shop, undefined, dearer)).toMatchObject({
+    kind: 'PREPARED',
+    costQ: '41200000',
+  });
+  expect(
+    prepareSupplyPurchase(root, order(10), shop, undefined, { ...dearer, quotedQ: '4000000' }),
+  ).toMatchObject({ kind: 'REJECTED', code: 'STALE_REVISION' });
   expect(prepareSupplyPurchase(root, order(10), { ...shop, rations: 9 })).toMatchObject({
     kind: 'REJECTED',
     code: 'OUT_OF_STOCK',

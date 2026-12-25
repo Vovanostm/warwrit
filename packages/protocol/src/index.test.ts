@@ -113,6 +113,15 @@ describe('protocol foundation', () => {
         payload: { instanceId: 'ci.m1.raider-standard.01', toContainerId: 'pack-1' },
       }),
     ).toBe(true);
+    const alone = (type: string, withoutHelper: unknown) =>
+      isFirstHuntCommand({
+        ...accept,
+        type,
+        payload: { instanceId: 'ci.m1.raider-standard.01', withoutHelper },
+      });
+    expect(alone('JOIN', true)).toBe(true);
+    expect(alone('JOIN', false)).toBe(false);
+    expect(alone('LEAVE', true)).toBe(false);
 
     const contractView = {
       instanceId: 'ci.m1.raider-standard.01',
@@ -140,6 +149,17 @@ describe('protocol foundation', () => {
     expect(
       isFirstHuntReadResponse({ schemaVersion: 1, publicRevision: '5', contract: contractView }),
     ).toBe(true);
+    const expired = { ...contractView, joinConfirmationExpired: true };
+    expect(
+      isFirstHuntReadResponse({ schemaVersion: 1, publicRevision: '5', contract: expired }),
+    ).toBe(true);
+    expect(
+      isFirstHuntReadResponse({
+        schemaVersion: 1,
+        publicRevision: '5',
+        contract: { ...expired, yourJoinIntent: true },
+      }),
+    ).toBe(false);
     for (const terminal of [
       { effects: 'PENDING', hostileRetreated: true },
       { effects: 'APPLIED', hostileRetreated: false },
@@ -182,6 +202,97 @@ describe('protocol foundation', () => {
         contract: { ...contractView, hostilePositions: ['hidden'] },
       }),
     ).toBe(false);
+  });
+
+  it('accepts a lair and a heavy order with public facts only', () => {
+    const terms = {
+      profileId: 'ct.m1.lair-ferry.v1',
+      issuerId: 'npc.local-warning-keeper.tikhaya-gat.01',
+      issuerLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+      objectiveLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+      rewardQ: '95000000',
+      claimPolicy: 'UNIQUE_CURRENT_BEARER',
+      maximumHelpers: 1,
+    };
+    const lair = {
+      foes: [
+        { kind: 'AXEMAN', count: 1 },
+        { kind: 'HEAVY', count: 1 },
+        { kind: 'ARCHER', count: 1 },
+      ],
+      days: 1,
+      growing: true,
+      advice: 'FOUR',
+    };
+    const read = (instanceId: string, facts: unknown, heavy?: unknown) =>
+      isFirstHuntReadResponse({
+        schemaVersion: 1,
+        publicRevision: '0',
+        contract: {
+          instanceId,
+          definitionEdition: terms.profileId,
+          termsDigest: 'a'.repeat(64),
+          terms,
+          yourRole: 'NONE',
+          knownState: 'OFFERED',
+          yourJoinIntent: false,
+          helperSlot: 'AVAILABLE',
+          encounterId: null,
+          pickupTargets: [],
+          yourProof: null,
+          ...(heavy === undefined ? { lair: facts } : { heavy }),
+        },
+      });
+    expect(read('ci.m1.lair-ferry.12.2', lair)).toBe(true);
+    expect(read('ci.m1.lair-ferry.12.2.2', lair)).toBe(true);
+    expect(read('ci.m1.lair-ferry.12.2.1', lair)).toBe(false);
+    expect(read('ci.m1.lair-ferry.12.2', { ...lair, takenOver: true })).toBe(true);
+    expect(read('ci.m1.lair-ferry.12.2', { ...lair, watches: 'river-road' })).toBe(true);
+    expect(read('ci.m1.lair-ferry.12.2', { ...lair, raidsTomorrow: false })).toBe(true);
+    const mill = ['DESERTER', 'AXEMAN', 'DESERTER_ARCHER', 'CAPTAIN'].map((kind) => ({
+      kind,
+      count: 1,
+    }));
+    expect(read('ci.m1.lair-mill.12.3', { ...lair, foes: mill, advice: 'FOUR_ARMORED' })).toBe(
+      true,
+    );
+    for (const id of ['ci.m1.lair-cave.12.2', 'ci.m1.lair-ferry.012.2', 'ci.m1.lair-ferry.12'])
+      expect(read(id, lair)).toBe(false);
+    for (const facts of [
+      { ...lair, days: -1 },
+      { ...lair, foes: [] },
+      { ...lair, foes: [{ kind: 'WOLF', count: 2, health: 7 }] },
+      // The board never tells what a captain carries.
+      { ...lair, foes: [{ kind: 'CAPTAIN', count: 1, named: true }] },
+      { ...lair, takenOver: false },
+      { ...lair, raidsTomorrow: 'yes' },
+      // Nobody's lair watches the southern road.
+      { ...lair, watches: 'south-road' },
+    ])
+      expect(read('ci.m1.lair-ferry.12.2', facts)).toBe(false);
+
+    const order = 'ci.m1.heavy-tikhaya-gat-captain.12';
+    const heavy = { foes: lair.foes, advice: 'TWO_COMPANIES', deadlineTicks: '4000' };
+    const readHeavy = (facts: unknown) => read(order, undefined, facts);
+    expect(readHeavy(heavy)).toBe(true);
+    expect(read(`${order}.2`, undefined, heavy)).toBe(true);
+    expect(read(`${order}.4`, undefined, heavy)).toBe(false);
+    expect(
+      readHeavy({
+        ...heavy,
+        renownRaiseQ: '5000000',
+        refusal: { kind: 'RENOWN', points: 7, needed: 25 },
+      }),
+    ).toBe(true);
+    for (const id of ['ci.m1.heavy-tikhaya-gat-wolves.12', 'ci.m1.heavy-tikhaya-gat-captain.012'])
+      expect(read(id, undefined, heavy)).toBe(false);
+    for (const facts of [
+      { ...heavy, deadlineTicks: 4000 },
+      { ...heavy, refusal: { kind: 'DISTRUST', memory: -6 } },
+      { ...heavy, refusal: { kind: 'RENOWN' } },
+      { ...heavy, signedByCompanyId: 'hidden' },
+    ])
+      expect(readHeavy(facts)).toBe(false);
   });
 
   it('accepts only an unprivileged authored-edge travel preview request', () => {

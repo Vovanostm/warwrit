@@ -1,4 +1,5 @@
-import type { AtLocation } from './lifecycle-types.js';
+import type { AtLocation, StandingLocation } from './lifecycle-types.js';
+import type { LiningId } from './linings.js';
 import type { LocationRef, OwnerRef } from './model.js';
 import type { CampaignTick, CanonicalRevision, MoneyQ } from './values.js';
 
@@ -52,6 +53,13 @@ export interface ItemProvenance {
   readonly parentItemId: string | null;
   readonly ordinal: number;
 }
+export type NamedItemBonus =
+  'damage' | 'armorDamagePercent' | 'staminaCost' | 'armorPointsPercent' | 'burdenPercent';
+/** A trophy with a name of its own; both bonuses are signed changes to the definition. */
+export interface NamedItem {
+  readonly nameId: string;
+  readonly bonuses: Readonly<Partial<Record<NamedItemBonus, number>>>;
+}
 export interface ItemInstance {
   readonly itemId: string;
   readonly definitionId: string;
@@ -62,6 +70,8 @@ export interface ItemInstance {
   readonly maximumCondition: number;
   readonly contentRevision: string;
   readonly provenance: ItemProvenance;
+  readonly named?: NamedItem;
+  readonly lining?: LiningId;
   readonly equipped: null | {
     readonly characterId: string;
     readonly slots: readonly EquipmentSlot[];
@@ -97,6 +107,8 @@ export interface PhysicalVitals {
   readonly staminaCarry: string;
   /** Explicit persistent morale; missing legacy data is unknown, never a default pool. */
   readonly morale?: number;
+  /** Eligible rest time below opening morale; missing legacy data means no prior carry. */
+  readonly moraleCarry?: string;
 }
 export interface ConditionInstance {
   readonly conditionId: string;
@@ -110,7 +122,7 @@ export interface ConditionInstance {
     readonly careDefinitionId: string;
     readonly sourceId: string;
     readonly fulfilledAt: CampaignTick;
-    readonly channel: 'MATERIAL' | 'PROVIDER' | 'INHERITED_STABILIZATION';
+    readonly channel: 'MATERIAL' | 'PROVIDER' | 'CHAPEL' | 'INHERITED_STABILIZATION';
     /** Present for B03 care; omitted only on compatible pre-B03 loaded snapshots. */
     readonly providerId?: string;
     /** Frozen concrete duration after the actual provider's CareRecovery modifier. */
@@ -133,6 +145,10 @@ export interface FoodFulfillment {
   readonly membershipId: string;
   readonly fromTick: CampaignTick;
   readonly toTick: CampaignTick;
+  /** Unfed end of the interval, shared by any guests; legacy rows omit this and mean zero. */
+  readonly uncoveredTickUnits?: string;
+  /** Additional people fed for this entire stock interval on an accepted journey. */
+  readonly travelGuestsV1?: number;
   readonly channel: 'STOCK' | 'PROVIDER';
   /** Inventory rations debited. Provider fulfillment uses its paid interval, not stock units. */
   readonly unitsConsumed: string;
@@ -223,7 +239,8 @@ interface PhysicalScope {
 export interface ItemAccessEvidence extends PhysicalScope {
   readonly kind: 'ITEM_ACCESS';
   readonly operatorId: string;
-  readonly location: AtLocation;
+  /** In open country only the bodies of a finished battle are in reach. */
+  readonly location: StandingLocation;
   readonly containerIds: readonly string[];
   readonly itemIds: readonly string[];
   readonly purpose: 'TRANSFER' | 'EQUIP' | 'REPAIR' | 'LOOT' | 'STUDY';
@@ -259,7 +276,7 @@ export interface CareFulfillmentEvidence extends PhysicalScope {
   readonly careDefinitionId: string;
   readonly providerId: string;
   readonly location: AtLocation;
-  readonly channel: 'MATERIAL' | 'PROVIDER';
+  readonly channel: 'MATERIAL' | 'PROVIDER' | 'CHAPEL';
   readonly resourceItemId?: string;
   readonly resourceContainerId?: string;
   readonly poolId?: string;
@@ -280,6 +297,12 @@ export interface FoodFulfillmentEvidence extends PhysicalScope {
   readonly channel: 'STOCK' | 'PROVIDER';
   readonly location: LocationRef;
   readonly containerId?: string;
+  /** Stationary allocation may draw deterministically from several accessible containers. */
+  readonly containerIds?: readonly string[];
+  /** Unfed end of the interval, shared by any guests. */
+  readonly uncoveredTickUnits?: CampaignTick;
+  /** From the accepted moving plan, on one member's stock evidence per interval. */
+  readonly travelGuestsV1?: number;
   readonly providerId?: string;
   readonly poolId?: string;
   readonly providerWalletId?: string;
@@ -376,6 +399,13 @@ export interface DeathOutcomeEvidence extends PhysicalScope {
   readonly location: LocationRef;
   readonly corpseContainerId: string;
 }
+/** Verified combat surrender outcome used only to drop the character's current carried items. */
+export interface SurrenderGearOutcomeEvidence extends PhysicalScope {
+  readonly kind: 'SURRENDER_GEAR_OUTCOME';
+  readonly characterId: string;
+  readonly unitId: string;
+  readonly location: LocationRef;
+}
 export interface ContainerDispositionEvidence extends PhysicalScope {
   readonly kind: 'CONTAINER_DISPOSITION';
   readonly containerId: string;
@@ -408,5 +438,6 @@ export type PhysicalEvidence =
   | MissingResolutionEvidence
   | MissingEntryEvidence
   | DeathOutcomeEvidence
+  | SurrenderGearOutcomeEvidence
   | ContainerDispositionEvidence
   | PhysicalObservationEvidence;

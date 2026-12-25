@@ -7,17 +7,31 @@ import {
   COMPANY_RULESET_ID,
   COMPANY_SCHEMA_VERSION,
   FIRST_HUNT_INSTANCE_ID,
+  WHOSE_WOLVES_INSTANCE_ID,
+  emptyWhoseWolvesQuestState,
+  readWhoseWolvesQuestState,
+  settleWhoseWolvesKill,
+  type WhoseWolvesQuestState,
+  entityId,
   huntProfile,
+  isHuntPay,
   availableContainerG,
   campaignTick,
   canonicalJson,
   canonicalStateJson,
+  sameStateJson,
   companySourceKey,
   parseCompanyCommand,
   receiveExternalPayment,
   readCompanyCombatAggregateState,
 } from '@warwrit/game-core';
-import type { CompanyCombatAggregateState, HuntProfile } from '@warwrit/game-core';
+import type {
+  CompanyCombatAggregateState,
+  HuntProfile,
+  ItemInstance,
+  PhysicalContainer,
+} from '@warwrit/game-core';
+import type { BattlePracticeSkillDto } from '@warwrit/protocol';
 import type { DatabaseSchema } from '../db/database.js';
 
 export interface CompanyStorageReceipt {
@@ -52,6 +66,7 @@ export type FirstHuntExternalCompanyTransition =
       readonly operation: 'PRESENT';
       readonly instanceId: string;
       readonly sourceId: string;
+      readonly issuerContainerId?: string;
       readonly issuerWalletId: string;
       readonly recipientWalletId: string;
       readonly rewardQ: string;
@@ -59,6 +74,11 @@ export type FirstHuntExternalCompanyTransition =
       readonly worldWalletBeforeQ: string;
       readonly worldRevisionBefore: string;
     };
+
+/** Stable retained container for ordinary-hunt proof presented to its issuer. */
+export function issuerProofContainerId(worldId: string, instanceId: string, sourceId: string) {
+  return entityId(JSON.stringify(['hunt-issuer-proof-v1', worldId, instanceId, sourceId]));
+}
 
 export async function loadCompanyAggregate(
   transaction: Transaction<DatabaseSchema>,
@@ -150,6 +170,49 @@ export async function findOwnedCompanyId(
     .where('account_id', '=', accountId)
     .executeTakeFirst();
   return row?.company_id;
+}
+
+/** A finished run that no battle still holds. Its account may found another company. */
+export function companyRunIsOver(state: CompanyCombatAggregateState): boolean {
+  return (
+    state.economy.lifecycle.company?.runStatus === 'GAME_OVER' && state.encounter.active === null
+  );
+}
+
+/**
+ * Give the account its new company. `endedCompanyId` names the finished company it replaces.
+ * That company keeps its snapshot, receipts and consumed opening option; only the owner row moves.
+ * Call after saving the new snapshot, under the account lock.
+ */
+export async function assignCompanyOwner(
+  transaction: Transaction<DatabaseSchema>,
+  input: {
+    readonly worldId: string;
+    readonly accountId: string;
+    readonly companyId: string;
+    readonly endedCompanyId: string | undefined;
+  },
+): Promise<void> {
+  if (input.endedCompanyId === undefined) {
+    await transaction
+      .insertInto('company_account_owners')
+      .values({
+        world_id: input.worldId,
+        company_id: input.companyId,
+        account_id: input.accountId,
+      })
+      .execute();
+    return;
+  }
+  const moved = await transaction
+    .updateTable('company_account_owners')
+    .set({ company_id: input.companyId, created_at: new Date() })
+    .where('world_id', '=', input.worldId)
+    .where('account_id', '=', input.accountId)
+    .where('company_id', '=', input.endedCompanyId)
+    .executeTakeFirst();
+  if (Number(moved.numUpdatedRows) !== 1)
+    throw new Error('Finished company lost its owner before the new company was saved');
 }
 
 /**
@@ -474,7 +537,7 @@ export async function updateCompanyAggregateWithExternalReceipt(
   const priorLife = previous.economy.lifecycle;
   const nextLife = next.economy.lifecycle;
   validateFirstHuntExternalTransition(previous, next, input);
-  await validateFirstHuntProofClaimInTransaction(
+  const questState = await validateFirstHuntProofClaimInTransaction(
     transaction,
     priorLife.worldId,
     priorLife.companyId,
@@ -506,8 +569,7 @@ export async function updateCompanyAggregateWithExternalReceipt(
     !locked ||
     locked.canonical_revision !== priorLife.revision ||
     locked.public_revision !== priorLife.knowledge.revision ||
-    canonicalStateJson(readCompanyCombatAggregateState(locked.state)) !==
-      canonicalStateJson(previous)
+    !sameStateJson(readCompanyCombatAggregateState(locked.state), previous)
   )
     throw new Error('Company root changed before FIRST HUNT external transition persistence');
 
@@ -544,6 +606,7 @@ export async function updateCompanyAggregateWithExternalReceipt(
     priorLife.worldId,
     priorLife.companyId,
     input,
+    questState,
   );
   await transaction
     .insertInto('company_audit_events')
@@ -578,6 +641,10 @@ export async function persistFirstHuntTerminalCompanyTransition(
     };
     readonly contractProfileId: string;
     readonly contractTermsDigest: string;
+    readonly battlePractice: readonly {
+      readonly characterId: string;
+      readonly skills: readonly BattlePracticeSkillDto[];
+    }[];
   },
 ): Promise<void> {
   const previous = readCompanyCombatAggregateState(input.previous);
@@ -642,6 +709,7 @@ export async function persistFirstHuntTerminalCompanyTransition(
     receiptId,
     resultingRevision: after.revision,
     publicRevision: after.knowledge.revision,
+    battlePractice: input.battlePractice,
   };
   const event = {
     schemaVersion: 1,
@@ -657,7 +725,7 @@ export async function persistFirstHuntTerminalCompanyTransition(
   };
 
   const locked = await lockCompanyAggregate(transaction, before.worldId, before.companyId);
-  if (!locked || canonicalStateJson(locked) !== canonicalStateJson(previous))
+  if (!locked || !sameStateJson(locked, previous))
     throw new Error('Company root changed before FIRST HUNT terminal persistence');
   const updated = await transaction
     .updateTable('company_snapshots')
@@ -735,7 +803,7 @@ async function lockHuntIssuer(
         .executeTakeFirst()
     : transaction
         .selectFrom('world_hunt_states')
-        .select(['wallet_id', 'wallet_q', 'revision'])
+        .select(['wallet_id', 'wallet_q', 'revision', 'quest_state'])
         .where('world_id', '=', worldId)
         .where('instance_id', '=', hunt.instanceId)
         .forUpdate()
@@ -750,7 +818,7 @@ async function validateFirstHuntProofClaimInTransaction(
     readonly transition: FirstHuntExternalCompanyTransition;
     readonly receiptId: string;
   },
-): Promise<void> {
+): Promise<WhoseWolvesQuestState | undefined> {
   const hunt = transitionHunt(input.transition);
   const claim = await transaction
     .selectFrom('world_proof_claims')
@@ -790,7 +858,17 @@ async function validateFirstHuntProofClaimInTransaction(
       BigInt(issuer.wallet_q) < BigInt(input.transition.rewardQ)
     )
       throw new TypeError('FIRST HUNT issuer wallet is not ready for settlement');
+    if (hunt.instanceId === WHOSE_WOLVES_INSTANCE_ID) {
+      if (!('quest_state' in issuer)) throw new TypeError('Missing wolf hunt issuer');
+      const settled = settleWhoseWolvesKill(
+        readWhoseWolvesQuestState(issuer.quest_state ?? emptyWhoseWolvesQuestState()),
+        { companyId, sourceEventId: input.transition.sourceId, atTick: input.transition.atTick },
+      );
+      if (!settled) throw new TypeError('Wolf hunt is not open for settlement');
+      return settled;
+    }
   }
+  return undefined;
 }
 
 async function applyFirstHuntProofClaimInTransaction(
@@ -801,6 +879,7 @@ async function applyFirstHuntProofClaimInTransaction(
     readonly transition: FirstHuntExternalCompanyTransition;
     readonly receiptId: string;
   },
+  questState: WhoseWolvesQuestState | undefined,
 ): Promise<void> {
   const hunt = transitionHunt(input.transition);
   if (input.transition.operation === 'PICKUP') {
@@ -835,7 +914,7 @@ async function applyFirstHuntProofClaimInTransaction(
           .executeTakeFirst()
       : await transaction
           .updateTable('world_hunt_states')
-          .set(debit)
+          .set(questState ? { ...debit, quest_state: questState } : debit)
           .where('world_id', '=', worldId)
           .where('instance_id', '=', hunt.instanceId)
           .where('wallet_id', '=', input.transition.issuerWalletId)
@@ -915,11 +994,9 @@ function validateFirstHuntExternalTransition(
     finance: null,
     physical: null,
   });
-  if (canonicalStateJson(beforeOther) !== canonicalStateJson(afterOther))
+  if (!sameStateJson(beforeOther, afterOther))
     throw new TypeError('FIRST HUNT external transition changed unrelated company state');
-  if (
-    canonicalStateJson(normalized(beforeEconomy)) !== canonicalStateJson(normalized(afterEconomy))
-  )
+  if (!sameStateJson(normalized(beforeEconomy), normalized(afterEconomy)))
     throw new TypeError('FIRST HUNT external transition changed unrelated company economy');
 
   if (expectedType === 'PICKUP') {
@@ -927,10 +1004,9 @@ function validateFirstHuntExternalTransition(
     const { applied: beforeApplied, ...beforeFinance } = beforeEconomy.finance;
     const { applied: afterApplied, ...afterFinance } = afterEconomy.finance;
     if (
-      canonicalStateJson(beforeFinance) !== canonicalStateJson(afterFinance) ||
+      !sameStateJson(beforeFinance, afterFinance) ||
       afterApplied.length !== beforeApplied.length + 1 ||
-      canonicalStateJson(afterApplied.slice(0, beforeApplied.length)) !==
-        canonicalStateJson(beforeApplied) ||
+      !sameStateJson(afterApplied.slice(0, beforeApplied.length), beforeApplied) ||
       afterApplied.at(-1)?.commandId !== input.commandId ||
       !validProofPickupDelta(previous, next, input.transition, hunt)
     )
@@ -939,7 +1015,6 @@ function validateFirstHuntExternalTransition(
   }
 
   if (
-    canonicalStateJson(beforeEconomy.physical) !== canonicalStateJson(afterEconomy.physical) ||
     input.event['rewardQ'] !== input.transition.rewardQ ||
     request['payload'] === null ||
     !validProofPresentationDelta(previous, next, input.transition, input.receiptId, hunt)
@@ -967,12 +1042,10 @@ function validProofPickupDelta(
     (container) => container.containerId === transition.targetContainerId,
   );
   const definition = COMPANY_CATALOGUE.items.find((item) => item.id === proof?.definitionId);
-  const previousSourceEffects = before.sourceEffects;
+  // An old company holds thousands of these, so each one is written out once.
+  const previousSourceEffects = new Set(before.sourceEffects.map(canonicalStateJson));
   const addedEffects = after.sourceEffects.filter(
-    (effect) =>
-      !previousSourceEffects.some(
-        (prior) => canonicalStateJson(prior) === canonicalStateJson(effect),
-      ),
+    (effect) => !previousSourceEffects.has(canonicalStateJson(effect)),
   );
   const expectedEffectKey = canonicalStateJson([
     'LOOT_AUTHORIZATION',
@@ -1014,63 +1087,64 @@ function validProofPickupDelta(
     target.location.areaId === hunt.objectiveLocation.areaId &&
     (target.kind === 'CARRIED' || target.kind === 'PARTY_SUPPLY' || target.kind === 'STATIC') &&
     availableContainerG(before, target.containerId) >= (definition?.weightG ?? Infinity) &&
-    canonicalStateJson(before.items) ===
-      canonicalStateJson(after.items.filter((item) => item.itemId !== hunt.proofId)) &&
-    canonicalStateJson(before.containers) === canonicalStateJson(after.containers) &&
-    canonicalStateJson(before.conditions) === canonicalStateJson(after.conditions) &&
-    canonicalStateJson(before.vitals) === canonicalStateJson(after.vitals) &&
-    canonicalStateJson(before.custody) === canonicalStateJson(after.custody) &&
-    canonicalStateJson(before.food) === canonicalStateJson(after.food) &&
-    canonicalStateJson(before.foodCarry) === canonicalStateJson(after.foodCarry) &&
-    canonicalStateJson(before.careHandovers) === canonicalStateJson(after.careHandovers) &&
+    sameStateJson(
+      before.items,
+      after.items.filter((item) => item.itemId !== hunt.proofId),
+    ) &&
+    sameStateJson(before.containers, after.containers) &&
+    sameStateJson(before.conditions, after.conditions) &&
+    sameStateJson(before.vitals, after.vitals) &&
+    sameStateJson(before.custody, after.custody) &&
+    sameStateJson(before.food, after.food) &&
+    sameStateJson(before.foodCarry, after.foodCarry) &&
+    sameStateJson(before.careHandovers, after.careHandovers) &&
     before.processedTick === after.processedTick &&
     addedEffects.length === 1 &&
     addedEffects[0]?.key === expectedEffectKey &&
     authorization?.['kind'] === 'LOOT_AUTHORIZATION' &&
     authorization?.['sourceEventId'] === transition.sourceId &&
     authorization?.['outcomeId'] === transition.sourceId &&
-    canonicalStateJson(authorization?.['itemIds']) === canonicalStateJson([hunt.proofId]) &&
-    canonicalStateJson(authorization?.['fromContainerIds']) ===
-      canonicalStateJson(['first-hunt-ground-proof']) &&
-    canonicalStateJson(authorization?.['ownerAfter']) ===
-      canonicalStateJson({ kind: 'COMPANY', id: previous.economy.lifecycle.companyId }) &&
+    sameStateJson(authorization?.['itemIds'], [hunt.proofId]) &&
+    sameStateJson(authorization?.['fromContainerIds'], ['first-hunt-ground-proof']) &&
+    sameStateJson(authorization?.['ownerAfter'], {
+      kind: 'COMPANY',
+      id: previous.economy.lifecycle.companyId,
+    }) &&
     after.sourceEffects.length === before.sourceEffects.length + 1 &&
-    canonicalStateJson(before.knowledge.itemSnapshots) ===
-      canonicalStateJson(
-        after.knowledge.itemSnapshots.filter((item) => item.itemId !== hunt.proofId),
-      ) &&
-    canonicalStateJson(before.knowledge.conditionSnapshots) ===
-      canonicalStateJson(after.knowledge.conditionSnapshots) &&
-    canonicalStateJson(before.knowledge.vitalSnapshots) ===
-      canonicalStateJson(after.knowledge.vitalSnapshots) &&
+    sameStateJson(
+      before.knowledge.itemSnapshots,
+      after.knowledge.itemSnapshots.filter((item) => item.itemId !== hunt.proofId),
+    ) &&
+    sameStateJson(before.knowledge.conditionSnapshots, after.knowledge.conditionSnapshots) &&
+    sameStateJson(before.knowledge.vitalSnapshots, after.knowledge.vitalSnapshots) &&
     // ClaimLoot re-records what the company knows about the target container; that
     // snapshot becomes the actual container (it may have been stale after travel).
-    canonicalStateJson(
+    sameStateJson(
       byContainerId(
         before.knowledge.containerSnapshots.filter(
           (entry) => entry.containerId !== transition.targetContainerId,
         ),
       ),
-    ) ===
-      canonicalStateJson(
-        byContainerId(
-          after.knowledge.containerSnapshots.filter(
-            (entry) => entry.containerId !== transition.targetContainerId,
-          ),
+      byContainerId(
+        after.knowledge.containerSnapshots.filter(
+          (entry) => entry.containerId !== transition.targetContainerId,
         ),
-      ) &&
-    canonicalStateJson(
+      ),
+    ) &&
+    sameStateJson(
       after.knowledge.containerSnapshots.find(
         (entry) => entry.containerId === transition.targetContainerId,
       ),
-    ) === canonicalStateJson(target) &&
-    canonicalStateJson(
+      target,
+    ) &&
+    sameStateJson(
       after.knowledge.itemSnapshots.find((item) => item.itemId === hunt.proofId),
-    ) === canonicalStateJson(proof)
+      proof,
+    )
   );
 }
 
-function validProofPresentationDelta(
+export function validProofPresentationDelta(
   previous: CompanyCombatAggregateState,
   next: CompanyCombatAggregateState,
   transition: Extract<FirstHuntExternalCompanyTransition, { operation: 'PRESENT' }>,
@@ -1078,8 +1152,19 @@ function validProofPresentationDelta(
   hunt: HuntProfile,
 ): boolean {
   const companyId = previous.economy.lifecycle.companyId;
-  const sourceItem = previous.economy.physical?.items.find(
+  const worldId = previous.economy.lifecycle.worldId;
+  const before = previous.economy.physical;
+  const after = next.economy.physical;
+  const sourceItem = before?.items.find(
     (item) => item.itemId === hunt.proofId && item.tombstone === null,
+  );
+  const sourceContainer = sourceItem?.containerId
+    ? before?.containers.find((container) => container.containerId === sourceItem.containerId)
+    : undefined;
+  const activeCharacterIds = new Set(
+    previous.economy.lifecycle.memberships
+      .filter((membership) => membership.endedAt === null)
+      .map((membership) => String(membership.characterId)),
   );
   const pool = previous.economy.finance.pools.find((entry) => entry.poolId === 'local');
   const recipient = previous.economy.finance.wallets.find(
@@ -1088,14 +1173,27 @@ function validProofPresentationDelta(
   if (
     !sourceItem ||
     sourceItem.quantity !== 1 ||
+    sourceItem.definitionId !== hunt.proofDefinitionId ||
     sourceItem.owner.kind !== 'COMPANY' ||
     sourceItem.owner.id !== companyId ||
     sourceItem.provenance.sourceId !== transition.sourceId ||
+    !sourceContainer ||
+    sourceContainer.access !== 'COMPANY' ||
+    sourceContainer.closed !== null ||
+    sourceContainer.location.kind !== 'AT' ||
+    sourceContainer.location.siteId !== hunt.issuerLocation.siteId ||
+    sourceContainer.location.areaId !== hunt.issuerLocation.areaId ||
+    !(
+      (sourceContainer.custodian.kind === 'COMPANY' &&
+        sourceContainer.custodian.id === companyId) ||
+      (sourceContainer.custodian.kind === 'CHARACTER' &&
+        activeCharacterIds.has(sourceContainer.custodian.id))
+    ) ||
     pool?.walletId !== transition.recipientWalletId ||
     recipient?.owner.kind !== 'COMPANY' ||
     recipient.owner.id !== companyId ||
     transition.issuerWalletId !== hunt.walletId ||
-    transition.rewardQ !== hunt.rewardQ ||
+    !isHuntPay(hunt, transition.rewardQ) ||
     !isRevision(transition.atTick) ||
     !isRevision(transition.worldWalletBeforeQ) ||
     !isRevision(transition.worldRevisionBefore) ||
@@ -1115,7 +1213,55 @@ function validProofPresentationDelta(
   } catch {
     return false;
   }
-  return canonicalStateJson(next.economy.finance) === canonicalStateJson(expectedFinance);
+  if (!sameStateJson(next.economy.finance, expectedFinance)) return false;
+  if (!before || !after) return false;
+  if (hunt.instanceId === FIRST_HUNT_INSTANCE_ID)
+    return transition.issuerContainerId === undefined && sameStateJson(before, after);
+  const expectedContainerId = issuerProofContainerId(worldId, hunt.instanceId, transition.sourceId);
+  const definition = COMPANY_CATALOGUE.items.find(
+    (item) => item.id === sourceItem.definitionId && item.enabled,
+  );
+  if (
+    transition.issuerContainerId !== expectedContainerId ||
+    before.containers.some((container) => container.containerId === expectedContainerId) ||
+    !definition
+  )
+    return false;
+  const presentedItem: ItemInstance = {
+    ...sourceItem,
+    owner: { kind: 'WORLD', id: worldId },
+    containerId: expectedContainerId,
+    equipped: null,
+  };
+  const issuerContainer: PhysicalContainer = {
+    containerId: expectedContainerId,
+    kind: 'STATIC',
+    location: { kind: 'AT', ...hunt.issuerLocation },
+    custodian: { kind: 'WORLD', id: worldId },
+    carrier: null,
+    capacityG: definition.weightG,
+    access: 'CUSTODIAN',
+    closed: null,
+  };
+  const expectedPhysical = {
+    ...before,
+    items: before.items.map((item) => (item.itemId === hunt.proofId ? presentedItem : item)),
+    containers: [...before.containers, issuerContainer],
+    knowledge: {
+      ...before.knowledge,
+      itemSnapshots: [
+        ...before.knowledge.itemSnapshots.filter((item) => item.itemId !== hunt.proofId),
+        presentedItem,
+      ],
+      containerSnapshots: [
+        ...before.knowledge.containerSnapshots.filter(
+          (container) => container.containerId !== expectedContainerId,
+        ),
+        issuerContainer,
+      ],
+    },
+  };
+  return sameStateJson(after, expectedPhysical);
 }
 
 function isNonEmpty(value: unknown): value is string {

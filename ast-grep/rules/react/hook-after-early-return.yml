@@ -1,0 +1,39 @@
+id: hook-after-early-return
+language: Tsx
+severity: error
+message: This hook runs after an early return, so the screen crashes when the return stops applying.
+note: |
+  AGENTS.md "Playable game priority": React throws "Rendered more hooks than
+  during the previous render" once the early return no longer fires, for example
+  when a screen goes from loading to ready. Call every hook above the first
+  return of the component.
+files:
+  - apps/web/src/**
+ignores:
+  - '**/*.test.tsx'
+rule:
+  kind: call_expression
+  has:
+    field: function
+    kind: identifier
+    regex: ^use[A-Z]
+  inside:
+    any:
+      - kind: lexical_declaration
+      - kind: expression_statement
+      - kind: return_statement
+    stopBy:
+      any:
+        - kind: arrow_function
+        - kind: function_expression
+        - kind: function_declaration
+    follows:
+      kind: if_statement
+      stopBy: end
+      has:
+        kind: return_statement
+        stopBy:
+          any:
+            - kind: arrow_function
+            - kind: function_expression
+            - kind: function_declaration

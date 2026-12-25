@@ -1,7 +1,9 @@
+import { areTraitIds } from './backgrounds.js';
 import { COMPANY_CATALOGUE, COMPANY_RULES, catalogueHas } from './definitions.js';
 import type { CompanyCatalogue } from './definitions.js';
 import { canonicalJson, plainObject } from './input.js';
 import { ASSIGNMENTS, AVAILABILITIES } from './model.js';
+import type { LocationRef } from './model.js';
 import { isSkillProgress, skillLevel } from './skill-progress.js';
 import type { SkillProgress } from './skill-progress.js';
 import { entityId, isEntityId, isExactInteger } from './values.js';
@@ -13,6 +15,7 @@ import type {
   LifecycleEvidence,
   LifecycleError,
   LifecycleEvent,
+  StandingLocation,
 } from './lifecycle-types.js';
 import {
   companyLocationShape as locationShape,
@@ -91,6 +94,9 @@ export function sameLocation(
   b: LifecycleCharacter['presence']['location'],
 ): boolean {
   return canonicalJson(a) === canonicalJson(b);
+}
+export function isStanding(location: LocationRef): location is StandingLocation {
+  return location.kind === 'AT' || location.kind === 'TERRAIN';
 }
 export function replacePerson(
   state: LifecycleState,
@@ -230,15 +236,19 @@ export function validateLifecycleGraph(state: LifecycleState, context: Lifecycle
   );
   for (const known of knownNicknameHistory) {
     const actual = nicknameProposals.find((proposal) => proposal.proposalId === known.proposalId);
+    const resolution = known.resolution ?? 'ACCEPTED';
+    const decidedAt = known.decidedAt ?? known.acceptedAt;
     requireLifecycle(
-      actual?.resolution === 'ACCEPTED' &&
-        actual.resolvedAt === known.acceptedAt &&
+      (resolution === 'ACCEPTED' || resolution === 'REJECTED') &&
+        actual?.resolution === resolution &&
+        actual.resolvedAt === decidedAt &&
         actual.characterId === known.characterId &&
         actual.sourceEventId === known.sourceEventId &&
         actual.cultureId === known.cultureId &&
         actual.deedKind === known.deedKind &&
         actual.reasonKey === known.reasonKey &&
-        actual.textKey === known.textKey,
+        actual.textKey === known.textKey &&
+        (known.proposedAt === undefined || actual.proposedAt === known.proposedAt),
       'INVALID_STATE',
     );
   }
@@ -458,11 +468,12 @@ function lifecycleCharacterShape(value: unknown): boolean {
     !record(
       value,
       ['identity', 'presence', 'skills', 'aptitudeBySkill', 'perks', 'conditionIds'],
-      ['nickname', 'presentation'],
+      ['nickname', 'presentation', 'traitIds'],
     ) ||
     !lifecycleIdentityShape(value['identity']) ||
     !lifecyclePresenceShape(value['presence']) ||
-    !lifecyclePresentationShape(value)
+    !lifecyclePresentationShape(value) ||
+    (Object.hasOwn(value, 'traitIds') && !areTraitIds(value['traitIds']))
   )
     return false;
   const skills = value['skills'];
@@ -668,8 +679,21 @@ function lifecycleNicknameViewShape(value: unknown): boolean {
   );
 }
 function lifecycleNicknameHistoryShape(value: unknown): boolean {
-  return (
-    record(value, [
+  if (
+    !record(
+      value,
+      [
+        'proposalId',
+        'characterId',
+        'sourceEventId',
+        'cultureId',
+        'deedKind',
+        'reasonKey',
+        'textKey',
+      ],
+      ['proposedAt', 'resolution', 'decidedAt', 'acceptedAt'],
+    ) ||
+    ![
       'proposalId',
       'characterId',
       'sourceEventId',
@@ -677,19 +701,22 @@ function lifecycleNicknameHistoryShape(value: unknown): boolean {
       'deedKind',
       'reasonKey',
       'textKey',
-      'acceptedAt',
-    ]) &&
-    [
-      'proposalId',
-      'characterId',
-      'sourceEventId',
-      'cultureId',
-      'deedKind',
-      'reasonKey',
-      'textKey',
-    ].every((key) => isEntityId(value[key])) &&
-    isExactInteger(value['acceptedAt'])
-  );
+    ].every((key) => isEntityId((value as Record<string, unknown>)[key]))
+  )
+    return false;
+  const history = value as Record<string, unknown>;
+  const legacyAccepted =
+    history['resolution'] === undefined &&
+    history['decidedAt'] === undefined &&
+    isExactInteger(history['acceptedAt']);
+  const decision =
+    (history['resolution'] === 'ACCEPTED' || history['resolution'] === 'REJECTED') &&
+    isExactInteger(history['decidedAt']) &&
+    isExactInteger(history['proposedAt']) &&
+    (history['resolution'] === 'ACCEPTED'
+      ? history['acceptedAt'] === undefined || history['acceptedAt'] === history['decidedAt']
+      : history['acceptedAt'] === undefined);
+  return legacyAccepted || decision;
 }
 function bypassShape(value: unknown): boolean {
   if (!record(value, ['crisisId', 'eventId', 'heirId', 'leaderId', 'happenedAt', 'notification']))

@@ -15,7 +15,7 @@ sprite-production decision preserves this experiment. AGENTS owns activation.
 1. Read the contract checkpoints, its latest owner decisions and the ADR-0006
    character amendments. If the checkout has `docs/wiki/combat.md` (a local wiki
    page, possibly untracked), read its style and equipment sections.
-2. View `assets/art/m1/style/unit-c-ink.png` and
+2. View `assets/art/styles/references/graphic-novel/character.png` and
    `assets/art/m1/places/bereznyak.png` before changing materials or poses.
 3. Original downloads live outside git in
    `~/.codex/asset-sources/warwrit-characters-3d` (Base, Fantasy Outfits,
@@ -99,7 +99,7 @@ Add no npm dependency.
 - Lambert lighting in 3 bands (about .45/.72/1.0) with soft edges. No specular,
   environment, fresnel, gloss or bloom.
 - Match values to the reference by measurement, not by eye. Sample the mean
-  luminance of lit cloth, shadow cloth, skin and boots in `unit-c-ink.png` and
+  luminance of lit cloth, shadow cloth, skin and boots in the character reference above and
   in the close render (canvas `getImageData`), and keep each within about ±10 %.
   Lit cloth must not read as near-black at game scale.
 - Weathering without retexturing: darken and warm the boots and lower legs by
@@ -162,7 +162,7 @@ vendor total (≤ 40 MB) with `du`.
   commit hooks. PR CI owns measured coverage/audit under the delivery contract.
 - Critique with `warwrit_visual_critic` (Claude: `warwrit-visual-critic`) and
   [the rubric](../../../docs/engineering/VISUAL_CRITIQUE.md), not with the diff
-  reviewer. Build a side-by-side sheet of the candidate and `unit-c-ink.png` at
+  reviewer. Build a side-by-side sheet of the candidate and the current character reference at
   equal height (close and game scale), and add the day/night Bereznyak strips and
   per-clip motion frames where the feature changes those aspects. Submit current
   images and the feature criteria at final acceptance under AGENTS. Resolve

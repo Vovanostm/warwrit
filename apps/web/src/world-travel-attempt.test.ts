@@ -288,7 +288,6 @@ it('uses the exact server-offered multi-edge itinerary for the player choice', (
 
   const markup = renderTravelPanel(current);
   expect(markup).toContain('Березняк');
-  expect(markup).toContain('110 такт.');
 });
 
 it('previews and offers an authorized V2 dangerous route as a V2 departure', async () => {

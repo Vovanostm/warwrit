@@ -1,5 +1,418 @@
 # Free global-map movement — implementation assignment
 
+## Zoom without a camera glide
+
+20 December, [beta 5.13](BETA-READINESS.md#campaign-depth). During the
+return from the ford Chrome recorded 38 changes to the painted map's
+viewBox in one second for a single wheel input with reduced motion on.
+The same sample with the preference off also produced 38 changes.
+
+Use the system preference at each wheel input. In reduced motion apply
+the bounded zoom target immediately, discarding any previous glide.
+Preserve cursor anchoring, tile and sight updates, drag, keyboard input,
+actual travel and the scale of site badges. Keep the existing glide for
+normal motion. On the fallback SVG map suppress the party pulse and the
+party and night transitions. No new setting, saved data or game command.
+Compare the same start, delta and cursor in both modes. Toggle in the
+same tab, zoom back out, and verify that movement and the destination
+survive the change.
+
+In Chrome 159 on the [second job](M1-QUESTS.md#bringing-the-second-job-home),
+1280 × 720, a wheel input of −260 at (400, 370) took the map width from
+2157.08 to 1460.47. The reverse input restored the original width. A
+MutationObserver recorded one viewBox update in each direction with
+reduced motion, 38 in each direction after switching back. The
+[watch and last known position](../engineering/evidence/second-job-20261220/ker-watch.jpg)
+remained legible and the company kept moving home. Counts are SVG writes
+in one second, not a frame rate. Fallback SVG checked in source only.
+
+## Where we last saw the watch
+
+20 December 2026 · [Observed road](BETA-READINESS.md#life-between-settlements)
+and [company knowledge](../wiki/world/fog-of-war.md). On `4f766966` a
+company leaving Тихая Гать saw an armed group. A second company at
+Северный Двор saw none. Once the group leaves sight both captains get
+the same blank road. A captain should be able to point to where their
+own people last saw someone without mistaking that for a live contact.
+
+- On the painted surroundings read, after locking the company, use that
+  party's observation instant and sight mask. Save only visible public
+  positions. Keep the latest per world, company, edition and recognizable
+  kind (one watch and one band in this version). Another group of the same
+  kind would need a separate key. Never sample missed time or update from
+  unseen movement. No map grant, visit, pursuit, economic or combat effect.
+- Migration 0034 adds bounded evidence with a guarded rollback. Older
+  readers ignore it. The optional protocol list `lastRoadSightings` carries
+  kind, fixed point, observedAtMs and expiresAtMs for each unexpired record,
+  including the current sample. The trial lifetime is one night's length
+  (300 seconds), counted from observation. It is a display limit, separate
+  from detection. No living field party means no road report.
+- GameShell shows a fresh live reading in preference to the same memory.
+  On lost sight, delayed or failed refresh, replace it with a dated,
+  stationary sign and a past-tense line in Путь. Give it no action, motion
+  or heading. Keep stop and resume accessible. At expiry remove both
+  historical cues. No historical fallback on legacy replies. Retry via
+  ordinary polling. Re-entry and restart recover only unexpired evidence.
+- Check isolation, exact last point, renewed sight, expiry, older saves
+  and rollback on PostgreSQL. Compare both Chrome readers and payloads,
+  including tab closure and server restart. Check fresh, stale, delayed,
+  expired and mixed contacts in web tests and inspect landscape legibility.
+
+### Keep the road and orders together
+
+At 844 × 390 Chrome put the travel tab below a 26 rem map. The captain
+could see the road or the stop button. Keep the desktop columns on a
+short landscape screen. Switching to Отряд in the first revision put
+the tab row 588 px down the page. Keep those columns on all three tabs
+of the painted map. Scale the bar and side controls, allow the map to
+shrink within the remaining height and scroll the side and visiting
+scene independently. Preserve portrait, battle and the development
+sheet's own viewport scale. Verify the whole road view, stopping, return
+to travel and both kinds of evidence in Chrome.
+
+The same crossing exposed a 6 px company disc beside 26 px strangers
+and a missing destination name. Keep the company emblem at screen size
+as the camera moves. Put a short line to the true position where the
+emblem would cover a site, using the same clearance as road groups.
+Give selected sites first choice of label position. Where a dated label
+does not fit, try the name alone before hiding it. Preserve the full
+title, accessible description and hit area. Test zoom and arriving on top
+of a town, narrow selection, and full label return when space permits.
+
+### Two views of the bridge
+
+20 December, local Chrome 159 and a retained two-company campaign cloned
+onto isolated PostgreSQL. Normal world time. Local Dex. No paid services,
+lab clock, forced contact, scripted enemy spawn or altered road schedule.
+
+- **Northbound.** Медный щит left Тихая Гать with Тихон, Mora and Rell.
+  The first order allowed 47 seconds to wait and arrive by daylight.
+  After stopping, closing Chrome and restarting the server, the readings
+  were 60.404 seconds apart. Both identities continued along their own
+  shifts. The old route had 251 seconds left and daylight only 238.
+  Resumed, restarted again, stopped briefly near the gate and arrived in
+  the dark. During early development a server reload interrupted requests
+  with proxy 500s and stale map tiles returned 409. This leg is unsuitable
+  for continuous timing.
+- **Persistence.** One more closure and restart at Каменный Брод left a
+  gap of 60.106 seconds. The watch moved. The band's previous point,
+  observation instant and expiry stayed identical. In the local captures
+  through tick 324, 156 successful responses on the new protocol covered
+  both companies. All 106 live samples matched the exact scheduled public
+  position, state and identity for that server instant. All 78 historical
+  entries matched a previous sighting by their own reader. The count
+  includes repeated observations. The reference calculation used the
+  persisted world epoch and a fresh compilation of both shifts.
+- **Uninterrupted southbound control.** Каменный Брод → Тихая Гать,
+  day 1, ticks 285–310, same three travellers and 800 crowns. The order
+  allowed 547.779 seconds, including 417.53 on dirt road, 74.18 on bridge
+  and 56.07 over grass. The first arrival response came after 548.182
+  seconds. Across 37 in-transit readings the longest poll gap was 15.163
+  seconds. No order was needed. No live group appeared until 60.47 seconds,
+  when the patrol stood in view. Both groups were visible after dawn at
+  151.07 seconds. From 271.76 to 452.75 seconds the only live report was
+  the armed party moving, then it stopped. The watch's old mark expired.
+  These intervals measure visible changes. They cannot establish an empty
+  road or the value of waiting to an unaided player.
+- **Same tick, different information.** At tick 316
+  [Медный щит](../engineering/evidence/road-20261220/road-first-near.jpg)
+  had only a past sighting near Тихая Гать.
+  [Белые ястребы](../engineering/evidence/road-20261220/road-second-near.jpg)
+  approaching from Северный Двор saw the moving watch and no band.
+  Payloads were 358 ms apart. At 844 × 390
+  [a halt](../engineering/evidence/road-20261220/road-second-halt.jpg)
+  allowed a fixed-point diversion. One deliberately failed surroundings
+  request replaced it with [the previous sighting](../engineering/evidence/road-20261220/road-second-stale.jpg).
+  [Recovery after dark](../engineering/evidence/road-20261220/road-second-reconnected.jpg)
+  restored live observation and the original destination. The flag stayed
+  30 CSS px across wheel zoom. [Roster](../engineering/evidence/road-20261220/road-second-squad-after.jpg),
+  development, village, inn, Escape and return to travel worked. The
+  694 px development sheet retained its own sizing. At the
+  [night arrival](../engineering/evidence/road-20261220/road-second-ford.jpg)
+  the company and patrol occupied the ford together. The 30 px flag,
+  26 px shield and 22 px town disc remained distinct.
+- **Checks.** 328 web, map and atlas tests and 36 isolated PostgreSQL
+  checks passed. An initial test wrongly assumed the patrol would leave
+  the ford's daylight sight. The regression now compares the ford,
+  Березняк and Тихая Гать, then uses real night sight at 610 seconds and
+  rediscovery at 878 seconds. Migration smoke covered upgrade from 0033,
+  empty rollback and refusal with retained evidence. Protocol and web
+  builds, server types and focused lint passed. Vite still warns about
+  large chunks. The uninterrupted leg preceded the flag and label fixes.
+  The screenshots at tick 316 use the final layout. Independent pilot
+  reaction NOT_MEASURED. Matched avoidance and intervention NOT_RUN.
+
+## Remember where the company arrived
+
+20 December 2026 · [Visits and sightings](../wiki/world/fog-of-war.md).
+After both test companies reached Каменный Брод, both saved observations
+still had empty visit dates. Only World Lab recorded a visit. In the
+campaign a living party's completed move to an actual `AT` location is
+the server's proof of presence. Seeing a site, selecting it, opening a
+panel, accepting a route and stopping nearby are insufficient.
+
+- Use the existing observation writer when settling a painted arrival,
+  even on late catch-up or a subsequent departure. Keep the saved
+  arrival instant, first visit and other companies' observations. No
+  browser assertion, new endpoint, migration or inferred past visits.
+  Leave the lab's explicit visit flow and retained V1 routes alone.
+- Explain the visited marker in its title and accessible description.
+  Keep the separate last sighting date. Check arrival, reload and restart.
+  In PostgreSQL check the stop, actual arrival time and repeated reads.
+  Verify the other company still has only the home chart for Тихая Гать.
+
+## Follow a scouting order to its stop
+
+20 December 2026 · [Bridge check 5.4](BETA-READINESS.md#first-session-checklist)
+and [company knowledge](../wiki/world/fog-of-war.md). On `435ad53d` the
+client discards the scouting offer as soon as the captain confirms.
+The map loses the stop, and the journal can offer the same uncharted
+journey again while the company walks to the marker.
+
+1. Select a known place beyond charted ground. On a stationary fog
+   refusal show only the server's proposed stop. Selecting another
+   place dismisses the proposal. Blocked ground, a missing proposal
+   and a moving party offer no shortcut. On a refused diversion make
+   clear that the accepted march continues. Clear that warning when
+   the order ends. Keep other map orders available.
+2. Confirm one terrain order. In the web travel panel and journal name
+   the intended place and say the company stops at the marker. Keep it
+   drawn during the walk. Keep the hunt distance on a separate line
+   from withdrawing help at 844 × 390. Suppress duplicate departure and let the
+   captain choose another goal. At the marker the next order is manual.
+3. Keep a tab-local display hint for the owning account and company.
+   Match the exact pending command on retry, then the accepted plan,
+   map and point on reload. Resolve names only from the current atlas.
+   Missing storage or unrelated travel falls back to normal terrain
+   feedback. Stop, arrival or an accepted diversion ends the hint.
+   No new commands, save fields, knowledge grants or time and supply rules.
+4. The hex preview builds a path without a painted atlas. Refuse it on
+   the painted world alongside the other legacy routes. Check rejection
+   and legacy compatibility on isolated PostgreSQL. Cover lost replies,
+   selection and reload in web tests. Compare two companies in Chrome
+   on the charted bridge and check the scouting branch separately.
+
+### From the ford at night
+
+Guided local Chrome 159 run at 1280 × 720, two Dex accounts in an
+isolated PostgreSQL campaign. Normal game time. Started on `435ad53d`
+and reloaded the local production build during the trip. Both home
+charts covered 402 cells. Neither company had seen Тихая Гать.
+
+- Медный щит left Северный Двор at tick 129, arrived at Каменный Брод
+  at night and set off for Тихая Гать. The first estimate was 9:07.
+  At the halt the patrol drew closer. [After reload](../engineering/evidence/bridge-20261220/bridge-reload.jpg)
+  the old journey still showed 8:30 and a dawn on the road. Resumed,
+  [turned back](../engineering/evidence/bridge-20261220/bridge-divert.jpg)
+  for the ford and reissued the southbound order. Six accepted orders,
+  zero refusals on that route. [After dawn](../engineering/evidence/bridge-20261220/bridge-dawn.jpg)
+  both armed travellers and patrol were in sight. The second company
+  still had its tick 98 memory of the ford.
+- Tested two deliberate detours twice. [The river](../engineering/evidence/bridge-20261220/bridge-blocked-2.jpg)
+  returned `TARGET_BLOCKED` and [fog](../engineering/evidence/bridge-20261220/bridge-fog-2.jpg)
+  returned `MAP_INFORMATION_REQUIRED`. Four 422s. On the first build
+  the warning could be read as applying to the accepted road. The repeat
+  made clear the party was still marching. Development server restarts
+  interrupted reads briefly. The saved journey survived.
+- While still 37 seconds out, the village was observed without a visit.
+  At tick 180 [arrival](../engineering/evidence/bridge-20261220/bridge-arrive.jpg)
+  cleared the warning and exposed the local services. After an API
+  restart the marker still read «Отряд здесь бывал». SQL showed one
+  visit at the plan deadline. No retroactive visit to Каменный Брод.
+  The travelling company's explored cells rose from 1,258 on the first
+  leg to 2,039. [Белые ястребы](../engineering/evidence/bridge-20261220/bridge-other.jpg)
+  stayed in Северный Двор. Its 1,221 explored cells were byte-identical
+  and Тихая Гать remained a chart entry with no observation. Treasuries
+  stayed at 800 and 875. Exact costs per leg NOT_MEASURED.
+
+### Turn before the bridge
+
+The [mill directions](M1-QUESTS.md#from-frol-to-the-old-mill) tell the
+captain to stay on the south bank. A helper at Тихая Гать was offered
+the opposite bank at (−588, 270), 21:28 away by way of Северный Двор.
+The failed restricted search chose by straight-line distance alone.
+
+- In game-core change only the optional proposal after an exhausted,
+  knowledge-limited search. Use the existing cost to each reachable
+  road station plus the remaining straight-line distance at the map's
+  ordinary grassland pace. This ranks stops without consulting unseen
+  terrain. It is not a forecast or a promise of passage. Require progress
+  toward the goal. Break ties in authored order. On the first trial,
+  even a 20-minute detour was eventually the cheapest remaining option.
+  Bound the walk to the stop by the current straight-line distance at
+  ordinary pace. A limit on the combined estimate removed the usable
+  ford approach in the hunt regression. Allow that bend. Fall back
+  to the existing manual guidance when no station qualifies.
+- Keep all successful routes, timing, plans, saved orders, V1 and receipts
+  intact. No automatic movement. Compare the same departure before and
+  after, verify that the stop is attainable on known roads without a river
+  crossing and check what the journal offers on arrival. Preserve no-offer
+  and direct route checks. A local heuristic may still miss a useful detour.
+
+**Local scouting result.** The fresh company saw no mill hunt at the
+inn. The [hunt needs earlier clues](../wiki/economy-quests/available.md).
+Used a separate copy of the active hunt with the authenticated QA clock
+for travel. Речные вороны offered help, received the marker and tried the
+journal. Selecting the ford dismissed the first proposal with no order.
+The next proposal required confirmation. Both the marker and the intended
+site survived reload, with no second POST. A manual halt cleared them.
+
+- From the same village, the [first route](../engineering/evidence/bridge-20261220/bridge-scout-1.jpg)
+  went north. With the new ranking the [confirmed stop](../engineering/evidence/bridge-20261220/bridge-scout-check.jpg)
+  was (1089, −1053) on the south bank. On the captured knowledge mask,
+  the two compiled legs took 1,289.110 and 301.017 seconds respectively.
+  These are times to different scouting stops, not full trip durations.
+  The party stopped without continuing. Two more short offers advanced
+  west. The [844 × 390 journal](../engineering/evidence/bridge-20261220/bridge-progress2.jpg)
+  kept the estimate apart from withdrawing help.
+- A further 1,239.598-second return across the bridge was proposed on
+  the intermediate build. With the walk limit the same position now
+  gives [manual directions](../engineering/evidence/bridge-20261220/bridge-manual.jpg).
+  Two right-click orders toward the edge of known ground revealed
+  [the mill trail](../engineering/evidence/bridge-20261220/bridge-trail-end.jpg).
+  The journal's direct order then took the party to the mill. Its
+  [daylight card](../engineering/evidence/bridge-20261220/bridge-mill-proof.jpg)
+  held the hunt for sunset. SQL matched the visit to the accepted
+  deadline. No combat or reward in this run.
+- Local checks passed. 312 web and cartography checks, 11 atlas checks
+  and 35 isolated PostgreSQL checks. Core and web builds, server types,
+  scoped lint, writing and changed links passed. Vite still warns about
+  large chunks. The campaign plan has a pre-existing table formatting
+  difference outside the edit. The preview fixture first targeted its
+  own hex and was corrected to use the ford. The final limit passed the
+  original hunt assertion unchanged. Unaided help requests and route
+  preference NOT_MEASURED. Next try the journey without coaching,
+  especially finding the next patch of ground after the road ends.
+
+## After the last observer is gone
+
+20 December 2026 · [Company archive](M1-CAMPAIGN-BATTLE.md#from-sunset-to-the-company-archive).
+Речные вороны entered Северный Двор after both Чёрные дрозды died. The
+square still listed the other company with zero people. The saved party
+location outlived its members. The [fog rules](../wiki/world/fog-of-war.md)
+separate remembered ground from live sightings.
+
+- In server surroundings, require a living field member of an active
+  company for both sides of a sighting. Use the actual party assignment
+  and run status. A stationed reserve does not supply eyes for the party.
+  A moving company can still see the road. Only a stationary company may
+  see other companies and enemies at its own site.
+- For an ended or empty party return its existing map, with no live
+  visibility, sightings, new grants or exploration. Use the same rule for
+  tile reads. Reject new continuous movement after the receipt lookup.
+  Keep existing history, ownership, replay and public consequences. No
+  changes to saved data, map editions, protocol or encounter rules.
+- With isolated PostgreSQL, compare two companies at one place, remove
+  the field presence and check both views, old knowledge and fresh orders.
+  In Chrome, reopen both companies and check the archive, the live square,
+  other surviving visitors and public flour outcome after server restart.
+
+**Local result.** At tick 121 after server restart, the
+[living visitor](../engineering/evidence/first-job-20261220/duo-neighbors.jpg)
+saw another three-person company, four wolves and the grain outcome.
+No empty company was listed. The elder still offered the mill job.
+The archive retained its last saved observation at tick 117. The old
+build had continued observing after the defeat at tick 81. No historical
+timestamps were rewritten. Isolated PostgreSQL checks cover an empty
+party and an ended company with members still assigned. Both lost
+current visibility, kept map revision, sites and explored ground and
+received `MOVEMENT_NOT_ALLOWED` on a fresh move. Five painted map and
+14 continuous movement integration checks passed.
+
+## Watch the road and resume a journey — 2026-12-19
+
+[Campaign 2B–C](CAMPAIGN-DEPTH.md#2-a-road-where-the-player-changes-plans).
+On `53927e3f` the bridge patrol and armed party have visible positions but
+stopping to watch clears the route from the interface. A captain should
+be able to judge whether to spend daylight, inspect the ground where a
+group was seen, or keep the original destination after stopping.
+
+1. With the painted map open, continue by doing nothing. Show where a
+   fresh sighting lies relative to the party. At a halt compare successive
+   visible readings to tell whether the distance closed or grew. Drop the
+   comparison on lost sight, a stale read, a long gap or a different halt.
+   When a fresh observation shows nobody at a halt, say so. A stale
+   reading cannot prove the road empty. Reserve the party's disc and
+   text in map label layout. Never infer intent or expose a hidden
+   itinerary. No automatic stop.
+2. Use the normal stop order, including keyboard stops. On a halted journey
+   to a site show the previous destination, estimated time left on the old
+   route and whether daylight would last. Wait at real campaign cost, reload
+   and restart. Resume issues a fresh site order from the actual position.
+   An alternative is to walk to a sighting's fixed ground point, replacing
+   the old destination. Make that cost clear before sending. No pursuit,
+   combat, conversation, loot or simulated danger. Map orders remain available.
+3. The server's owned movement read projects an optional stopped site and
+   remaining duration from the saved execution and stop boundary. Protocol
+   owns the optional shape. No new storage or replay semantics. Omit for
+   terrain orders, arrival, legacy routes and other observers. The web
+   travel panel resolves only known sites. It uses existing sight expiry,
+   light and movement clocks and STOP/MOVE_TO. All orders still check
+   authority, revision, terrain, fog and supplies. Block duplicate controls
+   while pending or uncertain, retain exact retry and recalculate after
+   refusal. No automatic retry to a new goal.
+4. Verify the stopped route and new epoch through PostgreSQL. Cover stale
+   observations, changing distance, unknown targets, retry and daylight in
+   web tests. Inspect the bridge in Chrome, halt, reconnect, resume and
+   deliberately divert on a separate leg. Compare the cost of waiting with
+   immediate departure. No forced interception or campaign speed changes.
+
+### Local crossing results
+
+Chrome at 1440 × 900 on the local painted campaign, three unarmed travellers,
+test company login and a disposable PostgreSQL world. Used the QA clock for
+long legs and wall time while watching. After an unsupported five-tick QA
+step failed, resumed the same save with the supported steps. Local evidence
+in `output/road-halt/` spans successive UI revisions.
+
+- The night patrol left sight just after the stop. Added explicit feedback
+  for a fresh empty reading and separate wording on stale data. Restarted
+  the API and signed back in. The previous destination Тихая Гать and
+  7 min 34 s of travel remained. Resuming gave the company a new plan
+  (`ford.log`, `resume.log`).
+- At the southern approach chose the armed group's observed position.
+  After the party arrived on the ground the group was northwest of it.
+  No pursuit, attack or automatic continuation (`divert.log`, `11-arrived.jpg`).
+  Ordered Тихая Гать again. Pressed S. The old leg held at 1 min 20 s
+  while the estimated margin before dark fell from 48 to 41 seconds.
+  Resumed and verified arrival after a QA advance (`finish.log`).
+- Fixed a collision between road and site text using the same measured
+  layout for both. On the way back checked the armed group label against
+  the party, site hits, labels and group disc at two zooms (`labels.log`,
+  `17-layout-0.jpg`, `17-layout-1.jpg`). Reopened the halt and reached
+  Каменный Брод (`return.log`).
+- 36 focused tests and four PostgreSQL cases passed. The owner read
+  retained its estimate while waiting. The observer projection omitted it.
+  A new order started from the stopped point. Protocol build, web and
+  server typechecks, targeted lint, formatting and wording check passed.
+  Full suites and forced contact NOT_RUN. Uninterrupted real-time pacing
+  and player preference NOT_MEASURED. Next compare a direct timed delivery
+  with one interrupted to scout. A new plan may differ from the estimate.
+
+## Refresh the atlas during travel — 2026-11-30
+
+Start a normal route on the painted atlas, then pan into newly explored
+terrain. If exploration advances before the requested images arrive, the
+map should fetch the latest surroundings and fill in the tiles available
+to the company. Keep the current fog mask and continue travelling or stop
+through the existing controls. An actual image or connection failure still
+has its existing retry and warning. Movement receipts and saved exploration
+remain authoritative after reload.
+
+A stale tile revision now cancels pending images for that revision and
+requests one surroundings read. Further responses for the same revision
+become obsolete. If the read is already in flight, the map uses that read
+and the ordinary polling interval. Tile requests resume under the new
+projection and mask. The diagnostic map uses the shared renderer’s existing
+image loader.
+
+The mounted map check exercised two concurrent 409 responses, a late image
+from the old revision, and a current 403. It observed one refreshed reading,
+a request for the newly authorized tile, disposal of the late old image,
+and the existing warning after a genuine retry failed. Six focused files
+passed all 18 tests. Web and map script typechecks, scoped lint and formatting
+passed. Native travel on this branch was NOT_RUN.
+
 ## Tree diversity on current main — 2026-10-05
 
 Owner explicitly requested “Implement — доведи всё до рабочего состояния в main”.
@@ -35,7 +448,7 @@ Roads, targets and entrances must remain visible and operable.
 First playable: travel beside Bereznyak, inspect forest edges/clearings at
 close and overview zoom in day/night, STOP/reroute/reload, pan and wheel without
 page scroll or unwanted orders. Independent read-only source and playable critic
-compare current screenshots/journey with unit-c-ink, Bereznyak/place lore and
+compare current screenshots/journey with the current field reference, Bereznyak lore and
 approved map-dark parts. Fix material findings and repeat affected review.
 Focused placement and existing complete-tree geometry regressions plus web
 checks are local; final clean bootstrap/stress/PostgreSQL gate runs once in
@@ -411,7 +824,7 @@ Shared elevation never changes canonical distances, costs, collision or saves.
 Acceptance: actual road/field journey with STOP/reload; day/night overview and
 close views with road bends, hills, forest and inhabited/ruined places; terrain
 ray-pick and route/party contact roundtrips; wheel anchoring and LMB pan without
-movement commands. Independent critic must compare unit-c-ink, Severny Dvor
+movement commands. Independent critic must compare the current field reference, Severny Dvor
 place illustration and existing weathered building art. No palette-only pass.
 Implementation: the public256x192 grid is rendered as a real triangle height
 field. Hills, rock and low wet ground have broad continuous relief; settlement
@@ -1620,3 +2033,34 @@ failed history. Post-sync web typecheck/diff/readiness/native reload PASS;
 North Yard/850 crowns retained. Main CI IN_PROGRESS; new actual travel/STOP/return
 NOT_RUN, performance/subjective audio NOT_MEASURED. [Owning delivery and recovery](../wiki/m1-spec.md#слияние-и-обновление-main--2026-10-05).
 This appended closeout is local; implementation merged, no deployment.
+
+## Painted site labels and accepted terrain targets — 2026-11-30
+
+On the painted atlas, right-click an actionable site label to order travel to
+its site anchor. A right-click on open ground orders the terrain beneath the
+pointer. A right-button drag, cancelled gesture or standalone context menu
+issues no order. Left-click and keyboard selection still open the site's
+existing controls. Hidden and read-only labels grant no new travel access.
+
+An accepted terrain order marks its saved goal on the atlas while the company
+moves. A rejected order leaves the previous route and its marker in place.
+A site order uses the existing site marker. Try one of each in the normal
+painted journey and compare the displayed destination with the accepted goal.
+This carries forward the pointer and target behavior first verified in A17.
+
+The release contained neither the [A17 input resolver and marker][a17-commit]
+nor equivalent pointer handling. The port retains quest markers and the
+current tile revision refresh. Eight focused input, map and refresh tests
+passed, along with web typecheck, lint and formatting.
+
+A local Chromium check mounted the actual map component with controlled
+cartography and accepted-plan props. A normal right-click on the displayed
+Березняк label emitted one site intent. Open ground, a read-only label and
+the zoomed quest mark emitted terrain intents. Left-click and Enter still
+selected the site. Left drag panned, and right drag and a standalone context
+menu issued no moves. The accepted terrain marker was 0.16 CSS pixels from
+the picked point and cleared on the next site plan. The browser and temporary
+server were closed. Ordinary login, server acceptance and saved movement were
+NOT_RUN for this port.
+
+[a17-commit]: https://github.com/Vovanostm/warwrit/commit/56e13b4d76e22ae411b43f7b8a6be10e9520520a

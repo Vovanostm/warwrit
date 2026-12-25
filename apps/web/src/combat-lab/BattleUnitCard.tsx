@@ -1,7 +1,7 @@
+import { useEffect, useState } from 'react';
 import type { BattlePresentationView, Unit } from './battle-presentation.js';
-import { spriteForUnit } from './sprite-art.js';
-import { UnitVitals } from './UnitVitals.js';
-import { poolLabels, unitStatus } from './battle-hud-format.js';
+import { portraitForUnit, spriteMirror, type Facing, type StaticSpriteArt } from './sprite-art.js';
+import { battleSideLabel, poolLabels, unitStatus } from './battle-hud-format.js';
 const iconPaths = {
   health: 'M14 24 4 14Q-1 3 8 4q4 0 6 5 2-5 6-5 9-1 4 10Z',
   armor: 'M14 3 5 7v8q1 7 9 10 8-3 9-10V7ZM14 6v15',
@@ -12,6 +12,7 @@ const iconPaths = {
   grid: 'M6 4h8l4 7-4 7H6l-4-7ZM18 11h6l4 7-4 7h-8l-4-7',
   sun: 'M14 2v3m0 18v3M2 14h3m18 0h3M5 5l2 2m14 14 2 2M5 23l2-2M21 7l2-2M19 14a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
   skill: 'M14 5v18M5 14h18',
+  overview: 'M4 10V4h6m8 0h6v6m0 8v6h-6m-8 0H4v-6',
 };
 export function Icon({ name }: { name: keyof typeof iconPaths }) {
   return (
@@ -20,16 +21,27 @@ export function Icon({ name }: { name: keyof typeof iconPaths }) {
     </svg>
   );
 }
-export function Portrait({ unit }: { unit: Unit }) {
-  const art = spriteForUnit(unit);
+export function Portrait({ unit, view }: { unit: Unit; view: BattlePresentationView }) {
+  const art = portraitForUnit(unit);
+  if (!view.controlledSideId || view.viewerSideKnown === false) return <PortraitArt art={art} />;
+  return <PortraitArt art={art} face={unit.sideId === view.controlledSideId ? 1 : -1} />;
+}
+
+export function PortraitArt({ art, face }: { art: StaticSpriteArt; face?: Facing }) {
+  const bounds = art.portraitBounds ?? art.visibleBounds;
+  const mirror = spriteMirror(art, face);
   return (
     <span className="battle-portrait" data-art={art.id}>
       <span className="battle-portrait-art" aria-hidden="true">
-        <svg
-          viewBox={(art.portraitBounds ?? art.visibleBounds).join(' ')}
-          preserveAspectRatio="xMidYMid meet"
-        >
-          <image href={art.url} width={art.width} height={art.height} />
+        <svg viewBox={bounds.join(' ')} preserveAspectRatio="xMidYMid meet">
+          <image
+            href={art.url}
+            width={art.width}
+            height={art.height}
+            transform={
+              mirror === -1 ? `translate(${2 * bounds[0] + bounds[2]} 0) scale(-1 1)` : undefined
+            }
+          />
         </svg>
       </span>
     </span>
@@ -48,11 +60,11 @@ function PanicState({
       {' '}
       {unit.status === 'active' && unit.panicking && (
         <span
-          title="Паника: боец ищет выход с поля. При перекрытом безопасном выходе человек может сдаться людям."
+          title="В панике нельзя атаковать и выбирать путь. Если безопасного выхода нет, бойцу иногда можно сдаться людям."
           aria-label="Паника"
         >
           <Icon name="fear" />
-          {!compact && 'Паника · бежит'}
+          {!compact && 'Паника'}
         </span>
       )}
     </>
@@ -78,6 +90,33 @@ function ThreatState({
           {!compact && 'Готовит удар'}
         </span>
       )}
+    </>
+  );
+}
+/** What a beast has eaten or left open, and a body that nobody will save any more. */
+function BeastState({ unit, compact = false }: { unit: Unit; compact?: boolean }) {
+  return (
+    <>
+      {' '}
+      {unit.status === 'active' && unit.feasts && (
+        <span
+          title={`Съел павших: ${unit.feasts}. Урон +${unit.feasts * 20}%.`}
+          aria-label={`Сыт: урон +${unit.feasts * 20}%`}
+        >
+          <Icon name="health" />
+          {!compact && `Сыт · урон +${unit.feasts * 20}%`}
+        </span>
+      )}{' '}
+      {unit.status === 'active' && unit.exposed && (
+        <span
+          title="Открылся после тяжёлого удара. Защита −20 до его следующего хода."
+          aria-label="Открыт: защита −20"
+        >
+          <Icon name="armor" />
+          {!compact && 'Открыт'}
+        </span>
+      )}{' '}
+      {unit.eaten && !compact && <span>Тело съедено</span>}
     </>
   );
 }
@@ -194,31 +233,15 @@ function WoundState({
     </>
   );
 }
-function StatusState({ unit }: { unit: Unit; view: BattlePresentationView; compact?: boolean }) {
-  return <> {unit.status !== 'active' && <span>{unitStatus[unit.status]}</span>}</>;
-}
-function MoraleState({
+function StatusState({
   unit,
-  compact = false,
+  view,
 }: {
   unit: Unit;
   view: BattlePresentationView;
   compact?: boolean;
 }) {
-  return (
-    <>
-      {' '}
-      {!compact && (
-        <span title="Наблюдаемое значение морали">
-          <Icon name="morale" />
-          Мораль {unit.pools.morale?.current ?? '—'}
-          {unit.pools.morale?.maximum === undefined
-            ? ' · максимум неизвестен'
-            : `/${unit.pools.morale.maximum}`}
-        </span>
-      )}
-    </>
-  );
+  return <> {unit.status !== 'active' && <span>{unitStatus(view, unit)}</span>}</>;
 }
 function TerrainState({
   unit,
@@ -256,12 +279,12 @@ export function UnitStates({
     <div className={compact ? 'battle-effects' : 'battle-unit-states'}>
       <PanicState unit={unit} view={view} compact={compact} />
       <ThreatState unit={unit} view={view} compact={compact} />
+      <BeastState unit={unit} compact={compact} />
       <ShakenState unit={unit} view={view} compact={compact} />
       <ExhaustedState unit={unit} view={view} compact={compact} />
       <GuardState unit={unit} view={view} compact={compact} />
       <WoundState unit={unit} view={view} compact={compact} />
       <StatusState unit={unit} view={view} compact={compact} />
-      <MoraleState unit={unit} view={view} compact={compact} />
       <TerrainState unit={unit} view={view} compact={compact} />
     </div>
   );
@@ -284,8 +307,8 @@ export function UnitCard({
         actor ? 'Действующий боец' : unit ? `Состояние: ${unit.name ?? unit.id}` : 'Осмотр бойца'
       }
     >
-      <UnitCardHeader unit={unit} actor={actor} view={view} points={points} />
-      <UnitCardContents unit={unit} actor={actor} view={view} />
+      <UnitCardHeader unit={unit} actor={actor} view={view} />
+      <UnitCardContents unit={unit} view={view} points={points} />
     </section>
   );
 }
@@ -294,34 +317,38 @@ function UnitCardHeader({
   unit,
   actor,
   view,
-  points,
 }: {
   unit: Unit | undefined;
   actor: boolean | undefined;
   view: BattlePresentationView;
-  points: { current: number; maximum?: number } | undefined;
 }) {
   return (
     <div className="battle-card-header">
       <span>{cardHeading(view, unit, actor)}</span>
-      {!actor && unit && <InspectionCardHeading unit={unit} />}
-      {points && <ActionPointReading points={points} />}
+      {actor && view.activation?.deadlineAt && (
+        <TurnTimer key={view.activation.deadlineAt} deadlineAt={view.activation.deadlineAt} />
+      )}
+      {!actor && unit && (
+        <small className="battle-inspection-scroll-cue">↓ Ресурсы и состояния ниже</small>
+      )}
     </div>
   );
 }
 
-function InspectionCardHeading({ unit }: { unit: Unit }) {
+function TurnTimer({ deadlineAt }: { deadlineAt: string }) {
+  const deadline = Date.parse(deadlineAt);
+  const [now, setNow] = useState(() => Date.now());
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+  useEffect(() => {
+    if (!seconds) return;
+    const timer = setTimeout(() => setNow(Date.now()), deadline - now - (seconds - 1) * 1000);
+    return () => clearTimeout(timer);
+  }, [deadline, now, seconds]);
+  if (!Number.isFinite(seconds)) return null;
   return (
-    <>
-      <h2>{unit.name ?? unit.id}</h2>
-      <small className="battle-inspection-scroll-cue">↓ Ресурсы и состояния ниже</small>
-      <span>
-        {poolLabels.health} {unit.pools.health?.current ?? '—'}
-        {unit.pools.health?.maximum === undefined ? '' : `/${unit.pools.health.maximum}`}
-        {' · '}
-        {unitStatus[unit.status]}
-      </span>
-    </>
+    <strong role="timer" className="battle-turn-timer" data-urgent={seconds <= 5 || undefined}>
+      Осталось {seconds} с
+    </strong>
   );
 }
 
@@ -340,7 +367,7 @@ function ActionPointReading({ points }: { points: { current: number; maximum?: n
       )}
       <b>
         ОД {points.current}
-        {points.maximum === undefined ? ' · максимум неизвестен' : `/${points.maximum}`}
+        {points.maximum !== undefined && `/${points.maximum}`}
       </b>
     </div>
   );
@@ -348,12 +375,12 @@ function ActionPointReading({ points }: { points: { current: number; maximum?: n
 
 function UnitCardContents({
   unit,
-  actor,
   view,
+  points,
 }: {
   unit: Unit | undefined;
-  actor: boolean | undefined;
   view: BattlePresentationView;
+  points: { current: number; maximum?: number } | undefined;
 }) {
   if (!unit) {
     return (
@@ -367,20 +394,23 @@ function UnitCardContents({
   return (
     <>
       <div className="battle-card-main">
-        <Portrait unit={unit} />
+        <Portrait unit={unit} view={view} />
         <div className="battle-card-data">
-          <h2>{unit.name ?? unit.id}</h2>
-          <UnitPoolList unit={unit} actor={actor} />
+          <div className="battle-card-title">
+            <h2>{unit.name ?? unit.id}</h2>
+            {points && <ActionPointReading points={points} />}
+          </div>
+          <UnitPoolList unit={unit} />
         </div>
       </div>
-      {actor && <UnitVitals unit={unit} includeMorale={false} />}
       <UnitStates unit={unit} view={view} />
+      {unit.habit && <p className="battle-unit-habit">{unit.habit}</p>}
     </>
   );
 }
 
-function UnitPoolList({ unit, actor }: { unit: Unit; actor: boolean | undefined }) {
-  const keys = actor ? (['stamina'] as const) : (['health', 'armor', 'stamina'] as const);
+function UnitPoolList({ unit }: { unit: Unit }) {
+  const keys = ['health', 'armor', 'stamina', 'morale'] as const;
   return (
     <dl className="battle-pools">
       {keys
@@ -388,7 +418,12 @@ function UnitPoolList({ unit, actor }: { unit: Unit; actor: boolean | undefined 
         .map((key) => {
           const pool = unit.pools[key]!;
           return (
-            <div className="battle-resource" data-resource={key} key={key}>
+            <div
+              className="battle-resource"
+              data-resource={key}
+              key={key}
+              title={pool.maximum === undefined ? 'Максимум неизвестен' : undefined}
+            >
               <Icon name={key} />
               <dt>{poolLabels[key]}</dt>
               <dd>
@@ -410,17 +445,27 @@ function cardHeading(
   unit: Unit | undefined,
   actor: boolean | undefined,
 ) {
-  return actor
-    ? view.status === 'resolved'
-      ? 'Бой завершён'
-      : unit === undefined
-        ? 'Ожидается следующий ход'
-        : view.controlledUnitIds.includes(unit.id)
-          ? 'Ваш ход'
-          : 'Ход другого участника'
-    : unit
-      ? `${unit.sideId === view.controlledSideId ? 'Союзник' : 'Противник'} · осмотр`
-      : 'Осмотр бойца';
+  if (!actor) return unit ? `${battleSideLabel(view, unit.sideId)} · осмотр` : 'Осмотр бойца';
+  if (view.status === 'resolved') return 'Бой завершён';
+  if (unit === undefined) return 'Ожидается следующий ход';
+  if (unit.partyId && (view.sides?.length ?? 0) > 2) {
+    const side = battleSideLabel(view, unit.sideId);
+    const index =
+      view.parties
+        ?.filter((party) => party.sideId === unit.sideId)
+        .findIndex((party) => party.id === unit.partyId) ?? -1;
+    return index === -1 ? side : `${side} · Отряд ${index + 1}`;
+  }
+  if (view.controlledUnitIds.includes(unit.id)) {
+    if (!view.skippingTurns) return 'Ваш ход';
+    return view.roadBattle ? 'Действует без приказа' : 'Пропуск хода';
+  }
+  if (view.escortedUnitIds?.includes(unit.id)) return 'Под вашей охраной';
+  if (view.otherCompanyUnitIds) {
+    if (unit.sideId !== view.controlledSideId) return 'Ход противника';
+    return view.otherCompanyUnitIds.includes(unit.id) ? 'Ход союзного отряда' : 'Ход вашего отряда';
+  }
+  return 'Ход другого участника';
 }
 
 function resourceWidth(pool: { current: number; maximum?: number }) {

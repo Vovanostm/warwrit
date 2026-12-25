@@ -108,6 +108,11 @@ function stateWithClaims() {
     ...economy,
     finance: {
       ...economy.finance,
+      accounts: economy.finance.accounts.map((account) =>
+        account.membershipId === 'service-worker-0' && account.schedule
+          ? { ...account, schedule: { ...account.schedule, agreedDailyWageMilli: '7' } }
+          : account,
+      ),
       claims,
       reservations: [
         {
@@ -138,6 +143,7 @@ describe('payroll projection', () => {
     expect(payroll).toEqual({
       atTick: '1000',
       publicRevision: '0',
+      agreedDailyWageMilli: '1',
       owedQ: '9007199254740986',
       dueQ: '9007199254740985',
       payableQ: '9007199254740979',
@@ -162,7 +168,7 @@ describe('payroll projection', () => {
         {
           membershipId: 'service-worker-0',
           poolId: 'local',
-          currentAgreedRateMilli: '1',
+          currentAgreedRateMilli: '7',
           materialSupportOnly: false,
         },
         {
@@ -263,11 +269,50 @@ describe('payroll projection', () => {
     expect({ payroll, wagesOwedQ, wagesDueQ }).toMatchObject({
       wagesOwedQ: '9007199254740985',
       wagesDueQ: '9007199254740985',
-      payroll: { atTick: '1000', claims: [{ claimId: 'claim-0' }] },
+      payroll: {
+        atTick: '1000',
+        agreedDailyWageMilli: '0',
+        claims: [{ claimId: 'claim-0' }],
+      },
     });
     expect(
       projectPayroll({ ...state.economy, lifecycle: changed.economy.lifecycle }, 'a-company')?.dueQ,
     ).toBe('9007199254740985');
+  });
+
+  it('excludes reported deaths while retaining ended service history', () => {
+    const state = stateWithClaims();
+    const reportedDeath = {
+      ...state.economy,
+      finance: {
+        ...state.economy.finance,
+        accounts: state.economy.finance.accounts.map((account) =>
+          account.membershipId === 'service-worker-1'
+            ? {
+                ...account,
+                knownDeath: true,
+                death: {
+                  sourceId: 'reported-death',
+                  atTick: campaignTick('999'),
+                  recipient: { kind: 'ESTATE' as const, id: 'reported-estate' },
+                },
+              }
+            : account,
+        ),
+      },
+    };
+
+    expect(projectPayroll(reportedDeath, 'a-company')).toMatchObject({
+      agreedDailyWageMilli: '0',
+      services: expect.arrayContaining([
+        {
+          membershipId: 'service-worker-0',
+          poolId: 'local',
+          currentAgreedRateMilli: '7',
+          materialSupportOnly: false,
+        },
+      ]),
+    });
   });
 
   it('does not reveal private accruals or canonical revision through the payroll view', () => {

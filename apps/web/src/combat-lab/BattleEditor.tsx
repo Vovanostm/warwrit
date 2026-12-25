@@ -5,6 +5,7 @@ import type { ChangeEvent, KeyboardEvent, PointerEvent } from 'react';
 import type {
   CombatLabBattleConfig,
   CombatLabCatalog,
+  CombatLabExits,
   CombatLabHex,
   CombatLabTile,
   CombatLabCustomUnit,
@@ -22,6 +23,7 @@ import {
 import type { EditorBrush, SavedDrafts } from './editor-actions.js';
 import './battle-editor.css';
 import { SkillLoadout } from './SkillLoadout.js';
+import { creatureArt } from './creature-art.js';
 
 export interface BattleEditorProps {
   readonly catalog: CombatLabCatalog;
@@ -48,6 +50,13 @@ const corners = Array.from({ length: 6 }, (_, index) => {
   const angle = ((60 * index - 30) * Math.PI) / 180;
   return `${radius * Math.cos(angle)},${radius * Math.sin(angle)}`;
 }).join(' ');
+const catalogueRoles = {
+  bow: 'Дальний бой',
+  'great-weapon': 'Тяжёлый ближний бой',
+  raider: 'Лёгкий ближний бой',
+  spear: 'Удар на расстоянии',
+  'sword-shield': 'Меч и щит',
+} as const;
 
 function tileClass(tile: CombatLabTile): string {
   return `battle-editor-cell terrain-${tile.terrain}${tile.blocked ? ' blocked' : ''} height-${tile.height}`;
@@ -90,6 +99,7 @@ function EditorCell({
   unit,
   profile,
   selected,
+  exit,
   disabled,
   onCellKey,
 }: {
@@ -97,11 +107,13 @@ function EditorCell({
   readonly unit: CombatLabCustomUnit | undefined;
   readonly profile: CombatLabCatalog['profiles'][number] | undefined;
   readonly selected: boolean;
+  readonly exit: { name: string; side: keyof CombatLabExits } | undefined;
   readonly disabled: boolean;
   readonly onCellKey: (event: KeyboardEvent<SVGGElement>, hex: CombatLabHex) => void;
 }) {
   const hex = { q: tile.q, r: tile.r };
   const [x, y] = center(hex);
+  const label = editorCellLabel(tile, unit, profile) + (exit ? `, выход «${exit.name}»` : '');
 
   return (
     <g
@@ -112,12 +124,17 @@ function EditorCell({
       data-selected={selected}
       role="button"
       tabIndex={disabled ? -1 : 0}
-      aria-label={editorCellLabel(tile, unit, profile)}
+      aria-label={label}
       onKeyDown={(event) => onCellKey(event, hex)}
     >
-      <title>{`Клетка ${tile.q}, ${tile.r}: ${tile.terrain}, высота ${tile.height}`}</title>
+      <title>{label}</title>
       <polygon className={tileClass(tile)} points={corners} transform={`translate(${x} ${y})`} />
       <text className="battle-editor-coordinate" x={x} y={y + 3}>{`${tile.q},${tile.r}`}</text>
+      {exit && (
+        <text className="battle-editor-exit" x={x} y={y + 13} aria-hidden="true">
+          {exit.side === 'human' ? '←' : '→'}
+        </text>
+      )}
       {unit && (
         <g className={`battle-editor-unit ${unit.sideId}`} transform={`translate(${x} ${y - 10})`}>
           <circle r="11" />
@@ -306,6 +323,15 @@ export function BattleEditor({
     return () => canvas.removeEventListener('wheel', wheel);
   }, [managed, width, height]);
 
+  const exits = value.map.exits;
+  const exitAt = new Map(
+    (['human', 'opponent'] as const).flatMap(
+      (side) =>
+        exits?.[side].hexes.map(
+          (hex) => [hexKey(hex), { name: exits[side].name, side }] as const,
+        ) ?? [],
+    ),
+  );
   const unitsAt = new Map(value.units.map((unit) => [hexKey(unit.position), unit]));
 
   function change(patch: Partial<CombatLabBattleConfig>): void {
@@ -504,6 +530,46 @@ export function BattleEditor({
         onLoad={loadPreset}
       />
 
+      <details
+        className="battle-editor-bestiary"
+        aria-label="Иллюстрированный каталог существ редактора"
+      >
+        <summary>Каталог существ</summary>
+        <p>
+          Выберите существо и укажите свободную клетку противника. Записи редактора не открывают
+          сведения компании.
+        </p>
+        <ul>
+          {catalog.profiles
+            .filter(({ kind }) => kind === 'creature')
+            .map((profile) => {
+              const art = creatureArt[profile.id as keyof typeof creatureArt];
+              return (
+                <li key={profile.id}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-pressed={
+                      brush === 'place' && sideId === 'opponent' && profileId === profile.id
+                    }
+                    onClick={() =>
+                      setTool({ brush: 'place', sideId: 'opponent', profileId: profile.id })
+                    }
+                  >
+                    {art && <img src={art.url} alt="" loading="lazy" />}
+                    <span>
+                      <b>{profile.name}</b>
+                      <small>
+                        {catalogueRoles[profile.weaponId]} · {profile.maximumPools?.health ?? '—'}{' '}
+                        здоровья · {profile.maximumPools?.armor ?? '—'} брони
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+        </ul>
+      </details>
       <div className="battle-editor-layout">
         <section className="battle-editor-board-panel" aria-label="Поле боя 15 на 11">
           <div className="battle-editor-board-title">
@@ -547,6 +613,7 @@ export function BattleEditor({
                 profile={catalog.profiles.find(
                   ({ id }) => id === unitsAt.get(hexKey(tile))?.profileId,
                 )}
+                exit={exitAt.get(hexKey(tile))}
                 selected={inspectedHex?.q === tile.q && inspectedHex.r === tile.r}
                 disabled={disabled}
                 onCellKey={handleCellKey}
@@ -637,6 +704,60 @@ export function BattleEditor({
             <p>Кисти задают или снимают препятствие; рисование можно вести удержанием кнопки.</p>
           </fieldset>
 
+          {exits && (
+            <fieldset disabled={disabled}>
+              <legend>Пути отхода</legend>
+              {(['human', 'opponent'] as const).map((side) => (
+                <label key={side}>
+                  {side === 'human' ? 'Название левого выхода' : 'Название правого выхода'}
+                  <input
+                    key={exits[side].name}
+                    defaultValue={exits[side].name}
+                    maxLength={48}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') event.currentTarget.blur();
+                    }}
+                    onBlur={(event) => {
+                      const name = event.currentTarget.value.trim();
+                      event.currentTarget.value = name || exits[side].name;
+                      if (!name) {
+                        setNotice('Укажите название выхода.');
+                      } else if (name !== exits[side].name) {
+                        change({
+                          map: {
+                            ...value.map,
+                            exits: { ...exits, [side]: { ...exits[side], name } },
+                          },
+                        });
+                        setNotice('Название выхода изменено.');
+                      }
+                    }}
+                  />
+                </label>
+              ))}
+              <div className="battle-editor-brushes">
+                {(
+                  [
+                    ['add-exit', 'Отметить выход'],
+                    ['remove-exit', 'Снять отметку'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={brush === id}
+                    onClick={() => setBrush(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p>
+                Свои отходят через левый край, противник — через правый. Стрелки отмечают выходы.
+              </p>
+            </fieldset>
+          )}
+
           <fieldset disabled={disabled}>
             <legend>Расстановка</legend>
             <label>
@@ -668,7 +789,7 @@ export function BattleEditor({
             </button>
             <p>
               {value.units.filter((unit) => unit.sideId === sideId).length} / 6 на выбранной
-              стороне. Клик по бойцу в списке снимет его с поля.
+              стороне. Чтобы снять бойца с поля, нажмите «Убрать».
             </p>
             <ul className="battle-editor-unit-list">
               {value.units.map((unit) => {

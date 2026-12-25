@@ -26,7 +26,7 @@ export function continuousMovementFrameAt(
         (Number(span.endOffsetUs) - Number(span.startOffsetUs)),
     ),
   );
-  if (plan.planVersion === 3 && span.geometry) {
+  if (plan.navigationVersion === 'polygon-v1' && span.geometry) {
     from = plan.path[span.geometry.segmentIndex]!;
     to = plan.path[span.geometry.segmentIndex + 1]!;
     const start = Number(span.geometry.fromT.numerator) / Number(span.geometry.fromT.denominator);

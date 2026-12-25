@@ -20,6 +20,7 @@ import type {
   LifecycleCharacter,
   OpeningEvidence,
 } from '@warwrit/game-core';
+import { rosterId } from './roster-id.js';
 import { MAIN_WORLD_ID } from '@warwrit/protocol';
 
 const startTick = campaignTick('0');
@@ -27,10 +28,48 @@ const location = { kind: 'AT' as const, siteId: 'severny-dvor', areaId: 'severny
 const contactId = 'local-village-steward';
 const providerId = 'village-provisioner';
 const openingCandidates = [
-  { templateId: 'front', name: 'Rell', sex: 'male' },
-  { templateId: 'reach', name: 'Mora', sex: 'female' },
-  { templateId: 'support', name: 'Kest', sex: 'male' },
+  { templateId: 'front', sex: 'male' },
+  { templateId: 'reach', sex: 'female' },
+  { templateId: 'support', sex: 'male' },
 ] as const;
+
+/** Nobody of the settlements and none of the later recruits is called so. */
+const companionNames = {
+  male: 'Любим Нечай Радим Трифон Архип Влас Ермолай Клим Лаврентий Осип Панкрат'.split(' '),
+  female: 'Акулина Забава Прасковья Фёкла Ксения Лукерья Меланья Таисья Глафира Домна Анисья'.split(
+    ' ',
+  ),
+};
+
+/** Each company gets its own companions; two of them never share a name. */
+function drawCompanions(companyId: string) {
+  const free = { male: [...companionNames.male], female: [...companionNames.female] };
+  return openingCandidates.map((candidate) => {
+    const names = free[candidate.sex];
+    const [name] = names.splice(randomInt(names.length), 1);
+    return {
+      ...candidate,
+      name: name!,
+      characterId: companionId(companyId, candidate.templateId),
+    };
+  });
+}
+
+const portraits = { front: 'W01S', reach: 'W04F', support: 'W15' } as const;
+
+function companionId(companyId: string, templateId: string) {
+  return rosterId('opening-companion-1', companyId, templateId);
+}
+
+// Old offers used independent UUIDs. Keep their IDs and the original battle portraits.
+export function openingAppearances(companyId: string) {
+  return new Map(
+    openingCandidates.map(({ templateId }) => [
+      companionId(companyId, templateId),
+      portraits[templateId],
+    ]),
+  );
+}
 
 export interface IssuedOpeningOption {
   readonly evidence: OpeningEvidence;
@@ -61,10 +100,7 @@ export function issueOpeningOption(
     leaderId: randomUUID(),
     partyId: randomUUID(),
     seed: randomInt(1, 2_147_483_647),
-    candidates: openingCandidates.map((candidate) => ({
-      ...candidate,
-      characterId: randomUUID(),
-    })),
+    candidates: drawCompanions(companyId),
     relatives: [],
     contactId,
     providerId,
@@ -73,6 +109,11 @@ export function issueOpeningOption(
 }
 
 export function openingOptionView(evidence: OpeningEvidence) {
+  const appearances = openingAppearances(evidence.companyId);
+  const profile = COMPANY_CATALOGUE.openingProfiles.find(
+    (entry) => entry.id === evidence.profileId,
+  );
+  if (!profile) throw new Error('Opening profile is unavailable');
   const speciesId = COMPANY_CATALOGUE.species.find((entry) => entry.enabled)?.id;
   if (speciesId === undefined) throw new Error('Opening species catalogue is unavailable');
   return {
@@ -88,12 +129,10 @@ export function openingOptionView(evidence: OpeningEvidence) {
       startingAssets: {
         crowns: COMPANY_CATALOGUE.origins.find((entry) => entry.id === evidence.originId)!
           .cashCrowns,
-        signingCrowns: COMPANY_CATALOGUE.openingProfiles.find(
-          (entry) => entry.id === evidence.profileId,
-        )!.signingCrowns,
-        rations: COMPANY_CATALOGUE.openingProfiles
-          .find((entry) => entry.id === evidence.profileId)!
-          .sharedItems.find((item) => item.definitionId === 'ration')!.quantity,
+        signingCrowns: profile.signingCrowns,
+        rations: profile.sharedItems.find((item) => item.definitionId === 'ration')!.quantity,
+        dailyWageMilli: profile.dailyWageMilli,
+        leaderGearIds: profile.leaderGearIds,
       },
       selection: { minCount: 1 as const, maxCount: 2 as const },
       availability: { allCanonicalPlayerChoicesOpen: false as const },
@@ -107,9 +146,16 @@ export function openingOptionView(evidence: OpeningEvidence) {
       },
       candidates: evidence.candidates.map((candidate) => ({
         characterId: candidate.characterId,
+        ...(appearances.has(candidate.characterId) && {
+          appearance: appearances.get(candidate.characterId)!,
+        }),
         name: candidate.name,
         sex: candidate.sex,
         templateId: candidate.templateId,
+        gearIds:
+          COMPANY_CATALOGUE.candidateTemplates.find(
+            (template) => template.id === candidate.templateId,
+          )?.gearIds ?? [],
       })),
     },
   };

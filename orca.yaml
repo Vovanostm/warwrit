@@ -1,5 +1,5 @@
 # Orca defaults for parallel Warwrit worktrees.
-# Policy and limits: docs/engineering/AGENT_TEAM.md#orca-parallel-worktrees--2026-10-18
+# Policy and limits: docs/engineering/AGENT_TEAM_HISTORY.md#orca-parallel-worktrees--2026-10-18
 # Never share node_modules: pnpm workspace links are relative and would resolve
 # to the primary checkout's packages instead of this worktree's sources.
 scripts:

@@ -1,6 +1,14 @@
 import { Matrix, NullEngine, Scene, Vector3, VertexBuffer } from '@babylonjs/core';
 import { expect, it, vi } from 'vitest';
-import { battleCameraLimits, battleFrameBounds } from './battle-framing.js';
+import {
+  battleCameraLimits,
+  battlePainting,
+  sheepfoldPainting,
+  battleFrameBounds,
+  campaignActivationFrameSubjects,
+  portraitFrameSubjects,
+  motionFrameSubjects,
+} from './battle-framing.js';
 import { CAMERA_ELEVATION, mountThreeQuarterCamera } from '../renderer/three-quarter-camera.js';
 import { projectCameraPoint } from '../renderer/camera-projection.js';
 import { createBattleTerrain, createBattleSurface } from '../renderer/battle-terrain.js';
@@ -172,5 +180,164 @@ it.each([
         safeBottom,
       }),
     ).toBeNull();
+  },
+);
+
+it('frames a confirmed creature path and both strike subjects without duplicate positions', () => {
+  const wolf = {
+    id: 'wolf',
+    position: { q: 2, r: 0 },
+    sideId: 'enemy',
+    status: 'active',
+    pools: {},
+  } as const;
+  const defender = { ...wolf, id: 'defender', position: { q: 1, r: 1 } };
+  const frames = motionFrameSubjects({
+    units: [wolf, defender],
+    motion: [
+      { kind: 'move', unitId: wolf.id, path: [{ q: 4, r: 0 }, { q: 3, r: 0 }, wolf.position] },
+      { kind: 'attack', unitId: wolf.id, targetId: defender.id, hit: true },
+    ],
+  });
+  expect(frames.map(({ id, position }) => [id, position])).toEqual([
+    ['wolf', { q: 4, r: 0 }],
+    ['wolf', { q: 3, r: 0 }],
+    ['wolf', wolf.position],
+    ['defender', defender.position],
+  ]);
+  expect(wolf.position).toEqual({ q: 2, r: 0 });
+});
+
+it('frames the living company and the relevant opponent on either turn', () => {
+  const wolf = {
+    id: 'wolf',
+    sideId: 'wolves',
+    position: { q: 4, r: 0 },
+    status: 'active',
+    pools: {},
+  } as const;
+  const party = { ...wolf, id: 'swordsman', sideId: 'own', position: { q: 1, r: 1 } };
+  const closerFallen = {
+    ...party,
+    id: 'fallen',
+    position: { q: 3, r: 0 },
+    status: 'dead',
+  } as const;
+  const closerOtherSide = {
+    ...closerFallen,
+    id: 'other',
+    sideId: 'third',
+    status: 'active',
+  } as const;
+  const distantParty = { ...party, id: 'distant', position: { q: 0, r: 0 } };
+  const view = {
+    activation: { id: 'turn-one', actorId: wolf.id },
+    controlledSideId: party.sideId,
+    units: [wolf, closerFallen, closerOtherSide, distantParty, party],
+  };
+  expect(campaignActivationFrameSubjects(view)).toEqual([wolf, distantParty, party]);
+  expect(
+    campaignActivationFrameSubjects({ ...view, activation: { id: 'turn-two', actorId: party.id } }),
+  ).toEqual([distantParty, party, closerOtherSide]);
+  expect(campaignActivationFrameSubjects({ ...view, activation: null })).toEqual([]);
+});
+
+it('keeps the active fighter and clicked campaign portrait in the focus bounds', () => {
+  const actor = {
+    id: 'actor',
+    sideId: 'company',
+    position: { q: 1, r: 0 },
+    status: 'active',
+    pools: {},
+  } as const;
+  const enemy = { ...actor, id: 'enemy', sideId: 'wolves', position: { q: 2, r: 0 } };
+  const view = { activation: { id: 'turn-one', actorId: actor.id }, units: [actor, enemy] };
+
+  expect(portraitFrameSubjects(view, enemy.id)).toEqual([actor, enemy]);
+  expect(portraitFrameSubjects(view, actor.id)).toEqual([actor]);
+  expect(portraitFrameSubjects({ ...view, activation: null }, enemy.id)).toEqual([enemy]);
+  expect(portraitFrameSubjects(view, 'missing')).toEqual([]);
+});
+
+it('keeps a distant company and the moving wolf’s whole route in one frame', () => {
+  const wolf = {
+    id: 'wolf',
+    sideId: 'wolves',
+    position: { q: 10, r: 2 },
+    status: 'active',
+    pools: {},
+  } as const;
+  const swordsman = { ...wolf, id: 'swordsman', sideId: 'own', position: { q: 1, r: 7 } };
+  const scout = { ...swordsman, id: 'scout', position: { q: 0, r: 8 } };
+  const start = { q: 11, r: 0 };
+  const view = {
+    activation: { id: 'wolf-turn', actorId: wolf.id },
+    controlledSideId: swordsman.sideId,
+    units: [wolf, swordsman, scout],
+    motion: [{ kind: 'move', unitId: wolf.id, path: [start, { q: 10, r: 1 }, wolf.position] }],
+  } as const;
+  const subjects = campaignActivationFrameSubjects(view);
+  expect(motionFrameSubjects(view, subjects)).toEqual([
+    { ...wolf, position: start },
+    { ...wolf, position: { q: 10, r: 1 } },
+    wolf,
+    swordsman,
+    scout,
+  ]);
+  expect(subjects).toEqual([wolf, swordsman, scout]);
+});
+
+it.each([
+  [1280, 720],
+  [1440, 900],
+  [1920, 816],
+  [915, 412],
+])('covers the whole painted pan area at %s by %s with uniform scale', (width, height) => {
+  const pitch = (35 * Math.PI) / 180;
+  const frame = { minX: -3, maxX: -3, minZ: -12, maxZ: 6 };
+  const { bounds, maxZoom } = battleCameraLimits(frame, width, height, pitch, true);
+  const art = battlePainting(bounds, pitch, 1672 / 941);
+  expect(maxZoom).toBeCloseTo(9 * Math.sin(pitch));
+  expect(bounds.minZ).toBeCloseTo(frame.minZ);
+  expect(bounds.maxZ).toBeCloseTo(frame.maxZ);
+  expect(art.x).toBeCloseTo(-3);
+  expect(art.up).toBeCloseTo(-3 * Math.sin(pitch));
+  expect(art.width / art.height).toBeCloseTo(1672 / 941);
+  expect(art.width + 1e-6).toBeGreaterThanOrEqual((2 * maxZoom * width) / height);
+  expect(art.height + 1e-6).toBeGreaterThanOrEqual(2 * maxZoom);
+});
+
+it.each([
+  [1440, 900, 97, 704],
+  [1280, 720, 90, 542],
+  [1280, 720, 90, 704],
+  [915, 412, 60, 290],
+])(
+  'keeps the sheepfold inside the yard and covers the pan area at %s by %s with floor %s/%s',
+  (width, height, safeTop, safeBottom) => {
+    const field = { minX: -9.1, maxX: 9.1, minZ: -8.26, maxZ: 8.82 };
+    const frame = battleFrameBounds({
+      mapBounds: field,
+      figures: [],
+      width,
+      height,
+      safeTop,
+      safeBottom,
+    })!;
+    const { bounds } = battleCameraLimits(frame, width, height, CAMERA_ELEVATION, true);
+    const art = sheepfoldPainting(bounds, field, CAMERA_ELEVATION);
+    const screenX = (x: number) => (0.5 + (x - art.x) / art.width) * 1216;
+    const screenY = (z: number) =>
+      (0.5 - (z * Math.sin(CAMERA_ELEVATION) - art.up) / art.height) * 642;
+    expect(art.width / art.height).toBeCloseTo(1216 / 642);
+    expect(screenX(bounds.minX)).toBeGreaterThanOrEqual(-0.001);
+    expect(screenX(bounds.maxX)).toBeLessThanOrEqual(1216.001);
+    expect(screenY(bounds.maxZ)).toBeGreaterThanOrEqual(-0.001);
+    expect(screenY(bounds.minZ)).toBeLessThanOrEqual(642.001);
+    // Shed posts end at row 146. The right fence starts near column 910.
+    expect(screenY(field.maxZ)).toBeGreaterThan(146);
+    expect(screenY(field.minZ)).toBeLessThan(480);
+    expect(screenX(field.minX)).toBeGreaterThan(140);
+    expect(screenX(field.maxX)).toBeLessThan(910);
   },
 );

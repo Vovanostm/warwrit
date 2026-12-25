@@ -1,10 +1,20 @@
+import { isIP } from 'node:net';
+
 import { gameWorldId } from './world/map-context.js';
 import { invariant } from '@warwrit/game-core';
+
+// Defined only by the production packaging build.
+declare const WARWRIT_PRODUCTION_BUILD: boolean;
+const productionBuild = typeof WARWRIT_PRODUCTION_BUILD !== 'undefined' && WARWRIT_PRODUCTION_BUILD;
 
 export interface ServerConfig {
   readonly worldId: string;
   readonly host: string;
   readonly port: number;
+  readonly buildId?: string;
+  /** Proxy addresses or CIDR ranges whose X-Forwarded-* headers are believed. */
+  readonly trustedProxies?: readonly string[];
+  readonly requestLimitsEnabled?: true;
   readonly databaseUrl?: string;
   readonly fixtureEncountersEnabled?: true;
   readonly encounterRealtimePort: number;
@@ -25,6 +35,27 @@ export interface IdentityConfig {
   readonly publicOrigin: string;
   readonly secureCookies: boolean;
   readonly localCompanyLogin?: true;
+  /** Only identities listed in this file may sign in. Unset means open sign-in, refused in production. */
+  readonly invitedPlayersFile?: string;
+}
+
+function trustedProxies(value: string | undefined): readonly string[] {
+  const entries = (value ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  for (const entry of entries) {
+    const [address = '', prefix, ...rest] = entry.split('/');
+    const family = isIP(address);
+    invariant(
+      family !== 0 &&
+        rest.length === 0 &&
+        (prefix === undefined ||
+          (/^[1-9]\d{0,2}$/u.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128))),
+      'TRUSTED_PROXIES must list IP addresses or CIDR ranges',
+    );
+  }
+  return entries;
 }
 
 export function loadServerConfig(environment: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -74,6 +105,8 @@ export function loadServerConfig(environment: NodeJS.ProcessEnv = process.env): 
     environment['PUBLIC_ORIGIN'],
   ].map((value) => value?.trim() ?? '');
   const identityConfigured = identityValues.some(Boolean);
+  const production = productionBuild || environment['NODE_ENV'] === 'production';
+  const invitedPlayersFile = environment['INVITED_PLAYERS_FILE']?.trim() || undefined;
   let identity: IdentityConfig | undefined;
   if (identityConfigured) {
     invariant(identityValues.every(Boolean), 'OIDC identity configuration must be complete');
@@ -126,6 +159,7 @@ export function loadServerConfig(environment: NodeJS.ProcessEnv = process.env): 
       redirectUri,
       publicOrigin,
       secureCookies: originUrl.protocol === 'https:',
+      ...(invitedPlayersFile === undefined ? {} : { invitedPlayersFile }),
       ...(environment['NODE_ENV'] === 'development' &&
       hostIsLoopback &&
       loopbackNames.has(originUrl.hostname) &&
@@ -137,6 +171,12 @@ export function loadServerConfig(environment: NodeJS.ProcessEnv = process.env): 
   invariant(
     environment['NODE_ENV'] !== 'production' || (Boolean(databaseUrl) && identity !== undefined),
     'Production server requires DATABASE_URL and complete OIDC identity configuration',
+  );
+  const proxies = trustedProxies(environment['TRUSTED_PROXIES']);
+  const buildId = environment['BUILD_ID']?.trim() || undefined;
+  invariant(
+    buildId === undefined || /^[A-Za-z0-9._-]{1,64}$/u.test(buildId),
+    'BUILD_ID may contain only letters, digits, dots, dashes and underscores',
   );
   const worldId = gameWorldId(environment['WORLD_MAP']?.trim());
   const campaignTimeWorldId = environment['PLAYGROUND_CAMPAIGN_WORLD']?.trim();
@@ -170,11 +210,20 @@ export function loadServerConfig(environment: NodeJS.ProcessEnv = process.env): 
       ...(campaignTimeWorldId ? { campaignTimeWorldId } : {}),
     };
   }
+  invariant(
+    !production || invitedPlayersFile !== undefined,
+    'Production server requires INVITED_PLAYERS_FILE',
+  );
   return {
     ...(playground === undefined ? {} : { playground }),
     worldId,
     host,
     port,
+    ...(buildId === undefined ? {} : { buildId }),
+    ...(proxies.length === 0 ? {} : { trustedProxies: proxies }),
+    ...(production || environment['REQUEST_LIMITS'] === '1'
+      ? { requestLimitsEnabled: true as const }
+      : {}),
     ...(databaseUrl ? { databaseUrl } : {}),
     ...(fixtureEncountersEnabled ? { fixtureEncountersEnabled: true as const } : {}),
     encounterRealtimePort,

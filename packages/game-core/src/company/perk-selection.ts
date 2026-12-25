@@ -1,4 +1,5 @@
-import { COMPANY_CATALOGUE } from './definitions.js';
+import { COMPANY_CATALOGUE, RETIRED_PERK_IDS, type CompanyCatalogue } from './definitions.js';
+import { perkOrder } from './perk-effects.js';
 import { skillLevel } from './skill-progress.js';
 import {
   companyMember,
@@ -18,6 +19,43 @@ function perkDefinition(perkId: string) {
   const perk = COMPANY_CATALOGUE.perks.find((entry) => entry.id === perkId);
   requireLifecycle(perk, 'INVALID_ARGUMENT');
   return perk;
+}
+
+type Perk = CompanyCatalogue['perks'][number];
+const sameTier = (a: Perk, b: Perk) => a.skillId === b.skillId && a.milestone === b.milestone;
+/** An order learned anywhere, or a standing bonus shared by levels 5 and 15 of one skill. */
+function sameLesson(a: Perk, b: Perk): boolean {
+  if (perkOrder(a.id) || perkOrder(b.id)) return perkOrder(a.id) === perkOrder(b.id);
+  return (
+    a.skillId === b.skillId &&
+    [a, b].every(({ milestone }) => milestone === 5 || milestone === 15) &&
+    a.effect.attribute === b.effect.attribute &&
+    a.effect.value === b.effect.value
+  );
+}
+
+/**
+ * The tree one fighter can still read: held choices, plus current options that would teach
+ * something new. A held retired choice closes its tier. Levels are not checked here.
+ */
+export function fighterPerkTree(heldIds: readonly string[]): readonly Perk[] {
+  const held = heldIds.map(perkDefinition);
+  return COMPANY_CATALOGUE.perks.filter((perk) => {
+    if (held.includes(perk)) return true;
+    return (
+      !RETIRED_PERK_IDS.has(perk.id) &&
+      !held.some(
+        (known) =>
+          sameLesson(known, perk) || (sameTier(known, perk) && RETIRED_PERK_IDS.has(known.id)),
+      )
+    );
+  });
+}
+
+/** Choices this fighter may take, once the skill reaches their level. */
+export function openPerkChoices(heldIds: readonly string[]): readonly Perk[] {
+  const held = heldIds.map(perkDefinition);
+  return fighterPerkTree(heldIds).filter((perk) => !held.some((known) => sameTier(known, perk)));
 }
 
 /**
@@ -42,11 +80,7 @@ export function preparePerkSelection(
     'INVALID_ARGUMENT',
   );
 
-  const slotUsed = character.perks.some((selectedId) => {
-    const selected = perkDefinition(selectedId);
-    return selected.skillId === perk.skillId && selected.milestone === perk.milestone;
-  });
-  requireLifecycle(!slotUsed, 'INVALID_ARGUMENT');
+  requireLifecycle(openPerkChoices(character.perks).includes(perk), 'INVALID_ARGUMENT');
 
   const chosen = event(command.commandId, 'PerkChosen', context.atTick, [
     characterId,

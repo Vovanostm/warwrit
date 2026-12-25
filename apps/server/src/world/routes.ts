@@ -1,3 +1,4 @@
+import { isRecord } from '../record-guards.js';
 import { worldNavigationRegion, PAINTED_GAME_WORLD_ID } from './map-context.js';
 import { executePaintedMovement, registerPaintedCartographyRoutes } from './cartography.js';
 import {
@@ -74,7 +75,7 @@ import {
 } from '../contracts/repository.js';
 import { travelAdvanceSourceEventId } from '../company/travel-food.js';
 import type { TravelFoodRouteBoundary } from '../company/travel-food.js';
-import type { CompanyRoutesOptions } from '../company/routes.js';
+import { readExpectedCompanyId, type CompanyRoutesOptions } from '../company/request-scope.js';
 import { findOwnedCompanyId, loadCompanyAggregate } from '../company/repository.js';
 import {
   lookupTrustedCompanyCommandReceipt,
@@ -83,6 +84,7 @@ import {
   stableCompanyRequestKey,
 } from '../company/executor.js';
 import { readWorldClock } from './clock.js';
+import { registerRoadBandRoutes } from './band-routes.js';
 import { registerWorldSurroundingsRoute } from './surroundings.js';
 import {
   readRouteExecutionEnvelope,
@@ -361,6 +363,7 @@ export function registerWorldRoutes(
   registerWorldSurroundingsRoute(app, { database, worldId });
   if (worldId === PAINTED_GAME_WORLD_ID) {
     registerPaintedCartographyRoutes(app, { database, worldId });
+    registerRoadBandRoutes(app, { database, worldId });
     app.addHook('preHandler', async (request, reply) => {
       const path = request.url.split('?')[0];
       const oldFreeRead =
@@ -373,7 +376,8 @@ export function registerWorldRoutes(
         request.method === 'POST' &&
         isRecord(request.body) &&
         request.body['schemaVersion'] === 1;
-      if (path?.startsWith('/world/travel') || oldFreeRead || oldFreePost)
+      const oldFreePreview = path === '/world/free-movement/preview' && request.method === 'POST';
+      if (path?.startsWith('/world/travel') || oldFreeRead || oldFreePost || oldFreePreview)
         return reply.code(409).send({ code: 'MAP_EDITION_MISMATCH' });
     });
   }
@@ -1507,15 +1511,6 @@ function readCommandId(value: unknown): string | null {
   return value['commandId'];
 }
 
-function readExpectedCompanyId(rawHeaders: readonly string[]): string | undefined {
-  const values: string[] = [];
-  for (let index = 0; index < rawHeaders.length; index += 2) {
-    if (rawHeaders[index]?.toLowerCase() === WORLD_EXPECTED_COMPANY_ID_HEADER)
-      values.push(rawHeaders[index + 1] ?? '');
-  }
-  return values.length === 1 && isEntityId(values[0]) ? values[0] : undefined;
-}
-
 function hasExpectedCompanyIdHeader(rawHeaders: readonly string[]): boolean {
   for (let index = 0; index < rawHeaders.length; index += 2) {
     if (rawHeaders[index]?.toLowerCase() === WORLD_EXPECTED_COMPANY_ID_HEADER) return true;
@@ -2568,10 +2563,6 @@ function rejectedTravelResponse(
     statusCode: status,
     body: { schemaVersion: 1, commandId, ok: false, publicRevision: revision, code },
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isContinuousRoute(edges: readonly WorldRegionEdge[], fromSiteId: string): boolean {

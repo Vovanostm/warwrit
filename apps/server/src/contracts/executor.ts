@@ -5,8 +5,11 @@ import {
   campaignTick,
   canonicalRevision,
   canonicalJson,
-  canonicalStateJson,
+  isBattleSetupV3Ruleset,
+  sameStateJson,
+  FIRST_HUNT_INSTANCE_ID,
   COMBAT_V2_SCHEMA_VERSION,
+  COMBAT_V3_SCHEMA_VERSION,
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   FIRST_HUNT_PRACTICE_PROFILE_ID,
@@ -25,8 +28,10 @@ import {
 import type {
   HuntProfile,
   BattleSetupV2,
+  BattleSetupV3,
   BattleState,
   CompanyCombatAggregateState,
+  CompanyPhysicalState,
   ItemAccessEvidence,
   LootAuthorizationEvidence,
   PhysicalContainer,
@@ -34,10 +39,13 @@ import type {
 import type { FirstHuntCommandDto } from '@warwrit/protocol';
 import { sql, type Transaction } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { verifyEncounterReplayRow, type EncounterStoredRow } from '../encounters/executor.js';
+import { summarizeBattlePractice } from '../company/battle-practice.js';
 import {
   firstHuntTerminalReceiptIdentity,
+  issuerProofContainerId,
   lockCompanyAggregate,
   persistFirstHuntTerminalCompanyTransition,
 } from '../company/repository.js';
@@ -49,22 +57,31 @@ import {
   type PrepareFirstHuntTerminalEvidence,
 } from './terminal-evidence-types.js';
 import {
-  huntTerms,
+  isAvailableHuntHostile,
+  readHuntAgreement,
   readHuntWorldState,
   selectHuntWorldRow,
   updateHuntWorldRow,
   type FirstHuntHostileState,
 } from './first-hunt-runtime.js';
+import {
+  groundSurrenderedHostileGear,
+  reconcileHostileGearPools,
+  recordHostileGearTerminal,
+} from './first-hunt-gear.js';
 
-const COMPANY_SIDE_ID = 'first-hunt-companies';
+export const COMPANY_SIDE_ID = 'first-hunt-companies';
 const HOSTILE_SIDE_ID = 'first-hunt-hostiles';
 const GROUND_CONTAINER_ID = 'first-hunt-ground-proof';
 
-export function canFirstHuntHelperOptIn(hasAdmission: boolean): boolean {
-  return !hasAdmission;
+/** Help is open before the first battle and again after a finished battle that left foes. */
+export function canFirstHuntHelperOptIn(hasAdmission: boolean, repeatAvailable = false): boolean {
+  return !hasAdmission || repeatAvailable;
 }
 
 export function canFirstHuntParticipantLeave(input: {
+  readonly actorRole?: 'OWNER' | 'HELPER' | 'NONE';
+  readonly allowOwnerWithdrawal?: boolean;
   readonly admission:
     | {
         readonly terminalRevision: number | null;
@@ -76,6 +93,9 @@ export function canFirstHuntParticipantLeave(input: {
   readonly encounterRevision: number | undefined;
   readonly expectedEffectsSourceId: string | undefined;
 }): boolean {
+  const actorRole = input.actorRole ?? 'HELPER';
+  if (actorRole === 'NONE') return false;
+  if (actorRole === 'OWNER' && input.allowOwnerWithdrawal !== true) return false;
   if (input.admission === undefined) return true;
   return (
     input.encounterStatus === 'resolved' &&
@@ -92,7 +112,8 @@ export function resolveFirstHuntTerminalDisposition(input: {
   readonly effectsSourceId: string | null;
   readonly requestedSourceId: string;
   readonly admittedCompanyIds: readonly string[];
-  readonly ownerCompanyId: string;
+  /** An owner may leave once these effects are saved, so only an unsaved result needs one. */
+  readonly ownerCompanyId: string | null;
   readonly helperCompanyId: string | null;
 }): 'REPLAY' | 'APPLY' {
   if (input.effectsAppliedAt !== null || input.effectsSourceId !== null) {
@@ -101,6 +122,8 @@ export function resolveFirstHuntTerminalDisposition(input: {
     throw new TypeError('FIRST HUNT terminal effects were acknowledged for another revision');
   }
 
+  if (input.ownerCompanyId === null)
+    throw new TypeError('FIRST HUNT contract has no owner for unsaved terminal effects');
   const contractCompanyIds = [
     input.ownerCompanyId,
     ...(input.helperCompanyId === null ? [] : [input.helperCompanyId]),
@@ -146,6 +169,75 @@ export function isFirstHuntProofCustodian(
   custodianCompanyId: string | null,
 ): boolean {
   return custodianCompanyId === authenticatedCompanyId;
+}
+
+/** Transfer an ordinary hunt's actual proof to retained issuer custody. */
+export function prepareOrdinaryHuntProofPresentation(input: {
+  readonly previous: CompanyCombatAggregateState;
+  readonly profile: HuntProfile;
+  readonly sourceId: string;
+}): { readonly physical: CompanyPhysicalState; readonly containerId: string } | undefined {
+  if (input.profile.instanceId === FIRST_HUNT_INSTANCE_ID) return undefined;
+  const physical = input.previous.economy.physical;
+  const worldId = input.previous.economy.lifecycle.worldId;
+  const companyId = input.previous.economy.lifecycle.companyId;
+  const item = physical?.items.find(
+    (entry) => entry.itemId === input.profile.proofId && entry.tombstone === null,
+  );
+  const definition = COMPANY_CATALOGUE.items.find(
+    (entry) => entry.id === input.profile.proofDefinitionId && entry.enabled,
+  );
+  if (
+    !physical ||
+    !item ||
+    !definition ||
+    item.definitionId !== input.profile.proofDefinitionId ||
+    item.quantity !== 1 ||
+    item.owner.kind !== 'COMPANY' ||
+    item.owner.id !== companyId ||
+    item.provenance.sourceId !== input.sourceId
+  )
+    return undefined;
+  const containerId = issuerProofContainerId(worldId, input.profile.instanceId, input.sourceId);
+  if (physical.containers.some((container) => container.containerId === containerId))
+    return undefined;
+  const presentedItem = {
+    ...item,
+    owner: { kind: 'WORLD' as const, id: worldId },
+    containerId,
+    equipped: null,
+  };
+  const issuerContainer: PhysicalContainer = {
+    containerId,
+    kind: 'STATIC',
+    location: { kind: 'AT', ...input.profile.issuerLocation },
+    custodian: { kind: 'WORLD', id: worldId },
+    carrier: null,
+    capacityG: definition.weightG,
+    access: 'CUSTODIAN',
+    closed: null,
+  };
+  return {
+    containerId,
+    physical: {
+      ...physical,
+      items: physical.items.map((entry) => (entry.itemId === item.itemId ? presentedItem : entry)),
+      containers: [...physical.containers, issuerContainer],
+      knowledge: {
+        ...physical.knowledge,
+        itemSnapshots: [
+          ...physical.knowledge.itemSnapshots.filter((entry) => entry.itemId !== item.itemId),
+          presentedItem,
+        ],
+        containerSnapshots: [
+          ...physical.knowledge.containerSnapshots.filter(
+            (entry) => entry.containerId !== containerId,
+          ),
+          issuerContainer,
+        ],
+      },
+    },
+  };
 }
 
 export type FirstHuntPickupPreparation =
@@ -403,13 +495,13 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
     .where('instance_id', '=', hunt.instanceId)
     .forUpdate()
     .executeTakeFirst();
-  if (!contract || contract.profile_id !== hunt.profileId || contract.owner_company_id === null)
+  if (!contract || contract.profile_id !== hunt.profileId)
     throw new TypeError('FIRST HUNT contract binding is unavailable');
   const contractTermsDigest = createHash('sha256')
     .update(canonicalJson(contract.terms), 'utf8')
     .digest('hex');
   if (
-    canonicalJson(contract.terms) !== canonicalJson(huntTerms(hunt)) ||
+    readHuntAgreement(hunt, contract.terms) === undefined ||
     contract.terms_digest.toString('hex') !== contractTermsDigest
   )
     throw new TypeError('FIRST HUNT contract terms are not the locked approved profile');
@@ -530,27 +622,33 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
   if (
     !stored ||
     stored.world_id !== input.worldId ||
-    stored.schema_version !== COMBAT_V2_SCHEMA_VERSION ||
+    (stored.schema_version !== COMBAT_V2_SCHEMA_VERSION &&
+      stored.schema_version !== COMBAT_V3_SCHEMA_VERSION) ||
     stored.status !== 'resolved' ||
     stored.revision !== input.terminalRevision
   )
     throw new TypeError('FIRST HUNT encounter is not at its recorded terminal revision');
 
   const encounter = stored as unknown as EncounterStoredRow;
-  const setup = encounter.setup as BattleSetupV2;
+  const setup = encounter.setup as BattleSetupV2 | BattleSetupV3;
   const state = encounter.state as BattleState;
+  const supportedSetup =
+    setup.schemaVersion === COMBAT_V3_SCHEMA_VERSION
+      ? isBattleSetupV3Ruleset(setup.rulesetId)
+      : setup.schemaVersion === COMBAT_V2_SCHEMA_VERSION &&
+        (setup.rulesetId === M1_DOMAIN_BRIDGE_V2_RULESET_ID ||
+          setup.rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
+          setup.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
+          setup.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID);
   if (
-    setup.schemaVersion !== COMBAT_V2_SCHEMA_VERSION ||
-    (setup.rulesetId !== M1_DOMAIN_BRIDGE_V2_RULESET_ID &&
-      setup.rulesetId !== M1_DOMAIN_BRIDGE_V3_RULESET_ID &&
-      setup.rulesetId !== M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-      setup.rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID) ||
+    stored.schema_version !== setup.schemaVersion ||
+    !supportedSetup ||
     setup.units.length !== state.units.length ||
     !(await verifyEncounterReplayRow(transaction, encounter))
   )
     throw new TypeError('FIRST HUNT terminal encounter replay is invalid');
 
-  const admittedHostiles = world.hostiles.filter((hostile) => hostile.currentPools['health']! > 0);
+  const admittedHostiles = world.hostiles.filter(isAvailableHuntHostile);
   const hostileIds = new Set(admittedHostiles.map((hostile) => hostile.entityId));
   const hostileUnits = setup.units.filter((unit) => hostileIds.has(unit.id));
   if (
@@ -590,8 +688,11 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
   if (terminalPools.size !== admittedHostiles.length)
     throw new TypeError('FIRST HUNT terminal hostile pool set is incomplete');
 
+  const battlefield = previousByCompany.get(lockSet.companyIds[0]!)?.encounter.active?.binding
+    .location;
+  if (!battlefield) throw new TypeError('FIRST HUNT bound company has no active encounter root');
   const hostiles: readonly FirstHuntHostileState[] = world.hostiles.map((hostile) => {
-    if (hostile.currentPools['health'] === 0) return hostile;
+    if (!isAvailableHuntHostile(hostile)) return hostile;
     const pools = terminalPools.get(String(hostile.entityId));
     if (
       !pools ||
@@ -605,13 +706,43 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
       pools.morale > hostile.attributes['morale']!
     )
       throw new TypeError('FIRST HUNT terminal hostile pools are invalid');
-    return { ...hostile, currentPools: pools };
+    const unit = state.units.find((unit) => unit.id === hostile.entityId)!;
+    // A foe that fled finds its nerve before a rematch. Left broken, it would flee every time,
+    // leave no trophy and keep the job open for ever. Wounds and worn armour stay.
+    const kept =
+      unit.status === 'retreated' && pools.health > 0
+        ? { ...pools, morale: hostile.initialPools['morale']! }
+        : pools;
+    const reconciled = hostile.gear
+      ? reconcileHostileGearPools(input.worldId, hunt, hostile, kept)
+      : { ...hostile, currentPools: kept };
+    if (unit.status !== 'surrendered')
+      return pools.health === 0 && reconciled.gear
+        ? recordHostileGearTerminal({
+            worldId: input.worldId,
+            profile: hunt,
+            hostile: reconciled,
+            terminalSourceId: proofSourceId,
+            terminalRevision: input.terminalRevision,
+          })
+        : reconciled;
+    if (setup.schemaVersion !== COMBAT_V3_SCHEMA_VERSION || !hostile.gear)
+      throw new TypeError('Surrendered hostile is missing its admitted canonical gear');
+    return groundSurrenderedHostileGear({
+      worldId: input.worldId,
+      profile: hunt,
+      hostile: { ...reconciled, disposition: 'surrendered' },
+      terminalSourceId: proofSourceId,
+      terminalRevision: input.terminalRevision,
+      location: battlefield,
+    });
   });
 
   const released = [] as {
     readonly previous: CompanyCombatAggregateState;
     readonly next: CompanyCombatAggregateState;
     readonly evidence: Extract<FirstHuntTerminalEvidence, { readonly status: 'READY' }>;
+    readonly battlePractice: ReturnType<typeof summarizeBattlePractice>;
   }[];
   for (const companyId of lockSet.companyIds) {
     const previous = previousByCompany.get(companyId);
@@ -678,12 +809,22 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
       !completed ||
       completed.finalStateDigest !== evidence.finalStateDigest ||
       completed.outcomeDigest !== evidence.outcomeDigest ||
-      canonicalStateJson(finalized.next) !== canonicalStateJson(finalState)
+      !sameStateJson(finalized.next, finalState)
     )
       throw new TypeError(
         'FIRST HUNT terminal evidence does not match the locked company transition',
       );
-    released.push({ previous, next: finalState, evidence });
+    released.push({
+      previous,
+      next: finalState,
+      evidence,
+      battlePractice: summarizeBattlePractice(
+        previous,
+        consumed.next,
+        evidence.consume.applications,
+        completed,
+      ),
+    });
   }
 
   for (const release of released) {
@@ -699,6 +840,7 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
       practiceProfile: release.evidence.practiceProfile,
       contractProfileId: release.evidence.contractProfileId,
       contractTermsDigest: release.evidence.contractTermsDigest,
+      battlePractice: release.battlePractice,
     });
   }
 
@@ -710,13 +852,16 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
   const companySide = setup.sides.find((side) => side.id === COMPANY_SIDE_ID);
   const hasCompanyVictory =
     companySide !== undefined && state.outcome?.winnerSideId === companySide.id;
-  // Historical V2/V3 settlements retain their rule. Tactical V4/V5 victory
-  // can include escaped living targets, which do not supply a trophy.
-  const objectivesDead = hostiles.every((hostile) => hostile.currentPools['health'] === 0);
+  // Historical V2/V3 settlements retain their rule. Tactical V4+ victory
+  // can include escaped living targets, which do not supply a trophy. A foe
+  // that surrendered left the field: without a trophy nobody could end the job.
+  const objectivesDefeated = !hostiles.some(isAvailableHuntHostile);
   const tactical =
     state.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID;
-  if (hasCompanyVictory && (!tactical || objectivesDead)) {
+    state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    isBattleSetupV3Ruleset(state.rulesetId);
+  // A roaming band has no issuer, so nobody would pay for its trophy.
+  if (hasCompanyVictory && !hunt.roaming && (!tactical || objectivesDefeated)) {
     const groundItem = createGroundProof(input.worldId, proofSourceId, hunt);
     await transaction
       .insertInto('world_proof_claims')
@@ -746,7 +891,8 @@ export async function applyFirstHuntTerminalEffectsInTransaction(
     throw new Error('FIRST HUNT terminal effects acknowledgement CAS failed');
 }
 
-function createGroundProof(worldId: string, sourceId: string, profile: HuntProfile) {
+/** The trophy where it fell. Returning it from a finished company restores exactly this item. */
+export function createGroundProof(worldId: string, sourceId: string, profile: HuntProfile) {
   return {
     itemId: profile.proofId,
     definitionId: profile.proofDefinitionId,
@@ -764,10 +910,6 @@ function createGroundProof(worldId: string, sourceId: string, profile: HuntProfi
 
 function compareIds(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isRevision(value: unknown): value is string {

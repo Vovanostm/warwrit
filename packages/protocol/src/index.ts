@@ -19,16 +19,40 @@ export function envelope<Data>(data: Data): ApiEnvelope<Data> {
   };
 }
 
+export type { DeceasedWageQuoteDto } from './deceased-wages.js';
 export type {
+  CompanyFieldGuideEntryDto,
+  CompanyFieldGuideResponseDto,
+  CompanyFieldGuideSpeciesId,
+} from './company-field-guide.js';
+
+export * from './goals.js';
+export { isCompanyStanding, RENOWN_NAMES } from './standing.js';
+export type { CompanyStandingDto, RenownName, SettlementMemoryDto } from './standing.js';
+
+export type {
+  BattlePracticeSkillDto,
   CompanyOpeningOptionsResponseDto,
+  CompanyCourseResponseDto,
+  CompanyGuardServiceResponseDto,
   LocalRecruitOfferDto,
+  PersonTraitsDto,
   LocalRecruitOffersResponseDto,
   CompanyCommandAcceptedDto,
   CompanyCommandRejectionDto,
   CompanyHoldingsDto,
+  GearGoodId,
+  GearOfferDto,
+  LiningId,
+  LiningOfferDto,
+  SupplyGoodId,
   SupplyShopDto,
   CompanyReadResponseDto,
+  CompanyRetrainingResponseDto,
   CompanySummaryDto,
+  CompanyPerkDto,
+  PerkMilestone,
+  CompanyFighterAppearanceDto,
   CreateCompanyCommandDto,
   CreateCompanyPayloadDto,
   CreateCompanyRequestDto,
@@ -37,7 +61,12 @@ export type {
   OrdinaryPlayerCompanyPayloads,
   PlayerCompanyCommandDto,
 } from './company.js';
-export { ORDINARY_PLAYER_COMPANY_COMMAND_TYPES } from './company.js';
+export {
+  GEAR_GOOD_IDS,
+  LINING_IDS,
+  isBattlePracticeSkill,
+  ORDINARY_PLAYER_COMPANY_COMMAND_TYPES,
+} from './company.js';
 export type {
   WorldFreeMovementRequestDto,
   WorldFreeMovementRejectionDto,
@@ -61,7 +90,9 @@ export type {
 } from './world.js';
 export { WORLD_EXPECTED_COMPANY_ID_HEADER } from './world.js';
 export * from './contracts.js';
+export * from './story.js';
 export * from './encounter.js';
+export * from './nicknames.js';
 export * from './combat-lab.js';
 export type {
   WorldFreeMovementV2RequestDto,
@@ -86,10 +117,23 @@ export type {
 
 export { WORLD_LAB_PURSUIT_ORDER_HEADER, worldLabPursuitToken } from './world-lab.js';
 
-export type { WorldLabCartographyDto, WorldLabKnownSiteDto } from './world-cartography.js';
+export type {
+  WorldLabCartographyDto,
+  WorldLabKnownSiteDto,
+  WorldLabObservationDateDto,
+} from './world-cartography.js';
 
-export { isRecord, isTransportId } from './value-guards.js';
+export { isCompanyEntityId, isRecord, isTransportId } from './value-guards.js';
 
 export * from './playground.js';
 
 export * from './map-editor.js';
+export * from './return-report.js';
+export type {
+  EquipmentMarketDto,
+  EquipmentMarketItemDto,
+  EquipmentSaleRequestDto,
+  EquipmentSaleResponseDto,
+} from './equipment-market.js';
+export * from './hostile-loot.js';
+export type * from './bands.js';

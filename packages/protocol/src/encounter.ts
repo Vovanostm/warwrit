@@ -1,4 +1,10 @@
 import { isRecord, isTransportId as isId } from './value-guards.js';
+import {
+  COMBAT_LAB_SKILL_IDS,
+  type CombatLabEvent,
+  type CombatLabSkillId,
+  type EncounterMotionCueDto,
+} from './combat-lab.js';
 
 export const ENCOUNTER_PROTOCOL_VERSION = 1 as const;
 
@@ -41,7 +47,15 @@ export interface EncounterControlGrantDto {
     readonly activationId: string;
     readonly actorId: string;
     readonly permittedIntents: readonly (
-      'move' | 'attack' | 'defend' | 'wait' | 'retreat' | 'flee' | 'surrender' | 'autoplay'
+      | 'move'
+      | 'attack'
+      | 'defend'
+      | 'wait'
+      | 'retreat'
+      | 'flee'
+      | 'surrender'
+      | 'autoplay'
+      | 'use-skill'
     )[];
   };
   readonly tactical?: EncounterTacticalPreviewDto;
@@ -71,8 +85,7 @@ type EncounterLegacyIntent =
   | { readonly type: 'move'; readonly to: Readonly<{ q: number; r: number }> }
   | { readonly type: 'attack'; readonly targetId: string }
   | { readonly type: 'defend' | 'wait' | 'retreat' };
-export type EncounterSkillId =
-  'shield-brace' | 'armor-pressure' | 'reach-thrust' | 'aimed-shot' | 'rally';
+export type EncounterSkillId = CombatLabSkillId;
 export type EncounterCommandDto = EncounterCommandBase &
   (
     | { readonly version: 1; readonly intent: EncounterLegacyIntent }
@@ -90,11 +103,43 @@ export type EncounterCommandDto = EncounterCommandBase &
       }
   );
 
+export interface EncounterActionCostDto {
+  readonly actionPointCost: number;
+  readonly staminaCost: number;
+}
+
+export const ENCOUNTER_TECHNIQUE_REFUSALS = [
+  'ACTION_POINTS',
+  'STAMINA',
+  'ALREADY_ACTIVE',
+  'BLOCKED_LINE',
+  'NO_TARGET',
+] as const;
+
+export interface EncounterTechniqueDto {
+  readonly skillId: EncounterSkillId;
+  readonly actionPointCost: number;
+  readonly staminaCost: number;
+  /** Why this order cannot be given now. Present exactly when no target is legal. */
+  readonly refusal?: (typeof ENCOUNTER_TECHNIQUE_REFUSALS)[number];
+  readonly targets: readonly {
+    readonly targetId: string;
+    readonly hitChance?: number;
+    readonly moraleGain?: number;
+  }[];
+}
+
 export interface EncounterTacticalPreviewDto {
   readonly activationId: string;
   readonly actorId: string;
   readonly actionPoints: number;
   readonly stamina: number;
+  readonly ordinaryAttackCost?: EncounterActionCostDto;
+  readonly defendCost?: EncounterActionCostDto;
+  /** Even accepting hazards, flight has no path to an exit. An omitted flag gives no guarantee. */
+  readonly fleeBlocked?: true;
+  /** Every order the acting fighter knows for the weapon in hand, each with its own targets. */
+  readonly techniques?: readonly EncounterTechniqueDto[];
   /** Own side's canonical exit cells; absent on older servers. */
   readonly retreatHexes?: readonly Readonly<{ q: number; r: number }>[];
   readonly moves: readonly {
@@ -104,6 +149,16 @@ export interface EncounterTacticalPreviewDto {
     readonly staminaCost: number;
     readonly fireDamage: number;
     readonly reactionCount: number;
+    readonly attackAffordableAfter?: boolean;
+    readonly attackTargetIdsAfter?: readonly string[];
+    readonly reactions?: readonly {
+      readonly attackerId: string;
+      readonly hitChance: number;
+      readonly damage: {
+        readonly health: { readonly minimum: number; readonly maximum: number };
+        readonly armor: { readonly minimum: number; readonly maximum: number };
+      };
+    }[];
   }[];
   readonly attacks: readonly {
     readonly targetId: string;
@@ -168,9 +223,7 @@ function validTacticalIntent(intent: Record<string, unknown>): boolean {
     case 'use-skill':
       return (
         typeof intent['skillId'] === 'string' &&
-        ['shield-brace', 'armor-pressure', 'reach-thrust', 'aimed-shot', 'rally'].includes(
-          intent['skillId'],
-        ) &&
+        COMBAT_LAB_SKILL_IDS.some((id) => id === intent['skillId']) &&
         Object.keys(intent).every((key) => ['type', 'skillId', 'targetId'].includes(key)) &&
         (!Object.hasOwn(intent, 'targetId') || isId(intent['targetId']))
       );
@@ -213,6 +266,8 @@ export interface EncounterFixtureCreatedDto {
 export interface EncounterPublicUnitDto {
   readonly id: string;
   readonly sideId: string;
+  readonly partyId?: string;
+  readonly incapacitated?: boolean;
   readonly q: number;
   readonly r: number;
   readonly health: number;
@@ -237,12 +292,55 @@ export interface EncounterPublicUnitDto {
     readonly cells: readonly Readonly<{ q: number; r: number }>[];
   };
   readonly status: 'active' | 'dead' | 'retreated' | 'surrendered';
+  /** A company fighter counted dead in the battle but found alive after it. */
+  readonly survived?: boolean;
+  /** The lasting injury the survivor keeps, once the battle is resolved. */
+  readonly injuryId?: string;
+  /** Bodies this beast has eaten. Each one makes its blows heavier. */
+  readonly feasts?: number;
+  /** A beast ate this body, so nobody will be found alive. */
+  readonly eaten?: boolean;
+  /** Open to every blow until its next activation. */
+  readonly exposed?: boolean;
+}
+
+export const ENCOUNTER_MOTION_CUE_LIMIT = 32;
+export const ENCOUNTER_MOTION_PATH_LIMIT = 17;
+export const ENCOUNTER_EVENT_LOG_LIMIT = 64;
+
+export const ENCOUNTER_EVENT_LOG_TYPES = [
+  'battle.started',
+  'round.started',
+  'unit.moved',
+  'attack.resolved',
+  'unit.damaged',
+  'unit.fire-damaged',
+  'unit.wounded',
+  'unit.died',
+  'unit.defended',
+  'skill.used',
+  'unit.retreated',
+  'unit.surrendered',
+  'unit.pushed',
+  'unit.fed',
+  'threat.prepared',
+  'threat.retargeted',
+  'threat.cancelled',
+  'threat.executed',
+  'battle.resolved',
+] as const satisfies readonly CombatLabEvent['type'][];
+
+export interface EncounterEventLogDto {
+  readonly events: readonly CombatLabEvent[];
+  readonly omittedEventPrefix: number;
 }
 
 export interface EncounterPublicProjectionDto {
   readonly version: typeof ENCOUNTER_PROTOCOL_VERSION;
   readonly encounterId: string;
   readonly revision: number;
+  /** Public light captured when the encounter was admitted; absent for older encounters. */
+  readonly admissionLight?: 'DAY' | 'NIGHT';
   readonly status: 'active' | 'resolved';
   readonly round: number;
   readonly activationId: string | null;
@@ -252,7 +350,18 @@ export interface EncounterPublicProjectionDto {
   readonly turnIndex?: number;
   readonly nextRoundInitiative?: { readonly round: number; readonly unitIds: readonly string[] };
   readonly deadlineAt: string | null;
+  readonly sides?: readonly {
+    readonly id: string;
+    readonly retreatHexes: readonly Readonly<{ q: number; r: number }>[];
+  }[];
+  readonly parties?: readonly {
+    readonly id: string;
+    readonly sideId: string;
+    readonly kind: 'player' | 'npc';
+  }[];
   readonly units: readonly EncounterPublicUnitDto[];
+  readonly motion?: readonly EncounterMotionCueDto[];
+  readonly eventLog?: EncounterEventLogDto;
   /** Public board geometry. Optional only for compatibility with older responses. */
   readonly map?: {
     readonly hexes: readonly Readonly<{ q: number; r: number }>[];
@@ -311,6 +420,57 @@ export function isEncounterTacticalPreviewDto(
     natural(item['minimum']) &&
     natural(item['maximum']) &&
     item['minimum'] <= item['maximum'];
+  const damage = (item: unknown): boolean =>
+    exact(item, ['health', 'armor']) && range(item['health']) && range(item['armor']);
+  const reaction = (item: unknown): item is Record<string, unknown> =>
+    exact(item, ['attackerId', 'hitChance', 'damage']) &&
+    isId(item['attackerId']) &&
+    natural(item['hitChance']) &&
+    item['hitChance'] <= 100 &&
+    damage(item['damage']);
+  const reactions = (item: unknown, count: unknown): boolean =>
+    natural(count) &&
+    Array.isArray(item) &&
+    item.length === count &&
+    item.every(reaction) &&
+    new Set(item.map((entry) => entry['attackerId'])).size === item.length;
+  const cost = (item: unknown): boolean =>
+    exact(item, ['actionPointCost', 'staminaCost']) &&
+    natural(item['actionPointCost']) &&
+    natural(item['staminaCost']);
+  const attackTargetIds = (item: unknown): boolean =>
+    Array.isArray(item) && item.every(isId) && new Set(item).size === item.length;
+  const technique = (item: unknown): item is Record<string, unknown> =>
+    exact(item, [
+      'skillId',
+      'actionPointCost',
+      'staminaCost',
+      'targets',
+      ...(isRecord(item) && Object.hasOwn(item, 'refusal') ? ['refusal'] : []),
+    ]) &&
+    COMBAT_LAB_SKILL_IDS.some((id) => id === item['skillId']) &&
+    natural(item['actionPointCost']) &&
+    natural(item['staminaCost']) &&
+    Array.isArray(item['targets']) &&
+    (item['targets'].length === 0
+      ? ENCOUNTER_TECHNIQUE_REFUSALS.some((code) => code === item['refusal'])
+      : !Object.hasOwn(item, 'refusal')) &&
+    item['targets'].every(
+      (t) =>
+        exact(t, [
+          'targetId',
+          ...(isRecord(t) && Object.hasOwn(t, 'hitChance') ? ['hitChance'] : []),
+          ...(isRecord(t) && Object.hasOwn(t, 'moraleGain') ? ['moraleGain'] : []),
+        ]) &&
+        isId(t['targetId']) &&
+        (!Object.hasOwn(t, 'hitChance') || (natural(t['hitChance']) && t['hitChance'] <= 100)) &&
+        (!Object.hasOwn(t, 'moraleGain') || (natural(t['moraleGain']) && t['moraleGain'] <= 100)),
+    );
+  const techniques = (items: unknown): boolean =>
+    Array.isArray(items) &&
+    items.length > 0 &&
+    items.every(technique) &&
+    new Set(items.map((item) => item['skillId'])).size === items.length;
   return (
     exact(value, [
       'activationId',
@@ -319,8 +479,18 @@ export function isEncounterTacticalPreviewDto(
       'stamina',
       'moves',
       'attacks',
+      ...(isRecord(value) && Object.hasOwn(value, 'ordinaryAttackCost')
+        ? ['ordinaryAttackCost']
+        : []),
+      ...(isRecord(value) && Object.hasOwn(value, 'defendCost') ? ['defendCost'] : []),
+      ...(isRecord(value) && Object.hasOwn(value, 'fleeBlocked') ? ['fleeBlocked'] : []),
+      ...(isRecord(value) && Object.hasOwn(value, 'techniques') ? ['techniques'] : []),
       ...(isRecord(value) && Object.hasOwn(value, 'retreatHexes') ? ['retreatHexes'] : []),
     ]) &&
+    (!Object.hasOwn(value, 'techniques') || techniques(value['techniques'])) &&
+    (!Object.hasOwn(value, 'ordinaryAttackCost') || cost(value['ordinaryAttackCost'])) &&
+    (!Object.hasOwn(value, 'defendCost') || cost(value['defendCost'])) &&
+    (!Object.hasOwn(value, 'fleeBlocked') || value['fleeBlocked'] === true) &&
     (!Object.hasOwn(value, 'retreatHexes') ||
       (Array.isArray(value['retreatHexes']) && value['retreatHexes'].every(hex))) &&
     isId(value['activationId']) &&
@@ -337,7 +507,21 @@ export function isEncounterTacticalPreviewDto(
           'staminaCost',
           'fireDamage',
           'reactionCount',
+          ...(isRecord(move) && Object.hasOwn(move, 'attackAffordableAfter')
+            ? ['attackAffordableAfter']
+            : []),
+          ...(isRecord(move) && Object.hasOwn(move, 'attackTargetIdsAfter')
+            ? ['attackTargetIdsAfter']
+            : []),
+          ...(isRecord(move) && Object.hasOwn(move, 'reactions') ? ['reactions'] : []),
         ]) &&
+        (!Object.hasOwn(move, 'attackAffordableAfter') ||
+          typeof move['attackAffordableAfter'] === 'boolean') &&
+        (!Object.hasOwn(move, 'attackTargetIdsAfter') ||
+          (move['attackAffordableAfter'] === true &&
+            attackTargetIds(move['attackTargetIdsAfter']))) &&
+        (!Object.hasOwn(move, 'reactions') ||
+          reactions(move['reactions'], move['reactionCount'])) &&
         hex(move['to']) &&
         Array.isArray(move['path']) &&
         move['path'].length > 0 &&
@@ -353,9 +537,7 @@ export function isEncounterTacticalPreviewDto(
         isId(attack['targetId']) &&
         ['hitChance', 'actionPointCost', 'staminaCost'].every((key) => natural(attack[key])) &&
         (attack['hitChance'] as number) <= 100 &&
-        exact(attack['damage'], ['health', 'armor']) &&
-        range(attack['damage']['health']) &&
-        range(attack['damage']['armor']),
+        damage(attack['damage']),
     )
   );
 }

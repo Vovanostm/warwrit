@@ -1,5 +1,33 @@
 # Harness evaluation
 
+## Reuse scenario setup · 20 December 2026
+
+Nine contract suites repeated setup around a fixture that created two
+companies, bound a fight and simulated defense. They needed one company.
+[Fixture selection](LOCAL_DEVELOPMENT.md#focused-checks) now covers
+company state, SQL contracts, web equipment and hunt openings.
+
+**Local results over `3fceb90c`.** Sharing server setup removed 1,041
+net lines across the nine suites and their new helper. The same 20
+PostgreSQL cases passed before and after. Each suite retains its own
+pool and cleanup. The clock, funds, identity overrides and special kit
+remain explicit. Relocation reads the latest snapshot. The architecture
+check rejects server runtime imports of test fixtures.
+
+The smaller fixture matched the previous serialized state and returned
+independent characters. Default, successor and reduced-health combat
+states also matched their originals. In 30 alternating warm local calls
+per constructor, median creation time was 13.62 ms for the full combat
+fixture and 0.24 ms for one company. Suite speedup and token savings
+are NOT_MEASURED. Another 91 SQL cases and 167 web, server and testkit
+cases passed. No assertion changes in these suites.
+
+Separately, both pending sheepfold cases initially imported an undefined
+V7 constant, falling back to V6. They also counted orders as turns.
+Use the public constant, actual pack morale and initiative, and advance
+to the first allied activation. All 16 terrain cases passed with the
+uncommitted deployment change. Live withdrawal and full suites NOT_RUN.
+
 ## Earlier browser failure feedback — 2026-11-05
 
 Owner request: explore/spec/fix/review/check the repeated delivery errors.

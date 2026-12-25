@@ -1,20 +1,21 @@
 // Source-pixel body height, boot pivot and padded alpha bounds of the original drawings.
 export const inkRoster = {
   W01: {
-    url: new URL('../../../../assets/art/combat/ink-fighters-2026-10-27/sword.png', import.meta.url)
-      .href,
+    url: new URL(
+      '../../../../assets/art/combat/ink-fighters-2026-10-27/sword.webp',
+      import.meta.url,
+    ).href,
     width: 1330,
     height: 1183,
     bodyHeight: 1096,
     footX: 658,
     footY: 1142,
     visibleBounds: [256, 40, 841, 1111],
-    portraitBounds: [486, 6, 504, 504],
     facing: 'RIGHT',
   },
   W01F: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/sword-grey-bob.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/sword-grey-bob.webp',
       import.meta.url,
     ).href,
     width: 1145,
@@ -23,12 +24,24 @@ export const inkRoster = {
     footX: 617,
     footY: 1322,
     visibleBounds: [185, 61, 862, 1268],
-    portraitBounds: [403, 21, 577, 577],
+    facing: 'RIGHT',
+  },
+  W01S: {
+    url: new URL(
+      '../../../../assets/art/combat/fighter-loadouts/portraits/slate.webp',
+      import.meta.url,
+    ).href,
+    width: 1330,
+    height: 1183,
+    bodyHeight: 1085,
+    footX: 711,
+    footY: 1147,
+    visibleBounds: [299, 56, 824, 1097],
     facing: 'RIGHT',
   },
   W02: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/axe-bald.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/axe-bald.webp',
       import.meta.url,
     ).href,
     width: 1330,
@@ -37,12 +50,11 @@ export const inkRoster = {
     footX: 704,
     footY: 1145,
     visibleBounds: [296, 55, 824, 1098],
-    portraitBounds: [572, 21, 499, 499],
     facing: 'RIGHT',
   },
   W04: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/spear-veteran.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/spear-veteran.webp',
       import.meta.url,
     ).href,
     width: 1375,
@@ -51,12 +63,11 @@ export const inkRoster = {
     footX: 555,
     footY: 1109,
     visibleBounds: [67, 63, 1283, 1053],
-    portraitBounds: [345, 32, 478, 478],
     facing: 'RIGHT',
   },
   W04P: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/pike-tall.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/pike-tall.webp',
       import.meta.url,
     ).href,
     width: 1173,
@@ -65,12 +76,11 @@ export const inkRoster = {
     footX: 492,
     footY: 1290,
     visibleBounds: [83, 65, 1075, 1232],
-    portraitBounds: [300, 66, 543, 543],
     facing: 'RIGHT',
   },
   W04F: {
     url: new URL(
-      '../../../../assets/art/combat/ink-fighters-2026-10-29/female-spear-v1.png',
+      '../../../../assets/art/combat/ink-fighters-2026-10-29/female-spear-v1.webp',
       import.meta.url,
     ).href,
     width: 1375,
@@ -79,12 +89,11 @@ export const inkRoster = {
     footX: 581,
     footY: 1107,
     visibleBounds: [57, 84, 1303, 1030],
-    portraitBounds: [395, 58, 466, 466],
     facing: 'RIGHT',
   },
   W05: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/bow-youth.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/bow-youth.webp',
       import.meta.url,
     ).href,
     width: 1199,
@@ -93,12 +102,11 @@ export const inkRoster = {
     footX: 563,
     footY: 1265,
     visibleBounds: [159, 2, 1020, 1270],
-    portraitBounds: [273, 161, 490, 490],
     facing: 'RIGHT',
   },
   W05F: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/bow-hood.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/bow-hood.webp',
       import.meta.url,
     ).href,
     width: 1225,
@@ -107,12 +115,11 @@ export const inkRoster = {
     footX: 604,
     footY: 1241,
     visibleBounds: [201, 18, 1002, 1230],
-    portraitBounds: [383, 49, 529, 529],
     facing: 'RIGHT',
   },
   W08: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/crossbow-braid.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/crossbow-braid.webp',
       import.meta.url,
     ).href,
     width: 1312,
@@ -121,12 +128,11 @@ export const inkRoster = {
     footX: 650,
     footY: 1158,
     visibleBounds: [301, 33, 966, 1132],
-    portraitBounds: [430, -2, 515, 515],
     facing: 'RIGHT',
   },
   W11: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/mace-grey.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/mace-grey.webp',
       import.meta.url,
     ).href,
     width: 1312,
@@ -135,12 +141,11 @@ export const inkRoster = {
     footX: 675,
     footY: 1164,
     visibleBounds: [236, 32, 902, 1139],
-    portraitBounds: [502, -3, 518, 518],
     facing: 'RIGHT',
   },
   W12: {
     url: new URL(
-      '../../../../assets/art/combat/ink-roster-2026-10-27/falchion-curly.png',
+      '../../../../assets/art/combat/ink-roster-2026-10-27/falchion-curly.webp',
       import.meta.url,
     ).href,
     width: 1312,
@@ -149,12 +154,17 @@ export const inkRoster = {
     footX: 688,
     footY: 1153,
     visibleBounds: [261, 35, 860, 1125],
-    portraitBounds: [453, 0, 512, 512],
     facing: 'RIGHT',
   },
 } as const;
 
 export type InkSpriteId = keyof typeof inkRoster;
+
+export function fighterIdentityHash(unitId: string): number {
+  let hash = 0;
+  for (const char of unitId) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+  return hash >>> 0;
+}
 
 /** Stable across initiative, side changes and reloads. Observed identity takes precedence. */
 export function inkSpriteId(
@@ -162,18 +172,22 @@ export function inkSpriteId(
   unitId: string,
   sex?: string,
 ): InkSpriteId | undefined {
-  let hash = 0;
-  for (const char of unitId) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
-  const alternate = (hash & 1) === 1;
+  const alternate = (fighterIdentityHash(unitId) & 1) === 1;
   switch (profile) {
     case 'W01':
     case 'W10':
       return sex === 'female' || (!sex && alternate) ? 'W01F' : 'W01';
     case 'W04':
       return sex === 'female' ? 'W04F' : alternate ? 'W04P' : 'W04';
+    case 'W01F':
+    case 'W04F':
+    case 'W05F':
+      return sex === 'male' ? undefined : profile;
     case 'W05':
       return sex === 'female' || (!sex && alternate) ? 'W05F' : 'W05';
+    case 'W01S':
     case 'W02':
+    case 'W04P':
     case 'W11':
     case 'W12':
       return sex === 'female' ? undefined : profile;

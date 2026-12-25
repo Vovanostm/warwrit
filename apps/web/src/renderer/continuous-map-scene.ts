@@ -1,19 +1,15 @@
-import {
-  type PickingInfo,
-  Color3,
-  Color4,
-  HemisphericLight,
-  Matrix,
-  Material,
-  Mesh,
-  MeshBuilder,
-  Scene,
-  StandardMaterial,
-  Texture,
-  Vector3,
-  VertexData,
-  VertexBuffer,
-} from '@babylonjs/core';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import type { PickingInfo } from '@babylonjs/core/Collisions/pickingInfo';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Material } from '@babylonjs/core/Materials/material';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Scene } from '@babylonjs/core/scene';
 import type {
   WorldContinuousMapDto,
   WorldFreeMovementV2RequestDto,

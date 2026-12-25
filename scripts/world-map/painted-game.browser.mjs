@@ -319,7 +319,7 @@ async function chooseReachableSite(page, map, observerSiteId) {
     .getAttribute('aria-label');
   assert.ok(currentName, 'the actual settlement must be visible on the known map');
   await map.locator(`[data-site-id="${nearest.siteId}"] .site-disc`).click();
-  await page.getByText(`Выбрано на карте: ${nearest.name}`, { exact: true }).waitFor();
+  await page.getByText(`На карте выбрано: ${nearest.name}`, { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Место' }).click();
   await page
     .getByRole('region', { name: 'Место', exact: true })

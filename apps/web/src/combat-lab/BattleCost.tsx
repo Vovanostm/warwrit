@@ -1,3 +1,4 @@
+import { formatStamina } from '../game/format.js';
 export function BattleCost({
   cost,
 }: {
@@ -6,10 +7,10 @@ export function BattleCost({
   return (
     <span
       className="battle-action-cost"
-      aria-label={`${cost.actionPointCost} ОД · ${cost.staminaCost} сил`}
+      aria-label={`${cost.actionPointCost} ОД · ${formatStamina(cost.staminaCost)}`}
     >
       <span>{cost.actionPointCost} ОД</span>
-      <span>{cost.staminaCost} сил</span>
+      <span>{formatStamina(cost.staminaCost)}</span>
     </span>
   );
 }

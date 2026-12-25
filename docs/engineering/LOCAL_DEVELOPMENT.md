@@ -62,7 +62,8 @@ Manual development publishes PostgreSQL on `POSTGRES_PORT` (`55432` in `.env.exa
 
 ## Environment contract
 
-Local overrides live in one root `.env` file, normally created from `.env.example`.
+The [local launcher](#start-a-fresh-local-game-and-playground) generates a root
+`.env` from `.env.example`. Existing manual setups keep their own root file.
 
 - the server watch process loads `../../.env` through Node's `--env-file-if-exists` flag;
 - Vite uses the repository root as its `envDir`;
@@ -100,13 +101,8 @@ visit closes on departure or location change. The journal uses place names or
 travel/terrain labels, not raw coordinates. Existing server access checks remain
 unchanged. Related travel contract: [M1 world travel](../work-packages/M1-WORLD-TRAVEL.md).
 
-The painted-atlas preview on5259 is a separate unpublished checkout at
-`/Users/vovanostm/.codex/worktrees/local-painted-login/warwrit`, with its own
-retained local configuration. Its map/combat WIP and private world are outside
-this PR; no painted assets, migration0018 or game rules are delivered here.
-This clean-main slice uses main's existing continuous renderer. Earlier actual
-browser creation/re-entry for all4 and Каменный Брод versus selected Тихая Гать
-are preview evidence; fresh exact-main checks/review/CI are recorded in CURRENT_PLAN.
+For the ordinary painted campaign use the [local launcher](#start-a-fresh-local-game-and-playground).
+Keep earlier continuous-world saves with their original configuration.
 
 For the separate networked painted-atlas laboratory:
 
@@ -142,8 +138,9 @@ account. Atlas bytes and draft API are served only through that protected scope.
 See [Map Editor journeys and lifecycle](UNIFIED_MAP_EDITOR.md).
 Its same-run browser/server/SQL reports supplement unit coverage through the
 source-checking merger before the unchanged audit. Missing/stale reports fail;
-previous local evidence is not uploaded as CI proof. The job budget is35 minutes
-since2026-11-05: run42044643870 exhausted the previous30-minute job cap during
+previous local evidence is not uploaded as CI proof. The job budget is 75 minutes
+since 2026-12-24: run 51597088285 was stopped at 35 minutes while its database tests still
+ran. It was 35 minutes since 2026-11-05: run 42044643870 exhausted the previous30-minute job cap during
 the ordinary-browser step after successful bootstrap, measured units and world
 journey. Browser/launcher PASS messages preceded cancellation; the CI step was
 cancelled and audit was NOT_RUN. The whole-job allowance adds headroom for measured execution variance; individual
@@ -233,20 +230,24 @@ accumulated report adds its hit counts again and can overflow downstream readers
 Keep prior reports as historical evidence. This optional diagnostic supplements
 required CI and tests.
 
-One local start for the playable alpha (company, world, contracts, encounters):
+### Start a fresh local game and Playground
+
+From a fresh checkout with the pinned toolchain and Docker Compose running,
+start the ordinary game in the foreground.
 
 ```bash
-cp .env.example .env     # once; loopback-only test values
-pnpm install --frozen-lockfile
-pnpm db:up               # PostgreSQL 17 on 127.0.0.1:55432 and Dex on 127.0.0.1:5556
-pnpm db:migrate:up       # applies every pending ordered migration
-pnpm dev                 # builds shared exports, then server :3000, realtime :3110, web :5173
+pnpm local:play
 ```
 
-Open `http://127.0.0.1:5173` (use `127.0.0.1`, not `localhost`: the session
-cookie and OIDC redirect are bound to that origin) and choose **Войти**. The
-local Dex accepts the fixture accounts below; they are public test values for
-this loopback stack only.
+The launcher installs dependencies, selects five loopback ports in
+57000–61999, creates a checkout-specific Compose project, starts PostgreSQL
+and Dex and applies pending migrations. Keep the generated `.env` and
+`output/local-play/dex.yaml`. The launcher refuses changed configuration
+and occupied ports belonging to other services.
+
+Wait for the API and Vite to start. Open the printed `127.0.0.1` URL and
+choose **Войти**. The browser origin must match the Dex callback. These are
+public fixtures for this loopback stack only.
 
 | Account                   | Password              |
 | ------------------------- | --------------------- |
@@ -255,22 +256,64 @@ this loopback stack only.
 
 Use a second browser profile (or a private window) for the second player.
 
-- web: `http://127.0.0.1:5173` (proxies `/api/*` without the prefix,
-  `/auth/callback` and the `/colyseus` realtime socket);
-- server: `http://127.0.0.1:3000`; liveness `/health/live`, readiness
-  `/health/ready` (503 while PostgreSQL is unavailable).
+Ctrl+C stops the foreground processes. Run `pnpm local:play` again to
+resume. To stop the checkout's containers as well, run `pnpm local:play --stop`.
+Both volumes remain available. Deleting the volumes destroys the local world.
 
-Stop with `Ctrl+C` in the `pnpm dev` terminal and `pnpm db:down`; data stays in
-the Compose volumes, so the next `pnpm db:up` returns the same world. To restart
-only the server (persistence check), stop and rerun `pnpm dev`. `docker compose
-down --volumes` deletes the local world and identities irreversibly.
+#### Protected tools
 
-Compose defaults to the checkout directory name. Checkouts with the same final
-folder name share that default, even when their parent paths differ. For concurrent
-campaign stacks, configure a unique `COMPOSE_PROJECT_NAME` and all ports using the
-isolated recipe below.
+An ordinary launch leaves Playground disabled. To grant one local account
+access, sign in, open `/api/auth/session` on the same origin and copy
+`accountId`. Stop the foreground processes. Run the first command, paste
+the ID and press Enter. Then run the second command.
+
+```bash
+read -r account_id
+pnpm local:play --playground-account "$account_id"
+```
+
+On the same origin use `/dev/playground/maps` for the map editor or
+`/dev/playground/combat` for Combat Lab. Use a disposable development world
+for experiments. See [Playground](#developer-playground-wlc-05) for manual grants.
+
+#### Existing manual configuration
+
+For a hand-written `.env`, keep the original project name, ports, database,
+Dex issuer, callback and browser origin. Run the following in that checkout.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm db:up
+pnpm db:migrate:up
+pnpm dev
+```
+
+Open `PUBLIC_ORIGIN`. The web server proxies `/api/*`, `/auth/callback` and
+`/colyseus`. Check the API at `/health/live` and `/health/ready`. Ctrl+C
+then `pnpm dev` restarts the processes. Use `pnpm db:down` to stop the
+containers while retaining data. For parallel manual setups choose a
+unique Compose project and five free ports. The [dated example](#isolated-ordinary-game-worktree--176)
+shows how the settings fit together.
+
+#### Earlier launcher check
+
+Local browser verification on 2026-11-30 used a separate fresh checkout with
+ports 61775–61779. All 32 migrations applied and the ordinary OIDC login
+returned the account ID. The same account kept its session after restart,
+created a Battle Map draft and previewed a generated field. A second
+fixture account signed in but received HTTP 403 from the editor API. An
+anonymous request received 401 with Playground enabled. The route returned
+404 in ordinary mode even with inherited Playground settings. A hand-written
+`.env` and an unrelated listener both survived the launcher’s refusal.
+Ctrl+C and the stop command closed all five ports, removed the two containers
+and retained both volumes. Node syntax, scoped lint and script formatting
+passed. The full game test suite was NOT_RUN.
 
 ### Isolated ordinary-game worktree — #176
+
+Historical manual example for reproducing the November playtest. For a new
+checkout use [the launcher](#start-a-fresh-local-game-and-playground). Never
+replace an existing configuration with the example below.
 
 Prerequisites are the pinned toolchain above, running Colima/Docker Compose and
 GitHub access. Create a new persistent worktree from current main, or clone the
@@ -368,11 +411,14 @@ creation: dependencies, package builds and private combat-lab ports in
 `.worktree-ports`, which the `pnpm dev:combat` alias reads. WLC-06 retires the
 DB-free lab: each stand also needs explicit Playground identity, developer allowlist
 and a migrated disposable database. It uses `/dev/playground/combat`.
-[Orca setup and limits](AGENT_TEAM.md#orca-parallel-worktrees--2026-10-18).
+[Orca setup and limits](AGENT_TEAM_HISTORY.md#orca-parallel-worktrees--2026-10-18).
 
 ## Verification pipeline
 
-`pnpm verify` runs in this order:
+`pnpm verify` runs every check, then fails if any failed. Full logs are in
+`output/verify/`. Checks 1–6 run together, then the build, then types and tests
+together. Unit tests read built packages, so run `pnpm build` before a direct
+`pnpm test:unit` on a fresh checkout.
 
 1. formatting check;
 2. ESLint, including deterministic-core restrictions on ambient time, randomness, process, storage, network, browser, and concurrency APIs;
@@ -443,7 +489,41 @@ hand current-game checkpoint changes to the game integrator.
 
 ## Focused checks
 
-Use these while editing; the full gate above runs once on the final tree.
+Start here after any change:
+
+```bash
+pnpm test:changed           # tests near your uncommitted work, or near the last commit
+pnpm test:changed --list    # show the choice and run nothing
+```
+
+It rebuilds stale `packages/*/dist`, then runs the nearest tests within two
+imports of the change: at most 40 unit files, and six database files on a free
+slot that it removes again. It says how many it left out; `--all` runs those
+too, and `--since REF` covers a branch. A migration adds the migration smoke test.
+
+The server compiles its map on import, and every test file imports the server
+anew. [`shared-navigation.ts`](../../scripts/shared-navigation.ts) therefore
+compiles each map once and shares it; [`vitest.config.ts`](../../vitest.config.ts)
+selects it, and production code does not know it. Local runs keep the compiled
+maps in `node_modules/.cache/warwrit-navigation` until the build of `game-core`
+changes. CI and coverage compile them anew.
+
+Start with the nearest scenario that can fail for the reported reason.
+Change the input and keep the expected result in the test. For a variation
+of the same behavior, add a row to the existing case. Use the smallest
+fixture that crosses the boundary under test.
+
+| Need                         | Reuse                                                                                                                                                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Company before combat        | [`createCompanyStateFixture()`](../../packages/testkit/src/company-combat-aggregate-fixture.ts) returns a fresh aggregate. Use the full combat fixture for bindings, journals and receipts.                                                                                     |
+| Server contract and real SQL | [`contractFixture()` and `aggregateAt()`](../../apps/server/src/contracts/contract.fixture.ts) provide a per-file pool, app factory, account seeding and relocation. Set cash, ID prefix, identity or clock only where relevant. Close apps and the pool in the suite teardown. |
+| Web roster or equipment      | [GameShell](../../apps/web/src/game/GameShell.test.tsx) has local fighter, gear and frame helpers. Keep web inputs at the protocol boundary.                                                                                                                                    |
+| Hunt opening                 | [Hunt terrain](../../packages/game-core/src/world/hunt-terrain.test.ts) uses the profile’s slots and actual activations. One fighter may issue several commands.                                                                                                                |
+
+Server helpers shared between suites use `*.fixture.ts` under `src/`.
+They are excluded from the production build. Keep one-off setup local.
+Run only affected checks. Capture verbose output under `output/` and
+inspect the summary and relevant failures.
 
 ```bash
 pnpm agent:preflight                                  # checkout identity for start/resume/handoff
@@ -454,6 +534,7 @@ pnpm exec vitest run -t "replay" packages/game-core   # tests whose name matches
 pnpm --filter @warwrit/game-core typecheck            # one package
 pnpm exec prettier --check <changed files>
 pnpm check:architecture
+pnpm check:head apps/web                             # HEAD from a clean export; run after a partial commit
 pnpm check:migrations                                 # released migrations unchanged vs origin/main
 pnpm check:changes                                    # new dead code/complexity/duplication vs origin/main
 pnpm exec ast-grep scan <paths>                       # code-shape rules; warnings are known weak spots
@@ -469,11 +550,17 @@ When company observation/roster-read semantics change, include the existing
 recruitment SQL consumer alongside the affected executor/routes checks:
 
 ```bash
-pnpm exec vitest run --mode integration apps/server/src/company/recruitment.integration.test.ts
+pnpm test:db 1 apps/server/src/company/recruitment.integration.test.ts
+pnpm test:db 1 stop
 ```
 
-Use built public packages and `DATABASE_URL` for an exclusively owned disposable
-PostgreSQL. Existing integration setup creates/migrates its isolated test databases.
+The number is a slot from 1 to 9. Each slot has its own PostgreSQL on port
+56001 to 56009, capped at 700 MB, so concurrent writers never share one. Run one
+slot at a time on a small Docker machine, and never start an uncapped or
+in-memory database. One did exhaust Docker and killed an unrelated container.
+
+Build the public packages first. To use another exclusively owned disposable
+PostgreSQL, set `DATABASE_URL` and pass `--mode integration` to Vitest. Existing integration setup creates/migrates its isolated test databases.
 Normal unit mode skips this scenario. After an observation, load the current
 persisted aggregate before a fixture edit; restoring an old genesis state can
 mismatch the row's newer revisions. [Observed recovery failure](HARNESS_EVAL.md#fresh-recovery-consumer-check).
@@ -517,8 +604,10 @@ base ref advancing after the synthetic merge does not create an unrelated
 up-to-date-base failure. Frozen install enables the pinned pnpm shim first. Product tests, browser
 journeys and measured quality audit are skipped for that documented scope.
 Mixed changes, scripts/workflows, config, dependencies, assets and unknown paths
-use the full bootstrap/coverage/browser/audit path. Main pushes and manual runs
-also use the full path. Failed classification fails CI. Review affected local
+use the full path: static checks and the migration smoke test first, then units and
+four parts of the database tests side by side, then browser journeys with the
+audit. Main pushes and manual runs skip only the last job. `scripts/bootstrap.sh` runs the
+same checks in one place on a clean checkout. Failed classification fails CI. Review affected local
 links and deleted targets explicitly. Adding runtime Markdown consumption under
 `docs/` requires updating this classifier contract.
 Local focused success does not waive full-route PR CI. For a tooling-only assignment run the
@@ -570,7 +659,10 @@ Use a disposable development database, apply ordinary migrations, then enable
 `PLAYGROUND=1` and `PLAYGROUND_ACCOUNT_IDS` (comma-separated authenticated account
 IDs from `/auth/session`). Keep `NODE_ENV=development` or `test`, a loopback
 `HOST`, complete OIDC settings and exact `PUBLIC_ORIGIN` matching the browser.
-Sign in normally, then open `/dev/playground` (Combat Lab / Map Editor).
+Sign in normally, then open `/dev/playground/combat` or `/dev/playground/maps`.
+The development alias `/dev/playground` redirects to Combat Lab.
+`pnpm dev:combat` checks the exported grant and database settings before
+starting `pnpm dev`. `pnpm dev:map` starts the web process only.
 The server rejects missing/unauthorized sessions and foreign mutation origins.
 No wildcard developer grant or company/identity mutation endpoint is added.
 
@@ -582,7 +674,7 @@ Clone/reset/delete and exact retry share the shell. TTL is fixed at 24 hours;
 tombstones count toward quotas until cleanup. Apply new migration0022 for isolated
 encounter storage. The server-only scope has no public-schema fallback or campaign
 clock/effects. A lost combat response blocks replacement and survives reload/API
-restart; use the exact-retry button. Download/verify replay pins schema2, bridge-v5,
+restart. Use the exact-retry button. Download/verify replay pins the saved schema and ruleset,
 content revision, seed, accepted commands and final digest. Unknown old content
 remains metadata-only until explicitly reset/reconfigured. `COMBAT_LAB=1` is refused.
 [Foundation](DEVELOPER_PLAYGROUND.md) · [Current lab behavior/checks](COMBAT_LAB_CONSOLIDATION.md).

@@ -1,0 +1,35 @@
+id: hook-after-early-return
+valid:
+  - |
+    function Screen() {
+      const outfit = useOutfit();
+      if (loading) return <Wait />;
+      return <Map outfit={outfit} />;
+    }
+  - |
+    function Screen() {
+      if (loading) log(() => { return 1; });
+      const outfit = useOutfit();
+      return <Map outfit={outfit} />;
+    }
+  - |
+    function Screen() {
+      if (loading) return <Wait />;
+      return <Map onOpen={() => used(outfit)} />;
+    }
+invalid:
+  - |
+    function Screen() {
+      if (loading) return <Wait />;
+      const outfit = useOutfit();
+      return <Map outfit={outfit} />;
+    }
+  - |
+    function Screen() {
+      if (loading) {
+        return <Wait />;
+      }
+      const name = 'x';
+      useEffect(() => undefined, []);
+      return <Map name={name} />;
+    }

@@ -1,0 +1,45 @@
+.perk-selection-panel {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #45433e;
+}
+
+.perk-selection-choice,
+.perk-selection-pending {
+  margin-top: 0.75rem;
+}
+
+.perk-selection-choice p,
+.perk-selection-pending p {
+  margin: 0.35rem 0;
+}
+
+.perk-selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.perk-selection-choice {
+  padding: 0.6rem;
+  background: #8978580f;
+  border: 1px solid var(--line);
+}
+
+.perk-selection-choice:focus,
+.perk-selection-choice:focus-within {
+  outline: 1px solid var(--gold);
+}
+
+.perk-selection-actions > div {
+  flex: 1 1 8rem;
+  text-align: center;
+}
+
+.perk-selection-actions .action {
+  width: 100%;
+}
+
+.perk-selection-actions small {
+  color: var(--muted);
+}

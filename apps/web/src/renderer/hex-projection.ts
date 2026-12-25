@@ -1,5 +1,14 @@
 /** Pointy-top axial grid; adjacent centres are one world unit apart. */
 export const HEX_RADIUS = 1 / Math.sqrt(3);
+/** Adjacent axial offsets in the order of the pointy-top hex's edges. */
+export const HEX_NEIGHBOURS = [
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [0, -1],
+  [1, -1],
+  [1, 0],
+] as const;
 /** Visible terrain rise per canonical height level; shared by tops, figures, grid and picking. */
 export const BATTLE_HEIGHT_STEP = 0.28;
 

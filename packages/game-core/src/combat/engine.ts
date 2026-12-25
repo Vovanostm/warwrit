@@ -3,8 +3,11 @@ import {
   M1_DOMAIN_BRIDGE_V3_RULESET_ID,
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
+  isBattleSetupV3Ruleset,
+  isThreatProfile,
   validateCombatCapabilities,
   validatePersistentTacticalInputs,
+  validateUnitWeapon,
 } from './setup-v2.js';
 import {
   validateUnitIdentity,
@@ -21,8 +24,23 @@ import {
   validateCombatSkillRanks,
 } from './skills.js';
 import { isSpriteS4Ruleset } from './rules.js';
+import { canTakeCombatActivation } from './activation-capabilities.js';
 import { type UseSkillCommand } from './types.js';
 import { combatReactionControllers } from './reaction.js';
+import {
+  announcedWeapon,
+  announcesBlow,
+  chargeHexes,
+  FEED,
+  MAUL_CANCEL_ACTION_POINTS,
+  previewCombatFeeds,
+  pushedTo,
+  pushesBack,
+  runAlong,
+  withoutRun,
+  spearAgainstCharge,
+  strikeWeapon,
+} from './habits.js';
 import { assertNever, invariant } from '../primitives.js';
 import { findPath, hexDistance, hexEquals, hexKey } from './hex.js';
 import { createRandomState, drawRandomInt } from './random.js';
@@ -36,6 +54,7 @@ import {
   compareCombatUnitIds,
   type CombatRules,
   type WeaponProfile,
+  unitWeapon,
   weaponProfile,
 } from './rules.js';
 import {
@@ -75,6 +94,7 @@ import type {
   CombatUnitSetup,
   CombatUnitState,
   DefendCommand,
+  FeedCommand,
   Hex,
   MoraleChangedEvent,
   MoveCommand,
@@ -234,6 +254,7 @@ function validateSetup(setup: BattleSetup, rules: CombatRules): void {
 
     validateSetupAttributes(unit, setup.rulesetId, rules);
     weaponProfile(rules, unit.weaponId);
+    validateUnitWeapon(unit, setup.rulesetId);
   }
 
   for (const side of setup.sides) {
@@ -252,14 +273,6 @@ function woundPenalty(unit: CombatUnitState, rules: CombatRules): number {
   );
 }
 
-function isLowStamina(unit: CombatUnitState, rules: CombatRules): boolean {
-  return unit.stamina * 100 <= unit.attributes.stamina * rules.hit.lowStaminaThresholdPercent;
-}
-
-function isShaken(unit: CombatUnitState, rules: CombatRules): boolean {
-  return unit.morale <= rules.hit.shakenMoraleThreshold;
-}
-
 export function effectiveInitiative(unit: CombatUnitState, rules: CombatRules): number {
   const fatigue = unit.attributes.stamina - unit.stamina;
   return Math.max(
@@ -270,34 +283,13 @@ export function effectiveInitiative(unit: CombatUnitState, rules: CombatRules): 
   );
 }
 
-export function effectiveAccuracy(unit: CombatUnitState, rules: CombatRules): number {
-  return Math.max(
-    0,
-    unit.attributes.accuracy -
-      woundPenalty(unit, rules) -
-      (isLowStamina(unit, rules) ? rules.hit.lowStaminaPenalty : 0) -
-      (isShaken(unit, rules) ? rules.hit.shakenPenalty : 0),
-  );
-}
-
-export function effectiveDefense(unit: CombatUnitState, rules: CombatRules): number {
-  return Math.max(
-    0,
-    unit.attributes.defense +
-      weaponProfile(rules, unit.weaponId).defenseModifier +
-      (unit.guarding ? rules.defend.defenseBonus : 0) -
-      woundPenalty(unit, rules) -
-      (isShaken(unit, rules) ? rules.hit.shakenPenalty : 0),
-  );
-}
-
 function orderInitiative(
   units: readonly CombatUnitState[],
   rules: CombatRules,
   rulesetId: CombatRulesetId,
 ): readonly UnitId[] {
   return units
-    .filter(({ status }) => status === 'active')
+    .filter((unit) => unit.status === 'active' && canTakeCombatActivation(unit, rulesetId))
     .toSorted(
       (left, right) =>
         effectiveInitiative(right, rules) - effectiveInitiative(left, rules) ||
@@ -360,7 +352,7 @@ function resolvedOutcome(units: readonly CombatUnitState[]): BattleOutcome | und
 function startActivation(state: BattleState, unitId: UnitId, rules: CombatRules): CombatTransition {
   const unit = unitById(state, unitId);
   invariant(unit?.status === 'active', `Cannot activate unavailable unit ${unitId}`);
-  const { shieldBraceRank: _expiredBrace, ...activationUnit } = unit;
+  const { shieldBraceRank: _expiredBrace, exposed: _regainedStance, ...activationUnit } = unit;
   const refreshed: CombatUnitState = {
     ...activationUnit,
     guarding: false,
@@ -444,7 +436,9 @@ function advanceActivation(
         units: state.units.map((unit) =>
           unit.threat !== undefined && unit.sideId !== completedActor.sideId
             ? { ...unit, threat: { ...unit.threat, responseReceived: true } }
-            : unit,
+            : unit.run !== undefined && unit.id === completedActor.id
+              ? withoutRun(unit)
+              : unit,
         ),
       };
     }
@@ -459,46 +453,44 @@ function advanceActivation(
   let order = state.initiativeOrder;
   let turnIndex = state.turnIndex + 1;
 
-  while (turnIndex < order.length) {
-    const nextId = order[turnIndex];
-    invariant(nextId !== undefined, 'Initiative order index must reference a unit');
-    if (unitById(state, nextId)?.status === 'active') {
-      const started = startActivation(
-        { ...state, activation: null, turnIndex, initiativeOrder: order },
-        nextId,
-        rules,
-      );
-      return { state: started.state, events: [...events, ...started.events] };
+  while (true) {
+    while (turnIndex < order.length) {
+      const nextId = order[turnIndex];
+      invariant(nextId !== undefined, 'Initiative order index must reference a unit');
+      const nextUnit = unitById(state, nextId);
+      if (nextUnit?.status === 'active' && canTakeCombatActivation(nextUnit, state.rulesetId)) {
+        const started = startActivation(
+          { ...state, activation: null, turnIndex, initiativeOrder: order },
+          nextId,
+          rules,
+        );
+        return { state: started.state, events: [...events, ...started.events] };
+      }
+      turnIndex += 1;
     }
-    turnIndex += 1;
-  }
 
-  if (round >= rules.limits.maximumRounds) {
-    return resolveBattle({ ...state, activation: null }, { reason: 'round-limit' }, events);
-  }
+    if (round >= rules.limits.maximumRounds) {
+      return resolveBattle({ ...state, activation: null }, { reason: 'round-limit' }, events);
+    }
 
-  round += 1;
-  order = orderInitiative(state.units, rules, state.rulesetId);
-  turnIndex = 0;
-  const roundState: BattleState = {
-    ...state,
-    activation: null,
-    round,
-    initiativeOrder: order,
-    turnIndex,
-  };
-  const roundStarted: RoundStartedEvent = {
-    type: 'round.started',
-    battleId: state.battleId,
-    revision: state.revision,
-    round,
-    initiativeOrder: order,
-  };
-  events.push(roundStarted);
-  const nextId = order[0];
-  invariant(nextId !== undefined, 'An active battle must have a unit to activate');
-  const started = startActivation(roundState, nextId, rules);
-  return { state: started.state, events: [...events, ...started.events] };
+    round += 1;
+    order = orderInitiative(state.units, rules, state.rulesetId);
+    turnIndex = 0;
+    state = {
+      ...state,
+      activation: null,
+      round,
+      initiativeOrder: order,
+      turnIndex,
+    };
+    events.push({
+      type: 'round.started',
+      battleId: state.battleId,
+      revision: state.revision,
+      round,
+      initiativeOrder: order,
+    });
+  }
 }
 
 export function startBattle(setup: BattleSetup): CombatTransition {
@@ -664,7 +656,7 @@ function resolveDepartureReactions(
       controller,
       movingActor,
       rules,
-      weaponProfile(rules, controller.weaponId),
+      strikeWeapon(rules, controller, movingActor),
       state.revision + 1,
       0,
     );
@@ -823,8 +815,13 @@ function applyMove(
     killedByReaction,
     strikeState,
   } = executeMovePath(state, command, actor, rules, path, actionPointCost, staminaCost);
+  const run =
+    actor.threatProfile === 'charge' ? runAlong(actor.run, actor.position, actualPath) : undefined;
   let nextState = spendActivation(
-    { ...strikeState, units: replaceUnit(strikeState.units, actor.id, currentActor) },
+    {
+      ...strikeState,
+      units: replaceUnit(strikeState.units, actor.id, { ...currentActor, ...(run && { run }) }),
+    },
     actualActionPointCost,
   );
   nextState = {
@@ -1019,6 +1016,7 @@ function resolveCombatStrike(
       Math.max(1, weapon.baseDamage + damageRoll.value),
       target,
       rules,
+      weapon,
     );
     const { armorAbsorbed, healthDamage, armorDamage } = combatAttackDamage(
       rawDamage,
@@ -1094,6 +1092,152 @@ function resolveCombatStrike(
   return { state: { ...state, units, random }, events };
 }
 
+/** The spear that waits at the end of a run strikes before the runner does. */
+function meetCharge(state: BattleState, actor: CombatUnitState, target: CombatUnitState) {
+  const spear = spearAgainstCharge(state, actor, target);
+  if (!spear) return undefined;
+  const strike = resolveCombatStrike(
+    state,
+    target,
+    actor,
+    combatRules(state.rulesetId),
+    spear,
+    state.revision + 1,
+    0,
+  );
+  return {
+    state: {
+      ...strike.state,
+      units: strike.state.units.map((unit) =>
+        unit.id === target.id ? { ...unit, reactionSpent: true } : unit,
+      ),
+    },
+    events: strike.events,
+  };
+}
+
+/** A long charge that landed throws its target back and knocks down a raised guard. */
+function throwBack(
+  state: BattleState,
+  actor: CombatUnitState,
+  targetId: UnitId,
+): { readonly state: BattleState; readonly events: readonly CombatEvent[] } {
+  const target = unitById(state, targetId)!;
+  if (target.status !== 'active') return { state, events: [] };
+  const to = pushedTo(state, actor, target);
+  const { shieldBraceRank: _brokenBrace, ...unbraced } = target;
+  return {
+    state: {
+      ...state,
+      units: replaceUnit(state.units, targetId, {
+        ...unbraced,
+        guarding: false,
+        ...(to && { position: to }),
+      }),
+    },
+    events: to
+      ? [
+          {
+            type: 'unit.pushed',
+            battleId: state.battleId,
+            revision: state.revision + 1,
+            unitId: targetId,
+            from: target.position,
+            to,
+          },
+        ]
+      : [],
+  };
+}
+
+/** One blow takes everything a charging beast has, so a boar in a crowd bites only once. */
+function applyChargingAttack(
+  state: BattleState,
+  command: AttackCommand,
+  rules: CombatRules,
+): CombatCommandResult {
+  const met = meetCharge(
+    state,
+    unitById(state, command.actorId)!,
+    unitById(state, command.targetId)!,
+  );
+  let next = met?.state ?? state;
+  const events: CombatEvent[] = [...(met?.events ?? [])];
+  const actor = unitById(next, command.actorId)!;
+  const target = unitById(next, command.targetId)!;
+  if (actor.status === 'active') {
+    const weapon = strikeWeapon(rules, actor, target);
+    const strike = resolveCombatStrike(
+      next,
+      actor,
+      target,
+      rules,
+      weapon,
+      state.revision + 1,
+      weapon.staminaCost,
+    );
+    next = strike.state;
+    events.push(...strike.events);
+    if (
+      pushesBack(chargeHexes(actor, target)) &&
+      strike.events.some((event) => event.type === 'unit.damaged')
+    ) {
+      const thrown = throwBack(next, actor, target.id);
+      next = thrown.state;
+      events.push(...thrown.events);
+    }
+  }
+  next = {
+    ...spendActivation(next, state.activation!.remainingActionPoints),
+    revision: state.revision + 1,
+    processedCommandIds: [...state.processedCommandIds, command.commandId],
+  };
+  const terminal = resolveCommandOutcome(next, events);
+  if (terminal !== undefined) return terminal;
+  const advanced = advanceActivation(next, rules, events);
+  assertBattleState(advanced.state);
+  return { ok: true, ...advanced };
+}
+
+function applyFeed(
+  state: BattleState,
+  command: FeedCommand,
+  rules: CombatRules,
+): CombatCommandResult {
+  if (!previewCombatFeeds(state).includes(command.targetId))
+    return failure(state, 'INVALID_TARGET', 'No uncovered body within reach');
+  const actor = unitById(state, command.actorId)!;
+  const revision = state.revision + 1;
+  const health = Math.min(
+    actor.attributes.health,
+    actor.health + Math.floor((actor.attributes.health * FEED.healthPercent) / 100),
+  );
+  const accepted: BattleState = {
+    ...state,
+    revision,
+    processedCommandIds: [...state.processedCommandIds, command.commandId],
+    units: state.units.map((unit) =>
+      unit.id === actor.id
+        ? { ...unit, health, feasts: ((unit.feasts ?? 0) + 1) as 1 | 2 | 3 }
+        : unit.id === command.targetId
+          ? { ...unit, eaten: true as const }
+          : unit,
+    ),
+  };
+  const advanced = advanceActivation(accepted, rules, [
+    {
+      type: 'unit.fed',
+      battleId: state.battleId,
+      revision,
+      unitId: actor.id,
+      targetId: command.targetId,
+      healthGain: health - actor.health,
+    },
+  ]);
+  assertBattleState(advanced.state);
+  return { ok: true, ...advanced };
+}
+
 function applyAttack(
   state: BattleState,
   command: AttackCommand,
@@ -1105,10 +1249,12 @@ function applyAttack(
     actor !== undefined && state.activation !== null,
     'Attack validation requires active actor',
   );
-  const ordinaryWeapon = weaponProfile(rules, actor.weaponId);
+  const aimedAt = unitById(state, command.targetId);
   const weapon = threatExecution
-    ? { ...ordinaryWeapon, maximumRange: 2, actionPointCost: 4 }
-    : ordinaryWeapon;
+    ? { ...announcedWeapon(rules, actor), maximumRange: 2, actionPointCost: 4 }
+    : aimedAt
+      ? strikeWeapon(rules, actor, aimedAt)
+      : unitWeapon(rules, actor);
   const invalid = combatWeaponTargetFailure(
     state,
     actor,
@@ -1117,6 +1263,7 @@ function applyAttack(
     threatExecution,
   );
   if (invalid) return failure(state, invalid.code, invalid.message);
+  if (actor.threatProfile === 'charge') return applyChargingAttack(state, command, rules);
   const target = unitById(state, command.targetId)!;
 
   const revision = state.revision + 1;
@@ -1362,16 +1509,21 @@ function executeThreat(
       processedCommandIds: [...state.processedCommandIds, command.commandId],
       units: replaceUnit(state.units, actor.id, cancelled),
     };
-    const advanced = advanceActivation(accepted, rules, [
-      {
-        type: 'threat.cancelled',
-        battleId: state.battleId,
-        revision,
-        unitId: actor.id,
-        threat: previous,
-      },
-    ]);
-    return { ok: true, ...advanced };
+    const event: CombatEvent = {
+      type: 'threat.cancelled',
+      battleId: state.battleId,
+      revision,
+      unitId: actor.id,
+      threat: previous,
+    };
+    // A bear drops its paw and turns on whoever is still near.
+    if (actor.threatProfile === 'maul')
+      return {
+        ok: true,
+        state: spendActivation(accepted, MAUL_CANCEL_ACTION_POINTS),
+        events: [event],
+      };
+    return { ok: true, ...advanceActivation(accepted, rules, [event]) };
   }
   const attack = applyAttack(
     state,
@@ -1381,7 +1533,9 @@ function executeThreat(
   );
   if (!attack.ok) return attack;
   const nextActor = unitById(attack.state, actor.id)!;
-  const { threat: _threat, ...cleared } = nextActor;
+  const { threat: _threat, ...struck } = nextActor;
+  const cleared: CombatUnitState =
+    struck.threatProfile === 'maul' ? { ...struck, exposed: true } : struck;
   const accepted = { ...attack.state, units: replaceUnit(attack.state.units, actor.id, cleared) };
   const events: CombatEvent[] = [
     ...attack.events,
@@ -1407,7 +1561,7 @@ function prepareThreat(
   if (
     command.type === 'prepare-threat'
       ? previous !== undefined
-      : previous === undefined || previous.retargeted
+      : previous === undefined || previous.retargeted || actor.threatProfile === 'maul'
   )
     return failure(state, 'THREAT_NOT_AVAILABLE', 'Warning cannot be prepared or retargeted again');
   if (command.type === 'retarget-threat' && !previous?.responseReceived)
@@ -1437,7 +1591,7 @@ function applyThreatCommand(
   rules: CombatRules,
 ): CombatCommandResult {
   const actor = unitById(state, command.actorId)!;
-  if (!isSpriteS4Ruleset(state.rulesetId) || actor.threatProfile !== 'mill-slam')
+  if (!isSpriteS4Ruleset(state.rulesetId) || !announcesBlow(actor))
     return failure(state, 'THREAT_NOT_AVAILABLE', 'Actor has no warning attack');
   if (command.type === 'execute-threat') return executeThreat(state, command, actor, rules);
   const preparation = prepareThreat(state, command, actor);
@@ -1603,6 +1757,8 @@ export function applyCombatCommand(
       return applyMove(state, command, rules);
     case 'attack':
       return applyAttack(state, command, rules);
+    case 'feed':
+      return applyFeed(state, command, rules);
     case 'defend':
       return applyDefend(state, command, rules);
     case 'wait':
@@ -1668,13 +1824,82 @@ export function assertBattleState(state: BattleState): void {
 
   if (
     state.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    state.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    isBattleSetupV3Ruleset(state.rulesetId)
   )
     validateCombatTiles(state.map);
   const activePositions = new Set<string>();
+  const sideIds = new Set(state.sides.map(({ id }) => id));
+  invariant(state.sides.length >= 2, 'Battle state must retain at least two sides');
+  invariant(
+    isBattleSetupV3Ruleset(state.rulesetId) ? state.sides.length <= 3 : state.sides.length === 2,
+    'Battle state side count does not match its ruleset',
+  );
+  invariant(sideIds.size === state.sides.length, 'Battle state sides must be unique');
+  if (isBattleSetupV3Ruleset(state.rulesetId)) {
+    invariant(
+      state.parties !== undefined && state.parties.length > 0,
+      'V3 battle state must retain parties',
+    );
+    const partyIds = new Set<string>();
+    for (const party of state.parties) {
+      invariant(
+        party.id.length > 0 && !partyIds.has(party.id),
+        'V3 battle state party IDs must be unique',
+      );
+      invariant(sideIds.has(party.sideId), `V3 party ${party.id} references an unknown side`);
+      invariant(
+        party.kind === 'player' || party.kind === 'npc',
+        `V3 party ${party.id} has an invalid kind`,
+      );
+      invariant(
+        party.kind !== 'player' ||
+          (typeof party.controllerId === 'string' && party.controllerId.length > 0),
+        `V3 player party ${party.id} must retain a controller`,
+      );
+      partyIds.add(party.id);
+    }
+    const unitsPerSide = new Map<string, number>();
+    const unitsPerParty = new Map<string, number>();
+    for (const unit of state.units) {
+      invariant(sideIds.has(unit.sideId), `V3 unit ${unit.id} references an unknown side`);
+      invariant(
+        unit.partyId !== undefined &&
+          state.parties.some((party) => party.id === unit.partyId && party.sideId === unit.sideId),
+        `V3 unit ${unit.id} party attribution is invalid`,
+      );
+      invariant(
+        isThreatProfile(unit.threatProfile, state.rulesetId),
+        'Unknown threat profile of a bridge battle',
+      );
+      invariant(
+        unit.threatProfile === undefined ||
+          state.parties.some((party) => party.id === unit.partyId && party.kind === 'npc'),
+        `V3 unit ${unit.id} threat profile requires an NPC party`,
+      );
+      unitsPerSide.set(unit.sideId, (unitsPerSide.get(unit.sideId) ?? 0) + 1);
+      unitsPerParty.set(unit.partyId, (unitsPerParty.get(unit.partyId) ?? 0) + 1);
+    }
+    invariant(state.units.length <= 36, 'V3 battle state cannot exceed 36 units');
+    for (const side of state.sides)
+      invariant(
+        (unitsPerSide.get(side.id) ?? 0) > 0 && (unitsPerSide.get(side.id) ?? 0) <= 12,
+        `V3 side ${side.id} must retain 1-12 units`,
+      );
+    for (const party of state.parties) {
+      const partyUnitCount = unitsPerParty.get(party.id) ?? 0;
+      invariant(partyUnitCount > 0, `V3 party ${party.id} must retain units`);
+      invariant(
+        party.kind !== 'player' || partyUnitCount <= 6,
+        `V3 player party ${party.id} exceeds six units`,
+      );
+    }
+  }
   for (const unit of state.units) {
-    assertUnitVersionState(unit, state.rulesetId);
+    invariant(sideIds.has(unit.sideId), `Unit ${unit.id} references an unknown battle side`);
+    assertUnitVersionState(unit, state);
     weaponProfile(rules, unit.weaponId);
+    validateUnitWeapon(unit, state.rulesetId);
     assertUnitPools(unit, rules);
     if (unit.status === 'active') {
       invariant(unit.health > 0, `${unit.id} cannot be active without health`);
@@ -1720,19 +1945,34 @@ export function assertBattleState(state: BattleState): void {
   }
 }
 
-function assertUnitVersionState(unit: CombatUnitState, rulesetId: BattleState['rulesetId']): void {
+function assertUnitVersionState(unit: CombatUnitState, { rulesetId, parties }: BattleState): void {
   if (
     rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
     rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    isBattleSetupV3Ruleset(rulesetId)
   )
     validateCombatCapabilities(unit.capabilities, rulesetId);
-  if (rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID || rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID)
-    assertPersistentTacticalUnit(unit);
+  if (
+    rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
+    rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    isBattleSetupV3Ruleset(rulesetId)
+  )
+    assertPersistentTacticalUnit(
+      unit,
+      rulesetId,
+      isBattleSetupV3Ruleset(rulesetId)
+        ? parties?.find((party) => party.id === unit.partyId)?.kind
+        : undefined,
+    );
 }
 
-function assertPersistentTacticalUnit(unit: CombatUnitState): void {
-  validatePersistentTacticalInputs(unit);
+function assertPersistentTacticalUnit(
+  unit: CombatUnitState,
+  rulesetId: string,
+  party?: 'player' | 'npc',
+): void {
+  validatePersistentTacticalInputs(unit, rulesetId, party);
   invariant(
     ['active', 'dead', 'retreated', 'surrendered'].includes(unit.status),
     'Invalid combat status',

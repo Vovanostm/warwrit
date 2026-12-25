@@ -1,14 +1,12 @@
-import {
-  Color3,
-  DirectionalLight,
-  Material,
-  Mesh,
-  StandardMaterial,
-  Texture,
-  Vector3,
-  VertexData,
-} from '@babylonjs/core';
-import type { Scene } from '@babylonjs/core';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Material } from '@babylonjs/core/Materials/material';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
 import { TREE_FORMS, type CanopyMass, type TreeForm, type TreeSpecies } from './map-tree-forms.js';
 export type { TreeSpecies } from './map-tree-forms.js';
 

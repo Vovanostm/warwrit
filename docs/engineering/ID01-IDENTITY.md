@@ -144,3 +144,36 @@ ordinary authenticated opening/command endpoints; later logins do not reset it.
 No additional privilege, provider request, schema or saved-company mutation is
 introduced by session entry itself. This is local test functionality, not a
 production account-login or recovery method.
+
+## Return from an unfinished sign-in
+
+[Access 5.1](../work-packages/BETA-READINESS.md) · Traces 1–2. A player
+following the normal login link can end up on a JSON error page with no
+way to start again. On the first screen explain closed access, first
+company creation and returning with the same account. Keep the approved
+character illustration separate from the form and preserve landscape
+controls. Do not promise public registration or invent a support address.
+
+For a browser document request, send provider discovery failure or
+unsuccessful callback back to the configured public game origin. Use
+only a fixed retry or unavailable marker. Do not forward provider text,
+codes, state, destination URLs or credentials. Do not create a session.
+Keep the existing JSON status for non-navigation requests and preserve
+the same browser binding, expiry, consumption and issuer validation.
+The web screen must explain how to retry with a fresh flow and remove
+the marker from browser history. The marker grants no access. A valid
+existing session continues to determine ownership.
+
+Check unavailable discovery, interrupted or expired callback, retry,
+valid owner readback and logout. Include the same cancellation in the
+isolated OIDC integration suite and verify that it cannot be consumed
+again. External invitation delivery and account recovery remain separate
+owner decisions.
+
+**Local result, 2026-12-19.** On Chrome 159 the [built entry screen](evidence/first-company-20261219/production-entry.jpg)
+showed only «Войти». On the development server, a rejected callback
+returned to the game, cleared the marker and allowed a fresh Dex sign-in
+to the same company. The isolated PostgreSQL OIDC test passed discovery
+failure, cancelled authorization, spent state, successful login and logout.
+The built preview check covered presentation only. Invitations, recovery
+and a deployed provider remain open under 5.1.

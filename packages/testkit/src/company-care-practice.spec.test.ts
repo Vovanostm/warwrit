@@ -133,7 +133,7 @@ describe('B04 — care-provided practice from actual performed care', () => {
       ),
     ).toBe(patientBefore);
     expect(next.finance.sourceEffects).toHaveLength(1);
-    expect(next.finance.sourceEffects[0]?.requestKey).toContain('care-provided');
+    expect(next.finance.sourceEffects[0]?.requestKey).toMatch(/^sha256:[0-9a-f]{64}$/u);
     expect(next.physical!.items.find((entry) => entry.itemId === 'medical-b04')?.quantity).toBe(1);
 
     const replay = prepareCompanyEconomy(

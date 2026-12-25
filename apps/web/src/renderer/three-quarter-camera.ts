@@ -1,13 +1,12 @@
-import {
-  Camera,
-  FreeCamera,
-  Matrix,
-  PointerEventTypes,
-  Vector3,
-  type AbstractEngine,
-  type PickingInfo,
-  type Scene,
-} from '@babylonjs/core';
+// Register scene picking for map and battle cameras.
+import '@babylonjs/core/Culling/ray';
+import { Camera } from '@babylonjs/core/Cameras/camera';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import type { PickingInfo } from '@babylonjs/core/Collisions/pickingInfo';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
+import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Scene } from '@babylonjs/core/scene';
 import { projectCameraPoint, type PerspectiveReference } from './camera-projection.js';
 
 /** Fixed three-quarter view (owner decision 2026-10-02): elevation above the ground plane. */
@@ -23,6 +22,8 @@ export interface GroundBounds {
 export interface ThreeQuarterCamera {
   /** Centre and zoom so the bounds fit, plus `margin` world units around them. */
   fit(bounds: GroundBounds, margin: number): void;
+  /** Reapply changed terrain bounds without resetting player input. */
+  clampToBounds(): void;
   dispose(): void;
 }
 
@@ -341,6 +342,7 @@ export function mountThreeQuarterCamera(
   resizeObserver.observe(canvas);
 
   return {
+    clampToBounds: place,
     fit(bounds, margin) {
       clearInput();
       const aspect = engine.getRenderWidth() / Math.max(engine.getRenderHeight(), 1);

@@ -64,11 +64,26 @@ export function bindLegacySkillProgress(
 ): ExactSkillProgress {
   return bind(level, amount, { kind: 'LEGACY_EXACT', sourceId });
 }
-/** New-person grant only: the opening explicitly credits its configured level's threshold. */
+/** Credits a configured starting level, or zero for an eligible skill's first practice. */
 export function initialSkillProgress(level: number, sourceId: string): ExactSkillProgress {
   return bind(
     level,
     { milliXp: progressionThresholdMilliXp(level), carry: '0' },
     { kind: 'INITIAL_CREDIT', sourceId },
   );
+}
+/** A person who never tried a skill starts it from nothing, and this source stays with it. */
+export function skillProgressOf(
+  person: {
+    readonly skills: Readonly<Record<string, SkillProgress>>;
+    readonly aptitudeBySkill: Readonly<Record<string, number>>;
+  },
+  skillId: string,
+  sourceId: string,
+): SkillProgress | undefined {
+  const known = person.skills[skillId];
+  if (known !== undefined) return readSkillProgress(known);
+  return person.aptitudeBySkill[skillId] === undefined
+    ? undefined
+    : initialSkillProgress(0, sourceId);
 }

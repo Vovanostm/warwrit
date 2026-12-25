@@ -8,6 +8,7 @@ import {
   createCompanyPhysicalState,
   createHexagon,
   entityId,
+  moraleAfterVictory,
   persistentMoraleAfterCombat,
   projectCharacterCombat,
   projectCharacterCombatWithMorale,
@@ -142,6 +143,16 @@ describe('G04 — clamp-aware morale provenance', () => {
   ] as const)('returns actual change (%s)', (before, over, final, after) => {
     const projection = projectCharacterCombatWithMorale(fixture(before, over), 'worker-0');
     expect(persistentMoraleAfterCombat(projection.morale, final)).toBe(after);
+  });
+
+  it.each([
+    [0, 10],
+    [36, 46],
+    [44, 50],
+    [50, 50],
+    [98, 98],
+  ])('lifts spirits after a victory up to those of a rested company (%s)', (kept, after) => {
+    expect(moraleAfterVictory(kept)).toBe(after);
   });
 
   it.each([

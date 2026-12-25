@@ -12,6 +12,7 @@ import { buildApp } from '../app.js';
 import { loadServerConfig } from '../config.js';
 import { createDatabase } from '../db/database.js';
 import { executeOrdinaryPlayerCompanyCommand } from './executor.js';
+import { loadCompanyAggregate } from './repository.js';
 
 const connection = process.env['WARWRIT_COMPANY_DATABASE_URL'];
 const db = connection ? createDatabase(connection) : undefined;
@@ -62,7 +63,20 @@ it.skipIf(!db)(
       });
       expect(options.statusCode).toBe(200);
       const opening = (options.json() as CompanyOpeningOptionsResponseDto).opening;
-      expect(opening.startingAssets?.rations).toBe(30);
+
+      expect(opening.startingAssets).toMatchObject({
+        crowns: 900,
+        signingCrowns: 50,
+        rations: 30,
+        dailyWageMilli: '10000',
+        leaderGearIds: ['sword', 'shield', 'simple-helmet', 'padded-coat'],
+      });
+      const startingAssets = opening.startingAssets;
+      if (!startingAssets?.dailyWageMilli || !startingAssets.leaderGearIds)
+        throw new Error('Opening response is missing wage or leader gear terms');
+      const selectedCandidateIds = opening.candidates
+        .slice(0, 2)
+        .map((candidate) => candidate.characterId);
       const create = await app.inject({
         method: 'POST',
         url: '/company/commands',
@@ -78,9 +92,7 @@ it.skipIf(!db)(
             familyStoryId: opening.familyStory.id,
             leaderInput: { ...opening.leaderDefaults, birthName: 'Supply tester' },
             candidateSetId: opening.candidateSetId,
-            selectedCandidateIds: opening.candidates
-              .slice(0, 2)
-              .map((candidate) => candidate.characterId),
+            selectedCandidateIds,
             name: 'Provisioned company',
             bannerId: opening.bannerId,
           },
@@ -93,13 +105,54 @@ it.skipIf(!db)(
         ).json() as CompanyReadResponseDto;
       const initial = await read();
       expect(initial.holdings?.cashQ).toBe('800000000');
+      expect(initial.holdings?.payroll?.agreedDailyWageMilli).toBe('20000');
       expect(initial.holdings?.supplies).toEqual({ people: 3, rations: 30, days: 10 });
+      const createdState = await db
+        .transaction()
+        .execute((transaction) => loadCompanyAggregate(transaction, worldId, opening.companyId));
+      if (!createdState) throw new Error('Created company snapshot is missing');
+      const lifecycle = createdState.economy.lifecycle;
+      const leaderId = lifecycle.company!.currentLeaderId!;
+      const leaderMembership = lifecycle.memberships.find(
+        (membership) => membership.characterId === leaderId,
+      );
+      if (!leaderMembership) throw new Error('Founder membership is missing');
+      expect(leaderMembership.basis).toBe('FOUNDER');
+      expect(
+        createdState.economy.finance.accounts.find(
+          (account) => account.membershipId === leaderMembership.membershipId,
+        )?.schedule,
+      ).toBeNull();
+      const paidMemberships = lifecycle.memberships.filter((membership) =>
+        selectedCandidateIds.includes(membership.characterId),
+      );
+      expect(paidMemberships).toHaveLength(2);
+      for (const membership of paidMemberships) {
+        expect(membership.basis).toBe('PAID');
+        expect(
+          createdState.economy.finance.accounts.find(
+            (account) => account.membershipId === membership.membershipId,
+          )?.schedule?.agreedDailyWageMilli,
+        ).toBe(startingAssets.dailyWageMilli);
+      }
+      expect(initial.company?.leaderId).toBe(leaderId);
+      const carried = initial.holdings?.items.filter(
+        (item) => item.carrierCharacterId === leaderId,
+      );
+      expect(carried?.map((item) => item.definitionId).toSorted()).toEqual(
+        startingAssets.leaderGearIds.toSorted(),
+      );
+      expect(carried?.every((item) => item.equippedBy === null)).toBe(true);
       // Simulate a retained pre-0014 company: POST must work before any shop GET.
       await db.deleteFrom('settlement_supplies').where('world_id', '=', worldId).execute();
       const shop: SupplyShopDto = {
         siteId: 'severny-dvor',
         revision: '0',
         rations: 300,
+        herbalistMedicalUnits: 0,
+        medicalUnitPriceQ: '5000000',
+        repairUnits: 0,
+        repairUnitPriceQ: '2000000',
         rationPriceQ: '4000000',
       };
       const commandHeaders = { ...headers, [WORLD_EXPECTED_COMPANY_ID_HEADER]: opening.companyId };
@@ -260,6 +313,51 @@ it.skipIf(!db)(
       expect((await read()).holdings?.supplies?.rations).toBe(
         destination.holdings!.supplies!.rations + 1,
       );
+      // Repair kits come from the town's finite stock; a repeated order buys them once.
+      const fedState = await read();
+      const kitShop = (
+        await app.inject({ method: 'GET', url: '/company/supplies/kamenny-brod', headers })
+      ).json() as SupplyShopDto;
+      expect(kitShop).toMatchObject({ repairUnits: 240, repairUnitPriceQ: '2000000' });
+      const kitOrder = {
+        ...request,
+        commandId: randomUUID(),
+        expectedPublicRevision: fedState.company!.revision,
+        payload: {
+          siteId: 'kamenny-brod',
+          quantity: 8,
+          shopRevision: kitShop.revision,
+          goodId: 'REPAIR_UNIT' as const,
+        },
+      };
+      expect((await send(kitOrder)).json()).toMatchObject({ ok: true });
+      expect((await send(kitOrder)).json()).toMatchObject({ ok: true });
+      const stocked = await read();
+      expect(BigInt(fedState.holdings!.cashQ) - BigInt(stocked.holdings!.cashQ)).toBe(16000000n);
+      const kits = (holdings: typeof stocked.holdings) =>
+        holdings!.items
+          .filter((item) => item.definitionId === 'repair-unit')
+          .reduce((sum, item) => sum + item.quantity, 0);
+      expect(kits(stocked.holdings)).toBe(kits(fedState.holdings) + 8);
+      const kitShopAfter = (
+        await app.inject({ method: 'GET', url: '/company/supplies/kamenny-brod', headers })
+      ).json() as SupplyShopDto;
+      expect(kitShopAfter.repairUnits).toBe(232);
+      expect(
+        (
+          await send({
+            ...kitOrder,
+            commandId: randomUUID(),
+            expectedPublicRevision: stocked.company!.revision,
+            payload: {
+              ...kitOrder.payload,
+              shopRevision: kitShopAfter.revision,
+              goodId: 'MEDICAL_UNIT',
+              quantity: kitShopAfter.herbalistMedicalUnits + 1,
+            },
+          })
+        ).json(),
+      ).toMatchObject({ ok: false, code: 'OUT_OF_STOCK' });
       // Remote company savings are visible in holdings but cannot fund this shop.
       const saved = await db
         .selectFrom('company_snapshots')
@@ -309,6 +407,60 @@ it.skipIf(!db)(
       });
       expect(unfunded.json()).toMatchObject({ ok: false, code: 'INSUFFICIENT_FUNDS' });
       expect((await read()).holdings).toEqual(remoteFunds.holdings);
+
+      // A company that ran out while away eats what is left, records the hunger and can act.
+      await db
+        .updateTable('world_campaign_clocks')
+        .set({ starting_tick: '168000' })
+        .where('world_id', '=', worldId)
+        .execute();
+      const late = await read();
+      expect(late.holdings?.supplies).toMatchObject({ rations: 0, days: 0, people: 3 });
+      const hungryDays = late.holdings?.supplies?.hungryDays ?? 0;
+      expect(hungryDays).toBeGreaterThan(150);
+      const lateRow = await db
+        .selectFrom('company_snapshots')
+        .select('state')
+        .where('world_id', '=', worldId)
+        .executeTakeFirstOrThrow();
+      const lateState = readCompanyCombatAggregateState(lateRow.state);
+      await db
+        .updateTable('company_snapshots')
+        .set({
+          state: readCompanyCombatAggregateState({
+            ...lateState,
+            economy: {
+              ...lateState.economy,
+              finance: {
+                ...lateState.economy.finance,
+                wallets: lateState.economy.finance.wallets.map((wallet) =>
+                  wallet.walletId === purse.walletId
+                    ? { ...wallet, cashQ: '100000000' }
+                    : wallet.walletId === 'remote-savings'
+                      ? { ...wallet, cashQ: '0' }
+                      : wallet,
+                ),
+              },
+            },
+          }),
+        })
+        .where('world_id', '=', worldId)
+        .execute();
+      const lateShop = (
+        await app.inject({ method: 'GET', url: '/company/supplies/kamenny-brod', headers })
+      ).json() as SupplyShopDto;
+      const meal = {
+        ...request,
+        commandId: randomUUID(),
+        expectedPublicRevision: (await read()).company!.revision,
+        payload: { siteId: 'kamenny-brod', quantity: 6, shopRevision: lateShop.revision },
+      };
+      const fed = await send(meal);
+      expect(fed.statusCode, fed.body).toBe(200);
+      expect((await send(meal)).json()).toEqual(fed.json());
+      const recovered = await read();
+      expect(recovered.holdings?.cashQ).toBe('76000000');
+      expect(recovered.holdings?.supplies).toMatchObject({ rations: 6, days: 2 });
     } finally {
       await app.close();
       await db.deleteFrom('world_route_receipts').where('world_id', '=', worldId).execute();

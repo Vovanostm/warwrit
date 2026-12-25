@@ -46,5 +46,11 @@ export function bindContractInstance(
 export { CONTRACT_M1_CATALOGUE, CONTRACT_M1_EDITION } from './manifest.js';
 export { validateContractCatalogue } from './validate.js';
 export * from './runtime.js';
+export * from './goals.js';
 export * from './ordinary.js';
+export * from './repeat-orders.js';
+export * from './situations.js';
+export * from './war.js';
+export * from './standing.js';
+export * from './whose-wolves.js';
 export type * from './types.js';

@@ -75,7 +75,7 @@ function movement(planVersion: 2 | 3): WorldFreeMovementV2ResponseDto {
   };
 }
 
-it('keeps V2/V3 display positions and route-span boundaries in the same frame', () => {
+it('keeps exact and legacy display positions through V4 load adjustments', () => {
   expect(continuousMovementFrameAt(null, 1500)).toBeNull();
   expect(continuousMovementPositionAt(null, 1500)).toBeNull();
   const stationary = { ...movement(2), mode: 'STATIONARY_TERRAIN' as const, plan: null };
@@ -110,6 +110,17 @@ it('keeps V2/V3 display positions and route-span boundaries in the same frame', 
   for (const row of cases) {
     for (const version of [2, 3] as const) {
       const current = movement(version);
+      const loaded = {
+        ...current,
+        plan: {
+          ...current.plan!,
+          planVersion: 4 as const,
+          travelModifiers: { additionalFoodPersons: 1 },
+        },
+      };
+      expect(continuousMovementFrameAt(loaded, row.at)).toEqual(
+        continuousMovementFrameAt(current, row.at),
+      );
       const point = version === 2 ? row.v2 : row.v3;
       expect(continuousMovementFrameAt(current, row.at)).toEqual({ point, spanIndex: row.span });
       expect(continuousMovementPositionAt(current, row.at)).toEqual(point);

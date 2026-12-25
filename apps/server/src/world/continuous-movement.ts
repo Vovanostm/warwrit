@@ -1,3 +1,5 @@
+import { fieldPartySize, PAINTED_GAME_WORLD_ID, stationarySite } from './map-context.js';
+import { recordPaintedPlaceVisit } from '../world-lab/cartography-progress.js';
 import { worldNavigationField } from './navigation-field.js';
 import { readDangerousRouteMembership } from '../contracts/repository.js';
 import { randomUUID } from 'node:crypto';
@@ -9,6 +11,8 @@ import {
   COMPANY_COMMAND_SCHEMA_VERSION,
   COMPANY_RULESET_ID,
   CONTINUOUS_WORLD_REGION,
+  SUPPLY_SHOPS,
+  PAINTED_ATLAS_REGION,
   PAINTED_ATLAS_REGION_VERSION,
   TRAVEL_RULES,
   WORLD_REGION_VERSION,
@@ -23,7 +27,7 @@ import {
   isContinuousPointWalkable,
   isContinuousRegionVersion,
   createCampaignClock,
-  findTravelPath,
+  searchTravelPath,
   parseCompanyCommand,
   positionAt,
   isDangerousRouteContract,
@@ -32,12 +36,20 @@ import {
   prepareFreeMovementStop,
   readContinuousMovementPlan,
   readCompanyCombatAggregateState,
+  ordinaryContractProfile,
+  ordinaryCustodyTravelLoads,
+  readOrdinaryContractState,
+  huntProfile,
+  WHOSE_WOLVES_INSTANCE_ID,
+  whoseWolvesGuideEntitlement,
 } from '@warwrit/game-core';
 import type {
   CompanyCombatAggregateState,
   ContinuousCompanyExecution,
   FreeMovementExecution,
   NavigationRegion,
+  PointFp,
+  PointMicroFp,
   TrustedTransitSegment,
 } from '@warwrit/game-core';
 import type {
@@ -46,6 +58,11 @@ import type {
   WorldFreeMovementV2RejectionDto,
 } from '@warwrit/protocol';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
+import { prepareCourseInterruption } from '../company/courses.js';
+import { readLedGroup } from '../contracts/escorts.js';
+import { CHARGED_RESCUE_PROFILE_IDS } from '../contracts/rescue-food.js';
+import { readHuntWorldState } from '../contracts/first-hunt-runtime.js';
+import { prepareStationaryFoodFacts } from '../company/travel-food.js';
 import { resolveSessionAccount } from '../auth/session.js';
 import {
   findOwnedCompanyId,
@@ -57,7 +74,7 @@ import {
 import { prepareTravelFoodFacts, travelAdvanceSourceEventId } from '../company/travel-food.js';
 import type { TravelFoodRouteBoundary } from '../company/travel-food.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { readWorldClock, type WorldClockReading } from './clock.js';
+import { readWorldClock, worldMoment, type WorldClockReading } from './clock.js';
 import { readPartyRoute, readWorldRouteReceipt, type StoredPartyRoute } from './repository.js';
 
 interface ContinuousMovementOptions {
@@ -80,7 +97,10 @@ function movementNow(time: TrustedMovementTime): Date {
 }
 
 export class MovementRejection extends Error {
-  constructor(readonly code: RejectionCode) {
+  constructor(
+    readonly code: RejectionCode,
+    readonly approach?: WorldFreeMovementV2RejectionDto['approach'],
+  ) {
     super(code);
   }
 }
@@ -149,10 +169,12 @@ function readContinuous(row: StoredPartyRoute | undefined): StoredContinuousMove
     s.execution?.schemaVersion !== 2 ||
     s.execution.partyId !== row.party_id ||
     s.execution.routeEpoch !== row.route_epoch ||
-    (s.execution.plan?.planVersion !== 2 && s.execution.plan?.planVersion !== 3) ||
+    (s.execution.plan?.planVersion !== 2 &&
+      s.execution.plan?.planVersion !== 3 &&
+      s.execution.plan?.planVersion !== 4) ||
     s.execution.plan.planId !== row.segment_id ||
     !isContinuousRegionVersion(s.execution.plan.mapEdition) ||
-    (s.execution.plan.planVersion === 3) !==
+    (s.execution.plan.navigationVersion === 'polygon-v1') !==
       (s.execution.plan.mapEdition === 'seroe-porechye-continuous-v5' ||
         s.execution.plan.mapEdition === PAINTED_ATLAS_REGION_VERSION) ||
     s.execution.plan.speedProfileId !== row.profile_id ||
@@ -283,7 +305,8 @@ function advance(
           location: party.location,
           settledThroughTick: tick,
         };
-  const food = prepareTravelFoodFacts(state, tick, commandId, boundary);
+  // Food for an accepted leg was checked at departure, or the company chose to walk hungry.
+  const food = prepareTravelFoodFacts(state, tick, commandId, boundary, true);
   if (food.kind !== 'PREPARED')
     throw new MovementRejection(
       food.reason === 'INSUFFICIENT_ITEMS' ? 'KNOWN_SUPPLY_SHORTAGE' : 'MOVEMENT_NOT_ALLOWED',
@@ -335,7 +358,9 @@ export function prepareDueContinuousMovement(
   row: StoredPartyRoute | undefined,
   clock: WorldClockReading,
   commandId: string,
-  region: NavigationRegion = CONTINUOUS_WORLD_REGION,
+  region: NavigationRegion = row?.region_version === PAINTED_ATLAS_REGION_VERSION
+    ? PAINTED_ATLAS_REGION
+    : CONTINUOUS_WORLD_REGION,
 ) {
   if (BigInt(clock.tick) < BigInt(state.economy.lifecycle.campaignTick))
     throw new MovementRejection('TRUSTED_TIME_UNAVAILABLE');
@@ -591,11 +616,35 @@ async function storeRoute(
     .execute();
 }
 
+async function recordArrivalVisit(
+  transaction: Transaction<DatabaseSchema>,
+  candidate: ReturnType<typeof prepareDueContinuousMovement>,
+) {
+  const lifecycle = candidate.state.economy.lifecycle;
+  if (
+    !candidate.changed ||
+    lifecycle.worldId !== PAINTED_GAME_WORLD_ID ||
+    candidate.stored?.status !== 'ARRIVED'
+  )
+    return;
+  const siteId = stationarySite(lifecycle);
+  if (!siteId) return;
+  const { partyId, plan } = candidate.stored.execution;
+  await recordPaintedPlaceVisit(
+    transaction,
+    lifecycle.worldId,
+    { companyId: lifecycle.companyId, partyId },
+    siteId,
+    plan.arrivesAtMs,
+  );
+}
+
 export async function persistDueContinuousMovementRoute(
   transaction: Transaction<DatabaseSchema>,
   candidate: ReturnType<typeof prepareDueContinuousMovement>,
 ) {
   if (!candidate.changed) return;
+  await recordArrivalVisit(transaction, candidate);
   if (candidate.stored)
     await storeRoute(transaction, candidate.state, candidate.stored, candidate.epoch);
   else if (candidate.legacy) {
@@ -620,8 +669,12 @@ export async function settleDueContinuousMovementInTransaction(
     party = l.parties[0];
   if (!party) return state;
   const row = await readPartyRoute(transaction, l.worldId, l.companyId, party.partyId, true);
+  const region =
+    row?.region_version === PAINTED_ATLAS_REGION_VERSION
+      ? PAINTED_ATLAS_REGION
+      : CONTINUOUS_WORLD_REGION;
   const commandId = randomUUID(),
-    candidate = prepareDueContinuousMovement(state, row, clock, commandId);
+    candidate = prepareDueContinuousMovement(state, row, clock, commandId, region);
   if (candidate.changed) {
     const response = responseFor(
       candidate.state,
@@ -629,6 +682,7 @@ export async function settleDueContinuousMovementInTransaction(
       candidate.epoch,
       clock,
       commandId,
+      region,
     );
     await persistCandidate(
       transaction,
@@ -643,6 +697,123 @@ export async function settleDueContinuousMovementInTransaction(
     await persistDueContinuousMovementRoute(transaction, candidate);
   }
   return candidate.state;
+}
+
+/** The last way of a company, where it led, and where that puts the company at any moment. */
+export function readWay(row: StoredPartyRoute | undefined):
+  | {
+      readonly state: 'MOVING' | 'STOPPED' | 'ARRIVED';
+      readonly siteId: string | null;
+      readonly at: (atMs: string) => PointMicroFp;
+    }
+  | undefined {
+  const stored = readContinuous(row);
+  if (!stored) return undefined;
+  const { status: state, lastBoundaryMs } = stored;
+  const { plan, siteId } = stored.execution;
+  const boundMs = (atMs: string) => {
+    if (state === 'ARRIVED') return plan.arrivesAtMs;
+    if (state === 'STOPPED') return lastBoundaryMs ?? plan.startedAtMs;
+    return BigInt(atMs) < BigInt(plan.startedAtMs) ? plan.startedAtMs : atMs;
+  };
+  return { state, siteId, at: (atMs) => positionAt(plan, boundMs(atMs)) };
+}
+
+/** Where the company of this route is at any moment. Before the accepted route it is at its start. */
+export function companyRoutePosition(
+  state: CompanyCombatAggregateState,
+  row: StoredPartyRoute | undefined,
+  region: NavigationRegion,
+): ((atMs: string) => PointMicroFp) | undefined {
+  const way = readWay(row);
+  if (way?.state === 'MOVING') return way.at;
+  const location = state.economy.lifecycle.parties[0]?.location;
+  const point = location && continuousLocationPoint(location, region);
+  return point && (() => point);
+}
+
+/**
+ * Stop a company where it is at this moment, because something on its way holds it. Food, wages
+ * and fatigue are settled up to then. Writes nothing.
+ */
+export function prepareSystemStop(
+  state: CompanyCombatAggregateState,
+  row: StoredPartyRoute | undefined,
+  atMs: string,
+  now: WorldClockReading,
+  region: NavigationRegion,
+) {
+  const commandId = randomUUID();
+  const moment = worldMoment(now, atMs);
+  // A new order or a purchase may have settled the company beyond that moment already.
+  const clock =
+    BigInt(atMs) < BigInt(readContinuous(row)?.lastBoundaryMs ?? '0') ||
+    BigInt(moment.tick) < BigInt(state.economy.lifecycle.campaignTick)
+      ? now
+      : moment;
+  const settled = prepareDueContinuousMovement(state, row, clock, commandId, region);
+  const party = settled.state.economy.lifecycle.parties[0];
+  if (!party) throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
+  const events = [...settled.events];
+  const prior = settled.stored?.status === 'MOVING' ? settled.stored.execution : null;
+  let current = advance(
+    settled.state,
+    clock.tick,
+    `${commandId}.advance`,
+    prior ?? undefined,
+    prior?.plan.planId,
+    events,
+  );
+  let { stored, epoch } = settled;
+  if (prior && stored) {
+    const stopped = stopContinuousMovement(
+      current,
+      stored,
+      party.partyId,
+      prior,
+      clock.nowMs,
+      events,
+      region,
+    );
+    current = stopped.state;
+    stored = stopped.stored;
+    epoch = (BigInt(epoch) + 1n).toString();
+  }
+  return {
+    commandId,
+    previous: state,
+    clock,
+    state: current,
+    settled,
+    stored,
+    epoch,
+    events,
+    stopped: prior !== null,
+    response: responseFor(current, stored, epoch, clock, commandId, region),
+  };
+}
+
+/** Save a prepared stop with a receipt of its own. */
+export async function persistSystemStop(
+  transaction: Transaction<DatabaseSchema>,
+  stop: ReturnType<typeof prepareSystemStop>,
+  accountId: string,
+  cause: Readonly<Record<string, string>>,
+) {
+  const { previous, state, settled, stored, epoch } = stop;
+  if (state === previous) return;
+  await persistCandidate(
+    transaction,
+    previous,
+    state,
+    accountId,
+    stop.commandId,
+    canonicalJson(cause),
+    stop.response,
+    stop.events,
+  );
+  if (stop.stopped && stored) await storeRoute(transaction, state, stored, epoch);
+  else await persistDueContinuousMovementRoute(transaction, settled);
 }
 
 async function lockOwnedMovementCompany(
@@ -722,9 +893,14 @@ export async function readContinuousMovementSnapshot(
     const party = state.economy.lifecycle.parties[0];
     if (!party) throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
     const row = await readPartyRoute(tx, worldId, companyId, party.partyId, true);
-    const clock = await readWorldClock(tx, worldId, movementNow(now), true);
     const commandId = randomUUID();
-    const settled = prepareDueContinuousMovement(state, row, clock, commandId, region);
+    // Every client polls this read. Hold the shared world clock only for a due arrival.
+    let clock = await readWorldClock(tx, worldId, movementNow(now));
+    let settled = prepareDueContinuousMovement(state, row, clock, commandId, region);
+    if (settled.changed) {
+      clock = await readWorldClock(tx, worldId, movementNow(now), true);
+      settled = prepareDueContinuousMovement(state, row, clock, commandId, region);
+    }
     const response = responseFor(
       settled.state,
       settled.stored,
@@ -745,6 +921,22 @@ export async function readContinuousMovementSnapshot(
         settled.events,
       );
       await persistDueContinuousMovementRoute(tx, settled);
+    }
+    // Only the owner can recall a previous destination. Never add it to observer projections.
+    const stopped = settled.stored;
+    if (
+      region.mapEdition === PAINTED_ATLAS_REGION_VERSION &&
+      response.mode === 'STATIONARY_TERRAIN' &&
+      stopped?.status === 'STOPPED' &&
+      stopped.execution.siteId &&
+      stopped.lastBoundaryMs !== undefined
+    ) {
+      const remaining = BigInt(stopped.execution.plan.arrivesAtMs) - BigInt(stopped.lastBoundaryMs);
+      if (remaining > 0n)
+        return {
+          ...response,
+          haltedJourney: { siteId: stopped.execution.siteId, remainingMs: String(remaining) },
+        };
     }
     return response;
   });
@@ -802,6 +994,7 @@ export async function executeContinuousMovement(
   region: NavigationRegion = CONTINUOUS_WORLD_REGION,
   now: TrustedMovementTime = () => new Date(),
   requestIdentity: unknown = input,
+  allowedSegment?: (from: PointFp, to: PointFp) => boolean,
 ) {
   return movementTransaction(database, async (tx) => {
     const account = await tx
@@ -830,20 +1023,46 @@ export async function executeContinuousMovement(
     const party = state.economy.lifecycle.parties[0];
     if (
       !party ||
+      !fieldPartySize(state.economy.lifecycle, party.partyId) ||
       state.encounter.active ||
-      state.learning.tasks.tasks.some((t) => !t.stop && !t.terminal) ||
       state.economy.finance.maintenance.some((m) => m.kind === 'FIELD_CAMP' && m.endedAt === null)
     )
       throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
     const row = await readPartyRoute(tx, worldId, companyId, party.partyId, true);
     if (input.expectedMovementEpoch !== (row?.route_epoch ?? '0'))
       throw new MovementRejection('STALE_MOVEMENT_EPOCH');
-    const clock = await readWorldClock(tx, worldId, movementNow(now), true),
-      settled = prepareDueContinuousMovement(state, row, clock, input.commandId, region);
+    const clock = await readWorldClock(tx, worldId, movementNow(now), true);
+    let movementState = state;
+    const courseEvents: Readonly<object>[] = [];
+    if (
+      input.action.kind === 'MOVE_TO' &&
+      state.learning.tasks.tasks.some((task) => !task.stop && !task.terminal)
+    ) {
+      const food = prepareStationaryFoodFacts(state, clock.tick, input.commandId);
+      if (food.kind !== 'PREPARED') throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
+      const interruption = prepareCourseInterruption({
+        state,
+        commandId: `course-movement-stop-${input.commandId}`,
+        sourceEventId: `course-movement-stop-event-${input.commandId}`,
+        atTick: clock.tick,
+        reason: 'PREREQUISITES',
+        physicalFacts: food.facts,
+      });
+      if (interruption.kind !== 'PREPARED') throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
+      movementState = interruption.next;
+      courseEvents.push(...interruption.events);
+    }
+    const settled = prepareDueContinuousMovement(
+      movementState,
+      row,
+      clock,
+      input.commandId,
+      region,
+    );
     let current = settled.state,
       stored = settled.stored,
       epoch = settled.epoch;
-    const events = [...settled.events];
+    const events = [...courseEvents, ...settled.events];
     const prior = stored?.status === 'MOVING' ? stored.execution : null;
     if (input.action.kind === 'STOP' && !prior) {
       const response = responseFor(current, stored, epoch, clock, input.commandId, region);
@@ -939,7 +1158,7 @@ export async function executeContinuousMovement(
             response,
             events,
           );
-          if (stored) await storeRoute(tx, current, stored, epoch);
+          if (prior && stored) await storeRoute(tx, current, stored, epoch);
           else await persistDueContinuousMovementRoute(tx, settled);
         } else
           await persistWorldRouteReceipt(tx, {
@@ -954,18 +1173,77 @@ export async function executeContinuousMovement(
       }
       const field = worldNavigationField(region);
       if (!isContinuousPointWalkable(field, goal)) throw new MovementRejection('TARGET_BLOCKED');
-      const path = findTravelPath(
+      const { path, approach } = searchTravelPath(
         field,
         { xFp: Number(from.xMicroFp) / 65536, zFp: Number(from.zMicroFp) / 65536 },
         goal,
+        allowedSegment,
       );
-      if (!path || path.length < 2) throw new MovementRejection('NO_PATH');
+      if (!path || path.length < 2)
+        throw new MovementRejection('NO_PATH', !prior && site ? approach : undefined);
+      const guests: { readonly personId: string; readonly travelMode?: 'ON_FOOT' | 'STRETCHER' }[] =
+        [];
+      for (const instanceId of CHARGED_RESCUE_PROFILE_IDS) {
+        const profile = ordinaryContractProfile(instanceId);
+        if (!profile) throw new TypeError(`Rescue profile ${instanceId} is unavailable`);
+        const row = await tx
+          .selectFrom('ordinary_contracts')
+          .select(['profile_id', 'state'])
+          .where('world_id', '=', worldId)
+          .where('instance_id', '=', profile.instanceId)
+          .executeTakeFirst();
+        if (row) {
+          const contractState = readOrdinaryContractState(profile, row.state, row.profile_id);
+          guests.push(...ordinaryCustodyTravelLoads(contractState, companyId));
+        }
+      }
+      const group = await readLedGroup(tx, worldId, companyId, clock.tick);
+      const fedGuests = guests.length + (group && !group.ownFood ? group.people.length : 0);
+      const custodyModes = [...guests, ...(group ? [group] : [])].flatMap(({ travelMode }) =>
+        travelMode ? [travelMode] : [],
+      );
+      const originSiteId =
+        current.economy.lifecycle.parties[0]!.location.kind === 'AT'
+          ? current.economy.lifecycle.parties[0]!.location.siteId
+          : '';
+      const wolfGuideProfile = huntProfile(WHOSE_WOLVES_INSTANCE_ID);
+      const wolfGuideRow =
+        originSiteId === 'tikhaya-gat' && site?.siteId === 'severny-dvor'
+          ? await tx
+              .selectFrom('world_hunt_states')
+              .selectAll()
+              .where('world_id', '=', worldId)
+              .where('instance_id', '=', WHOSE_WOLVES_INSTANCE_ID)
+              .executeTakeFirst()
+          : undefined;
+      const wolfGuideState =
+        wolfGuideRow && wolfGuideProfile
+          ? readHuntWorldState(worldId, wolfGuideProfile, wolfGuideRow).questState
+          : undefined;
+      const guide = wolfGuideState
+        ? whoseWolvesGuideEntitlement(wolfGuideState, companyId, originSiteId, site?.siteId ?? '')
+        : undefined;
+      // A stop on the way, by order or by a fight, does not make the company forget the way.
+      const interrupted =
+        site && stored && stored.status !== 'ARRIVED' && stored.execution.siteId === site.siteId
+          ? stored.execution.plan.travelModifiers
+          : undefined;
+      const guideSourceEventId = guide?.sourceEventId ?? interrupted?.wolvesGuideSourceEventId;
+      const travelModifiers =
+        fedGuests > 0 || custodyModes.length > 0 || guideSourceEventId !== undefined
+          ? {
+              ...(custodyModes.length > 0 ? { custodyModes } : {}),
+              ...(fedGuests > 0 ? { additionalFoodPersons: fedGuests } : {}),
+              ...(guideSourceEventId ? { wolvesGuideSourceEventId: guideSourceEventId } : {}),
+            }
+          : undefined;
       const plan = compileMovementPlan({
         field,
         path,
         startedAtMs: clock.nowMs,
         movementEpoch: epoch,
         planId: randomUUID(),
+        ...(travelModifiers ? { travelModifiers } : {}),
       });
       const arrivesAt = campaignTickAt(
         createCampaignClock(clock.epochMs, clock.startingTick),
@@ -1033,12 +1311,20 @@ export async function executeContinuousMovement(
       );
       {
         // Forecast the actual accepted schedule; unavailable stock must not strand a saved trip.
-        const supply = prepareTravelFoodFacts(current, arrivesAt, `${input.commandId}.supply`, {
-          kind: 'FREE_MOVEMENT',
-          execution,
-          segmentId: plan.planId,
-          settledThroughTick: arrivesAt,
-        });
+        // A settlement that sells food stays reachable on an empty stomach, and rescued people
+        // go hungry together with the company.
+        const supply = prepareTravelFoodFacts(
+          current,
+          arrivesAt,
+          `${input.commandId}.supply`,
+          {
+            kind: 'FREE_MOVEMENT',
+            execution,
+            segmentId: plan.planId,
+            settledThroughTick: arrivesAt,
+          },
+          site !== undefined && SUPPLY_SHOPS.includes(site.siteId),
+        );
         if (supply.kind !== 'PREPARED')
           throw new MovementRejection(
             supply.reason === 'INSUFFICIENT_ITEMS'
@@ -1068,6 +1354,8 @@ export async function executeContinuousMovement(
     }
     const response = responseFor(current, stored, epoch, clock, input.commandId, region);
     await persistCandidate(tx, state, current, accountId, input.commandId, key, response, events);
+    // A new order can settle the previous arrival and replace its route in one transaction.
+    await recordArrivalVisit(tx, settled);
     if (stored) await storeRoute(tx, current, stored, epoch);
     return response;
   });
@@ -1141,7 +1429,15 @@ export async function handleContinuousMovementPost(
                   ? 409
                   : 422,
         )
-        .send({ schemaVersion: 2, result: 'REJECTED', commandId: input.commandId, code });
+        .send({
+          schemaVersion: 2,
+          result: 'REJECTED',
+          commandId: input.commandId,
+          code,
+          ...(code === 'MAP_INFORMATION_REQUIRED' &&
+            error instanceof MovementRejection &&
+            error.approach && { approach: error.approach }),
+        });
     }
     throw error;
   }

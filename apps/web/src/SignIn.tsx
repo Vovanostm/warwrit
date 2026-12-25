@@ -81,6 +81,15 @@ export function SignIn(props: {
   readonly onLogin: () => Promise<void>;
 }) {
   const [available, setAvailable] = useState(false);
+  const [notice] = useState(() => {
+    const reason = new URLSearchParams(window.location.search).get('login');
+    if (reason === 'unavailable') return 'Служба входа не отвечает. Попробуйте войти чуть позже.';
+    if (reason === 'retry') return 'Вход не завершён. Нажмите «Войти», чтобы попробовать снова.';
+    return undefined;
+  });
+  useEffect(() => {
+    if (notice) window.history.replaceState(null, '', '/');
+  }, [notice]);
   const [busy, setBusy] = useState<number>();
   const [error, setError] = useState<string>();
   const pending = useRef(false);
@@ -121,6 +130,11 @@ export function SignIn(props: {
 
   return (
     <>
+      {notice && (
+        <p className="login-notice" role="alert">
+          {notice}
+        </p>
+      )}
       <a
         className="primary-action"
         href={busy === undefined ? `${props.apiBaseUrl}/auth/login` : undefined}

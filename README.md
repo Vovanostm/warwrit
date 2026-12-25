@@ -19,12 +19,14 @@ and [World/Battle Map Editor](docs/engineering/UNIFIED_MAP_EDITOR.md).
 Their results apply to isolated developer scenarios; use the ordinary game for
 campaign acceptance. See WLC-08 for whether these changes are merged or candidates.
 
-For a new local game use the [isolated OIDC setup](docs/engineering/LOCAL_DEVELOPMENT.md#isolated-ordinary-game-worktree--176),
-then `pnpm db:up`, `pnpm db:migrate:up` and `pnpm dev`. Use a dedicated named
-Compose project and retain its volumes for restart/re-entry. The full diagnostic
-bootstrap below is optional; it is not the ordinary player launch command.
+## Play locally
 
-## Bootstrap
+Use Node.js `24.20.0`, pnpm `11.25.0` and running Docker Compose v2.
+In a fresh checkout run `pnpm local:play`. Open the printed loopback
+URL and choose **Войти**. See [local accounts, restart and protected tools](docs/engineering/LOCAL_DEVELOPMENT.md#start-a-fresh-local-game-and-playground).
+Keep an existing hand-written `.env` and use the [manual commands](docs/engineering/LOCAL_DEVELOPMENT.md#existing-manual-configuration).
+
+## Optional diagnostic bootstrap
 
 Prerequisites:
 
@@ -33,7 +35,7 @@ Prerequisites:
 - Docker Engine with the Compose v2 plugin; on macOS use [colima](docs/engineering/LOCAL_DEVELOPMENT.md#container-runtime-colima);
 - Git.
 
-From a clean checkout, run one command:
+For a disposable verification run from a clean checkout, use
 
 ```bash
 ./scripts/bootstrap.sh
@@ -45,17 +47,15 @@ The bootstrap installs the pinned package manager and dependencies, starts Postg
 
 | Command                   | Purpose                                                                                                       |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                | Run the web and server development processes                                                                  |
+| `pnpm dev`                | Run the web and server with an already configured local environment                                           |
 | `pnpm verify`             | Format, lint, architecture, dead code, patterns, content, type, build, and unit checks                        |
 | `pnpm check:changes`      | Fail on dead code, complexity or duplication introduced by this branch                                        |
 | `pnpm report:quality`     | Report complexity hotspots and duplicated code (non-blocking)                                                 |
 | `pnpm test:combat:stress` | Run the 10,000-battle deterministic M0 stress gate                                                            |
 | `pnpm test:migrations`    | Apply and roll back migrations, then run encounter and OIDC PostgreSQL specs, against an empty `DATABASE_URL` |
-| `pnpm db:up`              | Start local PostgreSQL                                                                                        |
-| `pnpm db:down`            | Stop local PostgreSQL                                                                                         |
+| `pnpm db:up`              | Start local PostgreSQL and Dex                                                                                |
+| `pnpm db:down`            | Stop local PostgreSQL and Dex                                                                                 |
 | `pnpm clean`              | Remove generated build and coverage output                                                                    |
-
-Copy `.env.example` to `.env` for local overrides. The default Docker database URL is already documented there.
 
 ## Repository layout
 
@@ -77,8 +77,8 @@ docs/           Authority, architecture, engineering, and work-package records
 
 `packages/game-core` now owns axial hex coordinates, deterministic pathfinding, versioned prototype rules, explicit RNG state, immutable command reduction, individual initiative, movement, melee/ranged prototype attacks, defense, waiting, physical retreat, wounds, death, morale, stamina, AI doctrines, canonical state serialization, and command-stream replay.
 
-Current campaign and Combat Lab encounters use `m1-domain-bridge-v5`. Historical
-`m0-prototype-v1` and sprite rules remain for versioned replay and fixtures; they
+New campaign battles use `m1-domain-bridge-v6`. Combat Lab accepts versioned
+setups including V5 and V6. Historical `m0-prototype-v1` and sprite rules remain for versioned replay and fixtures; they
 are not the current campaign balance contract. Provisional parameters retain their
 source status. [Combat mechanics](docs/wiki/combat.md) documents the rules.
 

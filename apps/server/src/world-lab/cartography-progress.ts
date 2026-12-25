@@ -277,7 +277,7 @@ export async function persistWorldLabExploration(
 }
 
 /** Called only after authenticated, stopped, reachable-place validation in the same transaction. */
-export async function recordWorldLabPlaceVisit(
+export async function recordPaintedPlaceVisit(
   transaction: Transaction<DatabaseSchema>,
   worldId: string,
   fixture: Pick<WorldLabFixture, 'companyId' | 'partyId'>,

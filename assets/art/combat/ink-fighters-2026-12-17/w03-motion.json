@@ -1,0 +1,8 @@
+{
+  "prompt": "Production sprite sheet for Warwrit, transparent PNG, 1536 by 1024. Edit image 1 in place, keeping ALL SIX poses in the exact same locations and scale. Image 1 is the motion and layout guide ONLY. Replace the actor in every cell with the specific adult man in image 2. Image 2 controls his face, hairstyle, garments, equipment and ink-and-wash style. Stocky, strong, dark brown tousled hair, short dark beard, chestnut diamond-quilted coat with two brown buckles, folded russet collar, umber boots and trousers, existing two-handed axe. Keep each of the six distinct body poses and the silhouette of the equipment faithful to the corresponding original cell. The six cells in reading order are windup, strike, recover, stride-a, stride-b, guard. Consistent three-quarter camera, screen-right facing, soft upper-left light. Graphic novel ink with matte washes, muted colours and large clear shadows. Preserve a clear face at small size. No harsh white hatching or sepia. No ground, text, lines, boxes, shadows on the ground, borders, extra objects, colour swatches or background. Exactly three columns by two rows of equal 512-pixel cells with clear alpha gutters. Each actor entirely within their own cell, including both feet, head and all held items. Do not duplicate poses. Keep the wide pose horizontal when present. True transparent background.",
+  "referenced_image_paths": [
+    "assets/art/combat/ink-fighters-2026-12-17/w03-motion-guide.png",
+    "assets/art/combat/fighter-loadouts/sources/w03-ready-2026-12-17.png"
+  ],
+  "transparent_background": true
+}

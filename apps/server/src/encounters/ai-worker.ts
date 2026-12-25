@@ -11,6 +11,8 @@ import {
 } from './executor.js';
 
 const IDLE_POLL_MS = 250;
+/** One damaged battle must not flood the log or hold up the others. */
+const RETRY_AFTER_ERROR_MS = 5_000;
 
 export interface EncounterAiWorker {
   stop(): Promise<void>;
@@ -22,7 +24,7 @@ export interface EncounterAiWorkerOptions {
     response: EncounterCommandResponse,
   ) => void | Promise<void>;
   readonly onTerminalEffects?: (encounterId: string) => void | Promise<void>;
-  readonly onError?: (error: unknown) => void;
+  readonly onError?: (error: unknown, encounterId?: string) => void;
 }
 
 export function startEncounterAiWorker(
@@ -32,6 +34,12 @@ export function startEncounterAiWorker(
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
   let active: Promise<void> | undefined;
+  const retryAt = new Map<string, number>();
+
+  function postpone(encounterId: string, error: unknown): void {
+    retryAt.set(encounterId, Date.now() + RETRY_AFTER_ERROR_MS);
+    options.onError?.(error, encounterId);
+  }
 
   function schedule(delay: number): void {
     if (stopped || timer !== undefined) return;
@@ -46,9 +54,13 @@ export function startEncounterAiWorker(
   async function runOne(): Promise<void> {
     if (stopped) return;
     const nextDelay = IDLE_POLL_MS;
+    for (const [encounterId, at] of retryAt) if (at <= Date.now()) retryAt.delete(encounterId);
     try {
       try {
-        const terminalEffects = await applyPendingFirstHuntTerminalEffects(database);
+        const terminalEffects = await applyPendingFirstHuntTerminalEffects(database, 16, {
+          skip: [...retryAt.keys()],
+          onFailure: postpone,
+        });
         for (const encounterId of terminalEffects) {
           await options.onTerminalEffects?.(encounterId);
         }
@@ -67,7 +79,11 @@ export function startEncounterAiWorker(
           left.dueAt.getTime() - right.dueAt.getTime() ||
           (left.kind === right.kind ? 0 : left.kind === 'timeout' ? -1 : 1),
       );
+      const stepped = new Set<string>();
       for (const job of due) {
+        const encounterId = job.kind === 'timeout' ? job.timeout.encounterId : job.wake.encounterId;
+        if (stopped) break;
+        if (stepped.has(encounterId) || retryAt.has(encounterId)) continue;
         let response: EncounterCommandResponse | undefined;
         try {
           response =
@@ -75,14 +91,12 @@ export function startEncounterAiWorker(
               ? await executeEncounterTimeout(database, job.timeout)
               : await executeEncounterAiWake(database, job.wake);
         } catch (error) {
-          options.onError?.(error);
+          postpone(encounterId, error);
           continue;
         }
         if (response?.status === 'accepted') {
-          const encounterId =
-            job.kind === 'timeout' ? job.timeout.encounterId : job.wake.encounterId;
+          stepped.add(encounterId);
           await options.onCommitted?.(encounterId, response);
-          break;
         }
       }
     } catch (error) {

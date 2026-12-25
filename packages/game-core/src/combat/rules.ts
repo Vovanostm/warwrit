@@ -6,6 +6,9 @@ import {
   M1_DOMAIN_BRIDGE_V3_RULESET_ID,
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+  isBattleSetupV3Ruleset,
 } from './setup-v2.js';
 import {
   M0_COMBAT_RULESET_ID,
@@ -16,24 +19,20 @@ import {
   type CombatRulesetId,
   type CombatCommand,
   type UnitId,
+  type CombatUnitSetup,
   type CombatUnitState,
+  type CombatUnitWeapon,
   type BattleState,
   type WeaponId,
 } from './types.js';
 
 export const SPRITE_PROTOTYPE_FIRE_DAMAGE = 5;
 
-export interface WeaponProfile {
+export interface WeaponProfile extends CombatUnitWeapon {
   readonly id: WeaponId;
   readonly minimumRange: number;
   readonly maximumRange: number;
-  readonly actionPointCost: number;
-  readonly staminaCost: number;
-  readonly baseDamage: number;
-  readonly damageVariance: number;
   readonly accuracyModifier: number;
-  readonly armorPenetrationPercent: number;
-  readonly armorDamagePercent: number;
   readonly defenseModifier: number;
 }
 
@@ -44,7 +43,7 @@ export interface CombatRules {
     readonly minimum: number;
     readonly maximum: number;
   };
-  readonly sides: 2;
+  readonly sides: 2 | 3;
   readonly actionPointsPerActivation: number;
   readonly movement: {
     readonly actionPointsPerHex: number;
@@ -251,7 +250,8 @@ export function isTacticalV3Ruleset(id: CombatRulesetId): boolean {
     id === SPRITE_PROTOTYPE_V3_RULESET_ID ||
     id === SPRITE_PROTOTYPE_V4_RULESET_ID ||
     id === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    id === M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    id === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    isBattleSetupV3Ruleset(id)
   );
 }
 
@@ -272,11 +272,26 @@ export function isCombatPanicked(state: BattleState, unit: CombatUnitState): boo
   );
 }
 
+/** Points slip between bones, a heavy blade breaks them. */
+const BONES_DAMAGE_PERCENT: Readonly<Record<WeaponId, number>> = {
+  bow: 35,
+  spear: 45,
+  fists: 50,
+  raider: 100,
+  'sword-shield': 100,
+  'great-weapon': 130,
+};
+const EXPOSED_DEFENSE_LOSS = 20;
+
 export function combatGuardedDamage(
   rawDamage: number,
   target: CombatUnitState,
   rules: CombatRules,
+  weapon?: Pick<WeaponProfile, 'id' | 'ignoresShieldGuard'>,
 ): number {
+  if (weapon && target.threatProfile === 'bones')
+    rawDamage = Math.max(1, Math.floor((rawDamage * BONES_DAMAGE_PERCENT[weapon.id]) / 100));
+  if (weapon?.ignoresShieldGuard && target.weaponId === 'sword-shield') return rawDamage;
   return isSpriteS4Ruleset(rules.id) && target.guarding
     ? Math.max(
         1,
@@ -322,6 +337,18 @@ const COMPANY_COMBAT_RULES_V5: CombatRules = {
   recovery: SPRITE_PROTOTYPE_V3_RULES.recovery,
 };
 
+const COMPANY_COMBAT_RULES_V6: CombatRules = {
+  ...COMPANY_COMBAT_RULES_V5,
+  id: M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  sides: 3,
+  units: { minimum: 2, maximum: 36 },
+};
+
+const COMPANY_COMBAT_RULES_V7: CombatRules = {
+  ...COMPANY_COMBAT_RULES_V6,
+  id: M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+};
+
 export function combatActionAllowed(
   state: Pick<BattleState, 'rulesetId'>,
   unit: CombatUnitState,
@@ -330,7 +357,8 @@ export function combatActionAllowed(
   if (
     state.rulesetId !== M1_DOMAIN_BRIDGE_V3_RULESET_ID &&
     state.rulesetId !== M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-    state.rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    state.rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
+    !isBattleSetupV3Ruleset(state.rulesetId)
   )
     return true;
   switch (intent) {
@@ -342,7 +370,8 @@ export function combatActionAllowed(
     default:
       return (
         (state.rulesetId !== M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-          state.rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID) ||
+          state.rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
+          !isBattleSetupV3Ruleset(state.rulesetId)) ||
         tacticalCapabilityAllowed(unit, intent)
       );
   }
@@ -373,7 +402,8 @@ export function combatRules(rulesetId: CombatRulesetId): CombatRules {
       rulesetId === M1_DOMAIN_BRIDGE_V2_RULESET_ID ||
       rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
       rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-      rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID,
+      rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+      isBattleSetupV3Ruleset(rulesetId),
     `Unknown combat ruleset: ${rulesetId}`,
   );
   if (rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID)
@@ -383,6 +413,8 @@ export function combatRules(rulesetId: CombatRulesetId): CombatRules {
       recovery: SPRITE_PROTOTYPE_V3_RULES.recovery,
     };
   if (rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID) return COMPANY_COMBAT_RULES_V5;
+  if (rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID) return COMPANY_COMBAT_RULES_V7;
+  if (rulesetId === M1_DOMAIN_BRIDGE_V6_RULESET_ID) return COMPANY_COMBAT_RULES_V6;
   if (rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID) return COMPANY_COMBAT_RULES_V3;
   if (rulesetId === SPRITE_PROTOTYPE_V4_RULESET_ID) return SPRITE_PROTOTYPE_V4_RULES;
   if (rulesetId === SPRITE_PROTOTYPE_V3_RULESET_ID) return SPRITE_PROTOTYPE_V3_RULES;
@@ -405,6 +437,8 @@ export function compareCombatUnitIds(
     case M1_DOMAIN_BRIDGE_V3_RULESET_ID:
     case M1_DOMAIN_BRIDGE_V4_RULESET_ID:
     case M1_DOMAIN_BRIDGE_V5_RULESET_ID:
+    case M1_DOMAIN_BRIDGE_V6_RULESET_ID:
+    case M1_DOMAIN_BRIDGE_V7_RULESET_ID:
     case SPRITE_PROTOTYPE_RULESET_ID:
     case SPRITE_PROTOTYPE_V2_RULESET_ID:
     case SPRITE_PROTOTYPE_V3_RULESET_ID:
@@ -419,6 +453,15 @@ export function weaponProfile(rules: CombatRules, weaponId: WeaponId): WeaponPro
   const weapon = rules.weapons.find(({ id }) => id === weaponId);
   invariant(weapon !== undefined, `Unknown weapon profile: ${weaponId}`);
   return weapon;
+}
+
+/** What this unit fights with: its item's own numbers over the class profile. */
+export function unitWeapon(
+  rules: CombatRules,
+  unit: Pick<CombatUnitSetup, 'weaponId' | 'weapon'>,
+): WeaponProfile {
+  const profile = weaponProfile(rules, unit.weaponId);
+  return unit.weapon === undefined ? profile : { ...profile, ...unit.weapon };
 }
 
 /** On-hit damage before current health caps; shared by execution and previews. */
@@ -480,17 +523,18 @@ export function combatHitChance(
   const targetDefense = Math.max(
     0,
     target.attributes.defense +
-      weaponProfile(rules, target.weaponId).defenseModifier +
+      unitWeapon(rules, target).defenseModifier +
       (target.guarding ? rules.defend.defenseBonus : 0) -
       woundPenalty(target) -
       (targetShaken ? rules.hit.shakenPenalty : 0),
   );
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const exposed = target.exposed ? EXPOSED_DEFENSE_LOSS : 0;
+  const weapon = unitWeapon(rules, actor);
   return Math.min(
     rules.hit.maximumChance,
     Math.max(
       rules.hit.minimumChance,
-      rules.hit.baseChance + actorAccuracy + weapon.accuracyModifier - targetDefense,
+      rules.hit.baseChance + actorAccuracy + weapon.accuracyModifier - targetDefense + exposed,
     ),
   );
 }

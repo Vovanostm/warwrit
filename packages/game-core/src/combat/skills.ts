@@ -5,7 +5,7 @@ import {
   combatHitChance,
   combatRules,
   isCombatPanicked,
-  weaponProfile,
+  unitWeapon,
   type WeaponProfile,
 } from './rules.js';
 import { prototypeLineOfSight } from './sprite-prototype.js';
@@ -32,7 +32,7 @@ export interface CombatSkillDefinition {
   readonly duration: 'instant' | 'until-next-activation';
   readonly description: string;
 }
-/** All coefficients are local prototype tuning, not campaign progression. */
+/** Campaign fighters use rank one. The editor also previews ranks two and three. */
 export const COMBAT_SKILLS: readonly CombatSkillDefinition[] = [
   {
     skillId: 'shield-brace',
@@ -141,7 +141,7 @@ export function combatSkillWeapon(
   actor: CombatUnitState,
   skill: LearnedCombatSkill,
 ): WeaponProfile {
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   const rank = skill.rank;
   return {
     ...weapon,

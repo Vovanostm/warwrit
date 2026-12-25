@@ -95,7 +95,7 @@ function authorizeCellTiles(
   cellSizeFp: number,
   origin: { readonly xFp: number; readonly zFp: number },
   cartography: WorldLabCartographyDto,
-  authorized: Set<string>,
+  authorized: Map<string, number>,
 ) {
   if (!cell.charted && !cell.explored) return;
   const { width, height, fpPerPixel } = cartography.sheet;
@@ -120,8 +120,10 @@ function authorizeCellTiles(
     Math.floor(lastPixelY / cartography.imageTileSize),
   );
   for (let tileY = firstTileY; tileY <= lastTileY; tileY += 1)
-    for (let tileX = firstTileX; tileX <= lastTileX; tileX += 1)
-      authorized.add(`${tileX},${tileY}`);
+    for (let tileX = firstTileX; tileX <= lastTileX; tileX += 1) {
+      const key = `${tileX},${tileY}`;
+      authorized.set(key, Math.imul((authorized.get(key) ?? 0x811c9dc5) ^ cell.index, 0x01000193));
+    }
 }
 
 function drawSvgImage(image: SVGImageElement, source: string, width: number, height: number) {
@@ -205,7 +207,8 @@ function buildCartographyLayers(cartography: WorldLabCartographyDto, previousRev
   const knowledgeContext = knowledgeCanvas.getContext('2d');
   if (!knowledgeContext) throw new Error('Браузер не смог подготовить слой картографии.');
   const knowledgeImage = knowledgeContext.createImageData(columns, rows);
-  const authorizedTiles = new Set<string>();
+  /** Tile → hash of its known cells. The server draws a tile from these cells alone. */
+  const authorizedTiles = new Map<string, number>();
   const frontier: string[] = [];
 
   for (let row = 0; row < rows; row += 1) {
@@ -255,23 +258,26 @@ export function createCartographyView(
   visibleFrontier: SVGPathElement,
   options: {
     readonly tileUrl?: (revision: string, tileX: number, tileY: number) => string;
+    /** A null result supersedes the requested revision. */
     readonly loadTile?: (
       revision: string,
       tileX: number,
       tileY: number,
       signal: AbortSignal,
-    ) => Promise<{ readonly url: string; readonly dispose: () => void }>;
+    ) => Promise<{ readonly url: string; readonly dispose: () => void } | null>;
+    readonly onTileRevisionConflict?: (revision: string) => void;
     readonly onTileError?: (revision: string, tileX: number, tileY: number) => void;
   } = {},
 ) {
   let renderedRevision: string | undefined;
   let renderedReveal: string | undefined;
   let latestRevision: string | undefined;
+  let supersededRevision: string | undefined;
   let sessionGeneration = 0;
-  let authorizedTiles = new Set<string>();
+  let authorizedTiles = new Map<string, number>();
   const renderedTiles = new Map<
     string,
-    { image: SVGImageElement; revision: string; dispose?: () => void }
+    { image: SVGImageElement; knownCells: number; dispose?: () => void }
   >();
   const pendingTiles = new Map<
     string,
@@ -322,7 +328,7 @@ export function createCartographyView(
     }
   }
 
-  function discardUnauthorizedTiles(authorized: Set<string>) {
+  function discardUnauthorizedTiles(authorized: ReadonlyMap<string, number>) {
     for (const key of renderedTiles.keys()) {
       if (!authorized.has(key)) discardRenderedTile(key);
     }
@@ -342,6 +348,7 @@ export function createCartographyView(
     if (renderedRevision !== cartography.revision) {
       clearObsoleteRevisionWork(cartography.revision);
       renderedRevision = cartography.revision;
+      supersededRevision = undefined;
     }
     latestRevision = cartography.revision;
     latestCartography = cartography;
@@ -350,6 +357,8 @@ export function createCartographyView(
   }
 
   function sync(cartography: WorldLabCartographyDto, view: MapView) {
+    if (latestRevision !== cartography.revision || supersededRevision === cartography.revision)
+      return;
     latestCartography = cartography;
     latestView = view;
     const size = cartography.imageTileSize;
@@ -366,12 +375,13 @@ export function createCartographyView(
     const viewport = `${cartography.revision}:${firstX},${firstY},${lastX},${lastY}`;
     if (viewport === lastViewport) return;
     lastViewport = viewport;
-    for (const key of authorizedTiles) {
+    for (const [key, knownCells] of authorizedTiles) {
       const [tileX, tileY] = key.split(',').map(Number) as [number, number];
       if (tileX < firstX || tileX > lastX || tileY < firstY || tileY > lastY) continue;
       const previous = renderedTiles.get(key);
-      if (previous?.revision === cartography.revision) continue;
-      requestTile(key, tileX, tileY, size, cartography.revision, previous);
+      // A step of exploration changes one or two tiles; the others keep their picture.
+      if (previous?.knownCells === knownCells) continue;
+      requestTile(key, tileX, tileY, size, cartography.revision, knownCells, previous);
     }
   }
 
@@ -381,7 +391,8 @@ export function createCartographyView(
     tileY: number,
     size: number,
     revision: string,
-    previous: { readonly image: SVGImageElement; readonly revision: string } | undefined,
+    knownCells: number,
+    previous: { readonly image: SVGImageElement } | undefined,
   ) {
     const requestKey = `${revision}:${key}`;
     if (pendingTiles.has(requestKey)) return;
@@ -410,7 +421,7 @@ export function createCartographyView(
       }
       renderedTiles.set(key, {
         image: tile,
-        revision,
+        knownCells,
         ...(request.dispose ? { dispose: request.dispose } : {}),
       });
     });
@@ -426,7 +437,17 @@ export function createCartographyView(
       void options.loadTile(revision, tileX, tileY, request.controller.signal).then(
         (loaded) => {
           if (pendingTiles.get(requestKey) !== request || generation !== sessionGeneration) {
-            loaded.dispose();
+            loaded?.dispose();
+            return;
+          }
+          if (loaded === null) {
+            if (!isCurrentWork(revision, generation)) {
+              cancelPendingTile(requestKey);
+              return;
+            }
+            supersededRevision = revision;
+            for (const pending of pendingWorkKeys()) cancelWork(pending);
+            options.onTileRevisionConflict?.(revision);
             return;
           }
           request.dispose = loaded.dispose;
@@ -487,6 +508,7 @@ export function createCartographyView(
     renderedRevision = undefined;
     renderedReveal = undefined;
     latestRevision = undefined;
+    supersededRevision = undefined;
     latestCartography = undefined;
     latestView = undefined;
     lastViewport = '';

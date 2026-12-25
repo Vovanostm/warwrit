@@ -1,3 +1,5 @@
+import { isCombatUnitWeapon } from '../combat/setup-v2.js';
+import { COMBAT_SKILL_IDS, type CombatSkillId } from '../combat/types.js';
 import {
   array,
   bool,
@@ -22,6 +24,7 @@ export const EQUIPMENT_SLOTS = Object.freeze([
 ] as const);
 const effect = object({
   attribute: choice(
+    ...COMBAT_SKILL_IDS,
     'accuracy',
     'initiative',
     'defense',
@@ -36,16 +39,18 @@ const effect = object({
   value: natural(-10000, 20000),
 });
 const skill = object({ id, enabled: bool });
+export const perkMilestones = [3, 5, 10, 15, 25, 60] as const;
 const perk = object({
   id,
   skillId: id,
-  milestone: choice(25, 60),
-  option: choice('a', 'b'),
+  milestone: choice(...perkMilestones),
+  condition: optional(choice('intact', 'exposed', 'tired')),
+  option: choice('a', 'b', ...COMBAT_SKILL_IDS, 'accuracy', 'initiative', 'defense'),
   effect,
 });
 const item = object({
   id,
-  kind: choice('weapon', 'shield', 'armor', 'consumable', 'book', 'permission', 'trophy'),
+  kind: choice('weapon', 'shield', 'armor', 'consumable', 'book', 'permission', 'trophy', 'part'),
   weightG: natural(),
   stackMax: natural(1),
   enabled: bool,
@@ -55,6 +60,22 @@ const item = object({
   weaponProfile: optional(choice('sword-shield', 'spear', 'great-weapon', 'bow', 'raider')),
   requiresOffHand: optional(id),
   maxArmor: optional(natural()),
+  /** Better gear only; an item without a tier is ordinary tier 1 equipment. */
+  tier: optional(choice(2, 3, 4)),
+  /** Maximum stamina the wearer loses in battle; half of it also slows initiative. */
+  burden: optional(natural()),
+  /** Replaces the class profile numbers. Reach, accuracy and defense stay with the class. */
+  weaponNumbers: optional(
+    object({
+      actionPointCost: natural(1),
+      staminaCost: natural(1),
+      baseDamage: natural(1),
+      damageVariance: natural(),
+      armorPenetrationPercent: natural(),
+      armorDamagePercent: natural(),
+      ignoresShieldGuard: optional(choice(true)),
+    }),
+  ),
   workId: optional(id),
   foodUnits: optional(natural(1)),
   repairArmorPoints: optional(natural(1)),
@@ -86,6 +107,7 @@ const condition = object({
   careId: optional(id),
   initiative: natural(-100, 100),
   accuracy: natural(-100, 100),
+  defense: optional(natural(-100, 100)),
   deniedCapabilities: array(
     choice('travel', 'basicWork', 'localDuty', 'lead', 'study'),
     0,
@@ -179,6 +201,47 @@ const perkEffects = {
   scholarship: ['studyDurationBps', 'trainingCostBps', 9000, 8000, 9000, 8000],
   leadership: ['startingMorale', 'trainingDurationBps', 3, 5, 9000, 8000],
 } as const;
+// Version new persisted perk IDs independently. V1 selections and frozen battle
+// and training inputs retain their original meaning and catalogue identity.
+type EarlyAttribute = 'accuracy' | 'defense' | 'initiative' | 'maxStamina';
+type Bonus = readonly [EarlyAttribute, number];
+function combatPair(
+  skillId: 'blades' | 'polearms' | 'heavy' | 'archery' | 'defense',
+  milestone: 5 | 10 | 15,
+  first: Bonus,
+  second: Bonus,
+): CompanyCatalogue['perks'] {
+  return ([first, second] as const).map(([attribute, value], index) => {
+    const option = index === 0 ? 'a' : 'b';
+    return {
+      id: `v2-${skillId}-${milestone}-${option}`,
+      skillId,
+      milestone,
+      option,
+      effect: { attribute, value },
+      ...(milestone === 10 && {
+        condition: index === 0 ? ('intact' as const) : ('exposed' as const),
+      }),
+      ...(milestone === 15 && index === 1 && { condition: 'tired' as const }),
+    };
+  });
+}
+type Lesson = readonly [CombatSkillId | 'accuracy' | 'initiative' | 'defense', number];
+/** An order is known or not, so its value is always one. */
+const ORDER = 1;
+function v4Perks(
+  skillId: 'blades' | 'polearms' | 'heavy' | 'archery' | 'defense',
+  milestone: 5 | 15,
+  ...lessons: readonly Lesson[]
+): CompanyCatalogue['perks'] {
+  return lessons.map(([attribute, value]) => ({
+    id: `v4-${skillId}-${milestone}-${attribute}`,
+    skillId,
+    milestone,
+    option: attribute,
+    effect: { attribute, value },
+  }));
+}
 const familyIds = ['no-present-kin', 'adult-sibling-home', 'younger-sibling-home'];
 
 /** Finite data reconstructed from reci8qK8KmIhPzasI, with recuq6OOuKnmc1yJL D09. */
@@ -191,23 +254,58 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
     ...skillIds.map((id) => ({ id, enabled: true })),
     { id: 'alchemy-test', enabled: false },
   ],
-  perks: skillIds.flatMap((skillId) =>
-    ([25, 60] as const).flatMap((milestone) => {
-      const [a, b, a25, a60, b25, b60] = perkEffects[skillId];
-      return (
-        [
-          { option: 'a', attribute: a, value: milestone === 25 ? a25 : a60 },
-          { option: 'b', attribute: b, value: milestone === 25 ? b25 : b60 },
-        ] as const
-      ).map(({ option, attribute, value }) => ({
-        id: `${skillId}-${milestone}-${option}`,
-        skillId,
-        milestone,
-        option,
-        effect: { attribute, value },
-      }));
-    }),
-  ),
+  perks: [
+    ...skillIds.flatMap((skillId) =>
+      ([25, 60] as const).flatMap((milestone) => {
+        const [a, b, a25, a60, b25, b60] = perkEffects[skillId];
+        return (
+          [
+            { option: 'a', attribute: a, value: milestone === 25 ? a25 : a60 },
+            { option: 'b', attribute: b, value: milestone === 25 ? b25 : b60 },
+          ] as const
+        ).map(({ option, attribute, value }) => ({
+          id: `${skillId}-${milestone}-${option}`,
+          skillId,
+          milestone,
+          option,
+          effect: { attribute, value },
+        }));
+      }),
+    ),
+    ...COMBAT_SKILL_IDS.map((skill) => ({
+      id: `v3-technique-${skill}`,
+      skillId: 'defense',
+      milestone: 3 as const,
+      option: skill,
+      effect: { attribute: skill, value: 1 },
+    })),
+    // Level 5 opens the weapon's own order or a standing bonus. Level 15 repeats both
+    // lessons, so a fighter can take the one passed over (see fighterPerkTree).
+    ...v4Perks('blades', 5, ['armor-pressure', ORDER]),
+    ...v4Perks('blades', 15, ['armor-pressure', ORDER], ['initiative', 3]),
+    ...v4Perks('polearms', 5, ['reach-thrust', ORDER], ['accuracy', 5]),
+    ...v4Perks('polearms', 15, ['reach-thrust', ORDER], ['accuracy', 5]),
+    ...v4Perks('archery', 5, ['aimed-shot', ORDER], ['accuracy', 5]),
+    ...v4Perks('archery', 15, ['aimed-shot', ORDER], ['accuracy', 5]),
+    ...v4Perks('heavy', 15, ['initiative', 3], ['defense', 2]),
+    ...v4Perks('defense', 5, ['initiative', 3]),
+    ...v4Perks('defense', 15, ['initiative', 3], ['defense', 2]),
+    ...combatPair('blades', 5, ['defense', 2], ['initiative', 3]),
+    ...combatPair('blades', 10, ['accuracy', 2], ['defense', 5]),
+    ...combatPair('blades', 15, ['maxStamina', 4], ['accuracy', 6]),
+    ...combatPair('polearms', 5, ['accuracy', 2], ['initiative', 3]),
+    ...combatPair('polearms', 10, ['defense', 2], ['initiative', 6]),
+    ...combatPair('polearms', 15, ['maxStamina', 4], ['defense', 6]),
+    ...combatPair('heavy', 5, ['initiative', 3], ['defense', 2]),
+    ...combatPair('heavy', 10, ['maxStamina', 4], ['accuracy', 5]),
+    ...combatPair('heavy', 15, ['accuracy', 2], ['initiative', 7]),
+    ...combatPair('archery', 5, ['accuracy', 2], ['maxStamina', 4]),
+    ...combatPair('archery', 10, ['defense', 2], ['initiative', 6]),
+    ...combatPair('archery', 15, ['initiative', 3], ['accuracy', 6]),
+    ...combatPair('defense', 5, ['maxStamina', 4], ['defense', 2]),
+    ...combatPair('defense', 10, ['defense', 2], ['initiative', 6]),
+    ...combatPair('defense', 15, ['initiative', 3], ['defense', 6]),
+  ],
   items: (
     [
       {
@@ -271,6 +369,154 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
         slot: 'BODY',
         maxArmor: 40,
       },
+      // Provisional numbers of SANDBOX-DEPTH section 3. The table gives no weapon weights,
+      // so each weapon weighs as much as the ordinary one of its class.
+      {
+        id: 'war-axe',
+        kind: 'weapon',
+        weightG: 1500,
+        slot: 'MAIN_HAND',
+        hands: 1,
+        skillId: 'blades',
+        weaponProfile: 'raider',
+        tier: 2,
+        weaponNumbers: {
+          actionPointCost: 3,
+          staminaCost: 14,
+          baseDamage: 24,
+          damageVariance: 4,
+          armorPenetrationPercent: 20,
+          armorDamagePercent: 110,
+          ignoresShieldGuard: true,
+        },
+      },
+      {
+        id: 'war-spear',
+        kind: 'weapon',
+        weightG: 2600,
+        slot: 'MAIN_HAND',
+        hands: 2,
+        skillId: 'polearms',
+        weaponProfile: 'spear',
+        tier: 2,
+        weaponNumbers: {
+          actionPointCost: 3,
+          staminaCost: 15,
+          baseDamage: 23,
+          damageVariance: 3,
+          armorPenetrationPercent: 20,
+          armorDamagePercent: 95,
+        },
+      },
+      {
+        id: 'knight-sword',
+        kind: 'weapon',
+        weightG: 1600,
+        slot: 'MAIN_HAND',
+        hands: 1,
+        skillId: 'blades',
+        weaponProfile: 'sword-shield',
+        requiresOffHand: 'shield',
+        tier: 3,
+        weaponNumbers: {
+          actionPointCost: 3,
+          staminaCost: 12,
+          baseDamage: 26,
+          damageVariance: 4,
+          armorPenetrationPercent: 25,
+          armorDamagePercent: 85,
+        },
+      },
+      {
+        id: 'great-sword',
+        kind: 'weapon',
+        weightG: 3800,
+        slot: 'MAIN_HAND',
+        hands: 2,
+        skillId: 'heavy',
+        weaponProfile: 'great-weapon',
+        tier: 3,
+        weaponNumbers: {
+          actionPointCost: 4,
+          staminaCost: 20,
+          baseDamage: 36,
+          damageVariance: 5,
+          armorPenetrationPercent: 40,
+          armorDamagePercent: 140,
+        },
+      },
+      {
+        id: 'war-bow',
+        kind: 'weapon',
+        weightG: 1500,
+        slot: 'MAIN_HAND',
+        hands: 2,
+        skillId: 'archery',
+        weaponProfile: 'bow',
+        tier: 3,
+        weaponNumbers: {
+          actionPointCost: 4,
+          staminaCost: 18,
+          baseDamage: 22,
+          damageVariance: 4,
+          armorPenetrationPercent: 30,
+          armorDamagePercent: 80,
+        },
+      },
+      {
+        id: 'leather-coat',
+        kind: 'armor',
+        weightG: 7000,
+        slot: 'BODY',
+        maxArmor: 60,
+        tier: 2,
+        burden: 4,
+      },
+      {
+        id: 'kettle-helmet',
+        kind: 'armor',
+        weightG: 2200,
+        slot: 'HEAD',
+        maxArmor: 30,
+        tier: 2,
+        burden: 1,
+      },
+      {
+        id: 'mail-coat',
+        kind: 'armor',
+        weightG: 11000,
+        slot: 'BODY',
+        maxArmor: 85,
+        tier: 3,
+        burden: 10,
+      },
+      {
+        id: 'mail-helmet',
+        kind: 'armor',
+        weightG: 3000,
+        slot: 'HEAD',
+        maxArmor: 45,
+        tier: 3,
+        burden: 3,
+      },
+      {
+        id: 'plate-coat',
+        kind: 'armor',
+        weightG: 15000,
+        slot: 'BODY',
+        maxArmor: 115,
+        tier: 4,
+        burden: 18,
+      },
+      {
+        id: 'great-helmet',
+        kind: 'armor',
+        weightG: 4000,
+        slot: 'HEAD',
+        maxArmor: 60,
+        tier: 4,
+        burden: 6,
+      },
       { id: 'ration', kind: 'consumable', weightG: 500, stackMax: 100, foodUnits: 1 },
       {
         id: 'medical-unit',
@@ -286,6 +532,7 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
         stackMax: 100,
         repairArmorPoints: 5,
       },
+      { id: 'mill-descent-kit', kind: 'consumable', weightG: 1000, stackMax: 1 },
       {
         id: 'study-book-medicine',
         kind: 'book',
@@ -308,6 +555,16 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
       { id: 'raider-standard-trophy', kind: 'trophy', weightG: 1000 },
       { id: 'wolf-pelt-trophy', kind: 'trophy', weightG: 1500 },
       { id: 'beast-claw-trophy', kind: 'trophy', weightG: 400 },
+      { id: 'boar-tusk-trophy', kind: 'trophy', weightG: 400 },
+      { id: 'grave-jaw-trophy', kind: 'trophy', weightG: 500 },
+      { id: 'bear-paw-trophy', kind: 'trophy', weightG: 1500 },
+      { id: 'burial-cloth-trophy', kind: 'trophy', weightG: 300 },
+      // What a killed beast leaves: the master in town sews it onto armour.
+      { id: 'wolf-hide', kind: 'part', weightG: 1500 },
+      { id: 'boar-hide', kind: 'part', weightG: 2500 },
+      { id: 'grave-hide', kind: 'part', weightG: 1500 },
+      { id: 'bear-hide', kind: 'part', weightG: 7000 },
+      { id: 'old-bone', kind: 'part', weightG: 500 },
     ] as const
   ).map((item) => ({ stackMax: 1, enabled: true, ...item })),
   works: (
@@ -339,10 +596,10 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
     ...work,
   })),
   methods: [
-    { id: 'weapon-attack', enabled: true, target: 'mapped-weapon', xp: 20, interval: 'EVENT' },
-    { id: 'guard-interaction', enabled: true, target: 'defense', xp: 10, interval: 'EVENT' },
+    { id: 'weapon-attack', enabled: true, target: 'mapped-weapon', xp: 40, interval: 'EVENT' },
+    { id: 'guard-interaction', enabled: true, target: 'defense', xp: 20, interval: 'EVENT' },
     { id: 'care-provided', enabled: true, target: 'medicine', xp: 40, interval: 'EVENT' },
-    { id: 'command-cycle', enabled: true, target: 'leadership', xp: 10, interval: 'EVENT' },
+    { id: 'command-cycle', enabled: true, target: 'leadership', xp: 20, interval: 'EVENT' },
     {
       id: 'funded-practice',
       enabled: true,
@@ -393,6 +650,24 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
       accuracy: 0,
       deniedCapabilities: [],
     },
+    // What a fallen fighter who survived keeps for life. Nothing treats these.
+    ...(
+      [
+        { id: 'injury-lost-eye', accuracy: -10 },
+        { id: 'injury-broken-hand', accuracy: -5 },
+        { id: 'injury-limp', initiative: -12 },
+        { id: 'injury-deaf-ear', initiative: -5 },
+        { id: 'injury-stiff-shoulder', defense: -5 },
+        { id: 'injury-bad-ribs', defense: -3 },
+        { id: 'injury-head', deniedCapabilities: ['study'] },
+      ] as const
+    ).map((injury) => ({
+      category: 'PERMANENT' as const,
+      initiative: 0,
+      accuracy: 0,
+      deniedCapabilities: [],
+      ...injury,
+    })),
   ],
   bodies: [{ id: 'humanoid', slots: [...EQUIPMENT_SLOTS], beltSlots: 2, capacityG: 30000 }],
   species: [
@@ -533,6 +808,39 @@ export const COMPANY_CATALOGUE: CompanyCatalogue = freezeRegistry({
     { id: 'younger-sibling-home', relativeCount: 1, ageDays: 5475 },
   ],
 });
+/**
+ * Choices nobody can take any more. They stay in the catalogue because saves and
+ * frozen battle inputs still hold them, and they keep working for their holders.
+ */
+export const RETIRED_PERK_IDS: ReadonlySet<string> = new Set([
+  // Weapon orders moved from Defense 3 to level 5 of their own weapon.
+  'v3-technique-armor-pressure',
+  'v3-technique-reach-thrust',
+  'v3-technique-aimed-shot',
+  // Superseded at level 5 and 15 by the v4 pairs. Extra maximum stamina never changed a fight.
+  'v2-blades-5-a',
+  'v2-blades-15-a',
+  'v2-blades-15-b',
+  'v2-polearms-5-a',
+  'v2-polearms-5-b',
+  'v2-polearms-15-a',
+  'v2-polearms-15-b',
+  'v2-heavy-15-a',
+  'v2-heavy-15-b',
+  'v2-archery-5-a',
+  'v2-archery-5-b',
+  'v2-archery-15-a',
+  'v2-archery-15-b',
+  'v2-defense-5-a',
+  'v2-defense-15-a',
+  'v2-defense-15-b',
+  // "Intact coat" bonuses switch off after about one fight and were smaller than their siblings.
+  'v2-blades-10-a',
+  'v2-polearms-10-a',
+  'v2-heavy-10-a',
+  'v2-archery-10-a',
+  'v2-defense-10-a',
+]);
 export const COMPANY_RULES = freezeRegistry({
   id: COMPANY_RULESET_ID,
   productionBalanceApproved: false,
@@ -540,11 +848,11 @@ export const COMPANY_RULES = freezeRegistry({
   daysPerYear: 365,
   moneyQPerCrown: '1000000',
   maxSkillLevel: 100,
-  perkMilestones: [25, 60],
+  perkMilestones,
   partyHardMax: 6,
   leadershipBands: [
     { level: 0, capacity: 3 },
-    { level: 25, capacity: 4 },
+    { level: 5, capacity: 4 },
     { level: 50, capacity: 5 },
     { level: 75, capacity: 6 },
   ],
@@ -553,6 +861,8 @@ export const COMPANY_RULES = freezeRegistry({
   maxF1Groups: 1,
   restHealthTicks: '100',
   restStaminaTicks: '10',
+  restMoralePerDay: 25,
+  victoryMorale: 10,
   farewellMaxDays: 7,
   economy: {
     version: 's02-economy-parameters-1',
@@ -631,6 +941,13 @@ export function validateCompanyCatalogue(input: unknown): readonly string[] {
       (entry.maxArmor === undefined || (entry.slot !== 'HEAD' && entry.slot !== 'BODY'))
     )
       errors.push(`INVALID_ARMOR:${entry.id}`);
+    if (
+      (entry.burden !== undefined && entry.kind !== 'armor') ||
+      (entry.tier !== undefined && entry.kind !== 'armor' && entry.kind !== 'weapon') ||
+      (entry.weaponNumbers !== undefined &&
+        (entry.kind !== 'weapon' || !isCombatUnitWeapon(entry.weaponNumbers)))
+    )
+      errors.push(`INVALID_GEAR_TIER:${entry.id}`);
   }
   for (const entry of value.works) {
     ref('skills', entry.skillId, entry.id, true);

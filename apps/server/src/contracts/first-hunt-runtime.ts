@@ -1,15 +1,31 @@
 import { createHash } from 'node:crypto';
-import { canonicalJson, createRandomState } from '@warwrit/game-core';
 import type { FirstHuntTermsDto } from '@warwrit/protocol';
-import type { Kysely, Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 
 import {
+  canonicalJson,
+  createRandomState,
   FIRST_HUNT_INSTANCE_ID,
   HUNT_PROFILES,
+  RAID_CAMP_INSTANCE_ID,
+  WHOSE_WOLVES_INSTANCE_ID,
+  emptyWhoseWolvesQuestState,
+  huntHostiles,
   huntProfile,
+  isHuntPay,
+  lairProfileId,
+  readHeavyOrder,
+  readWhoseWolvesQuestState,
+  wildLairPlaceAt,
   type HuntProfile,
+  type WhoseWolvesQuestState,
 } from '@warwrit/game-core';
+import { isRecord } from '../record-guards.js';
 import type { DatabaseSchema } from '../db/database.js';
+import { validateFirstHuntHostileGear } from './first-hunt-gear.js';
+
+import type { FirstHuntWorldState, FirstHuntHostileState } from './first-hunt-state.js';
+export type { FirstHuntWorldState, FirstHuntHostileState } from './first-hunt-state.js';
 
 const FIRST_HUNT = huntProfile(FIRST_HUNT_INSTANCE_ID)!;
 
@@ -34,31 +50,41 @@ export function huntTerms(profile: HuntProfile): FirstHuntTermsDto {
 
 export const FIRST_HUNT_TERMS: FirstHuntTermsDto = huntTerms(FIRST_HUNT);
 
-export interface FirstHuntWorldState {
-  readonly worldId: string;
-  readonly instanceId: string;
-  readonly profileId: string;
-  readonly revision: string;
-  readonly seed: number;
-  readonly issuerId: string;
-  readonly issuerAreaId: string;
-  readonly walletId: string;
-  readonly walletQ: string;
-  readonly hostiles: readonly FirstHuntHostileState[];
+export const huntTermsDigest = (terms: object): Buffer =>
+  createHash('sha256').update(canonicalJson(terms), 'utf8').digest();
+
+/** What one company signed for. Its pay already includes the raise for renown. */
+export interface SignedHuntTerms extends FirstHuntTermsDto {
+  readonly signedByCompanyId: string;
+  readonly deadlineAtTick: string;
 }
 
-export interface FirstHuntHostileState {
-  readonly entityId: string;
-  readonly weaponItemId: string;
-  readonly weaponId: string;
-  readonly armorItemId: string;
-  readonly position: { readonly q: number; readonly r: number };
-  readonly attributes: Readonly<Record<string, number>>;
-  readonly initialPools: Readonly<Record<string, number>>;
-  readonly currentPools: Readonly<Record<string, number>>;
-  readonly armorCondition: number;
-  readonly weaponCondition: number;
-  readonly doctrine: 'aggressive';
+export interface HuntAgreement {
+  readonly terms: FirstHuntTermsDto;
+  /** Only a heavy order is signed: other hunts keep the terms they were offered with. */
+  readonly signed?: SignedHuntTerms;
+}
+
+/** Reads the stored terms of a contract, or nothing when they are not what the rules allow. */
+export function readHuntAgreement(
+  profile: HuntProfile,
+  stored: unknown,
+): HuntAgreement | undefined {
+  const offered = huntTerms(profile);
+  if (canonicalJson(stored) === canonicalJson(offered)) return { terms: offered };
+  if (!readHeavyOrder(profile.instanceId) || !isRecord(stored)) return undefined;
+  const { signedByCompanyId, deadlineAtTick, rewardQ } = stored;
+  if (!isDecimal(rewardQ) || !isHuntPay(profile, rewardQ)) return undefined;
+  const terms = { ...offered, rewardQ };
+  // An offer from before pay was rounded waits for its company at today's price.
+  if (canonicalJson(stored) === canonicalJson(terms)) return { terms: offered };
+  if (typeof signedByCompanyId !== 'string' || !isDecimal(deadlineAtTick)) return undefined;
+  const signed = { ...terms, signedByCompanyId, deadlineAtTick };
+  return canonicalJson(stored) === canonicalJson(signed) ? { terms, signed } : undefined;
+}
+
+export function isAvailableHuntHostile(hostile: FirstHuntHostileState): boolean {
+  return hostile.currentPools['health']! > 0 && hostile.disposition !== 'surrendered';
 }
 
 interface HostilePoolMaximums {
@@ -83,12 +109,27 @@ function huntSeed(worldId: string, profile: HuntProfile = FIRST_HUNT): number {
   return createRandomState(digest.readUInt32BE(0)).value;
 }
 
+// The bank raiders only exist once the delayed raid has happened, a later bounty once it opens.
+const openingHunts = HUNT_PROFILES.filter(
+  (profile) =>
+    profile.instanceId !== RAID_CAMP_INSTANCE_ID && Number(profile.bounty?.opensAtTick ?? 0) === 0,
+);
+
 export async function ensureFirstHuntGenesis(
   database: Kysely<DatabaseSchema>,
   worldId: string,
 ): Promise<void> {
+  // Established hunts need validation only. Polling must not hold hunt rows
+  // while the command path acquires them under the campaign clock.
+  const initialized = await database.transaction().execute(async (transaction) => {
+    for (const profile of openingHunts) {
+      if (!(await readHuntGenesisInTransaction(transaction, worldId, profile, false))) return false;
+    }
+    return true;
+  });
+  if (initialized) return;
   await database.transaction().execute(async (transaction) => {
-    for (const profile of HUNT_PROFILES)
+    for (const profile of openingHunts)
       await ensureHuntGenesisInTransaction(transaction, worldId, profile);
   });
 }
@@ -124,6 +165,55 @@ export async function selectHuntWorldRow(
   return query.executeTakeFirst();
 }
 
+/** Hunts already in the world that are fought at this site, in stable order and two reads. */
+export async function readSiteHuntStates(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  siteId: string,
+  includes: (profile: HuntProfile) => boolean = () => true,
+): Promise<readonly FirstHuntWorldState[]> {
+  const wildPlace = wildLairPlaceAt(siteId);
+  if (wildPlace) {
+    // Nothing else is fought at a far place, and only its newest lair can still stand.
+    const newest = await transaction
+      .selectFrom('world_hunt_states')
+      .selectAll()
+      .where('world_id', '=', worldId)
+      .where('profile_id', '=', lairProfileId(wildPlace))
+      .orderBy(sql`split_part(instance_id, '.', 4)::bigint`, 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    const profile = newest && huntProfile(newest.instance_id);
+    return profile && includes(profile) ? [readHuntWorldState(worldId, profile, newest)] : [];
+  }
+  const local = HUNT_PROFILES.filter(
+    (profile) => profile.objectiveLocation.siteId === siteId && includes(profile),
+  );
+  const later = local.filter((profile) => profile !== FIRST_HUNT);
+  const rows: readonly { readonly instance_id: string }[] = later.length
+    ? await transaction
+        .selectFrom('world_hunt_states')
+        .selectAll()
+        .where('world_id', '=', worldId)
+        .where(
+          'instance_id',
+          'in',
+          later.map((profile) => profile.instanceId),
+        )
+        .execute()
+    : [];
+  const first = local.includes(FIRST_HUNT)
+    ? await selectHuntWorldRow(transaction, worldId, FIRST_HUNT, false)
+    : undefined;
+  return local.flatMap((profile) => {
+    const row =
+      profile === FIRST_HUNT
+        ? first
+        : rows.find((entry) => entry.instance_id === profile.instanceId);
+    return row ? [readHuntWorldState(worldId, profile, row)] : [];
+  });
+}
+
 /** Compare-and-set the hunt's wallet and hostiles at the observed revision. */
 export async function updateHuntWorldRow(
   transaction: Transaction<DatabaseSchema>,
@@ -132,12 +222,14 @@ export async function updateHuntWorldRow(
     readonly revision: string;
     readonly walletQ?: string;
     readonly hostiles?: readonly FirstHuntHostileState[];
+    readonly questState?: WhoseWolvesQuestState;
   },
 ): Promise<void> {
   const profile = huntProfile(world.instanceId)!;
   const values = {
     revision: next.revision,
     ...(next.walletQ === undefined ? {} : { wallet_q: next.walletQ }),
+    ...(next.questState === undefined ? {} : { quest_state: next.questState }),
     ...(next.hostiles === undefined ? {} : { hostiles: canonicalJson(next.hostiles) }),
   };
   const updated =
@@ -168,7 +260,10 @@ export async function ensureHuntGenesisInTransaction(
     await ensureHuntGenesisInTransaction(transaction, worldId, FIRST_HUNT);
   const terms = huntTerms(profile);
   const hostileGenesis = canonicalJson(
-    profile.hostiles.map((hostile) => ({ ...hostile, currentPools: hostile.initialPools })),
+    huntHostiles(worldId, profile.hostiles).map((hostile) => ({
+      ...hostile,
+      currentPools: hostile.initialPools,
+    })),
   );
   const genesis = {
     world_id: worldId,
@@ -181,6 +276,9 @@ export async function ensureHuntGenesisInTransaction(
     issuer_area_id: profile.issuerLocation.areaId,
     wallet_id: profile.walletId,
     wallet_q: profile.genesisWalletQ,
+    ...(profile.instanceId === WHOSE_WOLVES_INSTANCE_ID
+      ? { quest_state: emptyWhoseWolvesQuestState() }
+      : {}),
     hostiles: hostileGenesis,
   };
   if (profile === FIRST_HUNT)
@@ -190,7 +288,6 @@ export async function ensureHuntGenesisInTransaction(
       .onConflict((conflict) => conflict.column('world_id').doNothing())
       .execute();
 
-  const termsDigest = createHash('sha256').update(canonicalJson(terms)).digest();
   await transaction
     .insertInto('contract_instances')
     .values({
@@ -198,7 +295,7 @@ export async function ensureHuntGenesisInTransaction(
       instance_id: profile.instanceId,
       profile_id: profile.profileId,
       terms,
-      terms_digest: termsDigest,
+      terms_digest: huntTermsDigest(terms),
       revision: '0',
       owner_company_id: null,
       helper_company_id: null,
@@ -214,20 +311,32 @@ export async function ensureHuntGenesisInTransaction(
       .onConflict((conflict) => conflict.columns(['world_id', 'instance_id']).doNothing())
       .execute();
 
-  const world = await selectHuntWorldRow(transaction, worldId, profile);
+  const world = await readHuntGenesisInTransaction(transaction, worldId, profile, true);
   if (!world) throw new TypeError(`Hunt world genesis is unavailable for ${profile.instanceId}`);
-  const contract = await transaction
+  return world;
+}
+
+async function readHuntGenesisInTransaction(
+  transaction: Transaction<DatabaseSchema>,
+  worldId: string,
+  profile: HuntProfile,
+  lock: boolean,
+): Promise<FirstHuntWorldState | undefined> {
+  const world = await selectHuntWorldRow(transaction, worldId, profile, lock);
+  if (!world) return undefined;
+  let query = transaction
     .selectFrom('contract_instances')
     .select(['profile_id', 'terms', 'terms_digest'])
     .where('world_id', '=', worldId)
-    .where('instance_id', '=', profile.instanceId)
-    .forUpdate()
-    .executeTakeFirst();
+    .where('instance_id', '=', profile.instanceId);
+  if (lock) query = query.forUpdate();
+  const contract = await query.executeTakeFirst();
+  if (!contract) return undefined;
+  const terms = huntTerms(profile);
   if (
-    !contract ||
     contract.profile_id !== profile.profileId ||
     canonicalJson(contract.terms) !== canonicalJson(terms) ||
-    !contract.terms_digest.equals(termsDigest)
+    !contract.terms_digest.equals(huntTermsDigest(terms))
   )
     throw new TypeError('Hunt immutable contract terms do not match the runtime profile');
   return readHuntWorldState(worldId, profile, world);
@@ -239,7 +348,11 @@ export function readHuntWorldState(
   value: unknown,
 ): FirstHuntWorldState {
   if (!isRecord(value)) throw new TypeError('Hunt world state is invalid');
-  const hostiles = readHostiles(value['hostiles'], profile);
+  const hostiles = readHostiles(value['hostiles'], profile, worldId);
+  const questState =
+    profile.instanceId === WHOSE_WOLVES_INSTANCE_ID
+      ? readWhoseWolvesQuestState(value['quest_state'] ?? emptyWhoseWolvesQuestState())
+      : undefined;
   const seed = Number(value['seed']);
   if (
     value['world_id'] !== worldId ||
@@ -268,24 +381,29 @@ export function readHuntWorldState(
     walletId: profile.walletId,
     walletQ: value['wallet_q'],
     hostiles,
+    ...(questState === undefined ? {} : { questState }),
   };
 }
 
 function readHostiles(
   value: unknown,
   profile: HuntProfile = FIRST_HUNT,
+  worldId: string,
 ): readonly FirstHuntHostileState[] {
   if (!Array.isArray(value) || value.length !== profile.hostiles.length)
     throw new TypeError('Hunt hostile state is invalid');
+  const expected = huntHostiles(worldId, profile.hostiles);
   const byId = new Map<string, FirstHuntHostileState>();
   for (const hostile of value) {
     if (!isRecord(hostile)) throw new TypeError('Hunt hostile state is invalid');
     const entityId = hostile['entityId'];
     if (typeof entityId !== 'string') throw new TypeError('Hunt hostile state is invalid');
-    const genesis = profile.hostiles.find((entry) => entry.entityId === entityId);
+    const genesis = expected.find((entry) => entry.entityId === entityId);
     if (
       !genesis ||
       byId.has(entityId) ||
+      hostile['role'] !== genesis.role ||
+      hostile['helmetItemId'] !== genesis.helmetItemId ||
       canonicalJson({
         entityId,
         weaponItemId: hostile['weaponItemId'],
@@ -313,6 +431,16 @@ function readHostiles(
       !isPool(hostile['currentPools'], genesis.attributes)
     )
       throw new TypeError('Hunt hostile state does not match its retained genesis');
+    const disposition = hostile['disposition'];
+    if (
+      (disposition !== undefined && disposition !== 'surrendered') ||
+      (disposition === 'surrendered' &&
+        hostile['currentPools'] &&
+        (hostile['currentPools'] as Record<string, unknown>)['health'] === 0)
+    )
+      throw new TypeError('Hunt hostile disposition is invalid');
+    const gear = hostile['gear'];
+    if (gear !== undefined) validateFirstHuntHostileGear(worldId, profile, hostile, gear);
     byId.set(entityId, hostile as unknown as FirstHuntHostileState);
   }
   return profile.hostiles.map((entry) => byId.get(entry.entityId)!);
@@ -331,10 +459,6 @@ function isPool(value: unknown, maximums: HostilePoolMaximums): boolean {
         Number(value[key]) <= maximums[key]!,
     )
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isDecimal(value: unknown): value is string {

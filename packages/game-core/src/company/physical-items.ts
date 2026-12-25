@@ -1,4 +1,5 @@
 import { COMPANY_CATALOGUE } from './definitions.js';
+import { isEntityId } from './values.js';
 import { canonicalJson } from './input.js';
 import { activeMembership, person, sameLocation } from './lifecycle-state.js';
 import {
@@ -114,7 +115,7 @@ function splitOrMove(
       .concat(child),
   };
 }
-function knownItemMutation(
+export function knownItemMutation(
   physical: CompanyPhysicalState,
   itemIds: readonly string[],
   containerIds: readonly string[],
@@ -192,6 +193,75 @@ export function transferItem(
   physical = knownItemMutation(physical, affected, [p.fromContainerId, p.toContainerId]);
   return { ...root, physical, requirements: [] };
 }
+
+/** Move only the surrendering character's current carried items into a deterministic world bundle. */
+export function dropSurrenderedCharacterGear(
+  physical: CompanyPhysicalState,
+  input: {
+    readonly receiptId: string;
+    readonly sourceEventId: string;
+    readonly characterId: string;
+    readonly unitId: string;
+  },
+  context: EconomyContext,
+): CompanyPhysicalState {
+  const fact = physicalFact(context, input.receiptId, 'SURRENDER_GEAR_OUTCOME');
+  requirePhysical(
+    fact.sourceEventId === input.sourceEventId &&
+      fact.characterId === input.characterId &&
+      fact.unitId === input.unitId,
+    'INVALID_SOURCE',
+  );
+  const recorded = recordPhysicalSource(physical, fact);
+  if (recorded.replayed) return recorded.state;
+
+  const carried = recorded.state.containers.filter(
+    (container) =>
+      container.carrier?.kind === 'CHARACTER' && container.carrier.id === input.characterId,
+  );
+  for (const container of carried)
+    requirePhysical(sameLocation(container.location, fact.location), 'INVALID_SOURCE');
+  const carriedIds = new Set(carried.map((container) => container.containerId));
+  const dropped = recorded.state.items.filter(
+    (item) =>
+      item.tombstone === null &&
+      item.containerId !== null &&
+      carriedIds.has(item.containerId) &&
+      ['weapon', 'shield', 'armor'].includes(itemDefinition(item).kind),
+  );
+  if (dropped.length === 0) return recorded.state;
+
+  const bundleId = physicalId(input.sourceEventId, input.characterId, 'surrender-ground-bundle');
+  requirePhysical(
+    !recorded.state.containers.some((container) => container.containerId === bundleId),
+    'IDEMPOTENCY_CONFLICT',
+  );
+  const totalWeight = dropped.reduce((sum, item) => sum + itemWeight(item), 0);
+  requirePhysical(Number.isSafeInteger(totalWeight) && totalWeight > 0, 'CAPACITY');
+  const bundle: PhysicalContainer = {
+    containerId: bundleId,
+    kind: 'GROUND_BUNDLE',
+    location: ownPhysical(fact.location),
+    custodian: { kind: 'WORLD', id: context.worldId },
+    carrier: null,
+    capacityG: Math.max(totalWeight, 1),
+    access: 'CUSTODIAN',
+    closed: null,
+  };
+  const droppedIds = new Set(dropped.map((item) => item.itemId));
+  return knownItemMutation(
+    {
+      ...recorded.state,
+      containers: [...recorded.state.containers, bundle],
+      items: recorded.state.items.map((item) =>
+        droppedIds.has(item.itemId) ? { ...item, containerId: bundleId, equipped: null } : item,
+      ),
+    },
+    [...droppedIds],
+    [bundleId],
+  );
+}
+
 function bodyFor(root: MaterializedCompanyState, characterId: string) {
   const character = person(root.lifecycle, characterId);
   const species = COMPANY_CATALOGUE.species.find(
@@ -249,12 +319,20 @@ export function equipItem(
   );
   const item = physicalItem(root.physical, p.itemId);
   requirePhysical(item.containerId !== null, 'CONTACT_OR_ACCESS_REQUIRED');
-  requireItemAccess(root, context, p.accessEvidenceId, 'EQUIP', [item.containerId], [item.itemId]);
-  const container = physicalContainer(root.physical, item.containerId);
-  requirePhysical(
-    container.carrier?.kind === 'CHARACTER' && container.carrier.id === p.characterId,
-    'CONTACT_OR_ACCESS_REQUIRED',
+  const granted = physicalFact(context, p.accessEvidenceId, 'ITEM_ACCESS').containerIds.map((id) =>
+    physicalContainer(root.physical, id),
   );
+  const own = ({ carrier }: PhysicalContainer) =>
+    carrier?.kind === 'CHARACTER' && carrier.id === p.characterId;
+  const source = physicalContainer(root.physical, item.containerId);
+  const pack = own(source) ? source : granted.find(own);
+  // A thing within reach comes to the pack first, but nobody undresses somebody else for it.
+  requirePhysical(pack && (pack === source || !item.equipped), 'CONTACT_OR_ACCESS_REQUIRED');
+  const wagon = granted.find(({ carrier }) => carrier?.kind === 'PARTY');
+  const containerIds = [
+    ...new Set([source, pack, ...(wagon ? [wagon] : [])].map((entry) => entry.containerId)),
+  ];
+  requireItemAccess(root, context, p.accessEvidenceId, 'EQUIP', containerIds, [item.itemId]);
   const definition = itemDefinition(item);
   const body = bodyFor(root, p.characterId);
   requirePhysical(body.slots.includes(p.slotId), 'INVALID_ARGUMENT');
@@ -274,31 +352,43 @@ export function equipItem(
       ).length < body.beltSlots,
       'CAPACITY',
     );
-  const physical = knownItemMutation(
-    {
-      ...root.physical,
-      items: root.physical.items.map((entry) => {
-        if (entry.itemId === item.itemId)
-          return { ...entry, equipped: { characterId: p.characterId, slots: [...slots] } };
-        if (
-          entry.equipped?.characterId === p.characterId &&
-          entry.equipped.slots.some((slot) => slots.includes(slot))
-        )
-          return { ...entry, equipped: null };
-        return entry;
-      }),
-    },
+  const replaced = new Set(
     root.physical.items
       .filter(
         (entry) =>
-          entry.itemId === item.itemId ||
-          (entry.equipped?.characterId === p.characterId &&
-            entry.equipped.slots.some((slot) => slots.includes(slot))),
+          entry.itemId !== item.itemId &&
+          entry.equipped?.characterId === p.characterId &&
+          (entry.equipped.slots.some((slot) => slots.includes(slot)) || !fightsWith(entry, item)),
       )
       .map((entry) => entry.itemId),
-    [item.containerId],
   );
+  const place = (packId: string, replacedTo: string | undefined): CompanyPhysicalState => ({
+    ...root.physical,
+    items: root.physical.items.map((entry) => {
+      if (entry.itemId === item.itemId)
+        return {
+          ...entry,
+          containerId: packId,
+          equipped: { characterId: p.characterId, slots: [...slots] },
+        };
+      if (!replaced.has(entry.itemId)) return entry;
+      return { ...entry, containerId: replacedTo ?? entry.containerId, equipped: null };
+    }),
+  });
+  const fits = (state: CompanyPhysicalState) =>
+    containerIds.every((id) => availableContainerG(state, id) >= 0);
+  // What comes off goes to the wagon while there is room, and otherwise stays in the pack.
+  const stowed = wagon && place(pack.containerId, wagon.containerId);
+  const equipped = stowed && fits(stowed) ? stowed : place(pack.containerId, undefined);
+  requirePhysical(pack === source || fits(equipped), 'CAPACITY');
+  const physical = knownItemMutation(equipped, [item.itemId, ...replaced], containerIds);
   return { ...root, physical, requirements: [] };
+}
+/** A sword needs its shield, and no other weapon goes into battle with one. */
+function fightsWith(...pair: readonly [ItemInstance, ItemInstance]): boolean {
+  const inSlot = (slot: EquipmentSlot) => pair.find((entry) => itemDefinition(entry).slot === slot);
+  const [weapon, other] = [inSlot('MAIN_HAND'), inSlot('OFF_HAND')];
+  return !weapon || !other || itemDefinition(weapon).requiresOffHand === other.definitionId;
 }
 export function consumePhysicalQuantity(
   physical: CompanyPhysicalState,
@@ -480,7 +570,6 @@ export function claimLoot(
     const ownerFact: OwnershipAuthorizationEvidence = {
       ...authorization,
       kind: 'OWNERSHIP_AUTHORIZATION',
-      id: physicalId(authorization.id, entry.itemId, 'loot-owner'),
       itemId: entry.itemId,
       quantity: entry.quantity,
       fromOwner: item.owner,
@@ -623,6 +712,43 @@ function carriedContainer(
     closed: null,
   };
 }
+/** A hire without starting gear receives a pack with the first successful handoff. */
+export function firstRecruitPack(
+  root: MaterializedCompanyState,
+  characterId: string,
+): PhysicalContainer | undefined {
+  const membership = activeMembership(root.lifecycle, characterId);
+  if (
+    root.lifecycle.company?.runStatus !== 'ACTIVE' ||
+    membership?.basis !== 'PAID' ||
+    membership.companyId !== root.lifecycle.companyId
+  )
+    return;
+  const { presence } = person(root.lifecycle, characterId);
+  const party = root.lifecycle.parties.find((entry) => entry.partyId === presence.fieldPartyId);
+  if (
+    presence.availability !== 'AVAILABLE' ||
+    presence.encounterBindingId !== null ||
+    party?.location.kind !== 'AT' ||
+    !sameLocation(presence.location, party.location)
+  )
+    return;
+  const source = 'first-pack-v1';
+  const id = JSON.stringify([source, characterId, 'carry']);
+  if (
+    !isEntityId(id) ||
+    root.physical.containers.some(
+      (bin) =>
+        bin.containerId === id ||
+        (bin.kind === 'CARRIED' &&
+          ((bin.carrier?.kind === 'CHARACTER' && bin.carrier.id === characterId) ||
+            (bin.custodian.kind === 'CHARACTER' && bin.custodian.id === characterId))),
+    )
+  )
+    return;
+  return carriedContainer(root, characterId, source);
+}
+
 export function materializeOpeningItems(
   root: MaterializedCompanyState,
   requirement: Extract<EconomyRequirement, { kind: 'OPENING_NONFINANCIAL' }>,

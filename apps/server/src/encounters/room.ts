@@ -11,13 +11,14 @@ import {
 } from '@warwrit/protocol';
 import type { Kysely } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import {
   isSessionTokenActive,
   resolveSessionPrincipalFromCookieHeader,
   type ActiveSessionPrincipal,
 } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { readEncounterAccess } from './access.js';
+import { readEncounterAccess, readEncounterProjection } from './access.js';
 import { executeEncounterCommand } from './executor.js';
 import {
   EncounterRoomState,
@@ -43,9 +44,6 @@ type EncounterRoomClient = Client<{
       EncounterControlGrantDto | { readonly code: 'INVALID_REQUEST' | 'UNAUTHORIZED' };
   };
 }>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 async function authenticateEncounterRoom(
   database: Kysely<DatabaseSchema>,
@@ -143,8 +141,9 @@ export class EncounterRoom extends Room<{
       const principal = client.auth;
       if (
         principal === undefined ||
-        !(await this.isAuthorized(principal)) ||
-        this.encounterId === undefined
+        this.encounterId === undefined ||
+        principal.encounterId !== this.encounterId ||
+        !(await isSessionTokenActive(this.database, principal))
       )
         return ctx.reject({ code: 'UNAUTHORIZED' });
       const access = await readEncounterAccess(
@@ -154,6 +153,7 @@ export class EncounterRoom extends Room<{
         this.fixtureAdmission,
       );
       if (access === undefined) return ctx.reject({ code: 'UNAUTHORIZED' });
+      if (access.projection.revision > this.state.revision) this.applyProjection(access.projection);
       return access.controlGrant;
     },
     command: async (client: EncounterRoomClient, payload: unknown): Promise<void> => {
@@ -220,16 +220,16 @@ export class EncounterRoom extends Room<{
   private async refreshClientProjection(client: EncounterRoomClient): Promise<boolean> {
     const principal = client.auth;
     if (principal === undefined) return false;
-    const access = await readEncounterAccess(
+    const projection = await readEncounterProjection(
       this.database,
       principal.accountId,
       principal.encounterId,
       this.fixtureAdmission,
     );
-    if (access === undefined || !(await isSessionTokenActive(this.database, principal))) {
+    if (projection === undefined || !(await isSessionTokenActive(this.database, principal))) {
       return false;
     }
-    this.applyProjection(access.projection);
+    this.applyProjection(projection);
     return true;
   }
 
@@ -238,6 +238,7 @@ export class EncounterRoom extends Room<{
     this.state.version = projection.version;
     this.state.encounterId = projection.encounterId;
     this.state.revision = projection.revision;
+    this.state.admissionLight = projection.admissionLight ?? '';
     this.state.status = projection.status;
     this.state.round = projection.round;
     this.state.activationId = projection.activationId ?? '';
@@ -247,6 +248,10 @@ export class EncounterRoom extends Room<{
     this.applyOutcome(projection);
     this.applyMap(projection);
     this.applyUnits(projection);
+    this.state.motion = projection.motion ? JSON.stringify(projection.motion) : '';
+    this.state.eventLog = projection.eventLog ? JSON.stringify(projection.eventLog) : '';
+    this.state.sides = projection.sides ? JSON.stringify(projection.sides) : '';
+    this.state.parties = projection.parties ? JSON.stringify(projection.parties) : '';
   }
 
   private applyInitiative(projection: EncounterPublicProjectionDto): void {
@@ -289,6 +294,8 @@ function roomUnitState(unit: PublicUnit): InstanceType<typeof EncounterUnitState
   return new EncounterUnitStateSchema({
     id: unit.id,
     sideId: unit.sideId,
+    partyId: unit.partyId ?? '',
+    incapacitated: unit.incapacitated ?? false,
     q: unit.q,
     r: unit.r,
     health: unit.health,
@@ -314,6 +321,11 @@ function unitConditionFields(unit: PublicUnit) {
   return {
     guarding: unit.guarding ?? false,
     panicking: unit.panicking ?? false,
+    survived: unit.survived ?? false,
+    injuryId: unit.injuryId ?? '',
+    feasts: unit.feasts ?? 0,
+    eaten: unit.eaten ?? false,
+    exposed: unit.exposed ?? false,
   };
 }
 

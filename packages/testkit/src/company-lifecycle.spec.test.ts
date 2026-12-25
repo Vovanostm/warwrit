@@ -1236,6 +1236,9 @@ describe('F01 nickname consumer boundary', () => {
       deedKind: 'mill-worker-personal-rescue',
       reasonKey: 'nickname.reason.personal-rescue',
       textKey: 'nickname.north.rescuer',
+      proposedAt: pending.campaignTick,
+      resolution: 'ACCEPTED',
+      decidedAt: accepted.campaignTick,
       acceptedAt: accepted.campaignTick,
     });
     expect(view.characters.find((entry) => entry.characterId === 'leader')).toMatchObject({
@@ -1271,7 +1274,7 @@ describe('F01 nickname consumer boundary', () => {
     );
   });
 
-  it('rejection immediately closes the offer without changing identity or accepted history', () => {
+  it('rejection closes the offer and records the decision while preserving identity', () => {
     const sourceEventId = 'rejected-deed';
     const proposalId = 'rejected-proposal';
     const pending = propose(opening().result.next, proposalId, sourceEventId).next;
@@ -1279,7 +1282,20 @@ describe('F01 nickname consumer boundary', () => {
     const rejected = prepared(resolve(observed, proposalId, false)).next;
     const view = projectCompanyLifecycle(rejected, 'company')!;
     expect(view.nicknameProposals).toEqual([]);
-    expect(view.nicknameHistory).toEqual([]);
+    expect(view.nicknameHistory).toEqual([
+      {
+        proposalId,
+        characterId: 'leader',
+        sourceEventId,
+        cultureId: 'north',
+        deedKind: 'mill-worker-personal-rescue',
+        reasonKey: 'nickname.reason.personal-rescue',
+        textKey: 'nickname.north.rescuer',
+        proposedAt: pending.campaignTick,
+        resolution: 'REJECTED',
+        decidedAt: rejected.campaignTick,
+      },
+    ]);
     expect(view.characters.find((entry) => entry.characterId === 'leader')).toMatchObject({
       name: 'leader',
       nicknameTextKey: null,

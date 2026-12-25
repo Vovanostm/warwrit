@@ -14,9 +14,30 @@ import {
 
 type Action = Extract<
   CompanyRosterCommand,
-  { type: 'EquipItem' | 'BeginFieldCamp' | 'EndFieldCamp' }
+  {
+    type:
+      | 'EquipItem'
+      | 'RepairItem'
+      | 'RequestDeparture'
+      | 'BeginFieldCamp'
+      | 'EndFieldCamp'
+      | 'AcceptSafeService'
+      | 'AmendSafeService'
+      | 'EndSafeService';
+  }
 >;
-const types = ['EquipItem', 'BeginFieldCamp', 'EndFieldCamp'] as const;
+const types = [
+  'EquipItem',
+  'RepairItem',
+  'RequestDeparture',
+  'BeginFieldCamp',
+  'EndFieldCamp',
+  'AcceptSafeService',
+  'AmendSafeService',
+  'EndSafeService',
+] as const;
+const repaired = 'Доспех починен.';
+const confirmed = 'Приказ выполнен.';
 const unknownMessage = 'Ответ на приказ неизвестен. Повторите сохранённый приказ.';
 const storageMessage = 'Не удалось прочитать или сохранить приказ. Проверьте хранилище браузера.';
 
@@ -26,6 +47,7 @@ export function useCompanyAction(
   scope: CompanyRosterScope | undefined,
   refresh: (scope: CompanyRosterScope) => Promise<unknown>,
   onUnauthorized: () => void,
+  onEquipMessage: (message: string | undefined) => void,
 ) {
   const [pending, setPending] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,6 +62,7 @@ export function useCompanyAction(
     sending.current = false;
     setBusy(false);
     setMessage(undefined);
+    onEquipMessage(undefined);
     setPending(false);
     if (!scope) return;
     try {
@@ -54,7 +77,13 @@ export function useCompanyAction(
       setPending(true);
       setMessage(storageMessage);
     }
-  }, [scope?.accountId, scope?.companyId]);
+  }, [scope?.accountId, scope?.companyId, onEquipMessage]);
+
+  useEffect(() => {
+    if (busy || pending || (message !== repaired && message !== confirmed)) return;
+    const timer = window.setTimeout(() => setMessage(undefined), 6000);
+    return () => window.clearTimeout(timer);
+  }, [busy, pending, message]);
 
   async function execute(request?: Action) {
     const owner = scope;
@@ -88,7 +117,10 @@ export function useCompanyAction(
       }
       setPending(true);
       setMessage('Проверяем сохранённый приказ…');
-      const result = await postCompanyRosterAttempt(apiBaseUrl, attempt);
+      let rejectionCode: string | undefined;
+      const result = await postCompanyRosterAttempt(apiBaseUrl, attempt, undefined, (code) => {
+        rejectionCode = code;
+      });
       if (!current()) return;
       if (result === 'UNAUTHENTICATED') {
         setMessage('Сеанс истёк. После входа повторите сохранённый приказ.');
@@ -106,11 +138,45 @@ export function useCompanyAction(
       );
       if (!clearCompanyRosterAttempt(storage, attempt)) throw new Error('command not cleared');
       setPending(remaining);
-      setMessage(
-        result === 'ACCEPTED'
-          ? 'Приказ подтверждён.'
-          : 'Сервер отклонил приказ. Проверьте сведения отряда; затем можно отдать новый приказ.',
-      );
+      const outOfItems = rejectionCode === 'INSUFFICIENT_ITEMS';
+      if (completedType === 'EquipItem') {
+        setMessage(remaining ? unknownMessage : undefined);
+        onEquipMessage(
+          result === 'ACCEPTED'
+            ? undefined
+            : outOfItems
+              ? 'Нужных запасов нет на месте. Снаряжение осталось прежним.'
+              : rejectionCode === 'STALE_REVISION'
+                ? 'Сведения об отряде изменились. Проверьте снаряжение и выберите вещь заново.'
+                : 'Снаряжение не изменилось. Проверьте состояние бойца и попробуйте снова.',
+        );
+      } else {
+        const repair = completedType === 'RepairItem';
+        if (repair) onEquipMessage(undefined);
+        if (remaining) setMessage(unknownMessage);
+        else if (result === 'ACCEPTED') setMessage(repair ? repaired : confirmed);
+        else if (repair)
+          setMessage('Доспех не изменился. Проверьте его состояние и наличие ремонтного набора.');
+        else if (outOfItems) setMessage('Приказ не выполнен. Нужных запасов нет на месте.');
+        else if (completedType === 'BeginFieldCamp' && rejectionCode === 'UNSUPPORTED_ACTION')
+          setMessage('Здесь сейчас нельзя разбить лагерь.');
+        else if (
+          rejectionCode === 'STALE_REVISION' &&
+          (completedType === 'AcceptSafeService' || completedType === 'AmendSafeService')
+        )
+          setMessage(
+            'Предложение Гордея изменилось. Проверьте обновлённые сведения о службе и попробуйте снова.',
+          );
+        else if (completedType === 'RequestDeparture')
+          setMessage(
+            rejectionCode === 'CAPACITY'
+              ? 'В обозе нет места для вещей этого бойца. Освободите место и попробуйте снова.'
+              : rejectionCode === 'STALE_REVISION'
+                ? 'Сведения об отряде изменились. Проверьте выплату и повторите.'
+                : 'Расстаться сейчас нельзя. Боец должен стоять рядом с вами в поселении, держаться на ногах и не нести службу у Гордея.',
+          );
+        else setMessage('Приказ не выполнен. Проверьте сведения об отряде.');
+      }
       try {
         await refresh(owner);
       } catch {

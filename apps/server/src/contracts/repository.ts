@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { FirstHuntCommandResponseDto } from '@warwrit/protocol';
 import { sql, type Transaction } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import type { DatabaseSchema } from '../db/database.js';
 import {
   FIRST_HUNT_INSTANCE_ID,
@@ -10,6 +11,7 @@ import {
   HUNT_PROFILES,
   huntProfile,
   isDangerousRouteContract,
+  lairProfileId,
   ORDINARY_CONTRACT_PROFILES,
   readOrdinaryContractState,
 } from '@warwrit/game-core';
@@ -137,6 +139,26 @@ export async function readDangerousRouteMembership(
       };
   }
 
+  // Lairs at the mill come and go, so the company finds them instead of their names.
+  let lairQuery = transaction
+    .selectFrom('contract_instances')
+    .select(['instance_id', 'profile_id', 'terms_digest'])
+    .where('world_id', '=', worldId)
+    .where('profile_id', '=', lairProfileId('mill'))
+    .where((eb) =>
+      eb.or([eb('owner_company_id', '=', companyId), eb('helper_company_id', '=', companyId)]),
+    )
+    .orderBy('instance_id')
+    .limit(1);
+  if (lock) lairQuery = lairQuery.forUpdate();
+  const lair = await lairQuery.executeTakeFirst();
+  if (lair)
+    return {
+      instanceId: lair.instance_id,
+      profileId: lair.profile_id,
+      termsDigest: lair.terms_digest.toString('hex'),
+    };
+
   for (const profile of ORDINARY_CONTRACT_PROFILES) {
     if (!isDangerousRouteContract(profile.instanceId, profile.definitionId)) continue;
     let ordinary = transaction
@@ -187,7 +209,7 @@ export async function persistFirstHuntReceipt(
     readonly commandId: string;
     readonly receiptId: string;
     readonly requestKey: string;
-    readonly response: Extract<FirstHuntCommandResponseDto, { ok: true }>;
+    readonly response: FirstHuntCommandResponseDto;
     readonly expectedCanonicalRevision: string;
   },
 ): Promise<void> {
@@ -296,8 +318,4 @@ export async function persistFirstHuntBinding(
 
 function compareCodeUnits(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

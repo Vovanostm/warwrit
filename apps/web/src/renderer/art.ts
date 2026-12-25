@@ -1,33 +1,33 @@
-import darkCity from '../../../../assets/art/m1/map-dark/city-v4.png';
-import darkVillage from '../../../../assets/art/m1/map-dark/village-v1.png';
-import darkRiverVillage from '../../../../assets/art/m1/map-dark/river-village-v1.png';
-import darkFarmstead from '../../../../assets/art/m1/map-dark/farmstead-v4.png';
-import darkMill from '../../../../assets/art/m1/map-dark/mill-v1.png';
-import inkMeadow from '../../../../assets/art/m1/terrain-ink-v1/meadow.png';
-import inkMarsh from '../../../../assets/art/m1/terrain-ink-v1/marsh.png';
-import darkMeadow from '../../../../assets/art/m1/map-dark/meadow-grim-v2.png';
-import darkWoodland from '../../../../assets/art/m1/map-dark/woodland-grim-v2.png';
-import darkShore from '../../../../assets/art/m1/map-dark/shore-grim-v2.png';
-import darkRock from '../../../../assets/art/m1/map-dark/rock-grim-v2.png';
-import darkWater from '../../../../assets/art/m1/map-dark/water-grim-v2.png';
-import treeCanopy from '../../../../assets/art/m1/map-dark/foliage-atlas-v3.png';
-import treeTrunk from '../../../../assets/art/m1/map-dark/trunk-atlas-v1.png';
+import darkCity from '../../../../assets/art/m1/map-dark/city-v4.webp';
+import darkVillage from '../../../../assets/art/m1/map-dark/village-v1.webp';
+import darkRiverVillage from '../../../../assets/art/m1/map-dark/river-village-v1.webp';
+import darkFarmstead from '../../../../assets/art/m1/map-dark/farmstead-v4.webp';
+import darkMill from '../../../../assets/art/m1/map-dark/mill-v1.webp';
+import inkMeadow from '../../../../assets/art/m1/terrain-ink-v1/meadow.webp';
+import inkMarsh from '../../../../assets/art/m1/terrain-ink-v1/marsh.webp';
+import darkMeadow from '../../../../assets/art/m1/map-dark/meadow-grim-v2.webp';
+import darkWoodland from '../../../../assets/art/m1/map-dark/woodland-grim-v2.webp';
+import darkShore from '../../../../assets/art/m1/map-dark/shore-grim-v2.webp';
+import darkRock from '../../../../assets/art/m1/map-dark/rock-grim-v2.webp';
+import darkWater from '../../../../assets/art/m1/map-dark/water-grim-v2.webp';
+import treeCanopy from '../../../../assets/art/m1/map-dark/foliage-atlas-v3.webp';
+import treeTrunk from '../../../../assets/art/m1/map-dark/trunk-atlas-v1.webp';
 /**
  * Map art in the approved ink style (ADR-0006, 2026-10-02). Licence records live in
  * `assets/manifest.json`; every image here is Codex-generated original work.
  */
-import roadTrail from '../../../../assets/art/m1/terrain-ink-v1/trail.png';
-import roadDirt from '../../../../assets/art/m1/terrain-ink-v1/dirt.png';
-import roadPaved from '../../../../assets/art/m1/terrain-ink-v1/paved.png';
-import forestClump from '../../../../assets/art/m1/map/forest-clump.png';
-import groundLand from '../../../../assets/art/m1/map/ground-land.png';
-import partyBanner from '../../../../assets/art/m1/map/party-banner.png';
-import partyGroup from '../../../../assets/art/m1/map/party-banner-v2.png';
-import siteCity from '../../../../assets/art/m1/map/site-city.png';
-import siteFarmstead from '../../../../assets/art/m1/map/site-farmstead.png';
-import siteMill from '../../../../assets/art/m1/map/site-mill.png';
-import siteRiverVillage from '../../../../assets/art/m1/map/site-river-village.png';
-import siteVillage from '../../../../assets/art/m1/map/site-village.png';
+import roadTrail from '../../../../assets/art/m1/terrain-ink-v1/trail.webp';
+import roadDirt from '../../../../assets/art/m1/terrain-ink-v1/dirt.webp';
+import roadPaved from '../../../../assets/art/m1/terrain-ink-v1/paved.webp';
+import forestClump from '../../../../assets/art/m1/map/forest-clump.webp';
+import groundLand from '../../../../assets/art/m1/map/ground-land.webp';
+import partyBanner from '../../../../assets/art/m1/map/party-banner.webp';
+import partyGroup from '../../../../assets/art/m1/map/party-banner-v2.webp';
+import siteCity from '../../../../assets/art/m1/map/site-city.webp';
+import siteFarmstead from '../../../../assets/art/m1/map/site-farmstead.webp';
+import siteMill from '../../../../assets/art/m1/map/site-mill.webp';
+import siteRiverVillage from '../../../../assets/art/m1/map/site-river-village.webp';
+import siteVillage from '../../../../assets/art/m1/map/site-village.webp';
 
 export const MAP_ART = {
   ground: groundLand,

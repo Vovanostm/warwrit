@@ -1,15 +1,25 @@
+import { readContinuousMovementProjection } from './continuous-movement.js';
 import { registerCartographyMap, grantCompanyMap } from '../world-lab/cartography-store.js';
-import { knownSiteSnapshot } from '../world-lab/cartography-field.js';
+import { knownSiteSnapshot, navigationField } from '../world-lab/cartography-field.js';
 import { sql } from 'kysely';
+import { createWorldBand } from './band-store.js';
 import { PAINTED_GAME_WORLD_ID } from './map-context.js';
-import { PAINTED_ATLAS_SHEET, PAINTED_ATLAS_REGION, PAINTED_ATLAS_SITES } from '@warwrit/game-core';
+import {
+  compileSoldierRoads,
+  PAINTED_ATLAS_SHEET,
+  PAINTED_ATLAS_REGION,
+  PAINTED_ATLAS_SITES,
+  HUNT_PROFILES,
+} from '@warwrit/game-core';
 import type {
   FirstHuntReadResponseDto,
   WorldSurroundingsDto,
+  WorldFreeMovementV2RequestDto,
   WorldFreeMovementV2ResponseDto,
+  WorldFreeMovementPreviewRequestDto,
 } from '@warwrit/protocol';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { Client } from 'pg';
 
 import {
@@ -45,7 +55,7 @@ import type {
   WorldTravelRequestDto,
   WorldTravelV2ResponseDto,
 } from '@warwrit/protocol';
-import { createCompanyCombatAggregateFixture } from '@warwrit/testkit';
+import { createCompanyStateFixture } from '@warwrit/testkit';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { Kysely, Transaction } from 'kysely';
 
@@ -57,7 +67,13 @@ import { loadCompanyAggregate } from '../company/repository.js';
 import { prepareTravelFoodFacts } from '../company/travel-food.js';
 import { startWorldRouteWorker } from './route-worker.js';
 import { processWorldRouteCandidate } from './routes.js';
-import { ensureFirstHuntGenesisInTransaction } from '../contracts/first-hunt-runtime.js';
+import {
+  ensureFirstHuntGenesisInTransaction,
+  ensureHuntGenesisInTransaction,
+  updateHuntWorldRow,
+  type FirstHuntHostileState,
+} from '../contracts/first-hunt-runtime.js';
+import { localSiteHasHostiles } from '../company/local-safe-place.js';
 import { readRouteExecutionEnvelope, storeRouteExecution } from './route-execution.js';
 
 const connectionString = process.env['WARWRIT_COMPANY_DATABASE_URL'];
@@ -159,7 +175,7 @@ describe('stored world route executions', () => {
 
 describe('delayed travel food source selection', () => {
   it('uses stocked party rations when an earlier-sorting carried container is empty', () => {
-    const initial = createCompanyCombatAggregateFixture().state;
+    const initial = createCompanyStateFixture();
     const root = initial.economy;
     const physical = root.physical;
     if (!physical) throw new Error('Travel fixture physical state missing');
@@ -1140,7 +1156,7 @@ describe('authenticated world travel (PostgreSQL)', () => {
     'commits one safe trip atomically, replays receipts, rejects stale/foreign requests, and settles exact due time',
     async () => {
       const db = requireDatabase();
-      const actor = makeSyntheticCompany(db);
+      const actor = makeSyntheticCompany(withRollbackInjection(db));
       try {
         await seedSyntheticCompany(db, actor);
 
@@ -2916,26 +2932,11 @@ async function assertClockMigrationRoundTrip(rollback: Client): Promise<void> {
     );
     expect(emptyTravelTables.rows[0]).toEqual({ routes: 0, receipts: 0 });
     const clocksBefore = await readClockRows(rollback);
-    const migrationSuffix = [
-      '0008_world_travel',
-      '0009_encounter_admission_sources',
-      '0010_first_hunt_runtime',
-      '0011_encounter_leadership_choices',
-      '0012_ordinary_contracts',
-      '0013_world_hunt_states',
-      '0014_settlement_supplies',
-      '0015_world_lab_npc_groups',
-      '0016_world_lab_pursuits',
-      '0017_world_lab_pursuit_order_ids',
-      '0018_company_cartography',
-      '0019_world_recruit_pool',
-      '0020_hunt_attempts',
-      '0021_playground',
-      '0022_playground_encounters',
-      '0023_map_editor',
-      '0024_playground_campaign_time',
-      '0025_qa_world_clock',
-    ] as const;
+    const migrationSuffix = readdirSync(new URL('../../migrations/', import.meta.url))
+      .filter((name) => name.endsWith('.up.sql') && name >= '0008_world_travel.up.sql')
+      .map((name) => name.slice(0, -'.up.sql'.length))
+      .sort();
+    expect(migrationSuffix[0]).toBe('0008_world_travel');
     const beforeDown = await runMigrations(rollback, 'status');
     expect(beforeDown.applied.slice(-migrationSuffix.length)).toEqual(migrationSuffix);
     for (const migrationName of [...migrationSuffix].reverse()) {
@@ -3053,7 +3054,7 @@ function makeSyntheticCompany(
   const sessionToken = randomUUID();
   const foreignSessionToken = randomUUID();
   const partyId = randomUUID();
-  const base = createCompanyCombatAggregateFixture().state;
+  const base = createCompanyStateFixture();
   const baseLifecycle = base.economy.lifecycle;
   const basePartyId = baseLifecycle.parties[0]?.partyId;
   if (basePartyId === undefined) throw new Error('Travel fixture party missing');
@@ -3145,8 +3146,8 @@ function makeSyntheticCompany(
     PORT: '3107',
   });
   const app = buildApp({
-    identity: { config: appConfig.identity!, database: withRollbackInjection(db) },
-    company: { database: withRollbackInjection(db), worldId },
+    identity: { config: appConfig.identity!, database: db },
+    company: { database: db, worldId },
   });
   appRegistry.push(app);
   return {
@@ -3663,6 +3664,199 @@ describe('legacy free-movement receipts (PostgreSQL)', () => {
 
 describe('ordinary painted cartography (PostgreSQL)', () => {
   it.skipIf(database === undefined)(
+    'rejects legacy hex previews on the painted map and keeps them available on legacy maps',
+    async () => {
+      const db = requireDatabase();
+      const painted = makeSyntheticCompany(db, connectionString, apps, PAINTED_GAME_WORLD_ID);
+      const legacy = makeSyntheticCompany(db, connectionString, apps);
+      await seedSyntheticCompany(db, painted);
+      await seedSyntheticCompany(db, legacy);
+      try {
+        const legacyRegion = acceptedWorldRegion(WORLD_REGION_VERSION);
+        const destination = legacyRegion?.sites.find(
+          (site) => site.siteId === 'kamenny-brod',
+        )?.coordinate;
+        if (!destination) throw new Error('Legacy preview destination is missing');
+        const previewFor = (actor: SyntheticCompany): WorldFreeMovementPreviewRequestDto => ({
+          schemaVersion: 1,
+          expectedPublicRevision: actor.initial.economy.lifecycle.knowledge.revision,
+          expectedRouteEpoch: '0',
+          destination,
+        });
+
+        const legacyPreview = await legacy.app.inject({
+          method: 'POST',
+          url: '/world/free-movement/preview',
+          headers: legacy.ownerHeaders,
+          payload: previewFor(legacy),
+        });
+        expect(legacyPreview.statusCode, legacyPreview.body).toBe(200);
+        expect(legacyPreview.json()).toMatchObject({
+          schemaVersion: 1,
+          to: destination,
+        });
+        expect(legacyPreview.json().path.at(-1)).toEqual(destination);
+
+        const paintedPreview = await painted.app.inject({
+          method: 'POST',
+          url: '/world/free-movement/preview',
+          headers: painted.ownerHeaders,
+          payload: previewFor(painted),
+        });
+        expect(paintedPreview.statusCode, paintedPreview.body).toBe(409);
+        expect(paintedPreview.json()).toEqual({ code: 'MAP_EDITION_MISMATCH' });
+      } finally {
+        await cleanupSyntheticCompany(db, painted);
+        await cleanupSyntheticCompany(db, legacy);
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'charts the bridge road and records a visit only on settled site arrival',
+    async () => {
+      const db = requireDatabase();
+      const actor = makeSyntheticCompany(db, connectionString, apps, PAINTED_GAME_WORLD_ID);
+      await seedSyntheticCompany(db, actor);
+      try {
+        const readMap = async () => {
+          const response = await actor.app.inject({
+            method: 'GET',
+            url: '/world/surroundings',
+            headers: actor.ownerHeaders,
+          });
+          expect(response.statusCode, response.body).toBe(200);
+          return response.json<WorldSurroundingsDto>().map.cartography!;
+        };
+        const map = await readMap();
+        expect(map.sites.find((site) => site.siteId === 'tikhaya-gat')).toMatchObject({
+          source: 'CHART',
+          visited: false,
+          currentlyVisible: false,
+        });
+        expect((await readMap()).revision).toBe(map.revision);
+        const readMovement = async () => {
+          const result = await actor.app.inject({
+            method: 'GET',
+            url: '/world/free-movement',
+            headers: actor.ownerHeaders,
+          });
+          expect(result.statusCode, result.body).toBe(200);
+          return result.json<WorldFreeMovementV2ResponseDto>();
+        };
+        const order = async (
+          state: WorldFreeMovementV2ResponseDto,
+          action: WorldFreeMovementV2RequestDto['action'],
+        ) => {
+          const result = await actor.app.inject({
+            method: 'POST',
+            url: '/world/free-movement',
+            headers: actor.ownerHeaders,
+            payload: {
+              schemaVersion: 2,
+              commandId: randomUUID(),
+              expectedPublicRevision: state.publicRevision,
+              expectedMovementEpoch: state.movementEpoch,
+              action,
+            },
+          });
+          expect(result.statusCode, result.body).toBe(200);
+          return result.json<WorldFreeMovementV2ResponseDto>();
+        };
+        const current = await readMovement();
+        const moving = await order(current, {
+          kind: 'MOVE_TO',
+          mapEdition: map.mapEdition,
+          target: { kind: 'SITE', siteId: 'tikhaya-gat' },
+        });
+        expect(moving).toMatchObject({
+          mode: 'MOVING',
+          plan: { goal: map.sites.find((site) => site.siteId === 'tikhaya-gat')!.point },
+        });
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({ qa_offset_ms: '21600' })
+          .where('world_id', '=', actor.worldId)
+          .execute();
+        const halted = await order(moving, { kind: 'STOP' });
+        expect(halted.mode).toBe('STATIONARY_TERRAIN');
+        expect(halted.plan).toBeNull();
+        expect(halted).not.toHaveProperty('haltedJourney');
+        expect((await readMap()).sites.some((site) => site.visited)).toBe(false);
+        const beforeWait = await readMovement();
+        expect(beforeWait.haltedJourney).toEqual({
+          siteId: 'tikhaya-gat',
+          remainingMs: String(BigInt(moving.plan!.arrivesAtMs) - BigInt(halted.serverTimeMs)),
+        });
+        const observer = await readContinuousMovementProjection(
+          db,
+          actor.worldId,
+          actor.companyId,
+          PAINTED_ATLAS_REGION,
+        );
+        expect(observer.movement).not.toHaveProperty('haltedJourney');
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({ qa_offset_ms: '43200' })
+          .where('world_id', '=', actor.worldId)
+          .execute();
+        const waited = await readMovement();
+        expect(waited.haltedJourney).toEqual(beforeWait.haltedJourney);
+        const resumed = await order(waited, {
+          kind: 'MOVE_TO',
+          mapEdition: map.mapEdition,
+          target: { kind: 'SITE', siteId: waited.haltedJourney!.siteId },
+        });
+        expect(resumed.plan).toMatchObject({ from: halted.point, goal: moving.plan!.goal });
+        expect(BigInt(resumed.movementEpoch)).toBeGreaterThan(BigInt(waited.movementEpoch));
+        expect(await readMovement()).not.toHaveProperty('haltedJourney');
+
+        const arrivalAtMs = resumed.plan!.arrivesAtMs;
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({
+            qa_offset_ms: (BigInt(arrivalAtMs) - BigInt(Date.now()) + 1_000n).toString(),
+          })
+          .where('world_id', '=', actor.worldId)
+          .execute();
+        const arrived = await readMovement();
+        expect(arrived).toMatchObject({ mode: 'STATIONARY_SITE', plan: null });
+        expect(arrived.point).toEqual(resumed.plan!.goal);
+        const atSite = await readMap();
+        expect(atSite.sites.find((site) => site.siteId === 'tikhaya-gat')).toMatchObject({
+          source: 'OBSERVED',
+          visited: true,
+        });
+        const visitTimes = async () =>
+          (
+            await sql`
+          select first_visited_at, last_visited_at from company_place_observations
+          where world_id = ${actor.worldId} and company_id = ${actor.companyId}
+            and site_id = 'tikhaya-gat'
+        `.execute(db)
+          ).rows;
+        const expectedVisit = {
+          first_visited_at: new Date(Number(arrivalAtMs)),
+          last_visited_at: new Date(Number(arrivalAtMs)),
+        };
+        expect(await visitTimes()).toEqual([expectedVisit]);
+        await readMap();
+        expect(await visitTimes()).toEqual([expectedVisit]);
+      } finally {
+        for (const table of [
+          'company_exploration_chunks',
+          'company_place_observations',
+          'company_region_knowledge',
+          'company_map_grants',
+        ])
+          await sql`delete from ${sql.table(table)} where world_id = ${actor.worldId} and company_id = ${actor.companyId}`.execute(
+            db,
+          );
+        await cleanupSyntheticCompany(db, actor);
+      }
+    },
+  );
+  it.skipIf(database === undefined)(
     'grants an accepted hunt destination once without revealing its road, including retained saves',
     async () => {
       const db = requireDatabase();
@@ -3701,7 +3895,39 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
                and source_kind = 'QUEST_MARKER'
           `.execute(db)
         ).rows;
+      const allMapGrants = async () =>
+        (
+          await sql`
+            select * from company_map_grants
+             where world_id = ${actor.worldId} and company_id = ${actor.companyId}
+             order by source_kind, source_ref
+          `.execute(db)
+        ).rows;
       try {
+        const neighbours = async () => {
+          const response = await actor.app.inject({
+            method: 'GET',
+            url: '/world/surroundings',
+            headers: actor.ownerHeaders,
+          });
+          expect(response.statusCode, response.body).toBe(200);
+          return response.json<WorldSurroundingsDto>().observedCompanies.length;
+        };
+        const helperSnapshot = () =>
+          db
+            .updateTable('company_snapshots')
+            .where('world_id', '=', helper.worldId)
+            .where('company_id', '=', helper.companyId);
+        const { ruleset_id: rulesetId } = await db
+          .selectFrom('company_snapshots')
+          .select('ruleset_id')
+          .where('world_id', '=', helper.worldId)
+          .where('company_id', '=', helper.companyId)
+          .executeTakeFirstOrThrow();
+        expect(await neighbours()).toBe(1);
+        await helperSnapshot().set({ ruleset_id: 'unreadable' }).execute();
+        expect(await neighbours()).toBe(0);
+        await helperSnapshot().set({ ruleset_id: rulesetId }).execute();
         const before = await readMap();
         expect(before.sites.some((site) => site.siteId === 'staraya-melnitsa')).toBe(false);
         const offered = await actor.app.inject({
@@ -3760,6 +3986,8 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
           headers: actor.ownerHeaders,
         });
         const current = movement.json<WorldFreeMovementV2ResponseDto>();
+        const companyBeforeRefusal = await inspectCompany(db, actor);
+        const grantsBeforeRefusal = await allMapGrants();
         const route = await actor.app.inject({
           method: 'POST',
           url: '/world/free-movement',
@@ -3776,7 +4004,13 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
             },
           },
         });
+        expect(route.statusCode, route.body).toBe(422);
         expect(route.json(), route.body).toMatchObject({ code: 'MAP_INFORMATION_REQUIRED' });
+        const { approach } = route.json<{ approach?: { xFp: number; zFp: number } }>();
+        expect(approach).toEqual({ xFp: expect.any(Number), zFp: expect.any(Number) });
+        if (!approach) throw new Error('Missing road approach');
+        expect(await inspectCompany(db, actor)).toEqual(companyBeforeRefusal);
+        expect(await allMapGrants()).toEqual(grantsBeforeRefusal);
         expect((await readMap()).revision).toBe(after.revision);
         expect(await grants()).toHaveLength(1);
         const helperBefore = await readMap(helper);
@@ -3828,6 +4062,38 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
         expect(restored.charted).toBe(before.charted);
         expect(restored.explored).toBe(before.explored);
         expect(await grants()).toHaveLength(1);
+        const approachOrder = {
+          schemaVersion: 2,
+          commandId: randomUUID(),
+          expectedPublicRevision: current.publicRevision,
+          expectedMovementEpoch: current.movementEpoch,
+          action: {
+            kind: 'MOVE_TO' as const,
+            mapEdition: after.mapEdition,
+            target: {
+              kind: 'TERRAIN' as const,
+              xFp: approach.xFp,
+              zFp: approach.zFp,
+            },
+          },
+        };
+        const approached = await actor.app.inject({
+          method: 'POST',
+          url: '/world/free-movement',
+          headers: actor.ownerHeaders,
+          payload: approachOrder,
+        });
+        expect(approached.statusCode, approached.body).toBe(200);
+        const afterApproach = await inspectCompany(db, actor);
+        const approachRetry = await actor.app.inject({
+          method: 'POST',
+          url: '/world/free-movement',
+          headers: actor.ownerHeaders,
+          payload: approachOrder,
+        });
+        expect(approachRetry.statusCode, approachRetry.body).toBe(200);
+        expect(approachRetry.json()).toEqual(approached.json());
+        expect(await inspectCompany(db, actor)).toEqual(afterApproach);
       } finally {
         for (const company of [helper, actor]) {
           for (const table of [
@@ -3966,6 +4232,7 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
             },
           },
         });
+        expect(refused.json()).not.toHaveProperty('approach');
         expect(refused.json()).toMatchObject({ code: 'MAP_INFORMATION_REQUIRED' });
         expect(await inspectCompany(db, actor)).toEqual(after);
         const mill = PAINTED_ATLAS_SITES.find((site) => site.siteId === 'staraya-melnitsa');
@@ -4028,6 +4295,444 @@ describe('ordinary painted cartography (PostgreSQL)', () => {
             db,
           );
         await cleanupSyntheticCompany(db, actor);
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'keeps known ground without granting sightings or orders to an empty or ended company',
+    async () => {
+      const db = requireDatabase();
+      const atFord = () =>
+        makeSyntheticCompany(
+          db,
+          connectionString,
+          apps,
+          PAINTED_GAME_WORLD_ID,
+          FIRST_HUNT_ISSUER_LOCATION,
+        );
+      const visitor = atFord();
+      const company = atFord();
+      const read = async (actor: SyntheticCompany) => {
+        const response = await actor.app.inject({
+          method: 'GET',
+          url: '/world/surroundings',
+          headers: actor.ownerHeaders,
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        return response.json<WorldSurroundingsDto>();
+      };
+      await seedSyntheticCompany(db, visitor);
+      await seedSyntheticCompany(db, company);
+      try {
+        expect((await read(visitor)).observedCompanies).toEqual([
+          expect.objectContaining({
+            siteId: 'kamenny-brod',
+            memberCount: company.memberIds.length,
+          }),
+        ]);
+        const before = (await read(company)).map.cartography!;
+        expect(before.sites.some((site) => site.currentlyVisible)).toBe(true);
+        const { economy } = company.initial;
+        const { lifecycle } = economy;
+        for (const change of [
+          {
+            characters: lifecycle.characters.map((person) => ({
+              ...person,
+              presence: { ...person.presence, fieldPartyId: null, assignment: 'NONE' },
+            })),
+          },
+          { company: { ...lifecycle.company!, runStatus: 'GAME_OVER' } },
+        ]) {
+          // Keep the old public knowledge and party location for both cases.
+          const state = readCompanyCombatAggregateState({
+            ...company.initial,
+            economy: { ...economy, lifecycle: { ...lifecycle, ...change } },
+          });
+          await db
+            .updateTable('company_snapshots')
+            .set({ state })
+            .where('world_id', '=', company.worldId)
+            .where('company_id', '=', company.companyId)
+            .executeTakeFirstOrThrow();
+          expect((await read(visitor)).observedCompanies).toEqual([]);
+          const archive = await read(company);
+          expect(archive).toMatchObject({
+            observerSiteId: null,
+            observedCompanies: [],
+            observedHostiles: [],
+            roadSightings: [],
+            lastRoadSightings: [],
+          });
+          const saved = archive.map.cartography!;
+          expect(saved.sites).toEqual(
+            before.sites.map((site) => ({ ...site, currentlyVisible: false })),
+          );
+          expect(saved.revision).toBe(before.revision);
+          expect(saved.explored).toBe(before.explored);
+          expect(saved.charted).toBe(before.charted);
+          expect(Buffer.from(saved.visible, 'base64').every((byte) => byte === 0)).toBe(true);
+          const order = await company.app.inject({
+            method: 'POST',
+            url: '/world/free-movement',
+            headers: company.ownerHeaders,
+            payload: {
+              schemaVersion: 2,
+              commandId: randomUUID(),
+              expectedPublicRevision: lifecycle.knowledge.revision,
+              expectedMovementEpoch: '0',
+              action: {
+                kind: 'MOVE_TO',
+                mapEdition: saved.mapEdition,
+                target: { kind: 'SITE', siteId: 'severny-dvor' },
+              },
+            },
+          });
+          expect(order.statusCode, order.body).toBe(422);
+          expect(order.json()).toMatchObject({ code: 'MOVEMENT_NOT_ALLOWED' });
+        }
+      } finally {
+        for (const actor of [company, visitor]) {
+          for (const table of [
+            'company_exploration_chunks',
+            'company_place_observations',
+            'company_region_knowledge',
+            'company_map_grants',
+          ])
+            await sql`delete from ${sql.table(table)} where world_id = ${actor.worldId} and company_id = ${actor.companyId}`.execute(
+              db,
+            );
+          await cleanupSyntheticCompany(db, actor);
+        }
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'reports only available local hunt hostiles and keeps hidden active hunts unsafe for service',
+    async () => {
+      const db = requireDatabase();
+      const firstHunt = HUNT_PROFILES.find((hunt) => hunt.instanceId === FIRST_HUNT_INSTANCE_ID);
+      const millBeast = HUNT_PROFILES.find((hunt) => hunt.instanceId === 'ci.m1.mill-beast.01');
+      if (!firstHunt || !millBeast) throw new Error('Mill-yard hunt profiles are missing');
+      const worldId = randomUUID();
+      const observer = makeSyntheticCompany(
+        db,
+        connectionString,
+        apps,
+        worldId,
+        firstHunt.objectiveLocation,
+      );
+      const remote = makeSyntheticCompany(
+        db,
+        connectionString,
+        apps,
+        worldId,
+        FIRST_HUNT_ISSUER_LOCATION,
+      );
+      const seeded: SyntheticCompany[] = [];
+
+      const readSurroundings = async (actor: SyntheticCompany) => {
+        const response = await actor.app.inject({
+          method: 'GET',
+          url: '/world/surroundings',
+          headers: actor.ownerHeaders,
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        return response.json<WorldSurroundingsDto>();
+      };
+      const writeHostiles = async (
+        profile: (typeof HUNT_PROFILES)[number],
+        project: (hostiles: readonly FirstHuntHostileState[]) => readonly FirstHuntHostileState[],
+      ) => {
+        await db.transaction().execute(async (transaction) => {
+          const world = await ensureHuntGenesisInTransaction(
+            transaction,
+            observer.worldId,
+            profile,
+          );
+          await updateHuntWorldRow(transaction, world, {
+            revision: (BigInt(world.revision) + 1n).toString(),
+            hostiles: project(world.hostiles),
+          });
+        });
+      };
+      const siteHasHostiles = (siteId: string) =>
+        db
+          .transaction()
+          .execute((transaction) => localSiteHasHostiles(transaction, observer.worldId, siteId));
+
+      try {
+        for (const actor of [observer, remote]) {
+          seeded.push(actor);
+          await seedSyntheticCompany(db, actor);
+        }
+        const dead = (hostile: FirstHuntHostileState) => ({
+          ...hostile,
+          currentPools: { ...hostile.currentPools, health: 0 },
+        });
+        const wounded = firstHunt.hostiles[0]!;
+        await writeHostiles(firstHunt, ([front, heavy, archer]) => [
+          {
+            ...front!,
+            currentPools: { ...front!.currentPools, health: wounded.initialPools['health']! - 1 },
+          },
+          { ...heavy!, disposition: 'surrendered' },
+          dead(archer!),
+        ]);
+        await db
+          .transaction()
+          .execute((transaction) =>
+            ensureHuntGenesisInTransaction(transaction, worldId, millBeast),
+          );
+
+        const atMillByDay = await readSurroundings(observer);
+        expect(atMillByDay.observerSiteId).toBe('staraya-melnitsa');
+        expect(atMillByDay.observedHostiles).toEqual([
+          {
+            entityId: wounded.entityId,
+            siteId: firstHunt.objectiveLocation.siteId,
+            weaponItemId: wounded.weaponItemId,
+            wounded: true,
+          },
+        ]);
+        expect((await readSurroundings(remote)).observedHostiles).toEqual([]);
+        expect(await siteHasHostiles(firstHunt.objectiveLocation.siteId)).toBe(true);
+
+        await writeHostiles(firstHunt, ([front, heavy, archer]) => [dead(front!), heavy!, archer!]);
+        expect((await readSurroundings(observer)).observedHostiles).toEqual([]);
+        // The mill beast stays hidden by day, but still blocks services at its site.
+        expect(await siteHasHostiles(millBeast.objectiveLocation.siteId)).toBe(true);
+
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({ qa_offset_ms: '600000' })
+          .where('world_id', '=', observer.worldId)
+          .executeTakeFirstOrThrow();
+        const atMillByNight = await readSurroundings(observer);
+        expect(atMillByNight.observedHostiles).toMatchObject([
+          {
+            entityId: millBeast.hostiles[0]!.entityId,
+            siteId: millBeast.objectiveLocation.siteId,
+            weaponItemId: millBeast.hostiles[0]!.weaponItemId,
+            wounded: false,
+          },
+        ]);
+        expect(atMillByNight.observedHostiles).toHaveLength(1);
+
+        await writeHostiles(millBeast, (hostiles) => hostiles.map(dead));
+        expect((await readSurroundings(observer)).observedHostiles).toEqual([]);
+        expect(await siteHasHostiles(millBeast.objectiveLocation.siteId)).toBe(false);
+      } finally {
+        for (const actor of seeded.reverse()) {
+          await cleanupSyntheticCompany(db, actor);
+        }
+      }
+    },
+  );
+
+  it.skipIf(database === undefined)(
+    'keeps a painted road sighting private, fixed out of sight, renewed on rediscovery, and expiring',
+    async () => {
+      const db = requireDatabase();
+      const bereznyak = PAINTED_ATLAS_SITES.find((site) => site.siteId === 'bereznyak');
+      if (!bereznyak) throw new Error('painted Bereznyak site missing');
+      const tikhayaGat = PAINTED_ATLAS_SITES.find((site) => site.siteId === 'tikhaya-gat');
+      if (!tikhayaGat) throw new Error('painted Tikhaya Gat site missing');
+      const fordObserver = makeSyntheticCompany(
+        db,
+        connectionString,
+        apps,
+        PAINTED_GAME_WORLD_ID,
+        FIRST_HUNT_ISSUER_LOCATION,
+      );
+      const villageObserver = makeSyntheticCompany(
+        db,
+        connectionString,
+        apps,
+        PAINTED_GAME_WORLD_ID,
+        { siteId: bereznyak.siteId, areaId: bereznyak.areaId },
+      );
+      const riverObserver = makeSyntheticCompany(
+        db,
+        connectionString,
+        apps,
+        PAINTED_GAME_WORLD_ID,
+        { siteId: tikhayaGat.siteId, areaId: tikhayaGat.areaId },
+      );
+      const previousClock = await db
+        .selectFrom('world_campaign_clocks')
+        .selectAll()
+        .where('world_id', '=', PAINTED_GAME_WORLD_ID)
+        .executeTakeFirst();
+      const observers = [fordObserver, villageObserver, riverObserver];
+      const seeded: SyntheticCompany[] = [];
+
+      try {
+        for (const observer of observers) {
+          seeded.push(observer);
+          await seedSyntheticCompany(db, observer);
+        }
+        const testEpochMs = String(Date.now());
+        await db
+          .updateTable('world_campaign_clocks')
+          .set({ epoch_ms: testEpochMs, starting_tick: '0', qa_offset_ms: '0' })
+          .where('world_id', '=', PAINTED_GAME_WORLD_ID)
+          .executeTakeFirstOrThrow();
+        await db.transaction().execute((transaction) =>
+          createWorldBand(transaction, {
+            worldId: PAINTED_GAME_WORLD_ID,
+            band: { bandId: 'south-road', day: 0 },
+            activity: { state: 'PATROL', sinceMs: testEpochMs },
+          }),
+        );
+
+        const readSurroundings = async (observer: SyntheticCompany) => {
+          const response = await observer.app.inject({
+            method: 'GET',
+            url: '/world/surroundings',
+            headers: observer.ownerHeaders,
+          });
+          expect(response.statusCode, response.body).toBe(200);
+          return response.json<WorldSurroundingsDto>();
+        };
+        const setElapsedMs = async (elapsedMs: number) => {
+          await db
+            .updateTable('world_campaign_clocks')
+            .set({
+              qa_offset_ms: (
+                BigInt(testEpochMs) +
+                BigInt(elapsedMs) -
+                BigInt(Date.now())
+              ).toString(),
+            })
+            .where('world_id', '=', PAINTED_GAME_WORLD_ID)
+            .executeTakeFirstOrThrow();
+        };
+        const [atFord, atBereznyak, atTikhayaGatInitially] = await Promise.all([
+          readSurroundings(fordObserver),
+          readSurroundings(villageObserver),
+          readSurroundings(riverObserver),
+        ]);
+        expect(atFord.observerSiteId).toBe('kamenny-brod');
+        expect(atBereznyak.observerSiteId).toBe('bereznyak');
+        expect(atBereznyak.campaign.tick).toBe(atFord.campaign.tick);
+        expect(atBereznyak.roadSightings).toEqual([]);
+        expect(atBereznyak.lastRoadSightings).toEqual([]);
+        expect(atTikhayaGatInitially.observerSiteId).toBe('tikhaya-gat');
+        const elapsedMs = Number(BigInt(atFord.serverTimeMs) - BigInt(testEpochMs));
+        expect(elapsedMs).toBeGreaterThanOrEqual(0);
+        expect(elapsedMs).toBeLessThan(10_000);
+
+        const fordSightings = atFord.roadSightings;
+        expect(fordSightings).toHaveLength(1);
+        const [patrol] = fordSightings ?? [];
+        if (!patrol) throw new Error('Kamenny Brod patrol sighting missing');
+        expect(Object.keys(patrol).sort()).toEqual(['id', 'kind', 'point', 'state']);
+        expect(Object.keys(patrol.point).sort()).toEqual(['xMicroFp', 'zMicroFp']);
+        expect(patrol).toMatchObject({ id: 'watch-v1', kind: 'PATROL', state: 'MOVING' });
+        expect(patrol.point.xMicroFp).toMatch(/^-?\d+$/u);
+        expect(patrol.point.zMicroFp).toMatch(/^-?\d+$/u);
+        const expectWitnessed = (view: WorldSurroundingsDto, kind: 'PATROL' | 'ARMED_GROUP') => {
+          expect(view.roadSightings).toHaveLength(1);
+          const live = view.roadSightings![0]!;
+          expect(live.kind).toBe(kind);
+          expect(view.lastRoadSightings).toEqual([
+            {
+              kind,
+              point: live.point,
+              observedAtMs: view.serverTimeMs,
+              expiresAtMs: (BigInt(view.serverTimeMs) + 300_000n).toString(),
+            },
+          ]);
+          return live;
+        };
+        expectWitnessed(atFord, 'PATROL');
+        expect(expectWitnessed(atTikhayaGatInitially, 'ARMED_GROUP')).toMatchObject({
+          id: 'group-v1',
+          state: 'MOVING',
+        });
+
+        // Capture the last band sample before night removes it at 600s.
+        await setElapsedMs(580_000);
+        const atTikhayaGat = await readSurroundings(riverObserver);
+        const band = expectWitnessed(atTikhayaGat, 'ARMED_GROUP');
+        expect(band).toMatchObject({ id: 'group-v1', state: 'MOVING' });
+
+        // Night removes the band by 610s; retain its 580s point without extrapolating.
+        await setElapsedMs(610_000);
+        const afterLoss = await readSurroundings(riverObserver);
+        expect(afterLoss.roadSightings).toEqual([]);
+        expect(afterLoss.lastRoadSightings).toEqual(atTikhayaGat.lastRoadSightings);
+        expect((await readSurroundings(riverObserver)).lastRoadSightings).toEqual(
+          afterLoss.lastRoadSightings,
+        );
+
+        // The band re-enters this observer’s night sight before the original 300s expiry.
+        await setElapsedMs(878_000);
+        const renewed = await readSurroundings(riverObserver);
+        const renewedBand = expectWitnessed(renewed, 'ARMED_GROUP');
+        expect(renewedBand.id).toBe(band.id);
+        expect(renewedBand.point).not.toEqual(band.point);
+        expect(BigInt(renewed.serverTimeMs)).toBeLessThan(
+          BigInt(atTikhayaGat.lastRoadSightings![0]!.expiresAtMs),
+        );
+
+        await setElapsedMs(1_200_001);
+        const expired = await readSurroundings(riverObserver);
+        expect(expired.roadSightings).toEqual([]);
+        expect(expired.lastRoadSightings).toEqual([]);
+
+        // The southern regiment besieges Tikhaya Gat from the 24th day. Its soldiers have just left
+        // the camp, and only a company nearby sees them.
+        const { shift } = compileSoldierRoads(navigationField).find(
+          ({ siteId, side }) => siteId === tikhayaGat.siteId && side === 'zhitnoe',
+        )!;
+        const departureByDay = (campaignDay: number) => {
+          let at = 5_000;
+          while (at < campaignDay * 21_600_000 || at % 1_200_000 > 500_000) at += shift.periodMs;
+          return at;
+        };
+        const soldiersSeenBy = async (observer: SyntheticCompany) => {
+          const { roadSightings, lastRoadSightings } = await readSurroundings(observer);
+          expect(lastRoadSightings!.map(({ kind }) => kind)).not.toContain('REGIMENT');
+          return roadSightings!.filter(({ kind }) => kind === 'REGIMENT');
+        };
+        await setElapsedMs(departureByDay(18));
+        expect(await soldiersSeenBy(riverObserver)).toEqual([]);
+        await setElapsedMs(departureByDay(24));
+        expect(await soldiersSeenBy(riverObserver)).toMatchObject([
+          { id: shift.id, side: 'zhitnoe', state: 'MOVING' },
+        ]);
+        expect(await soldiersSeenBy(villageObserver)).toEqual([]);
+      } finally {
+        await db.deleteFrom('world_bands').where('world_id', '=', PAINTED_GAME_WORLD_ID).execute();
+        for (const observer of seeded.reverse()) {
+          for (const table of [
+            'company_exploration_chunks',
+            'company_place_observations',
+            'company_region_knowledge',
+            'company_map_grants',
+          ])
+            await sql`delete from ${sql.table(table)} where world_id = ${observer.worldId} and company_id = ${observer.companyId}`.execute(
+              db,
+            );
+          await cleanupSyntheticCompany(db, observer);
+        }
+        if (previousClock) {
+          await db
+            .insertInto('world_campaign_clocks')
+            .values(previousClock)
+            .onConflict((conflict) =>
+              conflict.column('world_id').doUpdateSet({
+                epoch_ms: previousClock.epoch_ms,
+                starting_tick: previousClock.starting_tick,
+                qa_offset_ms: previousClock.qa_offset_ms,
+                updated_at: previousClock.updated_at,
+              }),
+            )
+            .execute();
+        }
       }
     },
   );

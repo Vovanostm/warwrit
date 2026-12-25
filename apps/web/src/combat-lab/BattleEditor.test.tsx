@@ -3,10 +3,17 @@ import { Children, isValidElement } from 'react';
 import type * as React from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { CombatLabBattleConfig, CombatLabCatalog } from '@warwrit/protocol';
+import type {
+  CombatLabBattleConfig,
+  CombatLabCatalog,
+  PlaygroundBootstrap,
+  PlaygroundScenario,
+} from '@warwrit/protocol';
 import { BattleEditor } from './BattleEditor.js';
 import type { BattleEditorProps } from './BattleEditor.js';
+import { creatureArt } from './creature-art.js';
 import { createEmptyTiles } from './editor-model.js';
+import { SandboxSetup } from '../playground/SandboxSetup.js';
 
 // Exercise the component's rendered controls and callbacks in the existing Node runner.
 // Keep state across explicit renders; browser lifecycle/layout remains the played gate.
@@ -100,14 +107,14 @@ function editorCatalog(): CombatLabCatalog {
     units: [
       {
         id: 'human',
-        profileId: 'sword',
+        profileId: 'W01',
         sideId: 'human',
         position: { q: 2, r: 2 },
         skillRanks: {},
       },
       {
         id: 'opponent',
-        profileId: 'wolf',
+        profileId: 'B001',
         sideId: 'opponent',
         position: { q: 12, r: 2 },
         skillRanks: {},
@@ -116,8 +123,14 @@ function editorCatalog(): CombatLabCatalog {
   };
   return {
     profiles: [
-      { id: 'sword', name: 'Мечник', kind: 'human', weaponId: 'sword-shield' },
-      { id: 'wolf', name: 'Волк', kind: 'creature', weaponId: 'raider' },
+      { id: 'W01', name: 'Мечник', kind: 'human', weaponId: 'sword-shield' },
+      {
+        id: 'B001',
+        name: 'Волк',
+        kind: 'creature',
+        weaponId: 'raider',
+        maximumPools: { health: 50, armor: 0, stamina: 100, morale: 80 },
+      },
     ],
     defaultBattle: battle,
     presets: [
@@ -128,7 +141,7 @@ function editorCatalog(): CombatLabCatalog {
           ...structuredClone(battle),
           name: 'Учебный поединок',
           seed: 42,
-          units: battle.units.map((unit) => ({ ...unit, profileId: 'sword' })),
+          units: battle.units.map((unit) => ({ ...unit, profileId: 'W01' })),
         },
       },
     ],
@@ -150,6 +163,74 @@ it('keeps editor cells keyboard-addressable and identifies occupied and blocked 
     <BattleEditor catalog={catalog} value={battle} disabled onChange={() => undefined} />,
   );
   expect(disabled.match(/tabindex="-1"/g)).toHaveLength(165);
+});
+
+it('shows compact illustrated notes and combat stats for creature profiles', () => {
+  const base = editorCatalog();
+  const catalog: CombatLabCatalog = {
+    ...base,
+    profiles: [
+      base.profiles.find(({ kind }) => kind === 'human')!,
+      ...Object.keys(creatureArt).map((id) => ({
+        id,
+        name: id,
+        kind: 'creature' as const,
+        weaponId: 'raider' as const,
+        maximumPools: { health: 50, armor: 0, stamina: 100, morale: 80 },
+      })),
+    ],
+  };
+  const html = renderToStaticMarkup(
+    <BattleEditor catalog={catalog} value={catalog.defaultBattle} onChange={() => undefined} />,
+  );
+  expect(html).toContain('Иллюстрированный каталог существ редактора');
+  expect(html).toContain('не открывают сведения компании');
+  for (const id of Object.keys(creatureArt)) expect(html).toContain(id);
+  expect(html.match(/<img /g)).toHaveLength(Object.keys(creatureArt).length);
+  expect(html).toContain('Лёгкий ближний бой · 50 здоровья · 0 брони');
+});
+
+it('selects an opposing creature without adding it before the player chooses a cell', () => {
+  const test = editor(editorCatalog());
+  const card = control(test.render(), 'button', 'Лёгкий ближний бой');
+  card.props.onClick!();
+  const tree = test.render();
+  expect(control(control(tree, 'label', 'Сторона'), 'select').props.value).toBe('opponent');
+  expect(control(control(tree, 'label', 'Боец из каталога'), 'select').props.value).toBe('B001');
+  expect(control(tree, 'button', 'Выберите клетку для бойца')).toBeDefined();
+  expect(test.onChange).not.toHaveBeenCalled();
+  expect(
+    control(test.render({ disabled: true }), 'button', 'Лёгкий ближний бой').props.disabled,
+  ).toBe(true);
+});
+
+it('keeps the creature catalogue reachable through the Playground setup', () => {
+  const catalog = editorCatalog();
+  const scenario: PlaygroundScenario = {
+    schemaRevision: 2,
+    contentRevision: 'playground-v2:m1-domain-bridge-v5',
+    metadata: { name: 'Проверка каталога' },
+    mapRef: 'inline',
+    initial: catalog.defaultBattle,
+    controls: { mode: 'manual' },
+    rulesetId: 'm1-domain-bridge-v5',
+    equipment: [],
+    resources: [],
+  };
+  const bootstrap = {
+    catalog,
+    debugScenarios: [],
+  } as unknown as PlaygroundBootstrap;
+  const html = renderToStaticMarkup(
+    <SandboxSetup
+      scenario={scenario}
+      bootstrap={bootstrap}
+      disabled={false}
+      onChange={() => undefined}
+    />,
+  );
+  expect(html).toContain('Иллюстрированный каталог существ редактора');
+  expect(html).toContain('Каталог существ');
 });
 
 it('loads the exact catalog preset only on explicit load, detaches edits and keeps mill reset', () => {

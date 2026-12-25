@@ -1,12 +1,6 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent,
-  type Ref,
-} from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type Ref } from 'react';
 import { PlaceActivity } from './PlaceActivity.js';
+import { formatCrowns } from './format.js';
 import type { ContractPlaceFact } from './contract-visits.js';
 import { BUILDINGS, placeBuildings, type BuildingType } from './place-buildings.js';
 import { mountPlaceDepth } from '../renderer/place-depth-scene.js';
@@ -25,6 +19,7 @@ interface PlaceProps {
   readonly onMap: () => void;
   readonly onContracts: () => void;
   readonly onEquipment: () => void;
+  readonly chapel?: { readonly priceQ: string; readonly onCare: () => void } | undefined;
 }
 type PlaceLayout = ReturnType<typeof placeBuildings>;
 type PaintedBuilding = PlaceLayout['buildings'][number];
@@ -34,7 +29,11 @@ export function PlaceScene(props: PlaceProps) {
   const returnButton = useRef<HTMLButtonElement>(null);
   const inside = props.inside;
   const layout = placeBuildings(props.siteId, props.kind);
+  const closed = props.facts?.find((fact) => fact.closedBuilding)?.closedBuilding;
   const activeVisit = visitedBuilding(layout, inside, props.canEnter);
+  const closure = activeVisit
+    ? props.facts?.find((fact) => fact.closedBuilding === activeVisit.type)
+    : undefined;
   function leaveBuilding() {
     const type = inside;
     props.onInside(null);
@@ -44,7 +43,12 @@ export function PlaceScene(props: PlaceProps) {
   }
   function enterBuilding(type: BuildingType) {
     props.onInside(type);
-    requestAnimationFrame(() => returnButton.current?.focus());
+    requestAnimationFrame(() => {
+      const back = returnButton.current;
+      back?.focus({ preventScroll: true });
+      back?.closest('.place-interior')?.scrollIntoView({ block: 'nearest' });
+      back?.scrollIntoView({ block: 'nearest' });
+    });
   }
   return (
     <section
@@ -52,7 +56,9 @@ export function PlaceScene(props: PlaceProps) {
       aria-label={`Локация: ${props.name}`}
     >
       <PlaceHeader name={props.name} night={props.night} onMap={props.onMap} />
-      <PlaceMemory facts={props.facts} />
+      <PlaceMemory
+        facts={closure ? props.facts?.filter((fact) => fact !== closure) : props.facts}
+      />
       <div
         ref={scene}
         className="place-diorama"
@@ -66,6 +72,7 @@ export function PlaceScene(props: PlaceProps) {
         <div hidden={Boolean(activeVisit)}>
           <PlaceOverview
             key={props.siteId}
+            closed={closed}
             layout={layout}
             canEnter={props.canEnter}
             onEnter={enterBuilding}
@@ -76,6 +83,8 @@ export function PlaceScene(props: PlaceProps) {
             name={props.name}
             siteId={props.siteId}
             building={activeVisit}
+            closedDetail={closure?.text}
+            chapel={props.chapel}
             layout={layout}
             onContracts={props.onContracts}
             onEquipment={props.onEquipment}
@@ -85,9 +94,18 @@ export function PlaceScene(props: PlaceProps) {
         )}
       </div>
       {!activeVisit && (
-        <PlaceBuildingMenu layout={layout} canEnter={props.canEnter} onEnter={enterBuilding} />
+        <PlaceBuildingMenu
+          closed={closed}
+          layout={layout}
+          canEnter={props.canEnter}
+          onEnter={enterBuilding}
+        />
       )}
-      <PlaceCaption canEnter={props.canEnter} inside={Boolean(activeVisit)} />
+      <PlaceCaption
+        canEnter={props.canEnter}
+        closed={Boolean(closure)}
+        inside={Boolean(activeVisit)}
+      />
     </section>
   );
 }
@@ -165,6 +183,7 @@ function mountOverviewDepth(canvas: HTMLCanvasElement, root: HTMLElement, layout
 }
 
 function PlaceOverview(props: {
+  readonly closed: BuildingType | undefined;
   readonly layout: PlaceLayout;
   readonly canEnter: boolean;
   readonly onEnter: (type: BuildingType) => void;
@@ -234,6 +253,7 @@ function PlaceOverview(props: {
         {props.layout.buildings.map((building) => (
           <BuildingEntrance
             key={building.type}
+            closed={props.closed === building.type}
             building={building}
             ruined={props.layout.ruined}
             canEnter={props.canEnter && ready}
@@ -256,6 +276,7 @@ function buildingName(type: BuildingType, ruined: boolean) {
 }
 
 function BuildingEntrance(props: {
+  readonly closed: boolean;
   readonly building: PaintedBuilding;
   readonly ruined: boolean;
   readonly canEnter: boolean;
@@ -269,14 +290,17 @@ function BuildingEntrance(props: {
       className="place-building"
       style={{ left: `${props.building.x}%`, top: `${props.building.y}%` }}
       disabled={!props.canEnter}
-      aria-label={`Войти: ${name}`}
+      aria-label={props.closed ? `Осмотреть: ${name} (закрыто)` : `Войти: ${name}`}
       aria-describedby="place-access"
       onClick={() => props.onEnter(props.building.type)}
     >
       <span className="place-door" aria-hidden="true">
         ◆
       </span>
-      <span className="place-building-label">{name}</span>
+      <span className="place-building-label">
+        {name}
+        {props.closed && ' · закрыто'}
+      </span>
     </button>
   );
 }
@@ -296,6 +320,7 @@ function BuildingSmoke(props: { readonly x: number; readonly y: number }) {
 }
 
 function PlaceBuildingMenu(props: {
+  readonly closed: BuildingType | undefined;
   readonly layout: PlaceLayout;
   readonly canEnter: boolean;
   readonly onEnter: (type: BuildingType) => void;
@@ -307,10 +332,11 @@ function PlaceBuildingMenu(props: {
           key={type}
           type="button"
           disabled={!props.canEnter}
-          aria-label={`Открыть: ${buildingName(type, props.layout.ruined)}`}
+          aria-label={`${type === props.closed ? 'Осмотреть' : 'Открыть'}: ${buildingName(type, props.layout.ruined)}`}
           onClick={() => props.onEnter(type)}
         >
           {buildingName(type, props.layout.ruined)}
+          {type === props.closed && ' · закрыто'}
         </button>
       ))}
     </nav>
@@ -318,16 +344,16 @@ function PlaceBuildingMenu(props: {
 }
 
 const RUIN_VISIT = {
-  name: 'Разрушенная мельница',
-  sign: 'Мельничное колесо',
+  name: 'У колеса',
   interior: 'Мельничный двор',
-  detail: 'Обрушенная кровля, старое колесо и заросший двор. Здесь нужно быть осторожным.',
-  service: 'Сверьтесь с поручениями и видимыми угрозами, прежде чем действовать.',
+  detail: 'Крыша провалилась. Вода всё ещё бежит под колесом. У стены виден дощатый люк.',
+  service: '',
 };
 
 function PlaceVisit(
-  props: Pick<PlaceProps, 'name' | 'siteId' | 'onContracts' | 'onEquipment'> & {
+  props: Pick<PlaceProps, 'name' | 'siteId' | 'onContracts' | 'onEquipment' | 'chapel'> & {
     readonly building: PaintedBuilding;
+    readonly closedDetail: string | undefined;
     readonly layout: PlaceLayout;
     readonly onLeave: () => void;
     readonly returnRef: Ref<HTMLButtonElement>;
@@ -335,34 +361,58 @@ function PlaceVisit(
 ) {
   const selected = props.layout.ruined ? RUIN_VISIT : BUILDINGS[props.building.type];
   const supplies = props.siteId === 'severny-dvor' && props.building.type === 'granary';
+  const service =
+    props.building.type === 'herbalist' && props.siteId === 'bereznyak'
+      ? 'За медицинскими наборами загляните на базар.'
+      : supplies
+        ? BUILDINGS.market.service
+        : selected.service;
   return (
     <div className="place-interior" aria-label={selected.interior}>
       <PlaceDetail building={props.building} layout={props.layout} />
       <div className="place-interior-copy">
         <span className="place-eyebrow">
-          {props.name} · {selected.interior}
+          {props.name} · {props.closedDetail ? 'У закрытой двери' : selected.interior}
         </span>
         <h3>{selected.name}</h3>
-        <p>{selected.detail}</p>
-        <p className="place-service">
-          {supplies
-            ? 'Здесь можно купить походные рационы. Выберите количество в окне припасов.'
-            : selected.service}
-        </p>
-        <VisitAction
-          type={props.building.type}
-          ruined={props.layout.ruined}
-          supplies={supplies}
-          onContracts={props.onContracts}
-          onEquipment={props.onEquipment}
-        />
+        <p>{props.closedDetail ?? selected.detail}</p>
+        {props.closedDetail === undefined && (
+          <>
+            {props.building.type === 'chapel' && props.siteId === 'kamenny-brod' ? (
+              <>
+                {props.chapel && (
+                  <p className="place-service">
+                    Перевязка — {formatCrowns(props.chapel.priceQ)} кр.
+                  </p>
+                )}
+                <button className="action" type="button" onClick={props.onContracts}>
+                  К поручениям →
+                </button>
+                {props.chapel && (
+                  <button className="action" type="button" onClick={props.chapel.onCare}>
+                    Уход за ранами →
+                  </button>
+                )}
+              </>
+            ) : (
+              service && <p className="place-service">{service}</p>
+            )}
+            <VisitAction
+              type={props.building.type}
+              ruined={props.layout.ruined}
+              supplies={supplies}
+              onContracts={props.onContracts}
+              onEquipment={props.onEquipment}
+            />
+          </>
+        )}
         <button
           ref={props.returnRef}
           className="action action-quiet"
           type="button"
           onClick={props.onLeave}
         >
-          ← На площадь
+          {props.layout.ruined ? '← Во двор' : '← На площадь'}
         </button>
       </div>
     </div>
@@ -371,14 +421,15 @@ function PlaceVisit(
 
 function PlaceDetail(props: { readonly building: PaintedBuilding; readonly layout: PlaceLayout }) {
   const [x, y, width, height] = props.building.crop;
+  // Crops are percentages of a non-square painting. Use one scale for both axes.
+  const { aspect, painting } = props.layout;
   return (
     <svg
       className="place-detail place-art"
-      viewBox={`${x} ${y} ${width} ${height}`}
+      viewBox={`${x * aspect} ${y} ${width * aspect} ${height}`}
       aria-hidden="true"
-      style={{ aspectRatio: `${width * props.layout.aspect} / ${height}` } as CSSProperties}
     >
-      <image href={props.layout.painting} width="100" height="100" preserveAspectRatio="none" />
+      <image href={painting} width={100 * aspect} height="100" />
     </svg>
   );
 }
@@ -421,16 +472,22 @@ function OrdinaryVisitAction(
   );
 }
 
-function PlaceCaption(props: { readonly canEnter: boolean; readonly inside: boolean }) {
+function PlaceCaption(props: {
+  readonly canEnter: boolean;
+  readonly inside: boolean;
+  readonly closed: boolean;
+}) {
   return (
     <footer className="place-scene-footer">
       <span id="place-access" className="place-access">
-        {props.canEnter
-          ? '◆ Входы доступны вашему отряду'
-          : '◇ Вид издали · чтобы войти, прибудьте сюда'}
+        {props.closed
+          ? '◇ Дверь заколочена'
+          : props.canEnter
+            ? '◆ Входы доступны вашему отряду'
+            : '◇ Вид издали · чтобы войти, прибудьте сюда'}
       </span>
       <span>
-        {props.inside ? 'Esc — на площадь' : 'Выберите вход · на узком экране листайте панораму'}
+        {props.inside ? 'Esc — назад' : 'Выберите вход · на узком экране листайте панораму'}
       </span>
     </footer>
   );

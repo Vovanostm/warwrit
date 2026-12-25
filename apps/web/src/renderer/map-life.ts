@@ -1,4 +1,8 @@
-import { Color3, Mesh, ShaderMaterial, VertexData, type Scene } from '@babylonjs/core';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
 import type { WorldContinuousMapDto } from '@warwrit/protocol';
 import { insidePolygon, decorationObstructed } from './map-geography.js';
 

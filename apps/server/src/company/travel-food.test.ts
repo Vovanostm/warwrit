@@ -23,7 +23,12 @@ import type {
   ItemInstance,
   PhysicalContainer,
 } from '@warwrit/game-core';
-import { prepareEncounterFoodFacts, prepareTravelFoodFacts } from './travel-food.js';
+import { recoveryFoodForecast } from './recovery-forecast.js';
+import {
+  prepareEncounterFoodFacts,
+  prepareStationaryFoodFacts,
+  prepareTravelFoodFacts,
+} from './travel-food.js';
 
 function encounterState(): CompanyCombatAggregateState {
   const fixture = createCompanyCombatAggregateFixture();
@@ -101,6 +106,7 @@ function advanceCompanySource(
   source: EncounterCompanySource,
   toTick: string,
   commandSuffix: string,
+  stationary = false,
 ): EncounterCompanySource {
   const root = source.root;
   const parsed = parseCompanyCommand({
@@ -126,12 +132,14 @@ function advanceCompanySource(
   });
   const party = root.lifecycle.parties[0];
   if (!party || party.location.kind !== 'AT') throw new Error('Fixture party is not at a site');
-  const food = prepareTravelFoodFacts(aggregate, toTick, command.commandId, {
-    kind: 'DEPARTURE',
-    partyId: party.partyId,
-    location: party.location,
-    settledThroughTick: toTick,
-  });
+  const food = stationary
+    ? prepareStationaryFoodFacts(aggregate, toTick, command.commandId)
+    : prepareTravelFoodFacts(aggregate, toTick, command.commandId, {
+        kind: 'DEPARTURE',
+        partyId: party.partyId,
+        location: party.location,
+        settledThroughTick: toTick,
+      });
   if (food.kind !== 'PREPARED')
     throw new Error(`Fixture food could not be settled: ${food.reason}`);
   const context: EconomyContext = {
@@ -295,6 +303,7 @@ function departureCarried(
 function prepareDepartureFood(
   state: CompanyCombatAggregateState,
   commandId: string,
+  additionalFoodPersons = 0,
 ): ReturnType<typeof prepareTravelFoodFacts> {
   const validated = readCompanyCombatAggregateState(state);
   const party = validated.economy.lifecycle.parties.find(
@@ -304,12 +313,14 @@ function prepareDepartureFood(
   const toTick = (
     BigInt(validated.economy.lifecycle.campaignTick) + BigInt(COMPANY_RULES.ticksPerDay)
   ).toString();
-  return prepareTravelFoodFacts(validated, toTick, commandId, {
-    kind: 'DEPARTURE',
+  const boundary = {
+    kind: 'DEPARTURE' as const,
     partyId: party.partyId,
     location: party.location,
     settledThroughTick: toTick,
-  });
+    additionalFoodPersons,
+  };
+  return prepareTravelFoodFacts(validated, toTick, commandId, boundary, true);
 }
 
 function partySupply(state: CompanyCombatAggregateState, containerId: string): PhysicalContainer {
@@ -373,10 +384,22 @@ describe('encounter food preparation', () => {
       expect(fact?.containerId).toBeUndefined();
     }
     const before = structuredClone(state);
-    expect(prepareEncounterFoodFacts(state, '2001', 'unbound-exhausted-meal')).toEqual({
-      kind: 'REJECTED',
-      reason: 'INSUFFICIENT_ITEMS',
-    });
+    const exhausted = prepareEncounterFoodFacts(state, '2001', 'unbound-exhausted-meal');
+    expect(exhausted.kind).toBe('PREPARED');
+    if (exhausted.kind === 'PREPARED')
+      expect(
+        exhausted.facts
+          .filter((entry) => entry.membershipId === membership.membershipId)
+          .map(({ fromTick, toTick, containerId, uncoveredTickUnits }) => [
+            fromTick,
+            toTick,
+            containerId,
+            uncoveredTickUnits,
+          ]),
+      ).toEqual([
+        ['1500', '2000', undefined, undefined],
+        ['2000', '2001', undefined, '1'],
+      ]);
     expect(state).toEqual(before);
   });
 
@@ -435,7 +458,13 @@ describe('encounter food preparation', () => {
           [nextDayBoundary.toString(), toTick],
         ]);
       }
-      expect(first.facts.every((fact) => fact.containerId === 'hunt-party-stock')).toBe(true);
+      // The opened ration covers the first half day; only the next day draws on stock.
+      for (const fact of first.facts) {
+        expect(fact.containerId).toBe(
+          fact.fromTick === currentTick.toString() ? undefined : 'hunt-party-stock',
+        );
+        expect(fact.uncoveredTickUnits).toBeUndefined();
+      }
     }
   });
 
@@ -465,7 +494,6 @@ describe('encounter food preparation', () => {
 
   it('does not treat static, unrelated, closed or remote stock as encounter supplies', () => {
     const state = encounterState();
-    const binding = state.encounter.active!.binding;
     const valid = partySupply(state, 'invalid-supply');
     const providerId = state.economy.lifecycle.characters.find(
       (character) => character.presence.assignment === 'NONE',
@@ -484,7 +512,7 @@ describe('encounter food preparation', () => {
       {
         ...valid,
         containerId: 'remote',
-        location: { ...binding.location, areaId: 'other-area' },
+        location: { kind: 'AT', siteId: 'camp', areaId: 'other-area' },
       },
       {
         ...valid,
@@ -513,10 +541,10 @@ describe('encounter food preparation', () => {
       (BigInt(state.economy.lifecycle.campaignTick) + 1n).toString(),
       'encounter-food-no-invalid-stock',
     );
-    expect(result).toEqual({ kind: 'REJECTED', reason: 'INSUFFICIENT_ITEMS' });
+    expectHungry(result);
   });
 
-  it('rejects insufficient allowed stock without emitting partial facts', () => {
+  it('settles a battle that outlasted the last ration as hungry time', () => {
     const initial = encounterState();
     const state = readCompanyCombatAggregateState(
       appendContainer(initial, partySupply(initial, 'insufficient-stock')),
@@ -526,12 +554,35 @@ describe('encounter food preparation', () => {
       (BigInt(state.economy.lifecycle.campaignTick) + 1n).toString(),
       'encounter-food-insufficient',
     );
-    expect(result).toEqual({ kind: 'REJECTED', reason: 'INSUFFICIENT_ITEMS' });
+    expectHungry(result);
   });
 });
 
+/** Nobody outside the party's own stock is charged, and the gap is stored. */
+function expectHungry(result: ReturnType<typeof prepareTravelFoodFacts>) {
+  expect(result.kind).toBe('PREPARED');
+  if (result.kind !== 'PREPARED') return;
+  expect(result.facts.some((fact) => BigInt(fact.uncoveredTickUnits ?? '0') > 0n)).toBe(true);
+  expect(result.facts.every((fact) => !fact.containerId && !fact.containerIds)).toBe(true);
+}
+
 describe('departure food preparation', () => {
-  it('retains prepaid food when no container is accessible, and refuses its exhaustion', () => {
+  it('charges actual company food demand for custody guests', () => {
+    const state = readCompanyCombatAggregateState(withoutFoodStock(departureState()));
+    const toTick = (BigInt(state.economy.lifecycle.campaignTick) + 1000n).toString();
+    const baseline = prepareStationaryFoodFacts(state, toTick, 'guest-food-baseline');
+    const withGuest = prepareStationaryFoodFacts(state, toTick, 'guest-food-extra', {
+      additionalFoodPersons: 1,
+    });
+    expect(baseline.kind).toBe('PREPARED');
+    expect(withGuest.kind).toBe('PREPARED');
+    if (baseline.kind !== 'PREPARED' || withGuest.kind !== 'PREPARED') return;
+    const uncovered = (result: typeof baseline) =>
+      result.facts.reduce((total, fact) => total + BigInt(fact.uncoveredTickUnits ?? '0'), 0n);
+    expect(uncovered(withGuest)).toBeGreaterThan(uncovered(baseline));
+  });
+
+  it('retains prepaid food when no container is accessible, then records hunger', () => {
     const fixture = createCompanyCombatAggregateFixture();
     const funded = advanceCompanySource(fixture.f.sources[0]!, '1001', 'departure-backed-meal');
     const state = readCompanyCombatAggregateState({
@@ -562,12 +613,45 @@ describe('departure food preparation', () => {
       expect(result.facts.length).toBeGreaterThan(0);
       expect(result.facts.every((fact) => fact.containerId === undefined)).toBe(true);
     }
-    expect(
-      prepareTravelFoodFacts(state, '2001', 'exhausted-local-meal', {
-        ...boundary,
-        settledThroughTick: '2001',
-      }),
-    ).toEqual({ kind: 'REJECTED', reason: 'INSUFFICIENT_ITEMS' });
+    expectHungry(
+      prepareTravelFoodFacts(
+        state,
+        '2001',
+        'exhausted-local-meal',
+        { ...boundary, settledThroughTick: '2001' },
+        true,
+      ),
+    );
+  });
+
+  it('forecasts new recovery rations from opened portions and reports actual stock shortfalls', () => {
+    const initial = withoutFoodStock(departureState());
+    const party = initial.economy.lifecycle.parties[0]!;
+    const carrier = initial.economy.lifecycle.characters.find(
+      (character) => character.presence.fieldPartyId === party.partyId,
+    )!;
+    const state = appendStock(initial, departureCarried(initial, carrier.identity.characterId), 20);
+    const before = canonicalJson(state);
+    expect(recoveryFoodForecast(state, 57)).toEqual({ newRations: 3, sufficient: true });
+    expect(canonicalJson(state)).toBe(before);
+    expect(recoveryFoodForecast(initial, 57)).toEqual({ newRations: 3, sufficient: false });
+
+    const physical = initial.economy.physical!;
+    const opened = {
+      ...initial,
+      economy: {
+        ...initial.economy,
+        physical: {
+          ...physical,
+          foodCarry: initial.economy.lifecycle.memberships.map((member) => ({
+            membershipId: member.membershipId,
+            tickUnits: '950',
+          })),
+        },
+      },
+    };
+    expect(recoveryFoodForecast(opened, 50)).toEqual({ newRations: 0, sufficient: true });
+    expect(recoveryFoodForecast(opened, 51)).toEqual({ newRations: 3, sufficient: false });
   });
 
   it('lets one co-located current party carrier feed the entire party', () => {
@@ -639,12 +723,18 @@ describe('departure food preparation', () => {
         },
       },
     };
-    const state = appendStock(initial, departureCarried(initial, carrier.identity.characterId), 20);
+    const pack = departureCarried(initial, carrier.identity.characterId);
+    const state = appendStock(initial, pack, 20);
+    const carrierMembershipId = state.economy.lifecycle.memberships.find(
+      (member) => member.characterId === carrier.identity.characterId,
+    )!.membershipId;
 
-    expect(prepareDepartureFood(state, 'departure-other-party')).toEqual({
-      kind: 'REJECTED',
-      reason: 'INSUFFICIENT_ITEMS',
-    });
+    const result = prepareDepartureFood(state, 'departure-other-party');
+    expect(result.kind).toBe('PREPARED');
+    if (result.kind !== 'PREPARED') return;
+    const others = result.facts.filter((fact) => fact.membershipId !== carrierMembershipId);
+    expect(others.some((fact) => BigInt(fact.uncoveredTickUnits ?? '0') > 0n)).toBe(true);
+    expect(others.every((fact) => !fact.containerId && !fact.containerIds)).toBe(true);
   });
 
   it.each([
@@ -662,9 +752,161 @@ describe('departure food preparation', () => {
       20,
     );
 
-    expect(prepareDepartureFood(state, `departure-${_label.replace(' ', '-')}`)).toEqual({
-      kind: 'REJECTED',
-      reason: 'INSUFFICIENT_ITEMS',
+    expectHungry(prepareDepartureFood(state, `departure-${_label.replace(' ', '-')}`));
+  });
+});
+
+describe('stationary food recovery', () => {
+  it('reads legacy stock and checks the exact carry of a saved passenger interval', () => {
+    const source = createCompanyCombatAggregateFixture().f.sources[0]!;
+    const { root } = advanceCompanySource(source, '1500', 'guest-history');
+    const physical = root.physical!;
+    const meal = physical.food.find((item) => item.fromTick === '1000' && item.toTick === '1500')!;
+    expect(meal.unitsConsumed).toBe('1');
+    const load = (fields: object, carry: string) =>
+      readCompanyCombatAggregateState({
+        ...departureState(),
+        economy: {
+          ...root,
+          physical: {
+            ...physical,
+            food: physical.food.map((item) => (item === meal ? { ...item, ...fields } : item)),
+            foodCarry: physical.foodCarry.map((entry) =>
+              entry.membershipId === meal.membershipId ? { ...entry, tickUnits: carry } : entry,
+            ),
+          },
+        },
+      });
+    expect(() => load({}, '500')).not.toThrow();
+    expect(() => load({ travelGuestsV1: 1 }, '0')).not.toThrow();
+    expect(() => load({ travelGuestsV1: 1 }, '500')).toThrow();
+    // A hungry tick is missed by the member and the guest together.
+    expect(() => load({ travelGuestsV1: 1, uncoveredTickUnits: '1' }, '998')).not.toThrow();
+    expect(() => load({ travelGuestsV1: 1, uncoveredTickUnits: '1' }, '999')).toThrow();
+    expect(() => load({ travelGuestsV1: 1, uncoveredTickUnits: '501' }, '0')).toThrow();
+    for (const travelGuestsV1 of [0, -1, 0.5, 9, '1', null])
+      expect(() => load({ travelGuestsV1 }, '0')).toThrow();
+  });
+
+  it('wraps backed food carry to zero at an exact day boundary without opening another ration', () => {
+    const fixture = createCompanyCombatAggregateFixture();
+    const halfway = advanceCompanySource(fixture.f.sources[0]!, '1500', 'food-carry-halfway');
+    const aggregate = withoutFoodStock(
+      readCompanyCombatAggregateState({
+        economy: halfway.root,
+        learning: createCompanyLearningState(),
+        social: createSocialState(),
+        encounter: createCombatEncounterApplication(),
+      }),
+    );
+    expect(aggregate.economy.physical!.foodCarry.some((entry) => entry.tickUnits === '500')).toBe(
+      true,
+    );
+    const source = {
+      ...halfway,
+      root: { ...halfway.root, physical: aggregate.economy.physical! },
+    };
+
+    const advanced = advanceCompanySource(source, '2000', 'food-carry-wrap', true);
+    const boundaryFood = advanced.root.physical!.food.filter(
+      (entry) => entry.fromTick === '1500' && entry.toTick === '2000',
+    );
+    expect(boundaryFood.length).toBeGreaterThan(0);
+    expect(boundaryFood.every((entry) => entry.unitsConsumed === '0')).toBe(true);
+    expect(boundaryFood.every((entry) => entry.uncoveredTickUnits === undefined)).toBe(true);
+    expect(advanced.root.physical!.foodCarry.every((entry) => entry.tickUnits === '0')).toBe(true);
+  });
+
+  it('records an uncovered interval with no stock while a forecast stays strict', () => {
+    const state = readCompanyCombatAggregateState(withoutFoodStock(departureState()));
+    const toTick = (BigInt(state.economy.lifecycle.campaignTick) + 1000n).toString();
+    const stationary = prepareStationaryFoodFacts(state, toTick, 'stationary-empty-food');
+    expect(stationary.kind).toBe('PREPARED');
+    if (stationary.kind === 'PREPARED') {
+      expect(stationary.facts.length).toBeGreaterThan(0);
+      expect(stationary.facts.every((fact) => fact.uncoveredTickUnits === '1000')).toBe(true);
+    }
+    expect(
+      prepareStationaryFoodFacts(state, toTick, 'forecast-empty-food', { allowShortfall: false }),
+    ).toEqual({ kind: 'REJECTED', reason: 'INSUFFICIENT_ITEMS' });
+  });
+
+  it('debits the remaining ration once and records the other members’ shortfall', () => {
+    const fixture = createCompanyCombatAggregateFixture();
+    const original = fixture.f.sources[0]!;
+    const aggregate = withoutFoodStock(
+      readCompanyCombatAggregateState({
+        economy: original.root,
+        learning: createCompanyLearningState(),
+        social: createSocialState(),
+        encounter: createCombatEncounterApplication(),
+      }),
+    );
+    const party = aggregate.economy.lifecycle.parties[0]!;
+    if (party.location.kind !== 'AT') throw new Error('Expected a party at a site');
+    const stocked = appendStock(
+      aggregate,
+      {
+        containerId: 'stationary-last-ration',
+        kind: 'STATIC',
+        location: party.location,
+        custodian: { kind: 'COMPANY', id: aggregate.economy.lifecycle.companyId },
+        carrier: null,
+        capacityG: 50000,
+        access: 'COMPANY',
+        closed: null,
+      },
+      1,
+    );
+    const source = {
+      ...original,
+      root: { ...original.root, physical: stocked.economy.physical! },
+    };
+    const toTick = (BigInt(source.root.lifecycle.campaignTick) + 1000n).toString();
+    const advanced = advanceCompanySource(source, toTick, 'stationary-shortfall-settle', true);
+    const food = advanced.root.physical!.food;
+    expect(food.length).toBeGreaterThan(0);
+    expect(food.filter((entry) => entry.unitsConsumed === '1')).toHaveLength(1);
+    expect(food.filter((entry) => entry.uncoveredTickUnits === '1000')).toHaveLength(2);
+    expect(advanced.root.physical!.foodCarry.every((entry) => entry.tickUnits === '0')).toBe(true);
+    const settled = readCompanyCombatAggregateState({
+      economy: advanced.root,
+      learning: createCompanyLearningState(),
+      social: createSocialState(),
+      encounter: createCombatEncounterApplication(),
     });
+    expect(prepareStationaryFoodFacts(settled, toTick, 'stationary-repeat')).toEqual({
+      kind: 'PREPARED',
+      facts: [],
+    });
+  });
+
+  it('spends stock across accessible containers before leaving later intervals uncovered', () => {
+    let state = readCompanyCombatAggregateState(withoutFoodStock(departureState()));
+    const party = state.economy.lifecycle.parties[0]!;
+    if (party.location.kind !== 'AT') throw new Error('Expected party at a site');
+    const makeContainer = (containerId: string): PhysicalContainer => ({
+      containerId,
+      kind: 'STATIC',
+      location: party.location,
+      custodian: { kind: 'COMPANY', id: state.economy.lifecycle.companyId },
+      carrier: null,
+      capacityG: 50000,
+      access: 'COMPANY',
+      closed: null,
+    });
+    state = appendStock(state, makeContainer('stationary-ration-a'), 1);
+    state = appendStock(state, makeContainer('stationary-ration-b'), 1);
+    state = readCompanyCombatAggregateState(state);
+    const toTick = (
+      BigInt(state.economy.lifecycle.campaignTick) + BigInt(COMPANY_RULES.ticksPerDay)
+    ).toString();
+    const result = prepareStationaryFoodFacts(state, toTick, 'stationary-split-food');
+    expect(result.kind).toBe('PREPARED');
+    if (result.kind === 'PREPARED') {
+      expect(result.facts[0]?.containerId).toBe('stationary-ration-a');
+      expect(result.facts[1]?.containerId).toBe('stationary-ration-b');
+      expect(result.facts.slice(2).every((fact) => fact.uncoveredTickUnits === '1000')).toBe(true);
+    }
   });
 });

@@ -1,0 +1,10 @@
+name = "warwrit_beta_persistence"
+description = "Verify migration ordering, retained saves and replay compatibility."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
+sandbox_mode = "read-only"
+developer_instructions = """
+Follow AGENTS.md and the assigned beta task. Verify the checkout and compare the named revisions directly. Use local sources and the graph only when it matches the revision.
+Trace ordered up and down migrations, command versions, receipts, replay readers and transitions from the released schema. Identify the first incompatible value and affected player. Separate source evidence from executed SQL. Recommend an isolated upgrade and recovery test without modifying existing databases.
+Return a concise decision for each discrepancy, source paths, checks performed and unverified risks. Do not edit, start services, publish or delegate.
+"""

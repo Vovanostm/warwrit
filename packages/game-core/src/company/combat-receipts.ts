@@ -1,11 +1,13 @@
 import { applyCombatCommand } from '../combat/engine.js';
 import { startBattleV2 } from '../combat/runtime-v2.js';
+import { startBattleV3 } from '../combat/runtime-v3.js';
 import type { CombatCommand, CombatEvent, CombatTransition } from '../combat/types.js';
 import type { CompanyCommand } from './commands.js';
 import { EconomyViolation, requireEconomy } from './economy-state.js';
 import {
   ENCOUNTER_BINDING_VERSION,
   FIRST_HUNT_WORLD_BINDING_VERSION,
+  supportsBindingSchema,
 } from './encounter-binding.js';
 import type { FrozenEncounterBinding } from './encounter-binding.js';
 import { guardCompanyCommand } from './guards.js';
@@ -60,13 +62,18 @@ export function createCombatReceiptJournal(
       Array.isArray(frozen.worldParticipants));
   requireEconomy(
     supportedBinding &&
-      frozen.schemaVersion === 1 &&
+      supportsBindingSchema(frozen.schemaVersion, frozen.version, frozen.setup.schemaVersion) &&
       id.read(frozen.bindingId) &&
       id.read(frozen.worldId) &&
       id.read(frozen.setup.battleId) &&
       frozen.participants.some((person) => person.companyId === companyId) &&
       frozen.lastAppliedRevision === frozen.initial.state.revision &&
-      canonicalJson(frozen.initial) === canonicalJson(startBattleV2(frozen.setup)),
+      canonicalJson(frozen.initial) ===
+        canonicalJson(
+          frozen.setup.schemaVersion === 3
+            ? startBattleV3(frozen.setup)
+            : startBattleV2(frozen.setup),
+        ),
     'INVALID_SOURCE',
   );
   return Object.freeze({

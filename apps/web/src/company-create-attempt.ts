@@ -25,18 +25,18 @@ export function refreshedCompanyCreatePayload(
     'speciesId',
     'bornAt',
   ] as const;
-  const assets = ['crowns', 'signingCrowns', 'rations'] as const;
+  const assets = ['crowns', 'signingCrowns', 'rations', 'dailyWageMilli'] as const;
   if (
     choices.some((key) => shown[key].id !== fresh[key].id) ||
     shown.bannerId !== fresh.bannerId ||
     defaults.some((key) => shown.leaderDefaults[key] !== fresh.leaderDefaults[key]) ||
     assets.some((key) => shown.startingAssets?.[key] !== fresh.startingAssets?.[key]) ||
+    JSON.stringify(shown.startingAssets?.leaderGearIds) !==
+      JSON.stringify(fresh.startingAssets?.leaderGearIds) ||
     shown.selection.minCount !== fresh.selection.minCount ||
     shown.selection.maxCount !== fresh.selection.maxCount
   ) {
-    throw new Error(
-      'Начальные условия изменились. Обновите страницу, чтобы увидеть новые условия.',
-    );
+    throw new Error('Начальные условия изменились.');
   }
   const selectedCandidateIds = input.selectedCandidateIds.map((id) => {
     const selected = shown.candidates.find((candidate) => candidate.characterId === id);
@@ -45,10 +45,12 @@ export function refreshedCompanyCreatePayload(
         selected !== undefined &&
         candidate.templateId === selected.templateId &&
         candidate.name === selected.name &&
-        candidate.sex === selected.sex,
+        candidate.sex === selected.sex &&
+        candidate.appearance === selected.appearance &&
+        JSON.stringify(candidate.gearIds) === JSON.stringify(selected.gearIds),
     );
     if (matches.length !== 1) {
-      throw new Error('Список спутников изменился. Обновите страницу и выберите спутников снова.');
+      throw new Error('Список спутников изменился.');
     }
     return matches[0]!.characterId;
   });

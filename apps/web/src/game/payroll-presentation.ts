@@ -11,10 +11,13 @@ const PAYEE_KIND_LABELS: Record<Exclude<PayeeKind, 'CHARACTER' | undefined>, () 
 };
 
 export function payrollPayeeName(payeeId: string, kind: PayeeKind, company: CompanySummaryDto) {
-  if (kind === 'CHARACTER')
-    return (
-      company.characters.find((character) => character.characterId === payeeId)?.name ?? payeeId
-    );
+  if (kind === 'CHARACTER' || kind === 'ESTATE') {
+    const name = [...company.characters, ...(company.former ?? [])].find(
+      (character) => character.characterId === payeeId,
+    )?.name;
+    if (kind === 'CHARACTER') return name ?? payeeId;
+    if (name) return `Наследство · ${name}`;
+  }
   return PAYEE_KIND_LABELS[kind ?? 'WORLD']();
 }
 
@@ -28,8 +31,5 @@ export function payrollPaymentDescription(attempt: PayrollAttempt, company: Comp
 
 export function payrollDeadline(dueAt: string, ticksPerDay: number) {
   const tick = BigInt(dueAt);
-  const dayLength = BigInt(ticksPerDay);
-  const day = tick / dayLength + 1n;
-  const dayTick = tick % dayLength;
-  return `День ${day} · такт ${dayTick}`;
+  return `День ${tick / BigInt(ticksPerDay) + 1n}`;
 }

@@ -5,6 +5,7 @@ export function EncounterLiveLane({
   status,
   statusLabel,
   battleActive,
+  roadBattle = false,
   message,
   grant,
   resumePending,
@@ -17,6 +18,8 @@ export function EncounterLiveLane({
   readonly status: EncounterConnectionStatus;
   readonly statusLabel: string;
   readonly battleActive: boolean;
+  /** Against a roaming band nobody stands idle, whether the player gives orders or not. */
+  readonly roadBattle?: boolean;
   readonly message?: string;
   readonly grant?: EncounterControlGrantDto;
   readonly resumePending: boolean;
@@ -26,29 +29,35 @@ export function EncounterLiveLane({
   readonly onResume: () => void;
   readonly onRetry: (command: EncounterCommandDto) => void;
 }) {
+  const showResume = battleActive && grant?.selfAfk === true;
+  if (status === 'connected' && !message && !pendingCommand && !showResume) return null;
+
   return (
     <div className="encounter-live-lane">
-      <span className={`encounter-status encounter-status-${status}`} role="status">
-        {statusLabel}
-      </span>
-      {message && (
+      {status !== 'connected' && (
+        <span className={`encounter-status encounter-status-${status}`} role="status">
+          {statusLabel}
+        </span>
+      )}
+      {message && !pendingCommand && (
         <p className="encounter-message" role="status">
           {message}
         </p>
       )}
-      <ParticipantActivity status={status} active={battleActive} selfAfk={grant?.selfAfk} />
       {pendingCommand && (
         <PendingCommand
           pending={commandPending}
           available={retryAvailable}
           command={pendingCommand}
+          message={message}
           onRetry={onRetry}
         />
       )}
-      {battleActive && grant?.selfAfk === true && (
+      {showResume && (
         <ResumeNotice
           status={status}
           pending={resumePending}
+          roadBattle={roadBattle}
           requestedAfterEpoch={grant.resumeRequestedAfterEpoch}
           onResume={onResume}
         />
@@ -57,40 +66,26 @@ export function EncounterLiveLane({
   );
 }
 
-function ParticipantActivity({
-  status,
-  active,
-  selfAfk,
-}: {
-  status: EncounterConnectionStatus;
-  active: boolean;
-  selfAfk: boolean | undefined;
-}) {
-  if (!active) return null;
-  if (selfAfk === false)
-    return <p className="state-note">Сервер не считает вас бездействующим участником.</p>;
-  if (selfAfk === undefined && status === 'connected')
-    return <p className="state-note">Состояние бездействия недоступно в этой версии службы.</p>;
-  return null;
-}
-
 function PendingCommand({
   pending,
   available,
   command,
+  message,
   onRetry,
 }: {
   pending: boolean;
   available: boolean;
   command: EncounterCommandDto;
+  message: string | undefined;
   onRetry: (command: EncounterCommandDto) => void;
 }) {
   return (
     <div className="encounter-command-pending" role="status">
       <p>
-        {pending
-          ? 'Ждём подтверждение команды.'
-          : 'Ответ не подтверждён. Повтор отправит тот же запрос с тем же ID.'}
+        {message ??
+          (pending
+            ? 'Ждём подтверждение команды.'
+            : 'Ответ не подтверждён. Повтор отправит тот же запрос с тем же ID.')}
       </p>
       {!pending && (
         <button
@@ -109,20 +104,25 @@ function PendingCommand({
 function ResumeNotice({
   status,
   pending,
+  roadBattle,
   requestedAfterEpoch,
   onResume,
 }: {
   status: EncounterConnectionStatus;
   pending: boolean;
+  roadBattle: boolean;
   requestedAfterEpoch: number | null | undefined;
   onResume: () => void;
 }) {
+  const accepted = requestedAfterEpoch !== null && requestedAfterEpoch !== undefined;
   return (
     <div className="encounter-afk" role="status">
-      <p>Вы отмечены сервером как бездействующий участник.</p>
-      {requestedAfterEpoch !== null && requestedAfterEpoch !== undefined ? (
-        <p>Запрос на возвращение принят; он подействует после следующего хода.</p>
-      ) : (
+      <p>
+        {accepted
+          ? 'Вы снова сможете отдавать приказы, когда начнётся следующий ход вашего бойца.'
+          : `Время вышло. Ваши бойцы ${roadBattle ? 'действуют сами' : 'пропускают ходы'}.`}
+      </p>
+      {!accepted && (
         <button
           className="quiet-action"
           type="button"

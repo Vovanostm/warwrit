@@ -1,14 +1,11 @@
-import {
-  Color4,
-  FreeCamera,
-  MeshBuilder,
-  RawTexture,
-  Scene,
-  ShaderMaterial,
-  Texture,
-  Vector2,
-  Vector3,
-} from '@babylonjs/core';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Color4 } from '@babylonjs/core/Maths/math.color';
+import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Scene } from '@babylonjs/core/scene';
 import { acquireCanvasEngine, releaseCanvasEngine } from './canvas-engine.js';
 import {
   PLACE_DEPTH_HEIGHT,

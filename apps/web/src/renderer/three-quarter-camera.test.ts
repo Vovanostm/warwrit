@@ -1,12 +1,11 @@
-import {
-  Matrix,
-  MeshBuilder,
-  NullEngine,
-  PointerEventTypes,
-  Scene,
-  Vector3,
-  type PickingInfo,
-} from '@babylonjs/core';
+// The core barrel would register picking even if the camera forgot to.
+import type { PickingInfo } from '@babylonjs/core/Collisions/pickingInfo';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Scene } from '@babylonjs/core/scene';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mountThreeQuarterCamera, type GroundBounds } from './three-quarter-camera.js';
@@ -213,6 +212,10 @@ describe('three-quarter camera input options', () => {
           fixture.notifyPointer(PointerEventTypes.POINTERUP, 0, 0, x!, y!);
           assertContained();
         }
+        // The battle dock can disappear mid-animation without a canvas resize.
+        Object.assign(bounds, { minX: -5, maxX: 6, minZ: -4, maxZ: 5 });
+        fixture.camera.clampToBounds();
+        assertContained();
         // Very wide window must override even the configured minimum zoom.
         vi.spyOn(fixture.engine, 'getRenderWidth').mockReturnValue(4000);
         TestResizeObserver.latest.callback([], {} as ResizeObserver);
@@ -278,6 +281,7 @@ describe('three-quarter camera input options', () => {
         { width: 20, height: 20 },
         fixture.scene,
       );
+      ground.material = new StandardMaterial('raised-ground', fixture.scene);
       ground.position.y = point.y;
       vi.spyOn(fixture.engine, 'getDeltaTime').mockReturnValue(16);
       const project = () => {

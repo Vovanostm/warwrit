@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer, connect, type Socket } from 'node:net';
 import { promisify } from 'node:util';
@@ -37,6 +37,10 @@ const { default: setup } = await import(
 import { runMigrations } from './migrator.js';
 
 const source = process.env['INTEGRATION_LIFECYCLE_DATABASE_URL'];
+const migrationNames = (await readdir(new URL('../../migrations/', import.meta.url)))
+  .filter((name) => name.endsWith('.up.sql'))
+  .map((name) => name.slice(0, -'.up.sql'.length))
+  .sort();
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -142,7 +146,8 @@ describe('owned integration databases', () => {
             withClient(url, async (client: Client) => {
               const status = await runMigrations(client, 'status');
               expect(status.pending).toEqual([]);
-              expect(status.applied).toHaveLength(14);
+              expect(status.applied[0]).toBe('0001_foundation');
+              expect(status.applied).toEqual(migrationNames);
               await client.query('create table isolation_probe (id text primary key)');
               await client.query("insert into isolation_probe values ('same-key')");
             }),
@@ -693,7 +698,8 @@ async function writeGlobalProbe(directory: string, status: number): Promise<void
     afterAll(() => client.end());
     it('uses a migrated private clone', async () => {
       await client.connect();
-      expect((await client.query('select count(*)::int as n from schema_migrations')).rows[0].n).toBe(14);
+      const applied = await client.query('select name from schema_migrations order by name');
+      expect(applied.rows.map(row => row.name)).toEqual(${JSON.stringify(migrationNames)});
       await client.query('create table global_probe (id text primary key)');
       await client.query("insert into global_probe values ('same-key')");
       expect((await client.query('select id from global_probe')).rows).toEqual([{ id: 'same-key' }]);

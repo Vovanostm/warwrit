@@ -65,7 +65,9 @@ export function usePayroll(
     void refreshReadback(generation).catch((error: unknown) => {
       if (generation === scopeGeneration.current) {
         const readbackMessage =
-          error instanceof Error ? error.message : 'Не удалось открыть книгу компании.';
+          error instanceof Error
+            ? error.message
+            : 'Не удалось загрузить сведения о жалованье. Обновите «Жалованье» в «Отряде».';
         setMessage((current) =>
           scopeChanged || current === undefined ? readbackMessage : current,
         );
@@ -179,7 +181,11 @@ export function usePayroll(
       setMessage(undefined);
     } catch (error) {
       if (generation === scopeGeneration.current)
-        setMessage(error instanceof Error ? error.message : 'Не удалось обновить книгу компании.');
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : 'Не удалось обновить сведения о жалованье в разделе «Отряд» → «Жалованье».',
+        );
     }
   }
 
@@ -230,12 +236,12 @@ function rejectionMessage(code: string) {
     case 'INSUFFICIENT_FUNDS':
       return 'В этом кошельке не хватает свободного золота. Выплата не прошла.';
     case 'CONTACT_OR_ACCESS_REQUIRED':
-      return 'Для выплаты отряд должен быть у этого кошелька.';
+      return 'Для выплаты остановите отряд у этого кошелька и оставьте рядом доступного участника компании.';
     case 'STALE_REVISION':
-      return 'Книга компании изменилась. Выберите выплату по обновлённым данным.';
+      return 'Сведения отряда изменились. Обновите «Жалованье» и выберите выплату по новым данным.';
     case 'NOT_AUTHORIZED':
       return 'Эта компания недоступна в текущей учётной записи.';
     default:
-      return 'Выплата не прошла. Книга компании обновлена.';
+      return 'Выплата не прошла. Сведения о жалованье обновлены.';
   }
 }

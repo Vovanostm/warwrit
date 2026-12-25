@@ -1,6 +1,7 @@
 import type { BattleState } from '../combat/types.js';
+import { isBattleSetupV3Ruleset } from '../combat/setup-v2.js';
 import { canonicalCombatState } from '../combat/replay.js';
-import { canonicalJson, canonicalStateJson, id } from './input.js';
+import { canonicalJson, canonicalStateJson, id, sameStateJson } from './input.js';
 import { EconomyViolation, recordSource, validateEconomy } from './economy-state.js';
 import { combatReceiptEventIds, validateCombatReceiptJournal } from './combat-receipts.js';
 import {
@@ -19,16 +20,19 @@ import type { CommandOf } from './lifecycle-types.js';
 import type { LearningSourceContext } from './learning-source.js';
 import type { LearningTimeInterval, TrustedLearningCauseManifest } from './learning-time.js';
 import { readLearningTaskState } from './learning-task.js';
-import { deriveCombatPracticeReceipt } from './combat-practice.js';
+import { deriveCombatPracticeReceipt, practiceAction } from './combat-practice.js';
 import type {
   CombatPracticeProfile,
   CombatPracticeStartSnapshot,
   TrustedCombatPracticeCredit,
 } from './combat-practice.js';
 import type { PhysicalEvidence } from './physical-types.js';
+import { PHYSICAL_POLICY_VERSION } from './physical-types.js';
+import { dropSurrenderedCharacterGear } from './physical-items.js';
 import { deriveCombatReceiptDomainCommands } from './combat-consequences.js';
+import { reviveSurvivor, survivesFall } from './combat-survival.js';
 import { applyCombatInitialReceipt, applyCombatPhysicalReceipt } from './combat-physical.js';
-import { persistentMoraleAfterCombat } from './combat-morale.js';
+import { moraleAfterVictory, persistentMoraleAfterCombat } from './combat-morale.js';
 import { COMPANY_CATALOGUE } from './definitions.js';
 import type { SocialState } from './social.js';
 import type { FinancialSocialInput, FinancialSocialKnowledge } from './social-finance.js';
@@ -36,6 +40,7 @@ import type { FarewellNotice } from './farewell-social.js';
 import {
   canLead,
   effectiveLeaderId,
+  isStanding,
   replacePerson,
   validateLifecycleGraph,
 } from './lifecycle-state.js';
@@ -52,6 +57,7 @@ import type { CombatReceiptJournal } from './combat-receipts.js';
 import { guardCompanyCommand } from './guards.js';
 import type { PracticeContext } from './practice-admission.js';
 import { preparePracticeCredit } from './practice-credit.js';
+import { sha256Hex } from './digest.js';
 import { skillLevel } from './skill-progress.js';
 import { entityId } from './values.js';
 import type { CampaignTick, EntityId } from './values.js';
@@ -535,10 +541,7 @@ export function prepareBeginCombatAggregate(
     const source = sources.find(
       (entry) => entry.root.lifecycle.companyId === root.lifecycle.companyId,
     );
-    requirePhysical(
-      source && canonicalStateJson(source.root) === canonicalStateJson(root),
-      'INVALID_SOURCE',
-    );
+    requirePhysical(source && sameStateJson(source.root, root), 'INVALID_SOURCE');
     const binding = prepareEncounterBinding(sources, request, position);
     const participants = binding.participants.filter(
       (entry) => entry.companyId === root.lifecycle.companyId,
@@ -767,13 +770,14 @@ export function prepareConsumeCombatAggregate(
               kernelCommand.actorId === start.unitId,
             'INVALID_SOURCE',
           );
+          const action = practiceAction(kernelCommand);
           const skillId =
-            kernelCommand.type === 'attack'
+            action === 'attack'
               ? participant.projection.weapon.skillId
-              : kernelCommand.type === 'defend'
+              : action === 'defend'
                 ? 'defense'
                 : undefined;
-          if (kernelCommand.type === 'attack' && skillId === null) continue;
+          if (action === 'attack' && skillId === null) continue;
           const aptitudeAtStartBps = skillId ? character.aptitudeBySkill[skillId] : undefined;
           requirePhysical(
             skillId &&
@@ -919,6 +923,14 @@ export interface FinalizeCombatAggregateInput {
   }[];
 }
 
+const EVIDENCE_DIGEST = 'sha256:';
+/** The full evidence of one battle is up to 0.8 MB. Saves made before 23 December 2026 hold it whole. */
+function evidenceKey(evidence: string): string {
+  return evidence.startsWith(EVIDENCE_DIGEST)
+    ? evidence
+    : `${EVIDENCE_DIGEST}${sha256Hex(evidence)}`;
+}
+
 export function prepareFinalizeCombatAggregate(
   state: CompanyCombatAggregateState,
   input: FinalizeCombatAggregateInput,
@@ -942,36 +954,38 @@ export function prepareFinalizeCombatAggregate(
     const applicationEvidence = input.applications.map(applicationEvidenceDigest);
     const frame = (values: readonly string[]) =>
       `${values.length}|${values.map((value) => `${value.length}:${value}`).join('')}`;
-    const finalizeEvidenceKey = `${canonicalJson({
-      journal: {
-        companyId: journal.companyId,
-        proposedLastAppliedRevision: journal.proposedLastAppliedRevision,
-      },
-      terminal: {
-        ...input.terminal,
-        finalStateCanonical: '',
-        dispositions: input.terminal.dispositions.map(({ missingEntryId, ...entry }) =>
-          missingEntryId === undefined ? entry : { ...entry, missingEntryId },
-        ),
-      },
-      context: semanticContext(input.context),
-      missingLearning: input.missingLearning ?? null,
-      captureLearning: input.captureLearning ?? null,
-      leadership: input.leadership
-        ? {
-            command: input.leadership.command,
-            context: semanticContext(input.leadership.context),
-          }
-        : null,
-      departures: (input.departures ?? []).map((departure) => ({
-        command: departure.command,
-        context: semanticContext(departure.context),
-        learning: departure.learning,
-        financialSocialInputs: departure.financialSocialInputs,
-        knowledge: departure.knowledge,
-        notices: departure.notices,
-      })),
-    })}\nB${frame([canonicalJson(journal.binding)])}\nR${frame(receiptEvidence)}\nA${frame(applicationEvidence)}\nT${input.terminal.finalStateCanonical.length}:${input.terminal.finalStateCanonical}`;
+    const finalizeEvidenceKey = evidenceKey(
+      `${canonicalJson({
+        journal: {
+          companyId: journal.companyId,
+          proposedLastAppliedRevision: journal.proposedLastAppliedRevision,
+        },
+        terminal: {
+          ...input.terminal,
+          finalStateCanonical: '',
+          dispositions: input.terminal.dispositions.map(({ missingEntryId, ...entry }) =>
+            missingEntryId === undefined ? entry : { ...entry, missingEntryId },
+          ),
+        },
+        context: semanticContext(input.context),
+        missingLearning: input.missingLearning ?? null,
+        captureLearning: input.captureLearning ?? null,
+        leadership: input.leadership
+          ? {
+              command: input.leadership.command,
+              context: semanticContext(input.leadership.context),
+            }
+          : null,
+        departures: (input.departures ?? []).map((departure) => ({
+          command: departure.command,
+          context: semanticContext(departure.context),
+          learning: departure.learning,
+          financialSocialInputs: departure.financialSocialInputs,
+          knowledge: departure.knowledge,
+          notices: departure.notices,
+        })),
+      })}\nB${frame([canonicalJson(journal.binding)])}\nR${frame(receiptEvidence)}\nA${frame(applicationEvidence)}\nT${input.terminal.finalStateCanonical.length}:${input.terminal.finalStateCanonical}`,
+    );
     const prior = state.encounter.completed.find(
       (entry) => entry.bindingId === request.payload.bindingId,
     );
@@ -980,7 +994,7 @@ export function prepareFinalizeCombatAggregate(
         prior.finalStateDigest === request.payload.finalStateDigest &&
           prior.outcomeDigest === request.payload.outcomeReceiptId &&
           prior.commandDigest === commandDigest &&
-          prior.finalizeEvidenceKey === finalizeEvidenceKey,
+          evidenceKey(prior.finalizeEvidenceKey) === finalizeEvidenceKey,
         'IDEMPOTENCY_CONFLICT',
       );
       return { kind: 'PREPARED', state, next: state, terminal: prior, replayed: true };
@@ -1062,7 +1076,7 @@ export function prepareFinalizeCombatAggregate(
           id.read(evidence.sourceEventId) &&
           evidence.sourceEventId === input.terminal.sourceEventId &&
           evidence.characterId === characterId &&
-          evidence.location.kind === 'AT' &&
+          isStanding(evidence.location) &&
           canonicalJson(evidence.location) === canonicalJson(active.binding.location),
         'INVALID_SOURCE',
       );
@@ -1228,7 +1242,8 @@ export function prepareFinalizeCombatAggregate(
         root = materialized(next);
       } else {
         requirePhysical(
-          unit.health > 0 && character.presence.availability === 'IN_ENCOUNTER',
+          (unit.health > 0 || survivesFall(final, participant.unitId)) &&
+            character.presence.availability === 'IN_ENCOUNTER',
           'INVALID_SOURCE',
         );
         const previous = active.priorPresence.find((entry) => entry.characterId === characterId);
@@ -1246,10 +1261,74 @@ export function prepareFinalizeCombatAggregate(
             },
           }),
         };
+        if (unit.health === 0) {
+          const falls = journal.receipts.flatMap((receipt) =>
+            receipt.transition.events.flatMap((event, ordinal) =>
+              event.type === 'unit.died' && event.unitId === participant.unitId
+                ? [receipt.sourceEventIds[ordinal]!]
+                : [],
+            ),
+          );
+          requirePhysical(falls.length === 1, 'INVALID_SOURCE');
+          root = reviveSurvivor(
+            root,
+            {
+              battleId: final.battleId,
+              unitId: participant.unitId,
+              characterId,
+              heldConditionIds: character.conditionIds,
+              fallSourceEventId: falls[0]!,
+              terminalSourceEventId: input.terminal.sourceEventId,
+            },
+            input.context,
+          );
+        }
+        if (isBattleSetupV3Ruleset(final.rulesetId) && unit.status === 'surrendered') {
+          const surrenderEvents = journal.receipts.flatMap((receipt) =>
+            receipt.transition.events.flatMap((event, ordinal) =>
+              event.type === 'unit.surrendered' && event.unitId === participant.unitId
+                ? [{ sourceEventId: receipt.sourceEventIds[ordinal]!, ordinal }]
+                : [],
+            ),
+          );
+          requirePhysical(surrenderEvents.length === 1, 'INVALID_SOURCE');
+          const surrendered = surrenderEvents[0]!;
+          const fact = {
+            kind: 'SURRENDER_GEAR_OUTCOME' as const,
+            version: PHYSICAL_POLICY_VERSION,
+            id: `${surrendered.sourceEventId}:gear`,
+            sourceEventId: surrendered.sourceEventId,
+            ordinal: surrendered.ordinal,
+            worldId: input.context.worldId,
+            companyId: input.context.companyId,
+            revision: input.context.canonicalRevision,
+            atTick: input.terminal.atTick,
+            characterId,
+            unitId: participant.unitId,
+            location: active.binding.location,
+          };
+          root = {
+            ...root,
+            physical: dropSurrenderedCharacterGear(
+              root.physical,
+              {
+                receiptId: fact.id,
+                sourceEventId: fact.sourceEventId,
+                characterId,
+                unitId: participant.unitId,
+              },
+              { ...input.context, physicalFacts: [fact] },
+            ),
+          };
+        }
       }
       const vitals = root.physical.vitals.find((entry) => entry.characterId === characterId);
       requirePhysical(vitals && unit, 'INVALID_STATE');
-      const morale = persistentMoraleAfterCombat(participant.projection.morale, unit.morale);
+      const kept = persistentMoraleAfterCombat(participant.projection.morale, unit.morale);
+      const morale =
+        unit.status === 'active' && final.outcome?.winnerSideId === unit.sideId
+          ? moraleAfterVictory(kept)
+          : kept;
       root = {
         ...root,
         physical: {

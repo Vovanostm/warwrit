@@ -14,10 +14,13 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Verify clean checkout
+  # Cheap checks come first, so a stale list or a type error costs minutes and no test time.
+  static:
+    name: Static checks and migration smoke
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 15
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
     env:
       FORCE_COLOR: '1'
     steps:
@@ -60,42 +63,167 @@ jobs:
           base="$(git merge-base "origin/$GITHUB_BASE_REF" HEAD)"
           bash scripts/orca-validate.sh . "$base"
 
-      - name: Bootstrap and verify
+      - name: Install the workspace
+        if: steps.scope.outputs.docs_only != 'true'
+        uses: ./.github/actions/workspace
+
+      - name: Check the source without running it
+        if: steps.scope.outputs.docs_only != 'true'
+        run: node scripts/verify.mjs --static
+
+      - name: Migrate up, down and up again
         if: steps.scope.outputs.docs_only != 'true'
         env:
-          WARWRIT_INTEGRATION_COVERAGE: ${{ github.event_name == 'pull_request' && 'output/world-lab-ci/sql' || '' }}
           WARWRIT_MIGRATION_RUNTIME_COVERAGE: ${{ github.event_name == 'pull_request' && 'output/world-lab-ci/migration.json' || '' }}
         run: |
           mkdir -p output/world-lab-ci
-          ./scripts/bootstrap.sh
+          bash scripts/test-db.sh 1
+          DATABASE_URL=postgres://warwrit:warwrit@127.0.0.1:56001/warwrit \
+            pnpm exec tsx scripts/run-migration-smoke.ts
+
+      - name: Hand over migration coverage
+        if: github.event_name == 'pull_request' && steps.scope.outputs.docs_only != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-migration
+          path: output/world-lab-ci/migration.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # A pull request measures the units once, for the audit. Main runs them on built packages.
+  units:
+    name: Unit tests
+    needs: static
+    if: needs.static.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FORCE_COLOR: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Install the workspace
+        uses: ./.github/actions/workspace
+
+      - name: Fight ten thousand battles
+        run: pnpm test:combat:stress
+
+      - name: Run unit tests
+        if: github.event_name != 'pull_request'
+        run: pnpm test:unit
+
+      - name: Measure unit-test coverage for the audit
+        if: github.event_name == 'pull_request'
+        run: pnpm test:coverage --maxWorkers=1
+
+      - name: Hand over unit coverage
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-units
+          path: coverage/coverage-final.json
+          if-no-files-found: error
+          retention-days: 1
+
+  database:
+    name: Database tests, ${{ matrix.part }}
+    needs: static
+    if: needs.static.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      # One failure must not hide the others: a second round costs more than the minutes.
+      fail-fast: false
+      # One file holds half of the test time, so it takes two parts. The second pattern
+      # is the exact opposite of the first: a new or renamed case cannot fall between them.
+      matrix:
+        include:
+          - part: hunts
+            select: encounters/postgres -t 'records admitted hunts'
+          - part: encounters
+            select: encounters/postgres -t '^(?!.*records admitted hunts)'
+          - part: rest-1
+            select: .integration.test.ts --exclude '**/encounters/postgres.*' --shard=1/2
+          - part: rest-2
+            select: .integration.test.ts --exclude '**/encounters/postgres.*' --shard=2/2
+    env:
+      FORCE_COLOR: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Install the workspace
+        uses: ./.github/actions/workspace
+
+      - name: Run database tests
+        run: bash scripts/test-db.sh 1 ${{ matrix.select }} --maxWorkers=1 ${{ github.event_name == 'pull_request' && '--coverage' || '' }}
+
+      - name: Hand over database coverage
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-database-${{ matrix.part }}
+          path: coverage/coverage-final.json
+          if-no-files-found: error
+          retention-days: 1
+
+  quality:
+    name: Browser journeys and quality audit
+    needs: [static, units, database]
+    if: github.event_name == 'pull_request' && needs.static.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      FORCE_COLOR: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+
+      # The other jobs measured this same commit, but this fresh checkout looks newer than their
+      # measurements, and the merge refuses sources changed after a measurement.
+      - name: Date the sources by their commit
+        run: |
+          git ls-files -z |
+            xargs -0 touch --no-dereference --date="$(git show --no-patch --format=%cI HEAD)"
+
+      - name: Install the workspace
+        uses: ./.github/actions/workspace
+
+      - name: Collect the coverage of the other jobs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: output/coverage-parts
+
+      - name: Place the coverage where the audit reads it
+        run: |
+          mkdir -p output/world-lab-ci/sql coverage
+          cp output/coverage-parts/coverage-migration/migration.json output/world-lab-ci/migration.json
+          cp output/coverage-parts/coverage-units/coverage-final.json coverage/coverage-final.json
+          node scripts/merge-coverage.mjs output/world-lab-ci/sql/coverage-final.json \
+            output/coverage-parts/coverage-database-*/coverage-final.json
 
       - name: Install pinned browser
-        if: github.event_name == 'pull_request' && steps.scope.outputs.docs_only != 'true'
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Capture real world-map journeys
-        if: github.event_name == 'pull_request' && steps.scope.outputs.docs_only != 'true'
         run: |
           bash scripts/world-map/check-world-lab-ci.sh --capture output/world-lab-ci/browser-capture.json
 
       - name: Capture ordinary painted-map journey
-        if: github.event_name == 'pull_request' && steps.scope.outputs.docs_only != 'true'
         run: |
           bash scripts/world-map/check-painted-game-ci.sh --capture output/painted-game-ci/browser-capture.json
 
-      - name: Measure unit-test coverage for the audit
-        if: github.event_name == 'pull_request' && steps.scope.outputs.docs_only != 'true'
-        run: pnpm test:coverage --maxWorkers=1
-
       - name: Merge captured browser measurements
-        if: github.event_name == 'pull_request' && steps.scope.outputs.docs_only != 'true'
         run: |
           bash scripts/world-map/check-world-lab-ci.sh --merge output/world-lab-ci/browser-capture.json
           bash scripts/world-map/check-painted-game-ci.sh --merge output/painted-game-ci/browser-capture.json
 
       - name: Reject quality regressions in changed files
         id: quality_audit
-        if: github.event_name == 'pull_request' && steps.scope.outputs.docs_only != 'true'
         env:
           FALLOW_AUDIT_BASE: origin/${{ github.base_ref }}
           QUALITY_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -134,7 +262,7 @@ jobs:
           retention-days: 7
 
       - name: Keep playable-map previews
-        if: always() && github.event_name == 'pull_request' && steps.scope.outputs.docs_only != 'true'
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playable-map-${{ github.run_id }}-${{ github.run_attempt }}
@@ -150,3 +278,19 @@ jobs:
             output/world-lab-ci/runtime-*/pursuit-start-response.json
           if-no-files-found: ignore
           retention-days: 7
+
+  # One name to look for, whatever the jobs above are called.
+  verify:
+    name: Verify clean checkout
+    needs: [static, units, database, quality]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job that ran
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+          STATIC: ${{ needs.static.result }}
+        run: |
+          echo "$RESULTS"
+          [[ "$STATIC" == success && ! "$RESULTS" =~ failure|cancelled ]]

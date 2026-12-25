@@ -1,19 +1,26 @@
+import { observeRoad } from './road-sightings.js';
 import { readPaintedCartography } from './cartography.js';
-import { PAINTED_GAME_WORLD_ID } from './map-context.js';
+import { PAINTED_GAME_WORLD_ID, fieldPartySize, stationarySite } from './map-context.js';
 import {
+  companyRenown,
   compareNavigationOverlays,
   CONTINUOUS_WORLD_REGION,
   FREE_MOVEMENT_V2_PROFILE,
+  PAINTED_ATLAS_SITES,
+  wildLairPlaceAt,
 } from '@warwrit/game-core';
-import { HUNT_PROFILES, projectCompanyLifecycle, SEROE_PORECHYE } from '@warwrit/game-core';
-import type { WorldSurroundingsDto } from '@warwrit/protocol';
+import { projectCompanyLifecycle, SEROE_PORECHYE } from '@warwrit/game-core';
+import type { CompanyCombatAggregateState } from '@warwrit/game-core';
+import type { CompanyGoalId, RenownName, WorldSurroundingsDto } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
-import type { Kysely, Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 
 import { resolveSessionAccount } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { findOwnedCompanyId, loadCompanyAggregate } from '../company/repository.js';
-import { readHuntWorldState, selectHuntWorldRow } from '../contracts/first-hunt-runtime.js';
+import { readLastGoals } from '../company/goals.js';
+import { readCompanyRecords } from '../contracts/company-record.js';
+import { isAvailableHuntHostile, readSiteHuntStates } from '../contracts/first-hunt-runtime.js';
 import { readWorldClock, readWorldLight, type WorldClockReading } from './clock.js';
 
 const MS_PER_TICK = '21600';
@@ -51,6 +58,20 @@ const PUBLIC_MAP: WorldSurroundingsDto['map'] = {
   terrainRows: SEROE_PORECHYE.terrainRows,
   blockedHexes: SEROE_PORECHYE.blockedHexes,
 };
+/** Places of the painted world that a company can enter: the authored five and the far lairs. */
+const PAINTED_SITES: WorldSurroundingsDto['map']['sites'] = [
+  ...PUBLIC_MAP.sites,
+  ...PAINTED_ATLAS_SITES.filter(({ siteId }) => wildLairPlaceAt(siteId)).map((site) => ({
+    siteId: site.siteId,
+    // A map label may add the state of the place after a dot. A sentence needs the name alone.
+    name: site.name.split(' · ')[0]!,
+    kind: 'LANDMARK' as const,
+    // Hexes belong to the old map. Here the marker of the known site gives the position.
+    q: 0,
+    r: 0,
+    danger: 'DANGEROUS' as const,
+  })),
+];
 const TICKS_PER_DAY = '1000';
 
 /**
@@ -67,18 +88,30 @@ export function registerWorldSurroundingsRoute(
     const accountId = await resolveSessionAccount(request, database);
     if (accountId === undefined) return reply.code(401).send({ error: 'authentication required' });
     const body = await database.transaction().execute(async (transaction) => {
-      const clock = await readWorldClock(transaction, worldId);
       const companyId = await findOwnedCompanyId(transaction, worldId, accountId);
       if (worldId === PAINTED_GAME_WORLD_ID && companyId === undefined) return null;
-      const observerSiteId =
-        companyId === undefined
+      const painted =
+        worldId === PAINTED_GAME_WORLD_ID && companyId !== undefined
+          ? await readPaintedCartography(transaction, worldId, accountId, companyId)
+          : undefined;
+      const clock = painted?.clock ?? (await readWorldClock(transaction, worldId));
+      const observerSiteId = painted
+        ? painted.observerSiteId
+        : companyId === undefined
           ? null
-          : stationarySite(await loadCompanyAggregate(transaction, worldId, companyId));
+          : stationarySite(
+              (await loadCompanyAggregate(transaction, worldId, companyId))?.economy.lifecycle,
+            );
       const observedCompanies = await readObservedCompanies(
         transaction,
         worldId,
         companyId,
         observerSiteId,
+        (unreadableCompanyId, error) =>
+          request.log.error(
+            { err: error, companyId: unreadableCompanyId, event: 'company.snapshot.unreadable' },
+            'Skipped an unreadable company at an observed place',
+          ),
       );
       const observedHostiles = await readObservedHostiles(
         transaction,
@@ -86,10 +119,6 @@ export function registerWorldSurroundingsRoute(
         observerSiteId,
         clock,
       );
-      const painted =
-        worldId === PAINTED_GAME_WORLD_ID && companyId !== undefined
-          ? await readPaintedCartography(transaction, worldId, accountId, companyId)
-          : undefined;
       const response: WorldSurroundingsDto = {
         schemaVersion: 1,
         serverTimeMs: clock.nowMs,
@@ -99,7 +128,7 @@ export function registerWorldSurroundingsRoute(
           ? {
               regionVersion: painted.cartography.mapEdition,
               regionName: SEROE_PORECHYE.name,
-              sites: PUBLIC_MAP.sites.filter((site) =>
+              sites: PAINTED_SITES.filter((site) =>
                 painted.cartography.sites.some((known) => known.siteId === site.siteId),
               ),
               edges: [],
@@ -109,6 +138,7 @@ export function registerWorldSurroundingsRoute(
         observerSiteId,
         observedCompanies,
         observedHostiles,
+        ...(painted && (await observeRoad(transaction, worldId, painted))),
       };
       return response;
     });
@@ -123,9 +153,12 @@ async function readObservedCompanies(
   worldId: string,
   companyId: string | undefined,
   observerSiteId: string | null,
+  onUnreadable: (companyId: string, error: TypeError) => void,
 ) {
   const observedCompanies: {
     readonly companyName: string;
+    readonly renown: RenownName;
+    readonly goalId?: CompanyGoalId;
     readonly siteId: string;
     readonly memberCount: number;
   }[] = [];
@@ -135,22 +168,47 @@ async function readObservedCompanies(
       .select('company_id')
       .where('world_id', '=', worldId)
       .where('company_id', '!=', companyId ?? '')
+      .where(
+        sql<boolean>`jsonb_path_exists(state,
+          '$.economy.lifecycle.parties[*].location ? (@.kind == "AT" && @.siteId == $site)',
+          jsonb_build_object('site', ${observerSiteId}::text))`,
+      )
       .orderBy('company_id')
       .execute();
+    const records = await readCompanyRecords(
+      transaction,
+      worldId,
+      others.map(({ company_id }) => company_id),
+    );
+    const lastGoals = await readLastGoals(
+      transaction,
+      worldId,
+      others.map(({ company_id }) => company_id),
+    );
     for (const { company_id: otherId } of others) {
-      const state = await loadCompanyAggregate(transaction, worldId, otherId);
+      let state: CompanyCombatAggregateState | undefined;
+      try {
+        state = await loadCompanyAggregate(transaction, worldId, otherId);
+      } catch (error) {
+        // Another company's unreadable save must not close this place to everyone.
+        if (!(error instanceof TypeError)) throw error;
+        onUnreadable(otherId, error);
+      }
       if (state === undefined) continue;
       const party = state.economy.lifecycle.parties.find(
         (entry) => entry.location.kind === 'AT' && entry.location.siteId === observerSiteId,
       );
       if (party === undefined) continue;
+      const memberCount = fieldPartySize(state.economy.lifecycle, party.partyId);
+      if (!memberCount) continue;
       const view = projectCompanyLifecycle(state.economy.lifecycle, otherId);
+      const lastGoal = lastGoals.get(otherId);
       observedCompanies.push({
         companyName: view?.companyPresentation?.name ?? 'Неизвестная компания',
+        renown: companyRenown(records.get(otherId)!).current.name,
+        ...(lastGoal && { goalId: lastGoal }),
         siteId: observerSiteId,
-        memberCount: state.economy.lifecycle.characters.filter(
-          (character) => character.presence.fieldPartyId === party.partyId,
-        ).length,
+        memberCount,
       });
     }
   }
@@ -165,14 +223,18 @@ async function readObservedHostiles(
 ) {
   const observedHostiles: WorldSurroundingsDto['observedHostiles'][number][] = [];
   const night = readWorldLight(clock).phase === 'NIGHT';
-  for (const hunt of HUNT_PROFILES) {
-    // A night threat is seen only by a party standing there at night.
-    if (hunt.objectiveLocation.siteId !== observerSiteId || (hunt.nightOnly && !night)) continue;
-    const row = await selectHuntWorldRow(transaction, worldId, hunt, false);
-    if (!row) continue;
-    for (const hostile of readHuntWorldState(worldId, hunt, row).hostiles) {
+  if (observerSiteId === null) return observedHostiles;
+  // A night threat is seen only by a party standing there at night.
+  const hunts = await readSiteHuntStates(
+    transaction,
+    worldId,
+    observerSiteId,
+    (hunt) => night || !hunt.nightOnly,
+  );
+  for (const hunt of hunts) {
+    for (const hostile of hunt.hostiles) {
+      if (!isAvailableHuntHostile(hostile)) continue;
       const health = hostile.currentPools['health'] ?? 0;
-      if (health <= 0) continue;
       observedHostiles.push({
         entityId: hostile.entityId,
         siteId: observerSiteId,
@@ -182,11 +244,4 @@ async function readObservedHostiles(
     }
   }
   return observedHostiles;
-}
-
-function stationarySite(state: Awaited<ReturnType<typeof loadCompanyAggregate>>): string | null {
-  const parties = state?.economy.lifecycle.parties ?? [];
-  if (parties.length !== 1) return null;
-  const location = parties[0]?.location;
-  return location?.kind === 'AT' ? location.siteId : null;
 }

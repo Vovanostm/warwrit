@@ -4,9 +4,12 @@ import {
   type CompanyHoldingsDto,
   type CompanyOpeningOptionsResponseDto,
   type CompanySummaryDto,
+  type CompanyPerkDto,
   type CreateCompanyRequestDto,
   type WorldPartyReadResponseDto,
   type WorldFreeMovementResponseDto,
+  isBattlePracticeSkill,
+  FIRST_HUNT_INSTANCE_ID,
   WORLD_EXPECTED_COMPANY_ID_HEADER,
 } from '@warwrit/protocol';
 import { CompanyOpening } from './CompanyOpening.js';
@@ -16,6 +19,8 @@ import {
   refreshedCompanyCreatePayload,
 } from './company-create-attempt.js';
 import { GameShell } from './game/GameShell.js';
+import { ReturnReport } from './game/ReturnReport.js';
+import { FoundNewCompanyContext } from './game/CompanyPanel.js';
 import { useCompanyAction } from './game/use-company-action.js';
 import {
   clearBrowserCompanyRosterAttempt,
@@ -26,10 +31,14 @@ import {
   type CompanyRosterAttempt,
   type CompanyRosterScope,
 } from './game/company-roster-attempt.js';
+import { isPersonTraits } from './game/PersonTraits.js';
 import { RecruitmentPanel } from './game/RecruitmentPanel.js';
 import { FirstHunt } from './FirstHunt.js';
 import { ContractBoard } from './game/ContractBoard.js';
 import { HuntList } from './game/HuntList.js';
+import { FallenGearPanel } from './game/FallenGearPanel.js';
+import { HostileLootPanel } from './game/HostileLootPanel.js';
+import { StayOnRoad } from './game/road-band.js';
 import {
   clearWorldTravelAttempt,
   clearWorldTravelReturnWindow,
@@ -76,6 +85,11 @@ type JourneyState =
   | { readonly status: 'signed-out'; readonly message?: string }
   | { readonly status: 'signing-out' }
   | { readonly status: 'loading-company'; readonly session: PlayerSession }
+  | {
+      readonly status: 'resuming-battle';
+      readonly session: PlayerSession;
+      readonly company: CompanySummaryDto;
+    }
   | { readonly status: 'loading-opening'; readonly session: PlayerSession }
   | {
       readonly status: 'company-opening';
@@ -84,6 +98,7 @@ type JourneyState =
     }
   | {
       readonly status: 'company-ready';
+      readonly returnedEncounterId?: string;
       readonly session: PlayerSession;
       readonly company: CompanySummaryDto;
       readonly holdings: CompanyHoldingsDto | undefined;
@@ -106,6 +121,44 @@ function readSession(value: unknown): PlayerSession | undefined {
   return { accountId: value['accountId'] };
 }
 
+function readFieldPartyCapacity(value: unknown): CompanySummaryDto['fieldPartyCapacity'] {
+  if (!isObject(value)) return undefined;
+  const { current, next } = value;
+  if (typeof current !== 'number' || !Number.isSafeInteger(current) || current <= 0)
+    return undefined;
+  if (next === undefined) return { current };
+  if (!isObject(next)) return undefined;
+  const { leadershipLevel, capacity } = next;
+  if (
+    typeof leadershipLevel !== 'number' ||
+    !Number.isSafeInteger(leadershipLevel) ||
+    leadershipLevel <= 0 ||
+    typeof capacity !== 'number' ||
+    !Number.isSafeInteger(capacity) ||
+    capacity <= current
+  )
+    return undefined;
+  return { current, next: { leadershipLevel, capacity } };
+}
+
+function isPerk(value: unknown): value is CompanyPerkDto {
+  return (
+    isObject(value) &&
+    typeof value['perkId'] === 'string' &&
+    typeof value['skillId'] === 'string' &&
+    typeof value['milestone'] === 'number' &&
+    [3, 5, 10, 15, 25, 60].includes(value['milestone']) &&
+    (value['condition'] === undefined ||
+      value['condition'] === 'intact' ||
+      value['condition'] === 'exposed' ||
+      value['condition'] === 'tired') &&
+    isObject(value['effect']) &&
+    typeof value['effect']['attribute'] === 'string' &&
+    typeof value['effect']['value'] === 'number' &&
+    Number.isFinite(value['effect']['value'])
+  );
+}
+
 function readCompany(value: unknown): CompanySummaryDto | null | undefined {
   if (!isObject(value)) return undefined;
   if (value['schemaVersion'] !== 1) return undefined;
@@ -117,8 +170,12 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
   const revision = projection['revision'];
   const companyPresentation = projection['companyPresentation'];
   const leaderId = projection['leaderId'];
+  const founderId = projection['founderId'];
   const runStatus = projection['runStatus'];
   const characters = projection['characters'];
+  const catalogue = projection['perkCatalogue'];
+  if (catalogue !== undefined && (!Array.isArray(catalogue) || !catalogue.every(isPerk)))
+    return undefined;
   const safeCompanyPresentation =
     companyPresentation === null
       ? null
@@ -145,19 +202,44 @@ function readCompany(value: unknown): CompanySummaryDto | null | undefined {
       isObject(character) &&
       typeof character['characterId'] === 'string' &&
       typeof character['name'] === 'string' &&
+      Array.isArray(character['perkIds']) &&
+      character['perkIds'].every((id) => typeof id === 'string') &&
       (character['nicknameTextKey'] === null || typeof character['nicknameTextKey'] === 'string') &&
+      (character['skills'] === undefined ||
+        (Array.isArray(character['skills']) &&
+          character['skills'].every(
+            (skill) =>
+              isObject(skill) &&
+              typeof skill['skillId'] === 'string' &&
+              Number.isSafeInteger(skill['level']) &&
+              Number(skill['level']) >= 0,
+          ))) &&
+      (character['perkChoices'] === undefined ||
+        (Array.isArray(character['perkChoices']) && character['perkChoices'].every(isPerk))) &&
+      (character['closedPerkIds'] === undefined ||
+        (Array.isArray(character['closedPerkIds']) &&
+          character['closedPerkIds'].every((id) => typeof id === 'string'))) &&
+      (character['lastBattlePractice'] === undefined ||
+        (Array.isArray(character['lastBattlePractice']) &&
+          character['lastBattlePractice'].every(isBattlePracticeSkill))) &&
+      (character['backgroundId'] === undefined || typeof character['backgroundId'] === 'string') &&
+      (character['traits'] === undefined || isPersonTraits(character['traits'])) &&
       ['AVAILABLE', 'IN_ENCOUNTER', 'OUT_OF_CONTACT', 'CAPTIVE', 'DEAD'].includes(
         String(character['knownStatus']),
       ),
   );
   if (safeCharacters.length !== characters.length) return undefined;
+  const fieldPartyCapacity = readFieldPartyCapacity(projection['fieldPartyCapacity']);
   return {
     companyId,
     revision,
     companyPresentation: safeCompanyPresentation,
     leaderId,
+    ...(typeof founderId === 'string' && { founderId }),
     runStatus: runStatus as CompanySummaryDto['runStatus'],
     characters: safeCharacters,
+    ...(catalogue && { perkCatalogue: catalogue }),
+    ...(fieldPartyCapacity && { fieldPartyCapacity }),
   };
 }
 
@@ -185,6 +267,9 @@ function readOpening(value: unknown): CompanyOpeningOptionsResponseDto['opening'
     isObject(entry) && typeof entry['id'] === 'string' && typeof entry['label'] === 'string';
   const defaults = opening['leaderDefaults'];
   const candidates = opening['candidates'];
+  const assets = opening['startingAssets'];
+  const validKit = (value: unknown) =>
+    value === undefined || (Array.isArray(value) && value.every((id) => typeof id === 'string'));
   if (
     typeof opening['candidateSetId'] !== 'string' ||
     typeof opening['companyId'] !== 'string' ||
@@ -193,6 +278,16 @@ function readOpening(value: unknown): CompanyOpeningOptionsResponseDto['opening'
     !asChoice(opening['culture']) ||
     !asChoice(opening['homeland']) ||
     !asChoice(opening['familyStory']) ||
+    (assets !== undefined &&
+      (!isObject(assets) ||
+        !['crowns', 'signingCrowns', 'rations'].every((key) => {
+          const amount = assets[key];
+          return typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0;
+        }) ||
+        !validKit(assets['leaderGearIds']) ||
+        (assets['dailyWageMilli'] !== undefined &&
+          (typeof assets['dailyWageMilli'] !== 'string' ||
+            !/^[0-9]+$/u.test(assets['dailyWageMilli']))))) ||
     !isObject(defaults) ||
     !['sex', 'birthCultureId', 'birthplaceId', 'originId', 'speciesId', 'bornAt'].every(
       (key) => typeof defaults[key] === 'string',
@@ -205,7 +300,8 @@ function readOpening(value: unknown): CompanyOpeningOptionsResponseDto['opening'
         typeof candidate['characterId'] !== 'string' ||
         typeof candidate['name'] !== 'string' ||
         typeof candidate['sex'] !== 'string' ||
-        typeof candidate['templateId'] !== 'string',
+        typeof candidate['templateId'] !== 'string' ||
+        !validKit(candidate['gearIds']),
     ) ||
     !isObject(opening['selection']) ||
     opening['selection']['minCount'] !== 1 ||
@@ -226,7 +322,7 @@ function readOpening(value: unknown): CompanyOpeningOptionsResponseDto['opening'
 function rejectionMessage(code: unknown): string {
   switch (code) {
     case 'INVALID_COMMAND':
-      return 'Сервер не подтвердил варианты начала. Ваш выбор сохранён; нажмите «Открыть компанию» ещё раз.';
+      return 'Не удалось подтвердить условия найма. Нажмите «Открыть компанию» ещё раз.';
     case 'NOT_AUTHORIZED':
       return 'Сеанс завершился. Войдите снова, чтобы открыть компанию.';
     case 'CONTACT_OR_ACCESS_REQUIRED':
@@ -291,6 +387,7 @@ export function App() {
   const [journey, setJourney] = useState<JourneyState>({ status: 'checking-session' });
   const [hasPendingCreateAttempt, setHasPendingCreateAttempt] = useState(false);
   const [encounterGeneration, setEncounterGeneration] = useState(0);
+  const [battleLinked, setBattleLinked] = useState(true);
   const [contractRefreshGeneration, setContractRefreshGeneration] = useState(0);
   const requestGeneration = useRef(0);
   const journeyController = useRef<AbortController | undefined>(undefined);
@@ -326,7 +423,12 @@ export function App() {
   }, []);
 
   const restoreJourney = useCallback(
-    async (signal?: AbortSignal, retryCompanyMismatch = true) => {
+    async (
+      signal?: AbortSignal,
+      retryCompanyMismatch = true,
+      huntReturn?: WorldTravelScope & { readonly encounterId: string },
+      foundNewCompany = false,
+    ) => {
       if (signingOut.current) return;
       journeyController.current?.abort();
       const controller = new AbortController();
@@ -417,13 +519,20 @@ export function App() {
           return;
         if (company === undefined)
           throw new Error('Не удалось безопасно прочитать данные компании.');
-        if (company !== null) {
+        // Leave only a company the server still reports as finished; otherwise open its record.
+        if (company !== null && !(foundNewCompany && company.runStatus === 'GAME_OVER')) {
           const scope = { accountId: session.accountId, companyId: company.companyId };
           const previousScope = activeTravelScope.current;
           if (!matchesCompanyRosterScope(previousScope, scope)) {
             resetTransientTravelState(previousScope);
           }
           activeTravelScope.current = scope;
+          // The roster can still show pre-battle health until a successor is chosen.
+          // Let encounter discovery verify the binding before loading the map.
+          if (holdings?.care?.readiness?.inBattle === true) {
+            publish({ status: 'resuming-battle', session, company });
+            return;
+          }
           const worldResponse = await fetch(`${apiBaseUrl}/world/party`, {
             credentials: 'same-origin',
             cache: 'no-store',
@@ -450,7 +559,7 @@ export function App() {
           }
           if (worldResponse.status === 403) {
             if (retryCompanyMismatch) {
-              await restoreJourney(signal, false);
+              await restoreJourney(signal, false, huntReturn);
               return;
             }
             throw new Error('Сеанс или выбранная компания изменились. Повторите загрузку записи.');
@@ -496,7 +605,7 @@ export function App() {
             if (movementResponse.status !== 409) {
               if (movementResponse.status === 403) {
                 if (retryCompanyMismatch) {
-                  await restoreJourney(signal, false);
+                  await restoreJourney(signal, false, huntReturn);
                   return;
                 }
                 throw new Error(
@@ -532,6 +641,11 @@ export function App() {
             : false;
           publish({
             status: 'company-ready',
+            ...(huntReturn &&
+            matchesCompanyRosterScope(huntReturn, scope) &&
+            company.runStatus !== 'GAME_OVER'
+              ? { returnedEncounterId: huntReturn.encounterId }
+              : {}),
             session,
             company,
             holdings,
@@ -554,15 +668,8 @@ export function App() {
           });
           return;
         }
-        if (activeTravelScope.current) {
-          travelGeneration.current += 1;
-          travelController.current?.abort();
-          travelBusy.current = false;
-          setTravelBusyState(false);
-          clearStoredTravelReturnWindow(activeTravelScope.current);
-          activeTravelScope.current = undefined;
-          pendingTravelAttempt.current = undefined;
-        }
+        resetTransientTravelState(activeTravelScope.current);
+        activeTravelScope.current = undefined;
 
         publish({ status: 'loading-opening', session });
         const openingResponse = await fetch(`${apiBaseUrl}/company/opening-options`, {
@@ -584,7 +691,11 @@ export function App() {
       } catch (error) {
         if (controller.signal.aborted) return;
         const message = error instanceof Error ? error.message : 'Не удалось связаться с сервером.';
-        publish({ status: 'error', message, retry: () => void restoreJourney() });
+        publish({
+          status: 'error',
+          message,
+          retry: () => void restoreJourney(undefined, true, huntReturn, foundNewCompany),
+        });
       } finally {
         signal?.removeEventListener('abort', abortFromCaller);
         if (journeyController.current === controller) journeyController.current = undefined;
@@ -597,6 +708,10 @@ export function App() {
     void restoreJourney();
   }, [restoreJourney]);
 
+  const foundNewCompany = useCallback(() => {
+    void restoreJourney(undefined, true, undefined, true);
+  }, [restoreJourney]);
+
   const submitCompanyCreateAttempt = useCallback(
     async (request: CreateCompanyRequestDto, accountId: string) => {
       const generation = requestGeneration.current;
@@ -605,6 +720,10 @@ export function App() {
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(request),
+      }).catch((cause: unknown) => {
+        throw new Error('Подтверждение не пришло. Повторите сохранение с тем же отрядом.', {
+          cause,
+        });
       });
       if (response.status === 401)
         throw new Error('Сеанс завершился. Войдите снова, чтобы открыть компанию.');
@@ -628,14 +747,14 @@ export function App() {
         }
         throw new Error(rejectionMessage(code));
       }
-      const accepted: unknown = await response.json();
+      const accepted: unknown = await response.json().catch(() => undefined);
       if (
         !isObject(accepted) ||
         accepted['commandId'] !== request.commandId ||
         accepted['ok'] !== true ||
         typeof accepted['publicRevision'] !== 'string'
       ) {
-        throw new Error('Сервер вернул неполное подтверждение сохранения компании.');
+        throw new Error('Не удалось проверить ответ. Повторите сохранение с тем же отрядом.');
       }
       if (
         pendingCreateAttempt.current === request &&
@@ -688,13 +807,27 @@ export function App() {
         freshOpening = renewed;
       }
       const request = getOrCreateCompanyCreateAttempt(pendingCreateAttempt, () => {
-        const payload = refreshedCompanyCreatePayload(opening, freshOpening, input);
-        return {
-          schemaVersion: 1,
-          commandId: crypto.randomUUID(),
-          type: 'CreateCompany',
-          payload,
-        };
+        try {
+          const payload = refreshedCompanyCreatePayload(opening, freshOpening, input);
+          return {
+            schemaVersion: 1,
+            commandId: crypto.randomUUID(),
+            type: 'CreateCompany',
+            payload,
+          };
+        } catch (error) {
+          setJourney((state) =>
+            state.status === 'company-opening' && state.opening === opening
+              ? { ...state, opening: freshOpening }
+              : state,
+          );
+          throw new Error(
+            'Условия изменились. Сверьте плату и снаряжение, затем выберите спутников заново.',
+            {
+              cause: error,
+            },
+          );
+        }
       });
       pendingCreateAccountId.current = accountId;
       setHasPendingCreateAttempt(true);
@@ -1370,13 +1503,25 @@ export function App() {
     journey.status === 'company-ready'
       ? `${journey.session.accountId}\u0000${journey.company.companyId}`
       : undefined;
+  // Food, equipment and casualties can change with a new world snapshot.
+  const worldRevision =
+    journey.status === 'company-ready' ? journey.world.publicRevision : undefined;
   const [companyRefresh, setCompanyRefresh] = useState(0);
   const [companyRead, setCompanyRead] = useState<{
     readonly scope: string;
+    readonly refresh: number;
+    readonly worldRevision: string;
     readonly busy: boolean;
+    readonly failed?: true;
     readonly message: string;
   }>();
-  const activeCompanyRead = companyRead?.scope === readyScope ? companyRead : undefined;
+  const activeCompanyRead =
+    companyRead?.scope === readyScope &&
+    companyRead?.refresh === companyRefresh &&
+    companyRead.worldRevision === worldRevision
+      ? companyRead
+      : undefined;
+  const companyReadBusy = readyScope !== undefined && (activeCompanyRead?.busy ?? true);
   const refreshCompanyForShell = useCallback(() => {
     setCompanyRefresh((revision) => revision + 1);
   }, []);
@@ -1385,20 +1530,23 @@ export function App() {
     const [accountId, companyId] = readyScope.split('\u0000') as [string, string];
     void refreshWorldParty({ accountId, companyId });
   }, [readyScope, refreshWorldParty]);
+  const refreshAfterContractReward = useCallback(() => {
+    setContractRefreshGeneration((generation) => generation + 1);
+    refreshCompanyForShell();
+    refreshWorldForShell();
+  }, [refreshCompanyForShell, refreshWorldForShell]);
   const refreshFreeMovementForShell = useCallback(() => {
     if (!readyScope) return;
     const [accountId, companyId] = readyScope.split('\u0000') as [string, string];
     void refreshFreeMovement({ accountId, companyId });
   }, [readyScope, refreshFreeMovement]);
 
-  // Money, items and bodies change with world events (food on the road, battle, payout).
-  const worldRevision =
-    journey.status === 'company-ready' ? journey.world.publicRevision : undefined;
   useEffect(() => {
     if (!readyScope || worldRevision === undefined) return;
     const [accountId, companyId] = readyScope.split('\u0000') as [string, string];
     const controller = new AbortController();
-    setCompanyRead({ scope: readyScope, busy: true, message: 'Обновляем сведения об отряде…' });
+    const read = { scope: readyScope, refresh: companyRefresh, worldRevision };
+    setCompanyRead({ ...read, busy: true, message: 'Обновляем сведения об отряде…' });
     void (async () => {
       try {
         const response = await fetch(`${apiBaseUrl}/company`, {
@@ -1423,12 +1571,13 @@ export function App() {
             ? { ...state, company, holdings }
             : state,
         );
-        setCompanyRead({ scope: readyScope, busy: false, message: 'Состояние отряда обновлено.' });
+        setCompanyRead({ ...read, busy: false, message: 'Состояние отряда обновлено.' });
       } catch {
         if (!controller.signal.aborted)
           setCompanyRead({
-            scope: readyScope,
+            ...read,
             busy: false,
+            failed: true,
             message:
               'Не удалось обновить состояние. Показаны последние сведения; проверьте связь и повторите обновление.',
           });
@@ -1452,6 +1601,7 @@ export function App() {
       await refreshWorldParty(scope);
     },
     () => void restoreJourney(),
+    setEquipMessage,
   );
 
   const settleJoinAttempt = useCallback(
@@ -1478,7 +1628,7 @@ export function App() {
       joinAttemptRef.current = undefined;
       setJoinAttempt(undefined);
       setJoinAttemptMessage(undefined);
-      setEquipMessage(joinAttemptOutcomeMessage(result));
+      setEquipMessage(joinAttemptOutcomeMessage(result === 'ACCEPTED' ? 'ACCEPTED' : 'REJECTED'));
       await refreshWorldParty(scope);
     },
     [refreshWorldParty, restoreJourney],
@@ -1583,135 +1733,239 @@ export function App() {
     journey.status === 'company-opening' ||
     journey.status === 'company-ready';
 
-  if (journey.status === 'company-ready') {
+  if (journey.status === 'company-ready' || journey.status === 'resuming-battle') {
     const scope = { accountId: journey.session.accountId, companyId: journey.company.companyId };
+    const resuming = journey.status === 'resuming-battle';
+    const battleSlot = (
+      <Suspense
+        key={`${scope.accountId}:${scope.companyId}:${encounterGeneration}`}
+        fallback={resuming ? <p role="status">Открываем поле боя…</p> : null}
+      >
+        <EncounterPanel
+          idleContent={
+            resuming ? undefined : journey.returnedEncounterId ? null : (
+              <ReturnReport
+                scope={scope}
+                companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
+                companyCharacters={journey.company.characters}
+              />
+            )
+          }
+          knownFounderId={journey.company.founderId}
+          unitSexes={Object.fromEntries(
+            journey.company.characters.flatMap((character) =>
+              character.sex ? [[character.characterId, character.sex]] : [],
+            ),
+          )}
+          unitAppearances={Object.fromEntries(
+            journey.company.characters.flatMap((character) =>
+              character.appearance ? [[character.characterId, character.appearance]] : [],
+            ),
+          )}
+          unitNames={Object.fromEntries(
+            journey.company.characters.map((character) => [character.characterId, character.name]),
+          )}
+          scope={scope}
+          onUnauthorized={() => void restoreJourney()}
+          onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
+          onLink={setBattleLinked}
+          onReturn={(encounterId) =>
+            void restoreJourney(
+              undefined,
+              true,
+              encounterId ? { ...scope, encounterId } : undefined,
+            )
+          }
+        />
+      </Suspense>
+    );
+    if (resuming) {
+      return (
+        <main className="game-shell">
+          <div className="game-header">
+            <section className="game-battle">{battleSlot}</section>
+            {battleLinked && <StayOnRoad companyId={scope.companyId} />}
+            <button type="button" className="text-action" onClick={() => void signOut()}>
+              Выйти
+            </button>
+          </div>
+        </main>
+      );
+    }
+    const recruitmentPanel = (siteId: string, atCamp = false) => (
+      <RecruitmentPanel
+        apiBaseUrl={apiBaseUrl}
+        characters={journey.company.characters}
+        accountId={scope.accountId}
+        companyId={journey.company.companyId}
+        expectedPublicRevision={journey.company.revision}
+        siteId={siteId}
+        atCamp={atCamp}
+        onRefresh={refreshWorldForShell}
+        onUnauthorized={onContractUnauthorized}
+      />
+    );
     return (
-      <GameShell
-        company={journey.company}
-        holdings={journey.holdings}
-        world={journey.world}
-        freeMovement={journey.freeMovement}
-        freeMovementScope={scope}
-        freeMovementPending={journey.freeMovementAttemptPending}
-        {...(journey.freeMovementMessage === undefined
-          ? {}
-          : { freeMovementMessage: journey.freeMovementMessage })}
-        travelBusy={travelBusyState}
-        travelPending={journey.travelAttemptPending}
-        returnWindowOpen={journey.returnWindowOpen}
-        {...(journey.travelMessage === undefined ? {} : { travelMessage: journey.travelMessage })}
-        onTravel={(action) => startWorldTravel(action, journey.world, scope)}
-        onRetryTravel={() => retryWorldTravel(journey.world, scope)}
-        onRefreshWorld={refreshWorldForShell}
-        onRefreshCompany={refreshCompanyForShell}
-        companyReadBusy={activeCompanyRead?.busy ?? false}
-        {...(activeCompanyRead ? { companyReadMessage: activeCompanyRead.message } : {})}
-        onRefreshFreeMovement={refreshFreeMovementForShell}
-        onFreeMovement={(action) => startFreeMovement(action, journey.freeMovement, scope)}
-        onRetryFreeMovement={() => retryFreeMovement(scope)}
-        onSignOut={() => void signOut()}
-        equipBusy={equipBusy || companyAction.busy || companyAction.pending}
-        companyActionPending={companyAction.pending}
-        companyActionBusy={companyAction.busy}
-        {...(companyAction.message === undefined
-          ? {}
-          : { companyActionMessage: companyAction.message })}
-        onRetryCompanyAction={() => void companyAction.retry()}
-        {...(equipMessage === undefined ? {} : { equipMessage })}
-        onEquip={(characterId, item) =>
-          item.slot !== null &&
-          void companyAction.send({
-            schemaVersion: 2,
-            commandId: crypto.randomUUID(),
-            expectedPublicRevision: journey.company.revision,
-            type: 'EquipItem',
-            payload: { characterId, itemId: item.itemId, slotId: item.slot },
-          })
-        }
-        onJoinFieldParty={(characterId) =>
-          void joinFieldParty(scope, journey.company.revision, characterId)
-        }
-        joinAttemptPending={
-          joinAttempt?.accountId === scope.accountId && joinAttempt.companyId === scope.companyId
-        }
-        {...(joinAttemptMessage === undefined ? {} : { joinAttemptMessage })}
-        onRetryJoinFieldParty={() => void retryJoinFieldParty(scope)}
-        onToggleCamp={(pitch) =>
-          void companyAction.send({
-            schemaVersion: 2,
-            commandId: crypto.randomUUID(),
-            expectedPublicRevision: journey.company.revision,
-            type: pitch ? 'BeginFieldCamp' : 'EndFieldCamp',
-            payload: {},
-          })
-        }
-        placeSlot={(contractVisit) => (
-          <>
-            {contractVisit.visit?.building === 'inn' && contractVisit.visit.siteId && (
-              <RecruitmentPanel
-                apiBaseUrl={apiBaseUrl}
+      <FoundNewCompanyContext.Provider value={foundNewCompany}>
+        <GameShell
+          key={`${scope.accountId}\u0000${scope.companyId}`}
+          company={journey.company}
+          {...(journey.returnedEncounterId ? { initialTab: 'place' as const } : {})}
+          holdings={journey.holdings}
+          world={journey.world}
+          freeMovement={journey.freeMovement}
+          freeMovementScope={scope}
+          freeMovementPending={journey.freeMovementAttemptPending}
+          {...(journey.freeMovementMessage === undefined
+            ? {}
+            : { freeMovementMessage: journey.freeMovementMessage })}
+          travelBusy={travelBusyState}
+          travelPending={journey.travelAttemptPending}
+          returnWindowOpen={journey.returnWindowOpen}
+          {...(journey.travelMessage === undefined ? {} : { travelMessage: journey.travelMessage })}
+          onTravel={(action) => startWorldTravel(action, journey.world, scope)}
+          onRetryTravel={() => retryWorldTravel(journey.world, scope)}
+          onRefreshWorld={refreshWorldForShell}
+          onRefreshCompany={refreshCompanyForShell}
+          companyReadBusy={companyReadBusy}
+          companyReadFailed={activeCompanyRead?.failed === true}
+          {...(activeCompanyRead ? { companyReadMessage: activeCompanyRead.message } : {})}
+          onRefreshFreeMovement={refreshFreeMovementForShell}
+          onFreeMovement={(action) => startFreeMovement(action, journey.freeMovement, scope)}
+          onRetryFreeMovement={() => retryFreeMovement(scope)}
+          onSignOut={() => void signOut()}
+          equipBusy={equipBusy || companyAction.busy || companyAction.pending || companyReadBusy}
+          companyActionPending={companyAction.pending}
+          companyActionBusy={companyAction.busy}
+          {...(companyAction.message === undefined
+            ? {}
+            : { companyActionMessage: companyAction.message })}
+          onRetryCompanyAction={() => void companyAction.retry()}
+          onGuardServiceCommand={(request) => companyAction.send(request)}
+          {...(equipMessage === undefined ? {} : { equipMessage })}
+          onEquip={(characterId, item) =>
+            item.slot !== null &&
+            void companyAction.send({
+              schemaVersion: 2,
+              commandId: crypto.randomUUID(),
+              expectedPublicRevision: journey.company.revision,
+              type: 'EquipItem',
+              payload: { characterId, itemId: item.itemId, slotId: item.slot },
+            })
+          }
+          onRepairItem={(itemId, kits) =>
+            void companyAction.send({
+              schemaVersion: 2,
+              commandId: crypto.randomUUID(),
+              expectedPublicRevision: journey.company.revision,
+              type: 'RepairItem',
+              payload: { itemId, ...(kits !== undefined && { kits }) },
+            })
+          }
+          onDismiss={(characterId) =>
+            void companyAction.send({
+              schemaVersion: 2,
+              commandId: crypto.randomUUID(),
+              expectedPublicRevision: journey.company.revision,
+              type: 'RequestDeparture',
+              payload: { characterId },
+            })
+          }
+          onJoinFieldParty={(characterId) =>
+            void joinFieldParty(scope, journey.company.revision, characterId)
+          }
+          joinAttemptPending={
+            joinAttempt?.accountId === scope.accountId && joinAttempt.companyId === scope.companyId
+          }
+          {...(joinAttemptMessage === undefined ? {} : { joinAttemptMessage })}
+          onRetryJoinFieldParty={() => void retryJoinFieldParty(scope)}
+          onToggleCamp={(pitch) =>
+            void companyAction.send({
+              schemaVersion: 2,
+              commandId: crypto.randomUUID(),
+              expectedPublicRevision: journey.company.revision,
+              type: pitch ? 'BeginFieldCamp' : 'EndFieldCamp',
+              payload: {},
+            })
+          }
+          placeSlot={(contractVisit) => (
+            <>
+              {contractVisit.visit?.building === 'inn' &&
+                recruitmentPanel(contractVisit.visit.siteId)}
+              <ContractBoard
+                {...contractVisit}
+                scope={scope}
+                siteId={journey.world.party?.location ?? null}
+                {...(journey.holdings?.supplies
+                  ? { rations: journey.holdings.supplies.rations }
+                  : {})}
+                campRecruitment={
+                  contractVisit.visit === null && journey.world.party?.location === 'severny-dvor'
+                    ? recruitmentPanel('severny-dvor', true)
+                    : null
+                }
+                refreshKey={contractRefreshGeneration}
+                onUnauthorized={onContractUnauthorized}
+                onSettlement={refreshAfterContractReward}
+              />
+              <FirstHunt
+                {...contractVisit}
+                returnedEncounterId={journey.returnedEncounterId}
+                scope={scope}
+                companyRunEnded={journey.company.runStatus === 'GAME_OVER'}
+                location={journey.world.party?.location ?? null}
+                onUnauthorized={onContractUnauthorized}
+                refreshKey={contractRefreshGeneration}
+                onRewardPaid={refreshAfterContractReward}
+                onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
+              />
+              <HostileLootPanel
+                key={`${scope.accountId}:${scope.companyId}:${FIRST_HUNT_INSTANCE_ID}`}
                 accountId={scope.accountId}
-                companyId={journey.company.companyId}
-                expectedPublicRevision={journey.company.revision}
-                siteId={contractVisit.visit.siteId}
-                onRefresh={refreshWorldForShell}
+                company={journey.company}
+                instanceId={FIRST_HUNT_INSTANCE_ID}
+                refreshKey={contractRefreshGeneration}
+                onRefresh={refreshCompanyForShell}
                 onUnauthorized={onContractUnauthorized}
               />
-            )}
-            <ContractBoard
-              {...contractVisit}
-              scope={scope}
-              siteId={journey.world.party?.location ?? null}
-              refreshKey={contractRefreshGeneration}
-              onUnauthorized={onContractUnauthorized}
-              onRewardPaid={refreshWorldForShell}
-            />
-            <FirstHunt
-              {...contractVisit}
-              scope={scope}
-              location={journey.world.party?.location ?? null}
-              onUnauthorized={onContractUnauthorized}
-              refreshKey={contractRefreshGeneration}
-              onRewardPaid={refreshWorldForShell}
-              onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
-            />
-            <HuntList
-              {...contractVisit}
-              scope={scope}
-              location={journey.world.party?.location ?? null}
-              refreshKey={contractRefreshGeneration}
-              onUnauthorized={onContractUnauthorized}
-              onRewardPaid={refreshWorldForShell}
-              onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
-            />
-          </>
-        )}
-        battleSlot={
-          <Suspense
-            key={`${scope.accountId}:${scope.companyId}:${encounterGeneration}`}
-            fallback={<p className="state-note">Открываем сводку боя…</p>}
-          >
-            <EncounterPanel
-              hideWhenIdle
-              unitSexes={Object.fromEntries(
-                journey.company.characters.flatMap((character) =>
-                  character.sex ? [[character.characterId, character.sex]] : [],
-                ),
-              )}
-              unitNames={Object.fromEntries(
-                journey.company.characters.map((character) => [
-                  character.characterId,
-                  character.name,
-                ]),
-              )}
-              scope={scope}
-              onUnauthorized={() => void restoreJourney()}
-              onTerminal={() => setContractRefreshGeneration((generation) => generation + 1)}
-              onReturn={() => void restoreJourney()}
-            />
-          </Suspense>
-        }
-      />
+              <HuntList
+                {...contractVisit}
+                returnedEncounterId={journey.returnedEncounterId}
+                scope={scope}
+                company={journey.company}
+                location={journey.world.party?.location ?? null}
+                refreshKey={contractRefreshGeneration}
+                onUnauthorized={onContractUnauthorized}
+                onRefreshCompany={refreshCompanyForShell}
+                onRewardPaid={refreshAfterContractReward}
+                onEncounterDiscovered={() => setEncounterGeneration((generation) => generation + 1)}
+              />
+            </>
+          )}
+          battleSlot={battleSlot}
+          battleLinked={battleLinked}
+          onBandBattle={() => setEncounterGeneration((generation) => generation + 1)}
+          bandLoot={(instanceId) => (
+            <>
+              <FallenGearPanel
+                accountId={scope.accountId}
+                company={journey.company}
+                onRefresh={refreshCompanyForShell}
+              />
+              <HostileLootPanel
+                key={instanceId}
+                accountId={scope.accountId}
+                company={journey.company}
+                instanceId={instanceId}
+                refreshKey={contractRefreshGeneration}
+                note="Заберите вещи сейчас. Когда отряд уйдёт с этого места, вернуться за ними не выйдет."
+                onRefresh={refreshCompanyForShell}
+                onUnauthorized={onContractUnauthorized}
+              />
+            </>
+          )}
+        />
+      </FoundNewCompanyContext.Provider>
     );
   }
 
@@ -1748,13 +2002,11 @@ export function App() {
         {journey.status === 'signed-out' && (
           <>
             <JourneyMessage
-              eyebrow={journey.message ? 'Запрос сохранён' : 'Мир помнит'}
-              title={
-                journey.message ? 'Вернитесь в исходную учётную запись' : 'Начните путь компании'
-              }
+              eyebrow={journey.message ? 'Запрос сохранён' : 'Закрытый тест · Серое Поречье'}
+              title={journey.message ? 'Вернитесь в исходную учётную запись' : 'Рота наёмников'}
               detail={
                 journey.message ??
-                'Войдите через службу учётной записи. При следующем визите защищённый сеанс восстановит ваш вход.'
+                'Войдите с учётной записью участника теста. В первый раз вы назовёте главу компании и выберете спутников. В следующий раз вернётесь к своему отряду.'
               }
             />
             <SignIn apiBaseUrl={apiBaseUrl} onLogin={restoreJourney} />
@@ -1777,8 +2029,8 @@ export function App() {
         {journey.status === 'loading-opening' && (
           <JourneyMessage
             eyebrow="Учётная запись восстановлена"
-            title="Подбираем начало"
-            detail="Запрашиваем проверенные сервером варианты для новой компании."
+            title="Собираем отряд"
+            detail="Узнаём, кто готов идти с вами."
           />
         )}
         {journey.status === 'company-opening' && (
@@ -1842,13 +2094,18 @@ async function renewOpeningForCreate(assertCurrentSession: () => void) {
     cache: 'no-store',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({}),
+  }).catch((cause: unknown) => {
+    throw new Error('Не удалось сверить условия найма. Проверьте связь и попробуйте снова.', {
+      cause,
+    });
   });
   assertCurrentSession();
   if (response.status === 409) return undefined;
   assertOpeningResponse(response);
-  const renewed = readOpening(await response.json());
+  const renewed = readOpening(await response.json().catch(() => undefined));
   assertCurrentSession();
-  if (renewed === undefined) throw new Error('Сервер вернул неполные варианты начала.');
+  if (renewed === undefined)
+    throw new Error('Условия найма пришли не полностью. Попробуйте снова.');
   return renewed;
 }
 function assertOpeningResponse(response: Response) {

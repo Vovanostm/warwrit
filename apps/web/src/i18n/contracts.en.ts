@@ -1,7 +1,7 @@
 import type { contractsRu } from './contracts.ru.js';
 
-/** English for contracts.ru.ts; the type requires every Russian key. Glossary: docs/content/world/glossary.csv. */
-export const contractsEn: Readonly<Record<keyof typeof contractsRu, string>> = {
+/** English contract text; missing translations fall back to the Russian source. */
+export const contractsEn: Readonly<Partial<Record<keyof typeof contractsRu, string>>> = {
   'place.kamenny-brod.name': 'Kamenny Brod',
   'place.kamenny-brod.in': 'in Kamenny Brod',
   'place.bereznyak.name': 'Bereznyak',
@@ -67,14 +67,29 @@ export const contractsEn: Readonly<Record<keyof typeof contractsRu, string>> = {
 
   'contract.ci.m1.mill-worker.01.title': 'When the Mill Falls Silent',
   'contract.ci.m1.mill-worker.01.issuer': 'Kondrat Ovsyanik, village elder',
+  'contract.ci.m1.mill-worker.01.terms':
+    'Bring Senka back to Severny Dvor alive. Kondrat will pay you at the elder’s house.',
   'contract.ci.m1.mill-worker.01.brief':
     'Senka, our hired lad, went missing at the Old Mill. Our grain was stored there: in the barn the tax collector would find it. The grain is gone too. Never mind the grain — bring the boy back.',
   'contract.ci.m1.mill-worker.01.step.inspect-yard': 'Search the mill yard',
-  'contract.ci.m1.mill-worker.01.step.ask-keeper': 'Question Frol Zvonar in Tikhaya Gat',
+  'contract.ci.m1.mill-worker.01.step.inspect-yard-at-night': 'Watch the mill at night (optional)',
+  'contract.ci.m1.mill-worker.01.step.ask-keeper': 'Ask Frol Zvonar at the inn in Tikhaya Gat',
+  'contract.ci.m1.mill-worker.01.ask-directions':
+    'The Old Mill is missing from your map. Ask Frol for directions.',
+  'contract.ci.m1.mill-worker.01.directions':
+    'Frol gave you directions. Head for the bridge from Tikhaya Gat. Turn west before you cross the river. Look for the burnt mill beyond the mass graves.',
+  'contract.ci.m1.mill-worker.01.hunt':
+    'Senka can’t get out while the beast lives. Ask Frol at the inn in Tikhaya Gat about “The Night Beast at the Mill”. Once the beast is dead, go back for Senka. Only the hunting reward requires a claw.',
+  'contract.ci.m1.mill-worker.01.to-inn': 'Visit Frol at the inn →',
+  'contract.ci.m1.mill-worker.01.to-village': 'Go to Frol · Tikhaya Gat →',
+  'contract.ci.m1.mill-worker.01.action.deliver': 'Bring Senka to Kondrat',
   'contract.ci.m1.mill-worker.01.step.release': 'Get Senka out of the mill',
   'contract.ci.m1.mill-worker.01.step.deliver': 'Bring Senka to Severny Dvor',
   'contract.ci.m1.mill-worker.01.finding.inspect-yard':
     'The rut of a loaded cart and spilled rye. More than one pair of hands did the loading.',
+  'contract.ci.m1.mill-worker.01.finding.inspect-yard-at-night': 'A beast is prowling by the mill.',
+  'contract.ci.m1.mill-worker.01.condition.inspect-yard-at-night':
+    'inspect at night while the beast is at the mill',
   'contract.ci.m1.mill-worker.01.finding.ask-keeper':
     'Frol saw it at night: something large, on four legs, driving a man toward the mill.',
   'contract.ci.m1.mill-worker.01.finding.release':
@@ -87,7 +102,7 @@ export const contractsEn: Readonly<Record<keyof typeof contractsRu, string>> = {
     'Khariton Obukh’s band is camped at the mill under a cut-down Zhitnoe banner. Bring me the banner. Not his head — the banner.',
   'contract.ci.m1.wolf-trail.01.title': 'The Wolf Trail',
   'contract.ci.m1.wolf-trail.01.brief':
-    'Since the battle the wolves aren’t afraid of people: they ate their fill by the ford. Yesterday they killed a cow in calf. Bring the leader’s pelt so everyone can see it.',
+    'Since the battle the wolves aren’t afraid of people: they ate their fill by the ford. Bring the leader’s pelt so everyone can see it.',
   'contract.ci.m1.mill-beast.01.title': 'The Night Beast at the Mill',
   'contract.ci.m1.mill-beast.01.brief':
     'It came after the battle. Before that, only owls lived at the mill. A lot was buried there, not deep. Kill it and bring me a claw.',

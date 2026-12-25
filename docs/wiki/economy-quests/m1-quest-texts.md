@@ -1,7 +1,7 @@
 ---
 title: Тексты одиннадцати новых квестов M1
 created: 2026-11-13
-updated: 2026-11-13
+updated: 2026-12-19
 type: concept
 tags: [quests, narrative, m1, approved]
 status: approved
@@ -19,6 +19,11 @@ sources:
 [Список двадцати](../../work-packages/M1-QUESTS.md#selected-twenty--owner-decision-2026-11-13) ·
 [Как писать](../world/writing.md) · [Навык писателя](../../../.agents/skills/warwrit-writer/SKILL.md) ·
 [Образец — восемь контрактов](../world/porechye.md) · [Люди](../../content/world/characters.csv)
+
+> 19 декабря 2026. Ниже сохранена утверждённая ноябрьская редакция.
+> В [локальной версии игры](../../work-packages/M1-QUESTS.md#the-bridge-road-and-the-watch--2026-12-19)
+> «Обход, которого не было» называется «Четыре мешка ржи». Новое название,
+> завязка и реплики для двух порядков расследования ещё проходят проверку.
 
 Тексты для экрана заказчика в формате восьми контрактов Поречья: `brief` —
 строка доски, сцена — разговор при взятии, находки — что узнаёт компания,

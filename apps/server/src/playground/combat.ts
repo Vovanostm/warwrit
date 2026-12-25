@@ -1,13 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
 import * as combat from '@warwrit/game-core';
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { PLAYGROUND_CONTENT_REVISION, type PlaygroundScenario } from '@warwrit/protocol';
+import type { PlaygroundScenario } from '@warwrit/protocol';
 import type { DatabaseSchema } from '../db/database.js';
 import type { EncounterStoredRow } from '../encounters/executor.js';
 import { verifyEncounterReplay } from '../encounters/executor.js';
 import { projectCombatLabView } from '../combat-lab/projection.js';
 import { createCombatLabPresentation } from '../combat-lab/presentation.js';
 import { createPlaygroundSetup } from './scenario.js';
+
+const INSPECTION_HISTORY_LIMIT = 128;
 
 export async function activateSandboxEncounter(
   transaction: Transaction<DatabaseSchema>,
@@ -17,13 +19,16 @@ export async function activateSandboxEncounter(
 ) {
   const id = randomUUID();
   const setup = createPlaygroundSetup(id, scenario);
-  const started = combat.startBattleV2(setup);
+  const started =
+    setup.schemaVersion === combat.COMBAT_V3_SCHEMA_VERSION
+      ? combat.startBattleV3(setup)
+      : combat.startBattleV2(setup);
   await sql`insert into playground.encounters (id, sandbox_id, world_id, schema_version, setup, state, revision, status, activation_id, activation_epoch, deadline_at, ai_wake_at)
-    values (${id}::uuid, ${sandboxId}::uuid, 'sandbox', 2, ${JSON.stringify(setup)}::json, ${JSON.stringify(started.state)}::json, 0, ${started.state.status}, ${started.state.activation?.id ?? null}, 1, null, null)`.execute(
+    values (${id}::uuid, ${sandboxId}::uuid, 'sandbox', ${setup.schemaVersion}, ${JSON.stringify(setup)}::json, ${JSON.stringify(started.state)}::json, 0, ${started.state.status}, ${started.state.activation?.id ?? null}, 1, null, null)`.execute(
     transaction,
   );
   await sql`insert into playground.encounter_participants (encounter_id, account_id, side_id, unit_ids, admission_source)
-    values (${id}::uuid, ${owner}::uuid, 'human', ${JSON.stringify(setup.units.map((unit) => unit.id))}::jsonb, 'fixture')`.execute(
+    values (${id}::uuid, ${owner}::uuid, ${setup.sides[0]!.id}, ${JSON.stringify(setup.units.map((unit) => unit.id))}::jsonb, 'fixture')`.execute(
     transaction,
   );
   for (const [ordinal, event] of started.events.entries()) {
@@ -39,6 +44,7 @@ export async function readSandboxEncounter(
   database: Kysely<DatabaseSchema> | Transaction<DatabaseSchema>,
   sandboxId: string,
   scenario: PlaygroundScenario,
+  completeHistory = false,
 ) {
   const row = (
     await sql<EncounterStoredRow>`select * from playground.encounters where sandbox_id = ${sandboxId}::uuid`.execute(
@@ -46,6 +52,7 @@ export async function readSandboxEncounter(
     )
   ).rows[0];
   if (!row) return null;
+  const historyLimit = completeHistory ? sql`` : sql`limit ${INSPECTION_HISTORY_LIMIT}`;
   const events = (
     await sql<{
       event: combat.CombatEvent;
@@ -56,33 +63,41 @@ export async function readSandboxEncounter(
   const commands = (
     await sql<{
       command: combat.CombatCommand;
-    }>`select command from playground.encounter_commands where encounter_id = ${row.id}::uuid order by revision`.execute(
+    }>`select command from playground.encounter_commands where encounter_id = ${row.id}::uuid order by revision desc ${historyLimit}`.execute(
       database,
     )
-  ).rows.map((item) => item.command);
+  ).rows
+    .reverse()
+    .map((item) => item.command);
   const receipts = (
     await sql<{
       response: unknown;
-    }>`select response from playground.encounter_receipts where encounter_id = ${row.id}::uuid order by resulting_revision`.execute(
+    }>`select response from playground.encounter_receipts where encounter_id = ${row.id}::uuid order by resulting_revision desc ${historyLimit}`.execute(
       database,
     )
-  ).rows.map((item) => item.response);
+  ).rows
+    .reverse()
+    .map((item) => item.response);
   const rejections = (
     await sql<{
       response: unknown;
-    }>`select response from playground.encounter_rejections where encounter_id = ${row.id}::uuid order by created_at, command_id`.execute(
+    }>`select response from playground.encounter_rejections where encounter_id = ${row.id}::uuid order by created_at desc, command_id desc ${historyLimit}`.execute(
       database,
     )
-  ).rows.map((item) => item.response);
-  // Both sides are controllable in a debug sandbox. No persisted actor is edited.
+  ).rows
+    .reverse()
+    .map((item) => item.response);
+  // The sandbox owner controls its authored participants on every side.
   const side =
-    row.state.units.find((unit) => unit.id === row.state.activation?.unitId)?.sideId ?? 'human';
+    row.state.units.find((unit) => unit.id === row.state.activation?.unitId)?.sideId ??
+    row.state.sides[0]!.id;
   return {
     row,
     commands,
     receipts,
     rejections,
-    events,
+    events: completeHistory ? events : events.slice(-INSPECTION_HISTORY_LIMIT),
+    historyLimit: INSPECTION_HISTORY_LIMIT,
     view: projectCombatLabView(row.id, side, row.state, events, scenario.initial),
   };
 }
@@ -98,13 +113,23 @@ export async function sandboxReplay(
   const stored = await database
     .transaction()
     .setIsolationLevel('repeatable read')
-    .execute(async (transaction) => readSandboxEncounter(transaction, sandboxId, scenario));
-  if (!stored || stored.row.setup.schemaVersion !== 2) throw new Error('SANDBOX_NOT_ACTIVE');
+    .execute(async (transaction) => readSandboxEncounter(transaction, sandboxId, scenario, true));
+  if (!stored || stored.row.setup.schemaVersion === 1) throw new Error('SANDBOX_NOT_ACTIVE');
+  const versioned: combat.VersionedCombatReplay =
+    stored.row.setup.schemaVersion === combat.COMBAT_V3_SCHEMA_VERSION
+      ? {
+          schemaVersion: combat.COMBAT_V3_SCHEMA_VERSION,
+          setup: stored.row.setup,
+          commands: stored.commands,
+        }
+      : {
+          schemaVersion: combat.COMBAT_V2_SCHEMA_VERSION,
+          setup: stored.row.setup,
+          commands: stored.commands,
+        };
   const replay = {
-    schemaVersion: 2 as const,
-    setup: stored.row.setup,
-    commands: stored.commands,
-    contentRevision: PLAYGROUND_CONTENT_REVISION,
+    ...versioned,
+    contentRevision: scenario.contentRevision,
     labPresentation: createCombatLabPresentation(scenario.initial, stored.view.controlledSideId),
   };
   const expectedDigest = digest(stored.row.state);
@@ -129,7 +154,7 @@ export async function sandboxReplay(
     expectedDigest,
     actualDigest,
     rulesetId: stored.row.state.rulesetId,
-    contentRevision: PLAYGROUND_CONTENT_REVISION,
+    contentRevision: scenario.contentRevision,
     replay: { ...replay, finalDigest: expectedDigest },
   };
 }

@@ -17,6 +17,28 @@ const connectionString =
   process.env['DATABASE_URL'] ?? 'postgres://warwrit:warwrit@localhost:5432/warwrit';
 const client = new Client({ connectionString });
 
+const campaignMigrations = [
+  '0026_story_missions',
+  '0027_company_return_report',
+  '0028_equipment_market',
+  '0029_return_report_contract_outcomes',
+  '0030_herbalist_stock',
+  '0031_mill_descent_kits',
+  '0032_whose_wolves_quest_state',
+  '0033_encounter_admission_light',
+  '0034_company_road_observations',
+  '0035_repair_kit_sales',
+  '0036_finished_company_flag',
+  '0037_recruit_tryouts',
+  '0038_world_bands',
+  '0039_market_trades',
+  '0040_lair_bands',
+  '0041_daily_supplies',
+  '0042_settlement_raids',
+  '0043_company_goals',
+  '0044_onward_companies',
+];
+
 /** Roll back the migrations after 0010 so the older rollback checks start from 0010. */
 async function downToFirstHunt(): Promise<void> {
   await downAfterRecruitPool();
@@ -39,6 +61,7 @@ async function downToFirstHunt(): Promise<void> {
 /** Remove only newer migrations before testing the retained older rollback guards. */
 async function downAfterRecruitPool(): Promise<void> {
   for (const name of [
+    ...campaignMigrations.toReversed(),
     '0025_qa_world_clock',
     '0024_playground_campaign_time',
     '0023_map_editor',
@@ -84,6 +107,7 @@ try {
     '0023_map_editor',
     '0024_playground_campaign_time',
     '0025_qa_world_clock',
+    ...campaignMigrations,
   ]);
 
   const firstUp = await runMigrations(client, 'up');
@@ -113,6 +137,111 @@ try {
     '0023_map_editor',
     '0024_playground_campaign_time',
     '0025_qa_world_clock',
+    ...campaignMigrations,
+  ]);
+
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0044_onward_companies']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0043_company_goals']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0036_finished_company_flag']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0035_repair_kit_sales']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, [
+    '0034_company_road_observations',
+  ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, [
+    '0033_encounter_admission_light',
+  ]);
+  const admissionLightLegacyEncounterId = '00000000-0000-4000-8000-000000000033';
+  await client.query(
+    `insert into encounters
+      (id, world_id, schema_version, setup, state, revision, status,
+       activation_id, activation_epoch, deadline_at)
+     values ($1, 'migration-smoke-light', 1, '{}'::json, '{}'::json, 0, 'resolved', null, 0, null)`,
+    [admissionLightLegacyEncounterId],
+  );
+  assert.deepEqual((await runMigrations(client, 'up')).applied, [
+    '0033_encounter_admission_light',
+    '0034_company_road_observations',
+    '0035_repair_kit_sales',
+    '0036_finished_company_flag',
+    '0037_recruit_tryouts',
+    '0038_world_bands',
+    '0039_market_trades',
+    '0040_lair_bands',
+    '0041_daily_supplies',
+    '0042_settlement_raids',
+    '0043_company_goals',
+    '0044_onward_companies',
+  ]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0044_onward_companies']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0043_company_goals']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0036_finished_company_flag']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, ['0035_repair_kit_sales']);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, [
+    '0034_company_road_observations',
+  ]);
+  const admissionLightLegacyValue = await client.query<{ admission_light: string | null }>(
+    'select admission_light from encounters where id = $1',
+    [admissionLightLegacyEncounterId],
+  );
+  assert.deepEqual(admissionLightLegacyValue.rows, [{ admission_light: null }]);
+  const admissionLightPhaseEncounterId = '00000000-0000-4000-8000-000000000034';
+  await client.query(
+    `insert into encounters
+      (id, world_id, schema_version, setup, state, revision, status,
+       activation_id, activation_epoch, deadline_at, admission_light)
+     values ($1, 'migration-smoke-light', 1, '{}'::json, '{}'::json, 0, 'resolved', null, 0, null, 'NIGHT')`,
+    [admissionLightPhaseEncounterId],
+  );
+  await assert.rejects(
+    client.query("update encounters set admission_light = 'DUSK' where id = $1", [
+      admissionLightPhaseEncounterId,
+    ]),
+    /violates check constraint/u,
+  );
+  await assert.rejects(
+    runMigrations(client, 'down'),
+    /cannot roll back encounter admission light while retained phases exist/u,
+  );
+  const retainedPhase = await client.query<{ admission_light: string | null }>(
+    'select admission_light from encounters where id = $1',
+    [admissionLightPhaseEncounterId],
+  );
+  assert.deepEqual(retainedPhase.rows, [{ admission_light: 'NIGHT' }]);
+  await client.query('delete from encounters where id = $1', [admissionLightPhaseEncounterId]);
+  assert.deepEqual((await runMigrations(client, 'down')).applied, [
+    '0033_encounter_admission_light',
+  ]);
+  const retainedLegacyEncounterRow = await client.query<{ id: string }>(
+    'select id from encounters where id = $1',
+    [admissionLightLegacyEncounterId],
+  );
+  assert.deepEqual(retainedLegacyEncounterRow.rows, [{ id: admissionLightLegacyEncounterId }]);
+  await client.query('delete from encounters where id = $1', [admissionLightLegacyEncounterId]);
+  assert.deepEqual((await runMigrations(client, 'up')).applied, [
+    '0033_encounter_admission_light',
+    '0034_company_road_observations',
+    '0035_repair_kit_sales',
+    '0036_finished_company_flag',
+    '0037_recruit_tryouts',
+    '0038_world_bands',
+    '0039_market_trades',
+    '0040_lair_bands',
+    '0041_daily_supplies',
+    '0042_settlement_raids',
+    '0043_company_goals',
+    '0044_onward_companies',
   ]);
 
   await downAfterRecruitPool();
@@ -178,6 +307,7 @@ try {
     '0023_map_editor',
     '0024_playground_campaign_time',
     '0025_qa_world_clock',
+    ...campaignMigrations,
   ]);
   assert.deepEqual((await runMigrations(client, 'up')).applied, []);
 
@@ -285,6 +415,7 @@ try {
     '0023_map_editor',
     '0024_playground_campaign_time',
     '0025_qa_world_clock',
+    ...campaignMigrations,
   ]);
 
   const company = createCompanyStorageFixture();
@@ -458,6 +589,166 @@ try {
 
     const originalWorldId = company.economy.lifecycle.worldId;
     const originalCompanyId = company.economy.lifecycle.companyId;
+    const roadOwner = [originalWorldId, originalCompanyId];
+    await client.query(
+      `insert into company_road_observations
+         (world_id, company_id, map_edition, kind, x_micro_fp, z_micro_fp, observed_at_ms, expires_at_ms)
+       values ($1, $2, 'test-edition', 'PATROL', -10, 30, 100, 300100)`,
+      roadOwner,
+    );
+    await client.query(
+      `insert into settlement_supplies (world_id, site_id, revision, rations, cash_q, repair_units_sold)
+       values ($1, 'kamenny-brod', 1, 300, 0, 2)`,
+      [originalWorldId],
+    );
+    await client.query(
+      `insert into recruit_tryouts (world_id, company_id, character_id, command_id, amount_q)
+       values ($1, $2, 'tried-stranger', 'tryout-1', 5000000)`,
+      roadOwner,
+    );
+    await client.query(
+      `insert into company_road_status
+         (world_id, company_id, online_at_ms, x_micro_fp, z_micro_fp, truce_until_ms, truce_reason)
+       values ($1, $2, 100, -10, 30, 300100, 'ESCAPE')`,
+      roadOwner,
+    );
+    await assert.rejects(
+      client.query('update company_road_status set truce_reason = null'),
+      /violates check constraint/u,
+    );
+    const bandEncounterId = '00000000-0000-4000-8000-000000000038';
+    await client.query(
+      `insert into encounters
+        (id, world_id, schema_version, setup, state, revision, status,
+         activation_id, activation_epoch, deadline_at)
+       values ($1, $2, 1, '{}'::json, '{}'::json, 0, 'resolved', null, 0, null)`,
+      [bandEncounterId, originalWorldId],
+    );
+    await client.query(
+      `insert into world_bands
+         (world_id, band_id, generation_day, state, since_ms, x_micro_fp, z_micro_fp,
+          target_company_id, encounter_id)
+       values ($1, 'south-road', 0, 'BATTLE', 100, -10, 30, $2, $3)`,
+      [...roadOwner, bandEncounterId],
+    );
+    await assert.rejects(
+      client.query("update world_bands set state = 'PATROL'"),
+      /violates check constraint/u,
+    );
+    /** The company still waits for the result of its battle, whatever the band does meanwhile. */
+    const awaitResult = async (instanceId: string) => {
+      const bandInstance = [originalWorldId, instanceId];
+      await client.query(
+        `insert into contract_instances
+           (world_id, instance_id, profile_id, terms, terms_digest, revision)
+         values ($1, $2, 'test-band', '{}'::jsonb, decode(repeat('00', 32), 'hex'), 0)`,
+        bandInstance,
+      );
+      await client.query(
+        `insert into encounter_admissions
+           (world_id, instance_id, encounter_id, binding_version, binding, terminal_revision)
+         values ($1, $2, $3, 2, '{}'::jsonb, 4)`,
+        [...bandInstance, bandEncounterId],
+      );
+    };
+    const forgetBattle = async (instanceId: string) => {
+      await client.query('delete from encounter_admissions where encounter_id = $1', [
+        bandEncounterId,
+      ]);
+      await client.query('delete from contract_instances where instance_id = $1', [instanceId]);
+    };
+    await client.query(
+      `insert into world_first_hunt_state
+         (world_id, schema_version, profile_id, genesis_source_id, revision, seed,
+          issuer_id, issuer_area_id, wallet_id, wallet_q, hostiles)
+       values ($1, 1, 'test', 'test', 0, 1, 'test', 'test', 'test', 0, '[]'::jsonb)`,
+      [originalWorldId],
+    );
+
+    // Nothing holds back the raids or the daily supplies. A battle with a band from a lair holds back the
+    // step below: the older code knows no such battle.
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0044_onward_companies']);
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0043_company_goals']);
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0042_settlement_raids']);
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0041_daily_supplies']);
+    const lairBattle = 'ci.m1.band-wood-road.bridge.0';
+    await client.query(
+      `insert into world_bands
+         (world_id, band_id, lair_place, asked_on_day, generation_day, state, since_ms,
+          x_micro_fp, z_micro_fp)
+       values ($1, 'wood-road', 'bridge', 0, 0, 'RETURN', 100, 10, 20)`,
+      [originalWorldId],
+    );
+    await assert.rejects(
+      client.query(
+        `update world_bands set state = 'BATTLE', target_company_id = $1,
+         encounter_id = $2 where band_id = 'wood-road'`,
+        [originalCompanyId, bandEncounterId],
+      ),
+      /world_bands_target_key/u,
+    );
+    await awaitResult(lairBattle);
+    await assert.rejects(runMigrations(client, 'down'), /a company fights a band from a lair/u);
+    await forgetBattle(lairBattle);
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0040_lair_bands']);
+    assert.deepEqual((await client.query('select band_id, state from world_bands')).rows, [
+      { band_id: 'south-road', state: 'BATTLE' },
+    ]);
+
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0039_market_trades']);
+    await assert.rejects(runMigrations(client, 'down'), /a company fights a roaming band/u);
+    // The band has moved on.
+    await client.query('delete from world_bands');
+    await awaitResult('ci.m1.band-south-road.0');
+    await assert.rejects(runMigrations(client, 'down'), /a company fights a roaming band/u);
+    await client.query(
+      `update encounter_admissions set effects_source_id = 'settled', effects_applied_at = now()
+       where encounter_id = $1`,
+      [bandEncounterId],
+    );
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0038_world_bands']);
+    await forgetBattle('ci.m1.band-south-road.0');
+    await client.query('delete from world_first_hunt_state where world_id = $1', [originalWorldId]);
+    await client.query('delete from encounters where id = $1', [bandEncounterId]);
+    await assert.rejects(runMigrations(client, 'down'), /companies hold paid recruit tryouts/u);
+    assert.deepEqual(
+      (await client.query('select character_id, amount_q::text from recruit_tryouts')).rows,
+      [{ character_id: 'tried-stranger', amount_q: '5000000' }],
+    );
+    await client.query(
+      'delete from recruit_tryouts where world_id = $1 and company_id = $2',
+      roadOwner,
+    );
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0037_recruit_tryouts']);
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0036_finished_company_flag']);
+    await assert.rejects(runMigrations(client, 'down'), /record of sold repair kits/u);
+    await client.query('delete from settlement_supplies where world_id = $1', [originalWorldId]);
+    assert.deepEqual((await runMigrations(client, 'down')).applied, ['0035_repair_kit_sales']);
+    await assert.rejects(runMigrations(client, 'down'), /retained road observations exist/u);
+    assert.deepEqual(
+      (
+        await client.query(
+          'select observed_at_ms::text, x_micro_fp::text from company_road_observations',
+        )
+      ).rows,
+      [{ observed_at_ms: '100', x_micro_fp: '-10' }],
+    );
+    await client.query(
+      'delete from company_road_observations where world_id = $1 and company_id = $2',
+      roadOwner,
+    );
+    assert.deepEqual((await runMigrations(client, 'up')).applied, [
+      '0035_repair_kit_sales',
+      '0036_finished_company_flag',
+      '0037_recruit_tryouts',
+      '0038_world_bands',
+      '0039_market_trades',
+      '0040_lair_bands',
+      '0041_daily_supplies',
+      '0042_settlement_raids',
+      '0043_company_goals',
+      '0044_onward_companies',
+    ]);
     const original = await client.query<{
       state: unknown;
       ruleset_id: string;
@@ -613,6 +904,7 @@ try {
     '0023_map_editor',
     '0024_playground_campaign_time',
     '0025_qa_world_clock',
+    ...campaignMigrations,
   ]);
   const preservedLegacyEncounter = await client.query<{
     readonly status: string;

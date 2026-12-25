@@ -12,6 +12,7 @@ import type {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sql, type Kysely } from 'kysely';
 
+import { isRecord } from '../record-guards.js';
 import { isSessionTokenActive, resolveSessionPrincipalFromCookieHeader } from '../auth/session.js';
 import type { DatabaseSchema } from '../db/database.js';
 import { handleContinuousMovementPost, MovementRejection } from '../world/continuous-movement.js';
@@ -30,7 +31,7 @@ import {
   startWorldLabPursuitWorker,
 } from './pursuit.js';
 import { renderCartographyTile } from './cartography-raster.js';
-import { recordWorldLabPlaceVisit } from './cartography-progress.js';
+import { recordPaintedPlaceVisit } from './cartography-progress.js';
 
 const SESSION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 class VisitRejection extends Error {
@@ -61,10 +62,6 @@ export interface WorldLabOptions {
 
 function digest(token: string): Buffer {
   return createHash('sha256').update(token).digest();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isLoopbackHost(host: string): boolean {
@@ -434,7 +431,7 @@ export function registerWorldLab(app: FastifyInstance, options: WorldLabOptions)
         const nearest = state.nearbySite;
         if (!nearest || nearest.siteId !== siteId)
           throw new VisitRejection(422, 'place is out of reach');
-        await recordWorldLabPlaceVisit(
+        await recordPaintedPlaceVisit(
           transaction,
           options.worldId,
           auth.fixture,

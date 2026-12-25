@@ -1,0 +1,103 @@
+# Closed public test on one 2-core, 4 GB VM. See docs/engineering/PUBLIC_TEST_RUNBOOK.md.
+# Run through scripts/ops/compose.sh, which supplies the env file.
+# No build sections on purpose: building needs more memory than this VM can spare.
+name: warwrit-public-test
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: '5' }
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_DB: warwrit
+      POSTGRES_USER: warwrit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [postgres:/var/lib/postgresql/data]
+    networks: [data]
+    mem_limit: 1g
+    stop_grace_period: 60s
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U warwrit -d warwrit]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Run on purpose, after a backup: scripts/ops/compose.sh run --rm migrate
+  migrate:
+    image: ${IMAGE_PREFIX:-}warwrit-server:${BUILD_ID:?}
+    mem_limit: 256m
+    profiles: [ops]
+    command: [node, dist/db/migrate.js, up]
+    environment: &database
+      DATABASE_URL: postgres://warwrit:${POSTGRES_PASSWORD:?}@postgres:5432/warwrit
+    networks: [data]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  server:
+    <<: *service
+    image: ${IMAGE_PREFIX:-}warwrit-server:${BUILD_ID:?}
+    environment:
+      <<: *database
+      HOST: 0.0.0.0
+      PORT: '3000'
+      ENCOUNTER_REALTIME_PORT: '3110'
+      WORLD_MAP: painted-atlas
+      # Tester feedback is written at this level.
+      LOG_LEVEL: info
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?}
+      OIDC_ISSUER: ${OIDC_ISSUER:?}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
+      OIDC_REDIRECT_URI: ${PUBLIC_ORIGIN:?}/auth/callback
+      INVITED_PLAYERS_FILE: /run/warwrit/invites/invited-players.txt
+      TRUSTED_PROXIES: ${EDGE_SUBNET:-10.91.7.0/28}
+      NODE_OPTIONS: --max-old-space-size=768
+    volumes:
+      # A directory, because editors replace files and a single-file mount would keep the old one.
+      - ${INVITES_DIR:?}:/run/warwrit/invites:ro
+    networks: [edge, data]
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 1g
+    stop_grace_period: 30s
+    depends_on: { postgres: { condition: service_healthy } }
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:3000/health/ready']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  proxy:
+    <<: *service
+    image: ${IMAGE_PREFIX:-}warwrit-web:${BUILD_ID:?}
+    environment:
+      SITE_HOST: ${SITE_HOST:?}
+    ports:
+      - ${HTTP_BIND:-80}:80
+      - ${HTTPS_BIND:-443}:443
+    volumes: [caddy-data:/data, caddy-config:/config]
+    networks: [edge]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 256m
+    depends_on: { server: { condition: service_healthy } }
+
+networks:
+  edge:
+    ipam:
+      # The server believes X-Forwarded-For only from this range. Only the proxy shares it.
+      config: [{ subnet: '${EDGE_SUBNET:-10.91.7.0/28}' }]
+  data:
+    internal: true
+
+volumes:
+  postgres:
+  caddy-data:
+  caddy-config:

@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import type { CompanyHoldingsDto, CompanySummaryDto } from '@warwrit/protocol';
-import { conditionLabel } from './format.js';
+import { lookup } from '../i18n/index.js';
+import type { ContractVisitProps } from './contract-visits.js';
+import { conditionSummary, formatTickDuration, needsHealing, panicRisk } from './format.js';
 import './company-recovery.css';
 import {
   clearBrowserCompanyRosterAttempt,
@@ -17,6 +19,9 @@ export function CompanyRecoveryPanel(props: {
   readonly accountId: string;
   readonly company: CompanySummaryDto;
   readonly holdings: CompanyHoldingsDto;
+  readonly objectiveTravel?: ContractVisitProps['objectiveTravel'];
+  readonly currentSiteId?: string | null | undefined;
+  readonly msPerTick: number;
   readonly onRefresh: () => void;
   readonly refreshBusy?: boolean;
   readonly refreshMessage?: string;
@@ -52,7 +57,10 @@ export function CompanyRecoveryPanel(props: {
     setBusy(true);
     setMessage(undefined);
     try {
-      const result = await postCompanyRosterAttempt(api, attempt);
+      let rejectionCode: string | undefined;
+      const result = await postCompanyRosterAttempt(api, attempt, undefined, (code) => {
+        rejectionCode = code;
+      });
       if (result === 'UNKNOWN' || result === 'UNAUTHENTICATED') {
         setMessage(
           result === 'UNKNOWN'
@@ -69,7 +77,9 @@ export function CompanyRecoveryPanel(props: {
       setMessage(
         result === 'ACCEPTED'
           ? 'Назначение сохранено.'
-          : 'Приказ отклонён. Обновите сведения и проверьте доступность бойца.',
+          : rejectionCode === 'INSUFFICIENT_ITEMS'
+            ? 'Назначение не изменилось. Нужных запасов нет на месте.'
+            : 'Приказ отклонён. Обновите сведения и проверьте доступность бойца.',
       );
       props.onRefresh();
     } finally {
@@ -78,12 +88,36 @@ export function CompanyRecoveryPanel(props: {
     }
   }
 
+  if (props.company.runStatus === 'GAME_OVER' && !pending) return null;
+  const saved = pending?.request.type === 'SetAssignment' ? pending.request.payload : undefined;
+  const travel = props.objectiveTravel;
+  const walletSites = new Set<string>();
+  if (travel && !pending && props.company.runStatus === 'ACTIVE') {
+    for (const person of props.holdings.people) {
+      const { fallen, recovery, conditions, currentHealth, maximumHealth } = person;
+      const site = recovery?.requiredWalletSiteId;
+      const injured =
+        conditions.some(needsHealing) ||
+        (currentHealth !== null && maximumHealth !== null && currentHealth < maximumHealth);
+      if (
+        !fallen &&
+        site &&
+        site !== props.currentSiteId &&
+        travel.sites.has(site) &&
+        ((injured && recovery.forecast) || recovery.assignment === 'RECOVERY')
+      )
+        walletSites.add(site);
+    }
+  }
   return (
     <section className="company-care company-recovery" aria-label="Восстановление отряда">
       <h3 className="panel-subtitle">Восстановление</h3>
       <p className="state-note">
-        Назначьте бойцу отдых. Для восстановления нужны время, еда и покой; тяжёлую рану сначала
-        должен обработать врач. Место в отряде сохраняется.
+        На отдыхе боец сохраняет место в отряде. Следите за запасом еды. Когда боец поправится,
+        верните его в строй.
+        {props.holdings.people.some(
+          (person) => !person.fallen && person.conditions.some((id) => !needsHealing(id)),
+        ) && ' Увечья остаются навсегда, лечить их не нужно.'}
       </p>
       <button
         type="button"
@@ -98,6 +132,14 @@ export function CompanyRecoveryPanel(props: {
           {props.refreshMessage}
         </p>
       )}
+      {props.holdings.people.some((person) => person.recovery && panicRisk(person)) && (
+        <p className="person-warning">
+          В бою при морали 20 и ниже начинается паника.{' '}
+          {!props.holdings.fieldCamp && 'Разбейте лагерь там, где нет врагов. '}В лагере сытый боец
+          на отдыхе восстанавливает по 25 единиц морали за день, до 50. Время на заживление ран
+          считается отдельно.
+        </p>
+      )}
       {!props.holdings.people.some((person) => !person.fallen && person.recovery) && (
         <p className="state-note">Сведения о назначениях пока недоступны. Обновите состояние.</p>
       )}
@@ -106,6 +148,7 @@ export function CompanyRecoveryPanel(props: {
           .filter((person) => !person.fallen && person.recovery)
           .map((person) => {
             const recovery = person.recovery!;
+            const risk = panicRisk(person);
             const name =
               props.company.characters.find((entry) => entry.characterId === person.characterId)
                 ?.name ?? 'Участник';
@@ -123,11 +166,53 @@ export function CompanyRecoveryPanel(props: {
                       ? ` · ${person.currentHealth}/${person.maximumHealth}`
                       : ''}
                   </span>
+                  {person.currentMorale != null && (
+                    <p className={risk ? 'person-warning' : 'state-note'}>
+                      {risk ?? `Мораль ${person.currentMorale}`}
+                    </p>
+                  )}
+                  {person.currentStamina !== null &&
+                    person.maximumStamina !== null &&
+                    person.currentStamina < person.maximumStamina && (
+                      <p className="state-note">
+                        Выносливость {person.currentStamina}/{person.maximumStamina}
+                      </p>
+                    )}
                   <p className="state-note">
                     {person.conditions.length
-                      ? person.conditions.map(conditionLabel).join(', ')
+                      ? conditionSummary(person.conditions)
                       : 'Известных ран и болезней нет.'}
                   </p>
+                  {recovery.forecast && (
+                    <p className="state-note">
+                      <strong>
+                        {recovery.assignment === 'RECOVERY' ? 'Осталось' : 'Потребуется'} около{' '}
+                        {formatTickDuration(recovery.forecast.ticks, props.msPerTick)} отдыха.
+                      </strong>
+                      {recovery.canReturnToField &&
+                        ' Если вернуть бойца в строй сейчас, отдых прервётся.'}
+                      {recovery.forecast.food && (
+                        <>
+                          {' '}
+                          Новых пайков потребуется на весь отряд —{' '}
+                          {recovery.forecast.food.newRations}.
+                          {!recovery.forecast.food.sufficient &&
+                            ' Доступной еды на этот срок не хватит.'}
+                        </>
+                      )}
+                    </p>
+                  )}
+                  {recovery.requiredWalletSiteId && (
+                    <p className="state-note">
+                      {recovery.assignment === 'RECOVERY'
+                        ? 'Вернуть бойца в строй можно там, где хранится кошелёк отряда.'
+                        : 'Назначить отдых можно там, где хранится кошелёк отряда.'}{' '}
+                      Сейчас это{' '}
+                      {lookup(`place.${recovery.requiredWalletSiteId}.name`) ??
+                        recovery.requiredWalletSiteId}
+                      .
+                    </p>
+                  )}
                 </div>
                 {(recovery.canRest || recovery.canReturnToField) && (
                   <button
@@ -152,12 +237,31 @@ export function CompanyRecoveryPanel(props: {
             );
           })}
       </ul>
+      {travel &&
+        [...walletSites].map((site) => (
+          <button
+            key={site}
+            type="button"
+            className="action"
+            disabled={busy || props.refreshBusy}
+            onClick={() => travel.start(site)}
+          >
+            Выступить · {lookup(`place.${site}.name`) ?? site} →
+          </button>
+        ))}
       {pending && (
         <div role="status">
+          {saved && (
+            <strong>
+              {props.company.characters.find((person) => person.characterId === saved.characterId)
+                ?.name ?? 'Боец'}
+              {saved.assignment === 'RECOVERY' ? ' · назначить отдых' : ' · вернуть в строй'}
+            </strong>
+          )}
           <p>
             {busy
               ? 'Отправляем сохранённый приказ…'
-              : 'Ответ на сохранённый приказ неизвестен. Выше показано последнее известное назначение. Точный повтор подтвердит этот приказ без нового назначения.'}
+              : (message ?? 'Подтверждение не пришло. Повторите сохранённый приказ.')}
           </p>
           <button
             type="button"
@@ -169,7 +273,7 @@ export function CompanyRecoveryPanel(props: {
           </button>
         </div>
       )}
-      {message && (
+      {message && !pending && (
         <p role="status" className="state-note">
           {message}
         </p>

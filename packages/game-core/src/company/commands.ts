@@ -17,7 +17,9 @@ import {
 } from './input.js';
 import type { Input, ValueOf } from './input.js';
 import { ASSIGNMENTS, COMPANY_COMMAND_SCHEMA_VERSION, COMPANY_RULESET_ID } from './model.js';
-import { catalogueHas, COMPANY_CATALOGUE, EQUIPMENT_SLOTS } from './definitions.js';
+import { catalogueHas, COMPANY_CATALOGUE, EQUIPMENT_SLOTS, perkMilestones } from './definitions.js';
+import { GEAR_GOOD_IDS } from './gear-shop.js';
+import { LINING_IDS } from './linings.js';
 import type { CanonicalRevision, PublicRevision } from './values.js';
 
 export const INTERNAL_ACTORS = Object.freeze([
@@ -95,7 +97,12 @@ export const COMPANY_COMMAND_INPUTS = freezeRegistry({
     name: text,
     bannerId: id,
   }),
-  BuySupplies: command('PLAYER', { siteId: id, quantity: natural(1, 100), shopRevision: unsigned }),
+  BuySupplies: command('PLAYER', {
+    siteId: id,
+    quantity: natural(1, 100),
+    shopRevision: unsigned,
+    goodId: optional(choice('RATION', 'MEDICAL_UNIT', 'REPAIR_UNIT', ...GEAR_GOOD_IDS)),
+  }),
   Recruit: command('PLAYER', {
     offerId: id,
     characterId: id,
@@ -104,6 +111,7 @@ export const COMPANY_COMMAND_INPUTS = freezeRegistry({
     offerRevision: unsigned,
     poolId: id,
   }),
+  TryOutRecruit: command('PLAYER', { offerId: id, characterId: id, offerRevision: unsigned }),
   JoinFieldParty: command('PLAYER', { characterId: id, partyId: id, coLocationEvidenceId: id }),
   SetAssignment: command('PLAYER', {
     characterId: id,
@@ -133,6 +141,7 @@ export const COMPANY_COMMAND_INPUTS = freezeRegistry({
     mode: choice('DEFAULT', 'TARGETED'),
     payeeId: optional(id),
   }),
+  PayDeceasedWages: command('PLAYER', { characterId: id }),
   GrantFarewell: command('PLAYER', {
     membershipId: id,
     quoteRevision: unsigned,
@@ -185,7 +194,11 @@ export const COMPANY_COMMAND_INPUTS = freezeRegistry({
     outcome: choice('SUCCESS', 'MEANINGFUL_FAILURE'),
     effortTicks: unsigned,
   }),
-  ChoosePerk: command('PLAYER', { characterId: id, perkId: id, milestone: choice(25, 60) }),
+  ChoosePerk: command('PLAYER', {
+    characterId: id,
+    perkId: id,
+    milestone: choice(...perkMilestones),
+  }),
   StartRetraining: command('PLAYER', {
     characterId: id,
     oldPerkId: id,
@@ -291,6 +304,13 @@ export const COMPANY_COMMAND_INPUTS = freezeRegistry({
     accessEvidenceId: id,
     ownershipReceiptId: optional(id),
     splitItemId: optional(id),
+  }),
+  SellItem: command('PLAYER', { siteId: id, itemId: id, shopRevision: unsigned }),
+  LineArmor: command('PLAYER', {
+    siteId: id,
+    itemId: id,
+    liningId: choice(...LINING_IDS),
+    shopRevision: unsigned,
   }),
   EquipItem: command('PLAYER', {
     characterId: id,
@@ -481,6 +501,8 @@ function argumentsValid(command: CompanyCommand): boolean {
         old !== undefined &&
         next !== undefined &&
         old.id !== next.id &&
+        ((old.id === 'blades-25-a' && next.id === 'blades-25-b') ||
+          (old.id === 'blades-25-b' && next.id === 'blades-25-a')) &&
         old.skillId === next.skillId &&
         old.milestone === next.milestone
       );

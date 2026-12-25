@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { test } from 'node:test';
 
 // Exercise the actual checker on disposable tiny workspaces, not a second policy implementation.
-test('web cannot import canonical owners through package or relative paths', async () => {
+test('keeps test fixtures out of the server runtime and canonical owners out of web', async () => {
   const output = resolve('output');
   await mkdir(output, { recursive: true });
   const fixture = await mkdtemp(`${output}/architecture-`);
@@ -29,7 +29,19 @@ test('web cannot import canonical owners through package or relative paths', asy
       await writeFile(`${fixture}/${directory}/package.json`, JSON.stringify({ name }));
     await writeFile(`${fixture}/packages/game-core/src/index.ts`, 'export const canonical = 1;');
     await writeFile(`${fixture}/apps/server/src/index.ts`, 'export const write = 1;');
+    await writeFile(`${fixture}/apps/server/src/contract.fixture.ts`, 'export const seed = 1;');
+    await writeFile(
+      `${fixture}/apps/server/src/contract.test.ts`,
+      "import './contract.fixture.js';",
+    );
     execFileSync(process.execPath, [`${fixture}/scripts/check-architecture.mjs`]);
+    await writeFile(`${fixture}/apps/server/src/index.ts`, "import './contract.fixture.js';");
+    const runtime = spawnSync(process.execPath, [`${fixture}/scripts/check-architecture.mjs`], {
+      encoding: 'utf8',
+    });
+    assert.equal(runtime.status, 1);
+    assert.match(runtime.stderr, /imports test-only code/u);
+    await writeFile(`${fixture}/apps/server/src/index.ts`, 'export const write = 1;');
     for (const source of [
       "import { canonical } from '../../../packages/game-core/src/index.js';",
       "export { write } from '../../server/src/index.js';",

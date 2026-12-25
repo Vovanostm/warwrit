@@ -319,7 +319,7 @@ describe('WP02.3 — financial knowledge and exact replay', () => {
       (character) => character.characterId === 'provider',
     );
     expect(observedProvider).toMatchObject({
-      skills: { archery: 1 },
+      skills: { archery: 2 },
       aptitudeBySkill: { leadership: 10000, archery: 10000 },
     });
     expect(JSON.stringify(observedProvider)).not.toContain('milliXp');

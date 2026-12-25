@@ -5,6 +5,7 @@ import {
   eventLabelUp,
   avoidAnchorOverlap,
   actorBadgePlacement,
+  impactPlacement,
   exposedHexSides,
 } from './sprite-scene-geometry.js';
 
@@ -62,6 +63,20 @@ it('shifts a field anchor without changing its horizontal and target coordinates
   });
 });
 
+it('keeps impact beside the target when the next rank blocks its overhead space', () => {
+  const head = { x: 0, up: 0 };
+  const opening = { ...head, halfWidth: 450, halfHeight: 230 };
+  const strip = { x: 0, up: 12, halfWidth: 28, halfHeight: 8 };
+  const otherFighter = { x: 0, up: 100, halfWidth: 31, halfHeight: 76 };
+  expect(impactPlacement(head, 1, [strip], opening)?.up).toBe(38);
+  const right = impactPlacement(head, 1, [strip, otherFighter], opening)!;
+  expect(right.x - right.halfWidth).toBeGreaterThan(strip.halfWidth);
+  const left = impactPlacement(head, 1, [strip, otherFighter, right], opening)!;
+  expect(left.x).toBe(-right.x);
+  expect(impactPlacement(head, 1, [strip, otherFighter, right, left], opening)).toBeNull();
+  expect(impactPlacement(head, 1, [], { ...opening, halfHeight: 28 })).toBeNull();
+});
+
 it('places the measured actor badge above neighbouring weapons, bodies and reserved labels', () => {
   const badge = { x: 0, up: 1.5, halfWidth: 0.8, halfHeight: 0.2 };
   const reserved = [
@@ -76,6 +91,16 @@ it('places the measured actor badge above neighbouring weapons, bodies and reser
   expect(actorBadgePlacement(badge, [])).toEqual(badge);
   for (const box of reserved.slice(0, 2))
     expect(placed.up - box.up).toBeGreaterThan(placed.halfHeight + box.halfHeight);
+});
+
+it('clears the actor’s vitals but hides a name that would point to a different fighter', () => {
+  const badge = { x: 0, up: 20, halfWidth: 40, halfHeight: 17 };
+  const opening = { x: 0, up: 0, halfWidth: 500, halfHeight: 300 };
+  const strip = { x: 0, up: 10, halfWidth: 28, halfHeight: 8 };
+  const captain = { x: 0, up: 104, halfWidth: 42, halfHeight: 60 };
+  const highest = badge.up + 2 * badge.halfHeight;
+  expect(actorBadgePlacement(badge, [strip], opening, badge.up, highest)?.up).toBeCloseTo(35.08);
+  expect(actorBadgePlacement(badge, [strip, captain], opening, badge.up, highest)).toBeNull();
 });
 
 it('contains the entire badge and recomputes placement when reservation geometry changes', () => {

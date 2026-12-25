@@ -1,8 +1,9 @@
 import {
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
+  isBattleSetupV3Ruleset,
 } from '../combat/setup-v2.js';
-import type { AttackResolvedEvent, CombatEvent } from '../combat/types.js';
+import type { AttackResolvedEvent, CombatEvent, CombatCommand } from '../combat/types.js';
 import { canonicalJson, id, unsigned } from './input.js';
 import { prepareCombatConsequences } from './combat-consequences.js';
 import type { PreparedCombatConsequences } from './combat-consequences.js';
@@ -203,6 +204,12 @@ export function deriveCombatPracticeProfile(input: {
   };
 }
 
+export function practiceAction(command: CombatCommand | null | undefined) {
+  if (command?.type === 'attack' || command?.type === 'defend') return command.type;
+  if (command?.type !== 'use-skill' || command.skillId === 'rally') return undefined;
+  return command.skillId === 'shield-brace' ? 'defend' : 'attack';
+}
+
 function derivePracticeActions(journal: CombatReceiptJournal, receiptTicks: readonly string[]) {
   const participants = new Map(journal.binding.participants.map((entry) => [entry.unitId, entry]));
   const actionStarts: CombatPracticeProfile['actionStarts'][number][] = [];
@@ -213,7 +220,9 @@ function derivePracticeActions(journal: CombatReceiptJournal, receiptTicks: read
     const command = receipt.kernelCommand;
     if (command === null) continue;
     const participant = participants.get(command.actorId);
-    if (command.type === 'defend' && participant?.companyId === journal.companyId) {
+    if (practiceAction(command) === 'defend' && participant?.companyId === journal.companyId) {
+      // Bracing and then ending in ordinary defense is still one guard window.
+      if (actionStarts.at(-1)?.activationId === command.activationId) continue;
       actionStarts.push({
         activationId: command.activationId,
         unitId: command.actorId,
@@ -349,7 +358,7 @@ export function deriveCombatPracticeReceipt(
     if (usedStarts.has(start.activationId)) continue;
     const command = validatedJournal.receipts[start.startReceiptOrdinal]?.kernelCommand;
     requirePhysical(
-      command?.type === 'defend' && command.actorId === start.unitId,
+      practiceAction(command) === 'defend' && command?.actorId === start.unitId,
       'INVALID_SOURCE',
     );
   }
@@ -701,7 +710,8 @@ function collectReceiptPracticeStrikes(
   if (!kernelCommand) return { interactions, leadershipAttacks };
   const tactical =
     validatedJournal.binding.setup.rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    validatedJournal.binding.setup.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID;
+    validatedJournal.binding.setup.rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    isBattleSetupV3Ruleset(validatedJournal.binding.setup.rulesetId);
   for (const event of practiceAttackEvents(receipt, validatedJournal.binding.setup.rulesetId)) {
     requirePhysical(
       tactical ||
@@ -794,7 +804,8 @@ function weaponPracticeInteraction(input: PracticeStrike): DerivedInteraction | 
   )
     return undefined;
   const reactive =
-    tactical && (kernelCommand.type !== 'attack' || kernelCommand.actorId !== event.attackerId);
+    tactical &&
+    (practiceAction(kernelCommand) !== 'attack' || kernelCommand.actorId !== event.attackerId);
   const actionId = reactive
     ? `${kernelCommand.activationId}:reaction:${event.attackerId}`
     : kernelCommand.activationId;
@@ -832,35 +843,46 @@ function guardPracticeInteraction(input: PracticeStrike): DerivedInteraction | u
     attacker,
     defender,
     externalAttacker,
+    kernelCommand,
+    tactical,
   } = input;
   const before = validatedJournal.receipts[ordinal - 1]!.transition.state;
-  if (
-    defender?.companyId !== validatedJournal.companyId ||
-    !externalAttacker ||
-    !before.units.find((unit) => unit.id === event.targetId)?.guarding
-  )
-    return undefined;
+  if (defender?.companyId !== validatedJournal.companyId || !externalAttacker) return undefined;
+  const credit = {
+    sourceEventId,
+    characterId: defender.projection.characterId,
+    skillId: 'defense',
+    methodId: 'guard-interaction',
+    attackerId: attacker?.projection.characterId ?? event.attackerId,
+    defenderId: defender.projection.characterId,
+    receiptOrdinal: ordinal,
+    outcome: 'SUCCESS',
+  } as const;
+  if (!before.units.find((unit) => unit.id === event.targetId)?.guarding)
+    // Off guard a fighter learns by getting out of the way; a landed blow teaches nothing.
+    return tactical && !event.hit
+      ? {
+          ...credit,
+          startedAt: input.receiptTick,
+          activationId: `${kernelCommand.activationId}:struck:${event.targetId}`,
+          startReceiptOrdinal: ordinal,
+        }
+      : undefined;
   const defend = validatedJournal.receipts
     .slice(1, ordinal)
     .toReversed()
     .find(
       (entry) =>
-        entry.kernelCommand?.type === 'defend' && entry.kernelCommand.actorId === event.targetId,
+        practiceAction(entry.kernelCommand) === 'defend' &&
+        entry.kernelCommand?.actorId === event.targetId,
     );
-  requirePhysical(defend?.kernelCommand?.type === 'defend', 'INVALID_SOURCE');
+  requirePhysical(defend?.kernelCommand, 'INVALID_SOURCE');
   const start = starts.get(defend.kernelCommand.activationId);
   requirePhysical(start?.unitId === event.targetId, 'INVALID_SOURCE');
   return {
-    sourceEventId,
-    characterId: defender.projection.characterId,
-    skillId: 'defense',
-    methodId: 'guard-interaction',
-    outcome: 'SUCCESS',
+    ...credit,
     startedAt: start.startedAt,
-    attackerId: attacker?.projection.characterId ?? event.attackerId,
-    defenderId: defender.projection.characterId,
     activationId: defend.kernelCommand.activationId,
-    receiptOrdinal: ordinal,
     startReceiptOrdinal: start.startReceiptOrdinal,
   };
 }
@@ -1087,7 +1109,11 @@ function practiceAttackEvents(
   const strikes = receipt.transition.events.filter(
     (event): event is AttackResolvedEvent => event.type === 'attack.resolved',
   );
-  if (ruleset === M1_DOMAIN_BRIDGE_V4_RULESET_ID || ruleset === M1_DOMAIN_BRIDGE_V5_RULESET_ID)
+  if (
+    ruleset === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
+    ruleset === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    isBattleSetupV3Ruleset(ruleset)
+  )
     return strikes;
   return receipt.kernelCommand?.type === 'attack' ? strikes.slice(0, 1) : [];
 }
@@ -1098,7 +1124,7 @@ function attackStartsPractice(
 ): boolean {
   return (
     attacker.projection.weapon.skillId !== null &&
-    command.type === 'attack' &&
+    practiceAction(command) === 'attack' &&
     command.actorId === event.attackerId
   );
 }

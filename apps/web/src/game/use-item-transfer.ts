@@ -182,7 +182,15 @@ export function useItemTransfer(
     setReading(undefined);
     await refresh(current);
   }
-  return { pending, reading, message, busy, transfer, refresh: reload };
+  return {
+    pending,
+    reading,
+    message,
+    busy,
+    transfer,
+    refresh: reload,
+    clearMessage: () => setMessage(undefined),
+  };
 }
 function transferFailureMessage(sent: boolean, error: unknown) {
   if (sent) return 'Ответ о передаче неизвестен. Повторите тот же приказ.';

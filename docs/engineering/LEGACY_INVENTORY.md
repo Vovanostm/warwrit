@@ -5,7 +5,7 @@ Delivery: [PR419](https://github.com/Vovanostm/warwrit/pull/419) owns live merge
 Author review found no blocking defect; the owner authorized “review, merge”
 on2026-11-07. Unresolved dependency/removal decisions remain held for later slices. Baseline and all actual checks are in
 [CONSOLIDATION_BASELINE](CONSOLIDATION_BASELINE.md). Machine-readable records:
-[legacy-inventory.json](legacy-inventory.json). This page owns the audit and
+[legacy-inventory.json](https://github.com/Vovanostm/warwrit/blob/0890cb635952988e1eb2451b58b9c3fe70f79732/docs/engineering/legacy-inventory.json). This page owns the audit and
 proposed removal sequence; existing feature pages still own game behavior.
 
 Source: [`f3c76d8c0974c8457925bc547dbadaada5eabe7f`](https://github.com/Vovanostm/warwrit/commit/f3c76d8c0974c8457925bc547dbadaada5eabe7f).
@@ -14,6 +14,38 @@ that edition. Age, `lab` in a directory name, a v1 suffix, a successful build or
 an empty static reference list alone never makes a file safe to delete.
 
 ## Project normalization plan
+
+### Local project cleanup — 2026-12-01
+
+The October style comparison gallery and early initiative mockups are in Git
+history. The 13 selected references under
+[assets/art/styles](../../assets/art/styles/README.md) match their originals
+byte for byte. The current game and asset catalogue have no references to the
+removed galleries. The game, editors and mill preview still have asset consumers.
+
+The raw renderer captures and the historical per-file inventory are available
+at the pre-cleanup revision. Their summaries and source links are in the
+[renderer evidence](evidence/renderer-scene-3/README.md) and this audit.
+
+Removed 126 linked checkouts. Of their heads, 5 were in `main`, 30 were in the
+release candidate, 6 were reachable from other published branches, and 85 were
+local. Existing branch refs retain the commits. Recovery refs under
+`refs/warwrit-cleanup/2026-12-01/` retain unpublished edits from 13 checkouts,
+local design decisions and reusable research sources.
+
+Review [PR #455](https://github.com/Vovanostm/warwrit/pull/455) as the campaign
+integration candidate. [PR #452](https://github.com/Vovanostm/warwrit/pull/452)
+has three evidence commits outside that candidate. Carry those forward and
+reconcile the base conflict in [PR #451](https://github.com/Vovanostm/warwrit/pull/451).
+The candidate already includes PRs #437–#447 and #449, #453 and #454 by commit
+ancestry. Compare the separate quest line in
+[PR #450](https://github.com/Vovanostm/warwrit/pull/450) with the candidate before
+porting any missing quest behavior. This audit leaves all PRs open.
+
+Local verification found one worktree on `main` and less than 6 GB allocated,
+including Git history and the recovery refs. Archive scan, asset validation
+(130 catalogue entries), renderer capture recomputation and diff checks passed.
+Game build and playthrough checks were NOT_RUN.
 
 **2026-11-28.** [PR #434](https://github.com/Vovanostm/warwrit/pull/434)
 records integration of this cleanup from `main` at `4a9c3af9`. The owner

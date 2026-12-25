@@ -75,7 +75,7 @@ version, download date, CC0). Done when the GLBs load in the workshop.
   (roughness 1, no specular), muted slate/soot/umber/ochre textures, dark outline
   (`renderOutline` per mesh or inverted hull). Light direction as in
   `assets/art/m1/places/`.
-- Put both next to [`unit-c-ink.png`](../../assets/art/m1/style/unit-c-ink.png)
+- Put both next to [the character reference](../../assets/art/styles/references/graphic-novel/character.png)
   and one place scene. Run the independent critic (AGENTS.md style rules: no cute
   rounded silhouettes, adult grounded proportions, readable at small scale).
 - Show the owner 3 screenshots; owner picks A or B. Do not continue without it.

@@ -1,14 +1,14 @@
 # Static combat roster — owner approval, 2026-10-09
 
-The owner approved the overall mill direction, dark B053 sample and existing
-fighter C as the shield-warrior foundation. They selected W01–W10 and the ten
-bestiary IDs in the owning battlefield specification. Produce one transparent
+The owner approved the overall mill direction and dark B053 sample.
+They selected W01–W10 and the ten bestiary IDs in the owning battlefield
+specification. Produce one transparent
 static full-body sprite per assigned ID; no animation or sprite sheet.
 
 All artists must personally view the same references before image generation:
 
-- `assets/art/m1/style/unit-c-ink.png`: approved human anatomy, pose, weapon
-  proportions and ink rendering; W01 must preserve this foundation.
+- `assets/art/styles/references/graphic-novel/character.png` for character art.
+- `assets/art/combat/ink-fighters-2026-10-27/sword.png` for W01 identity.
 - `assets/art/m1/places/settlements-v2/staraya-melnitsa.png`: scene materials,
   subdued palette, light and ruined place identity.
 - `assets/art/combat/stage1-2026-10-09/keyart/battle-ux-v3.png`: approved overall
@@ -38,8 +38,7 @@ shadow. Parent authors grounding from the actual occupancy later.
 
 At the supported 1440×900 viewport a human occupies 80 px height; larger creatures
 are scaled relative to humans, not granted extra occupied cells. Make silhouettes
-and weapons readable at this size. W01's sword must match C's visible length and
-grip: previous generated W01 v1/v2 failed and are not the reference.
+and weapons readable at this size. Retired W01 studies remain in Git history.
 
 One writer per assigned ID directory. Others are working in the repository;
 never revert their changes or edit shared documentation/HTML. Do not commit or

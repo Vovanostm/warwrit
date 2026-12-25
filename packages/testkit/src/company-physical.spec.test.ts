@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalJson,
   entityId,
+  firstRecruitPack,
   prepareCompanyEconomy,
   projectCompanyEconomy,
   projectCompanyPhysical,
@@ -39,6 +40,46 @@ function publicPair(state: CompanyEconomyState) {
 }
 
 describe('WP-02.4 — real items, care and physical outcomes', () => {
+  it('offers the first pack only once and only to a present paid party member', () => {
+    const state = economy([1n]);
+    const packFor = (root: CompanyEconomyState, id = 'worker-0') =>
+      firstRecruitPack({ ...root, physical: root.physical! }, id);
+    const pack = packFor(state)!;
+    expect(pack).toMatchObject({
+      kind: 'CARRIED',
+      carrier: { kind: 'CHARACTER', id: 'worker-0' },
+      custodian: { kind: 'CHARACTER', id: 'worker-0' },
+      location: place,
+      access: 'OWNER',
+    });
+    expect(pack.capacityG).toBeGreaterThan(0);
+    expect(packFor(state)).toEqual(pack);
+    expect(packFor(state, 'leader')).toBeUndefined();
+    expect(packFor(state, 'provider')).toBeUndefined();
+    for (const change of [
+      { fieldPartyId: null },
+      { encounterBindingId: entityId<'EncounterBinding'>('battle') },
+      { availability: 'DEAD' as const },
+      { location: { ...place, areaId: 'elsewhere' } },
+    ]) {
+      const absent = visibleCharacter(state, 'worker-0', (member) => ({
+        ...member,
+        presence: { ...member.presence, ...change },
+      }));
+      expect(packFor(absent)).toBeUndefined();
+    }
+    const existing = { ...pack, containerId: 'older-pack' };
+    expect(packFor(addContainer(state, existing))).toBeUndefined();
+    expect(
+      packFor(
+        addContainer(state, {
+          ...existing,
+          closed: { sourceId: 'old', causeId: 'closed', atTick: state.lifecycle.campaignTick },
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
   it('P1/P8: transfer conserves instances and ownership, refuses ordinary overflow atomically, and reloads through the public command boundary', () => {
     let state = economy([1n], 1000n, 0);
     state = addContainer(

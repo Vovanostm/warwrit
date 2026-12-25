@@ -8,14 +8,17 @@
 
 Recorded 2026-09-29. Scope: the corrected representative comparison on the owner's
 Mac, not full-alpha gameplay, production capacity or cross-device performance.
-Raw captures are losslessly compressed; inventory.json binds the retained artifacts.
+The [historical inventory and compressed captures](https://github.com/Vovanostm/warwrit/tree/0890cb635952988e1eb2451b58b9c3fe70f79732/docs/engineering/evidence/renderer-scene-3)
+are available at the recorded Git revision.
 
 To repeat the independent calculation without modifying this directory:
 
 ```sh
 scratch=$(mktemp -d)
-gzip -dc babylon.json.gz > "$scratch/babylon.json"
-gzip -dc playcanvas.json.gz > "$scratch/playcanvas.json"
+capture_revision=0890cb635952988e1eb2451b58b9c3fe70f79732
+capture_path=docs/engineering/evidence/renderer-scene-3
+git show "$capture_revision:$capture_path/babylon.json.gz" | gzip -dc > "$scratch/babylon.json"
+git show "$capture_revision:$capture_path/playcanvas.json.gz" | gzip -dc > "$scratch/playcanvas.json"
 cp recompute.py "$scratch/recompute.py"
 python3 "$scratch/recompute.py"
 ```

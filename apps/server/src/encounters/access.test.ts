@@ -7,6 +7,7 @@ import {
   M1_DOMAIN_BRIDGE_V2_RULESET_ID,
 } from '@warwrit/game-core';
 import { describe, expect, it } from 'vitest';
+import { isEncounterTacticalPreviewDto } from '@warwrit/protocol';
 
 import { toEncounterControlGrant, toEncounterPublicProjection } from './access.js';
 import type { EncounterStoredRow } from './executor.js';
@@ -78,6 +79,59 @@ describe('public encounter projection', () => {
     };
 
     const projection = toEncounterPublicProjection(encounter);
+    expect(projection).not.toHaveProperty('admissionLight');
+    expect(toEncounterPublicProjection({ ...encounter, admission_light: null })).not.toHaveProperty(
+      'admissionLight',
+    );
+
+    const attack = {
+      type: 'attack.resolved' as const,
+      battleId: setup.battleId,
+      revision: 1,
+      attackerId: setup.units[0]!.id,
+      targetId: setup.units[1]!.id,
+      hit: false,
+      roll: 99,
+      hitChance: 25,
+    };
+    const afterAttack = toEncounterPublicProjection({ ...encounter, revision: 1 }, [
+      { ...attack, revision: 0 },
+      { ...attack, targetId: combat.unitId('invisible') },
+      attack,
+    ]);
+    expect(afterAttack.motion).toEqual([
+      {
+        kind: 'attack',
+        unitId: attack.attackerId,
+        targetId: attack.targetId,
+        hit: false,
+      },
+    ]);
+    const log = afterAttack.eventLog!;
+    expect(log.events.map(({ revision, ordinal }) => [revision, ordinal])).toEqual([
+      [0, 0],
+      [1, 1],
+    ]);
+    expect(log.events[1]).toMatchObject({
+      unitId: attack.attackerId,
+      targetId: attack.targetId,
+      hit: false,
+    });
+    expect(log.events[1]).not.toHaveProperty('roll');
+    expect(log.events[1]).not.toHaveProperty('hitChance');
+    expect(JSON.stringify(log)).not.toContain('invisible');
+    const rounds: combat.CombatEvent[] = Array.from({ length: 70 }, (_, revision) => ({
+      type: 'round.started',
+      battleId: setup.battleId,
+      revision,
+      round: revision + 1,
+      initiativeOrder: [attack.attackerId, attack.targetId],
+    }));
+    const bounded = toEncounterPublicProjection({ ...encounter, revision: 69 }, rounds).eventLog!;
+    expect(bounded.omittedEventPrefix).toBe(6);
+    expect(bounded.events).toHaveLength(64);
+    expect(bounded.events[0]?.revision).toBe(6);
+    expect(bounded.events.at(-1)?.revision).toBe(69);
 
     expect(projection.map).toEqual({
       hexes: setup.map.hexes.toSorted(combat.compareHex),
@@ -193,6 +247,26 @@ describe('public encounter projection', () => {
       permittedIntents: expect.arrayContaining(['attack', 'defend', 'wait', 'autoplay']),
     });
     expect(grant5?.actorActions?.permittedIntents).not.toContain('move');
+    const defense = combat.combatRules(v5.state.rulesetId).defend;
+    for (const [ap, stamina, affordable] of [
+      [defense.actionPointCost, defense.staminaCost, true],
+      [defense.actionPointCost - 1, defense.staminaCost, false],
+      [defense.actionPointCost, defense.staminaCost - 1, false],
+    ] as const) {
+      const state = {
+        ...v5.state,
+        activation: { ...v5.state.activation!, remainingActionPoints: ap },
+        units: v5.state.units.map((unit) => (unit.id === v5Actor ? { ...unit, stamina } : unit)),
+      };
+      const current = toEncounterControlGrant({ ...v5, state }, { unit_ids: [v5Actor] });
+      expect(current?.tactical?.defendCost).toEqual({
+        actionPointCost: defense.actionPointCost,
+        staminaCost: defense.staminaCost,
+      });
+      const intents = current?.actorActions?.permittedIntents;
+      expect(intents).toContain('wait');
+      expect(intents?.includes('defend')).toBe(affordable);
+    }
     expect(grant5?.tactical?.attacks).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -203,6 +277,166 @@ describe('public encounter projection', () => {
       ]),
     );
     expect(grant5?.tactical?.retreatHexes).toEqual(FIRST_HUNT_RETREAT_HEXES.allied);
+    const mobile = {
+      ...v5.state,
+      units: v5.state.units.map((unit) =>
+        unit.id === v5Actor
+          ? { ...unit, capabilities: { ...unit.capabilities!, move: true } }
+          : unit,
+      ),
+    };
+    const grant = toEncounterControlGrant({ ...v5, state: mobile }, { unit_ids: [v5Actor] });
+    expect(isEncounterTacticalPreviewDto(grant?.tactical)).toBe(true);
+    expect(grant?.tactical?.ordinaryAttackCost).toEqual({ actionPointCost: 3, staminaCost: 16 });
+    const routes = grant?.tactical?.moves;
+    const risky = routes?.find((move) => move.reactionCount > 0);
+    expect(risky?.reactions).toHaveLength(1);
+    expect(risky?.reactions?.[0]?.attackerId).toBe(v5Setup.units[1]!.id);
+    expect(risky?.reactions).toEqual(
+      combat
+        .previewCombatMovementAttacks(mobile)
+        .find(({ to }) => to.q === risky?.to.q && to.r === risky.to.r)?.reactions,
+    );
+    const safe = routes?.find((move) => move.reactionCount === 0);
+    expect(safe).toBeDefined();
+    expect(safe).not.toHaveProperty('reactions');
+    expect(
+      toEncounterControlGrant({ ...v5, state: mobile }, { unit_ids: ['foreign'] })?.tactical,
+    ).toBeUndefined();
+    expect(routes?.some((move) => move.attackTargetIdsAfter?.includes(v5Setup.units[1]!.id))).toBe(
+      true,
+    );
+    expect(
+      routes
+        ?.filter((move) => !move.attackAffordableAfter)
+        .every((move) => !move.attackTargetIdsAfter),
+    ).toBe(true);
+    expect(routes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ actionPointCost: 1, attackAffordableAfter: true }),
+        expect.objectContaining({ actionPointCost: 2, attackAffordableAfter: false }),
+      ]),
+    );
+    const tired = {
+      ...mobile,
+      units: mobile.units.map((unit) => (unit.id === v5Actor ? { ...unit, stamina: 19 } : unit)),
+    };
+    expect(
+      toEncounterControlGrant({ ...v5, state: tired }, { unit_ids: [v5Actor] })?.tactical?.moves,
+    ).toContainEqual(
+      expect.objectContaining({ actionPointCost: 1, staminaCost: 4, attackAffordableAfter: false }),
+    );
+    const shared = toEncounterPublicProjection({ ...v5, state: mobile });
+    expect(shared).not.toHaveProperty('tactical');
+    expect(JSON.stringify(shared)).not.toMatch(
+      /attackTargetIdsAfter|ordinaryAttackCost|defendCost|reactions|reactionCount/,
+    );
+    const panic = {
+      ...v5.state,
+      units: v5.state.units.map((unit) =>
+        unit.id === v5Actor
+          ? {
+              ...unit,
+              morale: 0,
+              capabilities: { ...unit.capabilities!, move: true, retreat: true },
+            }
+          : unit,
+      ),
+    };
+    const escape = toEncounterControlGrant({ ...v5, state: panic }, { unit_ids: [v5Actor] });
+    expect(escape?.actorActions?.permittedIntents).toContain('flee');
+    expect(escape?.tactical).toMatchObject({
+      moves: [],
+      attacks: [],
+      retreatHexes: FIRST_HUNT_RETREAT_HEXES.allied,
+    });
+    expect(escape?.tactical).not.toHaveProperty('technique');
+    expect(escape?.tactical).not.toHaveProperty('ordinaryAttackCost');
+    expect(escape?.tactical).not.toHaveProperty('defendCost');
+    expect(escape?.tactical).not.toHaveProperty('fleeBlocked');
+    const panicActor = panic.units.find((unit) => unit.id === v5Actor)!;
+    const trapped = {
+      ...panic,
+      map: {
+        ...panic.map,
+        blocked: panic.map.hexes.filter(
+          (hex) => hex.q !== panicActor.position.q || hex.r !== panicActor.position.r,
+        ),
+      },
+    };
+    const blockedEscape = toEncounterControlGrant(
+      { ...v5, state: trapped },
+      { unit_ids: [v5Actor] },
+    );
+    expect(blockedEscape?.actorActions?.permittedIntents).toContain('flee');
+    expect(blockedEscape?.tactical).toMatchObject({ fleeBlocked: true, moves: [], attacks: [] });
+    expect(isEncounterTacticalPreviewDto(blockedEscape?.tactical)).toBe(true);
+    expect(
+      toEncounterControlGrant({ ...v5, state: trapped }, { unit_ids: ['foreign'] })?.tactical,
+    ).toBeUndefined();
+
+    const exit = FIRST_HUNT_RETREAT_HEXES.allied[0]!;
+    const atExit = {
+      ...panic,
+      units: panic.units.map((unit) => (unit.id === v5Actor ? { ...unit, position: exit } : unit)),
+    };
+    const openExit = toEncounterControlGrant({ ...v5, state: atExit }, { unit_ids: [v5Actor] });
+    expect(openExit?.actorActions?.permittedIntents).toContain('flee');
+    expect(openExit?.tactical).not.toHaveProperty('fleeBlocked');
+
+    const noFleePermission = {
+      ...trapped,
+      units: trapped.units.map((unit) =>
+        unit.id === v5Actor
+          ? { ...unit, capabilities: { ...unit.capabilities!, move: false } }
+          : unit,
+      ),
+    };
+    const noFlee = toEncounterControlGrant(
+      { ...v5, state: noFleePermission },
+      { unit_ids: [v5Actor] },
+    );
+    expect(noFlee?.actorActions?.permittedIntents).not.toContain('flee');
+    expect(noFlee?.tactical).not.toHaveProperty('fleeBlocked');
+
+    const unsafeRoute: combat.BattleState = {
+      ...panic,
+      map: {
+        hexes: [
+          { q: 0, r: 0 },
+          { q: 1, r: 0 },
+          { q: 2, r: 0 },
+        ],
+        blocked: [],
+        tiles: [{ q: 1, r: 0, height: 0, terrain: 'fire' }],
+      },
+      sides: [
+        { id: alliedSide, retreatHexes: [{ q: 2, r: 0 }] },
+        { id: hostileSide, retreatHexes: [] },
+      ],
+      units: panic.units.map((unit) =>
+        unit.id === v5Actor
+          ? { ...unit, position: { q: 0, r: 0 } }
+          : { ...unit, status: 'dead' as const },
+      ),
+    };
+    const exposedActor = unsafeRoute.units.find((unit) => unit.id === v5Actor)!;
+    expect(combat.findCombatEscapePlan(unsafeRoute, exposedActor)).toBeUndefined();
+    expect(combat.findCombatEscapePlan(unsafeRoute, exposedActor, false)).toBeDefined();
+    expect(
+      toEncounterControlGrant({ ...v5, state: unsafeRoute }, { unit_ids: [v5Actor] })?.tactical,
+    ).not.toHaveProperty('fleeBlocked');
+    const unableToDefend = {
+      ...mobile,
+      units: mobile.units.map((unit) =>
+        unit.id === v5Actor
+          ? { ...unit, capabilities: { ...unit.capabilities!, defend: false } }
+          : unit,
+      ),
+    };
+    expect(
+      toEncounterControlGrant({ ...v5, state: unableToDefend }, { unit_ids: [v5Actor] })?.tactical,
+    ).not.toHaveProperty('defendCost');
     expect(toEncounterPublicProjection(v5)).not.toHaveProperty('retreatHexes');
     expect(toEncounterControlGrant(v5, { unit_ids: ['foreign'] })?.tactical).toBeUndefined();
     const surrendered = toEncounterPublicProjection({

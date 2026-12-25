@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { isFirstHuntReadResponse, type FirstHuntReadResponseDto } from '@warwrit/protocol';
+import {
+  WHOSE_WOLVES_INSTANCE_ID,
+  isFirstHuntReadResponse,
+  type FirstHuntReadResponseDto,
+} from '@warwrit/protocol';
 import {
   availableFirstHuntActions,
   createFirstHuntAttempt,
@@ -160,6 +164,126 @@ describe('FIRST HUNT browser command attempts', () => {
         'accept-once',
       ),
     ).toMatchObject({ ok: false, code: 'CAPACITY' });
+    const incomplete = {
+      schemaVersion: 1,
+      commandId: 'join-once',
+      ok: false,
+      code: 'INCOMPLETE_LOADOUT',
+      publicRevision: '4',
+    };
+    expect(readFirstHuntCommandResponse(incomplete, 'join-once')).toEqual(incomplete);
+    expect(firstHuntCommandError(incomplete.code)).toContain('щит каждому бойцу с мечом');
+    expect(
+      readFirstHuntCommandResponse(
+        {
+          schemaVersion: 1,
+          commandId: 'accept-once',
+          ok: false,
+          code: 'INCOMPATIBLE_ACTIVITY',
+          reason: 'INCOMPLETE_WEAPON_PAIR',
+          publicRevision: '4',
+        },
+        'accept-once',
+      ),
+    ).toMatchObject({ ok: false, code: 'INCOMPATIBLE_ACTIVITY', reason: 'INCOMPLETE_WEAPON_PAIR' });
+    expect(
+      readFirstHuntCommandResponse(
+        {
+          schemaVersion: 1,
+          commandId: 'accept-once',
+          ok: false,
+          code: 'CAPACITY',
+          reason: 'INCOMPLETE_WEAPON_PAIR',
+          publicRevision: '4',
+        },
+        'accept-once',
+      ),
+    ).toBeUndefined();
+    const refusal = {
+      schemaVersion: 1,
+      commandId: 'offer-once',
+      ok: false,
+      receiptId: 'refusal-receipt',
+      publicRevision: '5',
+      result: 'ISSUER_REFUSED_OFFER',
+    };
+    expect(readFirstHuntCommandResponse(refusal, 'offer-once')).toEqual(refusal);
+    expect(readFirstHuntCommandResponse(refusal, 'other-command')).toBeUndefined();
+  });
+
+  it('offers ordered wolf clues in the field and the spare report only at Kondrat’s yard', () => {
+    const wolves: NonNullable<FirstHuntReadResponseDto['contract']> = {
+      ...offer.contract!,
+      instanceId: WHOSE_WOLVES_INSTANCE_ID,
+      terms: {
+        ...offer.contract!.terms,
+        issuerLocation: { siteId: 'severny-dvor', areaId: 'severny-dvor-yard' },
+        objectiveLocation: { siteId: 'tikhaya-gat', areaId: 'tikhaya-gat-bank' },
+      },
+      yourRole: 'OWNER',
+      knownState: 'ACTIVE',
+      encounterId: null,
+      whoseWolves: { findings: [] },
+    };
+    expect(availableFirstHuntActions(wolves, 'tikhaya-gat', false)).toContain('OBSERVE');
+    const current: FirstHuntReadResponseDto = { ...offer, contract: wolves };
+    const attempt = createFirstHuntAttempt({
+      scope: { accountId: 'account-one', companyId: 'company-one' },
+      current,
+      commandId: 'observe-bones',
+      type: 'OBSERVE',
+      findingId: 'bones-and-fish-guts',
+    });
+    expect(JSON.parse(attempt.body)).toMatchObject({
+      type: 'OBSERVE',
+      payload: { instanceId: WHOSE_WOLVES_INSTANCE_ID, findingId: 'bones-and-fish-guts' },
+    });
+
+    const informed = {
+      ...wolves,
+      whoseWolves: { findings: ['bones-and-fish-guts', 'efim-feeds-the-pack'] as const },
+    };
+    const bones = { ...wolves, whoseWolves: { findings: ['bones-and-fish-guts'] as const } };
+    expect(firstHuntGuidance(bones, 'tikhaya-gat')).toContain('Расспросите пастуха Ефима');
+    expect(firstHuntGuidance(bones, 'tikhaya-gat')).not.toContain('люди Обуха');
+    expect(firstHuntGuidance(informed, 'tikhaya-gat')).toContain(
+      'До начала боя можно оставить стаю',
+    );
+    const pursuit = {
+      ...informed,
+      encounterId: 'first',
+      repeatAvailable: true,
+      terminal: { effects: 'APPLIED' as const, hostileRetreated: true },
+    };
+    expect(firstHuntGuidance(pursuit, 'tikhaya-gat')).toContain('Перехватите уцелевших у мостков');
+    expect(firstHuntGuidance(pursuit, 'severny-dvor')).not.toContain('оставить стаю');
+    expect(firstHuntGuidance(informed, 'severny-dvor')).toContain('доме старейшины');
+    expect(firstHuntGuidance(wolves, 'tikhaya-gat')).not.toContain('Ефима');
+    expect(firstHuntGuidance({ ...informed, yourRole: 'HELPER' }, 'tikhaya-gat')).not.toContain(
+      'оставить стаю',
+    );
+    expect(availableFirstHuntActions(informed, 'severny-dvor', false)).toContain('REPORT_SPARED');
+    expect(availableFirstHuntActions(informed, 'tikhaya-gat', false)).not.toContain(
+      'REPORT_SPARED',
+    );
+    const report = createFirstHuntAttempt({
+      scope: { accountId: 'account-one', companyId: 'company-one' },
+      current: { ...offer, contract: informed },
+      commandId: 'report-efim',
+      type: 'REPORT_SPARED',
+    });
+    expect(JSON.parse(report.body)).toMatchObject({
+      type: 'REPORT_SPARED',
+      payload: { instanceId: WHOSE_WOLVES_INSTANCE_ID },
+    });
+  });
+
+  it('shows a persisted issuer refusal and removes the denied offer action', () => {
+    const refused = { ...offer.contract!, issuerRefusedOffer: true };
+    expect(availableFirstHuntActions(refused, 'kamenny-brod', false)).not.toContain('ACCEPT');
+    expect(firstHuntStateLabel(refused)).toBe('заказчик отказал');
+    expect(firstHuntGuidance(refused, 'kamenny-brod')).toContain('Кондрат отказал');
+    expect(firstHuntCommandError('ISSUER_REFUSED_OFFER')).toContain('Работу ищите');
   });
 
   it('uses only a server-proposed local destination for proof pickup and retains it for retry', () => {
@@ -212,7 +336,7 @@ describe('FIRST HUNT browser command attempts', () => {
         'staraya-melnitsa',
         false,
       ),
-    ).toEqual(['JOIN']);
+    ).toEqual(['LEAVE', 'JOIN']);
     expect(
       availableFirstHuntActions(
         { ...contract, yourRole: 'HELPER', knownState: 'ENCOUNTER_ACTIVE' },
@@ -272,7 +396,10 @@ describe('FIRST HUNT browser command attempts', () => {
       knownState: 'ACTIVE' as const,
       helperSlot: 'OCCUPIED' as const,
     };
-    expect(availableFirstHuntActions(ownerBeforeJoin, 'staraya-melnitsa', false)).toEqual(['JOIN']);
+    expect(availableFirstHuntActions(ownerBeforeJoin, 'staraya-melnitsa', false)).toEqual([
+      'LEAVE',
+      'JOIN',
+    ]);
     const ownerAfterJoin = {
       ...ownerBeforeJoin,
       yourJoinIntent: true,
@@ -384,10 +511,14 @@ describe('FIRST HUNT browser command attempts', () => {
 
   it('retains server rejection feedback after refresh and does not misstate another company’s proof', () => {
     const rejection = firstHuntCommandError('CAPACITY');
+    expect(firstHuntCommandError('STALE_REVISION', 'JOIN')).toContain('отдайте приказ заново');
     expect(rejection).toBe('Для всех участников не хватает места в бою.');
     expect(firstHuntCommandError('INCOMPATIBLE_ACTIVITY')).toBe(
       'Состав компании не может сейчас участвовать в этом действии.',
     );
+    expect(
+      firstHuntCommandError('INCOMPATIBLE_ACTIVITY', undefined, 'INCOMPLETE_WEAPON_PAIR'),
+    ).toBe('Бойцу с мечом нужен щит. Дайте ему щит или уберите меч в обоз.');
     expect(firstHuntReadyView(offer, undefined, rejection)).toMatchObject({
       status: 'ready',
       error: rejection,
@@ -400,10 +531,10 @@ describe('FIRST HUNT browser command attempts', () => {
       knownState: 'PROOF_HELD',
       yourProof: null,
     };
-    expect(firstHuntRoleLabel('OWNER')).toContain('владелец контракта');
-    expect(firstHuntStateLabel(heldByOther)).toBe('трофей удерживается участником');
+    expect(firstHuntRoleLabel('OWNER')).toBe('владелец поручения');
+    expect(firstHuntStateLabel(heldByOther)).toBe('трофей у другого отряда');
     expect(firstHuntGuidance(heldByOther, 'kamenny-brod')).toContain(
-      'не можете предъявить его от имени другой компании',
+      'Трофей забрал другой участник охоты',
     );
     expect(availableFirstHuntActions(heldByOther, 'kamenny-brod', true)).not.toContain('PRESENT');
   });
@@ -561,25 +692,51 @@ it('guides a fresh hunt by location and participation before terminal feedback t
     yourRole: 'OWNER',
     knownState: 'ACTIVE',
   };
-  expect(firstHuntGuidance(active, 'kamenny-brod')).toContain('Следуйте по доступным маршрутам');
+  expect(firstHuntGuidance(active, 'kamenny-brod')).toContain('Проверьте запас еды');
   expect(firstHuntGuidance(active, 'staraya-melnitsa')).toContain('вступите в бой');
-  expect(firstHuntGuidance({ ...active, yourJoinIntent: true }, 'staraya-melnitsa')).toContain(
-    'Отряд готов к бою',
+  const waiting = { ...active, yourJoinIntent: true, helperSlot: 'OCCUPIED' as const };
+  expect(firstHuntGuidance(waiting, 'staraya-melnitsa')).toContain('Отряд готов к бою');
+  expect(firstHuntGuidance(waiting, 'staraya-melnitsa')).toContain('подтверждения помощника');
+  expect(firstHuntGuidance({ ...waiting, yourRole: 'HELPER' }, 'staraya-melnitsa')).toContain(
+    'кто взял поручение',
+  );
+  expect(firstHuntGuidance({ ...waiting, yourJoinIntent: false }, 'staraya-melnitsa')).toContain(
+    'оба отряда будут готовы',
   );
   expect(firstHuntGuidance({ ...active, knownState: 'ENCOUNTER_ACTIVE' }, null)).toContain(
-    'выйти из контракта до завершения нельзя',
+    'отказаться от поручения нельзя',
   );
   const outsider = { ...active, yourRole: 'NONE' as const };
-  expect(firstHuntGuidance(outsider, 'kamenny-brod')).toContain('Помощь добровольна');
-  expect(firstHuntGuidance(outsider, 'staraya-melnitsa')).toContain('прибудьте к заказчику');
+  expect(firstHuntGuidance(outsider, 'kamenny-brod')).toContain('Можете предложить помощь');
+  expect(firstHuntGuidance(outsider, 'staraya-melnitsa')).toContain('Прибудьте к заказчику');
   expect(firstHuntGuidance({ ...outsider, helperSlot: 'OCCUPIED' }, 'kamenny-brod')).toContain(
-    'Слот помощника занят',
+    'Место помощника занято',
   );
+  const admitted = { ...outsider, encounterId: 'past-battle', repeatAvailable: false };
+  expect(firstHuntStateLabel(admitted)).toBe('принят другой компанией');
+  expect(firstHuntGuidance(admitted, 'kamenny-brod')).toBe(
+    'На эту охоту уже выходили. Выберите другое поручение.',
+  );
+  expect(availableFirstHuntActions(admitted, 'kamenny-brod', false)).toEqual([]);
+  const lost = { ...admitted, repeatAvailable: true };
+  expect(availableFirstHuntActions(lost, 'kamenny-brod', false)).toEqual(['HELP']);
+  expect(firstHuntGuidance(lost, 'kamenny-brod')).toContain('Можете предложить помощь');
+  // Its owner left: a new company takes the job without inheriting the old battle.
+  const reopened = { ...lost, knownState: 'OFFERED' as const };
+  expect(availableFirstHuntActions(reopened, 'kamenny-brod', false)).toEqual(['ACCEPT']);
+  expect(firstHuntEncounterDiscoveryId(reopened)).toBeUndefined();
+  const successor = { ...lost, yourRole: 'OWNER' as const };
+  expect(firstHuntEncounterDiscoveryId(successor)).toBeUndefined();
+  expect(firstHuntGuidance(successor, 'staraya-melnitsa')).not.toContain('снова');
   for (const yourRole of ['OWNER', 'HELPER'] as const) {
     const settled = { ...active, yourRole, knownState: 'SETTLED' as const };
+    expect(availableFirstHuntActions(settled, 'kamenny-brod', false)).toEqual([]);
     expect(firstHuntStateLabel(settled)).toBe('поручение выполнено');
     expect(firstHuntGuidance(settled, 'kamenny-brod')).toBe(
-      'Носитель трофея получил награду. Трофей отмечен как погашенный.',
+      'Заказчик уже заплатил за этот трофей.',
+    );
+    expect(firstHuntGuidance({ ...settled, rewardReceived: true }, 'kamenny-brod')).toContain(
+      'Ваш отряд получил',
     );
   }
 });
@@ -619,14 +776,28 @@ it('offers a saved hunt repeat, polls fresh consent and discovers only the new b
   expect(
     isFirstHuntReadResponse({ ...offer, contract: { ...saved, repeatAvailable: 'yes' } }),
   ).toBe(false);
-  expect(availableFirstHuntActions(saved, 'staraya-melnitsa', false)).toEqual(['JOIN']);
+  expect(availableFirstHuntActions(saved, 'staraya-melnitsa', false)).toEqual(['LEAVE', 'JOIN']);
   expect(firstHuntGuidance(saved, 'staraya-melnitsa')).toContain('Можно вступить в бой снова');
   expect(firstHuntGuidance(saved, 'kamenny-brod')).toContain('вернитесь');
   expect(firstHuntEncounterDiscoveryId(saved)).toBeUndefined();
   const waiting = { ...saved, yourJoinIntent: true };
   expect(shouldPollForFirstHuntActivation(waiting)).toBe(true);
-  expect(availableFirstHuntActions(waiting, 'staraya-melnitsa', false)).toEqual([]);
+  expect(availableFirstHuntActions(waiting, 'staraya-melnitsa', false)).toEqual(['LEAVE']);
   expect(firstHuntGuidance(waiting, 'staraya-melnitsa')).toContain('Ожидаем подтверждения');
+  const expired = { ...saved, joinConfirmationExpired: true as const };
+  expect(shouldPollForFirstHuntActivation(expired)).toBe(false);
+  expect(availableFirstHuntActions(expired, 'staraya-melnitsa', false)).toEqual(['LEAVE', 'JOIN']);
+  expect(firstHuntGuidance(expired, 'staraya-melnitsa')).toContain('снова подтвердите готовность');
+  const nightHunt = { ...saved, instanceId: 'ci.m1.mill-beast.01' as const };
+  expect(firstHuntGuidance(nightHunt, 'staraya-melnitsa', 'DAY')).toContain(
+    'Последствия боя сохранены. Попробуйте снова после заката.',
+  );
+  expect(
+    firstHuntGuidance({ ...nightHunt, joinConfirmationExpired: true }, 'staraya-melnitsa', 'DAY'),
+  ).toContain('После заката снова подтвердите готовность');
+  expect(firstHuntGuidance(nightHunt, 'staraya-melnitsa', 'NIGHT')).toContain(
+    'Можно вступить в бой снова',
+  );
   vi.useFakeTimers();
   try {
     const discovered = vi.fn();

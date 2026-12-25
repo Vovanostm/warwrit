@@ -1,20 +1,31 @@
-import { canonicalJson, plainObject } from './input.js';
+import { canonicalJson, freezeRegistry, plainObject } from './input.js';
 import type { CompanyCombatAggregateState } from './combat-aggregate.js';
 import { createCombatEncounterApplication } from './combat-aggregate.js';
 import {
   ENCOUNTER_BINDING_VERSION,
   FIRST_HUNT_WORLD_BINDING_VERSION,
+  supportsBindingSchema,
+  worldParticipantCapabilities,
 } from './encounter-binding.js';
 import { assertBattleState } from '../combat/engine.js';
 import { startBattleV2 } from '../combat/runtime-v2.js';
+import { startBattleV3 } from '../combat/runtime-v3.js';
 import {
   M1_DOMAIN_BRIDGE_RULESET_ID,
   M1_DOMAIN_BRIDGE_V2_RULESET_ID,
   M1_DOMAIN_BRIDGE_V3_RULESET_ID,
   M1_DOMAIN_BRIDGE_V4_RULESET_ID,
   M1_DOMAIN_BRIDGE_V5_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V6_RULESET_ID,
+  M1_DOMAIN_BRIDGE_V7_RULESET_ID,
+  isBattleSetupV3Ruleset,
+  isThreatProfile,
+  isCombatUnitWeapon,
+  campaignOrderLimit,
+  validCampaignRanks,
   type BattleSetupV2,
 } from '../combat/setup-v2.js';
+import type { BattleSetupV3 } from '../combat/setup-v3.js';
 import { isCompanyFinanceShape, validateEconomy } from './economy-state.js';
 import type { EconomyContext } from './economy-types.js';
 import { readCompanyLearningState } from './learning-state.js';
@@ -22,6 +33,7 @@ import { readSocialState } from './social.js';
 import { validatePhysicalState } from './physical-state.js';
 import { isCompanyPhysicalStateShape, isItemInstanceShape } from './physical-state.js';
 import { isLifecycleStateShape } from './lifecycle-state.js';
+import { perkOrder } from './perk-effects.js';
 import { canonicalRevision, isEntityId, isExactInteger, publicRevision } from './values.js';
 import { MAX_TEXT_LENGTH } from './values.js';
 import {
@@ -32,12 +44,34 @@ import {
 const MAX_AGGREGATE_NODES = 250_000;
 const MAX_AGGREGATE_DEPTH = 64;
 
+/**
+ * A command reads its company four or five times, and between the reads only a few parts change.
+ * A part copied and frozen here cannot change any more, so the next read takes it as it is.
+ * Small parts are cheaper to copy than to remember.
+ */
+const ownedParts = new WeakMap<object, { readonly nodes: number; readonly height: number }>();
+const MIN_REMEMBERED_NODES = 16;
+/** Results of the reader below, frozen to the last field. */
+const readAggregates = new WeakSet<object>();
+
 /** Safely own a persisted JSON value without invoking accessors supplied by a caller. */
 function ownAggregateJson(value: unknown): unknown {
-  return copyAggregateJsonValue(value, 0, '$', { nodes: 0, ancestors: new Set() });
+  return copyAggregateJsonValue(value, 0, '$', {
+    nodes: 0,
+    deepest: 0,
+    retained: 0,
+    ancestors: new Set(),
+  });
 }
 
-type AggregateCopyBudget = { nodes: number; ancestors: Set<object> };
+type AggregateCopyBudget = {
+  nodes: number;
+  /** Depth of the deepest value since the enclosing container began. */
+  deepest: number;
+  /** Long strings so far that only their own path allows. */
+  retained: number;
+  ancestors: Set<object>;
+};
 
 function copyAggregateJsonValue(
   input: unknown,
@@ -47,10 +81,13 @@ function copyAggregateJsonValue(
 ): unknown {
   if (++budget.nodes > MAX_AGGREGATE_NODES || depth > MAX_AGGREGATE_DEPTH)
     throw new TypeError('Aggregate JSON budget exceeded');
+  budget.deepest = Math.max(budget.deepest, depth);
   if (input === null || typeof input === 'boolean') return input;
   if (typeof input === 'string') {
-    if (!isRetainedCanonicalString(path) && [...input].length > MAX_TEXT_LENGTH)
-      throw new TypeError('Aggregate text too long');
+    if (input.length > MAX_TEXT_LENGTH && [...input].length > MAX_TEXT_LENGTH) {
+      if (!isRetainedCanonicalString(path)) throw new TypeError('Aggregate text too long');
+      budget.retained += 1;
+    }
     return input;
   }
   if (typeof input === 'number') {
@@ -73,6 +110,16 @@ function copyAggregateJsonContainer(
   path: string,
   budget: AggregateCopyBudget,
 ): unknown {
+  const owned = ownedParts.get(input);
+  if (owned) {
+    budget.nodes += owned.nodes - 1;
+    if (budget.nodes > MAX_AGGREGATE_NODES || depth + owned.height > MAX_AGGREGATE_DEPTH)
+      throw new TypeError('Aggregate JSON budget exceeded');
+    budget.deepest = Math.max(budget.deepest, depth + owned.height);
+    return input;
+  }
+  const { nodes, deepest, retained } = budget;
+  budget.deepest = depth;
   const array = Array.isArray(input);
   if (array ? Object.getPrototypeOf(input) !== Array.prototype : !plainObject(input))
     throw new TypeError('Invalid aggregate container');
@@ -98,7 +145,12 @@ function copyAggregateJsonContainer(
     else Object.defineProperty(result, key, { value: child, enumerable: true });
   }
   budget.ancestors.delete(input);
-  return Object.freeze(result);
+  Object.freeze(result);
+  const size = budget.nodes - nodes + 1;
+  if (size >= MIN_REMEMBERED_NODES && budget.retained === retained)
+    ownedParts.set(result, { nodes: size, height: budget.deepest - depth });
+  budget.deepest = Math.max(budget.deepest, deepest);
+  return result;
 }
 
 function isRetainedCanonicalString(path: string): boolean {
@@ -110,12 +162,16 @@ function isRetainedCanonicalString(path: string): boolean {
       path,
     ) ||
     /^\$\.encounter\.active\.appliedPractice\[\d+\]\.commandDigest$/.test(path) ||
-    /^\$\.encounter\.completed\[\d+\]\.(commandDigest|finalizeEvidenceKey)$/.test(path)
+    /^\$\.encounter\.completed\[\d+\]\.(commandDigest|finalizeEvidenceKey)$/.test(path) ||
+    // A leadership cycle keeps every blow it counted, so a long fight exceeds the request limit.
+    /^\$\.economy\.finance\.sourceEffects\[\d+\]\.requestKey$/.test(path)
   );
 }
 
 /** Strict persisted root reader. Each domain owner validates its own retained state. */
 export function readCompanyCombatAggregateState(value: unknown): CompanyCombatAggregateState {
+  if (typeof value === 'object' && value !== null && readAggregates.has(value))
+    return value as CompanyCombatAggregateState;
   const owned = ownAggregateJson(value);
   if (
     !plainObject(owned) ||
@@ -152,12 +208,14 @@ export function readCompanyCombatAggregateState(value: unknown): CompanyCombatAg
   if (!economy.physical) throw new TypeError('Company aggregate requires physical state');
   validatePhysicalState({ lifecycle, physical: economy.physical });
 
-  const learning = readCompanyLearningState(owned['learning']);
+  const learning = freezeRegistry(readCompanyLearningState(owned['learning']));
   validateAggregateLearningScope(learning, lifecycle);
-  const social = readSocialState(owned['social']);
+  const social = freezeRegistry(readSocialState(owned['social']));
   const encounter = readCombatEncounterApplication(owned['encounter']);
   validateAggregateEncounterPresence(lifecycle, economy, encounter);
-  return Object.freeze({ economy, learning, social, encounter });
+  const aggregate = Object.freeze({ economy, learning, social, encounter });
+  readAggregates.add(aggregate);
+  return aggregate;
 }
 
 function validateAggregateLearningScope(
@@ -433,7 +491,6 @@ function bindingShape(value: unknown): boolean {
     (value as Record<string, unknown>)['version'] === FIRST_HUNT_WORLD_BINDING_VERSION;
   if (
     !shape(value, worldBinding ? [...baseKeys, 'worldParticipants'] : baseKeys) ||
-    value['schemaVersion'] !== 1 ||
     (!legacyBinding && !worldBinding) ||
     !isEntityId(value['bindingId']) ||
     !isEntityId(value['worldId']) ||
@@ -443,11 +500,16 @@ function bindingShape(value: unknown): boolean {
     !locationShape(value['location']) ||
     !Array.isArray(value['participants']) ||
     !value['participants'].every(bindingParticipantShape) ||
-    !setupV2Shape(value['setup']) ||
+    !(setupV2Shape(value['setup']) || setupV3Shape(value['setup'])) ||
+    !supportsBindingSchema(
+      value['schemaVersion'],
+      value['version'],
+      (value['setup'] as Record<string, unknown>)['schemaVersion'],
+    ) ||
     !transitionShape(value['initial']) ||
     !bindingVersionsMatch(value) ||
     !Number.isSafeInteger(value['lastAppliedRevision']) ||
-    (worldBinding && !worldParticipantsShape(value['worldParticipants'])) ||
+    (worldBinding && !worldParticipantsShape(value['worldParticipants'], value['setup'])) ||
     (bindingNeedsMemberMatch(value) && !worldBindingMembersMatch(value))
   )
     return false;
@@ -478,7 +540,12 @@ function combatUnitValuesShape(entry: Record<string, unknown>): boolean {
   );
 }
 
-function worldParticipantsShape(value: unknown): boolean {
+function worldParticipantsShape(value: unknown, setup: unknown): boolean {
+  const allowMillSlam =
+    plainObject(setup) &&
+    setup['schemaVersion'] === 3 &&
+    isBattleSetupV3Ruleset(setup['rulesetId']);
+  const bridgeV7 = plainObject(setup) && setup['rulesetId'] === M1_DOMAIN_BRIDGE_V7_RULESET_ID;
   return !(
     !Array.isArray(value) ||
     value.length === 0 ||
@@ -494,12 +561,21 @@ function worldParticipantsShape(value: unknown): boolean {
           'attributes',
           'initialPools',
           ...(plainObject(entry) && Object.hasOwn(entry, 'moralePolicy') ? ['moralePolicy'] : []),
+          ...(allowMillSlam && plainObject(entry) && Object.hasOwn(entry, 'threatProfile')
+            ? ['threatProfile']
+            : []),
+          ...['weapon', 'guarded'].filter(
+            (key) => bridgeV7 && plainObject(entry) && Object.hasOwn(entry, key),
+          ),
         ]) &&
+        (!Object.hasOwn(entry, 'weapon') || isCombatUnitWeapon(entry['weapon'])) &&
         ['entityId', 'sourceId', 'unitId', 'sideId', 'weaponId'].every((key) =>
           isEntityId(entry[key]),
         ) &&
         (entry['moralePolicy'] === undefined ||
           ['human', 'beast', 'steady'].includes(entry['moralePolicy'] as string)) &&
+        (!Object.hasOwn(entry, 'threatProfile') ||
+          (plainObject(setup) && threatProfileShape(entry, setup['rulesetId']))) &&
         entry['entityId'] === entry['unitId'] &&
         hexShape(entry['position']) &&
         combatUnitValuesShape(entry),
@@ -536,20 +612,36 @@ function bindingParticipantShape(entry: unknown): boolean {
 function bindingVersionsMatch(value: Record<string, unknown>): boolean {
   const setup = value['setup'] as Record<string, unknown>;
   const expected =
-    setup['rulesetId'] === M1_DOMAIN_BRIDGE_V5_RULESET_ID
-      ? 5
-      : setup['rulesetId'] === M1_DOMAIN_BRIDGE_V4_RULESET_ID
-        ? 4
-        : setup['rulesetId'] === M1_DOMAIN_BRIDGE_V3_RULESET_ID
-          ? 3
-          : 2;
+    setup['rulesetId'] === M1_DOMAIN_BRIDGE_V7_RULESET_ID
+      ? 7
+      : setup['rulesetId'] === M1_DOMAIN_BRIDGE_V6_RULESET_ID
+        ? 6
+        : setup['rulesetId'] === M1_DOMAIN_BRIDGE_V5_RULESET_ID
+          ? 5
+          : setup['rulesetId'] === M1_DOMAIN_BRIDGE_V4_RULESET_ID
+            ? 4
+            : setup['rulesetId'] === M1_DOMAIN_BRIDGE_V3_RULESET_ID
+              ? 3
+              : 2;
   return (value['participants'] as Record<string, unknown>[]).every(
     (entry) => (entry['projection'] as Record<string, unknown>)['schemaVersion'] === expected,
   );
 }
 
 function isTacticalBridgeRuleset(ruleset: unknown): boolean {
-  return ruleset === M1_DOMAIN_BRIDGE_V4_RULESET_ID || ruleset === M1_DOMAIN_BRIDGE_V5_RULESET_ID;
+  return (
+    ruleset === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
+    ruleset === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    isBattleSetupV3Ruleset(ruleset)
+  );
+}
+
+function playerCombatPartyId(companyId: string, partyId: string): string {
+  return `player:${JSON.stringify([companyId, partyId])}`;
+}
+
+function npcCombatPartyId(sideId: string): string {
+  return `npc:${JSON.stringify(sideId)}`;
 }
 
 function worldBindingMembersMatch(value: Record<string, unknown>): boolean {
@@ -565,6 +657,41 @@ function worldBindingMembersMatch(value: Record<string, unknown>): boolean {
   )
     return false;
   const setupUnits = setup['units'];
+  const v3 = setup['schemaVersion'] === 3;
+  if (v3) {
+    if (!Array.isArray(setup['parties'])) return false;
+    const playerParties = new Map<string, Record<string, unknown>>();
+    for (const participant of participants) {
+      if (!plainObject(participant)) return false;
+      const id = playerCombatPartyId(
+        String(participant['companyId']),
+        String(participant['partyId']),
+      );
+      playerParties.set(id, {
+        id,
+        sideId: participant['sideId'],
+        kind: 'player',
+        controllerId: participant['companyId'],
+      });
+    }
+    for (const participant of worldParticipants) {
+      if (!plainObject(participant)) return false;
+      const id = npcCombatPartyId(String(participant['sideId']));
+      playerParties.set(id, { id, sideId: participant['sideId'], kind: 'npc' });
+    }
+    const comparePartyIds = (left: unknown, right: unknown) => {
+      const a = String(left);
+      const b = String(right);
+      return a < b ? -1 : a > b ? 1 : 0;
+    };
+    const expectedParties = [...playerParties.values()].toSorted((a, b) =>
+      comparePartyIds(a['id'], b['id']),
+    );
+    const actualParties = setup['parties'].toSorted((a, b) =>
+      plainObject(a) && plainObject(b) ? comparePartyIds(a['id'], b['id']) : 0,
+    );
+    if (canonicalJson(actualParties) !== canonicalJson(expectedParties)) return false;
+  }
   const companyUnitIds = participants.map((entry) =>
     plainObject(entry) ? entry['unitId'] : undefined,
   );
@@ -592,24 +719,47 @@ function worldBindingMembersMatch(value: Record<string, unknown>): boolean {
       canonicalJson({
         id: participant['unitId'],
         sideId: participant['sideId'],
+        ...(v3
+          ? {
+              partyId: playerCombatPartyId(
+                String(participant['companyId']),
+                String(participant['partyId']),
+              ),
+            }
+          : {}),
         position: participant['position'],
         weaponId: weapon['profileId'],
+        ...(Object.hasOwn(weapon, 'numbers') ? { weapon: weapon['numbers'] } : {}),
         attributes: projection['attributes'],
         initialPools: projection['current'],
-        ...(projection['schemaVersion'] === 4 || projection['schemaVersion'] === 5
+        ...(projection['schemaVersion'] === 4 ||
+        projection['schemaVersion'] === 5 ||
+        projection['schemaVersion'] === 6 ||
+        projection['schemaVersion'] === 7
           ? { skillRanks: projection['skillRanks'], moralePolicy: projection['moralePolicy'] }
           : {}),
         ...(projection['schemaVersion'] === 3 ||
         projection['schemaVersion'] === 4 ||
-        projection['schemaVersion'] === 5
+        projection['schemaVersion'] === 5 ||
+        projection['schemaVersion'] === 6 ||
+        projection['schemaVersion'] === 7
           ? { capabilities: projection['capabilities'] }
           : {}),
       }) === canonicalJson(setupUnit)
     );
   });
   if (!companyParticipantsMatch) return false;
+  const companySides = new Set(
+    participants.map((entry) => (plainObject(entry) ? entry['sideId'] : undefined)),
+  );
   const participantsMatch = worldParticipants.every((participant) => {
     if (!plainObject(participant)) return false;
+    const capabilities = worldParticipantCapabilities(
+      participant,
+      setup['rulesetId'],
+      companySides,
+    );
+    if (capabilities === undefined) return false;
     const setupUnit = setupUnits.find(
       (unit) => plainObject(unit) && unit['id'] === participant['unitId'],
     );
@@ -618,16 +768,27 @@ function worldBindingMembersMatch(value: Record<string, unknown>): boolean {
       canonicalJson({
         id: participant['unitId'],
         sideId: participant['sideId'],
+        ...(v3 ? { partyId: npcCombatPartyId(String(participant['sideId'])) } : {}),
         position: participant['position'],
         weaponId: participant['weaponId'],
+        ...(Object.hasOwn(participant, 'weapon') ? { weapon: participant['weapon'] } : {}),
         attributes: participant['attributes'],
         initialPools: participant['initialPools'],
         ...(isTacticalBridgeRuleset(setup['rulesetId'])
-          ? { skillRanks: {}, moralePolicy: participant['moralePolicy'] }
+          ? {
+              skillRanks: {},
+              moralePolicy: isBattleSetupV3Ruleset(setup['rulesetId'])
+                ? (participant['moralePolicy'] ?? 'human')
+                : participant['moralePolicy'],
+            }
           : {}),
         ...(setup['rulesetId'] === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
         isTacticalBridgeRuleset(setup['rulesetId'])
-          ? { capabilities: { move: true, attack: true, defend: true, retreat: true } }
+          ? { capabilities }
+          : {}),
+        ...(isBattleSetupV3Ruleset(setup['rulesetId']) &&
+        Object.hasOwn(participant, 'threatProfile')
+          ? { threatProfile: participant['threatProfile'] }
           : {}),
       }) === canonicalJson(setupUnit)
     );
@@ -635,8 +796,11 @@ function worldBindingMembersMatch(value: Record<string, unknown>): boolean {
   if (!participantsMatch) return false;
   try {
     return (
-      canonicalJson(startBattleV2(setup as unknown as BattleSetupV2)) ===
-      canonicalJson(value['initial'])
+      canonicalJson(
+        v3
+          ? startBattleV3(setup as unknown as BattleSetupV3)
+          : startBattleV2(setup as unknown as BattleSetupV2),
+      ) === canonicalJson(value['initial'])
     );
   } catch {
     return false;
@@ -644,14 +808,16 @@ function worldBindingMembersMatch(value: Record<string, unknown>): boolean {
 }
 
 function battleGeometryShape(value: Record<string, unknown>): boolean {
+  const v3 = value['schemaVersion'] === 3 || isBattleSetupV3Ruleset(value['rulesetId']);
   return (
     mapShape(
       value['map'],
       value['rulesetId'] === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-        value['rulesetId'] === M1_DOMAIN_BRIDGE_V5_RULESET_ID,
+        value['rulesetId'] === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+        isBattleSetupV3Ruleset(value['rulesetId']),
     ) &&
     Array.isArray(value['sides']) &&
-    value['sides'].length === 2 &&
+    (v3 ? value['sides'].length >= 2 && value['sides'].length <= 3 : value['sides'].length === 2) &&
     value['sides'].every(
       (entry) =>
         shape(entry, ['id', 'retreatHexes']) &&
@@ -704,7 +870,77 @@ function setupV2Shape(value: unknown): boolean {
   return true;
 }
 
+function setupV3Shape(value: unknown): boolean {
+  return !!(
+    shape(value, [
+      'schemaVersion',
+      'battleId',
+      'rulesetId',
+      'seed',
+      'map',
+      'sides',
+      'parties',
+      'units',
+    ]) &&
+    value['schemaVersion'] === 3 &&
+    isBattleSetupV3Ruleset(value['rulesetId']) &&
+    isEntityId(value['battleId']) &&
+    Number.isSafeInteger(value['seed']) &&
+    battleGeometryShape(value) &&
+    Array.isArray(value['parties']) &&
+    value['parties'].every(
+      (party) =>
+        shape(party, ['id', 'sideId', 'kind'], ['controllerId']) &&
+        isEntityId(party['id']) &&
+        isEntityId(party['sideId']) &&
+        (party['kind'] === 'npc'
+          ? party['controllerId'] === undefined
+          : party['kind'] === 'player' && isEntityId(party['controllerId'])),
+    ) &&
+    Array.isArray(value['units']) &&
+    value['units'].length >= 2 &&
+    value['units'].length <= 36 &&
+    threatProfilesUseNpcParties(value['units'], value['parties']) &&
+    value['units'].every(
+      (entry) =>
+        shape(
+          entry,
+          [
+            'id',
+            'sideId',
+            'partyId',
+            'position',
+            'weaponId',
+            'attributes',
+            'initialPools',
+            'capabilities',
+            'skillRanks',
+            'moralePolicy',
+          ],
+          ['threatProfile', 'weapon'],
+        ) &&
+        unitWeaponShape(entry, value['rulesetId']) &&
+        threatProfileShape(entry, value['rulesetId']) &&
+        capabilitiesShape(entry['capabilities'], value['rulesetId']) &&
+        tacticalProjectionFieldsShape(entry, value['rulesetId']) &&
+        isEntityId(entry['id']) &&
+        isEntityId(entry['sideId']) &&
+        isEntityId(entry['partyId']) &&
+        hexShape(entry['position']) &&
+        isEntityId(entry['weaponId']) &&
+        combatUnitValuesShape(entry),
+    )
+  );
+}
+
 function transitionShape(value: unknown): boolean {
+  if (
+    shape(value, ['state', 'events']) &&
+    battleStateShape(value['state']) &&
+    plainObject(value['state']) &&
+    emptyRoundLimitTransitionShape(value['state'], value['events'])
+  )
+    return true;
   if (
     !shape(value, ['state', 'events']) ||
     !battleStateShape(value['state']) ||
@@ -717,6 +953,62 @@ function transitionShape(value: unknown): boolean {
   if (!shape(state['activation'], ['id', 'unitId', 'remainingActionPoints'])) return false;
   const stateActivation = state['activation'] as Record<string, unknown>;
   return transitionEventsShape(started, round, activation, state, stateActivation);
+}
+
+function emptyRoundLimitTransitionShape(state: Record<string, unknown>, events: unknown): boolean {
+  const round = state['round'];
+  if (
+    !isBattleSetupV3Ruleset(state['rulesetId']) ||
+    state['status'] !== 'resolved' ||
+    state['activation'] !== null ||
+    !plainObject(state['outcome']) ||
+    state['outcome']['reason'] !== 'round-limit' ||
+    !Number.isSafeInteger(round) ||
+    (round as number) < 1 ||
+    !Array.isArray(events) ||
+    events.length !== (round as number) + 2 ||
+    !Array.isArray(state['initiativeOrder']) ||
+    state['initiativeOrder'].length !== 0 ||
+    !Array.isArray(state['units']) ||
+    !state['units'].every((unit) => {
+      if (!plainObject(unit) || unit['status'] !== 'active') return false;
+      const capabilities = unit['capabilities'];
+      return (
+        plainObject(capabilities) &&
+        ['move', 'attack', 'defend', 'retreat'].every(
+          (capability) => capabilities[capability] === false,
+        )
+      );
+    }) ||
+    !Array.isArray(state['processedCommandIds']) ||
+    state['processedCommandIds'].length !== 0
+  )
+    return false;
+  const [started, ...tail] = events;
+  const resolved = tail.pop();
+  return (
+    shape(started, ['type', 'battleId', 'revision', 'seed', 'rulesetId']) &&
+    started['type'] === 'battle.started' &&
+    started['battleId'] === state['battleId'] &&
+    started['revision'] === 0 &&
+    started['seed'] === state['seed'] &&
+    started['rulesetId'] === state['rulesetId'] &&
+    tail.length === round &&
+    tail.every(
+      (event, index) =>
+        shape(event, ['type', 'battleId', 'revision', 'round', 'initiativeOrder']) &&
+        event['type'] === 'round.started' &&
+        event['battleId'] === state['battleId'] &&
+        event['revision'] === 0 &&
+        event['round'] === index + 1 &&
+        canonicalJson(event['initiativeOrder']) === canonicalJson(state['initiativeOrder']),
+    ) &&
+    shape(resolved, ['type', 'battleId', 'revision', 'outcome']) &&
+    resolved['type'] === 'battle.resolved' &&
+    resolved['battleId'] === state['battleId'] &&
+    resolved['revision'] === 0 &&
+    canonicalJson(resolved['outcome']) === canonicalJson(state['outcome'])
+  );
 }
 
 function transitionEventsShape(
@@ -763,6 +1055,7 @@ function transitionEventsShape(
   );
 }
 function battleStateShape(value: unknown): boolean {
+  const v3 = plainObject(value) && isBattleSetupV3Ruleset(value['rulesetId']);
   if (
     !shape(
       value,
@@ -783,7 +1076,7 @@ function battleStateShape(value: unknown): boolean {
         'processedCommandIds',
         'status',
       ],
-      ['outcome'],
+      [...(v3 ? ['parties'] : []), 'outcome'],
     ) ||
     value['schemaVersion'] !== 1 ||
     !isEntityId(value['battleId']) ||
@@ -792,6 +1085,18 @@ function battleStateShape(value: unknown): boolean {
     !battleGeometryShape(value) ||
     !Array.isArray(value['units']) ||
     !value['units'].every((unit) => battleUnitShape(unit, value['rulesetId'])) ||
+    (v3 &&
+      (!Array.isArray(value['parties']) ||
+        !value['parties'].every(
+          (party) =>
+            shape(party, ['id', 'sideId', 'kind'], ['controllerId']) &&
+            isEntityId(party['id']) &&
+            isEntityId(party['sideId']) &&
+            (party['kind'] === 'npc'
+              ? party['controllerId'] === undefined
+              : party['kind'] === 'player' && isEntityId(party['controllerId'])),
+        ))) ||
+    (v3 && !threatProfilesUseNpcParties(value['units'], value['parties'])) ||
     !shape(value['random'], ['algorithm', 'value', 'draws']) ||
     value['random']['algorithm'] !== 'xorshift32-v1' ||
     !Number.isSafeInteger(value['random']['value']) ||
@@ -830,38 +1135,101 @@ function battleStateShape(value: unknown): boolean {
 function capabilitiesShape(value: unknown, rulesetId: unknown): boolean {
   return rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
     rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    isBattleSetupV3Ruleset(rulesetId)
     ? shape(value, ['move', 'attack', 'defend', 'retreat']) &&
         Object.values(value).every((entry) => typeof entry === 'boolean')
     : value === undefined;
 }
 
+function threatProfilesUseNpcParties(units: unknown, parties: unknown): boolean {
+  if (!Array.isArray(units) || !Array.isArray(parties)) return false;
+  return units.every((unit) => {
+    if (!plainObject(unit) || !Object.hasOwn(unit, 'threatProfile')) return true;
+    if (typeof unit['partyId'] !== 'string') return false;
+    return parties.some(
+      (party) => plainObject(party) && party['id'] === unit['partyId'] && party['kind'] === 'npc',
+    );
+  });
+}
+
+const threatProfileShape = (unit: Record<string, unknown>, rulesetId: unknown): boolean =>
+  !Object.hasOwn(unit, 'threatProfile') ||
+  (unit['threatProfile'] !== undefined && isThreatProfile(unit['threatProfile'], rulesetId));
+
+/** What the habits of foes leave on them and on the bodies. */
+function habitStateShape(unit: Record<string, unknown>): boolean {
+  const run = unit['run'];
+  return (
+    (run === undefined ||
+      (unit['threatProfile'] === 'charge' &&
+        shape(run, ['q', 'r', 'hexes']) &&
+        Object.values(run).every(Number.isSafeInteger))) &&
+    (unit['feasts'] === undefined ||
+      (unit['threatProfile'] === 'scavenge' && [1, 2, 3].includes(unit['feasts'] as number))) &&
+    (unit['eaten'] === undefined || (unit['eaten'] === true && unit['status'] === 'dead')) &&
+    (unit['exposed'] === undefined ||
+      (unit['exposed'] === true && unit['threatProfile'] === 'maul'))
+  );
+}
+
+/** Item numbers belong to bridge-v7 alone and never to bare hands. */
+function unitWeaponShape(unit: Record<string, unknown>, rulesetId: unknown): boolean {
+  return (
+    !Object.hasOwn(unit, 'weapon') ||
+    (rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID &&
+      unit['weaponId'] !== 'fists' &&
+      isCombatUnitWeapon(unit['weapon']))
+  );
+}
+
 function battleUnitShape(value: unknown, rulesetId: unknown): boolean {
   return (
-    shape(value, [
-      'id',
-      'sideId',
-      'position',
-      'weaponId',
-      'attributes',
-      'health',
-      'armor',
-      'stamina',
-      'morale',
-      'guarding',
-      'status',
-      'wounds',
-      ...(rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-      rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID
-        ? ['capabilities', 'skillRanks', 'moralePolicy']
-        : rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID
-          ? ['capabilities']
-          : []),
-    ]) &&
+    shape(
+      value,
+      [
+        'id',
+        'sideId',
+        'position',
+        'weaponId',
+        'attributes',
+        'health',
+        'armor',
+        'stamina',
+        'morale',
+        'guarding',
+        'status',
+        'wounds',
+        ...(isBattleSetupV3Ruleset(rulesetId)
+          ? ['partyId', 'capabilities', 'skillRanks', 'moralePolicy']
+          : rulesetId === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
+              rulesetId === M1_DOMAIN_BRIDGE_V5_RULESET_ID
+            ? ['capabilities', 'skillRanks', 'moralePolicy']
+            : rulesetId === M1_DOMAIN_BRIDGE_V3_RULESET_ID
+              ? ['capabilities']
+              : []),
+      ],
+      isBattleSetupV3Ruleset(rulesetId)
+        ? [
+            'shieldBraceRank',
+            'reactionSpent',
+            'threatProfile',
+            'threat',
+            'escapePlan',
+            'weapon',
+            'run',
+            'feasts',
+            'eaten',
+            'exposed',
+          ]
+        : [],
+    ) &&
+    unitWeaponShape(value, rulesetId) &&
     capabilitiesShape(value['capabilities'], rulesetId) &&
     tacticalProjectionFieldsShape(value, rulesetId) &&
     isEntityId(value['id']) &&
     isEntityId(value['sideId']) &&
+    (!isBattleSetupV3Ruleset(rulesetId) || isEntityId(value['partyId'])) &&
     hexShape(value['position']) &&
     isEntityId(value['weaponId']) &&
     shape(value['attributes'], [
@@ -877,6 +1245,13 @@ function battleUnitShape(value: unknown, rulesetId: unknown): boolean {
     ['health', 'armor', 'stamina', 'morale'].every((key) => Number.isSafeInteger(value[key])) &&
     typeof value['guarding'] === 'boolean' &&
     ['active', 'dead', 'retreated'].includes(value['status'] as string) &&
+    (!Object.hasOwn(value, 'shieldBraceRank') ||
+      [1, 2, 3].includes(value['shieldBraceRank'] as number)) &&
+    (!Object.hasOwn(value, 'reactionSpent') || typeof value['reactionSpent'] === 'boolean') &&
+    threatProfileShape(value, rulesetId) &&
+    habitStateShape(value) &&
+    (!Object.hasOwn(value, 'threat') || combatThreatShape(value['threat'])) &&
+    (!Object.hasOwn(value, 'escapePlan') || combatEscapePlanShape(value['escapePlan'])) &&
     Array.isArray(value['wounds']) &&
     value['wounds'].every(
       (wound) =>
@@ -884,6 +1259,28 @@ function battleUnitShape(value: unknown, rulesetId: unknown): boolean {
         Number.isSafeInteger(wound['sequence']) &&
         ['minor', 'severe'].includes(wound['severity'] as string),
     )
+  );
+}
+function combatThreatShape(value: unknown): boolean {
+  return (
+    shape(value, ['targetId', 'targetHex', 'range', 'damage', 'retargeted', 'responseReceived']) &&
+    isEntityId(value['targetId']) &&
+    hexShape(value['targetHex']) &&
+    value['range'] === 2 &&
+    shape(value['damage'], ['minimum', 'maximum']) &&
+    Number.isSafeInteger(value['damage']['minimum']) &&
+    Number.isSafeInteger(value['damage']['maximum']) &&
+    typeof value['retargeted'] === 'boolean' &&
+    typeof value['responseReceived'] === 'boolean'
+  );
+}
+function combatEscapePlanShape(value: unknown): boolean {
+  return (
+    shape(value, ['exit', 'path', 'safe']) &&
+    hexShape(value['exit']) &&
+    Array.isArray(value['path']) &&
+    value['path'].every(hexShape) &&
+    typeof value['safe'] === 'boolean'
   );
 }
 function mapShape(value: unknown, tactical = false): boolean {
@@ -998,7 +1395,7 @@ function vitalsShapeForBinding(value: unknown): boolean {
         'currentStamina',
         'staminaCarry',
       ],
-      ['morale'],
+      ['morale', 'moraleCarry'],
     ) &&
     ['characterId', 'sourceId'].every((key) => isEntityId(value[key])) &&
     ['maximumHealth', 'currentHealth', 'maximumStamina', 'currentStamina'].every((key) =>
@@ -1006,7 +1403,9 @@ function vitalsShapeForBinding(value: unknown): boolean {
     ) &&
     isExactInteger(value['healthCarry']) &&
     isExactInteger(value['staminaCarry']) &&
-    (!Object.hasOwn(value, 'morale') || Number.isSafeInteger(value['morale']))
+    (!Object.hasOwn(value, 'morale') || Number.isSafeInteger(value['morale'])) &&
+    (!Object.hasOwn(value, 'moraleCarry') ||
+      (Object.hasOwn(value, 'morale') && isExactInteger(value['moraleCarry'])))
   );
 }
 function projectionShape(value: unknown): boolean {
@@ -1053,7 +1452,9 @@ function projectionEquipmentShape(value: Record<string, unknown>): boolean {
   return (
     (((value['schemaVersion'] === 3 ||
       value['schemaVersion'] === 4 ||
-      value['schemaVersion'] === 5) &&
+      value['schemaVersion'] === 5 ||
+      value['schemaVersion'] === 6 ||
+      value['schemaVersion'] === 7) &&
       shape(value['weapon'], [
         'profileId',
         'itemId',
@@ -1065,13 +1466,13 @@ function projectionEquipmentShape(value: Record<string, unknown>): boolean {
       ['itemId', 'definitionId', 'requiredOffHandItemId', 'skillId'].every(
         (key) => (value['weapon'] as Record<string, unknown>)[key] === null,
       )) ||
-      (shape(value['weapon'], [
-        'itemId',
-        'requiredOffHandItemId',
-        'definitionId',
-        'profileId',
-        'skillId',
-      ]) &&
+      (shape(
+        value['weapon'],
+        ['itemId', 'requiredOffHandItemId', 'definitionId', 'profileId', 'skillId'],
+        value['schemaVersion'] === 7 ? ['numbers'] : [],
+      ) &&
+        (!Object.hasOwn(value['weapon'], 'numbers') ||
+          isCombatUnitWeapon(value['weapon']['numbers'])) &&
         isEntityId(value['weapon']['itemId']) &&
         (value['weapon']['requiredOffHandItemId'] === null ||
           isEntityId(value['weapon']['requiredOffHandItemId'])) &&
@@ -1133,15 +1534,15 @@ function moraleProjectionShape(value: unknown): boolean {
   );
 }
 
-/** Frozen v4 campaign inputs deliberately have no mapped learned actions. */
 function tacticalProjectionFieldsShape(
   value: Record<string, unknown>,
   rulesetId: unknown,
 ): boolean {
   return (
     (rulesetId !== M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-      rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID) ||
-    (shape(value['skillRanks'], []) &&
+      rulesetId !== M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
+      !isBattleSetupV3Ruleset(rulesetId)) ||
+    (validCampaignRanks(value['skillRanks'], campaignOrderLimit(rulesetId)) &&
       ['human', 'beast', 'steady'].includes(value['moralePolicy'] as string))
   );
 }
@@ -1152,30 +1553,43 @@ function bindingNeedsMemberMatch(value: Record<string, unknown>): boolean {
     value['version'] === FIRST_HUNT_WORLD_BINDING_VERSION ||
     ruleset === M1_DOMAIN_BRIDGE_V3_RULESET_ID ||
     ruleset === M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    ruleset === M1_DOMAIN_BRIDGE_V5_RULESET_ID
+    ruleset === M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    isBattleSetupV3Ruleset(ruleset)
   );
 }
 function projectionAdditionalKeys(value: unknown): readonly string[] {
   if (!plainObject(value)) return [];
-  if (value['schemaVersion'] === 4 || value['schemaVersion'] === 5)
+  if ([4, 5, 6, 7].includes(value['schemaVersion'] as number))
     return ['capabilities', 'skillRanks', 'moralePolicy'];
   return value['schemaVersion'] === 3 ? ['capabilities'] : [];
 }
 function projectionVersionShape(value: Record<string, unknown>): boolean {
   const version = value['schemaVersion'];
   const expected =
-    version === 5
-      ? M1_DOMAIN_BRIDGE_V5_RULESET_ID
-      : version === 4
-        ? M1_DOMAIN_BRIDGE_V4_RULESET_ID
-        : version === 3
-          ? M1_DOMAIN_BRIDGE_V3_RULESET_ID
-          : M1_DOMAIN_BRIDGE_RULESET_ID;
+    version === 7
+      ? M1_DOMAIN_BRIDGE_V7_RULESET_ID
+      : version === 6
+        ? M1_DOMAIN_BRIDGE_V6_RULESET_ID
+        : version === 5
+          ? M1_DOMAIN_BRIDGE_V5_RULESET_ID
+          : version === 4
+            ? M1_DOMAIN_BRIDGE_V4_RULESET_ID
+            : version === 3
+              ? M1_DOMAIN_BRIDGE_V3_RULESET_ID
+              : M1_DOMAIN_BRIDGE_RULESET_ID;
   return (
-    [2, 3, 4, 5].includes(version as number) &&
+    [2, 3, 4, 5, 6, 7].includes(version as number) &&
     value['combatRulesetId'] === expected &&
     capabilitiesShape(value['capabilities'], expected) &&
     tacticalProjectionFieldsShape(value, expected) &&
-    ((version !== 4 && version !== 5) || value['moralePolicy'] === 'human')
+    ((version !== 6 && version !== 7) ||
+      (Array.isArray(value['contributingPerkIds']) &&
+        canonicalJson(
+          value['contributingPerkIds']
+            .flatMap((id) => (typeof id === 'string' ? (perkOrder(id) ?? []) : []))
+            .sort(),
+        ) === canonicalJson(Object.keys(value['skillRanks'] as object).sort()))) &&
+    ((version !== 4 && version !== 5 && version !== 6 && version !== 7) ||
+      value['moralePolicy'] === 'human')
   );
 }

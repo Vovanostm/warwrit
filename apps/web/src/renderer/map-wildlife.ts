@@ -1,21 +1,19 @@
-import {
-  Color3,
-  Material,
-  Matrix,
-  Mesh,
-  MeshBuilder,
-  ShaderMaterial,
-  StandardMaterial,
-  Texture,
-  VertexData,
-  type Scene,
-} from '@babylonjs/core';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Material } from '@babylonjs/core/Materials/material';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Matrix } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import type { Scene } from '@babylonjs/core/scene';
 import type { WorldContinuousMapDto } from '@warwrit/protocol';
 import { insidePolygon, nearPolygon, distanceToPolygonEdge } from './map-geography.js';
 import { type ComponentTreePlacement, coordinateHash } from './map-trees.js';
 import { createBirdSilhouette, createFrogSilhouette } from './map-wildlife-shapes.js';
 
-const hareAtlas = new URL('../../../../assets/art/m1/wildlife-v1/hares-v2.png', import.meta.url)
+const hareAtlas = new URL('../../../../assets/art/m1/wildlife-v1/hares-v2.webp', import.meta.url)
   .href;
 const habitatRadiusFp = 260;
 

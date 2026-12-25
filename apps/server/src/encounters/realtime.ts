@@ -38,9 +38,9 @@ export function registerEncounterRealtime(
     await server.listen(options.port, options.host);
     aiWorker = startEncounterAiWorker(database, {
       onCommitted: refreshEncounterRoomProjections,
-      onError: (error) => {
+      onError: (error, encounterId) => {
         app.log.error(
-          { err: error, event: 'encounter.ai_worker.failed' },
+          { err: error, encounterId, event: 'encounter.ai_worker.failed' },
           'Encounter AI worker failed',
         );
       },

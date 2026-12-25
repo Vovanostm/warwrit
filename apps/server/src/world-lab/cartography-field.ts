@@ -3,6 +3,7 @@ import {
   PAINTED_ATLAS_REGION,
   createWorldSightField,
   type PaintedAtlasSite,
+  type PointFp,
   type WorldSightConditions,
 } from '@warwrit/game-core';
 
@@ -112,4 +113,40 @@ export function knownSiteSnapshot(site: PaintedAtlasSite): Readonly<Record<strin
       zMicroFp: String(site.anchorFp.zFp * 65_536),
     },
   };
+}
+
+function distanceToSegment(p: PointFp, a: PointFp, b: PointFp): number {
+  const dx = b.xFp - a.xFp,
+    dz = b.zFp - a.zFp;
+  const t = Math.max(
+    0,
+    Math.min(1, ((p.xFp - a.xFp) * dx + (p.zFp - a.zFp) * dz) / (dx * dx + dz * dz || 1)),
+  );
+  return Math.hypot(p.xFp - a.xFp - t * dx, p.zFp - a.zFp - t * dz);
+}
+
+/** Coverage of an issued chart: a strip along each road, and the ground around some places. */
+export function chartCoverage(
+  roads: readonly (readonly PointFp[])[],
+  surroundings: readonly { readonly center: PointFp; readonly radiusFp: number }[] = [],
+): Uint8Array {
+  const coverage = new Uint8Array(Math.ceil((sightField.columns * sightField.rows) / 8));
+  for (let index = 0; index < sightField.columns * sightField.rows; index++) {
+    const point = {
+      xFp: sightField.origin.xFp + ((index % sightField.columns) + 0.5) * sightField.cellSizeFp,
+      zFp:
+        sightField.origin.zFp +
+        (Math.floor(index / sightField.columns) + 0.5) * sightField.cellSizeFp,
+    };
+    const known =
+      surroundings.some(
+        ({ center, radiusFp }) =>
+          Math.hypot(point.xFp - center.xFp, point.zFp - center.zFp) <= radiusFp,
+      ) ||
+      roads.some((road) =>
+        road.slice(1).some((end, i) => distanceToSegment(point, road[i]!, end) <= 96),
+      );
+    if (known) coverage[index >>> 3]! |= 1 << (index & 7);
+  }
+  return coverage;
 }

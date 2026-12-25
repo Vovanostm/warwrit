@@ -1,5 +1,22 @@
 import { expect, it } from 'vitest';
 import { readSupplyPurchaseResult, supplyPurchaseQuote } from './supply-purchase.js';
+import { foodReserve, formatRations } from './format.js';
+
+it('distinguishes a little remaining food from an empty wagon', () => {
+  expect(foodReserve({ rations: 0, people: 2, days: 0.08 }, 2)).toContain('меньше 0,1 дн.');
+  expect(foodReserve({ rations: 0, people: 2, days: 0 }, 2)).toContain('— 0 дн.');
+  expect(foodReserve({ rations: 1, people: 0, days: 0 })).toBe('Целых пайков: 1.');
+});
+
+it.each([
+  [1, '1 рацион'],
+  [2, '2 рациона'],
+  [5, '5 рационов'],
+  [11, '11 рационов'],
+  [21, '21 рацион'],
+])('declines %i rations in the visible quantity', (quantity, text) =>
+  expect(formatRations(quantity)).toBe(text),
+);
 
 it('keeps an uncertain request until the server identifies its definitive receipt', () => {
   expect(
@@ -30,6 +47,10 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
     siteId: 'kamenny-brod',
     revision: '0',
     rations: 300,
+    herbalistMedicalUnits: 12,
+    medicalUnitPriceQ: '5000000',
+    repairUnits: 3,
+    repairUnitPriceQ: '2000000',
     rationPriceQ: '4000000',
     availableCashQ: '800000000',
   };
@@ -56,6 +77,10 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
         siteId: shop.siteId,
         revision: shop.revision,
         rations: shop.rations,
+        herbalistMedicalUnits: shop.herbalistMedicalUnits,
+        medicalUnitPriceQ: shop.medicalUnitPriceQ,
+        repairUnits: shop.repairUnits,
+        repairUnitPriceQ: shop.repairUnitPriceQ,
         rationPriceQ: shop.rationPriceQ,
       },
       undefined,
@@ -72,6 +97,12 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
   expect(
     supplyPurchaseQuote({ ...shop, rations: 9 }, undefined, 10, undefined, false, true).canPurchase,
   ).toBe(false);
+  expect(
+    supplyPurchaseQuote(shop, undefined, 3, undefined, false, true, 'REPAIR_UNIT'),
+  ).toMatchObject({ costQ: '6000000', weight: 0.75, buttonText: 'Купить 3 шт. · 6 кр.' });
+  expect(
+    supplyPurchaseQuote(shop, undefined, 4, undefined, false, true, 'REPAIR_UNIT').canPurchase,
+  ).toBe(false);
   const pending = {
     schemaVersion: 2 as const,
     commandId: 'pending',
@@ -79,6 +110,17 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
     expectedPublicRevision: '1',
     payload: { siteId: 'kamenny-brod', shopRevision: '0', quantity: 10 },
   };
+  const empty = { ...shop, siteId: 'bereznyak', herbalistMedicalUnits: 0 };
+  expect(
+    supplyPurchaseQuote(empty, undefined, 1, undefined, false, true, 'MEDICAL_UNIT'),
+  ).toMatchObject({ disabled: true, buttonText: 'Нет в продаже' });
+  const retryKit = {
+    ...pending,
+    payload: { ...pending.payload, siteId: 'bereznyak', goodId: 'MEDICAL_UNIT' as const },
+  };
+  expect(
+    supplyPurchaseQuote(empty, undefined, 1, retryKit, false, true, 'MEDICAL_UNIT'),
+  ).toMatchObject({ disabled: false, buttonText: 'Повторить эту же покупку' });
   expect(supplyPurchaseQuote(undefined, undefined, 10, pending, false, true)).toMatchObject({
     canPurchase: true,
     inputDisabled: true,
@@ -89,5 +131,12 @@ it('quotes only shop-accessible money and validates quantity while allowing an e
   expect(supplyPurchaseQuote(shop, undefined, 10, undefined, true, true)).toMatchObject({
     disabled: true,
     buttonText: 'Покупаем…',
+  });
+});
+
+it('does not quote zero crowns before the shop responds', () => {
+  expect(supplyPurchaseQuote(undefined, undefined, 10, undefined, false, true)).toMatchObject({
+    buttonText: 'Цена пока недоступна',
+    disabled: true,
   });
 });

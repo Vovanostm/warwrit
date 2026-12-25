@@ -187,7 +187,9 @@ for (const workspace of workspaces) {
   }
 
   for (const file of workspace.sourceFiles) {
-    const isTestFile = /\.(?:test|spec)\.[cm]?tsx?$/u.test(file);
+    const isTestFile =
+      /\.(?:test|spec)\.[cm]?tsx?$/u.test(file) ||
+      (workspace.name === '@warwrit/server' && file.endsWith('.fixture.ts'));
     const imports = importsFrom(await readFile(file, 'utf8'));
     const graphDependencies = new Set();
     fileGraph.set(file, graphDependencies);
@@ -252,6 +254,13 @@ for (const workspace of workspaces) {
             failures.push(
               `${relative(root, file)} imports another workspace by relative path; use its public export: ${specifier}`,
             );
+          }
+          if (
+            workspace.name === '@warwrit/server' &&
+            !isTestFile &&
+            /\.(?:test|spec|fixture)\.ts$/u.test(resolved)
+          ) {
+            failures.push(`${relative(root, file)} imports test-only code: ${specifier}`);
           }
           graphDependencies.add(resolved);
         }

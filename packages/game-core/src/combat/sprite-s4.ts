@@ -3,8 +3,13 @@ import { combatActionAllowed, isSpriteS4Ruleset } from './rules.js';
 import { isCombatPanicked } from './rules.js';
 import { compareHex, hexDistance, hexEquals, hexNeighbors } from './hex.js';
 import { combatReactionControllers } from './reaction.js';
-import { previewCombatMovement, prototypeLineOfSight } from './sprite-prototype.js';
-import { combatRules, weaponProfile } from './rules.js';
+import {
+  previewCombatAttacks,
+  previewCombatMovement,
+  prototypeLineOfSight,
+} from './sprite-prototype.js';
+import { combatRules } from './rules.js';
+import { announcedWeapon, announcesBlow } from './habits.js';
 import {
   commandId,
   type BattleState,
@@ -85,7 +90,7 @@ export function createCombatThreat(
   target: CombatUnitState,
   retargeted: boolean,
 ): CombatThreat {
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = announcedWeapon(combatRules(state.rulesetId), actor);
   return {
     targetId: target.id,
     targetHex: { ...target.position },
@@ -120,7 +125,13 @@ function previewThreatAction(
   if (threat === undefined) return 'prepare-threat';
   const sameTarget = threat.targetId === target.id && hexEquals(threat.targetHex, target.position);
   if (sameTarget && threat.responseReceived) return 'execute-threat';
-  if (!sameTarget && !threat.retargeted && threat.responseReceived) return 'retarget-threat';
+  if (
+    !sameTarget &&
+    !threat.retargeted &&
+    threat.responseReceived &&
+    actor.threatProfile === 'mill-slam'
+  )
+    return 'retarget-threat';
   return undefined;
 }
 
@@ -142,7 +153,7 @@ export function previewCombatThreats(state: BattleState): readonly CombatThreatP
   if (!isSpriteS4Ruleset(state.rulesetId) || state.status !== 'active' || state.activation === null)
     return [];
   const actor = state.units.find((unit) => unit.id === state.activation?.unitId);
-  if (actor?.threatProfile !== 'mill-slam' || isCombatPanicked(state, actor)) return [];
+  if (!actor || !announcesBlow(actor) || isCombatPanicked(state, actor)) return [];
   return state.units
     .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .flatMap((target) => {
@@ -157,7 +168,7 @@ function previewThreatTarget(
   target: CombatUnitState,
 ): CombatThreatPreview | undefined {
   const rules = combatRules(state.rulesetId);
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const weapon = announcedWeapon(rules, actor);
   if (!canThreatenTarget(state, actor, target)) return undefined;
   const action = previewThreatAction(actor, target);
   if (action === undefined) return undefined;
@@ -193,17 +204,36 @@ export function choosePanicCombatCommand(state: BattleState): CombatCommand | un
   };
 }
 
+/** A bear that has already moved or lost its target hits with a paw instead of rearing up again. */
+const clawsAtOnce = (state: BattleState, actor: CombatUnitState): boolean =>
+  actor.threat === undefined &&
+  state.activation!.remainingActionPoints <
+    combatRules(state.rulesetId).actionPointsPerActivation &&
+  previewCombatAttacks(state).length > 0;
+
+const nearest = (
+  state: BattleState,
+  actor: CombatUnitState,
+  options: readonly CombatThreatPreview[],
+): CombatThreatPreview | undefined => {
+  const distance = ({ targetHex }: CombatThreatPreview) => hexDistance(actor.position, targetHex);
+  return options.toSorted((left, right) => distance(left) - distance(right))[0];
+};
+
 export function choosePrototypeSpecialCommand(state: BattleState): CombatCommand | undefined {
   const panic = choosePanicCombatCommand(state);
   if (panic !== undefined) return panic;
   const actor = state.units.find((unit) => unit.id === state.activation?.unitId);
   if (
     !isSpriteS4Ruleset(state.rulesetId) ||
-    actor?.threatProfile !== 'mill-slam' ||
+    !actor ||
+    !announcesBlow(actor) ||
     state.activation === null
   )
     return undefined;
-  const option = previewCombatThreats(state)[0];
+  if (actor.threatProfile === 'maul' && clawsAtOnce(state, actor)) return undefined;
+  const options = previewCombatThreats(state);
+  const option = actor.threatProfile === 'maul' ? nearest(state, actor, options) : options[0];
   const base = {
     actorId: actor.id,
     activationId: state.activation.id,

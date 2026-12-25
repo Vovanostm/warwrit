@@ -29,3 +29,11 @@ export function CombatIcon({ name }: { readonly name: CombatIconName }) {
     />
   );
 }
+
+export const skillIcons = {
+  'shield-brace': 'brace',
+  rally: 'rally',
+  'aimed-shot': 'aim',
+  'reach-thrust': 'reach',
+  'armor-pressure': 'pressure',
+} as const;

@@ -2,14 +2,22 @@ import * as combat from '@warwrit/game-core';
 import type {
   EncounterActiveDto,
   EncounterControlGrantDto,
+  EncounterEventLogDto,
   EncounterPublicProjectionDto,
+  EncounterTechniqueDto,
 } from '@warwrit/protocol';
-import { isEncounterId } from '@warwrit/protocol';
+import {
+  ENCOUNTER_EVENT_LOG_LIMIT,
+  ENCOUNTER_EVENT_LOG_TYPES,
+  isEncounterId,
+} from '@warwrit/protocol';
 import { sql, type Kysely, type Transaction } from 'kysely';
 
+import { projectBattleEvent } from '../battle-event.js';
+import { projectBattleMotion } from '../battle-motion.js';
 import { loadCompanyAggregate } from '../company/repository.js';
 import type { DatabaseSchema } from '../db/database.js';
-import { verifyEncounterReplayRow, type EncounterStoredRow } from './executor.js';
+import { readVerifiedEncounterEvents, type EncounterStoredRow } from './executor.js';
 
 interface OwnedCompany {
   readonly worldId: string;
@@ -42,21 +50,75 @@ interface BoundParticipant {
   readonly unitIds: readonly string[];
 }
 
+/** Fighters found alive after they fell, by unit, each with the injury they keep if any. */
+type FoundAlive = ReadonlyMap<string, string | undefined>;
+
+/**
+ * Settlement stores the injury with the battle's own source. Until it runs, the same rule names
+ * the injury from the conditions the fighter brought into the battle.
+ */
+function foundAlive(
+  encounter: EncounterStoredRow,
+  roots: readonly combat.CompanyCombatAggregateState[],
+): FoundAlive {
+  const state = encounter.state as combat.BattleState;
+  const sourceEventId = `encounter:${encounter.id}:terminal`;
+  const found = new Map<string, string | undefined>();
+  for (const { economy, encounter: application } of roots) {
+    const conditionsOf = (characterId: string) =>
+      (economy.physical?.conditions ?? []).filter((entry) => entry.characterId === characterId);
+    const binding = application.active?.binding;
+    if (binding?.setup.battleId === encounter.id) {
+      for (const { companyId, unitId, projection } of binding.participants)
+        if (companyId === economy.lifecycle.companyId && combat.survivesFall(state, unitId))
+          found.set(
+            unitId,
+            combat.permanentInjury(
+              encounter.id,
+              unitId,
+              conditionsOf(projection.characterId).map((entry) => entry.definitionId),
+            ),
+          );
+      continue;
+    }
+    // Battles settled before survival existed keep their dead.
+    const settled = application.completed.find(
+      (entry) => entry.terminalSourceEventId === sourceEventId,
+    );
+    for (const { status, unitId, characterId } of settled?.dispositions ?? [])
+      if (status === 'PRESENT' && combat.survivesFall(state, unitId))
+        found.set(
+          unitId,
+          conditionsOf(characterId).find((entry) => entry.sourceEventId === sourceEventId)
+            ?.definitionId,
+        );
+  }
+  return found;
+}
+
 export function toEncounterPublicProjection(
   encounter: EncounterStoredRow,
+  events: readonly combat.CombatEvent[] = [],
+  survivors: FoundAlive = new Map(),
 ): EncounterPublicProjectionDto {
   const activation = encounter.state.activation;
   const state = encounter.state as combat.BattleState;
   const tactical =
     state.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-    state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID;
+    state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+    combat.isBattleSetupV3Ruleset(state.rulesetId);
   const nextRound = tactical ? combat.previewCombatInitiative(state) : undefined;
   const nextRoundInitiative = nextRound
     ? { round: nextRound.round, unitIds: [...nextRound.unitIds] }
     : undefined;
+  const visible = new Set(state.units.map(({ id }) => id));
+  const motion = projectBattleMotion(encounter.revision, events, visible);
   return {
     version: 1,
     encounterId: encounter.id,
+    ...(encounter.admission_light ? { admissionLight: encounter.admission_light } : {}),
+    ...(motion.length ? { motion } : {}),
+    ...(events.length ? { eventLog: projectEventLog(events, visible) } : {}),
     revision: encounter.revision,
     status: encounter.status,
     round: encounter.state.round,
@@ -66,6 +128,15 @@ export function toEncounterPublicProjection(
     turnIndex: state.turnIndex,
     ...(nextRoundInitiative ? { nextRoundInitiative } : {}),
     deadlineAt: encounter.deadline_at?.toISOString() ?? null,
+    ...(state.parties === undefined
+      ? {}
+      : {
+          sides: state.sides.map((side) => ({
+            id: side.id,
+            retreatHexes: side.retreatHexes.map(({ q, r }) => ({ q, r })),
+          })),
+          parties: state.parties.map(({ id, sideId, kind }) => ({ id, sideId, kind })),
+        }),
     map: {
       hexes: encounter.setup.map.hexes.toSorted(combat.compareHex).map(({ q, r }) => ({ q, r })),
       blocked: encounter.setup.map.blocked
@@ -94,10 +165,12 @@ export function toEncounterPublicProjection(
       combat.invariant(
         encounter.state.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
           encounter.state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+          combat.isBattleSetupV3Ruleset(encounter.state.rulesetId) ||
           unit.status !== 'surrendered',
         'Sprite prototype status cannot enter a V1 encounter projection',
       );
       const reach = tactical ? combat.previewCombatWeaponReach(state, unit.id) : undefined;
+      const injuryId = survivors.get(unit.id);
       const weaponReach = reach
         ? {
             minimumRange: reach.minimumRange,
@@ -108,6 +181,10 @@ export function toEncounterPublicProjection(
       return {
         id: unit.id,
         sideId: unit.sideId,
+        ...(unit.partyId === undefined ? {} : { partyId: unit.partyId }),
+        ...(!combat.canTakeCombatActivation(unit, state.rulesetId) && unit.status === 'active'
+          ? { incapacitated: true }
+          : {}),
         q: unit.position.q,
         r: unit.position.r,
         health: unit.health,
@@ -131,9 +208,41 @@ export function toEncounterPublicProjection(
             }
           : {}),
         status: unit.status,
+        ...(survivors.has(unit.id) ? { survived: true } : {}),
+        ...(injuryId === undefined ? {} : { injuryId }),
+        ...(unit.feasts && { feasts: unit.feasts }),
+        ...(unit.eaten && { eaten: true }),
+        ...(unit.exposed && { exposed: true }),
       };
     }),
   };
+}
+
+const eventLogTypes = new Set<string>(ENCOUNTER_EVENT_LOG_TYPES);
+
+function projectEventLog(
+  events: readonly combat.CombatEvent[],
+  visible: ReadonlySet<string>,
+): EncounterEventLogDto {
+  const recent: EncounterEventLogDto['events'][number][] = [];
+  let count = 0;
+  let revision = -1;
+  let ordinal = -1;
+  for (const event of events) {
+    ordinal = event.revision === revision ? ordinal + 1 : 0;
+    revision = event.revision;
+    if (!eventLogTypes.has(event.type)) continue;
+    const entry = projectBattleEvent(event, ordinal);
+    if (
+      (entry.unitId !== null && !visible.has(entry.unitId)) ||
+      (entry.targetId !== null && !visible.has(entry.targetId))
+    )
+      continue;
+    if (recent.length === ENCOUNTER_EVENT_LOG_LIMIT) recent.shift();
+    recent.push(entry);
+    count++;
+  }
+  return { events: recent, omittedEventPrefix: count - recent.length };
 }
 
 export function toEncounterControlGrant(
@@ -176,13 +285,18 @@ function actorActions(
   if (
     (state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V3_RULESET_ID &&
       state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID) ||
+      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
+      !combat.isBattleSetupV3Ruleset(state.rulesetId)) ||
     !state.activation ||
     !actor?.capabilities ||
     !ownedIds.includes(actor.id)
   )
     return {};
   const capabilities = actor.capabilities;
+  const { defend } = combat.combatRules(state.rulesetId);
+  const canPayDefense =
+    state.activation.remainingActionPoints >= defend.actionPointCost &&
+    actor.stamina >= defend.staminaCost;
   return {
     actorActions: {
       activationId: state.activation.id,
@@ -192,12 +306,17 @@ function actorActions(
           (intent) =>
             intent === 'wait' ||
             (capabilities[intent] &&
+              (intent !== 'defend' || canPayDefense) &&
               (!combat.isCombatPanicked(state, actor) || intent === 'retreat')),
         ),
         ...(state.rulesetId === combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID ||
-        state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID
+        state.rulesetId === combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID ||
+        combat.isBattleSetupV3Ruleset(state.rulesetId)
           ? [
               'autoplay' as const,
+              ...(combat.getCombatSkills(state).length && !combat.isCombatPanicked(state, actor)
+                ? ['use-skill' as const]
+                : []),
               ...(combat.isCombatPanicked(state, actor) &&
               combat.combatActionAllowed(state, actor, 'flee')
                 ? ['flee' as const]
@@ -210,6 +329,37 @@ function actorActions(
   };
 }
 
+/** Each known order quotes its own cost and targets, or its own reason to be refused. */
+function techniquePreviews(
+  state: combat.BattleState,
+  actor: combat.CombatUnitState,
+  activation: NonNullable<combat.BattleState['activation']>,
+): readonly EncounterTechniqueDto[] {
+  const previews = combat.previewCombatSkills(state);
+  return combat.getCombatSkills(state).map(({ skillId, actionPointCost, staminaCost }) => {
+    const rows = previews.filter((row) => row.skillId === skillId);
+    const targets = rows
+      .filter((row) => row.legal)
+      .map(({ targetId, hitChance, moraleGain }) => ({
+        targetId,
+        ...(hitChance !== undefined && { hitChance }),
+        ...(moraleGain !== undefined && { moraleGain }),
+      }));
+    const refusal = targets.length
+      ? undefined
+      : actor.shieldBraceRank !== undefined && skillId === 'shield-brace'
+        ? 'ALREADY_ACTIVE'
+        : actionPointCost > activation.remainingActionPoints
+          ? 'ACTION_POINTS'
+          : staminaCost > actor.stamina
+            ? 'STAMINA'
+            : rows.some((row) => row.reason === 'BLOCKED_LINE_OF_SIGHT')
+              ? 'BLOCKED_LINE'
+              : 'NO_TARGET';
+    return { skillId, actionPointCost, staminaCost, ...(refusal && { refusal }), targets };
+  });
+}
+
 function tacticalPreview(
   encounter: EncounterStoredRow,
   ownedIds: readonly string[],
@@ -219,14 +369,41 @@ function tacticalPreview(
   const actor = state.units.find((unit) => unit.id === activation?.unitId);
   if (
     (state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V4_RULESET_ID &&
-      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID) ||
+      state.rulesetId !== combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID &&
+      !combat.isBattleSetupV3Ruleset(state.rulesetId)) ||
     !activation ||
     !actor ||
     !ownedIds.includes(actor.id)
   )
     return {};
+  // Escape uses pathfinding internally. Those steps are not selectable orders.
+  const panicking = combat.isCombatPanicked(state, actor);
+  const fleeBlocked =
+    panicking &&
+    combat.combatActionAllowed(state, actor, 'flee') &&
+    combat.findCombatEscapePlan(state, actor, false) === undefined;
+  const techniques = panicking ? [] : techniquePreviews(state, actor, activation);
+  const rules = combat.combatRules(state.rulesetId);
+  const weapon = combat.ordinaryCombatAttackFailure(state, actor)
+    ? undefined
+    : combat.unitWeapon(rules, actor);
   return {
     tactical: {
+      ...(!panicking &&
+        combat.combatActionAllowed(state, actor, 'defend') && {
+          defendCost: {
+            actionPointCost: rules.defend.actionPointCost,
+            staminaCost: rules.defend.staminaCost,
+          },
+        }),
+      ...(weapon && {
+        ordinaryAttackCost: {
+          actionPointCost: weapon.actionPointCost,
+          staminaCost: weapon.staminaCost,
+        },
+      }),
+      ...(fleeBlocked ? { fleeBlocked: true as const } : {}),
+      ...(techniques.length > 0 && { techniques }),
       activationId: activation.id,
       actorId: actor.id,
       actionPoints: activation.remainingActionPoints,
@@ -234,15 +411,18 @@ function tacticalPreview(
       retreatHexes: (state.sides.find((side) => side.id === actor.sideId)?.retreatHexes ?? [])
         .toSorted(combat.compareHex)
         .map(({ q, r }) => ({ q, r })),
-      moves: combat.previewCombatMovement(state).map((move) => ({
+      moves: (panicking ? [] : combat.previewCombatMovementAttacks(state)).map((move) => ({
         to: move.to,
         path: move.path,
         actionPointCost: move.actionPointCost,
         staminaCost: move.staminaCost,
+        attackAffordableAfter: move.attackAffordableAfter,
+        ...(move.attackTargetIdsAfter && { attackTargetIdsAfter: move.attackTargetIdsAfter }),
         fireDamage: move.fireDamage,
         reactionCount: move.reactions?.length ?? 0,
+        ...(move.reactions?.length && { reactions: move.reactions }),
       })),
-      attacks: combat.previewCombatAttacks(state),
+      attacks: panicking ? [] : combat.previewCombatAttacks(state),
     },
   };
 }
@@ -285,7 +465,7 @@ async function encounterRow(
   encounterId: string,
 ): Promise<EncounterStoredRow | undefined> {
   const result = await sql<EncounterStoredRow>`
-    select id, schema_version, setup, state, revision, status,
+    select id, admission_light, schema_version, setup, state, revision, status,
       activation_id, activation_epoch, deadline_at, ai_wake_at
     from encounters where id = ${encounterId}
   `.execute(transaction);
@@ -323,14 +503,15 @@ async function fixtureAccess(
           (unit) => unit.id === unitId && unit.sideId === participant.side_id,
         ),
     ) ||
-    new Set(participant.unit_ids).size !== participant.unit_ids.length ||
-    !(await verifyEncounterReplayRow(transaction, encounter))
+    new Set(participant.unit_ids).size !== participant.unit_ids.length
   )
     return undefined;
+  const events = await readVerifiedEncounterEvents(transaction, encounter);
+  if (events === false) return undefined;
   const grant = toEncounterControlGrant(encounter, participant);
   return grant === undefined
     ? undefined
-    : { projection: toEncounterPublicProjection(encounter), controlGrant: grant };
+    : { projection: toEncounterPublicProjection(encounter, events), controlGrant: grant };
 }
 
 async function companyBindingAccess(
@@ -341,8 +522,8 @@ async function companyBindingAccess(
   binding: combat.FrozenEncounterBinding,
 ): Promise<EncounterAccess | undefined> {
   if (
-    encounter.schema_version !== combat.COMBAT_V2_SCHEMA_VERSION ||
-    encounter.setup.schemaVersion !== combat.COMBAT_V2_SCHEMA_VERSION ||
+    encounter.schema_version !== binding.setup.schemaVersion ||
+    encounter.setup.schemaVersion !== binding.setup.schemaVersion ||
     encounter.id !== binding.setup.battleId ||
     combat.canonicalJson(encounter.setup) !== combat.canonicalJson(binding.setup)
   )
@@ -351,10 +532,12 @@ async function companyBindingAccess(
   const expectedParticipants = bindingParticipants(binding);
   if (
     expectedParticipants === undefined ||
-    !expectedParticipants.some((entry) => entry.companyId === companyId) ||
-    !(await verifyEncounterReplayRow(transaction, encounter))
+    !expectedParticipants.some((entry) => entry.companyId === companyId)
   )
     return undefined;
+
+  const events = await readVerifiedEncounterEvents(transaction, encounter);
+  if (events === false) return undefined;
 
   const storedResult = await sql<ParticipantRow>`
     select account_id, side_id, unit_ids, admission_source, afk,
@@ -380,6 +563,7 @@ async function companyBindingAccess(
     return undefined;
 
   let requestedGrant: EncounterControlGrantDto | undefined;
+  const roots: combat.CompanyCombatAggregateState[] = [];
   const participantAccounts = new Set<string>();
   for (const expected of expectedParticipants) {
     const owner = owners.find((entry) => entry.company_id === expected.companyId);
@@ -401,13 +585,17 @@ async function companyBindingAccess(
       return undefined;
     }
     if (root === undefined || !sameBinding(root, binding)) return undefined;
+    roots.push(root);
 
     if (owner.account_id === accountId && expected.companyId === companyId) {
       requestedGrant = toEncounterControlGrant(encounter, stored);
     }
   }
   if (requestedGrant === undefined) return undefined;
-  return { projection: toEncounterPublicProjection(encounter), controlGrant: requestedGrant };
+  return {
+    projection: toEncounterPublicProjection(encounter, events, foundAlive(encounter, roots)),
+    controlGrant: requestedGrant,
+  };
 }
 
 async function accessInTransaction(
@@ -476,6 +664,66 @@ export function readEncounterAccess(
     .execute((transaction) =>
       accessInTransaction(transaction, accountId, encounterId, fixtureAdmission),
     );
+}
+
+/** A settled participant can still receive the public outcome after its live binding is released. */
+export function readEncounterProjection(
+  database: Kysely<DatabaseSchema>,
+  accountId: string,
+  encounterId: string,
+  fixtureAdmission = false,
+): Promise<EncounterPublicProjectionDto | undefined> {
+  return database
+    .transaction()
+    .setIsolationLevel('repeatable read')
+    .execute(async (transaction) => {
+      const access = await accessInTransaction(
+        transaction,
+        accountId,
+        encounterId,
+        fixtureAdmission,
+      );
+      if (access) return access.projection;
+
+      const encounter = await encounterRow(transaction, encounterId);
+      if (encounter?.status !== 'resolved') return undefined;
+      const participants = await transaction
+        .selectFrom('encounter_participants')
+        .select('account_id')
+        .where('encounter_id', '=', encounterId)
+        .where('admission_source', '=', 'company_binding')
+        .orderBy('account_id')
+        .execute();
+      if (!participants.some((entry) => entry.account_id === accountId)) return undefined;
+
+      // Every client of the room must receive the same outcome, so each company is read.
+      const roots = new Map<string, combat.CompanyCombatAggregateState>();
+      for (const { account_id: participantId } of participants)
+        try {
+          const owner = await ownedCompany(transaction, participantId);
+          const root =
+            owner && (await loadCompanyAggregate(transaction, owner.worldId, owner.companyId));
+          if (root) roots.set(participantId, root);
+        } catch {
+          // An unreadable partner must not hide the caller's own result.
+        }
+      const completed = roots
+        .get(accountId)
+        ?.encounter.completed.some(
+          (entry) =>
+            entry.terminalRevision === encounter.revision &&
+            entry.terminalSourceEventId === `encounter:${encounterId}:terminal`,
+        );
+      if (!completed) return undefined;
+      const events = await readVerifiedEncounterEvents(transaction, encounter);
+      return events === false
+        ? undefined
+        : toEncounterPublicProjection(
+            encounter,
+            events,
+            foundAlive(encounter, [...roots.values()]),
+          );
+    });
 }
 
 export function readActiveEncounter(

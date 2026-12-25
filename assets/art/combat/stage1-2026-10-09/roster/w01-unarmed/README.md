@@ -7,8 +7,7 @@ See the [HUD evidence](../../../../../../docs/engineering/evidence/persistent-hu
 an admitted unarmed fighter effectively invisible. This is a presentation of the
 approved fists profile, not new equipment, mechanics or character lore.
 
-Source/edit target: [approved W01](../w01/sprite.png). Shared references:
-[unit C ink](../../../../m1/style/unit-c-ink.png) and
+The edit used the retired W01 and its style study (Git `e9103592`) alongside
 [Bereznyak](../../../../m1/places/bereznyak.png). Built-in imagegen produced the
 transparent derivative; the original sprite is unchanged. No paid API/CLI call
 was used. The generated output is copied unchanged to [sprite.png](sprite.png).

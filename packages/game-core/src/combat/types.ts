@@ -34,8 +34,13 @@ export type CombatRulesetId =
   | 'm1-domain-bridge-v2'
   | 'm1-domain-bridge-v3'
   | 'm1-domain-bridge-v4'
-  | 'm1-domain-bridge-v5';
+  | 'm1-domain-bridge-v5'
+  | 'm1-domain-bridge-v6'
+  | 'm1-domain-bridge-v7';
 export type WeaponId = (typeof M0_WEAPON_IDS)[number] | 'fists';
+/** The one habit of a foe in battle; see habits.ts. */
+export const COMBAT_THREAT_PROFILES = ['mill-slam', 'maul', 'charge', 'scavenge', 'bones'] as const;
+export type CombatThreatProfile = (typeof COMBAT_THREAT_PROFILES)[number];
 export interface CombatCapabilities {
   readonly move: boolean;
   readonly attack: boolean;
@@ -68,6 +73,13 @@ export interface CombatSideSetup {
   readonly retreatHexes: readonly Hex[];
 }
 
+export interface CombatParty {
+  readonly id: string;
+  readonly sideId: SideId;
+  readonly kind: 'player' | 'npc';
+  readonly controllerId?: string;
+}
+
 export interface UnitAttributes {
   readonly accuracy: number;
   readonly armor: number;
@@ -78,18 +90,32 @@ export interface UnitAttributes {
   readonly stamina: number;
 }
 
+/** The part of a weapon that its item may replace; reach and modifiers stay with the class. */
+export interface CombatUnitWeapon {
+  readonly actionPointCost: number;
+  readonly staminaCost: number;
+  readonly baseDamage: number;
+  readonly damageVariance: number;
+  readonly armorPenetrationPercent: number;
+  readonly armorDamagePercent: number;
+  /** The blow is not softened by a shield its bearer has raised. */
+  readonly ignoresShieldGuard?: true;
+}
+
 export interface CombatUnitSetup {
   readonly id: UnitId;
   readonly sideId: SideId;
   readonly position: Hex;
   readonly weaponId: WeaponId;
+  /** Frozen numbers of the item in hand. Absent when the weapon class numbers apply. */
+  readonly weapon?: CombatUnitWeapon;
   readonly capabilities?: CombatCapabilities;
   readonly attributes: UnitAttributes;
   readonly skillRanks?: CombatSkillRanks;
   readonly trainedMelee?: boolean;
   readonly incorporeal?: boolean;
   readonly moralePolicy?: 'human' | 'beast' | 'steady';
-  readonly threatProfile?: 'mill-slam';
+  readonly threatProfile?: CombatThreatProfile;
 }
 
 export interface BattleSetup {
@@ -113,6 +139,7 @@ export interface CombatWound {
 }
 
 export interface CombatUnitState extends CombatUnitSetup {
+  readonly partyId?: string;
   readonly health: number;
   readonly armor: number;
   readonly stamina: number;
@@ -124,6 +151,21 @@ export interface CombatUnitState extends CombatUnitSetup {
   readonly escapePlan?: CombatEscapePlan;
   readonly reactionSpent?: boolean;
   readonly threat?: CombatThreat;
+  /** The straight run of this activation. Only a charging beast has it. */
+  readonly run?: CombatRun;
+  /** Bodies this beast has eaten in the battle. */
+  readonly feasts?: 1 | 2 | 3;
+  /** A beast has fed on this body, so nobody can be found alive in it. */
+  readonly eaten?: true;
+  /** Off balance after an announced blow, until its next activation. */
+  readonly exposed?: true;
+}
+
+export interface CombatRun {
+  /** One step of the run. */
+  readonly q: number;
+  readonly r: number;
+  readonly hexes: number;
 }
 
 export interface CombatEscapePlan {
@@ -166,7 +208,8 @@ export interface BattleState {
   readonly rulesetId: CombatRulesetId;
   readonly seed: number;
   readonly map: CombatMap;
-  readonly sides: readonly [CombatSideSetup, CombatSideSetup];
+  readonly sides: readonly [CombatSideSetup, CombatSideSetup, ...CombatSideSetup[]];
+  readonly parties?: readonly CombatParty[];
   readonly units: readonly CombatUnitState[];
   readonly random: RandomState;
   readonly round: number;
@@ -225,6 +268,11 @@ export interface ExecuteThreatCommand extends CombatCommandBase {
   readonly type: 'execute-threat';
 }
 
+export interface FeedCommand extends CombatCommandBase {
+  readonly type: 'feed';
+  readonly targetId: UnitId;
+}
+
 export interface UseSkillCommand extends CombatCommandBase {
   readonly type: 'use-skill';
   readonly skillId: CombatSkillId;
@@ -242,7 +290,8 @@ export type CombatCommand =
   | SurrenderCommand
   | PrepareThreatCommand
   | RetargetThreatCommand
-  | ExecuteThreatCommand;
+  | ExecuteThreatCommand
+  | FeedCommand;
 
 export type CombatFailureCode =
   | 'ACTION_NOT_AVAILABLE'
@@ -386,6 +435,21 @@ export interface CombatThreatEvent extends CombatEventBase {
   readonly threat: CombatThreat;
 }
 
+/** A charge throws a fighter one hex back. */
+export interface UnitPushedEvent extends CombatEventBase {
+  readonly type: 'unit.pushed';
+  readonly unitId: UnitId;
+  readonly from: Hex;
+  readonly to: Hex;
+}
+
+export interface UnitFedEvent extends CombatEventBase {
+  readonly type: 'unit.fed';
+  readonly unitId: UnitId;
+  readonly targetId: UnitId;
+  readonly healthGain: number;
+}
+
 export interface CombatSkillUsedEvent extends CombatEventBase {
   readonly type: 'skill.used';
   readonly unitId: UnitId;
@@ -398,6 +462,8 @@ export type CombatEvent =
   | CombatSkillUsedEvent
   | UnitSurrenderedEvent
   | CombatThreatEvent
+  | UnitPushedEvent
+  | UnitFedEvent
   | BattleStartedEvent
   | RoundStartedEvent
   | ActivationStartedEvent

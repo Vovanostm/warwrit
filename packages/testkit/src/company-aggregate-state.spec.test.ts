@@ -6,6 +6,7 @@ import {
   prepareConsumeCombatAggregate,
   readCompanyCombatAggregateState,
   recordLearnedFact,
+  sameStateJson,
   startBattleV2,
 } from '@warwrit/game-core';
 import type { BattleSetupV2 } from '@warwrit/game-core';
@@ -200,6 +201,76 @@ describe('company aggregate persisted-state reader', () => {
       expect(() => readCompanyCombatAggregateState(root), label).toThrow(TypeError);
       expect(JSON.stringify(root), label).toBe(before);
     }
+  });
+
+  it('keeps the long leadership proof of a drawn-out fight', () => {
+    const root = structuredClone(createCompanyStorageFixture());
+    const requestKey = canonicalJson({
+      interactions: Array.from({ length: 40 }, (_, index) => ({
+        sourceEventId: `long-fight:${index}`,
+        attackerId: 'subordinate'.padEnd(100, '-'),
+      })),
+    });
+    expect(requestKey.length).toBeGreaterThan(4096);
+    const long = {
+      ...root,
+      economy: {
+        ...root.economy,
+        finance: {
+          ...root.economy.finance,
+          sourceEffects: [...root.economy.finance.sourceEffects, { key: 'long-fight', requestKey }],
+        },
+      },
+    };
+    expect(readCompanyCombatAggregateState(long)).toEqual(long);
+  });
+
+  it('takes a checked company as it is and checks again every part that changed', () => {
+    const read = readCompanyCombatAggregateState(structuredClone(createCompanyStorageFixture()));
+    expect(readCompanyCombatAggregateState(read)).toBe(read);
+    const { lifecycle } = read.economy;
+    const withLifecycle = (change: object) => ({
+      ...read,
+      economy: { ...read.economy, lifecycle: { ...lifecycle, ...change } },
+    });
+
+    const again = readCompanyCombatAggregateState(withLifecycle({}));
+    expect(again).not.toBe(read);
+    expect(again).toEqual(read);
+    expect(again.economy.lifecycle.characters).toBe(lifecycle.characters);
+    expect(sameStateJson(again, read)).toBe(true);
+
+    const [first, ...others] = lifecycle.characters;
+    const broken = (change: object) =>
+      withLifecycle({ characters: [{ ...first, ...change }, ...others] });
+    expect(() => readCompanyCombatAggregateState(broken({ extra: true }))).toThrow(TypeError);
+    const long = { ...first!.identity, birthName: 'a'.repeat(5_000) };
+    expect(() => readCompanyCombatAggregateState(broken({ identity: long }))).toThrow(TypeError);
+    // Every field of the result is frozen, so nobody can change a part that is not checked again.
+    const loose = (value: unknown): boolean =>
+      typeof value === 'object' &&
+      value !== null &&
+      (!Object.isFrozen(value) || Object.values(value).some(loose));
+    expect(loose(read)).toBe(false);
+  });
+
+  it('compares saved values by content, whatever the order of fields', () => {
+    expect(sameStateJson({ a: 1, b: [null, { c: 'x' }] }, { b: [null, { c: 'x' }], a: 1 })).toBe(
+      true,
+    );
+    for (const [left, right] of [
+      [{ a: 1 }, { a: 2 }],
+      [{ a: 1 }, { b: 1 }],
+      [{ a: 1 }, { a: 1, b: 1 }],
+      [
+        [1, 2],
+        [2, 1],
+      ],
+      [[], {}],
+      [null, {}],
+      ['1', 1],
+    ])
+      expect(sameStateJson(left, right)).toBe(false);
   });
 
   it('round-trips a growing social chronicle built by the public record producer', () => {

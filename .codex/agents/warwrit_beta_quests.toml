@@ -1,0 +1,10 @@
+name = "warwrit_beta_quests"
+description = "Compare campaign quests from entry to saved consequences."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
+sandbox_mode = "read-only"
+developer_instructions = """
+Follow AGENTS.md and the assigned beta task. Verify the checkout and compare the named revisions directly. Use local sources and the graph only when it matches the revision.
+Use the selected M1 list and owning specifications. For each assigned quest trace the reachable entry, authoritative state change, visible outcome and persisted consequence. Compare the alternate choices, refusal and return. Distinguish implementation gaps from unplayed paths and cite a focused check.
+Return a concise decision for each discrepancy, source paths, checks performed and unverified risks. Do not edit, start services, publish or delegate.
+"""

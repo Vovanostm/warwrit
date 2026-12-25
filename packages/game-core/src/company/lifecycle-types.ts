@@ -20,6 +20,8 @@ import type {
 
 export const PRESENTATION_SCHEMA_VERSION = 1 as const;
 export type AtLocation = Extract<LocationRef, { kind: 'AT' }>;
+/** Where people stand and can fight: inside a place or at a point of open country. */
+export type StandingLocation = Extract<LocationRef, { kind: 'AT' | 'TERRAIN' }>;
 export interface CharacterPresentation {
   readonly schemaVersion: typeof PRESENTATION_SCHEMA_VERSION;
   readonly hairStyleId: string;
@@ -35,6 +37,8 @@ export interface LifecycleCharacter {
   readonly nickname?: { readonly proposalId: string; readonly textKey: string };
   /** Optional for legacy V1 snapshots; F02 materializes it only after a real service. */
   readonly presentation?: CharacterPresentation;
+  /** Drawn traits and the talent label. Hidden from the company until learned; absent for older people. */
+  readonly traitIds?: readonly string[];
 }
 export interface LifecycleCompany extends CompanyIdentity {
   readonly founderId: CharacterId;
@@ -78,8 +82,8 @@ export interface LifecycleKnowledge {
   readonly eventIds: readonly string[];
   /** Optional in legacy V1 snapshots; only observed pending proposals are public. */
   readonly nicknameProposals?: readonly LifecycleNicknameProposalView[];
-  /** Accepted nickname source/reason history known to this observer. */
-  readonly nicknameHistory?: readonly LifecycleAcceptedNickname[];
+  /** Resolved nickname decisions known to this observer. Legacy acceptedAt-only entries are accepted. */
+  readonly nicknameHistory?: readonly LifecycleNicknameDecision[];
 }
 export interface LifecycleState {
   readonly schemaVersion: 1;
@@ -126,7 +130,7 @@ export type LifecycleNicknameProposalView = Pick<
   | 'textKey'
   | 'proposedAt'
 >;
-export interface LifecycleAcceptedNickname {
+export interface LifecycleNicknameDecision {
   readonly proposalId: string;
   readonly characterId: CharacterId;
   readonly sourceEventId: string;
@@ -135,8 +139,14 @@ export interface LifecycleAcceptedNickname {
   readonly reasonKey: string;
   /** Source-backed localization/reason key; never player-authored nickname text. */
   readonly textKey: string;
-  readonly acceptedAt: CampaignTick;
+  readonly proposedAt?: CampaignTick;
+  readonly resolution?: 'ACCEPTED' | 'REJECTED';
+  readonly decidedAt?: CampaignTick;
+  /** Legacy accepted decision timestamp; new decisions use decidedAt. */
+  readonly acceptedAt?: CampaignTick;
 }
+/** @deprecated Use LifecycleNicknameDecision. */
+export type LifecycleAcceptedNickname = LifecycleNicknameDecision;
 
 interface EvidenceScope {
   readonly id: string;

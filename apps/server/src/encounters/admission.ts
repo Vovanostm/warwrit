@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 import * as combat from '@warwrit/game-core';
 import {
@@ -7,21 +7,20 @@ import {
   campaignTick,
   canonicalRevision,
   canonicalJson,
+  companySourceKey,
   parseCompanyCommand,
 } from '@warwrit/game-core';
-import type { CompanyCombatAggregateState, EncounterCompanySource } from '@warwrit/game-core';
+import type { CompanyCombatAggregateState } from '@warwrit/game-core';
 import type { Transaction } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.js';
 import type { FirstHuntWorldState } from '../contracts/first-hunt-runtime.js';
-import { persistFirstHuntBinding } from '../contracts/repository.js';
 import { updateCompanyAggregateWithReceipt } from '../company/repository.js';
 import { prepareTrustedCompanyCommand, stableCompanyRequestKey } from '../company/executor.js';
 import { readHuntAttempt } from './hunt-attempt.js';
-import { travelAdvanceSourceEventId } from '../company/travel-food.js';
-
-const HUMAN_DEADLINE_MS = 30_000;
-const HUMAN_DEADLINE_POLICY = 'first-hunt-human-deadline-v1';
+import { prepareHuntBattle, storeHuntBattle, type BattleEntrant } from './hunt-battle.js';
+import { prepareStationaryFoodFacts, travelAdvanceSourceEventId } from '../company/travel-food.js';
+import { prepareCourseInterruption } from '../company/courses.js';
 
 interface JoinIntent {
   readonly companyId: string;
@@ -49,6 +48,7 @@ export async function admitFirstHuntInTransaction(input: {
   readonly companyStates: ReadonlyMap<string, CompanyCombatAggregateState>;
   readonly world: FirstHuntWorldState;
   readonly atTick: string;
+  readonly admissionLight: 'DAY' | 'NIGHT';
   readonly now: Date;
 }): Promise<string | undefined> {
   const { transaction, worldId, contract, companyStates, world, atTick, now } = input;
@@ -65,9 +65,7 @@ export async function admitFirstHuntInTransaction(input: {
 
   const attempt = await readHuntAttempt(transaction, world);
   const attemptNo = attempt.joinAttemptNo;
-  const survivors = world.hostiles.filter((hostile) => hostile.currentPools['health']! > 0);
-  if (!attemptNo || survivors.length === 0 || contract.owner_join_attempt_no !== attemptNo)
-    return undefined;
+  if (!attemptNo || contract.owner_join_attempt_no !== attemptNo) return undefined;
   if (contract.helper_company_id !== null && contract.helper_join_attempt_no !== attemptNo)
     return undefined;
 
@@ -81,8 +79,7 @@ export async function admitFirstHuntInTransaction(input: {
     joinRows.push(helperJoin);
   }
 
-  const sourceEntries: EncounterCompanySource[] = [];
-  const companyAccounts = new Map<string, string>();
+  const entrants: BattleEntrant[] = [];
   const statesAtTick = new Map<string, CompanyCombatAggregateState>();
   const campaignAdvances: {
     readonly previous: CompanyCombatAggregateState;
@@ -91,6 +88,18 @@ export async function admitFirstHuntInTransaction(input: {
       { readonly kind: 'PREPARED' }
     >['prepared'];
   }[] = [];
+  const courseStops = new Map<
+    string,
+    {
+      readonly previous: CompanyCombatAggregateState;
+      readonly command: Extract<
+        ReturnType<typeof prepareCourseInterruption>,
+        { kind: 'PREPARED' }
+      >['command'];
+      readonly next: CompanyCombatAggregateState;
+      readonly events: readonly Readonly<object>[];
+    }
+  >();
   const orderedCompanies = joinRows.toSorted((a, b) => compareCodeUnits(a.companyId, b.companyId));
   for (const join of orderedCompanies) {
     const previous = companyStates.get(join.companyId);
@@ -110,7 +119,27 @@ export async function admitFirstHuntInTransaction(input: {
       return undefined;
 
     let state = previous;
-    if (previousLifecycle.campaignTick !== atTick) {
+    if (previous.learning.tasks.tasks.some((task) => !task.stop && !task.terminal)) {
+      const commandId = `course-encounter-stop-${contract.instance_id}-${join.companyId}-${atTick}`;
+      const food = prepareStationaryFoodFacts(previous, atTick, commandId);
+      if (food.kind !== 'PREPARED') return undefined;
+      const interruption = prepareCourseInterruption({
+        state: previous,
+        commandId,
+        sourceEventId: `course-encounter-stop-event-${contract.instance_id}-${join.companyId}-${atTick}`,
+        atTick,
+        reason: 'PREREQUISITES',
+        physicalFacts: food.facts,
+      });
+      if (interruption.kind !== 'PREPARED') return undefined;
+      state = interruption.next;
+      courseStops.set(join.companyId, {
+        previous,
+        command: interruption.command,
+        next: interruption.next,
+        events: interruption.events,
+      });
+    } else if (previousLifecycle.campaignTick !== atTick) {
       const party = previousLifecycle.parties[0]!;
       if (party.location.kind !== 'AT') return undefined;
       const commandId = randomUUID();
@@ -154,6 +183,8 @@ export async function admitFirstHuntInTransaction(input: {
           partyId: party.partyId,
           location: party.location,
           settledThroughTick: atTick,
+          // A company that has eaten nothing since it came can still fight.
+          pastTime: true,
         },
         context: {
           worldId,
@@ -182,27 +213,8 @@ export async function admitFirstHuntInTransaction(input: {
     }
 
     // JOIN records durable player consent. Its original revision and tick identify that
-    // consent; current location, ownership and party eligibility are checked below.
+    // consent; current ownership is checked here, place and fitness by the battle itself.
     statesAtTick.set(join.companyId, state);
-    const lifecycle = state.economy.lifecycle;
-    const physical = state.economy.physical;
-    if (
-      !physical ||
-      lifecycle.campaignTick !== atTick ||
-      state.economy.finance.processedTick !== atTick ||
-      physical.processedTick !== atTick
-    )
-      return undefined;
-
-    const party = lifecycle.parties[0]!;
-    const location = party.location;
-    if (
-      location.kind !== 'AT' ||
-      location.siteId !== profile.objectiveLocation.siteId ||
-      location.areaId !== profile.objectiveLocation.areaId ||
-      state.encounter.active !== null
-    )
-      return undefined;
     const owner = await transaction
       .selectFrom('company_account_owners')
       .select('account_id')
@@ -210,271 +222,25 @@ export async function admitFirstHuntInTransaction(input: {
       .where('company_id', '=', join.companyId)
       .executeTakeFirst();
     if (owner?.account_id !== join.accountId) return undefined;
-    companyAccounts.set(join.companyId, owner.account_id);
-    sourceEntries.push({
-      root: { lifecycle, finance: state.economy.finance, physical },
-      context: {
-        worldId,
-        companyId: join.companyId,
-        principal: { kind: 'SYSTEM', id: 'first-hunt-runtime' },
-        publicRevision: lifecycle.knowledge.revision,
-        canonicalRevision: lifecycle.revision,
-        atTick: combat.campaignTick(atTick),
-        completeGraph: true,
-        contactIds: lifecycle.characters.map((character) => character.identity.characterId),
-        facts: [],
-      },
-    });
+    entrants.push({ accountId: join.accountId, state });
   }
 
-  const totalMembers = sourceEntries.reduce((sum, source) => {
-    const partyId = source.root.lifecycle.parties[0]!.partyId;
-    return (
-      sum +
-      source.root.lifecycle.characters.filter(
-        (character) => character.presence.fieldPartyId === partyId,
-      ).length
-    );
-  }, 0);
-  if (totalMembers > profile.alliedSlots.length || totalMembers + survivors.length > 12)
-    return undefined;
-
-  const encounterId = randomUUID();
-  const bindingId = `first-hunt-binding-${encounterId}`;
-  const alliedSideId = combat.sideId('first-hunt-companies');
-  const hostileSideId = combat.sideId('first-hunt-hostiles');
-  let slotIndex = 0;
-  const parties = orderedCompanies.map((join) => {
-    const source = sourceEntries.find(
-      (entry) => entry.root.lifecycle.companyId === join.companyId,
-    )!;
-    const party = source.root.lifecycle.parties[0]!;
-    const members = source.root.lifecycle.characters
-      .filter((character) => character.presence.fieldPartyId === party.partyId)
-      .toSorted((a, b) => compareCodeUnits(a.identity.characterId, b.identity.characterId));
-    return {
-      companyId: join.companyId,
-      partyId: party.partyId,
-      revision: source.root.lifecycle.revision,
-      sideId: alliedSideId,
-      members: members.map((character) => ({
-        characterId: character.identity.characterId,
-        unitId: combat.unitId(character.identity.characterId),
-        position: profile.alliedSlots[slotIndex++]!,
-      })),
-    };
-  });
-  if (
-    attemptNo > 1 &&
-    profile.repeatHostileSlots &&
-    profile.repeatHostileSlots.length < survivors.length
-  )
-    return undefined;
-  const worldParticipants = survivors.map((hostile, index) => ({
-    entityId: hostile.entityId,
-    sourceId: `first-hunt:${worldId}:${hostile.entityId}:genesis`,
-    unitId: combat.unitId(hostile.entityId),
-    sideId: hostileSideId,
-    position:
-      attemptNo > 1 ? (profile.repeatHostileSlots?.[index] ?? hostile.position) : hostile.position,
-    weaponId: firstHuntWeaponId(hostile.weaponId),
-    attributes: {
-      accuracy: hostile.attributes['accuracy']!,
-      armor: hostile.attributes['armor']!,
-      defense: hostile.attributes['defense']!,
-      health: hostile.attributes['health']!,
-      initiative: hostile.attributes['initiative']!,
-      morale: hostile.attributes['morale']!,
-      stamina: hostile.attributes['stamina']!,
-    },
-    ...(profile.instanceId === 'ci.m1.wolf-trail.01' ? { moralePolicy: 'beast' as const } : {}),
-    initialPools: {
-      health: hostile.currentPools['health']!,
-      armor: hostile.currentPools['armor']!,
-      stamina: hostile.currentPools['stamina']!,
-      morale: hostile.currentPools['morale']!,
-    },
-  }));
-  const evidence = {
-    id: `first-hunt:${worldId}:${encounterId}`,
-    sourceEventId: `first-hunt:${worldId}:${profile.instanceId}:${encounterId}:activation`,
-    version: combat.FIRST_HUNT_WORLD_BINDING_VERSION,
-    bindingId,
+  const battle = prepareHuntBattle({
     worldId,
-    atTick: combat.campaignTick(atTick),
-    location: {
-      kind: 'AT' as const,
-      ...profile.objectiveLocation,
-    },
-    setup: {
-      schemaVersion: combat.COMBAT_V2_SCHEMA_VERSION,
-      battleId: combat.battleId(encounterId),
-      rulesetId:
-        profile.instanceId === 'ci.m1.wolf-trail.01'
-          ? combat.M1_DOMAIN_BRIDGE_V5_RULESET_ID
-          : combat.M1_DOMAIN_BRIDGE_V3_RULESET_ID,
-      seed: world.seed,
-      map: profile.combatMap,
-      sides: [
-        { id: alliedSideId, retreatHexes: profile.retreatHexes.allied },
-        { id: hostileSideId, retreatHexes: profile.retreatHexes.hostile },
-      ] as const,
-    },
-    parties,
-    worldParticipants,
-  };
+    profile,
+    world,
+    attempt,
+    location: { kind: 'AT', ...profile.objectiveLocation },
+    entrants,
+    atTick,
+  });
+  if (!battle) return undefined;
 
-  const begun = new Map<string, ReturnType<typeof combat.prepareBeginCombatAggregate>>();
-  for (const source of sourceEntries) {
-    const state = statesAtTick.get(source.root.lifecycle.companyId);
-    if (!state) return undefined;
-    const result = combat.prepareBeginCombatAggregate(
-      state,
-      sourceEntries,
-      { bindingId, battleId: combat.battleId(encounterId) },
-      evidence,
-    );
-    if (result.kind !== 'PREPARED') return undefined;
-    begun.set(source.root.lifecycle.companyId, result);
-  }
-  const first = begun.values().next().value;
-  if (!first || first.kind !== 'PREPARED') return undefined;
-  const binding = first.binding;
-  if (
-    sourceEntries.some((source) => {
-      const result = begun.get(source.root.lifecycle.companyId);
-      return (
-        result?.kind !== 'PREPARED' ||
-        combat.canonicalJson(result.binding) !== combat.canonicalJson(binding)
-      );
-    })
-  )
-    return undefined;
-
-  const initial = binding.initial;
-  const activation = initial.state.activation;
-  if (!activation) return undefined;
-  const activatedUnit = initial.state.units.find((unit) => unit.id === activation.unitId);
-  if (!activatedUnit) return undefined;
-  const activatedHostile = worldParticipants.find((unit) => unit.unitId === activation.unitId);
-  const activatedAccount = activatedHostile
-    ? undefined
-    : sourceEntries
-        .flatMap((source) =>
-          binding.participants.filter(
-            (participant) => participant.companyId === source.root.lifecycle.companyId,
-          ),
-        )
-        .find((participant) => participant.unitId === activation.unitId)?.companyId;
-  const accountId = activatedAccount ? companyAccounts.get(activatedAccount) : undefined;
-  const deadlineAt = activatedHostile ? null : new Date(now.getTime() + HUMAN_DEADLINE_MS);
-  const aiWakeAt = activatedHostile ? now : null;
-
-  await transaction
-    .insertInto('encounters')
-    .values({
-      id: encounterId,
-      world_id: worldId,
-      schema_version: combat.COMBAT_V2_SCHEMA_VERSION,
-      setup: binding.setup,
-      state: initial.state,
-      revision: initial.state.revision,
-      status: initial.state.status,
-      activation_id: activation.id,
-      activation_epoch: 1,
-      deadline_at: deadlineAt,
-      ai_wake_at: aiWakeAt,
-    })
-    .execute();
-  for (const join of orderedCompanies) {
-    const participant = binding.participants.filter((entry) => entry.companyId === join.companyId);
-    await transaction
-      .insertInto('encounter_participants')
-      .values({
-        encounter_id: encounterId,
-        account_id: companyAccounts.get(join.companyId)!,
-        side_id: alliedSideId,
-        unit_ids: JSON.stringify(participant.map((entry) => entry.unitId)),
-        admission_source: 'company_binding',
-      })
-      .execute();
-  }
-  for (const hostile of survivors) {
-    await transaction
-      .insertInto('encounter_ai_controllers')
-      .values({
-        encounter_id: encounterId,
-        unit_id: hostile.entityId,
-        doctrine: hostile.doctrine,
-        admission_source: 'world_hostile',
-      })
-      .execute();
-  }
-  for (const [ordinal, event] of initial.events.entries()) {
-    await transaction
-      .insertInto('encounter_events')
-      .values({
-        encounter_id: encounterId,
-        revision: 0,
-        ordinal,
-        event_id: `${encounterId}:0:${ordinal}`,
-        event,
-      })
-      .execute();
-  }
-  if (attempt.admission)
-    await transaction
-      .updateTable('encounter_admissions')
-      .set({ is_current: false })
-      .where('encounter_id', '=', attempt.admission.encounter_id)
-      .execute();
-  await transaction
-    .insertInto('encounter_admissions')
-    .values({
-      encounter_id: encounterId,
-      world_id: worldId,
-      instance_id: contract.instance_id,
-      attempt_no: attemptNo,
-      is_current: true,
-      binding_version: 2,
-      binding,
-      terminal_revision: null,
-      effects_source_id: null,
-      effects_applied_at: null,
-    })
-    .execute();
-  if (!activatedHostile) {
-    if (!accountId) throw new TypeError('FIRST HUNT opening activation is not participant-owned');
-    const timeoutCommandId = firstHuntTimeoutCommandId(
-      encounterId,
-      activation.id,
-      HUMAN_DEADLINE_POLICY,
-    );
-    await transaction
-      .insertInto('encounter_activation_policies')
-      .values({
-        encounter_id: encounterId,
-        activation_id: activation.id,
-        activation_epoch: 1,
-        account_id: accountId,
-        unit_id: activation.unitId,
-        policy_version: HUMAN_DEADLINE_POLICY,
-        mode: 'HUMAN',
-        started_at: now,
-        deadline_at: deadlineAt!,
-        campaign_tick: atTick,
-        timeout_command_id: timeoutCommandId,
-      })
-      .execute();
-  }
-
-  for (const source of sourceEntries) {
-    const result = begun.get(source.root.lifecycle.companyId);
-    if (result?.kind !== 'PREPARED') throw new TypeError('FIRST HUNT company binding is missing');
+  for (const { companyId } of orderedCompanies) {
     const catchUp = campaignAdvances.find(
-      (entry) => entry.previous.economy.lifecycle.companyId === source.root.lifecycle.companyId,
+      (entry) => entry.previous.economy.lifecycle.companyId === companyId,
     );
-    const stateAtTick = statesAtTick.get(source.root.lifecycle.companyId);
+    const stateAtTick = statesAtTick.get(companyId);
     if (!stateAtTick) throw new TypeError('FIRST HUNT caught-up company root is missing');
     if (catchUp) {
       const prepared = catchUp.prepared;
@@ -499,15 +265,46 @@ export async function admitFirstHuntInTransaction(input: {
           })),
         },
       );
+    } else {
+      const stop = courseStops.get(companyId);
+      if (stop) {
+        const sourceKey = companySourceKey(stop.command);
+        if (sourceKey === null) throw new TypeError('FIRST HUNT course stop source is invalid');
+        await updateCompanyAggregateWithReceipt(
+          transaction,
+          stop.previous.economy.lifecycle.revision,
+          stop.next.economy.lifecycle.revision,
+          stop.next,
+          {
+            command: stop.command,
+            receipt: {
+              receiptId: randomUUID(),
+              commandId: stop.command.commandId,
+              sourceKey,
+              requestKey: canonicalJson({
+                kind: 'FIRST_HUNT_COURSE_INTERRUPTION',
+                encounterId: battle.encounterId,
+                companyId: stop.next.economy.lifecycle.companyId,
+                atTick,
+              }),
+              response: {
+                commandId: stop.command.commandId,
+                ok: true,
+                publicRevision: stop.next.economy.lifecycle.knowledge.revision,
+              },
+              resultingRevision: stop.next.economy.lifecycle.revision,
+            },
+            auditEvents: stop.events.map((event) => ({
+              eventId: randomUUID(),
+              revision: stop.next.economy.lifecycle.revision,
+              event,
+            })),
+          },
+        );
+      }
     }
-    await persistFirstHuntBinding(transaction, {
-      previous: statesAtTick.get(source.root.lifecycle.companyId)!,
-      next: result.next,
-      encounterId,
-      bindingId,
-    });
   }
-  return encounterId;
+  return storeHuntBattle(transaction, battle, { admissionLight: input.admissionLight, now });
 }
 
 function readJoinIntent(value: unknown, companyId: string): JoinIntent | undefined {
@@ -533,35 +330,6 @@ function readJoinIntent(value: unknown, companyId: string): JoinIntent | undefin
         campaignTick: row['campaignTick'],
       }
     : undefined;
-}
-
-export function firstHuntTimeoutCommandId(
-  encounterId: string,
-  activationId: string,
-  policyVersion: string,
-): string {
-  return `timeout-${createHash('sha256')
-    .update(
-      JSON.stringify([
-        'warwrit:first-hunt:timeout-command:v1',
-        encounterId,
-        activationId,
-        policyVersion,
-      ]),
-      'utf8',
-    )
-    .digest('hex')}`;
-}
-
-function firstHuntWeaponId(value: string): combat.BattleSetupV2['units'][number]['weaponId'] {
-  switch (value) {
-    case 'bow':
-    case 'great-weapon':
-    case 'raider':
-      return value;
-    default:
-      throw new TypeError('FIRST HUNT hostile weapon is outside the V2 combat profile');
-  }
 }
 
 function compareCodeUnits(left: string, right: string): number {

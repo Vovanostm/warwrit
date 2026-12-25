@@ -1,8 +1,8 @@
 # Dark fantasy map art and composed trees
 
 The continuous map consumes this bounded set through
-`apps/web/src/renderer/art.ts`. Art authority: ADR-0006, original
-`assets/art/m1/style/unit-c-ink.png`, matching original `places/` scenes and
+`apps/web/src/renderer/art.ts`. Art authority: ADR-0006, the current
+[field reference](../../styles/references/graphic-novel/field.png), matching `places/` scenes and
 weathered building art. All selected PNGs are unchanged original built-in
 image_gen outputs. Generation/edit prompts and author measurements remain
 verbatim in `provenance/`; historical source paths describe authoring history.

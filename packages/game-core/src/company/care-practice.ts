@@ -37,6 +37,10 @@ export function applyCareWithPractice(
       entry.endedAt === null,
   );
   if (!membership) return change;
+  const provider = person(root.lifecycle, fact.providerId);
+  const medicine = provider.skills['medicine'];
+  // Nobody learns healing by bringing a wounded friend to the chapel.
+  if (skillLevel(medicine ?? 0) === 0) return change;
 
   const treated = root.physical.conditions.find(
     (entry) =>
@@ -44,8 +48,6 @@ export function applyCareWithPractice(
       entry.characterId === command.payload.characterId,
   );
   requireEconomy(treated, 'INVALID_STATE');
-  const provider = person(root.lifecycle, fact.providerId);
-  const medicine = provider.skills['medicine'];
   requireEconomy(medicine !== undefined, 'INVALID_STATE');
   const levelAtStart = skillLevel(medicine);
   const aptitudeAtStartBps = provider.aptitudeBySkill['medicine'];

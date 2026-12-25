@@ -7,7 +7,7 @@ import { person } from './lifecycle-state.js';
 import type { LifecycleState } from './lifecycle-types.js';
 import { creditProgression, progressionThresholdMilliXp } from './progression.js';
 import type { ProgressionAmount } from './progression.js';
-import { readSkillProgress } from './skill-progress.js';
+import { readSkillProgress, skillProgressOf } from './skill-progress.js';
 
 /** C05 numerical candidate only, from an admitted task and already-eligible ticks.
  * The caller must atomically compose the returned skill with task time and finance.
@@ -21,6 +21,7 @@ export function calculateCourseProgress(
   const task = readLearningTaskState({ schemaVersion: 1, tasks: [taskValue] }).tasks[0]!;
   const inputs = readLearningTaskInputs(task);
   const { command, quote } = task.start;
+  requireEconomy(command.type === 'StartLearning', 'INVALID_ARGUMENT');
   const goal = command.payload.goal;
   requireEconomy(inputs.kind === 'COURSE' && 'skillId' in goal, 'INVALID_ARGUMENT');
   requireEconomy(
@@ -28,10 +29,12 @@ export function calculateCourseProgress(
     'AUTHORIZATION',
   );
   requireEconomy(unsigned.read(eligibleTicksValue), 'INVALID_TIME');
-  const previous = readSkillProgress(
-    person(lifecycle, command.payload.characterId).skills[inputs.skillId],
+  const previous = skillProgressOf(
+    person(lifecycle, command.payload.characterId),
+    inputs.skillId,
+    quote.sourceId,
   );
-  requireEconomy(typeof previous !== 'number', 'INVALID_STATE');
+  requireEconomy(previous !== undefined && typeof previous !== 'number', 'INVALID_STATE');
   const target =
     goal.targetLevel === undefined ? null : BigInt(progressionThresholdMilliXp(goal.targetLevel));
   const reached = (amount: ProgressionAmount) =>
@@ -86,6 +89,44 @@ export function calculateCourseProgress(
     nextSkill,
     goalReached: reached(nextSkill.amount),
     // The saved quote may incorporate a funding cap; this is not a fresh FUNDS/TIME cause.
+    quotedLimitReached: BigInt(task.completedTicks) + used === BigInt(quote.maxTicks),
+  });
+}
+
+/** Retraining consumes eligible course time but never grants the trained skill again. */
+export function calculateRetrainingProgress(
+  taskValue: LearningTask,
+  lifecycle: LifecycleState,
+  eligibleTicksValue: string,
+) {
+  const task = readLearningTaskState({ schemaVersion: 1, tasks: [taskValue] }).tasks[0]!;
+  const { command, quote } = task.start;
+  const inputs = readLearningTaskInputs(task);
+  requireEconomy(
+    command.type === 'StartRetraining' &&
+      task.start.retraining?.oldPerkId === command.payload.oldPerkId &&
+      task.start.retraining.newPerkId === command.payload.newPerkId &&
+      inputs.kind === 'COURSE',
+    'INVALID_STATE',
+  );
+  requireEconomy(
+    lifecycle.companyId === command.companyId && lifecycle.worldId === command.worldId,
+    'AUTHORIZATION',
+  );
+  requireEconomy(unsigned.read(eligibleTicksValue), 'INVALID_TIME');
+  const remaining = BigInt(quote.maxTicks) - BigInt(task.completedTicks);
+  const requested = BigInt(eligibleTicksValue);
+  const used = requested < remaining ? requested : remaining;
+  const previous = readSkillProgress(
+    person(lifecycle, command.payload.characterId).skills[inputs.skillId],
+  );
+  return Object.freeze({
+    taskId: task.start.taskId,
+    characterId: command.payload.characterId,
+    skillId: inputs.skillId,
+    appliedElapsedTicks: used.toString(),
+    nextSkill: previous,
+    goalReached: used === remaining,
     quotedLimitReached: BigInt(task.completedTicks) + used === BigInt(quote.maxTicks),
   });
 }

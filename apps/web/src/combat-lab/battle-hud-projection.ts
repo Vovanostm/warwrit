@@ -126,7 +126,7 @@ function actionForecast(
     : undefined;
   const attackId = initiativeHover ?? (hoveredTarget ? hoveredTarget.unitId : selectedUnitId);
   const attack = view.attackPreview?.find(({ targetId }) => targetId === attackId);
-  const target = view.units.find(({ id }) => id === attack?.targetId);
+  const target = view.units.find(({ id }) => id === attackId);
   const move = hoveredMove ?? (!hoveredTarget && !initiativeHover ? selectedMovement : undefined);
   const playerTurn =
     view.status === 'active' &&

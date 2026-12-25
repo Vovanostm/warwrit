@@ -298,7 +298,7 @@ function DepartureList(props: {
               >
                 <span className="departure-name">{props.siteName(departure.toSiteId)}</span>
                 <span className="departure-meta">
-                  {formatTickDuration(ticks, props.msPerTick)} · {ticks} такт.
+                  {formatTickDuration(ticks, props.msPerTick)}
                   {risky ? ' · опасно' : ''}
                 </span>
               </button>

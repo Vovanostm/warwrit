@@ -1,4 +1,4 @@
-# Best-effort command guards for AGENTS.md "Hard rules" 1 and 7. Prefix matching only:
+# Best-effort command guards for AGENTS.md "Permissions". Prefix matching only:
 # reordered flags are not caught. Loaded only when the project .codex/ layer is
 # trusted. Prefix rules do not grant merge permission; current owner scope/stop
 # and AGENTS.md Authority and scope apply even when no prefix prompts.

@@ -102,8 +102,8 @@ for (const asset of manifest.assets ?? []) {
   }
 }
 
-// The current combat catalogue covers every file URL imported by its finite
-// consumer set. This catches both deleted resources and uncatalogued revisions.
+// Check literal asset paths. A dynamic frame template between two quoted
+// strings is not one long path. Packed poses have their own sheet catalogue.
 const revisions = manifest.contentRevisions ?? {};
 const activeCombat = manifest.assets.filter(
   (asset) => asset.contentRevision === 'combat-sprite-current',
@@ -111,10 +111,12 @@ const activeCombat = manifest.assets.filter(
 const combatPaths = new Set(activeCombat.map((asset) => asset.path));
 for (const consumer of revisions['combat-sprite-current']?.consumers ?? []) {
   const source = await readFile(resolve(root, consumer), 'utf8');
-  for (const match of source.matchAll(/['"]([^'"]*assets\/[^'"]+)['"]/gu)) {
-    const path = relative(root, resolve(root, consumer, '..', match[1]))
+  for (const match of source.matchAll(/(['"])([^'"\r\n]*assets\/[^'"\r\n]+)\1/gu)) {
+    const imported = relative(root, resolve(root, consumer, '..', match[2]))
       .split(sep)
       .join('/');
+    // The catalogue describes the PNG source of a WebP copy that the client imports.
+    const path = combatPaths.has(imported) ? imported : imported.replace(/\.webp$/u, '.png');
     if (!combatPaths.has(path)) failures.push(`Uncatalogued combat asset: ${path}`);
     if (!activeCombat.some((asset) => asset.path === path && asset.consumers.includes(consumer))) {
       failures.push(`Missing combat consumer: ${consumer} -> ${path}`);

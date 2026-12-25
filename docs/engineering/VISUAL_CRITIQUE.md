@@ -22,6 +22,8 @@ Choose evidence for the claim being made:
   feedback and actual input/result. A screenshot alone cannot prove interaction.
 - Art/proportions: the changed asset beside its applicable reference at a useful
   comparable scale, integrated in the scene. Close views only when needed.
+- Battle sprite detail, scale or filtering changes follow the
+  [play-size check](#battle-sprites-at-play-size).
 - Lighting: day/night when lighting or night readability is affected.
 - Animation: relevant motion when a clip, pose or transition changes.
 - Combat layering/picking: affected overlays, silhouettes, targets and overlap
@@ -32,6 +34,33 @@ A feature need not provide every category. Final integrated scene acceptance
 covers all relevant categories in its own scope. Reuse evidence for unchanged
 behavior. State missing evidence for a required criterion as NOT_RUN and leave
 that criterion open; do not infer a pass or declare a global project block.
+
+## Battle sprites at play size
+
+1. In Chrome, open the mill battle with the W02 axe fighter and grain sacks.
+   For new art, include the changed figure beside a familiar prop. Start with
+   a cold load. Inspect the first complete frame **before touching the zoom**.
+   Compare the same camera position and display density at native screenshot
+   size. Resizing a screenshot can hide speckles.
+2. Zoom slowly from overview to close range and back. Watch the face, clothing,
+   shield rim and outline. Reject isolated dots, shimmer, sudden changes in
+   sharpness or lost contours. Check the affected action in motion when frames
+   change. Record untested motion separately.
+3. For renderer changes, repeat at 1× and 2× and compare a reload. After upload,
+   inspect the bound WebGL texture's `TEXTURE_MIN_FILTER` for the unit and prop.
+   Expect `LINEAR_MIPMAP_LINEAR` on both. Babylon's `samplingMode` alone missed
+   this defect. Record the observed filter, zoom and pixel density alongside
+   the images. A correct filter still needs a visual check.
+
+Mill comparison at 1× and about 52 CSS pixels per world unit. Open each crop
+at 100%. The sacks stay smooth in both. Look at the coat and shield on the left.
+
+![Before filtering, dark dots break up the coat and shield](evidence/fighter-filter-20261217/before.png)
+
+![After filtering, the coat folds and shield rim remain continuous](evidence/fighter-filter-20261217/after.png)
+
+[Current rendering rule](../wiki/battlefield-test-maps.md#чёткость-бойцов-на-поле)
+and [incident measurements](../work-packages/BATTLE-LANDSCAPE.md#fighter-detail-at-play-size).
 
 ## Review
 

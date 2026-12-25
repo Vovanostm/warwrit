@@ -2,14 +2,22 @@ import { combatActionAllowed } from './rules.js';
 import { invariant } from '../primitives.js';
 import { applyCombatCommand, assertBattleState, startBattle } from './engine.js';
 import { compareHex, findPath, hexDistance, hexKey } from './hex.js';
-import { combatRules, compareCombatUnitIds, type CombatRules, weaponProfile } from './rules.js';
+import {
+  combatRules,
+  compareCombatUnitIds,
+  type CombatRules,
+  type WeaponProfile,
+  unitWeapon,
+} from './rules.js';
 import {
   findPrototypeAttackRoute,
   previewCombatAttacks,
   previewCombatMovement,
-  prototypeLineOfSight,
+  hasWeaponLine,
 } from './sprite-prototype.js';
+import { isGuarded } from './shelter.js';
 import { SPRITE_PROTOTYPE_RULESET_ID } from './types.js';
+import { M1_DOMAIN_BRIDGE_V7_RULESET_ID } from './setup-v2.js';
 import {
   commandId,
   type AiDoctrine,
@@ -110,7 +118,7 @@ function movementTowardEnemy(
   state: BattleState,
   actor: CombatUnitState,
 ): { readonly to: Hex; readonly target: CombatUnitState } | undefined {
-  const weapon = weaponProfile(combatRules(state.rulesetId), actor.weaponId);
+  const weapon = unitWeapon(combatRules(state.rulesetId), actor);
   const occupied = occupiedWithout(state, actor);
   const candidates = enemiesOf(state, actor)
     .map((target) => ({
@@ -153,7 +161,7 @@ function prototypeMovementTowardEnemy(
   invariant(state.activation !== null, 'Movement requires an activation');
   const remainingActionPoints = state.activation.remainingActionPoints;
   const rules = combatRules(state.rulesetId);
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const weapon = unitWeapon(rules, actor);
   const route = findPrototypeAttackRoute(state);
   if (route === undefined || route.path.length === 0) return undefined;
   const target = state.units.find(({ id, status }) => id === route.targetId && status === 'active');
@@ -177,7 +185,7 @@ function prototypeMovementTowardEnemy(
       distance <= weapon.maximumRange &&
       remainingActionPoints - move.actionPointCost >= weapon.actionPointCost &&
       actor.stamina - move.staminaCost >= weapon.staminaCost &&
-      (actor.weaponId !== 'bow' || prototypeLineOfSight(state, move.to, target.position));
+      hasWeaponLine(state, actor, move.to, target.position);
     return [{ move, index, canAttackAfterMove }];
   });
   const best = prefixes.toSorted(
@@ -232,12 +240,19 @@ function prototypeRetreatCommand(
     : { type: 'wait', ...commandBase(state, 'retreat-wait') };
 }
 
+function usesTerrainPreviews(state: BattleState) {
+  return (
+    state.rulesetId === SPRITE_PROTOTYPE_RULESET_ID ||
+    state.rulesetId === M1_DOMAIN_BRIDGE_V7_RULESET_ID
+  );
+}
+
 function affordableLegacyTarget(
   state: BattleState,
   actor: CombatUnitState,
-  weapon: ReturnType<typeof weaponProfile>,
+  weapon: WeaponProfile,
 ): CombatUnitState | undefined {
-  return state.rulesetId === SPRITE_PROTOTYPE_RULESET_ID
+  return usesTerrainPreviews(state)
     ? undefined
     : enemiesOf(state, actor).find((enemy) => {
         const distance = hexDistance(actor.position, enemy.position);
@@ -259,8 +274,7 @@ function survivorRetreatCommand(
   if (isAtRetreatEdge(state, actor)) {
     return { type: 'retreat', ...commandBase(state, 'retreat') };
   }
-  if (state.rulesetId === SPRITE_PROTOTYPE_RULESET_ID)
-    return prototypeRetreatCommand(state, actor, rules);
+  if (usesTerrainPreviews(state)) return prototypeRetreatCommand(state, actor, rules);
   const path = retreatPath(state, actor);
   const steps = Math.min(path?.length ?? 0, availableMoveSteps(state, actor));
   if (path !== undefined && steps > 0) {
@@ -271,25 +285,46 @@ function survivorRetreatCommand(
   return undefined;
 }
 
+/** The next step off the field, if this fighter may still take one. */
+export function chooseRetreatCommand(state: BattleState): CombatCommand | undefined {
+  const actor = activeActor(state);
+  return combatActionAllowed(state, actor, 'retreat') && combatActionAllowed(state, actor, 'move')
+    ? survivorRetreatCommand(state, actor, combatRules(state.rulesetId))
+    : undefined;
+}
+
+/**
+ * Fighters whose player is away leave the field when the enemy has the upper hand: when there
+ * are more enemies than comrades, or when the fighter himself is badly hurt or shaken. People
+ * under protection help nobody to win, so they do not count.
+ */
+export function chooseUnattendedRetreat(state: BattleState): CombatCommand | undefined {
+  const actor = activeActor(state);
+  const fighters = state.units.filter(
+    (unit) => unit.status === 'active' && !isGuarded(state, unit),
+  );
+  const comrades = fighters.filter(({ sideId }) => sideId === actor.sideId).length;
+  return fighters.length - comrades > comrades || shouldRetreat(actor, combatRules(state.rulesetId))
+    ? chooseRetreatCommand(state)
+    : undefined;
+}
+
 export function chooseAiCommand(
   state: BattleState,
   doctrine: AiDoctrine = 'aggressive',
 ): CombatCommand {
   const actor = activeActor(state);
   const rules = combatRules(state.rulesetId);
-  const weapon = weaponProfile(rules, actor.weaponId);
+  const weapon = unitWeapon(rules, actor);
   invariant(state.activation !== null, 'AI command requires an activation');
 
   const retreat =
-    doctrine === 'survivor' &&
-    combatActionAllowed(state, actor, 'retreat') &&
-    combatActionAllowed(state, actor, 'move') &&
-    shouldRetreat(actor, rules)
-      ? survivorRetreatCommand(state, actor, rules)
+    doctrine === 'survivor' && shouldRetreat(actor, rules)
+      ? chooseRetreatCommand(state)
       : undefined;
   if (retreat !== undefined) return retreat;
 
-  if (state.rulesetId === SPRITE_PROTOTYPE_RULESET_ID) {
+  if (usesTerrainPreviews(state)) {
     const attack = previewCombatAttacks(state)[0];
     if (attack !== undefined) {
       return {
@@ -308,10 +343,9 @@ export function chooseAiCommand(
     };
   }
 
-  const movement =
-    state.rulesetId === SPRITE_PROTOTYPE_RULESET_ID
-      ? prototypeMovementTowardEnemy(state, actor)
-      : movementTowardEnemy(state, actor);
+  const movement = usesTerrainPreviews(state)
+    ? prototypeMovementTowardEnemy(state, actor)
+    : movementTowardEnemy(state, actor);
   if (movement !== undefined && combatActionAllowed(state, actor, 'move')) {
     return {
       type: 'move',

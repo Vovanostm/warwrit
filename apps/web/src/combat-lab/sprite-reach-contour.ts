@@ -1,11 +1,9 @@
-import {
-  Mesh,
-  Vector3,
-  VertexBuffer,
-  VertexData,
-  type Material,
-  type Scene,
-} from '@babylonjs/core';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import type { Material } from '@babylonjs/core/Materials/material';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
 import type { CombatLabHex } from '@warwrit/protocol';
 import type { BattleTerrainCell } from '../renderer/battle-terrain.js';
 import { exposedHexSides } from './sprite-scene-geometry.js';

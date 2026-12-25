@@ -1,0 +1,50 @@
+{
+  "tool": "Built-in ImageGen",
+  "style": "assets/art/styles/graphic-novel.json",
+  "layout": "The four transparent layout guides place the corresponding prior packed frames from 29372add6cb3133bd6391b555c278f930df5d237 in 512 px cells, centred at 466 × 458 px with object-fit contain. They supply poses only. The new standing fighter supplies identity and finish.",
+  "review": "W06 v1 resembled W03 at icon size. Only the cropped-hair revision is packed. Check approved poses at field scale with the packer geometry. The requested canvas and margins are approximate. Source dimensions and boot pivots are measured after generation.",
+  "generations": [
+    {
+      "request": "w03.json",
+      "original": "exec-131b5bf3-43b9-4735-b553-4c8a4e2f2a06.png",
+      "path": "assets/art/combat/fighter-loadouts/sources/w03-ready-2026-12-17.png",
+      "sha256": "85a8e9933feb0bd5f58cc5ba54ecb747e68b2d660c69ae42b66e20e1c7ebf1bf"
+    },
+    {
+      "request": "w06-v1.json",
+      "original": "exec-3faccf60-01b6-40ce-a2e7-ef3f56847908.png",
+      "path": "assets/art/combat/ink-fighters-2026-12-17/w06-v1.png",
+      "sha256": "84f93691ba2f415fac30e6c8ac55abcbac2a43f0b0c7f63a118544851be26f9d"
+    },
+    {
+      "request": "w06.json",
+      "original": "exec-2af86351-fc52-4802-8516-fb1f9c3d3afa.png",
+      "path": "assets/art/combat/fighter-loadouts/sources/w06-ready-2026-12-17.png",
+      "sha256": "70670c524213c13bdb72cb82821003afb8635884f8b55cac245b87e7e32252ca"
+    },
+    {
+      "request": "w03-motion.json",
+      "original": "exec-cbdb9aa6-3052-4c89-a2d9-eac0c6685b2f.png",
+      "path": "assets/art/combat/fighter-loadouts/sources/w03-motion-2026-12-17.png",
+      "sha256": "f97878a759ec344d36b97eb91d93887be383622b7ebc31e20797ff63e1515750"
+    },
+    {
+      "request": "w03-reaction.json",
+      "original": "exec-8250ece2-2350-4d1c-8a70-6fe1f2216528.png",
+      "path": "assets/art/combat/fighter-loadouts/sources/w03-reaction-2026-12-17.png",
+      "sha256": "fed583992c4c710bcdc1a5a0b0b182fc842c1f4f92581486dd176e4b13c1fb25"
+    },
+    {
+      "request": "w06-motion.json",
+      "original": "exec-8dc1ff9c-f29e-4bbd-a942-5185c2bd84a9.png",
+      "path": "assets/art/combat/fighter-loadouts/sources/w06-motion-2026-12-17.png",
+      "sha256": "9167b409b655874e0301df11856bfd1c12d89205029060e12524d0145311bebc"
+    },
+    {
+      "request": "w06-reaction.json",
+      "original": "exec-3f5b15c7-7bad-47fa-be00-3728ce6c227c.png",
+      "path": "assets/art/combat/fighter-loadouts/sources/w06-reaction-2026-12-17.png",
+      "sha256": "3c7fe58dc99160ec68c4bf69492bbf4a10748ed5778bd260b618fcc49b81a0d9"
+    }
+  ]
+}

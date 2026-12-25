@@ -1,4 +1,6 @@
 import {
+  FIRST_HUNT_INSTANCE_ID,
+  WHOSE_WOLVES_INSTANCE_ID,
   isFirstHuntCommand,
   type FirstHuntCommandDto,
   type FirstHuntCommandResponseDto,
@@ -95,12 +97,18 @@ export function startFirstHuntActivationPolling(input: {
 export function firstHuntEncounterDiscoveryId(
   contract: FirstHuntContractViewDto,
 ): string | undefined {
-  return contract.terminal?.effects === 'APPLIED' ? undefined : (contract.encounterId ?? undefined);
+  // A company that took over after someone else's battle has no terminal summary of it.
+  const finished =
+    contract.terminal === undefined
+      ? contract.repeatAvailable === true ||
+        !['ACTIVE', 'ENCOUNTER_ACTIVE'].includes(contract.knownState)
+      : contract.terminal.effects === 'APPLIED';
+  return finished ? undefined : (contract.encounterId ?? undefined);
 }
 
 export function firstHuntAttemptKey(scope: FirstHuntScope): string {
   const base = `warwrit:first-hunt:v1:${encodeURIComponent(scope.accountId)}:${encodeURIComponent(scope.companyId)}`;
-  return scope.instanceId === undefined || scope.instanceId === 'ci.m1.raider-standard.01'
+  return scope.instanceId === undefined || scope.instanceId === FIRST_HUNT_INSTANCE_ID
     ? base
     : `${base}:${encodeURIComponent(scope.instanceId)}`;
 }
@@ -111,6 +119,9 @@ export function createFirstHuntAttempt(input: {
   readonly commandId: string;
   readonly type: FirstHuntCommandDto['type'];
   readonly containerId?: string;
+  readonly findingId?: 'bones-and-fish-guts' | 'efim-feeds-the-pack';
+  /** The owner does not wait for its helper any longer. */
+  readonly withoutHelper?: boolean;
 }): FirstHuntAttempt {
   const contract = input.current.contract;
   if (!contract) throw new TypeError('The FIRST HUNT contract is unavailable');
@@ -132,6 +143,31 @@ export function createFirstHuntAttempt(input: {
       expectedPublicRevision: input.current.publicRevision,
       type: 'PICKUP',
       payload: { instanceId, toContainerId: input.containerId },
+    };
+  } else if (input.type === 'OBSERVE') {
+    if (!input.findingId) throw new TypeError('A quest finding is required');
+    request = {
+      schemaVersion: 1,
+      commandId: input.commandId,
+      expectedPublicRevision: input.current.publicRevision,
+      type: 'OBSERVE',
+      payload: { instanceId, findingId: input.findingId },
+    };
+  } else if (input.type === 'REPORT_SPARED') {
+    request = {
+      schemaVersion: 1,
+      commandId: input.commandId,
+      expectedPublicRevision: input.current.publicRevision,
+      type: 'REPORT_SPARED',
+      payload: { instanceId },
+    };
+  } else if (input.type === 'JOIN') {
+    request = {
+      schemaVersion: 1,
+      commandId: input.commandId,
+      expectedPublicRevision: input.current.publicRevision,
+      type: 'JOIN',
+      payload: { instanceId, ...(input.withoutHelper && { withoutHelper: true }) },
     };
   } else {
     request = {
@@ -156,22 +192,59 @@ export function availableFirstHuntActions(
   const atIssuer = currentSiteId === contract.terms.issuerLocation.siteId;
   const atObjective = currentSiteId === contract.terms.objectiveLocation.siteId;
 
-  if (contract.yourRole === 'NONE' && atIssuer && contract.knownState === 'OFFERED')
+  // The reward of a lair stays open while nobody fights there, and it can be taken on the spot.
+  const claimable =
+    contract.lair && (atIssuer || atObjective)
+      ? contract.knownState === 'OFFERED' ||
+        (contract.knownState === 'ACTIVE' &&
+          (contract.encounterId === null || contract.repeatAvailable === true))
+      : atIssuer && contract.knownState === 'OFFERED';
+  if (
+    contract.yourRole === 'NONE' &&
+    claimable &&
+    contract.issuerRefusedOffer !== true &&
+    !contract.heavy?.refusal
+  )
     actions.push('ACCEPT');
+  const whoseWolves = contract.whoseWolves;
+  const bonesObserved = whoseWolves?.findings.includes('bones-and-fish-guts') === true;
+  const efimObserved = whoseWolves?.findings.includes('efim-feeds-the-pack') === true;
+  if (
+    contract.instanceId === WHOSE_WOLVES_INSTANCE_ID &&
+    contract.yourRole === 'OWNER' &&
+    whoseWolves?.outcome === undefined &&
+    contract.encounterId === null
+  ) {
+    if (atObjective && !bonesObserved) actions.push('OBSERVE');
+    else if (atObjective && bonesObserved && !efimObserved) actions.push('OBSERVE');
+    if (atIssuer && bonesObserved && efimObserved) actions.push('REPORT_SPARED');
+  }
+
   if (
     contract.yourRole === 'NONE' &&
     atIssuer &&
     contract.knownState === 'ACTIVE' &&
     contract.helperSlot === 'AVAILABLE' &&
-    contract.encounterId === null
+    !(contract.instanceId === WHOSE_WOLVES_INSTANCE_ID && contract.whoseWolves?.outcome) &&
+    (contract.encounterId === null || contract.repeatAvailable === true)
   )
     actions.push('HELP');
-  if (contract.yourRole === 'HELPER' && contract.knownState !== 'ENCOUNTER_ACTIVE')
+  if (
+    (contract.yourRole === 'HELPER' &&
+      contract.knownState !== 'ENCOUNTER_ACTIVE' &&
+      contract.knownState !== 'EXPIRED' &&
+      contract.knownState !== 'SETTLED') ||
+    // An owner may leave a lost hunt, but not with the trophy in its own or a partner's hands.
+    (contract.yourRole === 'OWNER' &&
+      (contract.knownState === 'ACTIVE' || contract.knownState === 'PROOF_AVAILABLE') &&
+      !(contract.instanceId === WHOSE_WOLVES_INSTANCE_ID && contract.whoseWolves?.outcome))
+  )
     actions.push('LEAVE');
   if (
     contract.yourRole !== 'NONE' &&
     atObjective &&
     contract.knownState === 'ACTIVE' &&
+    !(contract.instanceId === WHOSE_WOLVES_INSTANCE_ID && contract.whoseWolves?.outcome) &&
     !contract.yourJoinIntent &&
     (contract.encounterId === null || contract.repeatAvailable === true)
   )
@@ -249,8 +322,14 @@ const rejectedCodes = new Set([
   'STALE_REVISION',
   'TERMS_CHANGED',
   'INCOMPATIBLE_ACTIVITY',
+  'INCOMPLETE_LOADOUT',
+  'JOIN_CONFIRMATION_EXPIRED',
   'CAPACITY',
   'INSUFFICIENT_FUNDS',
+  'ORDER_EXPIRED',
+  'RENOWN_TOO_LOW',
+  'ISSUER_DISTRUST',
+  'OTHER_SIDE',
 ]);
 
 /** Accept only the stored command's exact public reply shape and identity. */
@@ -275,9 +354,20 @@ export function readFirstHuntCommandResponse(
     return value as unknown as FirstHuntCommandResponseDto;
   if (
     value['ok'] === false &&
-    Object.keys(value).length === 5 &&
+    Object.keys(value).length === 6 &&
+    typeof value['receiptId'] === 'string' &&
+    value['receiptId'].length > 0 &&
+    value['result'] === 'ISSUER_REFUSED_OFFER'
+  )
+    return value as unknown as FirstHuntCommandResponseDto;
+  if (
+    value['ok'] === false &&
     typeof value['code'] === 'string' &&
-    rejectedCodes.has(value['code'])
+    rejectedCodes.has(value['code']) &&
+    ((Object.keys(value).length === 5 && !Object.hasOwn(value, 'reason')) ||
+      (Object.keys(value).length === 6 &&
+        value['code'] === 'INCOMPATIBLE_ACTIVITY' &&
+        value['reason'] === 'INCOMPLETE_WEAPON_PAIR'))
   )
     return value as unknown as FirstHuntCommandResponseDto;
   return undefined;

@@ -4,6 +4,7 @@ import type {
   WorldFreeMovementV2ResponseDto,
   WorldLabCartographyDto,
 } from '@warwrit/protocol';
+import type { PointFp } from '@warwrit/game-core';
 import { WORLD_EXPECTED_COMPANY_ID_HEADER } from '@warwrit/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { Transaction } from 'kysely';
@@ -26,11 +27,11 @@ import { renderCartographyTile } from '../world-lab/cartography-raster.js';
 import {
   executeContinuousMovement,
   MovementRejection,
-  readContinuousMovementProjection,
+  prepareContinuousMovementProjection,
 } from './continuous-movement.js';
 import { readWorldClock } from './clock.js';
 import { readWorldRouteReceipt } from './repository.js';
-import { PAINTED_GAME_WORLD_ID } from './map-context.js';
+import { PAINTED_GAME_WORLD_ID, fieldPartySize, stationarySite } from './map-context.js';
 
 /** Ordinary authentication supplies these IDs; no laboratory session or fixture identity is involved. */
 export async function readPaintedCartography(
@@ -51,20 +52,26 @@ export async function readPaintedCartography(
     throw new MovementRejection('NOT_AUTHORIZED');
   const state = await lockCompanyAggregate(transaction, worldId, companyId);
   const partyId = state?.economy.lifecycle.parties[0]?.partyId;
-  if (!partyId) throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
-  const { movement } = await readContinuousMovementProjection(
-    transaction,
-    worldId,
-    companyId,
-    PAINTED_ATLAS_REGION,
-  );
-  const clock = await readWorldClock(transaction, worldId, new Date(Number(movement.serverTimeMs)));
-  await grantAcceptedHuntObjectives(
-    transaction,
-    worldId,
-    companyId,
-    new Date(Number(movement.serverTimeMs)),
-  );
+  if (!state || !partyId) throw new MovementRejection('MOVEMENT_NOT_ALLOWED');
+  const lifecycle = state.economy.lifecycle;
+  const project =
+    fieldPartySize(lifecycle, partyId) > 0
+      ? await prepareContinuousMovementProjection(
+          transaction,
+          worldId,
+          companyId,
+          PAINTED_ATLAS_REGION,
+        )
+      : null;
+  const clock = await readWorldClock(transaction, worldId);
+  const movement = project?.(clock).movement ?? null;
+  if (movement)
+    await grantAcceptedHuntObjectives(
+      transaction,
+      worldId,
+      companyId,
+      new Date(Number(movement.serverTimeMs)),
+    );
   const cartography = await readWorldLabCartography(
     transaction,
     worldId,
@@ -74,6 +81,9 @@ export async function readPaintedCartography(
   );
   return {
     companyId,
+    observerSiteId: stationarySite(lifecycle),
+    clock,
+    hasObserver: movement !== null,
     cartography: { ...cartography, mapEdition: PAINTED_ATLAS_REGION.mapEdition },
   };
 }
@@ -88,6 +98,13 @@ function assertKnownPlan(
     )
   )
     throw new MovementRejection('MAP_INFORMATION_REQUIRED');
+}
+function knownSegment(cartography: WorldLabCartographyDto, from: PointFp, to: PointFp): boolean {
+  const micro = (point: PointFp) => ({
+    xMicroFp: String(point.xFp * 65_536),
+    zMicroFp: String(point.zFp * 65_536),
+  });
+  return cartographyKnowsSegment(cartography, micro(from), micro(to));
 }
 function assertKnownTarget(
   cartography: WorldLabCartographyDto,
@@ -168,6 +185,9 @@ export async function executePaintedMovement(
         companyId,
         input,
         PAINTED_ATLAS_REGION,
+        undefined,
+        undefined,
+        (from, to) => knownSegment(cartography, from, to),
       );
       if (input.action.kind === 'MOVE_TO') assertKnownPlan(cartography, response);
       return response;
@@ -175,9 +195,15 @@ export async function executePaintedMovement(
       if (
         input.action.kind === 'MOVE_TO' &&
         error instanceof MovementRejection &&
-        ['NO_PATH', 'TARGET_BLOCKED', 'OUT_OF_BOUNDS', 'ROUTE_TOO_COMPLEX'].includes(error.code)
+        (['NO_PATH', 'OUT_OF_BOUNDS', 'ROUTE_TOO_COMPLEX'].includes(error.code) ||
+          (error.code === 'TARGET_BLOCKED' && input.action.target.kind === 'SITE'))
       )
-        throw new MovementRejection('MAP_INFORMATION_REQUIRED');
+        throw new MovementRejection(
+          'MAP_INFORMATION_REQUIRED',
+          error.code === 'NO_PATH' && input.action.target.kind === 'SITE'
+            ? error.approach
+            : undefined,
+        );
       throw error;
     }
   });
