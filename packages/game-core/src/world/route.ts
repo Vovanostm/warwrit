@@ -6,6 +6,7 @@ import { campaignTick, entityId, isExactInteger } from '../company/values.js';
 import type { CampaignTick } from '../company/values.js';
 import { acceptedWorldRegion, SEROE_PORECHYE, WORLD_REGION_VERSION } from './region.js';
 import type { WorldRegion, WorldRegionEdge } from './region.js';
+import { huntProfile } from './lairs.js';
 import { FIRST_HUNT_PROFILE_ID } from './population.js';
 import { TRAVEL_RULES } from '../company/physical-types.js';
 
@@ -87,7 +88,7 @@ export interface TrustedRouteSupplyAssessment {
 /**
  * Contracts whose members may take the single authored dangerous road to Старая мельница:
  * FIRST HUNT and the ordinary contracts with a step or encounter there (owner decision
- * 2026-10-02, ordinary contract working profile).
+ * 2026-10-02, ordinary contract working profile). A lair at the mill opens it too.
  */
 export const DANGEROUS_ROUTE_CONTRACTS: Readonly<Record<string, string>> = Object.freeze({
   'ci.m1.raider-standard.01': FIRST_HUNT_PROFILE_ID,
@@ -98,7 +99,10 @@ export const DANGEROUS_ROUTE_CONTRACTS: Readonly<Record<string, string>> = Objec
 });
 
 export function isDangerousRouteContract(instanceId: string, profileId: string): boolean {
+  const hunt = huntProfile(instanceId);
   return (
+    (hunt?.profileId === profileId &&
+      hunt.objectiveLocation.siteId === FIRST_HUNT_TRAVEL_SCOPE.toSiteId) ||
     (instanceId === 'ci.m1.voice-under-boards.01' && profileId === 'ct.m1.voice-under-boards.v1') ||
     (Object.hasOwn(DANGEROUS_ROUTE_CONTRACTS, instanceId) &&
       DANGEROUS_ROUTE_CONTRACTS[instanceId] === profileId)

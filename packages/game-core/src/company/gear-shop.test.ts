@@ -43,6 +43,8 @@ it('pays for better loot by its condition', () => {
   const mail = { definitionId: 'mail-coat', maximumCondition: 85 };
   expect(equipmentSaleQuote({ ...mail, currentCondition: 85 })).toBe('28000000');
   expect(equipmentSaleQuote({ ...mail, currentCondition: 43 })).toBe('14164705');
+  // Ruined mail is still iron. Nobody has to carry it for ever.
+  expect(equipmentSaleQuote({ ...mail, currentCondition: 0 })).toBe('1000000');
 });
 
 it('never pays more for a repaired thing than the cheapest kits cost', () => {

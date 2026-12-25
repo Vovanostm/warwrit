@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   huntProfile,
   lairInstanceId,
+  PAINTED_ATLAS_SITES,
   WILD_LAIR_PLACE_IDS,
   type LairPlaceId,
 } from '@warwrit/game-core';
@@ -15,6 +16,12 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import type { buildApp } from '../app.js';
+import {
+  cartographyIdentity,
+  knownSiteSnapshot,
+  sightField,
+} from '../world-lab/cartography-field.js';
+import { grantCompanyMap, registerCartographyMap } from '../world-lab/cartography-store.js';
 import { PAINTED_GAME_WORLD_ID } from '../world/map-context.js';
 import { ensureHuntGenesisInTransaction } from './first-hunt-runtime.js';
 import { huntFixture, type Company } from './hunt.fixture.js';
@@ -114,6 +121,36 @@ async function settle(wild: LairPlaceId) {
       ensureHuntGenesisInTransaction(transaction, PAINTED_GAME_WORLD_ID, place(id)),
     );
   return id;
+}
+
+/** The payer only marks the mill, so a company finds the way there by itself. */
+async function exploreEverything({ worldId, companyId }: Company) {
+  const { regionId, gridEdition } = cartographyIdentity(worldId, companyId);
+  const { columns, rows, origin, cellSizeFp } = sightField;
+  const map = { mapId: `test.everything.${companyId}`, edition: '1' };
+  await database!.transaction().execute(async (transaction) => {
+    await registerCartographyMap(transaction, {
+      ...map,
+      regionId,
+      gridEdition,
+      columns,
+      rows,
+      originXQ: String(origin.xFp * 65_536),
+      originZQ: String(origin.zFp * 65_536),
+      cellSizeFp: String(cellSizeFp),
+      coverageSnapshot: new Uint8Array(Math.ceil((columns * rows) / 8)).fill(255),
+      siteSnapshot: PAINTED_ATLAS_SITES.map(knownSiteSnapshot),
+    });
+    await grantCompanyMap(transaction, {
+      ...map,
+      worldId,
+      companyId,
+      sourceRef: 'test.everything',
+      sourceKind: 'HOME',
+      receiptId: null,
+      grantedAt: new Date(),
+    });
+  });
 }
 
 const farLairs = async (app: App, company: Company) =>
@@ -276,6 +313,22 @@ describe.skipIf(database === undefined)('lairs in the wilds (isolated PostgreSQL
       await walk(app, company, issuerLocation.siteId);
     }
   }, 120_000);
+
+  it('lets a company that took the lair at the mill walk there and back', async () => {
+    const app = startServer(worldId);
+    const company = await found(worldId, app, 'Miller');
+    const id = await settle('mill');
+    const { issuerLocation, objectiveLocation } = place(id);
+    await goTo(company, issuerLocation);
+    await surroundings(app, company);
+    await exploreEverything(company);
+    expect((await setOut(app, company, objectiveLocation.siteId)).json()).toMatchObject({
+      code: 'ROUTE_FORBIDDEN',
+    });
+    expect(await huntCommand(app, company, id, 'ACCEPT')).toMatchObject({ ok: true });
+    await walk(app, company, objectiveLocation.siteId);
+    await walk(app, company, issuerLocation.siteId);
+  }, 60_000);
 
   it('shows the pack at the graves only to a company that stands there at night', async () => {
     const app = startServer(worldId);

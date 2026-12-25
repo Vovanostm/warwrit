@@ -9,6 +9,18 @@ requests.
 
 ## Unreleased
 
+- 2026-12-25, `codex/beta-readiness-plan` — PUBLISHED in PR 456. Two faults that the long playtest found. A
+  company that took the lair at the old mill may now walk there: the list of jobs that open this
+  road did not know it. Ruined better armour sells for one crown. It had no buyer and filled the
+  wagon for good.
+  Paths: `packages/game-core/src/world/route.ts`, `apps/server/src/contracts/repository.ts`,
+  `packages/game-core/src/company/equipment-sale.ts`.
+  Checks: 23 unit files and 10 database files near the change PASS, one of them a walk to the mill
+  and back that was refused before the order was taken. Types, lint and architecture PASS. Not
+  tried in the browser.
+  Limits: the way to the mill is marked but not charted, as for the first hunt. A road already
+  begun to such a lair is not understood by an older build. There is no migration.
+
 - 2026-12-25, `codex/beta-readiness-plan` — PUBLISHED in PR 456. A rich convoy looks for protection every second
   day. It pays five times as much as a parcel, and three people wait for it on the way. The card
   says so and advises four fighters. They strike once, in the open, whatever way the company takes.

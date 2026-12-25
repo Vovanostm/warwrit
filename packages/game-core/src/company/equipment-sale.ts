@@ -18,6 +18,8 @@ import {
 import { sha256Hex } from './digest.js';
 
 const CROWN_Q = 1_000_000n;
+/** What a ruined piece of better gear is worth. */
+const SCRAP_Q = CROWN_Q;
 const SALE_PRICES_Q: Readonly<Record<string, bigint>> = Object.freeze({
   sword: 4n * CROWN_Q,
   'raider-weapon': 4n * CROWN_Q,
@@ -52,8 +54,8 @@ type OfferedItem = Pick<
 
 /**
  * Buyback quote in exact q units; nothing for other catalogue IDs. Ordinary gear has one price,
- * better gear is worth as much of its price as is left of the thing itself. Nobody pays for a
- * lining, so its points count neither as whole nor as worn.
+ * better gear is worth as much of its price as is left of the thing itself, and the bare metal
+ * always finds a buyer. Nobody pays for a lining, so its points count neither as whole nor as worn.
  */
 export function equipmentSaleQuote(item: OfferedItem): string | undefined {
   if (!Object.hasOwn(SALE_PRICES_Q, item.definitionId)) return undefined;
@@ -65,7 +67,8 @@ export function equipmentSaleQuote(item: OfferedItem): string | undefined {
   if (definition.tier === undefined) return price.toString();
   const lining = itemLining(item)?.armor ?? 0;
   const left = Math.max(0, item.currentCondition - lining);
-  return ((price * BigInt(left)) / BigInt(item.maximumCondition - lining)).toString();
+  const worth = (price * BigInt(left)) / BigInt(item.maximumCondition - lining);
+  return (worth > SCRAP_Q ? worth : SCRAP_Q).toString();
 }
 
 export type EquipmentSale =

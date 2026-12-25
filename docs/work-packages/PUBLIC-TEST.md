@@ -293,6 +293,15 @@ is older than the changes to defence, saves, pictures, map tiles and old compani
 One run is one sample. In 7 of the 16 fights with broken coats the programs remembered an
 empty shelf that had kits again. No server errors; every purse equals its ledger.
 
+**Sixth replay, still running on 2026-12-25: build `6f94fbc6`, two worlds.** Its first findings:
+
+| Finding                                                                                | Answer                                                                                                                    |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Nobody could walk to a lair at the old mill: seven orders to set out were refused      | Fixed: an accepted lair opens the road, as the authored jobs there do                                                     |
+| After a death the others were too loaded to pick up the proof and were paid a day late | Open: a question for the owner. A company carries 30 kg for each living member, worn gear included, and no screen says so |
+| Ruined armour had no buyer and filled the wagon                                        | Нил pays one crown for the metal of any ruined better piece                                                               |
+| The report on return told again of fights that were closed                             | Fixed                                                                                                                     |
+
 The full reports, the driver and the evidence index are on the local branch
 `claude/accelerated-playtest-e7a6a6`, in `docs/engineering/PLAYTEST_2026-12-23.md` and
 `docs/engineering/PLAYTEST_2026-12-24.md`.
